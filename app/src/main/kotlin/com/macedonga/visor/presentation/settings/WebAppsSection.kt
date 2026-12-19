@@ -34,18 +34,17 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.macedonga.visor.R
-import com.macedonga.visor.data.account.MetaLogin
-import com.macedonga.visor.data.glasses.connection.GlassesConnection
-import com.macedonga.visor.data.identity.appstore.fetchAppCatalogue
-import com.macedonga.visor.data.kit.KitWebApps
-import com.macedonga.visor.data.webapps.WebAppBluetooth
-import com.macedonga.visor.data.webapps.WebAppTools
-import com.macedonga.visor.data.webapps.WebApps
 import com.macedonga.visor.domain.model.apps.AddResult
 import com.macedonga.visor.domain.model.apps.CatalogueApp
 import com.macedonga.visor.domain.model.apps.WebApp
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.settings.ConfigBusy
+import com.macedonga.visor.domain.repository.apps.AppCatalogueRepository
+import com.macedonga.visor.domain.repository.apps.WebAppBluetoothRepository
+import com.macedonga.visor.domain.repository.apps.WebAppGrantRepository
+import com.macedonga.visor.domain.repository.apps.WebAppRepository
+import com.macedonga.visor.domain.repository.apps.WebAppToolRepository
+import com.macedonga.visor.domain.repository.glasses.GlassesRepository
 import com.macedonga.visor.kit.protocol.Scope
 import com.macedonga.visor.outside.KitConsentActivity
 import com.macedonga.visor.presentation.common.VisorIcons
@@ -66,16 +65,15 @@ import com.macedonga.visor.presentation.settings.components.Spinner
 import com.macedonga.visor.presentation.settings.components.ToggleRow
 import com.macedonga.visor.presentation.settings.components.VisorSheet
 import com.macedonga.visor.presentation.theme.Visor
+import com.macedonga.visor.util.webOriginOf
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 sealed interface CatalogueState {
     data object Loading : CatalogueState
@@ -85,12 +83,12 @@ sealed interface CatalogueState {
 
 @HiltViewModel
 class WebAppsModel @Inject constructor(
-    private val webApps: WebApps,
-    val connection: GlassesConnection,
-    private val login: MetaLogin,
-    private val bluetooth: WebAppBluetooth,
-    private val kit: KitWebApps,
-    private val tools: WebAppTools,
+    private val webApps: WebAppRepository,
+    val connection: GlassesRepository,
+    private val meta: AppCatalogueRepository,
+    private val bluetooth: WebAppBluetoothRepository,
+    private val kit: WebAppGrantRepository,
+    private val tools: WebAppToolRepository,
 ) : ViewModel() {
     /** Whether web apps' tools reach the assistant; null before the glasses' configuration was read. */
     val toolsOn: StateFlow<Boolean?> = tools.on.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
@@ -136,7 +134,7 @@ class WebAppsModel @Inject constructor(
      * [onSaved] hears when the glasses have it. It runs on in the model, so a sheet closed meanwhile cuts no write short.
      */
     fun save(app: WebApp, scan: Boolean, scopes: Set<Scope>, onSaved: () -> Unit) {
-        val origin = WebAppBluetooth.originOf(app.url) ?: return
+        val origin = webOriginOf(app.url) ?: return
         if (_saving.value) return
         _saving.value = true
         _problem.value = null
@@ -185,7 +183,7 @@ class WebAppsModel @Inject constructor(
         _catalogue.value = CatalogueState.Loading
         viewModelScope.launch {
             _catalogue.value = runCatching {
-                withContext(Dispatchers.IO) { fetchAppCatalogue(login.source.get(), info.serial, info.wearablesRelease) }
+                meta.fetch(info.serial, info.wearablesRelease)
             }.fold({ CatalogueState.Loaded(it) }, { CatalogueState.Failed })
         }
     }
@@ -201,8 +199,8 @@ class WebAppsModel @Inject constructor(
             return
         }
         _note.value = null
-        val origin = WebAppBluetooth.originOf(app.url) ?: return
-        if (apps.value.any { it.key != app.key && WebAppBluetooth.originOf(it.url) == origin }) return
+        val origin = webOriginOf(app.url) ?: return
+        if (apps.value.any { it.key != app.key && webOriginOf(it.url) == origin }) return
         kit.setScopes(origin, emptySet())
         if (origin in bluetooth.allowed.value) viewModelScope.launch { bluetooth.allow(app.url, false) }
     }
@@ -236,7 +234,7 @@ fun WebAppsSection(model: WebAppsModel = hiltViewModel()) {
     Column {
         SectionLabel(stringResource(R.string.apps_display))
         Rows(apps) { app ->
-            val origin = WebAppBluetooth.originOf(app.url)
+            val origin = webOriginOf(app.url)
             val held = origin?.let { access[it] }.orEmpty()
             val summary = when {
                 held.isNotEmpty() -> stringResource(R.string.webapps_summary_visor, scopeList(held))
@@ -373,7 +371,7 @@ private fun ToolsRow(model: WebAppsModel, ready: Boolean) {
  */
 @Composable
 private fun AppSheet(app: WebApp, model: WebAppsModel, ready: Boolean, onRemove: () -> Unit, onDismiss: () -> Unit) {
-    val origin = WebAppBluetooth.originOf(app.url)
+    val origin = webOriginOf(app.url)
     val access by model.access.collectAsStateWithLifecycle()
     val scanning by model.bluetoothOrigins.collectAsStateWithLifecycle()
     val saving by model.saving.collectAsStateWithLifecycle()

@@ -1,0 +1,21 @@
+package com.macedonga.visor.domain.repository.settings
+
+import com.macedonga.visor.domain.model.settings.ConfigState
+import kotlinx.coroutines.flow.StateFlow
+
+/** The glasses' configuration flags. */
+interface GlassesConfigRepository {
+    val state: StateFlow<ConfigState>
+
+    /** Ask the glasses for a bug report and read their configuration out of it; [asked] by the wearer, a full report will do. */
+    fun read(asked: Boolean = false)
+
+    /** Write [changes] (param name to value) over the glasses' current values. */
+    fun apply(changes: Map<String, Any>)
+
+    /** The zip [apply] would send for [changes], for checking it by hand. */
+    fun preview(changes: Map<String, Any>): Pair<String, ByteArray>
+
+    /** Put back the values from before Visor's first write. */
+    fun restore()
+}

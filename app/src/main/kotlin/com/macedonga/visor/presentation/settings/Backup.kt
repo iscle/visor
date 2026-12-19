@@ -27,13 +27,13 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.macedonga.visor.R
-import com.macedonga.visor.data.backup.BackupCrypto
-import com.macedonga.visor.data.backup.Backups
-import com.macedonga.visor.data.glasses.connection.GlassesConnection
-import com.macedonga.visor.data.glasses.settings.GlassesSettings
 import com.macedonga.visor.domain.model.backup.BackupFile
+import com.macedonga.visor.domain.model.backup.MIN_PASSPHRASE_LENGTH
 import com.macedonga.visor.domain.model.backup.WrongPassphraseException
 import com.macedonga.visor.domain.model.glasses.LinkState
+import com.macedonga.visor.domain.repository.backup.BackupRepository
+import com.macedonga.visor.domain.repository.glasses.GlassesRepository
+import com.macedonga.visor.domain.repository.settings.SettingsRepository
 import com.macedonga.visor.presentation.settings.components.ActionPill
 import com.macedonga.visor.presentation.settings.components.ConfirmSheet
 import com.macedonga.visor.presentation.settings.components.Footnote
@@ -58,7 +58,7 @@ import kotlinx.coroutines.launch
 import org.json.JSONObject
 
 @HiltViewModel
-class BackupModel @Inject constructor(val backups: Backups, val connection: GlassesConnection, val settings: GlassesSettings) : ViewModel()
+class BackupModel @Inject constructor(val backups: BackupRepository, val connection: GlassesRepository, val settings: SettingsRepository) : ViewModel()
 
 /** A backup waiting for the person's confirmation before restore starts. */
 private data class PendingRestore(val data: JSONObject, val encrypted: Boolean)
@@ -111,10 +111,10 @@ fun BackupScreen(
             saving = true
             try {
                 if (passphrase != null) {
-                    model.backups.saveEncrypted(uri, passphrase)
+                    model.backups.saveEncrypted(uri.toString(), passphrase)
                     includeKeys = false
                 } else {
-                    model.backups.save(uri)
+                    model.backups.save(uri.toString())
                 }
                 problem = null
             } catch (error: CancellationException) {
@@ -130,7 +130,7 @@ fun BackupScreen(
     val openFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) scope.launch {
             val file = try {
-                model.backups.read(uri)
+                model.backups.read(uri.toString())
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
@@ -312,9 +312,9 @@ private fun PassphraseCreateSheet(onConfirm: (CharArray) -> Unit, onDismiss: () 
     var passphrase by remember { mutableStateOf("") }
     var confirm by remember { mutableStateOf("") }
     var reveal by remember { mutableStateOf(false) }
-    val tooShort = passphrase.isNotEmpty() && passphrase.length < BackupCrypto.MIN_PASSPHRASE_LENGTH
+    val tooShort = passphrase.isNotEmpty() && passphrase.length < MIN_PASSPHRASE_LENGTH
     val mismatch = confirm.isNotEmpty() && passphrase != confirm
-    val valid = passphrase.length >= BackupCrypto.MIN_PASSPHRASE_LENGTH && passphrase == confirm
+    val valid = passphrase.length >= MIN_PASSPHRASE_LENGTH && passphrase == confirm
 
     VisorSheet(onDismiss) {
         SheetBody {
@@ -322,7 +322,7 @@ private fun PassphraseCreateSheet(onConfirm: (CharArray) -> Unit, onDismiss: () 
             SheetField(
                 value = passphrase,
                 onValue = { passphrase = it },
-                hint = stringResource(R.string.backup_passphrase_hint, BackupCrypto.MIN_PASSPHRASE_LENGTH),
+                hint = stringResource(R.string.backup_passphrase_hint, MIN_PASSPHRASE_LENGTH),
                 secret = !reveal,
                 keyboard = KeyboardType.Password,
                 focus = true,
@@ -336,7 +336,7 @@ private fun PassphraseCreateSheet(onConfirm: (CharArray) -> Unit, onDismiss: () 
                 keyboard = KeyboardType.Password,
             )
             if (tooShort) {
-                Footnote(stringResource(R.string.backup_passphrase_short, BackupCrypto.MIN_PASSPHRASE_LENGTH), color = Visor.colors.signal)
+                Footnote(stringResource(R.string.backup_passphrase_short, MIN_PASSPHRASE_LENGTH), color = Visor.colors.signal)
             } else if (mismatch) {
                 Footnote(stringResource(R.string.backup_passphrase_mismatch), color = Visor.colors.signal)
             }

@@ -7,11 +7,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.macedonga.visor.R
-import com.macedonga.visor.data.assistant.Assistant
-import com.macedonga.visor.data.glasses.connection.GlassesConnection
-import com.macedonga.visor.data.glasses.connection.GlassesWifi
-import com.macedonga.visor.data.media.LiveSettingsStore
-import com.macedonga.visor.data.media.LiveStream
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.glasses.isDisplayProduct
 import com.macedonga.visor.domain.model.glasses.productId
@@ -22,6 +17,11 @@ import com.macedonga.visor.domain.model.media.LiveOverlay
 import com.macedonga.visor.domain.model.media.LiveSettings
 import com.macedonga.visor.domain.model.media.LiveWifi
 import com.macedonga.visor.domain.model.media.RecordStart
+import com.macedonga.visor.domain.repository.assistant.AssistantRepository
+import com.macedonga.visor.domain.repository.glasses.GlassesRepository
+import com.macedonga.visor.domain.repository.glasses.WifiNetworkRepository
+import com.macedonga.visor.domain.repository.media.LiveRepository
+import com.macedonga.visor.domain.repository.media.LiveSettingsRepository
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.gallery.duration
 import com.macedonga.visor.util.phoneWifiSsid
@@ -50,11 +50,11 @@ data class Notice(
 @HiltViewModel
 class LiveViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
-    val live: LiveStream,
-    val connection: GlassesConnection,
-    val settings: LiveSettingsStore,
-    val assistant: Assistant,
-    private val wifi: GlassesWifi,
+    val live: LiveRepository,
+    val connection: GlassesRepository,
+    val settings: LiveSettingsRepository,
+    val assistant: AssistantRepository,
+    private val wifi: WifiNetworkRepository,
 ) : ViewModel() {
     val outputs = live.outputs
 
@@ -86,8 +86,8 @@ class LiveViewModel @Inject constructor(
     /** Whether the Live has a reason to go on with nobody watching: something is being made of it. */
     fun keepsGoing(): Boolean = outputs.recording.value != null || outputs.broadcast.running
 
-    fun say(@StringRes text: Int, arg: String? = null, uri: Uri? = null, warning: Boolean = false, glassesHost: Boolean = false, icon: ImageVector? = null) {
-        _notice.value = Notice(text, arg, uri, warning, glassesHost, icon)
+    fun say(@StringRes text: Int, arg: String? = null, uri: String? = null, warning: Boolean = false, glassesHost: Boolean = false, icon: ImageVector? = null) {
+        _notice.value = Notice(text, arg, uri?.let(Uri::parse), warning, glassesHost, icon)
     }
 
     /** From now on the glasses host the Wi-Fi, and the stream running now moves there. */

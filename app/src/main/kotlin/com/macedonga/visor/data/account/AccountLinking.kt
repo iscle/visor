@@ -12,6 +12,7 @@ import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.domain.model.account.LinkOutcome
 import com.macedonga.visor.domain.model.account.LinkedAccountRef
 import com.macedonga.visor.domain.model.account.LinkedAccountType
+import com.macedonga.visor.domain.repository.account.AccountLinkRepository
 import com.macedonga.visor.domain.util.Wire
 import java.util.UUID
 import javax.inject.Inject
@@ -38,18 +39,16 @@ class AccountLinking @Inject constructor(
     private val connection: GlassesConnection,
     private val login: MetaLogin,
     private val log: EventLog,
-) {
+) : AccountLinkRepository {
     // One exchange at a time: each answer is taken as the next one of its type.
     private val lock = Mutex()
 
-    /** Whether the glasses hold a Meta account; null when they do not answer. */
-    suspend fun metaPresent(): Boolean? {
+    override suspend fun metaPresent(): Boolean? {
         val f = ask(MT_PRESENT_REQUEST, MT_PRESENT_RESPONSE, Wire.fieldString(1, uuid()), ANSWER_MS) ?: return null
         return f.varint(2) == 1L
     }
 
-    /** Mints the user's token for the accounts app and sends the Meta account to the glasses. */
-    suspend fun syncMeta(): LinkOutcome {
+    override suspend fun syncMeta(): LinkOutcome {
         if (!login.source.hasCachedLogin) return LinkOutcome.LOGGED_OUT
         val identity = try {
             withContext(Dispatchers.IO) { login.source.withToken { exchangeAccountToken(it) } }
@@ -82,8 +81,7 @@ class AccountLinking @Inject constructor(
         return LinkOutcome.LINKED
     }
 
-    /** The provider accounts linked to the user's Meta account, as Meta lists them; null when they cannot be read. */
-    suspend fun linkedAccounts(): List<LinkedAccountRef>? {
+    override suspend fun linkedAccounts(): List<LinkedAccountRef>? {
         if (!login.source.hasCachedLogin) return null
         return try {
             withContext(Dispatchers.IO) { fetchLinkedAccounts(login.source.withToken { exchangeAccountToken(it) }.accessToken) }
@@ -93,8 +91,7 @@ class AccountLinking @Inject constructor(
         }
     }
 
-    /** Sends a provider account to the glasses: with its ids they set it up from the tokens, without them they look it up. */
-    suspend fun syncLinked(type: LinkedAccountType): LinkOutcome {
+    override suspend fun syncLinked(type: LinkedAccountType): LinkOutcome {
         val name = type.name.lowercase()
         if (!login.source.hasCachedLogin) return LinkOutcome.LOGGED_OUT
         val found = try {

@@ -2,6 +2,7 @@ package com.macedonga.visor.data.display
 
 import android.content.Context
 import com.macedonga.visor.domain.model.display.PrompterLook
+import com.macedonga.visor.domain.repository.display.PrompterScriptRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -11,10 +12,10 @@ import kotlinx.coroutines.flow.asStateFlow
 
 /** The one script and how it shows, kept on the phone. */
 @Singleton
-class PrompterScript @Inject constructor(@ApplicationContext context: Context) {
+class PrompterScript @Inject constructor(@ApplicationContext context: Context) : PrompterScriptRepository {
     private val prefs = context.getSharedPreferences("teleprompter", Context.MODE_PRIVATE)
     private val _text = MutableStateFlow(prefs.getString(TEXT, "").orEmpty())
-    val text: StateFlow<String> = _text.asStateFlow()
+    override val text: StateFlow<String> = _text.asStateFlow()
     private val _look = MutableStateFlow(
         PrompterLook().let { d ->
             PrompterLook(
@@ -24,14 +25,14 @@ class PrompterScript @Inject constructor(@ApplicationContext context: Context) {
             )
         },
     )
-    val look: StateFlow<PrompterLook> = _look.asStateFlow()
+    override val look: StateFlow<PrompterLook> = _look.asStateFlow()
 
-    fun setText(text: String) {
+    override fun setText(text: String) {
         _text.value = text
         prefs.edit().putString(TEXT, text).apply()
     }
 
-    fun setLook(look: PrompterLook) {
+    override fun setLook(look: PrompterLook) {
         _look.value = look
         prefs.edit().putFloat(SIZE, look.sizeSp.toFloat()).putFloat(SPEED, look.speed.toFloat())
             .putBoolean(PAGED, look.paged).apply()

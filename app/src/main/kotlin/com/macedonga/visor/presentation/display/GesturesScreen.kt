@@ -30,11 +30,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
 import com.macedonga.visor.R
-import com.macedonga.visor.data.band.BandLink
-import com.macedonga.visor.data.band.Bands
-import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.domain.model.band.BandGesture
 import com.macedonga.visor.domain.model.settings.Topic
+import com.macedonga.visor.domain.repository.band.BandRecordRepository
+import com.macedonga.visor.domain.repository.band.BandRepository
+import com.macedonga.visor.domain.repository.glasses.GlassesRepository
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.common.rememberHaptics
 import com.macedonga.visor.presentation.navigation.TopicKey
@@ -121,7 +121,7 @@ enum class Lesson(val title: Int, val how: Int) {
 }
 
 @HiltViewModel
-class GesturesModel @Inject constructor(val band: BandLink, val bands: Bands, val connection: GlassesConnection) : ViewModel()
+class GesturesModel @Inject constructor(val band: BandRepository, val bands: BandRecordRepository, val connection: GlassesRepository) : ViewModel()
 
 /** Each band gesture with three dots that fill as the band hears it; the band is the phone's while open. */
 @Composable

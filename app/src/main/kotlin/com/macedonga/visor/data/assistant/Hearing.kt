@@ -11,10 +11,12 @@ import com.macedonga.visor.domain.model.assistant.Ear
 import com.macedonga.visor.domain.model.assistant.FocusStyle
 import com.macedonga.visor.domain.model.assistant.HearingCause
 import com.macedonga.visor.domain.model.assistant.HearingMode
+import com.macedonga.visor.domain.model.assistant.HearingRange
 import com.macedonga.visor.domain.model.assistant.HearingRefusal
 import com.macedonga.visor.domain.model.assistant.HearingRun
 import com.macedonga.visor.domain.model.assistant.HearingState
 import com.macedonga.visor.domain.model.assistant.Thresholds
+import com.macedonga.visor.domain.repository.assistant.HearingRepository
 import com.macedonga.visor.domain.util.Wire
 import java.util.UUID
 import kotlin.random.Random
@@ -40,9 +42,9 @@ const val SVC_HEARING = 31337
  * test plays the tones the phone asks for (PlayTone 2, answered 17) and fits from the thresholds (HearingInputs 5,
  * FitComplete 6).
  */
-class Hearing(private val connection: GlassesConnection) : Responder {
+class Hearing(private val connection: GlassesConnection) : Responder, HearingRepository {
     private val _state = MutableStateFlow(HearingState())
-    val state: StateFlow<HearingState> = _state.asStateFlow()
+    override val state: StateFlow<HearingState> = _state.asStateFlow()
 
     private val _notes = MutableSharedFlow<String>(extraBufferCapacity = 16)
     val notes: SharedFlow<String> = _notes.asSharedFlow()
@@ -114,11 +116,9 @@ class Hearing(private val connection: GlassesConnection) : Responder {
         if (channel?.let { it.first === connection && it.second == channelId } == true) channel = null
     }
 
-    /** Start conversation focus now, in [style] when given. */
-    fun start(style: FocusStyle?) = startApp(HearingMode.FOCUS, style?.preset)
+    override fun start(style: FocusStyle?) = startApp(HearingMode.FOCUS, style?.preset)
 
-    /** Start hearing correction, or with [test] the hearing test that makes its profile. */
-    fun startCorrection(test: Boolean = false) = startApp(if (test) HearingMode.CORRECTION_SETUP else HearingMode.CORRECTION, null)
+    override fun startCorrection(test: Boolean) = startApp(if (test) HearingMode.CORRECTION_SETUP else HearingMode.CORRECTION, null)
 
     private fun startApp(mode: HearingMode, preset: Int?) {
         val data = listOfNotNull(
@@ -131,51 +131,46 @@ class Hearing(private val connection: GlassesConnection) : Responder {
         note("Starting ${mode.name.lowercase()}")
     }
 
-    fun stop() {
+    override fun stop() {
         connection.submit { it.sendOnService(SVC_STATUS, SnApp.MT_STOP_APP, SnApp.app(APP_HEARING)) }
         note("Stopping the hearing app")
     }
 
-    /** Wait for the glasses to run [mode]: true once they do, false on a refusal or after [ms]. */
-    suspend fun awaitRunning(mode: HearingMode, ms: Long = ANSWER_MS): Boolean {
+    override suspend fun awaitRunning(mode: HearingMode, ms: Long): Boolean {
         val s = withTimeoutOrNull(ms) { state.first { (it.mode == mode && it.run == HearingRun.ON) || it.refusal != null } }
         return s != null && s.refusal == null
     }
 
-    /** Wait for the hearing app to stop, or [ms]. */
-    suspend fun awaitStopped(ms: Long = ANSWER_MS) {
+    override suspend fun awaitStopped(ms: Long) {
         withTimeoutOrNull(ms) { state.first { it.run == HearingRun.OFF || it.run == HearingRun.UNKNOWN } }
     }
 
-    /** Play one test tone in [ear] at [dbHl] (10 to 70), or stop it; true once the glasses say they played it. */
-    suspend fun playTone(ear: Ear, hz: Int, dbHl: Int, on: Boolean = true): Boolean {
+    override suspend fun playTone(ear: Ear, hz: Int, dbHl: Int, on: Boolean): Boolean {
         val answer = CompletableDeferred<Boolean>()
         toneAnswer = answer
         sendHearing(
             MT_PLAY_TONE,
-            Wire.fieldVarint(1, ear.side) + Wire.fieldVarint(2, hz.toLong()) + Wire.fieldVarint(3, dbHl.coerceIn(MIN_DBHL, MAX_DBHL).toLong()) +
+            Wire.fieldVarint(1, ear.side) + Wire.fieldVarint(2, hz.toLong()) + Wire.fieldVarint(3, dbHl.coerceIn(HearingRange.MIN_DBHL, HearingRange.MAX_DBHL).toLong()) +
                 Wire.fieldVarint(4, if (on) 1 else 0) + Wire.fieldVarint(5, Random.nextInt(1, Int.MAX_VALUE).toLong()),
         )
         return withTimeoutOrNull(ANSWER_MS) { answer.await() } ?: false
     }
 
-    /** Give the glasses both ears' thresholds; true once they made the profile from them. */
-    suspend fun fit(left: Thresholds, right: Thresholds): Boolean {
+    override suspend fun fit(left: Thresholds, right: Thresholds): Boolean {
         val answer = CompletableDeferred<Boolean>()
         fitAnswer = answer
         fun side(t: Thresholds) = listOf(t.at1k, t.at2k, t.at4k).withIndex()
-            .fold(ByteArray(0)) { out, (i, v) -> out + Wire.fieldVarint(i + 1, v.coerceIn(MIN_DBHL, MAX_DBHL).toLong()) }
+            .fold(ByteArray(0)) { out, (i, v) -> out + Wire.fieldVarint(i + 1, v.coerceIn(HearingRange.MIN_DBHL, HearingRange.MAX_DBHL).toLong()) }
         sendHearing(MT_HEARING_INPUTS, Wire.fieldBytes(1, side(left)) + Wire.fieldBytes(2, side(right)) + Wire.fieldString(3, UUID.randomUUID().toString()))
         note("Hearing test sent")
         return withTimeoutOrNull(FIT_MS) { answer.await() } ?: false
     }
 
-    /** Hearing correction's sound, applied at once while it runs. */
-    fun tuneCorrection(tone: CorrectionTone) {
+    override fun tuneCorrection(tone: CorrectionTone) {
         val t = tone.copy(
-            volume = tone.volume.coerceIn(MIN_TONE, MAX_TONE),
-            sharpness = tone.sharpness.coerceIn(MIN_TONE, MAX_TONE),
-            balance = tone.balance.coerceIn(MIN_TONE, MAX_TONE),
+            volume = tone.volume.coerceIn(HearingRange.MIN_TONE, HearingRange.MAX_TONE),
+            sharpness = tone.sharpness.coerceIn(HearingRange.MIN_TONE, HearingRange.MAX_TONE),
+            balance = tone.balance.coerceIn(HearingRange.MIN_TONE, HearingRange.MAX_TONE),
         )
         sendHearing(
             MT_PERSONALIZATION,
@@ -185,12 +180,11 @@ class Hearing(private val connection: GlassesConnection) : Responder {
         _state.update { it.copy(correction = t) }
     }
 
-    /** Carry on after a pause. */
-    fun resume() = sendHearing(MT_RESUME, Wire.fieldString(1, UUID.randomUUID().toString()))
+    override fun resume() = sendHearing(MT_RESUME, Wire.fieldString(1, UUID.randomUUID().toString()))
 
     /** The style and how much louder the voice is (-2 to 2): applied at once while it runs, kept for next time otherwise. */
     fun tune(style: FocusStyle, volume: Int) {
-        val v = volume.coerceIn(MIN_VOLUME, MAX_VOLUME)
+        val v = volume.coerceIn(HearingRange.MIN_VOLUME, HearingRange.MAX_VOLUME)
         sendHearing(
             MT_USER_SETTING,
             Wire.fieldVarintUnsigned(2, v.toLong()) + Wire.fieldString(10, "1") +
@@ -212,13 +206,6 @@ class Hearing(private val connection: GlassesConnection) : Responder {
     }
 
     companion object {
-        const val MIN_VOLUME = -2
-        const val MAX_VOLUME = 2
-        const val DEFAULT_VOLUME = 1
-        const val MIN_TONE = -3
-        const val MAX_TONE = 3
-        const val MIN_DBHL = 10
-        const val MAX_DBHL = 70
         private const val ANSWER_MS = 5_000L
         private const val FIT_MS = 15_000L
         private const val ENVIRONMENT_REGULAR = 1L

@@ -5,6 +5,7 @@ import android.util.Base64
 import android.util.Log
 import com.macedonga.visor.data.identity.KeystoreSealer
 import com.macedonga.visor.domain.model.band.BandRecord
+import com.macedonga.visor.domain.repository.band.BandRecordRepository
 import com.macedonga.visor.domain.util.objects
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
@@ -18,15 +19,15 @@ import org.json.JSONObject
 
 /** The bands set up here, kept apart from the glasses' identity store so the home never takes one for a pair. */
 @Singleton
-class Bands @Inject constructor(@ApplicationContext context: Context) {
+class Bands @Inject constructor(@ApplicationContext context: Context) : BandRecordRepository {
     private val file = File(context.filesDir, "bands.json")
     private val sealer = KeystoreSealer(alias = "visor.band")
     // Set when bands.json exists but cannot be read; the next write keeps it aside as bands.json.bad first.
     private var unreadable = false
     private val _all = MutableStateFlow(read())
-    val all: StateFlow<List<BandRecord>> = _all.asStateFlow()
+    override val all: StateFlow<List<BandRecord>> = _all.asStateFlow()
 
-    fun forGlasses(serial: String?): BandRecord? = serial?.let { s -> _all.value.firstOrNull { it.glasses == s } }
+    override fun forGlasses(serial: String?): BandRecord? = serial?.let { s -> _all.value.firstOrNull { it.glasses == s } }
 
     @Synchronized
     fun save(band: BandRecord) {

@@ -11,6 +11,7 @@ import com.macedonga.visor.R
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.domain.model.account.LinkedAccountType
+import com.macedonga.visor.domain.repository.account.LinkPromptRepository
 import com.macedonga.visor.domain.util.Wire
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
@@ -28,12 +29,12 @@ import kotlinx.coroutines.flow.asStateFlow
 class LinkPrompt @Inject constructor(
     @ApplicationContext private val context: Context,
     private val log: EventLog,
-) {
+) : LinkPromptRepository {
     /** The account the glasses last asked for, for the Accounts page to put first; Messenger rides on Facebook. */
     private val _asked = MutableStateFlow<LinkedAccountType?>(null)
-    val asked: StateFlow<LinkedAccountType?> = _asked.asStateFlow()
+    override val asked: StateFlow<LinkedAccountType?> = _asked.asStateFlow()
 
-    fun answered() {
+    override fun answered() {
         _asked.value = null
     }
 

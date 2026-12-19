@@ -4,6 +4,7 @@ import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.glasses.protocol.BtPeer
 import com.macedonga.visor.domain.model.band.PairedBand
 import com.macedonga.visor.domain.model.glasses.LinkState
+import com.macedonga.visor.domain.repository.band.PairedBandsRepository
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,12 +21,15 @@ import kotlinx.coroutines.withTimeoutOrNull
  * with BLE_PAIRING_INFO (2), which names the Display's own addresses, what it supports and the bands it has paired.
  */
 @Singleton
-class BandPeers @Inject constructor(private val connection: GlassesConnection) {
+class BandPeers @Inject constructor(private val connection: GlassesConnection) : PairedBandsRepository {
     private val lock = Mutex()
     private val _bands = MutableStateFlow<List<PairedBand>?>(null)
 
-    /** The bands the Display has paired, as it last said; null until it has answered. */
-    val bands: StateFlow<List<PairedBand>?> = _bands.asStateFlow()
+    override val bands: StateFlow<List<PairedBand>?> = _bands.asStateFlow()
+
+    override suspend fun ask() {
+        refresh()
+    }
 
     /** Asks the Display again; without an answer [bands] stays as it was and the answer is null. */
     suspend fun refresh(): BtPeer.PairingInfo? = lock.withLock {

@@ -19,7 +19,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.macedonga.visor.R
-import com.macedonga.visor.data.glasses.connection.SnApp
+import com.macedonga.visor.domain.model.glasses.StartRefusal
 import com.macedonga.visor.presentation.settings.components.Spinner
 import com.macedonga.visor.presentation.theme.Visor
 
@@ -50,9 +50,9 @@ internal fun ToolBar(line: String?, bad: Boolean, busy: Boolean, actions: @Compo
 @Composable
 internal fun refusalWords(code: Long): String = stringResource(
     when (code) {
-        SnApp.NOT_ENOUGH_BATTERY -> R.string.prompter_refused_battery
-        SnApp.THERMAL_THROTTLING -> R.string.prompter_refused_heat
-        SnApp.DENIED_BY_PEAK_POWER -> R.string.prompter_refused_power
+        StartRefusal.NOT_ENOUGH_BATTERY -> R.string.prompter_refused_battery
+        StartRefusal.THERMAL_THROTTLING -> R.string.prompter_refused_heat
+        StartRefusal.DENIED_BY_PEAK_POWER -> R.string.prompter_refused_power
         else -> R.string.prompter_refused
     },
 )

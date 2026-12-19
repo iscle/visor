@@ -14,6 +14,7 @@ import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.media.MediaImport
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.media.AutoImport
+import com.macedonga.visor.domain.repository.media.ImportChoiceRepository
 import com.macedonga.visor.util.wifiDirectAllowed
 import com.macedonga.visor.util.wifiIsOn
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -31,12 +32,12 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 /** The person's choice, kept on the phone. Charging is the default: the glasses are idle and on power then. */
 @Singleton
-class ImportChoice @Inject constructor(@ApplicationContext context: Context) {
+class ImportChoice @Inject constructor(@ApplicationContext context: Context) : ImportChoiceRepository {
     private val prefs = context.getSharedPreferences("import", Context.MODE_PRIVATE)
     private val _mode = MutableStateFlow(runCatching { AutoImport.valueOf(prefs.getString(KEY, null) ?: "") }.getOrDefault(AutoImport.CHARGING))
-    val mode: StateFlow<AutoImport> = _mode.asStateFlow()
+    override val mode: StateFlow<AutoImport> = _mode.asStateFlow()
 
-    fun set(mode: AutoImport) {
+    override fun set(mode: AutoImport) {
         _mode.value = mode
         prefs.edit().putString(KEY, mode.name).apply()
     }

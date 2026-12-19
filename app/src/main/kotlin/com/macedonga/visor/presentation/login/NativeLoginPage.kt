@@ -86,7 +86,6 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.macedonga.visor.R
-import com.macedonga.visor.data.account.MetaLogin
 import com.macedonga.visor.domain.login.bloks.BloksHost
 import com.macedonga.visor.domain.login.bloks.BloksSession
 import com.macedonga.visor.domain.login.bloks.Button
@@ -97,6 +96,7 @@ import com.macedonga.visor.domain.login.bloks.Heading
 import com.macedonga.visor.domain.login.bloks.Page
 import com.macedonga.visor.domain.login.bloks.Paragraph
 import com.macedonga.visor.domain.model.account.AuthorizeRequest
+import com.macedonga.visor.domain.repository.account.LoginRepository
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.common.asHeading
 import com.macedonga.visor.presentation.settings.components.ActionPill
@@ -118,7 +118,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 @HiltViewModel
-class NativeLoginViewModel @Inject constructor(val login: MetaLogin, @ApplicationContext private val context: Context) : ViewModel() {
+class NativeLoginViewModel @Inject constructor(val login: LoginRepository, @ApplicationContext private val context: Context) : ViewModel() {
     private var session: BloksSession? = null
     private var startedFor: AuthorizeRequest? = null
     private val _state = MutableStateFlow<BloksSession.State?>(null)

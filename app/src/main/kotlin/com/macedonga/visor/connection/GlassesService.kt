@@ -23,6 +23,9 @@ import com.macedonga.visor.R
 import com.macedonga.visor.data.assistant.Assistant
 import com.macedonga.visor.data.assistant.AssistantConfigStore
 import com.macedonga.visor.data.assistant.Hearing
+import com.macedonga.visor.data.assistant.WakePhrases
+import com.macedonga.visor.data.assistant.keepCustomWakePhrase
+import com.macedonga.visor.data.assistant.keepMuseWithWakeWord
 import com.macedonga.visor.data.band.BandLink
 import com.macedonga.visor.data.developer.DeveloperMode
 import com.macedonga.visor.data.display.CaptionTranscripts
@@ -30,6 +33,7 @@ import com.macedonga.visor.data.features.Features
 import com.macedonga.visor.data.features.keepFocusOnWear
 import com.macedonga.visor.data.gallery.ImportChoice
 import com.macedonga.visor.data.gallery.importOnItsOwn
+import com.macedonga.visor.data.gallery.notePlaces
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.glasses.settings.GlassesSettings
 import com.macedonga.visor.data.glasses.transport.LeKeeper
@@ -57,10 +61,7 @@ import com.macedonga.visor.domain.model.glasses.GlassesTarget
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.media.BroadcastPhase
 import com.macedonga.visor.domain.model.media.LivePhase
-import com.macedonga.visor.presentation.gallery.notePlaces
 import com.macedonga.visor.presentation.home.moodWords
-import com.macedonga.visor.presentation.settings.keepCustomWakePhrase
-import com.macedonga.visor.presentation.settings.keepMuseWithWakeWord
 import com.macedonga.visor.util.allows
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
@@ -154,6 +155,9 @@ class GlassesService : Service() {
     @Inject
     lateinit var hearing: Hearing
 
+    @Inject
+    lateinit var wakePhrases: WakePhrases
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     private var started = false
@@ -212,7 +216,7 @@ class GlassesService : Service() {
             developer.keep(scope)
             keepCameraInLine(scope, glassesSettings, assistantConfig, log)
             keepMuseWithWakeWord(scope, glassesSettings, log)
-            keepCustomWakePhrase(scope, this, connection, assistant)
+            keepCustomWakePhrase(scope, wakePhrases, connection, assistant)
             keepFocusOnWear(scope, connection, features, hearing, log)
             keepLandscape(scope, connection, glassesSettings, glassesConfig, log)
             media.steadiedOnGlasses = steadiedOnGlasses(glassesSettings)

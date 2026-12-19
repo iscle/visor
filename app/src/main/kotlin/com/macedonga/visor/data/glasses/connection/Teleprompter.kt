@@ -5,6 +5,7 @@ import com.macedonga.visor.domain.model.display.PrompterLook
 import com.macedonga.visor.domain.model.display.PrompterPhase
 import com.macedonga.visor.domain.model.display.PrompterState
 import com.macedonga.visor.domain.model.glasses.LinkState
+import com.macedonga.visor.domain.repository.display.TeleprompterRepository
 import com.macedonga.visor.domain.util.Wire
 import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
@@ -26,10 +27,10 @@ import kotlinx.coroutines.launch
  * closes it, answered by 2003. Following the voice is the glasses' own `asr_enabled`, which the Meta app never sends.
  * The glasses do not say when the wearer closes it there; captions opening is seen, on svc72.
  */
-class Teleprompter(private val connection: GlassesConnection) {
+class Teleprompter(private val connection: GlassesConnection) : TeleprompterRepository {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val _state = MutableStateFlow(PrompterState())
-    val state: StateFlow<PrompterState> = _state.asStateFlow()
+    override val state: StateFlow<PrompterState> = _state.asStateFlow()
     private var wait: Job? = null
 
     init {
@@ -63,8 +64,7 @@ class Teleprompter(private val connection: GlassesConnection) {
         }
     }
 
-    /** Put [text] on the glasses, or replace what they show. */
-    fun show(text: String, look: PrompterLook) {
+    override fun show(text: String, look: PrompterLook) {
         if (connection.state.value.link != LinkState.READY) return
         val data = listOfNotNull(
             SnApp.data("text", text), SnApp.data("layout_type", if (look.paged) LAYOUT_PAGED else LAYOUT_SCROLL),
@@ -78,7 +78,7 @@ class Teleprompter(private val connection: GlassesConnection) {
         settleAfter { if (it.phase == PrompterPhase.STARTING) it.copy(phase = PrompterPhase.SHOWING) else it }
     }
 
-    fun close() {
+    override fun close() {
         if (_state.value.phase == PrompterPhase.IDLE) return
         _state.update { it.copy(phase = PrompterPhase.CLOSING) }
         connection.submit { it.sendOnService(SVC_STATUS, SnApp.MT_STOP_APP, SnApp.app(APP_TELEPROMPTER)) }

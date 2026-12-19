@@ -20,14 +20,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.macedonga.visor.R
-import com.macedonga.visor.data.glasses.settings.GlassesSettings
-import com.macedonga.visor.data.preferences.Pins
 import com.macedonga.visor.domain.model.settings.Control
 import com.macedonga.visor.domain.model.settings.DisplayWords
 import com.macedonga.visor.domain.model.settings.Feature
 import com.macedonga.visor.domain.model.settings.FeaturePin
 import com.macedonga.visor.domain.model.settings.GlassesPin
 import com.macedonga.visor.domain.model.settings.Kind
+import com.macedonga.visor.domain.model.settings.PinId
 import com.macedonga.visor.domain.model.settings.SettingInfo
 import com.macedonga.visor.domain.model.settings.SettingSpec
 import com.macedonga.visor.domain.model.settings.SettingsState
@@ -44,6 +43,7 @@ import com.macedonga.visor.domain.model.settings.offeredOn
 import com.macedonga.visor.domain.model.settings.pinOf
 import com.macedonga.visor.domain.model.settings.unitSuffix
 import com.macedonga.visor.domain.model.settings.valueOf
+import com.macedonga.visor.domain.repository.settings.SettingsRepository
 import com.macedonga.visor.presentation.features.FeatureDetails
 import com.macedonga.visor.presentation.language.unavailableLanguageSettings
 import com.macedonga.visor.presentation.theme.Visor
@@ -52,11 +52,11 @@ import kotlin.math.roundToLong
 import kotlinx.coroutines.delay
 
 /** Every key Visor knows of: the tables, the mapping, and whatever the glasses hold beyond them. */
-internal fun allKeys(settings: GlassesSettings, state: SettingsState): Set<String> =
+internal fun allKeys(settings: SettingsRepository, state: SettingsState): Set<String> =
     settings.catalogue.keys + settings.specs.keys + state.stored.keys
 
 /** The mapping for [key], or a read-only stand-in for a key the glasses hold that nothing maps. */
-internal fun specOf(settings: GlassesSettings, key: String): SettingSpec = settings.specs[key] ?: SettingSpec(
+internal fun specOf(settings: SettingsRepository, key: String): SettingSpec = settings.specs[key] ?: SettingSpec(
     key = key,
     label = key.replace('_', ' ').replaceFirstChar { it.uppercase() },
     note = null,
@@ -76,7 +76,7 @@ internal val Control.Range.share: Boolean get() = unit.isEmpty() && min >= 0 && 
 
 /** A page opened with the glasses ready reads what moved since the last read, all of it the first time. */
 @Composable
-internal fun ReadSettingsWhenReady(settings: GlassesSettings, ready: Boolean) {
+internal fun ReadSettingsWhenReady(settings: SettingsRepository, ready: Boolean) {
     LaunchedEffect(Unit) {
         if (ready) settings.read(full = settings.state.value.readAt == null)
     }
@@ -145,7 +145,7 @@ fun GlassesRow(key: String, overline: String? = null) {
     }
     val keyLine = if (engineering) "$key = " + (state.stored[key]?.let { "\"$it\"" } ?: stringResource(R.string.settings_raw_default, info?.default ?: "?")) else null
     val dense = engineering
-    val long = { host.openDetails(Pins.glasses(key)) }
+    val long = { host.openDetails(PinId.glasses(key)) }
     val refused = stringResource(R.string.settings_not_sent)
     val write: (String) -> Unit = { if (!settings.write(key, it)) host.notice.show(refused) }
     var sheet by remember(key) { mutableStateOf(false) }
@@ -288,8 +288,8 @@ fun VisorToggleRow(toggle: VisorToggle, overline: String? = null, sub: String? =
     val restriction = languageRestriction(toggle.id)
     if (restriction != null) ValueRow(
         stringResource(toggle.label), stringResource(R.string.ai_voice_phone), onClick = null,
-        onLongClick = { host.openDetails(Pins.visor(toggle.id)) }, overline = overline, sub = restriction, dim = true,
-    ) else ToggleRow(stringResource(toggle.label), on, toggle.set, onLongClick = { host.openDetails(Pins.visor(toggle.id)) }, overline = overline, sub = sub, problem = problem)
+        onLongClick = { host.openDetails(PinId.visor(toggle.id)) }, overline = overline, sub = restriction, dim = true,
+    ) else ToggleRow(stringResource(toggle.label), on, toggle.set, onLongClick = { host.openDetails(PinId.visor(toggle.id)) }, overline = overline, sub = sub, problem = problem)
 }
 
 private const val SLOW_MS = 8_000L

@@ -2,7 +2,6 @@ package com.macedonga.visor.presentation.live
 
 import android.graphics.Bitmap
 import android.graphics.SurfaceTexture
-import android.util.Size
 import android.view.Surface
 import android.view.TextureView
 import androidx.compose.runtime.Composable
@@ -10,7 +9,8 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
-import com.macedonga.visor.data.media.LiveStream
+import com.macedonga.visor.domain.model.media.VideoSize
+import com.macedonga.visor.domain.repository.media.LiveRepository
 import java.io.ByteArrayOutputStream
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -21,7 +21,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** The stream's picture in a TextureView; [onShown] runs on the main thread for each frame shown. */
-class LiveVideo(private val live: LiveStream) {
+class LiveVideo(private val live: LiveRepository) {
     private var view: TextureView? = null
     private var feeder: Feeder? = null
     var onShown: () -> Unit = {}
@@ -77,7 +77,7 @@ fun LiveVideoView(video: LiveVideo, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun rememberLiveVideo(live: LiveStream): LiveVideo = remember(live) { LiveVideo(live) }
+fun rememberLiveVideo(live: LiveRepository): LiveVideo = remember(live) { LiveVideo(live) }
 
 // Later than this past its turn, a frame is decoded but not shown, so the decoder catches up without a keyframe.
 private const val CATCH_UP_MS = 250L
@@ -86,7 +86,7 @@ private const val CATCH_UP_MS = 250L
 private const val KEY_WAIT_MS = 2_000L
 
 /** Feeds each frame at its turn to a decoder rebuilt on a new stream, size or error. */
-private class Feeder(private val live: LiveStream, private val surface: Surface) {
+private class Feeder(private val live: LiveRepository, private val surface: Surface) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default.limitedParallelism(1))
 
     private val job = scope.launch {
@@ -112,7 +112,7 @@ private class Feeder(private val live: LiveStream, private val surface: Surface)
                     if (current?.failed == true) live.note("The decoder failed; starting a new one")
                     current?.release()
                     val q = live.requested
-                    decoder = LiveDecoder(surface, q.width, q.height) { w, h -> live.decodedSize.value = Size(w, h) }
+                    decoder = LiveDecoder(surface, q.width, q.height) { w, h -> live.decodedSize.value = VideoSize(w, h) }
                     playout = Playout()
                     shownBase = 0
                     generation = live.generation.value

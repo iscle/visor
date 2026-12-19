@@ -421,7 +421,7 @@ internal fun LiveOverlays(model: LiveViewModel, visible: Rect, step: Float, bloo
 @Composable
 internal fun Captions(model: LiveViewModel, visible: Rect, alpha: Float) {
     val colors = Visor.colors
-    val turns by model.assistant.turns.collectAsStateWithLifecycle()
+    val turns by model.assistant.diary.turns.collectAsStateWithLifecycle()
     val phase by model.assistant.phase.collectAsStateWithLifecycle()
     val since by model.live.since.collectAsStateWithLifecycle()
     val turn = turns.lastOrNull { it.source != TurnSource.PHONE }?.takeIf { since > 0 && it.at >= since }

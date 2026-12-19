@@ -14,6 +14,7 @@ import com.macedonga.visor.domain.model.glasses.GlassesLink
 import com.macedonga.visor.domain.model.glasses.GlassesTarget
 import com.macedonga.visor.domain.model.glasses.KnownPair
 import com.macedonga.visor.domain.model.glasses.PairSeen
+import com.macedonga.visor.domain.repository.glasses.PairRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -44,25 +45,23 @@ class Pairs @Inject constructor(
     private val lastSeen: LastSeen,
     private val looks: Looks,
     private val log: EventLog,
-) {
+) : PairRepository {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val _stored = MutableStateFlow<List<KnownPair>?>(null)
 
-    /** The pairs in the identity store; null until it has been read. */
-    val stored: StateFlow<List<KnownPair>?> = _stored.asStateFlow()
+    override val stored: StateFlow<List<KnownPair>?> = _stored.asStateFlow()
     private val demoPair = MutableStateFlow<KnownPair?>(null)
-    val all: StateFlow<List<KnownPair>> = combine(_stored, demoPair) { pairs, extra -> pairs.orEmpty() + listOfNotNull(extra) }
+    override val all: StateFlow<List<KnownPair>> = combine(_stored, demoPair) { pairs, extra -> pairs.orEmpty() + listOfNotNull(extra) }
         .stateIn(scope, SharingStarted.Eagerly, emptyList())
 
     private val _peeking = MutableStateFlow<String?>(null)
 
-    /** The pair being looked at right now, if any. */
-    val peeking: StateFlow<String?> = _peeking.asStateFlow()
+    override val peeking: StateFlow<String?> = _peeking.asStateFlow()
 
     private var peek: Job? = null
     private val peekedAt = mutableMapOf<String, Long>()
 
-    fun refresh() {
+    override fun refresh() {
         scope.launch {
             val bundles = withContext(Dispatchers.IO) { runCatching { store.all() }.getOrDefault(emptyList()) }
             _stored.value = bundles.sortedBy { it.createdAt }.map { KnownPair(it.serial, it.glassesAddress) }
@@ -72,16 +71,14 @@ class Pairs @Inject constructor(
         }
     }
 
-    /** Connect to [serial] instead of the pair connected now; not while the Live or an import has the glasses. */
-    fun connect(serial: String) {
+    override fun connect(serial: String) {
         if (live.usingWifi || media.importing.value) return
         val pair = all.value.firstOrNull { it.serial == serial }?.takeIf { !it.demo } ?: return
         stopPeek()
         GlassesService.start(context, GlassesTarget(GlassesLink.Bluetooth(pair.address), pair.serial))
     }
 
-    /** A quick look at [serial], a pair that is not connected: at most once a minute, never during a Live or an import. */
-    fun peek(serial: String) {
+    override fun peek(serial: String) {
         if (serial == connection.state.value.target?.serial || (serial == connection.pair.value && connection.running.value)) return
         if (live.usingWifi || media.importing.value) return
         val now = System.currentTimeMillis()
@@ -120,7 +117,7 @@ class Pairs @Inject constructor(
         demoPair.value = pair?.copy(demo = true)
     }
 
-    fun stopPeek() {
+    override fun stopPeek() {
         peek?.cancel()
         peek = null
     }

@@ -2,6 +2,7 @@ package com.macedonga.visor.data.webapps
 
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.media.GlassesConfig
+import com.macedonga.visor.domain.repository.apps.WebAppToolRepository
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
@@ -17,14 +18,12 @@ import kotlinx.coroutines.flow.map
 class WebAppTools @Inject constructor(
     private val config: GlassesConfig,
     private val log: EventLog,
-) {
-    /** True when both flags are on, false when not, null before the glasses' configuration was read. */
-    val on: Flow<Boolean?> = config.state.map { s ->
+) : WebAppToolRepository {
+    override val on: Flow<Boolean?> = config.state.map { s ->
         if (s.params.isEmpty()) null else FLAGS.all { s.values[it] == true }
     }.distinctUntilChanged()
 
-    /** Turns both on or off; null once the glasses have it, else why not. Reads the configuration first if needed. */
-    suspend fun set(on: Boolean): String? {
+    override suspend fun set(on: Boolean): String? {
         if (!config.readOnce(READ_MS) {}) return "the glasses' configuration could not be read"
         if (FLAGS.any { it !in config.state.value.params }) return "these glasses' software has no web app tools"
         val why = config.send(FLAGS.associateWith { on })

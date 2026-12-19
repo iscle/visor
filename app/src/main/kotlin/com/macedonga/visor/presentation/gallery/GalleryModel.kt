@@ -1,19 +1,24 @@
 package com.macedonga.visor.presentation.gallery
 
 import android.content.Intent
+import android.graphics.Bitmap
 import android.net.Uri
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.macedonga.visor.data.gallery.PhoneLibrary
-import com.macedonga.visor.data.glasses.connection.GlassesConnection
-import com.macedonga.visor.data.media.MediaImport
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.media.Capture
 import com.macedonga.visor.domain.model.media.CaptureType
+import com.macedonga.visor.domain.model.media.Edit
 import com.macedonga.visor.domain.model.media.ImportProblem
 import com.macedonga.visor.domain.model.media.Kept
 import com.macedonga.visor.domain.model.media.PhoneItem
+import com.macedonga.visor.domain.model.media.SensorReading
+import com.macedonga.visor.domain.repository.glasses.GlassesRepository
+import com.macedonga.visor.domain.repository.media.MediaImportRepository
+import com.macedonga.visor.domain.repository.media.PhoneLibraryRepository
+import com.macedonga.visor.domain.repository.media.PhotoEditRepository
+import com.macedonga.visor.domain.repository.media.SensorRepository
 import com.macedonga.visor.util.contentUri
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.File
@@ -51,9 +56,11 @@ data class Day(val date: LocalDate, val items: List<GalleryItem>)
 
 @HiltViewModel
 class GalleryModel @Inject constructor(
-    val media: MediaImport,
-    val library: PhoneLibrary,
-    connection: GlassesConnection,
+    private val media: MediaImportRepository,
+    private val library: PhoneLibraryRepository,
+    private val darkroom: PhotoEditRepository<Bitmap>,
+    private val sensors: SensorRepository,
+    connection: GlassesRepository,
 ) : ViewModel() {
 
     private val merged = combine(
@@ -89,6 +96,21 @@ class GalleryModel @Inject constructor(
     fun undoDelete() = library.undo()
 
     fun favorite(items: Collection<GalleryItem>, on: Boolean) = library.setFavorite(items.mapNotNull { it.phone?.uri }, on)
+
+    fun reload() = library.reload()
+
+    /** The folder of what [handle]'s capture was made from. */
+    fun originals(handle: String): File = media.index.originals(handle)
+
+    suspend fun readSensors(originals: File, shutterNs: Long): SensorReading? = sensors.read(originals, shutterNs)
+
+    suspend fun source(kept: Kept, frameUs: Long?): Bitmap? = darkroom.source(kept, frameUs)
+
+    suspend fun frameTimes(kept: Kept): List<Long> = darkroom.frameTimes(kept)
+
+    suspend fun strip(kept: Kept): List<Bitmap> = darkroom.strip(kept)
+
+    suspend fun apply(kept: Kept, edit: Edit): Kept = darkroom.apply(kept, edit)
 
     /** The system's share sheet for what is on the phone among [items]. */
     fun shareIntent(items: Collection<GalleryItem>): Intent? {

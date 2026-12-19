@@ -13,6 +13,7 @@ import com.macedonga.visor.domain.model.assistant.ModelRefused
 import com.macedonga.visor.domain.model.assistant.ModelsError
 import com.macedonga.visor.domain.model.assistant.OPENAI_API
 import com.macedonga.visor.domain.model.assistant.Refusal
+import com.macedonga.visor.domain.repository.assistant.ChatGptRepository
 import com.macedonga.visor.domain.util.objects
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -48,7 +49,7 @@ import org.json.JSONObject
  * open-source apps: a public client registered on first sign-in, PKCE, a loopback redirect on 127.0.0.1, then the
  * Responses API with the access token, streamed and stored nowhere.
  */
-class ChatGptPlan(context: Context, private val store: AssistantConfigStore) {
+class ChatGptPlan(context: Context, private val store: AssistantConfigStore) : ChatGptRepository {
 
     private val prefs = context.getSharedPreferences("chatgpt_plan", Context.MODE_PRIVATE)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -64,35 +65,23 @@ class ChatGptPlan(context: Context, private val store: AssistantConfigStore) {
     }
 
     private val _signIn = MutableStateFlow<ChatGptSignIn>(ChatGptSignIn.Idle)
-    val signIn: StateFlow<ChatGptSignIn> = _signIn.asStateFlow()
+    override val signIn: StateFlow<ChatGptSignIn> = _signIn.asStateFlow()
 
     private val _limited = MutableStateFlow(false)
     private val _notShared = MutableStateFlow(false)
 
-    /**
-     * ChatGPT answered that it does not share the plan with Visor (subscription_sharing_user_not_eligible): in #103 the
-     * app's usage setting in ChatGPT, switched off and on again, made it share. OpenAI asks apps to say so, not to sign
-     * in again; the sign-in and its registration stay, since the usage setting belongs to the registration.
-     */
-    val notShared: StateFlow<Boolean> = _notShared.asStateFlow()
-    /** The plan's limit, or this app's, was reached; it clears with the next answer that goes through. */
-    val limited: StateFlow<Boolean> = _limited.asStateFlow()
+    override val notShared: StateFlow<Boolean> = _notShared.asStateFlow()
+    override val limited: StateFlow<Boolean> = _limited.asStateFlow()
 
     private val _noteShown = MutableStateFlow(prefs.getBoolean(NOTE, false))
-    /** The person has seen once that answers now use their plan. */
-    val noteShown: StateFlow<Boolean> = _noteShown.asStateFlow()
+    override val noteShown: StateFlow<Boolean> = _noteShown.asStateFlow()
 
-    fun noteSeen() {
+    override fun noteSeen() {
         _noteShown.value = true
         prefs.edit().putBoolean(NOTE, true).apply()
     }
 
-    /**
-     * Starts a sign-in: the listener first, then [ChatGptSignIn.Waiting] with the page to open. A code the token endpoint
-     * refuses is dropped and the page asked once more, now with the app id the first pass registered, as OpenAI's
-     * guide says to.
-     */
-    fun start() {
+    override fun start() {
         flow?.cancel()
         flow = scope.launch {
             try {
@@ -189,11 +178,7 @@ class ChatGptPlan(context: Context, private val store: AssistantConfigStore) {
         }
     }
 
-    /**
-     * Back in Visor while the page was still waiting: the person left it, so nothing waits on screen. The listener
-     * stays, so a sign-in finished in the browser after all still counts.
-     */
-    fun leftBrowser() {
+    override fun leftBrowser() {
         val s = _signIn.value
         if (s is ChatGptSignIn.Waiting && s.url == shown) _signIn.value = ChatGptSignIn.Idle
     }
@@ -201,19 +186,17 @@ class ChatGptPlan(context: Context, private val store: AssistantConfigStore) {
     // The page the screen opened; one not opened yet, such as the second pass's, is still to be shown.
     @Volatile private var shown = ""
 
-    fun pageOpened(url: String) {
+    override fun pageOpened(url: String) {
         shown = url
     }
 
-    /** Stops a sign-in in progress, or clears how the last one went. */
-    fun cancel() {
+    override fun cancel() {
         flow?.cancel()
         flow = null
         _signIn.value = ChatGptSignIn.Idle
     }
 
-    /** Forgets the tokens; the app's registration stays, so signing in again is one consent. */
-    fun signOut() {
+    override fun signOut() {
         cancel()
         prefs.edit().remove(ACCESS).remove(REFRESH).remove(EXPIRES).remove(ID_TOKEN).apply()
         _limited.value = false

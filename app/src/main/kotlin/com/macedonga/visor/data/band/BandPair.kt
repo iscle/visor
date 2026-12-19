@@ -17,6 +17,7 @@ import com.macedonga.visor.domain.model.band.BandSetupReason
 import com.macedonga.visor.domain.model.band.BandSetupStatus
 import com.macedonga.visor.domain.model.glasses.GlassesLink
 import com.macedonga.visor.domain.model.glasses.LinkState
+import com.macedonga.visor.domain.repository.band.BandPairingRepository
 import com.macedonga.visor.kit.KitException
 import java.util.Locale
 import java.util.UUID
@@ -55,20 +56,20 @@ class BandPair @Inject constructor(
     private val manifests: Manifests,
     private val lease: DeviceLease,
     private val log: EventLog,
-) {
+) : BandPairingRepository {
 
     private class Stop(val reason: BandPairReason, val detail: String = "", val unreached: Boolean = false) : Exception(detail)
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val lock = Mutex()
     private val _status = MutableStateFlow<BandPairStatus>(BandPairStatus.Idle)
-    val status: StateFlow<BandPairStatus> = _status.asStateFlow()
+    override val status: StateFlow<BandPairStatus> = _status.asStateFlow()
 
-    fun start() {
+    override fun start() {
         scope.launch { pair() }
     }
 
-    fun reset() {
+    override fun reset() {
         if (_status.value !is BandPairStatus.Running) _status.value = BandPairStatus.Idle
     }
 

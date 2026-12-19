@@ -11,11 +11,11 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.macedonga.visor.R
-import com.macedonga.visor.data.link.ClassicBond
 import com.macedonga.visor.domain.model.glasses.BondAction
 import com.macedonga.visor.domain.model.glasses.BondReason
 import com.macedonga.visor.domain.model.glasses.BondStatus
 import com.macedonga.visor.domain.model.glasses.BondVerdict
+import com.macedonga.visor.domain.repository.glasses.ClassicBondRepository
 import com.macedonga.visor.presentation.settings.components.ConfirmSheet
 import com.macedonga.visor.presentation.settings.components.Hairline
 import com.macedonga.visor.presentation.settings.components.ValueRow
@@ -24,7 +24,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 
 @HiltViewModel
-class ClassicBondModel @Inject constructor(val bond: ClassicBond) : ViewModel()
+class ClassicBondModel @Inject constructor(val bond: ClassicBondRepository) : ViewModel()
 
 /** Bonding over BR/EDR alone became public in Android 17. */
 val classicBondOffered: Boolean get() = Build.VERSION.SDK_INT >= 37

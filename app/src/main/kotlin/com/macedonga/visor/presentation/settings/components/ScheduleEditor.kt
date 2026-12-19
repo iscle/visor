@@ -39,10 +39,10 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.macedonga.visor.R
-import com.macedonga.visor.data.glasses.settings.GlassesSettings
 import com.macedonga.visor.domain.model.settings.Control
 import com.macedonga.visor.domain.model.settings.Kind
 import com.macedonga.visor.domain.model.settings.SettingSpec
+import com.macedonga.visor.domain.repository.settings.SettingsRepository
 import com.macedonga.visor.domain.util.objects
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.common.asHeading
@@ -139,7 +139,7 @@ private fun Calendar.toJson(): String = JSONObject().apply {
 
 /** The continuous AI camera calendar: named profiles that set switches and numbers, and weekly windows. */
 @Composable
-internal fun ScheduleControl(spec: SettingSpec, settings: GlassesSettings, value: String?, enabled: Boolean, write: (String) -> Unit) {
+internal fun ScheduleControl(spec: SettingSpec, settings: SettingsRepository, value: String?, enabled: Boolean, write: (String) -> Unit) {
     val start = remember(value) { parseCalendar(value) }
     var open by remember { mutableStateOf(false) }
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -230,7 +230,7 @@ private fun Calendar.withoutProfile(i: Int): Calendar {
 }
 
 @Composable
-private fun ProfileSettingRow(settings: GlassesSettings, s: ProfileSetting, enabled: Boolean, onChange: (ProfileSetting) -> Unit, onRemove: () -> Unit) {
+private fun ProfileSettingRow(settings: SettingsRepository, s: ProfileSetting, enabled: Boolean, onChange: (ProfileSetting) -> Unit, onRemove: () -> Unit) {
     val label = settings.specs[s.name]?.label ?: s.name
     Row(verticalAlignment = Alignment.CenterVertically) {
         if (s.type == "bool") {
@@ -254,7 +254,7 @@ private fun <T> ShownText(options: List<Pair<T, String>>, selected: T) {
 
 /** Add a switch or a number the glasses keep, for a profile to set. */
 @Composable
-private fun SettingPicker(settings: GlassesSettings, onPick: (String, String) -> Unit) {
+private fun SettingPicker(settings: SettingsRepository, onPick: (String, String) -> Unit) {
     var picking by remember { mutableStateOf(false) }
     ActionPill(stringResource(R.string.adv_add_setting), { picking = true }, quiet = true)
     if (!picking) return

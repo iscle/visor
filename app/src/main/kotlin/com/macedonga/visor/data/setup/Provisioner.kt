@@ -20,6 +20,7 @@ import com.macedonga.visor.domain.model.setup.ProvisionStatus
 import com.macedonga.visor.domain.model.setup.ProvisionStep
 import com.macedonga.visor.domain.model.setup.WrongOwnerError
 import com.macedonga.visor.domain.model.setup.words
+import com.macedonga.visor.domain.repository.setup.ProvisioningRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -45,14 +46,14 @@ class Provisioner @Inject constructor(
     private val log: EventLog,
     private val keeper: LeKeeper,
     private val media: MediaImport,
-) {
+) : ProvisioningRepository {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     private val _status = MutableStateFlow<ProvisionStatus>(ProvisionStatus.Idle)
-    val status: StateFlow<ProvisionStatus> = _status.asStateFlow()
+    override val status: StateFlow<ProvisionStatus> = _status.asStateFlow()
 
-    fun start(address: String) {
+    override fun start(address: String) {
         if (_status.value is ProvisionStatus.Running) return
         val reached = mutableListOf<ProvisionStep>()
         _status.value = ProvisionStatus.Running(emptyList())
@@ -102,8 +103,7 @@ class Provisioner @Inject constructor(
         }
     }
 
-    /** Back to idle once the screen has shown the result. */
-    fun reset() {
+    override fun reset() {
         if (_status.value !is ProvisionStatus.Running) _status.value = ProvisionStatus.Idle
     }
 

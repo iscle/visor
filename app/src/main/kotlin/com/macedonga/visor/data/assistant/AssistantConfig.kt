@@ -4,22 +4,22 @@ import android.content.Context
 import com.macedonga.visor.domain.model.assistant.AssistantConfig
 import com.macedonga.visor.domain.model.assistant.Provider
 import com.macedonga.visor.domain.model.assistant.TtsPath
+import com.macedonga.visor.domain.repository.assistant.AssistantConfigRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import org.json.JSONObject
 
-class AssistantConfigStore(context: Context) {
+class AssistantConfigStore(context: Context) : AssistantConfigRepository {
 
     private val prefs = context.getSharedPreferences("assistant", Context.MODE_PRIVATE)
 
     private val _config = MutableStateFlow(load())
-    val config: StateFlow<AssistantConfig> = _config.asStateFlow()
+    override val config: StateFlow<AssistantConfig> = _config.asStateFlow()
 
     private val _sessionVoices = MutableStateFlow(prefs.getStringSet(SESSION_VOICES, null).orEmpty().toSet())
-    /** Voices the glasses spoke session turns in, where the phone speaks. */
-    val sessionVoices: StateFlow<Set<String>> = _sessionVoices.asStateFlow()
+    override val sessionVoices: StateFlow<Set<String>> = _sessionVoices.asStateFlow()
 
     fun markSessionVoice(voice: String) = setSessionVoices { it + voice }
 
@@ -44,8 +44,7 @@ class AssistantConfigStore(context: Context) {
     }
 
     private val _noSearch = MutableStateFlow(prefs.getStringSet(NO_SEARCH, null).orEmpty().toSet())
-    /** The provider and model pairs that refused a web search, so their answers go without it. */
-    val noSearch: StateFlow<Set<String>> = _noSearch.asStateFlow()
+    override val noSearch: StateFlow<Set<String>> = _noSearch.asStateFlow()
 
     fun cannotSearch(c: AssistantConfig): Boolean = modelKey(c) in _noSearch.value
 
@@ -57,8 +56,7 @@ class AssistantConfigStore(context: Context) {
     }
 
     private val _noAudio = MutableStateFlow(prefs.getStringSet(NO_AUDIO, null).orEmpty().toSet())
-    /** The provider and model pairs that refused audio input, so their answers go from the transcript. */
-    val noAudio: StateFlow<Set<String>> = _noAudio.asStateFlow()
+    override val noAudio: StateFlow<Set<String>> = _noAudio.asStateFlow()
 
     fun cannotHear(c: AssistantConfig): Boolean = modelKey(c) in _noAudio.value
 
@@ -69,11 +67,7 @@ class AssistantConfigStore(context: Context) {
         prefs.edit().putStringSet(NO_AUDIO, keys).apply()
     }
 
-    /**
-     * Another provider, with the key and models it had last time; the ones left keep theirs for the way back. A
-     * ChatGPT sign-in stays with ChatGPT.
-     */
-    fun switchProvider(to: Provider) {
+    override fun switchProvider(to: Provider) {
         val c = _config.value
         if (c.provider == to) return
         val slots = runCatching { JSONObject(prefs.getString(SLOTS, null) ?: "{}") }.getOrDefault(JSONObject())
@@ -95,8 +89,7 @@ class AssistantConfigStore(context: Context) {
         }
     }
 
-    /** Another Live AI provider (or null for the main text model), keeping each provider's key, model and voice. */
-    fun switchLiveProvider(to: Provider?) {
+    override fun switchLiveProvider(to: Provider?) {
         val c = _config.value
         if (c.liveProvider == to) return
         val liveSlots = runCatching { JSONObject(prefs.getString(LIVE_SLOTS, null) ?: "{}") }.getOrDefault(JSONObject())
@@ -181,7 +174,7 @@ class AssistantConfigStore(context: Context) {
         prefs.edit().putString(LIVE_SLOTS, slots.toString()).apply()
     }
 
-    fun update(change: (AssistantConfig) -> AssistantConfig) {
+    override fun update(change: (AssistantConfig) -> AssistantConfig) {
         val before = _config.value
         val next = change(before)
         // Turned on again, search and audio are tried again with every model.

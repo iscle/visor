@@ -71,8 +71,6 @@ import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.macedonga.visor.R
-import com.macedonga.visor.data.media.Darkroom
-import com.macedonga.visor.data.media.readSensors
 import com.macedonga.visor.domain.model.media.Edit
 import com.macedonga.visor.domain.model.media.Kept
 import com.macedonga.visor.domain.model.media.coverScale
@@ -113,7 +111,7 @@ private enum class Aspect(val ratio: Float?) {
 @Composable
 fun Editor(
     kept: Kept,
-    darkroom: Darkroom,
+    model: GalleryModel,
     originals: File?,
     /** What the viewer already shows, used until the source is decoded when the photo was never edited. */
     shown: ImageBitmap?,
@@ -135,14 +133,14 @@ fun Editor(
     var failed by remember { mutableStateOf(false) }
     var restored by remember { mutableStateOf(false) }
 
-    val times by produceState(emptyList<Long>(), kept.handle) { value = darkroom.frameTimes(kept) }
-    val strip by produceState(emptyList<Bitmap>(), kept.handle) { value = darkroom.strip(kept) }
+    val times by produceState(emptyList<Long>(), kept.handle) { value = model.frameTimes(kept) }
+    val strip by produceState(emptyList<Bitmap>(), kept.handle) { value = model.strip(kept) }
     val roll by produceState<Float?>(null, originals) {
-        value = originals?.let { withContext(Dispatchers.IO) { runCatching { readSensors(it, kept.shutterNs)?.rollDeg }.getOrNull() } }
+        value = originals?.let { model.readSensors(it, kept.shutterNs)?.rollDeg }
     }
     // The picture being cut: a strip frame at once while scrubbing, then the real one.
     val picked by produceState(shown?.takeIf { kept.edit.isOriginal && frameUs == null }, frameUs) {
-        val bitmap = darkroom.source(kept, frameUs) ?: run {
+        val bitmap = model.source(kept, frameUs) ?: run {
             // Nothing to cut: the editor closes.
             if (value == null) {
                 haptics.error()
@@ -219,7 +217,7 @@ fun Editor(
                     haptics.done()
                     scope.launch {
                         try {
-                            onSaved(darkroom.apply(kept, edit))
+                            onSaved(model.apply(kept, edit))
                         } catch (e: CancellationException) {
                             throw e
                         } catch (e: Exception) {

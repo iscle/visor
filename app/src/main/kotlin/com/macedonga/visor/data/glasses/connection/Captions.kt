@@ -6,6 +6,7 @@ import com.macedonga.visor.domain.model.display.CaptionsMode
 import com.macedonga.visor.domain.model.display.CaptionsPhase
 import com.macedonga.visor.domain.model.display.CaptionsState
 import com.macedonga.visor.domain.model.glasses.LinkState
+import com.macedonga.visor.domain.repository.display.CaptionsRepository
 import com.macedonga.visor.domain.util.Wire
 import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
@@ -27,10 +28,10 @@ import kotlinx.coroutines.launch
  * matching stop action. The glasses recognise the speech themselves and send each turn back on svc72 as a
  * TwoWayTranslation; they say so when the wearer stops it there.
  */
-class Captions(private val connection: GlassesConnection) {
+class Captions(private val connection: GlassesConnection) : CaptionsRepository {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val _state = MutableStateFlow(CaptionsState())
-    val state: StateFlow<CaptionsState> = _state.asStateFlow()
+    override val state: StateFlow<CaptionsState> = _state.asStateFlow()
     private var wait: Job? = null
 
     init {
@@ -49,8 +50,7 @@ class Captions(private val connection: GlassesConnection) {
         }
     }
 
-    /** Start [mode] for a wearer speaking [self] with others speaking [other], codes such as "en"; the same for captions. */
-    fun start(mode: CaptionsMode, self: String, other: String) {
+    override fun start(mode: CaptionsMode, self: String, other: String) {
         if (connection.state.value.link != LinkState.READY) return
         val data = listOf(
             SnApp.data("action.lst_lc.self_lang", self), SnApp.data("action.lst_lc.other_lang", other),
@@ -61,7 +61,7 @@ class Captions(private val connection: GlassesConnection) {
         settleAfter { if (it.phase == CaptionsPhase.STARTING) it.copy(phase = CaptionsPhase.LIVE) else it }
     }
 
-    fun stop() {
+    override fun stop() {
         val now = _state.value
         if (now.phase == CaptionsPhase.IDLE) return
         _state.update { it.copy(phase = CaptionsPhase.STOPPING) }

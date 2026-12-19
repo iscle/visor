@@ -89,14 +89,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.macedonga.visor.R
 import com.macedonga.visor.connection.GlassesService
-import com.macedonga.visor.data.account.MetaLogin
-import com.macedonga.visor.data.band.BandLink
-import com.macedonga.visor.data.band.BandPair
-import com.macedonga.visor.data.glasses.connection.GlassesConnection
-import com.macedonga.visor.data.identity.IdentityStore
-import com.macedonga.visor.data.log.EventLog
-import com.macedonga.visor.data.setup.NearbyGlasses
-import com.macedonga.visor.data.setup.Provisioner
 import com.macedonga.visor.domain.model.account.LoginStatus
 import com.macedonga.visor.domain.model.band.BandErrand
 import com.macedonga.visor.domain.model.band.BandPairStatus
@@ -108,6 +100,14 @@ import com.macedonga.visor.domain.model.setup.BondFailed
 import com.macedonga.visor.domain.model.setup.NearbyPair
 import com.macedonga.visor.domain.model.setup.ProvisionStatus
 import com.macedonga.visor.domain.model.setup.ProvisionStep
+import com.macedonga.visor.domain.repository.account.LoginRepository
+import com.macedonga.visor.domain.repository.band.BandPairingRepository
+import com.macedonga.visor.domain.repository.band.BandRepository
+import com.macedonga.visor.domain.repository.glasses.GlassesRepository
+import com.macedonga.visor.domain.repository.glasses.IdentityRepository
+import com.macedonga.visor.domain.repository.log.EventLogRepository
+import com.macedonga.visor.domain.repository.setup.GlassesScanRepository
+import com.macedonga.visor.domain.repository.setup.ProvisioningRepository
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.common.asHeading
 import com.macedonga.visor.presentation.common.rememberHaptics
@@ -160,14 +160,14 @@ private val ASKED = listOf(Need.NEARBY, Need.NOTIFY, Need.LISTENER, Need.CONTACT
 @HiltViewModel
 class OnboardingViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
-    val login: MetaLogin,
-    val provisioner: Provisioner,
-    private val nearby: NearbyGlasses,
-    private val store: IdentityStore,
-    private val connection: GlassesConnection,
-    val bandPair: BandPair,
-    val bandLink: BandLink,
-    private val log: EventLog,
+    val login: LoginRepository,
+    val provisioner: ProvisioningRepository,
+    private val nearby: GlassesScanRepository,
+    private val store: IdentityRepository,
+    private val connection: GlassesRepository,
+    val bandPair: BandPairingRepository,
+    val bandLink: BandRepository,
+    private val log: EventLogRepository,
 ) : ViewModel() {
     var page by mutableStateOf(Page.WELCOME)
         private set

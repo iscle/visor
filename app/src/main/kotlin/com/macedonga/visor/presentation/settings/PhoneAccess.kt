@@ -33,9 +33,9 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.macedonga.visor.R
-import com.macedonga.visor.data.glasses.connection.GlassesConnection
-import com.macedonga.visor.data.phone.SpotifySearch
 import com.macedonga.visor.domain.model.glasses.GlassesLink
+import com.macedonga.visor.domain.repository.account.SpotifyRepository
+import com.macedonga.visor.domain.repository.glasses.GlassesRepository
 import com.macedonga.visor.notify.MirrorListener
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.settings.components.ActionPill
@@ -128,7 +128,7 @@ private fun installedFromFile(context: Context): Boolean = Build.VERSION.SDK_INT
         .let { it == PackageInstaller.PACKAGE_SOURCE_DOWNLOADED_FILE || it == PackageInstaller.PACKAGE_SOURCE_LOCAL_FILE }
 
 @HiltViewModel
-class PhoneAccessModel @Inject constructor(private val connection: GlassesConnection, val spotify: SpotifySearch) : ViewModel() {
+class PhoneAccessModel @Inject constructor(private val connection: GlassesRepository, val spotify: SpotifyRepository) : ViewModel() {
     /** The glasses' Bluetooth address, once they are claimed. */
     fun address(): String? = (connection.state.value.target?.link as? GlassesLink.Bluetooth)?.address
 }

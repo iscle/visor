@@ -1,6 +1,7 @@
 package com.macedonga.visor.data.backup
 
 import com.macedonga.visor.domain.model.backup.InvalidBackupException
+import com.macedonga.visor.domain.model.backup.MIN_PASSPHRASE_LENGTH
 import com.macedonga.visor.domain.model.backup.WrongPassphraseException
 import java.security.GeneralSecurityException
 import java.security.SecureRandom
@@ -19,8 +20,6 @@ import org.json.JSONObject
  * Uses PBKDF2-HMAC-SHA256 (600,000 iterations) and AES-256-GCM with the envelope parameters bound as AAD.
  */
 internal object BackupCrypto {
-    const val MIN_PASSPHRASE_LENGTH = 8
-
     private const val VERSION = 1
     private const val KDF = "PBKDF2WithHmacSHA256"
     private const val CIPHER = "AES/GCM/NoPadding"

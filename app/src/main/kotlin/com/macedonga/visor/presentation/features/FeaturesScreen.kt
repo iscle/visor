@@ -36,19 +36,19 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
 import com.macedonga.visor.R
-import com.macedonga.visor.data.assistant.Hearing
-import com.macedonga.visor.data.features.Features
-import com.macedonga.visor.data.glasses.settings.GlassesSettings
-import com.macedonga.visor.data.media.GlassesConfig
-import com.macedonga.visor.data.preferences.Pins
 import com.macedonga.visor.domain.model.assistant.HearingRun
 import com.macedonga.visor.domain.model.settings.ConfigState
 import com.macedonga.visor.domain.model.settings.Feature
 import com.macedonga.visor.domain.model.settings.FeatureProblem
 import com.macedonga.visor.domain.model.settings.Gate
+import com.macedonga.visor.domain.model.settings.PinId
 import com.macedonga.visor.domain.model.settings.Standing
 import com.macedonga.visor.domain.model.settings.Topic
 import com.macedonga.visor.domain.model.settings.runFor
+import com.macedonga.visor.domain.repository.assistant.HearingRepository
+import com.macedonga.visor.domain.repository.settings.FeatureRepository
+import com.macedonga.visor.domain.repository.settings.GlassesConfigRepository
+import com.macedonga.visor.domain.repository.settings.SettingsRepository
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.common.asHeading
 import com.macedonga.visor.presentation.common.switchRow
@@ -75,10 +75,10 @@ import javax.inject.Inject
 
 @HiltViewModel
 class FeaturesModel @Inject constructor(
-    val features: Features,
-    val config: GlassesConfig,
-    val settings: GlassesSettings,
-    val hearing: Hearing,
+    val features: FeatureRepository,
+    val config: GlassesConfigRepository,
+    val settings: SettingsRepository,
+    val hearing: HearingRepository,
 ) : ViewModel()
 
 /** [topic]'s hidden features as rows; a long press opens the switches Visor writes. */
@@ -135,7 +135,7 @@ class FeatureFace(val title: String, val state: String, val on: Boolean, val bus
 
 /** [feature] as a quick tile: focus and correction start and stop, the rest turn on and off. */
 @Composable
-fun featureFace(feature: Feature, features: Features, hearing: Hearing, open: (NavKey) -> Unit): FeatureFace {
+fun featureFace(feature: Feature, features: FeatureRepository, hearing: HearingRepository, open: (NavKey) -> Unit): FeatureFace {
     val host = LocalHost.current
     val state by features.state.collectAsStateWithLifecycle()
     val standing = state.standings[feature] ?: Standing.UNKNOWN
@@ -341,7 +341,7 @@ private fun FeatureSheet(
     standing: Standing,
     on: Boolean,
     config: ConfigState,
-    settings: GlassesSettings,
+    settings: SettingsRepository,
     toggle: (Boolean) -> Boolean,
     onDismiss: () -> Unit,
 ) {
@@ -360,7 +360,7 @@ private fun FeatureSheet(
             }
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = SIDE).padding(top = 22.dp)) {
-            val pin = Pins.feature(feature.id)
+            val pin = PinId.feature(feature.id)
             ActionPill(stringResource(if (host.pins.has(pin)) R.string.settings_unpin else R.string.settings_pin), { host.pins.toggle(pin); onDismiss() }, quiet = true)
             Spacer(Modifier.weight(1f))
             if (!feature.page) {
@@ -378,7 +378,7 @@ private fun FeatureSheet(
 }
 
 /** One switch in a line: where it lives, what the glasses hold, and what turns the feature on. */
-private fun gateWords(gate: Gate, config: ConfigState, settings: GlassesSettings): String = when (gate) {
+private fun gateWords(gate: Gate, config: ConfigState, settings: SettingsRepository): String = when (gate) {
     // A floor holds at any build but -1.
     is Gate.Config -> "${gate.name}  ${config.reported[gate.name] ?: "–"} ${if (gate.floor) "≠ -1" else "→ ${gate.on}"}"
     is Gate.Setting -> "${gate.key}  ${settings.value(gate.key) ?: "–"} → ${gate.on}"

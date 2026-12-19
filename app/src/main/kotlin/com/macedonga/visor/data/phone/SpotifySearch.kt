@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import android.util.Base64
 import com.macedonga.visor.domain.model.account.SpotifyTrack
+import com.macedonga.visor.domain.repository.account.SpotifyRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.net.HttpURLConnection
 import java.net.URL
@@ -15,20 +16,20 @@ import org.json.JSONObject
 
 /** Finds a track through Spotify's Web API with the wearer's own app's Client ID and secret; no user login. */
 @Singleton
-class SpotifySearch @Inject constructor(@ApplicationContext context: Context) {
+class SpotifySearch @Inject constructor(@ApplicationContext context: Context) : SpotifyRepository {
     private val prefs = context.getSharedPreferences("spotify", Context.MODE_PRIVATE)
 
     @Volatile private var token: String? = null
     @Volatile private var tokenUntil = 0L
 
-    var clientId: String
+    override var clientId: String
         get() = prefs.getString(ID, "").orEmpty()
         set(value) {
             prefs.edit().putString(ID, value.trim()).apply()
             token = null
         }
 
-    var clientSecret: String
+    override var clientSecret: String
         get() = prefs.getString(SECRET, "").orEmpty()
         set(value) {
             prefs.edit().putString(SECRET, value.trim()).apply()

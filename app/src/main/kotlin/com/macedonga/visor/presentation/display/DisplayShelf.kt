@@ -31,16 +31,16 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.macedonga.visor.R
-import com.macedonga.visor.data.band.BandLink
-import com.macedonga.visor.data.display.CaptionsChoices
-import com.macedonga.visor.data.display.PrompterScript
-import com.macedonga.visor.data.glasses.connection.Captions
-import com.macedonga.visor.data.glasses.connection.GlassesConnection
-import com.macedonga.visor.data.glasses.connection.Teleprompter
-import com.macedonga.visor.data.media.Screencast
 import com.macedonga.visor.domain.model.display.CaptionsPhase
 import com.macedonga.visor.domain.model.display.PrompterPhase
 import com.macedonga.visor.domain.model.media.ScreencastPhase
+import com.macedonga.visor.domain.repository.band.BandRepository
+import com.macedonga.visor.domain.repository.display.CaptionsChoiceRepository
+import com.macedonga.visor.domain.repository.display.CaptionsRepository
+import com.macedonga.visor.domain.repository.display.PrompterScriptRepository
+import com.macedonga.visor.domain.repository.display.TeleprompterRepository
+import com.macedonga.visor.domain.repository.glasses.GlassesRepository
+import com.macedonga.visor.domain.repository.media.ScreencastRepository
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.settings.components.CARD_RADIUS
 import com.macedonga.visor.presentation.theme.Visor
@@ -52,13 +52,13 @@ enum class DisplayTool { TELEPROMPTER, CAPTIONS, GESTURES, MIRROR }
 
 @HiltViewModel
 class ShelfModel @Inject constructor(
-    val script: PrompterScript,
-    val prompter: Teleprompter,
-    val band: BandLink,
-    val connection: GlassesConnection,
-    val captions: Captions,
-    val captionsChoices: CaptionsChoices,
-    val screencast: Screencast,
+    val script: PrompterScriptRepository,
+    val prompter: TeleprompterRepository,
+    val band: BandRepository,
+    val connection: GlassesRepository,
+    val captions: CaptionsRepository,
+    val captionsChoices: CaptionsChoiceRepository,
+    val screencast: ScreencastRepository,
 ) : ViewModel()
 
 /** The Display's tools on the home: a card each, with what it holds now. */

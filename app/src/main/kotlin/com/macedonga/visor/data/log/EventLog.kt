@@ -24,6 +24,7 @@ import com.macedonga.visor.data.phone.PhoneActions
 import com.macedonga.visor.domain.model.glasses.GlassesState
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.glasses.words
+import com.macedonga.visor.domain.repository.log.EventLogRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.time.LocalDate
@@ -44,15 +45,15 @@ import kotlinx.coroutines.launch
 
 /** What happened, in order, for as long as the process lives. */
 @Singleton
-class EventLog @Inject constructor(@ApplicationContext context: Context) {
+class EventLog @Inject constructor(@ApplicationContext context: Context) : EventLogRepository {
 
     private val _lines = MutableStateFlow<List<String>>(emptyList())
-    val lines: StateFlow<List<String>> = _lines.asStateFlow()
+    override val lines: StateFlow<List<String>> = _lines.asStateFlow()
 
     // Debug builds keep the log in a file too: the logcat buffer is gone in minutes.
     private val file = if (BuildConfig.DEBUG) File(context.filesDir, "events.log") else null
 
-    fun add(text: String) {
+    override fun add(text: String) {
         // Debug builds mirror the log to logcat, so a run can be followed over adb.
         if (BuildConfig.DEBUG) Log.i("Visor", text)
         val line = LocalTime.now().format(TIME) + "  " + text
@@ -60,11 +61,11 @@ class EventLog @Inject constructor(@ApplicationContext context: Context) {
         file?.let { synchronized(it) { runCatching { it.appendText("${LocalDate.now()} $line\n") } } }
     }
 
-    fun clear() {
+    override fun clear() {
         _lines.value = emptyList()
     }
 
-    fun text(): String = _lines.value.joinToString("\n")
+    override fun text(): String = _lines.value.joinToString("\n")
 
     private companion object {
         const val LIMIT = 1000

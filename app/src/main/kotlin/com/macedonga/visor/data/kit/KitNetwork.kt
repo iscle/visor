@@ -6,6 +6,8 @@ import android.content.Context
 import android.net.ConnectivityManager
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.domain.model.apps.NetworkClient
+import com.macedonga.visor.domain.repository.apps.KitNetworkRepository
+import com.macedonga.visor.domain.repository.apps.NetworkClientRepository
 import com.macedonga.visor.kit.protocol.KitInternal
 import com.macedonga.visor.kit.protocol.Scope
 import com.macedonga.visor.kit.server.Caller
@@ -53,26 +55,25 @@ import org.json.JSONObject
 
 /** The network door's switches and clients. A client's token is shown once, when it is made, and kept only as a hash. */
 @Singleton
-class NetworkClients @Inject constructor(@ApplicationContext context: Context) {
+class NetworkClients @Inject constructor(@ApplicationContext context: Context) : NetworkClientRepository {
     private val prefs = context.getSharedPreferences("kit_network", Context.MODE_PRIVATE)
 
     private val _on = MutableStateFlow(prefs.getBoolean(ON, false))
-    val on: StateFlow<Boolean> = _on.asStateFlow()
+    override val on: StateFlow<Boolean> = _on.asStateFlow()
 
     private val _lan = MutableStateFlow(prefs.getBoolean(LAN, false))
 
-    /** True when other devices on the local network reach the door too, not only this phone. */
-    val lan: StateFlow<Boolean> = _lan.asStateFlow()
+    override val lan: StateFlow<Boolean> = _lan.asStateFlow()
 
     private val _all = MutableStateFlow(read())
-    val all: StateFlow<List<NetworkClient>> = _all.asStateFlow()
+    override val all: StateFlow<List<NetworkClient>> = _all.asStateFlow()
 
-    fun setOn(on: Boolean) {
+    override fun setOn(on: Boolean) {
         prefs.edit().putBoolean(ON, on).apply()
         _on.value = on
     }
 
-    fun setLan(lan: Boolean) {
+    override fun setLan(lan: Boolean) {
         prefs.edit().putBoolean(LAN, lan).apply()
         _lan.value = lan
     }
@@ -82,7 +83,7 @@ class NetworkClients @Inject constructor(@ApplicationContext context: Context) {
      * posts the events of [topics] there.
      */
     @Synchronized
-    fun add(name: String, scopes: Set<Scope>, webhook: String?, topics: List<String>): String {
+    override fun add(name: String, scopes: Set<Scope>, webhook: String?, topics: List<String>): String {
         val token = Base64.getUrlEncoder().withoutPadding().encodeToString(ByteArray(TOKEN_BYTES).also(SecureRandom()::nextBytes))
         val client = NetworkClient(name, scopes, hash(token), webhook?.takeIf { it.isNotBlank() }, if (webhook.isNullOrBlank()) emptyList() else topics)
         _all.value = _all.value.filter { it.name != name } + client
@@ -91,7 +92,7 @@ class NetworkClients @Inject constructor(@ApplicationContext context: Context) {
     }
 
     @Synchronized
-    fun remove(name: String) {
+    override fun remove(name: String) {
         _all.value = _all.value.filter { it.name != name }
         write()
     }
@@ -161,7 +162,7 @@ class KitNetwork @Inject constructor(
     @ApplicationContext private val context: Context,
     private val clients: NetworkClients,
     private val log: EventLog,
-) {
+) : KitNetworkRepository {
     private var server: EmbeddedServer<*, *>? = null
 
     /** Serves [dispatcher] on this phone only, or with [lan] on the local network too, until [stop]. */
@@ -224,8 +225,7 @@ class KitNetwork @Inject constructor(
         server = null
     }
 
-    /** Where clients reach the door: this phone's own address, or its Wi-Fi address with [lan]. */
-    fun address(lan: Boolean): String {
+    override fun address(lan: Boolean): String {
         if (!lan) return "127.0.0.1:$PORT"
         val links = context.getSystemService(ConnectivityManager::class.java)?.let { it.getLinkProperties(it.activeNetwork) }
         val ip = links?.linkAddresses?.map { it.address }?.firstOrNull { it is Inet4Address }?.hostAddress ?: "0.0.0.0"

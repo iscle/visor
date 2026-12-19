@@ -30,14 +30,15 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.macedonga.visor.R
-import com.macedonga.visor.data.assistant.Hearing
-import com.macedonga.visor.data.features.Features
 import com.macedonga.visor.domain.model.assistant.Ear
 import com.macedonga.visor.domain.model.assistant.HearingMode
+import com.macedonga.visor.domain.model.assistant.HearingRange
 import com.macedonga.visor.domain.model.assistant.HearingRefusal
 import com.macedonga.visor.domain.model.assistant.HearingRun
 import com.macedonga.visor.domain.model.assistant.Thresholds
 import com.macedonga.visor.domain.model.glasses.Mood
+import com.macedonga.visor.domain.repository.assistant.HearingRepository
+import com.macedonga.visor.domain.repository.settings.FeatureRepository
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.settings.components.ChoicePill
 import com.macedonga.visor.presentation.settings.components.LocalBack
@@ -84,7 +85,7 @@ sealed interface TestStep {
 
 /** The hearing test: four tones an ear from 40 dB HL in 5 dB steps; the last 1 kHz one counts. */
 @HiltViewModel
-class HearingTestModel @Inject constructor(private val hearing: Hearing, private val features: Features) : ViewModel() {
+class HearingTestModel @Inject constructor(private val hearing: HearingRepository, private val features: FeatureRepository) : ViewModel() {
     private val _step = MutableStateFlow<TestStep>(TestStep.Who)
     val step: StateFlow<TestStep> = _step.asStateFlow()
 
@@ -132,15 +133,15 @@ class HearingTestModel @Inject constructor(private val hearing: Hearing, private
     fun nudge(up: Boolean) {
         val s = _step.value as? TestStep.Tone ?: return
         if (moving?.isActive == true) return
-        val level = (s.level + if (up) STEP_DBHL else -STEP_DBHL).coerceIn(Hearing.MIN_DBHL, Hearing.MAX_DBHL)
+        val level = (s.level + if (up) STEP_DBHL else -STEP_DBHL).coerceIn(HearingRange.MIN_DBHL, HearingRange.MAX_DBHL)
         if (level != s.level) show(s.index, level)
     }
 
     /** Can't hear it: the loudest, played again. */
     fun loudest() {
         val s = _step.value as? TestStep.Tone ?: return
-        if (moving?.isActive == true || s.level == Hearing.MAX_DBHL) return
-        show(s.index, Hearing.MAX_DBHL)
+        if (moving?.isActive == true || s.level == HearingRange.MAX_DBHL) return
+        show(s.index, HearingRange.MAX_DBHL)
     }
 
     fun next() {
@@ -269,7 +270,7 @@ fun HearingTestScreen(model: HearingTestModel = hiltViewModel()) = SettingsHost(
         null -> null
     }
     cue.inward = false
-    cue.level = tone?.let { 0.3f + 0.7f * (it.level - Hearing.MIN_DBHL) / (Hearing.MAX_DBHL - Hearing.MIN_DBHL).toFloat() } ?: 0f
+    cue.level = tone?.let { 0.3f + 0.7f * (it.level - HearingRange.MIN_DBHL) / (HearingRange.MAX_DBHL - HearingRange.MIN_DBHL).toFloat() } ?: 0f
     val look = when (step) {
         is TestStep.Tone -> LightLook(colors.lightNeutral, colors.lightWarm, level = 0.9f, spread = 1f, breathSeconds = 1.6f, breathDepth = 0.3f)
         TestStep.Starting, TestStep.Fitting -> lookOf(Mood.SEARCHING, colors).copy(breathSeconds = 2.2f)
@@ -353,7 +354,7 @@ private fun ToneControls(s: TestStep.Tone, model: HearingTestModel) {
         RoundIcon(VisorIcons.Plus, stringResource(R.string.hct_louder), { model.nudge(up = true) }, size = 68.dp, background = Visor.colors.control)
     }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        if (s.level < Hearing.MAX_DBHL) {
+        if (s.level < HearingRange.MAX_DBHL) {
             WidePill(stringResource(R.string.hct_cant_hear), model::loudest, quiet = true)
             Spacer(Modifier.width(8.dp))
         }
@@ -364,8 +365,8 @@ private fun ToneControls(s: TestStep.Tone, model: HearingTestModel) {
 /** The tone's level as a column of steps, the lit ones up to where it is. */
 @Composable
 private fun LevelDots(level: Int, modifier: Modifier) {
-    val steps = (Hearing.MAX_DBHL - Hearing.MIN_DBHL) / HearingTestModel.STEP_DBHL + 1
-    val lit = (level - Hearing.MIN_DBHL) / HearingTestModel.STEP_DBHL + 1
+    val steps = (HearingRange.MAX_DBHL - HearingRange.MIN_DBHL) / HearingTestModel.STEP_DBHL + 1
+    val lit = (level - HearingRange.MIN_DBHL) / HearingTestModel.STEP_DBHL + 1
     val words = stringResource(R.string.hct_level, level)
     Column(modifier.semantics { contentDescription = words },verticalArrangement = Arrangement.spacedBy(3.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         for (k in steps downTo 1) {

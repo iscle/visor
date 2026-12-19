@@ -77,6 +77,7 @@ import androidx.compose.ui.unit.lerp
 import com.macedonga.visor.R
 import com.macedonga.visor.domain.model.media.CaptureType
 import com.macedonga.visor.domain.model.media.Edit
+import com.macedonga.visor.domain.model.media.SensorReading
 import com.macedonga.visor.domain.model.media.coverScale
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.common.asHeading
@@ -104,6 +105,7 @@ fun Viewer(
     canImport: Boolean,
     origin: (String) -> Rect?,
     originals: (GalleryItem) -> File?,
+    readSensors: suspend (File, Long) -> SensorReading?,
     onPage: (GalleryItem) -> Unit,
     onClose: () -> Unit,
     onFavorite: (GalleryItem) -> Unit,
@@ -264,6 +266,7 @@ fun Viewer(
             Details(
                 current,
                 originals(current),
+                readSensors,
                 Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()

@@ -49,6 +49,7 @@ import com.macedonga.visor.domain.model.settings.VOICE_KEY
 import com.macedonga.visor.domain.model.settings.changed
 import com.macedonga.visor.domain.model.settings.same
 import com.macedonga.visor.domain.model.settings.valueOf
+import com.macedonga.visor.domain.repository.backup.BackupRepository
 import com.macedonga.visor.domain.util.strings
 import com.macedonga.visor.kit.protocol.Scope
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -96,23 +97,20 @@ class Backups @Inject constructor(
     private val networkClients: NetworkClients,
     private val pairs: Pairs,
     private val log: EventLog,
-) {
+) : BackupRepository {
     private val prefs = context.getSharedPreferences("backup", Context.MODE_PRIVATE)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val _last = MutableStateFlow(prefs.getLong(LAST, 0L).takeIf { it > 0 })
 
-    /** When a backup was last saved, if ever. */
-    val last: StateFlow<Long?> = _last.asStateFlow()
+    override val last: StateFlow<Long?> = _last.asStateFlow()
 
     private val _restoring = MutableStateFlow<Pair<Int, Int>?>(null)
 
-    /** The glasses' settings written and to write while a restore runs, null when none does. */
-    val restoring: StateFlow<Pair<Int, Int>?> = _restoring.asStateFlow()
+    override val restoring: StateFlow<Pair<Int, Int>?> = _restoring.asStateFlow()
 
     private val _restored = MutableStateFlow<Result<RestoredBackup>?>(null)
 
-    /** How the last restore of this run ended. */
-    val restored: StateFlow<Result<RestoredBackup>?> = _restored.asStateFlow()
+    override val restored: StateFlow<Result<RestoredBackup>?> = _restored.asStateFlow()
 
     fun build(includeKeys: Boolean = false): JSONObject {
         val state = settings.state.value
@@ -267,20 +265,19 @@ class Backups @Inject constructor(
         return creds
     }
 
-    suspend fun save(uri: Uri) = withContext(Dispatchers.IO) {
-        (context.contentResolver.openOutputStream(uri, "wt") ?: error("no stream")).use { it.write(build(includeKeys = false).toString(2).toByteArray()) }
+    override suspend fun save(uri: String) = withContext(Dispatchers.IO) {
+        (context.contentResolver.openOutputStream(Uri.parse(uri), "wt") ?: error("no stream")).use { it.write(build(includeKeys = false).toString(2).toByteArray()) }
         val now = System.currentTimeMillis()
         prefs.edit().putLong(LAST, now).apply()
         _last.value = now
     }
 
-    /** Saves a full backup including keys and credentials, encrypted with [passphrase]. Clears [passphrase] before returning. */
-    suspend fun saveEncrypted(uri: Uri, passphrase: CharArray) {
+    override suspend fun saveEncrypted(uri: String, passphrase: CharArray) {
         try {
             val payload = withContext(Dispatchers.IO) { build(includeKeys = true) }
             val envelope = withContext(Dispatchers.Default) { BackupCrypto.encrypt(payload, passphrase) }
             withContext(Dispatchers.IO) {
-                (context.contentResolver.openOutputStream(uri, "wt") ?: error("no stream")).use {
+                (context.contentResolver.openOutputStream(Uri.parse(uri), "wt") ?: error("no stream")).use {
                     it.write(envelope.toString(2).toByteArray(Charsets.UTF_8))
                 }
                 val now = System.currentTimeMillis()
@@ -293,8 +290,8 @@ class Backups @Inject constructor(
         }
     }
 
-    suspend fun read(uri: Uri): BackupFile? = withContext(Dispatchers.IO) {
-        val json = JSONObject((context.contentResolver.openInputStream(uri) ?: error("no stream")).use { it.readBytes().decodeToString() })
+    override suspend fun read(uri: String): BackupFile? = withContext(Dispatchers.IO) {
+        val json = JSONObject((context.contentResolver.openInputStream(Uri.parse(uri)) ?: error("no stream")).use { it.readBytes().decodeToString() })
         if (!json.has("visor")) return@withContext null
         if (BackupCrypto.isEncrypted(json)) {
             val savedAt = runCatching { Instant.parse(json.optString("saved")).toEpochMilli() }.getOrNull()
@@ -304,8 +301,7 @@ class Backups @Inject constructor(
         }
     }
 
-    /** Decrypts an encrypted backup envelope with [passphrase]. Clears [passphrase] before returning. */
-    suspend fun decrypt(envelope: JSONObject, passphrase: CharArray): JSONObject = withContext(Dispatchers.Default) {
+    override suspend fun decrypt(envelope: JSONObject, passphrase: CharArray): JSONObject = withContext(Dispatchers.Default) {
         try {
             BackupCrypto.decrypt(envelope, passphrase)
         } finally {
@@ -313,8 +309,7 @@ class Backups @Inject constructor(
         }
     }
 
-    /** Restores [backup] in Visor's own scope, so leaving the page does not stop it; one restore at a time. */
-    fun startRestore(backup: JSONObject, encrypted: Boolean = false) {
+    override fun startRestore(backup: JSONObject, encrypted: Boolean) {
         if (!_restoring.compareAndSet(null, 0 to 0)) return
         _restored.value = null
         scope.launch {

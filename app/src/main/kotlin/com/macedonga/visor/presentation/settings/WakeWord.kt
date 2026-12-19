@@ -1,7 +1,6 @@
 package com.macedonga.visor.presentation.settings
 
 import android.Manifest
-import android.content.Context
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
@@ -38,15 +37,15 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.macedonga.visor.R
-import com.macedonga.visor.data.assistant.Assistant
-import com.macedonga.visor.data.glasses.connection.GlassesConnection
-import com.macedonga.visor.data.glasses.settings.GlassesSettings
-import com.macedonga.visor.data.log.EventLog
-import com.macedonga.visor.data.pairs.pairPrefs
 import com.macedonga.visor.domain.model.assistant.AssistantPhase
 import com.macedonga.visor.domain.model.glasses.Mood
+import com.macedonga.visor.domain.model.settings.CWW_KEY
 import com.macedonga.visor.domain.model.settings.VOICE_KEY
 import com.macedonga.visor.domain.model.settings.asBool
+import com.macedonga.visor.domain.repository.assistant.AssistantRepository
+import com.macedonga.visor.domain.repository.assistant.WakePhraseRepository
+import com.macedonga.visor.domain.repository.glasses.GlassesRepository
+import com.macedonga.visor.domain.repository.settings.SettingsRepository
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.settings.components.ChoicePill
 import com.macedonga.visor.presentation.settings.components.LocalBack
@@ -66,7 +65,6 @@ import com.macedonga.visor.presentation.stage.nod
 import com.macedonga.visor.presentation.stage.shake
 import com.macedonga.visor.presentation.theme.Visor
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -76,8 +74,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /** Where a custom wake word enrolment is. */
@@ -94,15 +90,15 @@ sealed interface WakeStep {
 /** A custom wake word enrolled on the glasses: the phrase, three takes on their microphone, their answer. Each visit starts over. */
 @HiltViewModel
 class WakeWordModel @Inject constructor(
-    private val assistant: Assistant,
-    val settings: GlassesSettings,
-    connection: GlassesConnection,
-    @ApplicationContext context: Context,
+    private val assistant: AssistantRepository,
+    val settings: SettingsRepository,
+    connection: GlassesRepository,
+    private val phrases: WakePhraseRepository,
 ) : ViewModel() {
     // Enrolled on the glasses: each pair has its own phrase.
-    private val prefs = pairPrefs(context, PREFS, connection.pair.value)
+    private val pair = connection.pair.value
 
-    private val _enrolled = MutableStateFlow(prefs.getString(ENROLLED, null)?.ifBlank { null })
+    private val _enrolled = MutableStateFlow(phrases.enrolled(pair)?.ifBlank { null })
 
     /** The phrase last enrolled from here. */
     val enrolled: StateFlow<String?> = _enrolled.asStateFlow()
@@ -137,7 +133,7 @@ class WakeWordModel @Inject constructor(
     }
 
     private fun keep(name: String) {
-        prefs.edit().putString(ENROLLED, name).apply()
+        phrases.keep(pair, name)
         assistant.customWakePhrase = name
         _enrolled.value = name
     }
@@ -150,7 +146,7 @@ class WakeWordModel @Inject constructor(
         clips.clear()
         _step.value = WakeStep.Phrase
         // A session left open (the app killed, a reinstall) keeps the glasses from waking on "Hey Meta".
-        (prefs.getStringSet(OPEN, null).orEmpty() - setOfNotNull(session)).forEach(::close)
+        (phrases.openSessions(pair) - setOfNotNull(session)).forEach(::close)
     }
 
     /** Leaving mid-enrolment closes the session, so the glasses wake on the phrase again. */
@@ -169,10 +165,7 @@ class WakeWordModel @Inject constructor(
 
     private fun opened(id: String) = mark(id, open = true)
 
-    private fun mark(id: String, open: Boolean) = synchronized(prefs) {
-        val ids = prefs.getStringSet(OPEN, null).orEmpty()
-        prefs.edit().putStringSet(OPEN, if (open) ids + id else ids - id).apply()
-    }
+    private fun mark(id: String, open: Boolean) = phrases.mark(pair, id, open)
 
     override fun onCleared() = leave()
 
@@ -232,14 +225,11 @@ class WakeWordModel @Inject constructor(
     companion object {
         const val TAKES = 3
         const val MIN_LETTERS = 4
-        const val PREFS = "wake_word"
 
         /** Any phrase the wearer records, one word or several, of at least [MIN_LETTERS] letters. */
         fun validPhrase(text: String): Boolean = text.trim().length >= MIN_LETTERS
         // A quarter second of 16 kHz 16-bit audio: anything shorter is no phrase.
         private const val MIN_BYTES = 8_000
-        const val ENROLLED = "enrolled"
-        private const val OPEN = "open_sessions"
         private val lasting = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     }
 }
@@ -412,27 +402,3 @@ fun WakeWordRow(onClick: () -> Unit, model: WakeWordModel = hiltViewModel()) {
     }
     NavRow(VisorIcons.Mic, stringResource(R.string.ww_title), value, onClick = onClick, onCard = true)
 }
-
-/** Tells the assistant the phrase enrolled on the connected pair, so the phone hears it as a wake word too. */
-fun keepCustomWakePhrase(scope: CoroutineScope, context: Context, connection: GlassesConnection, assistant: Assistant) {
-    scope.launch {
-        connection.pair.collect { serial ->
-            assistant.customWakePhrase = pairPrefs(context, WakeWordModel.PREFS, serial).getString(WakeWordModel.ENROLLED, null)
-        }
-    }
-}
-
-/** With a custom phrase on the glasses, turns hatch_enabled on after each read: newer firmware wakes on the phrase only with it. */
-fun keepMuseWithWakeWord(scope: CoroutineScope, settings: GlassesSettings, log: EventLog) {
-    scope.launch {
-        settings.state.map { it.readAt }.distinctUntilChanged().collect { readAt ->
-            if (readAt == null || settings.value(CWW_KEY)?.let { asBool(it) } != true) return@collect
-            val state = settings.state.value
-            if (MUSE_KEY in state.pending || MUSE_KEY in state.kept || settings.value(MUSE_KEY)?.let { asBool(it) } == true) return@collect
-            if (settings.writeQuietly(MUSE_KEY, "true")) log.add("Custom wake word: turning on the glasses' Muse switch, which newer firmware wants for it. With it on, notifications are read out late")
-        }
-    }
-}
-
-private const val CWW_KEY = "custom_wake_word_enabled"
-private const val MUSE_KEY = "hatch_enabled"

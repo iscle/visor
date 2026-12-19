@@ -6,6 +6,7 @@ import com.macedonga.visor.domain.model.settings.ConfigBusy
 import com.macedonga.visor.domain.model.settings.ConfigNote
 import com.macedonga.visor.domain.model.settings.ConfigState
 import com.macedonga.visor.domain.model.settings.McParam
+import com.macedonga.visor.domain.repository.settings.GlassesConfigRepository
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.nio.ByteBuffer
@@ -48,7 +49,7 @@ class GlassesConfig(
     private val connection: GlassesConnection,
     private val airship: AirshipReceiver,
     private val media: MediaImport,
-) {
+) : GlassesConfigRepository {
     private val root = File(context.filesDir, "mobileconfig").apply { mkdirs() }
 
     // Each pair's own folder: their parameter maps differ with their firmware, and a table built on one pair's values
@@ -57,7 +58,7 @@ class GlassesConfig(
     private var dir = File(root, connection.pair.value ?: NO_PAIR)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val _state = MutableStateFlow(ConfigState())
-    val state: StateFlow<ConfigState> = _state.asStateFlow()
+    override val state: StateFlow<ConfigState> = _state.asStateFlow()
 
     private var schemaHash = ""
     private var counts = IntArray(4)
@@ -101,8 +102,7 @@ class GlassesConfig(
         load()
     }
 
-    /** Ask the glasses for a bug report and read their configuration out of it; [asked] by the wearer, a full report will do. */
-    fun read(asked: Boolean = false) {
+    override fun read(asked: Boolean) {
         readAsync(asked)
     }
 
@@ -142,19 +142,16 @@ class GlassesConfig(
         got
     }.also { reading = it }
 
-    /** Write [changes] (param name to value) over the glasses' current values. */
-    fun apply(changes: Map<String, Any>) {
+    override fun apply(changes: Map<String, Any>) {
         scope.launch { send(changes) }
     }
 
     /** [apply], waited for: null once the glasses have the table, else why it did not go. */
     suspend fun send(changes: Map<String, Any>): String? = write(changes, ConfigNote.Kind.SENT)
 
-    /** The zip [apply] would send for [changes], for checking it by hand. */
-    fun preview(changes: Map<String, Any>): Pair<String, ByteArray> = tables(state.value.values + changes)
+    override fun preview(changes: Map<String, Any>): Pair<String, ByteArray> = tables(state.value.values + changes)
 
-    /** Put back the values from before Visor's first write. */
-    fun restore() {
+    override fun restore() {
         val base = state.value.baseline ?: return
         scope.launch { write(base, ConfigNote.Kind.SENT) }
     }

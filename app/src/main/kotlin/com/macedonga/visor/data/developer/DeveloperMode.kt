@@ -27,6 +27,7 @@ import com.macedonga.visor.domain.model.glasses.CAMERA_VIDEO_STARTED
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.media.CaptureType
 import com.macedonga.visor.domain.model.media.Kept
+import com.macedonga.visor.domain.repository.apps.DeveloperRepository
 import com.macedonga.visor.kit.protocol.Scope
 import com.macedonga.visor.outside.DeveloperActivity
 import com.macedonga.visor.outside.DeveloperReceiver
@@ -75,16 +76,16 @@ class DeveloperMode @Inject constructor(
     private val kitGrants: KitGrants,
     private val networkClients: NetworkClients,
     private val webApps: KitWebApps,
-) {
+) : DeveloperRepository {
     private val prefs = context.getSharedPreferences("developer", Context.MODE_PRIVATE)
     private val _on = MutableStateFlow(prefs.getBoolean(ON, false))
-    val on: StateFlow<Boolean> = _on.asStateFlow()
+    override val on: StateFlow<Boolean> = _on.asStateFlow()
 
     /** What an app shows to get Live frames, and to send actions while [tokenRequired]. */
     private val _token = MutableStateFlow(prefs.getString(TOKEN, null) ?: newToken())
-    val token: StateFlow<String> = _token.asStateFlow()
+    override val token: StateFlow<String> = _token.asStateFlow()
     private val _tokenRequired = MutableStateFlow(prefs.getBoolean(TOKEN_REQUIRED, false))
-    val tokenRequired: StateFlow<Boolean> = _tokenRequired.asStateFlow()
+    override val tokenRequired: StateFlow<Boolean> = _tokenRequired.asStateFlow()
 
     /** Where the intents run: they outlive the receiver and the activity that took them. */
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -99,19 +100,18 @@ class DeveloperMode @Inject constructor(
         open(_on.value)
     }
 
-    fun set(on: Boolean) {
+    override fun set(on: Boolean) {
         prefs.edit().putBoolean(ON, on).apply()
         _on.value = on
         open(on)
     }
 
-    fun requireToken(required: Boolean) {
+    override fun requireToken(required: Boolean) {
         prefs.edit().putBoolean(TOKEN_REQUIRED, required).apply()
         _tokenRequired.value = required
     }
 
-    /** A new token: apps holding the old one lose their frames and, while it is required, their actions. */
-    fun renewToken() {
+    override fun renewToken() {
         _token.value = newToken()
         log.add("Developer mode: a new token")
         // The launcher's shortcuts carry it.

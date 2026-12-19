@@ -13,6 +13,7 @@ import com.macedonga.visor.domain.model.settings.SettingSpec
 import com.macedonga.visor.domain.model.settings.SettingsState
 import com.macedonga.visor.domain.model.settings.asBool
 import com.macedonga.visor.domain.model.settings.same
+import com.macedonga.visor.domain.repository.settings.SettingsRepository
 import com.macedonga.visor.domain.util.Wire
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
@@ -42,17 +43,16 @@ private const val MT_SYNC_DATA = 2
 private const val MT_ACK = 3
 
 /** The glasses' settings: read over RLDrive (in full at connect, a delta after each write), written on svc31 or into RLDrive. */
-class GlassesSettings(private val connection: GlassesConnection, drive: RlDriveResponder) {
+class GlassesSettings(private val connection: GlassesConnection, drive: RlDriveResponder) : SettingsRepository {
 
-    val catalogue: Map<String, SettingInfo> by lazy { loadCatalogue() }
+    override val catalogue: Map<String, SettingInfo> by lazy { loadCatalogue() }
 
-    /** Label, group and control for each key, from settings_ui.json. */
-    val specs: Map<String, SettingSpec> by lazy { loadSpecs() }
+    override val specs: Map<String, SettingSpec> by lazy { loadSpecs() }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     private val _state = MutableStateFlow(SettingsState(pair = connection.pair.value))
-    val state: StateFlow<SettingsState> = _state.asStateFlow()
+    override val state: StateFlow<SettingsState> = _state.asStateFlow()
 
     private val _notes = MutableSharedFlow<String>(extraBufferCapacity = 64)
 
@@ -149,15 +149,13 @@ class GlassesSettings(private val connection: GlassesConnection, drive: RlDriveR
         }
     }
 
-    /** The value in force: what is stored, else the firmware default. Null when neither is known. */
-    fun value(key: String): String? = _state.value.stored[key] ?: catalogue[key]?.default
+    override fun value(key: String): String? = _state.value.stored[key] ?: catalogue[key]?.default
 
-    fun read(full: Boolean = false) {
+    override fun read(full: Boolean) {
         scope.launch { reads.withLock { readNow(full) } }
     }
 
-    /** Write [value] as text: "true"/"false", a number, or a string. False when it cannot be sent. */
-    fun write(key: String, value: String): Boolean {
+    override fun write(key: String, value: String): Boolean {
         val info = catalogue[key] ?: return false
         if (!info.writable) return false
         if (info.viaDrive) return writeDrive(key, value)
@@ -180,8 +178,7 @@ class GlassesSettings(private val connection: GlassesConnection, drive: RlDriveR
         return true
     }
 
-    /** A write whose outcome the screens do not show. */
-    fun writeQuietly(key: String, value: String): Boolean =
+    override fun writeQuietly(key: String, value: String): Boolean =
         write(key, value).also { sent -> if (sent) _state.update { it.copy(quiet = it.quiet + key) } }
 
     /**

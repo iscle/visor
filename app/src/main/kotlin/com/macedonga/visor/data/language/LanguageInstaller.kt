@@ -8,7 +8,6 @@ import com.macedonga.visor.data.assistant.Voice
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.glasses.settings.GlassesSettings
 import com.macedonga.visor.data.identity.language.LANGUAGE_FEATURE
-import com.macedonga.visor.data.identity.language.PackOffer
 import com.macedonga.visor.data.identity.language.fetchPackOffers
 import com.macedonga.visor.data.identity.token.TokenError
 import com.macedonga.visor.data.identity.token.withToken
@@ -26,9 +25,11 @@ import com.macedonga.visor.domain.model.settings.GlassesLanguage
 import com.macedonga.visor.domain.model.settings.GlassesVoice
 import com.macedonga.visor.domain.model.settings.LanguageError
 import com.macedonga.visor.domain.model.settings.LanguageWork
+import com.macedonga.visor.domain.model.settings.PackOffer
 import com.macedonga.visor.domain.model.settings.VOICE_KEY
 import com.macedonga.visor.domain.model.settings.isPhoneVoice
 import com.macedonga.visor.domain.model.settings.languageOfVoice
+import com.macedonga.visor.domain.repository.settings.LanguageRepository
 import com.macedonga.visor.util.sizeWords
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
@@ -64,7 +65,7 @@ class LanguageInstaller @Inject constructor(
     private val live: LiveStream,
     private val airship: AirshipReceiver,
     private val log: EventLog,
-) {
+) : LanguageRepository {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     // Installed on the glasses: each pair has its own.
     @Volatile
@@ -74,11 +75,11 @@ class LanguageInstaller @Inject constructor(
     private val dir = File(context.filesDir, "packs")
 
     private val _work = MutableStateFlow<LanguageWork>(LanguageWork.Idle)
-    val work: StateFlow<LanguageWork> = _work.asStateFlow()
+    override val work: StateFlow<LanguageWork> = _work.asStateFlow()
 
     /** The languages on the glasses, as far as this phone knows: the built-in one, those installed from here, the one in use. */
     private val _installed = MutableStateFlow(prefs.getStringSet(KEY_INSTALLED, null).orEmpty() + "en_US")
-    val installed: StateFlow<Set<String>> = _installed.asStateFlow()
+    override val installed: StateFlow<Set<String>> = _installed.asStateFlow()
 
     init {
         scope.launch {
@@ -93,9 +94,9 @@ class LanguageInstaller @Inject constructor(
 
     /** What Meta has, by pack suffix, and why it could not be asked. */
     private val _offers = MutableStateFlow<Map<String, PackOffer>>(emptyMap())
-    val offers: StateFlow<Map<String, PackOffer>> = _offers.asStateFlow()
+    override val offers: StateFlow<Map<String, PackOffer>> = _offers.asStateFlow()
     private val _offersProblem = MutableStateFlow("")
-    val offersProblem: StateFlow<String> = _offersProblem.asStateFlow()
+    override val offersProblem: StateFlow<String> = _offersProblem.asStateFlow()
 
     private var job: Job? = null
 
@@ -104,8 +105,7 @@ class LanguageInstaller @Inject constructor(
         scope.launch { settings.state.collect { languageOfVoice(settings.value(VOICE_KEY))?.takeUnless { it.partner }?.let { markInstalled(it.locale) } } }
     }
 
-    /** Ask Meta for every language's pack, for the sizes. */
-    fun refreshOffers() {
+    override fun refreshOffers() {
         scope.launch {
             runCatching { ask(GLASSES_LANGUAGES.mapNotNull { it.pack }) }
                 .onSuccess { found ->
@@ -116,7 +116,7 @@ class LanguageInstaller @Inject constructor(
         }
     }
 
-    fun install(language: GlassesLanguage) {
+    override fun install(language: GlassesLanguage) {
         val pack = language.pack ?: return
         if (job?.isActive == true) return
         launchWork(language) {
@@ -174,16 +174,15 @@ class LanguageInstaller @Inject constructor(
         }
     }
 
-    fun cancel() {
+    override fun cancel() {
         job?.cancel()
     }
 
-    fun dismiss() {
+    override fun dismiss() {
         if (job?.isActive != true) _work.value = LanguageWork.Idle
     }
 
-    /** Switch to [voice]; a phone language is checked on the phone first, then confirmed by the glasses. */
-    fun use(voice: GlassesVoice) {
+    override fun use(voice: GlassesVoice) {
         if (job?.isActive == true) return
         val language = languageOfVoice(voice.id) ?: return
         // A voice on the glasses: its row shows the switch and a refusal, as the glasses report them.

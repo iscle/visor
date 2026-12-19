@@ -11,6 +11,12 @@ data class TogglePin(val id: String) : Pin
 
 data class FeaturePin(val id: String) : Pin
 
+object PinId {
+    fun glasses(key: String) = "g:$key"
+    fun visor(id: String) = "v:$id"
+    fun feature(id: String) = "f:$id"
+}
+
 fun pinOf(id: String): Pin? = when {
     id.startsWith("g:") -> GlassesPin(id.drop(2))
     id.startsWith("v:") -> TogglePin(id.drop(2))

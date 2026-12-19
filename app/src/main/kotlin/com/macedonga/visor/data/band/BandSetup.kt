@@ -23,6 +23,7 @@ import com.macedonga.visor.domain.model.band.BandSetupStatus
 import com.macedonga.visor.domain.model.setup.BondFailed
 import com.macedonga.visor.domain.model.setup.WrongOwnerError
 import com.macedonga.visor.domain.model.setup.words
+import com.macedonga.visor.domain.repository.band.BandSetupRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -48,13 +49,13 @@ class BandSetup @Inject constructor(
     private val nearby: NearbyGlasses,
     private val login: MetaLogin,
     private val log: EventLog,
-) {
+) : BandSetupRepository {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val _status = MutableStateFlow<BandSetupStatus>(BandSetupStatus.Idle)
-    val status: StateFlow<BandSetupStatus> = _status.asStateFlow()
+    override val status: StateFlow<BandSetupStatus> = _status.asStateFlow()
 
-    fun start() {
+    override fun start() {
         if (_status.value is BandSetupStatus.Running) return
         _status.value = BandSetupStatus.Running(null)
         scope.launch {

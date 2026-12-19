@@ -383,7 +383,8 @@ fun GalleryScreen(model: GalleryModel = hiltViewModel()) {
                 canImport = ready,
                 origin = { k -> if (k == STAGE_KEY) bounds[STAGE_KEY] else if (k == staged?.key && fold < 0.2f) bounds[STAGE_KEY] else bounds[k] },
                 // From the phone's own index: the glasses need not be near for the details.
-                originals = { (it.kept?.handle ?: it.capture?.handle)?.let(model.media.index::originals) },
+                originals = { (it.kept?.handle ?: it.capture?.handle)?.let(model::originals) },
+                readSensors = model::readSensors,
                 onPage = { item ->
                     stagedKey = item.key
                     // Bring the tile into view under the viewer, so closing has somewhere to land.
@@ -407,12 +408,12 @@ fun GalleryScreen(model: GalleryModel = hiltViewModel()) {
             }
             Editor(
                 kept = kept,
-                darkroom = model.media.darkroom,
-                originals = model.media.index.originals(kept.handle),
+                model = model,
+                originals = model.originals(kept.handle),
                 shown = Images.cached(Images.pictureKey(item, screenLong)),
                 onSaved = {
                     Images.forget(item)
-                    model.library.reload()
+                    model.reload()
                     editKey = null
                 },
                 onCancel = { editKey = null },

@@ -37,3 +37,7 @@ data class PairSeen(
     val posture: LastPosture get() = LastPosture(folded, inCase)
     val facts: GlassesFacts get() = GlassesFacts(freeMb, volume, temperatureC)
 }
+
+/** The glasses' setting that holds their name. */
+const val PAIR_NAME_KEY = "device_custom_name"
+const val PAIR_NAME_MAX = 40

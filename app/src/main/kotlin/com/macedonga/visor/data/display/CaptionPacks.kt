@@ -8,7 +8,6 @@ import com.macedonga.visor.data.glasses.protocol.SVC_OTA
 import com.macedonga.visor.data.glasses.protocol.toBytes
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.ServiceData
-import com.macedonga.visor.data.identity.language.PackOffer
 import com.macedonga.visor.data.language.LanguageInstaller
 import com.macedonga.visor.data.language.NoSpace
 import com.macedonga.visor.data.language.downloadPack
@@ -16,11 +15,12 @@ import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.media.AirshipReceiver
 import com.macedonga.visor.data.media.LiveStream
 import com.macedonga.visor.data.pairs.pairPrefs
-import com.macedonga.visor.domain.model.display.CaptionsMode
 import com.macedonga.visor.domain.model.display.PackStep
 import com.macedonga.visor.domain.model.display.PackTrouble
 import com.macedonga.visor.domain.model.display.PackWork
 import com.macedonga.visor.domain.model.glasses.LinkState
+import com.macedonga.visor.domain.model.settings.PackOffer
+import com.macedonga.visor.domain.repository.display.CaptionPackRepository
 import com.macedonga.visor.domain.util.Wire
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
@@ -55,7 +55,7 @@ class CaptionPacks @Inject constructor(
     private val live: LiveStream,
     private val airship: AirshipReceiver,
     private val log: EventLog,
-) {
+) : CaptionPackRepository {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var prefsFor = connection.pair.value
     @Volatile
@@ -63,11 +63,11 @@ class CaptionPacks @Inject constructor(
     private val dir = File(context.filesDir, "caption_packs")
 
     private val _installed = MutableStateFlow(prefs.getStringSet(INSTALLED, null).orEmpty())
-    val installed: StateFlow<Set<String>> = _installed.asStateFlow()
+    override val installed: StateFlow<Set<String>> = _installed.asStateFlow()
     private val _offers = MutableStateFlow<Map<String, PackOffer>>(emptyMap())
-    val offers: StateFlow<Map<String, PackOffer>> = _offers.asStateFlow()
+    override val offers: StateFlow<Map<String, PackOffer>> = _offers.asStateFlow()
     private val _work = MutableStateFlow<PackWork>(PackWork.Idle)
-    val work: StateFlow<PackWork> = _work.asStateFlow()
+    override val work: StateFlow<PackWork> = _work.asStateFlow()
     private var job: Job? = null
 
     init {
@@ -82,8 +82,7 @@ class CaptionPacks @Inject constructor(
         }
     }
 
-    /** Ask Meta about [feature]'s pack, for its size. */
-    fun look(feature: String) {
+    override fun look(feature: String) {
         if (feature in _offers.value) return
         scope.launch {
             runCatching { languages.offersFor(listOf(FEATURE + feature)) }.getOrNull()?.firstOrNull()
@@ -91,7 +90,7 @@ class CaptionPacks @Inject constructor(
         }
     }
 
-    fun install(feature: String) {
+    override fun install(feature: String) {
         if (job?.isActive == true) return
         job = scope.launch {
             // What any other failure is: the download until the pack is on the phone, then the glasses.
@@ -143,7 +142,7 @@ class CaptionPacks @Inject constructor(
         }
     }
 
-    fun cancel() {
+    override fun cancel() {
         job?.cancel()
     }
 
@@ -203,10 +202,6 @@ class CaptionPacks @Inject constructor(
     }.getOrDefault(payload.toHexString())
 
     companion object {
-        /** The feature a choice needs: one language for captions; for translation, theirs into the wearer's. */
-        fun featureFor(mode: CaptionsMode, self: String, other: String): String =
-            if (mode == CaptionsMode.CAPTIONS) "live_captions_$self" else "translation_${other}_$self"
-
         private const val FEATURE = "com.meta.constellation.feature.air."
         private const val NAMESPACE = "ota"
         private const val INSTALLED = "installed"

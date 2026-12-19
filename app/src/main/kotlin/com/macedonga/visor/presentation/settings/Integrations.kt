@@ -61,7 +61,6 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
 import com.macedonga.visor.R
-import com.macedonga.visor.data.assistant.mcp.McpHub
 import com.macedonga.visor.domain.model.assistant.AuthKind
 import com.macedonga.visor.domain.model.assistant.McpServer
 import com.macedonga.visor.domain.model.assistant.McpStatus
@@ -70,6 +69,7 @@ import com.macedonga.visor.domain.model.assistant.OAuthRedirects
 import com.macedonga.visor.domain.model.assistant.Probe
 import com.macedonga.visor.domain.model.assistant.SignIn
 import com.macedonga.visor.domain.model.assistant.Transport
+import com.macedonga.visor.domain.repository.assistant.McpRepository
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.common.copy
 import com.macedonga.visor.presentation.common.lineLimit
@@ -107,7 +107,7 @@ import javax.inject.Inject
 import kotlinx.coroutines.launch
 
 @HiltViewModel
-class IntegrationsViewModel @Inject constructor(val hub: McpHub) : ViewModel()
+class IntegrationsViewModel @Inject constructor(val hub: McpRepository) : ViewModel()
 
 /**
  * The servers whose tools the assistant uses: each with its state in one line, and the way to add another. A row
@@ -235,7 +235,7 @@ private fun toolsWords(n: Int) = pluralStringResource(R.plurals.mcp_tools, n, n)
 
 /** For the assistant's settings: what the integrations come to, in a line. */
 @Composable
-fun integrationsSummary(hub: McpHub): String? {
+fun integrationsSummary(hub: McpRepository): String? {
     val servers by hub.store.servers.collectAsStateWithLifecycle()
     val statuses by hub.status.collectAsStateWithLifecycle()
     return when (servers.size) {
@@ -250,7 +250,7 @@ fun integrationsSummary(hub: McpHub): String? {
  * or signs in with an account, and asks only for what is missing.
  */
 @Composable
-private fun AddServerSheet(hub: McpHub, onDismiss: () -> Unit, onAdded: (String) -> Unit) {
+private fun AddServerSheet(hub: McpRepository, onDismiss: () -> Unit, onAdded: (String) -> Unit) {
     val scope = rememberCoroutineScope()
     var url by remember { mutableStateOf("") }
     var name by remember { mutableStateOf("") }

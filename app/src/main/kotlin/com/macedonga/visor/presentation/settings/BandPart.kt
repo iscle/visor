@@ -43,7 +43,7 @@ internal fun BandPart(model: SettingsViewModel) {
     val shared by model.band.shared.collectAsStateWithLifecycle()
     val share by model.band.shareState.collectAsStateWithLifecycle()
     val ready = glasses.link == LinkState.READY
-    LaunchedEffect(ready) { if (ready) model.bandPeers.refresh() }
+    LaunchedEffect(ready) { if (ready) model.bandPeers.ask() }
     val device = glasses.device
     val band = paired?.firstOrNull()
     // Set up here: the phone owns the band and can reach it.

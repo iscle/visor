@@ -1,14 +1,10 @@
 package com.macedonga.visor.presentation.gallery
 
 import android.Manifest
-import android.annotation.SuppressLint
 import android.content.Context
 import android.location.Address
 import android.location.Geocoder
-import android.location.Location
-import android.location.LocationManager
 import android.os.Build
-import android.os.CancellationSignal
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -16,11 +12,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
-import com.macedonga.visor.data.glasses.connection.GlassesConnection
-import com.macedonga.visor.data.media.PlaceLog
-import com.macedonga.visor.domain.model.glasses.CAMERA_PHOTO_STARTED
-import com.macedonga.visor.domain.model.glasses.CAMERA_VIDEO_STARTED
-import com.macedonga.visor.domain.model.media.Place
 import com.macedonga.visor.presentation.settings.Need
 import com.macedonga.visor.presentation.settings.components.rememberOnResume
 import com.macedonga.visor.presentation.settings.openAppPage
@@ -28,10 +19,7 @@ import com.macedonga.visor.util.allows
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.resume
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -62,40 +50,6 @@ fun rememberPlacesAsk(): Pair<Boolean, () -> Unit> {
         if (context.allows(Manifest.permission.ACCESS_FINE_LOCATION)) askBackground.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
         else askFine.launch(Need.LOCATION.ask(context))
     }
-}
-
-/** Logs the phone's position each time the glasses start a capture. */
-fun notePlaces(context: Context, scope: CoroutineScope, connection: GlassesConnection, log: PlaceLog) {
-    scope.launch {
-        connection.state.map { it.device?.camera }.distinctUntilChanged().collect { camera ->
-            if (camera != CAMERA_PHOTO_STARTED && camera != CAMERA_VIDEO_STARTED) return@collect
-            val at = System.currentTimeMillis()
-            here(context)?.let { log.record(Place(at, it.latitude, it.longitude, it.accuracy)) }
-        }
-    }
-}
-
-/** The phone's position: the last known one if it is fresh, otherwise a new fix, within 20 seconds. */
-@SuppressLint("MissingPermission")
-private suspend fun here(context: Context): Location? {
-    if (!context.allows(Manifest.permission.ACCESS_FINE_LOCATION) && !context.allows(Manifest.permission.ACCESS_COARSE_LOCATION)) return null
-    val manager = context.getSystemService(LocationManager::class.java) ?: return null
-    val provider = when {
-        manager.hasProvider(LocationManager.FUSED_PROVIDER) -> LocationManager.FUSED_PROVIDER
-        manager.isProviderEnabled(LocationManager.GPS_PROVIDER) -> LocationManager.GPS_PROVIDER
-        else -> LocationManager.NETWORK_PROVIDER
-    }
-    val last = runCatching { manager.getLastKnownLocation(provider) }.getOrNull()
-    if (last != null && System.currentTimeMillis() - last.time < FRESH_MS && last.accuracy < 100f) return last
-    return withTimeoutOrNull(FIX_TIMEOUT_MS) {
-        suspendCancellableCoroutine { done ->
-            val cancel = CancellationSignal()
-            done.invokeOnCancellation { cancel.cancel() }
-            runCatching {
-                manager.getCurrentLocation(provider, cancel, context.mainExecutor) { location -> if (done.isActive) done.resume(location) }
-            }.onFailure { if (done.isActive) done.resume(null) }
-        }
-    } ?: last
 }
 
 /** Place names from the platform's geocoder, kept for as long as the app runs. */
@@ -130,5 +84,4 @@ object PlaceNames {
     }
 }
 
-private const val FRESH_MS = 60_000L
 private const val FIX_TIMEOUT_MS = 20_000L

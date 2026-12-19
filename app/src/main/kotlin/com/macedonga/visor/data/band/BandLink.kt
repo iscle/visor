@@ -37,6 +37,7 @@ import com.macedonga.visor.domain.model.band.ShareState
 import com.macedonga.visor.domain.model.glasses.BundleState
 import com.macedonga.visor.domain.model.glasses.IdentityBundle
 import com.macedonga.visor.domain.model.glasses.LinkState
+import com.macedonga.visor.domain.repository.band.BandRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
@@ -80,7 +81,7 @@ class BandLink @Inject constructor(
     private val nearby: NearbyGlasses,
     private val toolkit: ToolkitStore,
     private val log: EventLog,
-) {
+) : BandRepository {
     // The band the Display let go of for this phone, by its address as the Display names it and its key hint.
     @Volatile private var lent: Pair<ByteArray, ByteArray>? = null
     // A borrow ended while the glasses' link was down: the band still has to go back to the Display.
@@ -100,12 +101,10 @@ class BandLink @Inject constructor(
     private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     private val sharing = MutableStateFlow(prefs.getBoolean(SHARE_KEY, false))
 
-    /** True while the band stays on the phone and the Display reaches it through the relay. */
-    val shared: StateFlow<Boolean> = sharing.asStateFlow()
+    override val shared: StateFlow<Boolean> = sharing.asStateFlow()
     private val _share = MutableStateFlow<ShareState>(if (sharing.value) ShareState.Connecting else ShareState.Off)
 
-    /** Where sharing is, and why it stopped on its own. */
-    val shareState: StateFlow<ShareState> = _share.asStateFlow()
+    override val shareState: StateFlow<ShareState> = _share.asStateFlow()
     private val _peer = MutableSharedFlow<SessionEvent>(extraBufferCapacity = 16)
     /** What the band says on svc41109, its messages and its error frames. */
     val peer: SharedFlow<SessionEvent> = _peer
@@ -119,13 +118,13 @@ class BandLink @Inject constructor(
     @Volatile private var motionOn = false
     // What the band says on its manifest services.
     private val manifestFrames = MutableSharedFlow<SessionEvent>(extraBufferCapacity = 16)
-    val gestures: SharedFlow<BandGesture> = _gestures
+    override val gestures: SharedFlow<BandGesture> = _gestures
 
     @Volatile private var session: GlassesSession? = null
     private var job: Job? = null
 
     private val _state = MutableStateFlow(BandState())
-    val state: StateFlow<BandState> = _state.asStateFlow()
+    override val state: StateFlow<BandState> = _state.asStateFlow()
 
     init {
         scope.launch {
@@ -208,11 +207,7 @@ class BandLink @Inject constructor(
         held.value = true
     }
 
-    /**
-     * Shares the band between the phone and the Display, or stops: shared, the band stays on the phone, where apps get
-     * its gestures and buzz it at once, and the Display reaches it through the phone as on Meta's relay lease.
-     */
-    fun share(on: Boolean) {
+    override fun share(on: Boolean) {
         if (sharing.value != on) log.add(if (on) "Band: shared with the Display through the phone" else "Band: no longer shared")
         _share.value = if (on) ShareState.Connecting else ShareState.Off
         setSharing(on)
@@ -275,7 +270,7 @@ class BandLink @Inject constructor(
 
     /** Have the band's gestures come here: the band is taken from the Display for as long as it lasts. */
     @Synchronized
-    fun startLesson() {
+    override fun startLesson() {
         lessons.value += 1
         if (lessons.value > 1) return
         log.add("Band: a lesson takes the band")
@@ -283,7 +278,7 @@ class BandLink @Inject constructor(
     }
 
     @Synchronized
-    fun endLesson() {
+    override fun endLesson() {
         if (lessons.value == 0) return
         // The streams stop before the count lets the band go back.
         if (lessons.value == 1 && _state.value.link == LinkState.READY) streams(false)
@@ -305,11 +300,9 @@ class BandLink @Inject constructor(
         if (motionUsers.value == 0 && _state.value.link == LinkState.READY) streams(_state.value.gestures)
     }
 
-    /** A buzz the wearer cannot miss: done once sent, unless the band answers with an error. */
-    suspend fun vibrate(): BandErrand = vibrate(BUZZ_MS, FULL_STRENGTH)
+    override suspend fun vibrate(): BandErrand = vibrate(BUZZ_MS, FULL_STRENGTH)
 
-    /** A buzz of [millis] at [amplitude], 1 to 255. */
-    suspend fun vibrate(millis: Long, amplitude: Int): BandErrand =
+    override suspend fun vibrate(millis: Long, amplitude: Int): BandErrand =
         errand("a buzz") { haptic(call(BUZZ_REPLY_MS, { Band.vibrate(it, millis, amplitude) }), "buzz") }
 
     // The Display never reads the band's haptics answers: none is fine, an error code is not.
@@ -321,11 +314,7 @@ class BandLink @Inject constructor(
         return BandErrand.REFUSED
     }
 
-    /**
-     * Puts the band on the [left] or the right wrist and reads it back, three tries a second apart.
-     * The wrist shown changes only with the band's answer.
-     */
-    suspend fun setWrist(left: Boolean): BandErrand = errand("the wrist") {
+    override suspend fun setWrist(left: Boolean): BandErrand = errand("the wrist") {
         var outcome = BandErrand.NO_ANSWER
         for (attempt in 1..WRIST_TRIES) {
             if (attempt > 1) delay(RETRY_MS)

@@ -35,12 +35,12 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.macedonga.visor.R
-import com.macedonga.visor.data.display.PrompterScript
-import com.macedonga.visor.data.glasses.connection.GlassesConnection
-import com.macedonga.visor.data.glasses.connection.Teleprompter
 import com.macedonga.visor.domain.model.display.PrompterLook
 import com.macedonga.visor.domain.model.display.PrompterPhase
 import com.macedonga.visor.domain.model.glasses.LinkState
+import com.macedonga.visor.domain.repository.display.PrompterScriptRepository
+import com.macedonga.visor.domain.repository.display.TeleprompterRepository
+import com.macedonga.visor.domain.repository.glasses.GlassesRepository
 import com.macedonga.visor.presentation.common.paste
 import com.macedonga.visor.presentation.common.rememberHaptics
 import com.macedonga.visor.presentation.settings.components.ActionPill
@@ -60,9 +60,9 @@ import kotlin.math.abs
 
 @HiltViewModel
 class PrompterModel @Inject constructor(
-    val script: PrompterScript,
-    val prompter: Teleprompter,
-    val connection: GlassesConnection,
+    val script: PrompterScriptRepository,
+    val prompter: TeleprompterRepository,
+    val connection: GlassesRepository,
 ) : ViewModel()
 
 /** The teleprompter: preview, script, size, speed and layout, and the button for the glasses. */

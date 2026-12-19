@@ -4,10 +4,12 @@ import android.content.ContentValues
 import android.content.Context
 import android.net.Uri
 import android.provider.MediaStore
+import com.macedonga.visor.domain.model.media.AacFormat
 import com.macedonga.visor.domain.model.media.LiveSettings
 import com.macedonga.visor.domain.model.media.RecordStart
 import com.macedonga.visor.domain.model.media.RecordingState
 import com.macedonga.visor.domain.model.media.VideoFrame
+import com.macedonga.visor.domain.repository.media.LiveOutputRepository
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -26,25 +28,25 @@ import kotlinx.coroutines.withContext
  * Where the stream goes besides the screen: the replay ring always, an MP4 while recording, an RTMP server while
  * broadcasting. Fed by [LiveStream] with every frame and audio packet as it arrives.
  */
-class LiveOutputs(private val context: Context, private val albums: Albums) {
+class LiveOutputs(private val context: Context, private val albums: Albums) : LiveOutputRepository {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val replayLock = Mutex()
     private val recordLock = Mutex()
 
-    val replay = ReplayRing(LiveSettings().replaySeconds * 1_000_000L)
-    val broadcast = Broadcast(scope)
+    override val replay = ReplayRing(LiveSettings().replaySeconds * 1_000_000L)
+    override val broadcast = Broadcast(scope)
 
     private val _recording = MutableStateFlow<RecordingState?>(null)
-    val recording: StateFlow<RecordingState?> = _recording.asStateFlow()
+    override val recording: StateFlow<RecordingState?> = _recording.asStateFlow()
 
     /** The last thing saved, for the screen to show; a video or a photo. */
     private val _saved = MutableStateFlow<Uri?>(null)
     val saved: StateFlow<Uri?> = _saved.asStateFlow()
 
     @Volatile private var mp4: Mp4Recording? = null
-    @Volatile var config: ByteArray? = null
+    @Volatile override var config: ByteArray? = null
         private set
-    @Volatile var aac: AacFormat? = null
+    @Volatile override var aac: AacFormat? = null
         private set
 
     fun onConfig(next: ByteArray) {
@@ -65,7 +67,7 @@ class LiveOutputs(private val context: Context, private val albums: Albums) {
 
     /** The glasses' microphones in the phone's speaker. */
     @Volatile
-    var listening = false
+    override var listening = false
         set(value) {
             field = value
             synchronized(this) { player?.listening = value }
@@ -98,8 +100,7 @@ class LiveOutputs(private val context: Context, private val albums: Albums) {
         return lastOut
     }
 
-    /** Starts writing an MP4 from the next keyframe. */
-    suspend fun startRecording(): RecordStart = recordLock.withLock {
+    override suspend fun startRecording(): RecordStart = recordLock.withLock {
         withContext(Dispatchers.IO) {
             val c = config ?: return@withContext RecordStart.NOT_READY
             if (mp4 != null) return@withContext RecordStart.STARTED
@@ -111,17 +112,16 @@ class LiveOutputs(private val context: Context, private val albums: Albums) {
         }
     }
 
-    suspend fun stopRecording(): Uri? = recordLock.withLock {
+    override suspend fun stopRecording(): String? = recordLock.withLock {
         withContext(Dispatchers.IO) {
             val r = mp4 ?: return@withContext null
             mp4 = null
             _recording.value = null
-            synchronized(r) { r.finish() }?.also { albums.follow(it, r.album, video = true) }.also { _saved.value = it }
+            synchronized(r) { r.finish() }?.also { albums.follow(it, r.album, video = true) }.also { _saved.value = it }?.toString()
         }
     }
 
-    /** What the replay ring holds, written out as its own video. Null if there was nothing to save; throws if the phone refused the file. */
-    suspend fun saveReplay(): Uri? = replayLock.withLock {
+    override suspend fun saveReplay(): String? = replayLock.withLock {
         withContext(Dispatchers.IO) {
             val held = replay.take() ?: return@withContext null
             val duration = (held.video.last().ptsUs - held.video.first().ptsUs) / 1000
@@ -135,18 +135,16 @@ class LiveOutputs(private val context: Context, private val albums: Albums) {
                     r.video(frame)
                 }
             }
-            r.finish()?.also { albums.follow(it, r.album, video = true) }.also { _saved.value = it }
+            r.finish()?.also { albums.follow(it, r.album, video = true) }.also { _saved.value = it }?.toString()
         }
     }
 
-    /** The picture now, decoded from the ring and saved to the photos album. */
-    suspend fun saveFrame(): Uri? = withContext(Dispatchers.IO) {
+    override suspend fun saveFrame(): String? = withContext(Dispatchers.IO) {
         val jpeg = replay.lastPicture()?.let { grabJpeg(it, quality = 95) } ?: return@withContext null
         savePhoto(jpeg, System.currentTimeMillis())
     }
 
-    /** A photo into the photos album, as the gallery lists it: a JPEG from the screen, or the glasses' own HEIC. */
-    suspend fun savePhoto(bytes: ByteArray, takenAt: Long, heic: Boolean = false): Uri? = withContext(Dispatchers.IO) {
+    override suspend fun savePhoto(bytes: ByteArray, takenAt: Long, heic: Boolean): String? = withContext(Dispatchers.IO) {
         val path = albums.photosPath()
         val values = ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME, "Visor_${stamp(takenAt)}" + if (heic) ".heic" else ".jpg")
@@ -165,7 +163,7 @@ class LiveOutputs(private val context: Context, private val albums: Albums) {
         runCatching { resolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null) }
         albums.follow(uri, path, video = false)
         _saved.value = uri
-        uri
+        uri.toString()
     }
 
     /** The person stopped the stream: a recording in progress is closed and kept, a broadcast ends. */

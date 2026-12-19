@@ -1,5 +1,6 @@
 package com.macedonga.visor.data.media
 
+import com.macedonga.visor.domain.model.media.AacFormat
 import com.macedonga.visor.domain.model.media.BroadcastCodec
 import com.macedonga.visor.domain.model.media.BroadcastPhase
 import com.macedonga.visor.domain.model.media.BroadcastState
@@ -10,6 +11,7 @@ import com.macedonga.visor.domain.model.media.annexBToLengthPrefixed
 import com.macedonga.visor.domain.model.media.configCodec
 import com.macedonga.visor.domain.model.media.hvcC
 import com.macedonga.visor.domain.model.media.videoSize
+import com.macedonga.visor.domain.repository.media.BroadcastRepository
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -29,9 +31,9 @@ import kotlinx.coroutines.launch
  * slow network never holds up the glasses. Behind by more than a few seconds, it drops video up to the next
  * keyframe. A dropped connection is retried a few times before it gives up.
  */
-class Broadcast(private val scope: CoroutineScope) {
+class Broadcast(private val scope: CoroutineScope) : BroadcastRepository {
     private val _state = MutableStateFlow(BroadcastState())
-    val state: StateFlow<BroadcastState> = _state.asStateFlow()
+    override val state: StateFlow<BroadcastState> = _state.asStateFlow()
 
     private sealed interface Item
     private class Video(val frame: VideoFrame) : Item
@@ -43,9 +45,9 @@ class Broadcast(private val scope: CoroutineScope) {
     @Volatile private var current: RtmpPublisher? = null
     @Volatile private var skipToKey = false
 
-    val running: Boolean get() = job?.isActive == true
+    override val running: Boolean get() = job?.isActive == true
 
-    fun start(target: BroadcastTarget, config: ByteArray, frameRate: Int, bitrate: Int, audio: () -> AacFormat?) {
+    override fun start(target: BroadcastTarget, config: ByteArray, frameRate: Int, bitrate: Int, audio: () -> AacFormat?) {
         if (running) return
         queue = Channel(Channel.UNLIMITED)
         queued.set(0)
@@ -68,7 +70,7 @@ class Broadcast(private val scope: CoroutineScope) {
         if (running) queue.trySend(Audio(packet))
     }
 
-    fun stop() {
+    override fun stop() {
         job?.cancel()
         job = null
         queue.close()

@@ -32,8 +32,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.macedonga.visor.BuildConfig
 import com.macedonga.visor.R
-import com.macedonga.visor.data.account.MetaLogin
-import com.macedonga.visor.data.log.EventLog
+import com.macedonga.visor.domain.repository.account.LoginRepository
+import com.macedonga.visor.domain.repository.log.EventLogRepository
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.settings.components.ConfirmSheet
 import com.macedonga.visor.presentation.settings.components.Footnote
@@ -54,7 +54,10 @@ import kotlinx.coroutines.withContext
 private val FILE_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd-HHmmss")
 
 @HiltViewModel
-class EventLogViewModel @Inject constructor(val log: EventLog) : ViewModel()
+class EventLogViewModel @Inject constructor(val log: EventLogRepository, private val login: LoginRepository) : ViewModel() {
+    /** The last Meta login's Bloks trace: every call, request and failure of it. */
+    fun trace(): String? = login.trace()
+}
 
 /** The log as one card of lines, opened at the end: what matters is what just happened. */
 @Composable
@@ -67,7 +70,7 @@ fun EventLogScreen(model: EventLogViewModel = hiltViewModel()) {
     LaunchedEffect(Unit) { if (lines.isNotEmpty()) list.scrollToItem(lines.size + 1) }
     val create = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
         if (uri != null) scope.launch {
-            runCatching { save(context, uri, model.log.text()) }.onFailure { model.log.add("Could not save the log: ${it.message}") }
+            runCatching { save(context, uri, model.log.text(), model::trace) }.onFailure { model.log.add("Could not save the log: ${it.message}") }
         }
     }
 
@@ -79,7 +82,7 @@ fun EventLogScreen(model: EventLogViewModel = hiltViewModel()) {
             RoundIcon(VisorIcons.Download, stringResource(R.string.event_log_save), { create.launch("visor-log-${LocalDateTime.now().format(FILE_TIME)}.txt") })
             RoundIcon(VisorIcons.Share, stringResource(R.string.event_log_share), {
                 scope.launch {
-                    runCatching { share(context, model.log.text()) }.onFailure { model.log.add("Could not share the log: ${it.message}") }
+                    runCatching { share(context, model.log.text(), model::trace) }.onFailure { model.log.add("Could not share the log: ${it.message}") }
                 }
             })
             RoundIcon(VisorIcons.Trash, stringResource(R.string.event_log_clear), { clearing = true })
@@ -124,18 +127,15 @@ private fun head(): String {
 }
 
 /** The log as a text file, headed by what it came from. */
-private fun report(context: Context, text: String): String {
-    // The last Meta login's Bloks trace rides along: every call, request and failure of it.
-    val trace = MetaLogin.traceFile(context).takeIf { it.exists() && it.length() > 0 }?.readText()
-    return head() + "\n\n" + text + "\n" + (trace?.let { "\n--- Bloks trace of the last Meta login ---\n$it" } ?: "")
-}
+private fun report(text: String, trace: String?): String =
+    head() + "\n\n" + text + "\n" + (trace?.let { "\n--- Bloks trace of the last Meta login ---\n$it" } ?: "")
 
 /** The log for mail or chat. */
-private suspend fun share(context: Context, text: String) {
+private suspend fun share(context: Context, text: String, trace: () -> String?) {
     val file = withContext(Dispatchers.IO) {
         File(context.cacheDir, "log/visor-log.txt").apply {
             parentFile?.mkdirs()
-            writeText(report(context, text))
+            writeText(report(text, trace()))
         }
     }
     val intent = Intent(Intent.ACTION_SEND)
@@ -148,6 +148,6 @@ private suspend fun share(context: Context, text: String) {
 }
 
 /** The log into the file the save window made. */
-private suspend fun save(context: Context, uri: Uri, text: String) = withContext(Dispatchers.IO) {
-    checkNotNull(context.contentResolver.openOutputStream(uri)) { "the file could not be opened" }.use { it.write(report(context, text).toByteArray()) }
+private suspend fun save(context: Context, uri: Uri, text: String, trace: () -> String?) = withContext(Dispatchers.IO) {
+    checkNotNull(context.contentResolver.openOutputStream(uri)) { "the file could not be opened" }.use { it.write(report(text, trace()).toByteArray()) }
 }

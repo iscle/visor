@@ -10,6 +10,8 @@ import com.macedonga.visor.domain.model.assistant.AssistantConfig
 import com.macedonga.visor.domain.model.assistant.TtsPath
 import com.macedonga.visor.domain.model.settings.Topic
 import com.macedonga.visor.domain.model.settings.VisorToggle
+import com.macedonga.visor.domain.repository.settings.PinRepository
+import com.macedonga.visor.domain.repository.settings.ToggleRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -26,16 +28,16 @@ import kotlinx.coroutines.flow.stateIn
 
 /** The quick tiles, in order: "g:<key>" for a glasses setting, "v:<id>" for one of Visor's own, "f:<id>" for a feature. */
 @Singleton
-class Pins @Inject constructor(@ApplicationContext context: Context) {
+class Pins @Inject constructor(@ApplicationContext context: Context) : PinRepository {
     private val prefs = context.getSharedPreferences("pins", Context.MODE_PRIVATE)
     private val _ids = MutableStateFlow(prefs.getString(KEY, null)?.split(',')?.filter { it.isNotEmpty() } ?: DEFAULT)
-    val ids: StateFlow<List<String>> = _ids.asStateFlow()
+    override val ids: StateFlow<List<String>> = _ids.asStateFlow()
 
-    fun has(id: String) = id in _ids.value
+    override fun has(id: String): Boolean = id in _ids.value
 
-    fun toggle(id: String) = save(if (has(id)) _ids.value - id else _ids.value + id)
+    override fun toggle(id: String) = save(if (has(id)) _ids.value - id else _ids.value + id)
 
-    fun move(from: Int, to: Int) {
+    override fun move(from: Int, to: Int) {
         val list = _ids.value.toMutableList()
         if (from !in list.indices || to !in list.indices) return
         list.add(to, list.removeAt(from))
@@ -52,10 +54,6 @@ class Pins @Inject constructor(@ApplicationContext context: Context) {
     companion object {
         private const val KEY = "ids"
         val DEFAULT = listOf("g:sg_do_not_disturb", "g:wakeword_enabled", "v:notifications", "g:battery_saver_mode_enabled", "g:wear_detection_enabled")
-
-        fun glasses(key: String) = "g:$key"
-        fun visor(id: String) = "v:$id"
-        fun feature(id: String) = "f:$id"
     }
 }
 
@@ -143,12 +141,12 @@ class VisorToggles @Inject constructor(
     keep: KeepOnGlasses,
     confirm: ConfirmOnDisplay,
     cards: CardsOnDisplay,
-) {
+) : ToggleRepository {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     private fun <A> StateFlow<A>.on(read: (A) -> Boolean): StateFlow<Boolean> = map(read).stateIn(scope, SharingStarted.Eagerly, read(value))
 
-    val all: List<VisorToggle> = listOf(
+    override val all: List<VisorToggle> = listOf(
         VisorToggle("notifications", R.string.settings_notifications, R.string.settings_notifications_sub, Topic.NOTIFICATIONS, notify.enabled, notify::set),
         VisorToggle(
             "notifications_locked", R.string.settings_notifications_locked, R.string.settings_notifications_locked_sub, Topic.NOTIFICATIONS,
@@ -197,8 +195,7 @@ class VisorToggles @Inject constructor(
         VisorToggle("cards_on_display", R.string.cards_on_display, R.string.cards_on_display_sub, Topic.META_AI, cards.on, cards::set),
     )
 
-    /** The switches the chosen provider or camera setting has no use for. */
-    val unoffered: StateFlow<Set<String>> = assistant.config.map(::unofferedOf).stateIn(scope, SharingStarted.Eagerly, unofferedOf(assistant.config.value))
+    override val unoffered: StateFlow<Set<String>> = assistant.config.map(::unofferedOf).stateIn(scope, SharingStarted.Eagerly, unofferedOf(assistant.config.value))
 
     private fun unofferedOf(c: AssistantConfig): Set<String> = buildSet {
         if (c.provider.search == null) add("web")
@@ -206,5 +203,5 @@ class VisorToggles @Inject constructor(
         if (!c.vision) add("always_photo")
     }
 
-    fun byId(id: String): VisorToggle? = all.firstOrNull { it.id == id }
+    override fun byId(id: String): VisorToggle? = all.firstOrNull { it.id == id }
 }

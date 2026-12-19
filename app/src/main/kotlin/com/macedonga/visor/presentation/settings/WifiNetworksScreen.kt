@@ -24,11 +24,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.macedonga.visor.R
-import com.macedonga.visor.data.glasses.connection.GlassesConnection
-import com.macedonga.visor.data.glasses.connection.GlassesWifi
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.glasses.WIFI_STATUS_OK
 import com.macedonga.visor.domain.model.glasses.WIFI_STATUS_WRONG_PASSWORD
+import com.macedonga.visor.domain.repository.glasses.GlassesRepository
+import com.macedonga.visor.domain.repository.glasses.WifiNetworkRepository
 import com.macedonga.visor.presentation.settings.components.ActionPill
 import com.macedonga.visor.presentation.settings.components.ConfirmSheet
 import com.macedonga.visor.presentation.settings.components.Footnote
@@ -59,8 +59,8 @@ enum class WifiResult { SAVED, WRONG_PASSWORD, REMOVED, FAILED }
 @HiltViewModel
 class WifiNetworksModel @Inject constructor(
     @ApplicationContext private val context: Context,
-    val connection: GlassesConnection,
-    private val wifi: GlassesWifi,
+    val connection: GlassesRepository,
+    private val wifi: WifiNetworkRepository,
 ) : ViewModel() {
 
     // Null until the glasses answer.

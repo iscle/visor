@@ -36,6 +36,7 @@ import com.macedonga.visor.domain.model.assistant.date
 import com.macedonga.visor.domain.model.assistant.onlyActed
 import com.macedonga.visor.domain.model.glasses.GlassesLink
 import com.macedonga.visor.domain.model.glasses.LinkState
+import com.macedonga.visor.domain.repository.assistant.AssistantRepository
 import com.macedonga.visor.domain.util.Wire
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -87,8 +88,7 @@ class Assistant(
     private val brain: Brain,
     private val store: AssistantConfigStore,
     airship: AirshipReceiver,
-    /** Every turn, kept by day, with the photos the answers were given. */
-    val diary: Diary,
+    override val diary: Diary,
     /** The Live view's Wi-Fi session while there is one: "Hey Meta" keeps working on it. */
     liveSession: Flow<DataXConnection?>,
     /** The Live view's picture now, when one runs: the image for every question asked meanwhile. */
@@ -112,13 +112,13 @@ class Assistant(
     private val cameraAction: suspend (CameraAction) -> Boolean,
     /** Apps that answer the questions naming them, through the VDK. */
     private val apps: AppVoices,
-) : Responder {
+) : Responder, AssistantRepository {
 
     // A send on a channel the glasses closed, or after the link went, throws: it is logged, not a crash.
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, e -> say("Failed: $e") })
 
     private val _phase = MutableStateFlow(AssistantPhase.WAITING)
-    val phase: StateFlow<AssistantPhase> = _phase.asStateFlow()
+    override val phase: StateFlow<AssistantPhase> = _phase.asStateFlow()
 
     /** Every turn, oldest first. */
     val turns: StateFlow<List<TurnRecord>> = diary.turns
@@ -134,7 +134,7 @@ class Assistant(
 
     /** The wearer's own wake phrase, enrolled on the glasses: the phone hears it and leaves it out like "Hey Meta". */
     @Volatile
-    var customWakePhrase: String? = null
+    override var customWakePhrase: String? = null
         set(value) {
             val phrase = value?.trim()?.ifBlank { null }
             field = phrase
@@ -157,8 +157,7 @@ class Assistant(
     private fun withoutCustomWake(text: String): String =
         customStart?.let { text.trim().replace(it, "").trim().ifEmpty { null } } ?: text
 
-    /** The glasses' custom wake word enrolment, over this session. */
-    val wakeWord = CustomWakeWord(
+    override val wakeWord = CustomWakeWord(
         send = { id, body ->
             val l = link
             val m0 = l?.m0
@@ -333,8 +332,7 @@ class Assistant(
         }
     }
 
-    /** Live AI, while the glasses run a session with this phone as its server. */
-    val liveAiPhase: StateFlow<LiveAiPhase> = liveAi.phase
+    override val liveAiPhase: StateFlow<LiveAiPhase> = liveAi.phase
 
     private fun spoken(l: Link): Locale =
         chosenLocale() ?: store.config.value.speechLanguage.takeIf { it.isNotEmpty() }?.let(Locale::forLanguageTag) ?: l.locale
@@ -2193,22 +2191,16 @@ class Assistant(
         return if (store.config.value.hasModel) sorry else none
     }
 
-    /** Ask the model from the phone, without the glasses or the diary. */
-    suspend fun ask(question: String): String = brain.answer(question, locale).text
+    override suspend fun ask(question: String): String = brain.answer(question, locale).text
 
-    /**
-     * A question typed or dictated in the app, answered there as text. It continues [conversation] if given, else
-     * the open one. The id of its turn.
-     */
-    fun askFromPhone(question: String, conversation: String? = null): String {
+    override fun askFromPhone(question: String, conversation: String?): String {
         val id = UUID.randomUUID().toString()
         record(TurnRecord(id, System.currentTimeMillis(), question.trim(), source = TurnSource.PHONE, conversation = conversation.orEmpty()))
         scope.launch { answerHere(id) }
         return id
     }
 
-    /** A question typed in the app, asked on a Display through its svc28 text query; null when it cannot be. Its turn's id. */
-    fun askOnDisplay(question: String, conversation: String? = null): String? {
+    override fun askOnDisplay(question: String, conversation: String?): String? {
         val text = question.trim()
         val l = link
         if (plain(text).isEmpty() || !display() || l == null || l.m0 == null || l.s0 == null || typed != null) return null
@@ -2233,15 +2225,13 @@ class Assistant(
 
     private fun liveAiNote(): String = LIVE_AI_NOTE + if (liveAiDetailed()) LIVE_AI_DETAILED else LIVE_AI_BRIEF
 
-    /** [id]'s question again, with the model and settings as they are now; the new answer replaces the old one. */
-    fun askAgain(id: String) {
+    override fun askAgain(id: String) {
         if (diary.turn(id) == null) return
         diary.update(id) { it.copy(answer = "", problem = "", remembered = emptyList(), actions = emptyList(), modelMs = 0) }
         scope.launch { answerHere(id) }
     }
 
-    /** The conversation a question asked now from the app would continue, or null when it would start a new one. */
-    fun openConversation(): String? = diary.openConversation(System.currentTimeMillis(), windowMs())
+    override fun openConversation(): String? = diary.openConversation(System.currentTimeMillis(), windowMs())
 
     private suspend fun answerHere(id: String) {
         val turn = diary.turn(id) ?: return
@@ -2265,8 +2255,7 @@ class Assistant(
         }
     }
 
-    /** [date]'s lines, written again if the day has exchanges they do not cover yet and its last conversation has closed. */
-    fun writeLines(date: LocalDate) {
+    override fun writeLines(date: LocalDate) {
         val turns = diary.turns.value.filter { it.date == date && it.answer.isNotBlank() && (it.problem.isEmpty() || it.problem == ANSWER_TOO_LATE) }
         if (turns.isEmpty()) return
         val lastAt = turns.maxOf { it.at }

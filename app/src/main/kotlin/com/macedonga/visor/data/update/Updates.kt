@@ -11,6 +11,7 @@ import com.macedonga.visor.MainActivity
 import com.macedonga.visor.R
 import com.macedonga.visor.domain.model.update.Release
 import com.macedonga.visor.domain.model.update.newerThan
+import com.macedonga.visor.domain.repository.update.UpdateRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.net.HttpURLConnection
 import java.net.URL
@@ -29,17 +30,16 @@ import org.json.JSONObject
 
 /** Asks GitHub for the latest release twice a day while Visor runs, and tells once about each newer one. */
 @Singleton
-class Updates @Inject constructor(@ApplicationContext private val context: Context) {
+class Updates @Inject constructor(@ApplicationContext private val context: Context) : UpdateRepository {
     private val prefs = context.getSharedPreferences("updates", Context.MODE_PRIVATE)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var loop: Job? = null
 
     private val _enabled = MutableStateFlow(prefs.getBoolean(KEY_ENABLED, true))
-    val enabled: StateFlow<Boolean> = _enabled.asStateFlow()
+    override val enabled: StateFlow<Boolean> = _enabled.asStateFlow()
 
     private val _newer = MutableStateFlow(if (BuildConfig.TAGGED && _enabled.value) saved()?.takeIf { newerThan(it.version, BuildConfig.VERSION_NAME) } else null)
-    /** The latest release, when it is newer than this build. */
-    val newer: StateFlow<Release?> = _newer.asStateFlow()
+    override val newer: StateFlow<Release?> = _newer.asStateFlow()
 
     fun start() {
         if (loop != null || !BuildConfig.TAGGED) return
@@ -51,7 +51,7 @@ class Updates @Inject constructor(@ApplicationContext private val context: Conte
         }
     }
 
-    fun setEnabled(on: Boolean) {
+    override fun setEnabled(on: Boolean) {
         _enabled.value = on
         prefs.edit().putBoolean(KEY_ENABLED, on).apply()
         if (on) scope.launch { check() } else _newer.value = null

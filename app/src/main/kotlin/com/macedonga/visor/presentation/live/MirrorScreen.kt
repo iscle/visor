@@ -22,11 +22,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.macedonga.visor.R
-import com.macedonga.visor.data.log.EventLog
-import com.macedonga.visor.data.media.Screencast
 import com.macedonga.visor.domain.model.media.ScreencastFault
 import com.macedonga.visor.domain.model.media.ScreencastPhase
 import com.macedonga.visor.domain.model.media.ScreencastState
+import com.macedonga.visor.domain.repository.log.EventLogRepository
+import com.macedonga.visor.domain.repository.media.ScreencastRepository
 import com.macedonga.visor.presentation.settings.components.ActionPill
 import com.macedonga.visor.presentation.settings.components.SIDE
 import com.macedonga.visor.presentation.settings.components.SettingsPage
@@ -39,7 +39,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
 @HiltViewModel
-class MirrorModel @Inject constructor(val screencast: Screencast, private val log: EventLog) : ViewModel() {
+class MirrorModel @Inject constructor(val screencast: ScreencastRepository, private val log: EventLogRepository) : ViewModel() {
     // The decoder is touched on this one thread only.
     private val decoding = CoroutineScope(SupervisorJob() + Dispatchers.Default.limitedParallelism(1))
     private var decoder: MirrorDecoder? = null

@@ -27,11 +27,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.macedonga.visor.R
-import com.macedonga.visor.data.display.CaptionPacks
-import com.macedonga.visor.data.display.CaptionTranscripts
-import com.macedonga.visor.data.display.CaptionsChoices
-import com.macedonga.visor.data.glasses.connection.Captions
-import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.domain.model.display.CaptionLine
 import com.macedonga.visor.domain.model.display.CaptionsChoice
 import com.macedonga.visor.domain.model.display.CaptionsMode
@@ -39,7 +34,13 @@ import com.macedonga.visor.domain.model.display.CaptionsPhase
 import com.macedonga.visor.domain.model.display.PackStep
 import com.macedonga.visor.domain.model.display.PackTrouble
 import com.macedonga.visor.domain.model.display.PackWork
+import com.macedonga.visor.domain.model.display.packFeature
 import com.macedonga.visor.domain.model.glasses.LinkState
+import com.macedonga.visor.domain.repository.display.CaptionPackRepository
+import com.macedonga.visor.domain.repository.display.CaptionsChoiceRepository
+import com.macedonga.visor.domain.repository.display.CaptionsRepository
+import com.macedonga.visor.domain.repository.display.TranscriptRepository
+import com.macedonga.visor.domain.repository.glasses.GlassesRepository
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.common.rememberHaptics
 import com.macedonga.visor.presentation.common.shareText
@@ -67,11 +68,11 @@ import kotlinx.coroutines.launch
 
 @HiltViewModel
 class CaptionsModel @Inject constructor(
-    val choices: CaptionsChoices,
-    val captions: Captions,
-    val connection: GlassesConnection,
-    val packs: CaptionPacks,
-    val transcripts: CaptionTranscripts,
+    val choices: CaptionsChoiceRepository,
+    val captions: CaptionsRepository,
+    val connection: GlassesRepository,
+    val packs: CaptionPackRepository,
+    val transcripts: TranscriptRepository,
 ) : ViewModel() {
     private var restart: Job? = null
 
@@ -88,14 +89,14 @@ class CaptionsModel @Inject constructor(
     }
 }
 
-/** Captions and translation on the Display: what and in which languages, then what the glasses hear, turn by turn. */
+/** CaptionsRepository and translation on the Display: what and in which languages, then what the glasses hear, turn by turn. */
 @Composable
 fun CaptionsScreen(model: CaptionsModel = hiltViewModel()) {
     val choice by model.choices.choice.collectAsStateWithLifecycle()
     val state by model.captions.state.collectAsStateWithLifecycle()
     val glasses by model.connection.state.collectAsStateWithLifecycle()
     val ready = glasses.link == LinkState.READY
-    val feature = CaptionPacks.featureFor(choice.mode, choice.self, choice.heard)
+    val feature = packFeature(choice.mode, choice.self, choice.heard)
     val installed by model.packs.installed.collectAsStateWithLifecycle()
     val offers by model.packs.offers.collectAsStateWithLifecycle()
     val work by model.packs.work.collectAsStateWithLifecycle()
@@ -277,7 +278,7 @@ private fun languageName(code: String): String =
 private fun languageOptions(): List<Triple<String, String, String?>> =
     LANGUAGES.map { Triple(it, languageName(it), null) }.sortedBy { it.second }
 
-// The languages the Display's Captions app lists.
+// The languages the Display's CaptionsRepository app lists.
 private val LANGUAGES = listOf(
     "en", "es", "it", "fr", "de", "pt", "zh", "ja", "ko", "hi", "te", "bn", "nl", "tl", "gu", "pa", "kn", "ml", "da",
     "fi", "sv", "ru", "vi", "tr", "he", "pl", "hu", "cs", "hr", "el", "ms", "ta", "mr", "ar", "id", "th", "ur",

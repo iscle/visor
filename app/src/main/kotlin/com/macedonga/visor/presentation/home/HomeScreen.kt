@@ -2,7 +2,6 @@ package com.macedonga.visor.presentation.home
 
 import android.Manifest
 import android.app.Activity
-import android.content.Context
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -54,6 +53,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
@@ -71,23 +71,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.macedonga.visor.R
 import com.macedonga.visor.connection.GlassesService
-import com.macedonga.visor.data.band.BandLink
-import com.macedonga.visor.data.band.Bands
-import com.macedonga.visor.data.glasses.connection.GlassesConnection
-import com.macedonga.visor.data.glasses.transport.LeKeeper
-import com.macedonga.visor.data.media.Albums
-import com.macedonga.visor.data.media.LiveStream
-import com.macedonga.visor.data.media.MediaImport
-import com.macedonga.visor.data.pairs.LastSeen
-import com.macedonga.visor.data.pairs.Looks
-import com.macedonga.visor.data.pairs.Pairs
-import com.macedonga.visor.data.pairs.recentShots
-import com.macedonga.visor.data.phone.ownerFirstName
-import com.macedonga.visor.data.update.StarAsk
 import com.macedonga.visor.domain.model.glasses.GlassesFacts
 import com.macedonga.visor.domain.model.glasses.GlassesState
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.glasses.Mood
+import com.macedonga.visor.domain.model.glasses.PAIR_NAME_MAX
 import com.macedonga.visor.domain.model.glasses.hasCamera
 import com.macedonga.visor.domain.model.glasses.isDisplayBuild
 import com.macedonga.visor.domain.model.glasses.isDisplayProduct
@@ -97,6 +85,18 @@ import com.macedonga.visor.domain.model.glasses.restingMood
 import com.macedonga.visor.domain.model.media.Capture
 import com.macedonga.visor.domain.model.media.PhoneShot
 import com.macedonga.visor.domain.model.media.moments
+import com.macedonga.visor.domain.repository.account.OwnerRepository
+import com.macedonga.visor.domain.repository.band.BandRecordRepository
+import com.macedonga.visor.domain.repository.band.BandRepository
+import com.macedonga.visor.domain.repository.glasses.GlassesRepository
+import com.macedonga.visor.domain.repository.glasses.LastSeenRepository
+import com.macedonga.visor.domain.repository.glasses.LookRepository
+import com.macedonga.visor.domain.repository.glasses.NearbyRepository
+import com.macedonga.visor.domain.repository.glasses.PairRepository
+import com.macedonga.visor.domain.repository.media.LiveRepository
+import com.macedonga.visor.domain.repository.media.MediaImportRepository
+import com.macedonga.visor.domain.repository.media.PhoneShotRepository
+import com.macedonga.visor.domain.repository.update.StarAskRepository
 import com.macedonga.visor.presentation.common.REPO_URL
 import com.macedonga.visor.presentation.common.openLink
 import com.macedonga.visor.presentation.common.rememberHaptics
@@ -130,7 +130,6 @@ import com.macedonga.visor.presentation.stage.variantsOf
 import com.macedonga.visor.presentation.theme.Visor
 import com.macedonga.visor.util.allows
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -150,18 +149,18 @@ data class ImportView(val set: List<Capture> = emptyList(), val progress: Float 
 
 @HiltViewModel
 class HomeViewModel @Inject constructor(
-    @ApplicationContext private val context: Context,
-    private val albums: Albums,
-    val connection: GlassesConnection,
-    val live: LiveStream,
-    val media: MediaImport,
-    keeper: LeKeeper,
-    val looks: Looks,
-    val lastSeen: LastSeen,
-    val pairs: Pairs,
-    val band: BandLink,
-    val bands: Bands,
-    val star: StarAsk,
+    private val recent: PhoneShotRepository,
+    private val owner: OwnerRepository,
+    val connection: GlassesRepository,
+    val live: LiveRepository,
+    val media: MediaImportRepository,
+    keeper: NearbyRepository,
+    val looks: LookRepository<ImageBitmap>,
+    val lastSeen: LastSeenRepository,
+    val pairs: PairRepository,
+    val band: BandRepository,
+    val bands: BandRecordRepository,
+    val star: StarAskRepository,
 ) : ViewModel() {
     /** The LE link is up: the glasses are right here, whatever RFCOMM says. */
     val nearby = keeper.connected
@@ -174,7 +173,7 @@ class HomeViewModel @Inject constructor(
 
     init {
         // Whatever is saved shows up here as soon as it lands.
-        viewModelScope.launch { media.saved.collect { shots.value = recentShots(context, albums) } }
+        viewModelScope.launch { media.saved.collect { shots.value = recent.newest() } }
         viewModelScope.launch {
             var imported = false
             media.importing.collectLatest { on ->
@@ -205,8 +204,8 @@ class HomeViewModel @Inject constructor(
     }
 
     fun refresh() {
-        viewModelScope.launch { shots.value = recentShots(context, albums) }
-        viewModelScope.launch { firstName.value = ownerFirstName(context) }
+        viewModelScope.launch { shots.value = recent.newest() }
+        viewModelScope.launch { firstName.value = owner.firstName() }
         pairs.refresh()
     }
 }
@@ -591,7 +590,7 @@ fun HomeScreen(
                     onDismiss = { renaming = null },
                     hint = pairName(null, looks[serial]),
                     valid = { it.isNotBlank() },
-                    filter = { it.take(LastSeen.NAME_MAX) },
+                    filter = { it.take(PAIR_NAME_MAX) },
                 )
             }
         }

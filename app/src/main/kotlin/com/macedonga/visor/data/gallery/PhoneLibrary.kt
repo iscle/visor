@@ -10,6 +10,7 @@ import android.os.Looper
 import android.provider.MediaStore
 import com.macedonga.visor.data.media.Albums
 import com.macedonga.visor.domain.model.media.PhoneItem
+import com.macedonga.visor.domain.repository.media.PhoneLibraryRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -30,23 +31,23 @@ import kotlinx.coroutines.launch
 
 /** Visor's photo and video albums in MediaStore; a delete waits out its undo, then goes to the trash. */
 @Singleton
-class PhoneLibrary @Inject constructor(@ApplicationContext private val context: Context, private val albums: Albums) {
+class PhoneLibrary @Inject constructor(@ApplicationContext private val context: Context, private val albums: Albums) : PhoneLibraryRepository {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     /** Null until MediaStore is first read. */
     private val _items = MutableStateFlow<List<PhoneItem>?>(null)
-    val listed: StateFlow<List<PhoneItem>?> = _items.asStateFlow()
+    override val listed: StateFlow<List<PhoneItem>?> = _items.asStateFlow()
     val items: StateFlow<List<PhoneItem>> = _items.map { it.orEmpty() }.stateIn(scope, SharingStarted.Eagerly, emptyList())
 
     /** Deleted, but still within their undo. */
     private val _leaving = MutableStateFlow<Set<String>>(emptySet())
-    val leaving: StateFlow<Set<String>> = _leaving.asStateFlow()
+    override val leaving: StateFlow<Set<String>> = _leaving.asStateFlow()
 
     private class Batch(val uris: Set<String>, val then: (String) -> Unit)
 
     /** The last deletion, while it can be undone. */
     private val pending = MutableStateFlow<Batch?>(null)
-    val undoable: StateFlow<Int> = pending.map { it?.uris?.size ?: 0 }.stateIn(scope, SharingStarted.Eagerly, 0)
+    override val undoable: StateFlow<Int> = pending.map { it?.uris?.size ?: 0 }.stateIn(scope, SharingStarted.Eagerly, 0)
 
     private val reloads = Channel<Unit>(Channel.CONFLATED)
 
@@ -61,12 +62,11 @@ class PhoneLibrary @Inject constructor(@ApplicationContext private val context: 
         reload()
     }
 
-    fun reload() {
+    override fun reload() {
         reloads.trySend(Unit)
     }
 
-    /** Takes [uris] out of sight at once; they go to the trash once [UNDO_MS] passes without [undo]. */
-    fun delete(uris: Collection<String>, then: (String) -> Unit = {}) {
+    override fun delete(uris: Collection<String>, then: (String) -> Unit) {
         commitPending()
         val batch = Batch(uris.toSet(), then)
         _leaving.update { it + batch.uris }
@@ -77,7 +77,7 @@ class PhoneLibrary @Inject constructor(@ApplicationContext private val context: 
         }
     }
 
-    fun undo() {
+    override fun undo() {
         val batch = pending.getAndUpdate { null } ?: return
         _leaving.update { it - batch.uris }
     }
@@ -98,8 +98,7 @@ class PhoneLibrary @Inject constructor(@ApplicationContext private val context: 
         reload()
     }
 
-    /** Sends copies something else replaced to the trash. */
-    fun remove(uris: Collection<String>) {
+    override fun remove(uris: Collection<String>) {
         scope.launch {
             for (uri in uris) runCatching { trash(uri) }
             reload()
@@ -111,7 +110,7 @@ class PhoneLibrary @Inject constructor(@ApplicationContext private val context: 
         context.contentResolver.update(Uri.parse(uri), ContentValues().apply { put(MediaStore.MediaColumns.IS_TRASHED, 1) }, null, null)
     }
 
-    fun setFavorite(uris: Collection<String>, favorite: Boolean) {
+    override fun setFavorite(uris: Collection<String>, favorite: Boolean) {
         _items.update { list -> list?.map { if (it.uri in uris) it.copy(favorite = favorite) else it } }
         scope.launch {
             for (uri in uris) {

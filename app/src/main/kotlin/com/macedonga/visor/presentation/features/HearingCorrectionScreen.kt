@@ -9,8 +9,8 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
 import com.macedonga.visor.R
-import com.macedonga.visor.data.assistant.Hearing
 import com.macedonga.visor.domain.model.assistant.CorrectionTone
+import com.macedonga.visor.domain.model.assistant.HearingRange
 import com.macedonga.visor.domain.model.assistant.HearingRefusal
 import com.macedonga.visor.domain.model.assistant.HearingRun
 import com.macedonga.visor.domain.model.assistant.HearingState
@@ -55,8 +55,8 @@ fun HearingCorrectionScreen(open: (NavKey) -> Unit, model: FeaturesModel = hiltV
                 val host = LocalHost.current
                 val tone = hearing.correction ?: CorrectionTone()
                 val locked = !host.ready
-                val range = Hearing.MIN_TONE.toFloat()..Hearing.MAX_TONE.toFloat()
-                val steps = Hearing.MAX_TONE - Hearing.MIN_TONE - 1
+                val range = HearingRange.MIN_TONE.toFloat()..HearingRange.MAX_TONE.toFloat()
+                val steps = HearingRange.MAX_TONE - HearingRange.MIN_TONE - 1
                 val plus: (Float) -> String = { v -> signed(v.roundToInt()) }
                 val left = stringResource(R.string.hc_balance_left)
                 val right = stringResource(R.string.hc_balance_right)

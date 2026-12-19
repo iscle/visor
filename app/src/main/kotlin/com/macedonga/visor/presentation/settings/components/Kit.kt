@@ -129,15 +129,15 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.macedonga.visor.R
-import com.macedonga.visor.data.glasses.connection.GlassesConnection
-import com.macedonga.visor.data.glasses.settings.GlassesSettings
-import com.macedonga.visor.data.pairs.LastSeen
-import com.macedonga.visor.data.preferences.Pins
-import com.macedonga.visor.data.preferences.VisorToggles
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.settings.SettingsState
 import com.macedonga.visor.domain.model.settings.changed
 import com.macedonga.visor.domain.model.settings.same
+import com.macedonga.visor.domain.repository.glasses.GlassesRepository
+import com.macedonga.visor.domain.repository.glasses.LastSeenRepository
+import com.macedonga.visor.domain.repository.settings.PinRepository
+import com.macedonga.visor.domain.repository.settings.SettingsRepository
+import com.macedonga.visor.domain.repository.settings.ToggleRepository
 import com.macedonga.visor.presentation.common.Haptics
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.common.asHeading
@@ -166,18 +166,18 @@ val LocalBack = staticCompositionLocalOf<() -> Unit> { {} }
 
 @HiltViewModel
 class PageModel @Inject constructor(
-    val connection: GlassesConnection,
-    val settings: GlassesSettings,
-    val pins: Pins,
-    val toggles: VisorToggles,
-    val lastSeen: LastSeen,
+    val connection: GlassesRepository,
+    val settings: SettingsRepository,
+    val pins: PinRepository,
+    val toggles: ToggleRepository,
+    val lastSeen: LastSeenRepository,
 ) : ViewModel()
 
 /** What every settings row reads: the settings, the pair's model, readiness, the page's notice and the details sheet. */
 class PageHost(
-    val settings: GlassesSettings,
-    val pins: Pins,
-    val toggles: VisorToggles,
+    val settings: SettingsRepository,
+    val pins: PinRepository,
+    val toggles: ToggleRepository,
     val haptics: Haptics,
     val state: SettingsState,
     val product: Int?,
@@ -327,7 +327,7 @@ fun TopBar(title: String, modifier: Modifier = Modifier, actions: @Composable Ro
 
 /** The pair nods when a write is kept and shakes its head when one is refused. */
 @Composable
-private fun Nods(settings: GlassesSettings, stage: StageHolder, haptics: Haptics) {
+private fun Nods(settings: SettingsRepository, stage: StageHolder, haptics: Haptics) {
     LaunchedEffect(settings) {
         var before = settings.state.value
         settings.state.collect { now ->

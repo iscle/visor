@@ -6,17 +6,18 @@ import com.macedonga.visor.domain.model.media.LiveOverlay
 import com.macedonga.visor.domain.model.media.LiveSettings
 import com.macedonga.visor.domain.model.media.LiveWifi
 import com.macedonga.visor.domain.model.media.StreamQuality
+import com.macedonga.visor.domain.repository.media.LiveSettingsRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-class LiveSettingsStore(context: Context) {
+class LiveSettingsStore(context: Context) : LiveSettingsRepository {
     private val prefs = context.getSharedPreferences("live", Context.MODE_PRIVATE)
 
     private val _settings = MutableStateFlow(load())
-    val settings: StateFlow<LiveSettings> = _settings.asStateFlow()
+    override val settings: StateFlow<LiveSettings> = _settings.asStateFlow()
 
-    fun update(change: (LiveSettings) -> LiveSettings) {
+    override fun update(change: (LiveSettings) -> LiveSettings) {
         val next = change(_settings.value)
         prefs.edit()
             .putBoolean("manual", next.manual)

@@ -40,11 +40,11 @@ import androidx.core.graphics.drawable.toBitmap
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.macedonga.visor.R
-import com.macedonga.visor.data.developer.DeveloperMode
-import com.macedonga.visor.data.kit.KitGrants
-import com.macedonga.visor.data.kit.KitNetwork
-import com.macedonga.visor.data.kit.NetworkClients
 import com.macedonga.visor.domain.model.glasses.isDisplayProduct
+import com.macedonga.visor.domain.repository.apps.DeveloperRepository
+import com.macedonga.visor.domain.repository.apps.KitGrantRepository
+import com.macedonga.visor.domain.repository.apps.KitNetworkRepository
+import com.macedonga.visor.domain.repository.apps.NetworkClientRepository
 import com.macedonga.visor.kit.protocol.Scope
 import com.macedonga.visor.kit.protocol.Topics
 import com.macedonga.visor.outside.KitConsentActivity
@@ -171,7 +171,7 @@ private fun AppIcon(app: String, size: Dp) {
 
 /** One app: each thing it may do, to take back one by one, or all at once. */
 @Composable
-private fun AppSheet(app: String, grants: KitGrants, onDismiss: () -> Unit) {
+private fun AppSheet(app: String, grants: KitGrantRepository, onDismiss: () -> Unit) {
     val all by grants.all.collectAsStateWithLifecycle()
     val scopes = all[app]?.scopes.orEmpty()
     val colors = Visor.colors
@@ -207,7 +207,7 @@ private fun AppSheet(app: String, grants: KitGrants, onDismiss: () -> Unit) {
 
 /** Programs and agents on the network door: the switch, the local network, and each program with its scopes. */
 @Composable
-private fun ProgramRows(clients: NetworkClients, network: KitNetwork) {
+private fun ProgramRows(clients: NetworkClientRepository, network: KitNetworkRepository) {
     val on by clients.on.collectAsStateWithLifecycle()
     val lan by clients.lan.collectAsStateWithLifecycle()
     val all by clients.all.collectAsStateWithLifecycle()
@@ -253,7 +253,7 @@ private fun ProgramRows(clients: NetworkClients, network: KitNetwork) {
 
 /** Developer mode for the `visor` command and automations, its token, and where to start building. */
 @Composable
-private fun DeveloperRows(developer: DeveloperMode) {
+private fun DeveloperRows(developer: DeveloperRepository) {
     val on by developer.on.collectAsStateWithLifecycle()
     val tokenRequired by developer.tokenRequired.collectAsStateWithLifecycle()
     val uri = LocalUriHandler.current
@@ -330,7 +330,7 @@ private fun TokenSheet(name: String, token: String, onDismiss: () -> Unit) {
 
 /** Developer mode's token: copy it, or replace it after a confirm. */
 @Composable
-private fun TokenRow(developer: DeveloperMode) {
+private fun TokenRow(developer: DeveloperRepository) {
     val token by developer.token.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val host = LocalHost.current

@@ -84,32 +84,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
 import com.macedonga.visor.BuildConfig
 import com.macedonga.visor.R
-import com.macedonga.visor.data.assistant.AssistantConfigStore
-import com.macedonga.visor.data.assistant.Hearing
-import com.macedonga.visor.data.backup.Backups
-import com.macedonga.visor.data.band.BandLink
-import com.macedonga.visor.data.band.BandPair
-import com.macedonga.visor.data.band.BandPeers
-import com.macedonga.visor.data.band.BandSetup
-import com.macedonga.visor.data.band.Bands
-import com.macedonga.visor.data.developer.DeveloperMode
-import com.macedonga.visor.data.features.Features
-import com.macedonga.visor.data.gallery.ImportChoice
-import com.macedonga.visor.data.glasses.connection.GlassesConnection
-import com.macedonga.visor.data.glasses.settings.GlassesSettings
-import com.macedonga.visor.data.kit.KitGrants
-import com.macedonga.visor.data.kit.KitNetwork
-import com.macedonga.visor.data.kit.NetworkClients
-import com.macedonga.visor.data.media.Albums
-import com.macedonga.visor.data.media.LiveSettingsStore
-import com.macedonga.visor.data.media.MediaImport
-import com.macedonga.visor.data.notifications.NotifyApps
-import com.macedonga.visor.data.notifications.NotifyChoice
-import com.macedonga.visor.data.pairs.LastSeen
-import com.macedonga.visor.data.preferences.Pins
-import com.macedonga.visor.data.preferences.VisorToggles
-import com.macedonga.visor.data.update.Updates
-import com.macedonga.visor.data.webapps.WebApps
 import com.macedonga.visor.domain.model.assistant.AssistantConfig
 import com.macedonga.visor.domain.model.assistant.TtsPath
 import com.macedonga.visor.domain.model.glasses.LinkState
@@ -134,6 +108,32 @@ import com.macedonga.visor.domain.model.settings.offeredOn
 import com.macedonga.visor.domain.model.settings.pinOf
 import com.macedonga.visor.domain.model.settings.shownOn
 import com.macedonga.visor.domain.model.settings.valueOf
+import com.macedonga.visor.domain.repository.apps.DeveloperRepository
+import com.macedonga.visor.domain.repository.apps.KitGrantRepository
+import com.macedonga.visor.domain.repository.apps.KitNetworkRepository
+import com.macedonga.visor.domain.repository.apps.NetworkClientRepository
+import com.macedonga.visor.domain.repository.apps.WebAppRepository
+import com.macedonga.visor.domain.repository.assistant.AssistantConfigRepository
+import com.macedonga.visor.domain.repository.assistant.HearingRepository
+import com.macedonga.visor.domain.repository.backup.BackupRepository
+import com.macedonga.visor.domain.repository.band.BandPairingRepository
+import com.macedonga.visor.domain.repository.band.BandRecordRepository
+import com.macedonga.visor.domain.repository.band.BandRepository
+import com.macedonga.visor.domain.repository.band.BandSetupRepository
+import com.macedonga.visor.domain.repository.band.PairedBandsRepository
+import com.macedonga.visor.domain.repository.glasses.GlassesRepository
+import com.macedonga.visor.domain.repository.glasses.LastSeenRepository
+import com.macedonga.visor.domain.repository.media.AlbumRepository
+import com.macedonga.visor.domain.repository.media.ImportChoiceRepository
+import com.macedonga.visor.domain.repository.media.LiveSettingsRepository
+import com.macedonga.visor.domain.repository.media.MediaImportRepository
+import com.macedonga.visor.domain.repository.settings.FeatureRepository
+import com.macedonga.visor.domain.repository.settings.NotifyAppRepository
+import com.macedonga.visor.domain.repository.settings.NotifyChoiceRepository
+import com.macedonga.visor.domain.repository.settings.PinRepository
+import com.macedonga.visor.domain.repository.settings.SettingsRepository
+import com.macedonga.visor.domain.repository.settings.ToggleRepository
+import com.macedonga.visor.domain.repository.update.UpdateRepository
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.common.lineLimit
 import com.macedonga.visor.presentation.common.rememberTrailingFold
@@ -207,32 +207,32 @@ import kotlin.math.roundToInt
 
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
-    val settings: GlassesSettings,
-    val connection: GlassesConnection,
-    val importChoice: ImportChoice,
-    val albums: Albums,
-    val notifyChoice: NotifyChoice,
-    val apps: NotifyApps,
-    val assistant: AssistantConfigStore,
-    val live: LiveSettingsStore,
-    val pins: Pins,
-    val toggles: VisorToggles,
-    val backups: Backups,
-    val updates: Updates,
-    val features: Features,
-    val lastSeen: LastSeen,
-    val hearing: Hearing,
-    val band: BandLink,
-    val bands: Bands,
-    val bandPeers: BandPeers,
-    val bandPair: BandPair,
-    val bandSetup: BandSetup,
-    val developer: DeveloperMode,
-    val kitGrants: KitGrants,
-    val networkClients: NetworkClients,
-    val kitNetwork: KitNetwork,
-    val media: MediaImport,
-    val webApps: WebApps,
+    val settings: SettingsRepository,
+    val connection: GlassesRepository,
+    val importChoice: ImportChoiceRepository,
+    val albums: AlbumRepository,
+    val notifyChoice: NotifyChoiceRepository,
+    val apps: NotifyAppRepository,
+    val assistant: AssistantConfigRepository,
+    val live: LiveSettingsRepository,
+    val pins: PinRepository,
+    val toggles: ToggleRepository,
+    val backups: BackupRepository,
+    val updates: UpdateRepository,
+    val features: FeatureRepository,
+    val lastSeen: LastSeenRepository,
+    val hearing: HearingRepository,
+    val band: BandRepository,
+    val bands: BandRecordRepository,
+    val bandPeers: PairedBandsRepository,
+    val bandPair: BandPairingRepository,
+    val bandSetup: BandSetupRepository,
+    val developer: DeveloperRepository,
+    val kitGrants: KitGrantRepository,
+    val networkClients: NetworkClientRepository,
+    val kitNetwork: KitNetworkRepository,
+    val media: MediaImportRepository,
+    val webApps: WebAppRepository,
 ) : ViewModel()
 
 /** Settings: the lit pair on the stage, and a sheet with search, pinned tiles and topics that folds the stage as it scrolls. */
@@ -673,7 +673,7 @@ private fun summary(topic: Topic, model: SettingsViewModel, state: SettingsState
             val glasses by model.connection.state.collectAsStateWithLifecycle()
             val paired by model.bandPeers.bands.collectAsStateWithLifecycle()
             val ready = glasses.link == LinkState.READY
-            LaunchedEffect(ready) { if (ready) model.bandPeers.refresh() }
+            LaunchedEffect(ready) { if (ready) model.bandPeers.ask() }
             val device = glasses.device
             device?.bandBattery?.let { batteryWords(it, device.bandCharging) }
                 ?: if (paired?.isEmpty() == true) stringResource(R.string.band_not_paired) else ""

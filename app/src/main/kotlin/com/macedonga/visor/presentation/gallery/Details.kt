@@ -54,7 +54,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.macedonga.visor.R
-import com.macedonga.visor.data.media.readSensors
 import com.macedonga.visor.domain.model.media.CaptureType
 import com.macedonga.visor.domain.model.media.SensorReading
 import com.macedonga.visor.domain.model.media.exposureWords
@@ -82,12 +81,12 @@ private class CameraWords(val exposure: String?, val iso: String?, val aperture:
 
 /** What is known about a capture: time, place, file, camera and sensors. */
 @Composable
-fun Details(item: GalleryItem, originals: File?, modifier: Modifier) {
+fun Details(item: GalleryItem, originals: File?, readSensors: suspend (File, Long) -> SensorReading?, modifier: Modifier) {
     val colors = Visor.colors
     val context = LocalContext.current
     val locale = LocalConfiguration.current.locales[0]
     val reading by produceState<SensorReading?>(null, item.key, originals) {
-        value = originals?.let { dir -> withContext(Dispatchers.IO) { runCatching { readSensors(dir, item.kept?.shutterNs ?: 0) }.getOrNull() } }
+        value = originals?.let { dir -> readSensors(dir, item.kept?.shutterNs ?: 0) }
     }
     val seconds = stringResource(R.string.unit_s)
     val mm = stringResource(R.string.unit_mm)

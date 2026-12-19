@@ -2,28 +2,29 @@ package com.macedonga.visor.data.assistant.mcp
 
 import android.content.Context
 import com.macedonga.visor.domain.model.assistant.McpServer
+import com.macedonga.visor.domain.repository.assistant.McpServerRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONArray
 
 /** The servers, in this app's private storage with their tokens. */
-class McpStore(context: Context) {
+class McpStore(context: Context) : McpServerRepository {
     private val prefs = context.getSharedPreferences("mcp", Context.MODE_PRIVATE)
     private val _servers = MutableStateFlow(load())
-    val servers: StateFlow<List<McpServer>> = _servers.asStateFlow()
+    override val servers: StateFlow<List<McpServer>> = _servers.asStateFlow()
 
-    fun get(id: String): McpServer? = _servers.value.firstOrNull { it.id == id }
+    override fun get(id: String): McpServer? = _servers.value.firstOrNull { it.id == id }
 
     @Synchronized
-    fun add(server: McpServer) = save(_servers.value.filter { it.id != server.id } + server)
+    override fun add(server: McpServer) = save(_servers.value.filter { it.id != server.id } + server)
 
     /** Changes [id] in place; a server removed meanwhile stays removed. */
     @Synchronized
-    fun update(id: String, change: (McpServer) -> McpServer) = save(_servers.value.map { if (it.id == id) change(it) else it })
+    override fun update(id: String, change: (McpServer) -> McpServer) = save(_servers.value.map { if (it.id == id) change(it) else it })
 
     @Synchronized
-    fun remove(id: String) = save(_servers.value.filter { it.id != id })
+    override fun remove(id: String) = save(_servers.value.filter { it.id != id })
 
     private fun save(list: List<McpServer>) {
         prefs.edit().putString(KEY, JSONArray(list.map { it.toJson() }).toString()).apply()

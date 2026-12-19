@@ -4,6 +4,7 @@ import android.content.Context
 import com.macedonga.visor.domain.model.media.CaptureType
 import com.macedonga.visor.domain.model.media.Edit
 import com.macedonga.visor.domain.model.media.Kept
+import com.macedonga.visor.domain.repository.media.GalleryIndexRepository
 import com.macedonga.visor.domain.util.strings
 import java.io.File
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -14,7 +15,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** Every [Kept], in files/gallery.json, and each one's originals (HEIC, sensor logs) under files/captures. */
-class GalleryIndex(context: Context) {
+class GalleryIndex(context: Context) : GalleryIndexRepository {
     private val file = File(context.filesDir, "gallery.json")
     private val root = File(context.filesDir, "captures")
 
@@ -23,11 +24,10 @@ class GalleryIndex(context: Context) {
     private val dismissedFile = File(context.filesDir, "dismissed.json")
     private val _dismissed = MutableStateFlow(readDismissed())
 
-    /** Captures the person deleted from the phone: their copy on the glasses is not offered again. */
-    val dismissed: StateFlow<Set<String>> = _dismissed.asStateFlow()
+    override val dismissed: StateFlow<Set<String>> = _dismissed.asStateFlow()
 
     @Synchronized
-    fun dismiss(handle: String) {
+    override fun dismiss(handle: String) {
         _dismissed.update { it + handle }
         dismissedFile.replaceWith(JSONArray(_dismissed.value.toList()).toString())
     }
@@ -35,10 +35,9 @@ class GalleryIndex(context: Context) {
     private fun readDismissed(): Set<String> =
         runCatching { JSONArray(dismissedFile.readText()).strings().toSet() }.getOrDefault(emptySet())
 
-    /** By capture handle. */
-    val entries: StateFlow<Map<String, Kept>> = _entries.asStateFlow()
+    override val entries: StateFlow<Map<String, Kept>> = _entries.asStateFlow()
 
-    fun originals(handle: String): File = File(root, handle)
+    override fun originals(handle: String): File = File(root, handle)
 
     fun put(kept: Kept) = write { it + (kept.handle to kept) }
 

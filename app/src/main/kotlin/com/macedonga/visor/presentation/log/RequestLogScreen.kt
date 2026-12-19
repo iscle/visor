@@ -19,9 +19,9 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.macedonga.visor.R
-import com.macedonga.visor.data.internet.RequestLog
 import com.macedonga.visor.domain.model.log.GlassesRequest
 import com.macedonga.visor.domain.model.log.RequestSource
+import com.macedonga.visor.domain.repository.log.RequestLogRepository
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.common.copy
 import com.macedonga.visor.presentation.settings.components.ConfirmSheet
@@ -40,7 +40,7 @@ import java.time.format.DateTimeFormatter
 import javax.inject.Inject
 
 @HiltViewModel
-class RequestLogViewModel @Inject constructor(val log: RequestLog) : ViewModel()
+class RequestLogViewModel @Inject constructor(val log: RequestLogRepository) : ViewModel()
 
 /** What the glasses' apps asked the phone to fetch, newest first; a tap copies the whole link. */
 @Composable

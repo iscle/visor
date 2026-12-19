@@ -7,3 +7,5 @@ sealed interface BackupFile {
     data class Plain(val data: JSONObject) : BackupFile
     data class Encrypted(val envelope: JSONObject, val savedAt: Long?) : BackupFile
 }
+
+const val MIN_PASSPHRASE_LENGTH = 8

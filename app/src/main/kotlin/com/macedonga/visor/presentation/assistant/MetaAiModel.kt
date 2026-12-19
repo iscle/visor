@@ -2,14 +2,14 @@ package com.macedonga.visor.presentation.assistant
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.macedonga.visor.data.assistant.Assistant
-import com.macedonga.visor.data.assistant.AssistantConfigStore
-import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.domain.model.assistant.DayLines
 import com.macedonga.visor.domain.model.assistant.Memory
 import com.macedonga.visor.domain.model.assistant.TurnRecord
 import com.macedonga.visor.domain.model.assistant.TurnSource
 import com.macedonga.visor.domain.model.assistant.date
+import com.macedonga.visor.domain.repository.assistant.AssistantConfigRepository
+import com.macedonga.visor.domain.repository.assistant.AssistantRepository
+import com.macedonga.visor.domain.repository.glasses.GlassesRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.LocalDate
 import javax.inject.Inject
@@ -37,9 +37,9 @@ data class DiaryDay(val date: LocalDate, val lines: DayLines?, val conversations
 
 @HiltViewModel
 class MetaAiModel @Inject constructor(
-    val assistant: Assistant,
-    val connection: GlassesConnection,
-    val store: AssistantConfigStore,
+    val assistant: AssistantRepository,
+    val connection: GlassesRepository,
+    val store: AssistantConfigRepository,
 ) : ViewModel() {
 
     private val diary = assistant.diary

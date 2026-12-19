@@ -17,6 +17,7 @@ import com.macedonga.visor.domain.model.assistant.SignIn
 import com.macedonga.visor.domain.model.assistant.ToolAction
 import com.macedonga.visor.domain.model.assistant.ToolResult
 import com.macedonga.visor.domain.model.assistant.Transport
+import com.macedonga.visor.domain.repository.assistant.McpRepository
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
@@ -55,7 +56,7 @@ class Toolbox(val tools: List<ExposedTool>, val prompt: String) {
  * Every MCP server the person added: one session each, their tools listed ahead of the questions and kept fresh, the
  * calls the model makes, tokens refreshed before they run out, and sign-ins through the browser.
  */
-class McpHub(private val context: Context, val store: McpStore) {
+class McpHub(private val context: Context, override val store: McpStore) : McpRepository {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val http = OkHttpClient.Builder()
         .connectTimeout(6, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS).writeTimeout(15, TimeUnit.SECONDS)
@@ -73,7 +74,7 @@ class McpHub(private val context: Context, val store: McpStore) {
     private val tokenLocks = ConcurrentHashMap<String, Mutex>()
 
     private val _status = MutableStateFlow<Map<String, McpStatus>>(emptyMap())
-    val status: StateFlow<Map<String, McpStatus>> = _status.asStateFlow()
+    override val status: StateFlow<Map<String, McpStatus>> = _status.asStateFlow()
 
     private val _notes = MutableSharedFlow<String>(extraBufferCapacity = 64)
 
@@ -81,7 +82,7 @@ class McpHub(private val context: Context, val store: McpStore) {
     val notes: SharedFlow<String> = _notes.asSharedFlow()
 
     private val _signIn = MutableStateFlow<SignIn>(SignIn.Idle)
-    val signIn: StateFlow<SignIn> = _signIn.asStateFlow()
+    override val signIn: StateFlow<SignIn> = _signIn.asStateFlow()
 
     private class Pending(val id: String, val state: String, val verifier: String, val grant: OAuthGrant, val loopback: Job?)
 
@@ -135,8 +136,7 @@ class McpHub(private val context: Context, val store: McpStore) {
         }
     }
 
-    /** Lists [id]'s tools again; a check already running is not doubled. */
-    fun check(id: String) {
+    override fun check(id: String) {
         if (checks[id]?.isActive == true) return
         checks[id] = scope.launch { list(id) }
     }
@@ -257,8 +257,7 @@ class McpHub(private val context: Context, val store: McpStore) {
         return result to if (lookup) null else ToolAction(s.name, describe(t.tool, arguments), !result.isError)
     }
 
-    /** Tries an address before it is saved: whether it answers, and what it needs to. */
-    suspend fun probe(url: String, auth: AuthKind, secret: String, header: String): Probe {
+    override suspend fun probe(url: String, auth: AuthKind, secret: String, header: String): Probe {
         val u = url.trim().toHttpUrlOrNull() ?: return Probe.Failed(McpStatus.Phase.NOT_MCP)
         val trial = McpServer(name = "", url = url, auth = auth, secret = secret, header = header)
         val c = McpConnection(u, Transport.AUTO, http, stream, fixedAuth(trial), scope, version) {}
@@ -279,8 +278,7 @@ class McpHub(private val context: Context, val store: McpStore) {
         }
     }
 
-    /** Signs [id] in; [signIn] carries the page to open, then how it went. Runs on even if the screen goes. */
-    fun signIn(id: String) {
+    override fun signIn(id: String) {
         scope.launch { beginSignIn(id) }
     }
 
@@ -362,15 +360,13 @@ class McpHub(private val context: Context, val store: McpStore) {
         return true
     }
 
-    /** Back to no sign-in in progress, once the screen has shown how it went. */
-    fun clearSignIn() {
+    override fun clearSignIn() {
         pending?.loopback?.cancel()
         pending = null
         _signIn.value = SignIn.Idle
     }
 
-    /** Forgets the tokens; the client registration stays for the next sign-in. */
-    fun signOut(id: String) = store.update(id) { it.copy(oauth = it.oauth?.copy(accessToken = "", refreshToken = "", expiresAt = 0)) }
+    override fun signOut(id: String) = store.update(id) { it.copy(oauth = it.oauth?.copy(accessToken = "", refreshToken = "", expiresAt = 0)) }
 
     private fun connection(s: McpServer): McpConnection = synchronized(connections) {
         connections[s.id]?.let { (key, c) -> if (key == s.connectionKey) return c else c.close() }

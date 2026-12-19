@@ -4,7 +4,6 @@ import android.content.Context
 import android.graphics.BitmapFactory
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
-import com.macedonga.visor.R
 import com.macedonga.visor.data.account.MetaLogin
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.identity.look.fetchGlassesLook
@@ -12,7 +11,9 @@ import com.macedonga.visor.data.identity.look.fetchPairPictures
 import com.macedonga.visor.data.identity.token.withToken
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.domain.model.glasses.GlassesLook
+import com.macedonga.visor.domain.model.glasses.LENS_NAMES
 import com.macedonga.visor.domain.model.glasses.LookProblem
+import com.macedonga.visor.domain.repository.glasses.LookRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.net.HttpURLConnection
 import java.net.URL
@@ -40,7 +41,7 @@ class Looks @Inject constructor(
     connection: GlassesConnection,
     private val login: MetaLogin,
     private val log: EventLog,
-) {
+) : LookRepository<ImageBitmap> {
     private val prefs = appContext.getSharedPreferences("look", Context.MODE_PRIVATE)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val lock = Mutex()
@@ -49,10 +50,9 @@ class Looks @Inject constructor(
     private val _asking = MutableStateFlow(false)
     private val _problem = MutableStateFlow<LookProblem?>(null)
 
-    /** The look of the glasses Visor is set up for, once known. */
-    val look: StateFlow<GlassesLook?> = _look.asStateFlow()
-    val asking: StateFlow<Boolean> = _asking.asStateFlow()
-    val problem: StateFlow<LookProblem?> = _problem.asStateFlow()
+    override val look: StateFlow<GlassesLook?> = _look.asStateFlow()
+    override val asking: StateFlow<Boolean> = _asking.asStateFlow()
+    override val problem: StateFlow<LookProblem?> = _problem.asStateFlow()
 
     private val _all = MutableStateFlow(
         prefs.all.mapNotNull { (key, text) ->
@@ -60,8 +60,7 @@ class Looks @Inject constructor(
         }.toMap(),
     )
 
-    /** Every pair's look known so far, by serial: the home shows each pair as it is. */
-    val all: StateFlow<Map<String, GlassesLook>> = _all.asStateFlow()
+    override val all: StateFlow<Map<String, GlassesLook>> = _all.asStateFlow()
 
     init {
         scope.launch {
@@ -70,14 +69,9 @@ class Looks @Inject constructor(
         }
     }
 
-    /** The lenses the person chose for [serial] over Meta's record, or null to go by Meta's. */
-    fun lensChoice(serial: String): String? = prefs.getString(LENS + serial, null)
+    override fun lensChoice(serial: String): String? = prefs.getString(LENS + serial, null)
 
-    /**
-     * Sets [serial]'s lenses to [lens], one of [LENS_CHOICES], or back to Meta's record with null: lenses swapped at an
-     * optician's, such as prescription ones, are not in Meta's records.
-     */
-    fun setLens(serial: String, lens: String?) {
+    override fun setLens(serial: String, lens: String?) {
         prefs.edit().apply { if (lens == null) remove(LENS + serial) else putString(LENS + serial, lens) }.apply()
         val meta = prefs.getString(LOOK + serial, null)?.let(::decode) ?: return
         val look = applied(serial, meta)
@@ -92,16 +86,14 @@ class Looks @Inject constructor(
         return look.copy(lens = lens, lensName = name)
     }
 
-    /** Ask again now, whatever was answered before. */
-    fun retry() {
+    override fun retry() {
         val serial = serial ?: return
         scope.launch { ensure(serial, force = true) }
     }
 
     private val _pictures = MutableStateFlow<Map<String, ImageBitmap>>(emptyMap())
 
-    /** Each pair as Meta pictures it, by serial: only in memory, asked for again at each launch. */
-    val pictures: StateFlow<Map<String, ImageBitmap>> = _pictures.asStateFlow()
+    override val pictures: StateFlow<Map<String, ImageBitmap>> = _pictures.asStateFlow()
     private val picturing = Mutex()
     private val askedPictures = mutableSetOf<String>()
 
@@ -216,14 +208,6 @@ class Looks @Inject constructor(
         private const val LOOK = "look_"
         private const val LENS = "lens_"
 
-        /** The lenses the person may choose, as codes the stage tints, with their names. */
-        val LENS_NAMES: Map<String, Int> = linkedMapOf(
-            "BLUE" to R.string.glasses_lens_blue,
-            "G15GREEN" to R.string.glasses_lens_green,
-            "GRAPHITE" to R.string.glasses_lens_graphite,
-            "CLEAR" to R.string.glasses_lens_clear,
-        )
-        val LENS_CHOICES: List<String> get() = LENS_NAMES.keys.toList()
         private const val NO_RECORD = "no_record_"
         private const val RETRY_MS = 24 * 60 * 60 * 1000L
     }

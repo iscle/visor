@@ -15,7 +15,6 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
 import com.macedonga.visor.R
-import com.macedonga.visor.data.glasses.settings.GlassesSettings
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.glasses.isDisplayBuild
 import com.macedonga.visor.domain.model.glasses.isDisplayProduct
@@ -23,6 +22,7 @@ import com.macedonga.visor.domain.model.settings.DISPLAY_GROUPS
 import com.macedonga.visor.domain.model.settings.GROUPS
 import com.macedonga.visor.domain.model.settings.SettingsState
 import com.macedonga.visor.domain.model.settings.changed
+import com.macedonga.visor.domain.repository.settings.SettingsRepository
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.navigation.DeviceKey
 import com.macedonga.visor.presentation.navigation.EventLogKey
@@ -131,7 +131,7 @@ fun SettingsGroupScreen(group: String, model: SettingsViewModel = hiltViewModel(
 }
 
 /** All of a firmware group's keys. */
-internal fun groupKeys(settings: GlassesSettings, state: SettingsState, group: String): List<String> =
+internal fun groupKeys(settings: SettingsRepository, state: SettingsState, group: String): List<String> =
     allKeys(settings, state).filter { specOf(settings, it).group == group }
 
 internal val ALL_GROUPS = GROUPS + OTHER

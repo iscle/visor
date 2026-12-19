@@ -3,6 +3,7 @@ package com.macedonga.visor.data.kit
 import android.content.Context
 import android.content.pm.PackageManager
 import com.macedonga.visor.domain.model.apps.KitGrant
+import com.macedonga.visor.domain.repository.apps.KitGrantRepository
 import com.macedonga.visor.kit.protocol.Scope
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.security.MessageDigest
@@ -20,10 +21,10 @@ import org.json.JSONObject
  * the person granted it: another app installed later under the same package holds nothing.
  */
 @Singleton
-class KitGrants @Inject constructor(@ApplicationContext private val context: Context) {
+class KitGrants @Inject constructor(@ApplicationContext private val context: Context) : KitGrantRepository {
     private val prefs = context.getSharedPreferences("kit_grants", Context.MODE_PRIVATE)
     private val _all = MutableStateFlow(read())
-    val all: StateFlow<Map<String, KitGrant>> = _all.asStateFlow()
+    override val all: StateFlow<Map<String, KitGrant>> = _all.asStateFlow()
 
     // Scopes allowed only this time, by package: they end with the app's last connection, or with Visor.
     private val once = ConcurrentHashMap<String, Set<Scope>>()
@@ -47,7 +48,7 @@ class KitGrants @Inject constructor(@ApplicationContext private val context: Con
 
     /** Sets the scopes of [app]. False when it gets scopes but Visor cannot see it; taking all of them always works. */
     @Synchronized
-    fun set(app: String, scopes: Set<Scope>): Boolean {
+    override fun set(app: String, scopes: Set<Scope>): Boolean {
         if (scopes.isEmpty()) {
             _all.value -= app
         } else {
@@ -61,8 +62,7 @@ class KitGrants @Inject constructor(@ApplicationContext private val context: Con
     /** The package behind [uid]; the first one for a shared uid. */
     fun packageOf(uid: Int): String? = context.packageManager.getPackagesForUid(uid)?.minOrNull()
 
-    /** The app's name, as the launcher shows it. */
-    fun labelOf(app: String): String = try {
+    override fun labelOf(app: String): String = try {
         context.packageManager.run { getApplicationLabel(getApplicationInfo(app, 0)).toString() }
     } catch (e: PackageManager.NameNotFoundException) {
         app

@@ -7,6 +7,7 @@ import com.macedonga.visor.domain.model.media.ScreencastFault
 import com.macedonga.visor.domain.model.media.ScreencastFrame
 import com.macedonga.visor.domain.model.media.ScreencastPhase
 import com.macedonga.visor.domain.model.media.ScreencastState
+import com.macedonga.visor.domain.repository.media.ScreencastRepository
 import com.macedonga.visor.domain.util.Wire
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
@@ -41,13 +42,13 @@ const val SCREENCAST_FLAG = "hn_demos.enable_hn_screencast"
  * it: the manager opened and answered, then the encoder settings and their answer, then the frames opened. The service
  * is started by the glasses' init on the MobileConfig switch's sysprop, so a new switch needs the glasses restarted.
  */
-class Screencast(private val connection: GlassesConnection, private val config: GlassesConfig, private val live: LiveStream) {
+class Screencast(private val connection: GlassesConnection, private val config: GlassesConfig, private val live: LiveStream) : ScreencastRepository {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val _state = MutableStateFlow(ScreencastState())
-    val state: StateFlow<ScreencastState> = _state.asStateFlow()
+    override val state: StateFlow<ScreencastState> = _state.asStateFlow()
 
     private val _frames = MutableSharedFlow<ScreencastFrame>(extraBufferCapacity = 8, onBufferOverflow = BufferOverflow.DROP_OLDEST)
-    val frames: SharedFlow<ScreencastFrame> = _frames.asSharedFlow()
+    override val frames: SharedFlow<ScreencastFrame> = _frames.asSharedFlow()
 
     private var job: Job? = null
     @Volatile private var answer: CompletableDeferred<Pair<Boolean, Int>>? = null
@@ -65,7 +66,7 @@ class Screencast(private val connection: GlassesConnection, private val config: 
 
     /** Switch the glasses' screencast on and wait for their answer; the state says how it went. */
     @Synchronized
-    fun start() {
+    override fun start() {
         val phase = _state.value.phase
         if (phase == ScreencastPhase.STARTING || phase == ScreencastPhase.LIVE) return
         _state.value = ScreencastState(ScreencastPhase.STARTING)
@@ -82,7 +83,7 @@ class Screencast(private val connection: GlassesConnection, private val config: 
 
     /** Stop the screencast on the glasses and forget the state. */
     @Synchronized
-    fun stop() {
+    override fun stop() {
         // Live, the run sends the stop itself and lets Wi-Fi go; still starting, it is cut short.
         if (_state.value.phase != ScreencastPhase.LIVE) job?.cancel()
         stopping.complete(Unit)

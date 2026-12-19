@@ -17,6 +17,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
@@ -24,7 +25,6 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
 import com.macedonga.visor.MainActivity
 import com.macedonga.visor.connection.GlassesService
-import com.macedonga.visor.data.identity.IdentityStore
 import com.macedonga.visor.domain.model.glasses.GlassesTarget
 import com.macedonga.visor.presentation.assistant.LiveSessionScreen
 import com.macedonga.visor.presentation.assistant.MemoriesScreen
@@ -73,7 +73,6 @@ import com.macedonga.visor.presentation.stage.SETTLE_EASE
 import com.macedonga.visor.presentation.stage.SharedStage
 import com.macedonga.visor.presentation.stage.rememberStageHolder
 import com.macedonga.visor.presentation.theme.Visor
-import java.io.File
 import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.Serializable
 
@@ -191,9 +190,9 @@ data object AccountsKey : NavKey
 
 /** The app's graph: the home, and every screen it opens. */
 @Composable
-fun VisorNav(opens: Flow<String>, markAtLaunch: Boolean) {
+fun VisorNav(opens: Flow<String>, markAtLaunch: Boolean, model: NavViewModel = hiltViewModel()) {
     val context = LocalContext.current
-    val backStack = rememberNavBackStack(*remember { if (firstRun(context)) arrayOf(HomeKey, OnboardingKey(welcome = true)) else arrayOf(HomeKey) })
+    val backStack = rememberNavBackStack(*remember { if (model.firstRun) arrayOf(HomeKey, OnboardingKey(welcome = true)) else arrayOf(HomeKey) })
     val stage = rememberStageHolder(markAtLaunch)
     val homeReturn = remember { HomeReturn() }
     val haptics = rememberHaptics()
@@ -271,11 +270,11 @@ fun VisorNav(opens: Flow<String>, markAtLaunch: Boolean) {
                             onRestore = { backStack.add(BackupKey(onboarding = true)) },
                             onEventLog = { backStack.add(EventLogKey) },
                             onDone = { target ->
-                                onboarded(context)
+                                model.onboarded()
                                 finishSetUp(context, backStack, target)
                             },
                             onLeave = {
-                                onboarded(context)
+                                model.onboarded()
                                 backStack.removeLastOrNull()
                                 if (backStack.isEmpty()) backStack.add(HomeKey)
                             },
@@ -295,7 +294,7 @@ fun VisorNav(opens: Flow<String>, markAtLaunch: Boolean) {
                         BackupScreen(
                             onboarding = key.onboarding,
                             onContinue = {
-                                onboarded(context)
+                                model.onboarded()
                                 backStack.retainAll { it == HomeKey }
                                 if (backStack.isEmpty()) backStack.add(HomeKey)
                             },
@@ -359,18 +358,6 @@ private fun crossFade(ms: Int) =
     NavDisplay.transitionSpec { fadeIn(tween(ms)) togetherWith fadeOut(tween(ms)) } +
         NavDisplay.popTransitionSpec { (EnterTransition.None togetherWith fadeOut(tween(ms))).apply { targetContentZIndex = -1f } } +
         NavDisplay.predictivePopTransitionSpec { (EnterTransition.None togetherWith fadeOut(tween(ms))).apply { targetContentZIndex = -1f } }
-
-/** The first launch, before any glasses are set up or the setup was ever closed: it opens on the welcome. */
-private fun firstRun(context: Context): Boolean =
-    !context.getSharedPreferences(ONBOARDING, Context.MODE_PRIVATE).getBoolean(DONE, false) &&
-        File(context.filesDir, IdentityStore.DIRECTORY).list().isNullOrEmpty()
-
-private fun onboarded(context: Context) {
-    context.getSharedPreferences(ONBOARDING, Context.MODE_PRIVATE).edit().putBoolean(DONE, true).apply()
-}
-
-private const val ONBOARDING = "onboarding"
-private const val DONE = "done"
 
 /** Back home with nothing above it, connecting to the glasses just set up. */
 private fun finishSetUp(context: Context, backStack: NavBackStack<NavKey>, target: GlassesTarget) {

@@ -6,6 +6,7 @@ import com.macedonga.visor.domain.model.assistant.ToolAction
 import com.macedonga.visor.domain.model.assistant.TurnRecord
 import com.macedonga.visor.domain.model.assistant.TurnSource
 import com.macedonga.visor.domain.model.assistant.date
+import com.macedonga.visor.domain.repository.assistant.DiaryRepository
 import com.macedonga.visor.domain.util.objects
 import com.macedonga.visor.domain.util.strings
 import java.io.File
@@ -28,7 +29,7 @@ import org.json.JSONObject
  * Everything asked of the assistant, kept on the phone by day until it is deleted: one file per day with its turns
  * and its lines, the photos and audio the answers were given, and what the assistant remembers.
  */
-class Diary(private val dir: File, legacyTurns: File, legacyPhotos: File) {
+class Diary(private val dir: File, legacyTurns: File, legacyPhotos: File) : DiaryRepository {
 
     val photos = File(dir, "photos")
     val audio = File(dir, "audio")
@@ -38,14 +39,13 @@ class Diary(private val dir: File, legacyTurns: File, legacyPhotos: File) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
 
     private val _turns = MutableStateFlow<List<TurnRecord>>(emptyList())
-    /** Every turn, oldest first. */
-    val turns: StateFlow<List<TurnRecord>> = _turns.asStateFlow()
+    override val turns: StateFlow<List<TurnRecord>> = _turns.asStateFlow()
 
     private val _lines = MutableStateFlow<Map<LocalDate, DayLines>>(emptyMap())
-    val lines: StateFlow<Map<LocalDate, DayLines>> = _lines.asStateFlow()
+    override val lines: StateFlow<Map<LocalDate, DayLines>> = _lines.asStateFlow()
 
     private val _memories = MutableStateFlow<List<Memory>>(emptyList())
-    val memories: StateFlow<List<Memory>> = _memories.asStateFlow()
+    override val memories: StateFlow<List<Memory>> = _memories.asStateFlow()
 
     private val dirty = HashSet<LocalDate>()
     private var saving: Job? = null
@@ -73,8 +73,7 @@ class Diary(private val dir: File, legacyTurns: File, legacyPhotos: File) {
 
     fun turn(id: String): TurnRecord? = _turns.value.firstOrNull { it.interactionId == id }
 
-    /** Takes [ids] out of the diary; their files stay until [forgetPhotos], so an Undo can bring them back whole. */
-    fun delete(ids: Set<String>): List<TurnRecord> {
+    override fun delete(ids: Set<String>): List<TurnRecord> {
         val gone = _turns.value.filter { it.interactionId in ids }
         if (gone.isEmpty()) return gone
         _turns.update { list -> list.filterNot { it.interactionId in ids } }
@@ -93,15 +92,14 @@ class Diary(private val dir: File, legacyTurns: File, legacyPhotos: File) {
         return gone
     }
 
-    fun restore(turns: List<TurnRecord>) {
+    override fun restore(turns: List<TurnRecord>) {
         if (turns.isEmpty()) return
         val ids = turns.map { it.interactionId }.toSet()
         _turns.update { list -> (list.filterNot { it.interactionId in ids } + turns).sortedBy { it.at } }
         turns.map { it.date }.toSet().forEach(::touch)
     }
 
-    /** The photos and audio of turns deleted for good. */
-    fun forgetPhotos(turns: List<TurnRecord>) {
+    override fun forgetPhotos(turns: List<TurnRecord>) {
         val kept = _turns.value.flatMap { listOf(it.image, it.audio) }.toSet()
         scope.launch {
             turns.flatMap { listOf(it.image, it.audio) }.filter { it.isNotEmpty() && it !in kept }.forEach { File(it).delete() }
@@ -136,21 +134,21 @@ class Diary(private val dir: File, legacyTurns: File, legacyPhotos: File) {
 
     // --- memories ------------------------------------------------------------
 
-    fun remember(text: String): Memory {
+    override fun remember(text: String): Memory {
         val memory = Memory("m" + UUID.randomUUID().toString().take(6), text.trim(), System.currentTimeMillis())
         _memories.update { it + memory }
         saveMemories()
         return memory
     }
 
-    fun forget(id: String): Memory? {
+    override fun forget(id: String): Memory? {
         val gone = _memories.value.firstOrNull { it.id == id } ?: return null
         _memories.update { list -> list.filterNot { it.id == id } }
         saveMemories()
         return gone
     }
 
-    fun restoreMemory(memory: Memory) {
+    override fun restoreMemory(memory: Memory) {
         _memories.update { list -> (list.filterNot { it.id == memory.id } + memory).sortedBy { it.at } }
         saveMemories()
     }

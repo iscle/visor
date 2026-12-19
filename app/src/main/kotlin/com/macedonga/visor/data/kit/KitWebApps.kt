@@ -6,6 +6,7 @@ import android.content.Context
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.webapps.WebAppBluetooth
+import com.macedonga.visor.domain.repository.apps.WebAppGrantRepository
 import com.macedonga.visor.domain.util.Wire
 import com.macedonga.visor.kit.protocol.KitInternal
 import com.macedonga.visor.kit.protocol.Scope
@@ -42,13 +43,12 @@ class KitWebApps @Inject constructor(
     @ApplicationContext context: Context,
     private val bluetooth: WebAppBluetooth,
     private val log: EventLog,
-) {
+) : WebAppGrantRepository {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     private val _grants = MutableStateFlow(readGrants())
 
-    /** The scopes each web app's origin holds. */
-    val grants: StateFlow<Map<String, Set<Scope>>> = _grants.asStateFlow()
+    override val grants: StateFlow<Map<String, Set<Scope>>> = _grants.asStateFlow()
 
     @Volatile private var dispatcher: Dispatcher? = null
     private val sessions = ConcurrentHashMap<String, Session>()
@@ -63,7 +63,7 @@ class KitWebApps @Inject constructor(
 
     fun scopesOf(origin: String): Set<Scope> = _grants.value[origin].orEmpty()
 
-    fun setScopes(origin: String, scopes: Set<Scope>) {
+    override fun setScopes(origin: String, scopes: Set<Scope>) {
         _grants.value = (_grants.value + (origin to scopes)).filterValues { it.isNotEmpty() }
         val json = JSONObject()
         _grants.value.forEach { (o, s) -> json.put(o, s.joinToString(",") { it.id }) }

@@ -1,9 +1,9 @@
 package com.macedonga.visor.data.language
 
 import com.macedonga.visor.R
-import com.macedonga.visor.data.identity.language.PackOffer
 import com.macedonga.visor.data.media.sizeWords
 import com.macedonga.visor.domain.model.settings.LanguageError
+import com.macedonga.visor.domain.model.settings.PackOffer
 import java.io.File
 import java.io.FileOutputStream
 import java.net.HttpURLConnection

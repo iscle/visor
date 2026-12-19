@@ -21,6 +21,7 @@ import com.macedonga.visor.domain.model.media.Capture
 import com.macedonga.visor.domain.model.media.ImportProblem
 import com.macedonga.visor.domain.model.media.Kept
 import com.macedonga.visor.domain.model.media.Transfer
+import com.macedonga.visor.domain.repository.media.MediaImportRepository
 import com.macedonga.visor.domain.util.Wire
 import com.macedonga.visor.util.wifiDirectAllowed
 import com.macedonga.visor.util.wifiIsOn
@@ -77,32 +78,30 @@ class MediaImport(
     private val receiver: AirshipReceiver,
     private val store: IdentityStore,
     private val hosts: SessionHostFactory,
-) {
+) : MediaImportRepository {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private val _captures = MutableStateFlow<List<Capture>>(emptyList())
-    val captures: StateFlow<List<Capture>> = _captures.asStateFlow()
+    override val captures: StateFlow<List<Capture>> = _captures.asStateFlow()
 
-    val transfers: StateFlow<List<Transfer>> get() = receiver.transfers
+    override val transfers: StateFlow<List<Transfer>> get() = receiver.transfers
 
     private val _saved = MutableStateFlow(0)
-    val saved: StateFlow<Int> = _saved.asStateFlow()
+    override val saved: StateFlow<Int> = _saved.asStateFlow()
 
     private val _problem = MutableStateFlow<ImportProblem?>(null)
-    val problem: StateFlow<ImportProblem?> = _problem.asStateFlow()
+    override val problem: StateFlow<ImportProblem?> = _problem.asStateFlow()
 
     private val _overBluetooth = MutableStateFlow(false)
 
-    /** Wi-Fi Direct failed and the captures are coming the slow way: the glasses can take minutes to start. */
-    val overBluetooth: StateFlow<Boolean> = _overBluetooth.asStateFlow()
+    override val overBluetooth: StateFlow<Boolean> = _overBluetooth.asStateFlow()
 
     private val _importing = MutableStateFlow(false)
-    val importing: StateFlow<Boolean> = _importing.asStateFlow()
+    override val importing: StateFlow<Boolean> = _importing.asStateFlow()
 
     private val _inFlight = MutableStateFlow<Set<String>>(emptySet())
 
-    /** Handles being imported now or waiting their turn. */
-    val inFlight: StateFlow<Set<String>> = _inFlight.asStateFlow()
+    override val inFlight: StateFlow<Set<String>> = _inFlight.asStateFlow()
 
     // Asked for while another import ran: they go next. Guarded by this, with running and inFlight's additions.
     private val queued = LinkedHashSet<String>()
@@ -118,11 +117,9 @@ class MediaImport(
 
     private val previewDir = File(context.filesDir, "previews")
 
-    /** What each capture brought to this phone became, and its originals. */
-    val index = GalleryIndex(context)
+    override val index = GalleryIndex(context)
 
-    /** What is on the glasses and not on this phone, nor deleted from it: what "import all new" brings. */
-    val fresh: StateFlow<List<Capture>> = combine(captures, index.entries, index.dismissed) { list, kept, dismissed ->
+    override val fresh: StateFlow<List<Capture>> = combine(captures, index.entries, index.dismissed) { list, kept, dismissed ->
         list.filter { isFresh(it, kept, dismissed) }
     }.stateIn(scope, SharingStarted.Eagerly, emptyList())
 
@@ -130,8 +127,7 @@ class MediaImport(
     private val best = HashMap<String, Float>()
     private val seen = HashMap<String, MutableSet<String>>()
 
-    /** Each in-flight capture's import as a fraction that never goes back, by handle; null before it moves. */
-    val progress: StateFlow<Map<String, Float?>> = combine(inFlight, receiver.transfers, captures) { flying, transfers, list ->
+    override val progress: StateFlow<Map<String, Float?>> = combine(inFlight, receiver.transfers, captures) { flying, transfers, list ->
         best.keys.retainAll(flying)
         seen.keys.retainAll(flying)
         val byHandle = list.associateBy { it.handle }
@@ -154,7 +150,6 @@ class MediaImport(
     /** Where the phone was when the glasses took something. */
     val places = PlaceLog(context)
 
-    /** Where photos are edited from their originals. */
     val darkroom = Darkroom(context, index)
 
     private val _imported = MutableSharedFlow<String>(extraBufferCapacity = 16)
@@ -202,8 +197,7 @@ class MediaImport(
         previewDir.listFiles().orEmpty().associateBy { it.nameWithoutExtension },
     )
 
-    /** Preview JPEGs on this phone, by asset id. */
-    val previews: StateFlow<Map<String, File>> = _previews.asStateFlow()
+    override val previews: StateFlow<Map<String, File>> = _previews.asStateFlow()
 
     // Previews asked for on this Bluetooth session, so a second listing does not ask again.
     private val previewsAsked = Collections.synchronizedSet(HashSet<String>())
@@ -265,8 +259,7 @@ class MediaImport(
         }
     }
 
-    /** Ask for the list again. Captures are updated in place, so nothing flickers. */
-    fun refresh() {
+    override fun refresh() {
         // Glasses with no camera keep no captures.
         if (!hasCamera(productId(connection.state.value.info?.build))) return
         connection.submit { enumerateCaptures(it) }
@@ -300,7 +293,7 @@ class MediaImport(
     @Volatile
     private var following: Set<String>? = null
 
-    fun importAllNew() {
+    override fun importAllNew() {
         val fresh = captures.value.filter { isFresh(it) }
         following = fresh.map { it.handle }.toSet()
         import(fresh)
@@ -337,7 +330,7 @@ class MediaImport(
         import(more)
     }
 
-    fun import(captures: List<Capture>) {
+    override fun import(captures: List<Capture>) {
         if (captures.isEmpty()) return
         synchronized(this) {
             _inFlight.update { it + captures.map { c -> c.handle } }
@@ -425,8 +418,7 @@ class MediaImport(
         }
     }
 
-    /** Let go of an import in flight, Bluetooth back as it was: the setup needs the glasses to itself. */
-    suspend fun stop() {
+    override suspend fun stop() {
         synchronized(this) {
             _inFlight.update { it - queued }
             queued.clear()
@@ -589,11 +581,7 @@ class MediaImport(
         return done?.let { "steadied ${it.steadied}, landscape ${it.landscape}, hyperlapsed ${it.hyperlapsed}" } ?: "nothing to do"
     }
 
-    /**
-     * Asks the glasses for a bug report on svc7006; the zip comes over airship to Download/Visor.
-     * [mode] is BugReportParams.mode (field 6.1), null for the glasses' default.
-     */
-    fun requestBugReport(mode: Int? = null) {
+    override fun requestBugReport(mode: Int?) {
         val id = UUID.randomUUID().toString()
         fun text(field: Int, value: String) = Wire.fieldString(field, value)
         fun entry(key: String, value: String) = Wire.fieldBytes(5, text(1, key) + text(2, value))

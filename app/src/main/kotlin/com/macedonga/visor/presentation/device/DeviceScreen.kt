@@ -8,7 +8,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.macedonga.visor.R
-import com.macedonga.visor.data.glasses.connection.GlassesConnection
+import com.macedonga.visor.domain.repository.glasses.GlassesRepository
 import com.macedonga.visor.presentation.settings.components.Rows
 import com.macedonga.visor.presentation.settings.components.SectionLabel
 import com.macedonga.visor.presentation.settings.components.SettingsPage
@@ -19,7 +19,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 
 @HiltViewModel
-class DeviceViewModel @Inject constructor(val connection: GlassesConnection) : ViewModel()
+class DeviceViewModel @Inject constructor(val connection: GlassesRepository) : ViewModel()
 
 /** The link and the glasses as the firmware reports them, raw: what the Glasses page does not show. */
 @Composable

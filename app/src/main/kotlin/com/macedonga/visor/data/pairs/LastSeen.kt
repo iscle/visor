@@ -14,10 +14,12 @@ import com.macedonga.visor.domain.model.glasses.HINGE_CLOSED
 import com.macedonga.visor.domain.model.glasses.LastBattery
 import com.macedonga.visor.domain.model.glasses.LastPosture
 import com.macedonga.visor.domain.model.glasses.LinkState
+import com.macedonga.visor.domain.model.glasses.PAIR_NAME_KEY
 import com.macedonga.visor.domain.model.glasses.PairSeen
 import com.macedonga.visor.domain.model.glasses.levelPercent
 import com.macedonga.visor.domain.model.glasses.productId
 import com.macedonga.visor.domain.model.media.LivePhase
+import com.macedonga.visor.domain.repository.glasses.LastSeenRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -43,22 +45,20 @@ class LastSeen @Inject constructor(
     private val connection: GlassesConnection,
     private val settings: GlassesSettings,
     live: LiveStream,
-) {
+) : LastSeenRepository {
     private val prefs = context.getSharedPreferences("pairs_seen", Context.MODE_PRIVATE)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val savedAt = mutableMapOf<String, Long>()
     private val _seen = MutableStateFlow(prefs.all.mapNotNull { (serial, text) -> (text as? String)?.let(::decode)?.let { serial to it } }.toMap())
 
-    /** Every pair heard from, by serial. */
-    val seen: StateFlow<Map<String, PairSeen>> = _seen.asStateFlow()
+    override val seen: StateFlow<Map<String, PairSeen>> = _seen.asStateFlow()
 
     private val current = combine(connection.pair, _seen) { serial, all -> serial?.let(all::get) }
-    val battery: StateFlow<LastBattery?> = current.map { it?.battery }.distinctUntilChanged().stateIn(scope, SharingStarted.Eagerly, null)
-    val posture: StateFlow<LastPosture> =
+    override val battery: StateFlow<LastBattery?> = current.map { it?.battery }.distinctUntilChanged().stateIn(scope, SharingStarted.Eagerly, null)
+    override val posture: StateFlow<LastPosture> =
         current.map { it?.posture ?: LastPosture(false, false) }.distinctUntilChanged().stateIn(scope, SharingStarted.Eagerly, LastPosture(false, false))
 
-    /** The selected pair's model, connected or not; null until it has once said. */
-    val product: StateFlow<Int?> = current.map { it?.product }.distinctUntilChanged().stateIn(scope, SharingStarted.Eagerly, null)
+    override val product: StateFlow<Int?> = current.map { it?.product }.distinctUntilChanged().stateIn(scope, SharingStarted.Eagerly, null)
 
     init {
         // The pair Visor is for has its readings from the start.
@@ -66,17 +66,17 @@ class LastSeen @Inject constructor(
         scope.launch { connection.state.collect(::record) }
         // The glasses' own name, unless one given here is still on its way to them.
         scope.launch {
-            settings.state.map { Triple(it.pair, it.readAt != null, it.stored[NAME_KEY]) }.distinctUntilChanged().collect { (serial, wasRead, stored) ->
+            settings.state.map { Triple(it.pair, it.readAt != null, it.stored[PAIR_NAME_KEY]) }.distinctUntilChanged().collect { (serial, wasRead, stored) ->
                 if (serial == null || !wasRead) return@collect
                 val mine = _seen.value[serial]?.takeIf { it.nameToSend }?.name
                 when {
                     mine == null -> {
                         update(serial) { it.copy(name = stored?.takeIf { n -> n.isNotBlank() && n != LEFTOVER_NAME }) }
                         // A test write's leftover name is cleared.
-                        if (stored == LEFTOVER_NAME) settings.writeQuietly(NAME_KEY, "")
+                        if (stored == LEFTOVER_NAME) settings.writeQuietly(PAIR_NAME_KEY, "")
                     }
                     stored == mine -> update(serial) { it.copy(nameToSend = false) }
-                    else -> settings.write(NAME_KEY, mine)
+                    else -> settings.write(PAIR_NAME_KEY, mine)
                 }
             }
         }
@@ -121,10 +121,9 @@ class LastSeen @Inject constructor(
         }
     }
 
-    /** Call [serial] [name]: the glasses take it at once when they are here, else when they are next connected. */
-    fun rename(serial: String, name: String) {
+    override fun rename(serial: String, name: String) {
         val here = connection.state.value.let { it.target?.serial == serial && it.link == LinkState.READY } && settings.state.value.pair == serial
-        val sent = here && settings.write(NAME_KEY, name)
+        val sent = here && settings.write(PAIR_NAME_KEY, name)
         update(serial) { it.copy(name = name, nameToSend = !sent) }
     }
 
@@ -136,7 +135,7 @@ class LastSeen @Inject constructor(
 
     /** A pair forgotten: what it last said goes too. */
     @Synchronized
-    fun forget(serial: String) {
+    override fun forget(serial: String) {
         _seen.value = _seen.value - serial
         savedAt.remove(serial)
         prefs.edit().remove(serial).apply()
@@ -209,9 +208,7 @@ class LastSeen @Inject constructor(
     }.getOrNull()
 
     companion object {
-        const val NAME_KEY = "device_custom_name"
         const val LEFTOVER_NAME = "VisorTest"
-        const val NAME_MAX = 40
         private const val SAVE_EVERY_MS = 60_000L
         private const val HOME_PREFS = "home"
     }

@@ -30,10 +30,6 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.macedonga.visor.R
-import com.macedonga.visor.data.assistant.AssistantConfigStore
-import com.macedonga.visor.data.glasses.connection.GlassesConnection
-import com.macedonga.visor.data.glasses.settings.GlassesSettings
-import com.macedonga.visor.data.language.LanguageInstaller
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.settings.GLASSES_LANGUAGES
 import com.macedonga.visor.domain.model.settings.GlassesLanguage
@@ -43,6 +39,10 @@ import com.macedonga.visor.domain.model.settings.PARTNER_LANGUAGES
 import com.macedonga.visor.domain.model.settings.VOICE_KEY
 import com.macedonga.visor.domain.model.settings.isPhoneVoice
 import com.macedonga.visor.domain.model.settings.languageOfVoice
+import com.macedonga.visor.domain.repository.assistant.AssistantConfigRepository
+import com.macedonga.visor.domain.repository.glasses.GlassesRepository
+import com.macedonga.visor.domain.repository.settings.LanguageRepository
+import com.macedonga.visor.domain.repository.settings.SettingsRepository
 import com.macedonga.visor.presentation.settings.components.ActionPill
 import com.macedonga.visor.presentation.settings.components.Card
 import com.macedonga.visor.presentation.settings.components.ChoiceMark
@@ -65,10 +65,10 @@ import javax.inject.Inject
 
 @HiltViewModel
 class LanguageViewModel @Inject constructor(
-    val installer: LanguageInstaller,
-    val settings: GlassesSettings,
-    val connection: GlassesConnection,
-    val assistant: AssistantConfigStore,
+    val installer: LanguageRepository,
+    val settings: SettingsRepository,
+    val connection: GlassesRepository,
+    val assistant: AssistantConfigRepository,
 ) : ViewModel()
 
 /** The glasses' language: the one in use and its voices, the others to switch to or fetch from Meta. */

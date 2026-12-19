@@ -1,6 +1,7 @@
 package com.macedonga.visor.data.internet
 
 import com.macedonga.visor.domain.model.log.GlassesRequest
+import com.macedonga.visor.domain.repository.log.RequestLogRepository
 import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -11,10 +12,10 @@ import kotlinx.coroutines.flow.update
 
 /** The requests the glasses made through the phone, newest last, in memory only: their links can carry tokens. */
 @Singleton
-class RequestLog @Inject constructor() {
+class RequestLog @Inject constructor() : RequestLogRepository {
     private val ids = AtomicLong()
     private val _items = MutableStateFlow<List<GlassesRequest>>(emptyList())
-    val items: StateFlow<List<GlassesRequest>> = _items.asStateFlow()
+    override val items: StateFlow<List<GlassesRequest>> = _items.asStateFlow()
 
     fun start(url: String, source: Int, options: String = ""): Long {
         val id = ids.incrementAndGet()
@@ -46,7 +47,7 @@ class RequestLog @Inject constructor() {
         _items.update { list -> list.map { if (it.id == id) it.copy(url = url) else it } }
     }
 
-    fun clear() {
+    override fun clear() {
         _items.value = emptyList()
     }
 

@@ -1,6 +1,7 @@
 package com.macedonga.visor.data.glasses.connection
 
 import com.macedonga.visor.domain.model.glasses.LinkState
+import com.macedonga.visor.domain.repository.glasses.WifiNetworkRepository
 import com.macedonga.visor.domain.util.Wire
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -37,7 +38,7 @@ private const val REQUEST_CONNECT = 2L
 private const val ANSWER_MS = 15_000L
 
 /** Lists, saves and removes the Wi-Fi networks the glasses keep. One request at a time. */
-class GlassesWifi(private val connection: GlassesConnection) {
+class GlassesWifi(private val connection: GlassesConnection) : WifiNetworkRepository {
 
     private val lock = Mutex()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -57,8 +58,7 @@ class GlassesWifi(private val connection: GlassesConnection) {
     /** What was asked and answered, for the event log. */
     val notes: SharedFlow<String> = _notes.asSharedFlow()
 
-    /** The saved network names, or null without an answer. */
-    suspend fun saved(): List<String>? = lock.withLock {
+    override suspend fun saved(): List<String>? = lock.withLock {
         val answer = ask(MT_QUERY_NETWORKS, ByteArray(0), MT_QUERY_NETWORKS_RESULT)
         if (answer == null) null else readList(answer)
     }
@@ -83,8 +83,7 @@ class GlassesWifi(private val connection: GlassesConnection) {
         }
     }
 
-    /** Save a WPA2 network, or an [open] one, and have the glasses check it. Its status; null without an answer. */
-    suspend fun save(ssid: String, passphrase: String, open: Boolean): Int? = lock.withLock {
+    override suspend fun save(ssid: String, passphrase: String, open: Boolean): Int? = lock.withLock {
         val network = Wire.fieldString(1, ssid) +
             (if (open) ByteArray(0) else Wire.fieldString(2, passphrase)) +
             Wire.fieldVarint(3, if (open) SECURITY_OPEN else SECURITY_WPA_PSK) +
@@ -97,8 +96,7 @@ class GlassesWifi(private val connection: GlassesConnection) {
         answer?.let { Wire.parse(it).varint(1).toInt().also { status -> note("save: status $status") } }
     }
 
-    /** Forget a saved network. Its status; null without an answer. */
-    suspend fun remove(ssid: String): Int? = lock.withLock {
+    override suspend fun remove(ssid: String): Int? = lock.withLock {
         val answer = ask(MT_REMOVE_NETWORK, Wire.fieldString(1, ssid), MT_REMOVE_NETWORK_RESULT)
         answer?.let { Wire.parse(it).varint(1).toInt().also { status -> note("remove: status $status") } }
     }

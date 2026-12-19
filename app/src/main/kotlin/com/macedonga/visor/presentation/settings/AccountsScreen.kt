@@ -14,14 +14,14 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.macedonga.visor.R
-import com.macedonga.visor.data.account.AccountLinking
-import com.macedonga.visor.data.glasses.connection.GlassesConnection
-import com.macedonga.visor.data.link.LinkPrompt
-import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.domain.model.account.LinkOutcome
 import com.macedonga.visor.domain.model.account.LinkedAccountRef
 import com.macedonga.visor.domain.model.account.LinkedAccountType
 import com.macedonga.visor.domain.model.glasses.LinkState
+import com.macedonga.visor.domain.repository.account.AccountLinkRepository
+import com.macedonga.visor.domain.repository.account.LinkPromptRepository
+import com.macedonga.visor.domain.repository.glasses.GlassesRepository
+import com.macedonga.visor.domain.repository.log.EventLogRepository
 import com.macedonga.visor.presentation.settings.components.ActionPill
 import com.macedonga.visor.presentation.settings.components.RowFrame
 import com.macedonga.visor.presentation.settings.components.Rows
@@ -44,10 +44,10 @@ enum class AccountRow(val type: LinkedAccountType?, @StringRes val label: Int) {
 
 @HiltViewModel
 class AccountsModel @Inject constructor(
-    val connection: GlassesConnection,
-    private val linking: AccountLinking,
-    private val prompt: LinkPrompt,
-    private val log: EventLog,
+    val connection: GlassesRepository,
+    private val linking: AccountLinkRepository,
+    private val prompt: LinkPromptRepository,
+    private val log: EventLogRepository,
 ) : ViewModel() {
 
     /** The account the glasses asked for from one of their apps; its row leads. */

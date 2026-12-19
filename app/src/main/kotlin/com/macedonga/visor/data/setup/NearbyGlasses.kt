@@ -28,6 +28,7 @@ import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.domain.model.glasses.productName
 import com.macedonga.visor.domain.model.setup.BondFailed
 import com.macedonga.visor.domain.model.setup.NearbyPair
+import com.macedonga.visor.domain.repository.setup.GlassesScanRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -41,14 +42,14 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 /** Finds Meta glasses (company id 0x01AB or service 0xFD5F) and bonds them over LE; the glasses derive the classic key from it. */
 @Singleton
-class NearbyGlasses @Inject constructor(@ApplicationContext private val context: Context, private val log: EventLog) {
+class NearbyGlasses @Inject constructor(@ApplicationContext private val context: Context, private val log: EventLog) : GlassesScanRepository {
     private val adapter: BluetoothAdapter? get() = context.getSystemService(BluetoothManager::class.java)?.adapter
 
-    val enabled: Boolean get() = adapter?.isEnabled == true
+    override val enabled: Boolean get() = adapter?.isEnabled == true
 
     /** What is heard nearby, refreshed while collected; a pair not heard for a while drops out. */
     @SuppressLint("MissingPermission")
-    fun scan(): Flow<List<NearbyPair>> = callbackFlow {
+    override fun scan(): Flow<List<NearbyPair>> = callbackFlow {
         val scanner = adapter?.takeIf { it.isEnabled }?.bluetoothLeScanner
         if (scanner == null) {
             close(BondFailed(BondFailed.Why.BLUETOOTH_OFF))
@@ -103,7 +104,7 @@ class NearbyGlasses @Inject constructor(@ApplicationContext private val context:
 
     /** Glasses this phone is already bonded with, by their name: they may not advertise at all. */
     @SuppressLint("MissingPermission")
-    fun bonded(): List<NearbyPair> = runCatching {
+    override fun bonded(): List<NearbyPair> = runCatching {
         adapter?.bondedDevices.orEmpty()
             .filter { d -> d.name?.let { GLASSES_NAME.containsMatchIn(it) && !BAND_NAME.containsMatchIn(it) } == true }
             .map { NearbyPair(it.address, it.name, null, pairing = false, bonded = true) }
@@ -114,7 +115,7 @@ class NearbyGlasses @Inject constructor(@ApplicationContext private val context:
      * only that address. With [newLink], it returns once the LE link the bond went over has closed.
      */
     @SuppressLint("MissingPermission", "NewApi")
-    suspend fun bond(address: String, newLink: Boolean = false): String {
+    override suspend fun bond(address: String, newLink: Boolean): String {
         val adapter = adapter?.takeIf { it.isEnabled } ?: throw BondFailed(BondFailed.Why.BLUETOOTH_OFF)
         val device = adapter.getRemoteDevice(address)
         if (device.bondState == BluetoothDevice.BOND_BONDED) return address
@@ -234,7 +235,7 @@ class NearbyGlasses @Inject constructor(@ApplicationContext private val context:
 
     /** Stops a bond still under way with [address]. */
     @SuppressLint("MissingPermission", "NewApi") // public from 37, a hidden but callable method before; runCatching takes a refusal
-    fun cancelBond(address: String): Boolean = runCatching { adapter?.getRemoteDevice(address)?.cancelBondProcess() == true }.getOrDefault(false)
+    override fun cancelBond(address: String): Boolean = runCatching { adapter?.getRemoteDevice(address)?.cancelBondProcess() == true }.getOrDefault(false)
 
     /** Every bonded device as address and type (1 classic, 2 LE, 3 dual). */
     @SuppressLint("MissingPermission")

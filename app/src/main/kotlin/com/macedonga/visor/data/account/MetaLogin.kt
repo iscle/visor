@@ -17,6 +17,7 @@ import com.macedonga.visor.domain.login.bloks.BloksHost
 import com.macedonga.visor.domain.login.bloks.BloksSession
 import com.macedonga.visor.domain.model.account.AuthorizeRequest
 import com.macedonga.visor.domain.model.account.LoginStatus
+import com.macedonga.visor.domain.repository.account.LoginRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.util.Locale
@@ -37,7 +38,7 @@ import org.json.JSONObject
 class MetaLogin @Inject constructor(
     @ApplicationContext private val context: Context,
     private val log: EventLog,
-) {
+) : LoginRepository {
     val source = WebLoginSource(
         cacheFile = File(context.filesDir, "meta_login.sealed"),
         sealer = KeystoreSealer(alias = "visor.meta.login"),
@@ -46,27 +47,27 @@ class MetaLogin @Inject constructor(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private val _status = MutableStateFlow<LoginStatus>(LoginStatus.LoggedOut)
-    val status: StateFlow<LoginStatus> = _status.asStateFlow()
+    override val status: StateFlow<LoginStatus> = _status.asStateFlow()
 
-    /** The request the login page is showing, or null when no login is under way. */
-    var pending: AuthorizeRequest? = null
+    override var pending: AuthorizeRequest? = null
         private set
 
     init {
         refresh()
     }
 
-    /** Reads the sealed login off the main thread; a login under way is left as it is. */
-    fun refresh() {
+    override fun refresh() {
         scope.launch {
             if (_status.value !is LoginStatus.Working) _status.value = if (source.hasCachedLogin) LoginStatus.LoggedIn else LoginStatus.LoggedOut
         }
     }
 
-    fun begin(): AuthorizeRequest = source.begin().also {
+    override fun begin(): AuthorizeRequest = source.begin().also {
         pending = it
         log.add("Login: opening Meta's login page")
     }
+
+    override fun trace(): String? = traceFile(context).takeIf { it.exists() && it.length() > 0 }?.readText()
 
     /** One query on Meta's ar GraphQL as the user, its answer as text. A token Meta has dropped is replaced, once. */
     fun graphql(name: String, doc: String, variables: String): String {
@@ -87,8 +88,7 @@ class MetaLogin @Inject constructor(
     private fun post(token: Token, body: ByteArray): String =
         String(UrlConnectionPost.post(GRAPH_URL, mapOf("Authorization" to "OAuth ${token.value}", "Content-Type" to "application/x-www-form-urlencoded"), body).body)
 
-    /** A native login session (Meta's Bloks screens) for the request [begin] made. */
-    fun nativeSession(darkMode: Boolean, host: BloksHost): BloksSession {
+    override fun nativeSession(darkMode: Boolean, host: BloksHost): BloksSession {
         // Debug builds keep every answer, so a screen that misbehaves on a phone can be read afterwards.
         val dump = File(context.filesDir, "bloks").takeIf { BuildConfig.DEBUG }?.apply {
             deleteRecursively()
@@ -127,8 +127,7 @@ class MetaLogin @Inject constructor(
         )
     }
 
-    /** How the native login ended: a code is exchanged for the FRLA, a token is the FRLA. */
-    fun finishNative(outcome: BloksSession.Outcome) {
+    override fun finishNative(outcome: BloksSession.Outcome) {
         pending = null
         when (outcome) {
             is BloksSession.Outcome.Cancelled -> {
@@ -199,8 +198,7 @@ class MetaLogin @Inject constructor(
         log.add("Login: restored Meta login from backup")
     }
 
-    /** Forget the cached login. */
-    fun logOut() {
+    override fun logOut() {
         source.logOut()
         _status.value = LoginStatus.LoggedOut
         log.add("Login: logged out of Meta")

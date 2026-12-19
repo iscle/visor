@@ -41,15 +41,6 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
 import com.macedonga.visor.R
-import com.macedonga.visor.data.assistant.Assistant
-import com.macedonga.visor.data.assistant.AssistantConfigStore
-import com.macedonga.visor.data.assistant.ChatGptPlan
-import com.macedonga.visor.data.assistant.listModels
-import com.macedonga.visor.data.assistant.mcp.McpHub
-import com.macedonga.visor.data.assistant.previewSpeech
-import com.macedonga.visor.data.assistant.speechVoices
-import com.macedonga.visor.data.glasses.settings.GlassesSettings
-import com.macedonga.visor.data.preferences.VisorToggles
 import com.macedonga.visor.domain.model.assistant.ANSWER_WAITS
 import com.macedonga.visor.domain.model.assistant.AssistantConfig
 import com.macedonga.visor.domain.model.assistant.AssistantPhase
@@ -68,6 +59,13 @@ import com.macedonga.visor.domain.model.settings.Topic
 import com.macedonga.visor.domain.model.settings.VOICE_KEY
 import com.macedonga.visor.domain.model.settings.isPhoneVoice
 import com.macedonga.visor.domain.model.settings.ownName
+import com.macedonga.visor.domain.repository.assistant.AssistantConfigRepository
+import com.macedonga.visor.domain.repository.assistant.AssistantRepository
+import com.macedonga.visor.domain.repository.assistant.ChatGptRepository
+import com.macedonga.visor.domain.repository.assistant.McpRepository
+import com.macedonga.visor.domain.repository.assistant.ModelServiceRepository
+import com.macedonga.visor.domain.repository.settings.SettingsRepository
+import com.macedonga.visor.domain.repository.settings.ToggleRepository
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.common.paste
 import com.macedonga.visor.presentation.features.featureSection
@@ -112,12 +110,13 @@ import kotlinx.coroutines.launch
 
 @HiltViewModel
 class AssistantViewModel @Inject constructor(
-    val assistant: Assistant,
-    val store: AssistantConfigStore,
-    val toggles: VisorToggles,
-    val settings: GlassesSettings,
-    val hub: McpHub,
-    val chatGpt: ChatGptPlan,
+    val assistant: AssistantRepository,
+    val store: AssistantConfigRepository,
+    val toggles: ToggleRepository,
+    val settings: SettingsRepository,
+    val hub: McpRepository,
+    val chatGpt: ChatGptRepository,
+    val services: ModelServiceRepository,
 ) : ViewModel()
 
 /** What came of asking the provider for its models, which is also the test of the key. */
@@ -174,7 +173,7 @@ fun AssistantSettingsScreen(open: (NavKey) -> Unit, model: AssistantViewModel = 
         check = KeyCheck.Checking
         delay(350)
         check = try {
-            val models = listModels(config, model.chatGpt)
+            val models = model.services.models(config, withPlan = true)
             // The plan lists only models it answers with, in its own order: the first is the one to start from.
             if (config.provider == Provider.CHATGPT && config.model.isBlank()) {
                 models.firstOrNull()?.let { m -> model.store.update { it.copy(model = m.id) } }
@@ -201,7 +200,7 @@ fun AssistantSettingsScreen(open: (NavKey) -> Unit, model: AssistantViewModel = 
         delay(350)
         val probe = config.copy(provider = Provider.OPENAI_COMPATIBLE, baseUrl = config.ttsBaseUrl, apiKey = config.ttsApiKey)
         ttsCheck = try {
-            KeyCheck.Works(listModels(probe))
+            KeyCheck.Works(model.services.models(probe))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -220,7 +219,7 @@ fun AssistantSettingsScreen(open: (NavKey) -> Unit, model: AssistantViewModel = 
         phraseCheck = KeyCheck.Checking
         delay(350)
         phraseCheck = try {
-            KeyCheck.Works(listModels(probe))
+            KeyCheck.Works(model.services.models(probe))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -241,7 +240,7 @@ fun AssistantSettingsScreen(open: (NavKey) -> Unit, model: AssistantViewModel = 
         delay(350)
         val probe = config.copy(provider = p, apiKey = config.liveApiKey, baseUrl = config.liveBaseUrl)
         liveCheck = try {
-            KeyCheck.Works(listModels(probe))
+            KeyCheck.Works(model.services.models(probe))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -521,7 +520,7 @@ fun AssistantSettingsScreen(open: (NavKey) -> Unit, model: AssistantViewModel = 
                                 ttsTrying = true
                                 scope.launch {
                                     try {
-                                        previewSpeech(config, sample)
+                                        model.services.preview(config, sample)
                                     } catch (e: CancellationException) {
                                         throw e
                                     } catch (e: Exception) {
@@ -697,7 +696,7 @@ fun AssistantSettingsScreen(open: (NavKey) -> Unit, model: AssistantViewModel = 
             onDismiss = { sheet = null },
         )
         "tts_voice" -> VoiceSheet(
-            config.ttsBaseUrl, config.ttsApiKey, config.ttsModel, config.ttsVoice,
+            model.services::voices, config.ttsBaseUrl, config.ttsApiKey, config.ttsModel, config.ttsVoice,
             onPick = { name -> model.store.update { it.copy(ttsVoice = name) } }, onDismiss = { sheet = null },
         )
         "model", "lines" -> {
@@ -915,13 +914,13 @@ private fun ModelSheet(title: String, check: KeyCheck, current: String, emptyLab
 
 /** The speech service's own voices when it lists them, else a typed voice ID (#154). */
 @Composable
-private fun VoiceSheet(baseUrl: String, apiKey: String, ttsModel: String, current: String, onPick: (String) -> Unit, onDismiss: () -> Unit) {
+private fun VoiceSheet(voicesOf: suspend (AssistantConfig) -> List<String>, baseUrl: String, apiKey: String, ttsModel: String, current: String, onPick: (String) -> Unit, onDismiss: () -> Unit) {
     val title = stringResource(R.string.ai_tts_voice)
     var voices by remember { mutableStateOf<List<String>?>(null) }
     var typing by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
     LaunchedEffect(baseUrl, apiKey, ttsModel) {
-        voices = speechVoices(AssistantConfig(ttsBaseUrl = baseUrl, ttsApiKey = apiKey, ttsModel = ttsModel))
+        voices = voicesOf(AssistantConfig(ttsBaseUrl = baseUrl, ttsApiKey = apiKey, ttsModel = ttsModel))
     }
     if (typing || voices?.isEmpty() == true) {
         TextSheet(title, current, onSave = { onPick(it.trim()) }, onDismiss = onDismiss, hint = "voice-id")

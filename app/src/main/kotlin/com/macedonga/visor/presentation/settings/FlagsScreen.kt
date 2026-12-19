@@ -23,11 +23,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.macedonga.visor.R
-import com.macedonga.visor.data.glasses.connection.GlassesConnection
-import com.macedonga.visor.data.media.GlassesConfig
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.settings.ConfigBusy
 import com.macedonga.visor.domain.model.settings.ConfigNote
+import com.macedonga.visor.domain.repository.glasses.GlassesRepository
+import com.macedonga.visor.domain.repository.settings.GlassesConfigRepository
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.settings.components.ActionPill
 import com.macedonga.visor.presentation.settings.components.Footnote
@@ -56,8 +56,8 @@ import org.json.JSONObject
 
 @HiltViewModel
 class FlagsViewModel @Inject constructor(
-    val config: GlassesConfig,
-    val connection: GlassesConnection,
+    val config: GlassesConfigRepository,
+    val connection: GlassesRepository,
     @ApplicationContext private val context: Context,
 ) : ViewModel() {
     private val _notes = MutableStateFlow<Map<String, FlagNote>>(emptyMap())

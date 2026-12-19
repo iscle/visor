@@ -5,6 +5,8 @@ import android.content.ContentValues
 import android.content.Context
 import android.net.Uri
 import android.provider.MediaStore
+import com.macedonga.visor.domain.model.media.DEFAULT_ALBUM
+import com.macedonga.visor.domain.repository.media.AlbumRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -23,7 +25,7 @@ import kotlinx.coroutines.launch
  * one folder under DCIM/, named as the photos album; DCIM is the one top folder that takes photos and videos alike.
  * The gallery shows a folder as an album. A change moves everything Visor saved, so the app never loses sight of it.
  */
-class Albums(private val context: Context) {
+class Albums(private val context: Context) : AlbumRepository {
     private val prefs = context.getSharedPreferences("albums", Context.MODE_PRIVATE)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     // Moves run one after another in the order asked: each starts from where the last one left the files.
@@ -35,17 +37,13 @@ class Albums(private val context: Context) {
     private val _moving = MutableStateFlow(0)
     private val _notes = MutableSharedFlow<String>(extraBufferCapacity = 16)
 
-    /** The album photos go in, and with [together] videos too. */
-    val photos: StateFlow<String> = _photos.asStateFlow()
+    override val photos: StateFlow<String> = _photos.asStateFlow()
 
-    /** The album videos go in while they have their own. */
-    val videos: StateFlow<String> = _videos.asStateFlow()
+    override val videos: StateFlow<String> = _videos.asStateFlow()
 
-    /** Photos and videos in one album. */
-    val together: StateFlow<Boolean> = _together.asStateFlow()
+    override val together: StateFlow<Boolean> = _together.asStateFlow()
 
-    /** How many changes are still moving files. */
-    val moving: StateFlow<Int> = _moving.asStateFlow()
+    override val moving: StateFlow<Int> = _moving.asStateFlow()
 
     /** What the moves did, for the event log. */
     val notes: SharedFlow<String> = _notes.asSharedFlow()
@@ -62,11 +60,11 @@ class Albums(private val context: Context) {
         }
     }
 
-    fun setPhotos(album: String) = change { it.copy(photos = folder(album)) }
+    override fun setPhotos(album: String) = change { it.copy(photos = folder(album)) }
 
-    fun setVideos(album: String) = change { it.copy(videos = folder(album)) }
+    override fun setVideos(album: String) = change { it.copy(videos = folder(album)) }
 
-    fun setTogether(on: Boolean) = change { it.copy(together = on) }
+    override fun setTogether(on: Boolean) = change { it.copy(together = on) }
 
     /** Where a photo lands, relative to the gallery's root, as MediaStore wants it. */
     fun photosPath(): String = layout().photosPath
@@ -74,8 +72,7 @@ class Albums(private val context: Context) {
     /** Where a video lands, relative to the gallery's root, as MediaStore wants it. */
     fun videosPath(): String = layout().videosPath
 
-    /** Where either lands: [video] picks the folder. */
-    fun path(video: Boolean): String = if (video) videosPath() else photosPath()
+    override fun path(video: Boolean): String = if (video) videosPath() else photosPath()
 
     /** Everything in the photos album, as a pattern for [MATCH]. */
     fun photosPattern(): String = pattern("${photosPath()}/")
@@ -151,9 +148,6 @@ class Albums(private val context: Context) {
     }
 
     companion object {
-        /** The album an empty setting means. */
-        const val DEFAULT = "Visor"
-
         private const val PHOTOS = "photos"
         private const val VIDEOS = "videos"
         private const val TOGETHER = "together"
@@ -184,7 +178,7 @@ class Albums(private val context: Context) {
             .trimEnd()
             .take(MAX_NAME)
             .trim()
-            .ifEmpty { DEFAULT }
+            .ifEmpty { DEFAULT_ALBUM }
 
         private fun pattern(path: String): String = buildString {
             for (c in path) {

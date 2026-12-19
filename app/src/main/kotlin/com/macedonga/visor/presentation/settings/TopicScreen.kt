@@ -18,8 +18,8 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
 import com.macedonga.visor.R
-import com.macedonga.visor.data.media.Albums
 import com.macedonga.visor.domain.model.media.AutoImport
+import com.macedonga.visor.domain.model.media.DEFAULT_ALBUM
 import com.macedonga.visor.domain.model.media.title
 import com.macedonga.visor.domain.model.settings.Topic
 import com.macedonga.visor.domain.model.settings.offeredOn
@@ -131,7 +131,7 @@ private fun PhotosPart(model: SettingsViewModel) {
                 if (album == Album.VIDEOS) videosAlbum else photosAlbum,
                 onSave = if (album == Album.VIDEOS) model.albums::setVideos else model.albums::setPhotos,
                 onDismiss = { renaming = null },
-                hint = Albums.DEFAULT,
+                hint = DEFAULT_ALBUM,
             )
         }
     }

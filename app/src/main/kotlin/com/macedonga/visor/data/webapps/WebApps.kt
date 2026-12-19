@@ -18,6 +18,7 @@ import com.macedonga.visor.domain.model.settings.SettingsState
 import com.macedonga.visor.domain.model.settings.asBool
 import com.macedonga.visor.domain.model.settings.encodeProto
 import com.macedonga.visor.domain.model.settings.parseProto
+import com.macedonga.visor.domain.repository.apps.WebAppRepository
 import com.macedonga.visor.domain.util.Wire
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
@@ -39,9 +40,9 @@ class WebApps @Inject constructor(
     private val settings: Provider<GlassesSettings>,
     private val scans: WebBleScans,
     private val log: EventLog,
-) : Responder {
+) : Responder, WebAppRepository {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    val apps: StateFlow<List<WebApp>> by lazy {
+    override val apps: StateFlow<List<WebApp>> by lazy {
         settings.get().state.map { appsIn(inForce(it)) }.stateIn(scope, SharingStarted.Eagerly, appsIn(inForce(settings.get().state.value)))
     }
     private val lock = Any()
@@ -66,8 +67,7 @@ class WebApps @Inject constructor(
         scans.stop(channelId)
     }
 
-    /** Add a page, from the Display's CREATE or the Add sheet, with Meta's [manifest] (base64) for a catalogue app. */
-    fun add(name: String, url: String, manifest: String? = null): AddResult {
+    override fun add(name: String, url: String, manifest: String?): AddResult {
         val uri = Uri.parse(url)
         if (uri.scheme != "https" || uri.host.isNullOrEmpty()) return AddResult.NOT_HTTPS
         synchronized(lock) {
@@ -91,7 +91,7 @@ class WebApps @Inject constructor(
         return AddResult.ADDED
     }
 
-    fun remove(key: String): Boolean = synchronized(lock) {
+    override fun remove(key: String): Boolean = synchronized(lock) {
         val fields = current() ?: return false
         val rest = fields.filterNot { it.number == DISPLAY_CONFIGS && entryKey(it) == key }
         rest.size != fields.size && write(rest)

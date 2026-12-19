@@ -3,7 +3,6 @@ package com.macedonga.visor.data.media
 import android.content.Context
 import android.os.SystemClock
 import android.util.Log
-import android.util.Size
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.glasses.connection.GlassesWifi
 import com.macedonga.visor.data.glasses.connection.MT_PEER_DEVICE_INFO
@@ -33,6 +32,7 @@ import com.macedonga.visor.domain.model.glasses.GlassesTarget
 import com.macedonga.visor.domain.model.glasses.IdentityBundle
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.glasses.isDisplayBuild
+import com.macedonga.visor.domain.model.media.AacFormat
 import com.macedonga.visor.domain.model.media.LADDER
 import com.macedonga.visor.domain.model.media.LivePhase
 import com.macedonga.visor.domain.model.media.LiveProblem
@@ -45,9 +45,12 @@ import com.macedonga.visor.domain.model.media.StreamQuality
 import com.macedonga.visor.domain.model.media.StreamStats
 import com.macedonga.visor.domain.model.media.VideoCodec
 import com.macedonga.visor.domain.model.media.VideoFrame
+import com.macedonga.visor.domain.model.media.VideoSize
 import com.macedonga.visor.domain.model.media.annexBUnits
 import com.macedonga.visor.domain.model.media.detectVideoCodec
 import com.macedonga.visor.domain.model.media.nalTypes
+import com.macedonga.visor.domain.repository.media.LiveFrameRepository
+import com.macedonga.visor.domain.repository.media.LiveRepository
 import com.macedonga.visor.domain.util.Wire
 import com.macedonga.visor.util.lanReachable
 import com.macedonga.visor.util.localNetworkAllowed
@@ -107,15 +110,15 @@ enum class SessionApp(val id: Int, val label: String) {
  * which carries data too; codec parameter sets come on CODEC_CONFIGURATION_UPDATE_REQUEST. Audio comes the
  * same way as AAC access units, and a photo asked for mid-stream as PHOTO_CAST_BUFFER chunks of a HEIC.
  */
-class StreamReceiver : Responder {
+class StreamReceiver : Responder, LiveFrameRepository {
 
     private val frame = ByteArrayOutputStream()
 
     private val _frames = MutableSharedFlow<VideoFrame>(extraBufferCapacity = 512, onBufferOverflow = BufferOverflow.DROP_OLDEST)
-    val frames: SharedFlow<VideoFrame> = _frames.asSharedFlow()
+    override val frames: SharedFlow<VideoFrame> = _frames.asSharedFlow()
 
     private val _codecConfig = MutableStateFlow<ByteArray?>(null)
-    val codecConfig: StateFlow<ByteArray?> = _codecConfig.asStateFlow()
+    override val codecConfig: StateFlow<ByteArray?> = _codecConfig.asStateFlow()
 
     // HEVC until the parameter sets or a picture say otherwise.
     private var codec = VideoCodec.HEVC
@@ -134,7 +137,7 @@ class StreamReceiver : Responder {
     val photos: SharedFlow<ByteArray> = _photos.asSharedFlow()
 
     private val _stats = MutableStateFlow(StreamStats())
-    val stats: StateFlow<StreamStats> = _stats.asStateFlow()
+    override val stats: StateFlow<StreamStats> = _stats.asStateFlow()
 
     // Everything that is not a media chunk, for LiveStream to read.
     private val _control = MutableSharedFlow<DataXMessage>(extraBufferCapacity = 64)
@@ -285,17 +288,17 @@ class StreamReceiver : Responder {
 class LiveStream(
     private val context: Context,
     private val connection: GlassesConnection,
-    val receiver: StreamReceiver,
+    override val receiver: StreamReceiver,
     private val store: IdentityStore,
     private val hosts: SessionHostFactory,
     private val meter: LinkMeter,
-    val outputs: LiveOutputs,
+    override val outputs: LiveOutputs,
     private val networks: GlassesWifi? = null,
-) {
+) : LiveRepository {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     private val _running = MutableStateFlow(false)
-    val running: StateFlow<Boolean> = _running.asStateFlow()
+    override val running: StateFlow<Boolean> = _running.asStateFlow()
 
     /** The Live or [overWifi] has the glasses on Wi-Fi; another session would end it. */
     val usingWifi: Boolean get() = _running.value || lent.get() || wifi != null
@@ -303,48 +306,44 @@ class LiveStream(
     private val _notes = MutableSharedFlow<String>(extraBufferCapacity = 64)
     val notes: SharedFlow<String> = _notes.asSharedFlow()
 
-    /** The size the decoder says the frames are. */
-    val decodedSize = MutableStateFlow<Size?>(null)
+    override val decodedSize = MutableStateFlow<VideoSize?>(null)
 
-    /** Frames not shown because one before them was lost, counted by the decoder's feeder. */
-    val skipped = MutableStateFlow(0)
+    override val skipped = MutableStateFlow(0)
 
-    /** Frames the decoder put on screen in the last second. */
-    val shownFps = MutableStateFlow(0)
+    override val shownFps = MutableStateFlow(0)
 
-    /** How long the latest frame waited between arriving and going into the decoder. */
-    val waitMs = MutableStateFlow(0L)
+    override val waitMs = MutableStateFlow(0L)
 
     /** Bumped at every start and size change, so the decoder is rebuilt for the size asked for. */
     private val _generation = MutableStateFlow(0)
-    val generation: StateFlow<Int> = _generation.asStateFlow()
+    override val generation: StateFlow<Int> = _generation.asStateFlow()
 
     private val _status = MutableStateFlow(LiveStatus())
-    val status: StateFlow<LiveStatus> = _status.asStateFlow()
+    override val status: StateFlow<LiveStatus> = _status.asStateFlow()
 
     /** When the first frame of this Live came, by the wall clock; 0 before. Restarts do not reset it. */
     private val _since = MutableStateFlow(0L)
-    val since: StateFlow<Long> = _since.asStateFlow()
+    override val since: StateFlow<Long> = _since.asStateFlow()
 
     /** The glasses' device state while streaming: Bluetooth's at the start, then what they push over Wi-Fi. */
     private val _device = MutableStateFlow<DeviceState?>(null)
-    val device: StateFlow<DeviceState?> = _device.asStateFlow()
+    override val device: StateFlow<DeviceState?> = _device.asStateFlow()
 
     /** What the stream is asked to be right now, and whether Visor picks it. */
     private val _rung = MutableStateFlow<Rung?>(null)
-    val rung: StateFlow<Rung?> = _rung.asStateFlow()
+    override val rung: StateFlow<Rung?> = _rung.asStateFlow()
     private val _auto = MutableStateFlow(true)
-    val auto: StateFlow<Boolean> = _auto.asStateFlow()
+    override val auto: StateFlow<Boolean> = _auto.asStateFlow()
 
     private val pilot = QualityPilot()
 
     /** Heat and battery as the stream itself reports them, for when svc28 says nothing over Wi-Fi. */
     private val _health = MutableStateFlow(StreamHealth())
-    val health: StateFlow<StreamHealth> = _health.asStateFlow()
+    override val health: StateFlow<StreamHealth> = _health.asStateFlow()
 
     /** Why the glasses stopped the camera on their own, as ControlStreamStopped gives it. */
     private val _stopped = MutableSharedFlow<Long>(extraBufferCapacity = 4)
-    val stopped: SharedFlow<Long> = _stopped.asSharedFlow()
+    override val stopped: SharedFlow<Long> = _stopped.asSharedFlow()
 
     /** The Wi-Fi session while the Live runs on one: the assistant moves onto it, since Bluetooth is paused. */
     private val _wifiSession = MutableStateFlow<DataXConnection?>(null)
@@ -370,7 +369,7 @@ class LiveStream(
     private var supported: Int? = null
 
     @Volatile
-    var requested: StreamQuality = StreamQuality.LOW
+    override var requested: StreamQuality = StreamQuality.LOW
         private set
 
     private val answers = ConcurrentHashMap<Long, CompletableDeferred<StreamAnswer>>()
@@ -384,7 +383,7 @@ class LiveStream(
     // Restarts of this stream on the phone's group or LAN: two make the glasses' own network worth a try.
     private var groupStalls = 0
     private val _suggestGlassesHost = MutableStateFlow(false)
-    val suggestGlassesHost: StateFlow<Boolean> = _suggestGlassesHost.asStateFlow()
+    override val suggestGlassesHost: StateFlow<Boolean> = _suggestGlassesHost.asStateFlow()
     private val nonce = AtomicInteger(1)
     private var job: Job? = null
     private val restartLock = Mutex()
@@ -479,8 +478,7 @@ class LiveStream(
         }
     }
 
-    /** The Live view's start: over Wi-Fi, automatic quality unless the settings fix one. */
-    fun start(settings: LiveSettings) {
+    override fun start(settings: LiveSettings) {
         val top = LADDER.first()
         start(
             GlassesApp.LIVE_STREAMING, SessionApp.FAIR_DEMO,
@@ -752,7 +750,7 @@ class LiveStream(
         }
     }
 
-    fun stop() {
+    override fun stop() {
         // Once is enough: a second call while the first tears down, or after, does nothing.
         if (stopping?.isActive == true || (!wanted && !_running.value)) return
         wanted = false
@@ -956,8 +954,7 @@ class LiveStream(
         return openWifiSession(target, bundle, address, result.port, lanSocketFactory(context), live = true)
     }
 
-    /** The stream that runs on the phone's group or a Wi-Fi network goes on over the glasses' own network instead. */
-    fun useGlassesHost() {
+    override fun useGlassesHost() {
         val p = params ?: return
         if (!p.overWifi || p.wifi == LiveWifi.GLASSES) return
         params = p.copy(wifi = LiveWifi.GLASSES)
@@ -1119,11 +1116,7 @@ class LiveStream(
         tearingDown = false
     }
 
-    /**
-     * Configure the stream again with the same settings. The Meta app does this mid-stream to change
-     * bitrate; the encoder restarts on a keyframe, which is what a stalled decoder needs.
-     */
-    fun requestKeyframe() {
+    override fun requestKeyframe() {
         val config = lastConfig ?: return
         val now = System.currentTimeMillis()
         if (!_running.value || noSession || now - keyframeAskedAt < 2_000) return
@@ -1134,11 +1127,7 @@ class LiveStream(
         }
     }
 
-    /**
-     * A photo from the camera while it streams, as the glasses encode it: a HEIC at their frame-capture size.
-     * Asked for with a UserEventNotification; null if none came in a few seconds.
-     */
-    suspend fun capturePhoto(): ByteArray? {
+    override suspend fun capturePhoto(): ByteArray? {
         if (!_running.value || noSession) return null
         return coroutineScope {
             val photo = async(start = CoroutineStart.UNDISPATCHED) { receiver.photos.first() }
@@ -1171,8 +1160,7 @@ class LiveStream(
         }
     }
 
-    /** A line in the log from outside, such as the decoder. */
-    fun note(text: String) = say(text)
+    override fun note(text: String) = say(text)
 
     /** Run on the Wi-Fi session while there is one, else on Bluetooth. */
     private fun send(work: suspend (DataXConnection) -> Unit) {

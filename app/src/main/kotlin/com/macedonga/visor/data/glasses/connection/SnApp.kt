@@ -11,10 +11,7 @@ object SnApp {
     const val MT_SNINTENT = 2300
 
     const val SUCCESS = 1L
-    const val NOT_ENOUGH_BATTERY = 6L
-    const val THERMAL_THROTTLING = 7L
     const val ALREADY_STARTED = 12L
-    const val DENIED_BY_PEAK_POWER = 15L
 
     private val WORDS = listOf(
         "unknown", "success", "unknown message", "unhandled message", "payload corrupted", "unsupported app",

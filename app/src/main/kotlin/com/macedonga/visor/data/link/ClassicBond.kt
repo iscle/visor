@@ -27,6 +27,7 @@ import com.macedonga.visor.domain.model.glasses.GlassesTarget
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.glasses.isDisplayBuild
 import com.macedonga.visor.domain.model.setup.BondFailed
+import com.macedonga.visor.domain.repository.glasses.ClassicBondRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -63,7 +64,7 @@ class ClassicBond @Inject constructor(
     private val media: MediaImport,
     private val pairs: Pairs,
     private val log: EventLog,
-) {
+) : ClassicBondRepository {
 
     private class Stop(val reason: BondReason, val detail: String = "") : Exception(detail)
 
@@ -73,7 +74,7 @@ class ClassicBond @Inject constructor(
     private val nexus = Nexus(connection)
     private val lock = Mutex()
     private val _status = MutableStateFlow<BondStatus>(BondStatus.Idle)
-    val status: StateFlow<BondStatus> = _status.asStateFlow()
+    override val status: StateFlow<BondStatus> = _status.asStateFlow()
 
     // While the bond is being swapped: keeps the link let go.
     @Volatile
@@ -82,12 +83,11 @@ class ClassicBond @Inject constructor(
     // The LE address each pair had before its classic bond, by serial: what an undo bonds again.
     private val leAddresses get() = context.getSharedPreferences("classic_bond", Context.MODE_PRIVATE)
 
-    /** Whether the pair connected now has a classic bond made here, with its LE address kept from before it. */
-    val undoable: StateFlow<Boolean> = combine(_status, connection.state.map { it.target }.distinctUntilChanged()) { _, target -> canUndo(target) }
+    override val undoable: StateFlow<Boolean> = combine(_status, connection.state.map { it.target }.distinctUntilChanged()) { _, target -> canUndo(target) }
         .flowOn(Dispatchers.IO)
         .stateIn(scope, SharingStarted.WhileSubscribed(5_000), false)
 
-    fun start(action: BondAction) {
+    override fun start(action: BondAction) {
         scope.launch { perform(action) }
     }
 

@@ -1,6 +1,7 @@
 package com.macedonga.visor.data.notifications
 
 import android.content.Context
+import com.macedonga.visor.domain.repository.settings.NotifyAppRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -13,21 +14,21 @@ import kotlinx.coroutines.flow.asStateFlow
  * the start. Remembers when each app last posted something the glasses would take, to list the busy ones first.
  */
 @Singleton
-class NotifyApps @Inject constructor(@ApplicationContext context: Context) {
+class NotifyApps @Inject constructor(@ApplicationContext context: Context) : NotifyAppRepository {
     private val prefs = context.getSharedPreferences("notify_apps", Context.MODE_PRIVATE)
     private val _muted = MutableStateFlow(prefs.getStringSet(MUTED, emptySet()).orEmpty().toSet())
-    val muted: StateFlow<Set<String>> = _muted.asStateFlow()
+    override val muted: StateFlow<Set<String>> = _muted.asStateFlow()
 
     private val _seen = MutableStateFlow(
         prefs.getStringSet(SEEN, emptySet()).orEmpty().mapNotNull { e ->
             e.substringBefore('|').takeIf { it.isNotEmpty() }?.let { it to (e.substringAfter('|').toLongOrNull() ?: 0L) }
         }.toMap(),
     )
-    val seen: StateFlow<Map<String, Long>> = _seen.asStateFlow()
+    override val seen: StateFlow<Map<String, Long>> = _seen.asStateFlow()
 
-    fun set(pkg: String, on: Boolean) = setAll(listOf(pkg), on)
+    override fun set(pkg: String, on: Boolean) = setAll(listOf(pkg), on)
 
-    fun setAll(pkgs: Collection<String>, on: Boolean) {
+    override fun setAll(pkgs: Collection<String>, on: Boolean) {
         _muted.value = if (on) _muted.value - pkgs.toSet() else _muted.value + pkgs
         prefs.edit().putStringSet(MUTED, _muted.value).apply()
     }

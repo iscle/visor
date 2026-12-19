@@ -4,6 +4,7 @@ import android.content.Context
 import com.macedonga.visor.data.glasses.connection.Captions
 import com.macedonga.visor.domain.model.display.CaptionLine
 import com.macedonga.visor.domain.model.display.SavedCaptions
+import com.macedonga.visor.domain.repository.display.TranscriptRepository
 import com.macedonga.visor.domain.util.objects
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
@@ -25,11 +26,11 @@ import org.json.JSONObject
 
 /** The last sessions' turns, kept in the app's files so a transcript can still be shared after the app restarts. */
 @Singleton
-class CaptionTranscripts @Inject constructor(@ApplicationContext context: Context, captions: Captions) {
+class CaptionTranscripts @Inject constructor(@ApplicationContext context: Context, captions: Captions) : TranscriptRepository {
     private val file = File(context.filesDir, "captions_transcripts.json")
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val _saved = MutableStateFlow<List<SavedCaptions>>(emptyList())
-    val saved: StateFlow<List<SavedCaptions>> = _saved.asStateFlow()
+    override val saved: StateFlow<List<SavedCaptions>> = _saved.asStateFlow()
 
     init {
         scope.launch {

@@ -17,6 +17,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -28,21 +29,24 @@ import androidx.lifecycle.viewModelScope
 import androidx.navigation3.runtime.NavKey
 import com.macedonga.visor.R
 import com.macedonga.visor.connection.GlassesService
-import com.macedonga.visor.data.account.MetaLogin
-import com.macedonga.visor.data.glasses.connection.GlassesConnection
-import com.macedonga.visor.data.glasses.settings.GlassesSettings
-import com.macedonga.visor.data.identity.IdentityStore
-import com.macedonga.visor.data.link.LinkKind
-import com.macedonga.visor.data.pairs.LastSeen
-import com.macedonga.visor.data.pairs.Looks
 import com.macedonga.visor.domain.model.account.LoginStatus
 import com.macedonga.visor.domain.model.glasses.GlassesLink
 import com.macedonga.visor.domain.model.glasses.GlassesTarget
 import com.macedonga.visor.domain.model.glasses.IdentityBundle
+import com.macedonga.visor.domain.model.glasses.LENS_NAMES
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.glasses.LookProblem
+import com.macedonga.visor.domain.model.glasses.PAIR_NAME_KEY
+import com.macedonga.visor.domain.model.glasses.PAIR_NAME_MAX
 import com.macedonga.visor.domain.model.glasses.levelPercent
 import com.macedonga.visor.domain.model.glasses.parseBuild
+import com.macedonga.visor.domain.repository.account.LoginRepository
+import com.macedonga.visor.domain.repository.glasses.GlassesRepository
+import com.macedonga.visor.domain.repository.glasses.IdentityRepository
+import com.macedonga.visor.domain.repository.glasses.LastSeenRepository
+import com.macedonga.visor.domain.repository.glasses.LinkKindRepository
+import com.macedonga.visor.domain.repository.glasses.LookRepository
+import com.macedonga.visor.domain.repository.settings.SettingsRepository
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.home.pairName
 import com.macedonga.visor.presentation.live.thermalWords
@@ -75,13 +79,13 @@ import kotlinx.coroutines.withContext
 
 @HiltViewModel
 class GlassesPageModel @Inject constructor(
-    val connection: GlassesConnection,
-    val settings: GlassesSettings,
-    val login: MetaLogin,
-    val kind: LinkKind,
-    private val store: IdentityStore,
-    val looks: Looks,
-    val lastSeen: LastSeen,
+    val connection: GlassesRepository,
+    val settings: SettingsRepository,
+    val login: LoginRepository,
+    val kind: LinkKindRepository,
+    private val store: IdentityRepository,
+    val looks: LookRepository<ImageBitmap>,
+    val lastSeen: LastSeenRepository,
 ) : ViewModel() {
     private val _glasses = MutableStateFlow<List<IdentityBundle>>(emptyList())
 
@@ -147,7 +151,7 @@ fun GlassesPage(open: (NavKey) -> Unit, model: GlassesPageModel = hiltViewModel(
                 ChoiceSheet(
                     stringResource(R.string.glasses_lenses),
                     listOf(Triple("", stringResource(R.string.glasses_lens_meta), null)) +
-                        Looks.LENS_NAMES.map { (code, name) -> Triple(code, stringResource(name), null) },
+                        LENS_NAMES.map { (code, name) -> Triple(code, stringResource(name), null) },
                     chosen,
                     onPick = { model.looks.setLens(serial, it.ifEmpty { null }) },
                     onDismiss = { pickingLens = false },
@@ -160,7 +164,7 @@ fun GlassesPage(open: (NavKey) -> Unit, model: GlassesPageModel = hiltViewModel(
                     onDismiss = { renaming = false },
                     hint = pairName(null, look),
                     valid = { it.isNotBlank() },
-                    filter = { it.take(LastSeen.NAME_MAX) },
+                    filter = { it.take(PAIR_NAME_MAX) },
                 )
             }
             if (forgetting && serial != null) {
@@ -207,8 +211,8 @@ fun GlassesPage(open: (NavKey) -> Unit, model: GlassesPageModel = hiltViewModel(
                     {
                         ValueRow(
                             stringResource(R.string.glasses_name), name, onClick = { renaming = true }, locked = !ready,
-                            busy = LastSeen.NAME_KEY in state.pending && LastSeen.NAME_KEY !in state.quiet,
-                            problem = if (LastSeen.NAME_KEY in state.kept && LastSeen.NAME_KEY !in state.quiet) stringResource(R.string.settings_kept) else null,
+                            busy = PAIR_NAME_KEY in state.pending && PAIR_NAME_KEY !in state.quiet,
+                            problem = if (PAIR_NAME_KEY in state.kept && PAIR_NAME_KEY !in state.quiet) stringResource(R.string.settings_kept) else null,
                         )
                     },
                     // As Meta's records have them; nothing on the glasses says.

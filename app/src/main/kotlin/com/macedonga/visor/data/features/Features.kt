@@ -7,6 +7,7 @@ import com.macedonga.visor.data.glasses.settings.GlassesSettings
 import com.macedonga.visor.data.media.GlassesConfig
 import com.macedonga.visor.data.pairs.pairPrefs
 import com.macedonga.visor.domain.model.assistant.FocusStyle
+import com.macedonga.visor.domain.model.assistant.HearingRange
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.glasses.parseBuild
 import com.macedonga.visor.domain.model.settings.ConfigState
@@ -19,6 +20,7 @@ import com.macedonga.visor.domain.model.settings.SettingsState
 import com.macedonga.visor.domain.model.settings.Standing
 import com.macedonga.visor.domain.model.settings.matches
 import com.macedonga.visor.domain.model.settings.same
+import com.macedonga.visor.domain.repository.settings.FeatureRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -47,7 +49,7 @@ class Features @Inject constructor(
     private val connection: GlassesConnection,
     private val hearing: Hearing,
     @ApplicationContext private val context: Context,
-) {
+) : FeatureRepository {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     @Volatile
     private var prefsFor = connection.pair.value
@@ -66,21 +68,18 @@ class Features @Inject constructor(
 
     private val _focus = MutableStateFlow(loadFocus())
 
-    /** Conversation focus's style and how much louder the voice is, as last chosen here. */
-    val focus: StateFlow<Pair<FocusStyle, Int>> = _focus.asStateFlow()
+    override val focus: StateFlow<Pair<FocusStyle, Int>> = _focus.asStateFlow()
 
     private val _onWear = MutableStateFlow(prefs.getBoolean(FOCUS_ON_WEAR, false))
 
-    /** Whether putting the glasses on starts conversation focus (#137). */
-    val focusOnWear: StateFlow<Boolean> = _onWear.asStateFlow()
+    override val focusOnWear: StateFlow<Boolean> = _onWear.asStateFlow()
 
     private val _tested = MutableStateFlow(prefs.getBoolean(HEARING_TESTED, false))
 
-    /** Whether a hearing test made hearing correction's profile, kept here as the Meta app keeps it. */
-    val tested: StateFlow<Boolean> = _tested.asStateFlow()
+    override val tested: StateFlow<Boolean> = _tested.asStateFlow()
 
     private val _state = MutableStateFlow(FeaturesState())
-    val state: StateFlow<FeaturesState> = _state.asStateFlow()
+    override val state: StateFlow<FeaturesState> = _state.asStateFlow()
 
     init {
         // Another pair has its own marks, sound and test.
@@ -132,10 +131,9 @@ class Features @Inject constructor(
 
     private class Marks(val checking: Boolean, val refused: Set<Feature>, val restart: Set<Feature>, val problem: FeatureProblem?)
 
-    val ready: Boolean get() = connection.state.value.link == LinkState.READY
+    override val ready: Boolean get() = connection.state.value.link == LinkState.READY
 
-    /** Turn [feature] on or off. False when the glasses are not there to take it. */
-    fun set(feature: Feature, on: Boolean): Boolean {
+    override fun set(feature: Feature, on: Boolean): Boolean {
         if (!ready) return false
         val gates = feature.gatesFor(parseBuild(connection.state.value.info?.build)?.device)
         if (gates.any { it is Gate.Config } && config.state.value.params.isEmpty()) return false
@@ -169,33 +167,29 @@ class Features @Inject constructor(
         return true
     }
 
-    /** Start conversation focus now, in the chosen style. */
-    fun startFocus() = hearing.start(_focus.value.first)
+    override fun startFocus() = hearing.start(_focus.value.first)
 
-    /** Choose the style and volume; the glasses take them at once, or keep them for the next start. */
-    fun tuneFocus(style: FocusStyle, volume: Int) {
-        val v = volume.coerceIn(Hearing.MIN_VOLUME, Hearing.MAX_VOLUME)
+    override fun tuneFocus(style: FocusStyle, volume: Int) {
+        val v = volume.coerceIn(HearingRange.MIN_VOLUME, HearingRange.MAX_VOLUME)
         _focus.value = style to v
         prefs.edit().putInt(FOCUS_STYLE, style.ordinal).putInt(FOCUS_VOLUME, v).apply()
         if (ready) hearing.tune(style, v)
     }
 
-    fun setFocusOnWear(on: Boolean) {
+    override fun setFocusOnWear(on: Boolean) {
         _onWear.value = on
         prefs.edit().putBoolean(FOCUS_ON_WEAR, on).apply()
     }
 
-    fun hearingTested() {
+    override fun hearingTested() {
         _tested.value = true
         prefs.edit().putBoolean(HEARING_TESTED, true).apply()
     }
 
-    /** Whether tap and hold on the touchpad starts conversation focus. */
-    fun holdStartsFocus(s: SettingsState): Boolean =
+    override fun holdStartsFocus(s: SettingsState): Boolean =
         same(settings.catalogue[HOLD_KEY]?.kind, s.pending[HOLD_KEY] ?: s.stored[HOLD_KEY] ?: settings.catalogue[HOLD_KEY]?.default, HOLD_FOCUS)
 
-    /** Make tap and hold start conversation focus, or give it back what it did before. */
-    fun setHoldStartsFocus(on: Boolean): Boolean {
+    override fun setHoldStartsFocus(on: Boolean): Boolean {
         val now = settings.value(HOLD_KEY)
         if (on) {
             if (now != null && now != HOLD_FOCUS) prefs.edit().putString(HOLD_BEFORE, now).apply()
@@ -204,8 +198,7 @@ class Features @Inject constructor(
         return settings.write(HOLD_KEY, prefs.getString(HOLD_BEFORE, null)?.takeIf { it != HOLD_FOCUS } ?: HOLD_ASSISTANT)
     }
 
-    /** Read the glasses' configuration again, to see where every feature stands. */
-    fun check() {
+    override fun check() {
         scope.launch { verify() }
     }
 
@@ -305,7 +298,7 @@ class Features @Inject constructor(
     private fun loadRestart(): Set<Feature> = load(RESTART).filter { f -> f.gates.any { it is Gate.Config && !it.live } }.toSet()
 
     private fun loadFocus(): Pair<FocusStyle, Int> =
-        FocusStyle.entries.getOrElse(prefs.getInt(FOCUS_STYLE, 0)) { FocusStyle.STANDARD } to prefs.getInt(FOCUS_VOLUME, Hearing.DEFAULT_VOLUME)
+        FocusStyle.entries.getOrElse(prefs.getInt(FOCUS_STYLE, 0)) { FocusStyle.STANDARD } to prefs.getInt(FOCUS_VOLUME, HearingRange.DEFAULT_VOLUME)
 
     private fun save() {
         prefs.edit()

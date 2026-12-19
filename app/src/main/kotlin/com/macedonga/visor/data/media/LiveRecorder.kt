@@ -8,12 +8,14 @@ import android.media.MediaMuxer
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.provider.MediaStore
+import com.macedonga.visor.domain.model.media.AacFormat
 import com.macedonga.visor.domain.model.media.VideoCodec
 import com.macedonga.visor.domain.model.media.VideoFrame
 import com.macedonga.visor.domain.model.media.annexBUnits
 import com.macedonga.visor.domain.model.media.configCodec
 import com.macedonga.visor.domain.model.media.isParameterSet
 import com.macedonga.visor.domain.model.media.videoSize
+import com.macedonga.visor.domain.repository.media.ReplayRepository
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 
@@ -106,7 +108,7 @@ class Mp4Recording(private val context: Context, config: ByteArray, audio: AacFo
  * The last minutes of the stream, kept in memory so a moment can be saved after it happened. It always starts
  * on a keyframe, and a change of picture size starts it over.
  */
-class ReplayRing(@Volatile var windowUs: Long) {
+class ReplayRing(@Volatile override var windowUs: Long) : ReplayRepository {
     private val video = ArrayDeque<VideoFrame>()
     private val audio = ArrayDeque<AudioPacket>()
     private var config: ByteArray? = null
@@ -142,8 +144,7 @@ class ReplayRing(@Volatile var windowUs: Long) {
         audio.clear()
     }
 
-    /** How much is held, in microseconds. */
-    val heldUs: Long
+    override val heldUs: Long
         @Synchronized get() = if (video.size < 2) 0 else video.last().ptsUs - video.first().ptsUs
 
     @Synchronized

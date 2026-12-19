@@ -3,6 +3,7 @@ package com.macedonga.visor.data.assistant
 import android.media.MediaCodec
 import com.macedonga.visor.data.glasses.protocol.ThriftWriter
 import com.macedonga.visor.domain.model.assistant.WakeWordResult
+import com.macedonga.visor.domain.repository.assistant.WakeWordRepository
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -27,14 +28,13 @@ class CustomWakeWord internal constructor(
     private val send: suspend (Int, ByteArray) -> Boolean,
     // The glasses' mic as a Bluetooth headset, for when they send no audio over the link.
     private val headset: suspend (Long, (String) -> Unit, (Int) -> Unit) -> ByteArray?,
-) {
+) : WakeWordRepository {
     private val _notes = MutableSharedFlow<String>(extraBufferCapacity = 16)
     val notes: SharedFlow<String> = _notes.asSharedFlow()
 
     private val _results = MutableSharedFlow<WakeWordResult>(extraBufferCapacity = 4)
 
-    /** Every answer the glasses give, also one that comes after [enroll] stopped waiting. */
-    val results: SharedFlow<WakeWordResult> = _results.asSharedFlow()
+    override val results: SharedFlow<WakeWordResult> = _results.asSharedFlow()
 
     @Volatile
     private var answer: CompletableDeferred<WakeWordResult>? = null
@@ -43,8 +43,7 @@ class CustomWakeWord internal constructor(
     @Volatile
     private var starved = false
 
-    /** Open an enrolment session for [phrase]; the id it returns closes it again. Null without a link. */
-    suspend fun begin(phrase: String): String? {
+    override suspend fun begin(phrase: String): String? {
         starved = false
         val session = UUID.randomUUID().toString()
         return session.takeIf { send(EV_SESSION_BEGIN, ThriftWriter().str(1, it).str(2, phrase).done()) }
@@ -58,16 +57,9 @@ class CustomWakeWord internal constructor(
 
     private val _level = MutableStateFlow(0f)
 
-    /** How loud the voice is in the recording under way, 0 to 1; 0 between recordings. */
-    val level: StateFlow<Float> = _level.asStateFlow()
+    override val level: StateFlow<Float> = _level.asStateFlow()
 
-    /**
-     * Record one sample on the glasses' microphone, up to [ms] long, as 16 kHz 16-bit mono PCM with the silence around
-     * it cut; null when nothing was said or nothing came. The glasses stream it to the phone, as the Meta app takes it.
-     * Some pairs open that stream and send next to no audio: after such a take the samples come from the glasses'
-     * microphone as a Bluetooth headset, when they are one to this phone.
-     */
-    suspend fun record(ms: Long = TAKE_MS): ByteArray? {
+    override suspend fun record(ms: Long): ByteArray? {
         if (starved) headsetTake(ms)?.let { return speechOf(it) }
         return ownTake(ms)
     }
@@ -149,8 +141,7 @@ class CustomWakeWord internal constructor(
         }
     }
 
-    /** Send the phrase and its recordings (16 kHz 16-bit mono PCM); the glasses' answer, or null after three minutes. */
-    suspend fun enroll(phrase: String, clips: List<ByteArray>): WakeWordResult? {
+    override suspend fun enroll(phrase: String, clips: List<ByteArray>): WakeWordResult? {
         val id = UUID.randomUUID().toString()
         val waiting = CompletableDeferred<WakeWordResult>()
         answer = waiting
@@ -163,8 +154,7 @@ class CustomWakeWord internal constructor(
     suspend fun clear(): Boolean =
         send(EV_UTTERANCE, ThriftWriter().i32(1, 0).i32(2, 1).str(3, "").str(4, ByteArray(0)).str(5, UUID.randomUUID().toString()).done())
 
-    /** Close the session; false when the close could not go out. */
-    suspend fun end(session: String): Boolean =
+    override suspend fun end(session: String): Boolean =
         send(EV_SESSION_END, ThriftWriter().str(1, session).i32(2, 0).done())
 
     internal fun onResult(fields: Map<Int, Any?>) {

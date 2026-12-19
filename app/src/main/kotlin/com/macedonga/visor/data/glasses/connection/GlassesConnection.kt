@@ -21,6 +21,7 @@ import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.glasses.diagnose
 import com.macedonga.visor.domain.model.glasses.isDisplayBuild
 import com.macedonga.visor.domain.model.glasses.stateAfter
+import com.macedonga.visor.domain.repository.glasses.GlassesRepository
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -46,10 +47,10 @@ class GlassesConnection(
     private val hosts: SessionHostFactory,
     // False for a quick look at another pair, which leaves the choice of pair as it was.
     private val chooses: Boolean = true,
-) {
+) : GlassesRepository {
 
     private val _state = MutableStateFlow(GlassesState())
-    val state: StateFlow<GlassesState> = _state.asStateFlow()
+    override val state: StateFlow<GlassesState> = _state.asStateFlow()
 
     // Re-broadcast, because GlassesSession.events is documented as having exactly one consumer and
     // this is it.
@@ -88,13 +89,11 @@ class GlassesConnection(
 
     private val _pair = MutableStateFlow(runCatching { store.currentSerial() }.getOrNull())
 
-    /** The serial of the pair Visor is for: the one connected, or chosen last. What Visor keeps per pair follows it. */
-    val pair: StateFlow<String?> = _pair.asStateFlow()
+    override val pair: StateFlow<String?> = _pair.asStateFlow()
 
     private val _running = MutableStateFlow(false)
 
-    /** True from [start] until [stop] has let go of the socket. */
-    val running: StateFlow<Boolean> = _running.asStateFlow()
+    override val running: StateFlow<Boolean> = _running.asStateFlow()
 
     @Volatile
     private var host: SessionHost? = null
@@ -229,8 +228,7 @@ class GlassesConnection(
         }
     }
 
-    /** Ask svc28 again on the session's own status channel: the glasses answer with a fresh full snapshot. */
-    fun refreshDeviceState() {
+    override fun refreshDeviceState() {
         if (statusChannel == null) return
         submit { mux ->
             // Only on the connection that opened it: on the next one that id belongs to another service.

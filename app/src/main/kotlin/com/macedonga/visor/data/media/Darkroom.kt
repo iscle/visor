@@ -9,6 +9,7 @@ import android.system.Os
 import com.macedonga.visor.domain.model.media.Edit
 import com.macedonga.visor.domain.model.media.Kept
 import com.macedonga.visor.domain.model.media.Place
+import com.macedonga.visor.domain.repository.media.PhotoEditRepository
 import java.io.File
 import java.io.FileDescriptor
 import kotlinx.coroutines.Dispatchers
@@ -21,7 +22,7 @@ import kotlinx.coroutines.withContext
  * and cut as the edit says, and written over the phone copy, still a Motion Photo when it was one. Nothing is lost:
  * the HEIC and the clip stay, so an edit can always be changed or undone.
  */
-class Darkroom(private val context: Context, private val index: GalleryIndex) {
+class Darkroom(private val context: Context, private val index: GalleryIndex) : PhotoEditRepository<Bitmap> {
     private companion object {
         const val STRIP_HEIGHT = 128
         const val STRIP_BATCH = 6
@@ -55,8 +56,7 @@ class Darkroom(private val context: Context, private val index: GalleryIndex) {
         bytes
     }
 
-    /** The picture an edit starts from, full size: the picked frame of the clip, or the still. */
-    suspend fun source(kept: Kept, frameUs: Long?): Bitmap? = withContext(Dispatchers.IO) {
+    override suspend fun source(kept: Kept, frameUs: Long?): Bitmap? = withContext(Dispatchers.IO) {
         runCatching {
             if (frameUs != null) readClip(kept) { fd, offset, length -> clipFrame(fd, offset, length, frameUs) }
             else {
@@ -67,11 +67,9 @@ class Darkroom(private val context: Context, private val index: GalleryIndex) {
         }.getOrNull()
     }
 
-    /** Every frame's time in the clip, for the editor's strip. */
-    suspend fun frameTimes(kept: Kept): List<Long> = withContext(Dispatchers.IO) { readClip(kept) { fd, offset, length -> frameTimesUs(fd, offset, length) } }.orEmpty()
+    override suspend fun frameTimes(kept: Kept): List<Long> = withContext(Dispatchers.IO) { readClip(kept) { fd, offset, length -> frameTimesUs(fd, offset, length) } }.orEmpty()
 
-    /** The clip's frames, small, for the editor's strip: decoded a few at a time from the start, in one pass. */
-    suspend fun strip(kept: Kept): List<Bitmap> = stripLock.withLock {
+    override suspend fun strip(kept: Kept): List<Bitmap> = stripLock.withLock {
         withContext(Dispatchers.IO) {
             readClip(kept) { fd, offset, length -> stripFrames(fd, offset, length) }.orEmpty()
         }
@@ -101,8 +99,7 @@ class Darkroom(private val context: Context, private val index: GalleryIndex) {
         }
     }
 
-    /** Writes [kept] again with [edit], in place. The photo keeps its name, its time and its clip. */
-    suspend fun apply(kept: Kept, edit: Edit): Kept = withContext(Dispatchers.IO) {
+    override suspend fun apply(kept: Kept, edit: Edit): Kept = withContext(Dispatchers.IO) {
         val clip = if (kept.clipBytes > 0) checkNotNull(clipBytes(kept)) { "the live photo's clip could not be read" } else null
         val source = checkNotNull(source(kept, edit.frameUs)) { "the photo's source could not be read" }
         val developed = develop(source, edit)

@@ -8,9 +8,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.macedonga.visor.R
-import com.macedonga.visor.data.assistant.Hearing
 import com.macedonga.visor.domain.model.assistant.FocusStyle
 import com.macedonga.visor.domain.model.assistant.HearingCause
+import com.macedonga.visor.domain.model.assistant.HearingRange
 import com.macedonga.visor.domain.model.assistant.HearingRefusal
 import com.macedonga.visor.domain.model.assistant.HearingRun
 import com.macedonga.visor.domain.model.assistant.HearingState
@@ -70,8 +70,8 @@ fun ConversationFocusScreen(model: FeaturesModel = hiltViewModel()) {
                         SliderRow(
                             stringResource(R.string.cf_volume),
                             value = (hearing.volume ?: volume).toFloat(),
-                            range = Hearing.MIN_VOLUME.toFloat()..Hearing.MAX_VOLUME.toFloat(),
-                            steps = Hearing.MAX_VOLUME - Hearing.MIN_VOLUME - 1,
+                            range = HearingRange.MIN_VOLUME.toFloat()..HearingRange.MAX_VOLUME.toFloat(),
+                            steps = HearingRange.MAX_VOLUME - HearingRange.MIN_VOLUME - 1,
                             words = { v -> signed(v.roundToInt()) },
                             onDone = { model.features.tuneFocus(hearing.style ?: style, it.roundToInt()); true },
                             locked = locked,
