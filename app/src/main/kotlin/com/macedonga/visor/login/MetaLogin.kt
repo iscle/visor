@@ -107,7 +107,7 @@ class MetaLogin @Inject constructor(
             }
         }
         val client = BloksClient(
-            token = com.macedonga.visor.core.identity.BuildConfig.META_FRL_TOKEN,
+            token = com.macedonga.visor.BuildConfig.META_FRL_TOKEN,
             locale = Locale.getDefault().toString(),
             androidRelease = Build.VERSION.RELEASE,
             apiLevel = Build.VERSION.SDK_INT,

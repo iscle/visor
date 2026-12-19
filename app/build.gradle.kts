@@ -1,20 +1,41 @@
+import java.util.Properties
+
 plugins {
-    id("visor.android.application")
-    id("visor.android.compose")
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.compose.compiler)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt)
 }
 
+// Meta's app tokens are not in the repository: they come from local.properties, or from the CI's secrets.
+val localProperties = providers.fileContents(rootProject.layout.projectDirectory.file("local.properties"))
+    .asText.orNull
+    ?.let { text -> Properties().apply { load(text.reader()) } }
+
+fun metaToken(name: String): String =
+    providers.environmentVariable(name).orNull ?: localProperties?.getProperty(name).orEmpty()
+
 android {
     namespace = "com.macedonga.visor"
+    compileSdk = libs.versions.compileSdk.get().toInt()
 
     defaultConfig {
         applicationId = "com.macedonga.visor"
+        minSdk = libs.versions.minSdk.get().toInt()
+        targetSdk = libs.versions.targetSdk.get().toInt()
         // A release build takes both from its tag (.github/workflows/release.yml).
         versionCode = providers.environmentVariable("VISOR_VERSION_CODE").orNull?.toInt() ?: 1
         versionName = providers.environmentVariable("VISOR_VERSION_NAME").orNull ?: "0.1"
         buildConfigField("boolean", "TAGGED", providers.environmentVariable("VISOR_VERSION_NAME").isPresent.toString())
+        buildConfigField("String", "META_HW_TOKEN", "\"${metaToken("VISOR_META_HW_TOKEN")}\"")
+        buildConfigField("String", "META_AR_TOKEN", "\"${metaToken("VISOR_META_AR_TOKEN")}\"")
+        buildConfigField("String", "META_FRL_TOKEN", "\"${metaToken("VISOR_META_FRL_TOKEN")}\"")
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
     }
 
     // The release key comes from the environment: the CI's secrets, or a shell that exports the same names.
@@ -41,7 +62,10 @@ android {
         }
     }
 
-    buildFeatures { buildConfig = true }
+    buildFeatures {
+        buildConfig = true
+        compose = true
+    }
 
     // The glasses' model, stored uncompressed so the stage reads it without inflating.
     androidResources {
@@ -56,22 +80,17 @@ android {
 }
 
 dependencies {
-    implementation(project(":core:design"))
-    implementation(project(":core:protocol"))
-    implementation(project(":core:transport"))
-    implementation(project(":core:session"))
-    implementation(project(":core:identity"))
-    implementation(project(":core:connection"))
-    implementation(project(":core:media"))
-    implementation(project(":core:settings"))
-    implementation(project(":core:assistant"))
+    implementation(platform(libs.androidx.compose.bom))
+    implementation(libs.androidx.compose.ui)
+    implementation(libs.androidx.compose.ui.graphics)
+    implementation(libs.androidx.compose.foundation)
+    implementation(libs.androidx.compose.material3)
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
-    implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.browser)
     implementation(libs.visor.kit)
     implementation(libs.ktor.server.cio)
@@ -81,6 +100,16 @@ dependencies {
 
     implementation(libs.androidx.navigation3.runtime)
     implementation(libs.androidx.navigation3.ui)
+
+    // The owner key's public point, Meta's JSON, the glasses' contact objects and the MCP servers' HTTP.
+    implementation(libs.bouncycastle)
+    implementation(libs.kotlinx.serialization.json)
+    implementation(libs.flatbuffers.java)
+    implementation(libs.okhttp)
+
+    implementation(libs.androidx.media3.transformer)
+    implementation(libs.androidx.media3.effect)
+    implementation(libs.androidx.media3.common)
 
     implementation(libs.filament.android)
     implementation(libs.gltfio.android)

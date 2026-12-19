@@ -1,5 +1,4 @@
 pluginManagement {
-    includeBuild("build-logic")
     repositories {
         google {
             content {
@@ -36,14 +35,3 @@ if (file("../visor-kit/settings.gradle.kts").exists()) includeBuild("../visor-ki
 apply(from = "gradle/pins.settings.gradle.kts")
 
 include(":app")
-
-include(":core:protocol")
-include(":core:transport")
-include(":core:session")
-include(":core:identity")
-include(":core:connection")
-include(":core:media")
-include(":core:settings")
-include(":core:assistant")
-include(":core:design")
-
