@@ -1,8 +1,5 @@
 package com.macedonga.visor.domain.model.settings
 
-import androidx.annotation.StringRes
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.res.stringResource
 import com.macedonga.visor.R
 import java.util.Locale
 
@@ -18,13 +15,7 @@ fun isPhoneVoice(id: String?): Boolean = id?.startsWith(PHONE_PREFIX) == true
 fun Locale.ownName(): String = getDisplayName(this).replaceFirstChar { it.titlecase(this) }
 
 /** One of the glasses' voices: its id (the value of assistant_voice_id), its name if it has one, and its tone. */
-data class GlassesVoice(val id: String, @StringRes val toneId: Int, val name: String? = null, val ai: Boolean = false) {
-    @Composable
-    fun tone(): String = stringResource(toneId)
-
-    @Composable
-    fun label(): String = name?.let { if (ai) stringResource(R.string.voice_ai_named, it) else it } ?: tone()
-}
+data class GlassesVoice(val id: String, val toneId: Int, val name: String? = null, val ai: Boolean = false)
 
 /**
  * A language the glasses' assistant can run in: recognition, understanding and voice. [pack] is the suffix of
@@ -41,9 +32,9 @@ data class GlassesLanguage(val locale: String, val pack: String?, val voices: Li
     fun localName(): String = javaLocale.getDisplayName(Locale.getDefault()).replaceFirstChar { it.titlecase() }
 }
 
-private fun v(id: String, @StringRes tone: Int) = GlassesVoice(id, tone)
+private fun v(id: String, tone: Int) = GlassesVoice(id, tone)
 
-private fun named(id: String, name: String, @StringRes pitch: Int, ai: Boolean = true) = GlassesVoice(id, pitch, name, ai)
+private fun named(id: String, name: String, pitch: Int, ai: Boolean = true) = GlassesVoice(id, pitch, name, ai)
 
 /** The glasses' own languages: en_US built in, the others from a Meta pack. */
 val GLASSES_LANGUAGES: List<GlassesLanguage> = listOf(

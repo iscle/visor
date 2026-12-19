@@ -13,6 +13,33 @@ import com.macedonga.visor.domain.model.settings.Topic
 import com.macedonga.visor.domain.model.settings.pinOf
 import com.macedonga.visor.presentation.common.VisorIcons
 
+val Topic.icon: ImageVector
+    get() = when (this) {
+        Topic.META_AI -> VisorIcons.Voice
+        Topic.LANGUAGE -> VisorIcons.Globe
+        Topic.NOTIFICATIONS -> VisorIcons.Bell
+        Topic.CONTROLS -> VisorIcons.Touch
+        Topic.BAND -> VisorIcons.Pulse
+        Topic.SOUND -> VisorIcons.Speaker
+        Topic.HEARING -> VisorIcons.Ear
+        Topic.WEAR -> VisorIcons.Battery
+        Topic.CAMERA -> VisorIcons.Camera
+        Topic.PHOTOS -> VisorIcons.Gallery
+        Topic.LIVE -> VisorIcons.Live
+        Topic.PRIVACY -> VisorIcons.Shield
+        Topic.PHONE -> VisorIcons.Phone
+    }
+
+val Feature.icon: ImageVector
+    get() = when (this) {
+        Feature.CONVERSATION_FOCUS -> VisorIcons.Ear
+        Feature.HEARING_CORRECTION -> VisorIcons.HearingAid
+        Feature.GROUP_CONVERSATIONS -> VisorIcons.People
+        Feature.ALARMS -> VisorIcons.Timer
+        Feature.SPATIAL_AUDIO -> VisorIcons.Speaker
+        Feature.FOLLOW_UPS -> VisorIcons.Chat
+    }
+
 /** A tile's icon: the setting's own where it has one, else its topic's. */
 fun tileIcon(id: String): ImageVector = when (id) {
     "g:sg_do_not_disturb" -> VisorIcons.Moon

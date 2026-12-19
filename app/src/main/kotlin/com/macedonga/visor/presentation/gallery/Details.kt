@@ -54,6 +54,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.macedonga.visor.R
+import com.macedonga.visor.data.media.readSensors
 import com.macedonga.visor.data.phone.sizeWords
 import com.macedonga.visor.data.phone.temperatureWords
 import com.macedonga.visor.domain.model.media.CaptureType
@@ -85,7 +86,7 @@ fun Details(item: GalleryItem, originals: File?, modifier: Modifier) {
     val context = LocalContext.current
     val locale = LocalConfiguration.current.locales[0]
     val reading by produceState<SensorReading?>(null, item.key, originals) {
-        value = originals?.let { dir -> withContext(Dispatchers.IO) { runCatching { SensorReading.read(dir, item.kept?.shutterNs ?: 0) }.getOrNull() } }
+        value = originals?.let { dir -> withContext(Dispatchers.IO) { runCatching { readSensors(dir, item.kept?.shutterNs ?: 0) }.getOrNull() } }
     }
     val seconds = stringResource(R.string.unit_s)
     val mm = stringResource(R.string.unit_mm)

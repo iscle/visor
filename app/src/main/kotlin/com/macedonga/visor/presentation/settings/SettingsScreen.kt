@@ -140,6 +140,7 @@ import com.macedonga.visor.presentation.common.rememberTrailingFold
 import com.macedonga.visor.presentation.features.featureFace
 import com.macedonga.visor.presentation.gallery.placesAllowed
 import com.macedonga.visor.presentation.home.StatusPill
+import com.macedonga.visor.presentation.language.label
 import com.macedonga.visor.presentation.language.voiceLanguageName
 import com.macedonga.visor.presentation.live.spanWords
 import com.macedonga.visor.presentation.navigation.AboutKey

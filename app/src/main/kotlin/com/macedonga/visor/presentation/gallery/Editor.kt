@@ -73,6 +73,7 @@ import androidx.compose.ui.unit.dp
 import com.macedonga.visor.R
 import com.macedonga.visor.data.media.Darkroom
 import com.macedonga.visor.data.media.coverScale
+import com.macedonga.visor.data.media.readSensors
 import com.macedonga.visor.domain.model.media.Edit
 import com.macedonga.visor.domain.model.media.Kept
 import com.macedonga.visor.domain.model.media.SensorReading
@@ -138,7 +139,7 @@ fun Editor(
     val times by produceState(emptyList<Long>(), kept.handle) { value = darkroom.frameTimes(kept) }
     val strip by produceState(emptyList<Bitmap>(), kept.handle) { value = darkroom.strip(kept) }
     val roll by produceState<Float?>(null, originals) {
-        value = originals?.let { withContext(Dispatchers.IO) { runCatching { SensorReading.read(it, kept.shutterNs)?.rollDeg }.getOrNull() } }
+        value = originals?.let { withContext(Dispatchers.IO) { runCatching { readSensors(it, kept.shutterNs)?.rollDeg }.getOrNull() } }
     }
     // The picture being cut: a strip frame at once while scrubbing, then the real one.
     val picked by produceState(shown?.takeIf { kept.edit.isOriginal && frameUs == null }, frameUs) {

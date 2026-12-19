@@ -1,5 +1,9 @@
 package com.macedonga.visor.presentation.language
 
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
+import com.macedonga.visor.R
+import com.macedonga.visor.domain.model.settings.GlassesVoice
 import com.macedonga.visor.domain.model.settings.PHONE_PREFIX
 import com.macedonga.visor.domain.model.settings.isPhoneVoice
 import com.macedonga.visor.domain.model.settings.ownName
@@ -11,3 +15,9 @@ fun voiceLanguageName(voiceId: String): String =
 
 fun unavailableLanguageSettings(voiceId: String?): Set<String> =
     if (isPhoneVoice(voiceId)) setOf("tts_speak_speed") else emptySet()
+
+@Composable
+fun GlassesVoice.tone(): String = stringResource(toneId)
+
+@Composable
+fun GlassesVoice.label(): String = name?.let { if (ai) stringResource(R.string.voice_ai_named, it) else it } ?: tone()

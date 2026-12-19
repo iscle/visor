@@ -68,6 +68,7 @@ import com.macedonga.visor.presentation.settings.components.SheetTitle
 import com.macedonga.visor.presentation.settings.components.Spinner
 import com.macedonga.visor.presentation.settings.components.VisorSheet
 import com.macedonga.visor.presentation.settings.components.VisorSwitch
+import com.macedonga.visor.presentation.settings.icon
 import com.macedonga.visor.presentation.theme.Visor
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject

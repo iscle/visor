@@ -1,14 +1,12 @@
 package com.macedonga.visor.domain.model.settings
 
-import androidx.compose.ui.graphics.vector.ImageVector
 import com.macedonga.visor.R
 import com.macedonga.visor.domain.model.glasses.isDisplayProduct
-import com.macedonga.visor.presentation.common.VisorIcons
 
 /** The curated settings, by what they are about, in the sections a topic page shows. */
-enum class Topic(val title: Int, val icon: ImageVector, val sections: List<Pair<Int?, List<String>>> = emptyList()) {
+enum class Topic(val title: Int, val sections: List<Pair<Int?, List<String>>> = emptyList()) {
     META_AI(
-        R.string.topic_meta_ai, VisorIcons.Voice,
+        R.string.topic_meta_ai,
         listOf(
             null to listOf(
                 "assistant_enabled", "wakeword_enabled", "wakeword_sound_enabled", "assistant_follow_up_enabled",
@@ -17,9 +15,9 @@ enum class Topic(val title: Int, val icon: ImageVector, val sections: List<Pair<
             ),
         ),
     ),
-    LANGUAGE(R.string.topic_language, VisorIcons.Globe, listOf(null to listOf("tts_speak_speed"))),
+    LANGUAGE(R.string.topic_language, listOf(null to listOf("tts_speak_speed"))),
     NOTIFICATIONS(
-        R.string.topic_notifications, VisorIcons.Bell,
+        R.string.topic_notifications,
         listOf(
             R.string.section_on_glasses to listOf("sg_do_not_disturb", "attention_deferral_user_enabled", "notification_led_brightness", "smart_reply_enabled"),
             R.string.section_calls to listOf("user_setup_ica_toggle_enabled", "enable_calling_with_meta_ai", "mute_announcements_default_duration"),
@@ -27,7 +25,7 @@ enum class Topic(val title: Int, val icon: ImageVector, val sections: List<Pair<
         ),
     ),
     CONTROLS(
-        R.string.topic_controls, VisorIcons.Touch,
+        R.string.topic_controls,
         listOf(
             R.string.section_capture_button to listOf(
                 "capture_button_short_long_press", "capture_mode", "assignable_action_button_short_press_mapping", "assignable_action_button_long_press_mapping",
@@ -40,20 +38,20 @@ enum class Topic(val title: Int, val icon: ImageVector, val sections: List<Pair<
         ),
     ),
     // The Display's: the band itself, then what the glasses do with it.
-    BAND(R.string.topic_band, VisorIcons.Pulse, listOf(R.string.section_on_glasses to listOf("sg_emg_display_off"))),
+    BAND(R.string.topic_band, listOf(R.string.section_on_glasses to listOf("sg_emg_display_off"))),
     // Spatial audio is the feature row: the setting does nothing while Meta's switch is off.
     SOUND(
-        R.string.topic_sound, VisorIcons.Speaker,
+        R.string.topic_sound,
         listOf(R.string.section_on_glasses to listOf("notification_volume", "avc_enabled", "mono_audio_enabled", "sg_headphone_mode_enabled")),
     ),
     // Conversation focus, hearing correction and group conversations, all the glasses' hearing app.
-    HEARING(R.string.topic_hearing, VisorIcons.Ear),
+    HEARING(R.string.topic_hearing),
     WEAR(
-        R.string.topic_wear, VisorIcons.Battery,
+        R.string.topic_wear,
         listOf(null to listOf("battery_saver_mode_enabled", "wear_detection_enabled", "auto_play_pause_on_don_doff", "water_eject_enabled")),
     ),
     CAMERA(
-        R.string.topic_camera, VisorIcons.Camera,
+        R.string.topic_camera,
         listOf(
             R.string.section_video to listOf(
                 "resolution_and_framerate", "eis_mode", "video_duration_ms", "capture_aspect_ratio", "motion_blur_reduction_enabled",
@@ -64,10 +62,10 @@ enum class Topic(val title: Int, val icon: ImageVector, val sections: List<Pair<
             R.string.section_audio to listOf("audio_playback_during_capture_enabled", "music_concurrency_enabled", "audio_noise_reduction_enabled"),
         ),
     ),
-    PHOTOS(R.string.topic_photos, VisorIcons.Gallery),
-    LIVE(R.string.topic_live, VisorIcons.Live),
+    PHOTOS(R.string.topic_photos),
+    LIVE(R.string.topic_live),
     PRIVACY(
-        R.string.topic_privacy, VisorIcons.Shield,
+        R.string.topic_privacy,
         listOf(
             R.string.section_location to listOf("location_global_enabled", "location_chatbot_enabled"),
             R.string.section_camera to listOf("passive_visual_capture_enabled"),
@@ -78,7 +76,7 @@ enum class Topic(val title: Int, val icon: ImageVector, val sections: List<Pair<
             R.string.section_phone to listOf("passive_phone_unlock_enabled", "verified_session_enabled"),
         ),
     ),
-    PHONE(R.string.topic_phone, VisorIcons.Phone),
+    PHONE(R.string.topic_phone),
     ;
 
     /** The glasses' keys on this topic, in page order. */

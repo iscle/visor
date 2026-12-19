@@ -1,10 +1,7 @@
 package com.macedonga.visor.domain.model.settings
 
-import androidx.annotation.StringRes
-import androidx.compose.ui.graphics.vector.ImageVector
 import com.macedonga.visor.R
 import com.macedonga.visor.domain.model.glasses.isDisplayProduct
-import com.macedonga.visor.presentation.common.VisorIcons
 
 /** A switch a feature needs, and the value that turns the feature on. */
 sealed interface Gate {
@@ -46,10 +43,9 @@ private val FOCUS_FLOORS =
 /** A feature Meta keeps off: its words, switches, topic and the products it cannot run on. */
 enum class Feature(
     val id: String,
-    @StringRes val title: Int,
-    @StringRes val about: Int,
-    @StringRes val use: Int,
-    val icon: ImageVector,
+    val title: Int,
+    val about: Int,
+    val use: Int,
     val gates: List<Gate>,
     /** The Settings topic whose page shows it. */
     val topic: Topic,
@@ -60,12 +56,12 @@ enum class Feature(
     /** Whether a Meta Ray-Ban Display runs it. */
     val onDisplay: Boolean = true,
     /** The one fact its row shows. */
-    @StringRes val note: Int? = null,
+    val note: Int? = null,
 ) {
     // The Display's image has no hearingservice.
     // Without cf_enabled the glasses answer NO_ACCESS and ask for early access.
     CONVERSATION_FOCUS(
-        "conversation_focus", R.string.feature_cf, R.string.feature_cf_about, R.string.feature_cf_use, VisorIcons.Ear,
+        "conversation_focus", R.string.feature_cf, R.string.feature_cf_about, R.string.feature_cf_use,
         listOf(Gate.Setting("hearing_boost_nux_completed", "true"), Gate.Config("hearing_on_sn.cf_enabled", true, live = true)) + FOCUS_FLOORS,
         Topic.HEARING,
         page = true,
@@ -73,7 +69,7 @@ enum class Feature(
     ),
     // Off, the glasses refuse with INVALID_DEVICE; both apply at once.
     HEARING_CORRECTION(
-        "hearing_correction", R.string.feature_hc, R.string.feature_hc_about, R.string.feature_hc_use, VisorIcons.HearingAid,
+        "hearing_correction", R.string.feature_hc, R.string.feature_hc_about, R.string.feature_hc_use,
         listOf(
             Gate.Config("hearing_on_sn.hc_device_supported", true, live = true),
             Gate.Config("hearing_on_sn.hc_device_version_passed", true, live = true),
@@ -85,7 +81,7 @@ enum class Feature(
     ),
     // The group app needs the first two; enable_aurachat starts aurachat; without Meta's key the group key is all zeros.
     GROUP_CONVERSATIONS(
-        "group_conversations", R.string.feature_gc, R.string.feature_gc_about, R.string.feature_gc_use, VisorIcons.People,
+        "group_conversations", R.string.feature_gc, R.string.feature_gc_about, R.string.feature_gc_use,
         listOf(
             Gate.Config("wearables_group_conversations.enabled", true),
             Gate.Config("wearables_group_conversations.min_device_version_passed", true),
@@ -98,18 +94,18 @@ enum class Feature(
     ),
     // The glasses' alarms gate; Visor's timer service keeps the alarms.
     ALARMS(
-        "alarms", R.string.feature_alarms, R.string.feature_alarms_about, R.string.feature_alarms_use, VisorIcons.Timer,
+        "alarms", R.string.feature_alarms, R.string.feature_alarms_about, R.string.feature_alarms_use,
         listOf(Gate.Config("assistant_on_sn.sg_alarms_enabled", true)),
         Topic.META_AI,
     ),
     // spatial_media_enabled works only while xn_spatial_media is on.
     SPATIAL_AUDIO(
-        "spatial_audio", R.string.feature_spatial, R.string.feature_spatial_about, R.string.feature_spatial_use, VisorIcons.Speaker,
+        "spatial_audio", R.string.feature_spatial, R.string.feature_spatial_about, R.string.feature_spatial_use,
         listOf(Gate.Config("audio_on_xn.xn_spatial_media", true, live = true), Gate.Setting("spatial_media_enabled", "1", off = "0")),
         Topic.SOUND,
     ),
     FOLLOW_UPS(
-        "follow_ups", R.string.feature_follow_ups, R.string.feature_follow_ups_about, R.string.feature_follow_ups_use, VisorIcons.Chat,
+        "follow_ups", R.string.feature_follow_ups, R.string.feature_follow_ups_about, R.string.feature_follow_ups_use,
         listOf(
             Gate.Config("assistant_on_sn.follow_up_chatty_domains_enabled", true),
             Gate.Config("assistant_on_sn.follow_up_inactive_earcon_enabled", true),
