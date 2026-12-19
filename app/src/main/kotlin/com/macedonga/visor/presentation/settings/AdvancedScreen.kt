@@ -20,9 +20,9 @@ import com.macedonga.visor.domain.model.glasses.isDisplayBuild
 import com.macedonga.visor.domain.model.glasses.isDisplayProduct
 import com.macedonga.visor.domain.model.settings.DISPLAY_GROUPS
 import com.macedonga.visor.domain.model.settings.GROUPS
+import com.macedonga.visor.domain.model.settings.SettingsMap
 import com.macedonga.visor.domain.model.settings.SettingsState
 import com.macedonga.visor.domain.model.settings.changed
-import com.macedonga.visor.domain.repository.settings.SettingsRepository
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.navigation.DeviceKey
 import com.macedonga.visor.presentation.navigation.EventLogKey
@@ -32,40 +32,36 @@ import com.macedonga.visor.presentation.navigation.SettingsGroupKey
 import com.macedonga.visor.presentation.settings.components.GlassesRow
 import com.macedonga.visor.presentation.settings.components.LocalHost
 import com.macedonga.visor.presentation.settings.components.NavRow
-import com.macedonga.visor.presentation.settings.components.OTHER
 import com.macedonga.visor.presentation.settings.components.RoundIcon
 import com.macedonga.visor.presentation.settings.components.Rows
 import com.macedonga.visor.presentation.settings.components.SectionLabel
 import com.macedonga.visor.presentation.settings.components.SettingsPage
 import com.macedonga.visor.presentation.settings.components.Spinner
-import com.macedonga.visor.presentation.settings.components.allKeys
-import com.macedonga.visor.presentation.settings.components.specOf
 
 /** Every setting by firmware group, other models' groups last and dimmed, then the tools. */
 @Composable
-fun AdvancedScreen(open: (NavKey) -> Unit, model: SettingsViewModel = hiltViewModel()) {
-    val glasses by model.connection.state.collectAsStateWithLifecycle()
-    val state by model.settings.state.collectAsStateWithLifecycle()
-    val display = isDisplayProduct(rememberProduct(model.settings, model.lastSeen))
-    val byGroup = allKeys(model.settings, state).groupBy { specOf(model.settings, it).group }
+fun AdvancedScreen(open: (NavKey) -> Unit, model: AdvancedViewModel = hiltViewModel()) {
+    val ui by model.state.collectAsStateWithLifecycle()
+    val display = isDisplayProduct(ui.product)
+    val byGroup = model.map.keys(ui.settings).groupBy { model.map.spec(it).group }
     val (own, others) = ALL_GROUPS.filter { byGroup[it] != null }.partition { display || it !in DISPLAY_GROUPS }
 
     SettingsPage(
         stringResource(R.string.advanced_title),
         light = 0.3f,
         actions = {
-            if (state.reading) Spinner(Modifier.padding(horizontal = 13.dp))
-            else if (glasses.link == LinkState.READY) RoundIcon(VisorIcons.Refresh, stringResource(R.string.advanced_read_again), { model.settings.read(full = true) })
+            if (ui.settings.reading) Spinner(Modifier.padding(horizontal = 13.dp))
+            else if (ui.glasses.link == LinkState.READY) RoundIcon(VisorIcons.Refresh, stringResource(R.string.advanced_read_again), { model.read(full = true) })
         },
     ) {
         item(key = "groups") {
-            Rows(own) { group -> GroupRow(group, byGroup[group].orEmpty(), state, model, open) }
+            Rows(own) { group -> GroupRow(group, byGroup[group].orEmpty(), ui.settings, model, open) }
         }
         if (others.isNotEmpty()) {
             item(key = "others") {
                 Column {
                     SectionLabel(stringResource(R.string.advanced_other_models))
-                    Rows(others) { group -> GroupRow(group, byGroup[group].orEmpty(), state, model, open, dim = true) }
+                    Rows(others) { group -> GroupRow(group, byGroup[group].orEmpty(), ui.settings, model, open, dim = true) }
                 }
             }
         }
@@ -80,7 +76,7 @@ fun AdvancedScreen(open: (NavKey) -> Unit, model: SettingsViewModel = hiltViewMo
                     { BugReportRow(model) },
                 )
                 // The bond needs a Display connected now.
-                if (isDisplayBuild(glasses.info?.build) && classicBondOffered) {
+                if (isDisplayBuild(ui.glasses.info?.build) && classicBondOffered) {
                     Spacer(Modifier.height(12.dp))
                     Rows({ ClassicBondRows() })
                 }
@@ -91,13 +87,13 @@ fun AdvancedScreen(open: (NavKey) -> Unit, model: SettingsViewModel = hiltViewMo
 
 /** Asks the glasses for a bug report; it lands in Download/Visor. */
 @Composable
-private fun BugReportRow(model: SettingsViewModel) {
+private fun BugReportRow(model: AdvancedViewModel) {
     val host = LocalHost.current
     val asked = stringResource(R.string.bug_report_asked)
     NavRow(
         VisorIcons.Download, stringResource(R.string.event_log_bug_report), null,
         onClick = {
-            model.media.requestBugReport()
+            model.requestBugReport()
             host.notice.show(asked)
         },
         onCard = true, enabled = host.ready, chevron = false,
@@ -105,8 +101,8 @@ private fun BugReportRow(model: SettingsViewModel) {
 }
 
 @Composable
-private fun GroupRow(group: String, keys: List<String>, state: SettingsState, model: SettingsViewModel, open: (NavKey) -> Unit, dim: Boolean = false) {
-    val changed = keys.count { state.changed(it, model.settings.catalogue[it]) }
+private fun GroupRow(group: String, keys: List<String>, state: SettingsState, model: AdvancedViewModel, open: (NavKey) -> Unit, dim: Boolean = false) {
+    val changed = keys.count { state.changed(it, model.map.catalogue[it]) }
     NavRow(
         null, groupTitle(group),
         if (changed > 0) pluralStringResource(R.plurals.advanced_group_sum_changed, keys.size, keys.size, changed) else pluralStringResource(R.plurals.advanced_group_sum, keys.size, keys.size),
@@ -116,10 +112,10 @@ private fun GroupRow(group: String, keys: List<String>, state: SettingsState, mo
 
 /** One firmware group, every key in it. */
 @Composable
-fun SettingsGroupScreen(group: String, model: SettingsViewModel = hiltViewModel()) {
-    val state by model.settings.state.collectAsStateWithLifecycle()
-    val dim = group in DISPLAY_GROUPS && !isDisplayProduct(rememberProduct(model.settings, model.lastSeen))
-    val keys = groupKeys(model.settings, state, group).sortedBy { specOf(model.settings, it).label }
+fun SettingsGroupScreen(group: String, model: AdvancedViewModel = hiltViewModel()) {
+    val ui by model.groupState.collectAsStateWithLifecycle()
+    val dim = group in DISPLAY_GROUPS && !isDisplayProduct(ui.product)
+    val keys = model.map.keys(ui.settings).filter { model.map.spec(it).group == group }.sortedBy { model.map.spec(it).label }
 
     SettingsPage(groupTitle(group), light = 0.3f, engineering = true) {
         item(key = "keys") {
@@ -130,11 +126,7 @@ fun SettingsGroupScreen(group: String, model: SettingsViewModel = hiltViewModel(
     }
 }
 
-/** All of a firmware group's keys. */
-internal fun groupKeys(settings: SettingsRepository, state: SettingsState, group: String): List<String> =
-    allKeys(settings, state).filter { specOf(settings, it).group == group }
-
-internal val ALL_GROUPS = GROUPS + OTHER
+internal val ALL_GROUPS = GROUPS + SettingsMap.OTHER
 
 // The catalogue's English group names stay the ids.
 private val GROUP_TITLES = mapOf(
@@ -156,7 +148,7 @@ private val GROUP_TITLES = mapOf(
     "Display" to R.string.group_display,
     "Neural band gestures" to R.string.group_band,
     "Developer and tests" to R.string.group_developer,
-    OTHER to R.string.group_other,
+    SettingsMap.OTHER to R.string.group_other,
 )
 
 /** A group's name in the phone's language. */

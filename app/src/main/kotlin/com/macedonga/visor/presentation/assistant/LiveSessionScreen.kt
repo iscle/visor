@@ -38,7 +38,7 @@ import com.macedonga.visor.presentation.theme.Visor
 
 /** One Live AI session in full: each thing asked, the frame the camera had then, and the answer. */
 @Composable
-fun LiveSessionScreen(conversation: String, onMemories: () -> Unit, model: MetaAiModel = hiltViewModel()) {
+fun LiveSessionScreen(conversation: String, onMemories: () -> Unit, model: MetaAiViewModel = hiltViewModel()) {
     val colors = Visor.colors
     val all by model.turns.collectAsStateWithLifecycle()
     val turns = remember(all, conversation) { all.filter { it.conversation == conversation } }

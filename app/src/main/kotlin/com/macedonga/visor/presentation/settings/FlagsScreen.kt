@@ -1,6 +1,5 @@
 package com.macedonga.visor.presentation.settings
 
-import android.content.Context
 import android.text.format.DateUtils
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -19,15 +18,11 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewModelScope
 import com.macedonga.visor.R
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.settings.ConfigBusy
 import com.macedonga.visor.domain.model.settings.ConfigNote
-import com.macedonga.visor.domain.repository.glasses.GlassesRepository
-import com.macedonga.visor.domain.repository.settings.GlassesConfigRepository
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.settings.components.ActionPill
 import com.macedonga.visor.presentation.settings.components.Footnote
@@ -44,90 +39,54 @@ import com.macedonga.visor.presentation.settings.components.ToggleRow
 import com.macedonga.visor.presentation.settings.components.ValueRow
 import com.macedonga.visor.presentation.settings.components.VisorSheet
 import com.macedonga.visor.presentation.settings.components.cardItems
-import dagger.hilt.android.lifecycle.HiltViewModel
-import dagger.hilt.android.qualifiers.ApplicationContext
-import javax.inject.Inject
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
-import org.json.JSONObject
-
-@HiltViewModel
-class FlagsViewModel @Inject constructor(
-    val config: GlassesConfigRepository,
-    val connection: GlassesRepository,
-    @ApplicationContext private val context: Context,
-) : ViewModel() {
-    private val _notes = MutableStateFlow<Map<String, FlagNote>>(emptyMap())
-
-    /** What each checked param does. */
-    val notes: StateFlow<Map<String, FlagNote>> = _notes.asStateFlow()
-
-    init {
-        viewModelScope.launch(Dispatchers.IO) { _notes.value = runCatching { parseNotes() }.getOrDefault(emptyMap()) }
-    }
-
-    private fun parseNotes(): Map<String, FlagNote> {
-        val json = JSONObject(context.assets.open("mobileconfig_notes.json").bufferedReader().use { it.readText() })
-        return json.keys().asSequence().associateWith { k ->
-            json.getJSONObject(k).let { FlagNote(it.getString("product"), it.getString("does"), it.optString("change").ifEmpty { null }) }
-        }
-    }
-}
-
-class FlagNote(val product: String, val does: String, val change: String?)
 
 /** Meta's server-side switches (MobileConfig) on the glasses, one by one. */
 @Composable
 fun FlagsScreen(model: FlagsViewModel = hiltViewModel()) {
-    val state by model.config.state.collectAsStateWithLifecycle()
-    val notes by model.notes.collectAsStateWithLifecycle()
-    val glasses by model.connection.state.collectAsStateWithLifecycle()
+    val ui by model.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val ready = glasses.link == LinkState.READY
-    val idle = ready && state.busy == null
+    val ready = ui.glasses.link == LinkState.READY
+    val idle = ready && ui.config.busy == null
     var pending by remember { mutableStateOf(mapOf<String, Any>()) }
     var query by rememberSaveable { mutableStateOf("") }
     var details by remember { mutableStateOf<String?>(null) }
     // Whatever the glasses already hold is not a change.
-    val changes = pending.filter { (k, v) -> state.values[k] != v }
-    fun value(name: String) = changes[name] ?: state.values[name]
-    val checked = notes.keys.filter { state.params[it]?.type == 1 }
-        .groupBy { notes.getValue(it).product }
+    val changes = pending.filter { (k, v) -> ui.config.values[k] != v }
+    fun value(name: String) = changes[name] ?: ui.config.values[name]
+    val checked = ui.notes.keys.filter { ui.config.params[it]?.type == 1 }
+        .groupBy { ui.notes.getValue(it).product }
         .toSortedMap(compareBy<String>({ PRODUCT_ORDER.indexOf(it).let { i -> if (i < 0) PRODUCT_ORDER.size else i } }, { it }))
     val needle = query.trim().lowercase().replace(' ', '_')
-    val found = if (needle.length >= 2) state.params.values.filter { it.type == 1 && needle in it.name }.map { it.name }.sorted() else null
+    val found = if (needle.length >= 2) ui.config.params.values.filter { it.type == 1 && needle in it.name }.map { it.name }.sorted() else null
 
     SettingsPage(
         stringResource(R.string.settings_flags),
         light = 0.3f,
         actions = {
-            if (state.busy != null) Spinner(Modifier.padding(horizontal = 13.dp))
-            else if (ready && state.params.isNotEmpty()) RoundIcon(VisorIcons.Refresh, stringResource(R.string.advanced_read_again), { model.config.read(asked = true) })
+            if (ui.config.busy != null) Spinner(Modifier.padding(horizontal = 13.dp))
+            else if (ready && ui.config.params.isNotEmpty()) RoundIcon(VisorIcons.Refresh, stringResource(R.string.advanced_read_again), { model.read(asked = true) })
         },
         sheet = {
             details?.let { n ->
-                VisorSheet({ details = null }) { SheetBody { SheetTitle(n, notes[n]?.let { listOfNotNull(it.does, it.change).joinToString(" ") }) } }
+                VisorSheet({ details = null }) { SheetBody { SheetTitle(n, ui.notes[n]?.let { listOfNotNull(it.does, it.change).joinToString(" ") }) } }
             }
         },
     ) {
         item(key = "state") {
             Column {
-                state.readAt?.let { at ->
+                ui.config.readAt?.let { at ->
                     val time = DateUtils.formatDateTime(context, at, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_MONTH)
                     Rows({ ValueRow(stringResource(R.string.flags_last_read), time, onClick = null, dense = true) })
                 }
-                state.busy?.let { Footnote(busyText(it)) }
-                state.note?.let { Footnote(noteText(it)) }
+                ui.config.busy?.let { Footnote(busyText(it)) }
+                ui.config.note?.let { Footnote(noteText(it)) }
                 if (!ready) Footnote(stringResource(R.string.settings_connect_to_change))
             }
         }
-        if (state.params.isEmpty()) {
+        if (ui.config.params.isEmpty()) {
             item(key = "read") {
                 Row(Modifier.padding(horizontal = SIDE).padding(top = 14.dp)) {
-                    ActionPill(stringResource(R.string.flags_read), { model.config.read(asked = true) }, enabled = idle)
+                    ActionPill(stringResource(R.string.flags_read), { model.read(asked = true) }, enabled = idle)
                 }
             }
         } else {
@@ -158,16 +117,16 @@ fun FlagsScreen(model: FlagsViewModel = hiltViewModel()) {
                             ValueRow(k, stringResource(if (changes[k] == true) R.string.sum_on else R.string.sum_off), onClick = null, dense = true)
                         }
                         Row(Modifier.padding(horizontal = SIDE).padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            ActionPill(stringResource(R.string.flags_send), { model.config.apply(changes) }, enabled = idle)
+                            ActionPill(stringResource(R.string.flags_send), { model.apply(changes) }, enabled = idle)
                             ActionPill(stringResource(R.string.flags_discard), { pending = emptyMap() }, quiet = true)
                         }
                     }
                 }
             }
-            if (state.baseline != null) {
+            if (ui.config.baseline != null) {
                 item(key = "baseline") {
                     Row(Modifier.padding(horizontal = SIDE).padding(top = 28.dp)) {
-                        ActionPill(stringResource(R.string.flags_restore), { pending = emptyMap(); model.config.restore() }, quiet = true, enabled = idle)
+                        ActionPill(stringResource(R.string.flags_restore), { pending = emptyMap(); model.restore() }, quiet = true, enabled = idle)
                     }
                 }
             }

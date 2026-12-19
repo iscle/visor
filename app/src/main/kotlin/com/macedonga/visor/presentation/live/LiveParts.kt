@@ -387,8 +387,8 @@ private fun problemWords(problem: LiveProblem?): Int = when (problem) {
 /** On the full-screen picture: the status, and whichever of readouts, heat and grid are on. */
 @Composable
 internal fun LiveOverlays(model: LiveViewModel, visible: Rect, step: Float, bloom: Float) {
-    val settings by model.settings.settings.collectAsStateWithLifecycle()
-    val status by model.live.status.collectAsStateWithLifecycle()
+    val settings by model.settings.collectAsStateWithLifecycle()
+    val status by model.status.collectAsStateWithLifecycle()
     val shown = ((bloom - 0.75f) / 0.25f).coerceIn(0f, 1f)
     if (LiveOverlay.GRID in settings.overlays) Grid(visible, shown)
     Box(
@@ -421,9 +421,9 @@ internal fun LiveOverlays(model: LiveViewModel, visible: Rect, step: Float, bloo
 @Composable
 internal fun Captions(model: LiveViewModel, visible: Rect, alpha: Float) {
     val colors = Visor.colors
-    val turns by model.assistant.diary.turns.collectAsStateWithLifecycle()
-    val phase by model.assistant.phase.collectAsStateWithLifecycle()
-    val since by model.live.since.collectAsStateWithLifecycle()
+    val turns by model.turns.collectAsStateWithLifecycle()
+    val phase by model.assistantPhase.collectAsStateWithLifecycle()
+    val since by model.since.collectAsStateWithLifecycle()
     val turn = turns.lastOrNull { it.source != TurnSource.PHONE }?.takeIf { since > 0 && it.at >= since }
     val busy = phase == AssistantPhase.THINKING || phase == AssistantPhase.SPEAKING
     var showing by remember { mutableStateOf(false) }
@@ -487,9 +487,9 @@ private fun Grid(visible: Rect, alpha: Float) {
 @Composable
 internal fun StatusChip(model: LiveViewModel, modifier: Modifier = Modifier) {
     val colors = Visor.colors
-    val since by model.live.since.collectAsStateWithLifecycle()
-    val recording by model.outputs.recording.collectAsStateWithLifecycle()
-    val broadcast by model.outputs.broadcast.state.collectAsStateWithLifecycle()
+    val since by model.since.collectAsStateWithLifecycle()
+    val recording by model.recording.collectAsStateWithLifecycle()
+    val broadcast by model.broadcast.collectAsStateWithLifecycle()
     val now by produceState(System.currentTimeMillis()) {
         while (true) {
             value = System.currentTimeMillis()
@@ -531,10 +531,10 @@ private fun Reconnecting(modifier: Modifier = Modifier) {
 @Composable
 internal fun Readouts(model: LiveViewModel, stacked: Boolean) {
     val colors = Visor.colors
-    val stats by model.live.receiver.stats.collectAsStateWithLifecycle()
-    val decoded by model.live.decodedSize.collectAsStateWithLifecycle()
-    val auto by model.live.auto.collectAsStateWithLifecycle()
-    val rung by model.live.rung.collectAsStateWithLifecycle()
+    val stats by model.stats.collectAsStateWithLifecycle()
+    val decoded by model.decodedSize.collectAsStateWithLifecycle()
+    val auto by model.auto.collectAsStateWithLifecycle()
+    val rung by model.rung.collectAsStateWithLifecycle()
     val size = decoded?.let { "${minOf(it.width, it.height)}p" } ?: rung?.quality?.let { "${minOf(it.width, it.height)}p" } ?: "–"
     val mbit = "%.1f Mbit/s".format(stats.bytesPerSecond * 8 / 1_000_000f)
     val parts = listOf(size, "${stats.fps} fps", mbit, stringResource(if (auto) R.string.live_auto else R.string.live_manual))
@@ -551,8 +551,8 @@ internal fun Readouts(model: LiveViewModel, stacked: Boolean) {
 @Composable
 internal fun Heat(model: LiveViewModel, modifier: Modifier = Modifier) {
     val colors = Visor.colors
-    val device by model.live.device.collectAsStateWithLifecycle()
-    val stream by model.live.health.collectAsStateWithLifecycle()
+    val device by model.device.collectAsStateWithLifecycle()
+    val stream by model.health.collectAsStateWithLifecycle()
     val health = device?.thermal?.health ?: stream.thermal
     val percent = device?.battery?.percent ?: stream.battery?.toLong()
     val hot = health == "SEVERE" || health == "CRITICAL" || health == "SHUTDOWN"
@@ -591,13 +591,13 @@ fun spanWords(seconds: Long): String = when {
 /** Stops, heat and broadcast changes, said once as they happen. */
 @Composable
 internal fun LiveWatchers(model: LiveViewModel) {
-    val device by model.live.device.collectAsStateWithLifecycle()
-    val stream by model.live.health.collectAsStateWithLifecycle()
-    val broadcast by model.outputs.broadcast.state.collectAsStateWithLifecycle()
+    val device by model.device.collectAsStateWithLifecycle()
+    val stream by model.health.collectAsStateWithLifecycle()
+    val broadcast by model.broadcast.collectAsStateWithLifecycle()
     val haptics = rememberHaptics()
     val health = device?.thermal?.health ?: stream.thermal
     LaunchedEffect(model) {
-        model.live.stopped.collect { reason ->
+        model.stopped.collect { reason ->
             when (reason) {
                 STOP_THERMAL -> model.say(R.string.live_stopped_heat, warning = true, icon = VisorIcons.Heat)
                 STOP_BATTERY_LOW -> model.say(R.string.live_stopped_battery, warning = true, icon = VisorIcons.Battery)
@@ -606,7 +606,7 @@ internal fun LiveWatchers(model: LiveViewModel) {
         }
     }
     // Only heat that may stop the camera is worth a word, and only once the picture is up.
-    val status by model.live.status.collectAsStateWithLifecycle()
+    val status by model.status.collectAsStateWithLifecycle()
     val severe = health == "SEVERE" || health == "CRITICAL"
     // Kept across a trip to the settings, so coming back does not say it again.
     var warned by rememberSaveable { mutableStateOf(false) }
@@ -626,7 +626,7 @@ internal fun LiveWatchers(model: LiveViewModel) {
         when (broadcast.phase) {
             BroadcastPhase.RECONNECTING -> model.say(R.string.live_broadcast_retrying, warning = true, icon = VisorIcons.Live)
             BroadcastPhase.FAILED -> {
-                model.live.note("Broadcast stopped: ${broadcast.problem}")
+                model.note("Broadcast stopped: ${broadcast.problem}")
                 model.say(R.string.live_broadcast_failed, warning = true, icon = VisorIcons.Live)
                 haptics.error()
             }
@@ -700,12 +700,12 @@ internal fun SteppedChrome(
     val colors = Visor.colors
     val haptics = rememberHaptics()
     val density = LocalDensity.current
-    val settings by model.settings.settings.collectAsStateWithLifecycle()
-    val recording by model.outputs.recording.collectAsStateWithLifecycle()
-    val broadcast by model.outputs.broadcast.state.collectAsStateWithLifecycle()
+    val settings by model.settings.collectAsStateWithLifecycle()
+    val recording by model.recording.collectAsStateWithLifecycle()
+    val broadcast by model.broadcast.collectAsStateWithLifecycle()
     val held by produceState(0L) {
         while (true) {
-            value = model.outputs.replay.heldUs / 1_000_000
+            value = model.replayHeldUs / 1_000_000
             delay(500)
         }
     }
@@ -820,9 +820,9 @@ private fun Toggle(icon: ImageVector, text: String, on: Boolean, modifier: Modif
 /** What sits on the picture, each on or off, and the way to the rest of the settings. */
 @Composable
 internal fun LiveSheet(model: LiveViewModel, onSettings: () -> Unit, onDismiss: () -> Unit) {
-    val settings by model.settings.settings.collectAsStateWithLifecycle()
-    val auto by model.live.auto.collectAsStateWithLifecycle()
-    val rung by model.live.rung.collectAsStateWithLifecycle()
+    val settings by model.settings.collectAsStateWithLifecycle()
+    val auto by model.auto.collectAsStateWithLifecycle()
+    val rung by model.rung.collectAsStateWithLifecycle()
     VisorSheet(onDismiss) {
         SheetTitle(stringResource(R.string.live_settings_on_picture))
         SheetBody {
@@ -841,8 +841,8 @@ internal fun LiveSheet(model: LiveViewModel, onSettings: () -> Unit, onDismiss: 
 @Composable
 internal fun BroadcastSheet(model: LiveViewModel, onDismiss: () -> Unit) {
     val colors = Visor.colors
-    val settings by model.settings.settings.collectAsStateWithLifecycle()
-    val state by model.outputs.broadcast.state.collectAsStateWithLifecycle()
+    val settings by model.settings.collectAsStateWithLifecycle()
+    val state by model.broadcast.collectAsStateWithLifecycle()
     var url by rememberSaveable { mutableStateOf(settings.rtmpUrl) }
     var key by rememberSaveable { mutableStateOf(settings.rtmpKey) }
     var codec by rememberSaveable { mutableStateOf(settings.rtmpCodec) }

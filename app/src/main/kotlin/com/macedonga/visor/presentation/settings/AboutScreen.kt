@@ -26,16 +26,14 @@ import com.macedonga.visor.presentation.settings.components.ValueRow
 
 /** What this is: Visor's version, the glasses' firmware, and the work it stands on. */
 @Composable
-fun AboutScreen(model: SettingsViewModel = hiltViewModel()) {
+fun AboutScreen(model: AboutViewModel = hiltViewModel()) {
     val context = LocalContext.current
-    val glasses by model.connection.state.collectAsStateWithLifecycle()
-    val newer by model.updates.newer.collectAsStateWithLifecycle()
-    val looking by model.updates.enabled.collectAsStateWithLifecycle()
+    val ui by model.state.collectAsStateWithLifecycle()
     SettingsPage(stringResource(R.string.about_title), light = 0.35f) {
         item(key = "versions") {
             Rows(
                 { ValueRow("Visor", "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", onClick = null, sub = if (BuildConfig.DEBUG) stringResource(R.string.about_debug) else null) },
-                newer?.let { release ->
+                ui.newer?.let { release ->
                     {
                         RowFrame(stringResource(R.string.update_ready, release.version), onClick = null) {
                             ActionPill(
@@ -45,13 +43,13 @@ fun AboutScreen(model: SettingsViewModel = hiltViewModel()) {
                         }
                     }
                 },
-                { ValueRow(stringResource(R.string.glasses_firmware), glasses.info?.build?.let(::firmwareWords) ?: stringResource(R.string.settings_unknown), onClick = null) },
+                { ValueRow(stringResource(R.string.glasses_firmware), ui.glasses.info?.build?.let(::firmwareWords) ?: stringResource(R.string.settings_unknown), onClick = null) },
             )
         }
         if (BuildConfig.TAGGED) {
             item(key = "updates") {
                 Column(Modifier.padding(top = 14.dp)) {
-                    Rows({ ToggleRow(stringResource(R.string.update_look), looking, model.updates::setEnabled) })
+                    Rows({ ToggleRow(stringResource(R.string.update_look), ui.looking, model::setEnabled) })
                 }
             }
         }

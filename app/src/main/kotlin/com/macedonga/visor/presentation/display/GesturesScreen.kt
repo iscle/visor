@@ -26,15 +26,11 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
 import com.macedonga.visor.R
 import com.macedonga.visor.domain.model.band.BandGesture
 import com.macedonga.visor.domain.model.settings.Topic
-import com.macedonga.visor.domain.repository.band.BandRecordRepository
-import com.macedonga.visor.domain.repository.band.BandRepository
-import com.macedonga.visor.domain.repository.glasses.GlassesRepository
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.common.rememberHaptics
 import com.macedonga.visor.presentation.navigation.TopicKey
@@ -44,8 +40,6 @@ import com.macedonga.visor.presentation.settings.components.Rows
 import com.macedonga.visor.presentation.settings.components.SettingsPage
 import com.macedonga.visor.presentation.settings.components.ValueRow
 import com.macedonga.visor.presentation.theme.Visor
-import dagger.hilt.android.lifecycle.HiltViewModel
-import javax.inject.Inject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -120,24 +114,19 @@ enum class Lesson(val title: Int, val how: Int) {
     }
 }
 
-@HiltViewModel
-class GesturesModel @Inject constructor(val band: BandRepository, val bands: BandRecordRepository, val connection: GlassesRepository) : ViewModel()
-
 /** Each band gesture with three dots that fill as the band hears it; the band is the phone's while open. */
 @Composable
-fun GesturesScreen(open: (NavKey) -> Unit, model: GesturesModel = hiltViewModel()) {
-    val band by model.band.state.collectAsStateWithLifecycle()
-    val all by model.bands.all.collectAsStateWithLifecycle()
-    val pair by model.connection.pair.collectAsStateWithLifecycle()
-    val setUp = all.any { it.glasses == pair }
+fun GesturesScreen(open: (NavKey) -> Unit, model: GesturesViewModel = hiltViewModel()) {
+    val ui by model.state.collectAsStateWithLifecycle()
+    val setUp = ui.bands.any { it.glasses == ui.pair }
     DisposableEffect(Unit) {
-        model.band.startLesson()
-        onDispose { model.band.endLesson() }
+        model.startLesson()
+        onDispose { model.endLesson() }
     }
     val haptics = rememberHaptics()
     val counts = remember { mutableStateListOf(*Array(Lesson.entries.size) { 0 }) }
     LaunchedEffect(Unit) {
-        Lesson.judge(model.band.gestures) { lesson ->
+        Lesson.judge(model.gestures) { lesson ->
             val i = lesson.ordinal
             if (counts[i] >= GOAL) return@judge
             counts[i]++
@@ -145,7 +134,7 @@ fun GesturesScreen(open: (NavKey) -> Unit, model: GesturesModel = hiltViewModel(
         }
     }
     SettingsPage(stringResource(R.string.gestures_title)) {
-        if (setUp && !band.gestures) {
+        if (setUp && !ui.band.gestures) {
             item(key = "state") {
                 Footnote(stringResource(R.string.gestures_waiting))
                 Spacer(Modifier.height(16.dp))
@@ -158,7 +147,7 @@ fun GesturesScreen(open: (NavKey) -> Unit, model: GesturesModel = hiltViewModel(
             }
         }
         item(key = "lessons") {
-            val idle = !setUp || !band.gestures
+            val idle = !setUp || !ui.band.gestures
             Rows(
                 *Lesson.entries.map { lesson ->
                     @Composable {

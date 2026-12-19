@@ -40,7 +40,7 @@ import com.macedonga.visor.presentation.settings.components.row
 /** The Live view's settings. */
 @Composable
 fun LiveSettingsScreen(model: LiveViewModel = hiltViewModel()) {
-    val settings by model.settings.settings.collectAsStateWithLifecycle()
+    val settings by model.settings.collectAsStateWithLifecycle()
     var networkSheet by remember { mutableStateOf(false) }
 
     SettingsPage(stringResource(R.string.live_settings_title), sheet = {

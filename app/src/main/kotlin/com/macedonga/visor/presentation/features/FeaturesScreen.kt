@@ -32,7 +32,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
 import com.macedonga.visor.R
@@ -45,10 +44,6 @@ import com.macedonga.visor.domain.model.settings.PinId
 import com.macedonga.visor.domain.model.settings.Standing
 import com.macedonga.visor.domain.model.settings.Topic
 import com.macedonga.visor.domain.model.settings.runFor
-import com.macedonga.visor.domain.repository.assistant.HearingRepository
-import com.macedonga.visor.domain.repository.settings.FeatureRepository
-import com.macedonga.visor.domain.repository.settings.GlassesConfigRepository
-import com.macedonga.visor.domain.repository.settings.SettingsRepository
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.common.asHeading
 import com.macedonga.visor.presentation.common.switchRow
@@ -70,16 +65,6 @@ import com.macedonga.visor.presentation.settings.components.VisorSheet
 import com.macedonga.visor.presentation.settings.components.VisorSwitch
 import com.macedonga.visor.presentation.settings.icon
 import com.macedonga.visor.presentation.theme.Visor
-import dagger.hilt.android.lifecycle.HiltViewModel
-import javax.inject.Inject
-
-@HiltViewModel
-class FeaturesModel @Inject constructor(
-    val features: FeatureRepository,
-    val config: GlassesConfigRepository,
-    val settings: SettingsRepository,
-    val hearing: HearingRepository,
-) : ViewModel()
 
 /** [topic]'s hidden features as rows; a long press opens the switches Visor writes. */
 fun LazyListScope.featureSection(topic: Topic, open: (NavKey) -> Unit, heading: Boolean = true) {
@@ -88,16 +73,15 @@ fun LazyListScope.featureSection(topic: Topic, open: (NavKey) -> Unit, heading: 
 }
 
 @Composable
-private fun FeatureSection(all: List<Feature>, open: (NavKey) -> Unit, heading: Boolean, model: FeaturesModel = hiltViewModel()) {
-    val state by model.features.state.collectAsStateWithLifecycle()
-    val now by model.hearing.state.collectAsStateWithLifecycle()
-    val features = all.filter { it.offeredOn(state.product) }
+private fun FeatureSection(all: List<Feature>, open: (NavKey) -> Unit, heading: Boolean, model: FeaturesViewModel = hiltViewModel()) {
+    val ui by model.section.collectAsStateWithLifecycle()
+    val features = all.filter { it.offeredOn(ui.features.product) }
     if (features.isEmpty()) return
     val host = LocalHost.current
     var details by remember { mutableStateOf<Feature?>(null) }
     // Meta's switches come in a short report: read once the glasses are there.
     LaunchedEffect(host.ready) {
-        if (host.ready && !state.configRead && !state.busy && features.any { it.needsConfig }) model.features.check()
+        if (host.ready && !ui.features.configRead && !ui.features.busy && features.any { it.needsConfig }) model.check()
     }
     Column {
         if (heading) SectionLabel(stringResource(R.string.features_section))
@@ -105,14 +89,14 @@ private fun FeatureSection(all: List<Feature>, open: (NavKey) -> Unit, heading: 
             *features.map { f ->
                 @Composable {
                     FeatureRow(
-                        f, state.standings[f] ?: Standing.UNKNOWN, on = state.wanted[f] == true, waits = f in state.restart,
-                        running = f.page && now.runFor(f) == HearingRun.ON, configRead = state.configRead, busy = state.busy,
-                        open = open, toggle = { model.features.set(f, it) }, read = model.features::check, details = { details = f },
+                        f, ui.features.standings[f] ?: Standing.UNKNOWN, on = ui.features.wanted[f] == true, waits = f in ui.features.restart,
+                        running = f.page && ui.hearing.runFor(f) == HearingRun.ON, configRead = ui.features.configRead, busy = ui.features.busy,
+                        open = open, toggle = { model.set(f, it) }, read = model::check, details = { details = f },
                     )
                 }
             }.toTypedArray(),
         )
-        state.problem?.let {
+        ui.features.problem?.let {
             Footnote(stringResource(if (it == FeatureProblem.NOT_READ) R.string.features_not_read else R.string.features_problem), Visor.colors.signal)
         }
     }
@@ -121,12 +105,11 @@ private fun FeatureSection(all: List<Feature>, open: (NavKey) -> Unit, heading: 
 
 /** [feature]'s sheet, from its row or its tile. */
 @Composable
-fun FeatureDetails(feature: Feature, onDismiss: () -> Unit, model: FeaturesModel = hiltViewModel()) {
-    val state by model.features.state.collectAsStateWithLifecycle()
-    val config by model.config.state.collectAsStateWithLifecycle()
+fun FeatureDetails(feature: Feature, onDismiss: () -> Unit, model: FeaturesViewModel = hiltViewModel()) {
+    val ui by model.details.collectAsStateWithLifecycle()
     FeatureSheet(
-        feature, feature.gatesFor(state.device), state.standings[feature] ?: Standing.UNKNOWN, on = state.wanted[feature] == true, config = config,
-        settings = model.settings, toggle = { model.features.set(feature, it) }, onDismiss = onDismiss,
+        feature, feature.gatesFor(ui.features.device), ui.features.standings[feature] ?: Standing.UNKNOWN, on = ui.features.wanted[feature] == true, config = ui.config,
+        value = model::value, toggle = { model.set(feature, it) }, onDismiss = onDismiss,
     )
 }
 
@@ -135,14 +118,14 @@ class FeatureFace(val title: String, val state: String, val on: Boolean, val bus
 
 /** [feature] as a quick tile: focus and correction start and stop, the rest turn on and off. */
 @Composable
-fun featureFace(feature: Feature, features: FeatureRepository, hearing: HearingRepository, open: (NavKey) -> Unit): FeatureFace {
+fun featureFace(feature: Feature, open: (NavKey) -> Unit, model: FeaturesViewModel = hiltViewModel()): FeatureFace {
     val host = LocalHost.current
-    val state by features.state.collectAsStateWithLifecycle()
+    val state by model.featuresState.collectAsStateWithLifecycle()
     val standing = state.standings[feature] ?: Standing.UNKNOWN
     val title = stringResource(feature.title)
     if (feature.page) {
-        val now by hearing.state.collectAsStateWithLifecycle()
-        val tested by features.tested.collectAsStateWithLifecycle()
+        val now by model.hearingState.collectAsStateWithLifecycle()
+        val tested by model.tested.collectAsStateWithLifecycle()
         val focus = feature == Feature.CONVERSATION_FOCUS
         val run = now.runFor(feature)
         val paused = run.paused
@@ -161,10 +144,10 @@ fun featureFace(feature: Feature, features: FeatureRepository, hearing: HearingR
         return FeatureFace(title, stringResource(words), on = run == HearingRun.ON, busy = false) {
             when {
                 blocker != null -> open(pageOf(feature))
-                run == HearingRun.ON -> hearing.stop()
-                paused -> hearing.resume()
-                focus -> features.startFocus()
-                else -> hearing.startCorrection()
+                run == HearingRun.ON -> model.stopHearing()
+                paused -> model.resumeHearing()
+                focus -> model.startFocus()
+                else -> model.startCorrection()
             }
         }
     }
@@ -182,10 +165,10 @@ fun featureFace(feature: Feature, features: FeatureRepository, hearing: HearingR
     val connectFirst = stringResource(R.string.settings_locked)
     return FeatureFace(title, stringResource(words), on = standing == Standing.ON, busy) {
         when {
-            !features.ready -> host.notice.show(connectFirst)
+            !model.ready -> host.notice.show(connectFirst)
             // Unread or unconfirmed: the tap reads the glasses again.
-            (feature.needsConfig && !state.configRead) || standing == Standing.UNCONFIRMED -> if (!state.busy) features.check()
-            !busy -> features.set(feature, !on)
+            (feature.needsConfig && !state.configRead) || standing == Standing.UNCONFIRMED -> if (!state.busy) model.check()
+            !busy -> model.set(feature, !on)
         }
     }
 }
@@ -341,7 +324,7 @@ private fun FeatureSheet(
     standing: Standing,
     on: Boolean,
     config: ConfigState,
-    settings: SettingsRepository,
+    value: (String) -> String?,
     toggle: (Boolean) -> Boolean,
     onDismiss: () -> Unit,
 ) {
@@ -356,12 +339,12 @@ private fun FeatureSheet(
                 Text(stringResource(feature.use), style = Visor.type.body, color = Visor.colors.textPrimary)
                 Spacer(Modifier.size(14.dp))
                 Text(stringResource(R.string.features_changes), style = Visor.type.label, color = Visor.colors.textSecondary)
-                for (gate in gates) KeyLine(gateWords(gate, config, settings))
+                for (gate in gates) KeyLine(gateWords(gate, config, value))
             }
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = SIDE).padding(top = 22.dp)) {
             val pin = PinId.feature(feature.id)
-            ActionPill(stringResource(if (host.pins.has(pin)) R.string.settings_unpin else R.string.settings_pin), { host.pins.toggle(pin); onDismiss() }, quiet = true)
+            ActionPill(stringResource(if (host.isPinned(pin)) R.string.settings_unpin else R.string.settings_pin), { host.togglePin(pin); onDismiss() }, quiet = true)
             Spacer(Modifier.weight(1f))
             if (!feature.page) {
                 ActionPill(
@@ -378,8 +361,8 @@ private fun FeatureSheet(
 }
 
 /** One switch in a line: where it lives, what the glasses hold, and what turns the feature on. */
-private fun gateWords(gate: Gate, config: ConfigState, settings: SettingsRepository): String = when (gate) {
+private fun gateWords(gate: Gate, config: ConfigState, value: (String) -> String?): String = when (gate) {
     // A floor holds at any build but -1.
     is Gate.Config -> "${gate.name}  ${config.reported[gate.name] ?: "–"} ${if (gate.floor) "≠ -1" else "→ ${gate.on}"}"
-    is Gate.Setting -> "${gate.key}  ${settings.value(gate.key) ?: "–"} → ${gate.on}"
+    is Gate.Setting -> "${gate.key}  ${value(gate.key) ?: "–"} → ${gate.on}"
 }

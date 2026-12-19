@@ -6,7 +6,6 @@ import android.view.Surface
 import android.view.TextureView
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
 import com.macedonga.visor.domain.model.media.VideoSize
@@ -75,9 +74,6 @@ fun LiveVideoView(video: LiveVideo, modifier: Modifier = Modifier) {
     AndroidView(modifier = modifier, factory = { TextureView(it).apply { isOpaque = true }.also(video::attach) })
     DisposableEffect(video) { onDispose(video::release) }
 }
-
-@Composable
-fun rememberLiveVideo(live: LiveRepository): LiveVideo = remember(live) { LiveVideo(live) }
 
 // Later than this past its turn, a frame is decoded but not shown, so the decoder catches up without a keyframe.
 private const val CATCH_UP_MS = 250L

@@ -2,6 +2,7 @@ package com.macedonga.visor.domain.repository.settings
 
 import com.macedonga.visor.domain.model.settings.SettingInfo
 import com.macedonga.visor.domain.model.settings.SettingSpec
+import com.macedonga.visor.domain.model.settings.SettingsMap
 import com.macedonga.visor.domain.model.settings.SettingsState
 import kotlinx.coroutines.flow.StateFlow
 
@@ -11,6 +12,9 @@ interface SettingsRepository {
 
     /** Label, group and control for each key, from settings_ui.json. */
     val specs: Map<String, SettingSpec>
+
+    /** Both of the above, for the screens. */
+    val map: SettingsMap
     val state: StateFlow<SettingsState>
 
     /** The value in force: what is stored, else the firmware default. Null when neither is known. */

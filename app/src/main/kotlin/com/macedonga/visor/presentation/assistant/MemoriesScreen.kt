@@ -52,11 +52,10 @@ import java.time.ZoneId
 
 /** What the assistant keeps about the wearer: read, dropped, or added by hand. */
 @Composable
-fun MemoriesScreen(model: MetaAiModel = hiltViewModel()) {
+fun MemoriesScreen(model: MetaAiViewModel = hiltViewModel()) {
     val colors = Visor.colors
     val haptics = rememberHaptics()
-    val memories by model.memories.collectAsStateWithLifecycle()
-    val forgotten by model.forgotten.collectAsStateWithLifecycle()
+    val ui by model.memoriesState.collectAsStateWithLifecycle()
     var adding by rememberSaveable { mutableStateOf("") }
 
     fun add() {
@@ -70,12 +69,12 @@ fun MemoriesScreen(model: MetaAiModel = hiltViewModel()) {
     Box(Modifier.fillMaxSize().background(colors.canvas)) {
         val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
         LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(top = top + BAR + 12.dp, bottom = 140.dp)) {
-            if (memories.isEmpty()) {
+            if (ui.memories.isEmpty()) {
                 item(key = "empty") {
                     Text(stringResource(R.string.memories_empty), style = Visor.type.body, color = colors.textTertiary, modifier = Modifier.padding(horizontal = SIDE, vertical = 12.dp))
                 }
             }
-            items(memories.asReversed(), key = { it.id }) { memory ->
+            items(ui.memories.asReversed(), key = { it.id }) { memory ->
                 Row(
                     Modifier.animateItem().fillMaxWidth().padding(start = SIDE, end = 12.dp, top = 12.dp, bottom = 12.dp),
                     verticalAlignment = Alignment.Top,
@@ -96,7 +95,7 @@ fun MemoriesScreen(model: MetaAiModel = hiltViewModel()) {
         TopBar(stringResource(R.string.meta_ai_memories))
 
         UndoPill(
-            forgotten?.let { stringResource(R.string.memories_deleted) },
+            ui.forgotten?.let { stringResource(R.string.memories_deleted) },
             { haptics.toggle(); model.unforget() },
             Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 96.dp),
         )

@@ -32,15 +32,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.macedonga.visor.R
 import com.macedonga.visor.domain.model.display.PrompterLook
 import com.macedonga.visor.domain.model.display.PrompterPhase
 import com.macedonga.visor.domain.model.glasses.LinkState
-import com.macedonga.visor.domain.repository.display.PrompterScriptRepository
-import com.macedonga.visor.domain.repository.display.TeleprompterRepository
-import com.macedonga.visor.domain.repository.glasses.GlassesRepository
 import com.macedonga.visor.presentation.common.paste
 import com.macedonga.visor.presentation.common.rememberHaptics
 import com.macedonga.visor.presentation.settings.components.ActionPill
@@ -53,26 +49,15 @@ import com.macedonga.visor.presentation.settings.components.VisorSheet
 import com.macedonga.visor.presentation.settings.components.WidePill
 import com.macedonga.visor.presentation.settings.components.row
 import com.macedonga.visor.presentation.theme.Visor
-import dagger.hilt.android.lifecycle.HiltViewModel
 import java.text.NumberFormat
-import javax.inject.Inject
 import kotlin.math.abs
-
-@HiltViewModel
-class PrompterModel @Inject constructor(
-    val script: PrompterScriptRepository,
-    val prompter: TeleprompterRepository,
-    val connection: GlassesRepository,
-) : ViewModel()
 
 /** The teleprompter: preview, script, size, speed and layout, and the button for the glasses. */
 @Composable
-fun PrompterScreen(model: PrompterModel = hiltViewModel()) {
-    val text by model.script.text.collectAsStateWithLifecycle()
-    val look by model.script.look.collectAsStateWithLifecycle()
-    val state by model.prompter.state.collectAsStateWithLifecycle()
-    val glasses by model.connection.state.collectAsStateWithLifecycle()
-    val ready = glasses.link == LinkState.READY
+fun PrompterScreen(model: PrompterViewModel = hiltViewModel()) {
+    val text by model.text.collectAsStateWithLifecycle()
+    val ui by model.state.collectAsStateWithLifecycle()
+    val ready = ui.glasses.link == LinkState.READY
     var editing by remember { mutableStateOf(false) }
     val haptics = rememberHaptics()
     SettingsPage(
@@ -81,17 +66,17 @@ fun PrompterScreen(model: PrompterModel = hiltViewModel()) {
             PrompterBar(
                 ready = ready,
                 empty = text.isBlank(),
-                phase = state.phase,
-                changed = state.shown != text || state.look != look,
-                refusal = state.refusal,
-                onShow = { haptics.done(); model.prompter.show(text, look) },
-                onClose = { haptics.toggle(); model.prompter.close() },
+                phase = ui.prompter.phase,
+                changed = ui.prompter.shown != text || ui.prompter.look != ui.look,
+                refusal = ui.prompter.refusal,
+                onShow = { haptics.done(); model.show(text, ui.look) },
+                onClose = { haptics.toggle(); model.close() },
             )
-            if (editing) ScriptSheet(text, model.script::setText) { editing = false }
+            if (editing) ScriptSheet(text, model::setText) { editing = false }
         },
     ) {
         item(key = "square") {
-            ScriptPreview(text, look, Modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp), onClick = { editing = true })
+            ScriptPreview(text, ui.look, Modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp), onClick = { editing = true })
         }
         item(key = "script") {
             val words = remember(text) { wordCount(text) }
@@ -110,21 +95,21 @@ fun PrompterScreen(model: PrompterModel = hiltViewModel()) {
             Rows(
                 row {
                     PillsRow(
-                        stringResource(R.string.prompter_size), SIZES.map { it to sizeName(it) }, SIZES.minByOrNull { abs(it - look.sizeSp) },
-                        { model.script.setLook(look.copy(sizeSp = it)) },
+                        stringResource(R.string.prompter_size), SIZES.map { it to sizeName(it) }, SIZES.minByOrNull { abs(it - ui.look.sizeSp) },
+                        { model.setLook(ui.look.copy(sizeSp = it)) },
                     )
                 },
                 row {
                     PillsRow(
                         stringResource(R.string.prompter_speed), SPEEDS.map { it to "%s×".format(speedName(it)) },
-                        SPEEDS.minByOrNull { abs(it - look.speed) }, { model.script.setLook(look.copy(speed = it)) },
+                        SPEEDS.minByOrNull { abs(it - ui.look.speed) }, { model.setLook(ui.look.copy(speed = it)) },
                     )
                 },
                 row {
                     PillsRow(
                         stringResource(R.string.prompter_layout),
                         listOf(false to stringResource(R.string.prompter_scroll), true to stringResource(R.string.prompter_pages)),
-                        look.paged, { model.script.setLook(look.copy(paged = it)) },
+                        ui.look.paged, { model.setLook(ui.look.copy(paged = it)) },
                     )
                 },
             )

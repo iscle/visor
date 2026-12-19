@@ -10,6 +10,7 @@ import com.macedonga.visor.domain.model.settings.Kind
 import com.macedonga.visor.domain.model.settings.PROTECTED
 import com.macedonga.visor.domain.model.settings.SettingInfo
 import com.macedonga.visor.domain.model.settings.SettingSpec
+import com.macedonga.visor.domain.model.settings.SettingsMap
 import com.macedonga.visor.domain.model.settings.SettingsState
 import com.macedonga.visor.domain.model.settings.asBool
 import com.macedonga.visor.domain.model.settings.same
@@ -48,6 +49,7 @@ class GlassesSettings(private val connection: GlassesConnection, drive: RlDriveR
     override val catalogue: Map<String, SettingInfo> by lazy { loadCatalogue() }
 
     override val specs: Map<String, SettingSpec> by lazy { loadSpecs() }
+    override val map: SettingsMap by lazy { SettingsMap(catalogue, specs) }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 

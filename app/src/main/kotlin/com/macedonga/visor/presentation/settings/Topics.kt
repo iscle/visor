@@ -1,9 +1,6 @@
 package com.macedonga.visor.presentation.settings
 
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.macedonga.visor.domain.model.settings.Feature
 import com.macedonga.visor.domain.model.settings.FeaturePin
 import com.macedonga.visor.domain.model.settings.GlassesPin
@@ -12,6 +9,8 @@ import com.macedonga.visor.domain.model.settings.pinOf
 import com.macedonga.visor.domain.repository.glasses.LastSeenRepository
 import com.macedonga.visor.domain.repository.settings.SettingsRepository
 import com.macedonga.visor.presentation.common.VisorIcons
+import com.macedonga.visor.util.uiState
+import kotlinx.coroutines.flow.StateFlow
 
 val Topic.icon: ImageVector
     get() = when (this) {
@@ -57,9 +56,5 @@ fun tileIcon(id: String): ImageVector = when (id) {
 }
 
 /** The selected pair's model: as read now, else as it last said. */
-@Composable
-internal fun rememberProduct(settings: SettingsRepository, lastSeen: LastSeenRepository): Int? {
-    val state by settings.state.collectAsStateWithLifecycle()
-    val seen by lastSeen.product.collectAsStateWithLifecycle()
-    return state.product ?: seen
-}
+internal fun selectedProduct(settings: SettingsRepository, lastSeen: LastSeenRepository): StateFlow<Int?> =
+    uiState(settings.state, lastSeen.product) { settings.state.value.product ?: lastSeen.product.value }

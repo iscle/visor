@@ -24,16 +24,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.macedonga.visor.R
 import com.macedonga.visor.domain.model.backup.BackupFile
 import com.macedonga.visor.domain.model.backup.MIN_PASSPHRASE_LENGTH
 import com.macedonga.visor.domain.model.backup.WrongPassphraseException
 import com.macedonga.visor.domain.model.glasses.LinkState
-import com.macedonga.visor.domain.repository.backup.BackupRepository
-import com.macedonga.visor.domain.repository.glasses.GlassesRepository
-import com.macedonga.visor.domain.repository.settings.SettingsRepository
 import com.macedonga.visor.presentation.settings.components.ActionPill
 import com.macedonga.visor.presentation.settings.components.ConfirmSheet
 import com.macedonga.visor.presentation.settings.components.Footnote
@@ -49,16 +45,11 @@ import com.macedonga.visor.presentation.settings.components.ValueRow
 import com.macedonga.visor.presentation.settings.components.VisorSheet
 import com.macedonga.visor.presentation.settings.components.WidePill
 import com.macedonga.visor.presentation.theme.Visor
-import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Instant
 import java.time.LocalDate
-import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.json.JSONObject
-
-@HiltViewModel
-class BackupModel @Inject constructor(val backups: BackupRepository, val connection: GlassesRepository, val settings: SettingsRepository) : ViewModel()
 
 /** A backup waiting for the person's confirmation before restore starts. */
 private data class PendingRestore(val data: JSONObject, val encrypted: Boolean)
@@ -68,15 +59,11 @@ private data class PendingRestore(val data: JSONObject, val encrypted: Boolean)
 fun BackupScreen(
     onboarding: Boolean = false,
     onContinue: () -> Unit = {},
-    model: BackupModel = hiltViewModel(),
+    model: BackupViewModel = hiltViewModel(),
 ) {
     val resources = LocalResources.current
     val scope = rememberCoroutineScope()
-    val glasses by model.connection.state.collectAsStateWithLifecycle()
-    val settings by model.settings.state.collectAsStateWithLifecycle()
-    val last by model.backups.last.collectAsStateWithLifecycle()
-    val restoring by model.backups.restoring.collectAsStateWithLifecycle()
-    val restored by model.backups.restored.collectAsStateWithLifecycle()
+    val ui by model.state.collectAsStateWithLifecycle()
     // Off every time this page opens so keys are never exported by accident.
     var includeKeys by remember { mutableStateOf(false) }
     var showKeysWarning by remember { mutableStateOf(false) }
@@ -86,11 +73,11 @@ fun BackupScreen(
     var pending by remember { mutableStateOf<PendingRestore?>(null) }
     var problem by remember { mutableStateOf<String?>(null) }
     var saving by remember { mutableStateOf(false) }
-    val ready = glasses.link == LinkState.READY
-    val busy = restoring != null
-    val steps = restoring?.takeIf { it.second > 0 }?.let { (done, total) -> stringResource(R.string.backup_restoring, done, total) }
+    val ready = ui.glasses.link == LinkState.READY
+    val busy = ui.restoring != null
+    val steps = ui.restoring?.takeIf { it.second > 0 }?.let { (done, total) -> stringResource(R.string.backup_restoring, done, total) }
     // The last restore's outcome, until this page says something newer.
-    val outcome = restored?.takeIf { !busy && problem == null }
+    val outcome = ui.restored?.takeIf { !busy && problem == null }
     val done = outcome?.getOrNull()
 
     DisposableEffect(Unit) {
@@ -111,10 +98,10 @@ fun BackupScreen(
             saving = true
             try {
                 if (passphrase != null) {
-                    model.backups.saveEncrypted(uri.toString(), passphrase)
+                    model.saveEncrypted(uri.toString(), passphrase)
                     includeKeys = false
                 } else {
-                    model.backups.save(uri.toString())
+                    model.save(uri.toString())
                 }
                 problem = null
             } catch (error: CancellationException) {
@@ -130,7 +117,7 @@ fun BackupScreen(
     val openFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) scope.launch {
             val file = try {
-                model.backups.read(uri.toString())
+                model.read(uri.toString())
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
@@ -169,7 +156,7 @@ fun BackupScreen(
                             stringResource(R.string.backup_save),
                             when {
                                 includeKeys -> stringResource(R.string.backup_encrypted)
-                                settings.readAt == null -> stringResource(R.string.backup_visor_only)
+                                ui.settings.readAt == null -> stringResource(R.string.backup_visor_only)
                                 else -> null
                             },
                             onClick = if (saving) null else ({
@@ -180,7 +167,7 @@ fun BackupScreen(
                                 }
                             }),
                             busy = saving,
-                            sub = last?.let { stringResource(R.string.backup_sum_last, dateWords(it)) } ?: stringResource(R.string.backup_sum_never),
+                            sub = ui.last?.let { stringResource(R.string.backup_sum_last, dateWords(it)) } ?: stringResource(R.string.backup_sum_never),
                         )
                     },
                     {
@@ -241,7 +228,7 @@ fun BackupScreen(
     locked?.let { file ->
         PassphraseUnlockSheet(
             savedAt = file.savedAt,
-            onUnlock = { passphrase -> model.backups.decrypt(file.envelope, passphrase) },
+            onUnlock = { passphrase -> model.decrypt(file.envelope, passphrase) },
             onUnlocked = { data ->
                 locked = null
                 pending = PendingRestore(data, encrypted = true)
@@ -279,7 +266,7 @@ fun BackupScreen(
             stringResource(R.string.backup_restore),
             onConfirm = {
                 problem = null
-                model.backups.startRestore(backup, encrypted = item.encrypted)
+                model.startRestore(backup, encrypted = item.encrypted)
             },
             onDismiss = { pending = null },
         )

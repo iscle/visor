@@ -8,44 +8,36 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.macedonga.visor.R
 import com.macedonga.visor.domain.model.glasses.BondAction
 import com.macedonga.visor.domain.model.glasses.BondReason
 import com.macedonga.visor.domain.model.glasses.BondStatus
 import com.macedonga.visor.domain.model.glasses.BondVerdict
-import com.macedonga.visor.domain.repository.glasses.ClassicBondRepository
 import com.macedonga.visor.presentation.settings.components.ConfirmSheet
 import com.macedonga.visor.presentation.settings.components.Hairline
 import com.macedonga.visor.presentation.settings.components.ValueRow
 import com.macedonga.visor.presentation.settings.components.words
-import dagger.hilt.android.lifecycle.HiltViewModel
-import javax.inject.Inject
-
-@HiltViewModel
-class ClassicBondModel @Inject constructor(val bond: ClassicBondRepository) : ViewModel()
 
 /** Bonding over BR/EDR alone became public in Android 17. */
 val classicBondOffered: Boolean get() = Build.VERSION.SDK_INT >= 37
 
 /** A Display's classic bond for calls: a tap checks, and once a re-pair can help, a tap asks before it runs. */
 @Composable
-internal fun ClassicBondRows(model: ClassicBondModel = hiltViewModel()) {
-    val status by model.bond.status.collectAsStateWithLifecycle()
+internal fun ClassicBondRows(model: ClassicBondViewModel = hiltViewModel()) {
+    val ui by model.state.collectAsStateWithLifecycle()
     var asking by remember { mutableStateOf<BondAction?>(null) }
-    val running = status is BondStatus.Running
-    val canRepair = (status as? BondStatus.Probed)?.verdict == BondVerdict.READY
-    val undoable by model.bond.undoable.collectAsStateWithLifecycle()
-    val words = classicWords(status)
-    val failed = status is BondStatus.Failed
+    val running = ui.status is BondStatus.Running
+    val canRepair = (ui.status as? BondStatus.Probed)?.verdict == BondVerdict.READY
+    val words = classicWords(ui.status)
+    val failed = ui.status is BondStatus.Failed
     ValueRow(
         stringResource(R.string.classic_bond_title), words.takeIf { !failed },
-        onClick = if (running) null else ({ if (canRepair) { asking = BondAction.REBOND } else { model.bond.start(BondAction.PROBE) } }),
+        onClick = if (running) null else ({ if (canRepair) { asking = BondAction.REBOND } else { model.start(BondAction.PROBE) } }),
         busy = running,
         problem = words.takeIf { failed },
     )
-    if (undoable && !running) {
+    if (ui.undoable && !running) {
         Hairline()
         ValueRow(stringResource(R.string.classic_bond_undo), null, onClick = { asking = BondAction.UNDO })
     }
@@ -54,7 +46,7 @@ internal fun ClassicBondRows(model: ClassicBondModel = hiltViewModel()) {
         stringResource(if (action == BondAction.UNDO) R.string.classic_bond_undo_title else R.string.classic_bond_confirm_title),
         stringResource(R.string.classic_bond_confirm_text),
         stringResource(R.string.classic_bond_confirm),
-        onConfirm = { model.bond.start(action) },
+        onConfirm = { model.start(action) },
         onDismiss = { asking = null },
     )
 }

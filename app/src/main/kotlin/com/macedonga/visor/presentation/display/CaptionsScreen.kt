@@ -23,9 +23,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewModelScope
 import com.macedonga.visor.R
 import com.macedonga.visor.domain.model.display.CaptionLine
 import com.macedonga.visor.domain.model.display.CaptionsChoice
@@ -36,11 +34,6 @@ import com.macedonga.visor.domain.model.display.PackTrouble
 import com.macedonga.visor.domain.model.display.PackWork
 import com.macedonga.visor.domain.model.display.packFeature
 import com.macedonga.visor.domain.model.glasses.LinkState
-import com.macedonga.visor.domain.repository.display.CaptionPackRepository
-import com.macedonga.visor.domain.repository.display.CaptionsChoiceRepository
-import com.macedonga.visor.domain.repository.display.CaptionsRepository
-import com.macedonga.visor.domain.repository.display.TranscriptRepository
-import com.macedonga.visor.domain.repository.glasses.GlassesRepository
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.common.rememberHaptics
 import com.macedonga.visor.presentation.common.shareText
@@ -55,62 +48,29 @@ import com.macedonga.visor.presentation.settings.components.WidePill
 import com.macedonga.visor.presentation.settings.components.row
 import com.macedonga.visor.presentation.theme.Visor
 import com.macedonga.visor.util.sizeWords
-import dagger.hilt.android.lifecycle.HiltViewModel
 import java.text.DateFormat
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import javax.inject.Inject
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 
-@HiltViewModel
-class CaptionsModel @Inject constructor(
-    val choices: CaptionsChoiceRepository,
-    val captions: CaptionsRepository,
-    val connection: GlassesRepository,
-    val packs: CaptionPackRepository,
-    val transcripts: TranscriptRepository,
-) : ViewModel() {
-    private var restart: Job? = null
-
-    /** Keep [choice]; while the glasses caption, they stop and start again with the latest one. */
-    fun choose(choice: CaptionsChoice) {
-        choices.choose(choice)
-        if (restart?.isActive == true || captions.state.value.phase != CaptionsPhase.LIVE) return
-        restart = viewModelScope.launch {
-            captions.stop()
-            captions.state.first { it.phase == CaptionsPhase.IDLE }
-            val now = choices.choice.value
-            captions.start(now.mode, now.self, now.heard)
-        }
-    }
-}
-
-/** CaptionsRepository and translation on the Display: what and in which languages, then what the glasses hear, turn by turn. */
+/** Captions and translation on the Display: what and in which languages, then what the glasses hear, turn by turn. */
 @Composable
-fun CaptionsScreen(model: CaptionsModel = hiltViewModel()) {
-    val choice by model.choices.choice.collectAsStateWithLifecycle()
-    val state by model.captions.state.collectAsStateWithLifecycle()
-    val glasses by model.connection.state.collectAsStateWithLifecycle()
-    val ready = glasses.link == LinkState.READY
-    val feature = packFeature(choice.mode, choice.self, choice.heard)
-    val installed by model.packs.installed.collectAsStateWithLifecycle()
-    val offers by model.packs.offers.collectAsStateWithLifecycle()
-    val work by model.packs.work.collectAsStateWithLifecycle()
-    LaunchedEffect(feature, ready) { if (ready) model.packs.look(feature) }
+fun CaptionsScreen(model: CaptionsViewModel = hiltViewModel()) {
+    val ui by model.state.collectAsStateWithLifecycle()
+    val ready = ui.glasses.link == LinkState.READY
+    val feature = packFeature(ui.choice.mode, ui.choice.self, ui.choice.heard)
+    LaunchedEffect(feature, ready) { if (ready) model.lookForPacks(feature) }
     var picking by remember { mutableStateOf<Side?>(null) }
     val haptics = rememberHaptics()
     val context = LocalContext.current
     val list = rememberLazyListState()
-    val saved by model.transcripts.saved.collectAsStateWithLifecycle()
     // The session before, which after a restart comes from the phone's files.
-    val before = saved.lastOrNull { it.session != state.session }?.lines ?: state.earlier
-    val last = state.lines.lastOrNull()
+    val before = ui.saved.lastOrNull { it.session != ui.captions.session }?.lines ?: ui.captions.earlier
+    val last = ui.captions.lines.lastOrNull()
     // Follow the newest turn, unless the transcript was scrolled back to read.
-    LaunchedEffect(state.lines.size, last?.text) {
+    LaunchedEffect(ui.captions.lines.size, last?.text) {
         val info = list.layoutInfo
         val end = info.visibleItemsInfo.lastOrNull()?.index ?: return@LaunchedEffect
         if (end >= info.totalItemsCount - 3) list.animateScrollToItem(info.totalItemsCount - 1)
@@ -119,27 +79,27 @@ fun CaptionsScreen(model: CaptionsModel = hiltViewModel()) {
         stringResource(R.string.captions_title),
         list = list,
         actions = {
-            if (before.isNotEmpty() || state.lines.isNotEmpty()) RoundIcon(VisorIcons.Share, stringResource(R.string.captions_share), { share(context, before, state.lines) })
+            if (before.isNotEmpty() || ui.captions.lines.isNotEmpty()) RoundIcon(VisorIcons.Share, stringResource(R.string.captions_share), { share(context, before, ui.captions.lines) })
         },
         sheet = {
             CaptionsBar(
                 ready = ready,
-                phase = state.phase,
-                refusal = state.refusal,
-                pack = PackView(feature in installed, offers[feature]?.size, work.takeIf { it is PackWork.Working || (it is PackWork.Failed && it.feature == feature) }),
-                onGet = { haptics.done(); model.packs.install(feature) },
-                onCancel = { model.packs.cancel() },
-                onStart = { haptics.done(); model.captions.start(choice.mode, choice.self, choice.heard) },
-                onStop = { haptics.toggle(); model.captions.stop() },
+                phase = ui.captions.phase,
+                refusal = ui.captions.refusal,
+                pack = PackView(feature in ui.installed, ui.offers[feature]?.size, ui.work.takeIf { it is PackWork.Working || (it is PackWork.Failed && it.feature == feature) }),
+                onGet = { haptics.done(); model.install(feature) },
+                onCancel = { model.cancelInstall() },
+                onStart = { haptics.done(); model.start(ui.choice.mode, ui.choice.self, ui.choice.heard) },
+                onStop = { haptics.toggle(); model.stop() },
             )
             picking?.let { side ->
                 // A translation is between two languages: the other side's is not offered.
-                val taken = if (side == Side.SELF) choice.other else choice.self
+                val taken = if (side == Side.SELF) ui.choice.other else ui.choice.self
                 ChoiceSheet(
-                    stringResource(side.title(choice.mode)),
-                    languageOptions().filter { choice.mode == CaptionsMode.CAPTIONS || it.first != taken },
-                    if (side == Side.SELF) choice.self else choice.other,
-                    { model.choose(if (side == Side.SELF) choice.copy(self = it) else choice.copy(other = it)) },
+                    stringResource(side.title(ui.choice.mode)),
+                    languageOptions().filter { ui.choice.mode == CaptionsMode.CAPTIONS || it.first != taken },
+                    if (side == Side.SELF) ui.choice.self else ui.choice.other,
+                    { model.choose(if (side == Side.SELF) ui.choice.copy(self = it) else ui.choice.copy(other = it)) },
                     { picking = null },
                 )
             }
@@ -151,16 +111,16 @@ fun CaptionsScreen(model: CaptionsModel = hiltViewModel()) {
                     PillsRow(
                         stringResource(R.string.captions_mode),
                         listOf(CaptionsMode.CAPTIONS to stringResource(R.string.captions_mode_captions), CaptionsMode.TRANSLATION to stringResource(R.string.captions_mode_translation)),
-                        choice.mode,
+                        ui.choice.mode,
                         { m ->
-                            val other = if (m == CaptionsMode.TRANSLATION && choice.other == choice.self) LANGUAGES.first { it != choice.self } else choice.other
-                            model.choose(choice.copy(mode = m, other = other))
+                            val other = if (m == CaptionsMode.TRANSLATION && ui.choice.other == ui.choice.self) LANGUAGES.first { it != ui.choice.self } else ui.choice.other
+                            model.choose(ui.choice.copy(mode = m, other = other))
                         },
                     )
                 },
-                row { ValueRow(stringResource(Side.SELF.title(choice.mode)), languageName(choice.self), { picking = Side.SELF }) },
-                if (choice.mode == CaptionsMode.TRANSLATION) row {
-                    ValueRow(stringResource(R.string.captions_other), languageName(choice.other), { picking = Side.OTHER })
+                row { ValueRow(stringResource(Side.SELF.title(ui.choice.mode)), languageName(ui.choice.self), { picking = Side.SELF }) },
+                if (ui.choice.mode == CaptionsMode.TRANSLATION) row {
+                    ValueRow(stringResource(R.string.captions_other), languageName(ui.choice.other), { picking = Side.OTHER })
                 } else null,
             )
         }
@@ -170,13 +130,13 @@ fun CaptionsScreen(model: CaptionsModel = hiltViewModel()) {
             }
             items(before, key = { "earlier-" + it.id }) { line -> Turn(line.text, line.source, current = false) }
         }
-        if (state.lines.isNotEmpty() || state.phase == CaptionsPhase.LIVE) {
+        if (ui.captions.lines.isNotEmpty() || ui.captions.phase == CaptionsPhase.LIVE) {
             item(key = "heard") { SectionLabel(stringResource(R.string.captions_heard)) }
         }
-        if (state.lines.isEmpty() && state.phase == CaptionsPhase.LIVE) {
+        if (ui.captions.lines.isEmpty() && ui.captions.phase == CaptionsPhase.LIVE) {
             item(key = "listening") { Turn(stringResource(R.string.captions_listening), null, current = false) }
         }
-        items(state.lines, key = { "line-" + it.id }) { line -> Turn(line.text, line.source, current = line === last && state.phase == CaptionsPhase.LIVE) }
+        items(ui.captions.lines, key = { "line-" + it.id }) { line -> Turn(line.text, line.source, current = line === last && ui.captions.phase == CaptionsPhase.LIVE) }
         item(key = "foot") { Spacer(Modifier.height(BAR_ROOM)) }
     }
 }
@@ -278,7 +238,7 @@ private fun languageName(code: String): String =
 private fun languageOptions(): List<Triple<String, String, String?>> =
     LANGUAGES.map { Triple(it, languageName(it), null) }.sortedBy { it.second }
 
-// The languages the Display's CaptionsRepository app lists.
+// The languages the Display's Captions app lists.
 private val LANGUAGES = listOf(
     "en", "es", "it", "fr", "de", "pt", "zh", "ja", "ko", "hi", "te", "bn", "nl", "tl", "gu", "pa", "kn", "ml", "da",
     "fi", "sv", "ru", "vi", "tr", "he", "pl", "hu", "cs", "hr", "el", "ms", "ta", "mr", "ar", "id", "th", "ur",

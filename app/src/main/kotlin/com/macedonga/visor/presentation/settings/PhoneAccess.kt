@@ -30,12 +30,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.macedonga.visor.R
-import com.macedonga.visor.domain.model.glasses.GlassesLink
-import com.macedonga.visor.domain.repository.account.SpotifyRepository
-import com.macedonga.visor.domain.repository.glasses.GlassesRepository
 import com.macedonga.visor.notify.MirrorListener
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.settings.components.ActionPill
@@ -51,8 +47,6 @@ import com.macedonga.visor.util.associateCompanion
 import com.macedonga.visor.util.companionAssociated
 import com.macedonga.visor.util.wifiDirectAllowed
 import com.macedonga.visor.util.wifiDirectPermissions
-import dagger.hilt.android.lifecycle.HiltViewModel
-import javax.inject.Inject
 
 /** Something Visor asks of the phone, why, and how to grant it. */
 enum class Need(val title: Int, val why: Int) {
@@ -127,15 +121,9 @@ private fun installedFromFile(context: Context): Boolean = Build.VERSION.SDK_INT
     runCatching { context.packageManager.getInstallSourceInfo(context.packageName).packageSource }.getOrNull()
         .let { it == PackageInstaller.PACKAGE_SOURCE_DOWNLOADED_FILE || it == PackageInstaller.PACKAGE_SOURCE_LOCAL_FILE }
 
-@HiltViewModel
-class PhoneAccessModel @Inject constructor(private val connection: GlassesRepository, val spotify: SpotifyRepository) : ViewModel() {
-    /** The glasses' Bluetooth address, once they are claimed. */
-    fun address(): String? = (connection.state.value.target?.link as? GlassesLink.Bluetooth)?.address
-}
-
 /** Everything Visor asks of the phone, in one place: what is given, why each is wanted, one tap for the rest. */
 @Composable
-fun PhoneAccessScreen(model: PhoneAccessModel = hiltViewModel()) {
+fun PhoneAccessScreen(model: PhoneAccessViewModel = hiltViewModel()) {
     val context = LocalContext.current
     val activity = LocalActivity.current
     var tick by remember { mutableIntStateOf(0) }
@@ -186,8 +174,8 @@ fun PhoneAccessScreen(model: PhoneAccessModel = hiltViewModel()) {
             )
         }
         item(key = "spotify") {
-            val id = remember(sheet) { model.spotify.clientId }
-            val secret = remember(sheet) { model.spotify.clientSecret }
+            val id = remember(sheet) { model.clientId }
+            val secret = remember(sheet) { model.clientSecret }
             Column {
                 SectionLabel(stringResource(R.string.spotify_title))
                 Rows(
@@ -200,12 +188,12 @@ fun PhoneAccessScreen(model: PhoneAccessModel = hiltViewModel()) {
 
     when (sheet) {
         "id" -> TextSheet(
-            stringResource(R.string.spotify_client_id), model.spotify.clientId,
-            onSave = { model.spotify.clientId = it }, onDismiss = { sheet = null },
+            stringResource(R.string.spotify_client_id), model.clientId,
+            onSave = { model.clientId = it }, onDismiss = { sheet = null },
         )
         "secret" -> TextSheet(
-            stringResource(R.string.spotify_client_secret), model.spotify.clientSecret,
-            onSave = { model.spotify.clientSecret = it }, onDismiss = { sheet = null },
+            stringResource(R.string.spotify_client_secret), model.clientSecret,
+            onSave = { model.clientSecret = it }, onDismiss = { sheet = null },
             secret = true, keyboard = KeyboardType.Password,
         )
     }

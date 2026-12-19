@@ -33,19 +33,13 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewModelScope
 import com.macedonga.visor.R
 import com.macedonga.visor.domain.model.assistant.AssistantPhase
 import com.macedonga.visor.domain.model.glasses.Mood
 import com.macedonga.visor.domain.model.settings.CWW_KEY
 import com.macedonga.visor.domain.model.settings.VOICE_KEY
 import com.macedonga.visor.domain.model.settings.asBool
-import com.macedonga.visor.domain.repository.assistant.AssistantRepository
-import com.macedonga.visor.domain.repository.assistant.WakePhraseRepository
-import com.macedonga.visor.domain.repository.glasses.GlassesRepository
-import com.macedonga.visor.domain.repository.settings.SettingsRepository
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.settings.components.ChoicePill
 import com.macedonga.visor.presentation.settings.components.LocalBack
@@ -64,16 +58,7 @@ import com.macedonga.visor.presentation.stage.lookOf
 import com.macedonga.visor.presentation.stage.nod
 import com.macedonga.visor.presentation.stage.shake
 import com.macedonga.visor.presentation.theme.Visor
-import dagger.hilt.android.lifecycle.HiltViewModel
-import javax.inject.Inject
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 /** Where a custom wake word enrolment is. */
@@ -87,156 +72,9 @@ sealed interface WakeStep {
     data class Failed(val why: String?, val fallback: Int) : WakeStep
 }
 
-/** A custom wake word enrolled on the glasses: the phrase, three takes on their microphone, their answer. Each visit starts over. */
-@HiltViewModel
-class WakeWordModel @Inject constructor(
-    private val assistant: AssistantRepository,
-    val settings: SettingsRepository,
-    connection: GlassesRepository,
-    private val phrases: WakePhraseRepository,
-) : ViewModel() {
-    // Enrolled on the glasses: each pair has its own phrase.
-    private val pair = connection.pair.value
-
-    private val _enrolled = MutableStateFlow(phrases.enrolled(pair)?.ifBlank { null })
-
-    /** The phrase last enrolled from here. */
-    val enrolled: StateFlow<String?> = _enrolled.asStateFlow()
-
-    private val _step = MutableStateFlow<WakeStep>(WakeStep.Phrase)
-    val step: StateFlow<WakeStep> = _step.asStateFlow()
-
-    private val _phrase = MutableStateFlow("")
-    val phrase: StateFlow<String> = _phrase.asStateFlow()
-
-    /** How loud the voice is in the take under way, 0 to 1. */
-    val level: StateFlow<Float> = assistant.wakeWord.level
-
-    val phase: StateFlow<AssistantPhase> = assistant.phase
-
-    private val clips = mutableListOf<ByteArray>()
-    private var session: String? = null
-    private var starting: Job? = null
-
-    init {
-        // A success that comes after the wait gave up still counts, here and on the screen.
-        viewModelScope.launch {
-            assistant.wakeWord.results.collect { r ->
-                if (!r.success) return@collect
-                val name = r.wakeword.ifEmpty { _phrase.value }
-                // The Meta AI row's own model has no phrase of its own.
-                if (name.isBlank()) return@collect
-                keep(name)
-                if (_step.value is WakeStep.Failed || _step.value is WakeStep.Enrolling) _step.value = WakeStep.Enrolled(name)
-            }
-        }
-    }
-
-    private fun keep(name: String) {
-        phrases.keep(pair, name)
-        assistant.customWakePhrase = name
-        _enrolled.value = name
-    }
-
-    fun turnOff() {
-        settings.write(CWW_KEY, "false")
-    }
-
-    fun enter() {
-        clips.clear()
-        _step.value = WakeStep.Phrase
-        // A session left open (the app killed, a reinstall) keeps the glasses from waking on "Hey Meta".
-        (phrases.openSessions(pair) - setOfNotNull(session)).forEach(::close)
-    }
-
-    /** Leaving mid-enrolment closes the session, so the glasses wake on the phrase again. */
-    fun leave() {
-        val open = session ?: return
-        session = null
-        close(open)
-    }
-
-    // Not on viewModelScope: leaving clears the model, and the close must still go out. One that did not stays listed.
-    private fun close(id: String) {
-        lasting.launch {
-            if (assistant.wakeWord.end(id)) mark(id, open = false)
-        }
-    }
-
-    private fun opened(id: String) = mark(id, open = true)
-
-    private fun mark(id: String, open: Boolean) = phrases.mark(pair, id, open)
-
-    override fun onCleared() = leave()
-
-    fun setPhrase(text: String) {
-        _phrase.value = text.trim()
-    }
-
-    fun begin() {
-        val text = _phrase.value
-        if (!validPhrase(text) || starting?.isActive == true) return
-        clips.clear()
-        leave()
-        starting = viewModelScope.launch {
-            session = assistant.wakeWord.begin(text)?.also(::opened) ?: run {
-                _step.value = WakeStep.Failed(null, R.string.ww_no_link)
-                return@launch
-            }
-            _step.value = WakeStep.Take(0)
-        }
-    }
-
-    fun record() {
-        val take = _step.value as? WakeStep.Take ?: return
-        if (take.recording) return
-        _step.value = take.copy(recording = true, missed = false)
-        viewModelScope.launch {
-            val clip = assistant.wakeWord.record()
-            if (clip == null || clip.size < MIN_BYTES) {
-                _step.value = take.copy(recording = false, missed = true)
-                return@launch
-            }
-            clips += clip
-            if (clips.size < TAKES) _step.value = WakeStep.Take(clips.size) else enroll()
-        }
-    }
-
-    private suspend fun enroll() {
-        _step.value = WakeStep.Enrolling
-        val text = _phrase.value
-        val result = assistant.wakeWord.enroll(text, clips.toList())
-        leave()
-        if (result?.success == true) {
-            val name = result.wakeword.ifEmpty { text }
-            keep(name)
-            _step.value = WakeStep.Enrolled(name)
-        } else if (_step.value is WakeStep.Enrolling) {
-            _step.value = WakeStep.Failed(result?.error?.ifEmpty { null }, R.string.ww_failed_body)
-        }
-    }
-
-    fun retry() {
-        leave()
-        clips.clear()
-        _step.value = WakeStep.Phrase
-    }
-
-    companion object {
-        const val TAKES = 3
-        const val MIN_LETTERS = 4
-
-        /** Any phrase the wearer records, one word or several, of at least [MIN_LETTERS] letters. */
-        fun validPhrase(text: String): Boolean = text.trim().length >= MIN_LETTERS
-        // A quarter second of 16 kHz 16-bit audio: anything shorter is no phrase.
-        private const val MIN_BYTES = 8_000
-        private val lasting = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    }
-}
-
 /** The enrolment on the stage: the phrase, three takes, the glasses' answer. */
 @Composable
-fun WakeWordScreen(model: WakeWordModel = hiltViewModel()) = SettingsHost(seeThrough = true) {
+fun WakeWordScreen(model: WakeWordViewModel = hiltViewModel()) = SettingsHost(seeThrough = true) {
     val step by model.step.collectAsStateWithLifecycle()
     val phrase by model.phrase.collectAsStateWithLifecycle()
     val level by model.level.collectAsStateWithLifecycle()
@@ -305,28 +143,28 @@ fun WakeWordScreen(model: WakeWordModel = hiltViewModel()) = SettingsHost(seeThr
     if (editing) {
         TextSheet(
             stringResource(R.string.ww_phrase), phrase, onSave = model::setPhrase, onDismiss = { editing = false },
-            hint = "Hey Jarvis", valid = { WakeWordModel.validPhrase(it) },
+            hint = "Hey Jarvis", valid = { WakeWordViewModel.validPhrase(it) },
         )
     }
 }
 
 @Composable
-private fun WakeStepContent(step: WakeStep, phrase: String, model: WakeWordModel, edit: () -> Unit) {
+private fun WakeStepContent(step: WakeStep, phrase: String, model: WakeWordViewModel, edit: () -> Unit) {
     val back = LocalBack.current
     // The step that is shown, not the newest: a take keeps its own words while the next one comes in.
     val current by model.step.collectAsStateWithLifecycle()
     when (step) {
         WakeStep.Phrase -> {
             val phase by model.phase.collectAsStateWithLifecycle()
-            val state by model.settings.state.collectAsStateWithLifecycle()
+            val state by model.settingsState.collectAsStateWithLifecycle()
             val linked = phase == AssistantPhase.LISTENING || phase == AssistantPhase.THINKING || phase == AssistantPhase.SPEAKING
-            val on = (state.stored[CWW_KEY] ?: model.settings.value(CWW_KEY))?.let { asBool(it) } == true
+            val on = (state.stored[CWW_KEY] ?: model.value(CWW_KEY))?.let { asBool(it) } == true
             StoryWords(stringResource(R.string.ww_phrase_title), null)
             Box(Modifier.padding(top = 20.dp)) {
                 ChoicePill(phrase.ifEmpty { stringResource(R.string.ww_phrase) }, edit)
             }
             // The glasses use a custom phrase only in en_US.
-            if (model.settings.value(VOICE_KEY)?.startsWith("en_US") != true) {
+            if (model.value(VOICE_KEY)?.startsWith("en_US") != true) {
                 Text(stringResource(R.string.ww_english), style = Visor.type.label, color = Visor.colors.textSecondary, modifier = Modifier.padding(top = 12.dp))
             }
             val host = LocalHost.current
@@ -339,7 +177,7 @@ private fun WakeStepContent(step: WakeStep, phrase: String, model: WakeWordModel
                     WidePill(stringResource(R.string.ww_turn_off), model::turnOff, quiet = true, enabled = host.ready && CWW_KEY !in state.pending)
                     Spacer(Modifier.width(12.dp))
                 }
-                WidePill(stringResource(R.string.ww_continue), begin, Modifier.weight(1f), enabled = linked && WakeWordModel.validPhrase(phrase))
+                WidePill(stringResource(R.string.ww_continue), begin, Modifier.weight(1f), enabled = linked && WakeWordViewModel.validPhrase(phrase))
             }
             when (phase) {
                 AssistantPhase.OFF -> R.string.ww_no_link
@@ -349,7 +187,7 @@ private fun WakeStepContent(step: WakeStep, phrase: String, model: WakeWordModel
         }
         is WakeStep.Take -> {
             val live = (current as? WakeStep.Take)?.takeIf { it.index == step.index } ?: step
-            val count = stringResource(R.string.ww_take_count, live.index + 1, WakeWordModel.TAKES)
+            val count = stringResource(R.string.ww_take_count, live.index + 1, WakeWordViewModel.TAKES)
             TakeDots(live.index, Modifier.padding(bottom = 14.dp).clearAndSetSemantics { contentDescription = count })
             StoryWords(
                 stringResource(R.string.ww_take_title, phrase),
@@ -376,7 +214,7 @@ private fun WakeStepContent(step: WakeStep, phrase: String, model: WakeWordModel
 @Composable
 private fun TakeDots(done: Int, modifier: Modifier) {
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        for (k in 0 until WakeWordModel.TAKES) {
+        for (k in 0 until WakeWordViewModel.TAKES) {
             val fill by animateColorAsState(if (k < done) Color.White else Visor.colors.control, tween(300), label = "dot")
             Box(Modifier.size(width = 22.dp, height = 4.dp).clip(RoundedCornerShape(2.dp)).background(fill))
         }
@@ -391,10 +229,10 @@ private const val FRONT_YAW = 24f
  * an enrolment takes); the phrase is what Visor kept from that enrolment, if it saw the answer.
  */
 @Composable
-fun WakeWordRow(onClick: () -> Unit, model: WakeWordModel = hiltViewModel()) {
+fun WakeWordRow(onClick: () -> Unit, model: WakeWordViewModel = hiltViewModel()) {
     val enrolled by model.enrolled.collectAsStateWithLifecycle()
-    val state by model.settings.state.collectAsStateWithLifecycle()
-    val on = (state.stored[CWW_KEY] ?: model.settings.value(CWW_KEY))?.let { asBool(it) }
+    val state by model.settingsState.collectAsStateWithLifecycle()
+    val on = (state.stored[CWW_KEY] ?: model.value(CWW_KEY))?.let { asBool(it) }
     val value = when (on) {
         true -> enrolled ?: stringResource(R.string.ww_on)
         false -> stringResource(R.string.settings_not_set)

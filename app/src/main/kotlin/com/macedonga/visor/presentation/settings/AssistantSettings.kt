@@ -36,7 +36,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
@@ -49,7 +48,6 @@ import com.macedonga.visor.domain.model.assistant.ChatGptRefusal
 import com.macedonga.visor.domain.model.assistant.ChatGptSignIn
 import com.macedonga.visor.domain.model.assistant.ModelInfo
 import com.macedonga.visor.domain.model.assistant.ModelRefused
-import com.macedonga.visor.domain.model.assistant.ModelsError
 import com.macedonga.visor.domain.model.assistant.Provider
 import com.macedonga.visor.domain.model.assistant.Refusal
 import com.macedonga.visor.domain.model.assistant.SPEECH_LANGUAGES
@@ -59,13 +57,6 @@ import com.macedonga.visor.domain.model.settings.Topic
 import com.macedonga.visor.domain.model.settings.VOICE_KEY
 import com.macedonga.visor.domain.model.settings.isPhoneVoice
 import com.macedonga.visor.domain.model.settings.ownName
-import com.macedonga.visor.domain.repository.assistant.AssistantConfigRepository
-import com.macedonga.visor.domain.repository.assistant.AssistantRepository
-import com.macedonga.visor.domain.repository.assistant.ChatGptRepository
-import com.macedonga.visor.domain.repository.assistant.McpRepository
-import com.macedonga.visor.domain.repository.assistant.ModelServiceRepository
-import com.macedonga.visor.domain.repository.settings.SettingsRepository
-import com.macedonga.visor.domain.repository.settings.ToggleRepository
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.common.paste
 import com.macedonga.visor.presentation.features.featureSection
@@ -101,32 +92,10 @@ import com.macedonga.visor.presentation.settings.components.words
 import com.macedonga.visor.presentation.theme.Visor
 import com.macedonga.visor.util.localNetworkAllowed
 import com.macedonga.visor.util.reachesLocalNetwork
-import dagger.hilt.android.lifecycle.HiltViewModel
 import java.util.Locale
-import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-
-@HiltViewModel
-class AssistantViewModel @Inject constructor(
-    val assistant: AssistantRepository,
-    val store: AssistantConfigRepository,
-    val toggles: ToggleRepository,
-    val settings: SettingsRepository,
-    val hub: McpRepository,
-    val chatGpt: ChatGptRepository,
-    val services: ModelServiceRepository,
-) : ViewModel()
-
-/** What came of asking the provider for its models, which is also the test of the key. */
-private sealed interface KeyCheck {
-    data object None : KeyCheck
-    data object Checking : KeyCheck
-    data class Works(val models: List<ModelInfo>) : KeyCheck
-    data class Refused(val words: String, val why: Refusal? = null) : KeyCheck
-    data class Failed(val words: String, val why: Refusal? = null) : KeyCheck
-}
 
 /** What a refusal means, in the app's words, and the button that fixes it, when there is one. */
 private class Fix(val words: String, val action: String?, val run: () -> Unit)
@@ -136,14 +105,11 @@ private class Fix(val words: String, val action: String?, val run: () -> Unit)
  * which also proves the key), how it answers, and the glasses' own assistant settings under them.
  */
 @Composable
-fun AssistantSettingsScreen(open: (NavKey) -> Unit, model: AssistantViewModel = hiltViewModel()) {
+fun AssistantSettingsScreen(open: (NavKey) -> Unit, model: AssistantSettingsViewModel = hiltViewModel()) {
     val context = LocalContext.current
-    val config by model.store.config.collectAsStateWithLifecycle()
-    val settingsState by model.settings.state.collectAsStateWithLifecycle()
-    val voice = settingsState.stored[VOICE_KEY] ?: model.settings.value(VOICE_KEY)
+    val ui by model.state.collectAsStateWithLifecycle()
+    val voice = ui.settings.stored[VOICE_KEY] ?: model.value(VOICE_KEY)
     val partner = isPhoneVoice(voice)
-    val sessionVoices by model.store.sessionVoices.collectAsStateWithLifecycle()
-    val phase by model.assistant.phase.collectAsStateWithLifecycle()
     val activity = LocalActivity.current
     var hearing by rememberOnResume { Need.MIC.granted(context) }
     val askHearing = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -157,126 +123,86 @@ fun AssistantSettingsScreen(open: (NavKey) -> Unit, model: AssistantViewModel = 
         if (!granted && Build.VERSION.SDK_INT >= 37 && activity?.shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_LOCAL_NETWORK) == false) openAppPage(context)
     }
     val lanUrls = listOfNotNull(
-        config.baseUrl.takeIf { config.provider == Provider.OPENAI_COMPATIBLE },
-        config.liveBaseUrl.takeIf { config.liveProvider == Provider.OPENAI_COMPATIBLE && !config.liveSameProvider },
-        config.phraseBaseUrl.takeIf { it.isNotBlank() },
-        config.ttsBaseUrl.takeIf { config.tts == TtsPath.CLOUD },
+        ui.config.baseUrl.takeIf { ui.config.provider == Provider.OPENAI_COMPATIBLE },
+        ui.config.liveBaseUrl.takeIf { ui.config.liveProvider == Provider.OPENAI_COMPATIBLE && !ui.config.liveSameProvider },
+        ui.config.phraseBaseUrl.takeIf { it.isNotBlank() },
+        ui.config.ttsBaseUrl.takeIf { ui.config.tts == TtsPath.CLOUD },
     )
     val needsLan by produceState(false, lanAllowed, lanUrls) { value = !lanAllowed && lanUrls.any { reachesLocalNetwork(it) } }
 
     var check by remember { mutableStateOf<KeyCheck>(KeyCheck.None) }
-    LaunchedEffect(config.provider, config.apiKey, config.baseUrl, config.chatGpt, lanAllowed) {
-        if (!config.hasModel) {
+    LaunchedEffect(ui.config.provider, ui.config.apiKey, ui.config.baseUrl, ui.config.chatGpt, lanAllowed) {
+        if (!ui.config.hasModel) {
             check = KeyCheck.None
             return@LaunchedEffect
         }
         check = KeyCheck.Checking
         delay(350)
-        check = try {
-            val models = model.services.models(config, withPlan = true)
-            // The plan lists only models it answers with, in its own order: the first is the one to start from.
-            if (config.provider == Provider.CHATGPT && config.model.isBlank()) {
-                models.firstOrNull()?.let { m -> model.store.update { it.copy(model = m.id) } }
-            }
-            KeyCheck.Works(models)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            // Gemini refuses a wrong key with 400, not 401.
-            val why = (e as? ModelsError)?.why
-            if ((e as? ModelsError)?.refused == true || why == Refusal.KEY) KeyCheck.Refused(e.message.orEmpty(), why)
-            else KeyCheck.Failed(e.message ?: e.javaClass.simpleName, why)
-        }
+        check = model.check(ui.config, explain = true, withPlan = true)
     }
 
     // Listing the speech service's models checks its key and fills the model list.
     var ttsCheck by remember { mutableStateOf<KeyCheck>(KeyCheck.None) }
-    LaunchedEffect(config.tts, config.ttsBaseUrl, config.ttsApiKey, lanAllowed) {
-        if (config.tts != TtsPath.CLOUD || config.ttsApiKey.isBlank()) {
+    LaunchedEffect(ui.config.tts, ui.config.ttsBaseUrl, ui.config.ttsApiKey, lanAllowed) {
+        if (ui.config.tts != TtsPath.CLOUD || ui.config.ttsApiKey.isBlank()) {
             ttsCheck = KeyCheck.None
             return@LaunchedEffect
         }
         ttsCheck = KeyCheck.Checking
         delay(350)
-        val probe = config.copy(provider = Provider.OPENAI_COMPATIBLE, baseUrl = config.ttsBaseUrl, apiKey = config.ttsApiKey)
-        ttsCheck = try {
-            KeyCheck.Works(model.services.models(probe))
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            if ((e as? ModelsError)?.refused == true) KeyCheck.Refused(e.message.orEmpty()) else KeyCheck.Failed(e.message ?: e.javaClass.simpleName)
-        }
+        val probe = ui.config.copy(provider = Provider.OPENAI_COMPATIBLE, baseUrl = ui.config.ttsBaseUrl, apiKey = ui.config.ttsApiKey)
+        ttsCheck = model.check(probe)
     }
 
     // Listing the wake phrase server's models checks its address and key and fills its model list.
     var phraseCheck by remember { mutableStateOf<KeyCheck>(KeyCheck.None) }
-    LaunchedEffect(config.phraseBaseUrl, config.phraseApiKey, lanAllowed) {
-        val probe = config.phraseConfig
+    LaunchedEffect(ui.config.phraseBaseUrl, ui.config.phraseApiKey, lanAllowed) {
+        val probe = ui.config.phraseConfig
         if (probe == null) {
             phraseCheck = KeyCheck.None
             return@LaunchedEffect
         }
         phraseCheck = KeyCheck.Checking
         delay(350)
-        phraseCheck = try {
-            KeyCheck.Works(model.services.models(probe))
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            if ((e as? ModelsError)?.refused == true) KeyCheck.Refused(e.message.orEmpty()) else KeyCheck.Failed(e.message ?: e.javaClass.simpleName)
-        }
+        phraseCheck = model.check(probe)
     }
 
     var liveCheck by remember { mutableStateOf<KeyCheck>(KeyCheck.None) }
-    LaunchedEffect(config.liveProvider, config.liveSameProvider, config.liveApiKey, config.liveBaseUrl, lanAllowed) {
-        val p = config.liveProvider
-        if (p == null || config.liveSameProvider || (p != Provider.OPENAI_COMPATIBLE && config.liveApiKey.isBlank()) ||
-            (p == Provider.OPENAI_COMPATIBLE && config.liveBaseUrl.isBlank())
+    LaunchedEffect(ui.config.liveProvider, ui.config.liveSameProvider, ui.config.liveApiKey, ui.config.liveBaseUrl, lanAllowed) {
+        val p = ui.config.liveProvider
+        if (p == null || ui.config.liveSameProvider || (p != Provider.OPENAI_COMPATIBLE && ui.config.liveApiKey.isBlank()) ||
+            (p == Provider.OPENAI_COMPATIBLE && ui.config.liveBaseUrl.isBlank())
         ) {
             liveCheck = KeyCheck.None
             return@LaunchedEffect
         }
         liveCheck = KeyCheck.Checking
         delay(350)
-        val probe = config.copy(provider = p, apiKey = config.liveApiKey, baseUrl = config.liveBaseUrl)
-        liveCheck = try {
-            KeyCheck.Works(model.services.models(probe))
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            val why = (e as? ModelsError)?.why
-            if ((e as? ModelsError)?.refused == true || why == Refusal.KEY) KeyCheck.Refused(e.message.orEmpty(), why)
-            else KeyCheck.Failed(e.message ?: e.javaClass.simpleName, why)
-        }
+        val probe = ui.config.copy(provider = p, apiKey = ui.config.liveApiKey, baseUrl = ui.config.liveBaseUrl)
+        liveCheck = model.check(probe, explain = true)
     }
 
     var sheet by remember { mutableStateOf<String?>(null) }
 
     // Sign in with ChatGPT: the page opens once; back in Visor the plan's first use is said once.
-    val signIn by model.chatGpt.signIn.collectAsStateWithLifecycle()
-    val limited by model.chatGpt.limited.collectAsStateWithLifecycle()
-    val notShared by model.chatGpt.notShared.collectAsStateWithLifecycle()
-    val noteShown by model.chatGpt.noteShown.collectAsStateWithLifecycle()
     var opened by rememberSaveable { mutableStateOf("") }
-    LaunchedEffect(signIn) {
-        val s = signIn
+    LaunchedEffect(ui.signIn) {
+        val s = ui.signIn
         if (s is ChatGptSignIn.Waiting && s.url != opened) {
             opened = s.url
-            model.chatGpt.pageOpened(s.url)
+            model.pageOpened(s.url)
             openInBrowser(context, s.url)
         }
     }
     // Back from the browser without signing in: the row stops waiting.
     LifecycleResumeEffect(Unit) {
-        model.chatGpt.leftBrowser()
+        model.leftBrowser()
         onPauseOrDispose { }
     }
-    val plan = config.provider == Provider.CHATGPT
-    LaunchedEffect(plan, config.chatGpt, noteShown) {
-        if (plan && config.chatGpt.isNotEmpty() && !noteShown) sheet = "plan_note"
+    val plan = ui.config.provider == Provider.CHATGPT
+    LaunchedEffect(plan, ui.config.chatGpt, ui.noteShown) {
+        if (plan && ui.config.chatGpt.isNotEmpty() && !ui.noteShown) sheet = "plan_note"
     }
-    val noSearch by model.store.noSearch.collectAsStateWithLifecycle()
-    val noAudio by model.store.noAudio.collectAsStateWithLifecycle()
 
     var trial by remember { mutableStateOf("") }
     var trialError by remember { mutableStateOf<Throwable?>(null) }
@@ -284,13 +210,13 @@ fun AssistantSettingsScreen(open: (NavKey) -> Unit, model: AssistantViewModel = 
     var ttsTrying by remember { mutableStateOf(false) }
     var ttsProblem by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
-    val phoneSpeaks = phoneSpeaksVoice(voice, sessionVoices) || config.speechLanguage.isNotEmpty()
-    val known = model.settings.specs.keys
+    val phoneSpeaks = phoneSpeaksVoice(voice, ui.sessionVoices) || ui.config.speechLanguage.isNotEmpty()
+    val known = model.specs.keys
 
     SettingsPage(stringResource(R.string.topic_meta_ai)) {
         item(key = "main") {
             Rows(
-                { VisorToggleRow(model.toggles.byId("assistant")!!, sub = phase.words()) },
+                { VisorToggleRow(model.toggle("assistant")!!, sub = ui.phase.words()) },
                 if (!hearing) row {
                     RowFrame(stringResource(R.string.access_mic), onClick = null) {
                         ActionPill(stringResource(R.string.allow), { askHearing.launch(Manifest.permission.RECORD_AUDIO) }, modifier = Modifier.padding(start = 12.dp))
@@ -307,20 +233,20 @@ fun AssistantSettingsScreen(open: (NavKey) -> Unit, model: AssistantViewModel = 
             Column {
                 SectionLabel(stringResource(R.string.ai_section_model))
                 Rows(
-                    { ValueRow(stringResource(R.string.ai_provider), providerName(config.provider), onClick = { sheet = "provider" }) },
-                    if (config.provider == Provider.OPENAI_COMPATIBLE) row {
-                        ValueRow(stringResource(R.string.ai_base_url), config.baseUrl, onClick = { sheet = "url" })
+                    { ValueRow(stringResource(R.string.ai_provider), providerName(ui.config.provider), onClick = { sheet = "provider" }) },
+                    if (ui.config.provider == Provider.OPENAI_COMPATIBLE) row {
+                        ValueRow(stringResource(R.string.ai_base_url), ui.config.baseUrl, onClick = { sheet = "url" })
                     } else null,
                     if (plan) row {
-                        ChatGptRow(config.chatGpt, signIn, limited, notShared, check, onStart = model.chatGpt::start, onOpen = { sheet = "chatgpt" })
+                        ChatGptRow(ui.config.chatGpt, ui.signIn, ui.limited, ui.notShared, check, onStart = model::startSignIn, onOpen = { sheet = "chatgpt" })
                     } else row {
                         val (sub, problem) = keyWords(check)
                         val why = (check as? KeyCheck.Refused)?.why ?: (check as? KeyCheck.Failed)?.why
-                        val fix = why?.let { fixFor(it, config.provider) { sheet = "model" } }
+                        val fix = why?.let { fixFor(it, ui.config.provider) { sheet = "model" } }
                         RowFrame(
                             stringResource(R.string.ai_key),
                             onClick = { sheet = "key" },
-                            value = masked(config.apiKey) ?: stringResource(R.string.settings_not_set),
+                            value = masked(ui.config.apiKey) ?: stringResource(R.string.settings_not_set),
                             sub = sub, problem = fix?.words ?: problem, busy = check == KeyCheck.Checking,
                             below = fix?.action?.let { label -> { ActionPill(label, fix.run, Modifier.padding(top = 8.dp), quiet = true) } },
                         ) {
@@ -330,22 +256,22 @@ fun AssistantSettingsScreen(open: (NavKey) -> Unit, model: AssistantViewModel = 
                     {
                         ValueRow(
                             stringResource(R.string.ai_model),
-                            modelWords(config.answerModel).ifEmpty { stringResource(R.string.settings_not_set) },
+                            modelWords(ui.config.answerModel).ifEmpty { stringResource(R.string.settings_not_set) },
                             onClick = { sheet = "model" },
                         )
                     },
                     {
                         ValueRow(
                             stringResource(R.string.ai_lines_model),
-                            if (config.linesModel.isBlank()) stringResource(R.string.ai_same_model) else modelWords(config.linesModel),
+                            if (ui.config.linesModel.isBlank()) stringResource(R.string.ai_same_model) else modelWords(ui.config.linesModel),
                             onClick = { sheet = "lines" },
                         )
                     },
                     {
                         // Tests the key and the model: the answer, or why there is none, comes under the row.
-                        val ready = check !is KeyCheck.Refused && config.hasModel
+                        val ready = check !is KeyCheck.Refused && ui.config.hasModel
                         val prompt = stringResource(R.string.ai_try_prompt)
-                        val fix = (trialError as? ModelRefused)?.why?.let { fixFor(it, config.provider) { sheet = "model" } }
+                        val fix = (trialError as? ModelRefused)?.why?.let { fixFor(it, ui.config.provider) { sheet = "model" } }
                         RowFrame(
                             stringResource(R.string.ai_try),
                             dim = !ready,
@@ -354,7 +280,7 @@ fun AssistantSettingsScreen(open: (NavKey) -> Unit, model: AssistantViewModel = 
                                 trialError = null
                                 trying = true
                                 scope.launch {
-                                    runCatching { model.assistant.ask(prompt) }
+                                    runCatching { model.ask(prompt) }
                                         .onSuccess { trial = it }
                                         .onFailure { trialError = it }
                                     trying = false
@@ -370,7 +296,7 @@ fun AssistantSettingsScreen(open: (NavKey) -> Unit, model: AssistantViewModel = 
             }
         }
         item(key = "live_ai") {
-            val liveProvider = config.liveProvider
+            val liveProvider = ui.config.liveProvider
             Column {
                 SectionLabel(stringResource(R.string.meta_ai_live_ai))
                 Rows(
@@ -382,17 +308,17 @@ fun AssistantSettingsScreen(open: (NavKey) -> Unit, model: AssistantViewModel = 
                             onClick = { sheet = "live_provider" },
                         )
                     },
-                    if (liveProvider == Provider.OPENAI_COMPATIBLE && !config.liveSameProvider) row {
-                        ValueRow(stringResource(R.string.ai_base_url), config.liveBaseUrl, onClick = { sheet = "live_url" })
+                    if (liveProvider == Provider.OPENAI_COMPATIBLE && !ui.config.liveSameProvider) row {
+                        ValueRow(stringResource(R.string.ai_base_url), ui.config.liveBaseUrl, onClick = { sheet = "live_url" })
                     } else null,
-                    if (liveProvider != null && !config.liveSameProvider) row {
+                    if (liveProvider != null && !ui.config.liveSameProvider) row {
                         val (sub, problem) = keyWords(liveCheck)
                         val why = (liveCheck as? KeyCheck.Refused)?.why ?: (liveCheck as? KeyCheck.Failed)?.why
                         val fix = why?.let { fixFor(it, liveProvider) { sheet = "live_model" } }
                         RowFrame(
                             stringResource(R.string.ai_key),
                             onClick = { sheet = "live_key" },
-                            value = masked(config.liveApiKey) ?: stringResource(R.string.settings_not_set),
+                            value = masked(ui.config.liveApiKey) ?: stringResource(R.string.settings_not_set),
                             sub = sub, problem = fix?.words ?: problem, busy = liveCheck == KeyCheck.Checking,
                             below = fix?.action?.let { label -> { ActionPill(label, fix.run, Modifier.padding(top = 8.dp), quiet = true) } },
                         ) {
@@ -402,14 +328,14 @@ fun AssistantSettingsScreen(open: (NavKey) -> Unit, model: AssistantViewModel = 
                     if (liveProvider != null) row {
                         ValueRow(
                             stringResource(R.string.ai_model),
-                            modelWords(config.effectiveLiveModel.removePrefix("models/")).ifEmpty { stringResource(R.string.settings_not_set) },
+                            modelWords(ui.config.effectiveLiveModel.removePrefix("models/")).ifEmpty { stringResource(R.string.settings_not_set) },
                             onClick = { sheet = "live_model" },
                         )
                     } else null,
                     if (liveProvider != null) row {
                         ValueRow(
                             stringResource(R.string.ai_tts_voice),
-                            config.liveVoice.ifEmpty {
+                            ui.config.liveVoice.ifEmpty {
                                 liveProvider.liveDefaultVoice.takeIf { it.isNotEmpty() }?.let { stringResource(R.string.ai_default_model, it) }
                                     ?: stringResource(R.string.ai_tts_voice_default)
                             },
@@ -426,12 +352,12 @@ fun AssistantSettingsScreen(open: (NavKey) -> Unit, model: AssistantViewModel = 
                     row {
                         ValueRow(
                             stringResource(R.string.ai_phrase_url),
-                            config.phraseBaseUrl.ifEmpty { stringResource(R.string.ai_same_model) },
+                            ui.config.phraseBaseUrl.ifEmpty { stringResource(R.string.ai_same_model) },
                             sub = stringResource(R.string.ai_phrase_url_sub),
                             onClick = { sheet = "phrase_url" },
                         )
                     },
-                    if (config.phraseBaseUrl.isNotBlank()) row {
+                    if (ui.config.phraseBaseUrl.isNotBlank()) row {
                         val (sub, problem) = when (val c = phraseCheck) {
                             KeyCheck.None -> null to null
                             KeyCheck.Checking -> stringResource(R.string.ai_key_checking) to null
@@ -441,14 +367,14 @@ fun AssistantSettingsScreen(open: (NavKey) -> Unit, model: AssistantViewModel = 
                         }
                         ValueRow(
                             stringResource(R.string.ai_phrase_key),
-                            masked(config.phraseApiKey) ?: stringResource(R.string.settings_not_set),
+                            masked(ui.config.phraseApiKey) ?: stringResource(R.string.settings_not_set),
                             onClick = { sheet = "phrase_key" }, sub = sub, problem = problem, busy = phraseCheck == KeyCheck.Checking,
                         )
                     } else null,
-                    if (config.phraseBaseUrl.isNotBlank()) row {
+                    if (ui.config.phraseBaseUrl.isNotBlank()) row {
                         ValueRow(
                             stringResource(R.string.ai_model),
-                            modelWords(config.phraseModel).ifEmpty { stringResource(R.string.settings_not_set) },
+                            modelWords(ui.config.phraseModel).ifEmpty { stringResource(R.string.settings_not_set) },
                             onClick = { sheet = "phrase_model" },
                         )
                     } else null,
@@ -462,7 +388,7 @@ fun AssistantSettingsScreen(open: (NavKey) -> Unit, model: AssistantViewModel = 
                     if (!partner) row {
                         ValueRow(
                             stringResource(R.string.ai_speech_language),
-                            config.speechLanguage.takeIf { it.isNotEmpty() }?.let(::languageName) ?: stringResource(R.string.ai_speech_language_glasses),
+                            ui.config.speechLanguage.takeIf { it.isNotEmpty() }?.let(::languageName) ?: stringResource(R.string.ai_speech_language_glasses),
                             onClick = { sheet = "speech" },
                         )
                     } else null,
@@ -475,14 +401,14 @@ fun AssistantSettingsScreen(open: (NavKey) -> Unit, model: AssistantViewModel = 
                                 TtsPath.PHONE to stringResource(R.string.ai_voice_phone),
                                 TtsPath.CLOUD to stringResource(R.string.ai_tts_cloud),
                             ).filter { (path, _) -> !phoneSpeaks || path != TtsPath.GLASSES },
-                            if (phoneSpeaks && config.tts == TtsPath.GLASSES) TtsPath.PHONE else config.tts,
-                            onPick = { path -> model.store.update { it.copy(tts = path) } },
+                            if (phoneSpeaks && ui.config.tts == TtsPath.GLASSES) TtsPath.PHONE else ui.config.tts,
+                            onPick = { path -> model.update { it.copy(tts = path) } },
                         )
                     },
-                    if (config.tts == TtsPath.CLOUD) row {
-                        ValueRow(stringResource(R.string.ai_tts_url), config.ttsBaseUrl, onClick = { sheet = "tts_url" })
+                    if (ui.config.tts == TtsPath.CLOUD) row {
+                        ValueRow(stringResource(R.string.ai_tts_url), ui.config.ttsBaseUrl, onClick = { sheet = "tts_url" })
                     } else null,
-                    if (config.tts == TtsPath.CLOUD) row {
+                    if (ui.config.tts == TtsPath.CLOUD) row {
                         val (sub, problem) = when (val c = ttsCheck) {
                             KeyCheck.None -> null to null
                             KeyCheck.Checking -> stringResource(R.string.ai_key_checking) to null
@@ -492,25 +418,25 @@ fun AssistantSettingsScreen(open: (NavKey) -> Unit, model: AssistantViewModel = 
                         }
                         ValueRow(
                             stringResource(R.string.ai_tts_key),
-                            masked(config.ttsApiKey) ?: stringResource(R.string.settings_not_set),
+                            masked(ui.config.ttsApiKey) ?: stringResource(R.string.settings_not_set),
                             onClick = { sheet = "tts_key" }, sub = sub, problem = problem, busy = ttsCheck == KeyCheck.Checking,
                         )
                     } else null,
-                    if (config.tts == TtsPath.CLOUD) row {
+                    if (ui.config.tts == TtsPath.CLOUD) row {
                         ValueRow(
                             stringResource(R.string.ai_tts_model),
-                            modelWords(config.ttsModel).ifEmpty { stringResource(R.string.settings_not_set) },
+                            modelWords(ui.config.ttsModel).ifEmpty { stringResource(R.string.settings_not_set) },
                             onClick = { sheet = "tts_model" },
                         )
                     } else null,
-                    if (config.tts == TtsPath.CLOUD) row {
+                    if (ui.config.tts == TtsPath.CLOUD) row {
                         ValueRow(
                             stringResource(R.string.ai_tts_voice),
-                            config.ttsVoice.ifEmpty { stringResource(R.string.ai_tts_voice_default) },
+                            ui.config.ttsVoice.ifEmpty { stringResource(R.string.ai_tts_voice_default) },
                             onClick = { sheet = "tts_voice" },
                         )
                     } else null,
-                    if (config.tts == TtsPath.CLOUD) row {
+                    if (ui.config.tts == TtsPath.CLOUD) row {
                         // A sample sentence on the phone's speaker: no model and no glasses.
                         val sample = stringResource(R.string.ai_tts_sample)
                         RowFrame(
@@ -520,7 +446,7 @@ fun AssistantSettingsScreen(open: (NavKey) -> Unit, model: AssistantViewModel = 
                                 ttsTrying = true
                                 scope.launch {
                                     try {
-                                        model.services.preview(config, sample)
+                                        model.preview(ui.config, sample)
                                     } catch (e: CancellationException) {
                                         throw e
                                     } catch (e: Exception) {
@@ -535,40 +461,40 @@ fun AssistantSettingsScreen(open: (NavKey) -> Unit, model: AssistantViewModel = 
                             busy = ttsTrying,
                         )
                     } else null,
-                    if (config.provider.audio) row {
-                        val refused = config.audioInput && "${config.provider.name} ${config.answerModel}" in noAudio
-                        VisorToggleRow(model.toggles.byId("audio_input")!!, problem = if (refused) stringResource(R.string.ai_audio_unavailable) else null)
+                    if (ui.config.provider.audio) row {
+                        val refused = ui.config.audioInput && "${ui.config.provider.name} ${ui.config.answerModel}" in ui.noAudio
+                        VisorToggleRow(model.toggle("audio_input")!!, problem = if (refused) stringResource(R.string.ai_audio_unavailable) else null)
                     } else null,
-                    { VisorToggleRow(model.toggles.byId("vision")!!) },
-                    if (config.vision) row { VisorToggleRow(model.toggles.byId("always_photo")!!) } else null,
-                    if (partner || config.voicePhotos) row { VisorToggleRow(model.toggles.byId("voice_photos")!!) } else null,
-                    if (config.provider.search != null) row {
-                        val refused = config.webSearch && "${config.provider.name} ${config.answerModel}" in noSearch
-                        VisorToggleRow(model.toggles.byId("web")!!, problem = if (refused) stringResource(R.string.ai_web_unavailable) else null)
+                    { VisorToggleRow(model.toggle("vision")!!) },
+                    if (ui.config.vision) row { VisorToggleRow(model.toggle("always_photo")!!) } else null,
+                    if (partner || ui.config.voicePhotos) row { VisorToggleRow(model.toggle("voice_photos")!!) } else null,
+                    if (ui.config.provider.search != null) row {
+                        val refused = ui.config.webSearch && "${ui.config.provider.name} ${ui.config.answerModel}" in ui.noSearch
+                        VisorToggleRow(model.toggle("web")!!, problem = if (refused) stringResource(R.string.ai_web_unavailable) else null)
                     } else null,
-                    { VisorToggleRow(model.toggles.byId("quiet_actions")!!) },
-                    { VisorToggleRow(model.toggles.byId("confirm_on_display")!!) },
-                    { VisorToggleRow(model.toggles.byId("cards_on_display")!!) },
+                    { VisorToggleRow(model.toggle("quiet_actions")!!) },
+                    { VisorToggleRow(model.toggle("confirm_on_display")!!) },
+                    { VisorToggleRow(model.toggle("cards_on_display")!!) },
                     {
                         PillsRow(
                             stringResource(R.string.ai_memory_window),
                             listOf(5, 10, 20, 30).map { it to stringResource(R.string.ai_minutes, it) },
-                            config.memoryMinutes,
-                            onPick = { m -> model.store.update { it.copy(memoryMinutes = m) } },
+                            ui.config.memoryMinutes,
+                            onPick = { m -> model.update { it.copy(memoryMinutes = m) } },
                         )
                     },
                     {
                         PillsRow(
                             stringResource(R.string.ai_answer_wait),
                             ANSWER_WAITS.map { it to stringResource(R.string.ai_seconds, it) },
-                            config.answerWaitSeconds,
-                            onPick = { s -> model.store.update { it.copy(answerWaitSeconds = s) } },
+                            ui.config.answerWaitSeconds,
+                            onPick = { s -> model.update { it.copy(answerWaitSeconds = s) } },
                         )
                     },
                     {
                         ValueRow(
                             stringResource(R.string.ai_instructions),
-                            config.instructions.lineSequence().firstOrNull()?.takeIf { it.isNotBlank() } ?: stringResource(R.string.ai_instructions_none),
+                            ui.config.instructions.lineSequence().firstOrNull()?.takeIf { it.isNotBlank() } ?: stringResource(R.string.ai_instructions_none),
                             onClick = { sheet = "instructions" },
                         )
                     },
@@ -578,7 +504,7 @@ fun AssistantSettingsScreen(open: (NavKey) -> Unit, model: AssistantViewModel = 
         item(key = "places") {
             Column(Modifier.padding(top = 28.dp)) {
                 Rows(
-                    { NavRow(VisorIcons.Plug, stringResource(R.string.mcp_title), integrationsSummary(model.hub), onClick = { open(IntegrationsKey) }, onCard = true) },
+                    { NavRow(VisorIcons.Plug, stringResource(R.string.mcp_title), integrationsSummary(), onClick = { open(IntegrationsKey) }, onCard = true) },
                     { NavRow(VisorIcons.Memory, stringResource(R.string.meta_ai_memories), null, onClick = { open(MemoriesKey) }, onCard = true) },
                     { WakeWordRow(onClick = { open(WakeWordKey) }) },
                 )
@@ -597,19 +523,19 @@ fun AssistantSettingsScreen(open: (NavKey) -> Unit, model: AssistantViewModel = 
         "provider" -> ChoiceSheet(
             stringResource(R.string.ai_provider),
             Provider.entries.map { Triple(it, providerName(it), providerDetail(it)) },
-            config.provider,
-            onPick = model.store::switchProvider,
+            ui.config.provider,
+            onPick = model::switchProvider,
             onDismiss = { sheet = null },
         )
         "key" -> TextSheet(
-            providerName(config.provider) + " · " + stringResource(R.string.ai_key), config.apiKey,
-            onSave = { key -> model.store.update { it.copy(apiKey = key.trim()) } },
+            providerName(ui.config.provider) + " · " + stringResource(R.string.ai_key), ui.config.apiKey,
+            onSave = { key -> model.update { it.copy(apiKey = key.trim()) } },
             onDismiss = { sheet = null }, secret = true, keyboard = KeyboardType.Password,
-            sub = config.provider.keys.takeIf { it.isNotEmpty() }?.let { stringResource(R.string.ai_key_where, Uri.parse(it).host.orEmpty()) },
+            sub = ui.config.provider.keys.takeIf { it.isNotEmpty() }?.let { stringResource(R.string.ai_key_where, Uri.parse(it).host.orEmpty()) },
             extra = { set ->
                 ActionPill(stringResource(R.string.ai_paste), { paste(context)?.let { set(it.trim()) } }, quiet = true)
-                if (config.provider.keys.isNotEmpty()) {
-                    ActionPill(stringResource(R.string.ai_get_key), { openInBrowser(context, config.provider.keys) }, quiet = true)
+                if (ui.config.provider.keys.isNotEmpty()) {
+                    ActionPill(stringResource(R.string.ai_get_key), { openInBrowser(context, ui.config.provider.keys) }, quiet = true)
                 }
             },
         )
@@ -617,14 +543,14 @@ fun AssistantSettingsScreen(open: (NavKey) -> Unit, model: AssistantViewModel = 
             SheetBody {
                 SheetTitle(
                     when {
-                        limited -> stringResource(R.string.ai_chatgpt_limit)
-                        notShared -> stringResource(R.string.ai_chatgpt_not_shared)
-                        else -> config.chatGpt
+                        ui.limited -> stringResource(R.string.ai_chatgpt_limit)
+                        ui.notShared -> stringResource(R.string.ai_chatgpt_not_shared)
+                        else -> ui.config.chatGpt
                     },
                     stringResource(
                         when {
-                            limited -> R.string.ai_chatgpt_limit_text
-                            notShared -> R.string.ai_chatgpt_not_eligible
+                            ui.limited -> R.string.ai_chatgpt_limit_text
+                            ui.notShared -> R.string.ai_chatgpt_not_eligible
                             else -> R.string.ai_chatgpt_using
                         },
                     ),
@@ -634,80 +560,80 @@ fun AssistantSettingsScreen(open: (NavKey) -> Unit, model: AssistantViewModel = 
                 stringResource(R.string.ai_chatgpt_manage), { openInBrowser(context, CHATGPT_USAGE) },
                 stringResource(R.string.mcp_sign_out), {
                     sheet = null
-                    model.chatGpt.signOut()
+                    model.signOut()
                 },
             )
         }
-        "plan_note" -> VisorSheet({ model.chatGpt.noteSeen(); sheet = null }) {
+        "plan_note" -> VisorSheet({ model.noteSeen(); sheet = null }) {
             SheetBody { SheetTitle(stringResource(R.string.ai_chatgpt_plan_title), stringResource(R.string.ai_chatgpt_plan_text)) }
             SheetAnswers(
-                stringResource(R.string.ai_chatgpt_got_it), { model.chatGpt.noteSeen(); sheet = null },
+                stringResource(R.string.ai_chatgpt_got_it), { model.noteSeen(); sheet = null },
                 stringResource(R.string.ai_chatgpt_manage), { openInBrowser(context, CHATGPT_USAGE) },
             )
         }
         "url" -> TextSheet(
-            stringResource(R.string.ai_base_url), config.baseUrl, onSave = { url -> model.store.update { it.copy(baseUrl = url.trim()) } },
+            stringResource(R.string.ai_base_url), ui.config.baseUrl, onSave = { url -> model.update { it.copy(baseUrl = url.trim()) } },
             onDismiss = { sheet = null }, keyboard = KeyboardType.Uri, valid = ::isWebAddress,
         )
         "instructions" -> TextSheet(
-            stringResource(R.string.ai_instructions), config.instructions, onSave = { text -> model.store.update { it.copy(instructions = text) } },
+            stringResource(R.string.ai_instructions), ui.config.instructions, onSave = { text -> model.update { it.copy(instructions = text) } },
             onDismiss = { sheet = null }, singleLine = false,
         )
         "speech" -> ChoiceSheet(
             stringResource(R.string.ai_speech_language),
             listOf(Triple("", stringResource(R.string.ai_speech_language_glasses), null)) + SPEECH_LANGUAGES.map { Triple(it, languageName(it), null) },
-            config.speechLanguage,
-            onPick = { tag -> model.store.update { it.copy(speechLanguage = tag) } },
+            ui.config.speechLanguage,
+            onPick = { tag -> model.update { it.copy(speechLanguage = tag) } },
             onDismiss = { sheet = null },
         )
         "tts_url" -> TextSheet(
-            stringResource(R.string.ai_tts_url), config.ttsBaseUrl, onSave = { url -> model.store.update { it.copy(ttsBaseUrl = url.trim()) } },
+            stringResource(R.string.ai_tts_url), ui.config.ttsBaseUrl, onSave = { url -> model.update { it.copy(ttsBaseUrl = url.trim()) } },
             onDismiss = { sheet = null }, keyboard = KeyboardType.Uri, valid = ::isWebAddress,
         )
         "tts_key" -> TextSheet(
-            stringResource(R.string.ai_tts_key), config.ttsApiKey, onSave = { key -> model.store.update { it.copy(ttsApiKey = key.trim()) } },
+            stringResource(R.string.ai_tts_key), ui.config.ttsApiKey, onSave = { key -> model.update { it.copy(ttsApiKey = key.trim()) } },
             onDismiss = { sheet = null }, secret = true, keyboard = KeyboardType.Password,
             extra = { set -> ActionPill(stringResource(R.string.ai_paste), { paste(context)?.let { set(it.trim()) } }, quiet = true) },
         )
         "phrase_url" -> TextSheet(
-            stringResource(R.string.ai_phrase_url), config.phraseBaseUrl,
-            onSave = { url -> model.store.update { it.copy(phraseBaseUrl = url.trim()) } },
+            stringResource(R.string.ai_phrase_url), ui.config.phraseBaseUrl,
+            onSave = { url -> model.update { it.copy(phraseBaseUrl = url.trim()) } },
             onDismiss = { sheet = null }, keyboard = KeyboardType.Uri, valid = { it.isBlank() || isWebAddress(it) },
         )
         "phrase_key" -> TextSheet(
-            stringResource(R.string.ai_phrase_key), config.phraseApiKey, onSave = { key -> model.store.update { it.copy(phraseApiKey = key.trim()) } },
+            stringResource(R.string.ai_phrase_key), ui.config.phraseApiKey, onSave = { key -> model.update { it.copy(phraseApiKey = key.trim()) } },
             onDismiss = { sheet = null }, secret = true, keyboard = KeyboardType.Password,
             extra = { set -> ActionPill(stringResource(R.string.ai_paste), { paste(context)?.let { set(it.trim()) } }, quiet = true) },
         )
         "phrase_model" -> ModelSheet(
             title = stringResource(R.string.ai_model),
             check = phraseCheck,
-            current = config.phraseModel,
+            current = ui.config.phraseModel,
             emptyLabel = null,
-            onPick = { id -> model.store.update { it.copy(phraseModel = id) } },
+            onPick = { id -> model.update { it.copy(phraseModel = id) } },
             onDismiss = { sheet = null },
         )
         "tts_model" -> ModelSheet(
             title = stringResource(R.string.ai_tts_model),
             check = ttsCheck,
-            current = config.ttsModel,
+            current = ui.config.ttsModel,
             emptyLabel = null,
-            onPick = { id -> model.store.update { it.copy(ttsModel = id) } },
+            onPick = { id -> model.update { it.copy(ttsModel = id) } },
             onDismiss = { sheet = null },
         )
         "tts_voice" -> VoiceSheet(
-            model.services::voices, config.ttsBaseUrl, config.ttsApiKey, config.ttsModel, config.ttsVoice,
-            onPick = { name -> model.store.update { it.copy(ttsVoice = name) } }, onDismiss = { sheet = null },
+            model::voices, ui.config.ttsBaseUrl, ui.config.ttsApiKey, ui.config.ttsModel, ui.config.ttsVoice,
+            onPick = { name -> model.update { it.copy(ttsVoice = name) } }, onDismiss = { sheet = null },
         )
         "model", "lines" -> {
             val lines = sheet == "lines"
             ModelSheet(
                 title = stringResource(if (lines) R.string.ai_lines_model else R.string.ai_model),
                 check = check,
-                current = if (lines) config.linesModel else config.model,
+                current = if (lines) ui.config.linesModel else ui.config.model,
                 emptyLabel = if (lines) stringResource(R.string.ai_same_model)
-                    else config.provider.defaultModel.takeIf { it.isNotEmpty() }?.let { stringResource(R.string.ai_default_model, modelWords(it)) },
-                onPick = { id -> model.store.update { if (lines) it.copy(linesModel = id) else it.copy(model = id) } },
+                    else ui.config.provider.defaultModel.takeIf { it.isNotEmpty() }?.let { stringResource(R.string.ai_default_model, modelWords(it)) },
+                onPick = { id -> model.update { if (lines) it.copy(linesModel = id) else it.copy(model = id) } },
                 onDismiss = { sheet = null },
             )
         }
@@ -718,22 +644,22 @@ fun AssistantSettingsScreen(open: (NavKey) -> Unit, model: AssistantViewModel = 
                     val detail = if (p == Provider.OPENAI_COMPATIBLE) stringResource(R.string.ai_openai_compatible) else stringResource(R.string.ai_live_audio_sub)
                     Triple(p as Provider?, providerName(p), detail)
                 },
-            config.liveProvider,
-            onPick = model.store::switchLiveProvider,
+            ui.config.liveProvider,
+            onPick = model::switchLiveProvider,
             onDismiss = { sheet = null },
         )
         "live_url" -> TextSheet(
             stringResource(R.string.meta_ai_live_ai) + " · " + stringResource(R.string.ai_base_url),
-            config.liveBaseUrl,
-            onSave = { url -> model.store.update { it.copy(liveBaseUrl = url.trim()) } },
+            ui.config.liveBaseUrl,
+            onSave = { url -> model.update { it.copy(liveBaseUrl = url.trim()) } },
             onDismiss = { sheet = null }, keyboard = KeyboardType.Uri, valid = ::isWebAddress,
         )
         "live_key" -> {
-            val liveProvider = config.liveProvider
+            val liveProvider = ui.config.liveProvider
             if (liveProvider != null) {
                 TextSheet(
-                    providerName(liveProvider) + " · " + stringResource(R.string.ai_key), config.liveApiKey,
-                    onSave = { key -> model.store.update { it.copy(liveApiKey = key.trim()) } },
+                    providerName(liveProvider) + " · " + stringResource(R.string.ai_key), ui.config.liveApiKey,
+                    onSave = { key -> model.update { it.copy(liveApiKey = key.trim()) } },
                     onDismiss = { sheet = null }, secret = true, keyboard = KeyboardType.Password,
                     sub = liveProvider.keys.takeIf { it.isNotEmpty() }?.let { stringResource(R.string.ai_key_where, Uri.parse(it).host.orEmpty()) },
                     extra = { set ->
@@ -746,24 +672,24 @@ fun AssistantSettingsScreen(open: (NavKey) -> Unit, model: AssistantViewModel = 
             }
         }
         "live_model" -> {
-            val liveProvider = config.liveProvider
+            val liveProvider = ui.config.liveProvider
             if (liveProvider != null) {
                 ModelSheet(
                     title = stringResource(R.string.meta_ai_live_ai) + " · " + stringResource(R.string.ai_model),
-                    check = liveModelCheck(if (config.liveSameProvider) check else liveCheck, liveProvider),
-                    current = config.liveModel.removePrefix("models/"),
+                    check = liveModelCheck(if (ui.config.liveSameProvider) check else liveCheck, liveProvider),
+                    current = ui.config.liveModel.removePrefix("models/"),
                     emptyLabel = liveProvider.liveDefaultModel.takeIf { it.isNotEmpty() }?.let { stringResource(R.string.ai_default_model, it) },
-                    onPick = { id -> model.store.update { it.copy(liveModel = id.removePrefix("models/")) } },
+                    onPick = { id -> model.update { it.copy(liveModel = id.removePrefix("models/")) } },
                     onDismiss = { sheet = null },
                 )
             }
         }
         "live_voice" -> TextSheet(
             stringResource(R.string.meta_ai_live_ai) + " · " + stringResource(R.string.ai_tts_voice),
-            config.liveVoice,
-            onSave = { name -> model.store.update { it.copy(liveVoice = name.trim()) } },
+            ui.config.liveVoice,
+            onSave = { name -> model.update { it.copy(liveVoice = name.trim()) } },
             onDismiss = { sheet = null },
-            hint = config.liveProvider?.liveDefaultVoice?.takeIf { it.isNotEmpty() } ?: "voice-id",
+            hint = ui.config.liveProvider?.liveDefaultVoice?.takeIf { it.isNotEmpty() } ?: "voice-id",
         )
     }
 }
@@ -962,7 +888,7 @@ private fun ModelRow(name: String, id: String?, on: Boolean, onClick: () -> Unit
 private fun languageName(tag: String): String = Locale.forLanguageTag(tag).ownName()
 
 @Composable
-private fun AssistantPhase.words(): String? = when (this) {
+internal fun AssistantPhase.words(): String? = when (this) {
     AssistantPhase.OFF -> null
     AssistantPhase.WAITING -> stringResource(R.string.ai_phase_waiting)
     AssistantPhase.REGISTERING -> stringResource(R.string.ai_phase_registering)

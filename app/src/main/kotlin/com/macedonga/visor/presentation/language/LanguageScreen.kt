@@ -27,7 +27,6 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.macedonga.visor.R
 import com.macedonga.visor.domain.model.glasses.LinkState
@@ -39,10 +38,6 @@ import com.macedonga.visor.domain.model.settings.PARTNER_LANGUAGES
 import com.macedonga.visor.domain.model.settings.VOICE_KEY
 import com.macedonga.visor.domain.model.settings.isPhoneVoice
 import com.macedonga.visor.domain.model.settings.languageOfVoice
-import com.macedonga.visor.domain.repository.assistant.AssistantConfigRepository
-import com.macedonga.visor.domain.repository.glasses.GlassesRepository
-import com.macedonga.visor.domain.repository.settings.LanguageRepository
-import com.macedonga.visor.domain.repository.settings.SettingsRepository
 import com.macedonga.visor.presentation.settings.components.ActionPill
 import com.macedonga.visor.presentation.settings.components.Card
 import com.macedonga.visor.presentation.settings.components.ChoiceMark
@@ -60,35 +55,20 @@ import com.macedonga.visor.presentation.settings.components.Spinner
 import com.macedonga.visor.presentation.settings.components.ValueRow
 import com.macedonga.visor.presentation.theme.Visor
 import com.macedonga.visor.util.sizeWords
-import dagger.hilt.android.lifecycle.HiltViewModel
-import javax.inject.Inject
-
-@HiltViewModel
-class LanguageViewModel @Inject constructor(
-    val installer: LanguageRepository,
-    val settings: SettingsRepository,
-    val connection: GlassesRepository,
-    val assistant: AssistantConfigRepository,
-) : ViewModel()
 
 /** The glasses' language: the one in use and its voices, the others to switch to or fetch from Meta. */
 @Composable
 fun LanguageScreen(model: LanguageViewModel = hiltViewModel()) {
-    val glasses by model.connection.state.collectAsStateWithLifecycle()
-    val state by model.settings.state.collectAsStateWithLifecycle()
-    val work by model.installer.work.collectAsStateWithLifecycle()
-    val installed by model.installer.installed.collectAsStateWithLifecycle()
-    val offers by model.installer.offers.collectAsStateWithLifecycle()
-    val offersProblem by model.installer.offersProblem.collectAsStateWithLifecycle()
-    val ready = glasses.link == LinkState.READY
-    LaunchedEffect(glasses.info != null) { if (glasses.info != null && offers.isEmpty()) model.installer.refreshOffers() }
+    val ui by model.state.collectAsStateWithLifecycle()
+    val ready = ui.glasses.link == LinkState.READY
+    LaunchedEffect(ui.glasses.info != null) { if (ui.glasses.info != null && ui.offers.isEmpty()) model.refreshOffers() }
 
-    val voiceId = state.stored[VOICE_KEY] ?: model.settings.value(VOICE_KEY)
+    val voiceId = ui.settings.stored[VOICE_KEY] ?: model.value(VOICE_KEY)
     val current = languageOfVoice(voiceId)
     // A switch sent and not yet seen back on the glasses, and one they refused.
-    val switching = state.pending[VOICE_KEY]
-    val refused = VOICE_KEY in state.kept
-    val busy = work is LanguageWork.Working || switching != null
+    val switching = ui.settings.pending[VOICE_KEY]
+    val refused = VOICE_KEY in ui.settings.kept
+    val busy = ui.work is LanguageWork.Working || switching != null
     var asking by remember { mutableStateOf<GlassesLanguage?>(null) }
     var askingPhotos by remember { mutableStateOf(false) }
     var pickingPhone by remember { mutableStateOf(false) }
@@ -109,7 +89,7 @@ fun LanguageScreen(model: LanguageViewModel = hiltViewModel()) {
                 })
             }
         }
-        item(key = "work") { WorkCard(work, model.installer::cancel, model.installer::dismiss) }
+        item(key = "work") { WorkCard(ui.work, model::cancelWork, model::dismissWork) }
         if (!ready) item(key = "away") { Footnote(stringResource(R.string.language_need_glasses)) }
         if (current != null && !current.partner) item(key = "voices") {
             Column {
@@ -117,12 +97,12 @@ fun LanguageScreen(model: LanguageViewModel = hiltViewModel()) {
                 Card {
                     current.voices.forEachIndexed { i, voice ->
                         if (i > 0) Hairline()
-                        VoiceRow(voice, voice.id == voiceId, waiting = switching == voice.id, enabled = ready && !busy) { model.installer.use(voice) }
+                        VoiceRow(voice, voice.id == voiceId, waiting = switching == voice.id, enabled = ready && !busy) { model.use(voice) }
                     }
                 }
             }
         }
-        if ("tts_speak_speed" in model.settings.specs) {
+        if ("tts_speak_speed" in model.specs) {
             item(key = "speed") {
                 Column {
                     SectionLabel(stringResource(R.string.language_speech))
@@ -133,14 +113,14 @@ fun LanguageScreen(model: LanguageViewModel = hiltViewModel()) {
         item(key = "languages") {
             Column {
                 SectionLabel(stringResource(R.string.language_languages))
-                val others = GLASSES_LANGUAGES.filter { it != current }.sortedWith(compareBy({ it.locale !in installed }, { it.nativeName() }))
+                val others = GLASSES_LANGUAGES.filter { it != current }.sortedWith(compareBy({ it.locale !in ui.installed }, { it.nativeName() }))
                 Card {
                     others.forEachIndexed { i, language ->
                         if (i > 0) Hairline()
-                        val on = language.locale in installed
-                        val size = language.pack?.let { offers[it] }?.size
+                        val on = language.locale in ui.installed
+                        val size = language.pack?.let { ui.offers[it] }?.size
                         val waiting = (switching != null && language.voices.any { it.id == switching }) ||
-                            (work as? LanguageWork.Working)?.language == language
+                            (ui.work as? LanguageWork.Working)?.language == language
                         LanguageRow(
                             language,
                             detail = when {
@@ -153,11 +133,11 @@ fun LanguageScreen(model: LanguageViewModel = hiltViewModel()) {
                             enabled = ready && !busy,
                             waiting = waiting,
                         ) {
-                            if (on) model.installer.use(language.voices.first { it.id == language.defaultVoice }) else asking = language
+                            if (on) model.use(language.voices.first { it.id == language.defaultVoice }) else asking = language
                         }
                     }
                 }
-                if (offersProblem.isNotEmpty()) Footnote(stringResource(R.string.language_offers_problem, offersProblem))
+                if (ui.offersProblem.isNotEmpty()) Footnote(stringResource(R.string.language_offers_problem, ui.offersProblem))
             }
         }
         item(key = "partner_languages") {
@@ -166,7 +146,7 @@ fun LanguageScreen(model: LanguageViewModel = hiltViewModel()) {
                     ValueRow(
                         stringResource(R.string.language_partner), null,
                         onClick = if (ready && !busy) ({ pickingPhone = true }) else null,
-                        busy = (work as? LanguageWork.Working)?.language?.partner == true || isPhoneVoice(switching),
+                        busy = (ui.work as? LanguageWork.Working)?.language?.partner == true || isPhoneVoice(switching),
                         dim = !ready,
                     )
                 })
@@ -181,9 +161,9 @@ fun LanguageScreen(model: LanguageViewModel = hiltViewModel()) {
             current?.takeIf { it.partner },
             onPick = { language ->
                 if (language != current) {
-                    model.installer.use(language.voices.first())
+                    model.use(language.voices.first())
                     // Asked on the way into phone languages, not again on each one.
-                    if (!model.assistant.config.value.voicePhotos && current?.partner != true) askingPhotos = true
+                    if (!model.assistantConfig.value.voicePhotos && current?.partner != true) askingPhotos = true
                 }
             },
             onDismiss = { pickingPhone = false },
@@ -193,18 +173,18 @@ fun LanguageScreen(model: LanguageViewModel = hiltViewModel()) {
     if (askingPhotos) {
         ConfirmSheet(
             stringResource(R.string.language_photos_title), null, stringResource(R.string.features_turn_on),
-            onConfirm = { model.assistant.update { it.copy(voicePhotos = true) } },
+            onConfirm = { model.updateAssistant { it.copy(voicePhotos = true) } },
             onDismiss = { askingPhotos = false },
             dismiss = stringResource(R.string.gallery_not_now),
         )
     }
 
     asking?.let { language ->
-        val size = language.pack?.let { offers[it] }?.size
+        val size = language.pack?.let { ui.offers[it] }?.size
         ConfirmSheet(
             stringResource(R.string.language_confirm_title, language.nativeName()), size?.let { sizeWords(context, it) },
             stringResource(R.string.language_download),
-            onConfirm = { model.installer.install(language) },
+            onConfirm = { model.install(language) },
             onDismiss = { asking = null },
         )
     }

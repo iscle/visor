@@ -1,6 +1,5 @@
 package com.macedonga.visor.presentation.live
 
-import android.view.Surface
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import androidx.compose.foundation.background
@@ -18,66 +17,22 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewModelScope
 import com.macedonga.visor.R
 import com.macedonga.visor.domain.model.media.ScreencastFault
 import com.macedonga.visor.domain.model.media.ScreencastPhase
 import com.macedonga.visor.domain.model.media.ScreencastState
-import com.macedonga.visor.domain.repository.log.EventLogRepository
-import com.macedonga.visor.domain.repository.media.ScreencastRepository
 import com.macedonga.visor.presentation.settings.components.ActionPill
 import com.macedonga.visor.presentation.settings.components.SIDE
 import com.macedonga.visor.presentation.settings.components.SettingsPage
 import com.macedonga.visor.presentation.theme.Visor
-import dagger.hilt.android.lifecycle.HiltViewModel
-import javax.inject.Inject
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.launch
-
-@HiltViewModel
-class MirrorModel @Inject constructor(val screencast: ScreencastRepository, private val log: EventLogRepository) : ViewModel() {
-    // The decoder is touched on this one thread only.
-    private val decoding = CoroutineScope(SupervisorJob() + Dispatchers.Default.limitedParallelism(1))
-    private var decoder: MirrorDecoder? = null
-
-    private val feed = decoding.launch { screencast.frames.collect { decoder?.feed(it) } }
-
-    init {
-        viewModelScope.launch {
-            screencast.state.collect { s ->
-                when (s.phase) {
-                    ScreencastPhase.FAILED -> log.add("Mirror failed: ${s.fault} ${s.detail}".trim())
-                    ScreencastPhase.LIVE -> log.add("Mirror live")
-                    else -> Unit
-                }
-            }
-        }
-    }
-
-    /** The surface the picture goes to, or null when it is gone. */
-    fun attach(surface: Surface?) {
-        decoding.launch {
-            decoder?.release()
-            decoder = surface?.let { MirrorDecoder(it) }
-        }
-    }
-
-    override fun onCleared() {
-        decoding.launch { decoder?.release(); decoder = null }
-        feed.cancel()
-    }
-}
 
 /** The Display's screen, on the phone. Closing the page stops the stream. */
 @Composable
-fun MirrorScreen(model: MirrorModel = hiltViewModel()) {
-    val state by model.screencast.state.collectAsStateWithLifecycle()
+fun MirrorScreen(model: MirrorViewModel = hiltViewModel()) {
+    val state by model.state.collectAsStateWithLifecycle()
     val active = state.phase == ScreencastPhase.STARTING || state.phase == ScreencastPhase.LIVE
-    DisposableEffect(model) { onDispose { model.screencast.stop() } }
+    DisposableEffect(model) { onDispose { model.stop() } }
 
     SettingsPage(title = stringResource(R.string.mirror_title)) {
         item(key = "picture") {
@@ -96,8 +51,8 @@ fun MirrorScreen(model: MirrorModel = hiltViewModel()) {
         }
         item(key = "controls") {
             Box(Modifier.padding(horizontal = SIDE, vertical = 12.dp)) {
-                if (active) ActionPill(stringResource(R.string.mirror_stop), { model.screencast.stop() }, quiet = true)
-                else ActionPill(stringResource(R.string.mirror_start), { model.screencast.start() })
+                if (active) ActionPill(stringResource(R.string.mirror_stop), { model.stop() }, quiet = true)
+                else ActionPill(stringResource(R.string.mirror_start), { model.start() })
             }
         }
         item(key = "state") {

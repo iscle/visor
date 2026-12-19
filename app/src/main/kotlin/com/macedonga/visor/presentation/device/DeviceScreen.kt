@@ -5,26 +5,19 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.macedonga.visor.R
-import com.macedonga.visor.domain.repository.glasses.GlassesRepository
 import com.macedonga.visor.presentation.settings.components.Rows
 import com.macedonga.visor.presentation.settings.components.SectionLabel
 import com.macedonga.visor.presentation.settings.components.SettingsPage
 import com.macedonga.visor.presentation.settings.components.ValueRow
 import com.macedonga.visor.presentation.settings.components.row
 import com.macedonga.visor.util.temperatureWords
-import dagger.hilt.android.lifecycle.HiltViewModel
-import javax.inject.Inject
-
-@HiltViewModel
-class DeviceViewModel @Inject constructor(val connection: GlassesRepository) : ViewModel()
 
 /** The link and the glasses as the firmware reports them, raw: what the Glasses page does not show. */
 @Composable
 fun DeviceScreen(model: DeviceViewModel = hiltViewModel()) {
-    val state by model.connection.state.collectAsStateWithLifecycle()
+    val state by model.state.collectAsStateWithLifecycle()
     SettingsPage(stringResource(R.string.settings_diagnostics), light = 0.3f) {
         item(key = "link") {
             Rows(

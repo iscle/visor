@@ -8,6 +8,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.macedonga.visor.R
 import com.macedonga.visor.domain.model.band.BandErrand
@@ -32,27 +33,19 @@ import kotlinx.coroutines.launch
 
 /** The Neural Band as the Display holds it, and for a band set up here its wrist, buzz and firmware. */
 @Composable
-internal fun BandPart(model: SettingsViewModel) {
-    val glasses by model.connection.state.collectAsStateWithLifecycle()
-    val paired by model.bandPeers.bands.collectAsStateWithLifecycle()
-    val pairing by model.bandPair.status.collectAsStateWithLifecycle()
-    val setup by model.bandSetup.status.collectAsStateWithLifecycle()
-    val all by model.bands.all.collectAsStateWithLifecycle()
-    val pair by model.connection.pair.collectAsStateWithLifecycle()
-    val own by model.band.state.collectAsStateWithLifecycle()
-    val shared by model.band.shared.collectAsStateWithLifecycle()
-    val share by model.band.shareState.collectAsStateWithLifecycle()
-    val ready = glasses.link == LinkState.READY
-    LaunchedEffect(ready) { if (ready) model.bandPeers.ask() }
-    val device = glasses.device
-    val band = paired?.firstOrNull()
+internal fun BandPart(model: BandViewModel = hiltViewModel()) {
+    val ui by model.state.collectAsStateWithLifecycle()
+    val ready = ui.glasses.link == LinkState.READY
+    LaunchedEffect(ready) { if (ready) model.askBands() }
+    val device = ui.glasses.device
+    val band = ui.paired?.firstOrNull()
     // Set up here: the phone owns the band and can reach it.
-    val owned = all.any { it.glasses == pair }
-    val running = pairing is BandPairStatus.Running
-    val showPair = running || (ready && paired != null && (band == null || !band.connected))
-    val setupRunning = setup is BandSetupStatus.Running && !running
+    val owned = ui.all.any { it.glasses == ui.pair }
+    val running = ui.pairing is BandPairStatus.Running
+    val showPair = running || (ready && ui.paired != null && (band == null || !band.connected))
+    val setupRunning = ui.setup is BandSetupStatus.Running && !running
     val showSetUp = setupRunning || (!running && !owned && ready && band?.connected == true)
-    val battery = device?.bandBattery?.let { it to device.bandCharging } ?: own.battery?.takeIf { owned }?.let { it to own.charging }
+    val battery = device?.bandBattery?.let { it to device.bandCharging } ?: ui.own.battery?.takeIf { owned }?.let { it to ui.own.charging }
     val scope = rememberCoroutineScope()
     var wristBusy by remember { mutableStateOf(false) }
     var wristOutcome by remember { mutableStateOf<BandErrand?>(null) }
@@ -63,7 +56,7 @@ internal fun BandPart(model: SettingsViewModel) {
             ValueRow(
                 stringResource(R.string.band_glasses),
                 when {
-                    !ready || paired == null -> stringResource(R.string.settings_unknown)
+                    !ready || ui.paired == null -> stringResource(R.string.settings_unknown)
                     band == null -> stringResource(R.string.band_not_paired)
                     band.connected -> stringResource(R.string.band_paired_connected)
                     else -> stringResource(R.string.band_paired_away)
@@ -72,21 +65,21 @@ internal fun BandPart(model: SettingsViewModel) {
             )
         },
         if (showPair) row {
-            val words = pairWords(pairing)
+            val words = pairWords(ui.pairing)
             ValueRow(
                 stringResource(R.string.band_pair), words.takeIf { running },
-                onClick = if (running) null else model.bandPair::start,
+                onClick = if (running) null else model::pair,
                 busy = running,
-                problem = words.takeIf { pairing is BandPairStatus.Failed },
+                problem = words.takeIf { ui.pairing is BandPairStatus.Failed },
             )
         } else null,
         if (showSetUp) row {
             RowFrame(
                 stringResource(R.string.band_set_up),
-                onClick = if (setupRunning) null else model.bandSetup::start,
+                onClick = if (setupRunning) null else model::setUp,
                 value = if (setupRunning) stringResource(R.string.band_pair_setting_up) else null,
                 busy = setupRunning,
-                problem = setupProblem(setup),
+                problem = setupProblem(ui.setup),
             )
         } else null,
         battery?.let { (percent, charging) -> row { ValueRow(stringResource(R.string.band_battery), batteryWords(percent, charging), onClick = null) } },
@@ -102,12 +95,12 @@ internal fun BandPart(model: SettingsViewModel) {
             PillsRow(
                 stringResource(R.string.band_wrist),
                 listOf(true to stringResource(R.string.band_left), false to stringResource(R.string.band_right)),
-                selected = own.leftHanded,
+                selected = ui.own.leftHanded,
                 onPick = { left ->
                     if (!wristBusy) scope.launch {
                         wristBusy = true
                         wristOutcome = null
-                        wristOutcome = model.band.setWrist(left)
+                        wristOutcome = model.setWrist(left)
                         wristBusy = false
                     }
                 },
@@ -117,17 +110,17 @@ internal fun BandPart(model: SettingsViewModel) {
         } else null,
         if (owned) row {
             ToggleRow(
-                stringResource(R.string.band_share), shared, model.band::share,
+                stringResource(R.string.band_share), ui.shared, model::share,
                 sub = stringResource(
-                    when (share) {
+                    when (ui.share) {
                         ShareState.On -> R.string.band_share_on
                         ShareState.Connecting -> R.string.band_share_connecting
                         ShareState.Waiting -> R.string.band_share_waiting
                         ShareState.Off, is ShareState.Stopped -> R.string.band_share_sub
                     },
                 ),
-                busy = share == ShareState.Connecting,
-                problem = (share as? ShareState.Stopped)?.let {
+                busy = ui.share == ShareState.Connecting,
+                problem = (ui.share as? ShareState.Stopped)?.let {
                     stringResource(
                         when (it.problem) {
                             ShareProblem.BAND_UNREACHABLE -> R.string.band_share_stopped_unreachable
@@ -145,7 +138,7 @@ internal fun BandPart(model: SettingsViewModel) {
                     if (!buzzing) scope.launch {
                         buzzing = true
                         buzzOutcome = null
-                        buzzOutcome = model.band.vibrate()
+                        buzzOutcome = model.vibrate()
                         buzzing = false
                     }
                 },
@@ -155,7 +148,7 @@ internal fun BandPart(model: SettingsViewModel) {
         } else null,
         if (owned) row {
             ValueRow(
-                stringResource(R.string.glasses_firmware), own.firmware?.toString() ?: stringResource(R.string.settings_unknown),
+                stringResource(R.string.glasses_firmware), ui.own.firmware?.toString() ?: stringResource(R.string.settings_unknown),
                 onClick = null,
             )
         } else null,

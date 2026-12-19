@@ -31,7 +31,7 @@ interface HearingRepository {
     /** Give the glasses both ears' thresholds; true once they made the profile from them. */
     suspend fun fit(left: Thresholds, right: Thresholds): Boolean
 
-    /** HearingRepository correction's sound, applied at once while it runs. */
+    /** Hearing correction's sound, applied at once while it runs. */
     fun tuneCorrection(tone: CorrectionTone)
 
     /** Carry on after a pause. */

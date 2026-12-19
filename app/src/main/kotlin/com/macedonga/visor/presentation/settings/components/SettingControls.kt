@@ -29,7 +29,6 @@ import com.macedonga.visor.domain.model.settings.Kind
 import com.macedonga.visor.domain.model.settings.PinId
 import com.macedonga.visor.domain.model.settings.SettingInfo
 import com.macedonga.visor.domain.model.settings.SettingSpec
-import com.macedonga.visor.domain.model.settings.SettingsState
 import com.macedonga.visor.domain.model.settings.TogglePin
 import com.macedonga.visor.domain.model.settings.VOICE_KEY
 import com.macedonga.visor.domain.model.settings.VisorToggle
@@ -43,7 +42,6 @@ import com.macedonga.visor.domain.model.settings.offeredOn
 import com.macedonga.visor.domain.model.settings.pinOf
 import com.macedonga.visor.domain.model.settings.unitSuffix
 import com.macedonga.visor.domain.model.settings.valueOf
-import com.macedonga.visor.domain.repository.settings.SettingsRepository
 import com.macedonga.visor.presentation.features.FeatureDetails
 import com.macedonga.visor.presentation.language.unavailableLanguageSettings
 import com.macedonga.visor.presentation.theme.Visor
@@ -51,36 +49,11 @@ import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 import kotlinx.coroutines.delay
 
-/** Every key Visor knows of: the tables, the mapping, and whatever the glasses hold beyond them. */
-internal fun allKeys(settings: SettingsRepository, state: SettingsState): Set<String> =
-    settings.catalogue.keys + settings.specs.keys + state.stored.keys
-
-/** The mapping for [key], or a read-only stand-in for a key the glasses hold that nothing maps. */
-internal fun specOf(settings: SettingsRepository, key: String): SettingSpec = settings.specs[key] ?: SettingSpec(
-    key = key,
-    label = key.replace('_', ' ').replaceFirstChar { it.uppercase() },
-    note = null,
-    group = OTHER,
-    control = Control.ReadOnly,
-    invert = false,
-    confidence = "low",
-)
-
-internal const val OTHER = "Other"
-
 /** A unitless range as a share of its span. */
 internal fun Control.Range.percent(x: Double): String = "${((x - min) / (max - min) * 100).roundToInt()}%"
 
 /** A range with no unit reads as a share of its span. */
 internal val Control.Range.share: Boolean get() = unit.isEmpty() && min >= 0 && max > min
-
-/** A page opened with the glasses ready reads what moved since the last read, all of it the first time. */
-@Composable
-internal fun ReadSettingsWhenReady(settings: SettingsRepository, ready: Boolean) {
-    LaunchedEffect(Unit) {
-        if (ready) settings.read(full = settings.state.value.readAt == null)
-    }
-}
 
 /** A switch as the wire takes it: ints as 1 and 0. */
 internal fun boolWire(info: SettingInfo?, on: Boolean) = if (info?.kind == Kind.INT) (if (on) "1" else "0") else on.toString()
@@ -92,7 +65,7 @@ internal fun Control.Choice.shown(current: String, product: Int?, engineering: B
 @Composable
 internal fun languageRestriction(key: String): String? {
     val host = LocalHost.current
-    val voice = host.settings.value(VOICE_KEY)
+    val voice = host.value(VOICE_KEY)
     return when {
         key == "glasses_voice" && isPhoneVoice(voice) -> stringResource(R.string.language_partner_voice)
         key in unavailableLanguageSettings(voice) -> stringResource(R.string.language_partner_speed)
@@ -123,7 +96,7 @@ fun GlassesRow(key: String, overline: String? = null) {
     val settings = host.settings
     val state = host.state
     val info = settings.catalogue[key]
-    val spec = specOf(settings, key)
+    val spec = settings.spec(key)
     val value = state.valueOf(key, info)
     val writable = info?.writable == true && spec.control !is Control.ReadOnly
     val locked = writable && !host.ready
@@ -147,7 +120,7 @@ fun GlassesRow(key: String, overline: String? = null) {
     val dense = engineering
     val long = { host.openDetails(PinId.glasses(key)) }
     val refused = stringResource(R.string.settings_not_sent)
-    val write: (String) -> Unit = { if (!settings.write(key, it)) host.notice.show(refused) }
+    val write: (String) -> Unit = { if (!host.write(key, it)) host.notice.show(refused) }
     var sheet by remember(key) { mutableStateOf(false) }
 
     // A phone language speaks with the phone's voice, so its speed is set in Android's text-to-speech settings.
@@ -207,7 +180,7 @@ fun GlassesRow(key: String, overline: String? = null) {
                 },
                 onDone = { x ->
                     val s = snap(x.toDouble())
-                    settings.write(key, if (info?.kind == Kind.INT) s.roundToLong().toString() else number(s)).also { if (!it) host.notice.show(refused) }
+                    host.write(key, if (info?.kind == Kind.INT) s.roundToLong().toString() else number(s)).also { if (!it) host.notice.show(refused) }
                 },
                 onLongClick = long, locked = locked, changed = changed, overline = overline, keyLine = keyLine, problem = problem, dense = dense, busy = busy,
             )
@@ -298,18 +271,18 @@ private const val SLOW_MS = 8_000L
 @Composable
 internal fun SettingDetails(id: String, onDismiss: () -> Unit) {
     val host = LocalHost.current
-    val pinned = host.pins.has(id)
+    val pinned = host.isPinned(id)
     val key = when (val pin = pinOf(id)) {
         is FeaturePin -> {
             Feature.byId(pin.id)?.let { FeatureDetails(it, onDismiss) }
             return
         }
         is TogglePin -> {
-            val toggle = host.toggles.byId(pin.id) ?: return
+            val toggle = host.toggle(pin.id) ?: return
             VisorSheet(onDismiss) {
                 SheetTitle(stringResource(toggle.label), languageRestriction(toggle.id))
                 Row(Modifier.padding(horizontal = SIDE), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    ActionPill(stringResource(if (pinned) R.string.settings_unpin else R.string.settings_pin), { host.pins.toggle(id); onDismiss() }, quiet = true)
+                    ActionPill(stringResource(if (pinned) R.string.settings_unpin else R.string.settings_pin), { host.togglePin(id); onDismiss() }, quiet = true)
                 }
             }
             return
@@ -320,7 +293,7 @@ internal fun SettingDetails(id: String, onDismiss: () -> Unit) {
     val settings = host.settings
     val state = host.state
     val info = settings.catalogue[key]
-    val spec = specOf(settings, key)
+    val spec = settings.spec(key)
     val value = state.valueOf(key, info)
     val default = info?.default
     val restriction = languageRestriction(key)
@@ -336,11 +309,11 @@ internal fun SettingDetails(id: String, onDismiss: () -> Unit) {
             Row(Modifier.padding(horizontal = SIDE), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (canRestore && default != null) {
                     ActionPill(stringResource(R.string.settings_restore), {
-                        if (!settings.write(key, default)) host.notice.show(refused)
+                        if (!host.write(key, default)) host.notice.show(refused)
                         onDismiss()
                     })
                 }
-                ActionPill(stringResource(if (pinned) R.string.settings_unpin else R.string.settings_pin), { host.pins.toggle(id); onDismiss() }, quiet = true)
+                ActionPill(stringResource(if (pinned) R.string.settings_unpin else R.string.settings_pin), { host.togglePin(id); onDismiss() }, quiet = true)
             }
             Column(Modifier.padding(horizontal = SIDE).padding(top = 22.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (host.engineering) {

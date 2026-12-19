@@ -56,7 +56,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
@@ -69,7 +68,6 @@ import com.macedonga.visor.domain.model.assistant.OAuthRedirects
 import com.macedonga.visor.domain.model.assistant.Probe
 import com.macedonga.visor.domain.model.assistant.SignIn
 import com.macedonga.visor.domain.model.assistant.Transport
-import com.macedonga.visor.domain.repository.assistant.McpRepository
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.common.copy
 import com.macedonga.visor.presentation.common.lineLimit
@@ -102,12 +100,7 @@ import com.macedonga.visor.presentation.settings.components.row
 import com.macedonga.visor.presentation.theme.Visor
 import com.macedonga.visor.util.localNetworkAllowed
 import com.macedonga.visor.util.reachesLocalNetwork
-import dagger.hilt.android.lifecycle.HiltViewModel
-import javax.inject.Inject
 import kotlinx.coroutines.launch
-
-@HiltViewModel
-class IntegrationsViewModel @Inject constructor(val hub: McpRepository) : ViewModel()
 
 /**
  * The servers whose tools the assistant uses: each with its state in one line, and the way to add another. A row
@@ -115,23 +108,22 @@ class IntegrationsViewModel @Inject constructor(val hub: McpRepository) : ViewMo
  */
 @Composable
 fun IntegrationsScreen(open: (NavKey) -> Unit, model: IntegrationsViewModel = hiltViewModel()) {
-    val servers by model.hub.store.servers.collectAsStateWithLifecycle()
-    val statuses by model.hub.status.collectAsStateWithLifecycle()
+    val ui by model.state.collectAsStateWithLifecycle()
     var adding by rememberSaveable { mutableStateOf(false) }
     // Coming back here, a server that could not be reached is tried again.
     LifecycleResumeEffect(Unit) {
-        servers.filter { it.enabled && statuses[it.id]?.phase != McpStatus.Phase.READY }.forEach { model.hub.check(it.id) }
+        ui.servers.filter { it.enabled && ui.statuses[it.id]?.phase != McpStatus.Phase.READY }.forEach { model.check(it.id) }
         onPauseOrDispose { }
     }
     SettingsPage(stringResource(R.string.mcp_title)) {
         item(key = "servers") {
             Rows(
-                *servers.map { s -> @Composable { ServerRow(s, statuses[s.id]) { open(IntegrationKey(s.id)) } } }.toTypedArray(),
+                *ui.servers.map { s -> @Composable { ServerRow(s, ui.statuses[s.id]) { open(IntegrationKey(s.id)) } } }.toTypedArray(),
                 { NavRow(VisorIcons.Plus, stringResource(R.string.mcp_add), null, onClick = { adding = true }, onCard = true) },
             )
         }
     }
-    if (adding) AddServerSheet(model.hub, onDismiss = { adding = false }, onAdded = { id -> adding = false; open(IntegrationKey(id)) })
+    if (adding) AddServerSheet(model, onDismiss = { adding = false }, onAdded = { id -> adding = false; open(IntegrationKey(id)) })
 }
 
 /** One server: its mark with a dot for how it is, its name, and its state or what it needs. */
@@ -235,9 +227,9 @@ private fun toolsWords(n: Int) = pluralStringResource(R.plurals.mcp_tools, n, n)
 
 /** For the assistant's settings: what the integrations come to, in a line. */
 @Composable
-fun integrationsSummary(hub: McpRepository): String? {
-    val servers by hub.store.servers.collectAsStateWithLifecycle()
-    val statuses by hub.status.collectAsStateWithLifecycle()
+fun integrationsSummary(model: IntegrationsViewModel = hiltViewModel()): String? {
+    val servers by model.servers.collectAsStateWithLifecycle()
+    val statuses by model.statuses.collectAsStateWithLifecycle()
     return when (servers.size) {
         0 -> null
         1 -> servers[0].name + " · " + statusLine(servers[0], statuses[servers[0].id])
@@ -250,7 +242,7 @@ fun integrationsSummary(hub: McpRepository): String? {
  * or signs in with an account, and asks only for what is missing.
  */
 @Composable
-private fun AddServerSheet(hub: McpRepository, onDismiss: () -> Unit, onAdded: (String) -> Unit) {
+private fun AddServerSheet(model: IntegrationsViewModel, onDismiss: () -> Unit, onAdded: (String) -> Unit) {
     val scope = rememberCoroutineScope()
     var url by remember { mutableStateOf("") }
     var name by remember { mutableStateOf("") }
@@ -264,15 +256,15 @@ private fun AddServerSheet(hub: McpRepository, onDismiss: () -> Unit, onAdded: (
     fun server(kind: AuthKind) = McpServer(name = name.trim().ifEmpty { hostOf(address) }, url = address, auth = kind, secret = secret.trim(), header = header.trim())
     fun save(kind: AuthKind, signIn: Boolean = false) {
         val s = server(kind)
-        hub.store.add(s)
-        if (signIn) hub.signIn(s.id)
+        model.add(s)
+        if (signIn) model.signIn(s.id)
         onAdded(s.id)
     }
     fun connect() {
         probing = true
         probe = null
         scope.launch {
-            val found = hub.probe(address, auth, secret.trim(), header.trim())
+            val found = model.probe(address, auth, secret.trim(), header.trim())
             probing = false
             probe = found
             when (found) {
@@ -348,21 +340,18 @@ private fun FieldLabel(text: String, first: Boolean = false) {
 @Composable
 fun IntegrationScreen(id: String, onGone: () -> Unit, model: IntegrationsViewModel = hiltViewModel()) {
     val context = LocalContext.current
-    val hub = model.hub
-    val servers by hub.store.servers.collectAsStateWithLifecycle()
-    val statuses by hub.status.collectAsStateWithLifecycle()
-    val signIn by hub.signIn.collectAsStateWithLifecycle()
-    val server = servers.firstOrNull { it.id == id }
+    val ui by model.serverState.collectAsStateWithLifecycle()
+    val server = ui.servers.firstOrNull { it.id == id }
     if (server == null) {
         LaunchedEffect(Unit) { onGone() }
         return
     }
-    val status = statuses[id]
+    val status = ui.statuses[id]
     var sheet by rememberSaveable { mutableStateOf<String?>(null) }
     // A sign-in page is opened once; coming back from it does not open it again.
     var opened by rememberSaveable { mutableStateOf("") }
-    LaunchedEffect(signIn) {
-        val s = signIn
+    LaunchedEffect(ui.signIn) {
+        val s = ui.signIn
         if (s is SignIn.InBrowser && s.id == id && s.url != opened) {
             opened = s.url
             openInBrowser(context, s.url)
@@ -372,19 +361,19 @@ fun IntegrationScreen(id: String, onGone: () -> Unit, model: IntegrationsViewMod
     var lanAllowed by remember { mutableStateOf(localNetworkAllowed(context)) }
     val askLan = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         lanAllowed = it
-        if (it) hub.check(id)
+        if (it) model.check(id)
         else if (Build.VERSION.SDK_INT >= 37 && activity?.shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_LOCAL_NETWORK) == false) openAppPage(context)
     }
     // A grant made in the system's own page counts on the way back.
     LifecycleResumeEffect(Unit) {
         val now = localNetworkAllowed(context)
-        if (now && !lanAllowed) hub.check(id)
+        if (now && !lanAllowed) model.check(id)
         lanAllowed = now
         onPauseOrDispose { }
     }
     val needsLan by produceState(false, lanAllowed, server.url) { value = !lanAllowed && reachesLocalNetwork(server.url) }
-    val mine = signIn.takeIf { it.id == id }
-    val update: ((McpServer) -> McpServer) -> Unit = { change -> hub.store.update(id, change) }
+    val mine = ui.signIn.takeIf { it.id == id }
+    val update: ((McpServer) -> McpServer) -> Unit = { change -> model.update(id, change) }
 
     val signing = mine is SignIn.Preparing || mine is SignIn.Finishing
     SettingsPage(
@@ -392,7 +381,7 @@ fun IntegrationScreen(id: String, onGone: () -> Unit, model: IntegrationsViewMod
         actions = {
             when {
                 status?.busy == true || signing -> Spinner(Modifier.padding(horizontal = 13.dp))
-                server.enabled -> RoundIcon(VisorIcons.Refresh, stringResource(R.string.mcp_check_again), { hub.check(id) })
+                server.enabled -> RoundIcon(VisorIcons.Refresh, stringResource(R.string.mcp_check_again), { model.check(id) })
             }
         },
         sheet = {
@@ -401,7 +390,7 @@ fun IntegrationScreen(id: String, onGone: () -> Unit, model: IntegrationsViewMod
             LaunchedEffect(mine) {
                 if (mine is SignIn.Done) {
                     host.notice.show(done)
-                    hub.clearSignIn()
+                    model.clearSignIn()
                 }
             }
         },
@@ -423,7 +412,7 @@ fun IntegrationScreen(id: String, onGone: () -> Unit, model: IntegrationsViewMod
             Column {
                 SectionLabel(stringResource(R.string.mcp_section_access))
                 val wantsAccount = status?.phase == McpStatus.Phase.SIGN_IN
-                Rows(*accessRows(server, mine, wantsAccount, onSheet = { sheet = it }, onSignIn = { hub.signIn(id) }, onSignOut = { hub.signOut(id) }, context).toTypedArray())
+                Rows(*accessRows(server, mine, wantsAccount, onSheet = { sheet = it }, onSignIn = { model.signIn(id) }, onSignOut = { model.signOut(id) }, context).toTypedArray())
                 if ((mine as? SignIn.Failed)?.needsClient == true) Footnote(stringResource(R.string.mcp_needs_client), color = Visor.colors.signal)
             }
         }
@@ -449,7 +438,7 @@ fun IntegrationScreen(id: String, onGone: () -> Unit, model: IntegrationsViewMod
             server.auth,
             onPick = { kind ->
                 update { it.copy(auth = kind) }
-                if (kind == AuthKind.OAUTH && server.oauth?.signedIn != true) hub.signIn(id)
+                if (kind == AuthKind.OAUTH && server.oauth?.signedIn != true) model.signIn(id)
             },
             onDismiss = { sheet = null },
         )
@@ -484,7 +473,7 @@ fun IntegrationScreen(id: String, onGone: () -> Unit, model: IntegrationsViewMod
         )
         "remove" -> ConfirmSheet(
             stringResource(R.string.mcp_remove_title, server.name), null, stringResource(R.string.mcp_remove_confirm),
-            onConfirm = { hub.store.remove(id) },
+            onConfirm = { model.remove(id) },
             onDismiss = { sheet = null },
         )
     }

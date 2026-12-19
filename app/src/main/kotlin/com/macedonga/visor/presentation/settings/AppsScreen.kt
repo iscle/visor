@@ -41,10 +41,6 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.macedonga.visor.R
 import com.macedonga.visor.domain.model.glasses.isDisplayProduct
-import com.macedonga.visor.domain.repository.apps.DeveloperRepository
-import com.macedonga.visor.domain.repository.apps.KitGrantRepository
-import com.macedonga.visor.domain.repository.apps.KitNetworkRepository
-import com.macedonga.visor.domain.repository.apps.NetworkClientRepository
 import com.macedonga.visor.kit.protocol.Scope
 import com.macedonga.visor.kit.protocol.Topics
 import com.macedonga.visor.outside.KitConsentActivity
@@ -77,16 +73,16 @@ const val DEVELOPERS_URL = "https://visor.macedonga.com/developers/"
 
 /** The VDK's home in Visor: what uses the glasses through it, what each may do, and the developers' tools. */
 @Composable
-fun AppsScreen(model: SettingsViewModel = hiltViewModel()) {
-    val grants by model.kitGrants.all.collectAsStateWithLifecycle()
-    val display = isDisplayProduct(rememberProduct(model.settings, model.lastSeen))
+fun AppsScreen(model: AppsViewModel = hiltViewModel()) {
+    val ui by model.state.collectAsStateWithLifecycle()
+    val display = isDisplayProduct(ui.product)
     var shown by remember { mutableStateOf<String?>(null) }
-    val apps = grants.keys.sortedBy { model.kitGrants.labelOf(it).lowercase() }
+    val apps = ui.grants.keys.sortedBy { model.labelOf(it).lowercase() }
 
     SettingsPage(
         stringResource(R.string.apps_title),
         light = 0.45f,
-        sheet = { shown?.let { app -> AppSheet(app, model.kitGrants, onDismiss = { shown = null }) } },
+        sheet = { shown?.let { app -> AppSheet(app, model, onDismiss = { shown = null }) } },
     ) {
         item(key = "phone") {
             Column {
@@ -94,25 +90,25 @@ fun AppsScreen(model: SettingsViewModel = hiltViewModel()) {
                 if (apps.isEmpty()) {
                     EmptyApps()
                 } else {
-                    Rows(apps) { app -> AppRow(app, model.kitGrants.labelOf(app), scopeNames(grants.getValue(app).scopes)) { shown = app } }
+                    Rows(apps) { app -> AppRow(app, model.labelOf(app), scopeNames(ui.grants.getValue(app).scopes)) { shown = app } }
                 }
             }
         }
         if (display) {
             item(key = "webapps") { WebAppsSection() }
         }
-        item(key = "programs") { ProgramRows(model.networkClients, model.kitNetwork) }
-        item(key = "developers") { DeveloperRows(model.developer) }
+        item(key = "programs") { ProgramRows(model) }
+        item(key = "developers") { DeveloperRows(model) }
     }
 }
 
 /** What the main settings say about the apps: how many apps, web apps and programs, or that there are none yet. */
 @Composable
 fun appsSummary(model: SettingsViewModel): String {
-    val apps by model.kitGrants.all.collectAsStateWithLifecycle()
-    val programs by model.networkClients.all.collectAsStateWithLifecycle()
-    val open by model.networkClients.on.collectAsStateWithLifecycle()
-    val web by model.webApps.apps.collectAsStateWithLifecycle()
+    val apps by model.grants.collectAsStateWithLifecycle()
+    val programs by model.programs.collectAsStateWithLifecycle()
+    val open by model.networkOn.collectAsStateWithLifecycle()
+    val web by model.webAppList.collectAsStateWithLifecycle()
     val parts = buildList {
         if (apps.isNotEmpty()) add(pluralStringResource(R.plurals.apps_count, apps.size, apps.size))
         if (web.isNotEmpty()) add(pluralStringResource(R.plurals.apps_webapps_count, web.size, web.size))
@@ -171,15 +167,15 @@ private fun AppIcon(app: String, size: Dp) {
 
 /** One app: each thing it may do, to take back one by one, or all at once. */
 @Composable
-private fun AppSheet(app: String, grants: KitGrantRepository, onDismiss: () -> Unit) {
-    val all by grants.all.collectAsStateWithLifecycle()
+private fun AppSheet(app: String, model: AppsViewModel, onDismiss: () -> Unit) {
+    val all by model.grants.collectAsStateWithLifecycle()
     val scopes = all[app]?.scopes.orEmpty()
     val colors = Visor.colors
     VisorSheet(onDismiss) {
         Row(Modifier.padding(horizontal = SIDE).padding(top = 6.dp, bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             AppIcon(app, 52.dp)
             Column(Modifier.padding(start = 16.dp)) {
-                Text(grants.labelOf(app), style = Visor.type.heading, color = colors.textPrimary, modifier = Modifier.asHeading())
+                Text(model.labelOf(app), style = Visor.type.heading, color = colors.textPrimary, modifier = Modifier.asHeading())
                 Text(app, style = MONO, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
@@ -188,7 +184,7 @@ private fun AppSheet(app: String, grants: KitGrantRepository, onDismiss: () -> U
                 Text(stringResource(R.string.apps_sheet_none), style = Visor.type.body, color = colors.textSecondary, modifier = Modifier.padding(horizontal = SIDE).padding(bottom = 8.dp))
             }
             for (scope in KitConsentActivity.KNOWN.filter { it in scopes }) {
-                ToggleRow(scopeName(scope), true, { grants.set(app, scopes - scope) })
+                ToggleRow(scopeName(scope), true, { model.setScopes(app, scopes - scope) })
             }
             Spacer(Modifier.height(8.dp))
         }
@@ -196,7 +192,7 @@ private fun AppSheet(app: String, grants: KitGrantRepository, onDismiss: () -> U
             stringResource(R.string.settings_kit_remove),
             {
                 onDismiss()
-                grants.set(app, emptySet())
+                model.setScopes(app, emptySet())
             },
             stringResource(R.string.apps_done),
             onDismiss,
@@ -207,10 +203,10 @@ private fun AppSheet(app: String, grants: KitGrantRepository, onDismiss: () -> U
 
 /** Programs and agents on the network door: the switch, the local network, and each program with its scopes. */
 @Composable
-private fun ProgramRows(clients: NetworkClientRepository, network: KitNetworkRepository) {
-    val on by clients.on.collectAsStateWithLifecycle()
-    val lan by clients.lan.collectAsStateWithLifecycle()
-    val all by clients.all.collectAsStateWithLifecycle()
+private fun ProgramRows(model: AppsViewModel) {
+    val on by model.networkOn.collectAsStateWithLifecycle()
+    val lan by model.lan.collectAsStateWithLifecycle()
+    val all by model.programs.collectAsStateWithLifecycle()
     var adding by remember { mutableStateOf(false) }
     var askLan by remember { mutableStateOf(false) }
     var made by remember { mutableStateOf<Pair<String, String>?>(null) }
@@ -218,8 +214,8 @@ private fun ProgramRows(clients: NetworkClientRepository, network: KitNetworkRep
     Column {
         SectionLabel(stringResource(R.string.settings_kit_network))
         Rows(
-            { ToggleRow(stringResource(R.string.settings_kit_network_on), on, clients::setOn, keyLine = network.address(lan).takeIf { on }) },
-            if (on) row { ToggleRow(stringResource(R.string.settings_kit_network_lan), lan, { want -> if (want) askLan = true else clients.setLan(false) }) } else null,
+            { ToggleRow(stringResource(R.string.settings_kit_network_on), on, model::setNetworkOn, keyLine = model.address(lan).takeIf { on }) },
+            if (on) row { ToggleRow(stringResource(R.string.settings_kit_network_lan), lan, { want -> if (want) askLan = true else model.setLan(false) }) } else null,
             if (on) row { NavRow(VisorIcons.Plus, stringResource(R.string.settings_kit_client_add), null, onClick = { adding = true }, onCard = true, chevron = false) } else null,
         )
         if (on && all.isNotEmpty()) {
@@ -227,7 +223,7 @@ private fun ProgramRows(clients: NetworkClientRepository, network: KitNetworkRep
             Rows(all) { client ->
                 val posts = client.webhook?.let { " · " + stringResource(R.string.settings_kit_client_posts, it) }.orEmpty()
                 RowFrame(client.name, onClick = null, sub = scopeNames(client.scopes) + posts) {
-                    RoundIcon(VisorIcons.Close, remove, { clients.remove(client.name) }, size = 40.dp)
+                    RoundIcon(VisorIcons.Close, remove, { model.removeProgram(client.name) }, size = 40.dp)
                 }
             }
         }
@@ -235,7 +231,7 @@ private fun ProgramRows(clients: NetworkClientRepository, network: KitNetworkRep
     if (adding) {
         NewClientSheet(
             onDismiss = { adding = false },
-            onCreate = { name, scopes, webhook, topics -> made = name to clients.add(name, scopes, webhook, topics) },
+            onCreate = { name, scopes, webhook, topics -> made = name to model.addProgram(name, scopes, webhook, topics) },
         )
     }
     made?.let { (name, token) -> TokenSheet(name, token, onDismiss = { made = null }) }
@@ -245,7 +241,7 @@ private fun ProgramRows(clients: NetworkClientRepository, network: KitNetworkRep
             stringResource(R.string.settings_kit_network_lan_ask),
             stringResource(R.string.settings_kit_network_lan_warning),
             stringResource(R.string.settings_kit_network_lan_confirm),
-            onConfirm = { clients.setLan(true) },
+            onConfirm = { model.setLan(true) },
             onDismiss = { askLan = false },
         )
     }
@@ -253,16 +249,16 @@ private fun ProgramRows(clients: NetworkClientRepository, network: KitNetworkRep
 
 /** Developer mode for the `visor` command and automations, its token, and where to start building. */
 @Composable
-private fun DeveloperRows(developer: DeveloperRepository) {
-    val on by developer.on.collectAsStateWithLifecycle()
-    val tokenRequired by developer.tokenRequired.collectAsStateWithLifecycle()
+private fun DeveloperRows(model: AppsViewModel) {
+    val on by model.developerOn.collectAsStateWithLifecycle()
+    val tokenRequired by model.tokenRequired.collectAsStateWithLifecycle()
     val uri = LocalUriHandler.current
     Column {
         SectionLabel(stringResource(R.string.apps_developers))
         Rows(
-            { ToggleRow(stringResource(R.string.settings_developer), on, developer::set) },
-            if (on) row { TokenRow(developer) } else null,
-            if (on) row { ToggleRow(stringResource(R.string.settings_developer_token_required), tokenRequired, developer::requireToken) } else null,
+            { ToggleRow(stringResource(R.string.settings_developer), on, model::setDeveloper) },
+            if (on) row { TokenRow(model) } else null,
+            if (on) row { ToggleRow(stringResource(R.string.settings_developer_token_required), tokenRequired, model::requireToken) } else null,
         )
         Spacer(Modifier.height(12.dp))
         Rows({ NavRow(VisorIcons.Code, stringResource(R.string.apps_build), null, onClick = { uri.openUri(DEVELOPERS_URL) }, onCard = true) })
@@ -330,8 +326,8 @@ private fun TokenSheet(name: String, token: String, onDismiss: () -> Unit) {
 
 /** Developer mode's token: copy it, or replace it after a confirm. */
 @Composable
-private fun TokenRow(developer: DeveloperRepository) {
-    val token by developer.token.collectAsStateWithLifecycle()
+private fun TokenRow(model: AppsViewModel) {
+    val token by model.token.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val host = LocalHost.current
     val copied = stringResource(R.string.mcp_copied)
@@ -347,7 +343,7 @@ private fun TokenRow(developer: DeveloperRepository) {
     if (renewing) {
         ConfirmSheet(
             stringResource(R.string.settings_developer_token_new_title), null, stringResource(R.string.settings_developer_token_new),
-            onConfirm = developer::renewToken, onDismiss = { renewing = false },
+            onConfirm = model::renewToken, onDismiss = { renewing = false },
         )
     }
 }

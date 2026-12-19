@@ -30,21 +30,12 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewModelScope
 import com.macedonga.visor.R
-import com.macedonga.visor.domain.model.apps.AddResult
 import com.macedonga.visor.domain.model.apps.CatalogueApp
 import com.macedonga.visor.domain.model.apps.WebApp
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.settings.ConfigBusy
-import com.macedonga.visor.domain.repository.apps.AppCatalogueRepository
-import com.macedonga.visor.domain.repository.apps.WebAppBluetoothRepository
-import com.macedonga.visor.domain.repository.apps.WebAppGrantRepository
-import com.macedonga.visor.domain.repository.apps.WebAppRepository
-import com.macedonga.visor.domain.repository.apps.WebAppToolRepository
-import com.macedonga.visor.domain.repository.glasses.GlassesRepository
 import com.macedonga.visor.kit.protocol.Scope
 import com.macedonga.visor.outside.KitConsentActivity
 import com.macedonga.visor.presentation.common.VisorIcons
@@ -66,14 +57,6 @@ import com.macedonga.visor.presentation.settings.components.ToggleRow
 import com.macedonga.visor.presentation.settings.components.VisorSheet
 import com.macedonga.visor.presentation.theme.Visor
 import com.macedonga.visor.util.webOriginOf
-import dagger.hilt.android.lifecycle.HiltViewModel
-import javax.inject.Inject
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.launch
 
 sealed interface CatalogueState {
     data object Loading : CatalogueState
@@ -81,170 +64,32 @@ sealed interface CatalogueState {
     data object Failed : CatalogueState
 }
 
-@HiltViewModel
-class WebAppsModel @Inject constructor(
-    private val webApps: WebAppRepository,
-    val connection: GlassesRepository,
-    private val meta: AppCatalogueRepository,
-    private val bluetooth: WebAppBluetoothRepository,
-    private val kit: WebAppGrantRepository,
-    private val tools: WebAppToolRepository,
-) : ViewModel() {
-    /** Whether web apps' tools reach the assistant; null before the glasses' configuration was read. */
-    val toolsOn: StateFlow<Boolean?> = tools.on.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
-
-    private val _toolsSaving = MutableStateFlow(false)
-    val toolsSaving: StateFlow<Boolean> = _toolsSaving.asStateFlow()
-    private val _toolsProblem = MutableStateFlow<String?>(null)
-    val toolsProblem: StateFlow<String?> = _toolsProblem.asStateFlow()
-
-    fun setTools(on: Boolean) {
-        if (_toolsSaving.value) return
-        _toolsSaving.value = true
-        _toolsProblem.value = null
-        viewModelScope.launch {
-            try {
-                _toolsProblem.value = tools.set(on)
-            } finally {
-                _toolsSaving.value = false
-            }
-        }
-    }
-
-    val apps: StateFlow<List<WebApp>> = webApps.apps
-
-    /** The VDK scopes each web app's origin holds. */
-    val access: StateFlow<Map<String, Set<Scope>>> = kit.grants
-
-    /** The origins allowed to scan for Bluetooth devices. */
-    val bluetoothOrigins: StateFlow<Set<String>> = bluetooth.allowed
-
-    /** What the glasses' configuration is busy with while a save waits on it. */
-    val configBusy: StateFlow<ConfigBusy?> = bluetooth.configBusy.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
-
-    private val _saving = MutableStateFlow(false)
-    val saving: StateFlow<Boolean> = _saving.asStateFlow()
-
-    // Why the last save did not reach the glasses.
-    private val _problem = MutableStateFlow<String?>(null)
-    val problem: StateFlow<String?> = _problem.asStateFlow()
-
-    /**
-     * Saves what [app] may do: Visor access reaches Visor through Bluetooth scans, so any scope turns Bluetooth on too.
-     * [onSaved] hears when the glasses have it. It runs on in the model, so a sheet closed meanwhile cuts no write short.
-     */
-    fun save(app: WebApp, scan: Boolean, scopes: Set<Scope>, onSaved: () -> Unit) {
-        val origin = webOriginOf(app.url) ?: return
-        if (_saving.value) return
-        _saving.value = true
-        _problem.value = null
-        viewModelScope.launch {
-            try {
-                val why = bluetooth.allow(app.url, scan || scopes.isNotEmpty())
-                if (why != null) {
-                    _problem.value = why
-                    return@launch
-                }
-                kit.setScopes(origin, scopes)
-                onSaved()
-            } finally {
-                _saving.value = false
-            }
-        }
-    }
-
-    fun clearProblem() {
-        _problem.value = null
-    }
-
-    // The words for what the last action came to, as a string id.
-    private val _note = MutableStateFlow<Int?>(null)
-    val note: StateFlow<Int?> = _note.asStateFlow()
-
-    private val _catalogue = MutableStateFlow<CatalogueState>(CatalogueState.Loading)
-    val catalogue: StateFlow<CatalogueState> = _catalogue.asStateFlow()
-
-    fun add(name: String, url: String) {
-        _note.value = noteOf(webApps.add(name, url))
-    }
-
-    fun clearNote() {
-        _note.value = null
-    }
-
-    /** Fetch Meta's list for these glasses, with the user's Meta login. */
-    fun browse() {
-        _note.value = null
-        val info = connection.state.value.info
-        if (info == null || info.wearablesRelease.isEmpty()) {
-            _catalogue.value = CatalogueState.Failed
-            return
-        }
-        _catalogue.value = CatalogueState.Loading
-        viewModelScope.launch {
-            _catalogue.value = runCatching {
-                meta.fetch(info.serial, info.wearablesRelease)
-            }.fold({ CatalogueState.Loaded(it) }, { CatalogueState.Failed })
-        }
-    }
-
-    fun addFromCatalogue(app: CatalogueApp) {
-        _note.value = noteOf(webApps.add(app.name, app.url, app.manifest))
-    }
-
-    /** Takes [app] off the glasses, and what it was allowed with it once no other app shares its origin. */
-    fun remove(app: WebApp) {
-        if (!webApps.remove(app.key)) {
-            _note.value = R.string.connect_first
-            return
-        }
-        _note.value = null
-        val origin = webOriginOf(app.url) ?: return
-        if (apps.value.any { it.key != app.key && webOriginOf(it.url) == origin }) return
-        kit.setScopes(origin, emptySet())
-        if (origin in bluetooth.allowed.value) viewModelScope.launch { bluetooth.allow(app.url, false) }
-    }
-
-    private fun noteOf(result: AddResult): Int? = when (result) {
-        AddResult.ADDED, AddResult.EXISTS -> null
-        AddResult.NOT_HTTPS -> R.string.webapps_not_https
-        AddResult.FULL -> R.string.webapps_full
-        AddResult.NOT_CONNECTED -> R.string.connect_first
-        AddResult.UNREADABLE -> R.string.webapps_unreadable
-    }
-}
-
 /**
  * The Display's web apps on the Apps page, as the glasses list them: each one's access, adding one, and their
  * tools for the assistant.
  */
 @Composable
-fun WebAppsSection(model: WebAppsModel = hiltViewModel()) {
-    val glasses by model.connection.state.collectAsStateWithLifecycle()
-    val ready = glasses.link == LinkState.READY
-    val apps by model.apps.collectAsStateWithLifecycle()
-    val note by model.note.collectAsStateWithLifecycle()
-    val catalogue by model.catalogue.collectAsStateWithLifecycle()
-    val access by model.access.collectAsStateWithLifecycle()
-    val scanning by model.bluetoothOrigins.collectAsStateWithLifecycle()
+fun WebAppsSection(model: WebAppsViewModel = hiltViewModel()) {
+    val ui by model.state.collectAsStateWithLifecycle()
+    val ready = ui.glasses.link == LinkState.READY
     var adding by remember { mutableStateOf(false) }
     var browsing by remember { mutableStateOf(false) }
     var removing by remember { mutableStateOf<WebApp?>(null) }
     var selected by remember { mutableStateOf<WebApp?>(null) }
     Column {
         SectionLabel(stringResource(R.string.apps_display))
-        Rows(apps) { app ->
+        Rows(ui.apps) { app ->
             val origin = webOriginOf(app.url)
-            val held = origin?.let { access[it] }.orEmpty()
+            val held = origin?.let { ui.access[it] }.orEmpty()
             val summary = when {
                 held.isNotEmpty() -> stringResource(R.string.webapps_summary_visor, scopeList(held))
-                origin != null && origin in scanning -> stringResource(R.string.webapps_summary_bluetooth)
+                origin != null && origin in ui.scanning -> stringResource(R.string.webapps_summary_bluetooth)
                 else -> null
             }
             val where = Uri.parse(app.url).host ?: app.url
             WebAppRow(app, listOfNotNull(where, summary).joinToString(" · "), onClick = { selected = app })
         }
-        if (apps.isNotEmpty()) Spacer(Modifier.height(12.dp))
+        if (ui.apps.isNotEmpty()) Spacer(Modifier.height(12.dp))
         Rows(
             {
                 NavRow(VisorIcons.Plus, stringResource(R.string.apps_webapp_add), null, onClick = {
@@ -259,7 +104,7 @@ fun WebAppsSection(model: WebAppsModel = hiltViewModel()) {
                 }, onCard = true, enabled = ready)
             },
         )
-        note?.takeIf { !browsing }?.let { Footnote(stringResource(it), color = Visor.colors.signal) }
+        ui.note?.takeIf { !browsing }?.let { Footnote(stringResource(it), color = Visor.colors.signal) }
         Spacer(Modifier.height(12.dp))
         ToolsRow(model, ready)
     }
@@ -280,7 +125,7 @@ fun WebAppsSection(model: WebAppsModel = hiltViewModel()) {
     if (browsing) {
         VisorSheet({ browsing = false }) {
             SheetTitle(stringResource(R.string.apps_webapp_browse))
-            when (val c = catalogue) {
+            when (val c = ui.catalogue) {
                 CatalogueState.Loading -> Spinner(Modifier.padding(SIDE).padding(top = 16.dp))
                 CatalogueState.Failed -> {
                     Text(stringResource(R.string.webapps_catalogue_failed), style = Visor.type.label, color = Visor.colors.signal, modifier = Modifier.padding(horizontal = SIDE))
@@ -291,7 +136,7 @@ fun WebAppsSection(model: WebAppsModel = hiltViewModel()) {
                 } else {
                     SheetBody {
                         Rows(c.apps) { app ->
-                            val on = apps.any { it.url == app.url }
+                            val on = ui.apps.any { it.url == app.url }
                             RowFrame(app.name, onClick = null, sub = app.url, value = if (on) stringResource(R.string.webapps_on_glasses) else null) {
                                 if (!on) ActionPill(stringResource(R.string.webapps_add), { model.addFromCatalogue(app) }, quiet = true, modifier = Modifier.padding(start = 12.dp))
                             }
@@ -299,7 +144,7 @@ fun WebAppsSection(model: WebAppsModel = hiltViewModel()) {
                     }
                 }
             }
-            note?.let { Footnote(stringResource(it), color = Visor.colors.signal) }
+            ui.note?.let { Footnote(stringResource(it), color = Visor.colors.signal) }
         }
     }
     if (adding) {
@@ -345,7 +190,7 @@ private fun WebAppRow(app: WebApp, sub: String, onClick: () -> Unit) {
 
 /** Whether web apps open on the glasses may give the assistant tools. A change writes the glasses' configuration. */
 @Composable
-private fun ToolsRow(model: WebAppsModel, ready: Boolean) {
+private fun ToolsRow(model: WebAppsViewModel, ready: Boolean) {
     val on by model.toolsOn.collectAsStateWithLifecycle()
     val saving by model.toolsSaving.collectAsStateWithLifecycle()
     val busy by model.configBusy.collectAsStateWithLifecycle()
@@ -370,7 +215,7 @@ private fun ToolsRow(model: WebAppsModel, ready: Boolean) {
  * configuration first says so, because that takes a minute the first time.
  */
 @Composable
-private fun AppSheet(app: WebApp, model: WebAppsModel, ready: Boolean, onRemove: () -> Unit, onDismiss: () -> Unit) {
+private fun AppSheet(app: WebApp, model: WebAppsViewModel, ready: Boolean, onRemove: () -> Unit, onDismiss: () -> Unit) {
     val origin = webOriginOf(app.url)
     val access by model.access.collectAsStateWithLifecycle()
     val scanning by model.bluetoothOrigins.collectAsStateWithLifecycle()

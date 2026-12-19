@@ -31,29 +31,27 @@ import kotlin.math.roundToInt
 
 /** Hearing correction: start and stop, sound once fitted, the hearing test and Meta's lock. */
 @Composable
-fun HearingCorrectionScreen(open: (NavKey) -> Unit, model: FeaturesModel = hiltViewModel()) {
-    val state by model.features.state.collectAsStateWithLifecycle()
-    val hearing by model.hearing.state.collectAsStateWithLifecycle()
-    val tested by model.features.tested.collectAsStateWithLifecycle()
+fun HearingCorrectionScreen(open: (NavKey) -> Unit, model: HearingCorrectionViewModel = hiltViewModel()) {
+    val ui by model.state.collectAsStateWithLifecycle()
     val feature = Feature.HEARING_CORRECTION
-    val standing = state.standings[feature] ?: Standing.UNKNOWN
+    val standing = ui.features.standings[feature] ?: Standing.UNKNOWN
     val allowed = standing == Standing.ON
     // The glasses' word when they give it, else what the last test here left.
-    val fitted = hearing.fitted ?: tested
+    val fitted = ui.hearing.fitted ?: ui.tested
 
     SettingsPage(stringResource(R.string.feature_hc)) {
         item(key = "now") {
             val host = LocalHost.current
             // Both switches are Meta's: read them once the glasses are there.
             LaunchedEffect(host.ready) {
-                if (host.ready && !state.configRead && !state.busy) model.features.check()
+                if (host.ready && !ui.features.configRead && !ui.features.busy) model.check()
             }
-            CorrectionNow(hearing, standing, busy = state.busy, fitted, model, open)
+            CorrectionNow(ui.hearing, standing, busy = ui.features.busy, fitted, model, open)
         }
         if (fitted && allowed) {
             item(key = "sound") {
                 val host = LocalHost.current
-                val tone = hearing.correction ?: CorrectionTone()
+                val tone = ui.hearing.correction ?: CorrectionTone()
                 val locked = !host.ready
                 val range = HearingRange.MIN_TONE.toFloat()..HearingRange.MAX_TONE.toFloat()
                 val steps = HearingRange.MAX_TONE - HearingRange.MIN_TONE - 1
@@ -65,22 +63,22 @@ fun HearingCorrectionScreen(open: (NavKey) -> Unit, model: FeaturesModel = hiltV
                     SectionLabel(stringResource(R.string.cf_sound))
                     Rows(
                         row {
-                            SliderRow(stringResource(R.string.hc_amplification), tone.volume.toFloat(), range, steps, plus, { model.hearing.tuneCorrection(tone.copy(volume = it.roundToInt())); true }, locked = locked)
+                            SliderRow(stringResource(R.string.hc_amplification), tone.volume.toFloat(), range, steps, plus, { model.tuneCorrection(tone.copy(volume = it.roundToInt())); true }, locked = locked)
                         },
                         row {
-                            SliderRow(stringResource(R.string.hc_sharpness), tone.sharpness.toFloat(), range, steps, plus, { model.hearing.tuneCorrection(tone.copy(sharpness = it.roundToInt())); true }, locked = locked)
+                            SliderRow(stringResource(R.string.hc_sharpness), tone.sharpness.toFloat(), range, steps, plus, { model.tuneCorrection(tone.copy(sharpness = it.roundToInt())); true }, locked = locked)
                         },
                         row {
                             SliderRow(
                                 stringResource(R.string.hc_balance), tone.balance.toFloat(), range, steps,
                                 { v -> v.roundToInt().let { if (it < 0) "$left ${-it}" else if (it > 0) "$right $it" else centre } },
-                                { model.hearing.tuneCorrection(tone.copy(balance = it.roundToInt())); true }, locked = locked,
+                                { model.tuneCorrection(tone.copy(balance = it.roundToInt())); true }, locked = locked,
                             )
                         },
                         row {
                             ToggleRow(
                                 stringResource(R.string.hc_noisy), tone.noisy,
-                                onChange = { model.hearing.tuneCorrection(tone.copy(noisy = it)) },
+                                onChange = { model.tuneCorrection(tone.copy(noisy = it)) },
                                 locked = locked,
                             )
                         },
@@ -98,8 +96,8 @@ fun HearingCorrectionScreen(open: (NavKey) -> Unit, model: FeaturesModel = hiltV
                     row {
                         ToggleRow(
                             stringResource(R.string.hc_allow), allowed,
-                            onChange = { model.features.set(feature, it) },
-                            locked = !host.ready, busy = standing == Standing.SENDING || state.busy,
+                            onChange = { model.set(feature, it) },
+                            locked = !host.ready, busy = standing == Standing.SENDING || ui.features.busy,
                         )
                     },
                 )
@@ -110,7 +108,7 @@ fun HearingCorrectionScreen(open: (NavKey) -> Unit, model: FeaturesModel = hiltV
 
 /** Where hearing correction stands, in a word and a line, with the one button that changes it. */
 @Composable
-private fun CorrectionNow(hearing: HearingState, standing: Standing, busy: Boolean, fitted: Boolean, model: FeaturesModel, open: (NavKey) -> Unit) {
+private fun CorrectionNow(hearing: HearingState, standing: Standing, busy: Boolean, fitted: Boolean, model: HearingCorrectionViewModel, open: (NavKey) -> Unit) {
     val feature = Feature.HEARING_CORRECTION
     val allowed = standing == Standing.ON
     val run = hearing.runFor(feature)
@@ -134,12 +132,12 @@ private fun CorrectionNow(hearing: HearingState, standing: Standing, busy: Boole
         else -> null to false
     }
     val (label, act) = when {
-        standing == Standing.UNKNOWN || standing == Standing.UNAVAILABLE -> R.string.try_again to model.features::check
-        !allowed -> R.string.cf_allow_now to { model.features.set(feature, true) }
+        standing == Standing.UNKNOWN || standing == Standing.UNAVAILABLE -> R.string.try_again to model::check
+        !allowed -> R.string.cf_allow_now to { model.set(feature, true) }
         !fitted -> R.string.hc_test_take to { open(HearingTestKey) }
-        run == HearingRun.ON -> R.string.cf_stop to model.hearing::stop
-        paused -> R.string.cf_resume to model.hearing::resume
-        else -> R.string.cf_start_now to { model.hearing.startCorrection() }
+        run == HearingRun.ON -> R.string.cf_stop to model::stop
+        paused -> R.string.cf_resume to model::resume
+        else -> R.string.cf_start_now to { model.start() }
     }
     NowCard(
         VisorIcons.HearingAid, lit = run == HearingRun.ON, title = stringResource(title), sub = sub?.let { stringResource(it) }, warn = warn,

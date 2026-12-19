@@ -179,7 +179,6 @@ class CustomWakeWord internal constructor(
         internal const val MT_STREAMER_END = 6101
         internal const val MT_ENROLLMENT_HEADER = 6106
         internal const val EV_RESULT = 368
-        private const val TAKE_MS = 3_000L
         private const val END_MS = 2_000L
         internal const val BYTES_PER_MS = 32
         // A voice near the glasses peaks around a third of full scale.

@@ -53,7 +53,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
@@ -65,10 +64,8 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewModelScope
 import com.macedonga.visor.R
 import com.macedonga.visor.connection.GlassesService
 import com.macedonga.visor.domain.model.glasses.GlassesFacts
@@ -82,21 +79,7 @@ import com.macedonga.visor.domain.model.glasses.isDisplayProduct
 import com.macedonga.visor.domain.model.glasses.moodOf
 import com.macedonga.visor.domain.model.glasses.productId
 import com.macedonga.visor.domain.model.glasses.restingMood
-import com.macedonga.visor.domain.model.media.Capture
-import com.macedonga.visor.domain.model.media.PhoneShot
 import com.macedonga.visor.domain.model.media.moments
-import com.macedonga.visor.domain.repository.account.OwnerRepository
-import com.macedonga.visor.domain.repository.band.BandRecordRepository
-import com.macedonga.visor.domain.repository.band.BandRepository
-import com.macedonga.visor.domain.repository.glasses.GlassesRepository
-import com.macedonga.visor.domain.repository.glasses.LastSeenRepository
-import com.macedonga.visor.domain.repository.glasses.LookRepository
-import com.macedonga.visor.domain.repository.glasses.NearbyRepository
-import com.macedonga.visor.domain.repository.glasses.PairRepository
-import com.macedonga.visor.domain.repository.media.LiveRepository
-import com.macedonga.visor.domain.repository.media.MediaImportRepository
-import com.macedonga.visor.domain.repository.media.PhoneShotRepository
-import com.macedonga.visor.domain.repository.update.StarAskRepository
 import com.macedonga.visor.presentation.common.REPO_URL
 import com.macedonga.visor.presentation.common.openLink
 import com.macedonga.visor.presentation.common.rememberHaptics
@@ -129,91 +112,14 @@ import com.macedonga.visor.presentation.stage.turnsThePair
 import com.macedonga.visor.presentation.stage.variantsOf
 import com.macedonga.visor.presentation.theme.Visor
 import com.macedonga.visor.util.allows
-import dagger.hilt.android.lifecycle.HiltViewModel
-import javax.inject.Inject
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
-/** An import as the home shows it: what was waiting when it began, how far it is, and the wait for Bluetooth after. */
-data class ImportView(val set: List<Capture> = emptyList(), val progress: Float = 0f, val finished: Boolean = false, val settling: Boolean = false)
-
-@HiltViewModel
-class HomeViewModel @Inject constructor(
-    private val recent: PhoneShotRepository,
-    private val owner: OwnerRepository,
-    val connection: GlassesRepository,
-    val live: LiveRepository,
-    val media: MediaImportRepository,
-    keeper: NearbyRepository,
-    val looks: LookRepository<ImageBitmap>,
-    val lastSeen: LastSeenRepository,
-    val pairs: PairRepository,
-    val band: BandRepository,
-    val bands: BandRecordRepository,
-    val star: StarAskRepository,
-) : ViewModel() {
-    /** The LE link is up: the glasses are right here, whatever RFCOMM says. */
-    val nearby = keeper.connected
-    /** Null until the store has been read. */
-    val paired: StateFlow<Boolean?> = pairs.stored.map { it?.isNotEmpty() }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, pairs.stored.value?.isNotEmpty())
-    val shots = MutableStateFlow<List<PhoneShot>>(emptyList())
-    val firstName = MutableStateFlow<String?>(null)
-    val importView = MutableStateFlow(ImportView())
-
-    init {
-        // Whatever is saved shows up here as soon as it lands.
-        viewModelScope.launch { media.saved.collect { shots.value = recent.newest() } }
-        viewModelScope.launch {
-            var imported = false
-            media.importing.collectLatest { on ->
-                if (on) {
-                    imported = true
-                    val set = media.fresh.value
-                    val total = set.size.coerceAtLeast(1)
-                    importView.value = ImportView(set)
-                    // Done captures plus the share of the one in flight, never going back.
-                    combine(media.fresh, media.transfers) { fresh, transfers ->
-                        val size = transfers.sumOf { it.size }
-                        val file = if (size > 0) transfers.sumOf { it.received }.toFloat() / size else 0f
-                        (((total - fresh.size).coerceIn(0, total) + file) / total).coerceIn(0f, 1f)
-                    }.first { p ->
-                        importView.update { it.copy(progress = maxOf(it.progress, p)) }
-                        importView.value.progress >= 1f
-                    }
-                    delay(DONE_HOLD_MS)
-                    importView.update { it.copy(finished = true) }
-                } else if (imported) {
-                    // Importing drops Bluetooth on purpose: until it is back the glasses still count as here.
-                    importView.update { it.copy(progress = 0f, finished = false, settling = true) }
-                    withTimeoutOrNull(SETTLE_MS) { connection.state.first { it.link == LinkState.READY } }
-                    importView.update { it.copy(settling = false) }
-                }
-            }
-        }
-    }
-
-    fun refresh() {
-        viewModelScope.launch { shots.value = recent.newest() }
-        viewModelScope.launch { firstName.value = owner.firstName() }
-        pairs.refresh()
-    }
-}
-
 /** How long after an import or a Live the glasses count as here while Bluetooth comes back. */
-private const val SETTLE_MS = 25_000L
-/** Held at 100% this long, the import is done as far as anyone looking can tell, relinked or not. */
-private const val DONE_HOLD_MS = 2_000L
+internal const val SETTLE_MS = 25_000L
 
 /** What the home reads coming back to it, set by the screens it opened. */
 class HomeReturn {
@@ -239,42 +145,20 @@ fun HomeScreen(
     model: HomeViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
-    val state by model.connection.state.collectAsStateWithLifecycle()
-    val running by model.connection.running.collectAsStateWithLifecycle()
-    val live by model.live.running.collectAsStateWithLifecycle()
-    val captures by model.media.captures.collectAsStateWithLifecycle()
-    val previews by model.media.previews.collectAsStateWithLifecycle()
-    val importing by model.media.importing.collectAsStateWithLifecycle()
-    val problem by model.media.problem.collectAsStateWithLifecycle()
-    val overBluetooth by model.media.overBluetooth.collectAsStateWithLifecycle()
-    val shots by model.shots.collectAsStateWithLifecycle()
-    val lastBattery by model.lastSeen.battery.collectAsStateWithLifecycle()
-    val firstName by model.firstName.collectAsStateWithLifecycle()
-    val lastPosture by model.lastSeen.posture.collectAsStateWithLifecycle()
-    val nearby by model.nearby.collectAsStateWithLifecycle()
-    val paired by model.paired.collectAsStateWithLifecycle()
+    val ui by model.state.collectAsStateWithLifecycle()
     // Every pair set up here; the stage shows one at a time and a drag goes to the next.
-    val pairs by model.pairs.all.collectAsStateWithLifecycle()
-    val seen by model.lastSeen.seen.collectAsStateWithLifecycle()
-    val looks by model.looks.all.collectAsStateWithLifecycle()
-    val pictures by model.looks.pictures.collectAsStateWithLifecycle()
-    val peeking by model.pairs.peeking.collectAsStateWithLifecycle()
-    val current by model.connection.pair.collectAsStateWithLifecycle()
-    val selectedProduct by model.lastSeen.product.collectAsStateWithLifecycle()
-    val band by model.band.state.collectAsStateWithLifecycle()
-    val bands by model.bands.all.collectAsStateWithLifecycle()
-    val ours = band.takeIf { b -> b.battery != null && bands.any { it.serial == b.serial && it.glasses == current } }
+    val ours = ui.band.takeIf { b -> b.battery != null && ui.bands.any { it.serial == b.serial && it.glasses == ui.currentPair } }
     // The page shown: a pair's serial, null for the pair Visor is for, or ADD_PAGE after the last pair.
     var page by remember { mutableStateOf<String?>(null) }
-    val adding = page == ADD_PAGE && pairs.isNotEmpty()
-    val shownIndex = if (adding) pairs.size else pairs.indexOfFirst { it.serial == (page ?: current) }
-    val shown = pairs.getOrNull(shownIndex)
+    val adding = page == ADD_PAGE && ui.pairs.isNotEmpty()
+    val shownIndex = if (adding) ui.pairs.size else ui.pairs.indexOfFirst { it.serial == (page ?: ui.currentPair) }
+    val shown = ui.pairs.getOrNull(shownIndex)
     // A pair that is not the one Visor is for: it shows as last heard from, and can be connected.
-    val other = shown != null && current != null && shown.serial != current
+    val other = shown != null && ui.currentPair != null && shown.serial != ui.currentPair
     // Away from the pair Visor is for, its Live, Meta AI and settings are not this page's.
     val elsewhere = other || adding
-    val shownSeen = shown?.let { seen[it.serial] }
-    val lastFacts = (if (elsewhere) shownSeen else current?.let(seen::get))?.facts ?: GlassesFacts()
+    val shownSeen = shown?.let { ui.seen[it.serial] }
+    val lastFacts = (if (elsewhere) shownSeen else ui.currentPair?.let(ui.seen::get))?.facts ?: GlassesFacts()
     var renaming by remember { mutableStateOf<String?>(null) }
     val forced by StageDebug.mood.collectAsStateWithLifecycle()
     val variant by StageDebug.variant.collectAsStateWithLifecycle()
@@ -300,30 +184,29 @@ fun HomeScreen(
         onPauseOrDispose { }
     }
     // The glasses push their battery only when the percentage moves, so the home in view asks for it every minute.
-    val ready = state.link == LinkState.READY
+    val ready = ui.glasses.link == LinkState.READY
     val scope = rememberCoroutineScope()
     LifecycleResumeEffect(ready) {
         val job = if (ready) scope.launch {
             while (true) {
-                model.connection.refreshDeviceState()
+                model.refreshDeviceState()
                 delay(REFRESH_MS)
             }
         } else null
         onPauseOrDispose { job?.cancel() }
     }
     // Reach the glasses as soon as there are glasses to reach.
-    LaunchedEffect(allowed, paired, running) {
-        if (allowed && paired == true && !running && !GlassesService.stoppedByUser) GlassesService.start(context)
+    LaunchedEffect(allowed, ui.paired, ui.running) {
+        if (allowed && ui.paired == true && !ui.running && !GlassesService.stoppedByUser) GlassesService.start(context)
     }
     // Disconnected by hand: the pill offers Connect.
-    val disconnected = allowed && paired == true && !running && GlassesService.stoppedByUser
+    val disconnected = allowed && ui.paired == true && !ui.running && GlassesService.stoppedByUser
 
-    val fresh by model.media.fresh.collectAsStateWithLifecycle()
-    val imp by model.importView.collectAsStateWithLifecycle()
+    val fresh by model.fresh.collectAsStateWithLifecycle()
     var leaving by remember { mutableStateOf(false) }
-    val transferring = importing && !imp.finished
+    val transferring = ui.importing && !ui.importView.finished
     // The waiting page stays while there is something to import; before it goes it slides out of sight.
-    val wantsWaiting = transferring || (!importing && fresh.isNotEmpty())
+    val wantsWaiting = transferring || (!ui.importing && fresh.isNotEmpty())
     var hadWaiting by remember { mutableStateOf(wantsWaiting) }
     LaunchedEffect(wantsWaiting) {
         if (hadWaiting && !wantsWaiting) leaving = true
@@ -332,52 +215,51 @@ fun HomeScreen(
     // Only the connected pair's page slides the waiting page out; elsewhere it is simply gone.
     LaunchedEffect(elsewhere, leaving) { if (elsewhere && leaving) leaving = false }
     val gate = rememberImportGate()
-    val onImport = { haptics.toggle(); gate { model.media.importAllNew() } }
+    val onImport = { haptics.toggle(); gate { model.importAllNew() } }
 
     // Sticky: the session clears its failure at every retry, so only a ready link clears this.
     var unanswered by remember { mutableStateOf(false) }
-    LaunchedEffect(state.link, state.failure) {
-        if (state.link == LinkState.READY) unanswered = false
-        else if (state.failure != null || state.link == LinkState.LOST) unanswered = true
+    LaunchedEffect(ui.glasses.link, ui.glasses.failure) {
+        if (ui.glasses.link == LinkState.READY) unanswered = false
+        else if (ui.glasses.failure != null || ui.glasses.link == LinkState.LOST) unanswered = true
     }
     // The Live view pauses Bluetooth too; until it is back the glasses are as present as they were on Wi-Fi.
     val backFromLive = remember { returning.fromLive.also { returning.fromLive = false } }
     var liveSettling by remember { mutableStateOf(backFromLive) }
-    var wasLive by remember { mutableStateOf(live || backFromLive) }
-    LaunchedEffect(live) {
-        if (wasLive && !live) {
+    var wasLive by remember { mutableStateOf(ui.live || backFromLive) }
+    LaunchedEffect(ui.live) {
+        if (wasLive && !ui.live) {
             liveSettling = true
-            withTimeoutOrNull(SETTLE_MS) { model.connection.state.first { it.link == LinkState.READY } }
+            withTimeoutOrNull(SETTLE_MS) { model.glasses.first { it.link == LinkState.READY } }
             liveSettling = false
         }
-        wasLive = live
+        wasLive = ui.live
     }
     val mood = forced ?: when {
-        paired == false || adding -> Mood.ABSENT
+        ui.paired == false || adding -> Mood.ABSENT
         other -> when {
-            peeking == shown?.serial -> Mood.SEARCHING
+            ui.peeking == shown?.serial -> Mood.SEARCHING
             shownSeen?.inCase == true -> Mood.IN_CASE
             shownSeen?.folded == true -> Mood.ASLEEP
             else -> Mood.FAR
         }
         transferring -> Mood.IMPORTING
-        live && state.link != LinkState.READY -> Mood.RECORDING
-        (importing || imp.settling || liveSettling) && state.link != LinkState.READY -> Mood.CONNECTED
-        disconnected -> restingMood(lastPosture, nearby)
+        ui.live && ui.glasses.link != LinkState.READY -> Mood.RECORDING
+        (ui.importing || ui.importView.settling || liveSettling) && ui.glasses.link != LinkState.READY -> Mood.CONNECTED
+        disconnected -> restingMood(ui.lastPosture, ui.nearby)
         // Once a try goes unanswered, the home keeps one word, from how the glasses were when they went quiet.
-        state.link != LinkState.READY && state.target != null && unanswered -> restingMood(lastPosture, nearby)
-        else -> moodOf(state, live)
+        ui.glasses.link != LinkState.READY && ui.glasses.target != null && unanswered -> restingMood(ui.lastPosture, ui.nearby)
+        else -> moodOf(ui.glasses, ui.live)
     }
     val colors = Visor.colors
     // At launch the light comes up from dark.
     LaunchedEffect(stage) { if (firstVisit) stage.light.dark() }
     StageLight(if (adding) ghostLook(colors) else lookOf(mood, colors))
-    val look by model.looks.look.collectAsStateWithLifecycle()
-    val shownLook = if (other) shown?.let { looks[it.serial] } else look
+    val shownLook = if (other) shown?.let { ui.looks[it.serial] } else ui.look
     // The model is a Wayfarer: another frame, or a pair not connected, shows as Meta pictures it, once Meta has.
-    val currentPicture = current?.takeIf { !modelled(looks[it]) }?.let(pictures::get)
+    val currentPicture = ui.currentPair?.takeIf { !modelled(ui.looks[it]) }?.let(ui.pictures::get)
     val picture = when {
-        other -> shown?.let { pictures[it.serial] }
+        other -> shown?.let { ui.pictures[it.serial] }
         !modelled(shownLook) -> currentPicture
         else -> null
     }
@@ -393,15 +275,15 @@ fun HomeScreen(
     }
     // A pair shown that is not connected gets a quick look at its batteries.
     LaunchedEffect(shown?.serial, other) {
-        if (other && shown != null) model.pairs.peek(shown.serial)
+        if (other && shown != null) model.peek(shown.serial)
     }
-    DisposableEffect(Unit) { onDispose { model.pairs.stopPeek() } }
+    DisposableEffect(Unit) { onDispose { model.stopPeek() } }
     // Other screens that show the pair take its mood and hinge from here.
     SideEffect {
         stage.mood = mood
-        stage.lastFolded = lastPosture.folded
+        stage.lastFolded = ui.lastPosture.folded
     }
-    Choreography(if (elsewhere) GlassesState() else state, mood, stage.light, stage.pose, haptics::connected, haptics::shutter)
+    Choreography(if (elsewhere) GlassesState() else ui.glasses, mood, stage.light, stage.pose, haptics::connected, haptics::shutter)
 
     val list = rememberLazyListState()
     LaunchedEffect(Unit) {
@@ -429,7 +311,7 @@ fun HomeScreen(
             closed = when {
                 adding -> false
                 elsewhere -> closedOf(GlassesState(), mood, shownSeen?.folded ?: true)
-                else -> closedOf(state, mood, lastPosture.folded)
+                else -> closedOf(ui.glasses, mood, ui.lastPosture.folded)
             },
             liveliness = if (adding) GHOST_LIVELINESS else liveliness(mood),
             ghost = adding,
@@ -461,17 +343,17 @@ fun HomeScreen(
             // The open stage's room as the first item, so the feed moves only with the finger, never with the fold.
             item(key = "stage") { Spacer(Modifier.fillMaxWidth().height(stageHeight)) }
             // At rest the moments and the four numbers fill the screen under the stage; the rest of the feed waits below.
-            val memories = moments(shots)
+            val memories = moments(ui.shots)
             // The waiting captures are the connected pair's: not on another pair's page.
             val waitingPage: (@Composable (Modifier) -> Unit)? = if (!elsewhere && (wantsWaiting || leaving)) {
                 { m ->
-                    val waiting = if (importing || leaving) imp.set else fresh
-                    WaitingCard(waiting, previews, transferring || leaving, if (leaving) 1f else imp.progress, onImport, m, problem, overBluetooth, ready)
+                    val waiting = if (ui.importing || leaving) ui.importView.set else fresh
+                    WaitingCard(waiting, ui.previews, transferring || leaving, if (leaving) 1f else ui.importView.progress, onImport, m, ui.problem, ui.overBluetooth, ready)
                 }
             } else null
             item(key = "hero") {
-                val here = (ready && state.device != null) || importing
-                val lastCapture = if (elsewhere) null else listOfNotNull(shots.firstOrNull()?.takenAt, captures.mapNotNull { it.takenAtMillis }.maxOrNull()).maxOrNull()
+                val here = (ready && ui.glasses.device != null) || ui.importing
+                val lastCapture = if (elsewhere) null else listOfNotNull(ui.shots.firstOrNull()?.takenAt, ui.captures.mapNotNull { it.takenAtMillis }.maxOrNull()).maxOrNull()
                 val pages = memories.isNotEmpty() || waitingPage != null
                 // With no moments yet, the first waiting page grows the block to the screen; the last one going shrinks it back.
                 Column(
@@ -493,7 +375,7 @@ fun HomeScreen(
                     }
                     // Nothing to describe with no pair set up, or on the page for adding one.
                     AnimatedVisibility(
-                        visible = paired != false && !adding,
+                        visible = ui.paired != false && !adding,
                         enter = fadeIn(tween(220)) + expandVertically(spring(dampingRatio = 0.9f, stiffness = 220f)),
                         exit = fadeOut(tween(160)) + shrinkVertically(spring(dampingRatio = 0.9f, stiffness = 220f)),
                     ) {
@@ -503,15 +385,14 @@ fun HomeScreen(
                 }
             }
             // The Display's tools, for a Display: known by its build while connected, by what it last said while away.
-            if (!elsewhere && (isDisplayBuild(state.info?.build) || isDisplayProduct(selectedProduct))) {
+            if (!elsewhere && (isDisplayBuild(ui.glasses.info?.build) || isDisplayProduct(ui.selectedProduct))) {
                 item(key = "display") { DisplayShelf(onDisplayTool, Modifier.padding(top = 4.dp, bottom = 8.dp).appear(entrance, 4)) }
             }
             item(key = "places") {
-                val camera = elsewhere || hasCamera(productId(state.info?.build) ?: selectedProduct)
+                val camera = elsewhere || hasCamera(productId(ui.glasses.info?.build) ?: ui.selectedProduct)
                 Places(onMedia, onLive, onMetaAi, onSettings, Modifier.appear(entrance, 5), forThisPair = !elsewhere, camera = camera)
             }
         }
-
 
         // Where the stage is: the feed's room above the sheet, where a drag scrolls the feed or turns the pair.
         Box(
@@ -525,29 +406,29 @@ fun HomeScreen(
                 .scrollable(list, Orientation.Vertical, reverseDirection = true)
                 .turnsThePair(
                     // The pairs, then the page for adding one.
-                    pages = if (pairs.isNotEmpty() && shownIndex >= 0) StagePages(
-                        can = { d -> shownIndex + d in 0..pairs.size },
-                        go = { d -> page = pairs.getOrNull(shownIndex + d)?.serial ?: ADD_PAGE },
+                    pages = if (ui.pairs.isNotEmpty() && shownIndex >= 0) StagePages(
+                        can = { d -> shownIndex + d in 0..ui.pairs.size },
+                        go = { d -> page = ui.pairs.getOrNull(shownIndex + d)?.serial ?: ADD_PAGE },
                     ) else null,
                 ) { haptics.tick(0.35f) },
         ) {
             val fade = Modifier.graphicsLayer { alpha = (1f - (fold * 2.5f).coerceIn(0f, 1f)) * stage.shown(spot) }
             Column(Modifier.align(Alignment.TopStart).statusBarsPadding().padding(horizontal = 24.dp, vertical = 12.dp).then(fade).appear(entrance, 0)) {
-                Greeting(firstName)
+                Greeting(ui.firstName)
                 // Which pair this is; a tap names it.
                 if (shown != null) {
-                    PairName(pairName(shownSeen, looks[shown.serial]), { renaming = shown.serial }, Modifier.padding(top = 2.dp))
+                    PairName(pairName(shownSeen, ui.looks[shown.serial]), { renaming = shown.serial }, Modifier.padding(top = 2.dp))
                 }
             }
             Column(
-                Modifier.align(Alignment.BottomCenter).padding(bottom = if (pairs.isNotEmpty()) 0.dp else 26.dp).then(fade).appear(entrance, 0),
+                Modifier.align(Alignment.BottomCenter).padding(bottom = if (ui.pairs.isNotEmpty()) 0.dp else 26.dp).then(fade).appear(entrance, 0),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 // Paging, the old page's capsule gives way to the new one from the side the swipe came from.
                 AnimatedContent(
                     targetState = if (adding) ADD_PAGE else shown?.serial,
                     transitionSpec = {
-                        val order = { key: String? -> if (key == ADD_PAGE) pairs.size else pairs.indexOfFirst { it.serial == key } }
+                        val order = { key: String? -> if (key == ADD_PAGE) ui.pairs.size else ui.pairs.indexOfFirst { it.serial == key } }
                         val step = if (order(targetState) >= order(initialState)) 1 else -1
                         (fadeIn(tween(260, delayMillis = 60)) + slideInHorizontally(tween(340, easing = SETTLE_EASE)) { step * it / 4 })
                             .togetherWith(fadeOut(tween(140)) + slideOutHorizontally(tween(220, easing = SETTLE_EASE)) { -step * it / 4 })
@@ -556,14 +437,14 @@ fun HomeScreen(
                     contentAlignment = Alignment.BottomCenter,
                     label = "pair page",
                 ) { key ->
-                    val pair = pairs.firstOrNull { it.serial == key }
+                    val pair = ui.pairs.firstOrNull { it.serial == key }
                     when {
-                        key == ADD_PAGE && pairs.isNotEmpty() -> ActionPill(stringResource(R.string.glasses_set_up_new), onSetUp)
-                        pair != null && current != null && pair.serial != current -> OtherPairPill(
-                            if (pair.serial == shown?.serial) mood else Mood.FAR, seen[pair.serial], peeking = peeking == pair.serial,
-                            onConnect = if (live || importing) null else ({
+                        key == ADD_PAGE && ui.pairs.isNotEmpty() -> ActionPill(stringResource(R.string.glasses_set_up_new), onSetUp)
+                        pair != null && ui.currentPair != null && pair.serial != ui.currentPair -> OtherPairPill(
+                            if (pair.serial == shown?.serial) mood else Mood.FAR, ui.seen[pair.serial], peeking = ui.peeking == pair.serial,
+                            onConnect = if (ui.live || ui.importing) null else ({
                                 haptics.toggle()
-                                model.pairs.connect(pair.serial)
+                                model.connect(pair.serial)
                             }),
                         )
                         disconnected -> ActionPill(stringResource(R.string.glasses_connect), {
@@ -571,24 +452,24 @@ fun HomeScreen(
                             GlassesService.start(context)
                         })
                         else -> StatusPill(
-                            state, mood, lastBattery, paired = paired, allowed = allowed,
+                            ui.glasses, mood, ui.lastBattery, paired = ui.paired, allowed = allowed,
                             onAllow = { ask.launch(Need.NEARBY.ask(context)) }, onSetUp = onSetUp, onChangeOwner = onChangeOwner,
-                            band = state.device?.bandBattery ?: ours?.battery,
-                            bandCharging = state.device?.bandCharging ?: (ours?.charging == true),
+                            band = ui.glasses.device?.bandBattery ?: ours?.battery,
+                            bandCharging = ui.glasses.device?.bandCharging ?: (ours?.charging == true),
                         )
                     }
                 }
-                if (pairs.isNotEmpty()) {
-                    val names = pairs.map { pairName(seen[it.serial], looks[it.serial]) }
-                    PairPager(names, shownIndex, onGo = { i -> page = pairs.getOrNull(i)?.serial ?: ADD_PAGE })
+                if (ui.pairs.isNotEmpty()) {
+                    val names = ui.pairs.map { pairName(ui.seen[it.serial], ui.looks[it.serial]) }
+                    PairPager(names, shownIndex, onGo = { i -> page = ui.pairs.getOrNull(i)?.serial ?: ADD_PAGE })
                 }
             }
             renaming?.let { serial ->
                 TextSheet(
-                    stringResource(R.string.glasses_name), seen[serial]?.name.orEmpty(),
-                    onSave = { model.lastSeen.rename(serial, it.trim()) },
+                    stringResource(R.string.glasses_name), ui.seen[serial]?.name.orEmpty(),
+                    onSave = { model.rename(serial, it.trim()) },
                     onDismiss = { renaming = null },
-                    hint = pairName(null, looks[serial]),
+                    hint = pairName(null, ui.looks[serial]),
                     valid = { it.isNotBlank() },
                     filter = { it.take(PAIR_NAME_MAX) },
                 )
@@ -597,23 +478,22 @@ fun HomeScreen(
     }
 
     // Once in a while, a few seconds into Home, the ask for a star.
-    val starDue by model.star.due.collectAsStateWithLifecycle()
     var starShown by remember { mutableStateOf(false) }
-    LaunchedEffect(paired) { if (paired == true) model.star.opened() }
-    LaunchedEffect(starDue) {
-        if (starDue) {
+    LaunchedEffect(ui.paired) { if (ui.paired == true) model.starOpened() }
+    LaunchedEffect(ui.starDue) {
+        if (ui.starDue) {
             delay(STAR_DELAY_MS)
             starShown = true
         }
     }
-    if (starShown && starDue) {
+    if (starShown && ui.starDue) {
         StarSheet(
             onOk = {
                 openLink(context, REPO_URL)
-                model.star.never()
+                model.starNever()
             },
-            onLater = model.star::later,
-            onNever = model.star::never,
+            onLater = model::starLater,
+            onNever = model::starNever,
         )
     }
 }

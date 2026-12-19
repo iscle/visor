@@ -28,55 +28,31 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.macedonga.visor.R
 import com.macedonga.visor.domain.model.display.CaptionsPhase
 import com.macedonga.visor.domain.model.display.PrompterPhase
 import com.macedonga.visor.domain.model.media.ScreencastPhase
-import com.macedonga.visor.domain.repository.band.BandRepository
-import com.macedonga.visor.domain.repository.display.CaptionsChoiceRepository
-import com.macedonga.visor.domain.repository.display.CaptionsRepository
-import com.macedonga.visor.domain.repository.display.PrompterScriptRepository
-import com.macedonga.visor.domain.repository.display.TeleprompterRepository
-import com.macedonga.visor.domain.repository.glasses.GlassesRepository
-import com.macedonga.visor.domain.repository.media.ScreencastRepository
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.settings.components.CARD_RADIUS
 import com.macedonga.visor.presentation.theme.Visor
-import dagger.hilt.android.lifecycle.HiltViewModel
-import javax.inject.Inject
 
 /** What the Display's cards on the home open. */
 enum class DisplayTool { TELEPROMPTER, CAPTIONS, GESTURES, MIRROR }
 
-@HiltViewModel
-class ShelfModel @Inject constructor(
-    val script: PrompterScriptRepository,
-    val prompter: TeleprompterRepository,
-    val band: BandRepository,
-    val connection: GlassesRepository,
-    val captions: CaptionsRepository,
-    val captionsChoices: CaptionsChoiceRepository,
-    val screencast: ScreencastRepository,
-) : ViewModel()
-
 /** The Display's tools on the home: a card each, with what it holds now. */
 @Composable
-fun DisplayShelf(onOpen: (DisplayTool) -> Unit, modifier: Modifier = Modifier, model: ShelfModel = hiltViewModel()) {
-    val text by model.script.text.collectAsStateWithLifecycle()
-    val prompter by model.prompter.state.collectAsStateWithLifecycle()
-    val band by model.band.state.collectAsStateWithLifecycle()
-    val glasses by model.connection.state.collectAsStateWithLifecycle()
-    val bandBattery = glasses.device?.bandBattery ?: band.battery
+fun DisplayShelf(onOpen: (DisplayTool) -> Unit, modifier: Modifier = Modifier, model: DisplayShelfViewModel = hiltViewModel()) {
+    val ui by model.state.collectAsStateWithLifecycle()
+    val bandBattery = ui.glasses.device?.bandBattery ?: ui.band.battery
     LazyRow(modifier, contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         item(key = "prompter") {
-            val words = remember(text) { wordCount(text) }
+            val words = remember(ui.text) { wordCount(ui.text) }
             ToolCard(
                 VisorIcons.Lines,
                 stringResource(R.string.prompter_title),
                 when {
-                    prompter.phase == PrompterPhase.SHOWING -> stringResource(R.string.prompter_on_glasses)
+                    ui.prompter.phase == PrompterPhase.SHOWING -> stringResource(R.string.prompter_on_glasses)
                     words == 0 -> stringResource(R.string.prompter_card_empty)
                     else -> pluralStringResource(R.plurals.prompter_words, words, words)
                 },
@@ -84,8 +60,8 @@ fun DisplayShelf(onOpen: (DisplayTool) -> Unit, modifier: Modifier = Modifier, m
             )
         }
         item(key = "captions") {
-            val captions by model.captions.state.collectAsStateWithLifecycle()
-            val choice by model.captionsChoices.choice.collectAsStateWithLifecycle()
+            val captions by model.captions.collectAsStateWithLifecycle()
+            val choice by model.choice.collectAsStateWithLifecycle()
             ToolCard(
                 VisorIcons.Captions,
                 stringResource(R.string.captions_title),
@@ -102,7 +78,7 @@ fun DisplayShelf(onOpen: (DisplayTool) -> Unit, modifier: Modifier = Modifier, m
             )
         }
         item(key = "mirror") {
-            val mirror by model.screencast.state.collectAsStateWithLifecycle()
+            val mirror by model.mirror.collectAsStateWithLifecycle()
             ToolCard(
                 VisorIcons.Mirror,
                 stringResource(R.string.mirror_title),

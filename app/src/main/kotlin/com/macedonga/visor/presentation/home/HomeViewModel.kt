@@ -1,0 +1,222 @@
+package com.macedonga.visor.presentation.home
+
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.macedonga.visor.domain.model.band.BandRecord
+import com.macedonga.visor.domain.model.band.BandState
+import com.macedonga.visor.domain.model.glasses.GlassesLook
+import com.macedonga.visor.domain.model.glasses.GlassesState
+import com.macedonga.visor.domain.model.glasses.KnownPair
+import com.macedonga.visor.domain.model.glasses.LastBattery
+import com.macedonga.visor.domain.model.glasses.LastPosture
+import com.macedonga.visor.domain.model.glasses.LinkState
+import com.macedonga.visor.domain.model.glasses.PairSeen
+import com.macedonga.visor.domain.model.media.Capture
+import com.macedonga.visor.domain.model.media.ImportProblem
+import com.macedonga.visor.domain.model.media.PhoneShot
+import com.macedonga.visor.domain.repository.account.OwnerRepository
+import com.macedonga.visor.domain.repository.band.BandRecordRepository
+import com.macedonga.visor.domain.repository.band.BandRepository
+import com.macedonga.visor.domain.repository.glasses.GlassesRepository
+import com.macedonga.visor.domain.repository.glasses.LastSeenRepository
+import com.macedonga.visor.domain.repository.glasses.LookRepository
+import com.macedonga.visor.domain.repository.glasses.NearbyRepository
+import com.macedonga.visor.domain.repository.glasses.PairRepository
+import com.macedonga.visor.domain.repository.media.LiveRepository
+import com.macedonga.visor.domain.repository.media.MediaImportRepository
+import com.macedonga.visor.domain.repository.media.PhoneShotRepository
+import com.macedonga.visor.domain.repository.update.StarAskRepository
+import com.macedonga.visor.util.uiState
+import dagger.hilt.android.lifecycle.HiltViewModel
+import java.io.File
+import javax.inject.Inject
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+
+/** An import as the home shows it: what was waiting when it began, how far it is, and the wait for Bluetooth after. */
+data class ImportView(val set: List<Capture> = emptyList(), val progress: Float = 0f, val finished: Boolean = false, val settling: Boolean = false)
+
+/** What the home screen shows. */
+data class HomeUiState(
+    val glasses: GlassesState,
+    val running: Boolean,
+    val live: Boolean,
+    val captures: List<Capture>,
+    val previews: Map<String, File>,
+    val importing: Boolean,
+    val problem: ImportProblem?,
+    val overBluetooth: Boolean,
+    val shots: List<PhoneShot>,
+    val lastBattery: LastBattery?,
+    val firstName: String?,
+    val lastPosture: LastPosture,
+    val nearby: Boolean,
+    val paired: Boolean?,
+    val pairs: List<KnownPair>,
+    val seen: Map<String, PairSeen>,
+    val looks: Map<String, GlassesLook>,
+    val pictures: Map<String, ImageBitmap>,
+    val peeking: String?,
+    val currentPair: String?,
+    val selectedProduct: Int?,
+    val band: BandState,
+    val bands: List<BandRecord>,
+    val importView: ImportView,
+    val look: GlassesLook?,
+    val starDue: Boolean,
+)
+
+@HiltViewModel
+class HomeViewModel @Inject constructor(
+    private val recent: PhoneShotRepository,
+    private val owner: OwnerRepository,
+    private val connection: GlassesRepository,
+    private val live: LiveRepository,
+    private val media: MediaImportRepository,
+    keeper: NearbyRepository,
+    private val looks: LookRepository<ImageBitmap>,
+    private val lastSeen: LastSeenRepository,
+    private val pairs: PairRepository,
+    private val band: BandRepository,
+    private val bands: BandRecordRepository,
+    private val star: StarAskRepository,
+) : ViewModel() {
+    val fresh: StateFlow<List<Capture>> = media.fresh
+    val glasses: StateFlow<GlassesState> = connection.state
+
+    /** The LE link is up: the glasses are right here, whatever RFCOMM says. */
+    val nearby = keeper.connected
+    /** Null until the store has been read. */
+    val paired: StateFlow<Boolean?> = pairs.stored.map { it?.isNotEmpty() }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, pairs.stored.value?.isNotEmpty())
+    val shots = MutableStateFlow<List<PhoneShot>>(emptyList())
+    val firstName = MutableStateFlow<String?>(null)
+    val importView = MutableStateFlow(ImportView())
+
+    val state: StateFlow<HomeUiState> = uiState(
+        connection.state,
+        connection.running,
+        live.running,
+        media.captures,
+        media.previews,
+        media.importing,
+        media.problem,
+        media.overBluetooth,
+        shots,
+        lastSeen.battery,
+        firstName,
+        lastSeen.posture,
+        nearby,
+        paired,
+        pairs.all,
+        lastSeen.seen,
+        looks.all,
+        looks.pictures,
+        pairs.peeking,
+        connection.pair,
+        lastSeen.product,
+        band.state,
+        bands.all,
+        importView,
+        looks.look,
+        star.due,
+    ) {
+        HomeUiState(
+            glasses = connection.state.value,
+            running = connection.running.value,
+            live = live.running.value,
+            captures = media.captures.value,
+            previews = media.previews.value,
+            importing = media.importing.value,
+            problem = media.problem.value,
+            overBluetooth = media.overBluetooth.value,
+            shots = shots.value,
+            lastBattery = lastSeen.battery.value,
+            firstName = firstName.value,
+            lastPosture = lastSeen.posture.value,
+            nearby = nearby.value,
+            paired = paired.value,
+            pairs = pairs.all.value,
+            seen = lastSeen.seen.value,
+            looks = looks.all.value,
+            pictures = looks.pictures.value,
+            peeking = pairs.peeking.value,
+            currentPair = connection.pair.value,
+            selectedProduct = lastSeen.product.value,
+            band = band.state.value,
+            bands = bands.all.value,
+            importView = importView.value,
+            look = looks.look.value,
+            starDue = star.due.value,
+        )
+    }
+    init {
+        // Whatever is saved shows up here as soon as it lands.
+        viewModelScope.launch { media.saved.collect { shots.value = recent.newest() } }
+        viewModelScope.launch {
+            var imported = false
+            media.importing.collectLatest { on ->
+                if (on) {
+                    imported = true
+                    val set = media.fresh.value
+                    val total = set.size.coerceAtLeast(1)
+                    importView.value = ImportView(set)
+                    // Done captures plus the share of the one in flight, never going back.
+                    combine(media.fresh, media.transfers) { fresh, transfers ->
+                        val size = transfers.sumOf { it.size }
+                        val file = if (size > 0) transfers.sumOf { it.received }.toFloat() / size else 0f
+                        (((total - fresh.size).coerceIn(0, total) + file) / total).coerceIn(0f, 1f)
+                    }.first { p ->
+                        importView.update { it.copy(progress = maxOf(it.progress, p)) }
+                        importView.value.progress >= 1f
+                    }
+                    delay(DONE_HOLD_MS)
+                    importView.update { it.copy(finished = true) }
+                } else if (imported) {
+                    // Importing drops Bluetooth on purpose: until it is back the glasses still count as here.
+                    importView.update { it.copy(progress = 0f, finished = false, settling = true) }
+                    withTimeoutOrNull(SETTLE_MS) { connection.state.first { it.link == LinkState.READY } }
+                    importView.update { it.copy(settling = false) }
+                }
+            }
+        }
+    }
+
+    fun refresh() {
+        viewModelScope.launch { shots.value = recent.newest() }
+        viewModelScope.launch { firstName.value = owner.firstName() }
+        pairs.refresh()
+    }
+
+    fun refreshDeviceState() = connection.refreshDeviceState()
+
+    fun importAllNew() = media.importAllNew()
+
+    fun peek(serial: String) = pairs.peek(serial)
+
+    fun stopPeek() = pairs.stopPeek()
+
+    fun connect(serial: String) = pairs.connect(serial)
+
+    fun rename(serial: String, name: String) = lastSeen.rename(serial, name)
+
+    fun starOpened() = star.opened()
+
+    fun starNever() = star.never()
+
+    fun starLater() = star.later()
+}
+
+/** Held at 100% this long, the import is done as far as anyone looking can tell, relinked or not. */
+private const val DONE_HOLD_MS = 2_000L

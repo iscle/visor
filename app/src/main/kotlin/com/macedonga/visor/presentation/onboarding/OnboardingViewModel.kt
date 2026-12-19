@@ -1,0 +1,261 @@
+package com.macedonga.visor.presentation.onboarding
+
+import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.macedonga.visor.connection.GlassesService
+import com.macedonga.visor.domain.model.account.LoginStatus
+import com.macedonga.visor.domain.model.band.BandPairStatus
+import com.macedonga.visor.domain.model.glasses.GlassesTarget
+import com.macedonga.visor.domain.model.glasses.LinkState
+import com.macedonga.visor.domain.model.glasses.isDisplayBuild
+import com.macedonga.visor.domain.model.setup.BondFailed
+import com.macedonga.visor.domain.model.setup.NearbyPair
+import com.macedonga.visor.domain.model.setup.ProvisionStatus
+import com.macedonga.visor.domain.repository.account.LoginRepository
+import com.macedonga.visor.domain.repository.band.BandPairingRepository
+import com.macedonga.visor.domain.repository.band.BandRepository
+import com.macedonga.visor.domain.repository.glasses.GlassesRepository
+import com.macedonga.visor.domain.repository.glasses.IdentityRepository
+import com.macedonga.visor.domain.repository.log.EventLogRepository
+import com.macedonga.visor.domain.repository.setup.GlassesScanRepository
+import com.macedonga.visor.domain.repository.setup.ProvisioningRepository
+import com.macedonga.visor.presentation.settings.Need
+import com.macedonga.visor.util.uiState
+import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** What the onboarding screen shows. */
+data class OnboardingUiState(
+    val status: ProvisionStatus,
+    val band: BandPairStatus,
+)
+
+@HiltViewModel
+class OnboardingViewModel @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val login: LoginRepository,
+    private val provisioner: ProvisioningRepository,
+    private val nearby: GlassesScanRepository,
+    private val store: IdentityRepository,
+    private val connection: GlassesRepository,
+    private val bandPair: BandPairingRepository,
+    private val bandLink: BandRepository,
+    private val log: EventLogRepository,
+) : ViewModel() {
+    val state: StateFlow<OnboardingUiState> = uiState(provisioner.status, bandPair.status) {
+        OnboardingUiState(provisioner.status.value, bandPair.status.value)
+    }
+
+    val loginStatus: StateFlow<LoginStatus> = login.status
+    val bandStatus: StateFlow<BandPairStatus> = bandPair.status
+
+    var page by mutableStateOf(Page.WELCOME)
+        private set
+    private val history = mutableListOf<Page>()
+
+    /** Needs already asked for once on the access page: the walk moves past them, granted or not. */
+    var asked by mutableStateOf(emptySet<Need>())
+    val heard = MutableStateFlow<List<NearbyPair>>(emptyList())
+    var bonded by mutableStateOf(emptyList<NearbyPair>())
+        private set
+    var setUpHere by mutableStateOf(emptySet<String>())
+        private set
+    var bluetoothOff by mutableStateOf(false)
+        private set
+    var chosen by mutableStateOf<NearbyPair?>(null)
+        private set
+    var bonding by mutableStateOf(false)
+        private set
+    private var bondJob: Job? = null
+    var bondFailure by mutableStateOf<BondFailed.Why?>(null)
+        private set
+    /** Meta's login page was opened from here: once logged in, the setup goes on by itself. */
+    var loginOpened by mutableStateOf(false)
+    private var watching: Job? = null
+    private var firstRun = false
+    // Setting a known pair up again: it is taken as soon as it is found, bonded or heard, with nothing to pick.
+    private var wanted: String? = null
+
+    /** True once [begin] has run on this model. */
+    var begun = false
+        private set
+
+    /** A fresh setup: from the welcome on the first run, otherwise from the first page with something to do. */
+    fun begin(welcome: Boolean, changeOwner: Boolean, address: String? = null) {
+        begun = true
+        wanted = address
+        history.clear()
+        asked = emptySet()
+        loginOpened = false
+        chosen = null
+        bondFailure = null
+        provisioner.reset()
+        login.refresh()
+        firstRun = welcome
+        page = when {
+            welcome -> Page.WELCOME
+            // Changing owner starts at the login, whoever is logged in now.
+            changeOwner -> Page.LOGIN
+            else -> after(Page.WELCOME)
+        }
+    }
+
+    fun next() = go(after(page))
+
+    fun go(to: Page) {
+        if (to == page) return
+        // A known pair this phone is bonded to needs no pairing page: straight to linking it.
+        val known = if (to == Page.PAIRING && chosen == null) wanted?.let { a ->
+            nearby.bonded().firstOrNull { it.address.equals(a, ignoreCase = true) }
+        } else null
+        history += page
+        if (known != null) {
+            history += Page.PAIRING
+            chosen = known
+            page = Page.LINKING
+            link()
+            return
+        }
+        page = to
+    }
+
+    /** One page back; false when there is none, and the setup should close. */
+    fun back(): Boolean {
+        page = history.removeLastOrNull() ?: return false
+        return true
+    }
+
+    private fun after(from: Page): Page = when {
+        from == Page.WELCOME -> if (firstRun || !Need.NEARBY.granted(context)) Page.ACCESS else after(Page.ACCESS)
+        from == Page.ACCESS && login.status.value != LoginStatus.LoggedIn -> Page.LOGIN
+        from.ordinal < Page.PAIRING.ordinal -> Page.PAIRING
+        else -> Page.LINKING
+    }
+
+    /** Listens for glasses while the pairing page is up. */
+    fun watch() {
+        watching?.cancel()
+        watching = viewModelScope.launch {
+            bonded = withContext(Dispatchers.IO) { nearby.bonded() }
+            setUpHere = withContext(Dispatchers.IO) { runCatching { store.all().map { it.glassesAddress.uppercase() }.toSet() }.getOrDefault(emptySet()) }
+            takeWanted(bonded)
+            var lastError: String? = null
+            while (true) {
+                if (!nearby.enabled) {
+                    bluetoothOff = true
+                    heard.value = emptyList()
+                    delay(1_500)
+                    continue
+                }
+                if (bluetoothOff) bonded = withContext(Dispatchers.IO) { nearby.bonded() }
+                bluetoothOff = false
+                try {
+                    nearby.scan().collect { found ->
+                        heard.value = found
+                        takeWanted(found)
+                    }
+                } catch (stop: CancellationException) {
+                    throw stop
+                } catch (failed: Exception) {
+                    if (failed.message != lastError) {
+                        lastError = failed.message
+                        log.add("Setup: scan failed: ${failed.message}")
+                    }
+                    if (nearby.enabled) delay(3_000)
+                }
+            }
+        }
+    }
+
+    private fun takeWanted(found: List<NearbyPair>) {
+        val known = wanted?.let { a -> found.firstOrNull { it.address.equals(a, ignoreCase = true) } } ?: return
+        if (chosen == null && page == Page.PAIRING) choose(known)
+    }
+
+    fun stopWatching() {
+        watching?.cancel()
+        watching = null
+    }
+
+    fun choose(pair: NearbyPair) {
+        chosen = pair
+        go(Page.LINKING)
+        link()
+    }
+
+    /** The pair is owned by another account: log out and back to the login, with back going to the pairing page. */
+    fun otherAccount() {
+        provisioner.reset()
+        login.logOut()
+        chosen = null
+        page = Page.LOGIN
+    }
+
+    /** The pair just set up, connected at once so a Display can be told apart and its band paired. */
+    fun connect(target: GlassesTarget) = GlassesService.start(context, target)
+
+    /** True for a Display, false for other glasses, null until the session with [serial] is up. */
+    fun display(serial: String): Flow<Boolean?> = connection.state.map { s ->
+        val build = s.info?.build
+        if (s.target?.serial == serial && s.link == LinkState.READY && build != null) isDisplayBuild(build) else null
+    }.distinctUntilChanged()
+
+    fun toBand() {
+        bandPair.reset()
+        go(Page.BAND)
+    }
+
+    /** Bond the chosen pair if it is not, then make this phone its owner. */
+    fun link() {
+        val pair = chosen ?: return
+        bondFailure = null
+        provisioner.reset()
+        bondJob = viewModelScope.launch {
+            bonding = true
+            val address = try {
+                nearby.bond(pair.address, newLink = true)
+            } catch (failed: BondFailed) {
+                bondFailure = failed.why
+                return@launch
+            } finally {
+                bonding = false
+            }
+            provisioner.start(address)
+        }
+    }
+
+    /** Gives up a bond still waiting on the glasses. */
+    fun stopBond() {
+        if (!bonding) return
+        bondJob?.cancel()
+        chosen?.let { nearby.cancelBond(it.address) }
+    }
+
+    fun resetBand() = bandPair.reset()
+
+    fun resetSetup() = provisioner.reset()
+
+    fun beginLogin() = login.begin()
+
+    fun logOut() = login.logOut()
+
+    suspend fun setWrist(left: Boolean) = bandLink.setWrist(left)
+
+    fun pairBand() = bandPair.start()
+}

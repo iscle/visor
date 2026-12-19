@@ -16,12 +16,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.macedonga.visor.R
 import com.macedonga.visor.domain.model.log.GlassesRequest
 import com.macedonga.visor.domain.model.log.RequestSource
-import com.macedonga.visor.domain.repository.log.RequestLogRepository
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.common.copy
 import com.macedonga.visor.presentation.settings.components.ConfirmSheet
@@ -33,19 +31,14 @@ import com.macedonga.visor.presentation.settings.components.SettingsPage
 import com.macedonga.visor.presentation.settings.components.cardItems
 import com.macedonga.visor.presentation.theme.Visor
 import com.macedonga.visor.util.sizeWords
-import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import javax.inject.Inject
-
-@HiltViewModel
-class RequestLogViewModel @Inject constructor(val log: RequestLogRepository) : ViewModel()
 
 /** What the glasses' apps asked the phone to fetch, newest first; a tap copies the whole link. */
 @Composable
 fun RequestLogScreen(model: RequestLogViewModel = hiltViewModel()) {
-    val items by model.log.items.collectAsStateWithLifecycle()
+    val items by model.items.collectAsStateWithLifecycle()
     val shown = items.asReversed()
     var clearing by remember { mutableStateOf(false) }
     SettingsPage(
@@ -56,7 +49,7 @@ fun RequestLogScreen(model: RequestLogViewModel = hiltViewModel()) {
             if (clearing) {
                 ConfirmSheet(
                     stringResource(R.string.event_log_clear_title), null, stringResource(R.string.event_log_clear),
-                    onConfirm = { model.log.clear() },
+                    onConfirm = { model.clear() },
                     onDismiss = { clearing = false },
                 )
             }

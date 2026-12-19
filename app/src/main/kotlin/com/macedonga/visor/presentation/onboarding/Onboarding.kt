@@ -3,7 +3,6 @@ package com.macedonga.visor.presentation.onboarding
 import android.Manifest
 import android.app.Activity
 import android.bluetooth.BluetoothAdapter
-import android.content.Context
 import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
@@ -83,31 +82,18 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewModelScope
 import com.macedonga.visor.R
-import com.macedonga.visor.connection.GlassesService
 import com.macedonga.visor.domain.model.account.LoginStatus
 import com.macedonga.visor.domain.model.band.BandErrand
 import com.macedonga.visor.domain.model.band.BandPairStatus
 import com.macedonga.visor.domain.model.glasses.GlassesTarget
-import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.glasses.Mood
-import com.macedonga.visor.domain.model.glasses.isDisplayBuild
 import com.macedonga.visor.domain.model.setup.BondFailed
 import com.macedonga.visor.domain.model.setup.NearbyPair
 import com.macedonga.visor.domain.model.setup.ProvisionStatus
 import com.macedonga.visor.domain.model.setup.ProvisionStep
-import com.macedonga.visor.domain.repository.account.LoginRepository
-import com.macedonga.visor.domain.repository.band.BandPairingRepository
-import com.macedonga.visor.domain.repository.band.BandRepository
-import com.macedonga.visor.domain.repository.glasses.GlassesRepository
-import com.macedonga.visor.domain.repository.glasses.IdentityRepository
-import com.macedonga.visor.domain.repository.log.EventLogRepository
-import com.macedonga.visor.domain.repository.setup.GlassesScanRepository
-import com.macedonga.visor.domain.repository.setup.ProvisioningRepository
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.common.asHeading
 import com.macedonga.visor.presentation.common.rememberHaptics
@@ -134,223 +120,17 @@ import com.macedonga.visor.presentation.stage.shake
 import com.macedonga.visor.presentation.stage.stageSpot
 import com.macedonga.visor.presentation.theme.Visor
 import com.macedonga.visor.presentation.theme.VisorColors
-import dagger.hilt.android.lifecycle.HiltViewModel
-import dagger.hilt.android.qualifiers.ApplicationContext
-import javax.inject.Inject
 import kotlin.math.ceil
 import kotlin.math.exp
 import kotlin.math.max
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 /** The setup's pages, in order. */
 enum class Page { WELCOME, ACCESS, LOGIN, PAIRING, LINKING, BAND }
 
 /** What the setup asks of the phone, in order. Nearby Wi-Fi goes with nearby devices: Android asks for both at once. */
 private val ASKED = listOf(Need.NEARBY, Need.NOTIFY, Need.LISTENER, Need.CONTACTS, Need.MIC, Need.LOCATION, Need.LOCATION_ALWAYS)
-
-@HiltViewModel
-class OnboardingViewModel @Inject constructor(
-    @ApplicationContext private val context: Context,
-    val login: LoginRepository,
-    val provisioner: ProvisioningRepository,
-    private val nearby: GlassesScanRepository,
-    private val store: IdentityRepository,
-    private val connection: GlassesRepository,
-    val bandPair: BandPairingRepository,
-    val bandLink: BandRepository,
-    private val log: EventLogRepository,
-) : ViewModel() {
-    var page by mutableStateOf(Page.WELCOME)
-        private set
-    private val history = mutableListOf<Page>()
-
-    /** Needs already asked for once on the access page: the walk moves past them, granted or not. */
-    var asked by mutableStateOf(emptySet<Need>())
-    val heard = MutableStateFlow<List<NearbyPair>>(emptyList())
-    var bonded by mutableStateOf(emptyList<NearbyPair>())
-        private set
-    var setUpHere by mutableStateOf(emptySet<String>())
-        private set
-    var bluetoothOff by mutableStateOf(false)
-        private set
-    var chosen by mutableStateOf<NearbyPair?>(null)
-        private set
-    var bonding by mutableStateOf(false)
-        private set
-    private var bondJob: Job? = null
-    var bondFailure by mutableStateOf<BondFailed.Why?>(null)
-        private set
-    /** Meta's login page was opened from here: once logged in, the setup goes on by itself. */
-    var loginOpened by mutableStateOf(false)
-    private var watching: Job? = null
-    private var firstRun = false
-    // Setting a known pair up again: it is taken as soon as it is found, bonded or heard, with nothing to pick.
-    private var wanted: String? = null
-
-    /** True once [begin] has run on this model. */
-    var begun = false
-        private set
-
-    /** A fresh setup: from the welcome on the first run, otherwise from the first page with something to do. */
-    fun begin(welcome: Boolean, changeOwner: Boolean, address: String? = null) {
-        begun = true
-        wanted = address
-        history.clear()
-        asked = emptySet()
-        loginOpened = false
-        chosen = null
-        bondFailure = null
-        provisioner.reset()
-        login.refresh()
-        firstRun = welcome
-        page = when {
-            welcome -> Page.WELCOME
-            // Changing owner starts at the login, whoever is logged in now.
-            changeOwner -> Page.LOGIN
-            else -> after(Page.WELCOME)
-        }
-    }
-
-    fun next() = go(after(page))
-
-    fun go(to: Page) {
-        if (to == page) return
-        // A known pair this phone is bonded to needs no pairing page: straight to linking it.
-        val known = if (to == Page.PAIRING && chosen == null) wanted?.let { a ->
-            nearby.bonded().firstOrNull { it.address.equals(a, ignoreCase = true) }
-        } else null
-        history += page
-        if (known != null) {
-            history += Page.PAIRING
-            chosen = known
-            page = Page.LINKING
-            link()
-            return
-        }
-        page = to
-    }
-
-    /** One page back; false when there is none, and the setup should close. */
-    fun back(): Boolean {
-        page = history.removeLastOrNull() ?: return false
-        return true
-    }
-
-    private fun after(from: Page): Page = when {
-        from == Page.WELCOME -> if (firstRun || !Need.NEARBY.granted(context)) Page.ACCESS else after(Page.ACCESS)
-        from == Page.ACCESS && login.status.value != LoginStatus.LoggedIn -> Page.LOGIN
-        from.ordinal < Page.PAIRING.ordinal -> Page.PAIRING
-        else -> Page.LINKING
-    }
-
-    /** Listens for glasses while the pairing page is up. */
-    fun watch() {
-        watching?.cancel()
-        watching = viewModelScope.launch {
-            bonded = withContext(Dispatchers.IO) { nearby.bonded() }
-            setUpHere = withContext(Dispatchers.IO) { runCatching { store.all().map { it.glassesAddress.uppercase() }.toSet() }.getOrDefault(emptySet()) }
-            takeWanted(bonded)
-            var lastError: String? = null
-            while (true) {
-                if (!nearby.enabled) {
-                    bluetoothOff = true
-                    heard.value = emptyList()
-                    delay(1_500)
-                    continue
-                }
-                if (bluetoothOff) bonded = withContext(Dispatchers.IO) { nearby.bonded() }
-                bluetoothOff = false
-                try {
-                    nearby.scan().collect { found ->
-                        heard.value = found
-                        takeWanted(found)
-                    }
-                } catch (stop: CancellationException) {
-                    throw stop
-                } catch (failed: Exception) {
-                    if (failed.message != lastError) {
-                        lastError = failed.message
-                        log.add("Setup: scan failed: ${failed.message}")
-                    }
-                    if (nearby.enabled) delay(3_000)
-                }
-            }
-        }
-    }
-
-    private fun takeWanted(found: List<NearbyPair>) {
-        val known = wanted?.let { a -> found.firstOrNull { it.address.equals(a, ignoreCase = true) } } ?: return
-        if (chosen == null && page == Page.PAIRING) choose(known)
-    }
-
-    fun stopWatching() {
-        watching?.cancel()
-        watching = null
-    }
-
-    fun choose(pair: NearbyPair) {
-        chosen = pair
-        go(Page.LINKING)
-        link()
-    }
-
-    /** The pair is owned by another account: log out and back to the login, with back going to the pairing page. */
-    fun otherAccount() {
-        provisioner.reset()
-        login.logOut()
-        chosen = null
-        page = Page.LOGIN
-    }
-
-    /** The pair just set up, connected at once so a Display can be told apart and its band paired. */
-    fun connect(target: GlassesTarget) = GlassesService.start(context, target)
-
-    /** True for a Display, false for other glasses, null until the session with [serial] is up. */
-    fun display(serial: String): Flow<Boolean?> = connection.state.map { s ->
-        val build = s.info?.build
-        if (s.target?.serial == serial && s.link == LinkState.READY && build != null) isDisplayBuild(build) else null
-    }.distinctUntilChanged()
-
-    fun toBand() {
-        bandPair.reset()
-        go(Page.BAND)
-    }
-
-    /** Bond the chosen pair if it is not, then make this phone its owner. */
-    fun link() {
-        val pair = chosen ?: return
-        bondFailure = null
-        provisioner.reset()
-        bondJob = viewModelScope.launch {
-            bonding = true
-            val address = try {
-                nearby.bond(pair.address, newLink = true)
-            } catch (failed: BondFailed) {
-                bondFailure = failed.why
-                return@launch
-            } finally {
-                bonding = false
-            }
-            provisioner.start(address)
-        }
-    }
-
-    /** Gives up a bond still waiting on the glasses. */
-    fun stopBond() {
-        if (!bonding) return
-        bondJob?.cancel()
-        chosen?.let { nearby.cancelBond(it.address) }
-    }
-}
 
 /** The setup over the shared stage: welcome, access, login, pairing, then the change of owner. */
 @Composable
@@ -374,18 +154,17 @@ fun OnboardingScreen(
     val stage = LocalStage.current
     val colors = Visor.colors
     val haptics = rememberHaptics()
-    val status by model.provisioner.status.collectAsStateWithLifecycle()
-    val band by model.bandPair.status.collectAsStateWithLifecycle()
-    val busy = page == Page.LINKING && status is ProvisionStatus.Running ||
-        page == Page.BAND && band is BandPairStatus.Running
-    val done = status as? ProvisionStatus.Done
+    val ui by model.state.collectAsStateWithLifecycle()
+    val busy = page == Page.LINKING && ui.status is ProvisionStatus.Running ||
+        page == Page.BAND && ui.band is BandPairStatus.Running
+    val done = ui.status as? ProvisionStatus.Done
     // Back does nothing mid-handover, which it would cut half done; once the pair is owned it finishes, as Open does.
     BackHandler {
         when {
             busy -> Unit
             done != null && (page == Page.LINKING || page == Page.BAND) -> {
-                model.bandPair.reset()
-                model.provisioner.reset()
+                model.resetBand()
+                model.resetSetup()
                 onDone(done.target)
             }
             else -> {
@@ -410,14 +189,14 @@ fun OnboardingScreen(
         onPauseOrDispose { }
     }
     val granted = remember(accessTick) { ASKED.count { it.granted(context) } }
-    val failed = page == Page.LINKING && (model.bondFailure != null || status is ProvisionStatus.Failed)
+    val failed = page == Page.LINKING && (model.bondFailure != null || ui.status is ProvisionStatus.Failed)
     val closedDemo by remember { derivedStateOf { story.clock.floatValue in Demo.FOLD..Demo.OPEN } }
     val closed = when (page) {
         Page.PAIRING -> closedDemo
         Page.LINKING -> done == null
         else -> false
     }
-    StageLight(pageLook(page, granted, done != null, failed, band, colors))
+    StageLight(pageLook(page, granted, done != null, failed, ui.band, colors))
     LaunchedEffect(Unit) { if (welcome && page == Page.WELCOME) stage.light.dark() }
     LaunchedEffect(done != null) {
         if (done != null) {
@@ -485,8 +264,8 @@ fun OnboardingScreen(
                 Page.ACCESS -> AccessPage(model, accessTick, { accessTick++ }, frame)
                 Page.LOGIN -> LoginPage(model, onLogin, onEventLog, frame)
                 Page.PAIRING -> PairingPage(model, story.clock, frame)
-                Page.LINKING -> LinkingPage(model, status, onDone, frame)
-                Page.BAND -> BandPage(model, status, onDone, frame)
+                Page.LINKING -> LinkingPage(model, ui.status, onDone, frame)
+                Page.BAND -> BandPage(model, ui.status, onDone, frame)
             }
         }
     }
@@ -676,7 +455,7 @@ private fun AccessRow(need: Need, given: Boolean, current: Boolean, onClick: () 
 /** The Meta login, on Meta's own page; back here it goes on by itself. */
 @Composable
 private fun LoginPage(model: OnboardingViewModel, onLogin: () -> Unit, onEventLog: () -> Unit, modifier: Modifier) {
-    val status by model.login.status.collectAsStateWithLifecycle()
+    val status by model.loginStatus.collectAsStateWithLifecycle()
     LaunchedEffect(status, model.loginOpened) {
         if (model.loginOpened && status == LoginStatus.LoggedIn) {
             delay(700)
@@ -686,7 +465,7 @@ private fun LoginPage(model: OnboardingViewModel, onLogin: () -> Unit, onEventLo
     }
     val open = {
         model.loginOpened = true
-        model.login.begin()
+        model.beginLogin()
         onLogin()
     }
     Column(modifier) {
@@ -701,7 +480,7 @@ private fun LoginPage(model: OnboardingViewModel, onLogin: () -> Unit, onEventLo
         if (status == LoginStatus.LoggedIn) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 WidePill(stringResource(R.string.onboard_login_other), {
-                    model.login.logOut()
+                    model.logOut()
                     open()
                 }, quiet = true)
                 Spacer(Modifier.width(12.dp))
@@ -869,7 +648,7 @@ private fun LinkingPage(model: OnboardingViewModel, status: ProvisionStatus, onD
                     waited = true
                 }
                 val open = {
-                    model.provisioner.reset()
+                    model.resetSetup()
                     onDone(done.target)
                 }
                 when {
@@ -901,7 +680,7 @@ private fun LinkingPage(model: OnboardingViewModel, status: ProvisionStatus, onD
                 Spacer(Modifier.height(32.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     WidePill(stringResource(R.string.onboard_choose_again), {
-                        model.provisioner.reset()
+                        model.resetSetup()
                         model.back()
                     }, quiet = true)
                     Spacer(Modifier.width(12.dp))
@@ -937,15 +716,15 @@ private fun LinkingPage(model: OnboardingViewModel, status: ProvisionStatus, onD
 @Composable
 private fun BandPage(model: OnboardingViewModel, status: ProvisionStatus, onDone: (GlassesTarget) -> Unit, modifier: Modifier) {
     val colors = Visor.colors
-    val band by model.bandPair.status.collectAsStateWithLifecycle()
+    val band by model.bandStatus.collectAsStateWithLifecycle()
     val target = (status as? ProvisionStatus.Done)?.target
     val scope = rememberCoroutineScope()
     var wrist by remember { mutableStateOf<Boolean?>(null) }
     var wristBusy by remember { mutableStateOf(false) }
     var wristProblem by remember { mutableStateOf<BandErrand?>(null) }
     val finish: () -> Unit = {
-        model.bandPair.reset()
-        model.provisioner.reset()
+        model.resetBand()
+        model.resetSetup()
         if (target != null) onDone(target)
     }
     Column(modifier, verticalArrangement = Arrangement.Bottom) {
@@ -958,7 +737,7 @@ private fun BandPage(model: OnboardingViewModel, status: ProvisionStatus, onDone
                     wristBusy = true
                     wristProblem = null
                     scope.launch {
-                        val outcome = model.bandLink.setWrist(left)
+                        val outcome = model.setWrist(left)
                         if (outcome == BandErrand.DONE) wrist = left else wristProblem = outcome
                         wristBusy = false
                     }
@@ -980,7 +759,7 @@ private fun BandPage(model: OnboardingViewModel, status: ProvisionStatus, onDone
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     WidePill(stringResource(R.string.onboard_band_later), finish, quiet = true)
                     Spacer(Modifier.width(12.dp))
-                    WidePill(stringResource(R.string.try_again), model.bandPair::start, Modifier.weight(1f))
+                    WidePill(stringResource(R.string.try_again), model::pairBand, Modifier.weight(1f))
                 }
             }
             is BandPairStatus.Running -> {
@@ -998,7 +777,7 @@ private fun BandPage(model: OnboardingViewModel, status: ProvisionStatus, onDone
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     WidePill(stringResource(R.string.onboard_band_later), finish, quiet = true)
                     Spacer(Modifier.width(12.dp))
-                    WidePill(stringResource(R.string.onboard_band_pair), model.bandPair::start, Modifier.weight(1f))
+                    WidePill(stringResource(R.string.onboard_band_pair), model::pairBand, Modifier.weight(1f))
                 }
             }
         }

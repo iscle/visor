@@ -97,33 +97,29 @@ fun LiveScreen(onClose: (streamed: Boolean) -> Unit, onSettings: () -> Unit, onO
     val activity = LocalActivity.current as? ComponentActivity
     val haptics = rememberHaptics()
     val stage = LocalStage.current
-    val settings by model.settings.settings.collectAsStateWithLifecycle()
-    val status by model.live.status.collectAsStateWithLifecycle()
-    val running by model.live.running.collectAsStateWithLifecycle()
-    val decoded by model.live.decodedSize.collectAsStateWithLifecycle()
-    val recording by model.outputs.recording.collectAsStateWithLifecycle()
-    val broadcast by model.outputs.broadcast.state.collectAsStateWithLifecycle()
+    val ui by model.state.collectAsStateWithLifecycle()
+    val decoded by model.decodedSize.collectAsStateWithLifecycle()
     val pip = rememberInPip(activity)
 
     fun neededPermissions(wifi: LiveWifi) = if (wifi == LiveWifi.DIRECT) wifiDirectPermissions else localNetworkPermissions
     fun checkAllowed(wifi: LiveWifi) = if (wifi == LiveWifi.DIRECT) wifiDirectAllowed(context) else localNetworkAllowed(context)
 
-    var allowed by remember { mutableStateOf(checkAllowed(model.settings.settings.value.wifi)) }
+    var allowed by remember { mutableStateOf(checkAllowed(model.settings.value.wifi)) }
     // Refused for good, Allow opens Visor's page in the phone's settings.
     var refused by remember { mutableStateOf(false) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { answers ->
-        allowed = checkAllowed(model.settings.settings.value.wifi)
+        allowed = checkAllowed(model.settings.value.wifi)
         refused = answers.any { (name, granted) -> !granted && activity?.shouldShowRequestPermissionRationale(name) == false }
         if (allowed) model.start()
     }
     // Coming back to a Live already running (from the notification, say), the picture is simply there.
-    val alreadyLive = remember { model.live.status.value.phase == LivePhase.RUNNING || model.live.status.value.phase == LivePhase.RESTARTING }
+    val alreadyLive = remember { model.status.value.phase == LivePhase.RUNNING || model.status.value.phase == LivePhase.RESTARTING }
     // Opening the screen starts the Live, and so does coming back to it after the screen was off and it stopped.
     var asked by remember { mutableStateOf(false) }
     LifecycleEventEffect(Lifecycle.Event.ON_START) {
-        val wifi = model.settings.settings.value.wifi
+        val wifi = model.settings.value.wifi
         allowed = checkAllowed(wifi)
-        if (model.live.status.value.phase != LivePhase.IDLE || model.live.running.value) return@LifecycleEventEffect
+        if (model.status.value.phase != LivePhase.IDLE || model.running.value) return@LifecycleEventEffect
         if (allowed) {
             model.start()
         } else if (!asked) {
@@ -133,8 +129,8 @@ fun LiveScreen(onClose: (streamed: Boolean) -> Unit, onSettings: () -> Unit, onO
     }
     // Back from the Wi-Fi panel with Wi-Fi on, or from settings after picking a network, the Live starts again.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-        val s = model.live.status.value
-        val cur = model.settings.settings.value
+        val s = model.status.value
+        val cur = model.settings.value
         when {
             s.phase == LivePhase.FAILED && s.problem == LiveProblem.WIFI_OFF &&
                 (if (cur.wifi == LiveWifi.NETWORK) lanReachable(context) else wifiIsOn(context)) -> model.start()
@@ -143,7 +139,7 @@ fun LiveScreen(onClose: (streamed: Boolean) -> Unit, onSettings: () -> Unit, onO
         }
     }
 
-    val video = rememberLiveVideo(model.live)
+    val video = remember(model) { model.video() }
     var shown by remember { mutableStateOf(alreadyLive) }
     var closing by remember { mutableStateOf(false) }
     DisposableEffect(video) {
@@ -151,7 +147,7 @@ fun LiveScreen(onClose: (streamed: Boolean) -> Unit, onSettings: () -> Unit, onO
         onDispose { video.onShown = {} }
     }
     // A failed start goes back to the glasses, and a new one blooms again.
-    LaunchedEffect(status.phase) { if (status.phase == LivePhase.WIFI && !closing) shown = false }
+    LaunchedEffect(ui.status.phase) { if (ui.status.phase == LivePhase.WIFI && !closing) shown = false }
 
     val bloom = remember { Animatable(if (alreadyLive) 1f else 0f) }
     var lens by remember { mutableStateOf(Offset(0.62f, 0.45f)) }
@@ -165,12 +161,11 @@ fun LiveScreen(onClose: (streamed: Boolean) -> Unit, onSettings: () -> Unit, onO
             bloom.snapTo(0f)
         }
     }
-    LaunchedEffect(status.phase) { if (status.phase == LivePhase.FAILED) { stage.light.flicker(); haptics.error() } }
+    LaunchedEffect(ui.status.phase) { if (ui.status.phase == LivePhase.FAILED) { stage.light.flicker(); haptics.error() } }
     // The temples as the glasses report them; streaming means open.
-    val glasses by model.connection.state.collectAsStateWithLifecycle()
     val closed = when {
-        shown || status.phase == LivePhase.RUNNING || status.phase == LivePhase.RESTARTING -> false
-        glasses.link == LinkState.READY -> glasses.device?.hinge?.let { it == HINGE_CLOSED } ?: stage.lastFolded
+        shown || ui.status.phase == LivePhase.RUNNING || ui.status.phase == LivePhase.RESTARTING -> false
+        ui.glasses.link == LinkState.READY -> ui.glasses.device?.hinge?.let { it == HINGE_CLOSED } ?: stage.lastFolded
         else -> stage.lastFolded
     }
 
@@ -199,7 +194,7 @@ fun LiveScreen(onClose: (streamed: Boolean) -> Unit, onSettings: () -> Unit, onO
     }
     // On air, leaving asks first: it takes the broadcast down.
     var confirmEnd by remember { mutableStateOf(false) }
-    val close: () -> Unit = { if (!closing && model.outputs.broadcast.running) confirmEnd = true else leave() }
+    val close: () -> Unit = { if (!closing && model.onAir) confirmEnd = true else leave() }
     val step by animateFloatAsState(if (stepped && !pip && shown && !closing) 1f else 0f, spring(dampingRatio = 0.84f, stiffness = 280f), label = "step")
     BackHandler {
         when {
@@ -212,9 +207,9 @@ fun LiveScreen(onClose: (streamed: Boolean) -> Unit, onSettings: () -> Unit, onO
     }
 
     // Leaving the app goes to picture in picture; with the screen off it goes on only if something is being made of it.
-    LaunchedEffect(activity, running, shown) {
+    LaunchedEffect(activity, ui.running, shown) {
         activity?.setPictureInPictureParams(
-            PictureInPictureParams.Builder().setAspectRatio(Rational(9, 16)).setAutoEnterEnabled(running && shown).setSeamlessResizeEnabled(true).build(),
+            PictureInPictureParams.Builder().setAspectRatio(Rational(9, 16)).setAutoEnterEnabled(ui.running && shown).setSeamlessResizeEnabled(true).build(),
         )
     }
     DisposableEffect(activity) {
@@ -225,9 +220,9 @@ fun LiveScreen(onClose: (streamed: Boolean) -> Unit, onSettings: () -> Unit, onO
     }
     Immersive(activity, hidden = !closing)
     // The glasses' microphones play only while the Live is on screen.
-    LifecycleStartEffect(settings.listen) {
-        model.outputs.listening = settings.listen
-        onStopOrDispose { model.outputs.listening = false }
+    LifecycleStartEffect(ui.settings.listen) {
+        model.listening = ui.settings.listen
+        onStopOrDispose { model.listening = false }
     }
 
     // The picture's colours, for the light around the window.
@@ -283,8 +278,8 @@ fun LiveScreen(onClose: (streamed: Boolean) -> Unit, onSettings: () -> Unit, onO
         if (shown) LiveGlow(glow, window, step)
         if (bloom.value < 1f) {
             Arrival(
-                status, settings.wifi, allowed, stageH, bloom.value, closing,
-                onAllow = { if (refused) openAppPage(context) else ask.launch(neededPermissions(model.settings.settings.value.wifi)) },
+                ui.status, ui.settings.wifi, allowed, stageH, bloom.value, closing,
+                onAllow = { if (refused) openAppPage(context) else ask.launch(neededPermissions(model.settings.value.wifi)) },
                 onWifi = { runCatching { context.startActivity(Intent(Settings.Panel.ACTION_WIFI)) } },
                 onSettings = onSettings,
                 onRetry = model::start,
@@ -332,8 +327,8 @@ fun LiveScreen(onClose: (streamed: Boolean) -> Unit, onSettings: () -> Unit, onO
                         .background(Color.White),
                 )
             }
-        } else if (pip && (recording != null || broadcast.airing)) {
-            PipBadge(recording != null)
+        } else if (pip && (ui.recording != null || ui.broadcast.airing)) {
+            PipBadge(ui.recording != null)
         }
         // Going to the gallery leaves the Live, unless something is still being made of it.
         if (!pip && !closing) NoticeIsland(model) {

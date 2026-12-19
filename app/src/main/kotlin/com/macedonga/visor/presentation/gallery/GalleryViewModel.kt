@@ -20,6 +20,7 @@ import com.macedonga.visor.domain.repository.media.PhoneLibraryRepository
 import com.macedonga.visor.domain.repository.media.PhotoEditRepository
 import com.macedonga.visor.domain.repository.media.SensorRepository
 import com.macedonga.visor.util.contentUri
+import com.macedonga.visor.util.uiState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.File
 import java.time.Instant
@@ -54,8 +55,19 @@ data class GalleryItem(
 @Immutable
 data class Day(val date: LocalDate, val items: List<GalleryItem>)
 
+/** What the gallery screen shows. */
+data class GalleryUiState(
+    val items: List<GalleryItem>?,
+    val previews: Map<String, File>,
+    val inFlight: Set<String>,
+    val problem: ImportProblem?,
+    val overBluetooth: Boolean,
+    val ready: Boolean,
+    val deleted: Int,
+)
+
 @HiltViewModel
-class GalleryModel @Inject constructor(
+class GalleryViewModel @Inject constructor(
     private val media: MediaImportRepository,
     private val library: PhoneLibraryRepository,
     private val darkroom: PhotoEditRepository<Bitmap>,
@@ -93,6 +105,9 @@ class GalleryModel @Inject constructor(
 
     val undoable: StateFlow<Int> = library.undoable
 
+    val state: StateFlow<GalleryUiState> = uiState(items, previews, inFlight, problem, overBluetooth, ready, undoable) {
+        GalleryUiState(items.value, previews.value, inFlight.value, problem.value, overBluetooth.value, ready.value, undoable.value)
+    }
     fun undoDelete() = library.undo()
 
     fun favorite(items: Collection<GalleryItem>, on: Boolean) = library.setFavorite(items.mapNotNull { it.phone?.uri }, on)

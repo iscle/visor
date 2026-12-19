@@ -124,25 +124,20 @@ import kotlinx.coroutines.launch
 
 /** The stage over a day-by-day sheet of what is on the phone and the glasses. */
 @Composable
-fun GalleryScreen(model: GalleryModel = hiltViewModel()) {
+fun GalleryScreen(model: GalleryViewModel = hiltViewModel()) {
     val context = LocalContext.current
     val colors = Visor.colors
     val haptics = rememberHaptics()
     val gate = rememberImportGate()
-    val listed by model.items.collectAsStateWithLifecycle()
-    val loaded = listed != null
-    val items = listed.orEmpty()
-    val previews by model.previews.collectAsStateWithLifecycle()
-    val inFlight by model.inFlight.collectAsStateWithLifecycle()
-    val problem by model.problem.collectAsStateWithLifecycle()
-    val overBluetooth by model.overBluetooth.collectAsStateWithLifecycle()
+    val ui by model.state.collectAsStateWithLifecycle()
+    val loaded = ui.items != null
+    val items = ui.items.orEmpty()
     val progress by model.progress.collectAsStateWithLifecycle()
-    val ready by model.ready.collectAsStateWithLifecycle()
 
     var favoritesOnly by rememberSaveable { mutableStateOf(false) }
     val anyFavorite = remember(items) { items.any { it.favorite } }
     val shown = remember(items, favoritesOnly) { if (favoritesOnly) items.filter { it.favorite } else items }
-    val days = remember(shown) { GalleryModel.days(shown) }
+    val days = remember(shown) { GalleryViewModel.days(shown) }
     var stagedKey by rememberSaveable { mutableStateOf<String?>(null) }
     val staged = shown.firstOrNull { it.key == stagedKey } ?: shown.firstOrNull()
     var selection by remember { mutableStateOf(emptySet<String>()) }
@@ -150,7 +145,6 @@ fun GalleryScreen(model: GalleryModel = hiltViewModel()) {
     val selecting = choosing || selection.isNotEmpty()
     var openKey by rememberSaveable { mutableStateOf<String?>(null) }
     var editKey by rememberSaveable { mutableStateOf<String?>(null) }
-    val deleted by model.undoable.collectAsStateWithLifecycle()
     val bounds = remember { HashMap<String, Rect>() }
 
     fun endSelection() {
@@ -188,7 +182,7 @@ fun GalleryScreen(model: GalleryModel = hiltViewModel()) {
 
     fun importOne(item: GalleryItem) {
         stagedKey = item.key
-        if (ready && item.key !in inFlight) {
+        if (ui.ready && item.key !in ui.inFlight) {
             haptics.toggle()
             gate { model.import(listOf(item)) }
         }
@@ -197,7 +191,7 @@ fun GalleryScreen(model: GalleryModel = hiltViewModel()) {
     fun tap(item: GalleryItem, stageOpen: Boolean) {
         when {
             selecting -> selection = if (item.key in selection) selection - item.key else selection + item.key
-            item.onGlassesOnly && ready -> importOne(item)
+            item.onGlassesOnly && ui.ready -> importOne(item)
             stageOpen && staged?.key != item.key -> {
                 haptics.tick(0.4f)
                 stagedKey = item.key
@@ -263,12 +257,12 @@ fun GalleryScreen(model: GalleryModel = hiltViewModel()) {
             val island: @Composable () -> Unit = {
                 Island(
                     // What the problem names stays offered, though the glasses count it delivered.
-                    waiting = items.filter { it.onGlassesOnly && (it.capture?.isNew == true || it.key in problem?.handles.orEmpty()) },
-                    arriving = inFlight.size,
-                    problem = problem,
-                    overBluetooth = overBluetooth,
+                    waiting = items.filter { it.onGlassesOnly && (it.capture?.isNew == true || it.key in ui.problem?.handles.orEmpty()) },
+                    arriving = ui.inFlight.size,
+                    problem = ui.problem,
+                    overBluetooth = ui.overBluetooth,
                     started = progress.values.any { (it ?: 0f) >= 0.01f },
-                    canImport = ready,
+                    canImport = ui.ready,
                     askPlaces = !placesOk && !placesPutOff,
                     onPlaces = allowPlaces,
                     onPlacesLater = {
@@ -287,10 +281,10 @@ fun GalleryScreen(model: GalleryModel = hiltViewModel()) {
                 items(day.items, key = { it.key }, contentType = { "tile" }) { item ->
                     Tile(
                         modifier = Modifier.animateItem(fadeInSpec = tween(260), placementSpec = spring(dampingRatio = 0.85f, stiffness = 380f), fadeOutSpec = tween(200)),
-                        item, previews,
+                        item, ui.previews,
                         selecting = selecting,
                         selected = item.key in selection,
-                        arriving = item.capture?.handle in inFlight,
+                        arriving = item.capture?.handle in ui.inFlight,
                         progress = progress[item.capture?.handle],
                         staged = stageOpen && item.key == staged?.key,
                         onTap = { tap(item, stageOpen) },
@@ -315,10 +309,10 @@ fun GalleryScreen(model: GalleryModel = hiltViewModel()) {
                 .background(colors.canvas),
         ) {
             Stage(
-                staged, previews, edge, stageHeight, strip,
+                staged, ui.previews, edge, stageHeight, strip,
                 progress = progress[staged?.capture?.handle],
-                arriving = staged?.capture?.handle in inFlight,
-                canImport = ready,
+                arriving = staged?.capture?.handle in ui.inFlight,
+                canImport = ui.ready,
                 favoritesOnly = favoritesOnly,
                 loaded = loaded,
                 selecting = selecting,
@@ -356,7 +350,7 @@ fun GalleryScreen(model: GalleryModel = hiltViewModel()) {
         ) {
             SelectionBar(
                 chosen.ifEmpty { lastChosen.value },
-                canImport = ready,
+                canImport = ui.ready,
                 onImport = {
                     gate { model.import(chosen) }
                     endSelection()
@@ -377,10 +371,10 @@ fun GalleryScreen(model: GalleryModel = hiltViewModel()) {
             Viewer(
                 items = viewerItems,
                 startKey = key,
-                previews = previews,
+                previews = ui.previews,
                 progress = { progress[it.capture?.handle] },
-                arriving = { it.capture?.handle in inFlight },
-                canImport = ready,
+                arriving = { it.capture?.handle in ui.inFlight },
+                canImport = ui.ready,
                 origin = { k -> if (k == STAGE_KEY) bounds[STAGE_KEY] else if (k == staged?.key && fold < 0.2f) bounds[STAGE_KEY] else bounds[k] },
                 // From the phone's own index: the glasses need not be near for the details.
                 originals = { (it.kept?.handle ?: it.capture?.handle)?.let(model::originals) },
@@ -421,7 +415,7 @@ fun GalleryScreen(model: GalleryModel = hiltViewModel()) {
         }
 
         UndoPill(
-            if (deleted > 0) pluralStringResource(R.plurals.gallery_deleted, deleted, deleted) else null,
+            if (ui.deleted > 0) pluralStringResource(R.plurals.gallery_deleted, ui.deleted, ui.deleted) else null,
             { haptics.toggle(); model.undoDelete() },
             Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(
                 bottom = when {

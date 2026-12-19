@@ -7,16 +7,27 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.macedonga.visor.R
+import com.macedonga.visor.domain.model.assistant.AssistantPhase
+import com.macedonga.visor.domain.model.assistant.TurnRecord
+import com.macedonga.visor.domain.model.glasses.DeviceState
+import com.macedonga.visor.domain.model.glasses.GlassesState
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.glasses.isDisplayProduct
 import com.macedonga.visor.domain.model.glasses.productId
 import com.macedonga.visor.domain.model.media.BroadcastCodec
+import com.macedonga.visor.domain.model.media.BroadcastState
 import com.macedonga.visor.domain.model.media.BroadcastTarget
 import com.macedonga.visor.domain.model.media.LADDER
 import com.macedonga.visor.domain.model.media.LiveOverlay
 import com.macedonga.visor.domain.model.media.LiveSettings
+import com.macedonga.visor.domain.model.media.LiveStatus
 import com.macedonga.visor.domain.model.media.LiveWifi
 import com.macedonga.visor.domain.model.media.RecordStart
+import com.macedonga.visor.domain.model.media.RecordingState
+import com.macedonga.visor.domain.model.media.Rung
+import com.macedonga.visor.domain.model.media.StreamHealth
+import com.macedonga.visor.domain.model.media.StreamStats
+import com.macedonga.visor.domain.model.media.VideoSize
 import com.macedonga.visor.domain.repository.assistant.AssistantRepository
 import com.macedonga.visor.domain.repository.glasses.GlassesRepository
 import com.macedonga.visor.domain.repository.glasses.WifiNetworkRepository
@@ -25,12 +36,14 @@ import com.macedonga.visor.domain.repository.media.LiveSettingsRepository
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.gallery.duration
 import com.macedonga.visor.util.phoneWifiSsid
+import com.macedonga.visor.util.uiState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
@@ -47,22 +60,76 @@ data class Notice(
     val at: Long = System.currentTimeMillis(),
 )
 
+/** What the live screen shows. */
+data class LiveUiState(
+    val settings: LiveSettings,
+    val status: LiveStatus,
+    val running: Boolean,
+    val recording: RecordingState?,
+    val broadcast: BroadcastState,
+    val glasses: GlassesState,
+)
+
 @HiltViewModel
 class LiveViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
-    val live: LiveRepository,
-    val connection: GlassesRepository,
-    val settings: LiveSettingsRepository,
-    val assistant: AssistantRepository,
+    private val live: LiveRepository,
+    private val connection: GlassesRepository,
+    private val settingsRepository: LiveSettingsRepository,
+    private val assistant: AssistantRepository,
     private val wifi: WifiNetworkRepository,
 ) : ViewModel() {
-    val outputs = live.outputs
+    val state: StateFlow<LiveUiState> = uiState(
+        settingsRepository.settings,
+        live.status,
+        live.running,
+        live.outputs.recording,
+        live.outputs.broadcast.state,
+        connection.state,
+    ) {
+        LiveUiState(
+            settings = settingsRepository.settings.value,
+            status = live.status.value,
+            running = live.running.value,
+            recording = live.outputs.recording.value,
+            broadcast = live.outputs.broadcast.state.value,
+            glasses = connection.state.value,
+        )
+    }
+
+    val decodedSize: StateFlow<VideoSize?> = live.decodedSize
+    val settings: StateFlow<LiveSettings> = settingsRepository.settings
+    val status: StateFlow<LiveStatus> = live.status
+    val running: StateFlow<Boolean> = live.running
+    val onAir: Boolean get() = live.outputs.broadcast.running
+    var listening: Boolean
+        get() = live.outputs.listening
+        set(value) {
+            live.outputs.listening = value
+        }
+    val turns: StateFlow<List<TurnRecord>> = assistant.diary.turns
+    val assistantPhase: StateFlow<AssistantPhase> = assistant.phase
+    val since: StateFlow<Long> = live.since
+    val recording: StateFlow<RecordingState?> = live.outputs.recording
+    val broadcast: StateFlow<BroadcastState> = live.outputs.broadcast.state
+    val stats: StateFlow<StreamStats> = live.receiver.stats
+    val auto: StateFlow<Boolean> = live.auto
+    val rung: StateFlow<Rung?> = live.rung
+    val device: StateFlow<DeviceState?> = live.device
+    val health: StateFlow<StreamHealth> = live.health
+    val stopped: SharedFlow<Long> = live.stopped
+    val replayHeldUs: Long get() = live.outputs.replay.heldUs
+
+    private val outputs = live.outputs
 
     private val _notice = MutableStateFlow<Notice?>(null)
     val notice: StateFlow<Notice?> = _notice.asStateFlow()
 
+    /** The picture, decoded as it comes. */
+    fun video() = LiveVideo(live)
+
     fun start() {
-        live.start(settings.settings.value)
+        live.start(settingsRepository.settings.value)
     }
 
     fun stop() = live.stop()
@@ -92,7 +159,7 @@ class LiveViewModel @Inject constructor(
 
     /** From now on the glasses host the Wi-Fi, and the stream running now moves there. */
     fun useGlassesHost() {
-        settings.update { it.copy(wifi = LiveWifi.GLASSES) }
+        settingsRepository.update { it.copy(wifi = LiveWifi.GLASSES) }
         live.useGlassesHost()
         _notice.value = null
     }
@@ -149,7 +216,7 @@ class LiveViewModel @Inject constructor(
     }
 
     fun startBroadcast() {
-        val s = settings.settings.value
+        val s = settingsRepository.settings.value
         val config = outputs.config ?: return say(R.string.live_nothing_yet)
         val rung = live.rung.value ?: LADDER.first()
         // H.264 needs about half as much again for the same picture.
@@ -159,14 +226,14 @@ class LiveViewModel @Inject constructor(
 
     fun stopBroadcast() = outputs.broadcast.stop()
 
-    fun update(change: (LiveSettings) -> LiveSettings) = settings.update(change)
+    fun update(change: (LiveSettings) -> LiveSettings) = settingsRepository.update(change)
 
-    fun setOverlay(overlay: LiveOverlay, on: Boolean) = settings.update { it.copy(overlays = if (on) it.overlays + overlay else it.overlays - overlay) }
+    fun setOverlay(overlay: LiveOverlay, on: Boolean) = settingsRepository.update { it.copy(overlays = if (on) it.overlays + overlay else it.overlays - overlay) }
 
     init {
         // The replay ring follows the setting, whoever changes it.
         viewModelScope.launch {
-            settings.settings.collect { outputs.replay.windowUs = it.replaySeconds * 1_000_000L }
+            settingsRepository.settings.collect { outputs.replay.windowUs = it.replaySeconds * 1_000_000L }
         }
         // Notices go after a few seconds, warnings after longer, a switch offer after longer still.
         viewModelScope.launch {
@@ -181,4 +248,6 @@ class LiveViewModel @Inject constructor(
             live.suggestGlassesHost.collect { if (it) say(R.string.live_drops, warning = true, glassesHost = true, icon = VisorIcons.Wifi) }
         }
     }
+
+    fun note(text: String) = live.note(text)
 }

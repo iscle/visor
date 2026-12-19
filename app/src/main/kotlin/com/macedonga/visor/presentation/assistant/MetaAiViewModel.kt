@@ -2,14 +2,19 @@ package com.macedonga.visor.presentation.assistant
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.macedonga.visor.domain.model.assistant.AssistantConfig
+import com.macedonga.visor.domain.model.assistant.AssistantPhase
 import com.macedonga.visor.domain.model.assistant.DayLines
+import com.macedonga.visor.domain.model.assistant.LiveAiPhase
 import com.macedonga.visor.domain.model.assistant.Memory
 import com.macedonga.visor.domain.model.assistant.TurnRecord
 import com.macedonga.visor.domain.model.assistant.TurnSource
 import com.macedonga.visor.domain.model.assistant.date
+import com.macedonga.visor.domain.model.glasses.GlassesState
 import com.macedonga.visor.domain.repository.assistant.AssistantConfigRepository
 import com.macedonga.visor.domain.repository.assistant.AssistantRepository
 import com.macedonga.visor.domain.repository.glasses.GlassesRepository
+import com.macedonga.visor.util.uiState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.LocalDate
 import javax.inject.Inject
@@ -35,11 +40,28 @@ data class DiaryDay(val date: LocalDate, val lines: DayLines?, val conversations
     val photos: List<TurnRecord> get() = conversations.filterNot { it.live }.flatMap { it.turns }.filter { it.image.isNotEmpty() }.sortedBy { it.at }
 }
 
+/** What the memories screen shows. */
+data class MemoriesUiState(
+    val memories: List<Memory>,
+    val forgotten: Memory?,
+)
+
+/** What the Meta AI screen shows. */
+data class MetaAiUiState(
+    val turns: List<TurnRecord>,
+    val config: AssistantConfig,
+    val glasses: GlassesState,
+    val phase: AssistantPhase,
+    val livePhase: LiveAiPhase,
+    val deleted: List<TurnRecord>,
+    val asking: Set<String>,
+)
+
 @HiltViewModel
-class MetaAiModel @Inject constructor(
-    val assistant: AssistantRepository,
-    val connection: GlassesRepository,
-    val store: AssistantConfigRepository,
+class MetaAiViewModel @Inject constructor(
+    private val assistant: AssistantRepository,
+    private val connection: GlassesRepository,
+    private val store: AssistantConfigRepository,
 ) : ViewModel() {
 
     private val diary = assistant.diary
@@ -66,6 +88,29 @@ class MetaAiModel @Inject constructor(
     /** Turns asked again from this page, waiting for their new answer however old they are. */
     val asking: StateFlow<Set<String>> = _asking.asStateFlow()
 
+    val memoriesState: StateFlow<MemoriesUiState> = uiState(memories, forgotten) {
+        MemoriesUiState(memories.value, forgotten.value)
+    }
+
+    val state: StateFlow<MetaAiUiState> = uiState(
+        turns,
+        store.config,
+        connection.state,
+        assistant.phase,
+        assistant.liveAiPhase,
+        deleted,
+        asking,
+    ) {
+        MetaAiUiState(
+            turns = turns.value,
+            config = store.config.value,
+            glasses = connection.state.value,
+            phase = assistant.phase.value,
+            livePhase = assistant.liveAiPhase.value,
+            deleted = deleted.value,
+            asking = asking.value,
+        )
+    }
     // A Display asks it as its own turn; other glasses, or none, leave it to the app.
     fun ask(question: String, conversation: String?) =
         assistant.askOnDisplay(question, conversation) ?: assistant.askFromPhone(question, conversation)
@@ -123,6 +168,8 @@ class MetaAiModel @Inject constructor(
         _forgotten.value?.let(diary::restoreMemory)
         _forgotten.value = null
     }
+
+    fun openConversation() = assistant.openConversation()
 
     override fun onCleared() = finishDelete()
 

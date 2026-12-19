@@ -27,29 +27,26 @@ import com.macedonga.visor.presentation.settings.components.SettingsPage
 import com.macedonga.visor.presentation.settings.components.SliderRow
 import com.macedonga.visor.presentation.settings.components.ToggleRow
 import com.macedonga.visor.presentation.settings.components.row
-import com.macedonga.visor.presentation.settings.components.specOf
 import com.macedonga.visor.presentation.settings.components.words
 import kotlin.math.roundToInt
 
 /** Conversation focus: start and stop, sound, Meta's lock and the touchpad shortcut. */
 @Composable
-fun ConversationFocusScreen(model: FeaturesModel = hiltViewModel()) {
-    val state by model.features.state.collectAsStateWithLifecycle()
-    val hearing by model.hearing.state.collectAsStateWithLifecycle()
-    val tuning by model.features.focus.collectAsStateWithLifecycle()
+fun ConversationFocusScreen(model: ConversationFocusViewModel = hiltViewModel()) {
+    val ui by model.state.collectAsStateWithLifecycle()
     val feature = Feature.CONVERSATION_FOCUS
-    val standing = state.standings[feature] ?: Standing.UNKNOWN
+    val standing = ui.features.standings[feature] ?: Standing.UNKNOWN
     val allowed = standing == Standing.ON
-    val (style, volume) = tuning
+    val (style, volume) = ui.tuning
 
     SettingsPage(stringResource(R.string.feature_cf)) {
         item(key = "now") {
             val host = LocalHost.current
             // The minimum build focus needs is one of Meta's switches: read them once the glasses are there.
             LaunchedEffect(host.ready) {
-                if (host.ready && !state.configRead && !state.busy) model.features.check()
+                if (host.ready && !ui.features.configRead && !ui.features.busy) model.check()
             }
-            FocusNow(hearing, standing, busy = state.busy, model)
+            FocusNow(ui.hearing, standing, busy = ui.features.busy, model)
         }
         if (allowed) item(key = "sound") {
             val host = LocalHost.current
@@ -61,19 +58,19 @@ fun ConversationFocusScreen(model: FeaturesModel = hiltViewModel()) {
                         PillsRow(
                             stringResource(R.string.cf_style),
                             listOf(FocusStyle.STANDARD to stringResource(R.string.cf_style_standard), FocusStyle.BOOSTED to stringResource(R.string.cf_style_boosted)),
-                            selected = hearing.style ?: style,
-                            onPick = { model.features.tuneFocus(it, hearing.volume ?: volume) },
+                            selected = ui.hearing.style ?: style,
+                            onPick = { model.tuneFocus(it, ui.hearing.volume ?: volume) },
                             locked = locked,
                         )
                     },
                     row {
                         SliderRow(
                             stringResource(R.string.cf_volume),
-                            value = (hearing.volume ?: volume).toFloat(),
+                            value = (ui.hearing.volume ?: volume).toFloat(),
                             range = HearingRange.MIN_VOLUME.toFloat()..HearingRange.MAX_VOLUME.toFloat(),
                             steps = HearingRange.MAX_VOLUME - HearingRange.MIN_VOLUME - 1,
                             words = { v -> signed(v.roundToInt()) },
-                            onDone = { model.features.tuneFocus(hearing.style ?: style, it.roundToInt()); true },
+                            onDone = { model.tuneFocus(ui.hearing.style ?: style, it.roundToInt()); true },
                             locked = locked,
                         )
                     },
@@ -82,21 +79,21 @@ fun ConversationFocusScreen(model: FeaturesModel = hiltViewModel()) {
         }
         if (allowed) item(key = "start") {
             val host = LocalHost.current
-            val holds = model.features.holdStartsFocus(host.state)
-            val onWear by model.features.focusOnWear.collectAsStateWithLifecycle()
-            val before = host.settings.value(HOLD_KEY)?.let { specOf(host.settings, HOLD_KEY).words(it) }
+            val holds = model.holdStartsFocus(host.state)
+            val onWear by model.onWear.collectAsStateWithLifecycle()
+            val before = host.value(HOLD_KEY)?.let { host.settings.spec(HOLD_KEY).words(it) }
             Column {
                 SectionLabel(stringResource(R.string.cf_start))
                 Rows(
                     row {
                         ToggleRow(
                             stringResource(R.string.cf_hold), holds,
-                            onChange = { model.features.setHoldStartsFocus(it) },
+                            onChange = { model.setHoldStartsFocus(it) },
                             sub = if (holds) null else before?.let { stringResource(R.string.sum_controls_hold, it) },
                             locked = !host.ready, busy = HOLD_KEY in host.state.pending,
                         )
                     },
-                    row { ToggleRow(stringResource(R.string.cf_on_wear), onWear, onChange = model.features::setFocusOnWear) },
+                    row { ToggleRow(stringResource(R.string.cf_on_wear), onWear, onChange = model::setFocusOnWear) },
                 )
             }
         }
@@ -109,8 +106,8 @@ fun ConversationFocusScreen(model: FeaturesModel = hiltViewModel()) {
                     row {
                         ToggleRow(
                             stringResource(R.string.cf_allow), allowed,
-                            onChange = { model.features.set(feature, it) },
-                            locked = !host.ready, busy = standing == Standing.SENDING || state.busy,
+                            onChange = { model.set(feature, it) },
+                            locked = !host.ready, busy = standing == Standing.SENDING || ui.features.busy,
                         )
                     },
                 )
@@ -121,7 +118,7 @@ fun ConversationFocusScreen(model: FeaturesModel = hiltViewModel()) {
 
 /** Where conversation focus stands now, in a word and a line, with the one button that changes it. */
 @Composable
-private fun FocusNow(hearing: HearingState, standing: Standing, busy: Boolean, model: FeaturesModel) {
+private fun FocusNow(hearing: HearingState, standing: Standing, busy: Boolean, model: ConversationFocusViewModel) {
     val feature = Feature.CONVERSATION_FOCUS
     val allowed = standing == Standing.ON
     val run = hearing.runFor(feature)
@@ -147,11 +144,11 @@ private fun FocusNow(hearing: HearingState, standing: Standing, busy: Boolean, m
         else -> null to false
     }
     val (label, act) = when {
-        standing == Standing.UNKNOWN || standing == Standing.UNAVAILABLE -> R.string.try_again to model.features::check
-        !allowed -> R.string.cf_allow_now to { model.features.set(feature, true) }
-        run == HearingRun.ON -> R.string.cf_stop to model.hearing::stop
-        paused -> R.string.cf_resume to model.hearing::resume
-        else -> R.string.cf_start_now to model.features::startFocus
+        standing == Standing.UNKNOWN || standing == Standing.UNAVAILABLE -> R.string.try_again to model::check
+        !allowed -> R.string.cf_allow_now to { model.set(feature, true) }
+        run == HearingRun.ON -> R.string.cf_stop to model::stop
+        paused -> R.string.cf_resume to model::resume
+        else -> R.string.cf_start_now to model::startFocus
     }
     NowCard(
         VisorIcons.Ear, lit = run == HearingRun.ON, title = stringResource(title), sub = sub, warn = warn,

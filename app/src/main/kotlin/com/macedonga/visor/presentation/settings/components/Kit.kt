@@ -125,26 +125,20 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.macedonga.visor.R
 import com.macedonga.visor.domain.model.glasses.LinkState
+import com.macedonga.visor.domain.model.settings.SettingsMap
 import com.macedonga.visor.domain.model.settings.SettingsState
 import com.macedonga.visor.domain.model.settings.changed
 import com.macedonga.visor.domain.model.settings.same
-import com.macedonga.visor.domain.repository.glasses.GlassesRepository
-import com.macedonga.visor.domain.repository.glasses.LastSeenRepository
-import com.macedonga.visor.domain.repository.settings.PinRepository
-import com.macedonga.visor.domain.repository.settings.SettingsRepository
-import com.macedonga.visor.domain.repository.settings.ToggleRepository
 import com.macedonga.visor.presentation.common.Haptics
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.common.asHeading
 import com.macedonga.visor.presentation.common.lineLimit
 import com.macedonga.visor.presentation.common.rememberHaptics
 import com.macedonga.visor.presentation.common.switchRow
-import com.macedonga.visor.presentation.settings.rememberProduct
 import com.macedonga.visor.presentation.stage.LightPool
 import com.macedonga.visor.presentation.stage.LocalStage
 import com.macedonga.visor.presentation.stage.SETTLE_EASE
@@ -156,28 +150,15 @@ import com.macedonga.visor.presentation.stage.moodAway
 import com.macedonga.visor.presentation.stage.nod
 import com.macedonga.visor.presentation.stage.shake
 import com.macedonga.visor.presentation.theme.Visor
-import dagger.hilt.android.lifecycle.HiltViewModel
-import javax.inject.Inject
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** Back, for whichever page is on top. The nav graph provides it. */
 val LocalBack = staticCompositionLocalOf<() -> Unit> { {} }
 
-@HiltViewModel
-class PageModel @Inject constructor(
-    val connection: GlassesRepository,
-    val settings: SettingsRepository,
-    val pins: PinRepository,
-    val toggles: ToggleRepository,
-    val lastSeen: LastSeenRepository,
-) : ViewModel()
-
 /** What every settings row reads: the settings, the pair's model, readiness, the page's notice and the details sheet. */
 class PageHost(
-    val settings: SettingsRepository,
-    val pins: PinRepository,
-    val toggles: ToggleRepository,
+    private val model: SettingsHostViewModel,
     val haptics: Haptics,
     val state: SettingsState,
     val product: Int?,
@@ -185,7 +166,22 @@ class PageHost(
     val notice: PageNotice,
     val engineering: Boolean = false,
     val openDetails: (String) -> Unit,
-)
+) {
+    val settings: SettingsMap get() = model.map
+
+    /** The value in force for [key]. */
+    fun value(key: String) = model.value(key)
+
+    /** Write [value] as text. False when it cannot be sent. */
+    fun write(key: String, value: String) = model.write(key, value)
+
+    fun isPinned(id: String) = model.isPinned(id)
+
+    fun togglePin(id: String) = model.togglePin(id)
+
+    /** One of Visor's own switches. */
+    fun toggle(id: String) = model.toggle(id)
+}
 
 val LocalHost = staticCompositionLocalOf<PageHost> { error("no settings page above this row") }
 
@@ -217,22 +213,21 @@ class PageNotice {
 
 /** The frame under every settings screen: rows' host, light, write nods, notice and details; [seeThrough] leaves the canvas out. */
 @Composable
-fun SettingsHost(model: PageModel = hiltViewModel(), seeThrough: Boolean = false, engineering: Boolean = false, content: @Composable BoxScope.() -> Unit) {
+fun SettingsHost(model: SettingsHostViewModel = hiltViewModel(), seeThrough: Boolean = false, engineering: Boolean = false, content: @Composable BoxScope.() -> Unit) {
     val colors = Visor.colors
     val stage = LocalStage.current
     val haptics = rememberHaptics()
-    val glasses by model.connection.state.collectAsStateWithLifecycle()
-    val state by model.settings.state.collectAsStateWithLifecycle()
-    val product = rememberProduct(model.settings, model.lastSeen)
-    val ready = glasses.link == LinkState.READY
-    ReadSettingsWhenReady(model.settings, ready)
-    StageLight(lookOf(moodAway(glasses, live = false, last = stage.mood), colors))
-    Nods(model.settings, stage, haptics)
+    val ui by model.state.collectAsStateWithLifecycle()
+    val ready = ui.glasses.link == LinkState.READY
+    // A page opened with the glasses ready reads them.
+    LaunchedEffect(Unit) { if (ready) model.readSettings() }
+    StageLight(lookOf(moodAway(ui.glasses, live = false, last = stage.mood), colors))
+    Nods(model, stage, haptics)
 
     val notice = remember { PageNotice() }
     var details by remember { mutableStateOf<String?>(null) }
-    val host = remember(state, product, ready, engineering) {
-        PageHost(model.settings, model.pins, model.toggles, haptics, state, product, ready, notice, engineering) { key ->
+    val host = remember(ui.settings, ui.product, ready, engineering) {
+        PageHost(model, haptics, ui.settings, ui.product, ready, notice, engineering) { key ->
             haptics.tick(0.5f)
             details = key
         }
@@ -327,17 +322,17 @@ fun TopBar(title: String, modifier: Modifier = Modifier, actions: @Composable Ro
 
 /** The pair nods when a write is kept and shakes its head when one is refused. */
 @Composable
-private fun Nods(settings: SettingsRepository, stage: StageHolder, haptics: Haptics) {
-    LaunchedEffect(settings) {
-        var before = settings.state.value
-        settings.state.collect { now ->
+private fun Nods(model: SettingsHostViewModel, stage: StageHolder, haptics: Haptics) {
+    LaunchedEffect(model) {
+        var before = model.settingsState.value
+        model.settingsState.collect { now ->
             val settled = before.pending.keys - now.pending.keys - before.quiet
             val refused = now.kept - before.kept - now.quiet
             if (refused.isNotEmpty()) {
                 stage.light.flicker()
                 haptics.error()
                 launch { stage.pose.shake() }
-            } else if (settled.any { key -> key !in now.kept && same(settings.catalogue[key]?.kind, now.stored[key] ?: settings.catalogue[key]?.default, before.pending.getValue(key)) }) {
+            } else if (settled.any { key -> key !in now.kept && same(model.map.catalogue[key]?.kind, now.stored[key] ?: model.map.catalogue[key]?.default, before.pending.getValue(key)) }) {
                 stage.light.pulse(0.55f)
                 haptics.tick(0.35f)
                 launch { stage.pose.nod() }

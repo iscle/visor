@@ -26,19 +26,11 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewModelScope
 import com.macedonga.visor.R
 import com.macedonga.visor.domain.model.assistant.Ear
-import com.macedonga.visor.domain.model.assistant.HearingMode
 import com.macedonga.visor.domain.model.assistant.HearingRange
-import com.macedonga.visor.domain.model.assistant.HearingRefusal
-import com.macedonga.visor.domain.model.assistant.HearingRun
-import com.macedonga.visor.domain.model.assistant.Thresholds
 import com.macedonga.visor.domain.model.glasses.Mood
-import com.macedonga.visor.domain.repository.assistant.HearingRepository
-import com.macedonga.visor.domain.repository.settings.FeatureRepository
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.settings.components.ChoicePill
 import com.macedonga.visor.presentation.settings.components.LocalBack
@@ -55,16 +47,7 @@ import com.macedonga.visor.presentation.stage.lookOf
 import com.macedonga.visor.presentation.stage.nod
 import com.macedonga.visor.presentation.stage.shake
 import com.macedonga.visor.presentation.theme.Visor
-import dagger.hilt.android.lifecycle.HiltViewModel
-import javax.inject.Inject
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 
 /** Where the hearing test is. */
 sealed interface TestStep {
@@ -83,169 +66,9 @@ sealed interface TestStep {
     data class Failed(val why: Int) : TestStep
 }
 
-/** The hearing test: four tones an ear from 40 dB HL in 5 dB steps; the last 1 kHz one counts. */
-@HiltViewModel
-class HearingTestModel @Inject constructor(private val hearing: HearingRepository, private val features: FeatureRepository) : ViewModel() {
-    private val _step = MutableStateFlow<TestStep>(TestStep.Who)
-    val step: StateFlow<TestStep> = _step.asStateFlow()
-
-    private val levels = IntArray(TONES.size) { START_DBHL }
-    private var testing = false
-
-    // One tone at a time, 600 ms after the last answer; stop the old one first or the glasses refuse the next.
-    private val tones = Mutex()
-    private var asked = 0
-    private var visits = 0
-    private var moving: Job? = null
-
-    fun answer(rating: Int) {
-        _step.value = when (rating) {
-            RATING_MILD -> TestStep.Ready
-            RATING_NONE -> TestStep.NotFor(R.string.hct_not_none)
-            RATING_SEVERE -> TestStep.NotFor(R.string.hct_not_severe)
-            else -> TestStep.NotFor(R.string.hct_not_implant)
-        }
-    }
-
-    fun begin() {
-        if (_step.value != TestStep.Ready) return
-        _step.value = TestStep.Starting
-        val visit = visits
-        viewModelScope.launch {
-            hearing.startCorrection(test = true)
-            val running = hearing.awaitRunning(HearingMode.CORRECTION_SETUP, START_MS)
-            // Gone while the glasses got ready: the setup they started is stopped again.
-            if (visit != visits) {
-                if (running) hearing.stop()
-                return@launch
-            }
-            if (!running) {
-                _step.value = TestStep.Failed(R.string.hct_failed_start)
-                return@launch
-            }
-            testing = true
-            levels.fill(START_DBHL)
-            show(0)
-        }
-    }
-
-    /** Louder or quieter by one step, and play it again. */
-    fun nudge(up: Boolean) {
-        val s = _step.value as? TestStep.Tone ?: return
-        if (moving?.isActive == true) return
-        val level = (s.level + if (up) STEP_DBHL else -STEP_DBHL).coerceIn(HearingRange.MIN_DBHL, HearingRange.MAX_DBHL)
-        if (level != s.level) show(s.index, level)
-    }
-
-    /** Can't hear it: the loudest, played again. */
-    fun loudest() {
-        val s = _step.value as? TestStep.Tone ?: return
-        if (moving?.isActive == true || s.level == HearingRange.MAX_DBHL) return
-        show(s.index, HearingRange.MAX_DBHL)
-    }
-
-    fun next() {
-        val s = _step.value as? TestStep.Tone ?: return
-        if (moving?.isActive == true) return
-        levels[s.index] = s.level
-        moving = viewModelScope.launch {
-            silence(s.index)
-            if (s.index + 1 < TONES.size) show(s.index + 1) else fit()
-        }
-    }
-
-    fun retry() {
-        _step.value = TestStep.Ready
-    }
-
-    private fun show(index: Int, level: Int = START_DBHL) {
-        if (!testing) return
-        _step.value = TestStep.Tone(index, level)
-        val ask = ++asked
-        viewModelScope.launch {
-            tones.withLock {
-                if (ask != asked) return@withLock
-                val (ear, hz) = TONES[index]
-                if (hearing.playTone(ear, hz, level)) delay(BETWEEN_MS) else _step.value = TestStep.Failed(R.string.hct_failed_tone)
-            }
-        }
-    }
-
-    /** Stop [index]'s tone, waited for; a refusal to stop is no failure. */
-    private suspend fun silence(index: Int) {
-        asked++
-        tones.withLock {
-            val (ear, hz) = TONES[index]
-            if (hearing.playTone(ear, hz, levels[index], on = false)) delay(BETWEEN_MS)
-        }
-    }
-
-    private fun fit() {
-        _step.value = TestStep.Fitting
-        val visit = visits
-        viewModelScope.launch {
-            // Tone 1 is practice; tone 4, 1 kHz again, is the one sent.
-            fun ear(from: Int) = Thresholds(at1k = levels[from + 3], at2k = levels[from + 1], at4k = levels[from + 2])
-            val made = hearing.fit(ear(0), ear(TONES_PER_EAR))
-            if (made) {
-                testing = false
-                features.hearingTested()
-            }
-            // Gone while the glasses fitted: leave hearing correction as it is.
-            if (visit != visits) return@launch
-            if (!made) {
-                _step.value = TestStep.Failed(R.string.hct_failed_fit)
-                return@launch
-            }
-            val now = hearing.state.value
-            val on = (now.mode == HearingMode.CORRECTION && now.run == HearingRun.ON) || run {
-                hearing.stop()
-                hearing.awaitStopped()
-                hearing.startCorrection()
-                hearing.awaitRunning(HearingMode.CORRECTION, START_MS)
-            }
-            _step.value = if (on) TestStep.Done
-            else TestStep.Saved(if (hearing.state.value.refusal == HearingRefusal.ENABLE_FAILED) R.string.hc_refused_chip else R.string.cf_refused)
-        }
-    }
-
-    /** Each visit starts from the first question: the model outlives the screen. */
-    fun enter() {
-        visits++
-        asked++
-        levels.fill(START_DBHL)
-        _step.value = TestStep.Who
-    }
-
-    /** Leaving mid-test stops the hearing app, as the Meta app does. */
-    fun leave() {
-        visits++
-        asked++
-        if (testing) {
-            testing = false
-            hearing.stop()
-        }
-    }
-
-    override fun onCleared() = leave()
-
-    companion object {
-        const val RATING_NONE = 0
-        const val RATING_MILD = 1
-        const val RATING_SEVERE = 2
-        const val RATING_IMPLANT = 3
-        const val TONES_PER_EAR = 4
-        private const val START_DBHL = 40
-        const val STEP_DBHL = 5
-        private const val BETWEEN_MS = 600L
-        private const val START_MS = 10_000L
-        private val TONES = listOf(Ear.LEFT, Ear.RIGHT).flatMap { ear -> listOf(1000, 2000, 4000, 1000).map { ear to it } }
-    }
-}
-
 /** The hearing test on the stage: the pair turns to the ear under test. */
 @Composable
-fun HearingTestScreen(model: HearingTestModel = hiltViewModel()) = SettingsHost(seeThrough = true) {
+fun HearingTestScreen(model: HearingTestViewModel = hiltViewModel()) = SettingsHost(seeThrough = true) {
     val step by model.step.collectAsStateWithLifecycle()
     val stage = LocalStage.current
     val host = LocalHost.current
@@ -257,7 +80,7 @@ fun HearingTestScreen(model: HearingTestModel = hiltViewModel()) = SettingsHost(
 
     val cue = remember { StageCue() }
     val tone = step as? TestStep.Tone
-    val ear = tone?.let { if (it.index < HearingTestModel.TONES_PER_EAR) Ear.LEFT else Ear.RIGHT }
+    val ear = tone?.let { if (it.index < HearingTestViewModel.TONES_PER_EAR) Ear.LEFT else Ear.RIGHT }
     cue.yaw = when (ear) {
         Ear.LEFT -> LEFT_EAR_YAW
         Ear.RIGHT -> RIGHT_EAR_YAW
@@ -305,7 +128,7 @@ fun HearingTestScreen(model: HearingTestModel = hiltViewModel()) = SettingsHost(
 }
 
 @Composable
-private fun TestStepContent(step: TestStep, model: HearingTestModel) {
+private fun TestStepContent(step: TestStep, model: HearingTestViewModel) {
     val back = LocalBack.current
     when (step) {
         TestStep.Who -> {
@@ -313,10 +136,10 @@ private fun TestStepContent(step: TestStep, model: HearingTestModel) {
             Text(stringResource(R.string.hct_question), style = Visor.type.label, color = Visor.colors.textSecondary, modifier = Modifier.padding(top = 24.dp, bottom = 10.dp))
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 for ((rating, words) in listOf(
-                    HearingTestModel.RATING_MILD to R.string.hct_rating_mild,
-                    HearingTestModel.RATING_NONE to R.string.hct_rating_none,
-                    HearingTestModel.RATING_SEVERE to R.string.hct_rating_severe,
-                    HearingTestModel.RATING_IMPLANT to R.string.hct_rating_implant,
+                    HearingTestViewModel.RATING_MILD to R.string.hct_rating_mild,
+                    HearingTestViewModel.RATING_NONE to R.string.hct_rating_none,
+                    HearingTestViewModel.RATING_SEVERE to R.string.hct_rating_severe,
+                    HearingTestViewModel.RATING_IMPLANT to R.string.hct_rating_implant,
                 )) ChoicePill(stringResource(words)) { model.answer(rating) }
             }
         }
@@ -342,8 +165,8 @@ private fun TestStepContent(step: TestStep, model: HearingTestModel) {
 }
 
 @Composable
-private fun ToneControls(s: TestStep.Tone, model: HearingTestModel) {
-    val perEar = HearingTestModel.TONES_PER_EAR
+private fun ToneControls(s: TestStep.Tone, model: HearingTestViewModel) {
+    val perEar = HearingTestViewModel.TONES_PER_EAR
     val last = s.index == perEar * 2 - 1
     Text(stringResource(if (s.index < perEar) R.string.hct_left else R.string.hct_right), style = Visor.type.label, color = Visor.colors.textSecondary)
     Text(stringResource(R.string.hct_tone, s.index % perEar + 1, perEar), style = Visor.type.title, color = Visor.colors.textPrimary, modifier = Modifier.padding(top = 4.dp))
@@ -365,8 +188,8 @@ private fun ToneControls(s: TestStep.Tone, model: HearingTestModel) {
 /** The tone's level as a column of steps, the lit ones up to where it is. */
 @Composable
 private fun LevelDots(level: Int, modifier: Modifier) {
-    val steps = (HearingRange.MAX_DBHL - HearingRange.MIN_DBHL) / HearingTestModel.STEP_DBHL + 1
-    val lit = (level - HearingRange.MIN_DBHL) / HearingTestModel.STEP_DBHL + 1
+    val steps = (HearingRange.MAX_DBHL - HearingRange.MIN_DBHL) / HearingTestViewModel.STEP_DBHL + 1
+    val lit = (level - HearingRange.MIN_DBHL) / HearingTestViewModel.STEP_DBHL + 1
     val words = stringResource(R.string.hct_level, level)
     Column(modifier.semantics { contentDescription = words },verticalArrangement = Arrangement.spacedBy(3.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         for (k in steps downTo 1) {

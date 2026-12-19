@@ -41,24 +41,23 @@ import com.macedonga.visor.presentation.settings.components.ValueRow
 import com.macedonga.visor.presentation.settings.components.VisorToggleRow
 import com.macedonga.visor.presentation.settings.components.rememberOnResume
 import com.macedonga.visor.presentation.settings.components.row
-import com.macedonga.visor.presentation.settings.components.specOf
 import com.macedonga.visor.presentation.theme.Visor
 import com.macedonga.visor.util.wifiIsOn
 
 /** One topic: Visor's own part of it first where it has one, then the glasses' settings by section. */
 @Composable
-fun TopicScreen(name: String, open: (NavKey) -> Unit, model: SettingsViewModel = hiltViewModel()) {
+fun TopicScreen(name: String, open: (NavKey) -> Unit, model: TopicViewModel = hiltViewModel()) {
     val topic = Topic.valueOf(name)
-    val known = model.settings.specs.keys
-    val product = rememberProduct(model.settings, model.lastSeen)
+    val known = model.map.specs.keys
+    val product by model.product.collectAsStateWithLifecycle()
     SettingsPage(stringResource(topic.title)) {
         when (topic) {
             Topic.NOTIFICATIONS -> item(key = "visor") {
-                val on by model.notifyChoice.enabled.collectAsStateWithLifecycle()
-                val muted by model.apps.muted.collectAsStateWithLifecycle()
+                val on by model.notificationsOn.collectAsStateWithLifecycle()
+                val muted by model.mutedApps.collectAsStateWithLifecycle()
                 Rows(
-                    { VisorToggleRow(model.toggles.byId("notifications")!!) },
-                    if (on) row { VisorToggleRow(model.toggles.byId("notifications_locked")!!) } else null,
+                    { VisorToggleRow(model.toggle("notifications")!!) },
+                    if (on) row { VisorToggleRow(model.toggle("notifications_locked")!!) } else null,
                     if (on) row {
                         ValueRow(
                             stringResource(R.string.notify_apps_title),
@@ -68,16 +67,16 @@ fun TopicScreen(name: String, open: (NavKey) -> Unit, model: SettingsViewModel =
                     } else null,
                 )
             }
-            Topic.CAMERA -> item(key = "visor") { Rows({ VisorToggleRow(model.toggles.byId("phone_steady")!!) }) }
+            Topic.CAMERA -> item(key = "visor") { Rows({ VisorToggleRow(model.toggle("phone_steady")!!) }) }
             Topic.PHOTOS -> item(key = "visor") { PhotosPart(model) }
-            Topic.BAND -> item(key = "visor") { BandPart(model) }
+            Topic.BAND -> item(key = "visor") { BandPart() }
             else -> Unit
         }
         // Hearing is nothing but features, so they need no heading of their own there.
         featureSection(topic, open, heading = topic != Topic.HEARING)
         for ((i, section) in topic.sections.withIndex()) {
             // Rows the Meta app keeps for other glasses are left to Advanced.
-            val keys = section.second.filter { it in known && specOf(model.settings, it).offeredOn(product) }
+            val keys = section.second.filter { it in known && model.map.spec(it).offeredOn(product) }
             if (keys.isEmpty()) continue
             item(key = "section-$i") {
                 Column {
@@ -92,26 +91,26 @@ fun TopicScreen(name: String, open: (NavKey) -> Unit, model: SettingsViewModel =
 
 /** How photos come over, the albums, and whether the phone notes where they were taken. */
 @Composable
-private fun PhotosPart(model: SettingsViewModel) {
+private fun PhotosPart(model: TopicViewModel) {
     val context = LocalContext.current
-    val mode by model.importChoice.mode.collectAsStateWithLifecycle()
+    val mode by model.importMode.collectAsStateWithLifecycle()
     val (places, askPlaces) = rememberPlacesAsk()
     val wifi by rememberOnResume { wifiIsOn(context) }
     var renaming by remember { mutableStateOf<Album?>(null) }
-    val photosAlbum by model.albums.photos.collectAsStateWithLifecycle()
-    val videosAlbum by model.albums.videos.collectAsStateWithLifecycle()
-    val moving by model.albums.moving.collectAsStateWithLifecycle()
-    val together by model.albums.together.collectAsStateWithLifecycle()
+    val photosAlbum by model.photosAlbum.collectAsStateWithLifecycle()
+    val videosAlbum by model.videosAlbum.collectAsStateWithLifecycle()
+    val moving by model.albumsMoving.collectAsStateWithLifecycle()
+    val together by model.albumsTogether.collectAsStateWithLifecycle()
     Column {
         Rows({
             PillsRow(
-                stringResource(R.string.import_title), AutoImport.entries.map { it to stringResource(it.title) }, mode, model.importChoice::set,
+                stringResource(R.string.import_title), AutoImport.entries.map { it to stringResource(it.title) }, mode, model::setImportMode,
                 problem = stringResource(R.string.import_problem_wifi_off).takeIf { mode != AutoImport.OFF && !wifi },
             )
-        }, { VisorToggleRow(model.toggles.byId("keep_on_glasses")!!) })
+        }, { VisorToggleRow(model.toggle("keep_on_glasses")!!) })
         SectionLabel(stringResource(R.string.section_album))
         Rows(
-            row { ToggleRow(stringResource(R.string.album_together), together, model.albums::setTogether) },
+            row { ToggleRow(stringResource(R.string.album_together), together, model::setAlbumsTogether) },
             row { ValueRow(albumTitle(Album.PHOTOS, together), photosAlbum, onClick = { renaming = Album.PHOTOS }, busy = moving > 0) },
             if (together) null else row { ValueRow(albumTitle(Album.VIDEOS, together), videosAlbum, onClick = { renaming = Album.VIDEOS }, busy = moving > 0) },
         )
@@ -129,7 +128,7 @@ private fun PhotosPart(model: SettingsViewModel) {
             TextSheet(
                 albumTitle(album, together),
                 if (album == Album.VIDEOS) videosAlbum else photosAlbum,
-                onSave = if (album == Album.VIDEOS) model.albums::setVideos else model.albums::setPhotos,
+                onSave = if (album == Album.VIDEOS) model::setVideosAlbum else model::setPhotosAlbum,
                 onDismiss = { renaming = null },
                 hint = DEFAULT_ALBUM,
             )

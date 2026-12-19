@@ -96,30 +96,24 @@ private fun talkKey(date: LocalDate, id: String) = "c-$date-$id"
 
 /** Meta AI: the diary by day, newest first, with the composer at the foot. */
 @Composable
-fun MetaAiScreen(onSettings: () -> Unit, onMemories: () -> Unit, onSession: (String) -> Unit, model: MetaAiModel = hiltViewModel()) {
+fun MetaAiScreen(onSettings: () -> Unit, onMemories: () -> Unit, onSession: (String) -> Unit, model: MetaAiViewModel = hiltViewModel()) {
     val colors = Visor.colors
     val context = LocalContext.current
     val haptics = rememberHaptics()
     val scope = rememberCoroutineScope()
     val days by model.days.collectAsStateWithLifecycle()
-    val turns by model.turns.collectAsStateWithLifecycle()
-    val config by model.store.config.collectAsStateWithLifecycle()
-    val glasses by model.connection.state.collectAsStateWithLifecycle()
-    val phase by model.assistant.phase.collectAsStateWithLifecycle()
-    val livePhase by model.assistant.liveAiPhase.collectAsStateWithLifecycle()
-    val deleted by model.deleted.collectAsStateWithLifecycle()
-    val asking by model.asking.collectAsStateWithLifecycle()
+    val ui by model.state.collectAsStateWithLifecycle()
 
     // The assistant's light: what it is doing, and the colours of a photo it has just been shown.
     val light = remember { LightFrame() }
-    val attention = rememberUpdatedState(glasses.device?.assistantAttention)
-    val speech = rememberSpeech(turns, { attention.value }, light)
+    val attention = rememberUpdatedState(ui.glasses.device?.assistantAttention)
+    val speech = rememberSpeech(ui.turns, { attention.value }, light)
     var phoneListening by remember { mutableStateOf(false) }
-    val configured = config.hasModel
+    val configured = ui.config.hasModel
     val now = rememberNow()
-    val newest = turns.lastOrNull()
-    val waiting = turns.takeLast(4).any { it.awaiting(asking) }
-    val mood = assistantMood(attention.value, phase, livePhase, phoneListening, waiting, speech.active, configured)
+    val newest = ui.turns.lastOrNull()
+    val waiting = ui.turns.takeLast(4).any { it.awaiting(ui.asking) }
+    val mood = assistantMood(attention.value, ui.phase, ui.livePhase, phoneListening, waiting, speech.active, configured)
     val tintPhoto by rememberDiaryPhoto(newest?.image?.takeIf { it.isNotEmpty() && System.currentTimeMillis() - newest.at < TINT_MS }, 64)
     val tint = remember(tintPhoto) { tintPhoto?.let(::averageColor) }
     AnimateLight(light, lookOf(mood, colors, tint))
@@ -127,10 +121,10 @@ fun MetaAiScreen(onSettings: () -> Unit, onMemories: () -> Unit, onSession: (Str
     // Which conversation the composer would add to: one picked, a new one, or the one still open.
     var continuing by rememberSaveable { mutableStateOf<String?>(null) }
     var fresh by rememberSaveable { mutableStateOf(false) }
-    val open = remember(turns, now) { model.assistant.openConversation() }
+    val open = remember(ui.turns, now) { model.openConversation() }
     val target = continuing ?: open.takeUnless { fresh }
     val targetLabel = target?.let { id ->
-        turns.lastOrNull { it.conversation == id }?.let { t -> if (t.date == LocalDate.now()) clockTime(t.at) else dayTitle(t.date) + ", " + clockTime(t.at) }
+        ui.turns.lastOrNull { it.conversation == id }?.let { t -> if (t.date == LocalDate.now()) clockTime(t.at) else dayTitle(t.date) + ", " + clockTime(t.at) }
     }
 
     var calendar by rememberSaveable { mutableStateOf(false) }
@@ -238,7 +232,7 @@ fun MetaAiScreen(onSettings: () -> Unit, onMemories: () -> Unit, onSession: (Str
                                 )
                             } else {
                                 ConversationBlock(
-                                    c, speech, asking,
+                                    c, speech, ui.asking,
                                     onActions = { turn ->
                                         haptics.tick(0.6f)
                                         pressed = Pressed.OnTurn(turn, c)
@@ -266,7 +260,7 @@ fun MetaAiScreen(onSettings: () -> Unit, onMemories: () -> Unit, onSession: (Str
         })
 
         UndoPill(
-            deleted.takeIf { it.isNotEmpty() }?.let { pluralStringResource(R.plurals.meta_ai_deleted, it.size, it.size) },
+            ui.deleted.takeIf { it.isNotEmpty() }?.let { pluralStringResource(R.plurals.meta_ai_deleted, it.size, it.size) },
             { haptics.toggle(); model.undoDelete() },
             Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 104.dp),
         )
@@ -295,7 +289,7 @@ fun MetaAiScreen(onSettings: () -> Unit, onMemories: () -> Unit, onSession: (Str
 
     if (calendar) {
         CalendarSheet(
-            turns, shownDay, searching,
+            ui.turns, shownDay, searching,
             onDay = {
                 calendar = false
                 scrollTo(dayKey(it))
@@ -309,7 +303,7 @@ fun MetaAiScreen(onSettings: () -> Unit, onMemories: () -> Unit, onSession: (Str
     }
     pressed?.let { what ->
         Actions(
-            what, turns, asking,
+            what, ui.turns, ui.asking,
             onDismiss = { pressed = null },
             onCopy = { turn -> copy(context, turn.answer, turn.question.ifBlank { context.getString(R.string.meta_ai_voice_question) }) },
             onShare = { share(context, it) },

@@ -9,31 +9,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewModelScope
 import com.macedonga.visor.R
 import com.macedonga.visor.domain.model.account.LinkOutcome
 import com.macedonga.visor.domain.model.account.LinkedAccountRef
 import com.macedonga.visor.domain.model.account.LinkedAccountType
 import com.macedonga.visor.domain.model.glasses.LinkState
-import com.macedonga.visor.domain.repository.account.AccountLinkRepository
-import com.macedonga.visor.domain.repository.account.LinkPromptRepository
-import com.macedonga.visor.domain.repository.glasses.GlassesRepository
-import com.macedonga.visor.domain.repository.log.EventLogRepository
 import com.macedonga.visor.presentation.settings.components.ActionPill
 import com.macedonga.visor.presentation.settings.components.RowFrame
 import com.macedonga.visor.presentation.settings.components.Rows
 import com.macedonga.visor.presentation.settings.components.SettingsPage
 import com.macedonga.visor.presentation.settings.components.row
-import dagger.hilt.android.lifecycle.HiltViewModel
-import javax.inject.Inject
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
 
 enum class AccountRow(val type: LinkedAccountType?, @StringRes val label: Int) {
     META(null, R.string.accounts_meta),
@@ -42,101 +29,18 @@ enum class AccountRow(val type: LinkedAccountType?, @StringRes val label: Int) {
     THREADS(LinkedAccountType.THREADS, R.string.accounts_threads),
 }
 
-@HiltViewModel
-class AccountsModel @Inject constructor(
-    val connection: GlassesRepository,
-    private val linking: AccountLinkRepository,
-    private val prompt: LinkPromptRepository,
-    private val log: EventLogRepository,
-) : ViewModel() {
-
-    /** The account the glasses asked for from one of their apps; its row leads. */
-    val asked: StateFlow<LinkedAccountType?> = prompt.asked
-
-    // Null until the glasses answer.
-    private val _meta = MutableStateFlow<Boolean?>(null)
-    val meta: StateFlow<Boolean?> = _meta.asStateFlow()
-
-    private val _busy = MutableStateFlow<AccountRow?>(null)
-    val busy: StateFlow<AccountRow?> = _busy.asStateFlow()
-
-    private val _metaResult = MutableStateFlow<LinkOutcome?>(null)
-    val metaResult: StateFlow<LinkOutcome?> = _metaResult.asStateFlow()
-
-    private val _linkedResults = MutableStateFlow<Map<LinkedAccountType, LinkOutcome>>(emptyMap())
-    val linkedResults: StateFlow<Map<LinkedAccountType, LinkOutcome>> = _linkedResults.asStateFlow()
-
-    // The provider accounts Meta lists for the user, null until read.
-    private val _accounts = MutableStateFlow<Map<LinkedAccountType, LinkedAccountRef>?>(null)
-    val accounts: StateFlow<Map<LinkedAccountType, LinkedAccountRef>?> = _accounts.asStateFlow()
-
-    // Rows whose last link failed without an outcome.
-    private val _failed = MutableStateFlow<Set<AccountRow>>(emptySet())
-    val failed: StateFlow<Set<AccountRow>> = _failed.asStateFlow()
-
-    fun refreshMeta() {
-        viewModelScope.launch { linking.metaPresent()?.let { _meta.value = it } }
-    }
-
-    fun refreshAccounts() {
-        viewModelScope.launch { linking.linkedAccounts()?.let { list -> _accounts.value = list.associateBy { it.type } } }
-    }
-
-    fun linkMeta() = task(AccountRow.META) {
-        _metaResult.value = linking.syncMeta()
-        if (_metaResult.value == LinkOutcome.LINKED) _meta.value = true
-    }
-
-    fun linkProvider(row: AccountRow) {
-        val type = row.type ?: return
-        task(row) {
-            val outcome = linking.syncLinked(type)
-            _linkedResults.value = _linkedResults.value + (type to outcome)
-            if (outcome == LinkOutcome.LINKED && prompt.asked.value == type) prompt.answered()
-        }
-    }
-
-    private fun task(row: AccountRow, work: suspend () -> Unit) {
-        if (_busy.value != null) return
-        _busy.value = row
-        _failed.value -= row
-        viewModelScope.launch {
-            try {
-                work()
-            } catch (error: CancellationException) {
-                throw error
-            } catch (error: Exception) {
-                // Reported on the row; a failure must not take the app down.
-                log.add("Accounts: ${error.javaClass.simpleName}: ${error.message}")
-                val type = row.type
-                if (type == null) _metaResult.value = null else _linkedResults.value -= type
-                _failed.value += row
-            } finally {
-                _busy.value = null
-            }
-        }
-    }
-}
-
 /** The accounts the Display's apps log in with: the Meta account and its linked Facebook (with Messenger), Instagram and Threads. */
 @Composable
-fun AccountsScreen(model: AccountsModel = hiltViewModel()) {
-    val glasses by model.connection.state.collectAsStateWithLifecycle()
-    val ready = glasses.link == LinkState.READY
-    val meta by model.meta.collectAsStateWithLifecycle()
-    val busy by model.busy.collectAsStateWithLifecycle()
-    val metaResult by model.metaResult.collectAsStateWithLifecycle()
-    val linked by model.linkedResults.collectAsStateWithLifecycle()
-    val accounts by model.accounts.collectAsStateWithLifecycle()
-    val asked by model.asked.collectAsStateWithLifecycle()
-    val failed by model.failed.collectAsStateWithLifecycle()
+fun AccountsScreen(model: AccountsViewModel = hiltViewModel()) {
+    val ui by model.state.collectAsStateWithLifecycle()
+    val ready = ui.glasses.link == LinkState.READY
     LaunchedEffect(ready) { if (ready) model.refreshMeta() }
     // Read again on return: an account linked meanwhile gets its Link.
     LifecycleResumeEffect(Unit) {
         model.refreshAccounts()
         onPauseOrDispose { }
     }
-    val providers = AccountRow.entries.filter { it.type != null }.sortedByDescending { it.type == asked }
+    val providers = AccountRow.entries.filter { it.type != null }.sortedByDescending { it.type == ui.asked }
 
     SettingsPage(stringResource(R.string.accounts_title), light = 0f) {
         item(key = "accounts") {
@@ -145,25 +49,25 @@ fun AccountsScreen(model: AccountsModel = hiltViewModel()) {
                     RowFrame(
                         stringResource(AccountRow.META.label),
                         onClick = null,
-                        sub = metaResult?.takeIf(::settled)?.let { outcomeWords(it) } ?: when (meta) {
+                        sub = ui.metaResult?.takeIf(::settled)?.let { outcomeWords(it) } ?: when (ui.meta) {
                             true -> stringResource(R.string.accounts_linked)
                             false -> stringResource(R.string.accounts_not_linked)
                             null -> stringResource(R.string.settings_unknown)
                         },
-                        problem = failure(metaResult, AccountRow.META in failed),
+                        problem = failure(ui.metaResult, AccountRow.META in ui.failed),
                         locked = !ready,
-                        busy = busy == AccountRow.META,
+                        busy = ui.busy == AccountRow.META,
                     ) {
-                        if (meta != true) {
+                        if (ui.meta != true) {
                             ActionPill(
                                 stringResource(R.string.accounts_link), { model.linkMeta() },
-                                quiet = true, modifier = Modifier.padding(start = 12.dp), enabled = ready && busy == null,
+                                quiet = true, modifier = Modifier.padding(start = 12.dp), enabled = ready && ui.busy == null,
                             )
                         }
                     }
                 },
                 *providers.map { row ->
-                    @Composable { LinkedRow(model, row, ready, busy, linked, accounts, failed = row in failed, lead = row.type == asked) }
+                    @Composable { LinkedRow(model, row, ready, ui.busy, ui.linked, ui.accounts, failed = row in ui.failed, lead = row.type == ui.asked) }
                 }.toTypedArray(),
             )
         }
@@ -172,7 +76,7 @@ fun AccountsScreen(model: AccountsModel = hiltViewModel()) {
 
 @Composable
 private fun LinkedRow(
-    model: AccountsModel,
+    model: AccountsViewModel,
     row: AccountRow,
     ready: Boolean,
     busy: AccountRow?,
