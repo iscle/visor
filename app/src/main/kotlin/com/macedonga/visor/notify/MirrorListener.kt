@@ -31,11 +31,11 @@ import com.macedonga.visor.data.notifications.NotifyChoice
 import com.macedonga.visor.data.notifications.RecentChats
 import com.macedonga.visor.data.notifications.TextReplies
 import com.macedonga.visor.data.notifications.iconBytes
-import com.macedonga.visor.data.phone.allows
 import com.macedonga.visor.domain.model.assistant.AssistantPhase
 import com.macedonga.visor.domain.model.assistant.LiveAiPhase
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.glasses.isDisplayBuild
+import com.macedonga.visor.util.allows
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope

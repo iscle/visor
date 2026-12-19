@@ -1,6 +1,6 @@
 package com.macedonga.visor.data.glasses.connection
 
-import com.macedonga.visor.data.glasses.protocol.Wire
+import com.macedonga.visor.domain.util.Wire
 
 /** The app manager's StartApp, StopApp and SNIntent, on svc28 ([SVC_STATUS]) and svc29, and its result codes. */
 object SnApp {

@@ -34,12 +34,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.macedonga.visor.R
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
-import com.macedonga.visor.data.media.wifiDirectAllowed
-import com.macedonga.visor.data.media.wifiDirectPermissions
 import com.macedonga.visor.data.phone.SpotifySearch
-import com.macedonga.visor.data.phone.allows
-import com.macedonga.visor.data.phone.associateCompanion
-import com.macedonga.visor.data.phone.companionAssociated
 import com.macedonga.visor.domain.model.glasses.GlassesLink
 import com.macedonga.visor.notify.MirrorListener
 import com.macedonga.visor.presentation.common.VisorIcons
@@ -51,6 +46,11 @@ import com.macedonga.visor.presentation.settings.components.SettingsPage
 import com.macedonga.visor.presentation.settings.components.TextSheet
 import com.macedonga.visor.presentation.settings.components.ValueRow
 import com.macedonga.visor.presentation.theme.Visor
+import com.macedonga.visor.util.allows
+import com.macedonga.visor.util.associateCompanion
+import com.macedonga.visor.util.companionAssociated
+import com.macedonga.visor.util.wifiDirectAllowed
+import com.macedonga.visor.util.wifiDirectPermissions
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 

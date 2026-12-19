@@ -97,13 +97,16 @@ import com.macedonga.visor.data.identity.IdentityStore
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.setup.NearbyGlasses
 import com.macedonga.visor.data.setup.Provisioner
+import com.macedonga.visor.domain.model.account.LoginStatus
 import com.macedonga.visor.domain.model.band.BandErrand
+import com.macedonga.visor.domain.model.band.BandPairStatus
 import com.macedonga.visor.domain.model.glasses.GlassesTarget
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.glasses.Mood
 import com.macedonga.visor.domain.model.glasses.isDisplayBuild
 import com.macedonga.visor.domain.model.setup.BondFailed
 import com.macedonga.visor.domain.model.setup.NearbyPair
+import com.macedonga.visor.domain.model.setup.ProvisionStatus
 import com.macedonga.visor.domain.model.setup.ProvisionStep
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.common.asHeading
@@ -244,7 +247,7 @@ class OnboardingViewModel @Inject constructor(
 
     private fun after(from: Page): Page = when {
         from == Page.WELCOME -> if (firstRun || !Need.NEARBY.granted(context)) Page.ACCESS else after(Page.ACCESS)
-        from == Page.ACCESS && login.status.value != MetaLogin.Status.LoggedIn -> Page.LOGIN
+        from == Page.ACCESS && login.status.value != LoginStatus.LoggedIn -> Page.LOGIN
         from.ordinal < Page.PAIRING.ordinal -> Page.PAIRING
         else -> Page.LINKING
     }
@@ -373,9 +376,9 @@ fun OnboardingScreen(
     val haptics = rememberHaptics()
     val status by model.provisioner.status.collectAsStateWithLifecycle()
     val band by model.bandPair.status.collectAsStateWithLifecycle()
-    val busy = page == Page.LINKING && status is Provisioner.Status.Running ||
-        page == Page.BAND && band is BandPair.Status.Running
-    val done = status as? Provisioner.Status.Done
+    val busy = page == Page.LINKING && status is ProvisionStatus.Running ||
+        page == Page.BAND && band is BandPairStatus.Running
+    val done = status as? ProvisionStatus.Done
     // Back does nothing mid-handover, which it would cut half done; once the pair is owned it finishes, as Open does.
     BackHandler {
         when {
@@ -407,7 +410,7 @@ fun OnboardingScreen(
         onPauseOrDispose { }
     }
     val granted = remember(accessTick) { ASKED.count { it.granted(context) } }
-    val failed = page == Page.LINKING && (model.bondFailure != null || status is Provisioner.Status.Failed)
+    val failed = page == Page.LINKING && (model.bondFailure != null || status is ProvisionStatus.Failed)
     val closedDemo by remember { derivedStateOf { story.clock.floatValue in Demo.FOLD..Demo.OPEN } }
     val closed = when (page) {
         Page.PAIRING -> closedDemo
@@ -537,7 +540,7 @@ private fun rememberPairingStory(demo: Boolean): PairingStory {
 }
 
 /** The stage light on each page; on the access page it warms as Visor gets what it asks for. */
-private fun pageLook(page: Page, granted: Int, done: Boolean, failed: Boolean, band: BandPair.Status, colors: VisorColors): LightLook = when (page) {
+private fun pageLook(page: Page, granted: Int, done: Boolean, failed: Boolean, band: BandPairStatus, colors: VisorColors): LightLook = when (page) {
     Page.WELCOME -> lookOf(Mood.CONNECTED, colors)
     Page.ACCESS -> {
         val f = granted / ASKED.size.toFloat()
@@ -551,8 +554,8 @@ private fun pageLook(page: Page, granted: Int, done: Boolean, failed: Boolean, b
         else -> lookOf(Mood.SEARCHING, colors).copy(breathSeconds = 2.2f)
     }
     Page.BAND -> when (band) {
-        is BandPair.Status.Running -> lookOf(Mood.SEARCHING, colors).copy(breathSeconds = 2.2f)
-        is BandPair.Status.Failed -> lookOf(Mood.FAR, colors)
+        is BandPairStatus.Running -> lookOf(Mood.SEARCHING, colors).copy(breathSeconds = 2.2f)
+        is BandPairStatus.Failed -> lookOf(Mood.FAR, colors)
         else -> lookOf(Mood.CONNECTED, colors)
     }
 }
@@ -675,7 +678,7 @@ private fun AccessRow(need: Need, given: Boolean, current: Boolean, onClick: () 
 private fun LoginPage(model: OnboardingViewModel, onLogin: () -> Unit, onEventLog: () -> Unit, modifier: Modifier) {
     val status by model.login.status.collectAsStateWithLifecycle()
     LaunchedEffect(status, model.loginOpened) {
-        if (model.loginOpened && status == MetaLogin.Status.LoggedIn) {
+        if (model.loginOpened && status == LoginStatus.LoggedIn) {
             delay(700)
             model.loginOpened = false
             model.next()
@@ -689,13 +692,13 @@ private fun LoginPage(model: OnboardingViewModel, onLogin: () -> Unit, onEventLo
     Column(modifier) {
         Text(stringResource(R.string.onboard_login_title), style = Visor.type.title, color = Visor.colors.textPrimary, modifier = Modifier.asHeading())
         val line = when (status) {
-            MetaLogin.Status.LoggedIn -> stringResource(R.string.onboard_login_done)
-            MetaLogin.Status.Failed -> stringResource(R.string.onboard_login_failed)
-            MetaLogin.Status.Working, MetaLogin.Status.LoggedOut -> null
+            LoginStatus.LoggedIn -> stringResource(R.string.onboard_login_done)
+            LoginStatus.Failed -> stringResource(R.string.onboard_login_failed)
+            LoginStatus.Working, LoginStatus.LoggedOut -> null
         }
         if (line != null) Text(line, style = Visor.type.body, color = Visor.colors.textPrimary, modifier = Modifier.padding(top = 20.dp))
         Spacer(Modifier.weight(1f))
-        if (status == MetaLogin.Status.LoggedIn) {
+        if (status == LoginStatus.LoggedIn) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 WidePill(stringResource(R.string.onboard_login_other), {
                     model.login.logOut()
@@ -707,11 +710,11 @@ private fun LoginPage(model: OnboardingViewModel, onLogin: () -> Unit, onEventLo
         } else {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 // A login that failed or came back undone can be read in the log.
-                if (status == MetaLogin.Status.Failed || (model.loginOpened && status == MetaLogin.Status.LoggedOut)) {
+                if (status == LoginStatus.Failed || (model.loginOpened && status == LoginStatus.LoggedOut)) {
                     WidePill(stringResource(R.string.onboard_login_log), onEventLog, quiet = true)
                     Spacer(Modifier.width(12.dp))
                 }
-                WidePill(stringResource(R.string.onboard_login_button), open, Modifier.weight(1f), busy = status == MetaLogin.Status.Working)
+                WidePill(stringResource(R.string.onboard_login_button), open, Modifier.weight(1f), busy = status == LoginStatus.Working)
             }
         }
     }
@@ -841,12 +844,12 @@ private fun SignalBars(rssi: Int) {
 
 /** The bond and the change of owner, then the pair opens and nods; or why it stopped. */
 @Composable
-private fun LinkingPage(model: OnboardingViewModel, status: Provisioner.Status, onDone: (GlassesTarget) -> Unit, modifier: Modifier) {
+private fun LinkingPage(model: OnboardingViewModel, status: ProvisionStatus, onDone: (GlassesTarget) -> Unit, modifier: Modifier) {
     val colors = Visor.colors
     val bondFailure = model.bondFailure
-    val done = status as? Provisioner.Status.Done
-    val failure = status as? Provisioner.Status.Failed
-    val reached = (status as? Provisioner.Status.Running)?.reached.orEmpty()
+    val done = status as? ProvisionStatus.Done
+    val failure = status as? ProvisionStatus.Failed
+    val reached = (status as? ProvisionStatus.Running)?.reached.orEmpty()
     val enable = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { if (it.resultCode == Activity.RESULT_OK) model.link() }
     Column(modifier, verticalArrangement = Arrangement.Bottom) {
         when {
@@ -912,7 +915,7 @@ private fun LinkingPage(model: OnboardingViewModel, status: Provisioner.Status, 
                 }
             }
             else -> {
-                val bonding = model.bonding || status == Provisioner.Status.Idle
+                val bonding = model.bonding || status == ProvisionStatus.Idle
                 Text(
                     stringResource(if (bonding) R.string.onboard_linking_title else R.string.onboard_owning_title),
                     style = Visor.type.title, color = colors.textPrimary, modifier = Modifier.asHeading(),
@@ -932,10 +935,10 @@ private fun LinkingPage(model: OnboardingViewModel, status: Provisioner.Status, 
 
 /** The Display's band: owned by this phone, paired with the glasses, then the wrist. Later leaves it for Settings. */
 @Composable
-private fun BandPage(model: OnboardingViewModel, status: Provisioner.Status, onDone: (GlassesTarget) -> Unit, modifier: Modifier) {
+private fun BandPage(model: OnboardingViewModel, status: ProvisionStatus, onDone: (GlassesTarget) -> Unit, modifier: Modifier) {
     val colors = Visor.colors
     val band by model.bandPair.status.collectAsStateWithLifecycle()
-    val target = (status as? Provisioner.Status.Done)?.target
+    val target = (status as? ProvisionStatus.Done)?.target
     val scope = rememberCoroutineScope()
     var wrist by remember { mutableStateOf<Boolean?>(null) }
     var wristBusy by remember { mutableStateOf(false) }
@@ -947,7 +950,7 @@ private fun BandPage(model: OnboardingViewModel, status: Provisioner.Status, onD
     }
     Column(modifier, verticalArrangement = Arrangement.Bottom) {
         when (val s = band) {
-            BandPair.Status.Done -> {
+            BandPairStatus.Done -> {
                 Text(stringResource(R.string.onboard_band_done), style = Visor.type.title, color = colors.textPrimary, modifier = Modifier.asHeading())
                 Text(stringResource(R.string.onboard_band_wrist), style = Visor.type.body, color = colors.textSecondary, modifier = Modifier.padding(top = 10.dp))
                 fun pick(left: Boolean) {
@@ -970,7 +973,7 @@ private fun BandPage(model: OnboardingViewModel, status: Provisioner.Status, onD
                 Spacer(Modifier.height(32.dp))
                 WidePill(stringResource(R.string.onboard_open), finish, Modifier.fillMaxWidth(), enabled = !wristBusy)
             }
-            is BandPair.Status.Failed -> {
+            is BandPairStatus.Failed -> {
                 Text(stringResource(R.string.onboard_band_failed), style = Visor.type.title, color = colors.textPrimary, modifier = Modifier.asHeading())
                 Text(pairWords(s).orEmpty(), style = Visor.type.body, color = colors.textSecondary, modifier = Modifier.padding(top = 10.dp))
                 Spacer(Modifier.height(32.dp))
@@ -980,7 +983,7 @@ private fun BandPage(model: OnboardingViewModel, status: Provisioner.Status, onD
                     WidePill(stringResource(R.string.try_again), model.bandPair::start, Modifier.weight(1f))
                 }
             }
-            is BandPair.Status.Running -> {
+            is BandPairStatus.Running -> {
                 Text(stringResource(R.string.onboard_band_title), style = Visor.type.title, color = colors.textPrimary, modifier = Modifier.asHeading())
                 Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Spinner()
@@ -988,7 +991,7 @@ private fun BandPage(model: OnboardingViewModel, status: Provisioner.Status, onD
                 }
                 Text(stringResource(R.string.onboard_band_keep_close), style = Visor.type.label, color = colors.textTertiary, modifier = Modifier.padding(top = 14.dp))
             }
-            BandPair.Status.Idle -> {
+            BandPairStatus.Idle -> {
                 Text(stringResource(R.string.onboard_band_title), style = Visor.type.title, color = colors.textPrimary, modifier = Modifier.asHeading())
                 Text(stringResource(R.string.onboard_band_body), style = Visor.type.body, color = colors.textSecondary, modifier = Modifier.padding(top = 10.dp))
                 Spacer(Modifier.height(32.dp))

@@ -6,12 +6,12 @@ import android.net.LinkProperties
 import android.net.Network
 import android.net.NetworkCapabilities
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
-import com.macedonga.visor.data.glasses.protocol.Wire
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.Responder
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.domain.model.glasses.LinkState
+import com.macedonga.visor.domain.util.Wire
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject

@@ -1,4 +1,4 @@
-package com.macedonga.visor.data.identity.bloks
+package com.macedonga.visor.domain.login.bloks
 
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject

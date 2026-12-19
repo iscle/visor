@@ -10,6 +10,11 @@ import com.macedonga.visor.data.identity.keyHint
 import com.macedonga.visor.data.identity.rawPublicKey
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.toolkit.Manifests
+import com.macedonga.visor.domain.model.band.BandPairReason
+import com.macedonga.visor.domain.model.band.BandPairStatus
+import com.macedonga.visor.domain.model.band.BandPairStep
+import com.macedonga.visor.domain.model.band.BandSetupReason
+import com.macedonga.visor.domain.model.band.BandSetupStatus
 import com.macedonga.visor.domain.model.glasses.GlassesLink
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.kit.KitException
@@ -51,30 +56,20 @@ class BandPair @Inject constructor(
     private val lease: DeviceLease,
     private val log: EventLog,
 ) {
-    sealed interface Status {
-        data object Idle : Status
-        data class Running(val step: Step) : Status
-        data object Done : Status
-        data class Failed(val reason: Reason) : Status
-    }
 
-    enum class Step { SETUP, MANIFEST, WEAR, BAND, PAIRING, CONNECTING }
-
-    enum class Reason { NOT_CONNECTED, NO_BAND, NO_ANSWER, BAND_REFUSED, WRONG_OWNER, UNSUPPORTED, REFUSED, FAILED }
-
-    private class Stop(val reason: Reason, val detail: String = "", val unreached: Boolean = false) : Exception(detail)
+    private class Stop(val reason: BandPairReason, val detail: String = "", val unreached: Boolean = false) : Exception(detail)
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val lock = Mutex()
-    private val _status = MutableStateFlow<Status>(Status.Idle)
-    val status: StateFlow<Status> = _status.asStateFlow()
+    private val _status = MutableStateFlow<BandPairStatus>(BandPairStatus.Idle)
+    val status: StateFlow<BandPairStatus> = _status.asStateFlow()
 
     fun start() {
         scope.launch { pair() }
     }
 
     fun reset() {
-        if (_status.value !is Status.Running) _status.value = Status.Idle
+        if (_status.value !is BandPairStatus.Running) _status.value = BandPairStatus.Idle
     }
 
     /** Runs the pairing; a call while one runs does nothing. */
@@ -84,16 +79,16 @@ class BandPair @Inject constructor(
             _status.value = try {
                 run()
                 log.add("Band pairing: done")
-                Status.Done
+                BandPairStatus.Done
             } catch (stop: Stop) {
                 log.add("Band pairing failed: ${stop.reason} ${stop.detail}")
-                Status.Failed(stop.reason)
+                BandPairStatus.Failed(stop.reason)
             } catch (cancelled: CancellationException) {
-                _status.value = Status.Idle
+                _status.value = BandPairStatus.Idle
                 throw cancelled
             } catch (error: Exception) {
                 log.add("Band pairing failed: $error")
-                Status.Failed(Reason.FAILED)
+                BandPairStatus.Failed(BandPairReason.FAILED)
             }
         } finally {
             lock.unlock()
@@ -101,8 +96,8 @@ class BandPair @Inject constructor(
     }
 
     private suspend fun run() {
-        if (connection.state.value.link != LinkState.READY) throw Stop(Reason.NOT_CONNECTED)
-        val glasses = connection.pair.value ?: throw Stop(Reason.NOT_CONNECTED)
+        if (connection.state.value.link != LinkState.READY) throw Stop(BandPairReason.NOT_CONNECTED)
+        val glasses = connection.pair.value ?: throw Stop(BandPairReason.NOT_CONNECTED)
         val fresh = bands.forGlasses(glasses) == null
         if (fresh) setUp()
         var setUpNow = fresh
@@ -151,7 +146,7 @@ class BandPair @Inject constructor(
             log.add("Band pairing: the glasses already hold the band")
             return Linked.YES
         }
-        _status.value = Status.Running(Step.MANIFEST)
+        _status.value = BandPairStatus.Running(BandPairStep.MANIFEST)
         try {
             manifests.receiptKey(address, glasses)
             manifests.install(glasses, address, build)
@@ -161,7 +156,7 @@ class BandPair @Inject constructor(
             log.add("Band pairing: the manifest did not go in: ${error.message}")
             return if ((error as? KitException)?.reason == Manifests.BAND_AWAY) Linked.BAND_AWAY else Linked.NO
         }
-        _status.value = Status.Running(Step.WEAR)
+        _status.value = BandPairStatus.Running(BandPairStep.WEAR)
         return coroutineScope {
             val leased = launch(start = CoroutineStart.UNDISPATCHED) { lease.holder.drop(1).first { it == band.serial } }
             if (!toDisplay(CamControl.OVERRIDE_RULE, CamControl.bandRule(keyHint(key)), service = CamControl.SERVICE)) {
@@ -180,14 +175,14 @@ class BandPair @Inject constructor(
     }
 
     private suspend fun pairWith(glasses: String) {
-        val band = bands.forGlasses(glasses) ?: throw Stop(Reason.FAILED, "no band set up")
+        val band = bands.forGlasses(glasses) ?: throw Stop(BandPairReason.FAILED, "no band set up")
         // The key the Display's lease hints name; the PAIR hint must name it too.
-        val key = band.publicKey?.let(::rawPublicKey) ?: throw Stop(Reason.FAILED, "no band key")
+        val key = band.publicKey?.let(::rawPublicKey) ?: throw Stop(BandPairReason.FAILED, "no band key")
         val hint = keyHint(key)
-        _status.value = Status.Running(Step.BAND)
+        _status.value = BandPairStatus.Running(BandPairStep.BAND)
         val display = peers.refresh() ?: throw noAnswer("glasses")
         if (BtPeer.JUST_WORKS !in display.methods || BtPeer.TOPOLOGY_SWITCHING !in display.capabilities) {
-            throw Stop(Reason.UNSUPPORTED, "methods ${display.methods}, capabilities ${display.capabilities}")
+            throw Stop(BandPairReason.UNSUPPORTED, "methods ${display.methods}, capabilities ${display.capabilities}")
         }
         log.add("Band pairing: ${band.serial} with $glasses")
         coroutineScope {
@@ -208,7 +203,7 @@ class BandPair @Inject constructor(
     }
 
     private suspend fun steps(display: BtPeer.PairingInfo, hint: ByteArray, fromDisplay: Channel<SessionEvent>, fromBand: Channel<SessionEvent>) {
-        if (!link.startPairing()) throw Stop(Reason.NO_ANSWER, "band", unreached = true)
+        if (!link.startPairing()) throw Stop(BandPairReason.NO_ANSWER, "band", unreached = true)
         var band = bandInfo(fromBand)
         val session = UUID.randomUUID()
         val known = band.lists(display.identity) && display.lists(band.identity)
@@ -228,15 +223,15 @@ class BandPair @Inject constructor(
                     if (band.lists(display.identity) && display.lists(band.identity)) return connect(band, hint, session, fromDisplay)
                     force = true
                 }
-                else -> throw Stop(Reason.NO_ANSWER, "band")
+                else -> throw Stop(BandPairReason.NO_ANSWER, "band")
             }
         }
         val mode = checkNotNull(ready)
-        if (mode.identity.isEmpty() || mode.advertising.isEmpty()) throw Stop(Reason.FAILED, "the band named no address")
+        if (mode.identity.isEmpty() || mode.advertising.isEmpty()) throw Stop(BandPairReason.FAILED, "the band named no address")
         log.add("Band pairing: the band is in pairing mode")
 
         // The band takes one host: the phone lets go of it and sends it nothing more.
-        _status.value = Status.Running(Step.PAIRING)
+        _status.value = BandPairStatus.Running(BandPairStep.PAIRING)
         link.release()
         link.endPairing()
         val paired = ask(
@@ -250,7 +245,7 @@ class BandPair @Inject constructor(
 
     /** CONNECT for a band the Display has bonded: the phone lets go of it first. */
     private suspend fun connect(band: BtPeer.PairingInfo, hint: ByteArray, session: UUID, fromDisplay: Channel<SessionEvent>) {
-        _status.value = Status.Running(Step.CONNECTING)
+        _status.value = BandPairStatus.Running(BandPairStep.CONNECTING)
         log.add("Band pairing: the glasses and the band know each other, connecting")
         link.release()
         link.endPairing()
@@ -266,20 +261,20 @@ class BandPair @Inject constructor(
     private suspend fun bandInfo(fromBand: Channel<SessionEvent>): BtPeer.PairingInfo {
         val answer = ask(fromBand, BtPeer.BLE_PAIRING_INFO, ANSWER_MS) { link.sendPeer(BtPeer.GET_BLE_PAIRING_INFO, BtPeer.getPairingInfo()) }
         if (answer is DataXError) throw refused(answer)
-        return (answer as? ServiceData)?.let { BtPeer.pairingInfo(it.payload) } ?: throw Stop(Reason.NO_ANSWER, "band")
+        return (answer as? ServiceData)?.let { BtPeer.pairingInfo(it.payload) } ?: throw Stop(BandPairReason.NO_ANSWER, "band")
     }
 
     private suspend fun setUp() {
-        _status.value = Status.Running(Step.SETUP)
+        _status.value = BandPairStatus.Running(BandPairStep.SETUP)
         setup.start()
-        val done = setup.status.first { it is BandSetup.Status.Done || it is BandSetup.Status.Failed }
-        if (done is BandSetup.Status.Failed) throw when (done.reason) {
-            BandSetup.Reason.NOT_PAIRED -> Stop(Reason.NO_BAND)
-            BandSetup.Reason.NO_ANSWER -> Stop(Reason.NO_ANSWER, "band")
-            BandSetup.Reason.REFUSED -> Stop(Reason.BAND_REFUSED)
-            BandSetup.Reason.WRONG_OWNER -> Stop(Reason.WRONG_OWNER)
-            BandSetup.Reason.NO_GLASSES -> Stop(Reason.NOT_CONNECTED)
-            BandSetup.Reason.BLUETOOTH_OFF, BandSetup.Reason.FAILED -> Stop(Reason.FAILED, done.reason.name)
+        val done = setup.status.first { it is BandSetupStatus.Done || it is BandSetupStatus.Failed }
+        if (done is BandSetupStatus.Failed) throw when (done.reason) {
+            BandSetupReason.NOT_PAIRED -> Stop(BandPairReason.NO_BAND)
+            BandSetupReason.NO_ANSWER -> Stop(BandPairReason.NO_ANSWER, "band")
+            BandSetupReason.REFUSED -> Stop(BandPairReason.BAND_REFUSED)
+            BandSetupReason.WRONG_OWNER -> Stop(BandPairReason.WRONG_OWNER)
+            BandSetupReason.NO_GLASSES -> Stop(BandPairReason.NOT_CONNECTED)
+            BandSetupReason.BLUETOOTH_OFF, BandSetupReason.FAILED -> Stop(BandPairReason.FAILED, done.reason.name)
         }
     }
 
@@ -313,10 +308,10 @@ class BandPair @Inject constructor(
         return true
     }
 
-    private fun refused(error: DataXError) = Stop(Reason.REFUSED, "0x%04X".format(Locale.ROOT, error.errorId))
+    private fun refused(error: DataXError) = Stop(BandPairReason.REFUSED, "0x%04X".format(Locale.ROOT, error.errorId))
 
     private fun noAnswer(from: String) =
-        Stop(if (connection.state.value.link == LinkState.READY) Reason.NO_ANSWER else Reason.NOT_CONNECTED, from)
+        Stop(if (connection.state.value.link == LinkState.READY) BandPairReason.NO_ANSWER else BandPairReason.NOT_CONNECTED, from)
 
     private companion object {
         const val ANSWER_MS = 8_000L

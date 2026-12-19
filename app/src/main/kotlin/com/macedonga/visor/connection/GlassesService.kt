@@ -47,7 +47,6 @@ import com.macedonga.visor.data.media.LiveStream
 import com.macedonga.visor.data.media.MediaImport
 import com.macedonga.visor.data.notifications.PhoneContacts
 import com.macedonga.visor.data.phone.PhoneSharing
-import com.macedonga.visor.data.phone.allows
 import com.macedonga.visor.data.preferences.KeepOnGlasses
 import com.macedonga.visor.data.preferences.PhoneSteady
 import com.macedonga.visor.data.toolkit.ManifestSync
@@ -62,6 +61,7 @@ import com.macedonga.visor.presentation.gallery.notePlaces
 import com.macedonga.visor.presentation.home.moodWords
 import com.macedonga.visor.presentation.settings.keepCustomWakePhrase
 import com.macedonga.visor.presentation.settings.keepMuseWithWakeWord
+import com.macedonga.visor.util.allows
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope

@@ -26,7 +26,7 @@ private fun query(context: Context, collection: Uri, path: String, video: Boolea
         )?.use { c ->
             while (c.moveToNext() && out.size < limit) {
                 val taken = c.getLong(1).takeIf { it > 0 } ?: (c.getLong(2) * 1000)
-                out += PhoneShot(ContentUris.withAppendedId(collection, c.getLong(0)), video, taken)
+                out += PhoneShot(ContentUris.withAppendedId(collection, c.getLong(0)).toString(), video, taken)
             }
         }
     }

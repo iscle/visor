@@ -11,6 +11,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import com.macedonga.visor.util.contentUri
 import java.io.File
 import kotlin.math.max
 import kotlinx.coroutines.Dispatchers
@@ -28,7 +29,7 @@ object Images {
     suspend fun thumb(context: Context, item: GalleryItem, previews: Map<String, File>): ImageBitmap? = load(thumbKey(item)) {
         val phone = item.phone
         if (phone != null) {
-            context.contentResolver.loadThumbnail(phone.uri, Size(THUMB_PX, THUMB_PX), null).asImageBitmap()
+            context.contentResolver.loadThumbnail(phone.contentUri, Size(THUMB_PX, THUMB_PX), null).asImageBitmap()
         } else {
             item.capture?.preview?.let { previews[it.id] }?.let { ImageDecoder.decodeBitmap(ImageDecoder.createSource(it)).asImageBitmap() }
         }
@@ -39,9 +40,9 @@ object Images {
         val phone = item.phone ?: return null
         return load(pictureKey(item, maxSide)) {
             if (phone.video) {
-                context.contentResolver.loadThumbnail(phone.uri, Size(maxSide, maxSide), null).asImageBitmap()
+                context.contentResolver.loadThumbnail(phone.contentUri, Size(maxSide, maxSide), null).asImageBitmap()
             } else {
-                ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, phone.uri)) { decoder, info, _ ->
+                ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, phone.contentUri)) { decoder, info, _ ->
                     val long = max(info.size.width, info.size.height)
                     if (long > maxSide) {
                         val scale = maxSide.toFloat() / long

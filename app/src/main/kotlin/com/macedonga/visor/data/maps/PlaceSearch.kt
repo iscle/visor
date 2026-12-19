@@ -1,6 +1,5 @@
 package com.macedonga.visor.data.maps
 
-import com.macedonga.visor.data.glasses.protocol.Wire
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.Responder
@@ -9,6 +8,7 @@ import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.log.responderScope
 import com.macedonga.visor.data.phone.PhonePosition
 import com.macedonga.visor.domain.model.log.RequestSource
+import com.macedonga.visor.domain.util.Wire
 import com.macedonga.visor.domain.util.objects
 import java.io.IOException
 import java.net.URLEncoder

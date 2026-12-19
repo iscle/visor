@@ -1,5 +1,9 @@
 package com.macedonga.visor.data.glasses.protocol
 
+import com.macedonga.visor.domain.model.band.BandGesture
+import com.macedonga.visor.domain.model.band.BandMotion
+import com.macedonga.visor.domain.util.Wire
+
 /**
  * The Neural Band's RPC on svc52822. A request goes out as DataX type 0x0314, whose low byte is the band's REQUEST;
  * what the band sends carries its own type in the low byte.
@@ -26,13 +30,6 @@ object Band {
         val protocol: Int? = null,
         val haptics: Int? = null,
     )
-
-    /**
-     * A gesture, `EmgImu$GestureEvent`, sent as stream type 13 or a granular type from 60 to 200: {1 seq, 3 finger, 4 action,
-     * 5 derived action}. Fingers: THUMB 1, INDEX 2, MIDDLE 3. Actions: PRESS 1, RELEASE 2, TAP 3, DOUBLETAP 4, CLICK 5, UP 6,
-     * DOWN 7, LEFT 8, RIGHT 9. Derived: SINGLE_TAP 1, DOUBLE_TAP 2, BUTTON_HOLD 3, BUTTON_RELEASE 4, the four directions 5-8.
-     */
-    class Gesture(val type: Int, val seq: Int, val finger: Int, val action: Int, val derived: Int)
 
     /** RpcRequest {1: seq, 2: BatteryInfoReq {}}. */
     fun batteryRequest(seq: Int): ByteArray = request(seq, 2, ByteArray(0))
@@ -78,9 +75,6 @@ object Band {
 
     private fun entry(type: Int, on: Boolean) = Wire.fieldBytes(36, Wire.fieldVarint(1, type.toLong()) + Wire.fieldVarint(2, if (on) 1 else 0))
 
-    /** One reading of the band's IMU: [values] x, y, z, and w for the orientation, in SI units. */
-    class Motion(val type: Int, val seq: Int, val timestamp: Long, val values: FloatArray)
-
     fun isMotion(type: Int): Boolean = type in MOTION_STREAMS
 
     /**
@@ -89,7 +83,7 @@ object Band {
      * C22926C9g); the magnetometer's are int16 as the band reports them (scale 1); the orientation is four little-endian
      * floats, x, y, z, w (EmgQuatOrientationData).
      */
-    fun motion(type: Int, payload: ByteArray): Motion {
+    fun motion(type: Int, payload: ByteArray): BandMotion {
         val f = Wire.parse(payload)
         val channels = java.nio.ByteBuffer.wrap(f.bytes(3)).order(java.nio.ByteOrder.LITTLE_ENDIAN)
         val values = when (type) {
@@ -103,7 +97,7 @@ object Band {
                 FloatArray(3) { channels.getShort() * scale }
             }
         }
-        return Motion(type, f.varint(1).toInt(), f.varint(2), values)
+        return BandMotion(type, f.varint(1).toInt(), f.varint(2), values)
     }
 
     const val IMU_GYRO = 15
@@ -160,9 +154,9 @@ object Band {
 
     fun isGesture(type: Int): Boolean = type == 13 || type in 60..200
 
-    fun gesture(type: Int, payload: ByteArray): Gesture {
+    fun gesture(type: Int, payload: ByteArray): BandGesture {
         val f = Wire.parse(payload)
-        return Gesture(type, f.varint(1).toInt(), f.varint(3).toInt(), f.varint(4).toInt(), f.varint(5).toInt())
+        return BandGesture(type, f.varint(1).toInt(), f.varint(3).toInt(), f.varint(4).toInt(), f.varint(5).toInt())
     }
 
     /** RpcRequest {1: seq, 5: ConfigReq}: with [leftHanded] it sets the wrist (field 10), empty it reads the config. */

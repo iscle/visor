@@ -1,9 +1,7 @@
 package com.macedonga.visor.domain.model.media
 
-import android.net.Uri
-
 /** A photo or video the app has already brought to this phone. */
-data class PhoneShot(val uri: Uri, val video: Boolean, val takenAt: Long)
+data class PhoneShot(val uri: String, val video: Boolean, val takenAt: Long)
 
 /** Newest-first shots cut into moments wherever more than [GAP_MS] passed between two, the newest [max]. */
 fun moments(shots: List<PhoneShot>, max: Int = 5): List<List<PhoneShot>> {

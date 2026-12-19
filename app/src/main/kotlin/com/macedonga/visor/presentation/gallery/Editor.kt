@@ -72,11 +72,10 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.macedonga.visor.R
 import com.macedonga.visor.data.media.Darkroom
-import com.macedonga.visor.data.media.coverScale
 import com.macedonga.visor.data.media.readSensors
 import com.macedonga.visor.domain.model.media.Edit
 import com.macedonga.visor.domain.model.media.Kept
-import com.macedonga.visor.domain.model.media.SensorReading
+import com.macedonga.visor.domain.model.media.coverScale
 import com.macedonga.visor.presentation.common.rememberHaptics
 import com.macedonga.visor.presentation.settings.components.ActionPill
 import com.macedonga.visor.presentation.settings.components.BAR

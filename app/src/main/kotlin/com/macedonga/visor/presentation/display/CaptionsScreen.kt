@@ -32,7 +32,6 @@ import com.macedonga.visor.data.display.CaptionTranscripts
 import com.macedonga.visor.data.display.CaptionsChoices
 import com.macedonga.visor.data.glasses.connection.Captions
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
-import com.macedonga.visor.data.phone.sizeWords
 import com.macedonga.visor.domain.model.display.CaptionLine
 import com.macedonga.visor.domain.model.display.CaptionsChoice
 import com.macedonga.visor.domain.model.display.CaptionsMode
@@ -54,6 +53,7 @@ import com.macedonga.visor.presentation.settings.components.ValueRow
 import com.macedonga.visor.presentation.settings.components.WidePill
 import com.macedonga.visor.presentation.settings.components.row
 import com.macedonga.visor.presentation.theme.Visor
+import com.macedonga.visor.util.sizeWords
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.text.DateFormat
 import java.time.Instant

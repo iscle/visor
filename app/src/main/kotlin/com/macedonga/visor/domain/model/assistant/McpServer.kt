@@ -5,6 +5,16 @@ import java.util.UUID
 import org.json.JSONArray
 import org.json.JSONObject
 
+/** Where a sign-in sends the browser back. */
+object OAuthRedirects {
+    /** The app's own redirect, a private-use scheme (RFC 8252). */
+    const val APP = "com.macedonga.visor:/oauth"
+
+    /** For servers that only take loopback redirects; the port is fixed so a client registered by hand keeps working. */
+    const val LOOPBACK_PORT = 47219
+    const val LOOPBACK = "http://127.0.0.1:$LOOPBACK_PORT/callback"
+}
+
 /** How Visor proves itself to a server. */
 enum class AuthKind { NONE, TOKEN, HEADER, OAUTH }
 

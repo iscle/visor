@@ -34,7 +34,6 @@ import com.macedonga.visor.data.assistant.AssistantConfigStore
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.glasses.settings.GlassesSettings
 import com.macedonga.visor.data.language.LanguageInstaller
-import com.macedonga.visor.data.phone.sizeWords
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.settings.GLASSES_LANGUAGES
 import com.macedonga.visor.domain.model.settings.GlassesLanguage
@@ -60,6 +59,7 @@ import com.macedonga.visor.presentation.settings.components.SettingsPage
 import com.macedonga.visor.presentation.settings.components.Spinner
 import com.macedonga.visor.presentation.settings.components.ValueRow
 import com.macedonga.visor.presentation.theme.Visor
+import com.macedonga.visor.util.sizeWords
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 

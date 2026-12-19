@@ -12,6 +12,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.macedonga.visor.R
 import com.macedonga.visor.data.link.ClassicBond
+import com.macedonga.visor.domain.model.glasses.BondAction
+import com.macedonga.visor.domain.model.glasses.BondReason
+import com.macedonga.visor.domain.model.glasses.BondStatus
+import com.macedonga.visor.domain.model.glasses.BondVerdict
 import com.macedonga.visor.presentation.settings.components.ConfirmSheet
 import com.macedonga.visor.presentation.settings.components.Hairline
 import com.macedonga.visor.presentation.settings.components.ValueRow
@@ -29,25 +33,25 @@ val classicBondOffered: Boolean get() = Build.VERSION.SDK_INT >= 37
 @Composable
 internal fun ClassicBondRows(model: ClassicBondModel = hiltViewModel()) {
     val status by model.bond.status.collectAsStateWithLifecycle()
-    var asking by remember { mutableStateOf<ClassicBond.Action?>(null) }
-    val running = status is ClassicBond.Status.Running
-    val canRepair = (status as? ClassicBond.Status.Probed)?.verdict == ClassicBond.Verdict.READY
+    var asking by remember { mutableStateOf<BondAction?>(null) }
+    val running = status is BondStatus.Running
+    val canRepair = (status as? BondStatus.Probed)?.verdict == BondVerdict.READY
     val undoable by model.bond.undoable.collectAsStateWithLifecycle()
     val words = classicWords(status)
-    val failed = status is ClassicBond.Status.Failed
+    val failed = status is BondStatus.Failed
     ValueRow(
         stringResource(R.string.classic_bond_title), words.takeIf { !failed },
-        onClick = if (running) null else ({ if (canRepair) { asking = ClassicBond.Action.REBOND } else { model.bond.start(ClassicBond.Action.PROBE) } }),
+        onClick = if (running) null else ({ if (canRepair) { asking = BondAction.REBOND } else { model.bond.start(BondAction.PROBE) } }),
         busy = running,
         problem = words.takeIf { failed },
     )
     if (undoable && !running) {
         Hairline()
-        ValueRow(stringResource(R.string.classic_bond_undo), null, onClick = { asking = ClassicBond.Action.UNDO })
+        ValueRow(stringResource(R.string.classic_bond_undo), null, onClick = { asking = BondAction.UNDO })
     }
     val action = asking ?: return
     ConfirmSheet(
-        stringResource(if (action == ClassicBond.Action.UNDO) R.string.classic_bond_undo_title else R.string.classic_bond_confirm_title),
+        stringResource(if (action == BondAction.UNDO) R.string.classic_bond_undo_title else R.string.classic_bond_confirm_title),
         stringResource(R.string.classic_bond_confirm_text),
         stringResource(R.string.classic_bond_confirm),
         onConfirm = { model.bond.start(action) },
@@ -56,29 +60,29 @@ internal fun ClassicBondRows(model: ClassicBondModel = hiltViewModel()) {
 }
 
 @Composable
-private fun classicWords(status: ClassicBond.Status): String? = when (status) {
-    ClassicBond.Status.Idle -> null
-    is ClassicBond.Status.Running -> if (status.repairing) stringResource(R.string.classic_bond_running) else null
-    is ClassicBond.Status.Probed -> stringResource(
+private fun classicWords(status: BondStatus): String? = when (status) {
+    BondStatus.Idle -> null
+    is BondStatus.Running -> if (status.repairing) stringResource(R.string.classic_bond_running) else null
+    is BondStatus.Probed -> stringResource(
         when (status.verdict) {
-            ClassicBond.Verdict.CLASSIC_PRESENT -> R.string.classic_bond_present
-            ClassicBond.Verdict.CALLS_CONNECTED -> R.string.classic_bond_calls_on
-            ClassicBond.Verdict.UNREACHABLE -> R.string.classic_bond_unreachable
-            ClassicBond.Verdict.READY -> R.string.classic_bond_ready
+            BondVerdict.CLASSIC_PRESENT -> R.string.classic_bond_present
+            BondVerdict.CALLS_CONNECTED -> R.string.classic_bond_calls_on
+            BondVerdict.UNREACHABLE -> R.string.classic_bond_unreachable
+            BondVerdict.READY -> R.string.classic_bond_ready
         },
     )
-    is ClassicBond.Status.Done -> stringResource(if (status.calls) R.string.classic_bond_calls_on else R.string.classic_bond_calls_off)
-    is ClassicBond.Status.Failed -> when (status.reason) {
-        ClassicBond.Reason.REFUSED -> stringResource(R.string.classic_bond_fail_refused, status.detail)
-        ClassicBond.Reason.FAILED -> stringResource(R.string.classic_bond_fail, status.detail)
-        ClassicBond.Reason.NOT_CONNECTED -> stringResource(R.string.connect_first)
-        ClassicBond.Reason.BLUETOOTH_OFF -> stringResource(R.string.bluetooth_off)
-        ClassicBond.Reason.BUSY -> stringResource(R.string.classic_bond_fail_busy)
-        ClassicBond.Reason.NO_COMPANION -> stringResource(R.string.classic_bond_fail_companion)
-        ClassicBond.Reason.UNREACHABLE -> stringResource(R.string.classic_bond_unreachable)
-        ClassicBond.Reason.UNPAIR_FAILED -> stringResource(R.string.classic_bond_fail_unpair)
-        ClassicBond.Reason.RESTORED -> stringResource(R.string.classic_bond_fail_restored)
-        ClassicBond.Reason.LOST -> stringResource(R.string.classic_bond_fail_lost)
-        ClassicBond.Reason.UNSUPPORTED, ClassicBond.Reason.NO_ADDRESS -> stringResource(R.string.classic_bond_fail_unsupported)
+    is BondStatus.Done -> stringResource(if (status.calls) R.string.classic_bond_calls_on else R.string.classic_bond_calls_off)
+    is BondStatus.Failed -> when (status.reason) {
+        BondReason.REFUSED -> stringResource(R.string.classic_bond_fail_refused, status.detail)
+        BondReason.FAILED -> stringResource(R.string.classic_bond_fail, status.detail)
+        BondReason.NOT_CONNECTED -> stringResource(R.string.connect_first)
+        BondReason.BLUETOOTH_OFF -> stringResource(R.string.bluetooth_off)
+        BondReason.BUSY -> stringResource(R.string.classic_bond_fail_busy)
+        BondReason.NO_COMPANION -> stringResource(R.string.classic_bond_fail_companion)
+        BondReason.UNREACHABLE -> stringResource(R.string.classic_bond_unreachable)
+        BondReason.UNPAIR_FAILED -> stringResource(R.string.classic_bond_fail_unpair)
+        BondReason.RESTORED -> stringResource(R.string.classic_bond_fail_restored)
+        BondReason.LOST -> stringResource(R.string.classic_bond_fail_lost)
+        BondReason.UNSUPPORTED, BondReason.NO_ADDRESS -> stringResource(R.string.classic_bond_fail_unsupported)
     }
 }

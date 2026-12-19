@@ -1,4 +1,4 @@
-package com.macedonga.visor.data.phone
+package com.macedonga.visor.util
 
 import android.content.Context
 import android.content.pm.PackageManager

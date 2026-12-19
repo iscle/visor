@@ -85,6 +85,7 @@ import com.macedonga.visor.domain.model.display.CaptionsMode
 import com.macedonga.visor.domain.model.display.CaptionsPhase
 import com.macedonga.visor.domain.model.display.PrompterLook
 import com.macedonga.visor.domain.model.display.PrompterPhase
+import com.macedonga.visor.domain.model.glasses.BondAction
 import com.macedonga.visor.domain.model.glasses.GlassesLink
 import com.macedonga.visor.domain.model.glasses.GlassesLook
 import com.macedonga.visor.domain.model.glasses.KnownPair
@@ -737,11 +738,11 @@ class DebugReceiver : BroadcastReceiver() {
             "BLE_SCAN" -> answerLater { bleScan(context, intent.getIntExtra("ms", 10_000).toLong()) }
             // A Display's classic bond for calls: CLASSIC_PROBE only reads. CLASSIC_REBOND and CLASSIC_UNDO unpair the glasses
             // and pair them again, so they need --ez confirm true; they answer at once and log each step (LOG).
-            "CLASSIC_PROBE" -> answerLater { classicBond.perform(ClassicBond.Action.PROBE).toString() }
+            "CLASSIC_PROBE" -> answerLater { classicBond.perform(BondAction.PROBE).toString() }
             "CLASSIC_REBOND", "CLASSIC_UNDO" -> resultData = if (!intent.getBooleanExtra("confirm", false)) {
                 "this unpairs the glasses and pairs them again: add --ez confirm true"
             } else {
-                classicBond.start(if (action == "CLASSIC_REBOND") ClassicBond.Action.REBOND else ClassicBond.Action.UNDO)
+                classicBond.start(if (action == "CLASSIC_REBOND") BondAction.REBOND else BondAction.UNDO)
                 "started; LOG for the steps"
             }
             // The assistant's phone tools, without the model: --es do call|text|calls|ring|unring|location|status|calendar|weather|chats,

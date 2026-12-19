@@ -1,10 +1,12 @@
-package com.macedonga.visor.data.media
+package com.macedonga.visor.presentation.live
 
 import android.media.MediaCodec
 import android.media.MediaFormat
 import android.os.Handler
 import android.os.HandlerThread
 import android.view.Surface
+import com.macedonga.visor.domain.model.media.VideoCodec
+import com.macedonga.visor.domain.model.media.VideoFrame
 import java.nio.ByteBuffer
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.LinkedBlockingQueue

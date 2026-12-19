@@ -35,7 +35,7 @@ import com.macedonga.visor.data.identity.IdentityStore
 import com.macedonga.visor.data.link.LinkKind
 import com.macedonga.visor.data.pairs.LastSeen
 import com.macedonga.visor.data.pairs.Looks
-import com.macedonga.visor.data.phone.sizeWords
+import com.macedonga.visor.domain.model.account.LoginStatus
 import com.macedonga.visor.domain.model.glasses.GlassesLink
 import com.macedonga.visor.domain.model.glasses.GlassesTarget
 import com.macedonga.visor.domain.model.glasses.IdentityBundle
@@ -63,6 +63,7 @@ import com.macedonga.visor.presentation.settings.components.percent
 import com.macedonga.visor.presentation.settings.components.row
 import com.macedonga.visor.presentation.settings.components.words
 import com.macedonga.visor.presentation.theme.Visor
+import com.macedonga.visor.util.sizeWords
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
@@ -285,16 +286,16 @@ fun GlassesPage(open: (NavKey) -> Unit, model: GlassesPageModel = hiltViewModel(
                 Rows(
                     {
                         RowFrame(
-                            stringResource(if (login == MetaLogin.Status.LoggedIn) R.string.glasses_logged_in else R.string.glasses_logged_out),
-                            onClick = null, busy = login == MetaLogin.Status.Working,
+                            stringResource(if (login == LoginStatus.LoggedIn) R.string.glasses_logged_in else R.string.glasses_logged_out),
+                            onClick = null, busy = login == LoginStatus.Working,
                         ) {
-                            if (login == MetaLogin.Status.LoggedIn) {
+                            if (login == LoginStatus.LoggedIn) {
                                 ActionPill(stringResource(R.string.glasses_log_out), { model.login.logOut() }, quiet = true, modifier = Modifier.padding(start = 12.dp))
                             } else {
                                 // The login page reads the request begin() leaves pending.
                                 ActionPill(
                                     stringResource(R.string.onboard_login_button), { model.login.begin(); open(LoginKey) },
-                                    modifier = Modifier.padding(start = 12.dp), enabled = login != MetaLogin.Status.Working,
+                                    modifier = Modifier.padding(start = 12.dp), enabled = login != LoginStatus.Working,
                                 )
                             }
                         }

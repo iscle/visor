@@ -1,10 +1,8 @@
 package com.macedonga.visor.domain.model.media
 
-import android.net.Uri
-
 /** A photo or video Visor saved, as MediaStore has it. */
 data class PhoneItem(
-    val uri: Uri,
+    val uri: String,
     val video: Boolean,
     val takenAt: Long,
     val size: Long,

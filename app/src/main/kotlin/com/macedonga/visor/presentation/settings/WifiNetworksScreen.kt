@@ -26,9 +26,9 @@ import androidx.lifecycle.viewModelScope
 import com.macedonga.visor.R
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.glasses.connection.GlassesWifi
-import com.macedonga.visor.data.glasses.connection.WIFI_STATUS_OK
-import com.macedonga.visor.data.glasses.connection.WIFI_STATUS_WRONG_PASSWORD
 import com.macedonga.visor.domain.model.glasses.LinkState
+import com.macedonga.visor.domain.model.glasses.WIFI_STATUS_OK
+import com.macedonga.visor.domain.model.glasses.WIFI_STATUS_WRONG_PASSWORD
 import com.macedonga.visor.presentation.settings.components.ActionPill
 import com.macedonga.visor.presentation.settings.components.ConfirmSheet
 import com.macedonga.visor.presentation.settings.components.Footnote

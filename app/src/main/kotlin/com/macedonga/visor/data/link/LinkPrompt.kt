@@ -8,10 +8,10 @@ import android.content.Context
 import android.content.Intent
 import com.macedonga.visor.MainActivity
 import com.macedonga.visor.R
-import com.macedonga.visor.data.glasses.protocol.Wire
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.domain.model.account.LinkedAccountType
+import com.macedonga.visor.domain.util.Wire
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton

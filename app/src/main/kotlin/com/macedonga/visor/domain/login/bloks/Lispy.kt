@@ -1,4 +1,4 @@
-package com.macedonga.visor.data.identity.bloks
+package com.macedonga.visor.domain.login.bloks
 
 /** A Bloks script: `(e24 (e1w "a" 1))`, where each head is a function id in base 36. */
 sealed interface Expr

@@ -1,11 +1,9 @@
-package com.macedonga.visor.data.media
-
-import android.media.MediaFormat
+package com.macedonga.visor.domain.model.media
 
 /** The video codecs a glasses stream may carry: HEVC from the Gen 2, H.264 (AVC) possibly from the Display. */
 enum class VideoCodec(val mime: String, val label: String) {
-    HEVC(MediaFormat.MIMETYPE_VIDEO_HEVC, "HEVC"),
-    AVC(MediaFormat.MIMETYPE_VIDEO_AVC, "H.264"),
+    HEVC("video/hevc", "HEVC"),
+    AVC("video/avc", "H.264"),
 }
 
 /**

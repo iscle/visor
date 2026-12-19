@@ -55,8 +55,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.macedonga.visor.R
 import com.macedonga.visor.data.media.readSensors
-import com.macedonga.visor.data.phone.sizeWords
-import com.macedonga.visor.data.phone.temperatureWords
 import com.macedonga.visor.domain.model.media.CaptureType
 import com.macedonga.visor.domain.model.media.SensorReading
 import com.macedonga.visor.domain.model.media.exposureWords
@@ -65,6 +63,9 @@ import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.common.asHeading
 import com.macedonga.visor.presentation.stage.SHEET_RADIUS
 import com.macedonga.visor.presentation.theme.Visor
+import com.macedonga.visor.util.contentUri
+import com.macedonga.visor.util.sizeWords
+import com.macedonga.visor.util.temperatureWords
 import java.io.File
 import java.time.Instant
 import java.time.ZoneId
@@ -91,7 +92,7 @@ fun Details(item: GalleryItem, originals: File?, modifier: Modifier) {
     val seconds = stringResource(R.string.unit_s)
     val mm = stringResource(R.string.unit_mm)
     val camera by produceState<CameraWords?>(null, item.phone?.uri) {
-        val uri = item.phone?.uri?.takeIf { item.phone.video.not() } ?: return@produceState
+        val uri = item.phone?.contentUri?.takeIf { item.phone.video.not() } ?: return@produceState
         value = withContext(Dispatchers.IO) {
             runCatching {
                 context.contentResolver.openInputStream(uri)!!.use { stream ->

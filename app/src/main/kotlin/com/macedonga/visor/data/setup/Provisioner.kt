@@ -16,6 +16,7 @@ import com.macedonga.visor.domain.model.glasses.BundleState
 import com.macedonga.visor.domain.model.glasses.GlassesLink
 import com.macedonga.visor.domain.model.glasses.GlassesTarget
 import com.macedonga.visor.domain.model.glasses.IdentityBundle
+import com.macedonga.visor.domain.model.setup.ProvisionStatus
 import com.macedonga.visor.domain.model.setup.ProvisionStep
 import com.macedonga.visor.domain.model.setup.WrongOwnerError
 import com.macedonga.visor.domain.model.setup.words
@@ -45,22 +46,16 @@ class Provisioner @Inject constructor(
     private val keeper: LeKeeper,
     private val media: MediaImport,
 ) {
-    sealed interface Status {
-        data object Idle : Status
-        data class Running(val reached: List<ProvisionStep>) : Status
-        data class Done(val target: GlassesTarget) : Status
-        data class Failed(val reached: List<ProvisionStep>, val wrongOwner: Boolean = false) : Status
-    }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
-    private val _status = MutableStateFlow<Status>(Status.Idle)
-    val status: StateFlow<Status> = _status.asStateFlow()
+    private val _status = MutableStateFlow<ProvisionStatus>(ProvisionStatus.Idle)
+    val status: StateFlow<ProvisionStatus> = _status.asStateFlow()
 
     fun start(address: String) {
-        if (_status.value is Status.Running) return
+        if (_status.value is ProvisionStatus.Running) return
         val reached = mutableListOf<ProvisionStep>()
-        _status.value = Status.Running(emptyList())
+        _status.value = ProvisionStatus.Running(emptyList())
         log.add("Setup: starting on $address")
         scope.launch {
             // A failure lets go of the LE hold only once this setup took it from the service.
@@ -78,7 +73,7 @@ class Provisioner @Inject constructor(
                     existingKeyPem = existing,
                     onStep = { step ->
                         reached += step
-                        _status.value = Status.Running(reached.toList())
+                        _status.value = ProvisionStatus.Running(reached.toList())
                         log.add("Setup: ${step.words()}")
                     },
                     onLink = { log.add("Setup: link $it") },
@@ -97,19 +92,19 @@ class Provisioner @Inject constructor(
                     )
                 }
                 log.add("Setup: owner changed. Serial ${result.serial}, key reused: ${result.reusedKey}")
-                _status.value = Status.Done(GlassesTarget(GlassesLink.Bluetooth(address), result.serial))
+                _status.value = ProvisionStatus.Done(GlassesTarget(GlassesLink.Bluetooth(address), result.serial))
             } catch (error: Exception) {
                 val reason = error.message ?: error.javaClass.simpleName
                 log.add("Setup failed: $reason")
                 if (held) keeper.release()
-                _status.value = Status.Failed(reached.toList(), wrongOwner = error is WrongOwnerError)
+                _status.value = ProvisionStatus.Failed(reached.toList(), wrongOwner = error is WrongOwnerError)
             }
         }
     }
 
     /** Back to idle once the screen has shown the result. */
     fun reset() {
-        if (_status.value !is Status.Running) _status.value = Status.Idle
+        if (_status.value !is ProvisionStatus.Running) _status.value = ProvisionStatus.Idle
     }
 
     /** Stop the service and wait for its socket to close. */

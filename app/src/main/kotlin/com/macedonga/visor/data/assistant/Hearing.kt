@@ -3,7 +3,6 @@ package com.macedonga.visor.data.assistant
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.glasses.connection.SVC_STATUS
 import com.macedonga.visor.data.glasses.connection.SnApp
-import com.macedonga.visor.data.glasses.protocol.Wire
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.Responder
@@ -16,6 +15,7 @@ import com.macedonga.visor.domain.model.assistant.HearingRefusal
 import com.macedonga.visor.domain.model.assistant.HearingRun
 import com.macedonga.visor.domain.model.assistant.HearingState
 import com.macedonga.visor.domain.model.assistant.Thresholds
+import com.macedonga.visor.domain.util.Wire
 import java.util.UUID
 import kotlin.random.Random
 import kotlinx.coroutines.CompletableDeferred

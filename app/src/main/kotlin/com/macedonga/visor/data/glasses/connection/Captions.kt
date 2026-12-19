@@ -1,12 +1,12 @@
 package com.macedonga.visor.data.glasses.connection
 
 import com.macedonga.visor.data.glasses.protocol.SVC_TRANSLATION
-import com.macedonga.visor.data.glasses.protocol.Wire
 import com.macedonga.visor.domain.model.display.CaptionLine
 import com.macedonga.visor.domain.model.display.CaptionsMode
 import com.macedonga.visor.domain.model.display.CaptionsPhase
 import com.macedonga.visor.domain.model.display.CaptionsState
 import com.macedonga.visor.domain.model.glasses.LinkState
+import com.macedonga.visor.domain.util.Wire
 import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

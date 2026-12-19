@@ -1,5 +1,7 @@
 package com.macedonga.visor.data.glasses.protocol
 
+import com.macedonga.visor.domain.util.ProtocolFormatException
+import com.macedonga.visor.domain.util.Wire
 import java.nio.BufferUnderflowException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder

@@ -5,9 +5,9 @@ package com.macedonga.visor.data.kit
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.glasses.connection.SVC_STATUS
 import com.macedonga.visor.data.glasses.connection.SnApp
-import com.macedonga.visor.data.glasses.protocol.Wire
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.domain.model.glasses.LinkState
+import com.macedonga.visor.domain.util.Wire
 import com.macedonga.visor.kit.KitException
 import com.macedonga.visor.kit.protocol.ErrorCode
 import com.macedonga.visor.kit.protocol.KitInternal

@@ -1,5 +1,7 @@
 package com.macedonga.visor.data.glasses.protocol
 
+import com.macedonga.visor.domain.util.Wire
+
 /**
  * Meta's device access toolkit, as a phone app speaks it on an app-scope link: the session on svc7009, then the
  * toolkit app on the glasses (com.meta.wearable.dat.developer in developer mode) on svc6500.

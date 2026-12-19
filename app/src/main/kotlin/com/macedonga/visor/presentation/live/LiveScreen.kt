@@ -66,12 +66,6 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.macedonga.visor.R
-import com.macedonga.visor.data.media.lanReachable
-import com.macedonga.visor.data.media.localNetworkAllowed
-import com.macedonga.visor.data.media.localNetworkPermissions
-import com.macedonga.visor.data.media.wifiDirectAllowed
-import com.macedonga.visor.data.media.wifiDirectPermissions
-import com.macedonga.visor.data.media.wifiIsOn
 import com.macedonga.visor.domain.model.glasses.HINGE_CLOSED
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.media.LivePhase
@@ -83,6 +77,12 @@ import com.macedonga.visor.presentation.settings.openAppPage
 import com.macedonga.visor.presentation.stage.LocalStage
 import com.macedonga.visor.presentation.stage.STAGE_ASPECT
 import com.macedonga.visor.presentation.stage.stageSpot
+import com.macedonga.visor.util.lanReachable
+import com.macedonga.visor.util.localNetworkAllowed
+import com.macedonga.visor.util.localNetworkPermissions
+import com.macedonga.visor.util.wifiDirectAllowed
+import com.macedonga.visor.util.wifiDirectPermissions
+import com.macedonga.visor.util.wifiIsOn
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.roundToInt

@@ -1,8 +1,8 @@
 package com.macedonga.visor.data.glasses.firmware
 
 import com.macedonga.visor.data.glasses.connection.SnApp
-import com.macedonga.visor.data.glasses.protocol.Wire
 import com.macedonga.visor.data.glasses.session.ServiceData
+import com.macedonga.visor.domain.util.Wire
 
 /** svc29's OTA app, as resource packs start it, and its message types. Visor never installs firmware. */
 internal object Ota {

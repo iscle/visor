@@ -1,7 +1,7 @@
 package com.macedonga.visor.data.glasses.connection
 
-import com.macedonga.visor.data.glasses.protocol.Wire
 import com.macedonga.visor.data.glasses.session.DataXConnection
+import com.macedonga.visor.domain.util.Wire
 
 /** The service the canary asks. */
 const val SVC_PEER_BUILD_INFO: Int = 100

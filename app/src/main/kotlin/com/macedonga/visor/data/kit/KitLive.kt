@@ -10,11 +10,11 @@ import com.macedonga.visor.data.media.GlassesApp
 import com.macedonga.visor.data.media.LiveSettingsStore
 import com.macedonga.visor.data.media.LiveStream
 import com.macedonga.visor.data.media.SessionApp
-import com.macedonga.visor.data.media.videoSize
 import com.macedonga.visor.domain.model.media.LivePhase
 import com.macedonga.visor.domain.model.media.LiveProblem
 import com.macedonga.visor.domain.model.media.LiveWifi
 import com.macedonga.visor.domain.model.media.StreamQuality
+import com.macedonga.visor.domain.model.media.videoSize
 import com.macedonga.visor.kit.KitException
 import com.macedonga.visor.kit.protocol.ErrorCode
 import com.macedonga.visor.kit.protocol.KitInternal

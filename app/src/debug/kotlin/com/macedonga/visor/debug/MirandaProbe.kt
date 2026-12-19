@@ -3,8 +3,8 @@ package com.macedonga.visor.debug
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.glasses.connection.SVC_STATUS
 import com.macedonga.visor.data.glasses.connection.SnApp
-import com.macedonga.visor.data.glasses.protocol.Wire
 import com.macedonga.visor.data.log.EventLog
+import com.macedonga.visor.domain.util.Wire
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.atomic.AtomicInteger

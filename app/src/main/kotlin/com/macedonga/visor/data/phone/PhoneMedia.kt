@@ -20,13 +20,13 @@ import android.os.Looper
 import android.provider.Settings
 import androidx.core.app.NotificationManagerCompat
 import com.macedonga.visor.R
-import com.macedonga.visor.data.glasses.protocol.Wire
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.Responder
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.log.responderScope
 import com.macedonga.visor.domain.model.glasses.words
+import com.macedonga.visor.domain.util.Wire
 import com.macedonga.visor.notify.MirrorListener
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.ByteArrayOutputStream

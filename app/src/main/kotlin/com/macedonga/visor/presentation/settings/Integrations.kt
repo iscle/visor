@@ -62,13 +62,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
 import com.macedonga.visor.R
 import com.macedonga.visor.data.assistant.mcp.McpHub
-import com.macedonga.visor.data.assistant.mcp.OAuthRedirects
-import com.macedonga.visor.data.media.localNetworkAllowed
-import com.macedonga.visor.data.phone.reachesLocalNetwork
 import com.macedonga.visor.domain.model.assistant.AuthKind
 import com.macedonga.visor.domain.model.assistant.McpServer
 import com.macedonga.visor.domain.model.assistant.McpStatus
 import com.macedonga.visor.domain.model.assistant.McpTool
+import com.macedonga.visor.domain.model.assistant.OAuthRedirects
 import com.macedonga.visor.domain.model.assistant.Probe
 import com.macedonga.visor.domain.model.assistant.SignIn
 import com.macedonga.visor.domain.model.assistant.Transport
@@ -102,6 +100,8 @@ import com.macedonga.visor.presentation.settings.components.isWebAddress
 import com.macedonga.visor.presentation.settings.components.masked
 import com.macedonga.visor.presentation.settings.components.row
 import com.macedonga.visor.presentation.theme.Visor
+import com.macedonga.visor.util.localNetworkAllowed
+import com.macedonga.visor.util.reachesLocalNetwork
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.launch

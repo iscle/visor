@@ -3,7 +3,6 @@ package com.macedonga.visor.data.internet
 import android.content.Context
 import com.macedonga.visor.BuildConfig
 import com.macedonga.visor.data.account.MetaLogin
-import com.macedonga.visor.data.glasses.protocol.Wire
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.Responder
@@ -12,6 +11,7 @@ import com.macedonga.visor.data.log.responderScope
 import com.macedonga.visor.data.toolkit.BriefingCards
 import com.macedonga.visor.data.toolkit.DatLayout
 import com.macedonga.visor.domain.model.log.RequestSource
+import com.macedonga.visor.domain.util.Wire
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.ByteArrayOutputStream
 import java.util.zip.GZIPOutputStream

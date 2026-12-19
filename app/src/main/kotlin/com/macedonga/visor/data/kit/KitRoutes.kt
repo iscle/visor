@@ -28,6 +28,7 @@ import com.macedonga.visor.data.pairs.Pairs
 import com.macedonga.visor.data.toolkit.BriefingCards
 import com.macedonga.visor.data.toolkit.ToolkitSession
 import com.macedonga.visor.domain.model.band.BandErrand
+import com.macedonga.visor.domain.model.band.BandGesture
 import com.macedonga.visor.domain.model.band.BandRecord
 import com.macedonga.visor.domain.model.band.BandState
 import com.macedonga.visor.domain.model.display.PrompterLook
@@ -615,8 +616,8 @@ class KitRoutes @Inject constructor(
         reason = "not_shared",
     )
 
-    // A gesture as the band sent it: the finger, its own event and what it made of it (Band.Gesture's codes).
-    private fun bandGesture(g: Band.Gesture) = Gesture(
+    // A gesture as the band sent it: the finger, its own event and what it made of it (BandGesture's codes).
+    private fun bandGesture(g: BandGesture) = Gesture(
         finger = BAND_FINGERS[g.finger] ?: Finger("unknown"),
         action = BAND_ACTIONS[g.action] ?: GestureAction.UNKNOWN,
         derived = BAND_DERIVED[g.derived],
@@ -684,7 +685,7 @@ class KitRoutes @Inject constructor(
         const val LIST_MS = 15_000L
         const val IMPORT_MS = 10 * 60_000L
 
-        // EmgImu$GestureEvent's action and derived action, as Band.Gesture documents them.
+        // EmgImu$GestureEvent's action and derived action, as BandGesture documents them.
         val SESSION_INPUTS = mapOf(
             1 to InputAction.TAP, 2 to InputAction.DOUBLE_TAP, 3 to InputAction.TRIPLE_TAP, 4 to InputAction.TAP_HOLD,
             5 to InputAction.NAV_UP, 6 to InputAction.NAV_DOWN, 7 to InputAction.NAV_LEFT, 8 to InputAction.NAV_RIGHT,

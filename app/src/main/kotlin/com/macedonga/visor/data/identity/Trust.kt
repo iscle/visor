@@ -5,11 +5,11 @@ import com.macedonga.visor.data.glasses.protocol.IdentityMsgType
 import com.macedonga.visor.data.glasses.protocol.IdentityStatus
 import com.macedonga.visor.data.glasses.protocol.RESIGN_PROVISIONING_CAPABILITIES
 import com.macedonga.visor.data.glasses.protocol.ServiceId
-import com.macedonga.visor.data.glasses.protocol.Wire
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.TrustExchange
 import com.macedonga.visor.data.glasses.session.TrustResult
+import com.macedonga.visor.domain.util.Wire
 import java.math.BigInteger
 import java.security.MessageDigest
 import java.security.PrivateKey

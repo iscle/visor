@@ -3,8 +3,8 @@ package com.macedonga.visor.data.media
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.glasses.connection.SnApp
 import com.macedonga.visor.data.glasses.protocol.SVC_LEASE
-import com.macedonga.visor.data.glasses.protocol.Wire
 import com.macedonga.visor.data.glasses.session.ServiceData
+import com.macedonga.visor.domain.util.Wire
 import java.io.File
 import java.security.SecureRandom
 import java.util.UUID

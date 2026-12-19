@@ -1,5 +1,12 @@
 package com.macedonga.visor.domain.model.media
 
+/** Heat and battery from the stream's SystemHealthEvents; null until one says. */
+data class StreamHealth(val thermal: String? = null, val battery: Int? = null)
+
+const val STOP_BATTERY_LOW = 4L
+const val STOP_THERMAL = 5L
+const val STOP_TEMPLES_CLOSED = 9L
+
 /** The sizes a stream asks the glasses for. */
 enum class StreamQuality(val width: Int, val height: Int, val label: String) {
     VERY_LOW(360, 640, "360p"),

@@ -19,7 +19,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
 import com.macedonga.visor.R
 import com.macedonga.visor.data.media.Albums
-import com.macedonga.visor.data.media.wifiIsOn
 import com.macedonga.visor.domain.model.media.AutoImport
 import com.macedonga.visor.domain.model.media.title
 import com.macedonga.visor.domain.model.settings.Topic
@@ -44,6 +43,7 @@ import com.macedonga.visor.presentation.settings.components.rememberOnResume
 import com.macedonga.visor.presentation.settings.components.row
 import com.macedonga.visor.presentation.settings.components.specOf
 import com.macedonga.visor.presentation.theme.Visor
+import com.macedonga.visor.util.wifiIsOn
 
 /** One topic: Visor's own part of it first where it has one, then the glasses' settings by section. */
 @Composable

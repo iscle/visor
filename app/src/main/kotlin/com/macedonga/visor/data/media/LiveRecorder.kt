@@ -8,6 +8,12 @@ import android.media.MediaMuxer
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.provider.MediaStore
+import com.macedonga.visor.domain.model.media.VideoCodec
+import com.macedonga.visor.domain.model.media.VideoFrame
+import com.macedonga.visor.domain.model.media.annexBUnits
+import com.macedonga.visor.domain.model.media.configCodec
+import com.macedonga.visor.domain.model.media.isParameterSet
+import com.macedonga.visor.domain.model.media.videoSize
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 

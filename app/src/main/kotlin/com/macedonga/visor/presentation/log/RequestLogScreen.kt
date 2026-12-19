@@ -20,7 +20,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.macedonga.visor.R
 import com.macedonga.visor.data.internet.RequestLog
-import com.macedonga.visor.data.phone.sizeWords
 import com.macedonga.visor.domain.model.log.GlassesRequest
 import com.macedonga.visor.domain.model.log.RequestSource
 import com.macedonga.visor.presentation.common.VisorIcons
@@ -33,6 +32,7 @@ import com.macedonga.visor.presentation.settings.components.RoundIcon
 import com.macedonga.visor.presentation.settings.components.SettingsPage
 import com.macedonga.visor.presentation.settings.components.cardItems
 import com.macedonga.visor.presentation.theme.Visor
+import com.macedonga.visor.util.sizeWords
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Instant
 import java.time.ZoneId

@@ -1,6 +1,5 @@
 package com.macedonga.visor.domain.model.settings
 
-
 /** Where an install is. [done] and [total] are bytes for the download and the transfer. */
 sealed interface LanguageWork {
     data object Idle : LanguageWork

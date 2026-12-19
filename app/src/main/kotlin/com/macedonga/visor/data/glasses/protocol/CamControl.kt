@@ -1,5 +1,7 @@
 package com.macedonga.visor.data.glasses.protocol
 
+import com.macedonga.visor.domain.util.Wire
+
 /**
  * svc151, cam_control: rules for the Display's context awareness manager, which decides which peers in its manifest it
  * links to and with what lease. Sent fire and forget on a channel opened for it, as the Meta app sends them.

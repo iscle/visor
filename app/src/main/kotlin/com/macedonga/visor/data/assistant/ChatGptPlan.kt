@@ -6,6 +6,8 @@ import android.util.Base64
 import com.macedonga.visor.data.assistant.mcp.OAuth
 import com.macedonga.visor.data.assistant.mcp.awaitLoopback
 import com.macedonga.visor.data.assistant.mcp.loopbackSocket
+import com.macedonga.visor.domain.model.assistant.ChatGptRefusal
+import com.macedonga.visor.domain.model.assistant.ChatGptSignIn
 import com.macedonga.visor.domain.model.assistant.ModelInfo
 import com.macedonga.visor.domain.model.assistant.ModelRefused
 import com.macedonga.visor.domain.model.assistant.ModelsError
@@ -48,16 +50,6 @@ import org.json.JSONObject
  */
 class ChatGptPlan(context: Context, private val store: AssistantConfigStore) {
 
-    /** Where a sign-in stands. [Waiting.url] is the page to open in the browser. */
-    sealed interface SignIn {
-        data object Idle : SignIn
-        data class Waiting(val url: String) : SignIn
-        data object Finishing : SignIn
-        data class Failed(val why: Why, val words: String = "") : SignIn
-    }
-
-    enum class Why { DECLINED, NOT_ELIGIBLE, EXPIRED, OTHER }
-
     private val prefs = context.getSharedPreferences("chatgpt_plan", Context.MODE_PRIVATE)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val tokens = Mutex()
@@ -71,8 +63,8 @@ class ChatGptPlan(context: Context, private val store: AssistantConfigStore) {
         _notes.tryEmit(text)
     }
 
-    private val _signIn = MutableStateFlow<SignIn>(SignIn.Idle)
-    val signIn: StateFlow<SignIn> = _signIn.asStateFlow()
+    private val _signIn = MutableStateFlow<ChatGptSignIn>(ChatGptSignIn.Idle)
+    val signIn: StateFlow<ChatGptSignIn> = _signIn.asStateFlow()
 
     private val _limited = MutableStateFlow(false)
     private val _notShared = MutableStateFlow(false)
@@ -96,7 +88,7 @@ class ChatGptPlan(context: Context, private val store: AssistantConfigStore) {
     }
 
     /**
-     * Starts a sign-in: the listener first, then [SignIn.Waiting] with the page to open. A code the token endpoint
+     * Starts a sign-in: the listener first, then [ChatGptSignIn.Waiting] with the page to open. A code the token endpoint
      * refuses is dropped and the page asked once more, now with the app id the first pass registered, as OpenAI's
      * guide says to.
      */
@@ -115,7 +107,7 @@ class ChatGptPlan(context: Context, private val store: AssistantConfigStore) {
             } catch (e: Exception) {
                 val words = e.message ?: e.javaClass.simpleName
                 note("sign-in failed: $words")
-                _signIn.value = SignIn.Failed(Why.OTHER, words)
+                _signIn.value = ChatGptSignIn.Failed(ChatGptRefusal.OTHER, words)
             }
         }
     }
@@ -144,21 +136,21 @@ class ChatGptPlan(context: Context, private val store: AssistantConfigStore) {
                 .apply { prefs.getString(EMAIL, null)?.let { appendQueryParameter("login_hint", it) } }
                 .build().toString()
             note("signing in " + (if (known == null) "as a new app" else "as app $known") + ", back on port ${socket.localPort}")
-            _signIn.value = SignIn.Waiting(page)
+            _signIn.value = ChatGptSignIn.Waiting(page)
             val back = withTimeoutOrNull(SIGN_IN_MS) { awaitLoopback(socket, CALLBACK) }
             if (back == null) {
                 note("no answer from the browser in ${SIGN_IN_MS / 60_000} minutes")
-                _signIn.value = SignIn.Idle
+                _signIn.value = ChatGptSignIn.Idle
                 return
             }
-            _signIn.value = SignIn.Finishing
+            _signIn.value = ChatGptSignIn.Finishing
             val uri = Uri.parse(back)
             check(param(uri, "state") == state) { "the answer was not for this sign-in" }
             when (val error = param(uri, "error")) {
                 null -> Unit
                 "access_denied" -> {
                     note("consent declined")
-                    _signIn.value = SignIn.Failed(Why.DECLINED)
+                    _signIn.value = ChatGptSignIn.Failed(ChatGptRefusal.DECLINED)
                     return
                 }
                 else -> error(listOfNotNull(error, param(uri, "error_description")).joinToString(": "))
@@ -176,7 +168,7 @@ class ChatGptPlan(context: Context, private val store: AssistantConfigStore) {
             val granted = t.optString("scope").ifEmpty { uri.getQueryParameter("scope").orEmpty() }
             if (USE_SCOPE !in granted.split(' ', '+')) {
                 note("signed in, but the plan was not granted (scope: $granted)")
-                _signIn.value = SignIn.Failed(Why.NOT_ELIGIBLE)
+                _signIn.value = ChatGptSignIn.Failed(ChatGptRefusal.NOT_ELIGIBLE)
                 return
             }
             val claims = idClaims(t.optString("id_token"))
@@ -191,7 +183,7 @@ class ChatGptPlan(context: Context, private val store: AssistantConfigStore) {
             _limited.value = false
             _notShared.value = false
             store.update { it.copy(chatGpt = email) }
-            _signIn.value = SignIn.Idle
+            _signIn.value = ChatGptSignIn.Idle
         } finally {
             runCatching { socket.close() }
         }
@@ -203,7 +195,7 @@ class ChatGptPlan(context: Context, private val store: AssistantConfigStore) {
      */
     fun leftBrowser() {
         val s = _signIn.value
-        if (s is SignIn.Waiting && s.url == shown) _signIn.value = SignIn.Idle
+        if (s is ChatGptSignIn.Waiting && s.url == shown) _signIn.value = ChatGptSignIn.Idle
     }
 
     // The page the screen opened; one not opened yet, such as the second pass's, is still to be shown.
@@ -217,7 +209,7 @@ class ChatGptPlan(context: Context, private val store: AssistantConfigStore) {
     fun cancel() {
         flow?.cancel()
         flow = null
-        _signIn.value = SignIn.Idle
+        _signIn.value = ChatGptSignIn.Idle
     }
 
     /** Forgets the tokens; the app's registration stays, so signing in again is one consent. */
@@ -345,7 +337,7 @@ class ChatGptPlan(context: Context, private val store: AssistantConfigStore) {
     private fun expired(): Nothing {
         prefs.edit().remove(ACCESS).remove(REFRESH).remove(EXPIRES).apply()
         store.update { it.copy(chatGpt = "") }
-        _signIn.value = SignIn.Failed(Why.EXPIRED)
+        _signIn.value = ChatGptSignIn.Failed(ChatGptRefusal.EXPIRED)
         error("the ChatGPT sign-in expired; sign in again in Meta AI settings")
     }
 

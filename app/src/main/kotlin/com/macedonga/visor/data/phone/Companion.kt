@@ -2,8 +2,6 @@ package com.macedonga.visor.data.phone
 
 import android.annotation.SuppressLint
 import android.app.ActivityManager
-import android.companion.AssociationRequest
-import android.companion.BluetoothDeviceFilter
 import android.companion.CompanionDeviceManager
 import android.companion.ObservingDevicePresenceRequest
 import android.content.Context
@@ -12,16 +10,8 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.annotation.RequiresApi
 import com.macedonga.visor.data.log.EventLog
-
-/**
- * The glasses as Visor's companion device, as the Meta app holds them: Android lets a companion app open other apps
- * from the background, so directions and music open at once instead of waiting in a notification.
- */
-fun companionAssociated(context: Context): Boolean = runCatching {
-    val cdm = context.getSystemService(CompanionDeviceManager::class.java) ?: return false
-    @Suppress("DEPRECATION")
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) cdm.myAssociations.isNotEmpty() else cdm.associations.isNotEmpty()
-}.getOrDefault(false)
+import com.macedonga.visor.util.associateCompanion
+import com.macedonga.visor.util.companionAssociated
 
 /** Android lets Visor open another app while one of its activities is in front, or as the glasses' companion. */
 fun mayOpenApps(context: Context): Boolean = ActivityManager.RunningAppProcessInfo()
@@ -36,30 +26,6 @@ fun askCompanionOnce(context: Context, address: String, ask: (IntentSender) -> U
     if (address.uppercase() in asked) return
     prefs.edit().putStringSet(ASKED, asked + address.uppercase()).apply()
     associateCompanion(context, address, ask) {}
-}
-
-/**
- * Asks Android to make the glasses at [address] Visor's companion device, or whichever device the person picks when the
- * address is not known. Android's own dialog comes through [ask].
- */
-fun associateCompanion(context: Context, address: String?, ask: (IntentSender) -> Unit, failed: () -> Unit) {
-    val cdm = context.getSystemService(CompanionDeviceManager::class.java) ?: return failed()
-    val request = AssociationRequest.Builder()
-        .apply { if (address != null) addDeviceFilter(BluetoothDeviceFilter.Builder().setAddress(address).build()) }
-        .setSingleDevice(address != null)
-        .build()
-    val callback = object : CompanionDeviceManager.Callback() {
-        // Before Android 13.
-        @Deprecated("Deprecated in Java")
-        override fun onDeviceFound(intentSender: IntentSender) = ask(intentSender)
-
-        override fun onAssociationPending(intentSender: IntentSender) = ask(intentSender)
-
-        override fun onFailure(error: CharSequence?) = failed()
-    }
-    @Suppress("DEPRECATION")
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) cdm.associate(request, context.mainExecutor, callback)
-    else cdm.associate(request, callback, null)
 }
 
 /**

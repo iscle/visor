@@ -3,6 +3,7 @@ package com.macedonga.visor.data.assistant.mcp
 import android.util.Base64
 import com.macedonga.visor.domain.model.assistant.McpException
 import com.macedonga.visor.domain.model.assistant.OAuthGrant
+import com.macedonga.visor.domain.model.assistant.OAuthRedirects
 import com.macedonga.visor.domain.util.strings
 import java.io.IOException
 import java.net.InetAddress
@@ -33,16 +34,6 @@ internal data class AuthServer(
     val scope: String,
     val resource: String,
 )
-
-/** Where a sign-in sends the browser back. */
-object OAuthRedirects {
-    /** The app's own redirect, a private-use scheme (RFC 8252). */
-    const val APP = "com.macedonga.visor:/oauth"
-
-    /** For servers that only take loopback redirects; the port is fixed so a client registered by hand keeps working. */
-    const val LOOPBACK_PORT = 47219
-    const val LOOPBACK = "http://127.0.0.1:$LOOPBACK_PORT/callback"
-}
 
 /** The authorization server would not register this redirect. */
 internal class RedirectRefused(message: String) : IOException(message)

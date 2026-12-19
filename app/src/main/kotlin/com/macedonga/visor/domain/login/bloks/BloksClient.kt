@@ -1,7 +1,6 @@
-package com.macedonga.visor.data.identity.bloks
+package com.macedonga.visor.domain.login.bloks
 
-import com.macedonga.visor.data.identity.HttpPost
-import com.macedonga.visor.data.identity.UrlConnectionPost
+import com.macedonga.visor.domain.login.HttpPost
 import java.net.URLEncoder
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
@@ -19,7 +18,7 @@ class BloksClient(
     private val locale: String,
     private val androidRelease: String,
     private val apiLevel: Int,
-    private val http: HttpPost = UrlConnectionPost,
+    private val http: HttpPost,
 ) {
     private enum class Kind(val doc: String, val queryName: String) {
         SCREEN("6165507603411378493763367459", "FrlBloksAppRootQuery"),

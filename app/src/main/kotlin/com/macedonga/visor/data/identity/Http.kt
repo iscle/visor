@@ -1,15 +1,9 @@
 package com.macedonga.visor.data.identity
 
+import com.macedonga.visor.domain.login.HttpPost
+import com.macedonga.visor.domain.login.HttpReply
 import java.net.HttpURLConnection
 import java.net.URL
-
-/** A reply's status and body. */
-class HttpReply(val status: Int, val body: ByteArray)
-
-/** A POST; error statuses come back as replies, not exceptions. */
-fun interface HttpPost {
-    fun post(url: String, headers: Map<String, String>, body: ByteArray): HttpReply
-}
 
 /** 30 s connect and read timeouts. */
 object UrlConnectionPost : HttpPost {

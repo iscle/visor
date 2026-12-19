@@ -34,6 +34,7 @@ import com.macedonga.visor.domain.model.assistant.Provider
 import com.macedonga.visor.domain.model.assistant.Transport
 import com.macedonga.visor.domain.model.assistant.TtsPath
 import com.macedonga.visor.domain.model.backup.BackupFile
+import com.macedonga.visor.domain.model.backup.RestoredBackup
 import com.macedonga.visor.domain.model.band.BandRecord
 import com.macedonga.visor.domain.model.glasses.GlassesLink
 import com.macedonga.visor.domain.model.glasses.GlassesTarget
@@ -108,18 +109,10 @@ class Backups @Inject constructor(
     /** The glasses' settings written and to write while a restore runs, null when none does. */
     val restoring: StateFlow<Pair<Int, Int>?> = _restoring.asStateFlow()
 
-    private val _restored = MutableStateFlow<Result<Restored>?>(null)
+    private val _restored = MutableStateFlow<Result<RestoredBackup>?>(null)
 
     /** How the last restore of this run ended. */
-    val restored: StateFlow<Result<Restored>?> = _restored.asStateFlow()
-
-    /** The restore outcome: unwritten glasses settings, voice check, and whether credentials/identities came back. */
-    data class Restored(
-        val notWritten: Int,
-        val voiceChecked: Boolean,
-        val credentialsRestored: Boolean = false,
-        val identitiesRestored: Int = 0,
-    )
+    val restored: StateFlow<Result<RestoredBackup>?> = _restored.asStateFlow()
 
     fun build(includeKeys: Boolean = false): JSONObject {
         val state = settings.state.value
@@ -338,7 +331,7 @@ class Backups @Inject constructor(
     }
 
     /** Puts Visor's part back at once, and the glasses' part one write at a time; the glasses' part needs them connected. */
-    private suspend fun restore(backup: JSONObject, encrypted: Boolean): Restored {
+    private suspend fun restore(backup: JSONObject, encrypted: Boolean): RestoredBackup {
         backup.optJSONObject("assistant")?.let { o ->
             assistant.update {
                 it.copy(
@@ -502,7 +495,7 @@ class Backups @Inject constructor(
             }
         }
 
-        return Restored(notWritten, voiceChecked, credentialsRestored = encrypted, identitiesRestored = identitiesRestored)
+        return RestoredBackup(notWritten, voiceChecked, credentialsRestored = encrypted, identitiesRestored = identitiesRestored)
     }
 
     /** Restores keystore-sealed identities, logins, bands, toolkit keys and app tokens; returns (identities restored, active key changed). */

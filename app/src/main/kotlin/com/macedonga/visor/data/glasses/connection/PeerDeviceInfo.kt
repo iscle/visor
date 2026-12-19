@@ -1,7 +1,7 @@
 package com.macedonga.visor.data.glasses.connection
 
-import com.macedonga.visor.data.glasses.protocol.Wire
 import com.macedonga.visor.domain.model.glasses.DeviceInfo
+import com.macedonga.visor.domain.util.Wire
 
 private fun uuidShaped(text: String): Boolean =
     text.length == 36 && text.split("-").map { it.length } == listOf(8, 4, 4, 4, 12)

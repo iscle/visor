@@ -1,9 +1,9 @@
 package com.macedonga.visor.data.phone
 
-import com.macedonga.visor.data.glasses.protocol.Wire
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.Responder
+import com.macedonga.visor.domain.util.Wire
 
 /** svc101: no activity recognition here, so every message gets SETTINGS_NOT_ENABLED, read as "not driving". */
 object MotionActivity : Responder {

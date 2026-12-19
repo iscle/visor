@@ -49,13 +49,13 @@ import com.macedonga.visor.data.assistant.mcp.McpHub
 import com.macedonga.visor.data.assistant.previewSpeech
 import com.macedonga.visor.data.assistant.speechVoices
 import com.macedonga.visor.data.glasses.settings.GlassesSettings
-import com.macedonga.visor.data.media.localNetworkAllowed
-import com.macedonga.visor.data.phone.reachesLocalNetwork
 import com.macedonga.visor.data.preferences.VisorToggles
 import com.macedonga.visor.domain.model.assistant.ANSWER_WAITS
 import com.macedonga.visor.domain.model.assistant.AssistantConfig
 import com.macedonga.visor.domain.model.assistant.AssistantPhase
 import com.macedonga.visor.domain.model.assistant.CHATGPT_USAGE
+import com.macedonga.visor.domain.model.assistant.ChatGptRefusal
+import com.macedonga.visor.domain.model.assistant.ChatGptSignIn
 import com.macedonga.visor.domain.model.assistant.ModelInfo
 import com.macedonga.visor.domain.model.assistant.ModelRefused
 import com.macedonga.visor.domain.model.assistant.ModelsError
@@ -101,6 +101,8 @@ import com.macedonga.visor.presentation.settings.components.row
 import com.macedonga.visor.presentation.settings.components.shown
 import com.macedonga.visor.presentation.settings.components.words
 import com.macedonga.visor.presentation.theme.Visor
+import com.macedonga.visor.util.localNetworkAllowed
+import com.macedonga.visor.util.reachesLocalNetwork
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.util.Locale
 import javax.inject.Inject
@@ -259,7 +261,7 @@ fun AssistantSettingsScreen(open: (NavKey) -> Unit, model: AssistantViewModel = 
     var opened by rememberSaveable { mutableStateOf("") }
     LaunchedEffect(signIn) {
         val s = signIn
-        if (s is ChatGptPlan.SignIn.Waiting && s.url != opened) {
+        if (s is ChatGptSignIn.Waiting && s.url != opened) {
             opened = s.url
             model.chatGpt.pageOpened(s.url)
             openInBrowser(context, s.url)
@@ -837,7 +839,7 @@ private fun providerDetail(p: Provider): String? = when (p) {
  */
 @Composable
 private fun ChatGptRow(
-    account: String, signIn: ChatGptPlan.SignIn, limited: Boolean, notShared: Boolean, check: KeyCheck, onStart: () -> Unit, onOpen: () -> Unit,
+    account: String, signIn: ChatGptSignIn, limited: Boolean, notShared: Boolean, check: KeyCheck, onStart: () -> Unit, onOpen: () -> Unit,
 ) {
     val title = stringResource(R.string.ai_chatgpt_account)
     if (account.isNotEmpty()) {
@@ -854,21 +856,21 @@ private fun ChatGptRow(
         )
         return
     }
-    val failed = signIn as? ChatGptPlan.SignIn.Failed
+    val failed = signIn as? ChatGptSignIn.Failed
     RowFrame(
-        title, onClick = null, busy = signIn is ChatGptPlan.SignIn.Finishing,
-        sub = if (signIn is ChatGptPlan.SignIn.Waiting) stringResource(R.string.mcp_finish_in_browser) else null,
+        title, onClick = null, busy = signIn is ChatGptSignIn.Finishing,
+        sub = if (signIn is ChatGptSignIn.Waiting) stringResource(R.string.mcp_finish_in_browser) else null,
         problem = failed?.let {
             when (it.why) {
-                ChatGptPlan.Why.DECLINED -> stringResource(R.string.ai_chatgpt_declined)
-                ChatGptPlan.Why.NOT_ELIGIBLE -> stringResource(R.string.ai_chatgpt_not_eligible)
-                ChatGptPlan.Why.EXPIRED -> stringResource(R.string.ai_chatgpt_expired)
-                ChatGptPlan.Why.OTHER -> stringResource(R.string.ai_chatgpt_failed, it.words)
+                ChatGptRefusal.DECLINED -> stringResource(R.string.ai_chatgpt_declined)
+                ChatGptRefusal.NOT_ELIGIBLE -> stringResource(R.string.ai_chatgpt_not_eligible)
+                ChatGptRefusal.EXPIRED -> stringResource(R.string.ai_chatgpt_expired)
+                ChatGptRefusal.OTHER -> stringResource(R.string.ai_chatgpt_failed, it.words)
             }
         },
     ) {
         // Tapped again while the browser is out, it starts over: a closed tab is not a dead end.
-        ActionPill(stringResource(R.string.ai_chatgpt_continue), onStart, Modifier.padding(start = 12.dp), enabled = signIn !is ChatGptPlan.SignIn.Finishing)
+        ActionPill(stringResource(R.string.ai_chatgpt_continue), onStart, Modifier.padding(start = 12.dp), enabled = signIn !is ChatGptSignIn.Finishing)
     }
 }
 

@@ -3,10 +3,10 @@
 package com.macedonga.visor.data.kit
 
 import android.content.Context
-import com.macedonga.visor.data.glasses.protocol.Wire
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.webapps.WebAppBluetooth
+import com.macedonga.visor.domain.util.Wire
 import com.macedonga.visor.kit.protocol.KitInternal
 import com.macedonga.visor.kit.protocol.Scope
 import com.macedonga.visor.kit.server.Caller

@@ -1,9 +1,7 @@
 package com.macedonga.visor.data.media
 
-import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
-import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
@@ -18,10 +16,10 @@ import android.os.HandlerThread
 import android.os.Looper
 import android.telephony.TelephonyManager
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
-import com.macedonga.visor.data.glasses.protocol.Wire
 import com.macedonga.visor.data.glasses.protocol.toBytes
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.domain.model.media.ImportProblem
+import com.macedonga.visor.domain.util.Wire
 import java.security.SecureRandom
 import java.util.Locale
 import java.util.UUID
@@ -196,45 +194,6 @@ class GlassesNetwork(private val context: Context) {
 fun countryCode(context: Context): String =
     context.getSystemService(TelephonyManager::class.java)?.networkCountryIso?.uppercase()?.takeIf { it.length == 2 }
         ?: Locale.getDefault().country.takeIf { it.length == 2 } ?: "US"
-
-/**
- * What Wi-Fi Direct needs at runtime: location before Android 13, Nearby devices from 13, and from
- * 17 local network access too, without which the glasses' socket silently never answers.
- */
-val wifiDirectPermissions: Array<String> = when {
-    Build.VERSION.SDK_INT >= 37 -> arrayOf(Manifest.permission.NEARBY_WIFI_DEVICES, Manifest.permission.ACCESS_LOCAL_NETWORK)
-    Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> arrayOf(Manifest.permission.NEARBY_WIFI_DEVICES)
-    else -> arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
-}
-
-fun wifiDirectAllowed(context: Context): Boolean =
-    wifiDirectPermissions.all { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
-
-/** What reaching the glasses over a local network or SoftAP needs at runtime: local network access from Android 17. */
-val localNetworkPermissions: Array<String> = when {
-    Build.VERSION.SDK_INT >= 37 -> arrayOf(Manifest.permission.ACCESS_LOCAL_NETWORK)
-    else -> emptyArray()
-}
-
-fun localNetworkAllowed(context: Context): Boolean =
-    localNetworkPermissions.all { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
-
-fun wifiIsOn(context: Context): Boolean = context.getSystemService(WifiManager::class.java)?.isWifiEnabled == true
-
-/** The SSID of the Wi-Fi network the phone is on, when Android gives it. */
-@Suppress("DEPRECATION")
-fun phoneWifiSsid(context: Context): String? =
-    context.getSystemService(WifiManager::class.java)?.connectionInfo?.ssid
-        ?.removeSurrounding("\"")
-        ?.takeIf { it.isNotBlank() && it != "<unknown ssid>" }
-
-/** True when the phone has a path to a LAN or routed network: Wi-Fi on, Ethernet, or a VPN. */
-fun lanReachable(context: Context): Boolean {
-    if (wifiIsOn(context)) return true
-    val cm = context.getSystemService(ConnectivityManager::class.java) ?: return false
-    val caps = cm.activeNetwork?.let(cm::getNetworkCapabilities) ?: return false
-    return caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) || caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
-}
 
 /**
  * Socket factory for reaching the glasses on a regular Wi-Fi network. Null uses the phone's default route

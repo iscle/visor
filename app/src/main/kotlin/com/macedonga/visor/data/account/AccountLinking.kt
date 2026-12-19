@@ -1,7 +1,6 @@
 package com.macedonga.visor.data.account
 
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
-import com.macedonga.visor.data.glasses.protocol.Wire
 import com.macedonga.visor.data.glasses.session.ServiceData
 import com.macedonga.visor.data.identity.token.TokenError
 import com.macedonga.visor.data.identity.token.exchangeAccountToken
@@ -13,6 +12,7 @@ import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.domain.model.account.LinkOutcome
 import com.macedonga.visor.domain.model.account.LinkedAccountRef
 import com.macedonga.visor.domain.model.account.LinkedAccountType
+import com.macedonga.visor.domain.util.Wire
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton

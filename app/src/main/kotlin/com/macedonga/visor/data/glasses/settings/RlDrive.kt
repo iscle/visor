@@ -1,9 +1,9 @@
 package com.macedonga.visor.data.glasses.settings
 
-import com.macedonga.visor.data.glasses.protocol.Wire
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.Responder
+import com.macedonga.visor.domain.util.Wire
 
 /** svc33, RLDrive: the replicated store the glasses keep their settings in. */
 const val SVC_RLDRIVE = 33

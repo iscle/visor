@@ -1,4 +1,4 @@
-package com.macedonga.visor.data.assistant
+package com.macedonga.visor.presentation.assistant
 
 import android.content.Context
 import android.content.Intent

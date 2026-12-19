@@ -17,7 +17,6 @@ import com.macedonga.visor.data.media.AirshipReceiver
 import com.macedonga.visor.data.media.LiveStream
 import com.macedonga.visor.data.media.sizeWords
 import com.macedonga.visor.data.pairs.pairPrefs
-import com.macedonga.visor.data.phone.sizeWords
 import com.macedonga.visor.domain.model.assistant.PhoneSpeech
 import com.macedonga.visor.domain.model.assistant.PhoneSpeechException
 import com.macedonga.visor.domain.model.glasses.LinkState
@@ -30,6 +29,7 @@ import com.macedonga.visor.domain.model.settings.LanguageWork
 import com.macedonga.visor.domain.model.settings.VOICE_KEY
 import com.macedonga.visor.domain.model.settings.isPhoneVoice
 import com.macedonga.visor.domain.model.settings.languageOfVoice
+import com.macedonga.visor.util.sizeWords
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.io.IOException

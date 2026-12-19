@@ -5,13 +5,10 @@ import android.net.Uri
 import android.util.Base64
 import com.macedonga.visor.R
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
-import com.macedonga.visor.data.glasses.protocol.Wire
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.Responder
 import com.macedonga.visor.data.glasses.settings.GlassesSettings
-import com.macedonga.visor.data.glasses.settings.encodeProto
-import com.macedonga.visor.data.glasses.settings.parseProto
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.domain.model.apps.AddResult
 import com.macedonga.visor.domain.model.apps.WebApp
@@ -19,6 +16,9 @@ import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.settings.ProtoField
 import com.macedonga.visor.domain.model.settings.SettingsState
 import com.macedonga.visor.domain.model.settings.asBool
+import com.macedonga.visor.domain.model.settings.encodeProto
+import com.macedonga.visor.domain.model.settings.parseProto
+import com.macedonga.visor.domain.util.Wire
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Provider

@@ -4,7 +4,6 @@ import com.macedonga.visor.BuildConfig
 import com.macedonga.visor.data.glasses.protocol.IdentityMsgType
 import com.macedonga.visor.data.glasses.protocol.IdentityStatus
 import com.macedonga.visor.data.glasses.protocol.ServiceId
-import com.macedonga.visor.data.glasses.protocol.Wire
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.identity.UrlConnectionPost
 import com.macedonga.visor.data.identity.point64
@@ -16,6 +15,7 @@ import com.macedonga.visor.data.identity.token.errorMessage
 import com.macedonga.visor.domain.model.setup.ProvisionStep
 import com.macedonga.visor.domain.model.setup.ProvisioningError
 import com.macedonga.visor.domain.model.setup.WrongOwnerError
+import com.macedonga.visor.domain.util.Wire
 import java.io.ByteArrayOutputStream
 import java.security.KeyPairGenerator
 import java.security.interfaces.ECPublicKey

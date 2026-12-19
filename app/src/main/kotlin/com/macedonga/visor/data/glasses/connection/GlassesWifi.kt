@@ -1,7 +1,7 @@
 package com.macedonga.visor.data.glasses.connection
 
-import com.macedonga.visor.data.glasses.protocol.Wire
 import com.macedonga.visor.domain.model.glasses.LinkState
+import com.macedonga.visor.domain.util.Wire
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -35,12 +35,6 @@ private const val RANDOMIZATION_PUBLIC = 1L
 private const val REQUEST_CONNECT = 2L
 
 private const val ANSWER_MS = 15_000L
-
-/** The status of a save or remove: done. */
-const val WIFI_STATUS_OK = 0
-
-/** The status of a save: the glasses could not join with that passphrase. */
-const val WIFI_STATUS_WRONG_PASSWORD = 6
 
 /** Lists, saves and removes the Wi-Fi networks the glasses keep. One request at a time. */
 class GlassesWifi(private val connection: GlassesConnection) {

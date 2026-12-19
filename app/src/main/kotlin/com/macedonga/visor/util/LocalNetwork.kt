@@ -1,4 +1,4 @@
-package com.macedonga.visor.data.phone
+package com.macedonga.visor.util
 
 import android.net.Uri
 import java.net.Inet6Address

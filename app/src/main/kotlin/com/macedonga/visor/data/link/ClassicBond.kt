@@ -18,6 +18,10 @@ import com.macedonga.visor.data.phone.companionId
 import com.macedonga.visor.data.phone.disassociateCompanion
 import com.macedonga.visor.data.phone.removeCompanionBond
 import com.macedonga.visor.data.setup.NearbyGlasses
+import com.macedonga.visor.domain.model.glasses.BondAction
+import com.macedonga.visor.domain.model.glasses.BondReason
+import com.macedonga.visor.domain.model.glasses.BondStatus
+import com.macedonga.visor.domain.model.glasses.BondVerdict
 import com.macedonga.visor.domain.model.glasses.GlassesLink
 import com.macedonga.visor.domain.model.glasses.GlassesTarget
 import com.macedonga.visor.domain.model.glasses.LinkState
@@ -60,29 +64,16 @@ class ClassicBond @Inject constructor(
     private val pairs: Pairs,
     private val log: EventLog,
 ) {
-    enum class Action { PROBE, REBOND, UNDO }
 
-    sealed interface Status {
-        data object Idle : Status
-        data class Running(val repairing: Boolean) : Status
-        data class Probed(val verdict: Verdict) : Status
-        data class Done(val calls: Boolean) : Status
-        data class Failed(val reason: Reason, val detail: String = "") : Status
-    }
-
-    enum class Verdict { CLASSIC_PRESENT, CALLS_CONNECTED, UNREACHABLE, READY }
-
-    enum class Reason { UNSUPPORTED, NOT_CONNECTED, NO_ADDRESS, BLUETOOTH_OFF, BUSY, NO_COMPANION, UNREACHABLE, REFUSED, UNPAIR_FAILED, RESTORED, LOST, FAILED }
-
-    private class Stop(val reason: Reason, val detail: String = "") : Exception(detail)
+    private class Stop(val reason: BondReason, val detail: String = "") : Exception(detail)
 
     private class Glasses(val serial: String, val address: String, val classic: String)
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val nexus = Nexus(connection)
     private val lock = Mutex()
-    private val _status = MutableStateFlow<Status>(Status.Idle)
-    val status: StateFlow<Status> = _status.asStateFlow()
+    private val _status = MutableStateFlow<BondStatus>(BondStatus.Idle)
+    val status: StateFlow<BondStatus> = _status.asStateFlow()
 
     // While the bond is being swapped: keeps the link let go.
     @Volatile
@@ -96,30 +87,30 @@ class ClassicBond @Inject constructor(
         .flowOn(Dispatchers.IO)
         .stateIn(scope, SharingStarted.WhileSubscribed(5_000), false)
 
-    fun start(action: Action) {
+    fun start(action: BondAction) {
         scope.launch { perform(action) }
     }
 
     /** Runs [action] and returns how it ended; while one runs, another returns the status at once. */
-    suspend fun perform(action: Action): Status {
+    suspend fun perform(action: BondAction): BondStatus {
         if (!lock.tryLock()) return _status.value
         try {
-            _status.value = Status.Running(action != Action.PROBE)
+            _status.value = BondStatus.Running(action != BondAction.PROBE)
             note(action.name.lowercase())
             val end = try {
-                if (Build.VERSION.SDK_INT < 37) throw Stop(Reason.UNSUPPORTED)
+                if (Build.VERSION.SDK_INT < 37) throw Stop(BondReason.UNSUPPORTED)
                 when (action) {
-                    Action.PROBE -> Status.Probed(verdict(glasses()))
-                    Action.REBOND -> rebond()
-                    Action.UNDO -> undo()
+                    BondAction.PROBE -> BondStatus.Probed(verdict(glasses()))
+                    BondAction.REBOND -> rebond()
+                    BondAction.UNDO -> undo()
                 }
             } catch (stop: Stop) {
-                Status.Failed(stop.reason, stop.detail)
+                BondStatus.Failed(stop.reason, stop.detail)
             } catch (cancelled: CancellationException) {
-                _status.value = Status.Idle
+                _status.value = BondStatus.Idle
                 throw cancelled
             } catch (error: Exception) {
-                Status.Failed(Reason.FAILED, error.message ?: error.javaClass.simpleName)
+                BondStatus.Failed(BondReason.FAILED, error.message ?: error.javaClass.simpleName)
             }
             note("ended: $end")
             _status.value = end
@@ -142,17 +133,17 @@ class ClassicBond @Inject constructor(
         // On a Wi-Fi link the session's target has no Bluetooth address; the pair's own is in its bundle.
         val address = (target?.link as? GlassesLink.Bluetooth)?.address
             ?: target?.serial?.let { s -> runCatching { store.load(s)?.glassesAddress }.getOrNull() }
-        if (state.link != LinkState.READY || target == null || address == null) throw Stop(Reason.NOT_CONNECTED)
-        if (!isDisplayBuild(state.info?.build)) throw Stop(Reason.UNSUPPORTED)
+        if (state.link != LinkState.READY || target == null || address == null) throw Stop(BondReason.NOT_CONNECTED)
+        if (!isDisplayBuild(state.info?.build)) throw Stop(BondReason.UNSUPPORTED)
         val classic = state.info?.btcAddress.orEmpty().uppercase()
-        if (!BluetoothAdapter.checkBluetoothAddress(classic)) throw Stop(Reason.NO_ADDRESS)
-        if (!nearby.enabled) throw Stop(Reason.BLUETOOTH_OFF)
+        if (!BluetoothAdapter.checkBluetoothAddress(classic)) throw Stop(BondReason.NO_ADDRESS)
+        if (!nearby.enabled) throw Stop(BondReason.BLUETOOTH_OFF)
         return Glasses(target.serial, address.uppercase(), classic)
     }
 
     /** The bonds as the phone holds them and the Display's HFP state; changes nothing. */
     @RequiresApi(37)
-    private suspend fun verdict(g: Glasses): Verdict {
+    private suspend fun verdict(g: Glasses): BondVerdict {
         note("classic address ${g.classic}, pair address ${g.address}, companion association ${companionId(context, g.address) ?: "none"}")
         note("bonded: ${bonded()}")
         note(nearby.describe(g.address))
@@ -164,21 +155,21 @@ class ClassicBond @Inject constructor(
         val classicListed = listed.any { it.equals(g.classic, ignoreCase = true) }
         val leListed = !g.address.equals(g.classic, ignoreCase = true) && listed.any { it.equals(g.address, ignoreCase = true) }
         return when {
-            classicListed && !leListed -> Verdict.CLASSIC_PRESENT
-            calls == null -> Verdict.UNREACHABLE
-            calls == Nexus.CONNECTED -> Verdict.CALLS_CONNECTED
-            else -> Verdict.READY
+            classicListed && !leListed -> BondVerdict.CLASSIC_PRESENT
+            calls == null -> BondVerdict.UNREACHABLE
+            calls == Nexus.CONNECTED -> BondVerdict.CALLS_CONNECTED
+            else -> BondVerdict.READY
         }
     }
 
     /** The LE bond swapped for a BR/EDR one inside the Display's pairing window. */
     @RequiresApi(37)
-    private suspend fun rebond(): Status {
+    private suspend fun rebond(): BondStatus {
         val g = glasses()
         free()
         val verdict = verdict(g)
-        if (verdict != Verdict.READY) return Status.Probed(verdict)
-        val id = companionId(context, g.address) ?: throw Stop(Reason.NO_COMPANION, g.address)
+        if (verdict != BondVerdict.READY) return BondStatus.Probed(verdict)
+        val id = companionId(context, g.address) ?: throw Stop(BondReason.NO_COMPANION, g.address)
         val opened = openWindow()
         letGo()
         var paired = false
@@ -195,7 +186,7 @@ class ClassicBond @Inject constructor(
             if (type == null) {
                 val le = bondLe(g.address)
                 comeBack(g.serial, le ?: g.address)
-                throw Stop(if (le == null) Reason.LOST else Reason.RESTORED)
+                throw Stop(if (le == null) BondReason.LOST else BondReason.RESTORED)
             }
             paired = true
             note("bonded over BR/EDR, type $type; bonded: ${bonded()}")
@@ -211,11 +202,11 @@ class ClassicBond @Inject constructor(
 
     /** Back to the LE bond the pair had before [rebond], the classic one again if that fails inside the window. */
     @RequiresApi(37)
-    private suspend fun undo(): Status {
+    private suspend fun undo(): BondStatus {
         val g = glasses()
         free()
-        val le = leAddresses.getString(g.serial, null)?.takeIf { !it.equals(g.address, ignoreCase = true) } ?: throw Stop(Reason.FAILED, "no LE address kept")
-        val id = companionId(context, g.address) ?: throw Stop(Reason.NO_COMPANION, g.address)
+        val le = leAddresses.getString(g.serial, null)?.takeIf { !it.equals(g.address, ignoreCase = true) } ?: throw Stop(BondReason.FAILED, "no LE address kept")
+        val id = companionId(context, g.address) ?: throw Stop(BondReason.NO_COMPANION, g.address)
         note("back to the LE bond on $le")
         val opened = openWindow()
         letGo()
@@ -232,7 +223,7 @@ class ClassicBond @Inject constructor(
                     false
                 }
                 comeBack(g.serial, g.address)
-                throw Stop(if (again) Reason.RESTORED else Reason.LOST)
+                throw Stop(if (again) BondReason.RESTORED else BondReason.LOST)
             }
             paired = address
             leAddresses.edit().remove(g.serial).apply()
@@ -246,9 +237,9 @@ class ClassicBond @Inject constructor(
 
     /** The old companion association dropped and the session opened on [address]; whether calls then work. */
     @RequiresApi(37)
-    private suspend fun settle(g: Glasses, id: Int, address: String): Status {
+    private suspend fun settle(g: Glasses, id: Int, address: String): BondStatus {
         note("companion association $id dropped: ${disassociateCompanion(context, id)}")
-        return Status.Done(comeBack(g.serial, address) && calls())
+        return BondStatus.Done(comeBack(g.serial, address) && calls())
     }
 
     /** A failure inside the pairing window: the pair brought back on [address] while let go, the window closed while unpaired. */
@@ -264,7 +255,7 @@ class ClassicBond @Inject constructor(
     private fun free() {
         val mode = context.getSystemService(AudioManager::class.java)?.mode
         val call = mode == AudioManager.MODE_IN_CALL || mode == AudioManager.MODE_IN_COMMUNICATION || mode == AudioManager.MODE_CALL_SCREENING
-        if (call || live.usingWifi || media.importing.value || connection.onWifi) throw Stop(Reason.BUSY)
+        if (call || live.usingWifi || media.importing.value || connection.onWifi) throw Stop(BondReason.BUSY)
     }
 
     /** ENTER_PAIRING_MODE: the Display takes a new bond from any phone for 120 s. Returns when the window opened. */
@@ -273,7 +264,7 @@ class ClassicBond @Inject constructor(
         note("pairing mode: ${answer ?: "no answer"}")
         if (Nexus.ok(answer)) return SystemClock.elapsedRealtime()
         if (answer == null) closeWindow()
-        throw Stop(if (answer == null) Reason.UNREACHABLE else Reason.REFUSED, answer?.toString().orEmpty())
+        throw Stop(if (answer == null) BondReason.UNREACHABLE else BondReason.REFUSED, answer?.toString().orEmpty())
     }
 
     private suspend fun closeWindow() {
@@ -314,7 +305,7 @@ class ClassicBond @Inject constructor(
         if (gone) return
         comeBack(g.serial, g.address)
         closeWindow()
-        throw Stop(Reason.UNPAIR_FAILED)
+        throw Stop(BondReason.UNPAIR_FAILED)
     }
 
     /** Visor's own LE bond, a scan first so the phone knows [address] as an LE one, as at setup; the address it is kept under. */

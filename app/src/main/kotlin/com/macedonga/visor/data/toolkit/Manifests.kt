@@ -15,6 +15,7 @@ import com.macedonga.visor.data.setup.Provisioner
 import com.macedonga.visor.domain.model.band.ManifestInstall
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.glasses.productId
+import com.macedonga.visor.domain.model.setup.ProvisionStatus
 import com.macedonga.visor.kit.KitException
 import com.macedonga.visor.kit.protocol.ErrorCode
 import com.macedonga.visor.kit.protocol.KitInternal
@@ -58,8 +59,8 @@ class Manifests @Inject constructor(
     suspend fun receiptKey(address: String, serial: String) {
         if (identities.load(serial)?.devicePublicKey != null) return
         provisioner.start(address)
-        val end = withTimeoutOrNull(PROVISION_MS) { provisioner.status.first { it is Provisioner.Status.Done || it is Provisioner.Status.Failed } }
-        if (end !is Provisioner.Status.Done || identities.load(serial)?.devicePublicKey == null) {
+        val end = withTimeoutOrNull(PROVISION_MS) { provisioner.status.first { it is ProvisionStatus.Done || it is ProvisionStatus.Failed } }
+        if (end !is ProvisionStatus.Done || identities.load(serial)?.devicePublicKey == null) {
             throw KitException(ErrorCode.FAILED, "Visor could not read the glasses' key from Meta.")
         }
         withTimeoutOrNull(RECONNECT_MS) { connection.state.first { it.link == LinkState.READY } }

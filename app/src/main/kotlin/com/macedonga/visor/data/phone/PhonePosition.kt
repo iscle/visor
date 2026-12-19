@@ -9,6 +9,7 @@ import android.location.LocationManager
 import android.os.CancellationSignal
 import android.os.Looper
 import com.macedonga.visor.data.maps.LatLng
+import com.macedonga.visor.util.allows
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.util.concurrent.CopyOnWriteArrayList
 import javax.inject.Inject

@@ -18,7 +18,6 @@ import com.macedonga.visor.data.glasses.connection.isDeviceStateType
 import com.macedonga.visor.data.glasses.connection.subscribeOn
 import com.macedonga.visor.data.glasses.protocol.SVC_AIRSHIP
 import com.macedonga.visor.data.glasses.protocol.SVC_MEDIA_STREAMING_CONTROL
-import com.macedonga.visor.data.glasses.protocol.Wire
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.DataXError
 import com.macedonga.visor.data.glasses.session.DataXMessage
@@ -41,8 +40,20 @@ import com.macedonga.visor.domain.model.media.LiveSettings
 import com.macedonga.visor.domain.model.media.LiveStatus
 import com.macedonga.visor.domain.model.media.LiveWifi
 import com.macedonga.visor.domain.model.media.Rung
+import com.macedonga.visor.domain.model.media.StreamHealth
 import com.macedonga.visor.domain.model.media.StreamQuality
 import com.macedonga.visor.domain.model.media.StreamStats
+import com.macedonga.visor.domain.model.media.VideoCodec
+import com.macedonga.visor.domain.model.media.VideoFrame
+import com.macedonga.visor.domain.model.media.annexBUnits
+import com.macedonga.visor.domain.model.media.detectVideoCodec
+import com.macedonga.visor.domain.model.media.nalTypes
+import com.macedonga.visor.domain.util.Wire
+import com.macedonga.visor.util.lanReachable
+import com.macedonga.visor.util.localNetworkAllowed
+import com.macedonga.visor.util.phoneWifiSsid
+import com.macedonga.visor.util.wifiDirectAllowed
+import com.macedonga.visor.util.wifiIsOn
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.nio.ByteBuffer
@@ -89,20 +100,6 @@ enum class GlassesApp(val id: Int, val label: String) {
 enum class SessionApp(val id: Int, val label: String) {
     FAIR_DEMO(3, "Demo"),
     MMAI_LIVE(4, "Live AI"),
-}
-
-/**
- * One reassembled frame: the glasses' presentation time in microseconds, then Annex-B video. [seq]
- * counts frames, so a reader can tell one was lost and wait for the next keyframe.
- */
-class VideoFrame(
-    val seq: Long,
-    val ptsUs: Long,
-    val data: ByteArray,
-    val arrivedNs: Long = System.nanoTime(),
-    val codec: VideoCodec = VideoCodec.HEVC,
-) {
-    val isKey: Boolean by lazy { codec.isKeyFrame(data) }
 }
 
 /**
@@ -1235,9 +1232,6 @@ class LiveStream(
         _notes.tryEmit(text)
     }
 }
-
-/** Heat and battery from the stream's SystemHealthEvents; null until one says. */
-data class StreamHealth(val thermal: String? = null, val battery: Int? = null)
 
 // The answer to CreateSoftApNetwork, with the ssid and password it was asked for.
 private class SoftApAsk(val answer: CompletableDeferred<SoftApInfo>, val ssid: String, val password: String)

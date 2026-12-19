@@ -26,6 +26,8 @@ import com.macedonga.visor.R
 import com.macedonga.visor.data.assistant.Handset
 import com.macedonga.visor.data.assistant.HandsetDone
 import com.macedonga.visor.data.log.EventLog
+import com.macedonga.visor.util.allows
+import com.macedonga.visor.util.temperatureWords
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.time.Instant
 import java.time.LocalDate

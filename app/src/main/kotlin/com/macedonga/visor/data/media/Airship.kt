@@ -1,12 +1,12 @@
 package com.macedonga.visor.data.media
 
 import com.macedonga.visor.data.glasses.protocol.SVC_AIRSHIP
-import com.macedonga.visor.data.glasses.protocol.Wire
 import com.macedonga.visor.data.glasses.protocol.uuidText
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.Responder
 import com.macedonga.visor.domain.model.media.Transfer
+import com.macedonga.visor.domain.util.Wire
 import java.io.File
 import java.io.FileOutputStream
 import java.io.RandomAccessFile

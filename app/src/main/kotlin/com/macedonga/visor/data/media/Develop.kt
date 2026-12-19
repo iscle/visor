@@ -11,6 +11,7 @@ import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
 import com.macedonga.visor.domain.model.media.Edit
 import com.macedonga.visor.domain.model.media.Place
+import com.macedonga.visor.domain.model.media.coverScale
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileDescriptor
@@ -18,10 +19,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlin.math.abs
-import kotlin.math.cos
-import kotlin.math.max
 import kotlin.math.roundToInt
-import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
@@ -174,14 +172,6 @@ fun clipFrame(fd: FileDescriptor, offset: Long, length: Long, us: Long): Bitmap?
     } finally {
         retriever.release()
     }
-}
-
-/** How much a w×h image turned by [degrees] has to grow to cover its own frame with no empty corners. */
-fun coverScale(w: Float, h: Float, degrees: Float): Float {
-    val r = Math.toRadians(abs(degrees).toDouble())
-    val c = cos(r).toFloat()
-    val s = sin(r).toFloat()
-    return max((w * c + h * s) / w, (w * s + h * c) / h)
 }
 
 /** [source] straightened by the edit's angle and cut to its crop, at the source's own resolution. */

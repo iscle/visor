@@ -10,6 +10,7 @@ import com.macedonga.visor.domain.model.assistant.McpServer
 import com.macedonga.visor.domain.model.assistant.McpStatus
 import com.macedonga.visor.domain.model.assistant.McpTool
 import com.macedonga.visor.domain.model.assistant.OAuthGrant
+import com.macedonga.visor.domain.model.assistant.OAuthRedirects
 import com.macedonga.visor.domain.model.assistant.Probe
 import com.macedonga.visor.domain.model.assistant.ServerInfo
 import com.macedonga.visor.domain.model.assistant.SignIn

@@ -7,6 +7,7 @@ import android.provider.MediaStore
 import com.macedonga.visor.domain.model.media.LiveSettings
 import com.macedonga.visor.domain.model.media.RecordStart
 import com.macedonga.visor.domain.model.media.RecordingState
+import com.macedonga.visor.domain.model.media.VideoFrame
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale

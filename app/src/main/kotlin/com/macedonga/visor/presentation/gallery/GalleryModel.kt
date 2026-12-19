@@ -14,6 +14,7 @@ import com.macedonga.visor.domain.model.media.CaptureType
 import com.macedonga.visor.domain.model.media.ImportProblem
 import com.macedonga.visor.domain.model.media.Kept
 import com.macedonga.visor.domain.model.media.PhoneItem
+import com.macedonga.visor.util.contentUri
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.File
 import java.time.Instant
@@ -99,9 +100,9 @@ class GalleryModel @Inject constructor(
             else -> "*/*"
         }
         val send = if (phone.size == 1) {
-            Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, phone[0].uri)
+            Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, phone[0].contentUri)
         } else {
-            Intent(Intent.ACTION_SEND_MULTIPLE).putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList<Uri>(phone.map { it.uri }))
+            Intent(Intent.ACTION_SEND_MULTIPLE).putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList<Uri>(phone.map { it.contentUri }))
         }
         send.type = type
         send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -109,13 +110,13 @@ class GalleryModel @Inject constructor(
     }
 
     /** The timeline, and clip-only copies of live photos to drop. */
-    class Merged(val items: List<GalleryItem>, val superseded: List<Uri>)
+    class Merged(val items: List<GalleryItem>, val superseded: List<String>)
 
     companion object {
         /** Phone copies matched to captures by index, else by time within [MATCH_MS]; then what is only on the glasses, less what was deleted. */
         fun merge(
             phone: List<PhoneItem>,
-            leaving: Set<Uri>,
+            leaving: Set<String>,
             kept: Map<String, Kept>,
             dismissed: Set<String>,
             captures: List<Capture>,
@@ -129,9 +130,9 @@ class GalleryModel @Inject constructor(
             val shown = HashSet<String>()
             val keys = HashSet<String>()
             val out = ArrayList<GalleryItem>(phone.size + media.size)
-            val superseded = ArrayList<Uri>()
+            val superseded = ArrayList<String>()
             for (p in phone) {
-                val k = keptByUri[p.uri.toString()]
+                val k = keptByUri[p.uri]
                 val capture = if (k != null) byHandle[k.handle] else nearest(if (p.video) clips else stills, p.takenAt)
                 val handle = k?.handle ?: capture?.handle
                 // A live photo's clip saved alone is not a video: it goes.
@@ -146,7 +147,7 @@ class GalleryModel @Inject constructor(
                     p.video -> CaptureType.VIDEO
                     else -> CaptureType.PHOTO
                 }
-                val key = handle?.takeIf { keys.add(it) } ?: p.uri.toString().also(keys::add)
+                val key = handle?.takeIf { keys.add(it) } ?: p.uri.also(keys::add)
                 out += GalleryItem(key, type, p.takenAt, p, capture, k)
             }
             for (c in media) {

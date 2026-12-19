@@ -1,7 +1,7 @@
 package com.macedonga.visor.data.identity
 
 import com.macedonga.visor.data.glasses.protocol.Ecdh
-import com.macedonga.visor.data.glasses.protocol.Wire
+import com.macedonga.visor.domain.util.Wire
 import java.security.MessageDigest
 import java.security.PrivateKey
 import java.security.SecureRandom

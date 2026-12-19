@@ -15,9 +15,9 @@ import com.macedonga.visor.R
 import com.macedonga.visor.connection.GlassesService
 import com.macedonga.visor.data.kit.Glimpse
 import com.macedonga.visor.data.kit.Outside
-import com.macedonga.visor.data.phone.allows
 import com.macedonga.visor.domain.model.glasses.Mood
 import com.macedonga.visor.presentation.home.moodWords
+import com.macedonga.visor.util.allows
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers

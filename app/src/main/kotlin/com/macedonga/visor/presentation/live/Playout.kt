@@ -1,4 +1,4 @@
-package com.macedonga.visor.data.media
+package com.macedonga.visor.presentation.live
 
 import kotlin.math.abs
 

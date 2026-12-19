@@ -15,11 +15,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.macedonga.visor.R
-import com.macedonga.visor.data.media.wifiDirectAllowed
-import com.macedonga.visor.data.media.wifiDirectPermissions
-import com.macedonga.visor.data.media.wifiIsOn
 import com.macedonga.visor.domain.model.media.ImportProblem
 import com.macedonga.visor.presentation.settings.openAppPage
+import com.macedonga.visor.util.wifiDirectAllowed
+import com.macedonga.visor.util.wifiDirectPermissions
+import com.macedonga.visor.util.wifiIsOn
 
 /** Asks for the import permissions and Wi-Fi, then runs the import. */
 @Composable

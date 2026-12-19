@@ -97,9 +97,6 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.macedonga.visor.R
-import com.macedonga.visor.data.media.STOP_BATTERY_LOW
-import com.macedonga.visor.data.media.STOP_TEMPLES_CLOSED
-import com.macedonga.visor.data.media.STOP_THERMAL
 import com.macedonga.visor.domain.model.assistant.AssistantPhase
 import com.macedonga.visor.domain.model.assistant.TurnSource
 import com.macedonga.visor.domain.model.glasses.Mood
@@ -110,6 +107,9 @@ import com.macedonga.visor.domain.model.media.LivePhase
 import com.macedonga.visor.domain.model.media.LiveProblem
 import com.macedonga.visor.domain.model.media.LiveStatus
 import com.macedonga.visor.domain.model.media.LiveWifi
+import com.macedonga.visor.domain.model.media.STOP_BATTERY_LOW
+import com.macedonga.visor.domain.model.media.STOP_TEMPLES_CLOSED
+import com.macedonga.visor.domain.model.media.STOP_THERMAL
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.common.animationsOff
 import com.macedonga.visor.presentation.common.asHeading

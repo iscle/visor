@@ -27,6 +27,8 @@ import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.setup.NearbyGlasses
 import com.macedonga.visor.data.toolkit.ToolkitStore
 import com.macedonga.visor.domain.model.band.BandErrand
+import com.macedonga.visor.domain.model.band.BandGesture
+import com.macedonga.visor.domain.model.band.BandMotion
 import com.macedonga.visor.domain.model.band.BandRecord
 import com.macedonga.visor.domain.model.band.BandState
 import com.macedonga.visor.domain.model.band.ManifestInstall
@@ -107,17 +109,17 @@ class BandLink @Inject constructor(
     private val _peer = MutableSharedFlow<SessionEvent>(extraBufferCapacity = 16)
     /** What the band says on svc41109, its messages and its error frames. */
     val peer: SharedFlow<SessionEvent> = _peer
-    private val _gestures = MutableSharedFlow<Band.Gesture>(extraBufferCapacity = 32)
-    private val _motion = MutableSharedFlow<Band.Motion>(extraBufferCapacity = 256)
+    private val _gestures = MutableSharedFlow<BandGesture>(extraBufferCapacity = 32)
+    private val _motion = MutableSharedFlow<BandMotion>(extraBufferCapacity = 256)
 
     /** The band's IMU readings, while an app holds them with [startMotion]. */
-    val motion: SharedFlow<Band.Motion> = _motion
+    val motion: SharedFlow<BandMotion> = _motion
     // Apps that read the wrist's motion, counted; the IMU streams run while there is one and the band is up.
     private val motionUsers = MutableStateFlow(0)
     @Volatile private var motionOn = false
     // What the band says on its manifest services.
     private val manifestFrames = MutableSharedFlow<SessionEvent>(extraBufferCapacity = 16)
-    val gestures: SharedFlow<Band.Gesture> = _gestures
+    val gestures: SharedFlow<BandGesture> = _gestures
 
     @Volatile private var session: GlassesSession? = null
     private var job: Job? = null

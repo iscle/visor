@@ -12,7 +12,6 @@ import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.glasses.connection.GlassesWifi
 import com.macedonga.visor.data.media.LiveSettingsStore
 import com.macedonga.visor.data.media.LiveStream
-import com.macedonga.visor.data.media.phoneWifiSsid
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.glasses.isDisplayProduct
 import com.macedonga.visor.domain.model.glasses.productId
@@ -25,6 +24,7 @@ import com.macedonga.visor.domain.model.media.LiveWifi
 import com.macedonga.visor.domain.model.media.RecordStart
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.gallery.duration
+import com.macedonga.visor.util.phoneWifiSsid
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject

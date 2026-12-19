@@ -15,8 +15,8 @@ import com.macedonga.visor.data.glasses.settings.PushObject
 import com.macedonga.visor.data.glasses.settings.TYPE_CONTACT
 import com.macedonga.visor.data.glasses.settings.contactObject
 import com.macedonga.visor.data.glasses.settings.contactsNamespace
-import com.macedonga.visor.data.phone.allows
 import com.macedonga.visor.domain.model.glasses.LinkState
+import com.macedonga.visor.util.allows
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton

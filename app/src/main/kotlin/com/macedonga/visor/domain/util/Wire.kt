@@ -1,4 +1,4 @@
-package com.macedonga.visor.data.glasses.protocol
+package com.macedonga.visor.domain.util
 
 /** Thrown when bytes that came off the link cannot be read as the format claims. */
 class ProtocolFormatException(message: String) : Exception(message)

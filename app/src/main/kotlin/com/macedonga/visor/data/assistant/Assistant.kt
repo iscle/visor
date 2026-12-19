@@ -11,7 +11,6 @@ import com.macedonga.visor.data.glasses.connection.SVC_STATUS
 import com.macedonga.visor.data.glasses.connection.SnApp
 import com.macedonga.visor.data.glasses.protocol.Thrift
 import com.macedonga.visor.data.glasses.protocol.ThriftWriter
-import com.macedonga.visor.data.glasses.protocol.Wire
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.Responder
@@ -37,6 +36,7 @@ import com.macedonga.visor.domain.model.assistant.date
 import com.macedonga.visor.domain.model.assistant.onlyActed
 import com.macedonga.visor.domain.model.glasses.GlassesLink
 import com.macedonga.visor.domain.model.glasses.LinkState
+import com.macedonga.visor.domain.util.Wire
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.nio.ByteBuffer

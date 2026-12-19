@@ -7,6 +7,8 @@ import android.media.Image
 import android.media.MediaCodec
 import android.media.MediaCodecInfo
 import android.media.MediaFormat
+import com.macedonga.visor.domain.model.media.configCodec
+import com.macedonga.visor.domain.model.media.videoSize
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import kotlinx.coroutines.Dispatchers

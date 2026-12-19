@@ -9,12 +9,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.macedonga.visor.R
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
-import com.macedonga.visor.data.phone.temperatureWords
 import com.macedonga.visor.presentation.settings.components.Rows
 import com.macedonga.visor.presentation.settings.components.SectionLabel
 import com.macedonga.visor.presentation.settings.components.SettingsPage
 import com.macedonga.visor.presentation.settings.components.ValueRow
 import com.macedonga.visor.presentation.settings.components.row
+import com.macedonga.visor.util.temperatureWords
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 

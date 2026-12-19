@@ -1,5 +1,6 @@
 package com.macedonga.visor.data.glasses.protocol
 
+import com.macedonga.visor.domain.util.Wire
 import java.util.UUID
 
 /** svc41109, bt_peer_connection, on a channel the phone opens on the Display and on the band; a BleAddr is {1 type, 2 addr}. */

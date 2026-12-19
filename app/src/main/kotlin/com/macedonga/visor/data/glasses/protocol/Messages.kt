@@ -1,5 +1,6 @@
 package com.macedonga.visor.data.glasses.protocol
 
+import com.macedonga.visor.domain.util.Wire
 import java.nio.ByteBuffer
 import java.util.UUID
 

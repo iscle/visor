@@ -1,5 +1,7 @@
 package com.macedonga.visor.data.glasses.protocol
 
+import com.macedonga.visor.domain.util.ProtocolFormatException
+
 /** AirShield substream framing: the one-byte outer header on each CoC frame. */
 object Framing {
 

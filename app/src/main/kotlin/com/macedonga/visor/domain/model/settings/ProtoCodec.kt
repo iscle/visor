@@ -1,8 +1,6 @@
-package com.macedonga.visor.data.glasses.settings
+package com.macedonga.visor.domain.model.settings
 
-import com.macedonga.visor.data.glasses.protocol.Wire
-import com.macedonga.visor.domain.model.settings.ProtoField
-import com.macedonga.visor.domain.model.settings.number
+import com.macedonga.visor.domain.util.Wire
 import java.io.ByteArrayOutputStream
 
 /** A message read in field order, so whatever an edit does not touch is written back as it was. Null if malformed. */

@@ -1,4 +1,4 @@
-package com.macedonga.visor.data.media
+package com.macedonga.visor.domain.model.media
 
 import java.io.ByteArrayOutputStream
 

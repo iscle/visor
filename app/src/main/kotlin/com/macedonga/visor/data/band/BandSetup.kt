@@ -18,8 +18,9 @@ import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.setup.BAND_NAME
 import com.macedonga.visor.data.setup.NearbyGlasses
 import com.macedonga.visor.domain.model.band.BandRecord
+import com.macedonga.visor.domain.model.band.BandSetupReason
+import com.macedonga.visor.domain.model.band.BandSetupStatus
 import com.macedonga.visor.domain.model.setup.BondFailed
-import com.macedonga.visor.domain.model.setup.ProvisionStep
 import com.macedonga.visor.domain.model.setup.WrongOwnerError
 import com.macedonga.visor.domain.model.setup.words
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -48,26 +49,18 @@ class BandSetup @Inject constructor(
     private val login: MetaLogin,
     private val log: EventLog,
 ) {
-    sealed interface Status {
-        data object Idle : Status
-        data class Running(val step: ProvisionStep?) : Status
-        data class Done(val serial: String) : Status
-        data class Failed(val reason: Reason) : Status
-    }
-
-    enum class Reason { NO_GLASSES, NOT_PAIRED, NO_ANSWER, REFUSED, WRONG_OWNER, BLUETOOTH_OFF, FAILED }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private val _status = MutableStateFlow<Status>(Status.Idle)
-    val status: StateFlow<Status> = _status.asStateFlow()
+    private val _status = MutableStateFlow<BandSetupStatus>(BandSetupStatus.Idle)
+    val status: StateFlow<BandSetupStatus> = _status.asStateFlow()
 
     fun start() {
-        if (_status.value is Status.Running) return
-        _status.value = Status.Running(null)
+        if (_status.value is BandSetupStatus.Running) return
+        _status.value = BandSetupStatus.Running(null)
         scope.launch {
             val glasses = connection.pair.value
             val owned = withContext(Dispatchers.IO) { store.ownerKeyPem() != null }
-            if (glasses == null || !owned) return@launch fail(Reason.NO_GLASSES)
+            if (glasses == null || !owned) return@launch fail(BandSetupReason.NO_GLASSES)
             link.release()
             try {
                 // A band paired more than once leaves a bond per pairing; the one that answers is the band. A band that
@@ -75,14 +68,14 @@ class BandSetup @Inject constructor(
                 val bonded = bondedBands()
                 val address = bonded.firstOrNull { reachable(it) }
                     ?: nearby.bandNearby()?.let { nearby.bond(it) }?.takeIf { reachable(it) }
-                    ?: return@launch fail(if (bonded.isEmpty()) Reason.NOT_PAIRED else Reason.NO_ANSWER)
+                    ?: return@launch fail(if (bonded.isEmpty()) BandSetupReason.NOT_PAIRED else BandSetupReason.NO_ANSWER)
                 log.add("Band setup: changing owner on $address")
                 val result = provision(
                     transport = BluetoothLeTransport(context, address, defaultPsm = Band.PSM, randomAddress = true),
                     // No existing key: the band gets one of its own.
                     source = login.source,
                 ) { step ->
-                    _status.value = Status.Running(step)
+                    _status.value = BandSetupStatus.Running(step)
                     log.add("Band setup: ${step.words()}")
                 }
                 // The key Meta's final receipt names is the one the Display's lease hints use; the certificate's is a fallback.
@@ -90,29 +83,29 @@ class BandSetup @Inject constructor(
                 bands.save(BandRecord(result.serial, address, publicKey, glasses, key = result.keyPem))
                 val from = if (result.deviceEcPublicKey != null) "receipt" else if (publicKey != null) "certificate" else "none"
                 log.add("Band setup: owner changed. Serial ${result.serial}, device key from $from")
-                _status.value = Status.Done(result.serial)
+                _status.value = BandSetupStatus.Done(result.serial)
             } catch (failed: BondFailed) {
                 fail(
                     when (failed.why) {
-                        BondFailed.Why.NO_ANSWER -> Reason.NO_ANSWER
+                        BondFailed.Why.NO_ANSWER -> BandSetupReason.NO_ANSWER
                         // The band takes a new phone only while it is in pairing mode, on its charger.
-                        BondFailed.Why.REFUSED -> Reason.REFUSED
-                        BondFailed.Why.BLUETOOTH_OFF -> Reason.BLUETOOTH_OFF
+                        BondFailed.Why.REFUSED -> BandSetupReason.REFUSED
+                        BondFailed.Why.BLUETOOTH_OFF -> BandSetupReason.BLUETOOTH_OFF
                     },
                     failed.why.name,
                 )
             } catch (error: Exception) {
                 val wrong = error is WrongOwnerError
-                fail(if (wrong) Reason.WRONG_OWNER else Reason.FAILED, error.message ?: error.javaClass.simpleName)
+                fail(if (wrong) BandSetupReason.WRONG_OWNER else BandSetupReason.FAILED, error.message ?: error.javaClass.simpleName)
             } finally {
                 link.hold()
             }
         }
     }
 
-    private fun fail(reason: Reason, detail: String = "") {
+    private fun fail(reason: BandSetupReason, detail: String = "") {
         log.add("Band setup failed: $reason $detail")
-        _status.value = Status.Failed(reason)
+        _status.value = BandSetupStatus.Failed(reason)
     }
 
     @SuppressLint("MissingPermission")

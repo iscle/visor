@@ -18,13 +18,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.media.PlaceLog
-import com.macedonga.visor.data.phone.allows
 import com.macedonga.visor.domain.model.glasses.CAMERA_PHOTO_STARTED
 import com.macedonga.visor.domain.model.glasses.CAMERA_VIDEO_STARTED
 import com.macedonga.visor.domain.model.media.Place
 import com.macedonga.visor.presentation.settings.Need
 import com.macedonga.visor.presentation.settings.components.rememberOnResume
 import com.macedonga.visor.presentation.settings.openAppPage
+import com.macedonga.visor.util.allows
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.resume

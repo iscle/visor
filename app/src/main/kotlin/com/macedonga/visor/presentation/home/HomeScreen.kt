@@ -3,7 +3,6 @@ package com.macedonga.visor.presentation.home
 import android.Manifest
 import android.app.Activity
 import android.content.Context
-import android.provider.ContactsContract
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -83,7 +82,7 @@ import com.macedonga.visor.data.pairs.LastSeen
 import com.macedonga.visor.data.pairs.Looks
 import com.macedonga.visor.data.pairs.Pairs
 import com.macedonga.visor.data.pairs.recentShots
-import com.macedonga.visor.data.phone.allows
+import com.macedonga.visor.data.phone.ownerFirstName
 import com.macedonga.visor.data.update.StarAsk
 import com.macedonga.visor.domain.model.glasses.GlassesFacts
 import com.macedonga.visor.domain.model.glasses.GlassesState
@@ -129,10 +128,10 @@ import com.macedonga.visor.presentation.stage.stageSpot
 import com.macedonga.visor.presentation.stage.turnsThePair
 import com.macedonga.visor.presentation.stage.variantsOf
 import com.macedonga.visor.presentation.theme.Visor
+import com.macedonga.visor.util.allows
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -144,7 +143,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** An import as the home shows it: what was waiting when it began, how far it is, and the wait for Bluetooth after. */
@@ -217,16 +215,6 @@ class HomeViewModel @Inject constructor(
 private const val SETTLE_MS = 25_000L
 /** Held at 100% this long, the import is done as far as anyone looking can tell, relinked or not. */
 private const val DONE_HOLD_MS = 2_000L
-
-/** The phone owner's own contact card, first word of the name; null without one or without the permission. */
-suspend fun ownerFirstName(context: Context): String? = withContext(Dispatchers.IO) {
-    if (!context.allows(Manifest.permission.READ_CONTACTS)) return@withContext null
-    runCatching {
-        context.contentResolver.query(
-            ContactsContract.Profile.CONTENT_URI, arrayOf(ContactsContract.Profile.DISPLAY_NAME_PRIMARY), null, null, null,
-        )?.use { c -> if (c.moveToFirst()) c.getString(0)?.trim()?.substringBefore(' ')?.takeIf { it.isNotEmpty() } else null }
-    }.getOrNull()
-}
 
 /** What the home reads coming back to it, set by the screens it opened. */
 class HomeReturn {
@@ -650,7 +638,6 @@ private fun HideGestureHandle() {
         onPauseOrDispose { bars?.show(WindowInsetsCompat.Type.navigationBars()) }
     }
 }
-
 
 private const val STAGE_FADE_FROM_MS = 60f
 private const val STAGE_FADE_MS = 900f

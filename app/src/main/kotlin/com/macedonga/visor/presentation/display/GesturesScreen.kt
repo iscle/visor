@@ -33,7 +33,7 @@ import com.macedonga.visor.R
 import com.macedonga.visor.data.band.BandLink
 import com.macedonga.visor.data.band.Bands
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
-import com.macedonga.visor.data.glasses.protocol.Band
+import com.macedonga.visor.domain.model.band.BandGesture
 import com.macedonga.visor.domain.model.settings.Topic
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.common.rememberHaptics
@@ -63,7 +63,7 @@ enum class Lesson(val title: Int, val how: Int) {
 
     companion object {
         /** Band events to lessons; a single tap waits DOUBLE_WINDOW_MS for a double. */
-        suspend fun judge(gestures: Flow<Band.Gesture>, onLesson: suspend (Lesson) -> Unit) = coroutineScope {
+        suspend fun judge(gestures: Flow<BandGesture>, onLesson: suspend (Lesson) -> Unit) = coroutineScope {
             var pending: Job? = null
             var quietUntil = 0L
             gestures.collect { g ->

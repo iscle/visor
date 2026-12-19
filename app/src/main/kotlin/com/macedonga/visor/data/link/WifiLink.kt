@@ -15,12 +15,12 @@ import com.macedonga.visor.data.media.PhoneGroup
 import com.macedonga.visor.data.media.Screencast
 import com.macedonga.visor.data.media.WifiUnavailable
 import com.macedonga.visor.data.media.joinGlasses
-import com.macedonga.visor.data.media.wifiDirectAllowed
-import com.macedonga.visor.data.media.wifiIsOn
 import com.macedonga.visor.domain.model.glasses.GlassesLink
 import com.macedonga.visor.domain.model.glasses.GlassesTarget
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.media.ScreencastPhase
+import com.macedonga.visor.util.wifiDirectAllowed
+import com.macedonga.visor.util.wifiIsOn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject

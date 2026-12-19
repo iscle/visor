@@ -68,8 +68,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.macedonga.visor.R
-import com.macedonga.visor.data.phone.sizeWords
-import com.macedonga.visor.data.phone.temperatureWords
 import com.macedonga.visor.domain.model.glasses.CRITICAL_PERCENT
 import com.macedonga.visor.domain.model.glasses.Diagnosis
 import com.macedonga.visor.domain.model.glasses.GlassesFacts
@@ -101,6 +99,9 @@ import com.macedonga.visor.presentation.settings.openAppPage
 import com.macedonga.visor.presentation.stage.LocalStage
 import com.macedonga.visor.presentation.stage.SETTLE_EASE
 import com.macedonga.visor.presentation.theme.Visor
+import com.macedonga.visor.util.contentUri
+import com.macedonga.visor.util.sizeWords
+import com.macedonga.visor.util.temperatureWords
 import java.io.File
 import java.time.Instant
 import java.time.ZoneId
@@ -480,8 +481,8 @@ fun MomentCard(moment: List<PhoneShot>, onOpen: () -> Unit, modifier: Modifier) 
 @Composable
 private fun ShotImage(shot: PhoneShot, modifier: Modifier) {
     val context = LocalContext.current
-    val bitmap by produceState(Images.cached(Images.thumbKey(shot.uri, SHOT_PX)), shot.uri) {
-        value = Images.thumb(context, shot.uri, SHOT_PX)
+    val bitmap by produceState(Images.cached(Images.thumbKey(shot.contentUri, SHOT_PX)), shot.uri) {
+        value = Images.thumb(context, shot.contentUri, SHOT_PX)
     }
     Box(modifier.background(Visor.colors.control)) {
         bitmap?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }

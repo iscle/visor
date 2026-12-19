@@ -1,4 +1,4 @@
-package com.macedonga.visor.data.identity.bloks
+package com.macedonga.visor.domain.login.bloks
 
 /** A screen ready to draw: every binding evaluated, every handler an [Event] the session runs. */
 sealed interface Ui {

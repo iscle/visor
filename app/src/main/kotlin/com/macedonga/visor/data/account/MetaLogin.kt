@@ -3,19 +3,20 @@ package com.macedonga.visor.data.account
 import android.content.Context
 import android.os.Build
 import com.macedonga.visor.BuildConfig
-import com.macedonga.visor.data.identity.HttpPost
 import com.macedonga.visor.data.identity.KeystoreSealer
 import com.macedonga.visor.data.identity.UrlConnectionPost
-import com.macedonga.visor.data.identity.bloks.BloksClient
-import com.macedonga.visor.data.identity.bloks.BloksHost
-import com.macedonga.visor.data.identity.bloks.BloksSession
 import com.macedonga.visor.data.identity.pyUrlencode
 import com.macedonga.visor.data.identity.token.SessionEnded
 import com.macedonga.visor.data.identity.token.Token
 import com.macedonga.visor.data.identity.token.WebLoginSource
 import com.macedonga.visor.data.identity.token.withToken
 import com.macedonga.visor.data.log.EventLog
+import com.macedonga.visor.domain.login.HttpPost
+import com.macedonga.visor.domain.login.bloks.BloksClient
+import com.macedonga.visor.domain.login.bloks.BloksHost
+import com.macedonga.visor.domain.login.bloks.BloksSession
 import com.macedonga.visor.domain.model.account.AuthorizeRequest
+import com.macedonga.visor.domain.model.account.LoginStatus
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.util.Locale
@@ -42,17 +43,10 @@ class MetaLogin @Inject constructor(
         sealer = KeystoreSealer(alias = "visor.meta.login"),
     )
 
-    sealed interface Status {
-        data object LoggedOut : Status
-        data object Working : Status
-        data object LoggedIn : Status
-        data object Failed : Status
-    }
-
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    private val _status = MutableStateFlow<Status>(Status.LoggedOut)
-    val status: StateFlow<Status> = _status.asStateFlow()
+    private val _status = MutableStateFlow<LoginStatus>(LoginStatus.LoggedOut)
+    val status: StateFlow<LoginStatus> = _status.asStateFlow()
 
     /** The request the login page is showing, or null when no login is under way. */
     var pending: AuthorizeRequest? = null
@@ -65,7 +59,7 @@ class MetaLogin @Inject constructor(
     /** Reads the sealed login off the main thread; a login under way is left as it is. */
     fun refresh() {
         scope.launch {
-            if (_status.value !is Status.Working) _status.value = if (source.hasCachedLogin) Status.LoggedIn else Status.LoggedOut
+            if (_status.value !is LoginStatus.Working) _status.value = if (source.hasCachedLogin) LoginStatus.LoggedIn else LoginStatus.LoggedOut
         }
     }
 
@@ -143,7 +137,7 @@ class MetaLogin @Inject constructor(
             }
             is BloksSession.Outcome.Failed -> {
                 log.add("Login failed: ${outcome.reason}")
-                _status.value = Status.Failed
+                _status.value = LoginStatus.Failed
             }
             is BloksSession.Outcome.Code -> complete("Login: Meta handed a code; exchanging it") { source.finishCode(outcome.code) }
             is BloksSession.Outcome.Token -> complete("Login: Meta handed the account token") { source.finishToken(outcome.accessToken) }
@@ -151,16 +145,16 @@ class MetaLogin @Inject constructor(
     }
 
     private fun complete(note: String, work: () -> Unit) {
-        _status.value = Status.Working
+        _status.value = LoginStatus.Working
         scope.launch {
             _status.value = try {
                 log.add(note)
                 work()
                 log.add("Login: logged in to Meta")
-                Status.LoggedIn
+                LoginStatus.LoggedIn
             } catch (error: Exception) {
                 log.add("Login failed: ${error.message}")
-                Status.Failed
+                LoginStatus.Failed
             }
         }
     }
@@ -201,14 +195,14 @@ class MetaLogin @Inject constructor(
             }
         }
         source.finishToken(frla)
-        _status.value = Status.LoggedIn
+        _status.value = LoginStatus.LoggedIn
         log.add("Login: restored Meta login from backup")
     }
 
     /** Forget the cached login. */
     fun logOut() {
         source.logOut()
-        _status.value = Status.LoggedOut
+        _status.value = LoginStatus.LoggedOut
         log.add("Login: logged out of Meta")
     }
 }

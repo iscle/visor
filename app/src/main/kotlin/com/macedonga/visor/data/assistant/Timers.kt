@@ -1,10 +1,10 @@
 package com.macedonga.visor.data.assistant
 
 import android.util.Base64
-import com.macedonga.visor.data.glasses.protocol.Wire
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.Responder
+import com.macedonga.visor.domain.util.Wire
 import com.macedonga.visor.domain.util.objects
 import java.io.File
 import java.util.UUID

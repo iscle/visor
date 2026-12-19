@@ -69,12 +69,11 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import com.macedonga.visor.R
-import com.macedonga.visor.data.assistant.PhoneEars
-import com.macedonga.visor.data.phone.allows
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.common.rememberHaptics
 import com.macedonga.visor.presentation.settings.openAppPage
 import com.macedonga.visor.presentation.theme.Visor
+import com.macedonga.visor.util.allows
 import kotlinx.coroutines.delay
 
 /** The phone's text field, and a hold-to-talk mic that turns into Send once there is text. */

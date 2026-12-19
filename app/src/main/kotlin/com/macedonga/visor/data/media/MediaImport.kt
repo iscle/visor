@@ -7,7 +7,6 @@ import android.os.Build
 import android.provider.MediaStore
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.glasses.connection.SessionHostFactory
-import com.macedonga.visor.data.glasses.protocol.Wire
 import com.macedonga.visor.data.glasses.session.LinkStateChanged
 import com.macedonga.visor.data.glasses.session.ProtocolError
 import com.macedonga.visor.data.glasses.session.ServiceData
@@ -22,6 +21,9 @@ import com.macedonga.visor.domain.model.media.Capture
 import com.macedonga.visor.domain.model.media.ImportProblem
 import com.macedonga.visor.domain.model.media.Kept
 import com.macedonga.visor.domain.model.media.Transfer
+import com.macedonga.visor.domain.util.Wire
+import com.macedonga.visor.util.wifiDirectAllowed
+import com.macedonga.visor.util.wifiIsOn
 import java.io.File
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter

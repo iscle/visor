@@ -1,8 +1,8 @@
 package com.macedonga.visor.data.glasses.connection
 
-import com.macedonga.visor.data.glasses.protocol.Wire
 import com.macedonga.visor.data.glasses.protocol.toBytes
 import com.macedonga.visor.data.glasses.session.DataXConnection
+import com.macedonga.visor.domain.util.Wire
 import java.util.TimeZone
 import java.util.UUID
 

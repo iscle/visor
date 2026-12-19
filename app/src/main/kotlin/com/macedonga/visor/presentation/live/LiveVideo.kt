@@ -10,9 +10,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
-import com.macedonga.visor.data.media.LiveDecoder
 import com.macedonga.visor.data.media.LiveStream
-import com.macedonga.visor.data.media.Playout
 import java.io.ByteArrayOutputStream
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

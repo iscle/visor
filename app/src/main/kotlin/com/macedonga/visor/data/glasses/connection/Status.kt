@@ -1,6 +1,5 @@
 package com.macedonga.visor.data.glasses.connection
 
-import com.macedonga.visor.data.glasses.protocol.Wire
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.domain.model.glasses.Battery
 import com.macedonga.visor.domain.model.glasses.CAMERA_PHOTO_STARTED
@@ -12,6 +11,7 @@ import com.macedonga.visor.domain.model.glasses.Led
 import com.macedonga.visor.domain.model.glasses.Storage
 import com.macedonga.visor.domain.model.glasses.Thermal
 import com.macedonga.visor.domain.model.glasses.Volume
+import com.macedonga.visor.domain.util.Wire
 import java.util.UUID
 
 /** svc28, smartglasses_appmanager: device state pushes, and [SnApp]'s StartApp, StopApp and SNIntent. */

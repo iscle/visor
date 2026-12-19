@@ -30,6 +30,7 @@ import com.macedonga.visor.presentation.home.momentDay
 import com.macedonga.visor.presentation.home.moodWords
 import com.macedonga.visor.presentation.stage.lookOf
 import com.macedonga.visor.presentation.theme.VisorColors
+import com.macedonga.visor.util.contentUri
 import dagger.hilt.android.AndroidEntryPoint
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
@@ -142,7 +143,7 @@ private suspend fun coverOf(context: Context, moment: List<PhoneShot>): Cover {
     val shot = moment.firstOrNull { !it.video } ?: moment.firstOrNull()
     if (shot == lastCover.shot) return lastCover
     val bitmap = shot?.let {
-        withContext(Dispatchers.IO) { runCatching { context.contentResolver.loadThumbnail(it.uri, Size(COVER_PX, COVER_PX), null) }.getOrNull() }
+        withContext(Dispatchers.IO) { runCatching { context.contentResolver.loadThumbnail(it.contentUri, Size(COVER_PX, COVER_PX), null) }.getOrNull() }
     }
     return Cover(shot, bitmap).also { lastCover = it }
 }

@@ -1,6 +1,6 @@
 package com.macedonga.visor.data.media
 
-import com.macedonga.visor.data.glasses.protocol.Wire
+import com.macedonga.visor.domain.util.Wire
 
 object StreamType {
     const val CODEC_CONFIGURATION_UPDATE_REQUEST = 1
@@ -127,10 +127,6 @@ private val STOP_REASONS = listOf(
     "user pause", "tamper detected", "hardware toggle", "shutdown for battery", "frame initiated", "client preempt",
     "version not supported", "client initiated", "companion requested stop", "weak signal", "service destroyed",
 )
-
-const val STOP_BATTERY_LOW = 4L
-const val STOP_THERMAL = 5L
-const val STOP_TEMPLES_CLOSED = 9L
 
 /**
  * SystemHealthEvent: 1 status (1 Critical, 2 PreCritical, 3 Warning, 4 Normal, 5 Ideal), 2 type (1 Connectivity,

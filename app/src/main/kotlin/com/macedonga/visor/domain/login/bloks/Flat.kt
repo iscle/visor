@@ -1,4 +1,4 @@
-package com.macedonga.visor.data.identity.bloks
+package com.macedonga.visor.domain.login.bloks
 
 /** A Meta screen reduced to what it asks of the user, in reading order, to draw in Visor's own look. */
 sealed interface Item

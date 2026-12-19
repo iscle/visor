@@ -1,11 +1,11 @@
 package com.macedonga.visor.debug
 
 import com.macedonga.visor.data.glasses.protocol.HandshakeBinding
-import com.macedonga.visor.data.glasses.protocol.Wire
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.TrustExchange
 import com.macedonga.visor.data.glasses.session.TrustResult
+import com.macedonga.visor.domain.util.Wire
 import java.math.BigInteger
 import java.security.MessageDigest
 import java.security.PrivateKey

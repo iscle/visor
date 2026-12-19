@@ -12,10 +12,10 @@ import com.macedonga.visor.MainActivity
 import com.macedonga.visor.R
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.media.MediaImport
-import com.macedonga.visor.data.media.wifiDirectAllowed
-import com.macedonga.visor.data.media.wifiIsOn
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.media.AutoImport
+import com.macedonga.visor.util.wifiDirectAllowed
+import com.macedonga.visor.util.wifiIsOn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton

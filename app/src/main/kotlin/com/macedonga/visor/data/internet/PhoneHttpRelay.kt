@@ -1,10 +1,10 @@
 package com.macedonga.visor.data.internet
 
-import com.macedonga.visor.data.glasses.protocol.Wire
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.domain.model.log.RequestSource
+import com.macedonga.visor.domain.util.Wire
 import java.io.ByteArrayOutputStream
 import java.net.HttpURLConnection
 import java.net.URL

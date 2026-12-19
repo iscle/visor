@@ -31,12 +31,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.macedonga.visor.R
-import com.macedonga.visor.data.glasses.settings.encodeProto
-import com.macedonga.visor.data.glasses.settings.parseProto
 import com.macedonga.visor.domain.model.settings.Control
 import com.macedonga.visor.domain.model.settings.ProtoField
 import com.macedonga.visor.domain.model.settings.ProtoSchema
 import com.macedonga.visor.domain.model.settings.SettingSpec
+import com.macedonga.visor.domain.model.settings.encodeProto
+import com.macedonga.visor.domain.model.settings.parseProto
 import com.macedonga.visor.domain.model.settings.parseSchema
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.common.asHeading
