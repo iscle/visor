@@ -158,18 +158,19 @@ A tag like `v1.2.3` builds the signed release APK in CI and publishes it as a Gi
 <details>
 <summary>How the code is laid out</summary>
 
-| Module | What it holds |
+One Gradle module, `app`, in three layers under `com.macedonga.visor`. Screens and services both depend on `domain`, never on each other.
+
+| Package | What it holds |
 |---|---|
-| `core/protocol` | Wire format, ciphers, handshake messages. Plain JVM. |
-| `core/transport` | The LE L2CAP, RFCOMM and TCP byte pipes, and the wire log. |
-| `core/session` | The link: handshake, channel mux, reconnect ladder. |
-| `core/identity` | Owner key store, trust, Meta login, change of owner, language packs. |
-| `core/connection` | `GlassesConnection` and `GlassesState`, device status. |
-| `core/media` | Media import, the Live view, the glasses' MobileConfig. |
-| `core/settings` | Glasses settings and contacts. |
-| `core/assistant` | Plays Meta's assistant server on the glasses' side, with your model. |
-| `core/design` | Colours and type. |
-| `app` | The service, the screens, setup, the widget and the tile. |
+| `domain` | Models and repository interfaces. No Android APIs. |
+| `data/glasses` | Wire format and ciphers, byte pipes, the link, `GlassesConnection`, glasses settings. |
+| `data/identity` | Owner key store, trust, Meta login, change of owner, language packs. |
+| `data/media` | Media import, the Live view, the glasses' MobileConfig. |
+| `data/assistant` | Plays Meta's assistant server on the glasses' side, with your model. |
+| `data/*` | The other services: captions, the Neural Band, backups, notifications, updates. |
+| `presentation` | One package per feature: the screen, its ViewModel and its UI state. |
+| `di` | Hilt wiring. |
+| `connection`, `dat`, `notify`, `outside` | What the manifest names: the service, the widget, the tile, the kit. |
 
 [CLAUDE.md](CLAUDE.md) lists the protocol traps that cost the most time to find. The protocol itself, down to the bytes, is documented at
 [visor.macedonga.com/protocol](https://visor.macedonga.com/protocol/).

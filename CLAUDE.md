@@ -4,19 +4,30 @@ Android client for Meta's glasses. The phone speaks the glasses' protocol over B
 RFCOMM) and Wi-Fi Direct. It talks to Meta to log in and take ownership during setup, and to fetch
 the frame style and language packs. Works on real glasses as of 2026-10-05.
 
-## Modules
+## Layout
 
-- `core/protocol`: wire format, ciphers, handshake messages. Plain JVM.
-- `core/transport`: LE L2CAP, RFCOMM and TCP byte pipes, and the wire log.
-- `core/session`: the link: handshake, channel mux, reconnect ladder.
-- `core/identity`: owner key store, svc36 trust, Meta login (`token/`), change owner (`provision/`).
-- `core/connection`: `GlassesConnection` and `GlassesState`, svc100 canary, svc28 device status.
-- `core/media`: airship (svc20) file receiver, the svc18 capture list, and `GlassesConfig` (MobileConfig flags
-  read from a bug report, written back as mctables on airship `mobileconfig`).
-- `core/settings`: glasses settings over svc31 and RLDrive (svc33), the catalogue `settings_ui.json`, contacts.
-- `core/assistant`: plays Meta's server on svc15 (ev57 in, VARM out) with the user's own model.
-- `core/design`: colours and type.
-- `app`: `GlassesService`, the screens (`VisorNav`), the event log, setup, media import.
+One module, `app`, split by package. `presentation` and `data` both depend on `domain`, never on each other.
+
+- `domain`: models, repository interfaces (`repository/`), the Bloks login engine (`login/`). No Android APIs; text is an
+  `R.string` id at most.
+- `data`: what implements the interfaces.
+  - `glasses/protocol`: wire format, ciphers, handshake messages.
+  - `glasses/transport`: LE L2CAP, RFCOMM and TCP byte pipes, and the wire log.
+  - `glasses/session`: the link: handshake, channel mux, reconnect ladder.
+  - `glasses/connection`: `GlassesConnection`, svc100 canary, svc28 device status.
+  - `glasses/settings`: glasses settings over svc31 and RLDrive (svc33), the catalogue `settings_ui.json`, contacts.
+  - `identity`: owner key store, svc36 trust, Meta login (`token/`), change owner (`provision/`).
+  - `media`: airship (svc20) file receiver, the svc18 capture list, the Live view, and `GlassesConfig` (MobileConfig
+    flags read from a bug report, written back as mctables on airship `mobileconfig`).
+  - `assistant`: plays Meta's server on svc15 (ev57 in, VARM out) with the user's own model.
+- `presentation`: one package per feature: the screen, its `ViewModel`, and the `UiState` it shows. Screens call their
+  ViewModel, never a repository. `navigation/VisorNav` is the way in, `theme` the colours and type.
+- `di`: Hilt: what is built how, and which class stands behind which interface.
+- `util`: small helpers without state, for `data` and `presentation` alike. `uiState()` joins flows into a `UiState`.
+- `connection`, `dat`, `notify`, `outside`, and the root: what the manifest names (`GlassesService`, the tile, the widget,
+  the kit). Don't rename or move these: installed phones and other apps know them by name.
+
+A use case class only where there is logic to hold: no pass-throughs.
 
 ## Working on it
 
