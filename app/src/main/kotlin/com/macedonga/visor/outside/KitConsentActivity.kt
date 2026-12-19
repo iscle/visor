@@ -12,16 +12,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.macedonga.visor.R
-import com.macedonga.visor.core.design.Visor
-import com.macedonga.visor.core.design.VisorTheme
+import com.macedonga.visor.data.kit.KitGrants
 import com.macedonga.visor.kit.protocol.KitProtocol
 import com.macedonga.visor.kit.protocol.Scope
-import com.macedonga.visor.settings.SIDE
-import com.macedonga.visor.settings.SheetAnswers
-import com.macedonga.visor.settings.SheetBody
-import com.macedonga.visor.settings.SheetTitle
-import com.macedonga.visor.settings.VisorSheet
-import com.macedonga.visor.settings.WidePill
+import com.macedonga.visor.presentation.settings.components.SIDE
+import com.macedonga.visor.presentation.settings.components.SheetAnswers
+import com.macedonga.visor.presentation.settings.components.SheetBody
+import com.macedonga.visor.presentation.settings.components.SheetTitle
+import com.macedonga.visor.presentation.settings.components.VisorSheet
+import com.macedonga.visor.presentation.settings.components.WidePill
+import com.macedonga.visor.presentation.theme.Visor
+import com.macedonga.visor.presentation.theme.VisorTheme
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 

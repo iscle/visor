@@ -5,7 +5,7 @@ import android.companion.CompanionDeviceManager
 import android.companion.CompanionDeviceService
 import android.companion.DevicePresenceEvent
 import androidx.annotation.RequiresApi
-import com.macedonga.visor.core.identity.IdentityStore
+import com.macedonga.visor.data.identity.IdentityStore
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers

@@ -1,14 +1,14 @@
 package com.macedonga.visor.debug
 
-import com.macedonga.visor.band.BandPeers
-import com.macedonga.visor.band.Bands
-import com.macedonga.visor.band.DeviceLease
-import com.macedonga.visor.core.connection.GlassesConnection
-import com.macedonga.visor.core.identity.keyHint
-import com.macedonga.visor.core.identity.rawPublicKey
-import com.macedonga.visor.core.protocol.BtPeer
-import com.macedonga.visor.core.protocol.CamControl
-import com.macedonga.visor.log.EventLog
+import com.macedonga.visor.data.band.BandPeers
+import com.macedonga.visor.data.band.Bands
+import com.macedonga.visor.data.band.DeviceLease
+import com.macedonga.visor.data.glasses.connection.GlassesConnection
+import com.macedonga.visor.data.glasses.protocol.BtPeer
+import com.macedonga.visor.data.glasses.protocol.CamControl
+import com.macedonga.visor.data.identity.keyHint
+import com.macedonga.visor.data.identity.rawPublicKey
+import com.macedonga.visor.data.log.EventLog
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -172,7 +172,7 @@ internal object BandCamProbe {
      * to let go (its pairing hold), the link is kept for a few seconds, and the Display's own link is read before and
      * after.
      */
-    suspend fun direct(link: com.macedonga.visor.band.BandLink, peers: BandPeers, log: EventLog) {
+    suspend fun direct(link: com.macedonga.visor.data.band.BandLink, peers: BandPeers, log: EventLog) {
         fun note(text: String) = log.add("Direct probe: $text")
         note("before: the Display ${if (peers.refresh()?.peers?.any { it.connected } == true) "holds" else "does not hold"} the band")
         val reached = link.startPairing()

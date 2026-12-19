@@ -3,7 +3,7 @@ package com.macedonga.visor
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import com.macedonga.visor.core.assistant.mcp.McpHub
+import com.macedonga.visor.data.assistant.mcp.McpHub
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 

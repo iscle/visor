@@ -3,9 +3,9 @@ package com.macedonga.visor.connection
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import com.macedonga.visor.core.identity.IdentityStore
-import com.macedonga.visor.log.EventLog
-import com.macedonga.visor.phone.observeCompanions
+import com.macedonga.visor.data.identity.IdentityStore
+import com.macedonga.visor.data.log.EventLog
+import com.macedonga.visor.data.phone.observeCompanions
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers

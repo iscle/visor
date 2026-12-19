@@ -1,0 +1,35 @@
+package com.macedonga.visor.domain.model.media
+
+/** How a photo was changed in Visor: which instant of a live photo, the straightening angle, the crop. */
+data class Edit(
+    /** The clip's frame used as the photo, or null for the still itself. */
+    val frameUs: Long? = null,
+    /** Degrees, clockwise. */
+    val angle: Float = 0f,
+    /** Left, top, right, bottom as fractions of the straightened image. */
+    val crop: List<Float> = FULL,
+) {
+    val isOriginal: Boolean get() = frameUs == null && angle == 0f && crop == FULL
+
+    companion object {
+        val FULL = listOf(0f, 0f, 1f, 1f)
+    }
+}
+
+/**
+ * A capture brought to this phone: where it went in MediaStore and what MediaStore cannot hold. A live photo's
+ * clip sits at the end of its JPEG, [clipBytes] long.
+ */
+data class Kept(
+    val handle: String,
+    val uri: String,
+    val type: CaptureType,
+    val takenAt: Long,
+    val clipBytes: Long = 0,
+    val keyFrameUs: Long = -1,
+    /** The photo's instant on the sensor logs' clock, or 0. */
+    val shutterNs: Long = 0,
+    val lat: Double? = null,
+    val lon: Double? = null,
+    val edit: Edit = Edit(),
+)

@@ -1,0 +1,29 @@
+package com.macedonga.visor.domain.model.settings
+
+import kotlinx.coroutines.flow.StateFlow
+
+/** A pin id taken apart. */
+sealed interface Pin
+
+data class GlassesPin(val key: String) : Pin
+
+data class TogglePin(val id: String) : Pin
+
+data class FeaturePin(val id: String) : Pin
+
+fun pinOf(id: String): Pin? = when {
+    id.startsWith("g:") -> GlassesPin(id.drop(2))
+    id.startsWith("v:") -> TogglePin(id.drop(2))
+    id.startsWith("f:") -> FeaturePin(id.drop(2))
+    else -> null
+}
+
+/** One of Visor's own switches, as a tile or a search result can show it. */
+class VisorToggle(
+    val id: String,
+    val label: Int,
+    val note: Int?,
+    val topic: Topic,
+    val on: StateFlow<Boolean>,
+    val set: (Boolean) -> Unit,
+)

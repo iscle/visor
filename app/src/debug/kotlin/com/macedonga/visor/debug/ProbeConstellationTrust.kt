@@ -1,11 +1,11 @@
 package com.macedonga.visor.debug
 
-import com.macedonga.visor.core.protocol.HandshakeBinding
-import com.macedonga.visor.core.protocol.Wire
-import com.macedonga.visor.core.session.DataXConnection
-import com.macedonga.visor.core.session.DataXMessage
-import com.macedonga.visor.core.session.TrustExchange
-import com.macedonga.visor.core.session.TrustResult
+import com.macedonga.visor.data.glasses.protocol.HandshakeBinding
+import com.macedonga.visor.data.glasses.protocol.Wire
+import com.macedonga.visor.data.glasses.session.DataXConnection
+import com.macedonga.visor.data.glasses.session.DataXMessage
+import com.macedonga.visor.data.glasses.session.TrustExchange
+import com.macedonga.visor.data.glasses.session.TrustResult
 import java.math.BigInteger
 import java.security.MessageDigest
 import java.security.PrivateKey
@@ -13,7 +13,7 @@ import java.security.Signature
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * Debug only: [com.macedonga.visor.core.identity.ConstellationTrustExchange] with its key tag and signing input picked
+ * Debug only: [com.macedonga.visor.data.identity.ConstellationTrustExchange] with its key tag and signing input picked
  * per run, to find what the Display checks. [tag] 0 is SHA256(SHA256(key) ‖ salt), 1 is SHA256(SHA256(key) ‖
  * SHA256(salt)); [sign] 0 signs the tx binding as a digest, 1 hashes it first, 2 signs the binding with its halves
  * swapped (the glasses' own tx). [said] gets what happened, for the log.

@@ -1,11 +1,11 @@
 package com.macedonga.visor
 
 import android.app.Application
-import com.macedonga.visor.core.session.DataXConnection
-import com.macedonga.visor.core.transport.FileTrace
-import com.macedonga.visor.log.LogFeed
-import com.macedonga.visor.outside.KitHost
-import com.macedonga.visor.update.Updates
+import com.macedonga.visor.data.glasses.session.DataXConnection
+import com.macedonga.visor.data.glasses.transport.FileTrace
+import com.macedonga.visor.data.kit.KitHost
+import com.macedonga.visor.data.log.LogFeed
+import com.macedonga.visor.data.update.Updates
 import dagger.hilt.android.HiltAndroidApp
 import java.io.File
 import javax.inject.Inject
