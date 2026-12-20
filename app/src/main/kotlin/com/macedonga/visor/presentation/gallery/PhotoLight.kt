@@ -23,7 +23,6 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.TileMode
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.IntOffset
@@ -36,7 +35,7 @@ import kotlinx.coroutines.withContext
 /** A photo's colours as a soft pool of light; [center] and [radius] are fractions of the size. */
 @Composable
 fun PhotoLight(
-    image: ImageBitmap?,
+    image: Bitmap?,
     modifier: Modifier = Modifier,
     level: Float = 0.6f,
     center: Offset = Offset(0.5f, 0.5f),
@@ -80,11 +79,11 @@ fun PhotoLight(
 }
 
 /** Glows already worked out, so a picture seen before is lit from its first frame; main thread only. */
-private val glows = WeakHashMap<ImageBitmap, ImageBitmap>()
+private val glows = WeakHashMap<Bitmap, ImageBitmap>()
 
 /** The picture at 6×8 pixels: only its colours and where they sit are left. */
-private fun glowOf(image: ImageBitmap): ImageBitmap {
-    val source = image.asAndroidBitmap().let { if (it.config == Bitmap.Config.HARDWARE) it.copy(Bitmap.Config.ARGB_8888, false) else it }
+private fun glowOf(image: Bitmap): ImageBitmap {
+    val source = if (image.config == Bitmap.Config.HARDWARE) image.copy(Bitmap.Config.ARGB_8888, false) else image
     val portrait = source.height >= source.width
     return Bitmap.createScaledBitmap(source, if (portrait) 6 else 8, if (portrait) 8 else 6, true).asImageBitmap()
 }

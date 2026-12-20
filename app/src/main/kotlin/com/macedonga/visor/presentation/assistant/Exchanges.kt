@@ -36,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
@@ -54,6 +55,7 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import coil3.compose.AsyncImage
 import com.macedonga.visor.R
 import com.macedonga.visor.domain.model.assistant.ANSWER_TOO_LATE
 import com.macedonga.visor.domain.model.assistant.CameraAction
@@ -71,6 +73,7 @@ import com.macedonga.visor.presentation.home.rememberNow
 import com.macedonga.visor.presentation.components.CARD_RADIUS
 import com.macedonga.visor.presentation.components.SIDE
 import com.macedonga.visor.presentation.theme.Visor
+import java.io.File
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import kotlin.math.abs
@@ -132,7 +135,6 @@ private fun PhotoStack(photos: List<TurnRecord>, onPhoto: (String) -> Unit, modi
     Box(modifier.height(48.dp).width((48 + (shown.size - 1) * 34).dp)) {
         for ((i, turn) in shown.withIndex()) {
             key(turn.interactionId) {
-                val image by rememberDiaryPhoto(turn.image, 192)
                 Box(
                     Modifier
                         .offset(x = (i * 34).dp)
@@ -143,7 +145,7 @@ private fun PhotoStack(photos: List<TurnRecord>, onPhoto: (String) -> Unit, modi
                         .background(Visor.colors.raised)
                         .clickable { onPhoto(turn.interactionId) },
                 ) {
-                    image?.let { Image(it, stringResource(R.string.gallery_photo), Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+                    AsyncImage(File(turn.image), stringResource(R.string.gallery_photo), Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                 }
             }
         }
@@ -217,7 +219,7 @@ internal fun Exchange(
                         .background(colors.raised)
                         .clickable { onPhoto(photo) },
                 ) {
-                    image?.let { Image(it, stringResource(R.string.gallery_photo), Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+                    image?.let { Image(it.asImageBitmap(), stringResource(R.string.gallery_photo), Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
                 }
             } else {
                 Spacer(Modifier.height(8.dp))
@@ -369,9 +371,8 @@ internal fun LiveBlock(conversation: DiaryConversation, onOpen: () -> Unit, onAc
             Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 for (frame in frames) {
                     key(frame.interactionId) {
-                        val image by rememberDiaryPhoto(frame.image, 160)
                         Box(Modifier.size(52.dp).clip(RoundedCornerShape(10.dp)).background(colors.control)) {
-                            image?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+                            AsyncImage(File(frame.image), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                         }
                     }
                 }
@@ -407,7 +408,7 @@ internal fun PhotoView(path: String, onClose: () -> Unit) {
         ) {
             PhotoLight(image, Modifier.fillMaxSize(), level = 0.7f)
             image?.let {
-                Image(it, stringResource(R.string.gallery_photo), Modifier.fillMaxWidth().padding(16.dp).clip(RoundedCornerShape(18.dp)), contentScale = ContentScale.Fit)
+                Image(it.asImageBitmap(), stringResource(R.string.gallery_photo), Modifier.fillMaxWidth().padding(16.dp).clip(RoundedCornerShape(18.dp)), contentScale = ContentScale.Fit)
             }
         }
     }

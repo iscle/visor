@@ -60,6 +60,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
@@ -432,7 +433,7 @@ private fun Page(
                 }
             }
             picture?.let {
-                Image(it, spoken(item), Modifier.fillMaxSize().graphicsLayer { alpha = stillAlpha }, contentScale = ContentScale.Crop)
+                Image(it.asImageBitmap(), spoken(item), Modifier.fillMaxSize().graphicsLayer { alpha = stillAlpha }, contentScale = ContentScale.Crop)
             }
             if (item.onGlassesOnly) {
                 Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = GLASSES_VEIL)))

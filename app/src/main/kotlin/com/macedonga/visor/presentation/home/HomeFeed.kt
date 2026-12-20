@@ -52,7 +52,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -67,6 +67,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import coil3.compose.AsyncImage
+import coil3.imageLoader
 import com.macedonga.visor.R
 import com.macedonga.visor.domain.model.glasses.CRITICAL_PERCENT
 import com.macedonga.visor.domain.model.glasses.Diagnosis
@@ -93,8 +95,10 @@ import com.macedonga.visor.presentation.components.SheetTitle
 import com.macedonga.visor.presentation.components.VisorSheet
 import com.macedonga.visor.presentation.components.WidePill
 import com.macedonga.visor.presentation.gallery.Images
+import com.macedonga.visor.presentation.gallery.cached
 import com.macedonga.visor.presentation.gallery.importProblemText
 import com.macedonga.visor.presentation.common.openAppPage
+import com.macedonga.visor.presentation.gallery.load
 import com.macedonga.visor.presentation.stage.LocalStage
 import com.macedonga.visor.presentation.theme.SETTLE_EASE
 import com.macedonga.visor.presentation.theme.Visor
@@ -419,16 +423,17 @@ fun WaitingCard(
 
 @Composable
 private fun Thumb(file: File?, more: Int, modifier: Modifier, soften: Dp = 0.dp) {
-    val initial = remember(file) { file?.let { Images.cached(Images.previewKey(it, THUMB_PX)) } }
-    val bitmap by produceState<ImageBitmap?>(initial, file) {
-        value = file?.let { Images.preview(it, THUMB_PX) }
+    val context = LocalContext.current
+    val request = remember(file) { file?.let { Images.preview(context, it, THUMB_PX) } }
+    val bitmap by produceState(request?.let(context.imageLoader::cached), file) {
+        value = request?.let { context.imageLoader.load(it) }
     }
     Box(modifier.clipToBounds().background(Visor.colors.control), contentAlignment = Alignment.Center) {
         // The glasses' previews are small; blown up they turn to blocks, so they are softened a little.
         Crossfade(bitmap, animationSpec = tween(350), label = "thumb") { b ->
             b?.let {
                 Image(
-                    it, null,
+                    it.asImageBitmap(), null,
                     Modifier.fillMaxSize().then(if (soften > 0.dp) Modifier.blur(soften, BlurredEdgeTreatment.Rectangle) else Modifier),
                     contentScale = ContentScale.Crop,
                 )
@@ -479,12 +484,8 @@ fun MomentCard(moment: List<PhoneShot>, onOpen: () -> Unit, modifier: Modifier) 
 /** A shot's thumbnail from the gallery, video posters included. */
 @Composable
 private fun ShotImage(shot: PhoneShot, modifier: Modifier) {
-    val context = LocalContext.current
-    val bitmap by produceState(Images.cached(Images.thumbKey(shot.contentUri, SHOT_PX)), shot.uri) {
-        value = Images.thumb(context, shot.contentUri, SHOT_PX)
-    }
     Box(modifier.background(Visor.colors.control)) {
-        bitmap?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+        AsyncImage(Images.thumb(LocalContext.current, shot.contentUri, SHOT_PX), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
     }
 }
 
