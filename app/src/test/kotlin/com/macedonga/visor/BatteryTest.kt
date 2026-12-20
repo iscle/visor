@@ -90,6 +90,9 @@ class BatteryTest {
                 events += batteryEvent { timestampMs = t0 + 3; chargingEvent = chargingEvent { type = ChargingEventType.CHARGING_END; levelPercent = 44 } }
                 events += batteryEvent { timestampMs = t0 + 4; levelEvent = batteryLevelEvent { levelPercent = 43 } }
                 events += batteryEvent { timestampMs = 0; levelEvent = batteryLevelEvent { levelPercent = 1 } }
+                // Neither a level nor a charge, and a charge without its level: no 0% in the chart.
+                events += batteryEvent { timestampMs = t0 + 5 }
+                events += batteryEvent { timestampMs = t0 + 6; levelEvent = batteryLevelEvent { } }
             }
         }
         assertEquals(
@@ -104,8 +107,10 @@ class BatteryTest {
         val log = BatteryLog(dir)
         log.add("AB-1", BatteryPoint(t0 - 8 * 86_400_000L, 10, false))
         log.add("AB-1", BatteryPoint(t0, 50, true))
-        dir.listFiles()!!.single().appendText("broken\n")
-        assertEquals(listOf(BatteryPoint(t0, 50, true)), log.read("AB-1", t0))
+        // A line cut short by a crash, with the next one run into it.
+        dir.listFiles()!!.single().appendText("broken\n$t0,4")
+        dir.listFiles()!!.single().appendText("${t0 + 1},50,1\n$t0,456,0\n")
+        assertEquals(listOf(BatteryPoint(t0, 50, true)), log.read("AB-1", t0 + 1))
         log.merge("AB-1", listOf(BatteryPoint(t0 + 1, 51, true)), t0 + 1)
         assertEquals(2, dir.listFiles()!!.single().readLines().size)
         log.forget("AB-1")

@@ -9,7 +9,12 @@ import com.macedonga.visor.domain.repository.glasses.LastSeenRepository
 import com.macedonga.visor.util.uiState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.stateIn
 
 /** What the battery screen shows. */
 data class BatteryUiState(
@@ -18,6 +23,8 @@ data class BatteryUiState(
     /** On charge right now, as the glasses say themselves. */
     val charging: Boolean,
     val wakeAt: Int?,
+    /** The chart's right edge, moved on each minute even when the level holds. */
+    val now: Long,
 )
 
 @HiltViewModel
@@ -26,12 +33,15 @@ class BatteryViewModel @Inject constructor(
     private val connection: GlassesRepository,
     private val lastSeen: LastSeenRepository,
 ) : ViewModel() {
-    val state: StateFlow<BatteryUiState> = uiState(battery.history, lastSeen.battery, connection.state, battery.wakeAt) {
+    private val clock = flow { while (true) { emit(System.currentTimeMillis()); delay(60_000) } }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), System.currentTimeMillis())
+
+    val state: StateFlow<BatteryUiState> = uiState(battery.history, lastSeen.battery, connection.state, battery.wakeAt, clock) {
         BatteryUiState(
             history = battery.history.value,
             last = lastSeen.battery.value,
             charging = connection.state.value.device?.battery?.charging == true,
             wakeAt = battery.wakeAt.value,
+            now = clock.value,
         )
     }
 

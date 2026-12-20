@@ -51,7 +51,8 @@ internal class FindMySound(private val connection: GlassesConnection, private va
             }
             if (bound != true) {
                 log.add("Find my: the glasses have no find-my service (${if (bound == null) "no answer" else "lease refused"})")
-                return@coroutineScope RingState.UNSUPPORTED
+                // No answer may be a slow link, worth another try; a refusal is not.
+                return@coroutineScope if (bound == null) RingState.FAILED else RingState.UNSUPPORTED
             }
             val id = if (start) UUID.randomUUID().toString().also { requestId = it } else requestId ?: UUID.randomUUID().toString()
             val request = findMyRequest {

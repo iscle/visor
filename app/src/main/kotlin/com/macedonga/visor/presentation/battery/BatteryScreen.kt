@@ -70,7 +70,7 @@ fun BatteryScreen(open: (NavKey) -> Unit, model: BatteryViewModel = hiltViewMode
                         if (ui.history.points.isEmpty()) {
                             Text(stringResource(R.string.battery_empty), style = Visor.type.body, color = Visor.colors.textSecondary, modifier = Modifier.padding(top = 16.dp))
                         } else {
-                            BatteryChart(ui.history.points, if (week) BATTERY_KEPT_MS else DateUtils.DAY_IN_MILLIS, Modifier.padding(top = 16.dp))
+                            BatteryChart(ui.history.points, if (week) BATTERY_KEPT_MS else DateUtils.DAY_IN_MILLIS, ui.now, Modifier.padding(top = 16.dp))
                         }
                     }
                 }

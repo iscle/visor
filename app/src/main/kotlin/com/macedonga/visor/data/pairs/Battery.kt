@@ -118,6 +118,7 @@ class Battery @Inject constructor(
     }
 
     private fun note(pair: String, point: BatteryPoint) {
+        // Another pair's reading goes to its file as it comes, at most a repeat after a reconnect.
         if (pair != serial) return kept.add(pair, point)
         if (points.lastOrNull()?.let { it.percent == point.percent && it.charging == point.charging } == true) return
         points = points.dropWhile { it.at < point.at - BATTERY_KEPT_MS } + point
@@ -185,10 +186,15 @@ internal fun glassesBattery(response: BatteryHomeResponse): List<BatteryPoint> {
     // Nothing says how the first levels were taken, unless the charger is taken off before it is put on.
     var charging = events.firstOrNull { it.hasChargingEvent() }?.chargingEvent?.type == ChargingEventType.CHARGING_END
     return events.mapNotNull { e ->
-        val percent = if (e.hasChargingEvent()) {
-            charging = e.chargingEvent.type == ChargingEventType.CHARGING_START
-            e.chargingEvent.levelPercent
-        } else e.levelEvent.levelPercent
+        // An event without a level is no reading of 0%.
+        val percent = when {
+            e.hasChargingEvent() -> {
+                charging = e.chargingEvent.type == ChargingEventType.CHARGING_START
+                e.chargingEvent.takeIf { it.hasLevelPercent() }?.levelPercent
+            }
+            e.hasLevelEvent() && e.levelEvent.hasLevelPercent() -> e.levelEvent.levelPercent
+            else -> null
+        } ?: return@mapNotNull null
         if (e.timestampMs > 0 && percent in 0..100) BatteryPoint(e.timestampMs, percent, charging) else null
     }
 }

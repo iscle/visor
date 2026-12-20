@@ -45,8 +45,11 @@ class BatteryLog(private val dir: File) {
     private fun line(p: BatteryPoint) = "${p.at},${p.percent},${if (p.charging) 1 else 0}\n"
 
     private fun point(line: String): BatteryPoint? {
+        // A line cut by a crash runs into the next one: it has more parts, or a level no battery has.
         val parts = line.split(',')
-        return BatteryPoint(parts[0].toLongOrNull() ?: return null, parts.getOrNull(1)?.toIntOrNull() ?: return null, parts.getOrNull(2) == "1")
+        if (parts.size != 3) return null
+        val percent = parts[1].toIntOrNull()?.takeIf { it in 0..100 } ?: return null
+        return BatteryPoint(parts[0].toLongOrNull() ?: return null, percent, parts[2] == "1")
     }
 
     private companion object {

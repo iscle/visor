@@ -2,9 +2,7 @@ package com.macedonga.visor.presentation.battery
 
 import android.text.format.DateUtils
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.horizontalDrag
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -38,13 +36,12 @@ import com.macedonga.visor.presentation.theme.Visor
 
 /** The level over the last [span] milliseconds, filled brighter where it charged; a finger on it reads that moment. */
 @Composable
-internal fun BatteryChart(points: List<BatteryPoint>, span: Long, modifier: Modifier = Modifier) {
+internal fun BatteryChart(points: List<BatteryPoint>, span: Long, now: Long, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val colors = Visor.colors
-    val now = remember(points, span) { System.currentTimeMillis() }
     val from = now - span
     // The level at the left edge comes from the reading before it.
-    val shown = remember(points, span) { listOfNotNull(points.levelAt(from)?.copy(at = from)) + points.filter { it.at in from + 1..now } }
+    val shown = remember(points, span, now) { listOfNotNull(points.levelAt(from)?.copy(at = from)) + points.filter { it.at in from + 1..now } }
     var touched by remember(span) { mutableStateOf<Float?>(null) }
     if (shown.isEmpty()) {
         Text(stringResource(R.string.battery_empty), modifier, style = Visor.type.body, color = colors.textSecondary)
@@ -63,15 +60,12 @@ internal fun BatteryChart(points: List<BatteryPoint>, span: Long, modifier: Modi
         Canvas(
             Modifier.fillMaxWidth().padding(top = 10.dp).height(160.dp).semantics { contentDescription = words }
                 .pointerInput(span) {
-                    awaitEachGesture {
-                        val down = awaitFirstDown()
-                        touched = (down.position.x / size.width).coerceIn(0f, 1f)
-                        horizontalDrag(down.id) {
-                            touched = (it.position.x / size.width).coerceIn(0f, 1f)
-                            it.consume()
-                        }
-                        touched = null
-                    }
+                    // Only a sideways drag reads the chart; an upward one still scrolls the page.
+                    detectHorizontalDragGestures(
+                        onDragStart = { touched = (it.x / size.width).coerceIn(0f, 1f) },
+                        onDragEnd = { touched = null },
+                        onDragCancel = { touched = null },
+                    ) { change, _ -> touched = (change.position.x / size.width).coerceIn(0f, 1f) }
                 },
         ) {
             for (line in listOf(0f, 0.5f, 1f)) drawLine(colors.hairline, Offset(0f, size.height * line), Offset(size.width, size.height * line), 1.dp.toPx())

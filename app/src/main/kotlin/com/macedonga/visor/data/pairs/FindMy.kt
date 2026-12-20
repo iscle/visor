@@ -59,10 +59,18 @@ class FindMy @Inject constructor(
     private var ringing: Job? = null
 
     init {
-        scope.launch { connection.pair.collect { _place.value = it?.let(saved.value::get) } }
+        scope.launch {
+            connection.pair.collect {
+                _place.value = it?.let(saved.value::get)
+                // Another pair may well have the service: what this one said no longer holds.
+                if (_ring.value !in BUSY) _ring.value = RingState.IDLE
+            }
+        }
         scope.launch {
             var up: String? = null
             connection.state.map { it.target?.serial to (it.link == LinkState.READY) }.distinctUntilChanged().collect { (serial, ready) ->
+                // Straight from one pair to another: the first was left where the phone is now.
+                if (up != null && serial != up && ready) note(up!!, connected = false)
                 when {
                     ready && serial != null -> { up = serial; note(serial, connected = true) }
                     !ready && up != null -> { note(up!!, connected = false); up = null }
@@ -84,9 +92,10 @@ class FindMy @Inject constructor(
     }
 
     override fun ring() {
-        if (_ring.value in BUSY) return
+        // Claimed before the launch, so a second tap finds it taken.
+        val was = _ring.value
+        if (was in BUSY || !_ring.compareAndSet(was, RingState.ASKING)) return
         ringing = scope.launch {
-            _ring.value = RingState.ASKING
             _ring.value = if (connection.state.value.link == LinkState.READY) sound.play(start = true) else relay()
             // Meta's app goes back to idle once the sound is over; the glasses send no word when it ends.
             if (_ring.value == RingState.RINGING || _ring.value == RingState.QUEUED) {
@@ -97,10 +106,9 @@ class FindMy @Inject constructor(
     }
 
     override fun stop() {
-        if (_ring.value != RingState.RINGING) return
+        if (!_ring.compareAndSet(RingState.RINGING, RingState.STOPPING)) return
         ringing?.cancel()
         scope.launch {
-            _ring.value = RingState.STOPPING
             sound.play(start = false)
             _ring.value = RingState.IDLE
         }
