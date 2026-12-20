@@ -15,6 +15,7 @@ import com.macedonga.visor.R
 import com.macedonga.visor.data.outside.Glimpse
 import com.macedonga.visor.data.outside.Outside
 import com.macedonga.visor.domain.model.glasses.Mood
+import com.macedonga.visor.domain.model.setup.Place
 import com.macedonga.visor.presentation.home.moodWords
 import com.macedonga.visor.util.allows
 import dagger.hilt.android.AndroidEntryPoint
@@ -47,8 +48,8 @@ class GlassesTile : TileService() {
         when {
             !allows(Manifest.permission.BLUETOOTH_CONNECT) || glimpse.mood == Mood.ABSENT || glimpse.here -> open(null)
             // Over Wi-Fi Bluetooth is paused on purpose: show what is happening instead of reconnecting.
-            glimpse.mood == Mood.RECORDING -> open(MainActivity.OPEN_LIVE)
-            glimpse.mood == Mood.IMPORTING -> open(MainActivity.OPEN_GALLERY)
+            glimpse.mood == Mood.RECORDING -> open(Place.LIVE)
+            glimpse.mood == Mood.IMPORTING -> open(Place.GALLERY)
             // The tap lets the service start from the background; if the system says no all the same, the app starts it.
             else -> {
                 outside.retrying()
@@ -58,9 +59,8 @@ class GlassesTile : TileService() {
     }
 
     @SuppressLint("StartActivityAndCollapseDeprecated") // the Intent form runs only before Android 14
-    private fun open(where: String?) {
-        val intent = Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-        where?.let { intent.putExtra(MainActivity.EXTRA_OPEN, it) }
+    private fun open(where: Place?) {
+        val intent = MainActivity.intent(this, where).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         val go = {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 startActivityAndCollapse(PendingIntent.getActivity(this, TILE_REQUEST, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))

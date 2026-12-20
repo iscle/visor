@@ -1,228 +1,62 @@
 package com.macedonga.visor.presentation.navigation
 
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.togetherWith
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.navigation3.runtime.NavBackStack
-import androidx.navigation3.runtime.NavKey
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation3.runtime.entryProvider
-import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
-import com.macedonga.visor.MainActivity
-import com.macedonga.visor.presentation.assistant.LiveSessionScreen
-import com.macedonga.visor.presentation.assistant.MemoriesScreen
-import com.macedonga.visor.presentation.assistant.MetaAiScreen
+import com.macedonga.visor.domain.model.setup.Place
+import com.macedonga.visor.presentation.common.openLink
 import com.macedonga.visor.presentation.common.rememberHaptics
 import com.macedonga.visor.presentation.components.LocalBack
-import com.macedonga.visor.presentation.device.DeviceScreen
-import com.macedonga.visor.presentation.display.CaptionsScreen
-import com.macedonga.visor.presentation.display.DisplayTool
-import com.macedonga.visor.presentation.display.GesturesScreen
-import com.macedonga.visor.presentation.display.PrompterScreen
-import com.macedonga.visor.presentation.features.ConversationFocusScreen
-import com.macedonga.visor.presentation.features.HearingCorrectionScreen
-import com.macedonga.visor.presentation.features.HearingTestScreen
-import com.macedonga.visor.presentation.gallery.GalleryScreen
-import com.macedonga.visor.presentation.home.HomeReturn
-import com.macedonga.visor.presentation.home.HomeScreen
-import com.macedonga.visor.presentation.language.LanguageScreen
-import com.macedonga.visor.presentation.live.LiveScreen
-import com.macedonga.visor.presentation.live.LiveSettingsScreen
-import com.macedonga.visor.presentation.live.MirrorScreen
-import com.macedonga.visor.presentation.log.EventLogScreen
-import com.macedonga.visor.presentation.log.RequestLogScreen
-import com.macedonga.visor.presentation.login.NativeLoginPage
-import com.macedonga.visor.presentation.onboarding.OnboardingScreen
-import com.macedonga.visor.presentation.settings.AboutScreen
-import com.macedonga.visor.presentation.settings.AccountsScreen
-import com.macedonga.visor.presentation.settings.AdvancedScreen
-import com.macedonga.visor.presentation.settings.AppsScreen
-import com.macedonga.visor.presentation.settings.AssistantSettingsScreen
-import com.macedonga.visor.presentation.settings.BackupScreen
-import com.macedonga.visor.presentation.settings.FlagsScreen
-import com.macedonga.visor.presentation.settings.GlassesPage
-import com.macedonga.visor.presentation.settings.IntegrationScreen
-import com.macedonga.visor.presentation.settings.IntegrationsScreen
-import com.macedonga.visor.presentation.settings.NotifyAppsScreen
-import com.macedonga.visor.presentation.settings.PhoneAccessScreen
-import com.macedonga.visor.presentation.settings.SettingsGroupScreen
-import com.macedonga.visor.presentation.settings.SettingsScreen
-import com.macedonga.visor.presentation.settings.TopicScreen
-import com.macedonga.visor.presentation.settings.WakeWordScreen
-import com.macedonga.visor.presentation.settings.WifiNetworksScreen
 import com.macedonga.visor.presentation.stage.LocalStage
 import com.macedonga.visor.presentation.stage.MarkOverlay
 import com.macedonga.visor.presentation.stage.SharedStage
 import com.macedonga.visor.presentation.stage.rememberStageHolder
-import com.macedonga.visor.presentation.theme.SETTLE_EASE
 import com.macedonga.visor.presentation.theme.Visor
+import com.macedonga.visor.util.associateCompanion
 import kotlinx.coroutines.flow.Flow
 
-/** The app's graph: the home, and every screen it opens. */
+/** The app's graph: the home, and every screen it opens. [places] come from outside: a notification, a shortcut, the tile. */
 @Composable
-fun VisorNav(opens: Flow<String>, markAtLaunch: Boolean, model: NavViewModel = hiltViewModel()) {
-    val backStack = rememberNavBackStack(*remember { if (model.firstRun) arrayOf(HomeKey, OnboardingKey(welcome = true)) else arrayOf(HomeKey) })
+fun VisorNav(places: Flow<Place>, markAtLaunch: Boolean, model: NavViewModel = hiltViewModel()) {
+    val nav = rememberNavigator { if (model.firstRun) listOf(HomeKey, OnboardingKey(welcome = true)) else listOf(HomeKey) }
     val stage = rememberStageHolder(markAtLaunch)
-    val homeReturn = remember { HomeReturn() }
     val haptics = rememberHaptics()
     LaunchedEffect(stage) { if (stage.intro.showing) stage.intro.play { haptics.tick(0.4f) } }
-    // A notification, a launcher shortcut or the tile opens its place over whatever is showing.
-    LaunchedEffect(Unit) {
-        opens.collect { place ->
-            val key: NavKey = when (place) {
-                MainActivity.OPEN_GALLERY -> MediaKey
-                MainActivity.OPEN_META_AI -> MetaAiKey
-                MainActivity.OPEN_ACCOUNTS -> AccountsKey
-                MainActivity.OPEN_LIVE -> LiveKey
-                else -> return@collect
-            }
-            if (backStack.lastOrNull() == key) return@collect
-            if (key == LiveKey) homeReturn.toTop = true
-            backStack.add(key)
-        }
-    }
+    OpenPlaces(places, nav, model)
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { model.resumed() }
+    CompanionAsk(model)
 
-    val open: (NavKey) -> Unit = { backStack.add(it) }
-    // Keeps the last screen: a second tap on back during the pop fade must not empty the stack.
-    val back: () -> Unit = { if (backStack.size > 1) backStack.removeLastOrNull() }
-    CompositionLocalProvider(LocalStage provides stage, LocalBack provides back) {
+    CompositionLocalProvider(LocalStage provides stage, LocalBack provides nav::back) {
         // The one stage under every screen: those that show the pair leave it a hole and say where it goes.
         Box(Modifier.fillMaxSize().background(Visor.colors.canvas)) {
-            SharedStage(stage, shown = backStack.lastOrNull().let { it == HomeKey || it == SettingsKey || it == LiveKey || it == HearingTestKey || it == WakeWordKey || it is OnboardingKey })
+            SharedStage(stage, shown = nav.current is PairKey)
             NavDisplay(
-                backStack = backStack,
-                onBack = back,
-                // Screens dissolve into one another: the outgoing one leaves first, the incoming settles in from a hair smaller.
-                transitionSpec = {
-                    (fadeIn(tween(ENTER_MS, delayMillis = OVERLAP_MS, easing = SETTLE_EASE)) + scaleIn(tween(ENTER_MS, delayMillis = OVERLAP_MS, easing = SETTLE_EASE), initialScale = 0.96f))
-                        .togetherWith(fadeOut(tween(LEAVE_MS)) + scaleOut(tween(LEAVE_MS), targetScale = 1.02f))
-                },
-                // Going back, the screen underneath is simply there: only the one being left dissolves, above it.
-                popTransitionSpec = {
-                    (EnterTransition.None togetherWith fadeOut(tween(LEAVE_MS * 2, easing = SETTLE_EASE)) + scaleOut(tween(LEAVE_MS * 2, easing = SETTLE_EASE), targetScale = 0.97f))
-                        .apply { targetContentZIndex = -1f }
-                },
-                predictivePopTransitionSpec = {
-                    (EnterTransition.None togetherWith fadeOut(tween(ENTER_MS)) + scaleOut(tween(ENTER_MS), targetScale = 0.9f))
-                        .apply { targetContentZIndex = -1f }
-                },
+                backStack = nav.backStack,
+                onBack = nav::back,
+                transitionSpec = { dissolve() },
+                popTransitionSpec = { dissolveBack() },
+                predictivePopTransitionSpec = { dissolveUnderFinger() },
                 entryProvider = entryProvider {
-                    entry<HomeKey> {
-                        HomeScreen(
-                            returning = homeReturn,
-                            onSetUp = { backStack.add(OnboardingKey()) },
-                            onChangeOwner = { backStack.add(OnboardingKey(login = true, address = it)) },
-                            onMedia = { backStack.add(MediaKey) },
-                            onLive = {
-                                homeReturn.toTop = true
-                                backStack.add(LiveKey)
-                            },
-                            onMetaAi = { backStack.add(MetaAiKey) },
-                            onSettings = { backStack.add(SettingsKey) },
-                            onDisplayTool = { tool ->
-                                when (tool) {
-                                    DisplayTool.TELEPROMPTER -> backStack.add(PrompterKey)
-                                    DisplayTool.CAPTIONS -> backStack.add(CaptionsKey)
-                                    DisplayTool.GESTURES -> backStack.add(GesturesKey)
-                                    DisplayTool.MIRROR -> backStack.add(MirrorKey)
-                                }
-                            },
-                        )
-                    }
-                    entry<DeviceKey> { DeviceScreen() }
-                    entry<OnboardingKey> { key ->
-                        OnboardingScreen(
-                            welcome = key.welcome,
-                            login = key.login,
-                            address = key.address,
-                            onLogin = { backStack.add(LoginKey) },
-                            onRestore = { backStack.add(BackupKey(onboarding = true)) },
-                            onEventLog = { backStack.add(EventLogKey) },
-                            onDone = { target ->
-                                model.onboarded()
-                                finishSetUp(backStack)
-                                model.connect(target)
-                            },
-                            onLeave = {
-                                model.onboarded()
-                                backStack.removeLastOrNull()
-                                if (backStack.isEmpty()) backStack.add(HomeKey)
-                            },
-                        )
-                    }
-                    entry<LoginKey> { NativeLoginPage(onDone = back) }
-                    entry<EventLogKey> { EventLogScreen() }
-                    entry<RequestLogKey> { RequestLogScreen() }
-                    entry<MediaKey> { GalleryScreen() }
-                    entry<SettingsKey>(metadata = crossFade(SETTINGS_FADE_MS)) { SettingsScreen(open) }
-                    entry<TopicKey> { TopicScreen(it.name, open) }
-                    entry<AdvancedKey> { AdvancedScreen(open) }
-                    entry<AppsKey> { AppsScreen() }
-                    entry<SettingsGroupKey> { SettingsGroupScreen(it.group) }
-                    entry<GlassesKey> { GlassesPage(open) }
-                    entry<BackupKey> { key ->
-                        BackupScreen(
-                            onboarding = key.onboarding,
-                            onContinue = {
-                                model.onboarded()
-                                backStack.retainAll { it == HomeKey }
-                                if (backStack.isEmpty()) backStack.add(HomeKey)
-                            },
-                        )
-                    }
-                    entry<AboutKey> { AboutScreen() }
-                    entry<PhoneAccessKey> { PhoneAccessScreen() }
-                    entry<NotifyAppsKey> { NotifyAppsScreen() }
-                    entry<PrompterKey> { PrompterScreen() }
-                    entry<GesturesKey> { GesturesScreen(open) }
-                    entry<CaptionsKey> { CaptionsScreen() }
-                    entry<WifiNetworksKey> { WifiNetworksScreen() }
-                    entry<AccountsKey> { AccountsScreen() }
-                    entry<MetaAiKey> {
-                        MetaAiScreen(
-                            onSettings = { backStack.add(AssistantSettingsKey) },
-                            onMemories = { backStack.add(MemoriesKey) },
-                            onSession = { backStack.add(LiveSessionKey(it)) },
-                        )
-                    }
-                    entry<MemoriesKey> { MemoriesScreen() }
-                    entry<LiveSessionKey> { key -> LiveSessionScreen(key.conversation, onMemories = { backStack.add(MemoriesKey) }) }
-                    entry<LiveKey>(metadata = crossFade(LIVE_FADE_MS)) {
-                        LiveScreen(
-                            onClose = { streamed ->
-                                if (streamed) homeReturn.fromLive = true
-                                back()
-                            },
-                            onSettings = { backStack.add(LiveSettingsKey) },
-                            onOpen = { backStack.add(MediaKey) },
-                        )
-                    }
-                    entry<LiveSettingsKey> { LiveSettingsScreen() }
-                    entry<MirrorKey> { MirrorScreen() }
-                    entry<LanguageKey> { LanguageScreen() }
-                    entry<FlagsKey> { FlagsScreen() }
-                    entry<ConversationFocusKey> { ConversationFocusScreen() }
-                    entry<HearingCorrectionKey> { HearingCorrectionScreen(open) }
-                    entry<HearingTestKey> { HearingTestScreen() }
-                    entry<WakeWordKey> { WakeWordScreen() }
-                    entry<AssistantSettingsKey> { AssistantSettingsScreen(open) }
-                    entry<IntegrationsKey> { IntegrationsScreen(open) }
-                    entry<IntegrationKey> { key ->
-                        IntegrationScreen(key.id, onGone = { if (backStack.lastOrNull() == key) backStack.removeLastOrNull() })
-                    }
+                    homeEntries(nav, model)
+                    assistantEntries(nav)
+                    captureEntries(nav)
+                    featureEntries(nav)
+                    settingsEntries(nav)
                 },
             )
             MarkOverlay(stage)
@@ -230,20 +64,35 @@ fun VisorNav(opens: Flow<String>, markAtLaunch: Boolean, model: NavViewModel = h
     }
 }
 
-private const val LIVE_FADE_MS = 260
-private const val SETTINGS_FADE_MS = 220
-private const val ENTER_MS = 420
-private const val LEAVE_MS = 180
-private const val OVERLAP_MS = 90
+/** Opens each of [places] over whatever is showing. */
+@Composable
+private fun OpenPlaces(places: Flow<Place>, nav: Navigator, model: NavViewModel) {
+    val context = LocalContext.current
+    LaunchedEffect(places, nav) {
+        places.collect { place ->
+            when (place) {
+                Place.GALLERY -> nav.show(MediaKey)
+                Place.META_AI -> nav.show(MetaAiKey)
+                Place.ACCOUNTS -> nav.show(AccountsKey)
+                Place.LIVE -> nav.show(LiveKey)
+                // The update notification comes here, not to the browser: a PendingIntent stays explicit.
+                Place.UPDATE -> model.updatePage?.let { openLink(context, it) }
+            }
+        }
+    }
+}
 
-/** Screens the pair travels to on the one stage only cross-fade, both ways. */
-private fun crossFade(ms: Int) =
-    NavDisplay.transitionSpec { fadeIn(tween(ms)) togetherWith fadeOut(tween(ms)) } +
-        NavDisplay.popTransitionSpec { (EnterTransition.None togetherWith fadeOut(tween(ms))).apply { targetContentZIndex = -1f } } +
-        NavDisplay.predictivePopTransitionSpec { (EnterTransition.None togetherWith fadeOut(tween(ms))).apply { targetContentZIndex = -1f } }
-
-/** Back home with nothing above it, connecting to the glasses just set up. */
-private fun finishSetUp(backStack: NavBackStack<NavKey>) {
-    backStack.retainAll { it == HomeKey }
-    if (backStack.isEmpty()) backStack.add(HomeKey)
+/** Connected glasses, with Visor in front: the moment to ask for them as companion device. */
+@Composable
+private fun CompanionAsk(model: NavViewModel) {
+    val context = LocalContext.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val dialog = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) {}
+    LaunchedEffect(lifecycle, model) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            model.connected.collect { address ->
+                if (model.asksForCompanion(address)) associateCompanion(context, address, { dialog.launch(IntentSenderRequest.Builder(it).build()) }) {}
+            }
+        }
+    }
 }

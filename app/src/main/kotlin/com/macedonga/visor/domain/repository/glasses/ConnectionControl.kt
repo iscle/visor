@@ -21,4 +21,7 @@ interface ConnectionControl {
 
     /** The person's own disconnect: [stop], and stay stopped. */
     fun disconnect()
+
+    /** With Visor in front: let the running session hear in the background too. */
+    fun hearInBackground()
 }

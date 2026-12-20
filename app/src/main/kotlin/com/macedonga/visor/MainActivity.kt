@@ -1,91 +1,50 @@
 package com.macedonga.visor
 
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.result.IntentSenderRequest
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.lifecycleScope
-import androidx.lifecycle.repeatOnLifecycle
-import com.macedonga.visor.data.glasses.connection.GlassesConnection
-import com.macedonga.visor.data.log.EventLog
-import com.macedonga.visor.data.phone.askCompanionOnce
-import com.macedonga.visor.data.phone.observeCompanions
-import com.macedonga.visor.data.update.Updates
-import com.macedonga.visor.domain.model.glasses.GlassesLink
-import com.macedonga.visor.domain.model.glasses.LinkState
-import com.macedonga.visor.entry.GlassesService
-import com.macedonga.visor.presentation.common.openLink
+import com.macedonga.visor.domain.model.setup.Place
 import com.macedonga.visor.presentation.navigation.VisorNav
 import com.macedonga.visor.presentation.theme.VisorTheme
 import dagger.hilt.android.AndroidEntryPoint
-import javax.inject.Inject
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
-import kotlinx.coroutines.launch
 
-/** Hosts every screen; notifications, shortcuts and the tile open their place here. */
+/** Hosts every screen; notifications, shortcuts, the widget and the tile open their [Place] here. */
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
-
-    @Inject lateinit var updates: Updates
-    @Inject lateinit var connection: GlassesConnection
-    @Inject lateinit var log: EventLog
-
-    private val association = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { }
-
-    /** Places to open, from a notification: each is taken once. */
-    private val opens = Channel<String>(Channel.CONFLATED)
+    // Each is taken once, and waits here until the screens are up.
+    private val places = Channel<Place>(Channel.CONFLATED)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val open = if (savedInstanceState == null) intent?.getStringExtra(EXTRA_OPEN) else null
-        open?.let(::take)
+        val launched = savedInstanceState == null
+        if (launched) take(intent)
         // The mark opens the app where the system splash leaves it, unless the launch goes straight somewhere else.
-        val mark = savedInstanceState == null && open == null
+        val mark = launched && intent?.hasExtra(EXTRA_OPEN) != true
         setContent {
-            VisorTheme { VisorNav(opens.receiveAsFlow(), mark) }
+            VisorTheme { VisorNav(places.receiveAsFlow(), mark) }
         }
-        // Connected glasses, with Visor in front: the moment to ask for them as companion device.
-        lifecycleScope.launch {
-            repeatOnLifecycle(Lifecycle.State.RESUMED) {
-                connection.state.map { s -> (s.target?.link as? GlassesLink.Bluetooth)?.address?.takeIf { s.link == LinkState.READY } }
-                    .distinctUntilChanged().filterNotNull()
-                    .collect { address -> askCompanionOnce(this@MainActivity, address) { association.launch(IntentSenderRequest.Builder(it).build()) } }
-            }
-        }
-    }
-
-    // Also after the system's association dialog, which returns here.
-    override fun onResume() {
-        super.onResume()
-        observeCompanions(this, log)
-        GlassesService.hearInBackground(this)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        intent.getStringExtra(EXTRA_OPEN)?.let(::take)
+        take(intent)
     }
 
-    // The update notification comes here, not to the browser: a PendingIntent stays explicit.
-    private fun take(open: String) {
-        if (open == OPEN_UPDATE) updates.newer.value?.let { openLink(this, it.url) } else opens.trySend(open)
+    private fun take(intent: Intent?) {
+        Place.of(intent?.getStringExtra(EXTRA_OPEN))?.let(places::trySend)
     }
 
     companion object {
-        const val OPEN_UPDATE = "update"
-        const val EXTRA_OPEN = "open"
-        const val OPEN_GALLERY = "gallery"
-        const val OPEN_LIVE = "live"
-        const val OPEN_META_AI = "metaai"
-        const val OPEN_ACCOUNTS = "accounts"
+        private const val EXTRA_OPEN = "open"
+
+        /** Opens the app, at [place] if given. */
+        fun intent(context: Context, place: Place? = null): Intent =
+            Intent(context, MainActivity::class.java).apply { if (place != null) putExtra(EXTRA_OPEN, place.extra) }
     }
 }

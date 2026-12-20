@@ -9,6 +9,7 @@ import android.content.Intent
 import com.macedonga.visor.BuildConfig
 import com.macedonga.visor.MainActivity
 import com.macedonga.visor.R
+import com.macedonga.visor.domain.model.setup.Place
 import com.macedonga.visor.domain.model.update.Release
 import com.macedonga.visor.domain.model.update.newerThan
 import com.macedonga.visor.domain.repository.update.UpdateRepository
@@ -96,7 +97,7 @@ class Updates @Inject constructor(@ApplicationContext private val context: Conte
     private fun notifyRelease(release: Release) {
         val manager = context.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(NotificationChannel(CHANNEL, context.getString(R.string.update_channel), NotificationManager.IMPORTANCE_LOW))
-        val open = Intent(context, MainActivity::class.java).putExtra(MainActivity.EXTRA_OPEN, MainActivity.OPEN_UPDATE)
+        val open = MainActivity.intent(context, Place.UPDATE)
             .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
         val download = PendingIntent.getActivity(context, 2, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val notification = Notification.Builder(context, CHANNEL)

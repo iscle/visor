@@ -23,16 +23,16 @@ import com.macedonga.visor.data.band.Bands
 import com.macedonga.visor.data.developer.DeveloperMode
 import com.macedonga.visor.data.display.CaptionPacks
 import com.macedonga.visor.data.display.CaptionTranscripts
+import com.macedonga.visor.data.display.Captions
 import com.macedonga.visor.data.display.CaptionsChoices
 import com.macedonga.visor.data.display.PrompterScript
+import com.macedonga.visor.data.display.Teleprompter
 import com.macedonga.visor.data.features.Features
 import com.macedonga.visor.data.gallery.ImportChoice
 import com.macedonga.visor.data.gallery.PhoneLibrary
 import com.macedonga.visor.data.gallery.RecentShots
-import com.macedonga.visor.data.display.Captions
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.glasses.connection.GlassesWifi
-import com.macedonga.visor.data.display.Teleprompter
 import com.macedonga.visor.data.glasses.settings.GlassesSettings
 import com.macedonga.visor.data.glasses.transport.LeKeeper
 import com.macedonga.visor.data.identity.IdentityStore
@@ -60,6 +60,7 @@ import com.macedonga.visor.data.outside.OutsideSurfaces
 import com.macedonga.visor.data.pairs.LastSeen
 import com.macedonga.visor.data.pairs.Looks
 import com.macedonga.visor.data.pairs.Pairs
+import com.macedonga.visor.data.phone.Companions
 import com.macedonga.visor.data.phone.Owner
 import com.macedonga.visor.data.phone.SpotifySearch
 import com.macedonga.visor.data.preferences.Pins
@@ -140,6 +141,7 @@ import com.macedonga.visor.domain.repository.settings.NotifyChoiceRepository
 import com.macedonga.visor.domain.repository.settings.PinRepository
 import com.macedonga.visor.domain.repository.settings.SettingsRepository
 import com.macedonga.visor.domain.repository.settings.ToggleRepository
+import com.macedonga.visor.domain.repository.setup.CompanionRepository
 import com.macedonga.visor.domain.repository.setup.FirstRunRepository
 import com.macedonga.visor.domain.repository.setup.GlassesScanRepository
 import com.macedonga.visor.domain.repository.setup.ProvisioningRepository
@@ -178,6 +180,7 @@ interface RepositoryModule {
     @Binds fun diary(it: Diary): DiaryRepository
     @Binds fun eventLog(it: EventLog): EventLogRepository
     @Binds fun features(it: Features): FeatureRepository
+    @Binds fun companions(it: Companions): CompanionRepository
     @Binds fun firstRun(it: FirstRun): FirstRunRepository
     @Binds fun glassesConfig(it: GlassesConfig): GlassesConfigRepository
     @Binds fun glassesConnection(it: GlassesConnection): GlassesRepository

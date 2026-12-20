@@ -3,15 +3,18 @@ package com.macedonga.visor.presentation.navigation
 import androidx.navigation3.runtime.NavKey
 import kotlinx.serialization.Serializable
 
+/** A screen that shows the pair on the one stage under all screens. */
+sealed interface PairKey : NavKey
+
 @Serializable
-data object HomeKey : NavKey
+data object HomeKey : PairKey
 
 @Serializable
 data object DeviceKey : NavKey
 
 /** The setup: from the welcome on the first run, otherwise straight to what is left to do. */
 @Serializable
-data class OnboardingKey(val welcome: Boolean = false, val login: Boolean = false, val address: String? = null) : NavKey
+data class OnboardingKey(val welcome: Boolean = false, val login: Boolean = false, val address: String? = null) : PairKey
 
 @Serializable
 data object LoginKey : NavKey
@@ -23,7 +26,7 @@ data object EventLogKey : NavKey
 data object MediaKey : NavKey
 
 @Serializable
-data object SettingsKey : NavKey
+data object SettingsKey : PairKey
 
 @Serializable
 data class SettingsGroupKey(val group: String) : NavKey
@@ -32,7 +35,7 @@ data class SettingsGroupKey(val group: String) : NavKey
 data object MetaAiKey : NavKey
 
 @Serializable
-data object LiveKey : NavKey
+data object LiveKey : PairKey
 
 @Serializable
 data object MirrorKey : NavKey
@@ -47,10 +50,10 @@ data object ConversationFocusKey : NavKey
 data object HearingCorrectionKey : NavKey
 
 @Serializable
-data object HearingTestKey : NavKey
+data object HearingTestKey : PairKey
 
 @Serializable
-data object WakeWordKey : NavKey
+data object WakeWordKey : PairKey
 
 @Serializable
 data object LiveSettingsKey : NavKey

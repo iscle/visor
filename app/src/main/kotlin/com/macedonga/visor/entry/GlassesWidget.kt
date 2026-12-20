@@ -25,6 +25,7 @@ import com.macedonga.visor.data.outside.Glimpse
 import com.macedonga.visor.data.outside.Outside
 import com.macedonga.visor.domain.model.glasses.Mood
 import com.macedonga.visor.domain.model.media.PhoneShot
+import com.macedonga.visor.domain.model.setup.Place
 import com.macedonga.visor.presentation.home.countWords
 import com.macedonga.visor.presentation.home.momentDay
 import com.macedonga.visor.presentation.home.moodWords
@@ -124,13 +125,12 @@ private fun moment(context: Context, v: RemoteViews, moment: List<PhoneShot>, co
     val photos = moment.count { !it.video }
     v.setTextViewText(R.id.moment_counts, countWords(context.resources, photos, moment.size - photos).joinToString(" · "))
     v.setViewVisibility(R.id.moment_counts, View.VISIBLE)
-    v.setOnClickPendingIntent(R.id.moment, open(context, MainActivity.OPEN_GALLERY))
+    v.setOnClickPendingIntent(R.id.moment, open(context, Place.GALLERY))
 }
 
-private fun open(context: Context, where: String?): PendingIntent {
-    val intent = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-    where?.let { intent.putExtra(MainActivity.EXTRA_OPEN, it) }
-    return PendingIntent.getActivity(context, where.hashCode(), intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+private fun open(context: Context, where: Place?): PendingIntent {
+    val intent = MainActivity.intent(context, where).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+    return PendingIntent.getActivity(context, where?.extra.hashCode(), intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 }
 
 /** The moment's cover, decoded once for as long as it stays the newest. */

@@ -12,12 +12,13 @@ import android.widget.RemoteViews
 import androidx.annotation.StringRes
 import com.macedonga.visor.MainActivity
 import com.macedonga.visor.R
-import com.macedonga.visor.data.outside.Glimpse
 import com.macedonga.visor.data.live.LiveStream
+import com.macedonga.visor.data.outside.Glimpse
 import com.macedonga.visor.domain.model.glasses.Diagnosis
 import com.macedonga.visor.domain.model.glasses.GlassesState
 import com.macedonga.visor.domain.model.media.BroadcastPhase
 import com.macedonga.visor.domain.model.media.LivePhase
+import com.macedonga.visor.domain.model.setup.Place
 import com.macedonga.visor.presentation.home.moodWords
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -49,7 +50,7 @@ class SessionNotification(private val context: Context) {
 
     /** While the Live runs: what it is doing, how long for, a way back to it and one to stop it. On Android 16 a Live Update. */
     private fun liveNotification(now: LiveNow): Notification {
-        val open = Intent(context, MainActivity::class.java).putExtra(MainActivity.EXTRA_OPEN, MainActivity.OPEN_LIVE)
+        val open = MainActivity.intent(context, Place.LIVE)
         val stop = PendingIntent.getService(context, 1, Intent(context, GlassesService::class.java).setAction(GlassesService.ACTION_STOP_LIVE), PendingIntent.FLAG_IMMUTABLE)
         val builder = Notification.Builder(context, LIVE_CHANNEL_ID)
             .setContentTitle(context.getString(R.string.live_notification_title))

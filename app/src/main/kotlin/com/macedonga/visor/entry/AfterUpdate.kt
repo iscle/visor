@@ -4,8 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import com.macedonga.visor.data.identity.IdentityStore
-import com.macedonga.visor.data.log.EventLog
-import com.macedonga.visor.data.phone.observeCompanions
+import com.macedonga.visor.data.phone.Companions
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
@@ -20,11 +19,11 @@ class AfterUpdate : BroadcastReceiver() {
 
     @Inject lateinit var store: IdentityStore
 
-    @Inject lateinit var log: EventLog
+    @Inject lateinit var companions: Companions
 
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
-        observeCompanions(context, log)
+        companions.observe()
         val paired = runBlocking(Dispatchers.IO) { store.all().isNotEmpty() }
         if (paired) GlassesService.reconnect(context)
     }
