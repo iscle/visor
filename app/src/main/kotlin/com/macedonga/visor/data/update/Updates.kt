@@ -62,6 +62,7 @@ class Updates @Inject constructor(@ApplicationContext private val context: Conte
         if (on) scope.launch { check() } else _newer.value = null
     }
 
+    @Synchronized
     private fun check() {
         if (!BuildConfig.TAGGED) return
         // Offline or rate limited: the next tick tries again.
@@ -69,9 +70,15 @@ class Updates @Inject constructor(@ApplicationContext private val context: Conte
         saved.update { it.copy(at = System.currentTimeMillis(), latest = latest) }
         val newer = latest.takeIf { newerThan(it.version, BuildConfig.VERSION_NAME) }
         _newer.value = newer
+        // Turned off while GitHub was answering.
+        if (!enabled.value) {
+            _newer.value = null
+            return
+        }
         if (newer != null && saved.value.told != newer.version) {
-            notifyRelease(newer)
             saved.update { it.copy(told = newer.version) }
+            // The settings page shows the release all the same.
+            runCatching { notifyRelease(newer) }
         }
     }
 
