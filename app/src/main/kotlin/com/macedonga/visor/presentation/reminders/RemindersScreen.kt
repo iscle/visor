@@ -1,5 +1,8 @@
 package com.macedonga.visor.presentation.reminders
 
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import android.text.format.DateUtils
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -67,7 +70,11 @@ fun RemindersScreen(model: RemindersViewModel = hiltViewModel()) {
             draft?.let { d ->
                 when (step) {
                     Step.TEXT -> Editor(d, { draft = it }, { step = it }, onDone = {
-                        d.id?.let { id -> model.setDone(id, !d.done) }
+                        // What was typed stays, done or not.
+                        d.id?.let { id ->
+                            if (d.title.isNotBlank()) model.save(id, d.title, d.date?.let { day -> atOf(day, d.minute) })
+                            model.setDone(id, !d.done)
+                        }
                         draft = null
                     }, onDelete = {
                         d.id?.let(model::delete)
@@ -77,7 +84,11 @@ fun RemindersScreen(model: RemindersViewModel = hiltViewModel()) {
                         draft = null
                     }, onDismiss = { draft = null })
                     Step.DATE -> DateSheet(d.date ?: LocalDate.now(), { draft = d.copy(date = it); step = Step.TEXT }, { step = Step.TEXT })
-                    Step.TIME -> TimeSheet(d.minute, { draft = d.copy(minute = it, date = d.date ?: LocalDate.now()) }, { step = Step.TEXT })
+                    // A time with no day is the next time the clock shows it.
+                    Step.TIME -> TimeSheet(d.minute, { m ->
+                        val today = LocalDate.now()
+                        draft = d.copy(minute = m, date = d.date ?: if (atOf(today, m) > System.currentTimeMillis()) today else today.plusDays(1))
+                    }, { step = Step.TEXT })
                 }
             }
         },
@@ -108,6 +119,15 @@ fun RemindersScreen(model: RemindersViewModel = hiltViewModel()) {
                     step = Step.TEXT
                 }, Modifier.padding(horizontal = SIDE).padding(top = 20.dp))
                 Footnote(stringResource(R.string.reminders_how))
+                if (!model.exact()) {
+                    Rows({
+                        ValueRow(stringResource(R.string.reminders_exact), null, sub = stringResource(R.string.reminders_exact_sub), onClick = {
+                            runCatching {
+                                context.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + context.packageName)))
+                            }
+                        })
+                    })
+                }
             }
         }
         item(key = "meta") {
@@ -119,6 +139,7 @@ fun RemindersScreen(model: RemindersViewModel = hiltViewModel()) {
                             ReminderSync.OFF -> null
                             ReminderSync.SAVED -> stringResource(R.string.reminders_meta_saved)
                             ReminderSync.WAITING -> stringResource(R.string.reminders_meta_waiting)
+                            ReminderSync.NO_ACCOUNT -> stringResource(R.string.reminders_meta_no_account)
                         },
                     )
                 })

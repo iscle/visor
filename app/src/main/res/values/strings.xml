@@ -1107,6 +1107,9 @@
     <string name="reminders_on_meta">Keep a copy on Meta</string>
     <string name="reminders_meta_saved">Meta has every reminder</string>
     <string name="reminders_meta_waiting">Waiting to reach Meta</string>
+    <string name="reminders_meta_no_account">Sign in to Meta to keep a copy</string>
+    <string name="reminders_exact">Ring on the minute</string>
+    <string name="reminders_exact_sub">Android may let a reminder ring a few minutes late. Allow alarms for Visor to have it on time.</string>
     <string name="reminders_meta_how">With your Meta account, as Meta\'s own app keeps them. Without it, reminders stay on this phone.</string>
     <string name="cf_start">Start</string>
     <string name="cf_hold">Tap and hold starts it</string>

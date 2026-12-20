@@ -28,4 +28,6 @@ class RemindersViewModel @Inject constructor(private val reminders: ReminderRepo
     fun delete(id: String) = reminders.delete(id)
 
     fun setOnMeta(on: Boolean) = reminders.setOnMeta(on)
+
+    fun exact(): Boolean = reminders.exact()
 }

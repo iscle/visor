@@ -1100,6 +1100,9 @@
     <string name="reminders_on_meta">Conserva una copia su Meta</string>
     <string name="reminders_meta_saved">Meta ha tutti i promemoria</string>
     <string name="reminders_meta_waiting">In attesa di raggiungere Meta</string>
+    <string name="reminders_meta_no_account">Accedi a Meta per conservare una copia</string>
+    <string name="reminders_exact">Suona all\'ora esatta</string>
+    <string name="reminders_exact_sub">Android può far suonare un promemoria con qualche minuto di ritardo. Consenti le sveglie a Visor perché suoni in orario.</string>
     <string name="reminders_meta_how">Con il tuo account Meta, come li conserva l\'app di Meta. Senza, i promemoria restano su questo telefono.</string>
     <string name="cf_start">Avvio</string>
     <string name="cf_hold">Tieni premuto per avviarlo</string>

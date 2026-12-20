@@ -27,6 +27,8 @@ import java.util.UUID
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
 
 /** The phone's timers and alarms service ("tar"), which the glasses open when they are asked for a timer. */
@@ -89,7 +91,12 @@ class Timers(private val file: File, private val reminders: () -> ReminderTars =
     private val _notes = MutableSharedFlow<String>(extraBufferCapacity = 16)
     val notes: SharedFlow<String> = _notes.asSharedFlow()
 
-    override suspend fun respond(message: DataXMessage, connection: DataXConnection) {
+    // The glasses' requests and the phone's own syncs come on different coroutines.
+    private val lock = Mutex()
+
+    override suspend fun respond(message: DataXMessage, connection: DataXConnection) = lock.withLock { answer(message, connection) }
+
+    private suspend fun answer(message: DataXMessage, connection: DataXConnection) {
         val reply = DataXConnection.mirror(message.info.channelId)
         when (message.info.messageType) {
             MT_CREATE -> {
@@ -100,7 +107,7 @@ class Timers(private val file: File, private val reminders: () -> ReminderTars =
                 keep(kept.filterNot { it.id == new.id } + new)
                 connection.send(reply, createTARResponse { result = done; tar = new.tar }.toByteArray(), messageType = MT_CREATE + 1)
                 note("Glasses created ${words(new)}")
-                sync(connection)
+                syncNow(connection)
             }
             MT_UPDATE -> {
                 val request = runCatching { UpdateTARRequest.parseFrom(message.payload) }.getOrNull() ?: return
@@ -110,7 +117,7 @@ class Timers(private val file: File, private val reminders: () -> ReminderTars =
                 if (known) keep(kept.map { if (it.id == tar.id) tar else it })
                 connection.send(reply, updateTARResponse { result = if (known) done else failed(ERROR_UPDATE, "no such id") }.toByteArray(), messageType = MT_UPDATE + 1)
                 note("Glasses updated ${words(tar)}")
-                if (known) sync(connection)
+                if (known) syncNow(connection)
             }
             MT_DELETE -> {
                 val request = runCatching { DeleteTARRequest.parseFrom(message.payload) }.getOrNull() ?: return
@@ -119,7 +126,7 @@ class Timers(private val file: File, private val reminders: () -> ReminderTars =
                 keep(kept - gone.toSet())
                 connection.send(reply, deleteTARResponse { result = if (gone.isEmpty()) failed(ERROR_NO_MATCHES, "nothing matches") else done }.toByteArray(), messageType = MT_DELETE + 1)
                 note("Glasses deleted ${gone.size}: ${gone.joinToString { words(it) }}")
-                if (gone.isNotEmpty()) sync(connection)
+                if (gone.isNotEmpty()) syncNow(connection)
             }
             MT_QUERY -> {
                 val request = runCatching { QueryTARRequest.parseFrom(message.payload) }.getOrNull() ?: return
@@ -133,20 +140,20 @@ class Timers(private val file: File, private val reminders: () -> ReminderTars =
                 val alert = runCatching { TARAlertResponse.parseFrom(message.payload) }.getOrNull() ?: return
                 val id = alert.tarId
                 // A timer of the glasses' own is theirs whatever the type says: REMINDER is also type 0, the default.
-                if (alert.type == TAR.Type.REMINDER && kept.none { it.id == id }) {
+                if (alert.hasType() && alert.type == TAR.Type.REMINDER && kept.none { it.id == id }) {
                     if (alert.status == TARAlertResponse.Status.DISMISSED) reminders().dismissed(id)
                     return note("Reminder let go on the glasses: $id")
                 }
                 val over = kept.filter { it.id == id && !it.repeats }
                 if (over.isNotEmpty()) {
                     keep(kept - over.toSet())
-                    sync(connection)
+                    syncNow(connection)
                 }
                 note("Rang on the glasses: ${over.joinToString { words(it) }.ifEmpty { id }}")
             }
             MT_SYNC_ON_DEMAND -> {
                 connection.send(reply, tARSyncOnDemandResponse { result = done }.toByteArray(), messageType = MT_SYNC_ON_DEMAND + 1)
-                sync(connection)
+                syncNow(connection)
             }
             else -> note("message type ${message.info.messageType} not handled")
         }
@@ -164,7 +171,9 @@ class Timers(private val file: File, private val reminders: () -> ReminderTars =
     private val noReminders get() = failed(ERROR_REMINDERS_NOT_ENABLED, "Reminders not supported on this code path")
 
     /** The whole list to the glasses, the phone's reminders with it, without what has long rung. */
-    suspend fun sync(connection: DataXConnection) {
+    suspend fun sync(connection: DataXConnection) = lock.withLock { syncNow(connection) }
+
+    private suspend fun syncNow(connection: DataXConnection) {
         val now = System.currentTimeMillis()
         keep(kept.filterNot { t -> t.completed || (t.fireAt != null && !t.repeats && t.fireAt < now - STALE_MS) })
         val body = tARSyncRequest {

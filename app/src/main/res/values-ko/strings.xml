@@ -1080,6 +1080,9 @@
     <string name="reminders_on_meta">Meta에 사본 보관</string>
     <string name="reminders_meta_saved">Meta에 모든 리마인더가 있습니다</string>
     <string name="reminders_meta_waiting">Meta에 연결 대기 중</string>
+    <string name="reminders_meta_no_account">사본을 보관하려면 Meta에 로그인하세요</string>
+    <string name="reminders_exact">정시에 울리기</string>
+    <string name="reminders_exact_sub">Android가 리마인더를 몇 분 늦게 울릴 수 있습니다. 제시간에 울리도록 Visor의 알람을 허용하세요.</string>
     <string name="reminders_meta_how">Meta 앱과 같은 방식으로 내 Meta 계정에 보관합니다. 끄면 리마인더는 이 휴대폰에만 남습니다.</string>
     <string name="cf_start">시작</string>
     <string name="cf_hold">길게 탭하여 시작</string>

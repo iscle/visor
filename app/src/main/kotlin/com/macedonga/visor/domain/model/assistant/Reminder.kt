@@ -19,10 +19,13 @@ data class Reminder(
     val onMeta: Boolean = false,
     val unsent: Boolean = false,
     val deleted: Boolean = false,
+    // Counts the changes Meta's copy has to get: what Meta took is known by it, not by the clock.
+    val rev: Int = 0,
+    val refused: Int = 0,
 ) {
     /** Still to ring: not done, not deleted, with a time to come. */
     fun ahead(now: Long): Boolean = !done && !deleted && at != null && at > now
 }
 
 /** What became of a reminder's trip to Meta. */
-enum class ReminderSync { OFF, SAVED, WAITING }
+enum class ReminderSync { OFF, SAVED, WAITING, NO_ACCOUNT }

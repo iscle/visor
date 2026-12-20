@@ -31,6 +31,8 @@ class ReminderAlarms @Inject constructor(@ApplicationContext private val context
         else alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, ring)
     }
 
+    override fun exact(): Boolean = alarms.canScheduleExactAlarms()
+
     override fun cancel(id: String) {
         alarms.cancel(intent(ACTION_RING, id))
         notifications.cancel(TAG, id.hashCode())

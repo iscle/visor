@@ -34,6 +34,7 @@ import kotlinx.serialization.Serializable
 /** What rings a reminder on the phone. */
 interface ReminderBell {
     fun schedule(r: Reminder)
+    fun exact(): Boolean
 
     /** Its alarm, and its notification if it shows. */
     fun cancel(id: String)
@@ -66,26 +67,31 @@ class Reminders @Inject constructor(
         val now = System.currentTimeMillis()
         kept.value.list.filter { it.ahead(now) }.forEach(bell::schedule)
         scope.launch {
-            connection.state.map { it.link == LinkState.READY }.distinctUntilChanged().drop(1).filter { it }.collect {
-                if (kept.value.list.any { r -> r.ahead(System.currentTimeMillis()) }) toGlasses()
-            }
+            // Every time: what was done or deleted meanwhile has to leave the glasses too.
+            connection.state.map { it.link == LinkState.READY }.distinctUntilChanged().drop(1).filter { it }.collect { toGlasses() }
         }
         send()
     }
 
     override fun add(title: String, at: Long?): Reminder {
         val now = System.currentTimeMillis()
-        val r = Reminder(UUID.randomUUID().toString(), title.trim(), at, now, now, unsent = true)
+        val r = Reminder(UUID.randomUUID().toString(), title.trim(), at, now, now, unsent = true, rev = 1)
         kept.update { it.copy(list = it.list + r) }
         changed(r)
         return r
     }
 
-    override fun edit(id: String, title: String, at: Long?) = change(id) { it.copy(title = title.trim(), at = at, dismissedAt = null, unsent = true) }
+    // A time to come makes it ring again, done or not.
+    override fun edit(id: String, title: String, at: Long?) = change(id) {
+        it.copy(title = title.trim(), at = at, dismissedAt = null, done = it.done && (at == null || at <= System.currentTimeMillis()))
+    }
 
-    override fun setDone(id: String, done: Boolean) = change(id) { it.copy(done = done, unsent = true) }
+    // Meta's app marks a reminder done in its RLDrive copy, which Visor does not reach: Meta's copy is not told.
+    override fun setDone(id: String, done: Boolean) = change(id, toMeta = false) { it.copy(done = done) }
 
-    override fun delete(id: String) = change(id) { it.copy(deleted = true, unsent = true) }
+    override fun delete(id: String) = change(id) { it.copy(deleted = true) }
+
+    override fun exact(): Boolean = bell.exact()
 
     override fun setOnMeta(on: Boolean) {
         kept.update { it.copy(onMeta = on) }
@@ -104,7 +110,10 @@ class Reminders @Inject constructor(
     private fun change(id: String, toMeta: Boolean = true, edit: (Reminder) -> Reminder) {
         var changed: Reminder? = null
         kept.update { k ->
-            k.copy(list = k.list.map { r -> if (r.id == id) edit(r).copy(modifiedAt = System.currentTimeMillis()).also { changed = it } else r })
+            k.copy(list = k.list.map { r ->
+                if (r.id != id) r
+                else edit(r).copy(modifiedAt = System.currentTimeMillis()).let { if (toMeta) it.copy(unsent = true, rev = r.rev + 1, refused = 0) else it }.also { changed = it }
+            })
         }
         changed?.let { changed(it, toMeta) }
     }
@@ -125,6 +134,10 @@ class Reminders @Inject constructor(
             // Off, nothing goes; a deleted reminder Meta never had is gone at once.
             kept.update { k -> k.copy(list = k.list.filterNot { it.deleted && !it.onMeta }) }
             if (!kept.value.onMeta) return@launch
+            if (!server.signedIn()) {
+                _sync.value = ReminderSync.NO_ACCOUNT
+                return@launch
+            }
             for (r in kept.value.list.filter { it.unsent }) {
                 val taken = try {
                     when {
@@ -139,10 +152,14 @@ class Reminders @Inject constructor(
                 }
                 if (!taken) log.add("Reminders: Meta did not take \"${r.title}\"")
                 kept.update { k ->
-                    // A change made meanwhile still has to go.
                     k.copy(list = k.list.mapNotNull { now ->
                         when {
-                            now.id != r.id || now.modifiedAt != r.modifiedAt || !taken -> now
+                            now.id != r.id -> now
+                            // Refused three times, it is let go: Meta keeps what it has.
+                            !taken -> if (now.refused + 1 >= REFUSALS) now.copy(unsent = false, refused = 0).takeUnless { it.deleted }
+                                else now.copy(refused = now.refused + 1)
+                            // Made there it is, whatever changed meanwhile; a change made meanwhile still has to go.
+                            now.rev != r.rev -> now.copy(onMeta = now.onMeta || !r.deleted)
                             now.deleted -> null
                             else -> now.copy(onMeta = true, unsent = false)
                         }
@@ -150,6 +167,8 @@ class Reminders @Inject constructor(
                 }
             }
             _sync.value = if (kept.value.list.any { it.unsent }) ReminderSync.WAITING else ReminderSync.SAVED
+            // Changed while this ran: once more.
+            if (kept.value.list.any { it.unsent && it.refused == 0 }) send()
         }
     }
 
@@ -157,6 +176,7 @@ class Reminders @Inject constructor(
     private data class Kept(val list: List<Reminder> = emptyList(), val onMeta: Boolean = true)
 
     private companion object {
+        const val REFUSALS = 3
         // The next to ring first, then those with no time, then those done or past, the newest first.
         val ORDER = compareBy<Reminder>({ if (it.done) 2 else if (it.at == null) 1 else 0 }, { if (it.done) -it.modifiedAt else it.at ?: -it.createdAt })
     }

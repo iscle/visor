@@ -1144,6 +1144,9 @@
     <string name="reminders_on_meta">Хранить копию в Meta</string>
     <string name="reminders_meta_saved">Все напоминания есть в Meta</string>
     <string name="reminders_meta_waiting">Ожидание связи с Meta</string>
+    <string name="reminders_meta_no_account">Войдите в Meta, чтобы хранить копию</string>
+    <string name="reminders_exact">Срабатывать минута в минуту</string>
+    <string name="reminders_exact_sub">Android может присылать напоминания с опозданием на несколько минут. Разрешите Visor будильники, чтобы они приходили вовремя.</string>
     <string name="reminders_meta_how">В вашем аккаунте Meta, как их хранит приложение Meta. Без этого напоминания остаются на этом телефоне.</string>
     <string name="cf_start">Запуск</string>
     <string name="cf_hold">Запуск касанием с удержанием</string>

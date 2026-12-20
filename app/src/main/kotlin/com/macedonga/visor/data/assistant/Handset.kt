@@ -12,6 +12,7 @@ import java.text.Normalizer
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -290,9 +291,12 @@ internal class HandsetTools(private val handset: Handset, private val messaging:
             "Settings > Phone access."
 
         /** A time the model wrote, by the phone's clock: date and time, with or without seconds, a T or a space between. */
-        fun wallClock(time: String): Long? = runCatching {
-            LocalDateTime.parse(time.replace(' ', 'T').removeSuffix("Z")).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
-        }.getOrNull()
+        fun wallClock(time: String): Long? {
+            val t = time.replace(' ', 'T')
+            // With an offset or a Z, the time is that zone's; without, the phone's.
+            return runCatching { OffsetDateTime.parse(t).toInstant().toEpochMilli() }.getOrNull()
+                ?: runCatching { LocalDateTime.parse(t).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli() }.getOrNull()
+        }
 
         fun plain(s: String) = Normalizer.normalize(s.trim(), Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "").lowercase()
 

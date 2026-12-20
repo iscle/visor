@@ -1061,6 +1061,9 @@
     <string name="reminders_on_meta">Lưu bản sao trên Meta</string>
     <string name="reminders_meta_saved">Meta đã có mọi lời nhắc</string>
     <string name="reminders_meta_waiting">Đang chờ kết nối với Meta</string>
+    <string name="reminders_meta_no_account">Đăng nhập Meta để lưu bản sao</string>
+    <string name="reminders_exact">Reo đúng phút</string>
+    <string name="reminders_exact_sub">Android có thể để lời nhắc reo trễ vài phút. Hãy cho phép Visor đặt báo thức để reo đúng giờ.</string>
     <string name="reminders_meta_how">Trong tài khoản Meta của bạn, như ứng dụng Meta lưu chúng. Nếu tắt, lời nhắc chỉ ở trên điện thoại này.</string>
     <string name="cf_start">Bắt đầu</string>
     <string name="cf_hold">Chạm và giữ để bắt đầu</string>

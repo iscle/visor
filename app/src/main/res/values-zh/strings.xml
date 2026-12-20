@@ -1058,6 +1058,9 @@
     <string name="reminders_on_meta">在 Meta 上保留副本</string>
     <string name="reminders_meta_saved">Meta 已有全部提醒</string>
     <string name="reminders_meta_waiting">正在等待连接 Meta</string>
+    <string name="reminders_meta_no_account">登录 Meta 以保留副本</string>
+    <string name="reminders_exact">准时提醒</string>
+    <string name="reminders_exact_sub">Android 可能会让提醒晚几分钟响起。允许 Visor 使用闹钟，即可准时提醒。</string>
     <string name="reminders_meta_how">保存在你的 Meta 账户中，与 Meta 自己的应用一样。关闭后，提醒只保存在这部手机上。</string>
     <string name="cf_start">开启</string>
     <string name="cf_hold">长按即可开启</string>

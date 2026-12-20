@@ -1058,6 +1058,9 @@
     <string name="reminders_on_meta">Guardar una copia en Meta</string>
     <string name="reminders_meta_saved">Meta tiene todos los recordatorios</string>
     <string name="reminders_meta_waiting">Esperando a conectar con Meta</string>
+    <string name="reminders_meta_no_account">Inicia sesión en Meta para guardar una copia</string>
+    <string name="reminders_exact">Sonar a la hora exacta</string>
+    <string name="reminders_exact_sub">Android puede hacer que un recordatorio suene unos minutos tarde. Permite las alarmas para Visor para que suene a su hora.</string>
     <string name="reminders_meta_how">Con tu cuenta de Meta, como los guarda la propia app de Meta. Sin ella, los recordatorios se quedan en este teléfono.</string>
     <string name="cf_start">Iniciar</string>
     <string name="cf_hold">Mantener pulsado lo inicia</string>

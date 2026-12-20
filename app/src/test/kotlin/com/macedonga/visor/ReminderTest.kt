@@ -21,8 +21,9 @@ import com.macedonga.visor.domain.model.assistant.ReminderSync
 import java.io.IOException
 import java.nio.file.Files
 import java.util.Collections
+import java.util.concurrent.CountDownLatch
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -42,7 +43,15 @@ class ReminderTest {
     private class FakeMeta : ReminderServer {
         val asked: MutableList<String> = Collections.synchronizedList(ArrayList())
         @Volatile var down = false
-        private fun ask(what: String): Boolean { if (down) throw IOException("offline"); asked += what; return true }
+        // Held, a create waits for it: what the phone does meanwhile.
+        @Volatile var hold: CountDownLatch? = null
+        private fun ask(what: String): Boolean {
+            if (down) throw IOException("offline")
+            if (what.startsWith("create")) hold?.await()
+            asked += what
+            return true
+        }
+        override fun signedIn() = true
         override fun create(r: Reminder) = ask("create ${r.title}")
         override fun update(r: Reminder) = ask("update ${r.title}")
         override fun delete(ids: List<String>) = ask("delete ${ids.size}")
@@ -51,12 +60,16 @@ class ReminderTest {
     private class FakeBell : ReminderBell {
         val set: MutableSet<String> = Collections.synchronizedSet(HashSet())
         override fun schedule(r: Reminder) { set += r.id }
+        override fun exact() = true
         override fun cancel(id: String) { set -= id }
     }
 
     private fun timers() = Timers(Files.createTempDirectory("tar").resolve("timers.json").toFile())
 
-    private suspend fun until(what: String, ok: () -> Boolean) = withTimeout(5_000) { while (!ok()) delay(10) }.also { assertTrue(what, ok()) }
+    private suspend fun until(what: String, ok: () -> Boolean) {
+        withTimeoutOrNull(5_000) { while (!ok()) delay(10) }
+        assertTrue(what, ok())
+    }
 
     @Test fun `a reminder is a TAR the way Meta's app hands it over`() {
         val r = Reminder("6f0c1e2a-0000-4000-8000-000000000001", "Call Anna", at = 1_767_225_600_000, createdAt = 1_767_200_000_000, modifiedAt = 1_767_200_000_001)
@@ -127,11 +140,14 @@ class ReminderTest {
         until("waiting") { reminders.sync.value == ReminderSync.WAITING }
         meta.down = false
         reminders.setDone(a.id, true)
-        until("both went when Meta came back") { meta.asked.takeLast(2) == listOf("update A2", "create B") }
+        delay(100)
+        assertEquals("being done is not Meta's to know", 2, meta.asked.size)
+        reminders.edit(a.id, "A3", null)
+        until("both went when Meta came back") { meta.asked.takeLast(2) == listOf("update A3", "create B") }
         until("saved") { reminders.sync.value == ReminderSync.SAVED }
 
         reminders.delete(b.id)
-        until("deleted there, then here") { meta.asked.last() == "delete 1" && reminders.reminders.value.map { it.title } == listOf("A2") }
+        until("deleted there, then here") { meta.asked.last() == "delete 1" && reminders.reminders.value.map { it.title } == listOf("A3") }
 
         // Off: nothing goes, and one Meta never had is gone at once.
         reminders.setOnMeta(false)
@@ -139,8 +155,30 @@ class ReminderTest {
         reminders.delete(c.id)
         until("gone") { reminders.reminders.value.none { it.id == c.id } }
         delay(100)
-        // create A, update A2, update A2 and create B once Meta was back, delete B.
+        // create A, update A2, update A3 and create B once Meta was back, delete B.
         assertEquals(5, meta.asked.size)
         assertEquals(ReminderSync.OFF, reminders.sync.value)
+    }
+
+    @Test fun `a reminder deleted while Meta makes it is deleted there too`() = lineTest { line ->
+        val (glasses, _) = connected(line)
+        val meta = FakeMeta().apply { hold = CountDownLatch(1) }
+        val reminders = Reminders(glasses, meta, FakeBell(), timers(), log, OwnDisk().stores)
+        val d = reminders.add("D", soon)
+        delay(100)
+        reminders.delete(d.id)
+        meta.hold!!.countDown()
+        until("made, then deleted") { meta.asked == listOf("create D", "delete 1") }
+        until("and gone here") { reminders.reminders.value.isEmpty() }
+        assertEquals(ReminderSync.SAVED, reminders.sync.value)
+    }
+
+    @Test fun `with no Meta login nothing is sent`() = lineTest { line ->
+        val (glasses, _) = connected(line)
+        val meta = object : ReminderServer by FakeMeta() { override fun signedIn() = false }
+        val reminders = Reminders(glasses, meta, FakeBell(), timers(), log, OwnDisk().stores)
+        reminders.add("E", soon)
+        until("asks to sign in") { reminders.sync.value == ReminderSync.NO_ACCOUNT }
+        assertTrue(reminders.reminders.value.single().unsent)
     }
 }

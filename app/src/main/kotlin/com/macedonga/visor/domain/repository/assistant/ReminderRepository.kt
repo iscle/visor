@@ -16,4 +16,7 @@ interface ReminderRepository {
     fun setDone(id: String, done: Boolean)
     fun delete(id: String)
     fun setOnMeta(on: Boolean)
+
+    /** Android lets the reminders ring on the minute; otherwise they may come a few minutes late. */
+    fun exact(): Boolean
 }

@@ -6,6 +6,7 @@ import com.macedonga.visor.domain.model.assistant.Reminder
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -14,6 +15,8 @@ import kotlinx.serialization.json.put
 
 /** Where the reminders' copy goes. Each answers false when it was not taken, and throws when it could not ask. */
 interface ReminderServer {
+    /** There is a Meta login to ask with. */
+    fun signedIn(): Boolean
     fun create(r: Reminder): Boolean
     fun update(r: Reminder): Boolean
     fun delete(ids: List<String>): Boolean
@@ -26,8 +29,10 @@ interface ReminderServer {
 @Singleton
 class MetaReminders @Inject constructor(private val login: MetaLogin) : ReminderServer {
 
+    override fun signedIn(): Boolean = login.source.cachedToken() != null
+
     override fun create(r: Reminder): Boolean = post("ARCreateReminder", CREATE_DOC, createVariables(r))?.get("xar_create_reminder")
-        ?.let { it as? JsonObject }?.get("creation_timestamp_ms").let { it is JsonPrimitive }
+        ?.let { it as? JsonObject }?.get("creation_timestamp_ms").let { it is JsonPrimitive && it !is JsonNull }
 
     override fun update(r: Reminder): Boolean = post("ARUpdateReminder", UPDATE_DOC, updateVariables(r)) != null
 

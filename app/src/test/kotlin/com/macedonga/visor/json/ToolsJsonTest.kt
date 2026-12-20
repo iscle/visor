@@ -83,6 +83,7 @@ class ToolsJsonTest {
         assertEquals("remind|Call Anna|$at", asked("set_reminder", """{"text":" Call Anna ","time":"2030-01-02T09:30"}"""))
         assertEquals("a space and seconds", "remind|Call Anna|$at", asked("set_reminder", """{"text":"Call Anna","time":"2030-01-02 09:30:00"}"""))
         assertEquals("remind|Milk|none", asked("set_reminder", """{"text":"Milk","time":null}"""))
+        assertEquals("a Z is UTC", "remind|Milk|1893576600000", asked("set_reminder", """{"text":"Milk","time":"2030-01-02T09:30Z"}"""))
         assertEquals("! the time \"tomorrow\" is not understood; give it as 2026-12-20T18:30", asked("set_reminder", """{"text":"Milk","time":"tomorrow"}"""))
         assertEquals("! that time has passed; ask the wearer when", asked("set_reminder", """{"text":"Milk","time":"2001-01-01T10:00"}"""))
         assertEquals("! nothing to remind of; ask the wearer what", asked("set_reminder", """{"time":"2030-01-02T09:30"}"""))
