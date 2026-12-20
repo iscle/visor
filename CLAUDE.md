@@ -16,19 +16,37 @@ One module, `app`, split by package. `presentation` and `data` both depend on `d
   - `glasses/session`: the link: handshake, channel mux, reconnect ladder.
   - `glasses/connection`: `GlassesConnection`, svc100 canary, svc28 device status.
   - `glasses/settings`: glasses settings over svc31 and RLDrive (svc33), the catalogue `settings_ui.json`, contacts.
-  - `identity`: owner key store, svc36 trust, Meta login (`token/`), change owner (`provision/`).
-  - `media`: airship (svc20) file receiver, the svc18 capture list, the Live view, and `GlassesConfig` (MobileConfig
-    flags read from a bug report, written back as mctables on airship `mobileconfig`).
-  - `assistant`: plays Meta's server on svc15 (ev57 in, VARM out) with the user's own model.
+  - `link`, `pairs`: Classic bond and Wi-Fi Direct links; which pairs there are, how they look, when last seen.
+  - `identity`: owner key store, svc36 trust, the sealer, Meta tokens (`token/`), change owner (`provision/`).
+    `account` is the Meta login built on it, `setup` the first run.
+  - `media`: airship (svc20) file receiver, the svc18 capture list, developing photos and videos, and `GlassesConfig`
+    (MobileConfig flags read from a bug report, written back as mctables on airship `mobileconfig`).
+    `gallery` is the phone's side of it, `live` the Live view and its outputs.
+  - `assistant`: plays Meta's server on svc15 (ev57 in, VARM out) with the user's own model. `api` holds the
+    providers' JSON, `mcp` the tool servers.
+  - `display`, `maps`, `notifications`, `webapps`, `toolkit`, `internet`: what the Display shows and asks for.
+  - `features`, `language`, `band`, `phone`, `kit`, `developer`: gates and hearing, language packs, the Neural Band, the
+    phone's own abilities, the kit for other apps, intents and the local door.
+  - `storage`: the saved settings. See below.
 - `presentation`: one package per feature: the screen, its `ViewModel`, and the `UiState` it shows. Screens call their
   ViewModel, never a repository. `navigation/VisorNav` is the way in, `theme` the colours and type.
 - `di`: Hilt: what is built how, and which class stands behind which interface.
 - `util`: small helpers without state, for `data` and `presentation` alike. `uiState()` joins flows into a `UiState`.
+  Wire messages (`Wire`) and JSON (`VisorJson`, the `Loose…` types) are in `domain/util`.
 - `entry`: what Android starts, the outermost layer: services, receivers, the widget, the tile, the sheets over other apps.
   Keep new ones thin: screens go to `presentation`, work to `data`. Phones hold on to these class names (notification
   access, a placed widget or tile), so don't rename them lightly.
 
 A use case class only where there is logic to hold: no pass-throughs.
+
+## Settings and JSON
+
+- Settings live in three DataStore files: `Shelf.SETTINGS`, `PAIRS` and `SECRETS` (sealed). A class asks `Stores` for its
+  part, a `@Serializable` class with defaults, and is its only owner. `PerPair` gives each pair its own. Keys, tokens
+  and whatever lets someone in go to `SECRETS`.
+- A renamed field or part is a setting lost: keep the name, or give it a `@SerialName`.
+- JSON is read into `@Serializable` classes with `VisorJson`. Where a server or a file may send anything, a `Loose…` type makes a
+  bad entry cost only itself.
 
 ## Working on it
 
@@ -38,6 +56,8 @@ A use case class only where there is logic to hold: no pass-throughs.
 - The glasses are the last word: what touches the link is tried on hardware. `./gradlew :app:testDebugUnitTest` pins the
   wire format, storage, backup and the object graph; run it before and after a change. Test what a change could break,
   not for coverage.
+- Bytes and JSON are compared with `app/src/test/resources` (`recorded.txt`, `golden/`). After a wanted change, run the
+  tests with `VISOR_RECORD_GOLDEN=1` and `--rerun` to write the JSON ones again, and read the diff.
 - Keep it small: short comments, no planning documents.
 - No backend, analytics or crash reporting.
 

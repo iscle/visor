@@ -164,10 +164,12 @@ One Gradle module, `app`, in three layers under `com.macedonga.visor`. Screens a
 |---|---|
 | `domain` | Models and repository interfaces. No Android APIs. |
 | `data/glasses` | Wire format and ciphers, byte pipes, the link, `GlassesConnection`, glasses settings. |
-| `data/identity` | Owner key store, trust, Meta login, change of owner, language packs. |
-| `data/media` | Media import, the Live view, the glasses' MobileConfig. |
+| `data/identity` | Owner key store, trust, Meta login, change of owner. |
+| `data/media` | Media import and developing, the glasses' MobileConfig. |
+| `data/live` | The Live view, recording and streaming. |
 | `data/assistant` | Plays Meta's assistant server on the glasses' side, with your model. |
-| `data/*` | The other services: captions, the Neural Band, backups, notifications, updates. |
+| `data/storage` | The saved settings, in DataStore. |
+| `data/*` | The other services: captions, the Neural Band, language packs, backups, notifications, updates. |
 | `presentation` | One package per feature: the screen, its ViewModel and its UI state. |
 | `di` | Hilt wiring. |
 | `entry` | What Android starts: services, receivers, the widget, the tile, the kit. |
