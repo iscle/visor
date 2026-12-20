@@ -1654,6 +1654,8 @@ class Assistant(
     private inner class LiveAudioPlayout : LivePlayout {
         private val lock = Any()
         private var activeBurst: AudioBurst? = null
+        // Every answer not finished yet: the newest waits for the one still playing out.
+        private val unfinished = mutableListOf<AudioBurst>()
         private val openedTurns: MutableSet<String> = Collections.newSetFromMap(ConcurrentHashMap())
 
         override val isSpeaking: Boolean
@@ -1717,6 +1719,7 @@ class Assistant(
                     val sub = if (openedTurns.add(turnId)) turnId else UUID.randomUUID().toString()
                     AudioBurst(sub, turnId, rate, question, answer, cur?.done).also {
                         activeBurst = it
+                        unfinished += it
                         it.start()
                     }
                 }
@@ -1742,11 +1745,16 @@ class Assistant(
         }
 
         override fun interrupt() {
-            val cur = synchronized(lock) { activeBurst.also { activeBurst = null } } ?: return
-            cur.interrupted = true
-            cur.closing = true
-            cur.chunks.close()
-            cur.job?.cancel()
+            val bursts = synchronized(lock) {
+                activeBurst = null
+                unfinished.toList()
+            }
+            for (burst in bursts) {
+                burst.interrupted = true
+                burst.closing = true
+                burst.chunks.close()
+                burst.job?.cancel()
+            }
         }
 
         private inner class AudioBurst(
@@ -1768,7 +1776,6 @@ class Assistant(
                     previousDone?.await()
                     val encoder = runCatching { StreamingOpusEncoder(rate) }.getOrElse {
                         say("Live AI: no Opus encoder (${it.message})")
-                        done.complete(Unit)
                         return@launch
                     }
                     val pendingPackets = ArrayDeque<OpusPacket>()
@@ -1832,8 +1839,12 @@ class Assistant(
                                 if (answer.isNotBlank()) say("Live AI answered${if (interrupted) " (interrupted)" else ""}: \"$answer\"")
                             }
                         }
-                        done.complete(Unit)
                     }
+                }
+                // However it ends, stopped while waiting too: a tool call may be waiting for it.
+                job?.invokeOnCompletion {
+                    synchronized(lock) { unfinished -= this }
+                    done.complete(Unit)
                 }
             }
         }
