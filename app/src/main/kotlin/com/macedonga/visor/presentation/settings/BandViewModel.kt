@@ -2,9 +2,9 @@ package com.macedonga.visor.presentation.settings
 
 import androidx.lifecycle.ViewModel
 import com.macedonga.visor.domain.model.band.BandPairStatus
-import com.macedonga.visor.domain.model.band.BandRecord
 import com.macedonga.visor.domain.model.band.BandSetupStatus
 import com.macedonga.visor.domain.model.band.BandState
+import com.macedonga.visor.domain.model.band.KnownBand
 import com.macedonga.visor.domain.model.band.PairedBand
 import com.macedonga.visor.domain.model.band.ShareState
 import com.macedonga.visor.domain.model.glasses.GlassesState
@@ -26,7 +26,7 @@ data class BandUiState(
     val paired: List<PairedBand>?,
     val pairing: BandPairStatus,
     val setup: BandSetupStatus,
-    val all: List<BandRecord>,
+    val all: List<KnownBand>,
     val pair: String?,
     val own: BandState,
     val shared: Boolean,
@@ -47,7 +47,7 @@ class BandViewModel @Inject constructor(
         bandPeers.bands,
         bandPair.status,
         bandSetup.status,
-        bands.all,
+        bands.known,
         connection.pair,
         bandRepository.state,
         bandRepository.shared,
@@ -58,7 +58,7 @@ class BandViewModel @Inject constructor(
             paired = bandPeers.bands.value,
             pairing = bandPair.status.value,
             setup = bandSetup.status.value,
-            all = bands.all.value,
+            all = bands.known.value,
             pair = connection.pair.value,
             own = bandRepository.state.value,
             shared = bandRepository.shared.value,

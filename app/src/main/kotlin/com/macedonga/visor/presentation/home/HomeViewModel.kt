@@ -3,8 +3,8 @@ package com.macedonga.visor.presentation.home
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.macedonga.visor.domain.model.band.BandRecord
 import com.macedonga.visor.domain.model.band.BandState
+import com.macedonga.visor.domain.model.band.KnownBand
 import com.macedonga.visor.domain.model.glasses.GlassesLook
 import com.macedonga.visor.domain.model.glasses.GlassesState
 import com.macedonga.visor.domain.model.glasses.KnownPair
@@ -36,6 +36,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
@@ -72,7 +73,7 @@ data class HomeUiState(
     val currentPair: String?,
     val selectedProduct: Int?,
     val band: BandState,
-    val bands: List<BandRecord>,
+    val bands: List<KnownBand>,
     val importView: ImportView,
     val look: GlassesLook?,
     val starDue: Boolean,
@@ -108,9 +109,12 @@ class HomeViewModel @Inject constructor(
     /** Null until the store has been read. */
     val paired: StateFlow<Boolean?> = pairs.stored.map { it?.isNotEmpty() }
         .stateIn(viewModelScope, SharingStarted.Eagerly, pairs.stored.value?.isNotEmpty())
-    val shots = MutableStateFlow<List<PhoneShot>>(emptyList())
-    val firstName = MutableStateFlow<String?>(null)
-    val importView = MutableStateFlow(ImportView())
+    private val _shots = MutableStateFlow<List<PhoneShot>>(emptyList())
+    val shots: StateFlow<List<PhoneShot>> = _shots.asStateFlow()
+    private val _firstName = MutableStateFlow<String?>(null)
+    val firstName: StateFlow<String?> = _firstName.asStateFlow()
+    private val _importView = MutableStateFlow(ImportView())
+    val importView: StateFlow<ImportView> = _importView.asStateFlow()
 
     val state: StateFlow<HomeUiState> = uiState(
         connection.state,
@@ -135,7 +139,7 @@ class HomeViewModel @Inject constructor(
         connection.pair,
         lastSeen.product,
         band.state,
-        bands.all,
+        bands.known,
         importView,
         looks.look,
         star.due,
@@ -149,9 +153,9 @@ class HomeViewModel @Inject constructor(
             importing = media.importing.value,
             problem = media.problem.value,
             overBluetooth = media.overBluetooth.value,
-            shots = shots.value,
+            shots = _shots.value,
             lastBattery = lastSeen.battery.value,
-            firstName = firstName.value,
+            firstName = _firstName.value,
             lastPosture = lastSeen.posture.value,
             nearby = nearby.value,
             paired = paired.value,
@@ -163,15 +167,15 @@ class HomeViewModel @Inject constructor(
             currentPair = connection.pair.value,
             selectedProduct = lastSeen.product.value,
             band = band.state.value,
-            bands = bands.all.value,
-            importView = importView.value,
+            bands = bands.known.value,
+            importView = _importView.value,
             look = looks.look.value,
             starDue = star.due.value,
         )
     }
     init {
         // Whatever is saved shows up here as soon as it lands.
-        viewModelScope.launch { media.saved.collect { shots.value = recent.newest() } }
+        viewModelScope.launch { media.saved.collect { _shots.value = recent.newest() } }
         viewModelScope.launch {
             var imported = false
             media.importing.collectLatest { on ->
@@ -179,31 +183,31 @@ class HomeViewModel @Inject constructor(
                     imported = true
                     val set = media.fresh.value
                     val total = set.size.coerceAtLeast(1)
-                    importView.value = ImportView(set)
+                    _importView.value = ImportView(set)
                     // Done captures plus the share of the one in flight, never going back.
                     combine(media.fresh, media.transfers) { fresh, transfers ->
                         val size = transfers.sumOf { it.size }
                         val file = if (size > 0) transfers.sumOf { it.received }.toFloat() / size else 0f
                         (((total - fresh.size).coerceIn(0, total) + file) / total).coerceIn(0f, 1f)
                     }.first { p ->
-                        importView.update { it.copy(progress = maxOf(it.progress, p)) }
-                        importView.value.progress >= 1f
+                        _importView.update { it.copy(progress = maxOf(it.progress, p)) }
+                        _importView.value.progress >= 1f
                     }
                     delay(DONE_HOLD_MS)
-                    importView.update { it.copy(finished = true) }
+                    _importView.update { it.copy(finished = true) }
                 } else if (imported) {
                     // Importing drops Bluetooth on purpose: until it is back the glasses still count as here.
-                    importView.update { it.copy(progress = 0f, finished = false, settling = true) }
+                    _importView.update { it.copy(progress = 0f, finished = false, settling = true) }
                     withTimeoutOrNull(SETTLE_MS) { connection.state.first { it.link == LinkState.READY } }
-                    importView.update { it.copy(settling = false) }
+                    _importView.update { it.copy(settling = false) }
                 }
             }
         }
     }
 
     fun refresh() {
-        viewModelScope.launch { shots.value = recent.newest() }
-        viewModelScope.launch { firstName.value = owner.firstName() }
+        viewModelScope.launch { _shots.value = recent.newest() }
+        viewModelScope.launch { _firstName.value = owner.firstName() }
         pairs.refresh()
     }
 

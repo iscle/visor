@@ -1,4 +1,4 @@
-package com.macedonga.visor.domain.model.glasses
+package com.macedonga.visor.data.identity
 
 /** What the app knows about one identity. */
 data class IdentityBundle(
@@ -44,11 +44,4 @@ data class IdentityBundle(
     override fun toString(): String =
         "IdentityBundle(serial=$serial, address=$glassesAddress, state=$state, " +
             "provenance=$provenance, key=${privateKeyPem.size}B)"
-}
-
-/** The recorded state of a bundle, explicit rather than inferred. */
-object BundleState {
-    const val UNVERIFIED = "unverified"
-    const val VERIFIED = "verified"
-    const val EVICTED = "evicted"
 }

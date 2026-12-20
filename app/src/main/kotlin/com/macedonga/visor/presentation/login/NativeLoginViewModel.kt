@@ -31,9 +31,12 @@ class NativeLoginViewModel @Inject constructor(val login: LoginRepository, @Appl
     val state: StateFlow<BloksSession.State?> = _state.asStateFlow()
 
     /** What a screen asked of the window (no screenshots, screen kept on) and a date it asked for. */
-    val secure = MutableStateFlow(false)
-    val keepOn = MutableStateFlow(false)
-    val dateAsk = MutableStateFlow<DateAsk?>(null)
+    private val _secure = MutableStateFlow(false)
+    val secure: StateFlow<Boolean> = _secure.asStateFlow()
+    private val _keepOn = MutableStateFlow(false)
+    val keepOn: StateFlow<Boolean> = _keepOn.asStateFlow()
+    private val _dateAsk = MutableStateFlow<DateAsk?>(null)
+    val dateAsk: StateFlow<DateAsk?> = _dateAsk.asStateFlow()
 
     class DateAsk(val initialSeconds: Long?, val done: (Long?) -> Unit)
 
@@ -64,15 +67,15 @@ class NativeLoginViewModel @Inject constructor(val login: LoginRepository, @Appl
         override fun copy(text: String) = com.macedonga.visor.presentation.common.copy(context, text)
 
         override fun secure(on: Boolean) {
-            secure.value = on
+            _secure.value = on
         }
 
         override fun keepScreenOn(on: Boolean) {
-            keepOn.value = on
+            _keepOn.value = on
         }
 
         override fun pickDate(initialSeconds: Long?, withTime: Boolean, done: (Long?) -> Unit) {
-            dateAsk.value = DateAsk(initialSeconds, done)
+            _dateAsk.value = DateAsk(initialSeconds, done)
         }
 
         override val apiLevel: Int get() = Build.VERSION.SDK_INT
@@ -91,9 +94,9 @@ class NativeLoginViewModel @Inject constructor(val login: LoginRepository, @Appl
         session?.close()
         startedFor = request
         _state.value = null
-        secure.value = false
-        keepOn.value = false
-        dateAsk.value = null
+        _secure.value = false
+        _keepOn.value = false
+        _dateAsk.value = null
         return login.nativeSession(darkMode = true, host = host).also { s ->
             session = s
             s.onState = { _state.value = it }
@@ -103,6 +106,11 @@ class NativeLoginViewModel @Inject constructor(val login: LoginRepository, @Appl
             }
             s.start(request.url)
         }
+    }
+
+    /** The person answered the date, or left it. */
+    fun dateAnswered() {
+        _dateAsk.value = null
     }
 
     override fun onCleared() {

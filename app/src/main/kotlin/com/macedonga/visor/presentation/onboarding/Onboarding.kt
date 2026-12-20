@@ -105,8 +105,8 @@ import com.macedonga.visor.presentation.components.Spinner
 import com.macedonga.visor.presentation.components.WidePill
 import com.macedonga.visor.presentation.settings.Need
 import com.macedonga.visor.presentation.settings.errandProblem
-import com.macedonga.visor.presentation.settings.openAppPage
-import com.macedonga.visor.presentation.settings.openListenerPage
+import com.macedonga.visor.presentation.common.openAppPage
+import com.macedonga.visor.presentation.common.openListenerPage
 import com.macedonga.visor.presentation.settings.pairWords
 import com.macedonga.visor.presentation.stage.LightLook
 import com.macedonga.visor.presentation.stage.LocalStage
@@ -390,7 +390,7 @@ private fun AccessPage(model: OnboardingViewModel, tick: Int, onAnswered: () -> 
         onAnswered()
     }
     fun ask(need: Need) {
-        model.asked += need
+        model.answered(need)
         asking = need
         val wanted = need.ask(context) + if (need == Need.NEARBY) Need.WIFI.ask(context) else emptyArray()
         if (wanted.isEmpty()) openListenerPage(context) else launcher.launch(wanted)
@@ -409,7 +409,7 @@ private fun AccessPage(model: OnboardingViewModel, tick: Int, onAnswered: () -> 
                 exit = fadeOut(tween(160)) + shrinkHorizontally(tween(280, easing = SETTLE_EASE)),
             ) {
                 Row {
-                    WidePill(stringResource(R.string.onboard_skip), { next?.let { model.asked += it } }, quiet = true)
+                    WidePill(stringResource(R.string.onboard_skip), { next?.let(model::answered) }, quiet = true)
                     Spacer(Modifier.width(12.dp))
                 }
             }
@@ -459,13 +459,11 @@ private fun LoginPage(model: OnboardingViewModel, onLogin: () -> Unit, onEventLo
     LaunchedEffect(status, model.loginOpened) {
         if (model.loginOpened && status == LoginStatus.LoggedIn) {
             delay(700)
-            model.loginOpened = false
-            model.next()
+            model.loggedIn()
         }
     }
     val open = {
-        model.loginOpened = true
-        model.beginLogin()
+        model.openLogin()
         onLogin()
     }
     Column(modifier) {

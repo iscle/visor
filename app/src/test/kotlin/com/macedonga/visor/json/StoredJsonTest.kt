@@ -5,9 +5,9 @@ import com.macedonga.visor.FakeKeystore
 import com.macedonga.visor.data.assistant.Diary
 import com.macedonga.visor.data.assistant.SVC_TAR
 import com.macedonga.visor.data.assistant.Timers
+import com.macedonga.visor.data.band.BandRecord
 import com.macedonga.visor.data.media.Assembly
 import com.macedonga.visor.data.media.GalleryIndex
-import com.macedonga.visor.domain.model.media.Place
 import com.macedonga.visor.data.media.PlaceLog
 import com.macedonga.visor.domain.model.apps.NetworkClient
 import com.macedonga.visor.domain.model.assistant.DayLines
@@ -15,7 +15,6 @@ import com.macedonga.visor.domain.model.assistant.Memory
 import com.macedonga.visor.domain.model.assistant.ToolAction
 import com.macedonga.visor.domain.model.assistant.TurnRecord
 import com.macedonga.visor.domain.model.assistant.TurnSource
-import com.macedonga.visor.domain.model.band.BandRecord
 import com.macedonga.visor.domain.model.display.CaptionLine
 import com.macedonga.visor.domain.model.display.CaptionsState
 import com.macedonga.visor.domain.model.display.SavedCaptions
@@ -35,6 +34,7 @@ import com.macedonga.visor.domain.model.media.Capture
 import com.macedonga.visor.domain.model.media.CaptureType
 import com.macedonga.visor.domain.model.media.Edit
 import com.macedonga.visor.domain.model.media.Kept
+import com.macedonga.visor.domain.model.media.Place
 import com.macedonga.visor.domain.util.Wire
 import com.macedonga.visor.kit.protocol.Scope
 import java.io.File

@@ -17,7 +17,6 @@ import com.macedonga.visor.data.identity.provision.provision
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.setup.BAND_NAME
 import com.macedonga.visor.data.setup.NearbyGlasses
-import com.macedonga.visor.domain.model.band.BandRecord
 import com.macedonga.visor.domain.model.band.BandSetupReason
 import com.macedonga.visor.domain.model.band.BandSetupStatus
 import com.macedonga.visor.domain.model.setup.BondFailed

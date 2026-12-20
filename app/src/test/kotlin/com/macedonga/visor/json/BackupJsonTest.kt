@@ -2,7 +2,9 @@ package com.macedonga.visor.json
 
 import com.macedonga.visor.FakeKeystore
 import com.macedonga.visor.JsonReach
+import com.macedonga.visor.data.band.BandRecord
 import com.macedonga.visor.data.glasses.settings.GlassesSettings
+import com.macedonga.visor.data.identity.IdentityBundle
 import com.macedonga.visor.data.identity.readPrivateKeyPem
 import com.macedonga.visor.domain.model.assistant.AuthKind
 import com.macedonga.visor.domain.model.assistant.McpServer
@@ -14,8 +16,6 @@ import com.macedonga.visor.domain.model.backup.BackupFile
 import com.macedonga.visor.domain.model.backup.InvalidBackupException
 import com.macedonga.visor.domain.model.backup.RestoredBackup
 import com.macedonga.visor.domain.model.backup.WrongPassphraseException
-import com.macedonga.visor.domain.model.band.BandRecord
-import com.macedonga.visor.domain.model.glasses.IdentityBundle
 import com.macedonga.visor.domain.model.media.AutoImport
 import com.macedonga.visor.domain.model.media.LiveOverlay
 import com.macedonga.visor.domain.model.media.LiveWifi

@@ -34,10 +34,10 @@ import com.macedonga.visor.domain.model.assistant.Transport
 import com.macedonga.visor.domain.model.assistant.TtsPath
 import com.macedonga.visor.domain.model.backup.BackupFile
 import com.macedonga.visor.domain.model.backup.RestoredBackup
-import com.macedonga.visor.domain.model.band.BandRecord
+import com.macedonga.visor.data.band.BandRecord
 import com.macedonga.visor.domain.model.glasses.GlassesLink
 import com.macedonga.visor.domain.model.glasses.GlassesTarget
-import com.macedonga.visor.domain.model.glasses.IdentityBundle
+import com.macedonga.visor.data.identity.IdentityBundle
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.media.AutoImport
 import com.macedonga.visor.domain.model.media.BroadcastCodec

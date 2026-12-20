@@ -183,7 +183,7 @@ class GlassesSettings @Inject constructor(private val connection: GlassesConnect
         return true
     }
 
-    override fun writeQuietly(key: String, value: String): Boolean =
+    fun writeQuietly(key: String, value: String): Boolean =
         write(key, value).also { sent -> if (sent) _state.update { it.copy(quiet = it.quiet + key) } }
 
     /**

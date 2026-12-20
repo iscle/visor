@@ -4,7 +4,7 @@ import android.content.Context
 import android.util.Base64
 import android.util.Log
 import com.macedonga.visor.data.identity.KeystoreSealer
-import com.macedonga.visor.domain.model.band.BandRecord
+import com.macedonga.visor.domain.model.band.KnownBand
 import com.macedonga.visor.domain.repository.band.BandRecordRepository
 import com.macedonga.visor.domain.util.objects
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -25,16 +25,22 @@ class Bands @Inject constructor(@ApplicationContext context: Context) : BandReco
     // Set when bands.json exists but cannot be read; the next write keeps it aside as bands.json.bad first.
     private var unreadable = false
     private val _all = MutableStateFlow(read())
-    override val all: StateFlow<List<BandRecord>> = _all.asStateFlow()
+    val all: StateFlow<List<BandRecord>> = _all.asStateFlow()
 
-    override fun forGlasses(serial: String?): BandRecord? = serial?.let { s -> _all.value.firstOrNull { it.glasses == s } }
+    private val _known = MutableStateFlow(known(_all.value))
+    override val known: StateFlow<List<KnownBand>> = _known.asStateFlow()
+
+    fun forGlasses(serial: String?): BandRecord? = serial?.let { s -> _all.value.firstOrNull { it.glasses == s } }
 
     @Synchronized
     fun save(band: BandRecord) {
         // One band per Display.
         _all.value = _all.value.filter { it.serial != band.serial && (band.glasses == null || it.glasses != band.glasses) } + band
+        _known.value = known(_all.value)
         write()
     }
+
+    private fun known(bands: List<BandRecord>) = bands.map { KnownBand(it.serial, it.glasses) }
 
     private fun read(): List<BandRecord> {
         if (!file.exists()) return emptyList()

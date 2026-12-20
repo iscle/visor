@@ -1,6 +1,5 @@
 package com.macedonga.visor.data.identity
 
-import com.macedonga.visor.domain.model.glasses.IdentityBundle
 import java.time.Instant
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter

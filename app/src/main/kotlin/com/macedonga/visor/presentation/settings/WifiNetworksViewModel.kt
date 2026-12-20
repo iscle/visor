@@ -1,7 +1,6 @@
 package com.macedonga.visor.presentation.settings
 
 import android.content.Context
-import android.net.wifi.WifiManager
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.macedonga.visor.domain.model.glasses.GlassesState
@@ -9,6 +8,7 @@ import com.macedonga.visor.domain.model.glasses.WIFI_STATUS_OK
 import com.macedonga.visor.domain.model.glasses.WIFI_STATUS_WRONG_PASSWORD
 import com.macedonga.visor.domain.repository.glasses.GlassesRepository
 import com.macedonga.visor.domain.repository.glasses.WifiNetworkRepository
+import com.macedonga.visor.util.phoneWifiSsid
 import com.macedonga.visor.util.uiState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -53,10 +53,7 @@ class WifiNetworksViewModel @Inject constructor(
         WifiNetworksUiState(connection.state.value, networks.value, busy.value, result.value, tried.value)
     }
     /** The network the phone is on, when Android gives its name. */
-    fun phoneNetwork(): String? {
-        val info = context.getSystemService(WifiManager::class.java)?.connectionInfo ?: return null
-        return info.ssid?.trim('"')?.takeIf { it.isNotBlank() && it != "<unknown ssid>" }
-    }
+    fun phoneNetwork(): String? = phoneWifiSsid(context)
 
     fun refresh() = task {
         _networks.value = wifi.saved() ?: _networks.value

@@ -1,4 +1,4 @@
-package com.macedonga.visor.domain.model.band
+package com.macedonga.visor.data.band
 
 /** A Neural Band this phone owns: where it is, the key its lease hints name, the Display it goes with, and its own owner key. */
 data class BandRecord(val serial: String, val address: String, val publicKey: ByteArray?, val glasses: String?, val key: ByteArray? = null) {

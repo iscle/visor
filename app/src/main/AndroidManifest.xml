@@ -171,13 +171,15 @@
             </intent-filter>
         </service>
 
-        <!-- The VDK's consent screen, over the app that asks. -->
+        <!-- The toolkit's setup, over whatever asked for it. -->
         <activity
             android:name=".entry.ToolkitActivity"
             android:excludeFromRecents="true"
             android:exported="false"
             android:taskAffinity=""
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <!-- The VDK's consent screen, over the app that asks. -->
         <activity
             android:name=".entry.KitConsentActivity"
             android:excludeFromRecents="true"

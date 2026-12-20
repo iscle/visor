@@ -14,7 +14,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import com.macedonga.visor.presentation.settings.Need
 import com.macedonga.visor.presentation.components.rememberOnResume
-import com.macedonga.visor.presentation.settings.openAppPage
+import com.macedonga.visor.presentation.common.openAppPage
 import com.macedonga.visor.util.allows
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap

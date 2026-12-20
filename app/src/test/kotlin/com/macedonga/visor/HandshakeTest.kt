@@ -15,9 +15,9 @@ import com.macedonga.visor.data.glasses.session.SessionEvent
 import com.macedonga.visor.data.glasses.session.TrustResult
 import com.macedonga.visor.data.identity.BundleCredentials
 import com.macedonga.visor.data.identity.ConstellationTrustExchange
+import com.macedonga.visor.data.identity.IdentityBundle
 import com.macedonga.visor.data.identity.IdentityTrustExchange
 import com.macedonga.visor.data.identity.point64
-import com.macedonga.visor.domain.model.glasses.IdentityBundle
 import com.macedonga.visor.domain.model.glasses.LinkState
 import java.security.*
 import java.security.interfaces.ECPublicKey

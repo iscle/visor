@@ -3,6 +3,7 @@ package com.macedonga.visor
 import com.macedonga.visor.data.glasses.protocol.Ecdh
 import com.macedonga.visor.data.identity.ConstellationManifest
 import com.macedonga.visor.data.identity.CredentialsException
+import com.macedonga.visor.data.identity.IdentityBundle
 import com.macedonga.visor.data.identity.bundlesFromJson
 import com.macedonga.visor.data.identity.bundlesToJson
 import com.macedonga.visor.data.identity.devicePublicKey
@@ -12,7 +13,6 @@ import com.macedonga.visor.data.identity.path
 import com.macedonga.visor.data.identity.provision.Receipt
 import com.macedonga.visor.data.identity.rawPublicKey
 import com.macedonga.visor.data.identity.to32
-import com.macedonga.visor.domain.model.glasses.IdentityBundle
 import java.math.BigInteger
 import java.security.Signature
 import javax.crypto.Cipher

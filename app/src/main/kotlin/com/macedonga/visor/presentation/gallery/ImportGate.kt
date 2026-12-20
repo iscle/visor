@@ -16,7 +16,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.macedonga.visor.R
 import com.macedonga.visor.domain.model.media.ImportProblem
-import com.macedonga.visor.presentation.settings.openAppPage
+import com.macedonga.visor.presentation.common.openAppPage
 import com.macedonga.visor.util.wifiDirectAllowed
 import com.macedonga.visor.util.wifiDirectPermissions
 import com.macedonga.visor.util.wifiIsOn

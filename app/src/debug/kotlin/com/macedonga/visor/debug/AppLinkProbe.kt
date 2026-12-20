@@ -13,7 +13,7 @@ import com.macedonga.visor.data.identity.BundleCredentials
 import com.macedonga.visor.data.identity.nowIso
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.domain.model.glasses.BundleState
-import com.macedonga.visor.domain.model.glasses.IdentityBundle
+import com.macedonga.visor.data.identity.IdentityBundle
 import com.macedonga.visor.domain.model.glasses.LinkState
 import java.security.PrivateKey
 import java.util.Locale

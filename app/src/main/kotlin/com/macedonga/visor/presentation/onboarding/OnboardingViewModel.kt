@@ -35,6 +35,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -72,7 +73,9 @@ class OnboardingViewModel @Inject constructor(
 
     /** Needs already asked for once on the access page: the walk moves past them, granted or not. */
     var asked by mutableStateOf(emptySet<Need>())
-    val heard = MutableStateFlow<List<NearbyPair>>(emptyList())
+        private set
+    private val _heard = MutableStateFlow<List<NearbyPair>>(emptyList())
+    val heard: StateFlow<List<NearbyPair>> = _heard.asStateFlow()
     var bonded by mutableStateOf(emptyList<NearbyPair>())
         private set
     var setUpHere by mutableStateOf(emptySet<String>())
@@ -88,6 +91,7 @@ class OnboardingViewModel @Inject constructor(
         private set
     /** Meta's login page was opened from here: once logged in, the setup goes on by itself. */
     var loginOpened by mutableStateOf(false)
+        private set
     private var watching: Job? = null
     private var firstRun = false
     // Setting a known pair up again: it is taken as soon as it is found, bonded or heard, with nothing to pick.
@@ -118,6 +122,23 @@ class OnboardingViewModel @Inject constructor(
     }
 
     fun next() = go(after(page))
+
+    /** [need] was asked for or skipped: the walk moves past it. */
+    fun answered(need: Need) {
+        asked += need
+    }
+
+    /** Meta's login page opens from here. */
+    fun openLogin() {
+        loginOpened = true
+        beginLogin()
+    }
+
+    /** Back from it, logged in. */
+    fun loggedIn() {
+        loginOpened = false
+        next()
+    }
 
     fun go(to: Page) {
         if (to == page) return
@@ -154,13 +175,13 @@ class OnboardingViewModel @Inject constructor(
         watching?.cancel()
         watching = viewModelScope.launch {
             bonded = withContext(Dispatchers.IO) { nearby.bonded() }
-            setUpHere = withContext(Dispatchers.IO) { runCatching { store.all().map { it.glassesAddress.uppercase() }.toSet() }.getOrDefault(emptySet()) }
+            setUpHere = withContext(Dispatchers.IO) { runCatching { store.pairs().map { it.address.uppercase() }.toSet() }.getOrDefault(emptySet()) }
             takeWanted(bonded)
             var lastError: String? = null
             while (true) {
                 if (!nearby.enabled) {
                     bluetoothOff = true
-                    heard.value = emptyList()
+                    _heard.value = emptyList()
                     delay(1_500)
                     continue
                 }
@@ -168,7 +189,7 @@ class OnboardingViewModel @Inject constructor(
                 bluetoothOff = false
                 try {
                     nearby.scan().collect { found ->
-                        heard.value = found
+                        _heard.value = found
                         takeWanted(found)
                     }
                 } catch (stop: CancellationException) {

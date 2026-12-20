@@ -5,12 +5,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
+import com.macedonga.visor.data.identity.IdentityBundle
 import com.macedonga.visor.domain.model.account.LoginStatus
 import com.macedonga.visor.domain.model.backup.BackupFile
 import com.macedonga.visor.domain.model.backup.RestoredBackup
 import com.macedonga.visor.domain.model.backup.WrongPassphraseException
 import com.macedonga.visor.domain.model.glasses.BundleState
-import com.macedonga.visor.domain.model.glasses.IdentityBundle
 import com.macedonga.visor.domain.model.setup.ProvisionStatus
 import com.macedonga.visor.presentation.home.HomeViewModel
 import com.macedonga.visor.presentation.home.ImportView
@@ -85,7 +85,7 @@ class ViewModelTest {
         m.next(); assertEquals(Page.LOGIN, m.page)
         m.next(); assertEquals(Page.PAIRING, m.page)
         m.next(); assertEquals(Page.LINKING, m.page)
-        m.loginOpened = true
+        m.openLogin()
         m.begin(welcome = false, changeOwner = false)
         assertFalse(m.loginOpened)
         assertFalse(m.back())

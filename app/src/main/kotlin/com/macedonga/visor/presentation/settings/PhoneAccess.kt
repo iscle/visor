@@ -1,14 +1,10 @@
 package com.macedonga.visor.presentation.settings
 
 import android.Manifest
-import android.content.ComponentName
 import android.content.Context
-import android.content.Intent
 import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
-import android.net.Uri
 import android.os.Build
-import android.provider.Settings
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
@@ -32,15 +28,16 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.macedonga.visor.R
-import com.macedonga.visor.entry.MirrorListener
 import com.macedonga.visor.presentation.common.VisorIcons
+import com.macedonga.visor.presentation.common.openAppPage
+import com.macedonga.visor.presentation.common.openListenerPage
 import com.macedonga.visor.presentation.components.ActionPill
 import com.macedonga.visor.presentation.components.RowFrame
 import com.macedonga.visor.presentation.components.Rows
 import com.macedonga.visor.presentation.components.SectionLabel
-import com.macedonga.visor.presentation.settings.components.SettingsPage
 import com.macedonga.visor.presentation.components.TextSheet
 import com.macedonga.visor.presentation.components.ValueRow
+import com.macedonga.visor.presentation.settings.components.SettingsPage
 import com.macedonga.visor.presentation.theme.Visor
 import com.macedonga.visor.util.allows
 import com.macedonga.visor.util.associateCompanion
@@ -197,15 +194,4 @@ fun PhoneAccessScreen(model: PhoneAccessViewModel = hiltViewModel()) {
             secret = true, keyboard = KeyboardType.Password,
         )
     }
-}
-
-internal fun openAppPage(context: Context, packageName: String = context.packageName) {
-    context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-}
-
-internal fun openListenerPage(context: Context) {
-    val component = ComponentName(context, MirrorListener::class.java).flattenToString()
-    val intent = Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS).putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, component)
-    runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-        .onFailure { context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
 }

@@ -1,6 +1,6 @@
 package com.macedonga.visor.data.identity
 
-import com.macedonga.visor.domain.model.glasses.IdentityBundle
+import com.macedonga.visor.domain.model.glasses.KnownPair
 import com.macedonga.visor.domain.repository.glasses.IdentityRepository
 import java.io.File
 import java.io.IOException
@@ -13,7 +13,7 @@ class IdentityStore(directory: File, private val sealer: KeystoreSealer) : Ident
     private val path: File get() = File(directory, STORE_FILE)
 
     @Synchronized
-    override fun all(): List<IdentityBundle> {
+    fun all(): List<IdentityBundle> {
         if (!path.exists()) return emptyList()
         return bundlesFromJson(String(sealer.unseal(path.readBytes()), Charsets.UTF_8))
     }
@@ -62,6 +62,8 @@ class IdentityStore(directory: File, private val sealer: KeystoreSealer) : Ident
 
     /** Forget the glasses with [serial]: their bundle goes, the others stay. */
     @Synchronized
+    override fun pairs(): List<KnownPair> = all().map { KnownPair(it.serial, it.glassesAddress) }
+
     override fun remove(serial: String) {
         write(all().filter { it.serial != serial })
         if (currentSerial() == serial) currentPath.delete()

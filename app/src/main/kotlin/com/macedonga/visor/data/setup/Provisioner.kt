@@ -13,7 +13,7 @@ import com.macedonga.visor.data.media.MediaImport
 import com.macedonga.visor.domain.model.glasses.BundleState
 import com.macedonga.visor.domain.model.glasses.GlassesLink
 import com.macedonga.visor.domain.model.glasses.GlassesTarget
-import com.macedonga.visor.domain.model.glasses.IdentityBundle
+import com.macedonga.visor.data.identity.IdentityBundle
 import com.macedonga.visor.domain.model.setup.ProvisionStatus
 import com.macedonga.visor.domain.model.setup.ProvisionStep
 import com.macedonga.visor.domain.model.setup.WrongOwnerError

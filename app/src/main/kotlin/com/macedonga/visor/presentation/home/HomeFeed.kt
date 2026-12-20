@@ -95,7 +95,7 @@ import com.macedonga.visor.presentation.components.VisorSheet
 import com.macedonga.visor.presentation.components.WidePill
 import com.macedonga.visor.presentation.gallery.Images
 import com.macedonga.visor.presentation.gallery.importProblemText
-import com.macedonga.visor.presentation.settings.openAppPage
+import com.macedonga.visor.presentation.common.openAppPage
 import com.macedonga.visor.presentation.stage.LocalStage
 import com.macedonga.visor.presentation.theme.SETTLE_EASE
 import com.macedonga.visor.presentation.theme.Visor

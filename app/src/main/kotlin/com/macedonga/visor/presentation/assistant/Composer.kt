@@ -71,7 +71,7 @@ import androidx.compose.ui.unit.dp
 import com.macedonga.visor.R
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.common.rememberHaptics
-import com.macedonga.visor.presentation.settings.openAppPage
+import com.macedonga.visor.presentation.common.openAppPage
 import com.macedonga.visor.presentation.theme.Visor
 import com.macedonga.visor.util.allows
 import kotlinx.coroutines.delay

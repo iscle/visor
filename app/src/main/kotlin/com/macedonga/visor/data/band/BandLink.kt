@@ -29,13 +29,12 @@ import com.macedonga.visor.data.toolkit.ToolkitStore
 import com.macedonga.visor.domain.model.band.BandErrand
 import com.macedonga.visor.domain.model.band.BandGesture
 import com.macedonga.visor.domain.model.band.BandMotion
-import com.macedonga.visor.domain.model.band.BandRecord
 import com.macedonga.visor.domain.model.band.BandState
 import com.macedonga.visor.domain.model.band.ManifestInstall
 import com.macedonga.visor.domain.model.band.ShareProblem
 import com.macedonga.visor.domain.model.band.ShareState
 import com.macedonga.visor.domain.model.glasses.BundleState
-import com.macedonga.visor.domain.model.glasses.IdentityBundle
+import com.macedonga.visor.data.identity.IdentityBundle
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.repository.band.BandRepository
 import dagger.hilt.android.qualifiers.ApplicationContext

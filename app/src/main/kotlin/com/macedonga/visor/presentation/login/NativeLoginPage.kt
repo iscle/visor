@@ -238,7 +238,7 @@ private fun DateAsked(model: NativeLoginViewModel) {
     val current = ask ?: return
     val picker = rememberDatePickerState(initialSelectedDateMillis = current.initialSeconds?.times(1000))
     val answer = { seconds: Long? ->
-        model.dateAsk.value = null
+        model.dateAnswered()
         current.done(seconds)
     }
     VisorSheet({ answer(null) }) {

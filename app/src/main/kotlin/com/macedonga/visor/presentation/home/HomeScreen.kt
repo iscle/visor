@@ -89,7 +89,7 @@ import com.macedonga.visor.presentation.display.DisplayShelf
 import com.macedonga.visor.presentation.display.DisplayTool
 import com.macedonga.visor.presentation.gallery.rememberImportGate
 import com.macedonga.visor.presentation.settings.Need
-import com.macedonga.visor.presentation.settings.openAppPage
+import com.macedonga.visor.presentation.common.openAppPage
 import com.macedonga.visor.presentation.stage.Choreography
 import com.macedonga.visor.presentation.stage.HOME_STRIP
 import com.macedonga.visor.presentation.stage.HOME_STRIP_SCALE

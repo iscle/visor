@@ -209,7 +209,7 @@ fun GlassesPage(open: (NavKey) -> Unit, model: GlassesPageViewModel = hiltViewMo
                                 sub = other?.glasses?.let { g -> other.case?.let { c -> stringResource(R.string.glasses_other_batteries, g, c) } ?: "$g%" },
                             ) {
                                 ActionPill(stringResource(R.string.glasses_connect), {
-                                    model.connect(GlassesTarget(GlassesLink.Bluetooth(b.glassesAddress), b.serial))
+                                    model.connect(GlassesTarget(GlassesLink.Bluetooth(b.address), b.serial))
                                 }, quiet = true, modifier = Modifier.padding(start = 12.dp))
                             }
                         }

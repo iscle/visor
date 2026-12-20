@@ -7,7 +7,7 @@ import com.macedonga.visor.domain.model.account.LoginStatus
 import com.macedonga.visor.domain.model.glasses.GlassesLook
 import com.macedonga.visor.domain.model.glasses.GlassesState
 import com.macedonga.visor.domain.model.glasses.GlassesTarget
-import com.macedonga.visor.domain.model.glasses.IdentityBundle
+import com.macedonga.visor.domain.model.glasses.KnownPair
 import com.macedonga.visor.domain.model.glasses.LastBattery
 import com.macedonga.visor.domain.model.glasses.LookProblem
 import com.macedonga.visor.domain.model.glasses.PairSeen
@@ -34,7 +34,7 @@ import kotlinx.coroutines.withContext
 data class GlassesPageUiState(
     val glasses: GlassesState,
     val running: Boolean,
-    val bundles: List<IdentityBundle>,
+    val bundles: List<KnownPair>,
     val seen: Map<String, PairSeen>,
     val allLooks: Map<String, GlassesLook>,
     val loginStatus: LoginStatus,
@@ -58,10 +58,10 @@ class GlassesPageViewModel @Inject constructor(
 ) : ViewModel() {
     val lastBattery: StateFlow<LastBattery?> = lastSeen.battery
 
-    private val _glasses = MutableStateFlow<List<IdentityBundle>>(emptyList())
+    private val _glasses = MutableStateFlow<List<KnownPair>>(emptyList())
 
     /** The glasses set up on this phone. */
-    val glasses: StateFlow<List<IdentityBundle>> = _glasses.asStateFlow()
+    val glasses: StateFlow<List<KnownPair>> = _glasses.asStateFlow()
 
     val state: StateFlow<GlassesPageUiState> = uiState(
         connection.state,
@@ -112,7 +112,7 @@ class GlassesPageViewModel @Inject constructor(
     }
 
     private fun reload() {
-        _glasses.value = runCatching { store.all() }.getOrDefault(emptyList())
+        _glasses.value = runCatching { store.pairs() }.getOrDefault(emptyList())
     }
 
     fun lensChoice(serial: String) = lookRepository.lensChoice(serial)

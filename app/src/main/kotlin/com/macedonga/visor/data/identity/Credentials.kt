@@ -1,7 +1,6 @@
 package com.macedonga.visor.data.identity
 
 import com.macedonga.visor.data.glasses.protocol.Ecdh
-import com.macedonga.visor.domain.model.glasses.IdentityBundle
 import java.security.KeyFactory
 import java.security.PrivateKey
 import java.security.interfaces.ECPrivateKey

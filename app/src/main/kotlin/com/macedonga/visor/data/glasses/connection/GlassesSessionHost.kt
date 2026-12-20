@@ -13,7 +13,7 @@ import com.macedonga.visor.data.identity.BundleCredentials
 import com.macedonga.visor.data.identity.IdentityTrustExchange
 import com.macedonga.visor.domain.model.glasses.GlassesLink
 import com.macedonga.visor.domain.model.glasses.GlassesTarget
-import com.macedonga.visor.domain.model.glasses.IdentityBundle
+import com.macedonga.visor.data.identity.IdentityBundle
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 

@@ -71,13 +71,12 @@ import com.macedonga.visor.domain.model.assistant.Transport
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.common.copy
 import com.macedonga.visor.presentation.common.lineLimit
+import com.macedonga.visor.presentation.common.openAppPage
 import com.macedonga.visor.presentation.common.paste
-import com.macedonga.visor.presentation.navigation.IntegrationKey
 import com.macedonga.visor.presentation.components.ActionPill
 import com.macedonga.visor.presentation.components.ChoiceSheet
 import com.macedonga.visor.presentation.components.ConfirmSheet
 import com.macedonga.visor.presentation.components.Footnote
-import com.macedonga.visor.presentation.settings.components.LocalHost
 import com.macedonga.visor.presentation.components.NavRow
 import com.macedonga.visor.presentation.components.Pills
 import com.macedonga.visor.presentation.components.RoundIcon
@@ -85,7 +84,6 @@ import com.macedonga.visor.presentation.components.RowFrame
 import com.macedonga.visor.presentation.components.Rows
 import com.macedonga.visor.presentation.components.SIDE
 import com.macedonga.visor.presentation.components.SectionLabel
-import com.macedonga.visor.presentation.settings.components.SettingsPage
 import com.macedonga.visor.presentation.components.SheetBody
 import com.macedonga.visor.presentation.components.SheetField
 import com.macedonga.visor.presentation.components.SheetTitle
@@ -97,6 +95,9 @@ import com.macedonga.visor.presentation.components.VisorSheet
 import com.macedonga.visor.presentation.components.isWebAddress
 import com.macedonga.visor.presentation.components.masked
 import com.macedonga.visor.presentation.components.row
+import com.macedonga.visor.presentation.navigation.IntegrationKey
+import com.macedonga.visor.presentation.settings.components.LocalHost
+import com.macedonga.visor.presentation.settings.components.SettingsPage
 import com.macedonga.visor.presentation.theme.Visor
 import com.macedonga.visor.util.localNetworkAllowed
 import com.macedonga.visor.util.reachesLocalNetwork

@@ -23,7 +23,4 @@ interface SettingsRepository {
 
     /** Write [value] as text: "true"/"false", a number, or a string. False when it cannot be sent. */
     fun write(key: String, value: String): Boolean
-
-    /** A write whose outcome the screens do not show. */
-    fun writeQuietly(key: String, value: String): Boolean
 }
