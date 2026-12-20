@@ -134,6 +134,8 @@ dependencies {
     implementation(libs.protobuf.kotlin.lite)
     implementation(libs.flatbuffers.java)
     implementation(libs.okhttp)
+    implementation(libs.okhttp.sse)
+    implementation(libs.coil.compose)
 
     implementation(libs.androidx.media3.transformer)
     implementation(libs.androidx.media3.effect)
