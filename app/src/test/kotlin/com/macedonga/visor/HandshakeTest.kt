@@ -179,7 +179,8 @@ class HandshakeTest {
         assertEquals(2L, trust[3]!!.single())
 
         glasses.say(Dx(0x8005, byteArrayOf(4), service = 46, type = 3))
-        glasses.say(Dx(0x0002, error = 0x1000))
+        // Neither DataX's OK nor an error is the last word while theirs is to come.
+        glasses.say(Dx(0x0002, error = 0x1043)); glasses.say(Dx(0x0002, error = 0x1000)); glasses.say(Dx(0x0002, error = 0))
         glasses.say(Dx(0x8006, byteArrayOf(1), service = 36, type = 0x1001))
         // svc36's own success, on the mirror of the channel the glasses opened.
         glasses.hearMessage().let { assertEquals(listOf(0x0006, 0x1000, null, null), listOf(it.channel, it.error, it.service, it.type)) }
@@ -249,10 +250,11 @@ class HandshakeTest {
         assertEquals(LinkStateChanged(LinkState.DISCONNECTED), events.receive())
     }
 
-    // Takes the exchange's own five seconds: it goes on listening after a refusal.
     @Test fun `a refused credential is reported and the session goes on`() = linkTest {
         val glasses = PretendGlasses(); val events = Channel<SessionEvent>(Channel.UNLIMITED)
+        val began = System.nanoTime()
         val session = session(glasses, 0x1043, events)
+        assertTrue("it does not wait out the five seconds", System.nanoTime() - began < 3_000_000_000)
         assertEquals(TrustResult(txOk = false, rxOk = true, refusal = 0x1043), session.trustResult)
         val seen = generateSequence { events.tryReceive().getOrNull() }.toList()
         assertEquals(

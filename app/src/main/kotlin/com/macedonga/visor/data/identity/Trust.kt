@@ -93,12 +93,17 @@ class IdentityTrustExchange(private val credentials: BundleCredentials) : TrustE
         val deferred = mutableListOf<DataXMessage>()
         try {
             withTimeoutOrNull(TRUST_TIMEOUT_MILLIS) {
-                while (!(txOk && rxOk)) {
+                // Refused, their credential still counts: with it the owner was replaced, without it the link is at fault.
+                while (!(rxOk && (txOk || refusal != null))) {
                     val message = connection.receive()
                     val info = message.info
                     when {
                         info.flags.hasError && info.channelId == ourStatusChannel -> {
-                            if (info.errorId == IdentityStatus.SUCCESS.value) txOk = true else refusal = info.errorId
+                            // DataX's own OK, 0, only says the message came through.
+                            if (info.errorId == IdentityStatus.SUCCESS.value) {
+                                txOk = true
+                                refusal = null
+                            } else if (info.errorId != 0 && !txOk) refusal = info.errorId
                         }
 
                         DataXConnection.hasOriginatorBit(info.channelId) &&
