@@ -5,10 +5,13 @@ import android.content.Context
 import android.content.Intent
 import com.macedonga.visor.data.identity.IdentityStore
 import com.macedonga.visor.data.phone.Companions
+import com.macedonga.visor.di.ApplicationScope
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * MY_PACKAGE_REPLACED: an update kills the service, and the glasses already in reach raise no presence event for it.
@@ -21,10 +24,19 @@ class AfterUpdate : BroadcastReceiver() {
 
     @Inject lateinit var companions: Companions
 
+    @Inject @ApplicationScope lateinit var scope: CoroutineScope
+
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
         companions.observe()
-        val paired = runBlocking(Dispatchers.IO) { store.all().isNotEmpty() }
-        if (paired) GlassesService.reconnect(context)
+        // Read off the main thread; the broadcast is held open until it is done.
+        val pending = goAsync()
+        scope.launch {
+            try {
+                if (withContext(Dispatchers.IO) { store.all().isNotEmpty() }) GlassesService.reconnect(context)
+            } finally {
+                pending.finish()
+            }
+        }
     }
 }

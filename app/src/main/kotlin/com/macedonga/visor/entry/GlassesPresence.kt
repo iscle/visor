@@ -6,10 +6,13 @@ import android.companion.CompanionDeviceService
 import android.companion.DevicePresenceEvent
 import androidx.annotation.RequiresApi
 import com.macedonga.visor.data.identity.IdentityStore
+import com.macedonga.visor.di.ApplicationScope
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Bound by the system when the associated glasses appear, so the connection starts even with Visor in the background.
@@ -19,6 +22,8 @@ import kotlinx.coroutines.runBlocking
 class GlassesPresence : CompanionDeviceService() {
 
     @Inject lateinit var store: IdentityStore
+
+    @Inject @ApplicationScope lateinit var scope: CoroutineScope
 
     @RequiresApi(36)
     override fun onDevicePresenceEvent(event: DevicePresenceEvent) {
@@ -38,8 +43,10 @@ class GlassesPresence : CompanionDeviceService() {
     /** Reaches the pair Visor is for when it is the one at [address]; another pair stays as it is. */
     private fun appeared(address: String?) {
         if (address == null) return
-        val current = runBlocking(Dispatchers.IO) { store.chosen() } ?: return
-        if (!current.glassesAddress.equals(address, ignoreCase = true)) return
-        GlassesService.reconnect(this)
+        // Off the main thread, where the system calls this.
+        scope.launch {
+            val current = withContext(Dispatchers.IO) { store.chosen() } ?: return@launch
+            if (current.glassesAddress.equals(address, ignoreCase = true)) GlassesService.reconnect(this@GlassesPresence)
+        }
     }
 }
