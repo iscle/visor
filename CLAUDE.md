@@ -55,6 +55,8 @@ A use case class only where there is logic to hold: no pass-throughs.
 - Presence counts: a field set to 0 is sent, one left unset is not, and the glasses tell them apart.
 - `parseFrom` throws on a cut or broken message, a broken sub-message included. Bytes that may be something else are `bytes`.
 - Not protobuf: the DataX framing, Thrift (`Thrift.kt`), the maps stream (`Constellation.kt`), FlatBuffers.
+- FlatBuffers: the schemas are in `app/src/main/flatbuffers`, the classes flatc makes of them in `app/src/main/java`.
+  Don't edit those; `capture.fbs` has the command.
 
 ## Working on it
 

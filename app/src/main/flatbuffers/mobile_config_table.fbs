@@ -1,0 +1,42 @@
+// FBMobileConfigTable, as the glasses' readers in libmcdeps.so take it. Every field is written, the empty ones too.
+// capture.fbs says how to compile it.
+namespace com.macedonga.visor.data.flat;
+
+table MobileConfigRow {}
+
+table MobileConfigTable {
+  schema_hash: string;
+  // A value for each flag, and its meta: 1 means no value. A true bool is 0x80.
+  bool_values: [byte];
+  bool_metas: [int];
+  int_values: [long];
+  int_metas: [int];
+  unknown_5: [int];
+  unknown_6: [int];
+  double_values: [double];
+  double_metas: [int];
+  string_values: [string];
+  string_metas: [int];
+  unknown_11: [string];
+  unknown_12: int;
+  unknown_13: int (deprecated);
+  unknown_14: [MobileConfigRow];
+  // 123456.
+  magic: int;
+  unknown_16: long;
+  unknown_17: [MobileConfigRow];
+  unknown_18: [int];
+  unknown_19: [string];
+  unknown_20: string;
+  unknown_21: string;
+  unknown_22: int;
+  unknown_23: [int];
+  unknown_24: [int];
+  unknown_25: [int];
+  unknown_26: [int];
+  unknown_27: int;
+  unknown_28: string;
+}
+
+file_identifier "MCTB";
+root_type MobileConfigTable;

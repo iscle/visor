@@ -1,6 +1,8 @@
 package com.macedonga.visor.data.media
 
 import android.content.Context
+import com.google.flatbuffers.FlatBufferBuilder
+import com.macedonga.visor.data.flat.MobileConfigTable
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.domain.model.settings.ConfigBusy
 import com.macedonga.visor.domain.model.settings.ConfigNote
@@ -388,33 +390,11 @@ class GlassesConfig @Inject constructor(
     }
 }
 
-/**
- * FBMobileConfigTable as the glasses' readers in libmcdeps.so take it: a flatbuffer with the schema
- * hash in field 0, value and meta vectors per type in 1-10, magic 123456 in 15, everything else empty.
- * A meta of 1 means no value; a true bool is 0x80.
- */
+/** MobileConfig values as the mctable the glasses read: each kind's values by slot, and a meta for each that says whether there is one. */
 internal object McTable {
-    private const val SLOTS = 29
     private const val NULL_META = 1
     private const val MAGIC = 123456
-
-    private class Out {
-        var b = ByteArray(1 shl 16)
-        var n = 0
-        fun room(k: Int) {
-            if (n + k > b.size) b = b.copyOf(maxOf(b.size * 2, n + k))
-        }
-        fun byte(v: Int) { room(1); b[n++] = v.toByte() }
-        fun zeros(k: Int) { room(k); n += k }
-        fun align(a: Int, extra: Int = 0) { while ((n + extra) % a != 0) byte(0) }
-        fun i32(v: Int) { room(4); ByteBuffer.wrap(b, n, 4).order(ByteOrder.LITTLE_ENDIAN).putInt(v); n += 4 }
-        fun i64(v: Long) { room(8); ByteBuffer.wrap(b, n, 8).order(ByteOrder.LITTLE_ENDIAN).putLong(v); n += 8 }
-        fun f64(v: Double) = i64(v.toRawBits())
-        fun u16(v: Int) { byte(v and 0xff); byte(v shr 8) }
-        fun putI32(at: Int, v: Int) = ByteBuffer.wrap(b, at, 4).order(ByteOrder.LITTLE_ENDIAN).putInt(v)
-        fun putI64(at: Int, v: Long) = ByteBuffer.wrap(b, at, 8).order(ByteOrder.LITTLE_ENDIAN).putLong(v)
-        fun bytes() = b.copyOf(n)
-    }
+    private const val TRUE: Byte = -128
 
     fun container(body: ByteArray): ByteArray =
         byteArrayOf(0x3c, 0xf1.toByte(), 1, 8) +
@@ -422,96 +402,56 @@ internal object McTable {
 
     fun build(hash: String, counts: IntArray, bools: Map<Int, Any>, ints: Map<Int, Any>, doubles: Map<Int, Any>, strings: Map<Int, Any>): ByteArray {
         val (nb, ni, nd, ns) = counts.toList()
-        val vectors: Map<Int, Pair<String, List<Any>>> = mapOf(
-            1 to ("i8" to List(nb) { if (bools[it] == true) -128 else 0 }),
-            2 to ("i32" to List(nb) { if (it in bools) 0 else NULL_META }),
-            3 to ("i64" to List(ni) { (ints[it] as? Number)?.toLong() ?: 0L }),
-            4 to ("i32" to List(ni) { if (it in ints) 0 else NULL_META }),
-            5 to ("i32" to emptyList()), 6 to ("i32" to emptyList()),
-            7 to ("f64" to List(nd) { (doubles[it] as? Number)?.toDouble() ?: 0.0 }),
-            8 to ("i32" to List(nd) { if (it in doubles) 0 else NULL_META }),
-            9 to ("str" to List(ns) { strings[it] as? String ?: "" }),
-            10 to ("i32" to List(ns) { if (it in strings) 0 else NULL_META }),
-            11 to ("str" to emptyList()), 14 to ("tab" to emptyList()), 17 to ("tab" to emptyList()),
-            18 to ("i32" to emptyList()), 19 to ("str" to emptyList()),
-            23 to ("i32" to emptyList()), 24 to ("i32" to emptyList()), 25 to ("i32" to emptyList()), 26 to ("i32" to emptyList()),
-        )
-        val texts = mapOf(0 to hash, 20 to "", 21 to "", 28 to "")
-        val scalars = mapOf(12 to ("i32" to 0L), 15 to ("i32" to MAGIC.toLong()), 16 to ("i64" to 0L), 22 to ("i32" to 0L), 27 to ("i32" to 0L))
+        val b = FlatBufferBuilder(1 shl 16)
+        // The zeros too: the glasses' readers get every field.
+        b.forceDefaults(true)
+        fun metas(count: Int, values: Map<Int, Any>) = IntArray(count) { if (it in values) 0 else NULL_META }
+        val none = IntArray(0)
+        val empty = b.createString("")
 
-        // Table layout: soffset, then the fields in slot order, 8-byte scalars aligned.
-        val layout = ArrayList<Triple<Int, Int, String>>()
-        var off = 4
-        for (slot in 0 until SLOTS) {
-            if (slot == 13) continue
-            val kind = scalars[slot]?.first
-            if (kind == "i64") {
-                off = (off + 7) / 8 * 8
-                layout += Triple(slot, off, "i64")
-                off += 8
-            } else {
-                layout += Triple(slot, off, kind ?: "ref")
-                off += 4
-            }
-        }
-        val tableSize = (off + 7) / 8 * 8
+        val schemaHash = b.createString(hash)
+        val boolValues = MobileConfigTable.createBoolValuesVector(b, ByteArray(nb) { if (bools[it] == true) TRUE else 0 })
+        val boolMetas = MobileConfigTable.createBoolMetasVector(b, metas(nb, bools))
+        val intValues = MobileConfigTable.createIntValuesVector(b, LongArray(ni) { (ints[it] as? Number)?.toLong() ?: 0 })
+        val intMetas = MobileConfigTable.createIntMetasVector(b, metas(ni, ints))
+        val doubleValues = MobileConfigTable.createDoubleValuesVector(b, DoubleArray(nd) { (doubles[it] as? Number)?.toDouble() ?: 0.0 })
+        val doubleMetas = MobileConfigTable.createDoubleMetasVector(b, metas(nd, doubles))
+        val texts = IntArray(ns) { (strings[it] as? String)?.let(b::createString) ?: empty }
+        val stringValues = MobileConfigTable.createStringValuesVector(b, texts)
+        val stringMetas = MobileConfigTable.createStringMetasVector(b, metas(ns, strings))
+        // An empty vector is the same bytes whatever it would hold.
+        val nothing = MobileConfigTable.createUnknown5Vector(b, none)
 
-        val out = Out()
-        out.zeros(8)
-        val vtPos = out.n
-        val vt = IntArray(SLOTS)
-        for ((slot, o, _) in layout) vt[slot] = o
-        out.u16(4 + 2 * SLOTS)
-        out.u16(tableSize)
-        vt.forEach { out.u16(it) }
-        out.align(8)
-        val tablePos = out.n
-        out.zeros(tableSize)
-        out.putI32(0, tablePos)
-        "MCTB".forEachIndexed { i, c -> out.b[4 + i] = c.code.toByte() }
-        out.putI32(tablePos, tablePos - vtPos)
-
-        fun string(s: String): Int {
-            out.align(4)
-            val p = out.n
-            val raw = s.toByteArray()
-            out.i32(raw.size)
-            raw.forEach { out.byte(it.toInt()) }
-            out.byte(0)
-            return p
-        }
-
-        fun vector(kind: String, items: List<Any>): Int {
-            if (kind == "i64" || kind == "f64") out.align(8, 4) else out.align(4)
-            val p = out.n
-            out.i32(items.size)
-            when (kind) {
-                "i8" -> items.forEach { out.byte(it as Int) }
-                "i32" -> items.forEach { out.i32(it as Int) }
-                "i64" -> items.forEach { out.i64(it as Long) }
-                "f64" -> items.forEach { out.f64(it as Double) }
-                "str" -> {
-                    val slots = out.n
-                    out.zeros(4 * items.size)
-                    items.forEachIndexed { i, s -> val sp = string(s as String); out.putI32(slots + 4 * i, sp - (slots + 4 * i)) }
-                }
-            }
-            return p
-        }
-
-        for ((slot, o, _) in layout) {
-            val at = tablePos + o
-            val scalar = scalars[slot]
-            when {
-                scalar != null -> if (scalar.first == "i64") out.putI64(at, scalar.second) else out.putI32(at, scalar.second.toInt())
-                slot in texts -> out.putI32(at, string(texts.getValue(slot)) - at)
-                else -> {
-                    val (kind, items) = vectors.getValue(slot)
-                    out.putI32(at, vector(kind, items) - at)
-                }
-            }
-        }
-        out.align(4)
-        return out.bytes()
+        MobileConfigTable.startMobileConfigTable(b)
+        MobileConfigTable.addSchemaHash(b, schemaHash)
+        MobileConfigTable.addBoolValues(b, boolValues)
+        MobileConfigTable.addBoolMetas(b, boolMetas)
+        MobileConfigTable.addIntValues(b, intValues)
+        MobileConfigTable.addIntMetas(b, intMetas)
+        MobileConfigTable.addUnknown5(b, nothing)
+        MobileConfigTable.addUnknown6(b, nothing)
+        MobileConfigTable.addDoubleValues(b, doubleValues)
+        MobileConfigTable.addDoubleMetas(b, doubleMetas)
+        MobileConfigTable.addStringValues(b, stringValues)
+        MobileConfigTable.addStringMetas(b, stringMetas)
+        MobileConfigTable.addUnknown11(b, nothing)
+        MobileConfigTable.addUnknown12(b, 0)
+        MobileConfigTable.addUnknown14(b, nothing)
+        MobileConfigTable.addMagic(b, MAGIC)
+        MobileConfigTable.addUnknown16(b, 0)
+        MobileConfigTable.addUnknown17(b, nothing)
+        MobileConfigTable.addUnknown18(b, nothing)
+        MobileConfigTable.addUnknown19(b, nothing)
+        MobileConfigTable.addUnknown20(b, empty)
+        MobileConfigTable.addUnknown21(b, empty)
+        MobileConfigTable.addUnknown22(b, 0)
+        MobileConfigTable.addUnknown23(b, nothing)
+        MobileConfigTable.addUnknown24(b, nothing)
+        MobileConfigTable.addUnknown25(b, nothing)
+        MobileConfigTable.addUnknown26(b, nothing)
+        MobileConfigTable.addUnknown27(b, 0)
+        MobileConfigTable.addUnknown28(b, empty)
+        MobileConfigTable.finishMobileConfigTableBuffer(b, MobileConfigTable.endMobileConfigTable(b))
+        return b.sizedByteArray()
     }
 }

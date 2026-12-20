@@ -1,0 +1,52 @@
+// svc18 type 6: one capture on the glasses. Worked out from what they send; an unknown_ field only holds its place.
+// After a change, with flatc of the flatbuffers version in gradle/libs.versions.toml, from the repo root:
+//   flatc --java -o app/src/main/java app/src/main/flatbuffers/*.fbs
+namespace com.macedonga.visor.data.flat;
+
+table CaptureMessage {
+  info: CaptureInfo;
+}
+
+table CaptureInfo {
+  handle: string;
+  unknown_1: uint (deprecated);
+  kind: uint;
+  assets: [CaptureAsset];
+  meta: CaptureMeta;
+}
+
+table CaptureAsset {
+  id: string;
+  kind: uint;
+  unknown_2: uint (deprecated);
+  unknown_3: uint (deprecated);
+  size: uint;
+}
+
+table CaptureMeta {
+  timestamp_ns: long;
+  unknown_1: uint (deprecated);
+  unknown_2: uint (deprecated);
+  unknown_3: uint (deprecated);
+  unknown_4: uint (deprecated);
+  unknown_5: uint (deprecated);
+  unknown_6: uint (deprecated);
+  unknown_7: uint (deprecated);
+  unknown_8: uint (deprecated);
+  unknown_9: uint (deprecated);
+  unknown_10: uint (deprecated);
+  unknown_11: uint (deprecated);
+  unknown_12: uint (deprecated);
+  unknown_13: uint (deprecated);
+  video: CaptureVideo;
+  // 0 portrait 3:4, 1 landscape 4:3.
+  aspect_ratio: ubyte;
+}
+
+table CaptureVideo {
+  stabilization: ubyte;
+  // The resolution mode.
+  unknown_1: uint (deprecated);
+}
+
+root_type CaptureMessage;

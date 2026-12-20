@@ -1,11 +1,10 @@
 package com.macedonga.visor.data.media
 
+import com.macedonga.visor.data.flat.CaptureMessage
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.domain.model.media.Asset
 import com.macedonga.visor.domain.model.media.Capture
 import java.nio.ByteBuffer
-import java.nio.ByteOrder
-import java.nio.charset.CharacterCodingException
 
 /** svc18, media management: lists the captures and re-queues one onto airship. */
 const val SVC_MEDIA = 18
@@ -45,96 +44,29 @@ suspend fun deleteCapture(connection: DataXConnection, handle: String) = request
 private suspend fun request(connection: DataXConnection, type: Int, payload: ByteArray) =
     connection.sendOnService(SVC_MEDIA, type, payload)
 
-/** One [MT_CAPTURE] flatbuffer, read without a schema: every string, table and vector is checked before use. */
+/** One [MT_CAPTURE] flatbuffer. A part that cannot be read costs only itself, as long as there is a handle. */
 fun parseCapture(payload: ByteArray): Capture? {
-    if (payload.size < 4) return null
-    val f = Flat(payload)
-    val root = f.u32(0)
-    if (!f.isTable(root)) return null
-    val info = f.field(root.toInt(), 4)?.let(f::target) ?: return null
-    if (!f.isTable(info.toLong())) return null
-    val handle = f.field(info, 4)?.let(f::string)?.takeIf { it.isNotEmpty() } ?: return null
-    val assets = f.field(info, 10)?.let(f::tables).orEmpty().mapNotNull { pos ->
-        val id = f.field(pos, 4)?.let(f::string)?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
-        Asset(id, f.number(f.field(pos, 6)), f.number(f.field(pos, 12)))
+    val info = readable { CaptureMessage.getRootAsCaptureMessage(ByteBuffer.wrap(payload)).info() } ?: return null
+    val handle = readable { info.handle() }?.takeIf { it.isNotEmpty() } ?: return null
+    val count = readable { info.assetsLength() }?.takeIf { it in 0..MAX_ASSETS } ?: 0
+    val assets = (0 until count).mapNotNull { i ->
+        readable {
+            val asset = info.assets(i)
+            Asset(asset.id(), asset.kind(), asset.size())
+        }?.takeIf { it.id.isNotEmpty() }
     }
-    val meta = f.field(info, 12)?.let(f::target)?.takeIf { f.isTable(it.toLong()) }
-    val timestamp = meta?.let { f.number(f.field(it, 4), wide = true) } ?: 0L
-    // The capture's aspect ratio, a byte: 0 portrait 3:4, 1 landscape 4:3.
-    val landscape = meta?.let { f.byte(f.field(it, 34)) } == 1
-    // The capture's video settings, a table: 4 the stabilization, 6 the resolution mode.
-    val video = meta?.let { f.field(it, 32) }?.let(f::target)?.takeIf { f.isTable(it.toLong()) }
-    val steadiness = video?.let { f.byte(f.field(it, 4)) } ?: 0
-    return Capture(handle, f.number(f.field(info, 8)), assets, timestamp, landscape, steadiness)
+    val meta = readable { info.meta() }
+    return Capture(
+        handle,
+        readable { info.kind() } ?: 0,
+        assets,
+        readable { meta?.timestampNs() } ?: 0,
+        landscape = readable { meta?.aspectRatio() } == 1,
+        steadiness = readable { meta?.video()?.stabilization() } ?: 0,
+    )
 }
 
-/** A flatbuffer read by its own vtables. */
-private class Flat(private val b: ByteArray) {
-    private val bb = ByteBuffer.wrap(b).order(ByteOrder.LITTLE_ENDIAN)
+private const val MAX_ASSETS = 4096
 
-    private fun fits(o: Long, need: Int = 0) = o >= 0 && o + need <= b.size
-    private fun u16(o: Int) = bb.getShort(o).toInt() and 0xFFFF
-    fun u32(o: Int) = bb.getInt(o).toLong() and 0xFFFFFFFFL
-
-    /** (vtable offset, vtable size) when [pos] holds a table. */
-    private fun vtable(pos: Long): Pair<Int, Int>? {
-        if (!fits(pos, 4)) return null
-        val vt = pos - bb.getInt(pos.toInt())
-        if (!fits(vt, 4)) return null
-        val vtSize = u16(vt.toInt())
-        val tableSize = u16(vt.toInt() + 2)
-        if (vtSize < 4 || vtSize % 2 != 0 || !fits(vt, vtSize)) return null
-        if (tableSize < 4 || !fits(pos, tableSize)) return null
-        return vt.toInt() to vtSize
-    }
-
-    fun isTable(pos: Long) = vtable(pos) != null
-
-    fun field(pos: Int, slot: Int): Int? {
-        val (vt, vtSize) = vtable(pos.toLong()) ?: return null
-        val index = (slot - 4) / 2
-        if (index < 0 || 4 + index * 2 + 2 > vtSize) return null
-        val offset = u16(vt + 4 + index * 2)
-        if (offset == 0 || !fits(pos.toLong() + offset)) return null
-        return pos + offset
-    }
-
-    fun target(fp: Int): Int? {
-        if (!fits(fp.toLong(), 4)) return null
-        val o = fp + u32(fp)
-        return if (fits(o, 4)) o.toInt() else null
-    }
-
-    fun string(fp: Int): String? {
-        val o = target(fp) ?: return null
-        val n = u32(o)
-        // Flatbuffers always writes a NUL after a string, which rules out a number posing as a length.
-        if (n > 8192 || !fits(o + 4L, n.toInt() + 1) || b[o + 4 + n.toInt()] != 0.toByte()) return null
-        return try {
-            Charsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(b, o + 4, n.toInt())).toString()
-        } catch (_: CharacterCodingException) {
-            null
-        }
-    }
-
-    fun tables(fp: Int): List<Int> {
-        val o = target(fp) ?: return emptyList()
-        val n = u32(o)
-        if (n == 0L || n > 4096 || !fits(o + 4L, n.toInt() * 4)) return emptyList()
-        return (0 until n.toInt()).map { k ->
-            val element = o + 4 + k * 4
-            val table = element + u32(element)
-            if (!isTable(table)) return emptyList()
-            table.toInt()
-        }
-    }
-
-    fun byte(fp: Int?): Int = if (fp != null && fits(fp.toLong(), 1)) b[fp].toInt() and 0xFF else 0
-
-    fun number(fp: Int?, wide: Boolean = false): Long = when {
-        fp == null -> 0
-        wide && fits(fp.toLong(), 8) -> bb.getLong(fp)
-        fits(fp.toLong(), 4) -> u32(fp)
-        else -> 0
-    }
-}
+// The generated readers trust the bytes: a broken offset shows as whichever exception it runs into.
+private inline fun <T> readable(read: () -> T?): T? = runCatching(read).getOrNull()
