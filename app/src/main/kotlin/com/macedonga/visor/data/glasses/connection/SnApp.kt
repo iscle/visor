@@ -27,7 +27,8 @@ object SnApp {
     /** One SNIntentData: the key in field 1, the value in its type's field (2 bool, 3 int, 4 double, 5 bytes). */
     fun data(key: String, value: Boolean): ByteArray = Wire.message { string(1, key); flag(2, value) }
 
-    fun data(key: String, value: Int): ByteArray = Wire.message { string(1, key); varint(3, value.toLong()) }
+    // Unsigned, so a negative int goes out as protobuf's ten-byte two's complement.
+    fun data(key: String, value: Int): ByteArray = Wire.message { string(1, key); varintUnsigned(3, value.toLong()) }
 
     fun data(key: String, value: Double): ByteArray = Wire.message { string(1, key); double(4, value) }
 

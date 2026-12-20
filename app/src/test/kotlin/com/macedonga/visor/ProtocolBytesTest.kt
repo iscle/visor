@@ -251,7 +251,8 @@ class ProtocolBytesTest {
     fun `app manager messages`() {
         pin("SnApp data true", SnApp.data("k", true)); pin("SnApp data false", SnApp.data("k", false))
         pin("SnApp data int", SnApp.data("k", 300)); pin("SnApp data double", SnApp.data("k", -0.5)); pin("SnApp data text", SnApp.data("k", "v"))
-        assertThrows("a negative int does not encode", IllegalArgumentException::class.java) { SnApp.data("k", -1) }
+        // Ten bytes of two's complement, as protobuf writes a negative int.
+        assertEquals("0a016b18ffffffffffffffffff01", SnApp.data("k", -1).toHexString())
         pin("SnApp app bare", SnApp.app(14))
         pin("SnApp app full", SnApp.app(14, listOf(SnApp.data("a", true), SnApp.data("b", "c")), policy = Wire.message { varint(1, 5) }))
         pin("SnApp intent bare", SnApp.intent("act"))
