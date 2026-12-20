@@ -4,11 +4,13 @@ import com.macedonga.visor.domain.model.assistant.IconRef
 import com.macedonga.visor.domain.util.LooseBoolean
 import com.macedonga.visor.domain.util.LooseInt
 import com.macedonga.visor.domain.util.LooseList
+import com.macedonga.visor.domain.util.LooseObject
 import com.macedonga.visor.domain.util.LooseString
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.JsonTransformingSerializer
 
 /** A JSON-RPC message: a request has a [method] and an [id], a notification no id, a response a [result] or an [error]. */
 @Serializable
@@ -18,7 +20,7 @@ internal class RpcMessage(
     @Serializable(LooseString::class) val method: String? = null,
     val params: JsonElement? = null,
     val result: JsonElement? = null,
-    val error: RpcError? = null,
+    @Serializable(RpcError.Loose::class) val error: RpcError? = null,
 ) {
     val jsonrpc = "2.0"
 
@@ -31,7 +33,12 @@ internal class RpcMessage(
 }
 
 @Serializable
-internal class RpcError(@Serializable(LooseInt::class) val code: Int = 0, @Serializable(LooseString::class) val message: String = "")
+internal class RpcError(@Serializable(LooseInt::class) val code: Int = 0, @Serializable(LooseString::class) val message: String = "") {
+    /** Some servers put only the words there. */
+    object Loose : JsonTransformingSerializer<RpcError>(serializer()) {
+        override fun transformDeserialize(element: JsonElement) = element as? JsonObject ?: JsonObject(mapOf("message" to element))
+    }
+}
 
 @Serializable
 internal class CancelledParams(val requestId: Long, val reason: String)
@@ -48,7 +55,7 @@ internal class InitializeParams(val protocolVersion: String, val clientInfo: Cli
 internal class InitializeResult(
     @Serializable(LooseString::class) val protocolVersion: String = "",
     @Serializable(LooseString::class) val instructions: String = "",
-    val serverInfo: Server = Server(),
+    @Serializable(LooseServer::class) val serverInfo: Server = Server(),
 ) {
     @Serializable
     class Server(
@@ -58,6 +65,8 @@ internal class InitializeResult(
         @Serializable(LooseString::class) val websiteUrl: String = "",
         @Serializable(LooseList::class) val icons: List<IconRef> = emptyList(),
     )
+
+    private object LooseServer : LooseObject<Server>(Server.serializer())
 }
 
 @Serializable
@@ -73,7 +82,7 @@ internal class ListToolsResult(
         @Serializable(LooseString::class) val title: String = "",
         @Serializable(LooseString::class) val description: String = "",
         val inputSchema: JsonElement? = null,
-        val annotations: Annotations = Annotations(),
+        @Serializable(LooseAnnotations::class) val annotations: Annotations = Annotations(),
     ) {
         /** The tool's own schema; a tool without one takes an object. */
         val schema: JsonObject get() = inputSchema as? JsonObject ?: JsonObject(mapOf("type" to JsonPrimitive("object")))
@@ -83,6 +92,8 @@ internal class ListToolsResult(
     class Annotations(
         @Serializable(LooseString::class) val title: String = "", @Serializable(LooseBoolean::class) val readOnlyHint: Boolean = false,
     )
+
+    private object LooseAnnotations : LooseObject<Annotations>(Annotations.serializer())
 }
 
 @Serializable

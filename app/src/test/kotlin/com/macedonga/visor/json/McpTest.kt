@@ -121,6 +121,13 @@ class McpTest {
         assertEquals("x".repeat(16_000) + "\n[cut: 5 more characters]", reading("""{"content":[{"type":"text","text":"${"x".repeat(16_005)}"}]}"""))
     }
 
+    @Test fun `an odd field costs only itself`() {
+        val tools = com.macedonga.visor.domain.util.VisorJson.decodeFromString<com.macedonga.visor.data.assistant.api.ListToolsResult>("""{"tools":[{"name":"a","annotations":"x"}]}""").tools
+        assertEquals(listOf("a" to ""), tools.map { it.name to it.annotations.title })
+        val server = com.macedonga.visor.domain.util.VisorJson.decodeFromString<com.macedonga.visor.data.assistant.api.InitializeResult>("""{"protocolVersion":"1","serverInfo":"x"}""")
+        assertEquals("1" to "", server.protocolVersion to server.serverInfo.name)
+    }
+
     @Test fun `errors, in the answer or in the status`() {
         val answers = LinkedBlockingQueue<(Request) -> Reply>()
         val s = mcp { r, _ -> answers.poll()!!(r) }
@@ -129,7 +136,7 @@ class McpTest {
         assertEquals("Error: Unknown tool", error("""{"code":-32602,"message":"Unknown tool","data":{}}"""))
         assertEquals("Error: error -32603", error("""{"code":-32603,"message":null}"""))
         assertEquals("Error: error 12", error("""{"code":"12"}"""))
-        assertEquals("! PROTOCOL: the server ended its answer without a result", error("\"flat\""))
+        assertEquals("Error: flat", error("\"flat\""))
         // A connection that failed is not asked again, and a new one starts with a handshake: ours is kept open here.
         fun status(code: Int, body: String) = run { answers += { _ -> Reply(code, body) }; failure { Seams.call(Seams.mcp(s.url, scope), "t", "{}") } }
         assertEquals("! PROTOCOL: HTTP 500: broken", status(500, """{"error":{"message":"broken"}}"""))

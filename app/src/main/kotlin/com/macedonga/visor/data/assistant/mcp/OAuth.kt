@@ -6,6 +6,7 @@ import com.macedonga.visor.domain.model.assistant.OAuthGrant
 import com.macedonga.visor.domain.model.assistant.OAuthRedirects
 import com.macedonga.visor.domain.util.LooseLong
 import com.macedonga.visor.domain.util.LooseString
+import com.macedonga.visor.domain.util.TextsField
 import com.macedonga.visor.domain.util.VisorJson
 import java.io.IOException
 import java.net.InetAddress
@@ -41,8 +42,8 @@ internal data class AuthServer(
 
 @Serializable
 private class ResourceMetadata(
-    @SerialName("authorization_servers") val authorizationServers: List<String>? = null,
-    @SerialName("scopes_supported") val scopesSupported: List<String>? = null,
+    @SerialName("authorization_servers") val authorizationServers: TextsField = null,
+    @SerialName("scopes_supported") val scopesSupported: TextsField = null,
     val resource: String = "",
 )
 
