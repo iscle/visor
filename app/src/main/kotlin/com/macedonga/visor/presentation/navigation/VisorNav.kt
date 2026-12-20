@@ -1,6 +1,16 @@
 package com.macedonga.visor.presentation.navigation
 
+import android.content.Intent
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.core.util.Consumer
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -28,16 +38,15 @@ import com.macedonga.visor.presentation.stage.SharedStage
 import com.macedonga.visor.presentation.stage.rememberStageHolder
 import com.macedonga.visor.presentation.theme.Visor
 import com.macedonga.visor.util.associateCompanion
-import kotlinx.coroutines.flow.Flow
 
-/** The app's graph: the home, and every screen it opens. [places] come from outside: a notification, a shortcut, the tile. */
+/** The app's graph: the home, and every screen it opens, also from outside: a notification, a shortcut, the tile. */
 @Composable
-fun VisorNav(places: Flow<Place>, markAtLaunch: Boolean, model: NavViewModel = hiltViewModel()) {
+fun VisorNav(markAtLaunch: Boolean, model: NavViewModel = hiltViewModel()) {
     val nav = rememberNavigator { if (model.firstRun) listOf(HomeKey, OnboardingKey(welcome = true)) else listOf(HomeKey) }
     val stage = rememberStageHolder(markAtLaunch)
     val haptics = rememberHaptics()
     LaunchedEffect(stage) { if (stage.intro.showing) stage.intro.play { haptics.tick(0.4f) } }
-    OpenPlaces(places, nav, model)
+    OpenPlaces(nav, model)
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { model.resumed() }
     CompanionAsk(model)
 
@@ -64,22 +73,30 @@ fun VisorNav(places: Flow<Place>, markAtLaunch: Boolean, model: NavViewModel = h
     }
 }
 
-/** Opens each of [places] over whatever is showing. */
+/**
+ * Opens the place of the activity's intents over whatever is showing. Navigation 3 leaves intents to the app: the
+ * place goes on the back stack, which is saved state, so the launch intent is taken once and not again after a
+ * rotation or the process coming back; later ones come to the listener.
+ */
 @Composable
-private fun OpenPlaces(places: Flow<Place>, nav: Navigator, model: NavViewModel) {
+private fun OpenPlaces(nav: Navigator, model: NavViewModel) {
     val context = LocalContext.current
-    LaunchedEffect(places, nav) {
-        places.collect { place ->
-            when (place) {
-                Place.GALLERY -> nav.show(MediaKey)
-                Place.META_AI -> nav.show(MetaAiKey)
-                Place.ACCOUNTS -> nav.show(AccountsKey)
-                Place.REMINDERS -> nav.show(RemindersKey)
-                Place.LIVE -> nav.show(LiveKey)
-                // The update notification comes here, not to the browser: a PendingIntent stays explicit.
-                Place.UPDATE -> model.updatePage?.let { openLink(context, it) }
-            }
+    val activity = LocalActivity.current as? ComponentActivity ?: return
+    val open by rememberUpdatedState { place: Place ->
+        // The update notification comes here, not to the browser: a PendingIntent stays explicit.
+        keyOf(place)?.let(nav::show) ?: model.updatePage?.let { openLink(context, it) }
+    }
+    var launchTaken by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (!launchTaken) {
+            launchTaken = true
+            placeOf(activity.intent)?.let(open)
         }
+    }
+    DisposableEffect(activity) {
+        val listener = Consumer<Intent> { intent -> placeOf(intent)?.let(open) }
+        activity.addOnNewIntentListener(listener)
+        onDispose { activity.removeOnNewIntentListener(listener) }
     }
 }
 
