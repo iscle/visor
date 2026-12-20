@@ -65,7 +65,7 @@ fun EventLogScreen(model: EventLogViewModel = hiltViewModel()) {
             RoundIcon(VisorIcons.Download, stringResource(R.string.event_log_save), { create.launch("visor-log-${LocalDateTime.now().format(FILE_TIME)}.txt") })
             RoundIcon(VisorIcons.Share, stringResource(R.string.event_log_share), {
                 scope.launch {
-                    runCatching { share(context, model.file()) }.onFailure { model.note("Could not share the log: ${it.message}") }
+                    runCatching { share(context, model.file(), model.head()) }.onFailure { model.note("Could not share the log: ${it.message}") }
                 }
             })
             RoundIcon(VisorIcons.Trash, stringResource(R.string.event_log_clear), { clearing = true })
@@ -101,11 +101,11 @@ private fun LogRow(line: String) {
 }
 
 /** The log for mail or chat. */
-private fun share(context: Context, file: File) {
+private fun share(context: Context, file: File, head: String) {
     val intent = Intent(Intent.ACTION_SEND)
         .setType("text/plain")
         .putExtra(Intent.EXTRA_SUBJECT, context.getString(R.string.settings_event_log))
-        .putExtra(Intent.EXTRA_TEXT, head())
+        .putExtra(Intent.EXTRA_TEXT, head)
         .putExtra(Intent.EXTRA_STREAM, FileProvider.getUriForFile(context, context.packageName + ".files", file))
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     context.startActivity(Intent.createChooser(intent, null))

@@ -1,5 +1,6 @@
 package com.macedonga.visor.presentation.display
 
+import com.macedonga.visor.util.shareText
 import android.content.Context
 import android.text.format.DateUtils
 import androidx.compose.foundation.layout.Arrangement
@@ -36,7 +37,6 @@ import com.macedonga.visor.domain.model.display.packFeature
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.common.rememberHaptics
-import com.macedonga.visor.presentation.common.shareText
 import com.macedonga.visor.presentation.components.ChoiceSheet
 import com.macedonga.visor.presentation.components.PillsRow
 import com.macedonga.visor.presentation.components.RoundIcon

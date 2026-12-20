@@ -175,7 +175,7 @@ class CatalogueJsonTest {
 
     @Test fun `the notes on the flags`() {
         val r = reach()
-        val model = FlagsViewModel(r.glassesConfig(), r.glassesConnection(), context)
+        val model = FlagsViewModel(r.glassesConfig(), r.glassesConnection())
         val notes = await("the notes") { model.notes.value.takeIf { it.isNotEmpty() } }
         val file = Golden.parse(context.assets.open("mobileconfig_notes.json").bufferedReader().use { it.readText() }).jsonObject
         assertEquals(file.keys, notes.keys)

@@ -1,5 +1,6 @@
 package com.macedonga.visor.presentation.assistant
 
+import com.macedonga.visor.util.copy
 import android.content.Context
 import android.content.Intent
 import androidx.compose.animation.core.animateFloatAsState
@@ -57,7 +58,6 @@ import com.macedonga.visor.domain.model.assistant.ON_GLASSES
 import com.macedonga.visor.domain.model.assistant.TurnRecord
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.common.asHeading
-import com.macedonga.visor.presentation.common.copy
 import com.macedonga.visor.presentation.common.rememberHaptics
 import com.macedonga.visor.presentation.components.ActionPill
 import com.macedonga.visor.presentation.components.BAR

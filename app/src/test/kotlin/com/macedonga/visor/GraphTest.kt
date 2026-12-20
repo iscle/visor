@@ -59,9 +59,9 @@ class GraphTest {
             if (same && (behind == null || first === behind.invoke(reach))) null else name
         }
         assertEquals(emptyList<String>(), failed)
-        // 69 classes with their interface, and the 12 of AppReach's last part: a getter lost is a check lost.
-        assertEquals(69 * 2 + 12, getters.size)
-        assertEquals(69, getters.keys.count { it + "Repository" in getters })
+        // 72 classes with their interface, and the 12 of AppReach's last part: a getter lost is a check lost.
+        assertEquals(72 * 2 + 12, getters.size)
+        assertEquals(72, getters.keys.count { it + "Repository" in getters })
     }
 
     private fun ours(c: ComponentInfo) = c.name.startsWith("com.macedonga.visor.") && c.name != TestHost::class.java.name && !c.name.startsWith("com.macedonga.visor.debug.")

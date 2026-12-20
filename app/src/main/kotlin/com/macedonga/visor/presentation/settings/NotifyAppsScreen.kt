@@ -1,5 +1,7 @@
 package com.macedonga.visor.presentation.settings
 
+import com.macedonga.visor.domain.model.settings.PhoneApp
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -39,7 +41,7 @@ import com.macedonga.visor.presentation.theme.Visor
 @Composable
 fun NotifyAppsScreen(model: NotifyAppsViewModel = hiltViewModel()) {
     val ui by model.state.collectAsStateWithLifecycle()
-    var apps by remember { mutableStateOf<List<PhoneApp>?>(null) }
+    var apps by remember { mutableStateOf<List<PhoneApp<ImageBitmap>>?>(null) }
     var every by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) { apps = model.installed() }
 
@@ -85,12 +87,12 @@ fun NotifyAppsScreen(model: NotifyAppsViewModel = hiltViewModel()) {
 }
 
 @Composable
-private fun AppRow(app: PhoneApp, on: Boolean, onChange: (Boolean) -> Unit) {
+private fun AppRow(app: PhoneApp<ImageBitmap>, on: Boolean, onChange: (Boolean) -> Unit) {
     ToggleRow(app.name, on, onChange, leading = { AppIcon(app) })
 }
 
 @Composable
-private fun AppIcon(app: PhoneApp) {
+private fun AppIcon(app: PhoneApp<ImageBitmap>) {
     if (app.icon != null) Image(app.icon, null, Modifier.size(32.dp).clip(RoundedCornerShape(8.dp)))
     else Box(Modifier.size(32.dp).clip(RoundedCornerShape(8.dp)).background(Visor.colors.control))
 }

@@ -1,30 +1,22 @@
 package com.macedonga.visor.presentation.login
 
-import android.content.Context
-import android.content.Intent
-import android.net.Uri
+import com.macedonga.visor.domain.repository.settings.ThisPhoneRepository
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
-import android.os.VibrationEffect
-import android.os.VibratorManager
-import android.provider.Settings
-import android.view.accessibility.AccessibilityManager
-import androidx.browser.customtabs.CustomTabsIntent
 import androidx.lifecycle.ViewModel
 import com.macedonga.visor.domain.login.bloks.BloksHost
 import com.macedonga.visor.domain.login.bloks.BloksSession
 import com.macedonga.visor.domain.model.account.AuthorizeRequest
 import com.macedonga.visor.domain.repository.account.LoginRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 @HiltViewModel
-class NativeLoginViewModel @Inject constructor(val login: LoginRepository, @ApplicationContext private val context: Context) : ViewModel() {
+class NativeLoginViewModel @Inject constructor(val login: LoginRepository, private val phone: ThisPhoneRepository) : ViewModel() {
     private var session: BloksSession? = null
     private var startedFor: AuthorizeRequest? = null
     private val _state = MutableStateFlow<BloksSession.State?>(null)
@@ -41,30 +33,15 @@ class NativeLoginViewModel @Inject constructor(val login: LoginRepository, @Appl
     class DateAsk(val initialSeconds: Long?, val done: (Long?) -> Unit)
 
     private val host = object : BloksHost {
-        override fun openUrl(url: String) {
-            runCatching {
-                val tab = CustomTabsIntent.Builder().build()
-                tab.intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                tab.launchUrl(context, Uri.parse(url))
-            }
-        }
+        override fun openUrl(url: String) = phone.openTab(url)
 
-        override fun haptic() {
-            runCatching {
-                val vibrator = context.getSystemService(VibratorManager::class.java)?.defaultVibrator
-                vibrator?.vibrate(VibrationEffect.createPredefined(VibrationEffect.EFFECT_CLICK))
-            }
-        }
+        override fun haptic() = phone.click()
 
-        override fun shareText(text: String) {
-            runCatching { com.macedonga.visor.presentation.common.shareText(context, text) }
-        }
+        override fun shareText(text: String) = phone.share(text)
 
-        override fun dial(number: String) {
-            runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$number")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-        }
+        override fun dial(number: String) = phone.dial(number)
 
-        override fun copy(text: String) = com.macedonga.visor.presentation.common.copy(context, text)
+        override fun copy(text: String) = phone.copy(text)
 
         override fun secure(on: Boolean) {
             _secure.value = on
@@ -79,12 +56,10 @@ class NativeLoginViewModel @Inject constructor(val login: LoginRepository, @Appl
         }
 
         override val apiLevel: Int get() = Build.VERSION.SDK_INT
-        override val fontScale: Float get() = context.resources.configuration.fontScale
-        override val densityDpi: Int get() = context.resources.displayMetrics.densityDpi
-        override val screenReader: Boolean
-            get() = context.getSystemService(AccessibilityManager::class.java)?.let { it.isEnabled && it.isTouchExplorationEnabled } == true
-        override val reduceMotion: Boolean
-            get() = Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+        override val fontScale: Float get() = phone.fontScale
+        override val densityDpi: Int get() = phone.densityDpi
+        override val screenReader: Boolean get() = phone.screenReader
+        override val reduceMotion: Boolean get() = phone.reduceMotion
     }
 
     /** Starts once per login request; the session outlives recomposition and rotation with this model. */

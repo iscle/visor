@@ -1,5 +1,7 @@
 package com.macedonga.visor.data.media
 
+import kotlinx.coroutines.withContext
+import com.macedonga.visor.domain.model.settings.FlagNote
 import android.content.Context
 import com.google.flatbuffers.FlatBufferBuilder
 import com.macedonga.visor.data.flat.MobileConfigTable
@@ -61,7 +63,7 @@ import kotlinx.serialization.json.booleanOrNull
  */
 @Singleton
 class GlassesConfig @Inject constructor(
-    @ApplicationContext context: Context,
+    @ApplicationContext private val context: Context,
     private val connection: GlassesConnection,
     private val airship: AirshipReceiver,
     private val media: MediaImport,
@@ -75,6 +77,11 @@ class GlassesConfig @Inject constructor(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val _state = MutableStateFlow(ConfigState())
     override val state: StateFlow<ConfigState> = _state.asStateFlow()
+
+    override suspend fun notes(): Map<String, FlagNote> = withContext(Dispatchers.IO) {
+        runCatching { VisorJson.decodeFromString<Map<String, FlagNote>>(context.assets.open("mobileconfig_notes.json").bufferedReader().use { it.readText() }) }
+            .getOrDefault(emptyMap())
+    }
 
     private var schemaHash = ""
     private var counts = IntArray(4)

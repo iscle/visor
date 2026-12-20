@@ -23,7 +23,7 @@ import com.macedonga.visor.domain.model.media.detectVideoCodec
 import com.macedonga.visor.domain.model.media.hevcParameterSets
 import com.macedonga.visor.domain.model.media.hvcC
 import com.macedonga.visor.domain.model.media.videoSize
-import com.macedonga.visor.presentation.common.copy
+import com.macedonga.visor.util.copy
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder

@@ -18,7 +18,7 @@ import com.macedonga.visor.domain.model.assistant.TurnRecord
 import com.macedonga.visor.domain.model.settings.Control
 import com.macedonga.visor.domain.model.settings.GlassesVoice
 import com.macedonga.visor.presentation.assistant.questionWords
-import com.macedonga.visor.presentation.common.copy
+import com.macedonga.visor.util.copy
 import com.macedonga.visor.presentation.language.label
 import com.macedonga.visor.presentation.settings.components.BitsControl
 import com.macedonga.visor.presentation.settings.components.ScheduleControl

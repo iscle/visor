@@ -1,6 +1,6 @@
 package com.macedonga.visor.presentation.live
 
-import android.content.Context
+import com.macedonga.visor.domain.repository.settings.ThisPhoneRepository
 import android.net.Uri
 import androidx.annotation.StringRes
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -40,10 +40,8 @@ import com.macedonga.visor.domain.repository.media.LiveRepository
 import com.macedonga.visor.domain.repository.media.LiveSettingsRepository
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.gallery.duration
-import com.macedonga.visor.util.phoneWifiSsid
 import com.macedonga.visor.util.uiState
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -84,7 +82,7 @@ internal fun retries(s: LiveStatus, cur: LiveSettings, wifiOn: Boolean, lanReach
 
 @HiltViewModel
 class LiveViewModel @Inject constructor(
-    @ApplicationContext private val context: Context,
+    private val phone: ThisPhoneRepository,
     private val live: LiveRepository,
     private val connection: GlassesRepository,
     private val settingsRepository: LiveSettingsRepository,
@@ -169,7 +167,7 @@ class LiveViewModel @Inject constructor(
     fun stop() = live.stop()
 
     /** The network the phone is on, when Android gives its name. */
-    fun phoneNetwork(): String? = phoneWifiSsid(context)
+    fun phoneNetwork(): String? = phone.wifiSsid()
 
     /** Saved Wi-Fi networks on Display glasses when connected, else empty. */
     suspend fun savedNetworks(): List<String> {

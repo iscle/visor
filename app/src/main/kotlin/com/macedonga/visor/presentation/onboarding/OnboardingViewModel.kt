@@ -1,6 +1,6 @@
 package com.macedonga.visor.presentation.onboarding
 
-import android.content.Context
+import com.macedonga.visor.domain.repository.settings.ThisPhoneRepository
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -26,7 +26,6 @@ import com.macedonga.visor.domain.repository.setup.ProvisioningRepository
 import com.macedonga.visor.presentation.settings.Need
 import com.macedonga.visor.util.uiState
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -49,7 +48,7 @@ data class OnboardingUiState(
 
 @HiltViewModel
 class OnboardingViewModel @Inject constructor(
-    @ApplicationContext private val context: Context,
+    private val phone: ThisPhoneRepository,
     private val control: ConnectionControl,
     private val login: LoginRepository,
     private val provisioner: ProvisioningRepository,
@@ -166,7 +165,7 @@ class OnboardingViewModel @Inject constructor(
     }
 
     private fun after(from: Page): Page = when {
-        from == Page.WELCOME -> if (firstRun || !Need.NEARBY.granted(context)) Page.ACCESS else after(Page.ACCESS)
+        from == Page.WELCOME -> if (firstRun || !phone.nearbyAllowed()) Page.ACCESS else after(Page.ACCESS)
         from == Page.ACCESS && login.status.value != LoginStatus.LoggedIn -> Page.LOGIN
         from.ordinal < Page.PAIRING.ordinal -> Page.PAIRING
         else -> Page.LINKING

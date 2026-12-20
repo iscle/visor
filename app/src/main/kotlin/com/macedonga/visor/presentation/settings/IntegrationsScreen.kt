@@ -1,5 +1,7 @@
 package com.macedonga.visor.presentation.settings
 
+import com.macedonga.visor.util.paste
+import com.macedonga.visor.util.copy
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -70,10 +72,8 @@ import com.macedonga.visor.domain.model.assistant.Probe
 import com.macedonga.visor.domain.model.assistant.SignIn
 import com.macedonga.visor.domain.model.assistant.Transport
 import com.macedonga.visor.presentation.common.VisorIcons
-import com.macedonga.visor.presentation.common.copy
 import com.macedonga.visor.presentation.common.lineLimit
 import com.macedonga.visor.presentation.common.openAppPage
-import com.macedonga.visor.presentation.common.paste
 import com.macedonga.visor.presentation.components.ActionPill
 import com.macedonga.visor.presentation.components.ChoiceSheet
 import com.macedonga.visor.presentation.components.ConfirmSheet

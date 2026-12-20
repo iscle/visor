@@ -1,4 +1,4 @@
-package com.macedonga.visor.presentation.common
+package com.macedonga.visor.util
 
 import android.app.Activity
 import android.content.ClipData

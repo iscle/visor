@@ -1,5 +1,6 @@
 package com.macedonga.visor.presentation.settings
 
+import com.macedonga.visor.util.paste
 import android.Manifest
 import android.net.Uri
 import android.os.Build
@@ -60,7 +61,6 @@ import com.macedonga.visor.domain.model.settings.isPhoneVoice
 import com.macedonga.visor.domain.model.settings.ownName
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.common.openAppPage
-import com.macedonga.visor.presentation.common.paste
 import com.macedonga.visor.presentation.components.ActionPill
 import com.macedonga.visor.presentation.components.ChoiceSheet
 import com.macedonga.visor.presentation.components.KeyLine

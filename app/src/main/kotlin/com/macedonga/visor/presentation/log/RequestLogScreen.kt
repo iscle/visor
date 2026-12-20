@@ -1,5 +1,6 @@
 package com.macedonga.visor.presentation.log
 
+import com.macedonga.visor.util.copy
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,7 +22,6 @@ import com.macedonga.visor.R
 import com.macedonga.visor.domain.model.log.GlassesRequest
 import com.macedonga.visor.domain.model.log.RequestSource
 import com.macedonga.visor.presentation.common.VisorIcons
-import com.macedonga.visor.presentation.common.copy
 import com.macedonga.visor.presentation.components.ConfirmSheet
 import com.macedonga.visor.presentation.components.Footnote
 import com.macedonga.visor.presentation.settings.components.LocalHost

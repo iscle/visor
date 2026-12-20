@@ -1,23 +1,19 @@
 package com.macedonga.visor.presentation.settings
 
-import android.content.Context
+import com.macedonga.visor.domain.model.settings.FlagNote
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.macedonga.visor.domain.model.glasses.GlassesState
 import com.macedonga.visor.domain.model.settings.ConfigState
 import com.macedonga.visor.domain.repository.glasses.GlassesRepository
 import com.macedonga.visor.domain.repository.settings.GlassesConfigRepository
-import com.macedonga.visor.domain.util.VisorJson
 import com.macedonga.visor.util.uiState
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import kotlinx.serialization.Serializable
 
 /** What the flags screen shows. */
 data class FlagsUiState(
@@ -30,7 +26,6 @@ data class FlagsUiState(
 class FlagsViewModel @Inject constructor(
     private val config: GlassesConfigRepository,
     private val connection: GlassesRepository,
-    @ApplicationContext private val context: Context,
 ) : ViewModel() {
     private val _notes = MutableStateFlow<Map<String, FlagNote>>(emptyMap())
 
@@ -41,11 +36,8 @@ class FlagsViewModel @Inject constructor(
         FlagsUiState(config.state.value, notes.value, connection.state.value)
     }
     init {
-        viewModelScope.launch(Dispatchers.IO) { _notes.value = runCatching { parseNotes() }.getOrDefault(emptyMap()) }
+        viewModelScope.launch { _notes.value = config.notes() }
     }
-
-    private fun parseNotes(): Map<String, FlagNote> =
-        VisorJson.decodeFromString(context.assets.open("mobileconfig_notes.json").bufferedReader().use { it.readText() })
 
     fun read(asked: Boolean = false) = config.read(asked)
 
@@ -53,6 +45,3 @@ class FlagsViewModel @Inject constructor(
 
     fun restore() = config.restore()
 }
-
-@Serializable
-class FlagNote(val product: String, val does: String, val change: String? = null)

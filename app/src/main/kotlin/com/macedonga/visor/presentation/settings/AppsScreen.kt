@@ -1,5 +1,6 @@
 package com.macedonga.visor.presentation.settings
 
+import com.macedonga.visor.util.copy
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -46,7 +47,6 @@ import com.macedonga.visor.kit.protocol.Scope
 import com.macedonga.visor.kit.protocol.Topics
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.common.asHeading
-import com.macedonga.visor.presentation.common.copy
 import com.macedonga.visor.presentation.common.lineLimit
 import com.macedonga.visor.presentation.kit.KitScopes
 import com.macedonga.visor.presentation.components.Card

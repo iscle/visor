@@ -1,5 +1,6 @@
 package com.macedonga.visor.presentation.display
 
+import com.macedonga.visor.util.paste
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -37,7 +38,6 @@ import com.macedonga.visor.R
 import com.macedonga.visor.domain.model.display.PrompterLook
 import com.macedonga.visor.domain.model.display.PrompterPhase
 import com.macedonga.visor.domain.model.glasses.LinkState
-import com.macedonga.visor.presentation.common.paste
 import com.macedonga.visor.presentation.common.rememberHaptics
 import com.macedonga.visor.presentation.components.ActionPill
 import com.macedonga.visor.presentation.components.PillsRow
