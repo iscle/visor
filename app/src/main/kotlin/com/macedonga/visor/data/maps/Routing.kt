@@ -2,12 +2,15 @@ package com.macedonga.visor.data.maps
 
 import android.content.Context
 import com.macedonga.visor.R
+import com.macedonga.visor.data.http.Http
+import com.macedonga.visor.data.http.httpRequest
+import com.macedonga.visor.data.http.read
+import com.macedonga.visor.data.http.text
+import com.macedonga.visor.data.http.within
 import com.macedonga.visor.domain.util.LooseString
 import com.macedonga.visor.domain.util.VisorJson
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.math.asin
@@ -17,8 +20,6 @@ import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 import kotlin.math.sin
 import kotlin.math.sqrt
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 
 data class LatLng(val lat: Double, val lng: Double)
@@ -304,18 +305,11 @@ fun haversine(a: LatLng, b: LatLng): Double {
 private const val USER_AGENT = "Visor (https://github.com/macedonga/visor)"
 
 /** The body of a 200 answer to a GET of [url]; throws on any other. */
-internal suspend fun httpGet(url: String, timeoutMs: Int): String = withContext(Dispatchers.IO) {
-    val conn = URL(url).openConnection() as HttpURLConnection
-    try {
-        conn.setRequestProperty("User-Agent", USER_AGENT)
-        conn.connectTimeout = timeoutMs
-        conn.readTimeout = timeoutMs
-        if (conn.responseCode != 200) throw IOException("${conn.url.host} answered ${conn.responseCode}")
-        conn.inputStream.bufferedReader().use { it.readText() }
-    } finally {
-        conn.disconnect()
+internal suspend fun httpGet(url: String, timeoutMs: Int): String =
+    Http.client.within(timeoutMs.toLong(), timeoutMs.toLong()).newCall(httpRequest(url, mapOf("User-Agent" to USER_AGENT))).read {
+        if (it.code != 200) throw IOException("${it.request.url.host} answered ${it.code}")
+        it.text()
     }
-}
 
 private const val OFF_ROUTE_M = 50.0
 private const val PASSED_M = 15.0

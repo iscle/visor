@@ -22,7 +22,7 @@ class LocalServer(private val answer: (Request) -> Reply) : AutoCloseable {
 
     /** [stream] keeps the connection open and writes to it; without one, [body] is the whole answer. */
     class Reply(
-        val code: Int = 200, val body: String = "", val type: String? = "application/json", val headers: Map<String, String> = emptyMap(),
+        val code: Int = 200, val body: String = "", val type: String? = "application/json", val headers: List<Pair<String, String>> = emptyList(),
         val stream: ((OutputStream) -> Unit)? = null,
     )
 
@@ -149,7 +149,7 @@ class LocalServer(private val answer: (Request) -> Reply) : AutoCloseable {
         const val WAIT_S = 20L
 
         /** [messages] as one event stream, each in its own event. */
-        fun events(vararg messages: String, headers: Map<String, String> = emptyMap()) =
-            Reply(type = "text/event-stream; charset=utf-8", headers = headers, body = messages.joinToString("") { "event: message\ndata: $it\n\n" })
+        fun events(vararg messages: String) =
+            Reply(type = "text/event-stream; charset=utf-8", body = messages.joinToString("") { "event: message\ndata: $it\n\n" })
     }
 }

@@ -31,6 +31,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import com.macedonga.visor.FakeHttp
 
 /** The tools offered to the model by the phone, the glasses and VDK apps, what their arguments are read as, and the webhooks. */
 @OptIn(KitInternal::class)

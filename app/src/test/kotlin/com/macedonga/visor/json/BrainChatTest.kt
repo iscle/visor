@@ -1,5 +1,6 @@
 package com.macedonga.visor.json
 
+import com.macedonga.visor.FakeHttp
 import com.macedonga.visor.data.storage.Shelf
 import com.macedonga.visor.domain.model.assistant.AssistantConfig
 import com.macedonga.visor.domain.model.assistant.CameraAction

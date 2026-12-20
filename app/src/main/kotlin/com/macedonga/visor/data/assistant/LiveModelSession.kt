@@ -22,11 +22,12 @@ import com.macedonga.visor.data.assistant.api.PcmFormat
 import com.macedonga.visor.data.assistant.api.RealtimeEvent
 import com.macedonga.visor.data.assistant.api.RealtimeSession
 import com.macedonga.visor.data.assistant.api.ResponseItem
-import com.macedonga.visor.data.assistant.api.Typed
 import com.macedonga.visor.data.assistant.api.SessionMessage
+import com.macedonga.visor.data.assistant.api.Typed
 import com.macedonga.visor.data.assistant.api.argumentsOf
 import com.macedonga.visor.data.assistant.api.element
 import com.macedonga.visor.data.assistant.api.liveError
+import com.macedonga.visor.data.http.Http
 import com.macedonga.visor.domain.model.assistant.AssistantConfig
 import com.macedonga.visor.domain.model.assistant.Provider
 import com.macedonga.visor.domain.model.assistant.ToolAction
@@ -848,8 +849,9 @@ internal class LiveModelSession(
         const val MAX_EARLY_BYTES = 24_000 * 2 * 8
 
         val defaultWsClient: OkHttpClient by lazy {
-            OkHttpClient.Builder()
+            Http.client.newBuilder().followSslRedirects(true)
                 .connectTimeout(10, TimeUnit.SECONDS)
+                .writeTimeout(10, TimeUnit.SECONDS)
                 .readTimeout(0, TimeUnit.MILLISECONDS)
                 .pingInterval(20, TimeUnit.SECONDS)
                 .build()

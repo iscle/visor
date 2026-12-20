@@ -14,6 +14,7 @@ import com.macedonga.visor.data.assistant.SVC_ASSISTANT
 import com.macedonga.visor.data.assistant.Voice
 import com.macedonga.visor.data.assistant.mcp.McpHub
 import com.macedonga.visor.data.assistant.mcp.McpStore
+import com.macedonga.visor.data.http.Http
 import com.macedonga.visor.data.media.AirshipReceiver
 import java.lang.reflect.Proxy
 import java.nio.file.Files
@@ -54,7 +55,7 @@ class AssistantBytesTest {
             override val frames = emptyFlow<Boolean>()
         }
         val assistant = Assistant(
-            app, glasses, Voice(app), Brain(store, diary, McpHub(app, McpStore(stores)), unused(), unused(), ChatGptPlan(stores, store), unused()),
+            app, glasses, Voice(app), Brain(store, diary, McpHub(app, McpStore(stores), Http.client), unused(), unused(), ChatGptPlan(stores, store, Http.client), unused(), Http.client),
             store, AirshipReceiver(dir), diary, liveSession = emptyFlow(), liveFrame = { null }, camera = camera, glassesPhotos = GlassesPhotos(),
             glassesVoice = { null }, liveAiDetailed = { false }, hearing = Hearing(glasses), processingTimeoutS = { null }, phone = unused(),
             display = { true }, cameraAction = { false }, apps = unused(), stores = stores,

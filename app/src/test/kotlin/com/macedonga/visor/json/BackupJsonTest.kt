@@ -1,5 +1,6 @@
 package com.macedonga.visor.json
 
+import com.macedonga.visor.FakeHttp
 import com.macedonga.visor.FakeKeystore
 import com.macedonga.visor.JsonReach
 import com.macedonga.visor.data.band.BandRecord

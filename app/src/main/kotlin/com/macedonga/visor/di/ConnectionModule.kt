@@ -38,6 +38,7 @@ import com.macedonga.visor.data.glasses.settings.SVC_RLDRIVE
 import com.macedonga.visor.data.glasses.transport.FileWireLog
 import com.macedonga.visor.data.glasses.transport.LeKeeper
 import com.macedonga.visor.data.glasses.transport.LinkMeter
+import com.macedonga.visor.data.http.Http
 import com.macedonga.visor.data.identity.IdentityStore
 import com.macedonga.visor.data.identity.KeystoreSealer
 import com.macedonga.visor.data.internet.BloksRelay
@@ -87,6 +88,7 @@ import dagger.hilt.components.SingletonComponent
 import java.io.File
 import javax.inject.Provider
 import javax.inject.Singleton
+import okhttp3.OkHttpClient
 
 /** Where the connection is assembled. */
 @Module
@@ -97,6 +99,9 @@ object ConnectionModule {
     @Provides
     @Singleton
     fun stores(@ApplicationContext context: Context): Stores = (context as VisorApp).stores
+
+    @Provides
+    fun httpClient(): OkHttpClient = Http.client
 
     /** The sealed store, in the app's own files directory. */
     @Provides
@@ -232,9 +237,10 @@ object ConnectionModule {
         kitTools: KitTools,
         chatGpt: ChatGptPlan,
         line: PhoneLine,
+        http: OkHttpClient,
         stores: Stores,
     ): Assistant = Assistant(
-        context, connection, Voice(context), Brain(config, diary, hub, phone, kitTools, chatGpt, line), config, airship, diary,
+        context, connection, Voice(context), Brain(config, diary, hub, phone, kitTools, chatGpt, line, http), config, airship, diary,
         liveSession = live.wifiSession,
         liveFrame = live::frameNow,
         camera = camera,

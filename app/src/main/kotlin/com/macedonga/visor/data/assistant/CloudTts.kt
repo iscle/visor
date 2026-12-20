@@ -3,18 +3,17 @@ package com.macedonga.visor.data.assistant
 import android.util.Base64
 import com.macedonga.visor.data.assistant.api.TextMessage
 import com.macedonga.visor.data.assistant.api.errorMessage
+import com.macedonga.visor.data.http.Http
+import com.macedonga.visor.data.http.httpRequest
+import com.macedonga.visor.data.http.read
+import com.macedonga.visor.data.http.text
+import com.macedonga.visor.data.http.within
 import com.macedonga.visor.domain.model.assistant.AssistantConfig
 import com.macedonga.visor.domain.util.LooseString
 import com.macedonga.visor.domain.util.VisorJson
-import java.net.HttpURLConnection
-import java.net.URL
 import java.net.URLEncoder
 import java.util.concurrent.ConcurrentHashMap
-import kotlin.concurrent.thread
-import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -63,15 +62,12 @@ suspend fun speechVoices(config: AssistantConfig): List<String> = withContext(Di
     val base = config.ttsBaseUrl.trim().trimEnd('/')
     if (base.isEmpty()) return@withContext emptyList()
     val model = config.ttsModel.takeIf { it.isNotBlank() }?.let { "?model=" + URLEncoder.encode(it, "UTF-8") }.orEmpty()
-    val http = URL("$base/audio/voices$model").openConnection() as HttpURLConnection
+    // The key goes to the service the wearer typed, never where a redirect points.
+    val http = Http.client.within(8_000, 10_000).newBuilder().followRedirects(false).build()
     try {
-        http.connectTimeout = 8_000
-        http.readTimeout = 10_000
-        // The key goes to the service the wearer typed, never where a redirect points.
-        http.instanceFollowRedirects = false
-        if (config.ttsApiKey.isNotBlank()) http.setRequestProperty("Authorization", "Bearer ${config.ttsApiKey.trim()}")
-        if (http.responseCode !in 200..299) return@withContext emptyList()
-        val answer = VisorJson.decodeFromString<VoiceList>(http.inputStream.use { it.readBytes().decodeToString() })
+        val (code, text) = http.newCall(httpRequest("$base/audio/voices$model", bearerHeaders(config.ttsApiKey.trim()))).read { it.code to it.text() }
+        if (code !in 200..299) return@withContext emptyList()
+        val answer = VisorJson.decodeFromString<VoiceList>(text)
         val data = answer.data as? JsonArray
         val groups = data.orEmpty().filter { it is JsonObject && "voices" in it }.map { VisorJson.decodeFromJsonElement<VoiceList>(it) }
         val list = answer.voices as? JsonArray
@@ -89,8 +85,6 @@ suspend fun speechVoices(config: AssistantConfig): List<String> = withContext(Di
         emptyList()
     } catch (_: SerializationException) {
         emptyList()
-    } finally {
-        http.disconnect()
     }
 }
 
@@ -144,41 +138,24 @@ private fun body(config: AssistantConfig, text: String, shape: SpeechShape): Str
     )
 }
 
-/** Cancelled with its turn: a blocking read ignores cancellation, so the connection is closed under it. */
-private suspend fun request(config: AssistantConfig, base: String, text: String, shape: SpeechShape): ByteArray =
-    suspendCancellableCoroutine { call ->
-        val chat = shape == SpeechShape.CHAT_AUDIO
-        val http = URL(if (chat) "$base/chat/completions" else "$base/audio/speech").openConnection() as HttpURLConnection
-        call.invokeOnCancellation { thread { http.disconnect() } }
-        try {
-            http.requestMethod = "POST"
-            http.doOutput = true
-            http.connectTimeout = 8_000
-            http.readTimeout = 20_000
-            http.setRequestProperty("Content-Type", "application/json")
-            if (config.ttsApiKey.isNotBlank()) http.setRequestProperty("Authorization", "Bearer ${config.ttsApiKey.trim()}")
-            http.outputStream.use { it.write(body(config, text, shape).toByteArray()) }
-            val code = http.responseCode
-            if (code !in 200..299) {
-                val words = http.errorStream?.use { it.readBytes().decodeToString() }.orEmpty()
-                val message = errorMessage(words)
-                // A 404 with the API's own error is an answer (an unknown model); a bare one is a missing path.
-                if (code == 404 && message == null) throw NotHere()
-                throw SpeechError(message ?: words.take(200).ifBlank { "HTTP $code" })
-            }
-            val answer = http.inputStream.use { it.readBytes() }
-            call.resume(
-                if (!chat) answer
-                else {
-                    val data = runCatching {
-                        VisorJson.decodeFromString<ChatSpeechAnswer>(answer.decodeToString()).choices.first().message.audio.data
-                    }.getOrElse { throw SpeechError("the service sent no audio in its answer") }
-                    Base64.decode(data, Base64.DEFAULT)
-                },
-            )
-        } catch (error: Exception) {
-            call.resumeWithException(error)
-        } finally {
-            http.disconnect()
-        }
+private suspend fun request(config: AssistantConfig, base: String, text: String, shape: SpeechShape): ByteArray {
+    val chat = shape == SpeechShape.CHAT_AUDIO
+    val request = httpRequest(
+        if (chat) "$base/chat/completions" else "$base/audio/speech",
+        bearerHeaders(config.ttsApiKey.trim()) + ("Content-Type" to "application/json"),
+        body(config, text, shape).toByteArray(),
+    )
+    val answer = Http.client.within(8_000, 20_000).newCall(request).read {
+        if (it.code in 200..299) return@read it.body.bytes()
+        val words = it.text()
+        val message = errorMessage(words)
+        // A 404 with the API's own error is an answer (an unknown model); a bare one is a missing path.
+        if (it.code == 404 && message == null) throw NotHere()
+        throw SpeechError(message ?: words.take(200).ifBlank { "HTTP ${it.code}" })
     }
+    if (!chat) return answer
+    val data = runCatching {
+        VisorJson.decodeFromString<ChatSpeechAnswer>(answer.decodeToString()).choices.first().message.audio.data
+    }.getOrElse { throw SpeechError("the service sent no audio in its answer") }
+    return Base64.decode(data, Base64.DEFAULT)
+}

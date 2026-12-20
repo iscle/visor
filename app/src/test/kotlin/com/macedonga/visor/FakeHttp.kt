@@ -1,41 +1,78 @@
 package com.macedonga.visor
 
-import java.io.ByteArrayOutputStream
+import com.macedonga.visor.data.http.Http
 import java.io.IOException
-import java.io.InputStream
-import java.net.HttpURLConnection
-import java.net.URL
+import java.util.Collections
+import okhttp3.Interceptor
+import okhttp3.MediaType
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody
+import okio.Buffer
 
-/** Stands in for the network: every http and https connection of the test asks [answer], and fails when that is null. */
+/**
+ * Stands in for the network behind the app's one HTTP client: every request of the test is answered here, and one no test
+ * expects fails. Only 127.0.0.1 is really asked; see [com.macedonga.visor.json.LocalServer].
+ */
 object FakeHttp {
-    class Reply(val code: Int = 200, val body: ByteArray = ByteArray(0), val headers: List<Pair<String, String>> = emptyList(), val message: String = "OK") {
-        constructor(json: String) : this(body = json.toByteArray())
+    class Request(val method: String, val url: String, val headers: Map<String, String>, val body: String) {
+        fun header(name: String) = headers.entries.firstOrNull { it.key.equals(name, true) }?.value
+        override fun toString() = "$method $url"
     }
-    class Request(val url: String, val method: String, val headers: Map<String, String>, val body: String)
+
+    class Reply(
+        val code: Int = 200, val body: ByteArray = ByteArray(0), val headers: List<Pair<String, String>> = emptyList(), val message: String = "OK",
+    ) {
+        constructor(json: String) : this(200, json)
+        constructor(code: Int, body: String) : this(code, body.toByteArray())
+    }
+
+    val requests: MutableList<Request> = Collections.synchronizedList(ArrayList())
 
     @Volatile
-    var answer: ((Request) -> Reply)? = null
+    private var answer: (Request) -> Reply = OFFLINE
 
-    fun install(reply: (Request) -> Reply) {
-        answer = reply
-        Urls.open(::Connection)
+    fun start(answer: (Request) -> Reply) {
+        requests.clear()
+        this.answer = answer
+        // In place: what Hilt handed out before the test began is this same client.
+        val client = Http.client
+        if (Answers !in client.interceptors) {
+            OkHttpClient::class.java.getDeclaredField("interceptors").apply { isAccessible = true }.set(client, client.interceptors + Answers)
+        }
     }
 
-    private class Connection(url: URL) : HttpURLConnection(url) {
-        private val sent = ByteArrayOutputStream()
-        private val asked = LinkedHashMap<String, String>()
-        private val reply by lazy { (answer ?: throw IOException("no network in tests"))(Request(url.toString(), method, asked, sent.toString())) }
-        override fun setRequestProperty(key: String, value: String) { asked[key] = value }
-        override fun getOutputStream() = sent
-        override fun getResponseCode(): Int = reply.code
-        override fun getResponseMessage(): String = reply.message
-        override fun getInputStream(): InputStream = if (reply.code >= 400) throw IOException("HTTP ${reply.code}") else reply.body.inputStream()
-        override fun getErrorStream(): InputStream = reply.body.inputStream()
-        override fun getHeaderFields(): Map<String?, List<String>> =
-            linkedMapOf<String?, List<String>>(null to listOf("HTTP/1.1 ${reply.code}")) + reply.headers.groupBy({ it.first }, { it.second })
-        override fun getHeaderField(name: String): String? = reply.headers.lastOrNull { it.first.equals(name, ignoreCase = true) }?.second
-        override fun connect() = Unit
-        override fun disconnect() = Unit
-        override fun usingProxy() = false
+    fun stop() = start(OFFLINE)
+
+    /** Answers in turn; a request after the last one fails. */
+    fun replies(vararg reply: Reply) {
+        val left = ArrayDeque(reply.toList())
+        start { synchronized(left) { left.removeFirstOrNull() ?: throw IOException("no reply left for $it") } }
+    }
+
+    fun ok(vararg body: String) = replies(*body.map { Reply(200, it) }.toTypedArray())
+
+    private object Answers : Interceptor {
+        override fun intercept(chain: Interceptor.Chain): Response {
+            val asked = chain.request()
+            if (asked.url.host == "127.0.0.1") return chain.proceed(asked)
+            val request = Request(asked.method, asked.url.toString(), asked.headers.toMap(), Buffer().also { asked.body?.writeTo(it) }.readUtf8())
+            requests += request
+            val reply = answer(request)
+            return Response.Builder().request(asked).protocol(Protocol.HTTP_1_1).code(reply.code).message(reply.message)
+                .apply { for ((name, value) in reply.headers) addHeader(name, value) }
+                .body(Body(reply)).build()
+        }
+    }
+
+    /** As long as the reply's headers say, which may be nothing. */
+    private class Body(private val reply: Reply) : ResponseBody() {
+        private val source = Buffer().write(reply.body)
+        override fun contentType(): MediaType? = null
+        override fun contentLength() = reply.headers.lastOrNull { it.first == "Content-Length" }?.second?.toLong() ?: -1
+        override fun source() = source
     }
 }
+
+private val OFFLINE: (FakeHttp.Request) -> FakeHttp.Reply = { throw IOException("no web in tests: $it") }

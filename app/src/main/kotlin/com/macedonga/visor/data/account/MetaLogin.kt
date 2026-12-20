@@ -4,7 +4,7 @@ import android.content.Context
 import android.os.Build
 import com.macedonga.visor.BuildConfig
 import com.macedonga.visor.data.identity.KeystoreSealer
-import com.macedonga.visor.data.identity.UrlConnectionPost
+import com.macedonga.visor.data.identity.OkHttpPost
 import com.macedonga.visor.data.identity.pyUrlencode
 import com.macedonga.visor.data.identity.token.SessionEnded
 import com.macedonga.visor.data.identity.token.Token
@@ -98,7 +98,7 @@ class MetaLogin @Inject constructor(
     private class GraphError(val code: IntField = null)
 
     private fun post(token: Token, body: ByteArray): String =
-        String(UrlConnectionPost.post(GRAPH_URL, mapOf("Authorization" to "OAuth ${token.value}", "Content-Type" to "application/x-www-form-urlencoded"), body).body)
+        String(OkHttpPost.post(GRAPH_URL, mapOf("Authorization" to "OAuth ${token.value}", "Content-Type" to "application/x-www-form-urlencoded"), body).body)
 
     override fun nativeSession(darkMode: Boolean, host: BloksHost): BloksSession {
         // Debug builds keep every answer, so a screen that misbehaves on a phone can be read afterwards.
@@ -108,7 +108,7 @@ class MetaLogin @Inject constructor(
         }
         var answers = 0
         val http = HttpPost { url, headers, body ->
-            UrlConnectionPost.post(url, headers, body).also { reply ->
+            OkHttpPost.post(url, headers, body).also { reply ->
                 dump?.let { File(it, "%02d-%s.json".format(++answers, headers["X-FB-Friendly-Name"].orEmpty().substringAfterLast('.'))).writeBytes(reply.body) }
             }
         }

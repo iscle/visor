@@ -6,6 +6,9 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import com.macedonga.visor.data.account.MetaLogin
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
+import com.macedonga.visor.data.http.httpRequest
+import com.macedonga.visor.data.http.read
+import com.macedonga.visor.data.http.within
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.storage.Shelf
 import com.macedonga.visor.data.storage.Stores
@@ -15,8 +18,7 @@ import com.macedonga.visor.domain.model.glasses.LookProblem
 import com.macedonga.visor.domain.repository.glasses.LookRepository
 import com.macedonga.visor.domain.util.LooseMap
 import dagger.hilt.android.qualifiers.ApplicationContext
-import java.net.HttpURLConnection
-import java.net.URL
+import java.io.IOException
 import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -33,6 +35,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
+import okhttp3.OkHttpClient
 
 /** Each pair's look from Meta's records, asked for once and kept; a failure is tried again, no record a day later. */
 @Singleton
@@ -42,6 +45,7 @@ class Looks @Inject constructor(
     private val login: MetaLogin,
     stores: Stores,
     private val log: EventLog,
+    private val http: OkHttpClient,
 ) : LookRepository<ImageBitmap> {
     private val saved = stores.part(Shelf.PAIRS, "looks", Known())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -112,16 +116,10 @@ class Looks @Inject constructor(
         }
     }
 
-    private fun download(url: String): ImageBitmap {
-        val connection = URL(url).openConnection() as HttpURLConnection
-        try {
-            connection.connectTimeout = 20_000
-            connection.readTimeout = 20_000
-            val bytes = connection.inputStream.use { it.readBytes() }
-            return checkNotNull(BitmapFactory.decodeByteArray(bytes, 0, bytes.size)) { "not an image" }.asImageBitmap()
-        } finally {
-            connection.disconnect()
-        }
+    private suspend fun download(url: String): ImageBitmap = http.within(20_000, 20_000).newCall(httpRequest(url)).read {
+        if (it.code >= 400) throw IOException("HTTP ${it.code}")
+        val bytes = it.body.bytes()
+        checkNotNull(BitmapFactory.decodeByteArray(bytes, 0, bytes.size)) { "not an image" }.asImageBitmap()
     }
 
     /** Debug builds: a demo pair's look and Meta's picture at [picture], in memory only; a null look takes them away. */

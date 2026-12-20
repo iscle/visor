@@ -25,6 +25,7 @@ One module, `app`, split by package. `presentation` and `data` both depend on `d
   - `assistant`: plays Meta's server on svc15 (ev57 in, VARM out) with the user's own model. `api` holds the
     providers' JSON, `mcp` the tool servers.
   - `display`, `maps`, `notifications`, `webapps`, `toolkit`, `internet`: what the Display shows and asks for.
+  - `http`: the app's one OkHttp client, which every other is made from, and event streams.
   - `features`, `language`, `band`, `phone`, `kit`, `developer`: gates and hearing, language packs, the Neural Band, the
     phone's own abilities, the kit for other apps, intents and the local door.
   - `storage`: the saved settings. See below.

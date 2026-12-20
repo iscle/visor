@@ -1,10 +1,12 @@
 package com.macedonga.visor.json
 
+import com.macedonga.visor.FakeHttp
 import com.macedonga.visor.OwnDisk
 import com.macedonga.visor.data.assistant.mcp.McpHub
 import com.macedonga.visor.data.assistant.mcp.McpStore
 import com.macedonga.visor.data.assistant.mcp.OAuth
 import com.macedonga.visor.data.assistant.mcp.RedirectRefused
+import com.macedonga.visor.data.http.Http
 import com.macedonga.visor.data.storage.Shelf
 import com.macedonga.visor.domain.model.assistant.AuthKind
 import com.macedonga.visor.domain.model.assistant.McpException
@@ -81,7 +83,7 @@ class McpTest {
         val s = serve { r ->
             val params = r.body.takeIf { it.isNotEmpty() }?.let { obj(r)["params"] as? JsonObject }
             when (method(r)) {
-                "initialize" -> Reply(body = "[" + result(r, hello).body + "]", headers = mapOf("Mcp-Session-Id" to "s/1"))
+                "initialize" -> Reply(body = "[" + result(r, hello).body + "]", headers = listOf("Mcp-Session-Id" to "s/1"))
                 "tools/list" -> if (params == null) result(r, """{"tools":[{"name":"light.on","title":null,"description":"Turn on \/ off","annotations":{"title":"Light","readOnlyHint":"true"},
                         "inputSchema":{"type":"object","properties":{"z":{"type":"integer","default":1.0},"a":{}},"x-more":{"deep":[1,null]}}},{"name":""},{"title":"nameless"},"junk",null],"nextCursor":"p/2"}""")
                     else result(r, """{"tools":[{"name":"bare"},{"name":5,"description":null,"inputSchema":null,"annotations":null},{"name":"ref","inputSchema":{"type":"object","${'$'}ref":"#/x"}}],"nextCursor":null}""")
@@ -200,7 +202,7 @@ class McpTest {
     private fun hub(url: String, name: String = "My Home/1"): Pair<McpStore, McpHub> {
         val store = McpStore(OwnDisk().stores)
         store.add(McpServer(id = "srv", name = name, url = url))
-        return store to McpHub(context, store)
+        return store to McpHub(context, store, Http.client)
     }
 
     @Test fun `the tools of a server as the model gets them, and a call with the photo`() {

@@ -521,7 +521,7 @@ class SettingsTest {
             )
         }
         val back = page.getQueryParameter("redirect_uri") + "?code=c&client_id=app-9&state=" + page.getQueryParameter("state")
-        // The browser's own request: java.net.URL goes to the fakes here.
+        // The browser's own request, on a socket: the fakes answer only the app's client.
         val at = back.toUri()
         Socket(at.host, at.port).use {
             it.getOutputStream().write("GET ${at.path}?${at.encodedQuery} HTTP/1.1\r\nHost: ${at.authority}\r\nConnection: close\r\n\r\n".toByteArray())

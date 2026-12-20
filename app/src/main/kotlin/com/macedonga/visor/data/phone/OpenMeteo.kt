@@ -2,12 +2,14 @@ package com.macedonga.visor.data.phone
 
 import androidx.annotation.StringRes
 import com.macedonga.visor.R
+import com.macedonga.visor.data.http.Http
+import com.macedonga.visor.data.http.httpRequest
+import com.macedonga.visor.data.http.text
+import com.macedonga.visor.data.http.within
 import com.macedonga.visor.domain.util.LooseList
 import com.macedonga.visor.domain.util.LooseString
 import com.macedonga.visor.domain.util.VisorJson
 import com.macedonga.visor.kit.protocol.LayoutIconName
-import java.net.HttpURLConnection
-import java.net.URL
 import java.net.URLEncoder
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -105,21 +107,13 @@ internal object OpenMeteo {
     }
 
     private fun get(url: String): String {
-        val http = URL(url).openConnection() as HttpURLConnection
-        try {
-            http.connectTimeout = TIMEOUT_MS
-            http.readTimeout = TIMEOUT_MS
-            val code = http.responseCode
-            val body = (if (code in 200..299) http.inputStream else http.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
-            if (code !in 200..299) error(runCatching { VisorJson.decodeFromString<Refusal>(body).reason }.getOrNull()?.ifBlank { null } ?: "HTTP $code")
-            return body
-        } finally {
-            http.disconnect()
-        }
+        val (code, body) = Http.client.within(TIMEOUT_MS, TIMEOUT_MS).newCall(httpRequest(url)).execute().use { it.code to it.text() }
+        if (code !in 200..299) error(runCatching { VisorJson.decodeFromString<Refusal>(body).reason }.getOrNull()?.ifBlank { null } ?: "HTTP $code")
+        return body
     }
 
     const val HOURS = 5
-    private const val TIMEOUT_MS = 10_000
+    private const val TIMEOUT_MS = 10_000L
 }
 
 /** The sky as the Display draws it, from a WMO weather code. [words] is for the model, [label] for the wearer. */

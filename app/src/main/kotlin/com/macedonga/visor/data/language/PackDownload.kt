@@ -1,13 +1,15 @@
 package com.macedonga.visor.data.language
 
 import com.macedonga.visor.R
+import com.macedonga.visor.data.http.Http
+import com.macedonga.visor.data.http.httpRequest
+import com.macedonga.visor.data.http.read
+import com.macedonga.visor.data.http.within
 import com.macedonga.visor.data.media.sizeWords
 import com.macedonga.visor.domain.model.settings.LanguageError
 import com.macedonga.visor.domain.model.settings.PackOffer
 import java.io.File
 import java.io.FileOutputStream
-import java.net.HttpURLConnection
-import java.net.URL
 import java.security.MessageDigest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
@@ -24,22 +26,19 @@ internal suspend fun downloadPack(offer: PackOffer, file: File, spare: Long, onP
     if (offer.size <= 0 || have < offer.size) {
         val need = offer.size - have + spare
         if (file.absoluteFile.parentFile.usableSpace < need) throw NoSpace(need)
-        val c = URL(offer.url).openConnection() as HttpURLConnection
-        try {
-            c.connectTimeout = 30_000
-            c.readTimeout = 60_000
-            if (have > 0) c.setRequestProperty("Range", "bytes=$have-")
-            when (c.responseCode) {
+        val request = httpRequest(offer.url, if (have > 0) mapOf("Range" to "bytes=$have-") else emptyMap())
+        Http.client.within(30_000, 60_000).newCall(request).read { c ->
+            when (c.code) {
                 206 -> Unit
                 200 -> have = 0
                 416 -> {
                     part.delete()
                     throw LanguageError("the download answered 416; try again", R.string.language_err_restart)
                 }
-                else -> throw LanguageError("the download answered ${c.responseCode}", R.string.language_err_download, c.responseCode)
+                else -> throw LanguageError("the download answered ${c.code}", R.string.language_err_download, c.code)
             }
             FileOutputStream(part, have > 0).use { out ->
-                c.inputStream.use { input ->
+                c.body.byteStream().use { input ->
                     val buffer = ByteArray(256 * 1024)
                     var lastReport = 0L
                     while (true) {
@@ -55,8 +54,6 @@ internal suspend fun downloadPack(offer: PackOffer, file: File, spare: Long, onP
                     }
                 }
             }
-        } finally {
-            c.disconnect()
         }
     }
     onProgress(have)

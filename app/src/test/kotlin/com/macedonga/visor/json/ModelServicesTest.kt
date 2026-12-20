@@ -2,6 +2,7 @@ package com.macedonga.visor.json
 
 import android.net.Uri
 import android.util.Base64
+import com.macedonga.visor.FakeHttp
 import com.macedonga.visor.OwnDisk
 import com.macedonga.visor.data.assistant.AssistantConfigStore
 import com.macedonga.visor.data.assistant.ChatGptPlan
@@ -9,6 +10,7 @@ import com.macedonga.visor.data.assistant.SpeechError
 import com.macedonga.visor.data.assistant.cloudSpeech
 import com.macedonga.visor.data.assistant.listModels
 import com.macedonga.visor.data.assistant.speechVoices
+import com.macedonga.visor.data.http.Http
 import com.macedonga.visor.data.storage.Shelf
 import com.macedonga.visor.domain.model.assistant.AssistantConfig
 import com.macedonga.visor.domain.model.assistant.ChatGptSignIn
@@ -131,7 +133,7 @@ class ModelServicesTest {
 
     private val disk = OwnDisk()
     private val store by lazy { AssistantConfigStore(disk.stores).apply { update { it.copy(provider = Provider.CHATGPT) } } }
-    private val plan by lazy { ChatGptPlan(disk.stores, store) }
+    private val plan by lazy { ChatGptPlan(disk.stores, store, Http.client) }
     private val state = """{"host_id":"urn:uuid:h","client_id":"client-test","access":"at-test","refresh":"rt/test","expires_at":4102444800000,"id_token":"a.b.c","email":"a@b.test","plan_note_shown":true}"""
 
     @Test fun `the plan's sign-in, kept and given back`() {
@@ -140,7 +142,7 @@ class ModelServicesTest {
         assertEquals("a@b.test", store.config.value.chatGpt)
         Golden.same(state, Seams.exportPlan(plan)!!)
         // After a restart, what is missing or empty changes nothing.
-        val plan = disk.reopen().let { ChatGptPlan(it, AssistantConfigStore(it)) }
+        val plan = disk.reopen().let { ChatGptPlan(it, AssistantConfigStore(it), Http.client) }
         Golden.same(state, Seams.exportPlan(plan)!!)
         Seams.importPlan(plan, """{"access":"","refresh":"rt-2","expires_at":"12","unknown":{}}""")
         Golden.same(state.replace("rt\\/test", "rt-2").replace("rt/test", "rt-2").replace("4102444800000", "12"), Seams.exportPlan(plan)!!)
