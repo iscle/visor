@@ -19,6 +19,8 @@ import com.macedonga.visor.domain.model.assistant.Thresholds
 import com.macedonga.visor.domain.repository.assistant.HearingRepository
 import com.macedonga.visor.domain.util.Wire
 import java.util.UUID
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlin.random.Random
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -42,7 +44,8 @@ const val SVC_HEARING = 31337
  * test plays the tones the phone asks for (PlayTone 2, answered 17) and fits from the thresholds (HearingInputs 5,
  * FitComplete 6).
  */
-class Hearing(private val connection: GlassesConnection) : Responder, HearingRepository {
+@Singleton
+class Hearing @Inject constructor(private val connection: GlassesConnection) : Responder, HearingRepository {
     private val _state = MutableStateFlow(HearingState())
     override val state: StateFlow<HearingState> = _state.asStateFlow()
 

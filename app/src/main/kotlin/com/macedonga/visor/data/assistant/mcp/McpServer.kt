@@ -3,13 +3,17 @@ package com.macedonga.visor.data.assistant.mcp
 import android.content.Context
 import com.macedonga.visor.domain.model.assistant.McpServer
 import com.macedonga.visor.domain.repository.assistant.McpServerRepository
+import dagger.hilt.android.qualifiers.ApplicationContext
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONArray
 
 /** The servers, in this app's private storage with their tokens. */
-class McpStore(context: Context) : McpServerRepository {
+@Singleton
+class McpStore @Inject constructor(@ApplicationContext context: Context) : McpServerRepository {
     private val prefs = context.getSharedPreferences("mcp", Context.MODE_PRIVATE)
     private val _servers = MutableStateFlow(load())
     override val servers: StateFlow<List<McpServer>> = _servers.asStateFlow()

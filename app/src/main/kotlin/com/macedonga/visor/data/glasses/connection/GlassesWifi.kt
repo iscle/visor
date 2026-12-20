@@ -3,6 +3,8 @@ package com.macedonga.visor.data.glasses.connection
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.repository.glasses.WifiNetworkRepository
 import com.macedonga.visor.domain.util.Wire
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -38,7 +40,8 @@ private const val REQUEST_CONNECT = 2L
 private const val ANSWER_MS = 15_000L
 
 /** Lists, saves and removes the Wi-Fi networks the glasses keep. One request at a time. */
-class GlassesWifi(private val connection: GlassesConnection) : WifiNetworkRepository {
+@Singleton
+class GlassesWifi @Inject constructor(private val connection: GlassesConnection) : WifiNetworkRepository {
 
     private val lock = Mutex()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)

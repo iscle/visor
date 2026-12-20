@@ -11,6 +11,9 @@ import android.bluetooth.BluetoothProfile
 import android.content.Context
 import android.content.pm.PackageManager
 import com.macedonga.visor.domain.repository.glasses.NearbyRepository
+import dagger.hilt.android.qualifiers.ApplicationContext
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,7 +28,8 @@ import kotlinx.coroutines.flow.asStateFlow
  * bonded); GATT auto-connect keeps the link up, and back up, whenever they are in reach. Asleep they drop RFCOMM
  * but keep LE, and the session opens its L2CAP channel on it.
  */
-class LeKeeper(private val context: Context) : NearbyRepository {
+@Singleton
+class LeKeeper @Inject constructor(@ApplicationContext private val context: Context) : NearbyRepository {
     private val _connected = MutableStateFlow(false)
     override val connected: StateFlow<Boolean> = _connected.asStateFlow()
 

@@ -7,11 +7,15 @@ import com.macedonga.visor.domain.model.media.LiveSettings
 import com.macedonga.visor.domain.model.media.LiveWifi
 import com.macedonga.visor.domain.model.media.StreamQuality
 import com.macedonga.visor.domain.repository.media.LiveSettingsRepository
+import dagger.hilt.android.qualifiers.ApplicationContext
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-class LiveSettingsStore(context: Context) : LiveSettingsRepository {
+@Singleton
+class LiveSettingsStore @Inject constructor(@ApplicationContext context: Context) : LiveSettingsRepository {
     private val prefs = context.getSharedPreferences("live", Context.MODE_PRIVATE)
 
     private val _settings = MutableStateFlow(load())

@@ -87,6 +87,8 @@ import java.security.SecureRandom
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
+import javax.inject.Inject
+import javax.inject.Singleton
 import javax.net.SocketFactory
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -132,7 +134,8 @@ enum class SessionApp(val id: Int, val label: String) {
  * which carries data too; codec parameter sets come on CODEC_CONFIGURATION_UPDATE_REQUEST. Audio comes the
  * same way as AAC access units, and a photo asked for mid-stream as PHOTO_CAST_BUFFER chunks of a HEIC.
  */
-class StreamReceiver : Responder, LiveFrameRepository {
+@Singleton
+class StreamReceiver @Inject constructor() : Responder, LiveFrameRepository {
 
     private val frame = ByteArrayOutputStream()
 

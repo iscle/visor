@@ -13,6 +13,8 @@ import com.macedonga.visor.domain.util.Wire
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -43,7 +45,8 @@ const val SCREENCAST_FLAG = "hn_demos.enable_hn_screencast"
  * it: the manager opened and answered, then the encoder settings and their answer, then the frames opened. The service
  * is started by the glasses' init on the MobileConfig switch's sysprop, so a new switch needs the glasses restarted.
  */
-class Screencast(private val connection: GlassesConnection, private val config: GlassesConfig, private val live: LiveStream) : ScreencastRepository {
+@Singleton
+class Screencast @Inject constructor(private val connection: GlassesConnection, private val config: GlassesConfig, private val live: LiveStream) : ScreencastRepository {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val _state = MutableStateFlow(ScreencastState())
     override val state: StateFlow<ScreencastState> = _state.asStateFlow()

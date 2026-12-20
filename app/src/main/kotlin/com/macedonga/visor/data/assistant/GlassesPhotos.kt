@@ -6,6 +6,8 @@ import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.Responder
 import com.macedonga.visor.domain.util.Wire
 import java.io.ByteArrayOutputStream
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -17,7 +19,8 @@ const val SVC_GLASSES_PHOTO = 53
  * (16 raw bytes, the id the question's request names), type 2 carries the HEIC in pieces, type 3 closes it. It can
  * land before the question does, so the last few are kept by id.
  */
-class GlassesPhotos : Responder {
+@Singleton
+class GlassesPhotos @Inject constructor() : Responder {
     private val parts = ByteArrayOutputStream()
     private var id = ""
     private val recent = LinkedHashMap<String, ByteArray>()

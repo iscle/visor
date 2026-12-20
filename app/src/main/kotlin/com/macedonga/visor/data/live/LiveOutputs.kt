@@ -11,9 +11,12 @@ import com.macedonga.visor.domain.model.media.RecordStart
 import com.macedonga.visor.domain.model.media.RecordingState
 import com.macedonga.visor.domain.model.media.VideoFrame
 import com.macedonga.visor.domain.repository.media.LiveOutputRepository
+import dagger.hilt.android.qualifiers.ApplicationContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -29,7 +32,8 @@ import kotlinx.coroutines.withContext
  * Where the stream goes besides the screen: the replay ring always, an MP4 while recording, an RTMP server while
  * broadcasting. Fed by [LiveStream] with every frame and audio packet as it arrives.
  */
-class LiveOutputs(private val context: Context, private val albums: Albums) : LiveOutputRepository {
+@Singleton
+class LiveOutputs @Inject constructor(@ApplicationContext private val context: Context, private val albums: Albums) : LiveOutputRepository {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val replayLock = Mutex()
     private val recordLock = Mutex()

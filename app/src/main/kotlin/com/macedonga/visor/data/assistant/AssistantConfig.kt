@@ -5,13 +5,17 @@ import com.macedonga.visor.domain.model.assistant.AssistantConfig
 import com.macedonga.visor.domain.model.assistant.Provider
 import com.macedonga.visor.domain.model.assistant.TtsPath
 import com.macedonga.visor.domain.repository.assistant.AssistantConfigRepository
+import dagger.hilt.android.qualifiers.ApplicationContext
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import org.json.JSONObject
 
-class AssistantConfigStore(context: Context) : AssistantConfigRepository {
+@Singleton
+class AssistantConfigStore @Inject constructor(@ApplicationContext context: Context) : AssistantConfigRepository {
 
     private val prefs = context.getSharedPreferences("assistant", Context.MODE_PRIVATE)
 

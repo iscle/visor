@@ -3,6 +3,8 @@ package com.macedonga.visor.data.glasses.connection
 import com.macedonga.visor.domain.model.glasses.CAMERA_PHOTO_STARTED
 import com.macedonga.visor.domain.model.glasses.CAMERA_VIDEO_STARTED
 import com.macedonga.visor.domain.model.glasses.LinkState
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -33,7 +35,8 @@ enum class VideoKind(val wire: String) {
  * their "stop recording". A photo goes through action.robusta.capture, which opens the capture with a launch type.
  * Each answer is the camera state the glasses push on svc28.
  */
-class Shutter(private val connection: GlassesConnection) {
+@Singleton
+class Shutter @Inject constructor(private val connection: GlassesConnection) {
     private val _notes = MutableSharedFlow<String>(extraBufferCapacity = 16)
     val notes: SharedFlow<String> = _notes.asSharedFlow()
 

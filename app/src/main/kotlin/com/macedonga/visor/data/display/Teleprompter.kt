@@ -11,6 +11,8 @@ import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.repository.display.TeleprompterRepository
 import com.macedonga.visor.domain.util.Wire
 import java.util.UUID
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -30,7 +32,8 @@ import kotlinx.coroutines.launch
  * closes it, answered by 2003. Following the voice is the glasses' own `asr_enabled`, which the Meta app never sends.
  * The glasses do not say when the wearer closes it there; captions opening is seen, on svc72.
  */
-class Teleprompter(private val connection: GlassesConnection) : TeleprompterRepository {
+@Singleton
+class Teleprompter @Inject constructor(private val connection: GlassesConnection) : TeleprompterRepository {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val _state = MutableStateFlow(PrompterState())
     override val state: StateFlow<PrompterState> = _state.asStateFlow()

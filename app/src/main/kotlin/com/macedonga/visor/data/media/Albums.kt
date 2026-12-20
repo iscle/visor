@@ -7,6 +7,9 @@ import android.net.Uri
 import android.provider.MediaStore
 import com.macedonga.visor.domain.model.media.DEFAULT_ALBUM
 import com.macedonga.visor.domain.repository.media.AlbumRepository
+import dagger.hilt.android.qualifiers.ApplicationContext
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -25,7 +28,8 @@ import kotlinx.coroutines.launch
  * one folder under DCIM/, named as the photos album; DCIM is the one top folder that takes photos and videos alike.
  * The gallery shows a folder as an album. A change moves everything Visor saved, so the app never loses sight of it.
  */
-class Albums(private val context: Context) : AlbumRepository {
+@Singleton
+class Albums @Inject constructor(@ApplicationContext private val context: Context) : AlbumRepository {
     private val prefs = context.getSharedPreferences("albums", Context.MODE_PRIVATE)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     // Moves run one after another in the order asked: each starts from where the last one left the files.

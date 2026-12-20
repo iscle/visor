@@ -15,11 +15,14 @@ import com.macedonga.visor.domain.model.assistant.OPENAI_API
 import com.macedonga.visor.domain.model.assistant.Refusal
 import com.macedonga.visor.domain.repository.assistant.ChatGptRepository
 import com.macedonga.visor.domain.util.objects
+import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 import java.util.UUID
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlin.concurrent.thread
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -49,7 +52,8 @@ import org.json.JSONObject
  * open-source apps: a public client registered on first sign-in, PKCE, a loopback redirect on 127.0.0.1, then the
  * Responses API with the access token, streamed and stored nowhere.
  */
-class ChatGptPlan(context: Context, private val store: AssistantConfigStore) : ChatGptRepository {
+@Singleton
+class ChatGptPlan @Inject constructor(@ApplicationContext context: Context, private val store: AssistantConfigStore) : ChatGptRepository {
 
     private val prefs = context.getSharedPreferences("chatgpt_plan", Context.MODE_PRIVATE)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)

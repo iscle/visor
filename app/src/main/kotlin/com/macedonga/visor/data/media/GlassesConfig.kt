@@ -7,6 +7,7 @@ import com.macedonga.visor.domain.model.settings.ConfigNote
 import com.macedonga.visor.domain.model.settings.ConfigState
 import com.macedonga.visor.domain.model.settings.McParam
 import com.macedonga.visor.domain.repository.settings.GlassesConfigRepository
+import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.nio.ByteBuffer
@@ -19,6 +20,8 @@ import java.util.UUID
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -44,8 +47,9 @@ import org.json.JSONObject
  * The glasses' MobileConfig: read from a lite bug report, written as a pair of mctables zipped onto airship
  * "mobileconfig". Most switches apply after a restart.
  */
-class GlassesConfig(
-    context: Context,
+@Singleton
+class GlassesConfig @Inject constructor(
+    @ApplicationContext context: Context,
     private val connection: GlassesConnection,
     private val airship: AirshipReceiver,
     private val media: MediaImport,

@@ -18,6 +18,8 @@ import com.macedonga.visor.domain.repository.settings.SettingsRepository
 import com.macedonga.visor.domain.util.Wire
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -44,7 +46,8 @@ private const val MT_SYNC_DATA = 2
 private const val MT_ACK = 3
 
 /** The glasses' settings: read over RLDrive (in full at connect, a delta after each write), written on svc31 or into RLDrive. */
-class GlassesSettings(private val connection: GlassesConnection, drive: RlDriveResponder) : SettingsRepository {
+@Singleton
+class GlassesSettings @Inject constructor(private val connection: GlassesConnection, drive: RlDriveResponder) : SettingsRepository {
 
     override val catalogue: Map<String, SettingInfo> by lazy { loadCatalogue() }
 

@@ -18,8 +18,11 @@ import com.macedonga.visor.domain.model.assistant.ToolAction
 import com.macedonga.visor.domain.model.assistant.ToolResult
 import com.macedonga.visor.domain.model.assistant.Transport
 import com.macedonga.visor.domain.repository.assistant.McpRepository
+import dagger.hilt.android.qualifiers.ApplicationContext
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -56,7 +59,8 @@ class Toolbox(val tools: List<ExposedTool>, val prompt: String) {
  * Every MCP server the person added: one session each, their tools listed ahead of the questions and kept fresh, the
  * calls the model makes, tokens refreshed before they run out, and sign-ins through the browser.
  */
-class McpHub(private val context: Context, override val store: McpStore) : McpRepository {
+@Singleton
+class McpHub @Inject constructor(@ApplicationContext private val context: Context, override val store: McpStore) : McpRepository {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val http = OkHttpClient.Builder()
         .connectTimeout(6, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS).writeTimeout(15, TimeUnit.SECONDS)

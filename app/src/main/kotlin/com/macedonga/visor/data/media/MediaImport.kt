@@ -29,11 +29,14 @@ import com.macedonga.visor.domain.repository.media.MediaImportRepository
 import com.macedonga.visor.domain.util.Wire
 import com.macedonga.visor.util.wifiDirectAllowed
 import com.macedonga.visor.util.wifiIsOn
+import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Collections
 import java.util.UUID
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -75,8 +78,9 @@ private const val MT_REQUEST_BUG_REPORT_RESPONSE = 2
  * Lists the captures on the glasses, fetches them over Wi-Fi Direct, and saves them to the gallery.
  * Bluetooth is only the fallback when Wi-Fi Direct fails.
  */
-class MediaImport(
-    private val context: Context,
+@Singleton
+class MediaImport @Inject constructor(
+    @ApplicationContext private val context: Context,
     private val albums: Albums,
     private val connection: GlassesConnection,
     private val receiver: AirshipReceiver,

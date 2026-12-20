@@ -12,6 +12,8 @@ import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.repository.display.CaptionsRepository
 import com.macedonga.visor.domain.util.Wire
 import java.util.UUID
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -31,7 +33,8 @@ import kotlinx.coroutines.launch
  * matching stop action. The glasses recognise the speech themselves and send each turn back on svc72 as a
  * TwoWayTranslation; they say so when the wearer stops it there.
  */
-class Captions(private val connection: GlassesConnection) : CaptionsRepository {
+@Singleton
+class Captions @Inject constructor(private val connection: GlassesConnection) : CaptionsRepository {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val _state = MutableStateFlow(CaptionsState())
     override val state: StateFlow<CaptionsState> = _state.asStateFlow()

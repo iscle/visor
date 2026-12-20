@@ -4,6 +4,8 @@ import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.Responder
 import com.macedonga.visor.domain.util.Wire
+import javax.inject.Inject
+import javax.inject.Singleton
 
 /** svc33, RLDrive: the replicated store the glasses keep their settings in. */
 const val SVC_RLDRIVE = 33
@@ -134,7 +136,8 @@ fun decodeSync(payload: ByteArray): SyncReply {
  * comes as CHUNKED_SYNC_MESSAGE slices of one serialized SyncMessage, tied by field 5 and counted
  * in 7 and 8.
  */
-class RlDriveResponder : Responder {
+@Singleton
+class RlDriveResponder @Inject constructor() : Responder {
 
     @Volatile
     var handler: (suspend (SyncReply, DataXConnection) -> Unit)? = null
