@@ -64,8 +64,7 @@ class Reminders @Inject constructor(
 
     init {
         // Alarms do not outlive a restart of the phone.
-        val now = System.currentTimeMillis()
-        kept.value.list.filter { it.ahead(now) }.forEach(bell::schedule)
+        ring()
         scope.launch {
             // Every time: what was done or deleted meanwhile has to leave the glasses too.
             connection.state.map { it.link == LinkState.READY }.distinctUntilChanged().drop(1).filter { it }.collect { toGlasses() }
@@ -92,6 +91,12 @@ class Reminders @Inject constructor(
     override fun delete(id: String) = change(id) { it.copy(deleted = true) }
 
     override fun exact(): Boolean = bell.exact()
+
+    /** Every alarm to come set again: after a restart, or once Android lets them ring on the minute. */
+    fun ring() {
+        val now = System.currentTimeMillis()
+        kept.value.list.filter { it.ahead(now) }.forEach(bell::schedule)
+    }
 
     override fun setOnMeta(on: Boolean) {
         kept.update { it.copy(onMeta = on) }

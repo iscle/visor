@@ -88,7 +88,7 @@ class GraphTest {
             receiver com.macedonga.visor.entry.AfterUpdate closed [android.intent.action.MY_PACKAGE_REPLACED]
             receiver com.macedonga.visor.entry.DeveloperReceiver exported disabled [com.macedonga.visor.action.IMPORT_MEDIA com.macedonga.visor.action.START_VIDEO com.macedonga.visor.action.STOP_VIDEO com.macedonga.visor.action.TAKE_PHOTO com.macedonga.visor.action.TOGGLE_VIDEO]
             receiver com.macedonga.visor.entry.GlassesWidget closed [android.appwidget.action.APPWIDGET_UPDATE]
-            receiver com.macedonga.visor.entry.ReminderReceiver closed [android.intent.action.BOOT_COMPLETED]
+            receiver com.macedonga.visor.entry.ReminderReceiver closed [android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED android.intent.action.BOOT_COMPLETED]
             service com.macedonga.visor.entry.FrameService exported disabled [com.macedonga.visor.action.LIVE_FRAMES]
             service com.macedonga.visor.entry.GlassesPresence closed permission=android.permission.BIND_COMPANION_DEVICE_SERVICE [android.companion.CompanionDeviceService]
             service com.macedonga.visor.entry.GlassesService closed

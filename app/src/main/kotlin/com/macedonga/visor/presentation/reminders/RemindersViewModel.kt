@@ -7,7 +7,9 @@ import com.macedonga.visor.domain.repository.assistant.ReminderRepository
 import com.macedonga.visor.util.uiState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /** What the reminders screen shows. */
 data class RemindersUiState(val reminders: List<Reminder>, val onMeta: Boolean, val sync: ReminderSync)
@@ -29,5 +31,11 @@ class RemindersViewModel @Inject constructor(private val reminders: ReminderRepo
 
     fun setOnMeta(on: Boolean) = reminders.setOnMeta(on)
 
-    fun exact(): Boolean = reminders.exact()
+    private val _exact = MutableStateFlow(reminders.exact())
+    /** Android lets the reminders ring on the minute; read again each time the screen is back, as after Settings. */
+    val exact: StateFlow<Boolean> = _exact.asStateFlow()
+
+    fun refreshExact() {
+        _exact.value = reminders.exact()
+    }
 }

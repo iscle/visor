@@ -17,7 +17,8 @@ import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -25,6 +26,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.macedonga.visor.R
 import com.macedonga.visor.domain.model.assistant.Reminder
@@ -55,12 +58,20 @@ private data class Draft(val id: String?, val title: String, val date: LocalDate
 
 private enum class Step { TEXT, DATE, TIME }
 
+// An edit lasts while Android keeps the app's state, as after the process was let go in the background.
+private val DraftSaver = listSaver<Draft?, Any?>(
+    save = { d -> if (d == null) emptyList() else listOf(d.id, d.title, d.date?.toEpochDay(), d.minute, d.done) },
+    restore = { l -> if (l.isEmpty()) null else Draft(l[0] as String?, l[1] as String, (l[2] as Long?)?.let(LocalDate::ofEpochDay), l[3] as Int, l[4] as Boolean) },
+)
+
 /** The reminders, which ring on the phone and the glasses, and Meta's copy of them. */
 @Composable
 fun RemindersScreen(model: RemindersViewModel = hiltViewModel()) {
     val ui by model.state.collectAsStateWithLifecycle()
-    var draft by remember { mutableStateOf<Draft?>(null) }
-    var step by remember { mutableStateOf(Step.TEXT) }
+    val exact by model.exact.collectAsStateWithLifecycle()
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { model.refreshExact() }
+    var draft by rememberSaveable(stateSaver = DraftSaver) { mutableStateOf<Draft?>(null) }
+    var step by rememberSaveable { mutableStateOf(Step.TEXT) }
     val context = LocalContext.current
     val now = System.currentTimeMillis()
 
@@ -119,7 +130,7 @@ fun RemindersScreen(model: RemindersViewModel = hiltViewModel()) {
                     step = Step.TEXT
                 }, Modifier.padding(horizontal = SIDE).padding(top = 20.dp))
                 Footnote(stringResource(R.string.reminders_how))
-                if (!model.exact()) {
+                if (!exact) {
                     Rows({
                         ValueRow(stringResource(R.string.reminders_exact), null, sub = stringResource(R.string.reminders_exact_sub), onClick = {
                             runCatching {

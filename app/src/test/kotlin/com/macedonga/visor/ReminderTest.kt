@@ -181,4 +181,15 @@ class ReminderTest {
         until("asks to sign in") { reminders.sync.value == ReminderSync.NO_ACCOUNT }
         assertTrue(reminders.reminders.value.single().unsent)
     }
+
+    @Test fun `allowed to ring on the minute, every alarm to come is set again`() = lineTest { line ->
+        val (glasses, _) = connected(line)
+        val bell = FakeBell()
+        val reminders = Reminders(glasses, FakeMeta(), bell, timers(), log, OwnDisk().stores)
+        val ahead = reminders.add("ahead", soon)
+        reminders.add("past", System.currentTimeMillis() - 60_000)
+        bell.set.clear()
+        reminders.ring()
+        assertEquals(setOf(ahead.id), bell.set)
+    }
 }
