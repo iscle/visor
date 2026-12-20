@@ -1,0 +1,176 @@
+edition = "2023";
+
+// The Display's Maps: turn-by-turn (svc42), its settings (svc87), place search (svc55072) and maps_support (svc11020).
+package visor.maps;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.maps";
+option java_multiple_files = true;
+
+message GeoCoordinate {
+  double latitude = 1;
+  double longitude = 2;
+}
+
+// --- svc42, navigation ---
+
+// Type 0.
+message InitRequest {
+  // 1 is Android.
+  int32 platform = 1;
+}
+
+// Type 2, both ways. The type says which body is there; most types have none.
+message NavMessage {
+  // 0 route request, 1 route response, 2 guidance asked, 3 nav update, 6 stop navigation, 7 reroute update,
+  // 8 maneuver notification, 13 app start, 14 app exit, 15 app died, 17 keep alive.
+  int32 type = 1;
+  RouteRequest route_request = 2;
+  RouteResponse route_response = 3;
+  NavUpdate nav_update = 5;
+  RerouteUpdate reroute_update = 7;
+  ManeuverNotification maneuver_notification = 8;
+}
+
+message RouteRequest {
+  RoutePlace destination = 1;
+  // Handed back in the response.
+  bytes request_id = 2;
+}
+
+message RoutePlace {
+  string title = 1;
+  GeoCoordinate coordinate = 4;
+}
+
+message RouteResponse {
+  // 0 success, 1 error.
+  int32 result = 1;
+  // 0 the glasses, 1 the phone's app.
+  int32 source = 2;
+  RouteDetails route = 3;
+  string error = 4;
+  bytes request_id = 6;
+}
+
+message RouteDetails {
+  int32 id = 1;
+  int64 seconds = 2;
+  int64 metres = 3;
+  repeated Maneuver maneuvers = 4;
+  string polyline = 5;
+}
+
+message Maneuver {
+  int32 direction = 1;
+  string street = 2;
+  int32 metres = 3;
+  int32 seconds = 4;
+  string text = 5;
+}
+
+// Each second.
+message NavUpdate {
+  // 0 started, 1 in progress, 2 stopped, 3 arrived.
+  int32 state = 1;
+  GeoCoordinate position = 2;
+  // The position's place in the polyline.
+  int32 line_index = 3;
+  // The next maneuver.
+  int32 maneuver_index = 4;
+  int64 remaining_seconds = 5;
+  int64 remaining_metres = 6;
+  int64 maneuver_seconds = 7;
+  int64 maneuver_metres = 8;
+  string text = 10;
+  // 1 on route, 2 off route, 3 bad GPS, 4 rerouting, 5 stopped.
+  int32 navigator = 13;
+}
+
+message RerouteUpdate {
+  // As in RouteResponse.
+  int32 result = 1;
+  RouteDetails route = 2;
+}
+
+message ManeuverNotification {
+  Maneuver maneuver = 1;
+  string id = 2;
+}
+
+// --- svc87, the settings ---
+
+// Type 0 asks, with nothing inside, and type 1 sets; each is answered on its own type with a MapsSettings.
+message SetMapsSettings {
+  MapsSettings settings = 1;
+}
+
+message MapsSettings {
+  // 1 muted, 2 not.
+  int32 muted = 1;
+  // 1 imperial, 2 metric.
+  int32 units = 2;
+  // 1 perspective, 2 north up.
+  int32 map_mode = 3;
+  int32 home_map_mode = 4;
+  // 1 is REAL; SIMULATED replays a fake trip.
+  int32 routing_mode = 5;
+  // 1 12-hour, 2 24-hour.
+  int32 time_format = 6;
+  MapsFeatures features = 7;
+  // 2 is on.
+  int32 maneuver_display = 8;
+}
+
+message MapsFeatures {
+  bool nav2 = 1;
+}
+
+// --- svc55072, place search ---
+
+// Types 0 and 1, answered by type 2.
+message PlaceSearchRequest {
+  string query = 1;
+  float radius_metres = 2;
+  // Only fills the phone's cache: the answer is empty.
+  bool prewarm = 5;
+}
+
+message PlaceSearchResponse {
+  // 0 success, 1 error.
+  int32 result = 1;
+  repeated PlaceSearchResult places = 2;
+  string error = 3;
+  // 0 internal, 1 network.
+  int32 error_code = 4;
+}
+
+message PlaceSearchResult {
+  string id = 1;
+  string title = 2;
+  Address address = 3;
+  GeoCoordinate coordinate = 4;
+  string category = 8;
+  Walk walking = 13;
+  string phone = 14;
+}
+
+message Address {
+  string street = 1;
+  string city = 2;
+  string country = 4;
+  string postcode = 5;
+}
+
+message Walk {
+  int64 metres = 1;
+  int64 seconds = 2;
+}
+
+// --- svc11020, maps_support ---
+
+// The odd types 3 to 19, each the answer to the request type before it.
+message MapsSupportResponse {
+  // 0 success.
+  int32 result = 1;
+}

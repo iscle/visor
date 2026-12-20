@@ -4,13 +4,15 @@ import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.glasses.connection.SVC_STATUS
 import com.macedonga.visor.data.glasses.connection.SnApp
 import com.macedonga.visor.data.glasses.protocol.SVC_TRANSLATION
+import com.macedonga.visor.data.proto.captions.SessionStatus
+import com.macedonga.visor.data.proto.captions.StartAppResponse
+import com.macedonga.visor.data.proto.captions.TwoWayTranslation
 import com.macedonga.visor.domain.model.display.CaptionLine
 import com.macedonga.visor.domain.model.display.CaptionsMode
 import com.macedonga.visor.domain.model.display.CaptionsPhase
 import com.macedonga.visor.domain.model.display.CaptionsState
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.repository.display.CaptionsRepository
-import com.macedonga.visor.domain.util.Wire
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -45,7 +47,7 @@ class Captions @Inject constructor(private val connection: GlassesConnection) : 
             connection.serviceData.collect { data ->
                 when (data.serviceId) {
                     SVC_STATUS -> fromAppManager(data.messageType, data.payload)
-                    SVC_TRANSLATION -> runCatching { fromSession(data.messageType, Wire.parse(data.payload)) }
+                    SVC_TRANSLATION -> runCatching { fromSession(data.messageType, data.payload) }
                 }
             }
         }
@@ -80,7 +82,7 @@ class Captions @Inject constructor(private val connection: GlassesConnection) : 
     private fun fromAppManager(type: Int, payload: ByteArray) {
         val phase = _state.value.phase
         if (type == SnApp.MT_START_APP_RESPONSE && phase == CaptionsPhase.STARTING) {
-            val code = runCatching { Wire.parse(payload).varint(1) }.getOrDefault(0L)
+            val code = runCatching { StartAppResponse.parseFrom(payload).code }.getOrDefault(0L)
             wait?.cancel()
             _state.update {
                 if (SnApp.started(code)) it.copy(phase = CaptionsPhase.LIVE)
@@ -92,9 +94,9 @@ class Captions @Inject constructor(private val connection: GlassesConnection) : 
         }
     }
 
-    private fun fromSession(type: Int, fields: Wire.Fields) {
+    private fun fromSession(type: Int, payload: ByteArray) {
         when (type) {
-            MT_TWO_WAY_TRANSLATION -> turn(fields, _state.value.mode)?.let { line ->
+            MT_TWO_WAY_TRANSLATION -> turn(TwoWayTranslation.parseFrom(payload), _state.value.mode)?.let { line ->
                 _state.update { now ->
                     val at = now.lines.indexOfLast { it.id == line.id }
                     val lines = if (at >= 0) now.lines.toMutableList().also { it[at] = line.copy(time = now.lines[at].time) } else (now.lines + line).takeLast(MAX_LINES)
@@ -105,7 +107,7 @@ class Captions @Inject constructor(private val connection: GlassesConnection) : 
             MT_INVITE_TO_JOIN -> _state.update {
                 if (it.phase == CaptionsPhase.IDLE) it.restart(CaptionsPhase.LIVE) else it.copy(phase = CaptionsPhase.LIVE)
             }
-            MT_SESSION_STATUS -> if (fields.varint(1) == STATUS_IDLE) ended()
+            MT_SESSION_STATUS -> if (SessionStatus.parseFrom(payload).status == STATUS_IDLE) ended()
             MT_END_FROM_FRAME, MT_STOPPING_FROM_FRAME -> ended()
         }
     }
@@ -117,20 +119,15 @@ class Captions @Inject constructor(private val connection: GlassesConnection) : 
         _state.update { it.copy(phase = CaptionsPhase.IDLE) }
     }
 
-    /**
-     * Fields 12 and 11 are what was heard, final then partial, as it is recognised; 10 and 9 (and 4 and 5) what the
-     * Display shows, formatted or translated, with "..." while that catches up. A partial goes on with its own space.
-     */
-    private fun turn(f: Wire.Fields, mode: CaptionsMode): CaptionLine? {
-        fun s(fn: Int) = f.bytes(fn).decodeToString()
-        fun shown(done: Int, partial: Int) = (s(done) + s(partial).takeUnless { it.trim() == PENDING }.orEmpty()).trim()
-        val heard = (s(12) + s(11)).trim()
-        val shown = shown(10, 9).ifEmpty { shown(4, 5) }.ifEmpty { s(2).trim() }
+    private fun turn(t: TwoWayTranslation, mode: CaptionsMode): CaptionLine? {
+        fun shown(done: String, partial: String) = (done + partial.takeUnless { it.trim() == PENDING }.orEmpty()).trim()
+        val heard = (t.heardFinal + t.heardPartial).trim()
+        val shown = shown(t.formattedFinal, t.formattedPartial).ifEmpty { shown(t.shownFinal, t.shownPartial) }.ifEmpty { t.text.trim() }
         // As the glasses show it; what was heard stands in until their text comes.
         val text = shown.ifEmpty { if (mode == CaptionsMode.CAPTIONS) heard else PENDING }
         if (text.isEmpty() || text == PENDING && heard.isEmpty()) return null
-        val id = s(1).ifEmpty { "t${f.varint(6)}" }
-        val done = f.varint(13) != 0L || s(11).isEmpty() && s(9).isEmpty() && s(5).isEmpty()
+        val id = t.id.ifEmpty { "t${t.number}" }
+        val done = t.done || t.heardPartial.isEmpty() && t.formattedPartial.isEmpty() && t.shownPartial.isEmpty()
         return CaptionLine(id, text, heard.takeIf { mode == CaptionsMode.TRANSLATION && it.isNotEmpty() && it != text }, done, System.currentTimeMillis())
     }
 
@@ -151,7 +148,7 @@ class Captions @Inject constructor(private val connection: GlassesConnection) : 
         const val MT_END_FROM_FRAME = 4
         const val MT_SESSION_STATUS = 17
         const val MT_STOPPING_FROM_FRAME = 24
-        const val STATUS_IDLE = 0L
+        const val STATUS_IDLE = 0
         const val APP_TRANSLATION = 31L
         const val MAX_LINES = 300
         const val PENDING = "..."

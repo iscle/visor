@@ -1,0 +1,70 @@
+edition = "2023";
+
+// svc15, the assistant: its channels and envelopes. The events inside (type 1010) are Thrift.
+package visor.assistant;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.assistant";
+option java_multiple_files = true;
+
+// Type 1000 registers the message channel, 5000 the stream channel.
+message InitChannelRequest {
+  string session_id = 1;
+  string client_id = 2;
+  // The client id, then "-m0" for messages or "-s0" for streams.
+  string endpoint_id = 3;
+  // Always 2 from the phone.
+  int32 unknown_4 = 4;
+}
+
+// Types 1001 and 5001. Some glasses answer with the bare version in 4 bytes of their byte order instead, or with nothing.
+message InitChannelResponse {
+  int32 protocol_version = 1;
+  string lifecycle_id = 2;
+  string connection_id = 3;
+  string channel_id = 4;
+}
+
+// Types 11, 1031, 1032, 1038 and 1039: what the phone declares after registering.
+message Resource {
+  string id = 1;
+}
+
+// Type 9000: a message from the glasses, sent again until it is acknowledged.
+message Envelope {
+  int64 id = 1;
+  // The message type of the body.
+  int32 type = 2;
+  bytes body = 3;
+}
+
+// Type 9001.
+message EnvelopeAck {
+  int64 id = 1;
+}
+
+// Type 1002: a message over 1 KB, then its pieces.
+message SegmentedHeader {
+  // The message type of the whole.
+  int32 type = 1;
+  int32 size = 2;
+  string id = 3;
+}
+
+// Type 1003.
+message SegmentedBuffer {
+  bytes data = 1;
+  string id = 2;
+  bool last = 3;
+}
+
+// Type 5002: opens the microphone's audio from the glasses, and an answer's audio to them.
+message StreamHeader {
+  // Allocated by the glasses. An answer without it is dropped silently.
+  string stream_id = 1;
+  string interaction_id = 2;
+  // These three always 1 from the phone.
+  int32 unknown_4 = 4;
+  int32 unknown_7 = 7;
+  int32 unknown_19 = 19;
+}

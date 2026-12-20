@@ -1,0 +1,14 @@
+edition = "2023";
+
+// svc53: the photo the glasses take for a question. Type 2 is a piece of the HEIC and type 3 its end, neither protobuf.
+package visor.glasses_photo;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.glassesphoto";
+option java_multiple_files = true;
+
+// Type 1.
+message PhotoStart {
+  // The image's uuid, 16 raw bytes, as the question's request names it.
+  bytes id = 1;
+}

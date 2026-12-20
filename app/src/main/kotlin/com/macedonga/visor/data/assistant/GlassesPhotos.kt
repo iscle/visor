@@ -4,7 +4,7 @@ import com.macedonga.visor.data.glasses.protocol.uuidText
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.Responder
-import com.macedonga.visor.domain.util.Wire
+import com.macedonga.visor.data.proto.glassesphoto.PhotoStart
 import java.io.ByteArrayOutputStream
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -15,9 +15,8 @@ import kotlinx.coroutines.flow.asSharedFlow
 const val SVC_GLASSES_PHOTO = 53
 
 /**
- * svc53: the photo the glasses take for a question about what they see. Type 1 opens it with the image's id
- * (16 raw bytes, the id the question's request names), type 2 carries the HEIC in pieces, type 3 closes it. It can
- * land before the question does, so the last few are kept by id.
+ * svc53: the photo the glasses take for a question about what they see. It can land before the question does, so the last
+ * few are kept by id.
  */
 @Singleton
 class GlassesPhotos @Inject constructor() : Responder {
@@ -31,7 +30,7 @@ class GlassesPhotos @Inject constructor() : Responder {
     override suspend fun respond(message: DataXMessage, connection: DataXConnection) {
         when (message.info.messageType) {
             1 -> {
-                id = runCatching { Wire.parse(message.payload).bytes(1) }.getOrNull()?.takeIf { it.size == 16 }?.let(::uuidText).orEmpty()
+                id = runCatching { PhotoStart.parseFrom(message.payload).id.toByteArray() }.getOrNull()?.takeIf { it.size == 16 }?.let(::uuidText).orEmpty()
                 parts.reset()
             }
             2 -> parts.write(message.payload)

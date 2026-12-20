@@ -1,6 +1,7 @@
 package com.macedonga.visor.data.display
 
 import android.content.Context
+import com.google.protobuf.kotlin.toByteString
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.glasses.connection.SnApp
 import com.macedonga.visor.data.glasses.firmware.Ota
@@ -14,6 +15,12 @@ import com.macedonga.visor.data.language.downloadPack
 import com.macedonga.visor.data.live.LiveStream
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.media.AirshipReceiver
+import com.macedonga.visor.data.proto.captionpacks.InstallError
+import com.macedonga.visor.data.proto.captionpacks.featureChange
+import com.macedonga.visor.data.proto.captionpacks.featureChangeRequest
+import com.macedonga.visor.data.proto.captionpacks.installKey
+import com.macedonga.visor.data.proto.captionpacks.installPackage
+import com.macedonga.visor.data.proto.captionpacks.installRequest
 import com.macedonga.visor.data.storage.PerPair
 import com.macedonga.visor.data.storage.Stores
 import com.macedonga.visor.domain.model.display.PackStep
@@ -22,7 +29,6 @@ import com.macedonga.visor.domain.model.display.PackWork
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.settings.PackOffer
 import com.macedonga.visor.domain.repository.display.CaptionPackRepository
-import com.macedonga.visor.domain.util.Wire
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.util.UUID
@@ -164,11 +170,6 @@ class CaptionPacks @Inject constructor(
             val artifact = UUID.randomUUID()
             val raw = artifact.toBytes()
             val session = UUID.randomUUID().toString()
-            val key = Wire.message {
-                string(1, UUID.randomUUID().toString())
-                string(2, session)
-                string(3, artifact.toString())
-            }
 
             // The OTA app first: its workflow waits for the install request once started.
             val megabytes = (offer.size / 1_000_000 + 1) * 2
@@ -176,21 +177,7 @@ class CaptionPacks @Inject constructor(
             val started = next(SnApp.MT_START_APP_RESPONSE, ANSWER_MS) ?: error("the glasses' OTA service did not answer")
             Ota.checkStarted(started)
 
-            val pack = Wire.message {
-                varint(1, APP_RESOURCE)
-                bytes(2, raw)
-                string(3, offer.version)
-                string(4, offer.appId)
-                string(6, offer.feature)
-                string(7, "$artifact.zip")
-            }
-            val request = Wire.message {
-                bytes(1, key)
-                bytes(2, raw)
-                varint(5, zip.length())
-                bytes(8, pack)
-                varint(9, 1)
-            }
+            val request = installRequest(UUID.randomUUID().toString(), session, artifact, offer, zip.length())
             mux.sendOnService(SVC_OTA, Ota.MT_INSTALL, request)
             // They ask for the file once their receiver is ready for it; earlier it is dropped.
             next(Ota.MT_FILE_STATUS, ANSWER_MS) ?: error("the glasses did not ask for the file")
@@ -203,27 +190,13 @@ class CaptionPacks @Inject constructor(
             _work.value = PackWork.Working(feature, PackStep.INSTALLING)
             next(Ota.MT_INSTALL_COMPLETE, INSTALL_MS) ?: error("the glasses did not finish installing it")
 
-            val change = Wire.message {
-                message(1) { string(2, session) }
-                message(2) {
-                    varint(1, APP_RESOURCE)
-                    string(2, offer.feature)
-                    varint(3, ENABLE)
-                }
-            }
-            mux.sendOnService(SVC_OTA, MT_FEATURE_CHANGE, change)
+            mux.sendOnService(SVC_OTA, MT_FEATURE_CHANGE, featureChange(session, offer.feature))
             val changed = next(MT_FEATURE_CHANGE_RESPONSE, ANSWER_MS)
             log.add("Captions: feature change answered " + (changed?.payload?.toHexString() ?: "nothing"))
         } finally {
             listening.cancel()
         }
     }
-
-    private fun errorWords(payload: ByteArray): String = runCatching {
-        val f = Wire.parse(payload)
-        val text = f.bytes(5).decodeToString()
-        "code ${f.varint(3)}" + if (text.isNotBlank()) ", $text" else ""
-    }.getOrDefault(payload.toHexString())
 
     companion object {
         private const val FEATURE = "com.meta.constellation.feature.air."
@@ -232,9 +205,42 @@ class CaptionPacks @Inject constructor(
         private const val MT_FEATURE_CHANGE = 8
         private const val MT_FEATURE_CHANGE_RESPONSE = 9
         // RESOURCE_PACK, as the Meta app numbers the package it installs.
-        private const val APP_RESOURCE = 1L
-        private const val ENABLE = 1L
+        private const val APP_RESOURCE = 1
+        private const val ENABLE = 1
         private const val ANSWER_MS = 15_000L
         private const val INSTALL_MS = 240_000L
+
+        internal fun installRequest(id: String, session: String, artifact: UUID, offer: PackOffer, size: Long): ByteArray = installRequest {
+            key = installKey {
+                this.id = id
+                sessionId = session
+                artifactId = artifact.toString()
+            }
+            artifactUuid = artifact.toBytes().toByteString()
+            this.size = size
+            installPackage = installPackage {
+                type = APP_RESOURCE
+                artifactUuid = artifact.toBytes().toByteString()
+                version = offer.version
+                appId = offer.appId
+                feature = offer.feature
+                fileName = "$artifact.zip"
+            }
+            unknown9 = 1
+        }.toByteArray()
+
+        internal fun featureChange(session: String, feature: String): ByteArray = featureChangeRequest {
+            key = installKey { sessionId = session }
+            change = featureChange {
+                packageType = APP_RESOURCE
+                this.feature = feature
+                action = ENABLE
+            }
+        }.toByteArray()
+
+        internal fun errorWords(payload: ByteArray): String = runCatching {
+            val error = InstallError.parseFrom(payload)
+            "code ${error.code}" + if (error.text.isNotBlank()) ", ${error.text}" else ""
+        }.getOrDefault(payload.toHexString())
     }
 }

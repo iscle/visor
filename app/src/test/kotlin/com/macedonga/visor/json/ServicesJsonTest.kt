@@ -9,6 +9,7 @@ import android.database.MatrixCursor
 import android.location.Location
 import android.location.LocationManager
 import android.net.Uri
+import com.macedonga.visor.Pb
 import com.macedonga.visor.AppDisk
 import com.macedonga.visor.FakeKeystore
 import com.macedonga.visor.JsonReach
@@ -335,7 +336,7 @@ class ServicesJsonTest {
 
     private suspend fun places(answer: FakeHttp.Reply, query: String): Wire.Fields {
         FakeHttp.replies(answer)
-        r.placeSearch().ask(PlaceSearch.SVC, 1, Wire.message { string(1, query) })
+        r.placeSearch().ask(PlaceSearch.SVC, 1, Pb.text(1, query))
         return fields(glasses.next().payload)
     }
 

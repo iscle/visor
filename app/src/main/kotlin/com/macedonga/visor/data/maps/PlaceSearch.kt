@@ -7,13 +7,19 @@ import com.macedonga.visor.data.internet.RequestLog
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.log.responderScope
 import com.macedonga.visor.data.phone.PhonePosition
+import com.macedonga.visor.data.proto.maps.PlaceSearchRequest
+import com.macedonga.visor.data.proto.maps.PlaceSearchResult
+import com.macedonga.visor.data.proto.maps.address
+import com.macedonga.visor.data.proto.maps.geoCoordinate
+import com.macedonga.visor.data.proto.maps.placeSearchResponse
+import com.macedonga.visor.data.proto.maps.placeSearchResult
+import com.macedonga.visor.data.proto.maps.walk
 import com.macedonga.visor.domain.model.log.RequestSource
 import com.macedonga.visor.domain.util.LooseList
 import com.macedonga.visor.domain.util.LooseLong
 import com.macedonga.visor.domain.util.LooseObject
 import com.macedonga.visor.domain.util.LooseString
 import com.macedonga.visor.domain.util.VisorJson
-import com.macedonga.visor.domain.util.Wire
 import java.io.IOException
 import java.net.URLEncoder
 import java.util.Locale
@@ -65,11 +71,11 @@ class PlaceSearch @Inject constructor(
         val reply = DataXConnection.mirror(message.info.channelId)
         when (message.info.messageType) {
             MT_SEARCH, MT_SEARCH_REQUEST -> {
-                val req = runCatching { Wire.parse(message.payload) }.getOrNull() ?: return
-                val query = req.bytes(1).decodeToString().trim()
-                val radius = req.float(2).takeIf { it > 0f }?.toDouble() ?: DEFAULT_RADIUS_M
-                if (req.varint(5) != 0L) {
-                    connection.send(reply, Wire.message { varint(1, RESULT_SUCCESS) }, messageType = MT_SEARCH_RESPONSE)
+                val req = runCatching { PlaceSearchRequest.parseFrom(message.payload) }.getOrNull() ?: return
+                val query = req.query.trim()
+                val radius = req.radiusMetres.takeIf { it > 0f }?.toDouble() ?: DEFAULT_RADIUS_M
+                if (req.prewarm) {
+                    connection.send(reply, placeSearchResponse { result = RESULT_SUCCESS }.toByteArray(), messageType = MT_SEARCH_RESPONSE)
                     scope.launch { places(query, radius, here()) }
                     return
                 }
@@ -94,10 +100,10 @@ class PlaceSearch @Inject constructor(
         }
         requests.finish(logId, "${found.size} places", failed = false)
         log.add("Place search: \"$query\", ${found.size} places" + if (here == null) ", without the phone's position" else "")
-        return Wire.message {
-            varint(1, RESULT_SUCCESS)
-            for (p in found) message(2) { place(p, here) }
-        }
+        return placeSearchResponse {
+            result = RESULT_SUCCESS
+            places += found.map { result(it, here) }
+        }.toByteArray()
     }
 
     /** Shared with the same search near the same spot from the last five minutes, finished or still running. */
@@ -210,31 +216,30 @@ class PlaceSearch @Inject constructor(
         )
     }
 
-    /** PlaceSearchResult {1 id, 2 title, 3 Address, 4 GeoCoordinate, 8 category, 13 walking, 14 phone}. */
-    private fun Wire.Writer.place(p: Place, here: LatLng?) {
-        string(1, p.id)
-        string(2, p.name)
-        message(3) {
-            if (p.street.isNotBlank()) string(1, p.street)
-            if (p.city.isNotBlank()) string(2, p.city)
-            if (p.country.isNotBlank()) string(4, p.country)
-            if (p.postcode.isNotBlank()) string(5, p.postcode)
+    private fun result(p: Place, here: LatLng?): PlaceSearchResult = placeSearchResult {
+        id = p.id
+        title = p.name
+        address = address {
+            if (p.street.isNotBlank()) street = p.street
+            if (p.city.isNotBlank()) city = p.city
+            if (p.country.isNotBlank()) country = p.country
+            if (p.postcode.isNotBlank()) postcode = p.postcode
         }
-        message(4) {
-            double(1, p.at.lat)
-            double(2, p.at.lng)
+        coordinate = geoCoordinate {
+            latitude = p.at.lat
+            longitude = p.at.lng
         }
-        if (p.category.isNotEmpty()) string(8, p.category)
-        if (here != null) message(13) {
-            val metres = haversine(here, p.at)
-            varint(1, metres.roundToLong())
-            varint(2, (metres / WALK_MPS).roundToLong())
+        if (p.category.isNotEmpty()) category = p.category
+        if (here != null) walking = walk {
+            val distance = haversine(here, p.at)
+            metres = distance.roundToLong()
+            seconds = (distance / WALK_MPS).roundToLong()
         }
-        if (p.phone.isNotEmpty()) string(14, p.phone)
+        if (p.phone.isNotEmpty()) phone = p.phone
     }
 
-    private fun error(text: String, code: Long): ByteArray =
-        Wire.message { varint(1, RESULT_ERROR); string(3, text); varint(4, code) }
+    private fun error(text: String, code: Int): ByteArray =
+        placeSearchResponse { result = RESULT_ERROR; error = text; errorCode = code }.toByteArray()
 
     companion object {
         const val SVC = 55072
@@ -243,10 +248,10 @@ class PlaceSearch @Inject constructor(
         private const val MT_SEARCH_RESPONSE = 2
         private const val MT_MEDIA_REQUEST = 3
         private const val MT_MEDIA_RESPONSE = 4
-        private const val RESULT_SUCCESS = 0L
-        private const val RESULT_ERROR = 1L
-        private const val ERROR_INTERNAL = 0L
-        private const val ERROR_NETWORK = 1L
+        private const val RESULT_SUCCESS = 0
+        private const val RESULT_ERROR = 1
+        private const val ERROR_INTERNAL = 0
+        private const val ERROR_NETWORK = 1
         private const val NOMINATIM = "https://nominatim.openstreetmap.org/search"
         private const val SPACING_MS = 1_100L
         private const val DEFAULT_RADIUS_M = 1_500.0

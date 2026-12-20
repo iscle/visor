@@ -4,12 +4,12 @@ import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.glasses.connection.SVC_STATUS
 import com.macedonga.visor.data.glasses.connection.SnApp
 import com.macedonga.visor.data.glasses.protocol.SVC_TRANSLATION
+import com.macedonga.visor.data.proto.captions.StartAppResponse
 import com.macedonga.visor.domain.model.display.PrompterLook
 import com.macedonga.visor.domain.model.display.PrompterPhase
 import com.macedonga.visor.domain.model.display.PrompterState
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.repository.display.TeleprompterRepository
-import com.macedonga.visor.domain.util.Wire
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -51,7 +51,7 @@ class Teleprompter @Inject constructor(private val connection: GlassesConnection
                 when (data.messageType) {
                     // Other apps' starts are answered here too; only the one being waited for counts.
                     SnApp.MT_START_APP_RESPONSE -> if (_state.value.phase == PrompterPhase.STARTING) {
-                        val code = runCatching { Wire.parse(data.payload).varint(1) }.getOrDefault(0L)
+                        val code = runCatching { StartAppResponse.parseFrom(data.payload).code }.getOrDefault(0L)
                         wait?.cancel()
                         _state.update {
                             if (SnApp.started(code)) it.copy(phase = PrompterPhase.SHOWING, refusal = null)

@@ -6,6 +6,7 @@ import android.content.res.Resources
 import android.os.Build
 import android.view.textclassifier.TextClassificationManager
 import android.view.textclassifier.TextLanguage
+import com.google.protobuf.ByteString
 import com.macedonga.visor.data.assistant.api.CallToolParams
 import com.macedonga.visor.data.assistant.api.Empty
 import com.macedonga.visor.data.assistant.api.RpcMessage
@@ -23,6 +24,17 @@ import com.macedonga.visor.data.media.ExtraFiles
 import com.macedonga.visor.data.media.NAMESPACE_SHARING
 import com.macedonga.visor.data.media.Offer
 import com.macedonga.visor.data.media.Received
+import com.macedonga.visor.data.proto.assistant.Envelope
+import com.macedonga.visor.data.proto.assistant.InitChannelResponse
+import com.macedonga.visor.data.proto.assistant.SegmentedBuffer
+import com.macedonga.visor.data.proto.assistant.SegmentedHeader
+import com.macedonga.visor.data.proto.assistant.StreamHeader
+import com.macedonga.visor.data.proto.assistant.envelopeAck
+import com.macedonga.visor.data.proto.assistant.initChannelRequest
+import com.macedonga.visor.data.proto.assistant.resource
+import com.macedonga.visor.data.proto.assistant.segmentedBuffer
+import com.macedonga.visor.data.proto.assistant.segmentedHeader
+import com.macedonga.visor.data.proto.assistant.streamHeader
 import com.macedonga.visor.data.storage.Shelf
 import com.macedonga.visor.data.storage.Stores
 import com.macedonga.visor.domain.model.assistant.ANSWER_TOO_LATE
@@ -42,7 +54,6 @@ import com.macedonga.visor.domain.model.glasses.GlassesLink
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.repository.assistant.AssistantRepository
 import com.macedonga.visor.domain.util.VisorJson
-import com.macedonga.visor.domain.util.Wire
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.nio.ByteBuffer
@@ -180,20 +191,20 @@ class Assistant(
 
     /**
      * A NetEvent onto the session, at [type]. As the Meta app sends them: over 1 KB, to glasses of assistant protocol 1
-     * or later, as a segmented message, a header (1002) {1 type, 2 size, 3 id} then pieces (1003) {1 bytes, 2 id, 3 last}.
+     * or later, as a segmented message.
      */
     private suspend fun sendNetEvent(l: Link, m0: Int, event: ByteArray, type: Int = MT_NET_EVENT) {
         if (event.size <= SEGMENT_BYTES || l.protocol == 0) return l.mux.send(m0, event, messageType = type)
-        val id = UUID.randomUUID().toString().encodeToByteArray()
-        l.mux.send(m0, Wire.message {
-            varint(1, MT_NET_EVENT.toLong())
-            varint(2, event.size.toLong())
-            bytes(3, id)
-        }, messageType = MT_SEGMENTED_HEADER)
+        val id = UUID.randomUUID().toString()
+        l.mux.send(m0, segmentedHeader {
+            this.type = MT_NET_EVENT
+            size = event.size
+            this.id = id
+        }.toByteArray(), messageType = MT_SEGMENTED_HEADER)
         var at = 0
         while (at < event.size) {
             val end = minOf(event.size, at + SEGMENT_BYTES)
-            val piece = Wire.message { bytes(1, event.copyOfRange(at, end)); bytes(2, id); flag(3, end == event.size) }
+            val piece = segmentedBuffer { data = ByteString.copyFrom(event, at, end - at); this.id = id; last = end == event.size }.toByteArray()
             l.mux.send(m0, piece, messageType = MT_SEGMENTED_BUFFER)
             at = end
         }
@@ -737,12 +748,12 @@ class Assistant(
         try {
             val client = UUID.randomUUID().toString()
             val session = "${System.currentTimeMillis()}-${UUID.randomUUID()}"
-            fun registration(endpoint: String) = Wire.message {
-                string(1, session)
-                string(2, client)
-                string(3, endpoint)
-                varint(4, 2)
-            }
+            fun registration(endpoint: String) = initChannelRequest {
+                sessionId = session
+                clientId = client
+                endpointId = endpoint
+                unknown4 = 2
+            }.toByteArray()
 
             val m0 = mux.openChannel(SVC_ASSISTANT).also { l.m0 = it }
             mux.send(m0, registration("$client-m0"), messageType = MT_INIT_MESSAGE_REQUEST, serviceId = SVC_ASSISTANT)
@@ -752,9 +763,9 @@ class Assistant(
             withTimeoutOrNull(4_000) { l.s0Answered.await() } ?: say("The glasses did not answer the assistant's stream registration")
 
             // In this order, as the app declares them. Without them the glasses take the audio and play nothing.
-            fun id() = Wire.message { string(1, UUID.randomUUID().toString()) }
+            fun id() = resource { id = UUID.randomUUID().toString() }.toByteArray()
             val resources = listOf(
-                MT_PAIRED_DEVICE_ANDROID to Wire.message { string(1, "${System.currentTimeMillis()}-${UUID.randomUUID()}") },
+                MT_PAIRED_DEVICE_ANDROID to resource { id = "${System.currentTimeMillis()}-${UUID.randomUUID()}" }.toByteArray(),
                 MT_AIR_RESOURCES_UNAVAILABLE to id(),
                 MT_LIVE_MODE_AIR_RESOURCES_UNAVAILABLE to id(),
                 MT_DEVICE_ACTIVE to ByteArray(0),
@@ -800,11 +811,10 @@ class Assistant(
         if (connection !== l.mux) return
         val payload = message.payload
         when (val type = message.info.messageType) {
-            // InitChannelResponse {1 protocolVersion, 2 lifecycleId, 3 connectionId, 4 channelId}, or the bare version in
-            // 4 bytes of their byte order; nothing is version 0.
+            // An InitChannelResponse, or the bare version in 4 bytes of their byte order; nothing is version 0.
             MT_INIT_MESSAGE_RESPONSE -> {
                 l.protocol = when {
-                    payload.size > 4 -> runCatching { Wire.parse(payload).varint(1).toInt() }.getOrDefault(0)
+                    payload.size > 4 -> runCatching { InitChannelResponse.parseFrom(payload).protocolVersion }.getOrDefault(0)
                     payload.size == 4 -> ByteBuffer.wrap(payload).order(ByteOrder.LITTLE_ENDIAN).int
                     else -> 0
                 }
@@ -819,9 +829,9 @@ class Assistant(
                 prepareSpeech(spoken(l))
             }
             MT_STREAM_HEADER -> {
-                val header = Wire.parse(payload)
-                val stream = header.bytes(1).decodeToString()
-                val interaction = header.bytes(2).decodeToString()
+                val header = StreamHeader.parseFrom(payload)
+                val stream = header.streamId
+                val interaction = header.interactionId
                 // Short ids are real: Orca sends "2" (#145).
                 if (stream.isNotBlank()) {
                     l.streamIds[interaction] = stream
@@ -850,10 +860,10 @@ class Assistant(
 
     private suspend fun envelope(l: Link, payload: ByteArray) {
         val m0 = l.m0 ?: return
-        val env = Wire.parse(payload)
+        val env = Envelope.parseFrom(payload)
         // Unacked, the glasses resend the same envelope for minutes.
-        if (env.has(1)) l.mux.send(m0, Wire.message { varint(1, env.varint(1)) }, messageType = MT_ENVELOPE_ACK)
-        inner(l, env.varint(2).toInt(), env.bytes(3))
+        if (env.hasId()) l.mux.send(m0, envelopeAck { id = env.id }.toByteArray(), messageType = MT_ENVELOPE_ACK)
+        inner(l, env.type, env.body.toByteArray())
     }
 
     /** A start of interaction or a NetEvent, from an envelope or sent bare. */
@@ -1074,15 +1084,16 @@ class Assistant(
 
     /** 1002 opens a segmented message, 1003 carries its pieces; the whole one goes on as its own type. */
     private suspend fun segment(l: Link, type: Int, blob: ByteArray) {
-        val f = Wire.parse(blob)
-        val id = f.bytes(if (type == MT_SEGMENTED_HEADER) 3 else 2).decodeToString()
         if (type == MT_SEGMENTED_HEADER) {
-            l.segments[id] = Triple(f.varint(1).toInt(), f.varint(2).toInt(), ByteArrayOutputStream())
+            val header = SegmentedHeader.parseFrom(blob)
+            l.segments[header.id] = Triple(header.type, header.size, ByteArrayOutputStream())
             return
         }
+        val piece = SegmentedBuffer.parseFrom(blob)
+        val id = piece.id
         val (kind, size, bytes) = l.segments[id] ?: return say("A segment of unknown message $id")
-        bytes.write(f.bytes(1))
-        if (f.varint(3) == 0L) return
+        piece.data.writeTo(bytes)
+        if (!piece.last) return
         l.segments.remove(id)
         if (bytes.size() != size) return say("Segmented message $id came to ${bytes.size()} bytes of $size")
         inner(l, kind, bytes.toByteArray())
@@ -1870,13 +1881,7 @@ class Assistant(
             l.mux.send(m0, netEvent(EV_TTS_START_INFO, e388), messageType = MT_NET_EVENT)
             delay(20)
             val streamId = l.streamIds[sub] ?: l.latestStream
-            val header = Wire.message {
-                if (streamId.isNotEmpty()) string(1, streamId)
-                string(2, sub)
-                varint(4, 1)
-                varint(7, 1)
-                varint(19, 1)
-            }
+            val header = streamHeader(streamId, sub)
             if (streamId.isEmpty()) say("Live AI: no stream id from the glasses; audio may not play")
             l.mux.send(s0, header, messageType = MT_STREAM_HEADER)
             setPhase(l, AssistantPhase.SPEAKING)
@@ -2158,13 +2163,7 @@ class Assistant(
         // Field 1 is the stream the glasses allocated. Without it they drop the stream silently.
         val streamInteraction = if (interaction in l.partnerTurns) l.sessionOf.getValue(interaction) else interaction
         val streamId = l.streamIds[interaction] ?: l.streamIds[streamInteraction] ?: l.latestStream
-        val header = Wire.message {
-            if (streamId.isNotEmpty()) string(1, streamId)
-            string(2, interaction)
-            varint(4, 1)
-            varint(7, 1)
-            varint(19, 1)
-        }
+        val header = streamHeader(streamId, interaction)
         if (streamId.isEmpty()) say("No stream id from the glasses for this answer; it may not play")
         mux.send(s0, header, messageType = MT_STREAM_HEADER)
 
@@ -2484,6 +2483,15 @@ private fun isUuid(s: String) = s.length == 36 && s.count { it == '-' } == 4
 private fun plain(s: String) = s.filter(Char::isLetterOrDigit).lowercase()
 
 private fun hex(b: ByteArray): String = b.toHexString(0, minOf(24, b.size))
+
+/** The header of an answer's audio; an empty [streamId] is left out. */
+internal fun streamHeader(streamId: String, interaction: String): ByteArray = streamHeader {
+    if (streamId.isNotEmpty()) this.streamId = streamId
+    interactionId = interaction
+    unknown4 = 1
+    unknown7 = 1
+    unknown19 = 1
+}.toByteArray()
 
 private fun present(s: String) = if (s.isEmpty()) "empty" else "present"
 
