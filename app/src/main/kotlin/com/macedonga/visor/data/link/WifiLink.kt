@@ -8,6 +8,7 @@ import com.macedonga.visor.data.glasses.connection.BW_UNSPECIFIED
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.glasses.connection.GlassesWifi
 import com.macedonga.visor.data.glasses.connection.JoinResult
+import com.macedonga.visor.data.glasses.connection.LastFrequency
 import com.macedonga.visor.data.glasses.connection.PhoneGroup
 import com.macedonga.visor.data.glasses.connection.WifiUnavailable
 import com.macedonga.visor.data.glasses.connection.joinGlasses
@@ -46,6 +47,7 @@ class WifiLink @Inject constructor(
     @ApplicationContext private val context: Context,
     private val connection: GlassesConnection,
     private val networks: GlassesWifi,
+    private val lastFrequency: LastFrequency,
     private val live: Provider<LiveStream>,
     private val media: Provider<MediaImport>,
     private val mirror: Provider<Screencast>,
@@ -166,7 +168,7 @@ class WifiLink @Inject constructor(
             say("Wi-Fi Direct is not allowed")
             return null
         }
-        val g = PhoneGroup(context) { say(it) }
+        val g = PhoneGroup(context, lastFrequency) { say(it) }
         try {
             g.create(BAND_2GHZ)
         } catch (unavailable: WifiUnavailable) {

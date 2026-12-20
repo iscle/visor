@@ -10,6 +10,10 @@ interface PhoneLibraryRepository {
     val undoable: StateFlow<Int>
     fun reload()
 
+    /** The person said later when asked to let Visor read where photos were taken. */
+    val placesPutOff: StateFlow<Boolean>
+    fun putPlacesOff()
+
     /** Takes [uris] out of sight at once; they go to the trash once [UNDO_MS] passes without [undo]. */
     fun delete(uris: Collection<String>, then: (String) -> Unit = {})
     fun undo()

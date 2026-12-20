@@ -1,15 +1,15 @@
 package com.macedonga.visor.data.phone
 
-import android.content.Context
 import android.net.Uri
 import android.util.Base64
+import com.macedonga.visor.data.storage.Shelf
+import com.macedonga.visor.data.storage.Stores
 import com.macedonga.visor.domain.model.account.SpotifyTrack
 import com.macedonga.visor.domain.repository.account.SpotifyRepository
 import com.macedonga.visor.domain.util.LooseList
 import com.macedonga.visor.domain.util.LooseLong
 import com.macedonga.visor.domain.util.LooseString
 import com.macedonga.visor.domain.util.VisorJson
-import dagger.hilt.android.qualifiers.ApplicationContext
 import java.net.HttpURLConnection
 import java.net.URL
 import javax.inject.Inject
@@ -21,23 +21,23 @@ import kotlinx.serialization.Serializable
 
 /** Finds a track through Spotify's Web API with the wearer's own app's Client ID and secret; no user login. */
 @Singleton
-class SpotifySearch @Inject constructor(@ApplicationContext context: Context) : SpotifyRepository {
-    private val prefs = context.getSharedPreferences("spotify", Context.MODE_PRIVATE)
+class SpotifySearch @Inject constructor(stores: Stores) : SpotifyRepository {
+    private val saved = stores.part(Shelf.SECRETS, "spotify", App())
 
     @Volatile private var token: String? = null
     @Volatile private var tokenUntil = 0L
 
     override var clientId: String
-        get() = prefs.getString(ID, "").orEmpty()
+        get() = saved.value.id
         set(value) {
-            prefs.edit().putString(ID, value.trim()).apply()
+            saved.update { it.copy(id = value.trim()) }
             token = null
         }
 
     override var clientSecret: String
-        get() = prefs.getString(SECRET, "").orEmpty()
+        get() = saved.value.secret
         set(value) {
-            prefs.edit().putString(SECRET, value.trim()).apply()
+            saved.update { it.copy(secret = value.trim()) }
             token = null
         }
 
@@ -56,6 +56,10 @@ class SpotifySearch @Inject constructor(@ApplicationContext context: Context) : 
             }
         }.onFailure { note("Spotify search failed: ${it.message}") }.getOrNull()
     }
+
+    /** The wearer's own app at Spotify. */
+    @Serializable
+    private data class App(val id: String = "", val secret: String = "")
 
     @Serializable
     private class Found(val tracks: Tracks)
@@ -108,8 +112,6 @@ class SpotifySearch @Inject constructor(@ApplicationContext context: Context) : 
     private companion object {
         const val TOKEN = "https://accounts.spotify.com/api/token"
         const val SEARCH = "https://api.spotify.com/v1/search"
-        const val ID = "client_id"
-        const val SECRET = "client_secret"
         const val TIMEOUT_MS = 8_000
         const val EXPIRY_MARGIN_MS = 60_000L
     }

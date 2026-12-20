@@ -1,6 +1,10 @@
 package com.macedonga.visor.domain.model.assistant
 
+import kotlinx.serialization.Serializable
+
 /** How the assistant answers. The key stays in this app's private storage. */
+// Saved under these names: a field renamed is a setting lost.
+@Serializable
 data class AssistantConfig(
     val enabled: Boolean = true,
     val provider: Provider = Provider.CLAUDE,

@@ -17,6 +17,9 @@ interface AssistantRepository {
     /** The glasses' custom wake word enrolment, over this session. */
     val wakeWord: WakeWordRepository
 
+    /** How fast the glasses were heard to speak, in characters a second. */
+    var speechPace: Float
+
     /** Live AI, while the glasses run a session with this phone as its server. */
     val liveAiPhase: StateFlow<LiveAiPhase>
 

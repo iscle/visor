@@ -5,12 +5,12 @@ package com.macedonga.visor.data.kit
 import android.content.Context
 import android.net.ConnectivityManager
 import com.macedonga.visor.data.log.EventLog
+import com.macedonga.visor.data.storage.Shelf
+import com.macedonga.visor.data.storage.Stores
 import com.macedonga.visor.domain.model.apps.NetworkClient
 import com.macedonga.visor.domain.repository.apps.KitNetworkRepository
 import com.macedonga.visor.domain.repository.apps.NetworkClientRepository
 import com.macedonga.visor.domain.util.LooseList
-import com.macedonga.visor.domain.util.LooseString
-import com.macedonga.visor.domain.util.VisorJson
 import com.macedonga.visor.kit.protocol.KitInternal
 import com.macedonga.visor.kit.protocol.Scope
 import com.macedonga.visor.kit.server.Caller
@@ -48,110 +48,67 @@ import java.util.Base64
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 
 /** The network door's switches and clients. A client's token is shown once, when it is made, and kept only as a hash. */
 @Singleton
-class NetworkClients @Inject constructor(@ApplicationContext context: Context) : NetworkClientRepository {
-    private val prefs = context.getSharedPreferences("kit_network", Context.MODE_PRIVATE)
+class NetworkClients @Inject constructor(stores: Stores) : NetworkClientRepository {
+    private val saved = stores.part(Shelf.SECRETS, "kit_network", Door())
+    override val on: StateFlow<Boolean> = saved.field { it.on }
+    override val lan: StateFlow<Boolean> = saved.field { it.lan }
+    override val all: StateFlow<List<NetworkClient>> = saved.field { door -> door.clients.map { it.client() } }
 
-    private val _on = MutableStateFlow(prefs.getBoolean(ON, false))
-    override val on: StateFlow<Boolean> = _on.asStateFlow()
+    override fun setOn(on: Boolean) = saved.update { it.copy(on = on) }
 
-    private val _lan = MutableStateFlow(prefs.getBoolean(LAN, false))
-
-    override val lan: StateFlow<Boolean> = _lan.asStateFlow()
-
-    private val _all = MutableStateFlow(read())
-    override val all: StateFlow<List<NetworkClient>> = _all.asStateFlow()
-
-    override fun setOn(on: Boolean) {
-        prefs.edit().putBoolean(ON, on).apply()
-        _on.value = on
-    }
-
-    override fun setLan(lan: Boolean) {
-        prefs.edit().putBoolean(LAN, lan).apply()
-        _lan.value = lan
-    }
+    override fun setLan(lan: Boolean) = saved.update { it.copy(lan = lan) }
 
     /**
      * Makes a client named [name], or replaces the one of that name, and returns its token. With a [webhook], Visor
      * posts the events of [topics] there.
      */
-    @Synchronized
     override fun add(name: String, scopes: Set<Scope>, webhook: String?, topics: List<String>): String {
         val token = Base64.getUrlEncoder().withoutPadding().encodeToString(ByteArray(TOKEN_BYTES).also(SecureRandom()::nextBytes))
         val client = NetworkClient(name, scopes, hash(token), webhook?.takeIf { it.isNotBlank() }, if (webhook.isNullOrBlank()) emptyList() else topics)
-        _all.value = _all.value.filter { it.name != name } + client
-        write()
+        saved.update { door -> door.copy(clients = door.clients.filter { it.name != name } + Stored(client)) }
         return token
     }
 
-    @Synchronized
-    override fun remove(name: String) {
-        _all.value = _all.value.filter { it.name != name }
-        write()
-    }
+    override fun remove(name: String) = saved.update { door -> door.copy(clients = door.clients.filter { it.name != name }) }
 
     /** Restores switches and merges [clients] by name from an encrypted backup. */
-    @Synchronized
     fun restore(on: Boolean, lan: Boolean, clients: List<NetworkClient>) {
-        setOn(on)
-        setLan(lan)
-        if (clients.isEmpty()) return
         val incoming = clients.map { it.name }.toSet()
-        _all.value = _all.value.filter { it.name !in incoming } + clients
-        write()
+        saved.update { door -> Door(on, lan, door.clients.filter { it.name !in incoming } + clients.map(::Stored)) }
     }
 
     /** The client whose token is [token], or null. */
     fun byToken(token: String): NetworkClient? {
         val given = hash(token).toByteArray()
-        return _all.value.firstOrNull { MessageDigest.isEqual(it.tokenHash.toByteArray(), given) }
+        return all.value.firstOrNull { MessageDigest.isEqual(it.tokenHash.toByteArray(), given) }
     }
 
-    fun scopesOf(name: String): Set<Scope> = _all.value.firstOrNull { it.name == name }?.scopes.orEmpty()
+    fun scopesOf(name: String): Set<Scope> = all.value.firstOrNull { it.name == name }?.scopes.orEmpty()
 
     private fun hash(token: String) =
         MessageDigest.getInstance("SHA-256").digest(token.toByteArray()).joinToString("") { "%02x".format(it) }
 
-    private fun read(): List<NetworkClient> {
-        val text = prefs.getString(CLIENTS, null) ?: return emptyList()
-        // A client that does not read gets in no more, and leaves the others.
-        return runCatching { VisorJson.decodeFromString(STORED, text) }.getOrDefault(emptyList()).filter { it.name.isNotEmpty() && it.hash.isNotEmpty() }.map { c ->
-            NetworkClient(
-                c.name, c.scopes.filter { it.isNotEmpty() }.mapTo(LinkedHashSet(), ::Scope), c.hash, c.webhook.ifEmpty { null }, c.topics.filter { it.isNotEmpty() },
-            )
-        }
-    }
-
-    private fun write() {
-        val list = _all.value.map { c -> Stored(c.name, c.tokenHash, c.scopes.map { it.id }, c.webhook.orEmpty(), c.topics) }
-        prefs.edit().putString(CLIENTS, VisorJson.encodeToString(STORED, list)).apply()
-    }
-
-    /** A client as it is kept; [webhook] is empty for none. */
+    // A client that does not read gets in no more, and leaves the others.
     @Serializable
-    private class Stored(
-        @Serializable(LooseString::class) val name: String,
-        @Serializable(LooseString::class) val hash: String,
-        @Serializable(LooseList::class) val scopes: List<@Serializable(LooseString::class) String>,
-        @Serializable(LooseString::class) val webhook: String = "",
-        @Serializable(LooseList::class) val topics: List<@Serializable(LooseString::class) String> = emptyList(),
-    )
+    private data class Door(val on: Boolean = false, val lan: Boolean = false, @Serializable(LooseList::class) val clients: List<Stored> = emptyList())
+
+    /** A client with its scopes by their ids. */
+    @Serializable
+    private class Stored(val name: String, val hash: String, val scopes: List<String>, val webhook: String? = null, val topics: List<String> = emptyList()) {
+        constructor(c: NetworkClient) : this(c.name, c.tokenHash, c.scopes.map { it.id }, c.webhook, c.topics)
+
+        fun client() = NetworkClient(name, scopes.mapTo(LinkedHashSet(), ::Scope), hash, webhook, topics)
+    }
 
     private companion object {
-        const val ON = "on"
-        const val LAN = "lan"
-        const val CLIENTS = "clients"
         const val TOKEN_BYTES = 24
-        val STORED = LooseList(Stored.serializer())
     }
 }
 

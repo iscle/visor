@@ -2,6 +2,7 @@ package com.macedonga.visor.di
 
 import android.content.Context
 import com.macedonga.visor.BuildConfig
+import com.macedonga.visor.VisorApp
 import com.macedonga.visor.data.assistant.Assistant
 import com.macedonga.visor.data.assistant.AssistantCamera
 import com.macedonga.visor.data.assistant.AssistantConfigStore
@@ -20,6 +21,7 @@ import com.macedonga.visor.data.assistant.mcp.McpHub
 import com.macedonga.visor.data.band.DeviceLease
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.glasses.connection.GlassesWifi
+import com.macedonga.visor.data.glasses.connection.LastFrequency
 import com.macedonga.visor.data.glasses.connection.RealSessionHostFactory
 import com.macedonga.visor.data.glasses.connection.SVC_PEER_BUILD_INFO
 import com.macedonga.visor.data.glasses.connection.SessionHostFactory
@@ -46,20 +48,20 @@ import com.macedonga.visor.data.kit.KitTools
 import com.macedonga.visor.data.kit.KitVoices
 import com.macedonga.visor.data.language.PROCESSING_TIMEOUT
 import com.macedonga.visor.data.link.AndroidTransportFactory
-import com.macedonga.visor.data.media.CaptureState
 import com.macedonga.visor.data.link.LeaseService
 import com.macedonga.visor.data.link.LinkKind
 import com.macedonga.visor.data.link.PeerAppInfo
+import com.macedonga.visor.data.live.LiveOutputs
+import com.macedonga.visor.data.live.LiveStream
+import com.macedonga.visor.data.live.StreamReceiver
 import com.macedonga.visor.data.maps.MapsConstellation
 import com.macedonga.visor.data.maps.MapsStore
 import com.macedonga.visor.data.maps.MapsSupport
 import com.macedonga.visor.data.maps.Navigation
 import com.macedonga.visor.data.maps.PlaceSearch
 import com.macedonga.visor.data.media.AirshipReceiver
+import com.macedonga.visor.data.media.CaptureState
 import com.macedonga.visor.data.media.GlassesConfig
-import com.macedonga.visor.data.live.LiveOutputs
-import com.macedonga.visor.data.live.LiveStream
-import com.macedonga.visor.data.live.StreamReceiver
 import com.macedonga.visor.data.notifications.GlassesNotification
 import com.macedonga.visor.data.notifications.NotifyIcons
 import com.macedonga.visor.data.phone.LocationShare
@@ -72,6 +74,7 @@ import com.macedonga.visor.data.phone.PhoneMessages
 import com.macedonga.visor.data.phone.PhoneSensors
 import com.macedonga.visor.data.phone.PhoneSharing
 import com.macedonga.visor.data.phone.UserLocation
+import com.macedonga.visor.data.storage.Stores
 import com.macedonga.visor.data.webapps.Panels
 import com.macedonga.visor.data.webapps.WebApps
 import com.macedonga.visor.domain.model.glasses.isDisplayBuild
@@ -89,6 +92,11 @@ import javax.inject.Singleton
 @Module
 @InstallIn(SingletonComponent::class)
 object ConnectionModule {
+
+    /** Opened with the app, so that the settings are read by the time the first class asks for them. */
+    @Provides
+    @Singleton
+    fun stores(@ApplicationContext context: Context): Stores = (context as VisorApp).stores
 
     /** The sealed store, in the app's own files directory. */
     @Provides
@@ -202,7 +210,7 @@ object ConnectionModule {
     @Provides
     @Singleton
     fun diary(@ApplicationContext context: Context): Diary =
-        Diary(File(context.filesDir, "assistant"), File(context.filesDir, "assistant_turns.json"), File(context.cacheDir, "assistant"))
+        Diary(File(context.filesDir, "assistant"))
 
     @Provides
     @Singleton
@@ -224,6 +232,7 @@ object ConnectionModule {
         kitTools: KitTools,
         chatGpt: ChatGptPlan,
         line: PhoneLine,
+        stores: Stores,
     ): Assistant = Assistant(
         context, connection, Voice(context), Brain(config, diary, hub, phone, kitTools, chatGpt, line), config, airship, diary,
         liveSession = live.wifiSession,
@@ -238,6 +247,7 @@ object ConnectionModule {
         display = { isDisplayBuild(connection.state.value.info?.build) },
         cameraAction = camera::act,
         apps = kitVoices,
+        stores = stores,
     )
 
     @Provides
@@ -250,8 +260,9 @@ object ConnectionModule {
         hosts: SessionHostFactory,
         meter: LinkMeter,
         outputs: LiveOutputs,
+        lastFrequency: LastFrequency,
         networks: GlassesWifi,
-    ): LiveStream = LiveStream(context, connection, receiver, store, hosts, meter, outputs, networks)
+    ): LiveStream = LiveStream(context, connection, receiver, store, hosts, meter, outputs, lastFrequency, networks)
 
     @Provides
     @Singleton

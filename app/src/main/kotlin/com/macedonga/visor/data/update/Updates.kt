@@ -9,6 +9,8 @@ import android.content.Intent
 import com.macedonga.visor.BuildConfig
 import com.macedonga.visor.MainActivity
 import com.macedonga.visor.R
+import com.macedonga.visor.data.storage.Shelf
+import com.macedonga.visor.data.storage.Stores
 import com.macedonga.visor.domain.model.setup.Place
 import com.macedonga.visor.domain.model.update.Release
 import com.macedonga.visor.domain.model.update.newerThan
@@ -35,30 +37,28 @@ import kotlinx.serialization.Serializable
 
 /** Asks GitHub for the latest release twice a day while Visor runs, and tells once about each newer one. */
 @Singleton
-class Updates @Inject constructor(@ApplicationContext private val context: Context) : UpdateRepository {
-    private val prefs = context.getSharedPreferences("updates", Context.MODE_PRIVATE)
+class Updates @Inject constructor(@ApplicationContext private val context: Context, stores: Stores) : UpdateRepository {
+    private val saved = stores.part(Shelf.SETTINGS, "updates", Checked())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var loop: Job? = null
 
-    private val _enabled = MutableStateFlow(prefs.getBoolean(KEY_ENABLED, true))
-    override val enabled: StateFlow<Boolean> = _enabled.asStateFlow()
+    override val enabled: StateFlow<Boolean> = saved.field { it.enabled }
 
-    private val _newer = MutableStateFlow(if (BuildConfig.TAGGED && _enabled.value) saved()?.takeIf { newerThan(it.version, BuildConfig.VERSION_NAME) } else null)
+    private val _newer = MutableStateFlow(if (BuildConfig.TAGGED && enabled.value) saved.value.latest?.takeIf { newerThan(it.version, BuildConfig.VERSION_NAME) } else null)
     override val newer: StateFlow<Release?> = _newer.asStateFlow()
 
     fun start() {
         if (loop != null || !BuildConfig.TAGGED) return
         loop = scope.launch {
             while (true) {
-                if (_enabled.value && System.currentTimeMillis() - prefs.getLong(KEY_CHECKED, 0) > EVERY_MS) check()
+                if (enabled.value && System.currentTimeMillis() - saved.value.at > EVERY_MS) check()
                 delay(TICK_MS)
             }
         }
     }
 
     override fun setEnabled(on: Boolean) {
-        _enabled.value = on
-        prefs.edit().putBoolean(KEY_ENABLED, on).apply()
+        saved.update { it.copy(enabled = on) }
         if (on) scope.launch { check() } else _newer.value = null
     }
 
@@ -66,20 +66,18 @@ class Updates @Inject constructor(@ApplicationContext private val context: Conte
         if (!BuildConfig.TAGGED) return
         // Offline or rate limited: the next tick tries again.
         val latest = runCatching { latest() }.getOrNull() ?: return
-        prefs.edit().putLong(KEY_CHECKED, System.currentTimeMillis())
-            .putString(KEY_VERSION, latest.version).putString(KEY_URL, latest.url).apply()
+        saved.update { it.copy(at = System.currentTimeMillis(), latest = latest) }
         val newer = latest.takeIf { newerThan(it.version, BuildConfig.VERSION_NAME) }
         _newer.value = newer
-        if (newer != null && prefs.getString(KEY_TOLD, null) != newer.version) {
+        if (newer != null && saved.value.told != newer.version) {
             notifyRelease(newer)
-            prefs.edit().putString(KEY_TOLD, newer.version).apply()
+            saved.update { it.copy(told = newer.version) }
         }
     }
 
-    private fun saved(): Release? {
-        val version = prefs.getString(KEY_VERSION, null) ?: return null
-        return Release(version, prefs.getString(KEY_URL, null) ?: return null)
-    }
+    /** [latest] as it was [at] the last check, and [told], the version already notified about. */
+    @Serializable
+    private data class Checked(val enabled: Boolean = true, val at: Long = 0, val latest: Release? = null, val told: String? = null)
 
     @Serializable
     private class Latest(
@@ -132,10 +130,5 @@ class Updates @Inject constructor(@ApplicationContext private val context: Conte
         const val NOTIFICATION_ID = 8
         const val EVERY_MS = 12 * 60 * 60 * 1000L
         const val TICK_MS = 60 * 60 * 1000L
-        const val KEY_ENABLED = "enabled"
-        const val KEY_CHECKED = "checked"
-        const val KEY_VERSION = "version"
-        const val KEY_URL = "url"
-        const val KEY_TOLD = "told"
     }
 }

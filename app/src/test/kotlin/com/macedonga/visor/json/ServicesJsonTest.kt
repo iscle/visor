@@ -4,12 +4,12 @@ import android.Manifest
 import android.app.Application
 import android.content.ContentProvider
 import android.content.ContentValues
-import android.content.Context
 import android.database.Cursor
 import android.database.MatrixCursor
 import android.location.Location
 import android.location.LocationManager
 import android.net.Uri
+import com.macedonga.visor.AppDisk
 import com.macedonga.visor.FakeKeystore
 import com.macedonga.visor.JsonReach
 import com.macedonga.visor.data.assistant.asBytes
@@ -26,6 +26,7 @@ import com.macedonga.visor.data.internet.DataFetcher
 import com.macedonga.visor.data.maps.PlaceSearch
 import com.macedonga.visor.data.media.AirshipReceiver
 import com.macedonga.visor.data.phone.PhoneCalls
+import com.macedonga.visor.data.storage.Shelf
 import com.macedonga.visor.data.webapps.Panels
 import com.macedonga.visor.domain.model.assistant.ToolResult
 import com.macedonga.visor.domain.model.settings.ConfigNote
@@ -411,7 +412,7 @@ class ServicesJsonTest {
 
     @Test fun `a web app's messages in a scan, and its answers`() = runBlocking {
         val origin = "https://app.test"
-        context.getSharedPreferences("web_apps", Context.MODE_PRIVATE).edit().putStringSet("bluetooth_origins", setOf(origin)).commit()
+        AppDisk.leave(Shelf.SETTINGS, "web_app_bluetooth", """["$origin"]""")
         val kit = restarted().kitWebApps()
         val routes = Routes()
         val written = Channel<Pair<String, String>>(Channel.UNLIMITED)

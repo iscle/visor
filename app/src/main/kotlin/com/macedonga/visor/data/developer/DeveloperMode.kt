@@ -22,6 +22,8 @@ import com.macedonga.visor.data.kit.NetworkClients
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.media.GlassesConfig
 import com.macedonga.visor.data.media.MediaImport
+import com.macedonga.visor.data.storage.Shelf
+import com.macedonga.visor.data.storage.Stores
 import com.macedonga.visor.domain.model.glasses.CAMERA_VIDEO_STARTED
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.media.CaptureType
@@ -43,9 +45,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -54,6 +54,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.Serializable
 
 /** Meta's Robusta demo switch: with it on, the glasses take a photo for the phone. */
 const val ROBUSTA = "wearables_robusta.demo_enabled"
@@ -77,16 +78,14 @@ class DeveloperMode @Inject constructor(
     private val kitGrants: KitGrants,
     private val networkClients: NetworkClients,
     private val webApps: KitWebApps,
+    stores: Stores,
 ) : DeveloperRepository {
-    private val prefs = context.getSharedPreferences("developer", Context.MODE_PRIVATE)
-    private val _on = MutableStateFlow(prefs.getBoolean(ON, false))
-    override val on: StateFlow<Boolean> = _on.asStateFlow()
+    private val saved = stores.part(Shelf.SECRETS, "developer", Mode())
+    override val on: StateFlow<Boolean> = saved.field { it.on }
 
     /** What an app shows to get Live frames, and to send actions while [tokenRequired]. */
-    private val _token = MutableStateFlow(prefs.getString(TOKEN, null) ?: newToken())
-    override val token: StateFlow<String> = _token.asStateFlow()
-    private val _tokenRequired = MutableStateFlow(prefs.getBoolean(TOKEN_REQUIRED, false))
-    override val tokenRequired: StateFlow<Boolean> = _tokenRequired.asStateFlow()
+    override val token: StateFlow<String> = saved.field { it.token }
+    override val tokenRequired: StateFlow<Boolean> = saved.field { it.tokenRequired }
 
     /** Where the intents run: they outlive the receiver and the activity that took them. */
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -98,22 +97,19 @@ class DeveloperMode @Inject constructor(
     @Volatile private var stopShown = false
 
     init {
-        open(_on.value)
+        if (token.value.isEmpty()) newToken()
+        open(on.value)
     }
 
     override fun set(on: Boolean) {
-        prefs.edit().putBoolean(ON, on).apply()
-        _on.value = on
+        saved.update { it.copy(on = on) }
         open(on)
     }
 
-    override fun requireToken(required: Boolean) {
-        prefs.edit().putBoolean(TOKEN_REQUIRED, required).apply()
-        _tokenRequired.value = required
-    }
+    override fun requireToken(required: Boolean) = saved.update { it.copy(tokenRequired = required) }
 
     override fun renewToken() {
-        _token.value = newToken()
+        newToken()
         log.add("Developer mode: a new token")
         // The launcher's shortcuts carry it.
         if (on.value) open(true)
@@ -122,18 +118,20 @@ class DeveloperMode @Inject constructor(
     /** Restores a saved developer token from an encrypted backup. */
     fun restoreToken(value: String) {
         if (value.isBlank()) return
-        prefs.edit().putString(TOKEN, value).apply()
-        _token.value = value
+        saved.update { it.copy(token = value) }
         if (on.value) open(true)
     }
 
     /** Whether [given] is the token. */
     fun holds(given: String?): Boolean = given != null && MessageDigest.isEqual(given.toByteArray(), token.value.toByteArray())
 
-    private fun newToken(): String {
+    private fun newToken() {
         val bytes = ByteArray(16).also { SecureRandom().nextBytes(it) }
-        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes).also { prefs.edit().putString(TOKEN, it).apply() }
+        saved.update { it.copy(token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)) }
     }
+
+    @Serializable
+    private data class Mode(val on: Boolean = false, val token: String = "", val tokenRequired: Boolean = false)
 
     /** The intents and the frames reach Visor, and the launcher offers the shutter, only while the mode is on. */
     private fun open(on: Boolean) {
@@ -334,9 +332,6 @@ class DeveloperMode @Inject constructor(
     }
 
     private companion object {
-        const val ON = "on"
-        const val TOKEN = "token"
-        const val TOKEN_REQUIRED = "token_required"
         const val PHOTO = "shutter_photo"
         const val VIDEO = "shutter_video"
         val SHORTCUTS = listOf(PHOTO, VIDEO)

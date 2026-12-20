@@ -7,10 +7,13 @@ import android.text.format.DateFormat
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.Responder
+import com.macedonga.visor.data.storage.Shelf
+import com.macedonga.visor.data.storage.Stores
 import com.macedonga.visor.domain.util.Wire
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.serialization.Serializable
 
 /** svc11020, maps_support: every request gets an empty answer with result 0, so the Display never waits. */
 @Singleton
@@ -34,8 +37,8 @@ class MapsSupport @Inject constructor() : Responder {
 
 /** svc87, the Display's maps settings: Visor keeps mute, map view and nav2; units and the clock follow the phone. */
 @Singleton
-class MapsStore @Inject constructor(@ApplicationContext private val context: Context) : Responder {
-    private val prefs = context.getSharedPreferences("maps_store", Context.MODE_PRIVATE)
+class MapsStore @Inject constructor(@ApplicationContext private val context: Context, stores: Stores) : Responder {
+    private val saved = stores.part(Shelf.SETTINGS, "maps_store", Choices())
 
     override suspend fun respond(message: DataXMessage, connection: DataXConnection) {
         if (message.info.flags.isClosed) return
@@ -50,29 +53,37 @@ class MapsStore @Inject constructor(@ApplicationContext private val context: Con
 
     private fun keep(payload: ByteArray) {
         val v = runCatching { Wire.parse(Wire.parse(payload).bytes(1)) }.getOrNull() ?: return
-        val edit = prefs.edit()
-        when (v.varint(MUTED)) {
-            MUTE_ON -> edit.putBoolean(KEY_MUTED, true)
-            MUTE_OFF -> edit.putBoolean(KEY_MUTED, false)
+        saved.update { before ->
+            Choices(
+                muted = when (v.varint(MUTED)) {
+                    MUTE_ON -> true
+                    MUTE_OFF -> false
+                    else -> before.muted
+                },
+                mapMode = v.varint(MAP_MODE).takeIf { it == PERSPECTIVE || it == NORTH_UP } ?: before.mapMode,
+                nav2 = if (v.has(FEATURES)) Wire.parse(v.bytes(FEATURES)).varint(1) != 0L else before.nav2,
+            )
         }
-        v.varint(MAP_MODE).takeIf { it == PERSPECTIVE || it == NORTH_UP }?.let { edit.putLong(KEY_MAP_MODE, it) }
-        if (v.has(FEATURES)) edit.putBoolean(KEY_NAV2, Wire.parse(v.bytes(FEATURES)).varint(1) != 0L)
-        edit.apply()
     }
+
+    /** What the wearer set in the Display's Maps app. */
+    @Serializable
+    private class Choices(val muted: Boolean = false, val mapMode: Long = PERSPECTIVE, val nav2: Boolean = true)
 
     // In field order. Routing is always REAL: SIMULATED would replay a fake trip.
     private fun values(all: Boolean): ByteArray {
+        val choices = saved.value
         val metric = LocaleData.getMeasurementSystem(ULocale.getDefault()) == LocaleData.MeasurementSystem.SI
         return Wire.message {
-            varint(MUTED, if (prefs.getBoolean(KEY_MUTED, false)) MUTE_ON else MUTE_OFF)
+            varint(MUTED, if (choices.muted) MUTE_ON else MUTE_OFF)
             varint(UNITS, if (metric) UNITS_METRIC else UNITS_IMPERIAL)
-            varint(MAP_MODE, prefs.getLong(KEY_MAP_MODE, PERSPECTIVE))
+            varint(MAP_MODE, choices.mapMode)
             if (all) {
                 varint(HOME_MAP_MODE, PERSPECTIVE)
                 varint(ROUTING_MODE, ROUTING_REAL)
                 varint(TIME_FORMAT, if (DateFormat.is24HourFormat(context)) CLOCK_24H else CLOCK_12H)
             }
-            message(FEATURES) { flag(1, prefs.getBoolean(KEY_NAV2, true)) }
+            message(FEATURES) { flag(1, choices.nav2) }
             if (all) varint(MANEUVER_DISPLAY, ENABLED)
         }
     }
@@ -99,8 +110,5 @@ class MapsStore @Inject constructor(@ApplicationContext private val context: Con
         private const val NORTH_UP = 2L
         private const val ROUTING_REAL = 1L
         private const val ENABLED = 2L
-        private const val KEY_MUTED = "muted"
-        private const val KEY_MAP_MODE = "map_mode"
-        private const val KEY_NAV2 = "nav2"
     }
 }

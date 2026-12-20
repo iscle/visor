@@ -1,6 +1,5 @@
 package com.macedonga.visor.presentation.assistant
 
-import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -14,7 +13,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.platform.LocalContext
 import com.macedonga.visor.domain.model.assistant.AssistantPhase
 import com.macedonga.visor.domain.model.assistant.LiveAiPhase
 import com.macedonga.visor.domain.model.assistant.TurnRecord
@@ -78,10 +76,8 @@ class Speech {
 
 /** Reveals the newest answer word by word while the glasses speak it (svc28 attention); phone answers type out fast. */
 @Composable
-fun rememberSpeech(turns: List<TurnRecord>, attention: () -> String?, light: LightFrame): Speech {
+fun rememberSpeech(turns: List<TurnRecord>, attention: () -> String?, light: LightFrame, pace: () -> Float, onPace: (Float) -> Unit): Speech {
     val speech = remember { Speech() }
-    val context = LocalContext.current
-    val prefs = remember { context.getSharedPreferences("meta_ai", Context.MODE_PRIVATE) }
     val newest = turns.lastOrNull()
     val current by rememberUpdatedState(newest)
     // Already answered when the page opened: shown whole unless the glasses are still saying it.
@@ -99,7 +95,7 @@ fun rememberSpeech(turns: List<TurnRecord>, attention: () -> String?, light: Lig
         speech.shown = 0
         try {
             val phone = turn.source == TurnSource.PHONE
-            var cps = prefs.getFloat("speech_cps", DEFAULT_CPS)
+            val cps = pace()
             val began = if (phone) null else withTimeoutOrNull(SPEAK_WAIT_MS) { snapshotFlow { attention() }.first { it == "RESPONDING" } }
             val glasses = began != null
             val durationMs = if (phone) (answer.length * 1000f / TYPE_CPS).coerceIn(500f, 3500f) else answer.length * 1000f / cps
@@ -120,8 +116,7 @@ fun rememberSpeech(turns: List<TurnRecord>, attention: () -> String?, light: Lig
                 if (done || (!glasses && cut >= answer.length)) {
                     // The glasses' own pace, for the next answer.
                     if (glasses && elapsed > MIN_MEASURE_MS) {
-                        cps = cps * 0.6f + answer.length * 1000f / elapsed * 0.4f
-                        prefs.edit().putFloat("speech_cps", cps.coerceIn(8f, 30f)).apply()
+                        onPace((cps * 0.6f + answer.length * 1000f / elapsed * 0.4f).coerceIn(8f, 30f))
                     }
                     break
                 }
@@ -147,5 +142,4 @@ private const val SPEAK_WAIT_MS = 4_000L
 private const val STOP_GRACE_MS = 500L
 private const val HOLD_BACK = 0.96f
 private const val MIN_MEASURE_MS = 1_200L
-private const val DEFAULT_CPS = 15f
 private const val TYPE_CPS = 90f

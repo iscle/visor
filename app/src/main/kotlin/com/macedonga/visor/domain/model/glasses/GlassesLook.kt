@@ -1,11 +1,14 @@
 package com.macedonga.visor.domain.model.glasses
 
 import com.macedonga.visor.R
+import kotlinx.serialization.Serializable
 
 /**
  * How a pair looks, as Meta's records have it: the frame's style and colour and the lenses, each a code
  * (`WAYFARER`, `SHINYBLACK`, `G15GREENTRANSITIONS`) and the name Meta shows for it.
  */
+// Saved under these names: a field renamed is a setting lost.
+@Serializable
 data class GlassesLook(
     val style: String?,
     val styleName: String?,

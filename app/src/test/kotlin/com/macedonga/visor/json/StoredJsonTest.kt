@@ -1,6 +1,6 @@
 package com.macedonga.visor.json
 
-import android.content.Context
+import com.macedonga.visor.AppDisk
 import com.macedonga.visor.FakeKeystore
 import com.macedonga.visor.data.assistant.Diary
 import com.macedonga.visor.data.assistant.SVC_TAR
@@ -9,6 +9,7 @@ import com.macedonga.visor.data.band.BandRecord
 import com.macedonga.visor.data.media.Assembly
 import com.macedonga.visor.data.media.GalleryIndex
 import com.macedonga.visor.data.media.PlaceLog
+import com.macedonga.visor.data.storage.Shelf
 import com.macedonga.visor.domain.model.apps.KitGrant
 import com.macedonga.visor.domain.model.apps.NetworkClient
 import com.macedonga.visor.domain.model.assistant.DayLines
@@ -64,13 +65,11 @@ class StoredJsonTest {
     }
 
     private fun file(path: String) = File(context.filesDir, path).apply { parentFile!!.mkdirs() }
-    private fun prefs(name: String) = context.getSharedPreferences(name, Context.MODE_PRIVATE)
-    private val gone = File("/nowhere")
 
     // --- Diary ---------------------------------------------------------------
 
     private val dir get() = file("diary")
-    private fun diary() = Diary(dir, gone, gone)
+    private fun diary() = Diary(dir)
     private fun at(date: LocalDate) = date.atTime(12, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
     private val day = LocalDate.of(2026, 3, 4)
 
@@ -119,22 +118,6 @@ class StoredJsonTest {
         assertEquals(listOf(Memory("1", "2", 0)), d.memories.value)
         file("diary/memories.json").writeText("""[{"id":"ok","text":"t","at":1},{"id":"no text"}]""")
         assertEquals("one bad memory is passed over", listOf(Memory("ok", "t", 1)), diary().memories.value)
-    }
-
-    @Test fun `diary - the old last-30 file moves in`() {
-        val turns = File(context.cacheDir, "turns.json")
-        val photos = File(context.cacheDir, "turns").apply { mkdirs() }
-        File(photos, "p.jpg").writeText("jpeg")
-        turns.writeText("""[{"id":"b","at":${at(day) + 1000},"question":"q","image":"${photos.path}/p.jpg"},{"id":"a","at":${at(day)},"question":"first","image":"/gone.jpg"},{"bad":1},{"id":"c","at":${at(day) + 3_600_000},"question":"later"}]""")
-        val d = Diary(dir, turns, photos)
-        assertFalse(turns.exists())
-        val (a, b, c) = d.turns.value
-        assertEquals(listOf("first", "q", "later", ""), listOf(a.question, b.question, c.question, a.image))
-        assertEquals(File(d.photos, "p.jpg").path, b.image)
-        assertTrue(a.conversation == b.conversation && b.conversation != c.conversation)
-        Golden.check("stored/diary-adopted", file("diary/days/2026-03-04.json").readText()) {
-            Golden.strings(Golden.hide(Golden.hide(it, "conversation", Golden.UUID), "at", Regex("1772\\d{9}"))) { s -> s.replace(context.filesDir.path, "<files>") }
-        }
     }
 
     // --- photos --------------------------------------------------------------
@@ -353,25 +336,26 @@ class StoredJsonTest {
         val c = reach().networkClients()
         c.add("web/1", linkedSetOf(Scope("media.read"), Scope("camera")), "https://hook.test/a", listOf("link", "media"))
         c.add("bare", emptySet(), null, listOf("lost"))
-        Golden.check("stored/network-clients", prefs("kit_network").getString("clients", null)!!) { Golden.hide(it, "hash", Regex("[0-9a-f]{64}")) }
+        Golden.check("stored/network-clients", AppDisk.saved(Shelf.SECRETS, "kit_network")) { Golden.hide(it, "hash", Regex("[0-9a-f]{64}")) }
         assertEquals(c.all.value, restarted().networkClients().all.value)
-        prefs("kit_network").edit().putString("clients", """[{"name":5,"hash":"h","scopes":["a",1]}]""").commit()
-        assertEquals(listOf(NetworkClient("5", setOf(Scope("a"), Scope("1")), "h")), restarted().networkClients().all.value)
     }
 
     @Test fun `network clients, kit grants - a damaged entry is dropped alone`() {
-        prefs("kit_network").edit().putString("clients", """[{"name":"n"},5,{"name":null,"hash":"h","scopes":[]},{"name":"m","hash":null,"scopes":[]},{"name":"ok","hash":"h","scopes":["a",null]}]""").commit()
-        assertEquals(listOf(NetworkClient("ok", setOf(Scope("a")), "h")), restarted().networkClients().all.value)
-        prefs("kit_grants").edit().putString("apps", """{"a":5,"b":{"scopes":["x"]},"c":{"certificate":null,"scopes":["x"]},"d":{"certificate":"1","scopes":["x",null]}}""").commit()
-        assertEquals(mapOf("d" to KitGrant("1", setOf(Scope("x")))), restarted().kitGrants().all.value)
-        for (bad in listOf("", "{", "[]")) {
-            prefs("kit_network").edit().putString("clients", bad).commit()
-            assertEquals(bad, emptyList<NetworkClient>(), restarted().networkClients().all.value)
-            prefs("kit_grants").edit().putString("apps", bad).commit()
-            assertEquals(bad, emptyMap<String, KitGrant>(), restarted().kitGrants().all.value)
+        AppDisk.leave(Shelf.SECRETS, "kit_network", """{"on":true,"clients":[{"name":"n"},5,{"name":null,"hash":"h","scopes":[]},{"name":"ok","hash":"h","scopes":["a"]}]}""")
+        AppDisk.leave(Shelf.SETTINGS, "kit_grants", """{"a":5,"b":{"scopes":["x"]},"c":{"certificate":null,"scopes":["x"]},"d":{"certificate":"1","scopes":["x"]}}""")
+        val r = restarted()
+        assertEquals(listOf(NetworkClient("ok", setOf(Scope("a")), "h")), r.networkClients().all.value)
+        assertTrue(r.networkClients().on.value)
+        assertEquals(mapOf("d" to KitGrant("1", setOf(Scope("x")))), r.kitGrants().all.value)
+        for (bad in listOf("null", "\"\"", "[]")) {
+            AppDisk.leave(Shelf.SECRETS, "kit_network", bad)
+            AppDisk.leave(Shelf.SETTINGS, "kit_grants", bad)
+            AppDisk.leave(Shelf.SETTINGS, "kit_web_apps", bad)
+            val none = restarted()
+            assertEquals(bad, emptyList<NetworkClient>(), none.networkClients().all.value)
+            assertEquals(bad, emptyMap<String, KitGrant>(), none.kitGrants().all.value)
+            assertEquals(bad, emptyMap<String, Any>(), none.kitWebApps().grants.value)
         }
-        prefs("kit_web_apps").edit().putString("grants", "{").commit()
-        assertEquals("these are guarded", emptyMap<String, Any>(), restarted().kitWebApps().grants.value)
     }
 
     @Test fun `apps' grants`() {
@@ -383,10 +367,8 @@ class StoredJsonTest {
         org.robolectric.Shadows.shadowOf(context.packageManager).installPackage(app)
         val g = reach().kitGrants()
         assertTrue(g.set("app.one", linkedSetOf(Scope("camera"), Scope("media.read"))))
-        Golden.check("stored/kit-grants", prefs("kit_grants").getString("apps", null)!!)
+        Golden.check("stored/kit-grants", AppDisk.saved(Shelf.SETTINGS, "kit_grants"))
         assertEquals(setOf(Scope("camera"), Scope("media.read")), restarted().kitGrants().scopesOf("app.one"))
-        prefs("kit_grants").edit().putString("apps", """{"b":{"certificate":1,"scopes":["x",2],"more":0}}""").commit()
-        assertEquals("1" to setOf(Scope("x"), Scope("2")), restarted().kitGrants().all.value.getValue("b").let { it.certificate to it.scopes })
     }
 
     @Test fun `web apps' grants`() {
@@ -394,25 +376,21 @@ class StoredJsonTest {
         g.setScopes("https://a.test", linkedSetOf(Scope("camera"), Scope("media.read")))
         g.setScopes("https://b.test", setOf(Scope("camera")))
         g.setScopes("https://b.test", emptySet())
-        Golden.same("""{"https://a.test":"camera,media.read"}""", prefs("kit_web_apps").getString("grants", null)!!)
+        Golden.same("""{"https://a.test":["camera","media.read"]}""", AppDisk.saved(Shelf.SETTINGS, "kit_web_apps"))
         assertEquals(setOf(Scope("camera"), Scope("media.read")), restarted().kitWebApps().scopesOf("https://a.test"))
-        prefs("kit_web_apps").edit().putString("grants", """{"a":"x,,y","n":5,"z":null}""").commit()
-        assertEquals(mapOf("a" to setOf(Scope("x"), Scope("y")), "n" to setOf(Scope("5"))), restarted().kitWebApps().grants.value)
     }
 
     // --- the pairs -----------------------------------------------------------
 
     @Test fun `looks`() {
-        val l = reach().looks()
-        val whole = GlassesLook("wayfarer", "Wayfarer \"M\"", "black", "Nero / lucido", "clear", "Clear", "L")
-        Golden.check("stored/look", Private.call(l, "encode", whole) as String)
-        Golden.same("""{"style":"s"}""", Private.call(l, "encode", GlassesLook("s", null, null, null, null, null, null)) as String)
-        prefs("look").edit().putString("look_A", Private.call(l, "encode", whole) as String).putString("look_B", """{"style":null,"color":5,"size":"","lens":"null","x":1}""")
-            .putString("look_C", "{").putString("look_D", "{}").putLong("no_record_E", 5).putString("lens_A", "my lens").commit()
-        assertEquals(
-            mapOf("A" to whole.copy(lens = "my lens", lensName = "my lens"), "B" to GlassesLook(null, null, "5", null, "null", null, null), "D" to GlassesLook(null, null, null, null, null, null, null)),
-            restarted().looks().all.value,
-        )
+        val whole = """{"style":"wayfarer","styleName":"Wayfarer \"M\"","color":"black","colorName":"Nero / lucido","lens":"clear","lensName":"Clear","size":"L"}"""
+        AppDisk.leave(Shelf.PAIRS, "looks", """{"looks":{"A":$whole,"B":{"style":null,"x":1},"C":5},"lenses":{"A":"my lens"},"noRecord":{"E":5}}""")
+        val l = restarted().looks()
+        val a = GlassesLook("wayfarer", "Wayfarer \"M\"", "black", "Nero / lucido", "my lens", "my lens", "L")
+        assertEquals(mapOf("A" to a, "B" to GlassesLook(null, null, null, null, null, null, null)), l.all.value)
+        l.setLens("A", null)
+        assertEquals(a.copy(lens = "clear", lensName = "Clear"), l.all.value["A"])
+        assertNull(restarted().looks().lensChoice("A"))
     }
 
     @Test fun `last seen`() {
@@ -423,27 +401,16 @@ class StoredJsonTest {
                 device = DeviceState(battery = Battery(81, true, "", "", 4.0, 31.0), hinge = "CLOSED", storage = Storage(9_000, 30_000), volume = Volume(3, 40, "")),
             ),
         )
+        Golden.check("stored/last-seen", AppDisk.saved(Shelf.PAIRS, "pairs_seen")) { Golden.hide(it, "at", Golden.MILLIS) }
         l.rename("S2", "Occhiali \"blu\" / 2")
-        Golden.check("stored/last-seen", prefs("pairs_seen").getString("S1", null)!!) { Golden.hide(it, "at", Golden.MILLIS) }
-        Golden.same("""{"at":0,"folded":false,"in_case":false,"name":"Occhiali \"blu\" / 2","name_to_send":true}""", prefs("pairs_seen").getString("S2", null)!!)
         val back = restarted().lastSeen().seen.value
         assertEquals(l.seen.value, back)
         assertEquals(PairSeen(81, at = back.getValue("S1").at, folded = true, inCase = true, freeMb = 9_000, volume = 40, temperatureC = 31.0, product = 257), back["S1"])
-        // Every field, whole numbers and fractions.
-        val all = PairSeen(1, 2, true, 3, true, true, 4, 5, -6.5, "n", true, 7)
-        val text = Private.call(l, "encode", all) as String
-        Golden.same("""{"glasses":1,"case":2,"case_charging":true,"at":3,"folded":true,"in_case":true,"free_mb":4,"volume":5,"temperature":-6.5,"name":"n","name_to_send":true,"product":7}""", text)
-        assertEquals(all, Private.call(l, "decode", text))
     }
 
-    @Test fun `last seen - older and damaged`() {
-        prefs("pairs_seen").edit().putString("a", """{"glasses":"50","case":-3,"volume":400,"temperature":"20.5","folded":"true","in_case":1,"name":"","at":"7","free_mb":12.7,"x":1}""")
-            .putString("b", "").putString("c", "{}").putString("d", """{"name":null,"temperature":null,"glasses":null,"product":null}""").putInt("e", 1).commit()
-        val seen = restarted().lastSeen().seen.value
-        assertEquals(setOf("a", "c", "d"), seen.keys)
-        assertEquals(PairSeen(50, at = 7, folded = true, freeMb = 12, temperatureC = 20.5), seen["a"])
-        assertEquals(PairSeen(), seen["c"])
-        assertEquals("a null is a missing value", PairSeen(), seen["d"])
+    @Test fun `last seen - a damaged pair is dropped alone`() {
+        AppDisk.leave(Shelf.PAIRS, "pairs_seen", """{"a":{"glasses":50,"temperatureC":20.5,"x":1},"b":"","c":{},"d":{"name":null,"at":null},"e":1}""")
+        assertEquals(mapOf("a" to PairSeen(50, temperatureC = 20.5), "c" to PairSeen(), "d" to PairSeen()), restarted().lastSeen().seen.value)
     }
 
     @Suppress("UNCHECKED_CAST")

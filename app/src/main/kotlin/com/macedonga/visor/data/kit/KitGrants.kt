@@ -2,40 +2,38 @@ package com.macedonga.visor.data.kit
 
 import android.content.Context
 import android.content.pm.PackageManager
+import com.macedonga.visor.data.storage.Shelf
+import com.macedonga.visor.data.storage.Stores
 import com.macedonga.visor.domain.model.apps.KitGrant
 import com.macedonga.visor.domain.repository.apps.KitGrantRepository
-import com.macedonga.visor.domain.util.LooseList
-import com.macedonga.visor.domain.util.LooseString
-import com.macedonga.visor.domain.util.VisorJson
+import com.macedonga.visor.domain.util.LooseMap
 import com.macedonga.visor.kit.protocol.Scope
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.builtins.serializer
 
 /**
  * The scopes each app holds through the VDK, by package. A grant belongs to the signing certificate the app had when
  * the person granted it: another app installed later under the same package holds nothing.
  */
 @Singleton
-class KitGrants @Inject constructor(@ApplicationContext private val context: Context) : KitGrantRepository {
-    private val prefs = context.getSharedPreferences("kit_grants", Context.MODE_PRIVATE)
-    private val _all = MutableStateFlow(read())
-    override val all: StateFlow<Map<String, KitGrant>> = _all.asStateFlow()
+class KitGrants @Inject constructor(@ApplicationContext private val context: Context, stores: Stores) : KitGrantRepository {
+    // An entry that does not read grants nothing, and leaves the others.
+    private val saved = stores.part(Shelf.SETTINGS, "kit_grants", emptyMap(), LooseMap(String.serializer(), Stored.serializer()))
+    override val all: StateFlow<Map<String, KitGrant>> =
+        saved.field { apps -> apps.mapValues { (_, g) -> KitGrant(g.certificate, g.scopes.mapTo(LinkedHashSet(), ::Scope)) } }
 
     // Scopes allowed only this time, by package: they end with the app's last connection, or with Visor.
     private val once = ConcurrentHashMap<String, Set<Scope>>()
 
     /** The scopes [app] holds now; none when its certificate changed since the grant. */
     fun scopesOf(app: String): Set<Scope> {
-        val grant = _all.value[app]
+        val grant = all.value[app]
         val kept = if (grant != null && certificateOf(app) == grant.certificate) grant.scopes else emptySet()
         return kept + once[app].orEmpty()
     }
@@ -51,15 +49,13 @@ class KitGrants @Inject constructor(@ApplicationContext private val context: Con
     }
 
     /** Sets the scopes of [app]. False when it gets scopes but Visor cannot see it; taking all of them always works. */
-    @Synchronized
     override fun set(app: String, scopes: Set<Scope>): Boolean {
         if (scopes.isEmpty()) {
-            _all.value -= app
+            saved.update { it - app }
         } else {
             val certificate = certificateOf(app) ?: return false
-            _all.value += app to KitGrant(certificate, scopes)
+            saved.update { apps -> apps + (app to Stored(certificate, scopes.map { it.id })) }
         }
-        write()
         return true
     }
 
@@ -81,32 +77,7 @@ class KitGrants @Inject constructor(@ApplicationContext private val context: Con
         null
     }
 
-    private fun read(): Map<String, KitGrant> {
-        val text = prefs.getString(KEY, null) ?: return emptyMap()
-        val apps = runCatching { VisorJson.decodeFromString<JsonObject>(text) }.getOrNull() ?: return emptyMap()
-        // An entry that does not read grants nothing, and leaves the others.
-        return buildMap {
-            for ((app, json) in apps) {
-                val grant = runCatching { VisorJson.decodeFromJsonElement<Stored>(json) }.getOrNull() ?: continue
-                if (grant.certificate.isEmpty()) continue
-                put(app, KitGrant(grant.certificate, grant.scopes.filter { it.isNotEmpty() }.mapTo(LinkedHashSet(), ::Scope)))
-            }
-        }
-    }
-
-    private fun write() {
-        val apps = _all.value.mapValues { (_, grant) -> Stored(grant.certificate, grant.scopes.map { it.id }) }
-        prefs.edit().putString(KEY, VisorJson.encodeToString(apps)).apply()
-    }
-
-    /** One app's grant, kept by its package. */
+    /** One app's grant, with its scopes by their ids. */
     @Serializable
-    private class Stored(
-        @Serializable(LooseString::class) val certificate: String,
-        @Serializable(LooseList::class) val scopes: List<@Serializable(LooseString::class) String>,
-    )
-
-    private companion object {
-        const val KEY = "apps"
-    }
+    private class Stored(val certificate: String, val scopes: List<String>)
 }

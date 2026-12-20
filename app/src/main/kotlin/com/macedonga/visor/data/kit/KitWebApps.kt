@@ -2,9 +2,10 @@
 
 package com.macedonga.visor.data.kit
 
-import android.content.Context
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.log.EventLog
+import com.macedonga.visor.data.storage.Shelf
+import com.macedonga.visor.data.storage.Stores
 import com.macedonga.visor.data.webapps.WebAppBluetooth
 import com.macedonga.visor.domain.repository.apps.WebAppGrantRepository
 import com.macedonga.visor.domain.util.LooseBoolean
@@ -17,7 +18,6 @@ import com.macedonga.visor.kit.protocol.Scope
 import com.macedonga.visor.kit.server.Caller
 import com.macedonga.visor.kit.server.Dispatcher
 import com.macedonga.visor.kit.server.JsonRpcSession
-import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import java.util.concurrent.ConcurrentHashMap
@@ -28,14 +28,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.builtins.MapSerializer
-import kotlinx.serialization.builtins.nullable
-import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.JsonObject
 
 /**
@@ -48,15 +43,15 @@ import kotlinx.serialization.json.JsonObject
  */
 @Singleton
 class KitWebApps @Inject constructor(
-    @ApplicationContext context: Context,
+    stores: Stores,
     private val bluetooth: WebAppBluetooth,
     private val log: EventLog,
 ) : WebAppGrantRepository {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-    private val _grants = MutableStateFlow(readGrants())
+    // Each origin's scopes, by their ids.
+    private val saved = stores.part(Shelf.SETTINGS, "kit_web_apps", emptyMap<String, Set<String>>())
 
-    override val grants: StateFlow<Map<String, Set<Scope>>> = _grants.asStateFlow()
+    override val grants: StateFlow<Map<String, Set<Scope>>> = saved.field { all -> all.mapValues { (_, ids) -> ids.mapTo(LinkedHashSet(), ::Scope) } }
 
     @Volatile private var dispatcher: Dispatcher? = null
     private val sessions = ConcurrentHashMap<String, Session>()
@@ -69,11 +64,10 @@ class KitWebApps @Inject constructor(
         this.dispatcher = dispatcher
     }
 
-    fun scopesOf(origin: String): Set<Scope> = _grants.value[origin].orEmpty()
+    fun scopesOf(origin: String): Set<Scope> = grants.value[origin].orEmpty()
 
     override fun setScopes(origin: String, scopes: Set<Scope>) {
-        _grants.value = (_grants.value + (origin to scopes)).filterValues { it.isNotEmpty() }
-        prefs.edit().putString(KEY, VisorJson.encodeToString(STORED, _grants.value.mapValues { (_, s) -> s.joinToString(",") { it.id } })).apply()
+        saved.update { all -> if (scopes.isEmpty()) all - origin else all + (origin to scopes.mapTo(LinkedHashSet()) { it.id }) }
     }
 
     /** The frame a scan start carries for Visor, or null for a real scan. */
@@ -177,12 +171,6 @@ class KitWebApps @Inject constructor(
             }
     }
 
-    private fun readGrants(): Map<String, Set<Scope>> {
-        val text = prefs.getString(KEY, null) ?: return emptyMap()
-        val stored = runCatching { VisorJson.decodeFromString(STORED, text) }.getOrNull() ?: return emptyMap()
-        return buildMap { for ((o, s) in stored) if (s != null) put(o, s.split(",").filter { it.isNotEmpty() }.map(::Scope).toSet()) }
-    }
-
     companion object {
         /** The uid web apps call with: no Android app stands behind them. */
         const val WEB_UID = -2
@@ -196,10 +184,5 @@ class KitWebApps @Inject constructor(
         private const val NAME = "Visor"
         private const val RSSI = -40L
         private const val ADVERTISEMENT = 18
-        private const val PREFS = "kit_web_apps"
-        private const val KEY = "grants"
-
-        /** Each origin's scopes, joined by commas. */
-        private val STORED = MapSerializer(String.serializer(), LooseString.nullable)
     }
 }

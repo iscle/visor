@@ -25,6 +25,8 @@ import com.macedonga.visor.data.notifications.NotifyChoice
 import com.macedonga.visor.data.pairs.Pairs
 import com.macedonga.visor.data.phone.SpotifySearch
 import com.macedonga.visor.data.preferences.Pins
+import com.macedonga.visor.data.storage.Shelf
+import com.macedonga.visor.data.storage.Stores
 import com.macedonga.visor.data.toolkit.ToolkitStore
 import com.macedonga.visor.data.update.Updates
 import com.macedonga.visor.domain.model.apps.NetworkClient
@@ -99,13 +101,13 @@ class Backups @Inject constructor(
     private val developer: DeveloperMode,
     private val networkClients: NetworkClients,
     private val pairs: Pairs,
+    private val stores: Stores,
     private val log: EventLog,
 ) : BackupRepository {
-    private val prefs = context.getSharedPreferences("backup", Context.MODE_PRIVATE)
+    private val savedAt = stores.part(Shelf.SETTINGS, "backup_saved_at", 0L)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
-    private val _last = MutableStateFlow(prefs.getLong(LAST, 0L).takeIf { it > 0 })
 
-    override val last: StateFlow<Long?> = _last.asStateFlow()
+    override val last: StateFlow<Long?> = savedAt.field { at -> at.takeIf { it > 0 } }
 
     private val _restoring = MutableStateFlow<Pair<Int, Int>?>(null)
 
@@ -223,8 +225,7 @@ class Backups @Inject constructor(
     override suspend fun save(uri: String) = withContext(Dispatchers.IO) {
         (context.contentResolver.openOutputStream(Uri.parse(uri), "wt") ?: error("no stream")).use { it.write(PRETTY.encodeToString(build(includeKeys = false)).toByteArray()) }
         val now = System.currentTimeMillis()
-        prefs.edit().putLong(LAST, now).apply()
-        _last.value = now
+        savedAt.update { now }
     }
 
     override suspend fun saveEncrypted(uri: String, passphrase: CharArray) {
@@ -236,8 +237,7 @@ class Backups @Inject constructor(
                     it.write(PRETTY.encodeToString(envelope).toByteArray())
                 }
                 val now = System.currentTimeMillis()
-                prefs.edit().putLong(LAST, now).apply()
-                _last.value = now
+                savedAt.update { now }
             }
             log.add("Backup: saved encrypted backup with keys")
         } finally {
@@ -441,6 +441,8 @@ class Backups @Inject constructor(
             }
         }
 
+        // Restored is only what will still be there after a restart.
+        stores.flush()
         return RestoredBackup(notWritten, voiceChecked, credentialsRestored = encrypted, identitiesRestored = identitiesRestored)
     }
 
@@ -531,7 +533,6 @@ class Backups @Inject constructor(
     }
 
     private companion object {
-        const val LAST = "last"
         const val WRITE_GAP_MS = 250L
 
         /** For a file people open. */

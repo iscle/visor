@@ -179,11 +179,14 @@ val context: Context get() = ApplicationProvider.getApplicationContext()
 /** The app's graph; [restarted] is a second one over the same files, as after the process died. */
 fun reach(): JsonReach = EntryPointAccessors.fromApplication(context, JsonReach::class.java)
 
-fun restarted(): JsonReach = EntryPoints.get(
-    com.macedonga.visor.DaggerVisorApp_HiltComponents_SingletonC.builder()
-        .applicationContextModule(dagger.hilt.android.internal.modules.ApplicationContextModule(context)).build(),
-    JsonReach::class.java,
-)
+fun restarted(): JsonReach {
+    com.macedonga.visor.AppDisk.reopen()
+    return EntryPoints.get(
+        com.macedonga.visor.DaggerVisorApp_HiltComponents_SingletonC.builder()
+            .applicationContextModule(dagger.hilt.android.internal.modules.ApplicationContextModule(context)).build(),
+        JsonReach::class.java,
+    )
+}
 
 /** Waits for [done], running the main looper: for work the app does on its own threads. */
 fun <T : Any> await(what: String, done: () -> T?): T {

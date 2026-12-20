@@ -1,22 +1,25 @@
-[
-    {
-        "name": "web/1",
-        "hash": "<hash>",
-        "scopes": [
-            "media.read",
-            "camera"
-        ],
-        "webhook": "https://hook.test/a",
-        "topics": [
-            "link",
-            "media"
-        ]
-    },
-    {
-        "name": "bare",
-        "hash": "<hash>",
-        "scopes": [],
-        "webhook": "",
-        "topics": []
-    }
-]
+{
+    "on": false,
+    "lan": false,
+    "clients": [
+        {
+            "name": "web/1",
+            "hash": "<hash>",
+            "scopes": [
+                "media.read",
+                "camera"
+            ],
+            "webhook": "https://hook.test/a",
+            "topics": [
+                "link",
+                "media"
+            ]
+        },
+        {
+            "name": "bare",
+            "hash": "<hash>",
+            "scopes": [],
+            "topics": []
+        }
+    ]
+}

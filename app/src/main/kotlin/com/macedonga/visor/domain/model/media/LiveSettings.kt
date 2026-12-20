@@ -1,6 +1,13 @@
 package com.macedonga.visor.domain.model.media
 
+import com.macedonga.visor.domain.util.LooseList
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
+
 /** What can be drawn over the picture, each on or off. */
+@Serializable
 enum class LiveOverlay { READOUTS, HEAT, GRID }
 
 /** How the phone and glasses meet on Wi-Fi for the Live view. */
@@ -14,12 +21,14 @@ enum class LiveWifi {
 }
 
 /** How the Live view is set up. Quality is automatic unless [manual]; the rest are the Advanced settings. */
+// Saved under these names: a field renamed is a setting lost.
+@Serializable
 data class LiveSettings(
     val manual: Boolean = false,
     val quality: StreamQuality = StreamQuality.FULL_HD,
     val bitrate: Int = 4_000_000,
     val frameRate: Int = 30,
-    val overlays: Set<LiveOverlay> = setOf(LiveOverlay.HEAT),
+    @Serializable(LooseOverlays::class) val overlays: Set<LiveOverlay> = setOf(LiveOverlay.HEAT),
     val replaySeconds: Int = 120,
     /** The glasses' microphones in the phone's speaker while watching. Recordings get them either way. */
     val listen: Boolean = false,
@@ -36,4 +45,12 @@ data class LiveSettings(
     val wifiOpen: Boolean = false,
 ) {
     val glassesHost: Boolean get() = wifi == LiveWifi.GLASSES
+
+    /** An overlay this version does not have costs only itself. */
+    private object LooseOverlays : KSerializer<Set<LiveOverlay>> {
+        private val list = LooseList(LiveOverlay.serializer())
+        override val descriptor = list.descriptor
+        override fun serialize(encoder: Encoder, value: Set<LiveOverlay>) = list.serialize(encoder, value.toList())
+        override fun deserialize(decoder: Decoder) = list.deserialize(decoder).toSet()
+    }
 }

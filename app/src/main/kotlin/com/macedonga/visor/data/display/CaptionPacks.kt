@@ -11,10 +11,11 @@ import com.macedonga.visor.data.glasses.session.ServiceData
 import com.macedonga.visor.data.language.LanguageInstaller
 import com.macedonga.visor.data.language.NoSpace
 import com.macedonga.visor.data.language.downloadPack
+import com.macedonga.visor.data.live.LiveStream
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.media.AirshipReceiver
-import com.macedonga.visor.data.live.LiveStream
-import com.macedonga.visor.data.pairs.pairPrefs
+import com.macedonga.visor.data.storage.PerPair
+import com.macedonga.visor.data.storage.Stores
 import com.macedonga.visor.domain.model.display.PackStep
 import com.macedonga.visor.domain.model.display.PackTrouble
 import com.macedonga.visor.domain.model.display.PackWork
@@ -43,6 +44,8 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.builtins.SetSerializer
+import kotlinx.serialization.builtins.serializer
 
 private class PackFailure(val trouble: PackTrouble, message: String) : Exception(message)
 
@@ -54,15 +57,16 @@ class CaptionPacks @Inject constructor(
     private val connection: GlassesConnection,
     private val live: LiveStream,
     private val airship: AirshipReceiver,
+    stores: Stores,
     private val log: EventLog,
 ) : CaptionPackRepository {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private var prefsFor = connection.pair.value
     @Volatile
-    private var prefs = pairPrefs(context, "caption_packs", prefsFor)
+    private var wearing = connection.pair.value
+    private val saved = PerPair(stores, "caption_packs", emptySet(), SetSerializer(String.serializer()))
     private val dir = File(context.filesDir, "caption_packs")
 
-    private val _installed = MutableStateFlow(prefs.getStringSet(INSTALLED, null).orEmpty())
+    private val _installed = MutableStateFlow(saved[wearing])
     override val installed: StateFlow<Set<String>> = _installed.asStateFlow()
     private val _offers = MutableStateFlow<Map<String, PackOffer>>(emptyMap())
     override val offers: StateFlow<Map<String, PackOffer>> = _offers.asStateFlow()
@@ -73,10 +77,9 @@ class CaptionPacks @Inject constructor(
     init {
         scope.launch {
             connection.pair.filterNotNull().distinctUntilChanged().collect { serial ->
-                if (serial == prefsFor) return@collect
-                prefsFor = serial
-                prefs = pairPrefs(context, "caption_packs", serial)
-                _installed.value = prefs.getStringSet(INSTALLED, null).orEmpty()
+                if (serial == wearing) return@collect
+                wearing = serial
+                _installed.value = saved[serial]
                 _offers.value = emptyMap()
             }
         }
@@ -125,7 +128,7 @@ class CaptionPacks @Inject constructor(
                 if (why != null) error(why)
                 zip.delete()
                 _installed.update { it + feature }
-                prefs.edit().putStringSet(INSTALLED, _installed.value).apply()
+                saved.update(wearing) { _installed.value }
                 log.add("Captions: ${offer.resource} is on the glasses")
                 _work.value = PackWork.Idle
             } catch (error: CancellationException) {
@@ -225,7 +228,6 @@ class CaptionPacks @Inject constructor(
     companion object {
         private const val FEATURE = "com.meta.constellation.feature.air."
         private const val NAMESPACE = "ota"
-        private const val INSTALLED = "installed"
         private const val SPARE_BYTES = 50_000_000L
         private const val MT_FEATURE_CHANGE = 8
         private const val MT_FEATURE_CHANGE_RESPONSE = 9

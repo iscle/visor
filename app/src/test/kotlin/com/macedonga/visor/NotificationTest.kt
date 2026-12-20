@@ -283,7 +283,7 @@ class NotificationTest {
         val first = apps.seen.value.getValue("x")
         apps.saw("x")
         assertEquals(first, apps.seen.value.getValue("x"))
-        val again = com.macedonga.visor.data.notifications.NotifyApps(app)
+        val again = com.macedonga.visor.data.notifications.NotifyApps(AppDisk.reopen())
         assertEquals(setOf("a", "c"), again.muted.value)
         assertEquals(mapOf("x" to first), again.seen.value)
     }

@@ -5,6 +5,8 @@ import android.content.ContentValues
 import android.content.Context
 import android.net.Uri
 import android.provider.MediaStore
+import com.macedonga.visor.data.storage.Shelf
+import com.macedonga.visor.data.storage.Stores
 import com.macedonga.visor.domain.model.media.DEFAULT_ALBUM
 import com.macedonga.visor.domain.repository.media.AlbumRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -22,6 +24,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.serialization.Serializable
 
 /**
  * The albums imports go in: a folder under Pictures/ for photos and one under Movies/ for videos, or with [together]
@@ -29,23 +32,20 @@ import kotlinx.coroutines.launch
  * The gallery shows a folder as an album. A change moves everything Visor saved, so the app never loses sight of it.
  */
 @Singleton
-class Albums @Inject constructor(@ApplicationContext private val context: Context) : AlbumRepository {
-    private val prefs = context.getSharedPreferences("albums", Context.MODE_PRIVATE)
+class Albums @Inject constructor(@ApplicationContext private val context: Context, stores: Stores) : AlbumRepository {
+    private val saved = stores.part(Shelf.SETTINGS, "albums", Layout())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     // Moves run one after another in the order asked: each starts from where the last one left the files.
     private val moves = Channel<Move>(Channel.UNLIMITED)
 
-    private val _photos = MutableStateFlow(folder(prefs.getString(PHOTOS, null)))
-    private val _videos = MutableStateFlow(folder(prefs.getString(VIDEOS, null)))
-    private val _together = MutableStateFlow(prefs.getBoolean(TOGETHER, false))
     private val _moving = MutableStateFlow(0)
     private val _notes = MutableSharedFlow<String>(extraBufferCapacity = 16)
 
-    override val photos: StateFlow<String> = _photos.asStateFlow()
+    override val photos: StateFlow<String> = saved.field { it.photos }
 
-    override val videos: StateFlow<String> = _videos.asStateFlow()
+    override val videos: StateFlow<String> = saved.field { it.videos }
 
-    override val together: StateFlow<Boolean> = _together.asStateFlow()
+    override val together: StateFlow<Boolean> = saved.field { it.together }
 
     override val moving: StateFlow<Int> = _moving.asStateFlow()
 
@@ -71,10 +71,10 @@ class Albums @Inject constructor(@ApplicationContext private val context: Contex
     override fun setTogether(on: Boolean) = change { it.copy(together = on) }
 
     /** Where a photo lands, relative to the gallery's root, as MediaStore wants it. */
-    fun photosPath(): String = layout().photosPath
+    fun photosPath(): String = saved.value.photosPath
 
     /** Where a video lands, relative to the gallery's root, as MediaStore wants it. */
-    fun videosPath(): String = layout().videosPath
+    fun videosPath(): String = saved.value.videosPath
 
     override fun path(video: Boolean): String = if (video) videosPath() else photosPath()
 
@@ -95,7 +95,8 @@ class Albums @Inject constructor(@ApplicationContext private val context: Contex
             .onFailure { note("Could not move a new file from $path to $now: ${it.message}") }
     }
 
-    private data class Layout(val photos: String, val videos: String, val together: Boolean) {
+    @Serializable
+    private data class Layout(val photos: String = DEFAULT_ALBUM, val videos: String = DEFAULT_ALBUM, val together: Boolean = false) {
         val photosPath get() = if (together) "$DCIM/$photos" else "$PICTURES/$photos"
         val videosPath get() = if (together) "$DCIM/$photos" else "$MOVIES/$videos"
     }
@@ -103,17 +104,12 @@ class Albums @Inject constructor(@ApplicationContext private val context: Contex
     /** Every photo and video under [from] goes to the folder of its kind. */
     private class Move(val from: Set<String>, val toPhotos: String, val toVideos: String)
 
-    private fun layout() = Layout(_photos.value, _videos.value, _together.value)
-
     private fun change(edit: (Layout) -> Layout) {
         synchronized(this) {
-            val before = layout()
+            val before = saved.value
             val after = edit(before)
             if (after == before) return
-            _photos.value = after.photos
-            _videos.value = after.videos
-            _together.value = after.together
-            prefs.edit().putString(PHOTOS, after.photos).putString(VIDEOS, after.videos).putBoolean(TOGETHER, after.together).apply()
+            saved.update { after }
             // The videos' own name changes while they share the photos' album: nothing moves.
             if (before.photosPath == after.photosPath && before.videosPath == after.videosPath) return
             _moving.update { it + 1 }
@@ -152,9 +148,6 @@ class Albums @Inject constructor(@ApplicationContext private val context: Contex
     }
 
     companion object {
-        private const val PHOTOS = "photos"
-        private const val VIDEOS = "videos"
-        private const val TOGETHER = "together"
         private const val PICTURES = "Pictures"
         private const val MOVIES = "Movies"
         private const val DCIM = "DCIM"

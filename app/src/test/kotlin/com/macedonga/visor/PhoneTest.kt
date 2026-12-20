@@ -123,7 +123,7 @@ class PhoneTest {
     }
 
     @Test fun `what plays is the session that plays, else the first`() {
-        val phone = PhoneActions(app, reach.theSpotifySearch())
+        val phone = PhoneActions(app, reach.theSpotifySearch(), OwnDisk().stores)
         assertEquals("nothing is playing", phone.nowPlaying().unknown)
         session("com.example.radio", PlaybackState.STATE_PAUSED, "News", albumArtist = "Radio")
         assertEquals(listOf("News", "Radio", false, null), phone.nowPlaying().run { listOf(title, artist, playing, unknown) })
@@ -132,7 +132,7 @@ class PhoneTest {
     }
 
     @Test fun `an app that is not there is said by name`() = runBlocking {
-        val phone = PhoneActions(app, reach.theSpotifySearch())
+        val phone = PhoneActions(app, reach.theSpotifySearch(), OwnDisk().stores)
         assertEquals("there is no app called Tunes on the phone", phone.play("x", "Tunes").failure)
         assertEquals("no app was named and none played lately; ask which one", phone.play("x", "").failure)
         assertEquals("nothing is playing", phone.control(MediaControl.RESTART).failure)

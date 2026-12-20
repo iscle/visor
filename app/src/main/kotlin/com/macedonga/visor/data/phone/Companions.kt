@@ -6,25 +6,28 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import com.macedonga.visor.data.log.EventLog
+import com.macedonga.visor.data.storage.Shelf
+import com.macedonga.visor.data.storage.Stores
 import com.macedonga.visor.domain.repository.setup.CompanionRepository
 import com.macedonga.visor.util.companionAssociated
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.serialization.Serializable
 
 @Singleton
 class Companions @Inject constructor(
     @ApplicationContext private val context: Context,
+    stores: Stores,
     private val log: EventLog,
 ) : CompanionRepository {
-    private val prefs = context.getSharedPreferences("companion", Context.MODE_PRIVATE)
+    private val saved = stores.part(Shelf.SETTINGS, "companion", Known())
 
     /** Phone access asks again at any time. */
     override fun firstAsk(address: String): Boolean {
         if (!context.packageManager.hasSystemFeature(PackageManager.FEATURE_COMPANION_DEVICE_SETUP) || companionAssociated(context)) return false
-        val asked = prefs.getStringSet(ASKED, emptySet()).orEmpty()
-        if (address.uppercase() in asked) return false
-        prefs.edit().putStringSet(ASKED, asked + address.uppercase()).apply()
+        if (address.uppercase() in saved.value.asked) return false
+        saved.update { it.copy(asked = it.asked + address.uppercase()) }
         return true
     }
 
@@ -35,7 +38,7 @@ class Companions @Inject constructor(
      */
     override fun observe() {
         val cdm = context.getSystemService(CompanionDeviceManager::class.java) ?: return
-        val before = prefs.getStringSet(OBSERVED, emptySet()).orEmpty()
+        val before = saved.value.observed
         val observed = mutableSetOf<String>()
         runCatching {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
@@ -54,11 +57,10 @@ class Companions @Inject constructor(
             }
         }.onFailure { log.add("Companion presence not observed: ${it.message}") }
         // Associations that are gone drop out, so one made again is observed again.
-        prefs.edit().putStringSet(OBSERVED, observed).apply()
+        saved.update { it.copy(observed = observed) }
     }
 
-    private companion object {
-        const val ASKED = "asked"
-        const val OBSERVED = "observed"
-    }
+    /** The glasses [asked] about, by address, and the associations [observed]. */
+    @Serializable
+    private data class Known(val asked: Set<String> = emptySet(), val observed: Set<String> = emptySet())
 }

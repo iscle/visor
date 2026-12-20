@@ -10,14 +10,16 @@ import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.glasses.connection.Nexus
 import com.macedonga.visor.data.glasses.transport.LeKeeper
 import com.macedonga.visor.data.identity.IdentityStore
-import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.live.LiveStream
+import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.media.MediaImport
 import com.macedonga.visor.data.pairs.Pairs
 import com.macedonga.visor.data.phone.companionId
 import com.macedonga.visor.data.phone.disassociateCompanion
 import com.macedonga.visor.data.phone.removeCompanionBond
 import com.macedonga.visor.data.setup.NearbyGlasses
+import com.macedonga.visor.data.storage.Shelf
+import com.macedonga.visor.data.storage.Stores
 import com.macedonga.visor.domain.model.glasses.BondAction
 import com.macedonga.visor.domain.model.glasses.BondReason
 import com.macedonga.visor.domain.model.glasses.BondStatus
@@ -63,6 +65,7 @@ class ClassicBond @Inject constructor(
     private val live: LiveStream,
     private val media: MediaImport,
     private val pairs: Pairs,
+    stores: Stores,
     private val log: EventLog,
 ) : ClassicBondRepository {
 
@@ -81,7 +84,7 @@ class ClassicBond @Inject constructor(
     private var guard: Job? = null
 
     // The LE address each pair had before its classic bond, by serial: what an undo bonds again.
-    private val leAddresses get() = context.getSharedPreferences("classic_bond", Context.MODE_PRIVATE)
+    private val leAddresses = stores.part(Shelf.PAIRS, "classic_bond", emptyMap<String, String>())
 
     override val undoable: StateFlow<Boolean> = combine(_status, connection.state.map { it.target }.distinctUntilChanged()) { _, target -> canUndo(target) }
         .flowOn(Dispatchers.IO)
@@ -123,7 +126,7 @@ class ClassicBond @Inject constructor(
     private fun canUndo(target: GlassesTarget?): Boolean {
         target ?: return false
         val address = (target.link as? GlassesLink.Bluetooth)?.address ?: return false
-        val le = leAddresses.getString(target.serial, null) ?: return false
+        val le = leAddresses.value[target.serial] ?: return false
         return !le.equals(address, ignoreCase = true)
     }
 
@@ -190,7 +193,7 @@ class ClassicBond @Inject constructor(
             }
             paired = true
             note("bonded over BR/EDR, type $type; bonded: ${bonded()}")
-            leAddresses.edit().putString(g.serial, g.address).apply()
+            leAddresses.update { it + (g.serial to g.address) }
             // The old association names an address no longer bonded; Visor asks for the new one once connected.
             return settle(g, id, g.classic)
         } catch (error: Exception) {
@@ -205,7 +208,7 @@ class ClassicBond @Inject constructor(
     private suspend fun undo(): BondStatus {
         val g = glasses()
         free()
-        val le = leAddresses.getString(g.serial, null)?.takeIf { !it.equals(g.address, ignoreCase = true) } ?: throw Stop(BondReason.FAILED, "no LE address kept")
+        val le = leAddresses.value[g.serial]?.takeIf { !it.equals(g.address, ignoreCase = true) } ?: throw Stop(BondReason.FAILED, "no LE address kept")
         val id = companionId(context, g.address) ?: throw Stop(BondReason.NO_COMPANION, g.address)
         note("back to the LE bond on $le")
         val opened = openWindow()
@@ -226,7 +229,7 @@ class ClassicBond @Inject constructor(
                 throw Stop(if (again) BondReason.RESTORED else BondReason.LOST)
             }
             paired = address
-            leAddresses.edit().remove(g.serial).apply()
+            leAddresses.update { it - g.serial }
             return settle(g, id, address)
         } catch (error: Exception) {
             recover(error, g, paired ?: g.address, paired != null)

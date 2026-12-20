@@ -26,13 +26,14 @@ class PhoneSteadyTest {
         val pem = java.io.File(javaClass.classLoader!!.getResource("backup-v3.6.1.key.txt")!!.toURI()).readBytes()
         graph().identities().save(IdentityBundle(pem, "AA:BB:CC:DD:EE:01", "S", "2026-12-20T00:00:00Z", "test", "unverified", null))
         graph().identities().choose("S")
+        AppDisk.reopen()
         // The next start of the app, when the pair is known from the beginning.
         val manager = (app as GeneratedComponentManagerHolder).componentManager()
         ApplicationComponentManager::class.java.getDeclaredField("component").apply { isAccessible = true }.set(manager, null)
         val r = graph()
         assertEquals("S", r.connection().pair.value)
         if (build != null) r.lastSeen().record(GlassesState(target = GlassesTarget(GlassesLink.Bluetooth("AA:BB:CC:DD:EE:01"), "S"), info = DeviceInfo(build, "S")))
-        return PhoneSteady(app, r.glassesSettings(), r.lastSeen(), r.connection()).on.value
+        return PhoneSteady(OwnDisk().stores, r.glassesSettings(), r.lastSeen(), r.connection()).on.value
     }
 
     @Test fun `on for glasses not known yet`() = assertTrue(steadyFor(null))

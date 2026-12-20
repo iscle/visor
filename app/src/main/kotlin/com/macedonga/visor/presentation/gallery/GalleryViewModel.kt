@@ -100,6 +100,11 @@ class GalleryViewModel @Inject constructor(
     val ready: StateFlow<Boolean> = connection.state.map { it.link == LinkState.READY }
         .stateIn(viewModelScope, SharingStarted.Eagerly, connection.state.value.link == LinkState.READY)
 
+    /** The person said later to showing where photos were taken. */
+    val placesPutOff: StateFlow<Boolean> = library.placesPutOff
+
+    fun putPlacesOff() = library.putPlacesOff()
+
     fun import(items: Collection<GalleryItem>) = media.import(items.filter { it.onGlassesOnly }.mapNotNull { it.capture })
 
     fun delete(items: Collection<GalleryItem>) {

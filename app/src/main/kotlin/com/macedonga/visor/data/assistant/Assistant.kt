@@ -23,6 +23,8 @@ import com.macedonga.visor.data.media.ExtraFiles
 import com.macedonga.visor.data.media.NAMESPACE_SHARING
 import com.macedonga.visor.data.media.Offer
 import com.macedonga.visor.data.media.Received
+import com.macedonga.visor.data.storage.Shelf
+import com.macedonga.visor.data.storage.Stores
 import com.macedonga.visor.domain.model.assistant.ANSWER_TOO_LATE
 import com.macedonga.visor.domain.model.assistant.AssistantPhase
 import com.macedonga.visor.domain.model.assistant.CameraAction
@@ -116,6 +118,7 @@ class Assistant(
     private val cameraAction: suspend (CameraAction) -> Boolean,
     /** Apps that answer the questions naming them, through the VDK. */
     private val apps: AppVoices,
+    stores: Stores,
 ) : Responder, AssistantRepository {
 
     // A send on a channel the glasses closed, or after the link went, throws: it is logged, not a crash.
@@ -231,8 +234,13 @@ class Assistant(
         return c.audioInput && c.provider.audio && !store.cannotHear(c)
     }
 
+    private val pace = stores.part(Shelf.SETTINGS, "speech_pace", 15f)
+    override var speechPace: Float
+        get() = pace.value
+        set(value) = pace.update { value }
+
     // The glasses' last language, kept so the speech model can be fetched at launch, before they connect.
-    private val speechPrefs = context.getSharedPreferences("speech", Context.MODE_PRIVATE)
+    private val glassesLanguage = stores.part(Shelf.SETTINGS, "glasses_language", "")
     private var lastSpeech = ""
 
     // When the current microphone stream ended.
@@ -643,7 +651,7 @@ class Assistant(
         scope.launch {
             prepareSpeech(link?.let(::spoken) ?: chosenLocale()
                 ?: store.config.value.speechLanguage.takeIf { it.isNotEmpty() }?.let(Locale::forLanguageTag)
-                ?: speechPrefs.getString("language", null)?.let(Locale::forLanguageTag) ?: phoneLocale)
+                ?: glassesLanguage.value.takeIf { it.isNotEmpty() }?.let(Locale::forLanguageTag) ?: phoneLocale)
         }
         // A speech language of the wearer's own needs the phone's model for it.
         scope.launch {
@@ -807,7 +815,7 @@ class Assistant(
                 l.glassesLocale = parseLocale(payload)
                 say("The glasses' assistant speaks ${l.glassesLocale.getDisplayName(Locale.ENGLISH)}" +
                     if (l.foreign) "; Visor hears and answers in ${l.locale.getDisplayName(Locale.ENGLISH)}" else "")
-                speechPrefs.edit().putString("language", l.glassesLocale.toLanguageTag()).apply()
+                glassesLanguage.update { l.glassesLocale.toLanguageTag() }
                 prepareSpeech(spoken(l))
             }
             MT_STREAM_HEADER -> {

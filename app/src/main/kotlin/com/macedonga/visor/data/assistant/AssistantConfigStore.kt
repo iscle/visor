@@ -1,247 +1,130 @@
 package com.macedonga.visor.data.assistant
 
-import android.content.Context
+import com.macedonga.visor.data.storage.Shelf
+import com.macedonga.visor.data.storage.Stores
 import com.macedonga.visor.domain.model.assistant.AssistantConfig
 import com.macedonga.visor.domain.model.assistant.Provider
-import com.macedonga.visor.domain.model.assistant.TtsPath
 import com.macedonga.visor.domain.repository.assistant.AssistantConfigRepository
-import com.macedonga.visor.domain.util.LooseMap
-import com.macedonga.visor.domain.util.VisorJson
-import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.serializer
 
 @Singleton
-class AssistantConfigStore @Inject constructor(@ApplicationContext context: Context) : AssistantConfigRepository {
+class AssistantConfigStore @Inject constructor(stores: Stores) : AssistantConfigRepository {
+    private val saved = stores.part(Shelf.SECRETS, "assistant", Saved())
+    override val config: StateFlow<AssistantConfig> = saved.field { it.config }
+    override val sessionVoices: StateFlow<Set<String>> = saved.field { it.sessionVoices }
 
-    private val prefs = context.getSharedPreferences("assistant", Context.MODE_PRIVATE)
+    init {
+        // A known service's address typed in by hand is that service's preset.
+        val c = config.value
+        val provider = if (c.provider == Provider.OPENAI_COMPATIBLE) Provider.at(c.baseUrl) ?: c.provider else c.provider
+        val live = if (c.liveProvider == Provider.OPENAI_COMPATIBLE) Provider.at(c.liveBaseUrl)?.takeIf { it.live } ?: c.liveProvider else c.liveProvider?.takeIf { it.live }
+        if (provider != c.provider || live != c.liveProvider) saved.update { it.copy(config = it.config.copy(provider = provider, liveProvider = live)) }
+    }
 
-    private val _config = MutableStateFlow(load())
-    override val config: StateFlow<AssistantConfig> = _config.asStateFlow()
-
-    private val _sessionVoices = MutableStateFlow(prefs.getStringSet(SESSION_VOICES, null).orEmpty().toSet())
-    override val sessionVoices: StateFlow<Set<String>> = _sessionVoices.asStateFlow()
-
-    fun markSessionVoice(voice: String) = setSessionVoices { it + voice }
+    fun markSessionVoice(voice: String) = saved.update { it.copy(sessionVoices = it.sessionVoices + voice) }
 
     /** A plain turn in [voice]: the glasses speak it again, as after Visor turned their session path off. */
-    fun forgetSessionVoice(voice: String) = setSessionVoices { it - voice }
-
-    private fun setSessionVoices(change: (Set<String>) -> Set<String>) {
-        _sessionVoices.update(change)
-        prefs.edit().putStringSet(SESSION_VOICES, _sessionVoices.value).apply()
-    }
+    fun forgetSessionVoice(voice: String) = saved.update { it.copy(sessionVoices = it.sessionVoices - voice) }
 
     /** The [Fields] found for an address and model, kept until either changes. */
-    fun fields(key: String): Fields? = runCatching {
-        VisorJson.decodeFromString<Map<String, Fields>>(prefs.getString(FIELDS, null) ?: return null)[key]
-    }.getOrNull()
+    fun fields(key: String): Fields? = saved.value.fields[key]
 
-    fun keep(key: String, fields: Fields) {
-        prefs.edit().putString(FIELDS, VisorJson.encodeToString(kept<Fields>(FIELDS) + (key to fields))).apply()
-    }
+    fun keep(key: String, fields: Fields) = saved.update { it.copy(fields = it.fields + (key to fields)) }
 
-    private val _noSearch = MutableStateFlow(prefs.getStringSet(NO_SEARCH, null).orEmpty().toSet())
-    override val noSearch: StateFlow<Set<String>> = _noSearch.asStateFlow()
+    override val noSearch: StateFlow<Set<String>> = saved.field { it.noSearch }
+    fun cannotSearch(c: AssistantConfig): Boolean = modelKey(c) in noSearch.value
+    fun markCannotSearch(c: AssistantConfig) = saved.update { it.copy(noSearch = it.noSearch + modelKey(c)) }
 
-    fun cannotSearch(c: AssistantConfig): Boolean = modelKey(c) in _noSearch.value
+    override val noAudio: StateFlow<Set<String>> = saved.field { it.noAudio }
+    fun cannotHear(c: AssistantConfig): Boolean = modelKey(c) in noAudio.value
+    fun markCannotHear(c: AssistantConfig) = saved.update { it.copy(noAudio = it.noAudio + modelKey(c)) }
 
-    fun markCannotSearch(c: AssistantConfig) = setNoSearch(_noSearch.value + modelKey(c))
-
-    private fun setNoSearch(keys: Set<String>) {
-        _noSearch.value = keys
-        prefs.edit().putStringSet(NO_SEARCH, keys).apply()
-    }
-
-    private val _noAudio = MutableStateFlow(prefs.getStringSet(NO_AUDIO, null).orEmpty().toSet())
-    override val noAudio: StateFlow<Set<String>> = _noAudio.asStateFlow()
-
-    fun cannotHear(c: AssistantConfig): Boolean = modelKey(c) in _noAudio.value
-
-    fun markCannotHear(c: AssistantConfig) = setNoAudio(_noAudio.value + modelKey(c))
-
-    private fun setNoAudio(keys: Set<String>) {
-        _noAudio.value = keys
-        prefs.edit().putStringSet(NO_AUDIO, keys).apply()
-    }
-
-    override fun switchProvider(to: Provider) {
-        val c = _config.value
-        if (c.provider == to) return
-        val slots = exportSlots()
-        prefs.edit().putString(SLOTS, VisorJson.encodeToString(slots)).apply()
-        val slot = slots[to.name]
+    override fun switchProvider(to: Provider) = saved.update { s ->
+        val c = s.config
+        if (c.provider == to) return@update s
+        val slot = s.slots[to.name]
         // If Live AI was sharing the old provider's key, keep that key on Live AI now that the main provider moved.
         val carriedLiveKey = if (c.liveProvider == c.provider && c.liveApiKey.isBlank()) c.apiKey else c.liveApiKey
         val carriedLiveUrl = if (c.liveProvider == Provider.OPENAI_COMPATIBLE && c.provider == Provider.OPENAI_COMPATIBLE) c.baseUrl else c.liveBaseUrl
-        update {
-            it.copy(
+        s.copy(slots = slotsWithActive(s)).with(
+            c.copy(
                 provider = to,
                 apiKey = slot?.key.orEmpty(),
                 model = slot?.model.orEmpty(),
                 linesModel = slot?.lines.orEmpty(),
                 liveApiKey = carriedLiveKey,
                 liveBaseUrl = carriedLiveUrl,
-            )
-        }
+            ),
+        )
     }
 
-    override fun switchLiveProvider(to: Provider?) {
-        val c = _config.value
-        if (c.liveProvider == to) return
-        val liveSlots = exportLiveSlots()
-        if (c.liveProvider != null) prefs.edit().putString(LIVE_SLOTS, VisorJson.encodeToString(liveSlots)).apply()
-        if (to == null) {
-            update { it.copy(liveProvider = null) }
-            return
-        }
-        val slot = liveSlots[to.name]
-        val key = slot?.key.orEmpty().ifBlank { kept<ProviderSlot>(SLOTS)[to.name]?.key.orEmpty() }
-        update {
-            it.copy(
+    override fun switchLiveProvider(to: Provider?) = saved.update { s ->
+        val c = s.config
+        if (c.liveProvider == to) return@update s
+        val kept = s.copy(liveSlots = liveSlotsWithActive(s))
+        if (to == null) return@update kept.with(c.copy(liveProvider = null))
+        val slot = kept.liveSlots[to.name]
+        kept.with(
+            c.copy(
                 liveProvider = to,
-                liveApiKey = key,
+                liveApiKey = slot?.key.orEmpty().ifBlank { s.slots[to.name]?.key.orEmpty() },
                 liveModel = slot?.model.orEmpty(),
                 liveVoice = slot?.voice.orEmpty(),
-                liveBaseUrl = if (to == Provider.OPENAI_COMPATIBLE) slot?.url?.takeIf { u -> u.isNotBlank() } ?: it.liveBaseUrl else it.liveBaseUrl,
-            )
-        }
+                liveBaseUrl = if (to == Provider.OPENAI_COMPATIBLE) slot?.url?.takeIf { it.isNotBlank() } ?: c.liveBaseUrl else c.liveBaseUrl,
+            ),
+        )
     }
-
-    private inline fun <reified T> kept(key: String): Map<String, T> =
-        runCatching { VisorJson.decodeFromString(LooseMap(serializer(), serializer<T>()), prefs.getString(key, null) ?: "{}") }.getOrDefault(emptyMap())
 
     /** Every provider's saved key and models by its name, including the active one, for an encrypted backup. */
-    fun exportSlots(): Map<String, ProviderSlot> {
-        val c = _config.value
-        return kept<ProviderSlot>(SLOTS) + (c.provider.name to ProviderSlot(c.apiKey, c.model, c.linesModel))
-    }
+    fun exportSlots(): Map<String, ProviderSlot> = slotsWithActive(saved.value)
+
+    private fun slotsWithActive(s: Saved) = s.config.let { c -> s.slots + (c.provider.name to ProviderSlot(c.apiKey, c.model, c.linesModel)) }
 
     /** Merges saved provider slots from an encrypted backup. */
-    fun importSlots(incoming: Map<String, ProviderSlot>) {
-        val known = incoming.filterKeys { name -> Provider.entries.any { it.name == name } }
-        prefs.edit().putString(SLOTS, VisorJson.encodeToString(kept<ProviderSlot>(SLOTS) + known)).apply()
-    }
+    fun importSlots(incoming: Map<String, ProviderSlot>) =
+        saved.update { s -> s.copy(slots = s.slots + incoming.filterKeys { name -> Provider.entries.any { it.name == name } }) }
 
     /** Every Live AI provider's saved key, model, voice and URL by its name, including the active one, for an encrypted backup. */
-    fun exportLiveSlots(): Map<String, LiveSlot> {
-        val c = _config.value
-        val active = c.liveProvider?.let { mapOf(it.name to LiveSlot(c.effectiveLiveKey, c.liveModel, c.liveVoice, c.effectiveLiveApi)) }
-        return kept<LiveSlot>(LIVE_SLOTS) + active.orEmpty()
+    fun exportLiveSlots(): Map<String, LiveSlot> = liveSlotsWithActive(saved.value)
+
+    private fun liveSlotsWithActive(s: Saved): Map<String, LiveSlot> {
+        val c = s.config
+        val active = c.liveProvider ?: return s.liveSlots
+        return s.liveSlots + (active.name to LiveSlot(c.effectiveLiveKey, c.liveModel, c.liveVoice, c.effectiveLiveApi))
     }
 
     /** Merges saved Live AI provider slots from an encrypted backup. */
-    fun importLiveSlots(incoming: Map<String, LiveSlot>) {
-        val known = incoming.filterKeys { name -> Provider.entries.any { it.name == name && it.live } }
-        prefs.edit().putString(LIVE_SLOTS, VisorJson.encodeToString(kept<LiveSlot>(LIVE_SLOTS) + known)).apply()
-    }
+    fun importLiveSlots(incoming: Map<String, LiveSlot>) =
+        saved.update { s -> s.copy(liveSlots = s.liveSlots + incoming.filterKeys { name -> Provider.entries.any { it.name == name && it.live } }) }
 
-    override fun update(change: (AssistantConfig) -> AssistantConfig) {
-        val before = _config.value
-        val next = change(before)
-        // Turned on again, search and audio are tried again with every model.
-        if (next.webSearch && !before.webSearch && _noSearch.value.isNotEmpty()) setNoSearch(emptySet())
-        if (next.audioInput && !before.audioInput && _noAudio.value.isNotEmpty()) setNoAudio(emptySet())
-        // What a server took holds for the address and models it was found with.
-        val moved = next.provider != before.provider || next.baseUrl != before.baseUrl || next.model != before.model ||
-            next.linesModel != before.linesModel
-        prefs.edit()
-            .apply { if (moved) remove(FIELDS) }
-            .putBoolean("enabled", next.enabled)
-            .putString("provider", next.provider.name)
-            .putString("api_key", next.apiKey)
-            .putString("model", next.model)
-            .putString("lines_model", next.linesModel)
-            .putString("base_url", next.baseUrl)
-            .putBoolean("web_search", next.webSearch)
-            .putBoolean("audio_input", next.audioInput)
-            .putBoolean("vision", next.vision)
-            .putBoolean("always_photo", next.alwaysPhoto)
-            .putBoolean("voice_photos", next.voicePhotos)
-            .putString("tts", next.tts.name)
-            .putString("tts_base_url", next.ttsBaseUrl)
-            .putString("tts_api_key", next.ttsApiKey)
-            .putString("tts_model", next.ttsModel)
-            .putString("tts_voice", next.ttsVoice)
-            .putString("phrase_base_url", next.phraseBaseUrl)
-            .putString("phrase_api_key", next.phraseApiKey)
-            .putString("phrase_model", next.phraseModel)
-            .putBoolean("quiet_after_actions", next.quietAfterActions)
-            .putString("speech_language", next.speechLanguage)
-            .putString("instructions", next.instructions)
-            .putInt("memory_minutes", next.memoryMinutes)
-            .putInt("answer_wait_s", next.answerWaitSeconds)
-            .putString("chatgpt", next.chatGpt)
-            .putString("live_provider", next.liveProvider?.name.orEmpty())
-            .putString("live_api_key", next.liveApiKey)
-            .putString("live_base_url", next.liveBaseUrl)
-            .putString("live_model", next.liveModel)
-            .putString("live_voice", next.liveVoice)
-            .apply()
-        _config.value = next
-    }
+    override fun update(change: (AssistantConfig) -> AssistantConfig) = saved.update { it.with(change(it.config)) }
 
-    private fun load(): AssistantConfig {
-        val d = AssistantConfig()
-        val baseUrl = prefs.getString("base_url", d.baseUrl).orEmpty()
-        val provider = runCatching { Provider.valueOf(prefs.getString("provider", null).orEmpty()) }.getOrDefault(d.provider)
-        val liveBaseUrl = prefs.getString("live_base_url", d.liveBaseUrl).orEmpty()
-        val rawLiveProvider = prefs.getString("live_provider", "").orEmpty()
-            .takeIf { it.isNotEmpty() }
-            ?.let { runCatching { Provider.valueOf(it) }.getOrNull() }
-            ?.takeIf { it.live }
-        val liveProvider = if (rawLiveProvider == Provider.OPENAI_COMPATIBLE) Provider.at(liveBaseUrl)?.takeIf { it.live } ?: rawLiveProvider else rawLiveProvider
-        return AssistantConfig(
-            enabled = prefs.getBoolean("enabled", d.enabled),
-            // A known service's address typed in by hand is that service's preset.
-            provider = if (provider == Provider.OPENAI_COMPATIBLE) Provider.at(baseUrl) ?: provider else provider,
-            apiKey = prefs.getString("api_key", d.apiKey).orEmpty(),
-            model = prefs.getString("model", d.model).orEmpty(),
-            linesModel = prefs.getString("lines_model", d.linesModel).orEmpty(),
-            baseUrl = baseUrl,
-            webSearch = prefs.getBoolean("web_search", d.webSearch),
-            audioInput = prefs.getBoolean("audio_input", d.audioInput),
-            vision = prefs.getBoolean("vision", d.vision),
-            alwaysPhoto = prefs.getBoolean("always_photo", d.alwaysPhoto),
-            voicePhotos = prefs.getBoolean("voice_photos", d.voicePhotos),
-            // Before "tts", a boolean chose the glasses' voice or the phone's.
-            tts = prefs.getString("tts", null)?.let { runCatching { TtsPath.valueOf(it) }.getOrNull() }
-                ?: if (prefs.getBoolean("glasses_voice", true)) TtsPath.GLASSES else TtsPath.PHONE,
-            ttsBaseUrl = prefs.getString("tts_base_url", d.ttsBaseUrl).orEmpty(),
-            ttsApiKey = prefs.getString("tts_api_key", d.ttsApiKey).orEmpty(),
-            ttsModel = prefs.getString("tts_model", d.ttsModel).orEmpty(),
-            ttsVoice = prefs.getString("tts_voice", d.ttsVoice).orEmpty(),
-            phraseBaseUrl = prefs.getString("phrase_base_url", d.phraseBaseUrl).orEmpty(),
-            phraseApiKey = prefs.getString("phrase_api_key", d.phraseApiKey).orEmpty(),
-            phraseModel = prefs.getString("phrase_model", d.phraseModel).orEmpty(),
-            quietAfterActions = prefs.getBoolean("quiet_after_actions", d.quietAfterActions),
-            speechLanguage = prefs.getString("speech_language", d.speechLanguage).orEmpty(),
-            instructions = prefs.getString("instructions", d.instructions).orEmpty(),
-            memoryMinutes = prefs.getInt("memory_minutes", d.memoryMinutes),
-            answerWaitSeconds = prefs.getInt("answer_wait_s", d.answerWaitSeconds),
-            chatGpt = prefs.getString("chatgpt", d.chatGpt).orEmpty(),
-            liveProvider = liveProvider,
-            liveApiKey = prefs.getString("live_api_key", d.liveApiKey).orEmpty(),
-            liveBaseUrl = liveBaseUrl,
-            liveModel = prefs.getString("live_model", d.liveModel).orEmpty(),
-            liveVoice = prefs.getString("live_voice", d.liveVoice).orEmpty(),
+    /** The [config], each provider's slot while another is chosen, and what was learnt about servers, models and voices. */
+    @Serializable
+    private data class Saved(
+        val config: AssistantConfig = AssistantConfig(),
+        val slots: Map<String, ProviderSlot> = emptyMap(),
+        val liveSlots: Map<String, LiveSlot> = emptyMap(),
+        val fields: Map<String, Fields> = emptyMap(),
+        val sessionVoices: Set<String> = emptySet(),
+        val noSearch: Set<String> = emptySet(),
+        val noAudio: Set<String> = emptySet(),
+    ) {
+        fun with(next: AssistantConfig) = copy(
+            config = next,
+            // What a server took holds for the address and models it was found with.
+            fields = if (next.provider == config.provider && next.baseUrl == config.baseUrl && next.model == config.model && next.linesModel == config.linesModel) fields else emptyMap(),
+            // Turned on again, search and audio are tried again with every model.
+            noSearch = if (next.webSearch && !config.webSearch) emptySet() else noSearch,
+            noAudio = if (next.audioInput && !config.audioInput) emptySet() else noAudio,
         )
     }
 
     private companion object {
-        const val FIELDS = "server_fields"
-        const val SESSION_VOICES = "session_voices"
-        const val NO_SEARCH = "no_search"
-        const val NO_AUDIO = "no_audio"
-        const val SLOTS = "provider_slots"
-        const val LIVE_SLOTS = "live_provider_slots"
-
         fun modelKey(c: AssistantConfig) = "${c.provider.name} ${c.answerModel}"
     }
 }

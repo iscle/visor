@@ -8,11 +8,12 @@ import com.macedonga.visor.data.assistant.Voice
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.glasses.settings.GlassesSettings
 import com.macedonga.visor.data.identity.token.TokenError
+import com.macedonga.visor.data.live.LiveStream
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.media.AirshipReceiver
-import com.macedonga.visor.data.live.LiveStream
 import com.macedonga.visor.data.media.sizeWords
-import com.macedonga.visor.data.pairs.pairPrefs
+import com.macedonga.visor.data.storage.PerPair
+import com.macedonga.visor.data.storage.Stores
 import com.macedonga.visor.domain.model.assistant.PhoneSpeech
 import com.macedonga.visor.domain.model.assistant.PhoneSpeechException
 import com.macedonga.visor.domain.model.glasses.LinkState
@@ -47,6 +48,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.builtins.SetSerializer
+import kotlinx.serialization.builtins.serializer
 
 /**
  * Language packs for the glasses: Meta's zip for a language, fetched with the user's login, sent to the glasses
@@ -61,30 +64,29 @@ class LanguageInstaller @Inject constructor(
     private val settings: GlassesSettings,
     private val live: LiveStream,
     private val airship: AirshipReceiver,
+    stores: Stores,
     private val log: EventLog,
 ) : LanguageRepository {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     // Installed on the glasses: each pair has its own.
     @Volatile
-    private var prefsPair = connection.pair.value
-    @Volatile
-    private var prefs = pairPrefs(context, "languages", prefsPair)
+    private var wearing = connection.pair.value
+    private val saved = PerPair(stores, "languages", emptySet(), SetSerializer(String.serializer()))
     private val dir = File(context.filesDir, "packs")
 
     private val _work = MutableStateFlow<LanguageWork>(LanguageWork.Idle)
     override val work: StateFlow<LanguageWork> = _work.asStateFlow()
 
     /** The languages on the glasses, as far as this phone knows: the built-in one, those installed from here, the one in use. */
-    private val _installed = MutableStateFlow(prefs.getStringSet(KEY_INSTALLED, null).orEmpty() + "en_US")
+    private val _installed = MutableStateFlow(saved[wearing] + "en_US")
     override val installed: StateFlow<Set<String>> = _installed.asStateFlow()
 
     init {
         scope.launch {
             connection.pair.filterNotNull().distinctUntilChanged().collect { serial ->
-                if (serial == prefsPair) return@collect
-                prefsPair = serial
-                prefs = pairPrefs(context, "languages", serial)
-                _installed.value = prefs.getStringSet(KEY_INSTALLED, null).orEmpty() + "en_US"
+                if (serial == wearing) return@collect
+                wearing = serial
+                _installed.value = saved[serial] + "en_US"
             }
         }
     }
@@ -241,7 +243,7 @@ class LanguageInstaller @Inject constructor(
     private fun markInstalled(locale: String) {
         if (locale in _installed.value) return
         _installed.update { it + locale }
-        prefs.edit().putStringSet(KEY_INSTALLED, _installed.value - "en_US").apply()
+        saved.update(wearing) { _installed.value - "en_US" }
     }
 
     private fun ask(packs: List<String>): List<PackOffer> = offersFor(packs.map { LANGUAGE_FEATURE + it })
@@ -255,7 +257,6 @@ class LanguageInstaller @Inject constructor(
 
     private companion object {
         const val NAMESPACE = "language_resource"
-        const val KEY_INSTALLED = "installed"
         const val SPARE_BYTES = 50_000_000L
     }
 }

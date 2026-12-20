@@ -64,7 +64,7 @@ class OnlineBytesTest {
 
     private fun loggedIn(): MetaLogin {
         FakeKeystore.install()
-        return MetaLogin(app, log).also { it.source.finishToken("saved") ; token(it) }
+        return MetaLogin(app, OwnDisk().stores, log).also { it.source.finishToken("saved") ; token(it) }
     }
 
     // The token a run already holds, so no /login exchange is needed, nor the app token a build without secrets lacks.

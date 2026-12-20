@@ -54,6 +54,7 @@ import dagger.hilt.components.SingletonComponent
 @EntryPoint
 @InstallIn(SingletonComponent::class)
 interface StoreReach {
+    fun assistantRepository(): com.macedonga.visor.domain.repository.assistant.AssistantRepository
     fun airship(): AirshipReceiver
     fun albums(): Albums
     fun answering(): Assistant

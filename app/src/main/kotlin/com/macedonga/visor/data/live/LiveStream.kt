@@ -2,17 +2,39 @@ package com.macedonga.visor.data.live
 
 import android.content.Context
 import android.util.Log
+import com.macedonga.visor.data.glasses.connection.BAND_2GHZ
+import com.macedonga.visor.data.glasses.connection.BAND_AUTO
+import com.macedonga.visor.data.glasses.connection.BW_20MHZ
+import com.macedonga.visor.data.glasses.connection.BW_UNSPECIFIED
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
+import com.macedonga.visor.data.glasses.connection.GlassesNetwork
 import com.macedonga.visor.data.glasses.connection.GlassesWifi
+import com.macedonga.visor.data.glasses.connection.JoinResult
+import com.macedonga.visor.data.glasses.connection.LastFrequency
+import com.macedonga.visor.data.glasses.connection.MT_DESTROY_SOFT_AP
+import com.macedonga.visor.data.glasses.connection.MT_LEAVE_ACCESS_POINT
 import com.macedonga.visor.data.glasses.connection.MT_PEER_DEVICE_INFO
 import com.macedonga.visor.data.glasses.connection.MT_PEER_GET_INFO
+import com.macedonga.visor.data.glasses.connection.MT_SOFT_AP_INFO
+import com.macedonga.visor.data.glasses.connection.PhoneGroup
+import com.macedonga.visor.data.glasses.connection.SVC_ATC
 import com.macedonga.visor.data.glasses.connection.SVC_PEER_BUILD_INFO
 import com.macedonga.visor.data.glasses.connection.SVC_STATUS
 import com.macedonga.visor.data.glasses.connection.SessionHost
 import com.macedonga.visor.data.glasses.connection.SessionHostFactory
 import com.macedonga.visor.data.glasses.connection.SnApp
+import com.macedonga.visor.data.glasses.connection.SoftApInfo
+import com.macedonga.visor.data.glasses.connection.WifiUnavailable
+import com.macedonga.visor.data.glasses.connection.countryCode
+import com.macedonga.visor.data.glasses.connection.createSoftAp
 import com.macedonga.visor.data.glasses.connection.decodeDeviceStatePush
 import com.macedonga.visor.data.glasses.connection.isDeviceStateType
+import com.macedonga.visor.data.glasses.connection.joinGlasses
+import com.macedonga.visor.data.glasses.connection.lanSocketFactory
+import com.macedonga.visor.data.glasses.connection.parseSoftApInfo
+import com.macedonga.visor.data.glasses.connection.phoneWifiMhz
+import com.macedonga.visor.data.glasses.connection.radioTakesTurns
+import com.macedonga.visor.data.glasses.connection.randomPassword
 import com.macedonga.visor.data.glasses.connection.subscribeOn
 import com.macedonga.visor.data.glasses.protocol.SVC_AIRSHIP
 import com.macedonga.visor.data.glasses.protocol.SVC_MEDIA_STREAMING_CONTROL
@@ -23,33 +45,12 @@ import com.macedonga.visor.data.glasses.session.LinkStateChanged
 import com.macedonga.visor.data.glasses.session.ProtocolError
 import com.macedonga.visor.data.glasses.session.ServiceData
 import com.macedonga.visor.data.glasses.transport.LinkMeter
+import com.macedonga.visor.data.identity.IdentityBundle
 import com.macedonga.visor.data.identity.IdentityStore
-import com.macedonga.visor.data.glasses.connection.BAND_2GHZ
-import com.macedonga.visor.data.glasses.connection.BAND_AUTO
-import com.macedonga.visor.data.glasses.connection.BW_20MHZ
-import com.macedonga.visor.data.glasses.connection.BW_UNSPECIFIED
-import com.macedonga.visor.data.glasses.connection.GlassesNetwork
-import com.macedonga.visor.data.glasses.connection.JoinResult
-import com.macedonga.visor.data.glasses.connection.MT_DESTROY_SOFT_AP
-import com.macedonga.visor.data.glasses.connection.MT_LEAVE_ACCESS_POINT
-import com.macedonga.visor.data.glasses.connection.MT_SOFT_AP_INFO
-import com.macedonga.visor.data.glasses.connection.PhoneGroup
-import com.macedonga.visor.data.glasses.connection.SVC_ATC
-import com.macedonga.visor.data.glasses.connection.SoftApInfo
-import com.macedonga.visor.data.glasses.connection.WifiUnavailable
-import com.macedonga.visor.data.glasses.connection.countryCode
-import com.macedonga.visor.data.glasses.connection.createSoftAp
-import com.macedonga.visor.data.glasses.connection.joinGlasses
-import com.macedonga.visor.data.glasses.connection.lanSocketFactory
-import com.macedonga.visor.data.glasses.connection.parseSoftApInfo
-import com.macedonga.visor.data.glasses.connection.phoneWifiMhz
-import com.macedonga.visor.data.glasses.connection.radioTakesTurns
-import com.macedonga.visor.data.glasses.connection.randomPassword
 import com.macedonga.visor.data.media.sizeWords
 import com.macedonga.visor.domain.model.glasses.DeviceState
 import com.macedonga.visor.domain.model.glasses.GlassesLink
 import com.macedonga.visor.domain.model.glasses.GlassesTarget
-import com.macedonga.visor.data.identity.IdentityBundle
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.glasses.isDisplayBuild
 import com.macedonga.visor.domain.model.media.LADDER
@@ -118,6 +119,7 @@ class LiveStream(
     private val hosts: SessionHostFactory,
     private val meter: LinkMeter,
     override val outputs: LiveOutputs,
+    private val lastFrequency: LastFrequency,
     private val networks: GlassesWifi? = null,
 ) : LiveRepository {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -606,7 +608,7 @@ class LiveStream(
         }
         val (target, bundle) = keyed(live) ?: return false
         return try {
-            val g = PhoneGroup(context).also { group = it }
+            val g = PhoneGroup(context, lastFrequency).also { group = it }
             say("Starting Wi-Fi Direct")
             val mhz = g.create(band)
             groupBand = band

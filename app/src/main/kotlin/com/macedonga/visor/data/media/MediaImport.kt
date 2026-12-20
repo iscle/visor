@@ -8,6 +8,7 @@ import android.provider.MediaStore
 import com.macedonga.visor.data.features.steadiedOnGlasses
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.glasses.connection.LINK_WIFI
+import com.macedonga.visor.data.glasses.connection.LastFrequency
 import com.macedonga.visor.data.glasses.connection.PhoneGroup
 import com.macedonga.visor.data.glasses.connection.SessionHostFactory
 import com.macedonga.visor.data.glasses.connection.WifiUnavailable
@@ -93,6 +94,7 @@ class MediaImport @Inject constructor(
     settings: GlassesSettings,
     private val steady: PhoneSteady,
     private val keepOnGlasses: KeepOnGlasses,
+    private val lastFrequency: LastFrequency,
 ) : MediaImportRepository {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -432,7 +434,7 @@ class MediaImport @Inject constructor(
     private suspend fun overWifi(captures: List<Capture>): Boolean {
         val target = connection.state.value.target ?: throw WifiUnavailable("no glasses connected")
         val bundle = store.load(target.serial) ?: throw WifiUnavailable("these glasses have no key on this phone")
-        val group = PhoneGroup(context, ::say)
+        val group = PhoneGroup(context, lastFrequency, ::say)
         try {
             say("Starting Wi-Fi Direct")
             awaited = captures.flatMap { c -> c.wanted.map { it.id } }.toSet()

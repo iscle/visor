@@ -1,6 +1,5 @@
 package com.macedonga.visor.presentation.gallery
 
-import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
@@ -154,9 +153,8 @@ fun GalleryScreen(model: GalleryViewModel = hiltViewModel()) {
     BackHandler(enabled = selecting && openKey == null) { endSelection() }
 
     // Places: asked for once, from the sheet, until given or put off.
-    val prefs = remember { context.getSharedPreferences("gallery", Context.MODE_PRIVATE) }
+    val placesPutOff by model.placesPutOff.collectAsStateWithLifecycle()
     val (placesOk, allowPlaces) = rememberPlacesAsk()
-    var placesPutOff by remember { mutableStateOf(prefs.getBoolean(PLACES_PUT_OFF, false)) }
 
     val grid = rememberLazyGridState()
     // Each item's place in the grid: the stage, the sheet's head, then each day's header and its tiles.
@@ -264,10 +262,7 @@ fun GalleryScreen(model: GalleryViewModel = hiltViewModel()) {
                     canImport = ui.ready,
                     askPlaces = !placesOk && !placesPutOff,
                     onPlaces = allowPlaces,
-                    onPlacesLater = {
-                        placesPutOff = true
-                        prefs.edit().putBoolean(PLACES_PUT_OFF, true).apply()
-                    },
+                    onPlacesLater = model::putPlacesOff,
                     onImport = { haptics.toggle(); gate { model.import(it) } },
                 )
             }
@@ -819,7 +814,6 @@ private fun LazyGridState.tileAt(at: Offset): String? =
     layoutInfo.visibleItemsInfo.firstOrNull { it.contentType == "tile" && IntRect(it.offset, it.size).contains(at.round()) }?.key as? String
 
 private const val ISLAND = "island"
-private const val PLACES_PUT_OFF = "places_put_off"
 private const val COLUMNS = 4
 private val GAP = 2.dp
 /** Black over what is still only on the glasses. */

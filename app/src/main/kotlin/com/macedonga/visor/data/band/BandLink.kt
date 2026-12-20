@@ -18,6 +18,7 @@ import com.macedonga.visor.data.glasses.session.SubstreamRelay
 import com.macedonga.visor.data.glasses.transport.BluetoothLeTransport
 import com.macedonga.visor.data.identity.BundleCredentials
 import com.macedonga.visor.data.identity.ConstellationManifest
+import com.macedonga.visor.data.identity.IdentityBundle
 import com.macedonga.visor.data.identity.IdentityStore
 import com.macedonga.visor.data.identity.IdentityTrustExchange
 import com.macedonga.visor.data.identity.keyHint
@@ -25,6 +26,8 @@ import com.macedonga.visor.data.identity.nowIso
 import com.macedonga.visor.data.identity.rawPublicKey
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.setup.NearbyGlasses
+import com.macedonga.visor.data.storage.Shelf
+import com.macedonga.visor.data.storage.Stores
 import com.macedonga.visor.data.toolkit.ToolkitStore
 import com.macedonga.visor.domain.model.band.BandErrand
 import com.macedonga.visor.domain.model.band.BandGesture
@@ -34,7 +37,6 @@ import com.macedonga.visor.domain.model.band.ManifestInstall
 import com.macedonga.visor.domain.model.band.ShareProblem
 import com.macedonga.visor.domain.model.band.ShareState
 import com.macedonga.visor.domain.model.glasses.BundleState
-import com.macedonga.visor.data.identity.IdentityBundle
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.repository.band.BandRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -79,6 +81,7 @@ class BandLink @Inject constructor(
     private val peers: BandPeers,
     private val nearby: NearbyGlasses,
     private val toolkit: ToolkitStore,
+    stores: Stores,
     private val log: EventLog,
 ) : BandRepository {
     // The band the Display let go of for this phone, by its address as the Display names it and its key hint.
@@ -97,10 +100,9 @@ class BandLink @Inject constructor(
     private val errands = MutableStateFlow(0)
     private val updating = MutableStateFlow(false)
     private val pairing = MutableStateFlow(false)
-    private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-    private val sharing = MutableStateFlow(prefs.getBoolean(SHARE_KEY, false))
+    private val sharing = stores.part(Shelf.SETTINGS, "band_shared", false)
 
-    override val shared: StateFlow<Boolean> = sharing.asStateFlow()
+    override val shared: StateFlow<Boolean> get() = sharing.state
     private val _share = MutableStateFlow<ShareState>(if (sharing.value) ShareState.Connecting else ShareState.Off)
 
     override val shareState: StateFlow<ShareState> = _share.asStateFlow()
@@ -129,7 +131,7 @@ class BandLink @Inject constructor(
         scope.launch {
             // A lesson or an errand takes the band from the Display; when it ends, the band goes back. Never otherwise:
             // the Display reaches the band on its own, and a phone holding it while the Display restarts keeps it off.
-            val wanted = combine(lessons, errands, updating, pairing, sharing) { learning, errand, update, pair, share ->
+            val wanted = combine(lessons, errands, updating, pairing, shared) { learning, errand, update, pair, share ->
                 learning > 0 || errand > 0 || update || pair || share
             }
             combine(connection.running, connection.pair, bands.all, wanted, held) { running, pair, all, want, hold ->
@@ -155,7 +157,7 @@ class BandLink @Inject constructor(
         // While shared, the Display's link and the band's are joined whenever both are up. A band out of reach, or a
         // relay the two never use, ends the sharing, so the Display gets its band back rather than none.
         scope.launch {
-            combine(sharing, _state.map { it.link }, connection.state.map { it.link }) { share, band, glasses ->
+            combine(shared, _state.map { it.link }, connection.state.map { it.link }) { share, band, glasses ->
                 Triple(share, band, glasses)
             }.distinctUntilChanged().collectLatest { (share, band, glasses) ->
                 if (!share) return@collectLatest
@@ -220,8 +222,7 @@ class BandLink @Inject constructor(
 
     private fun setSharing(on: Boolean) {
         if (!on && sharing.value) preferLink(BtPeer.LINK_DIRECT)
-        prefs.edit().putBoolean(SHARE_KEY, on).apply()
-        sharing.value = on
+        sharing.update { on }
     }
 
     // svc41109 SET_PREFERRED_LINK for the band the Display let go of.
@@ -651,8 +652,6 @@ class BandLink @Inject constructor(
     }
 
     private companion object {
-        const val PREFS = "band"
-        const val SHARE_KEY = "share_with_display"
         // Taking the band from the Display and reaching it, as a borrow allows, with room to spare.
         const val REACH_MS = 60_000L
         val MANIFEST_SERVICES = listOf(102, ConstellationManifest.SERVICE)

@@ -15,7 +15,6 @@ import com.macedonga.visor.data.assistant.Voice
 import com.macedonga.visor.data.assistant.mcp.McpHub
 import com.macedonga.visor.data.assistant.mcp.McpStore
 import com.macedonga.visor.data.media.AirshipReceiver
-import java.io.File
 import java.lang.reflect.Proxy
 import java.nio.file.Files
 import java.util.Locale
@@ -46,18 +45,19 @@ class AssistantBytesTest {
         val app: Application = ApplicationProvider.getApplicationContext()
         val (glasses, _) = connected(line)
         val dir = Files.createTempDirectory("assistant").toFile()
-        val store = AssistantConfigStore(app)
-        val diary = Diary(dir, File(dir, "turns.json"), File(dir, "old"))
+        val stores = OwnDisk().stores
+        val store = AssistantConfigStore(stores)
+        val diary = Diary(dir)
         val camera = object : LiveAiCamera {
             override fun on() = Unit
             override fun off() = Unit
             override val frames = emptyFlow<Boolean>()
         }
         val assistant = Assistant(
-            app, glasses, Voice(app), Brain(store, diary, McpHub(app, McpStore(app)), unused(), unused(), ChatGptPlan(app, store), unused()),
+            app, glasses, Voice(app), Brain(store, diary, McpHub(app, McpStore(stores)), unused(), unused(), ChatGptPlan(stores, store), unused()),
             store, AirshipReceiver(dir), diary, liveSession = emptyFlow(), liveFrame = { null }, camera = camera, glassesPhotos = GlassesPhotos(),
             glassesVoice = { null }, liveAiDetailed = { false }, hearing = Hearing(glasses), processingTimeoutS = { null }, phone = unused(),
-            display = { true }, cameraAction = { false }, apps = unused(),
+            display = { true }, cameraAction = { false }, apps = unused(), stores = stores,
         )
         val uuid = "[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}"
         val random = arrayOf("1" to said("\\d{13}-$uuid"), "2" to said(uuid))

@@ -2,12 +2,14 @@ package com.macedonga.visor.json
 
 import android.net.Uri
 import android.util.Base64
+import com.macedonga.visor.OwnDisk
 import com.macedonga.visor.data.assistant.AssistantConfigStore
 import com.macedonga.visor.data.assistant.ChatGptPlan
 import com.macedonga.visor.data.assistant.SpeechError
 import com.macedonga.visor.data.assistant.cloudSpeech
 import com.macedonga.visor.data.assistant.listModels
 import com.macedonga.visor.data.assistant.speechVoices
+import com.macedonga.visor.data.storage.Shelf
 import com.macedonga.visor.domain.model.assistant.AssistantConfig
 import com.macedonga.visor.domain.model.assistant.ChatGptSignIn
 import com.macedonga.visor.domain.model.assistant.ModelInfo
@@ -17,6 +19,8 @@ import java.net.Socket
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -125,8 +129,9 @@ class ModelServicesTest {
 
     // --- The ChatGPT plan ----------------------------------------------------
 
-    private val store by lazy { AssistantConfigStore(context).apply { update { it.copy(provider = Provider.CHATGPT) } } }
-    private val plan by lazy { ChatGptPlan(context, store) }
+    private val disk = OwnDisk()
+    private val store by lazy { AssistantConfigStore(disk.stores).apply { update { it.copy(provider = Provider.CHATGPT) } } }
+    private val plan by lazy { ChatGptPlan(disk.stores, store) }
     private val state = """{"host_id":"urn:uuid:h","client_id":"client-test","access":"at-test","refresh":"rt/test","expires_at":4102444800000,"id_token":"a.b.c","email":"a@b.test","plan_note_shown":true}"""
 
     @Test fun `the plan's sign-in, kept and given back`() {
@@ -134,8 +139,9 @@ class ModelServicesTest {
         Seams.importPlan(plan, state)
         assertEquals("a@b.test", store.config.value.chatGpt)
         Golden.same(state, Seams.exportPlan(plan)!!)
-        Golden.same(state, Seams.exportPlan(ChatGptPlan(context, store))!!)
-        // What is missing or empty changes nothing.
+        // After a restart, what is missing or empty changes nothing.
+        val plan = disk.reopen().let { ChatGptPlan(it, AssistantConfigStore(it)) }
+        Golden.same(state, Seams.exportPlan(plan)!!)
         Seams.importPlan(plan, """{"access":"","refresh":"rt-2","expires_at":"12","unknown":{}}""")
         Golden.same(state.replace("rt\\/test", "rt-2").replace("rt/test", "rt-2").replace("4102444800000", "12"), Seams.exportPlan(plan)!!)
     }
@@ -234,45 +240,37 @@ class ModelServicesTest {
 
     // --- What each provider was set to ---------------------------------------
 
-    private val prefs get() = context.getSharedPreferences("assistant", 0)
+    private fun saved(field: String) = Json.parseToJsonElement(disk.saved(Shelf.SECRETS, "assistant")).jsonObject.getValue(field).toString()
 
     @Test fun `each provider's key and models are kept while another is in use`() {
-        val s = AssistantConfigStore(context)
+        val s = AssistantConfigStore(disk.stores)
         s.update { it.copy(apiKey = "sk-ant", model = "claude / x", linesModel = "l") }
         s.switchProvider(Provider.GROQ)
-        Golden.same("""{"CLAUDE":{"key":"sk-ant","model":"claude / x","lines":"l"}}""", prefs.getString("provider_slots", null)!!)
+        Golden.same("""{"CLAUDE":{"key":"sk-ant","model":"claude / x","lines":"l"}}""", saved("slots"))
         assertEquals("", s.config.value.apiKey)
         s.update { it.copy(apiKey = "gsk") }
         Golden.same("""{"CLAUDE":{"key":"sk-ant","model":"claude / x","lines":"l"},"GROQ":{"key":"gsk","model":"","lines":""}}""", Seams.exportSlots(s))
         s.switchProvider(Provider.CLAUDE)
         assertEquals(listOf("sk-ant", "claude / x", "l"), s.config.value.run { listOf(apiKey, model, linesModel) })
         // What is empty is kept as empty, not left out.
-        Golden.same("""{"CLAUDE":{"key":"sk-ant","model":"claude / x","lines":"l"},"GROQ":{"key":"gsk","model":"","lines":""}}""", prefs.getString("provider_slots", null)!!)
+        Golden.same("""{"CLAUDE":{"key":"sk-ant","model":"claude / x","lines":"l"},"GROQ":{"key":"gsk","model":"","lines":""}}""", saved("slots"))
 
         s.switchLiveProvider(Provider.OPENAI_COMPATIBLE)
         s.update { it.copy(liveApiKey = "k", liveModel = "omni", liveVoice = "v", liveBaseUrl = "http://h/v1") }
         s.switchLiveProvider(Provider.GROQ)
-        Golden.same("""{"OPENAI_COMPATIBLE":{"key":"k","model":"omni","voice":"v","url":"http://h/v1"}}""", prefs.getString("live_provider_slots", null)!!)
+        Golden.same("""{"OPENAI_COMPATIBLE":{"key":"k","model":"omni","voice":"v","url":"http://h/v1"}}""", saved("liveSlots"))
         assertEquals("gsk", s.config.value.liveApiKey)
         s.switchLiveProvider(Provider.GEMINI)
         s.update { it.copy(liveApiKey = "AIza") }
         Golden.check("assistant/live-slots", Seams.exportLiveSlots(s))
     }
 
-    @Test fun `slots from an older version, a backup and a damaged file`() {
-        val s = AssistantConfigStore(context)
-        prefs.edit().putString("provider_slots", """{"GROQ":{"key":"gsk"},"GROK":{"key":5,"model":null},"GEMINI":"x"}""").commit()
-        s.switchProvider(Provider.GROQ)
-        assertEquals(listOf("gsk", "", ""), s.config.value.run { listOf(apiKey, model, linesModel) })
-        s.switchProvider(Provider.GROK)
-        assertEquals(listOf("5", "", ""), s.config.value.run { listOf(apiKey, model, linesModel) })
-        s.switchProvider(Provider.GEMINI)
-        assertEquals("", s.config.value.apiKey)
-        prefs.edit().putString("provider_slots", "{broken").putString("live_provider_slots", "[]").commit()
+    @Test fun `slots from a backup`() {
+        val s = AssistantConfigStore(disk.stores)
         Seams.importSlots(s, """{"CLAUDE":{"key":"a","extra":1},"NOBODY":{"key":"b"},"GROQ":"x","OPENAI":{"key":null,"model":7}}""")
-        Golden.same("""{"CLAUDE":{"key":"a","model":"","lines":""},"OPENAI":{"key":"","model":"7","lines":""}}""", prefs.getString("provider_slots", null)!!)
+        Golden.same("""{"CLAUDE":{"key":"a","model":"","lines":""},"OPENAI":{"key":"","model":"7","lines":""}}""", saved("slots"))
         Seams.importLiveSlots(s, """{"OPENAI":{"key":"a","url":"u"},"CLAUDE":{"key":"not live"}}""")
-        Golden.same("""{"OPENAI":{"key":"a","model":"","voice":"","url":"u"}}""", prefs.getString("live_provider_slots", null)!!)
+        Golden.same("""{"OPENAI":{"key":"a","model":"","voice":"","url":"u"}}""", saved("liveSlots"))
     }
 
     private companion object {

@@ -1,21 +1,26 @@
 package com.macedonga.visor.data.identity
 
 import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
+import com.macedonga.visor.data.storage.DamagedException
+import com.macedonga.visor.data.storage.Sealer
 import java.security.GeneralSecurityException
 import java.security.KeyStore
+import java.security.UnrecoverableKeyException
+import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-/** The blob is not one of ours, or it is damaged. */
+/** The keystore did not open a blob that may well be good. */
 class SealingException(message: String, cause: Throwable? = null) : Exception(message, cause)
 
 /** Seals data with an AES-GCM key kept in the Android Keystore. */
-class KeystoreSealer(private val alias: String = DEFAULT_ALIAS) {
+class KeystoreSealer(private val alias: String = DEFAULT_ALIAS) : Sealer {
 
-    fun seal(data: ByteArray): ByteArray {
+    override fun seal(data: ByteArray): ByteArray {
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, key())
         cipher.updateAAD(MAGIC)
@@ -25,12 +30,13 @@ class KeystoreSealer(private val alias: String = DEFAULT_ALIAS) {
         return MAGIC + iv + cipher.doFinal(data)
     }
 
-    /** @throws SealingException if the blob is not ours, is damaged, or will not open. */
-    fun unseal(blob: ByteArray): ByteArray {
-        if (blob.size < MAGIC.size || MAGIC.indices.any { blob[it] != MAGIC[it] }) throw SealingException("not a sealed blob")
-        if (blob.size < MAGIC.size + IV_BYTES) {
-            throw SealingException("the store is damaged")
-        }
+    /**
+     * @throws DamagedException if the blob is not ours, or damaged, or its key is gone for good.
+     * @throws SealingException if the keystore would not open it this time.
+     */
+    override fun unseal(blob: ByteArray): ByteArray {
+        if (blob.size < MAGIC.size || MAGIC.indices.any { blob[it] != MAGIC[it] }) throw DamagedException("not a sealed blob")
+        if (blob.size < MAGIC.size + IV_BYTES + TAG_BITS / 8) throw DamagedException("the store is damaged")
         return try {
             val cipher = Cipher.getInstance(TRANSFORMATION)
             cipher.init(
@@ -40,6 +46,12 @@ class KeystoreSealer(private val alias: String = DEFAULT_ALIAS) {
             )
             cipher.updateAAD(MAGIC)
             cipher.doFinal(blob, MAGIC.size + IV_BYTES, blob.size - MAGIC.size - IV_BYTES)
+        } catch (error: AEADBadTagException) {
+            throw DamagedException("the store will not open", error)
+        } catch (error: KeyPermanentlyInvalidatedException) {
+            throw DamagedException("the store's key is gone", error)
+        } catch (error: UnrecoverableKeyException) {
+            throw DamagedException("the store's key is gone", error)
         } catch (error: GeneralSecurityException) {
             throw SealingException("the store will not open", error)
         }

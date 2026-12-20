@@ -7,12 +7,13 @@ import androidx.compose.ui.graphics.asImageBitmap
 import com.macedonga.visor.data.account.MetaLogin
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.log.EventLog
+import com.macedonga.visor.data.storage.Shelf
+import com.macedonga.visor.data.storage.Stores
 import com.macedonga.visor.domain.model.glasses.GlassesLook
 import com.macedonga.visor.domain.model.glasses.LENS_NAMES
 import com.macedonga.visor.domain.model.glasses.LookProblem
 import com.macedonga.visor.domain.repository.glasses.LookRepository
-import com.macedonga.visor.domain.util.TextField
-import com.macedonga.visor.domain.util.VisorJson
+import com.macedonga.visor.domain.util.LooseMap
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.net.HttpURLConnection
 import java.net.URL
@@ -39,9 +40,10 @@ class Looks @Inject constructor(
     @ApplicationContext private val appContext: Context,
     connection: GlassesConnection,
     private val login: MetaLogin,
+    stores: Stores,
     private val log: EventLog,
 ) : LookRepository<ImageBitmap> {
-    private val prefs = appContext.getSharedPreferences("look", Context.MODE_PRIVATE)
+    private val saved = stores.part(Shelf.PAIRS, "looks", Known())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val lock = Mutex()
     private var serial: String? = null
@@ -53,11 +55,7 @@ class Looks @Inject constructor(
     override val asking: StateFlow<Boolean> = _asking.asStateFlow()
     override val problem: StateFlow<LookProblem?> = _problem.asStateFlow()
 
-    private val _all = MutableStateFlow(
-        prefs.all.mapNotNull { (key, text) ->
-            if (key.startsWith(LOOK) && text is String) decode(text)?.let { key.removePrefix(LOOK).let { s -> s to applied(s, it) } } else null
-        }.toMap(),
-    )
+    private val _all = MutableStateFlow(saved.value.looks.mapValues { (serial, look) -> applied(serial, look) })
 
     override val all: StateFlow<Map<String, GlassesLook>> = _all.asStateFlow()
 
@@ -68,11 +66,11 @@ class Looks @Inject constructor(
         }
     }
 
-    override fun lensChoice(serial: String): String? = prefs.getString(LENS + serial, null)
+    override fun lensChoice(serial: String): String? = saved.value.lenses[serial]
 
     override fun setLens(serial: String, lens: String?) {
-        prefs.edit().apply { if (lens == null) remove(LENS + serial) else putString(LENS + serial, lens) }.apply()
-        val meta = prefs.getString(LOOK + serial, null)?.let(::decode) ?: return
+        saved.update { it.copy(lenses = if (lens == null) it.lenses - serial else it.lenses + (serial to lens)) }
+        val meta = saved.value.looks[serial] ?: return
         val look = applied(serial, meta)
         _all.value = _all.value + (serial to look)
         if (this.serial == serial) _look.value = look
@@ -169,18 +167,18 @@ class Looks @Inject constructor(
     private suspend fun fetch(serial: String, force: Boolean): Pair<GlassesLook?, LookProblem?> {
         if (!login.source.hasCachedLogin) return null to LookProblem.LOGGED_OUT
         val now = System.currentTimeMillis()
-        if (!force && now - prefs.getLong(NO_RECORD + serial, 0) < RETRY_MS) return null to LookProblem.NO_RECORD
+        if (!force && now - (saved.value.noRecord[serial] ?: 0) < RETRY_MS) return null to LookProblem.NO_RECORD
         // Only language and country: Android adds the regional preferences to the default locale's name.
         val locale = Locale.getDefault().let { if (it.country.isEmpty()) "en_US" else "${it.language}_${it.country}" }
         return runCatching { login.source.withToken { fetchGlassesLook(it, serial, locale) } }.fold(
             onSuccess = { look ->
                 if (look == null) {
                     log.add("Look: Meta has no record of $serial")
-                    prefs.edit().putLong(NO_RECORD + serial, now).apply()
+                    saved.update { it.copy(noRecord = it.noRecord + (serial to now)) }
                     null to LookProblem.NO_RECORD
                 } else {
                     log.add("Look: ${look.style} ${look.color} ${look.lens}")
-                    prefs.edit().putString(LOOK + serial, encode(look)).apply()
+                    saved.update { it.copy(looks = it.looks + (serial to look)) }
                     val shown = applied(serial, look)
                     _all.value = _all.value + (serial to shown)
                     shown to null
@@ -193,29 +191,15 @@ class Looks @Inject constructor(
         )
     }
 
-    private fun encode(l: GlassesLook) = VisorJson.encodeToString(LookJson(l.style, l.styleName, l.color, l.colorName, l.lens, l.lensName, l.size))
-
-    private fun decode(text: String): GlassesLook? = runCatching {
-        fun said(s: String?) = s?.takeIf { it.isNotEmpty() }
-        VisorJson.decodeFromString<LookJson>(text).run { GlassesLook(said(style), said(styleName), said(color), said(colorName), said(lens), said(lensName), said(size)) }
-    }.getOrNull()
-
+    /** By serial: what Meta said, the lenses the person chose instead, and when Meta last had no record. */
     @Serializable
-    private class LookJson(
-        val style: TextField = null,
-        val styleName: TextField = null,
-        val color: TextField = null,
-        val colorName: TextField = null,
-        val lens: TextField = null,
-        val lensName: TextField = null,
-        val size: TextField = null,
+    private data class Known(
+        @Serializable(LooseMap::class) val looks: Map<String, GlassesLook> = emptyMap(),
+        val lenses: Map<String, String> = emptyMap(),
+        val noRecord: Map<String, Long> = emptyMap(),
     )
 
     companion object {
-        private const val LOOK = "look_"
-        private const val LENS = "lens_"
-
-        private const val NO_RECORD = "no_record_"
         private const val RETRY_MS = 24 * 60 * 60 * 1000L
     }
 }

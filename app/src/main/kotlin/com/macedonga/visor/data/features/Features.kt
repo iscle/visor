@@ -1,11 +1,11 @@
 package com.macedonga.visor.data.features
 
-import android.content.Context
 import com.macedonga.visor.data.assistant.Hearing
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.glasses.settings.GlassesSettings
 import com.macedonga.visor.data.media.GlassesConfig
-import com.macedonga.visor.data.pairs.pairPrefs
+import com.macedonga.visor.data.storage.PerPair
+import com.macedonga.visor.data.storage.Stores
 import com.macedonga.visor.domain.model.assistant.FocusStyle
 import com.macedonga.visor.domain.model.assistant.HearingRange
 import com.macedonga.visor.domain.model.glasses.LinkState
@@ -21,7 +21,6 @@ import com.macedonga.visor.domain.model.settings.Standing
 import com.macedonga.visor.domain.model.settings.matches
 import com.macedonga.visor.domain.model.settings.same
 import com.macedonga.visor.domain.repository.settings.FeatureRepository
-import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
@@ -40,6 +39,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.Serializable
 
 /** Turns hidden features on and off; MobileConfig flips go out as one table and count once the glasses report them. */
 @Singleton
@@ -48,19 +48,19 @@ class Features @Inject constructor(
     private val settings: GlassesSettings,
     private val connection: GlassesConnection,
     private val hearing: Hearing,
-    @ApplicationContext private val context: Context,
+    stores: Stores,
 ) : FeatureRepository {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     @Volatile
-    private var prefsFor = connection.pair.value
-    @Volatile
-    private var prefs = pairPrefs(context, "features", prefsFor)
+    private var wearing = connection.pair.value
+    private val saved = PerPair(stores, "features", Marked(), Marked.serializer())
+    private val mine get() = saved[wearing]
 
     // MobileConfig values waiting for the next table, and the features they are for.
     private val queued = MutableStateFlow<Map<String, Any>>(emptyMap())
     private val turning = mutableMapOf<Feature, Boolean>()
     private val checking = MutableStateFlow(false)
-    private val refused = MutableStateFlow(load(REFUSED))
+    private val refused = MutableStateFlow(named(mine.refused))
     private val restart = MutableStateFlow(loadRestart())
     private val problem = MutableStateFlow<FeatureProblem?>(null)
     private var flush: Job? = null
@@ -70,11 +70,11 @@ class Features @Inject constructor(
 
     override val focus: StateFlow<Pair<FocusStyle, Int>> = _focus.asStateFlow()
 
-    private val _onWear = MutableStateFlow(prefs.getBoolean(FOCUS_ON_WEAR, false))
+    private val _onWear = MutableStateFlow(mine.focusOnWear)
 
     override val focusOnWear: StateFlow<Boolean> = _onWear.asStateFlow()
 
-    private val _tested = MutableStateFlow(prefs.getBoolean(HEARING_TESTED, false))
+    private val _tested = MutableStateFlow(mine.hearingTested)
 
     override val tested: StateFlow<Boolean> = _tested.asStateFlow()
 
@@ -85,29 +85,28 @@ class Features @Inject constructor(
         // Another pair has its own marks, sound and test.
         scope.launch {
             connection.pair.filterNotNull().distinctUntilChanged().collect { serial ->
-                if (serial == prefsFor) return@collect
-                prefsFor = serial
-                prefs = pairPrefs(context, "features", serial)
+                if (serial == wearing) return@collect
+                wearing = serial
                 flush?.cancel()
                 synchronized(turning) { turning.clear() }
                 queued.value = emptyMap()
                 problem.value = null
-                refused.value = load(REFUSED)
+                refused.value = named(mine.refused)
                 restart.value = loadRestart()
                 _focus.value = loadFocus()
-                _onWear.value = prefs.getBoolean(FOCUS_ON_WEAR, false)
-                _tested.value = prefs.getBoolean(HEARING_TESTED, false)
+                _onWear.value = mine.focusOnWear
+                _tested.value = mine.hearingTested
             }
         }
         // Back after a restart is pending: a quick read says whether the glasses booted again, and that clears it.
         scope.launch {
             connection.state.map { it.link == LinkState.READY }.distinctUntilChanged().collect { up ->
-                if (up && restart.value.isNotEmpty() && prefs.getString(RESTART_BOOT, null) != null) config.read()
+                if (up && restart.value.isNotEmpty() && mine.restartBoot != null) config.read()
             }
         }
         scope.launch {
             config.state.map { it.boot }.distinctUntilChanged().collect { boot ->
-                val marked = prefs.getString(RESTART_BOOT, null)
+                val marked = mine.restartBoot
                 if (boot != null && marked != null && boot != marked && restart.value.isNotEmpty()) restarted()
             }
         }
@@ -172,18 +171,18 @@ class Features @Inject constructor(
     override fun tuneFocus(style: FocusStyle, volume: Int) {
         val v = volume.coerceIn(HearingRange.MIN_VOLUME, HearingRange.MAX_VOLUME)
         _focus.value = style to v
-        prefs.edit().putInt(FOCUS_STYLE, style.ordinal).putInt(FOCUS_VOLUME, v).apply()
+        keep { it.copy(focusStyle = style, focusVolume = v) }
         if (ready) hearing.tune(style, v)
     }
 
     override fun setFocusOnWear(on: Boolean) {
         _onWear.value = on
-        prefs.edit().putBoolean(FOCUS_ON_WEAR, on).apply()
+        keep { it.copy(focusOnWear = on) }
     }
 
     override fun hearingTested() {
         _tested.value = true
-        prefs.edit().putBoolean(HEARING_TESTED, true).apply()
+        keep { it.copy(hearingTested = true) }
     }
 
     override fun holdStartsFocus(s: SettingsState): Boolean =
@@ -192,10 +191,10 @@ class Features @Inject constructor(
     override fun setHoldStartsFocus(on: Boolean): Boolean {
         val now = settings.value(HOLD_KEY)
         if (on) {
-            if (now != null && now != HOLD_FOCUS) prefs.edit().putString(HOLD_BEFORE, now).apply()
+            if (now != null && now != HOLD_FOCUS) keep { it.copy(holdBefore = now) }
             return settings.write(HOLD_KEY, HOLD_FOCUS)
         }
-        return settings.write(HOLD_KEY, prefs.getString(HOLD_BEFORE, null)?.takeIf { it != HOLD_FOCUS } ?: HOLD_ASSISTANT)
+        return settings.write(HOLD_KEY, mine.holdBefore?.takeIf { it != HOLD_FOCUS } ?: HOLD_ASSISTANT)
     }
 
     override fun check() {
@@ -205,13 +204,13 @@ class Features @Inject constructor(
     /** The glasses were restarted: what waited for it is in use. */
     private fun restarted() {
         restart.value = emptySet()
-        prefs.edit().remove(RESTART_BOOT).apply()
+        keep { it.copy(restartBoot = null) }
         save()
     }
 
     private suspend fun send() {
         // A pair switch mid-send leaves the new pair's marks alone.
-        val pair = prefsFor
+        val pair = wearing
         val c = config.state.value
         val batch = queued.value
         // Already what the glasses hold and what Visor last sent: nothing to write.
@@ -223,13 +222,13 @@ class Features @Inject constructor(
             return
         }
         val why = config.send(changes)
-        if (prefsFor != pair) return
+        if (wearing != pair) return
         queued.update { q -> q.filterNot { (k, v) -> batch[k] == v } }
         if (why != null) {
             problem.value = FeatureProblem.NOT_SENT
             return
         }
-        if (!verify() || prefsFor != pair) return
+        if (!verify() || wearing != pair) return
         val after = config.state.value
         val missed = changes.filterNot { (k, v) -> after.reported[k]?.let { matches(it, v) } == true }.keys
         val failed = features.keys.filter { f -> f.gates.any { it is Gate.Config && it.name in missed } }
@@ -239,15 +238,15 @@ class Features @Inject constructor(
             on && f !in failed && f.gates.any { it is Gate.Config && it.name in changes && it.needsRestart(after.params) }
         }.keys
         restart.update { it + waiting }
-        if (waiting.isNotEmpty()) after.boot?.let { prefs.edit().putString(RESTART_BOOT, it).apply() }
+        if (waiting.isNotEmpty()) after.boot?.let { boot -> keep { it.copy(restartBoot = boot) } }
         save()
     }
 
     private suspend fun verify(): Boolean {
-        val pair = prefsFor
+        val pair = wearing
         checking.value = true
         return try {
-            config.readNow().also { if (prefsFor == pair) problem.value = if (it) null else FeatureProblem.NOT_READ }
+            config.readNow().also { if (wearing == pair) problem.value = if (it) null else FeatureProblem.NOT_READ }
         } finally {
             checking.value = false
         }
@@ -293,31 +292,33 @@ class Features @Inject constructor(
             }
         }
 
-    private fun load(key: String): Set<Feature> = prefs.getStringSet(key, emptySet()).orEmpty().mapNotNull { Feature.byId(it) }.toSet()
+    private fun named(ids: Set<String>): Set<Feature> = ids.mapNotNull { Feature.byId(it) }.toSet()
 
-    private fun loadRestart(): Set<Feature> = load(RESTART).filter { f -> f.gates.any { it is Gate.Config && !it.live } }.toSet()
+    private fun loadRestart(): Set<Feature> = named(mine.restart).filter { f -> f.gates.any { it is Gate.Config && !it.live } }.toSet()
 
     private fun loadFocus(): Pair<FocusStyle, Int> =
-        FocusStyle.entries.getOrElse(prefs.getInt(FOCUS_STYLE, 0)) { FocusStyle.STANDARD } to prefs.getInt(FOCUS_VOLUME, HearingRange.DEFAULT_VOLUME)
+        mine.let { it.focusStyle to it.focusVolume }
 
-    private fun save() {
-        prefs.edit()
-            .putStringSet(RESTART, restart.value.map { it.id }.toSet())
-            .putStringSet(REFUSED, refused.value.map { it.id }.toSet())
-            .apply()
-    }
+    private fun save() = keep { m -> m.copy(restart = restart.value.map { it.id }.toSet(), refused = refused.value.map { it.id }.toSet()) }
+
+    private fun keep(change: (Marked) -> Marked) = saved.update(wearing, change)
+
+    /** What Visor notes about one pair: the features by their ids, and [restartBoot], the boot a restart has to follow. */
+    @Serializable
+    private data class Marked(
+        val restart: Set<String> = emptySet(),
+        val refused: Set<String> = emptySet(),
+        val restartBoot: String? = null,
+        val holdBefore: String? = null,
+        val focusStyle: FocusStyle = FocusStyle.STANDARD,
+        val focusVolume: Int = HearingRange.DEFAULT_VOLUME,
+        val focusOnWear: Boolean = false,
+        val hearingTested: Boolean = false,
+    )
 
     private companion object {
         const val GATHER_MS = 1_500L
-        const val RESTART = "restart"
-        const val REFUSED = "refused"
         const val HOLD_FOCUS = "7"
         const val HOLD_ASSISTANT = "2"
-        const val HOLD_BEFORE = "hold_before"
-        const val FOCUS_STYLE = "focus_style"
-        const val FOCUS_VOLUME = "focus_volume"
-        const val FOCUS_ON_WEAR = "focus_on_wear"
-        const val HEARING_TESTED = "hearing_tested"
-        const val RESTART_BOOT = "restart_boot"
     }
 }

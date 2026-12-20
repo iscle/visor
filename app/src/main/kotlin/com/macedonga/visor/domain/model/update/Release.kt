@@ -1,6 +1,10 @@
 package com.macedonga.visor.domain.model.update
 
+import kotlinx.serialization.Serializable
+
 /** A release on GitHub, and where its APK downloads from. */
+// Saved under these names: a field renamed is a setting lost.
+@Serializable
 data class Release(val version: String, val url: String)
 
 /** 1.2.10 against 1.2.9 by number; a release is newer than its own pre-releases (1.2.0-beta.1). */

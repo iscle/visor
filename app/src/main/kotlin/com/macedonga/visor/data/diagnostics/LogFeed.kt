@@ -21,6 +21,7 @@ import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.media.Albums
 import com.macedonga.visor.data.media.MediaImport
 import com.macedonga.visor.data.phone.PhoneActions
+import com.macedonga.visor.data.storage.Stores
 import com.macedonga.visor.domain.model.glasses.GlassesState
 import com.macedonga.visor.domain.model.glasses.LinkState
 import javax.inject.Inject
@@ -48,6 +49,7 @@ class LogFeed @Inject constructor(
     shutter: Shutter,
     phone: PhoneActions,
     chatGpt: ChatGptPlan,
+    stores: Stores,
 ) {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -87,6 +89,7 @@ class LogFeed @Inject constructor(
             "Phone: " to phone.notes,
             "Custom wake word: " to assistant.wakeWord.notes,
             "ChatGPT: " to chatGpt.notes,
+            "Saved settings: " to stores.notes,
         ).forEach { (tag, notes) -> scope.launch { notes.collect { add(tag + it) } } }
     }
 

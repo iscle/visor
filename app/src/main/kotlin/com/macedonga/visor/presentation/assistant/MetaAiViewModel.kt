@@ -64,6 +64,7 @@ class MetaAiViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val diary = assistant.diary
+    var speechPace: Float by assistant::speechPace
     val turns: StateFlow<List<TurnRecord>> = diary.turns
     val memories: StateFlow<List<Memory>> = diary.memories
 

@@ -28,7 +28,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowChoreographer
 import org.robolectric.shadows.ShadowLooper
 
-/** The two settings that live in a screen and not behind a repository. */
+/** The two settings only a screen shows the effect of. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class ScreenSettingsTest {
@@ -61,8 +61,9 @@ class ScreenSettingsTest {
         var attention: String? = "RESPONDING"
         var shown = 0
         val turns = mutableStateOf(emptyList<TurnRecord>())
+        val assistant = graph().assistantRepository()
         lateinit var speech: Speech
-        onScreen({ speech = rememberSpeech(turns.value, { attention }, LightFrame()) }) {
+        onScreen({ speech = rememberSpeech(turns.value, { attention }, LightFrame(), { assistant.speechPace }, { assistant.speechPace = it }) }) {
             fun pass(ms: Long) = repeat((ms / 16).toInt()) { ShadowLooper.idleMainLooper(16, TimeUnit.MILLISECONDS) }
             pass(100)
             turns.value = listOf(TurnRecord("i", System.currentTimeMillis(), "?", "word ".repeat(20)))

@@ -8,6 +8,8 @@ import android.os.Build
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.glasses.settings.GlassesSettings
 import com.macedonga.visor.data.live.LiveStream
+import com.macedonga.visor.data.storage.Shelf
+import com.macedonga.visor.data.storage.Stores
 import com.macedonga.visor.domain.model.glasses.GlassesLink
 import com.macedonga.visor.domain.model.glasses.GlassesState
 import com.macedonga.visor.domain.model.glasses.HINGE_CLOSED
@@ -19,12 +21,7 @@ import com.macedonga.visor.domain.model.glasses.PairSeen
 import com.macedonga.visor.domain.model.glasses.productId
 import com.macedonga.visor.domain.model.media.LivePhase
 import com.macedonga.visor.domain.repository.glasses.LastSeenRepository
-import com.macedonga.visor.domain.util.BooleanField
-import com.macedonga.visor.domain.util.DoubleField
-import com.macedonga.visor.domain.util.IntField
-import com.macedonga.visor.domain.util.LongField
-import com.macedonga.visor.domain.util.TextField
-import com.macedonga.visor.domain.util.VisorJson
+import com.macedonga.visor.domain.util.LooseMap
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -41,8 +38,7 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlinx.serialization.SerialName
-import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.serializer
 
 /** How each pair was when last heard from, kept across launches; one per process, written by the service, read by every screen. */
 @Singleton
@@ -51,11 +47,12 @@ class LastSeen @Inject constructor(
     private val connection: GlassesConnection,
     private val settings: GlassesSettings,
     live: LiveStream,
+    stores: Stores,
 ) : LastSeenRepository {
-    private val prefs = context.getSharedPreferences("pairs_seen", Context.MODE_PRIVATE)
+    private val saved = stores.part(Shelf.PAIRS, "pairs_seen", emptyMap(), LooseMap(String.serializer(), PairSeen.serializer()))
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val savedAt = mutableMapOf<String, Long>()
-    private val _seen = MutableStateFlow(prefs.all.mapNotNull { (serial, text) -> (text as? String)?.let(::decode)?.let { serial to it } }.toMap())
+    private val _seen = MutableStateFlow(saved.value)
 
     override val seen: StateFlow<Map<String, PairSeen>> = _seen.asStateFlow()
 
@@ -144,87 +141,26 @@ class LastSeen @Inject constructor(
     override fun forget(serial: String) {
         _seen.value = _seen.value - serial
         savedAt.remove(serial)
-        prefs.edit().remove(serial).apply()
+        saved.update { it - serial }
     }
 
     // The connection, a quick look and the name all write here, from their own threads.
     @Synchronized
     private fun update(serial: String, change: (PairSeen) -> PairSeen) {
-        val was = _seen.value[serial] ?: migrated()
+        val was = _seen.value[serial] ?: PairSeen()
         val now = change(was)
         if (now == _seen.value[serial]) return
         _seen.value = _seen.value + (serial to now)
         // Every reading moves the time; the file follows only a change, or a minute.
         if (now.copy(at = 0) != was.copy(at = 0) || now.at - (savedAt[serial] ?: 0) > SAVE_EVERY_MS) {
             savedAt[serial] = now.at
-            prefs.edit().putString(serial, encode(now)).apply()
+            saved.update { it + (serial to now) }
         }
     }
-
-    /** The single-pair readings the "home" file held, moved to the first pair heard from. */
-    private fun migrated(): PairSeen {
-        val home = context.getSharedPreferences(HOME_PREFS, Context.MODE_PRIVATE)
-        if (!home.contains("glasses") && !home.contains("folded") && !home.contains("free_mb")) return PairSeen()
-        val old = PairSeen(
-            glasses = home.getInt("glasses", -1).takeIf { it >= 0 },
-            case = home.getInt("case", -1).takeIf { it >= 0 },
-            at = home.getLong("at", 0),
-            folded = home.getBoolean("folded", false),
-            inCase = home.getBoolean("in_case", false),
-            freeMb = home.getLong("free_mb", -1).takeIf { it >= 0 },
-            volume = home.getInt("volume", -1).takeIf { it in 0..100 },
-            temperatureC = home.getFloat("temperature", Float.NaN).takeIf { !it.isNaN() }?.toDouble(),
-        )
-        home.edit().remove("glasses").remove("case").remove("at").remove("folded").remove("in_case")
-            .remove("free_mb").remove("volume").remove("temperature").apply()
-        return old
-    }
-
-    private fun encode(s: PairSeen): String = VisorJson.encodeToString(
-        SeenJson(
-            s.glasses, s.case, s.caseCharging.takeIf { it }, s.at, s.folded, s.inCase, s.freeMb, s.volume, s.temperatureC, s.name, s.nameToSend.takeIf { it }, s.product,
-        ),
-    )
-
-    private fun decode(text: String): PairSeen? = runCatching {
-        val o = VisorJson.decodeFromString<SeenJson>(text)
-        PairSeen(
-            glasses = o.glasses?.takeIf { it >= 0 },
-            case = o.case?.takeIf { it >= 0 },
-            caseCharging = o.caseCharging == true,
-            at = o.at ?: 0,
-            folded = o.folded == true,
-            inCase = o.inCase == true,
-            freeMb = o.freeMb?.takeIf { it >= 0 },
-            volume = o.volume?.takeIf { it in 0..100 },
-            temperatureC = o.temperature?.takeIf { !it.isNaN() },
-            name = o.name?.takeIf { it.isNotEmpty() },
-            nameToSend = o.nameToSend == true,
-            product = o.product?.takeIf { it >= 0 },
-        )
-    }.getOrNull()
-
-    /** A pair's line in the preferences; what is not known, or false where that is the rule, is left out. */
-    @Serializable
-    private class SeenJson(
-        val glasses: IntField = null,
-        val case: IntField = null,
-        @SerialName("case_charging") val caseCharging: BooleanField = null,
-        val at: LongField = null,
-        val folded: BooleanField = null,
-        @SerialName("in_case") val inCase: BooleanField = null,
-        @SerialName("free_mb") val freeMb: LongField = null,
-        val volume: IntField = null,
-        val temperature: DoubleField = null,
-        val name: TextField = null,
-        @SerialName("name_to_send") val nameToSend: BooleanField = null,
-        val product: IntField = null,
-    )
 
     companion object {
         const val LEFTOVER_NAME = "VisorTest"
         private const val SAVE_EVERY_MS = 60_000L
-        private const val HOME_PREFS = "home"
     }
 }
 

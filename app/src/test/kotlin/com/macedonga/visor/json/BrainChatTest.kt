@@ -1,5 +1,6 @@
 package com.macedonga.visor.json
 
+import com.macedonga.visor.data.storage.Shelf
 import com.macedonga.visor.domain.model.assistant.AssistantConfig
 import com.macedonga.visor.domain.model.assistant.CameraAction
 import com.macedonga.visor.domain.model.assistant.Provider
@@ -8,6 +9,8 @@ import com.macedonga.visor.json.BrainRig.Companion.PAST
 import com.macedonga.visor.json.BrainRig.Companion.WAV
 import java.util.Locale
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -31,10 +34,11 @@ class BrainChatTest {
         val r = rig()
         assertEquals("330 / m.", r.ask())
         checkRequests("chat/plain")
-        Golden.same("""{"http://lm.test/v1/chat/completions qwen/q 3":{"reasoning_off":true,"completion_tokens":false,"thinks":false}}""", prefs())
+        Golden.same("""{"http://lm.test/v1/chat/completions qwen/q 3":{"reasoning_off":true,"completion_tokens":false,"thinks":false}}""", r.learnt())
     }
 
-    private fun prefs() = context.getSharedPreferences("assistant", 0).getString("server_fields", null)!!
+    /** What [this] keeps about its servers. */
+    private fun BrainRig.learnt() = Json.parseToJsonElement(disk.saved(Shelf.SECRETS, "assistant")).jsonObject.getValue("fields").toString()
 
     @Test fun `past exchanges, a photo and the recording, to OpenAI`() {
         FakeHttp.ok(said("Yes."))
@@ -104,7 +108,7 @@ class BrainChatTest {
         assertEquals("Two.", r.ask())
         fun shape(i: Int) = listOf("reasoning_effort", "max_tokens", "max_completion_tokens").filter { "\"$it\":" in body(i) }
         assertEquals(listOf(listOf("reasoning_effort", "max_tokens"), listOf("max_tokens"), listOf("max_completion_tokens"), listOf("max_completion_tokens")), (0..3).map(::shape))
-        Golden.same("""{"http://lm.test/v1/chat/completions qwen/q 3":{"reasoning_off":false,"completion_tokens":true,"thinks":false}}""", prefs())
+        Golden.same("""{"http://lm.test/v1/chat/completions qwen/q 3":{"reasoning_off":false,"completion_tokens":true,"thinks":false}}""", r.learnt())
     }
 
     @Test fun `a model that only thought gets more room`() {
@@ -113,7 +117,7 @@ class BrainChatTest {
         val r = rig()
         assertEquals("Now.", r.ask())
         assertTrue("\"max_tokens\":400" in body(1) && "\"max_tokens\":4400" in body(2))
-        Golden.same("""{"http://lm.test/v1/chat/completions qwen/q 3":{"reasoning_off":false,"completion_tokens":false,"thinks":true}}""", prefs())
+        Golden.same("""{"http://lm.test/v1/chat/completions qwen/q 3":{"reasoning_off":false,"completion_tokens":false,"thinks":true}}""", r.learnt())
     }
 
     @Test fun `what is read from odd answers`() {
@@ -137,17 +141,5 @@ class BrainChatTest {
         assertEquals("! the model answered 422: {\"detail\":[{\"msg\":\"bad\"}]} (null)", refused(422, """{"detail":[{"msg":"bad"}]}"""))
         // Google's compatible endpoint wraps the error in an array.
         assertEquals("! the model answered 503: [{\"error\":{\"message\":\"busy\"}}] (null)", refused(503, """[{"error":{"message":"busy"}}]"""))
-    }
-
-    @Test fun `what is kept about servers reads back, an older one and a damaged one`() {
-        val p = context.getSharedPreferences("assistant", 0)
-        fun fields(json: String?) = p.edit().putString("server_fields", json).commit().let { com.macedonga.visor.data.assistant.AssistantConfigStore(context).fields("u m") }
-        assertEquals(com.macedonga.visor.data.assistant.Fields(true, false), fields("""{"u m":{"reasoning_off":true,"completion_tokens":false}}"""))
-        assertEquals(com.macedonga.visor.data.assistant.Fields(true, false, true), fields("""{"u m":{"reasoning_off":"true","completion_tokens":"FALSE","thinks":"true","new":1}}"""))
-        for (bad in listOf(null, "", "{", "[]", """{"u m":null}""", """{"u m":{"reasoning_off":true}}""", """{"u m":{"reasoning_off":1,"completion_tokens":0}}""")) assertEquals(bad, null, fields(bad))
-        // A damaged list is started over.
-        p.edit().putString("server_fields", "{broken").commit()
-        com.macedonga.visor.data.assistant.AssistantConfigStore(context).keep("a", com.macedonga.visor.data.assistant.Fields(false, false))
-        Golden.same("""{"a":{"reasoning_off":false,"completion_tokens":false,"thinks":false}}""", prefs())
     }
 }

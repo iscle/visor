@@ -10,6 +10,8 @@ import com.macedonga.visor.data.identity.token.SessionEnded
 import com.macedonga.visor.data.identity.token.Token
 import com.macedonga.visor.data.identity.token.WebLoginSource
 import com.macedonga.visor.data.log.EventLog
+import com.macedonga.visor.data.storage.Shelf
+import com.macedonga.visor.data.storage.Stores
 import com.macedonga.visor.domain.login.HttpPost
 import com.macedonga.visor.domain.login.bloks.BloksClient
 import com.macedonga.visor.domain.login.bloks.BloksHost
@@ -38,8 +40,11 @@ import kotlinx.serialization.Serializable
 @Singleton
 class MetaLogin @Inject constructor(
     @ApplicationContext private val context: Context,
+    stores: Stores,
     private val log: EventLog,
 ) : LoginRepository {
+    private val savedDeviceId = stores.part(Shelf.SETTINGS, "meta_device_id", "")
+
     val source = WebLoginSource(
         cacheFile = File(context.filesDir, "meta_login.sealed"),
         sealer = KeystoreSealer(alias = "visor.meta.login"),
@@ -173,17 +178,11 @@ class MetaLogin @Inject constructor(
         fun traceFile(context: Context): File = File(context.filesDir, "bloks-trace.log")
     }
 
-    @Volatile
-    private var cachedDeviceId: String? = null
-
     /** One id per install, as the Meta app keeps its `device_id`: the login's server state is tied to it. */
     val deviceId: String
-        get() = cachedDeviceId ?: synchronized(this) {
-            cachedDeviceId ?: run {
-                val prefs = context.getSharedPreferences("meta_login", Context.MODE_PRIVATE)
-                (prefs.getString("device_id", null) ?: UUID.randomUUID().toString().also { prefs.edit().putString("device_id", it).apply() })
-                    .also { cachedDeviceId = it }
-            }
+        get() {
+            if (savedDeviceId.value.isEmpty()) savedDeviceId.update { it.ifEmpty { UUID.randomUUID().toString() } }
+            return savedDeviceId.value
         }
 
     /** The cached FRLA and its device id for an encrypted backup, or null when logged out. */
@@ -194,12 +193,7 @@ class MetaLogin @Inject constructor(
 
     /** Restores a cached Meta login from an encrypted backup, resealing it under this phone's keystore. */
     fun restoreLogin(frla: String, deviceId: String?) {
-        if (!deviceId.isNullOrBlank()) {
-            synchronized(this) {
-                context.getSharedPreferences("meta_login", Context.MODE_PRIVATE).edit().putString("device_id", deviceId).apply()
-                cachedDeviceId = deviceId
-            }
-        }
+        if (!deviceId.isNullOrBlank()) savedDeviceId.update { deviceId }
         source.finishToken(frla)
         _status.value = LoginStatus.LoggedIn
         log.add("Login: restored Meta login from backup")

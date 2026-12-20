@@ -284,11 +284,11 @@ class SettingsTest {
         assertEquals(PrompterLook(28.5, 40.0, paged = true), s.prompter().look.value)
     }
 
-    @Test fun `BUG - the teleprompter forgets at a restart that it follows the voice`() {
+    @Test fun `the teleprompter follows the voice after a restart too`() {
         s.prompter().setLook(PrompterLook(followVoice = true))
         assertTrue(s.prompter().look.value.followVoice)
         restart()
-        assertFalse(s.prompter().look.value.followVoice)
+        assertTrue(s.prompter().look.value.followVoice)
     }
 
     // --- the assistant ------------------------------------------------------------

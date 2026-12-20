@@ -17,12 +17,16 @@ import android.os.Looper
 import android.telephony.TelephonyManager
 import com.macedonga.visor.data.glasses.protocol.toBytes
 import com.macedonga.visor.data.glasses.session.DataXConnection
+import com.macedonga.visor.data.storage.Shelf
+import com.macedonga.visor.data.storage.Stores
 import com.macedonga.visor.domain.model.media.ImportProblem
 import com.macedonga.visor.domain.util.Wire
 import java.security.SecureRandom
 import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
+import javax.inject.Inject
+import javax.inject.Singleton
 import javax.net.SocketFactory
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -250,8 +254,21 @@ const val BAND_AUTO = 0
 const val BAND_2GHZ = 2
 const val BAND_5GHZ = 5
 
+/**
+ * Where the last Wi-Fi Direct group went up. The glasses look for the group on the channel they last joined it on and
+ * answer INTERNAL_ERROR for half a minute before they scan further, so each group goes up where the last one was when
+ * Android allows it. The phone's own network's channel comes first: there the radio never has to leave the group.
+ */
+@Singleton
+class LastFrequency @Inject constructor(stores: Stores) {
+    private val saved = stores.part(Shelf.SETTINGS, "wifi_direct_mhz", 0)
+    var mhz: Int
+        get() = saved.value
+        set(value) = saved.update { value }
+}
+
 /** A Wi-Fi Direct group this phone owns, the way the Meta app does it. The glasses only join. */
-class PhoneGroup(private val context: Context, private val note: (String) -> Unit = {}) {
+class PhoneGroup(private val context: Context, private val lastFrequency: LastFrequency, private val note: (String) -> Unit = {}) {
     /** What the glasses are told to join: ours, or Android's own when it would only make one of its own. */
     var ssid = "DIRECT-Vi-Visor"
         private set
@@ -261,11 +278,6 @@ class PhoneGroup(private val context: Context, private val note: (String) -> Uni
     private val manager: WifiP2pManager? = context.getSystemService(WifiP2pManager::class.java)
     private var channel: WifiP2pManager.Channel? = null
 
-    // The glasses look for the group on the channel they last joined it on and answer INTERNAL_ERROR for half a
-    // minute before they scan further, so each group goes up where the last one was when Android allows it. The
-    // phone's own network's channel comes first: there the radio never has to leave the group.
-    private val prefs = context.getSharedPreferences("wifi_direct", Context.MODE_PRIVATE)
-
     /**
      * [band] [BAND_2GHZ] or [BAND_5GHZ] pins the group to 2.4 or 5 GHz; [BAND_AUTO] lets the phone choose. Returns the
      * frequency in MHz. A dropped channel or a group a killed run left up can make the first try fail, so a fresh
@@ -274,7 +286,7 @@ class PhoneGroup(private val context: Context, private val note: (String) -> Uni
     @SuppressLint("MissingPermission")
     suspend fun create(band: Int = BAND_AUTO): Int {
         val m = manager ?: throw WifiUnavailable("this phone has no Wi-Fi Direct")
-        val last = phoneWifiMhz(context).takeIf { inBand(it, band) } ?: prefs.getInt(LAST_MHZ, 0).takeIf { inBand(it, band) } ?: 0
+        val last = phoneWifiMhz(context).takeIf { inBand(it, band) } ?: lastFrequency.mhz.takeIf { inBand(it, band) } ?: 0
         var why = ""
         var answered = false
         for (attempt in 0 until ATTEMPTS) {
@@ -321,7 +333,7 @@ class PhoneGroup(private val context: Context, private val note: (String) -> Uni
                             ssid = up.networkName
                             passphrase = up.passphrase
                         }
-                        prefs.edit().putInt(LAST_MHZ, up.frequency).apply()
+                        lastFrequency.mhz = up.frequency
                         return up.frequency
                     }
                 }
@@ -373,7 +385,6 @@ class PhoneGroup(private val context: Context, private val note: (String) -> Uni
     private companion object {
         const val ATTEMPTS = 3
         const val RETRY_MILLIS = 1_000L
-        const val LAST_MHZ = "last_mhz"
 
         fun reason(code: Int) = when (code) {
             NO_ANSWER -> "Android did not answer"

@@ -1,10 +1,14 @@
 {
-    "glasses": 81,
-    "at": "<at, a number>",
-    "folded": true,
-    "in_case": true,
-    "free_mb": 9000,
-    "volume": 40,
-    "temperature": 31,
-    "product": 257
+    "S1": {
+        "glasses": 81,
+        "caseCharging": false,
+        "at": "<at, a number>",
+        "folded": true,
+        "inCase": true,
+        "freeMb": 9000,
+        "volume": 40,
+        "temperatureC": 31.0,
+        "nameToSend": false,
+        "product": 257
+    }
 }

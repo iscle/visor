@@ -28,6 +28,8 @@ import com.macedonga.visor.R
 import com.macedonga.visor.data.assistant.NowPlaying
 import com.macedonga.visor.data.assistant.Phone
 import com.macedonga.visor.data.assistant.PhoneDone
+import com.macedonga.visor.data.storage.Shelf
+import com.macedonga.visor.data.storage.Stores
 import com.macedonga.visor.domain.model.assistant.MediaControl
 import com.macedonga.visor.entry.MirrorListener
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -52,10 +54,11 @@ import kotlinx.coroutines.withTimeoutOrNull
  * notification.
  */
 @Singleton
-class PhoneActions @Inject constructor(@ApplicationContext private val context: Context, private val spotify: SpotifySearch) : Phone {
+class PhoneActions @Inject constructor(@ApplicationContext private val context: Context, private val spotify: SpotifySearch, stores: Stores) : Phone {
     private val pm = context.packageManager
     private val listener = ComponentName(context, MirrorListener::class.java)
-    private val prefs = context.getSharedPreferences("phone_actions", Context.MODE_PRIVATE)
+    // The app music last played in, or none.
+    private val lastPlayer = stores.part(Shelf.SETTINGS, "last_player", "")
     private val main = Handler(Looper.getMainLooper())
 
     private val _notes = MutableSharedFlow<String>(extraBufferCapacity = 32, onBufferOverflow = BufferOverflow.DROP_OLDEST)
@@ -84,7 +87,7 @@ class PhoneActions @Inject constructor(@ApplicationContext private val context: 
         if (pkg == SPOTIFY && query.isNotEmpty() && spotify.ready) spotify.trackFor(query, ::note)?.let { track ->
             val done = open(Intent(Intent.ACTION_VIEW, Uri.parse(track.uri)).setPackage(pkg), PLAY_ID, context.getString(R.string.phone_play, query), label)
             if (!done.opened) return done
-            prefs.edit().putString(LAST, pkg).apply()
+            lastPlayer.update { pkg }
             note("Playing ${track.name} in $label")
             return PhoneDone(label, playing = track.name)
         }
@@ -115,7 +118,7 @@ class PhoneActions @Inject constructor(@ApplicationContext private val context: 
             .putExtra(MediaStore.EXTRA_MEDIA_FOCUS, if (query.isEmpty()) "vnd.android.cursor.item/*" else "vnd.android.cursor.item/audio")
         if (query.isNotEmpty()) search.putExtra(MediaStore.EXTRA_MEDIA_TITLE, query)
         if (pm.resolveActivity(search, 0) == null) return PhoneDone(label, "$label does not take searches from other apps", gaveUp = gaveUp)
-        prefs.edit().putString(LAST, pkg).apply()
+        lastPlayer.update { pkg }
         return open(search, PLAY_ID, context.getString(R.string.phone_play, query.ifEmpty { label }), label).copy(gaveUp = gaveUp)
     }
 
@@ -162,7 +165,7 @@ class PhoneActions @Inject constructor(@ApplicationContext private val context: 
     }
 
     private fun played(pkg: String, label: String, c: MediaController): PhoneDone {
-        prefs.edit().putString(LAST, pkg).apply()
+        lastPlayer.update { pkg }
         val d = c.metadata?.description
         val what = listOfNotNull(d?.title, d?.subtitle).filter { it.isNotBlank() }.joinToString(" · ")
         note("$label plays ${what.ifEmpty { "something" }}")
@@ -259,7 +262,7 @@ class PhoneActions @Inject constructor(@ApplicationContext private val context: 
         val apps = mediaApps(sessions)
         return sessions?.firstOrNull { it.playing() }?.packageName
             ?: sessions?.firstOrNull()?.packageName
-            ?: prefs.getString(LAST, null)?.takeIf { it in apps }
+            ?: lastPlayer.value.takeIf { it in apps }
             ?: apps.singleOrNull()
     }
 
@@ -330,7 +333,6 @@ class PhoneActions @Inject constructor(@ApplicationContext private val context: 
         const val CHANNEL = "assistant_actions"
         const val DIRECTIONS_ID = 11
         const val PLAY_ID = 12
-        const val LAST = "last_player"
         const val PLAY_WAIT_MS = 6_000L
         const val POLL_MS = 250L
         const val RESUME_WAIT_MS = 3_000L

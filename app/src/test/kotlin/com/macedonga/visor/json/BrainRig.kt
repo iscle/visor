@@ -1,5 +1,6 @@
 package com.macedonga.visor.json
 
+import com.macedonga.visor.OwnDisk
 import com.macedonga.visor.data.assistant.AppTool
 import com.macedonga.visor.data.assistant.AppTools
 import com.macedonga.visor.data.assistant.AssistantConfigStore
@@ -22,15 +23,16 @@ import kotlinx.serialization.json.JsonPrimitive
 
 /** A Brain over the app's real stores, a phone that only writes down, and whatever [FakeHttp] answers. */
 class BrainRig(memories: String? = null, apps: List<AppTool> = emptyList(), change: AssistantConfig.() -> AssistantConfig) {
-    val store = AssistantConfigStore(context).apply { update { it.change() } }
+    val disk = OwnDisk()
+    val store = AssistantConfigStore(disk.stores).apply { update { it.change() } }
     private val dir = File(context.filesDir, "assistant").apply { mkdirs() }
     val diary = memories.let { m ->
         m?.let { File(dir, "memories.json").writeText(it) }
-        Diary(dir, File(dir, "none.json"), File(dir, "none"))
+        Diary(dir)
     }
     val phone = FakePhone()
-    val servers = McpStore(context)
-    val plan = ChatGptPlan(context, store)
+    val servers = McpStore(disk.stores)
+    val plan = ChatGptPlan(disk.stores, store)
     val brain = Brain(store, diary, McpHub(context, servers), phone, AppTools { apps }, plan, phone)
 
     /** The answer's text, or "! why" when there was none. Text that is not the JSON expected fails as "! unreadable". */

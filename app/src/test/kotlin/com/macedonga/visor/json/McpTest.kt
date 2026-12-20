@@ -1,9 +1,11 @@
 package com.macedonga.visor.json
 
+import com.macedonga.visor.OwnDisk
 import com.macedonga.visor.data.assistant.mcp.McpHub
 import com.macedonga.visor.data.assistant.mcp.McpStore
 import com.macedonga.visor.data.assistant.mcp.OAuth
 import com.macedonga.visor.data.assistant.mcp.RedirectRefused
+import com.macedonga.visor.data.storage.Shelf
 import com.macedonga.visor.domain.model.assistant.AuthKind
 import com.macedonga.visor.domain.model.assistant.McpException
 import com.macedonga.visor.domain.model.assistant.McpServer
@@ -196,7 +198,7 @@ class McpTest {
     // --- The hub -------------------------------------------------------------
 
     private fun hub(url: String, name: String = "My Home/1"): Pair<McpStore, McpHub> {
-        val store = McpStore(context)
+        val store = McpStore(OwnDisk().stores)
         store.add(McpServer(id = "srv", name = name, url = url))
         return store to McpHub(context, store)
     }
@@ -311,16 +313,19 @@ class McpTest {
     )
 
     @Test fun `the list as kept, and read back`() {
-        val store = McpStore(context)
+        val disk = OwnDisk()
+        val store = McpStore(disk.stores)
         store.add(full)
         store.add(McpServer(id = "2", name = "Plain", url = "http://10.0.0.2"))
-        Golden.check("mcp/servers", context.getSharedPreferences("mcp", 0).getString("servers", null)!!)
-        assertEquals(store.servers.value, McpStore(context).servers.value)
-        assertEquals(full, McpStore(context).get("1"))
+        Golden.check("mcp/servers", disk.saved(Shelf.SECRETS, "mcp"))
+        val again = McpStore(disk.reopen())
+        assertEquals(store.servers.value, again.servers.value)
+        assertEquals(full, again.get("1"))
     }
 
     @Test fun `the list from an older version, and damaged`() {
-        fun read(json: String?) = context.getSharedPreferences("mcp", 0).edit().putString("servers", json).commit().let { McpStore(context).servers.value }
+        val disk = OwnDisk()
+        fun read(json: String) = McpStore(disk.leave(Shelf.SECRETS, "mcp", json)).servers.value
         assertEquals(listOf(McpServer(id = "1", name = "", url = "u")), read("""[{"id":"1","url":"u"}]"""))
         // One that cannot be read is left out, the others stay; numbers do for strings.
         assertEquals(
@@ -328,7 +333,7 @@ class McpTest {
             read("""[{"id":"1"},"x",null,{"url":"u"},{"id":2,"url":"u","name":5,"enabled":"false","auth":"NEW","transport":7,"off":["a",3],"oauth":{"issuer":"i","authorizationEndpoint":"a","tokenEndpoint":"t","expiresAt":"12","new":1}}]"""),
         )
         assertEquals(listOf(McpServer(id = "1", name = "", url = "u")), read("""[{"id":"1","url":"u","off":null,"oauth":null,"auth":null}]"""))
-        for (bad in listOf(null, "", "{}", "[{\"id\":\"1\",\"url\":\"u\"}")) assertEquals(bad, emptyList<McpServer>(), read(bad))
+        for (bad in listOf("null", "\"\"", "{}")) assertEquals(bad, emptyList<McpServer>(), read(bad))
     }
 
     @Test fun `nulls in the list are as if left out`() {

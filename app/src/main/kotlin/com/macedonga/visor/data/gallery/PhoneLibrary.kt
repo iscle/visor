@@ -9,6 +9,8 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
 import com.macedonga.visor.data.media.Albums
+import com.macedonga.visor.data.storage.Shelf
+import com.macedonga.visor.data.storage.Stores
 import com.macedonga.visor.domain.model.media.PhoneItem
 import com.macedonga.visor.domain.repository.media.PhoneLibraryRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -31,8 +33,12 @@ import kotlinx.coroutines.launch
 
 /** Visor's photo and video albums in MediaStore; a delete waits out its undo, then goes to the trash. */
 @Singleton
-class PhoneLibrary @Inject constructor(@ApplicationContext private val context: Context, private val albums: Albums) : PhoneLibraryRepository {
+class PhoneLibrary @Inject constructor(@ApplicationContext private val context: Context, private val albums: Albums, stores: Stores) : PhoneLibraryRepository {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val placesLater = stores.part(Shelf.SETTINGS, "places_put_off", false)
+    override val placesPutOff: StateFlow<Boolean> get() = placesLater.state
+
+    override fun putPlacesOff() = placesLater.update { true }
 
     /** Null until MediaStore is first read. */
     private val _items = MutableStateFlow<List<PhoneItem>?>(null)

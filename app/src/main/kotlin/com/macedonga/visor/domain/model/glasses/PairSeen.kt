@@ -1,5 +1,7 @@
 package com.macedonga.visor.domain.model.glasses
 
+import kotlinx.serialization.Serializable
+
 /** The glasses' batteries as last read, for when they are out of reach. */
 data class LastBattery(val glasses: Int, val case: Int?, val at: Long)
 
@@ -10,6 +12,8 @@ data class LastPosture(val folded: Boolean, val inCase: Boolean)
 data class GlassesFacts(val freeMb: Long? = null, val volume: Int? = null, val temperatureC: Double? = null)
 
 /** One pair as last heard from: batteries, how it sat, the home's numbers, and the name it gave itself. */
+// Saved under these names: a field renamed is a setting lost.
+@Serializable
 data class PairSeen(
     val glasses: Int? = null,
     val case: Int? = null,

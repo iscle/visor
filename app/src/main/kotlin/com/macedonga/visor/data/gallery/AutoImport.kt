@@ -12,13 +12,14 @@ import com.macedonga.visor.MainActivity
 import com.macedonga.visor.R
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.media.MediaImport
+import com.macedonga.visor.data.storage.Shelf
+import com.macedonga.visor.data.storage.Stores
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.media.AutoImport
 import com.macedonga.visor.domain.model.setup.Place
 import com.macedonga.visor.domain.repository.media.ImportChoiceRepository
 import com.macedonga.visor.util.wifiDirectAllowed
 import com.macedonga.visor.util.wifiIsOn
-import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
@@ -26,26 +27,17 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** The person's choice, kept on the phone. Charging is the default: the glasses are idle and on power then. */
 @Singleton
-class ImportChoice @Inject constructor(@ApplicationContext context: Context) : ImportChoiceRepository {
-    private val prefs = context.getSharedPreferences("import", Context.MODE_PRIVATE)
-    private val _mode = MutableStateFlow(runCatching { AutoImport.valueOf(prefs.getString(KEY, null) ?: "") }.getOrDefault(AutoImport.CHARGING))
-    override val mode: StateFlow<AutoImport> = _mode.asStateFlow()
+class ImportChoice @Inject constructor(stores: Stores) : ImportChoiceRepository {
+    private val saved = stores.part(Shelf.SETTINGS, "import", AutoImport.CHARGING)
+    override val mode: StateFlow<AutoImport> get() = saved.state
 
-    override fun set(mode: AutoImport) {
-        _mode.value = mode
-        prefs.edit().putString(KEY, mode.name).apply()
-    }
-
-    private companion object {
-        const val KEY = "auto"
-    }
+    override fun set(mode: AutoImport) = saved.update { mode }
 }
 
 /** Imports what is new on the glasses as [ImportChoice] says, then posts how many came. */

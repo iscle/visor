@@ -26,7 +26,7 @@ import kotlinx.serialization.Serializable
  * Everything asked of the assistant, kept on the phone by day until it is deleted: one file per day with its turns
  * and its lines, the photos and audio the answers were given, and what the assistant remembers.
  */
-class Diary(private val dir: File, legacyTurns: File, legacyPhotos: File) : DiaryRepository {
+class Diary(private val dir: File) : DiaryRepository {
 
     val photos = File(dir, "photos")
     val audio = File(dir, "audio")
@@ -51,7 +51,6 @@ class Diary(private val dir: File, legacyTurns: File, legacyPhotos: File) : Diar
         days.mkdirs()
         photos.mkdirs()
         audio.mkdirs()
-        if (legacyTurns.exists()) adopt(legacyTurns, legacyPhotos)
         load()
     }
 
@@ -207,34 +206,8 @@ class Diary(private val dir: File, legacyTurns: File, legacyPhotos: File) : Diar
         }.getOrDefault(emptyList())
     }
 
-    /** The old last-30 file and the photos it pointed at in the cache: moved in, each turn its own conversation by time. */
-    private fun adopt(legacy: File, legacyPhotos: File) {
-        val old = runCatching { VisorJson.decodeFromString(LooseList(TurnRecord.serializer()), legacy.readText()) }.getOrNull()
-        if (old != null) {
-            var conversation = ""
-            var lastAt = 0L
-            val turns = old.sortedBy { it.at }.map { t ->
-                if (conversation.isEmpty() || t.at - lastAt > LEGACY_WINDOW_MS) conversation = UUID.randomUUID().toString()
-                lastAt = t.at
-                val image = t.image.takeIf { it.isNotEmpty() }?.let { path ->
-                    val from = File(path)
-                    val to = File(photos, from.name)
-                    // Copied, not moved: a file moved out of the cache would still count as cache.
-                    if (from.exists() && (to.exists() || runCatching { from.copyTo(to, true) }.isSuccess)) to.path else ""
-                }.orEmpty()
-                t.copy(conversation = conversation, image = image)
-            }
-            for ((date, list) in turns.groupBy { it.date }) {
-                runCatching { write(File(days, "$date.json"), VisorJson.encodeToString(Day(list))) }
-            }
-        }
-        legacy.delete()
-        legacyPhotos.deleteRecursively()
-    }
-
     private companion object {
         const val SAVE_DELAY_MS = 400L
-        const val LEGACY_WINDOW_MS = 10 * 60_000L
     }
 }
 

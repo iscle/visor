@@ -59,9 +59,6 @@ import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.common.asHeading
 import com.macedonga.visor.presentation.common.copy
 import com.macedonga.visor.presentation.common.rememberHaptics
-import com.macedonga.visor.presentation.gallery.clockTime
-import com.macedonga.visor.presentation.gallery.dayTitle
-import com.macedonga.visor.presentation.home.rememberNow
 import com.macedonga.visor.presentation.components.ActionPill
 import com.macedonga.visor.presentation.components.BAR
 import com.macedonga.visor.presentation.components.BarShade
@@ -72,6 +69,9 @@ import com.macedonga.visor.presentation.components.SheetTitle
 import com.macedonga.visor.presentation.components.TopBar
 import com.macedonga.visor.presentation.components.UndoPill
 import com.macedonga.visor.presentation.components.VisorSheet
+import com.macedonga.visor.presentation.gallery.clockTime
+import com.macedonga.visor.presentation.gallery.dayTitle
+import com.macedonga.visor.presentation.home.rememberNow
 import com.macedonga.visor.presentation.stage.AnimateLight
 import com.macedonga.visor.presentation.stage.LightFrame
 import com.macedonga.visor.presentation.stage.LightPool
@@ -106,7 +106,7 @@ fun MetaAiScreen(onSettings: () -> Unit, onMemories: () -> Unit, onSession: (Str
     // The assistant's light: what it is doing, and the colours of a photo it has just been shown.
     val light = remember { LightFrame() }
     val attention = rememberUpdatedState(ui.glasses.device?.assistantAttention)
-    val speech = rememberSpeech(ui.turns, { attention.value }, light)
+    val speech = rememberSpeech(ui.turns, { attention.value }, light, pace = { model.speechPace }, onPace = { model.speechPace = it })
     var phoneListening by remember { mutableStateOf(false) }
     val configured = ui.config.hasModel
     val now = rememberNow()

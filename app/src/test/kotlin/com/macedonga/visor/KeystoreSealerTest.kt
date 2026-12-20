@@ -1,7 +1,7 @@
 package com.macedonga.visor
 
+import com.macedonga.visor.data.storage.DamagedException
 import com.macedonga.visor.data.identity.KeystoreSealer
-import com.macedonga.visor.data.identity.SealingException
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
@@ -30,13 +30,13 @@ class KeystoreSealerTest {
     @Test
     fun `a blob that is not ours, cut off or changed is named as such`() {
         val blob = sealer.seal("secret".toByteArray())
-        fun why(b: ByteArray) = assertThrows(SealingException::class.java) { sealer.unseal(b) }.message
+        fun why(b: ByteArray) = assertThrows(DamagedException::class.java) { sealer.unseal(b) }.message
         assertEquals("not a sealed blob", why(ByteArray(0)))
         assertEquals("not a sealed blob", why("VKS".toByteArray()))
         assertEquals("not a sealed blob", why("VKS2".toByteArray() + blob.drop(4)))
         assertEquals("the store is damaged", why(blob.copyOf(15)))
-        assertEquals("the store will not open", why(blob.copyOf(16)))
+        assertEquals("the store is damaged", why(blob.copyOf(16)))
         assertEquals("the store will not open", why(blob.copyOf().also { it[20] = (it[20] + 1).toByte() }))
-        assertEquals("the store will not open", assertThrows(SealingException::class.java) { KeystoreSealer("another").unseal(blob) }.message)
+        assertEquals("the store will not open", assertThrows(DamagedException::class.java) { KeystoreSealer("another").unseal(blob) }.message)
     }
 }
