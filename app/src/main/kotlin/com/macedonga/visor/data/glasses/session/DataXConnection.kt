@@ -181,16 +181,28 @@ class DataXConnection(
     // service, so a channel per request multiplied every reply.
     private val serviceChannels = HashMap<Int, Int>()
 
+    // Held until the opening frame is out: it alone names the service, so nothing may go ahead of it.
+    private val opening = Mutex()
+
     /** Send on this connection's one channel for [serviceId], opening it the first time and again after the glasses close it. */
     suspend fun sendOnService(serviceId: Int, messageType: Int, payload: ByteArray) {
-        val known = synchronized(serviceChannels) { serviceChannels[serviceId] }
-        if (known != null && registry.localService(known) == serviceId) {
-            send(known, payload, messageType = messageType)
-            return
+        val known = opening.withLock {
+            val open = synchronized(serviceChannels) { serviceChannels[serviceId] }?.takeIf { registry.localService(it) == serviceId }
+            if (open == null) {
+                val channel = openChannel(serviceId)
+                synchronized(serviceChannels) { serviceChannels[serviceId] = channel }
+                var sent = false
+                try {
+                    send(channel, payload, messageType = messageType, serviceId = serviceId)
+                    sent = true
+                } finally {
+                    // Never named to the glasses: the next send opens another.
+                    if (!sent) forgetServiceChannel(channel)
+                }
+            }
+            open
         }
-        val channel = openChannel(serviceId)
-        synchronized(serviceChannels) { serviceChannels[serviceId] = channel }
-        send(channel, payload, messageType = messageType, serviceId = serviceId)
+        if (known != null) send(known, payload, messageType = messageType)
     }
 
     /**

@@ -87,6 +87,14 @@ class MuxTest {
         assertEquals(listOf(0x8004, 33, 5, null), tags(up.glasses.hearMessage()))
     }
 
+    @Test fun `first sends at once share one channel, and the one that names the service goes first`() = muxTest { up ->
+        val services = 100..149
+        withContext(Dispatchers.Default) { for (s in services) repeat(4) { launch { up.mux.sendOnService(s, 5, one) } } }
+        val heard = List(services.count() * 4) { up.glasses.hearMessage() }.groupBy { it.channel }
+        assertEquals(services.toSet(), heard.values.map { it.first().service }.toSet())
+        for ((channel, sent) in heard) assertEquals("channel $channel", listOf(4, 1), listOf(sent.size, sent.count { it.service != null }))
+    }
+
     @Test fun `a forgotten channel is opened anew, by either id`() = muxTest { up ->
         up.mux.sendOnService(33, 5, one); up.mux.sendOnService(34, 5, one)
         up.mux.forgetServiceChannel(0x0002)
