@@ -558,7 +558,7 @@ class SettingsTest {
         assertEquals("a@b.c", config().chatGpt)
     }
 
-    @Test fun `BUG - a ChatGPT session that cannot be renewed ends but leaves its id token`() {
+    @Test fun `a ChatGPT session that cannot be renewed ends, and its tokens go`() {
         s.chatGpt().importState(JSONObject(plan.toString()).put("expires_at", 1L))
         web.page("oauth/token") { FakeWeb.Page("""{"error":"invalid_grant"}""", 400) }
         assertTrue(runCatching { runBlocking { s.chatGpt().respond(JSONObject()) } }.isFailure)
@@ -567,7 +567,7 @@ class SettingsTest {
         val now = planNow()!!
         assertEquals("" to "", now["access"] to now["refresh"])
         assertEquals("", config().chatGpt)
-        assertEquals("idt", now["id_token"])
+        assertEquals("", now["id_token"])
     }
 
     // --- servers, keys, accounts ----------------------------------------------------

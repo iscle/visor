@@ -322,7 +322,7 @@ class ChatGptPlan @Inject constructor(@ApplicationContext context: Context, priv
     }
 
     private fun expired(): Nothing {
-        prefs.edit().remove(ACCESS).remove(REFRESH).remove(EXPIRES).apply()
+        prefs.edit().remove(ACCESS).remove(REFRESH).remove(EXPIRES).remove(ID_TOKEN).apply()
         store.update { it.copy(chatGpt = "") }
         _signIn.value = ChatGptSignIn.Failed(ChatGptRefusal.EXPIRED)
         error("the ChatGPT sign-in expired; sign in again in Meta AI settings")
