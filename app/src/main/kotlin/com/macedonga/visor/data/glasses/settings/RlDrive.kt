@@ -1,9 +1,19 @@
 package com.macedonga.visor.data.glasses.settings
 
+import com.google.protobuf.ByteString
+import com.google.protobuf.kotlin.toByteString
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.Responder
-import com.macedonga.visor.domain.util.Wire
+import com.macedonga.visor.data.proto.rldrive.InternalObject
+import com.macedonga.visor.data.proto.rldrive.SyncEnvelope
+import com.macedonga.visor.data.proto.rldrive.SyncMessage
+import com.macedonga.visor.data.proto.rldrive.internalObject
+import com.macedonga.visor.data.proto.rldrive.objectData
+import com.macedonga.visor.data.proto.rldrive.syncEnvelope
+import com.macedonga.visor.data.proto.rldrive.syncMessage
+import com.macedonga.visor.data.proto.rldrive.typeData
+import com.macedonga.visor.data.proto.rldrive.writerVersion
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -11,9 +21,9 @@ import javax.inject.Singleton
 const val SVC_RLDRIVE = 33
 const val MT_SYNC_MESSAGE = 1
 
-private const val TYPE_SYNC_MESSAGE = 1L
-private const val TYPE_CHUNKED_SYNC_MESSAGE = 5L
-private const val API_VERSION = 1L
+private const val TYPE_SYNC_MESSAGE = 1
+private const val TYPE_CHUNKED_SYNC_MESSAGE = 5
+private const val API_VERSION = 1
 
 const val TYPE_KV = "kv"
 private val ALL_TYPES = listOf(TYPE_KV, "sync_metadata", "media")
@@ -56,7 +66,7 @@ fun buildSync(
     terminated: Boolean = false,
     usecaseTag: String = "",
 ): ByteArray {
-    val sync = Wire.message {
+    val sync = syncMessage {
         for (type in (types + objects.map { it.type }).distinct()) {
             val theirs = known[type].orEmpty()
             val base = theirs[LOCAL_WRITER] ?: 0L
@@ -64,37 +74,31 @@ fun buildSync(
             // Each object we add is one step of our writer's counter.
             val own = base + mine.size
             val writers = theirs + (LOCAL_WRITER to (if (round == 0L) 0L else own))
-            message(16) {
-                for ((writer, version) in writers) message(11) {
-                    string(1, writer)
-                    varint(2, version)
-                }
-                string(12, type)
+            this.types += typeData {
+                for ((writer, version) in writers) versions += writerVersion { this.writer = writer; this.version = version }
+                this.type = type
                 mine.forEachIndexed { i, o ->
-                    message(13) {
-                        message(6) {
-                            string(1, o.uri)
-                            string(2, o.type)
-                            bytes(3, o.data)
-                            if (o.deleted) varint(8, 1)
+                    this.objects += internalObject {
+                        objectData = objectData {
+                            uri = o.uri
+                            this.type = o.type
+                            data = o.data.toByteString()
+                            if (o.deleted) deleted = true
                         }
-                        message(7) {
-                            string(1, LOCAL_WRITER)
-                            varint(2, base + i + 1)
-                        }
-                    }
+                        version = writerVersion { writer = LOCAL_WRITER; version = base + i + 1 }
+                    }.toByteString()
                 }
             }
         }
-        varint(17, round)
-        string(18, requestId)
-        varint(19, API_VERSION)
-        string(20, namespace)
-        string(21, LOCAL_WRITER)
-        if (terminated) varint(22, 1)
-        if (usecaseTag.isNotEmpty()) string(31, usecaseTag)
+        this.round = round
+        this.requestId = requestId
+        apiVersion = API_VERSION
+        this.namespace = namespace
+        writer = LOCAL_WRITER
+        if (terminated) this.terminated = true
+        if (usecaseTag.isNotEmpty()) this.usecaseTag = usecaseTag
     }
-    return Wire.message { varint(1, TYPE_SYNC_MESSAGE); bytes(2, sync); string(6, namespace) }
+    return syncEnvelope { type = TYPE_SYNC_MESSAGE; data = sync.toByteString(); this.namespace = namespace }.toByteArray()
 }
 
 /**
@@ -102,55 +106,51 @@ fun buildSync(
  * CHUNKED_SYNC_MESSAGE slices tied by an id and counted from 0.
  */
 fun chunks(message: ByteArray, max: Int = 1024): List<ByteArray> {
-    val outer = Wire.parse(message)
-    val data = outer.bytes(2)
-    if (data.size <= max) return listOf(message)
+    val outer = SyncEnvelope.parseFrom(message)
+    val size = outer.data.size()
+    if (size <= max) return listOf(message)
     val id = java.util.UUID.randomUUID().toString()
-    val slices = (data.indices step max).map { data.copyOfRange(it, minOf(it + max, data.size)) }
-    return slices.mapIndexed { i, slice ->
-        Wire.message {
-            varint(1, TYPE_CHUNKED_SYNC_MESSAGE)
-            bytes(2, slice)
-            string(5, id)
-            bytes(6, outer.bytes(6))
-            varint(7, slices.size.toLong())
-            varint(8, i.toLong())
-        }
+    val starts = 0 until size step max
+    return starts.mapIndexed { i, start ->
+        syncEnvelope {
+            type = TYPE_CHUNKED_SYNC_MESSAGE
+            data = outer.data.substring(start, minOf(start + max, size))
+            chunkId = id
+            namespace = outer.namespace
+            chunkCount = starts.count()
+            chunkIndex = i
+        }.toByteArray()
     }
 }
 
-private fun text(bytes: ByteArray) = String(bytes, Charsets.UTF_8)
+fun decodeSync(payload: ByteArray): SyncReply = decodeSync(SyncEnvelope.parseFrom(payload))
 
-fun decodeSync(payload: ByteArray): SyncReply {
-    val outer = Wire.parse(payload)
-    val sync = Wire.parse(outer.bytes(2))
+private fun decodeSync(outer: SyncEnvelope): SyncReply {
+    val sync = SyncMessage.parseFrom(outer.data)
     val versions = HashMap<String, Map<String, Long>>()
     val objects = ArrayList<DriveObject>()
-    for (blob in sync.repeatedBytes(16)) {
-        val typeData = Wire.parse(blob)
-        val type = text(typeData.bytes(12))
-        versions[type] = typeData.repeatedBytes(11).associate { Wire.parse(it).let { e -> text(e.bytes(1)) to e.varint(2) } }
-        for (internal in typeData.repeatedBytes(13)) {
-            val obj = Wire.parse(Wire.parse(internal).bytes(6))
-            if (!obj.has(1)) continue
-            objects += DriveObject(text(obj.bytes(1)), text(obj.bytes(2)), text(obj.bytes(3)), obj.varint(8) != 0L, internal, obj.bytes(3))
+    for (typeData in sync.typesList) {
+        versions[typeData.type] = typeData.versionsList.associate { it.writer to it.version }
+        for (internal in typeData.objectsList) {
+            val obj = InternalObject.parseFrom(internal).objectData
+            if (!obj.hasUri()) continue
+            objects += DriveObject(obj.uri, obj.type, obj.data.toStringUtf8(), obj.deleted, internal.toByteArray(), obj.data.toByteArray())
         }
     }
     return SyncReply(
-        namespace = text(outer.bytes(6)).ifEmpty { text(sync.bytes(20)) },
-        round = sync.varint(17),
-        terminated = sync.varint(22) != 0L,
-        requestId = text(sync.bytes(18)),
+        namespace = outer.namespace.ifEmpty { sync.namespace },
+        round = sync.round,
+        terminated = sync.terminated,
+        requestId = sync.requestId,
         versions = versions,
         objects = objects,
-        usecaseTag = text(sync.bytes(31)),
+        usecaseTag = sync.usecaseTag,
     )
 }
 
 /**
  * Reassembles chunked replies and hands each whole one to [handler]. A reply over about a kilobyte
- * comes as CHUNKED_SYNC_MESSAGE slices of one serialized SyncMessage, tied by field 5 and counted
- * in 7 and 8.
+ * comes as slices of one serialized SyncMessage.
  */
 @Singleton
 class RlDriveResponder @Inject constructor() : Responder {
@@ -158,24 +158,24 @@ class RlDriveResponder @Inject constructor() : Responder {
     @Volatile
     var handler: (suspend (SyncReply, DataXConnection) -> Unit)? = null
 
-    private val parts = HashMap<String, MutableMap<Long, ByteArray>>()
+    private val parts = HashMap<String, MutableMap<Int, ByteString>>()
 
     override suspend fun respond(message: DataXMessage, connection: DataXConnection) {
         if (message.info.messageType != MT_SYNC_MESSAGE) return
-        val whole = assemble(message.payload) ?: return
+        val whole = assemble(SyncEnvelope.parseFrom(message.payload)) ?: return
         handler?.invoke(decodeSync(whole), connection)
     }
 
-    private fun assemble(payload: ByteArray): ByteArray? {
-        val f = Wire.parse(payload)
-        val total = f.varint(7)
-        if (f.varint(1) != TYPE_CHUNKED_SYNC_MESSAGE || total <= 1) return payload
-        val id = text(f.bytes(5))
-        val chunks = parts.getOrPut(id) { HashMap() }
-        chunks[f.varint(8)] = f.bytes(2)
-        if (chunks.size < total) return null
-        parts.remove(id)
-        val data = chunks.toSortedMap().values.fold(ByteArray(0)) { acc, b -> acc + b }
-        return Wire.message { varint(1, TYPE_SYNC_MESSAGE); bytes(2, data); bytes(6, f.bytes(6)) }
+    private fun assemble(part: SyncEnvelope): SyncEnvelope? {
+        if (part.type != TYPE_CHUNKED_SYNC_MESSAGE || part.chunkCount <= 1) return part
+        val chunks = parts.getOrPut(part.chunkId) { HashMap() }
+        chunks[part.chunkIndex] = part.data
+        if (chunks.size < part.chunkCount) return null
+        parts.remove(part.chunkId)
+        return syncEnvelope {
+            type = TYPE_SYNC_MESSAGE
+            data = ByteString.copyFrom(chunks.toSortedMap().values)
+            namespace = part.namespace
+        }
     }
 }

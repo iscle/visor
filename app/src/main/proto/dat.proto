@@ -1,0 +1,333 @@
+edition = "2023";
+
+// Meta's device access toolkit: the session on svc7009, then the toolkit app on svc6500.
+package visor.dat;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.dat";
+option java_multiple_files = true;
+
+// --- svc7009 ---
+
+// Type 1 from the phone. Developer mode names no toolkit app (field 6): the glasses run the developer one.
+message SessionStartRequest {
+  string app_id = 1;
+  string session_id = 2;
+  string session_name = 3;
+  bool is_dev_mode = 4;
+  bool uses_dam = 5;
+  // 2 is Android.
+  int32 platform = 7;
+  string sdk_version = 8;
+}
+
+// Type 2.
+message SessionStartResponse {
+  // 0 OK, 1 unauthorized, 2 device unavailable, 3 SDK too old.
+  int32 status = 1;
+  string session_id = 2;
+  string dwa_version_name = 3;
+  int64 dwa_version_code = 4;
+  // The toolkit app's launch: 1 launched, 2 not requested, 4 failed.
+  int32 dwa_launch = 5;
+  int32 compatibility = 6;
+}
+
+// Type 3.
+message SessionStopRequest {
+  string session_id = 1;
+  bool is_dev_mode = 2;
+}
+
+// Type 1 from the glasses: a gesture they forward during a session, with or without the toolkit app. Measured on the
+// Display, 2026-11-08.
+message SessionInput {
+  // 1 the band, 2 the touchpad.
+  int32 source = 1;
+  // 1 tap, 2 double tap, 3 triple tap, 4 hold, 5 to 8 a swipe up, down, left, right.
+  int32 gesture = 2;
+  // 3 thumb, 4 index, 5 middle.
+  int32 actuator = 3;
+  int64 timestamp_ms = 4;
+}
+
+// --- svc6500 ---
+
+// Type 1. A capability payload too long for one message goes in fragments first, then the header and body with the last
+// piece.
+message DwaRequest {
+  DwaRequestHeader header = 1;
+  DwaRequestBody body = 2;
+  DwaFragment fragment = 3;
+}
+
+message DwaRequestHeader {
+  int32 protocol_version = 1;
+  string message_id = 2;
+  int32 capability = 3;
+  int64 timestamp_ms = 4;
+}
+
+message DwaFragment {
+  bytes data = 1;
+}
+
+// One of the four.
+message DwaRequestBody {
+  CapabilityQuery capability_query = 1;
+  AddCapability add_capability = 2;
+  RemoveCapability remove_capability = 3;
+  // The capability's own request, one of the RequestPayload messages below.
+  bytes capability_payload = 4;
+}
+
+message CapabilityQuery {}
+
+message AddCapability {
+  int32 capability = 1;
+}
+
+message RemoveCapability {
+  int32 capability = 1;
+}
+
+// Type 2.
+message DwaApiResponse {
+  string request_message_id = 2;
+  int32 capability = 3;
+  // 1 OK, 2 error, 3 unsupported.
+  int32 status = 5;
+  DwaError error = 6;
+  AddCapabilityResponse add_capability = 7;
+  CapabilityDenied capability_denied = 11;
+  // The capability's own answer.
+  bytes capability_response_payload = 12;
+}
+
+message DwaError {
+  int32 code = 1;
+  string message = 2;
+  bool recoverable = 3;
+}
+
+message AddCapabilityResponse {
+  bool active = 1;
+}
+
+message CapabilityDenied {
+  string reason = 1;
+}
+
+// Type 3.
+message DwaEvent {
+  int32 capability = 2;
+  ForcedShutdown forced_shutdown = 5;
+  // The capability's own event, one of the EventPayload messages below.
+  bytes capability_event_payload = 6;
+  Heartbeat heartbeat = 7;
+}
+
+message ForcedShutdown {
+  string reason = 1;
+}
+
+message Heartbeat {}
+
+// --- capability 1, display ---
+
+message DisplayRequestPayload {
+  DisplayContent display_content = 3;
+  VideoView video_view = 4;
+  VideoStop video_stop = 7;
+  DisplayClear display_clear = 8;
+}
+
+message DisplayContent {
+  // A gzipped Bloks layout for the toolkit app to draw.
+  bytes payload = 4;
+}
+
+// The toolkit app fetches and plays the video, alone on the screen.
+message VideoView {
+  string uri = 1;
+}
+
+message VideoStop {}
+
+message DisplayClear {}
+
+message DisplayEventPayload {
+  DisplayEvent display_event = 1;
+  VideoPlaybackEvent video_event = 2;
+}
+
+message DisplayEvent {
+  DisplayClick click = 1;
+  // The wearer went back, and the layout is gone.
+  DisplayBack back = 2;
+}
+
+message DisplayClick {
+  string identifier = 1;
+}
+
+message DisplayBack {}
+
+message VideoPlaybackEvent {
+  // 1 started, 2 ended, 3 stopped, 4 error.
+  int32 type = 1;
+  // 1 URL_INVALID, 2 ALREADY_PLAYING, 3 PLAYBACK_FAILED, 4 INVALID_DIMENSIONS.
+  int32 error = 2;
+}
+
+// --- capability 4, speech ---
+
+message SpeechRequestPayload {
+  // The toolkit app hears in the Display's own language.
+  SpeechStart speech_start = 1;
+  SpeechStop speech_stop = 2;
+}
+
+message SpeechStart {}
+
+message SpeechStop {}
+
+message SpeechResponsePayload {
+  SpeechStarted speech_start = 1;
+}
+
+message SpeechStarted {
+  bool started = 1;
+  string locale = 2;
+}
+
+message SpeechEventPayload {
+  SpeechEvent speech_event = 1;
+}
+
+// One of the three.
+message SpeechEvent {
+  Transcription transcription = 1;
+  SpeechError error = 2;
+  SpeechCompletion completion = 3;
+}
+
+message Transcription {
+  string text = 1;
+  bool is_final = 2;
+  float confidence = 3;
+}
+
+message SpeechError {
+  // -2 is how older firmware ends an utterance.
+  int32 code = 1;
+  string message = 2;
+}
+
+message SpeechCompletion {}
+
+// --- capability 5, IMU ---
+
+message MotionRequestPayload {
+  MotionStart motion_start = 1;
+  MotionStop motion_stop = 2;
+}
+
+message MotionStart {
+  // 1 to 6: 5, 10, 15, 24, 30, 60 Hz.
+  int32 sampling_rate = 1;
+}
+
+message MotionStop {}
+
+message MotionEventPayload {
+  ImuData imu_data = 1;
+}
+
+message ImuData {
+  repeated MotionSample samples = 1;
+}
+
+message MotionSample {
+  int64 timestamp_ns = 1;
+  Vector accelerometer = 2;
+  Vector gyroscope = 3;
+  Vector magnetometer = 4;
+  Rotation orientation = 5;
+  // 1 glasses, 2 band.
+  int32 source = 6;
+}
+
+message Vector {
+  float x = 1;
+  float y = 2;
+  float z = 3;
+}
+
+message Rotation {
+  float x = 1;
+  float y = 2;
+  float z = 3;
+  float w = 4;
+}
+
+// --- capability 6, input ---
+
+message InputRequestPayload {
+  InputStart input_start = 1;
+}
+
+message InputStart {
+  // 1 touchpad, 2 band, 3 capture button, 4 action button, 5 band drag.
+  repeated int32 sources = 1;
+  // Back is the app's, and leaves the layout where it is.
+  bool consume_back = 2;
+}
+
+message InputEventPayload {
+  InputData input_data = 1;
+}
+
+message InputData {
+  repeated InputEvent events = 1;
+}
+
+message InputEvent {
+  // As in InputStart.
+  int32 source = 1;
+  int64 timestamp_ms = 2;
+  oneof event {
+    Nav nav = 3;
+    Select select = 4;
+    Back back = 5;
+    Button button = 6;
+    Capture capture = 7;
+    Drag drag = 8;
+  }
+}
+
+message Nav {
+  // 1 up, 2 down, 3 left, 4 right.
+  int32 direction = 1;
+}
+
+message Select {}
+
+message Back {}
+
+message Button {
+  int32 type = 1;
+}
+
+message Capture {
+  int32 press = 1;
+}
+
+message Drag {
+  // 1 down, 2 move, 3 up.
+  int32 action = 1;
+  float x = 2;
+  float y = 3;
+  float dx = 4;
+  float dy = 5;
+}

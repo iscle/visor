@@ -1,0 +1,45 @@
+edition = "2023";
+
+// svc28 and svc29, the app manager: apps started and stopped, and intents.
+package visor.sn_app;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.snapp";
+option java_multiple_files = true;
+
+// StartApp, type 2000, and StopApp, type 2002.
+message StartApp {
+  int64 app_id = 1;
+  StartPolicy policy = 2;
+  repeated IntentData data = 3;
+}
+
+message StartPolicy {
+  StorageNeed storage = 1;
+}
+
+// The room the app needs.
+message StorageNeed {
+  int64 megabytes = 1;
+}
+
+// Types 2001 and 2003.
+message AppResult {
+  // SnApp's result codes.
+  int64 code = 1;
+}
+
+// Type 2300.
+message SNIntent {
+  string action = 1;
+  repeated IntentData data = 2;
+}
+
+// SNIntentData: the value in its type's field.
+message IntentData {
+  string key = 1;
+  bool bool_value = 2;
+  int32 int_value = 3;
+  double double_value = 4;
+  string string_value = 5;
+}

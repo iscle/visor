@@ -2,8 +2,13 @@
 
 package com.macedonga.visor.data.kit
 
+import com.google.protobuf.kotlin.toByteString
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.log.EventLog
+import com.macedonga.visor.data.proto.kitwebapps.KitManufacturerData
+import com.macedonga.visor.data.proto.kitwebapps.KitScanFilter
+import com.macedonga.visor.data.proto.kitwebapps.kitAdvertisedData
+import com.macedonga.visor.data.proto.kitwebapps.kitAdvertisement
 import com.macedonga.visor.data.storage.Shelf
 import com.macedonga.visor.data.storage.Stores
 import com.macedonga.visor.data.webapps.WebAppBluetooth
@@ -11,7 +16,6 @@ import com.macedonga.visor.domain.repository.apps.WebAppGrantRepository
 import com.macedonga.visor.domain.util.LooseBoolean
 import com.macedonga.visor.domain.util.LooseString
 import com.macedonga.visor.domain.util.VisorJson
-import com.macedonga.visor.domain.util.Wire
 import com.macedonga.visor.domain.util.wholeNumbers
 import com.macedonga.visor.kit.protocol.KitInternal
 import com.macedonga.visor.kit.protocol.Scope
@@ -73,11 +77,11 @@ class KitWebApps @Inject constructor(
     /** The frame a scan start carries for Visor, or null for a real scan. */
     fun frameOf(filters: List<ByteArray>): ByteArray? {
         for (filter in filters) {
-            val f = runCatching { Wire.parse(filter) }.getOrNull() ?: continue
-            for (entry in f.repeatedBytes(4)) {
-                val e = runCatching { Wire.parse(entry) }.getOrNull() ?: continue
-                if (e.varint(1).toInt() != COMPANY) continue
-                val prefix = runCatching { Wire.parse(e.bytes(2)).bytes(1) }.getOrNull() ?: continue
+            val f = runCatching { KitScanFilter.parseFrom(filter) }.getOrNull() ?: continue
+            for (entry in f.manufacturerDataList) {
+                val data = runCatching { KitManufacturerData.parseFrom(entry) }.getOrNull() ?: continue
+                if (data.company != COMPANY) continue
+                val prefix = data.filter.prefix.toByteArray()
                 if (prefix.size >= HEADER && MAGIC.indices.all { prefix[it] == MAGIC[it] }) return prefix
             }
         }
@@ -157,18 +161,15 @@ class KitWebApps @Inject constructor(
         }
 
         private fun advertisement(frame: ByteArray): ByteArray =
-            Wire.message {
-                string(1, requestId)
-                string(2, ADDRESS)
-                string(3, NAME)
-                varintUnsigned(4, RSSI)
-                message(8) {
-                    varint(1, COMPANY.toLong())
-                    bytes(2, frame)
-                }
-                varint(10, System.currentTimeMillis())
-                varint(11, 1)
-            }
+            kitAdvertisement {
+                requestId = this@Session.requestId
+                address = ADDRESS
+                name = NAME
+                rssi = RSSI
+                manufacturerData = kitAdvertisedData { company = COMPANY; data = frame.toByteString() }
+                timestampMs = System.currentTimeMillis()
+                unknown11 = 1
+            }.toByteArray()
     }
 
     companion object {
@@ -182,7 +183,7 @@ class KitWebApps @Inject constructor(
         private const val CHUNK = 8_000
         private const val ADDRESS = "56:44:4B:00:00:01"
         private const val NAME = "Visor"
-        private const val RSSI = -40L
+        private const val RSSI = -40
         private const val ADVERTISEMENT = 18
     }
 }

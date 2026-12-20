@@ -4,16 +4,15 @@ import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.glasses.connection.SVC_STATUS
 import com.macedonga.visor.data.glasses.connection.SnApp
 import com.macedonga.visor.data.log.EventLog
-import com.macedonga.visor.data.proto.mirandaprobe.Answer
-import com.macedonga.visor.data.proto.mirandaprobe.SensorChannelSamples
-import com.macedonga.visor.data.proto.mirandaprobe.SensorDataBatch
-import com.macedonga.visor.data.proto.mirandaprobe.channelRequest
-import com.macedonga.visor.data.proto.mirandaprobe.configure
-import com.macedonga.visor.data.proto.mirandaprobe.recording
-import com.macedonga.visor.data.proto.mirandaprobe.subscribe
-import com.macedonga.visor.data.proto.mirandaprobe.unsubscribe
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
+import com.macedonga.visor.data.proto.motion.DaemonResult
+import com.macedonga.visor.data.proto.motion.SensorChannelSamples
+import com.macedonga.visor.data.proto.motion.SensorDataBatch
+import com.macedonga.visor.data.proto.motion.SubscribeResult
+import com.macedonga.visor.data.proto.motion.SubscribeStreamKt
+import com.macedonga.visor.data.proto.motion.configure
+import com.macedonga.visor.data.proto.motion.daemonRequest
+import com.macedonga.visor.data.proto.motion.subscribeStream
+import com.macedonga.visor.data.proto.motion.unsubscribeStream
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -81,18 +80,15 @@ internal object MirandaProbe {
             log.add("Miranda: configured $json")
             delay(1_500)
             // Recording first: the subscribe wires the running sensors to the stream.
-            connection.submit { it.sendOnService(SERVICE, START_RECORDING, recording { requestId = "visor-recording" }.toByteArray()) }
+            connection.submit { it.sendOnService(SERVICE, START_RECORDING, daemonRequest { requestId = "visor-recording" }.toByteArray()) }
             log.add("Miranda: started recording")
             delay(1_500)
-            val request = subscribe {
+            val request = subscribeStream {
                 requestId = "visor-motion"
-                for (id in channels) this.channels += channelRequest {
-                    channelId = id
-                    this.rateHz = rateHz
-                }
+                for (id in channels) this.channels += SubscribeStreamKt.channel { channelId = id; this.rateHz = rateHz }
                 batchMs = 100
-            }
-            connection.submit { it.sendOnService(SERVICE, SUBSCRIBE, request.toByteArray()) }
+            }.toByteArray()
+            connection.submit { it.sendOnService(SERVICE, SUBSCRIBE, request) }
             log.add("Miranda: subscribed to ${channels.joinToString()} at $rateHz Hz")
         }
         return "starting; LOG for what the glasses answer"
@@ -102,16 +98,16 @@ internal object MirandaProbe {
         if (job == null) return "not running"
         job?.cancel()
         job = null
-        val request = unsubscribe {
+        val request = unsubscribeStream {
             requestId = "visor-motion-stop"
             channelIds += CANDIDATES
-        }
+        }.toByteArray()
         // Unsubscribe, stop recording, delete what the daemon kept on the glasses, then stop the daemon.
         scope.launch {
-            connection.submit { it.sendOnService(SERVICE, UNSUBSCRIBE, request.toByteArray()) }
-            connection.submit { it.sendOnService(SERVICE, STOP_RECORDING, recording { requestId = "visor-recording-stop" }.toByteArray()) }
+            connection.submit { it.sendOnService(SERVICE, UNSUBSCRIBE, request) }
+            connection.submit { it.sendOnService(SERVICE, STOP_RECORDING, daemonRequest { requestId = "visor-recording-stop" }.toByteArray()) }
             delay(1_500)
-            connection.submit { it.sendOnService(SERVICE, CLEANUP, recording { requestId = "visor-cleanup" }.toByteArray()) }
+            connection.submit { it.sendOnService(SERVICE, CLEANUP, daemonRequest { requestId = "visor-cleanup" }.toByteArray()) }
             delay(1_000)
             connection.submit { it.sendOnService(SVC_STATUS, SnApp.MT_SNINTENT, SnApp.intent(STOP)) }
         }
@@ -123,12 +119,12 @@ internal object MirandaProbe {
         if (service == SVC_STATUS) return log.add("Miranda: svc28 answered the intent: ${payload.toHexString()}")
         when (type) {
             CONFIGURED -> {
-                val answer = Answer.parseFrom(payload)
-                log.add("Miranda: configure answered success=${answer.success} \"${answer.message}\" ${payload.take(80).toByteArray().toHexString()}")
+                val r = DaemonResult.parseFrom(payload)
+                log.add("Miranda: configure answered success=${r.success} \"${r.message}\" ${payload.take(80).toByteArray().toHexString()}")
             }
             SUBSCRIBED -> {
-                val answer = Answer.parseFrom(payload)
-                log.add("Miranda: subscribe answered success=${answer.success} \"${answer.message}\" channels ${answer.channelsList}")
+                val r = SubscribeResult.parseFrom(payload)
+                log.add("Miranda: subscribe answered success=${r.success} \"${r.message}\" channels ${r.channelIdsList}")
             }
             BATCH -> {
                 val n = batches.incrementAndGet()
@@ -141,12 +137,7 @@ internal object MirandaProbe {
         }
     }
 
-    // One channel's samples: its id, how many, and the first sample read as floats and as doubles.
-    private fun describe(c: SensorChannelSamples): String {
-        val per = c.valuesPerSample.coerceAtLeast(1)
-        val values = c.values.toByteArray()
-        val floats = ByteBuffer.wrap(values).order(ByteOrder.LITTLE_ENDIAN).let { b -> List(minOf(per, values.size / 4)) { b.float } }
-        val doubles = ByteBuffer.wrap(values).order(ByteOrder.LITTLE_ENDIAN).let { b -> List(minOf(per, values.size / 8)) { b.double } }
-        return "${c.channelId} x$per, ${values.size} value bytes, ${c.timestampsMs.size()} stamp bytes, first as floats $floats, as doubles $doubles"
-    }
+    // One channel's samples: its id, how many, and the first one.
+    private fun describe(c: SensorChannelSamples): String =
+        "${c.channelId} x${c.valuesPerSample}, ${c.valuesCount} values, ${c.timestampsMsCount} stamps, first ${c.valuesList.take(c.valuesPerSample.coerceAtLeast(1))}"
 }

@@ -14,6 +14,15 @@ import com.macedonga.visor.data.glasses.transport.BluetoothLeTransport
 import com.macedonga.visor.data.identity.ConstellationTrustExchange
 import com.macedonga.visor.data.kit.KitGrants
 import com.macedonga.visor.data.log.EventLog
+import com.macedonga.visor.data.proto.dat.DisplayEventPayload
+import com.macedonga.visor.data.proto.dat.DwaApiResponse
+import com.macedonga.visor.data.proto.dat.DwaEvent
+import com.macedonga.visor.data.proto.dat.DwaRequestBody
+import com.macedonga.visor.data.proto.dat.InputEvent
+import com.macedonga.visor.data.proto.dat.InputEventPayload
+import com.macedonga.visor.data.proto.dat.SessionInput
+import com.macedonga.visor.data.proto.dat.SessionStartResponse
+import com.macedonga.visor.data.proto.dat.VideoPlaybackEvent
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.kit.KitException
 import com.macedonga.visor.kit.protocol.ErrorCode
@@ -89,12 +98,12 @@ class ToolkitSession @Inject constructor(
     // Whether the shown layout is a video, which the toolkit app plays alone on the screen.
     @Volatile private var showingVideo = false
 
-    private val inputs = MutableSharedFlow<Dat.SessionInput>(extraBufferCapacity = 64)
+    private val inputs = MutableSharedFlow<SessionInput>(extraBufferCapacity = 64)
     private var inputUsers = 0
     private var keeper: Job? = null
 
     // The toolkit app's navigation (nav, select, back, drags), heard while a layout shows; who keeps back for itself.
-    private val navigations = MutableSharedFlow<Dat.Navigation>(extraBufferCapacity = 64)
+    private val navigations = MutableSharedFlow<InputEvent>(extraBufferCapacity = 64)
 
     // The toolkit app's speech recognition, with the session that heard it.
     private val speeches = MutableSharedFlow<Pair<Live, Dat.Speech>>(extraBufferCapacity = 64)
@@ -108,7 +117,7 @@ class ToolkitSession @Inject constructor(
      * The toolkit app's navigation while a layout shows: nav, select, back and drags, from the touchpad and the band.
      * With [keepBack] back comes here and the layout stays.
      */
-    fun navigation(keepBack: Boolean): Flow<Dat.Navigation> = flow {
+    fun navigation(keepBack: Boolean): Flow<InputEvent> = flow {
         opening.withLock {
             navigationUsers++
             if (keepBack) backKeepers++
@@ -167,7 +176,7 @@ class ToolkitSession @Inject constructor(
             launch { speeches.filter { it.first === session }.collect { send(SpeechHeard.Event(it.second)) } }
             // One recognition serves every app that listens: the first starts it, the last stops it.
             val first = opening.withLock { session.listeners++ == 0 }
-            if (first) session.locale = Dat.speechLocale(session.request(Dat.SPEECH, Dat.speechStart()).payload)
+            if (first) session.locale = Dat.speechLocale(session.request(Dat.SPEECH, Dat.speechStart()))
             send(SpeechHeard.Language(session.locale))
             log.add("Toolkit: $label hears the Display's speech${session.locale?.let { " in $it" }.orEmpty()}")
             val why = session.ended.await()
@@ -201,7 +210,7 @@ class ToolkitSession @Inject constructor(
     }
 
     /** The wearer's gestures, from the band and the touchpad, while collected; [app] names the request to set up. */
-    fun inputs(app: String): Flow<Dat.SessionInput> = flow {
+    fun inputs(app: String): Flow<SessionInput> = flow {
         opening.withLock { if (inputUsers++ == 0) keeper = scope.launch { keep(app) } }
         try {
             inputs.collect { emit(it) }
@@ -353,8 +362,8 @@ class ToolkitSession @Inject constructor(
         @Volatile
         var locale: String? = null
         val ended = CompletableDeferred<String>()
-        private val started = CompletableDeferred<Dat.SessionStarted>()
-        private val answers = ConcurrentHashMap<String, CompletableDeferred<Dat.Response>>()
+        private val started = CompletableDeferred<SessionStartResponse>()
+        private val answers = ConcurrentHashMap<String, CompletableDeferred<DwaApiResponse>>()
         private val ids = AtomicInteger()
         private val sessionId = UUID.randomUUID().toString()
 
@@ -370,14 +379,14 @@ class ToolkitSession @Inject constructor(
                 stop()
                 throw KitException(ErrorCode.FAILED, "The glasses did not start the toolkit session (status ${result?.status}).", reason = "session_failed")
             }
-            log.add(if (dam) "Toolkit: session open, toolkit app ${result.dwaVersion}" else "Toolkit: session open without the toolkit app")
+            log.add(if (dam) "Toolkit: session open, toolkit app ${result.dwaVersionName}" else "Toolkit: session open without the toolkit app")
         }
 
         /** Adds [capability], retrying while the toolkit app comes up after its launch. */
         suspend fun add(capability: Int) {
             var last: Throwable? = null
             repeat(ADD_TRIES) {
-                val outcome = runCatching { request(capability, null, Dat.addCapability(capability)) }
+                val outcome = runCatching { request(capability, Dat.addCapability(capability)) }
                 if (outcome.isSuccess) {
                     capabilities += capability
                     return
@@ -390,26 +399,36 @@ class ToolkitSession @Inject constructor(
 
         /** Removes [capability] once nothing uses it. */
         suspend fun remove(capability: Int) {
-            request(capability, null, Dat.removeCapability(capability))
+            request(capability, Dat.removeCapability(capability))
             capabilities -= capability
         }
 
-        suspend fun request(capability: Int, payload: ByteArray): Dat.Response = request(capability, payload, null)
+        suspend fun request(capability: Int, payload: ByteArray): DwaApiResponse =
+            ask { id -> Dat.requests(id, capability, payload, System.currentTimeMillis()) }
 
-        private suspend fun request(capability: Int, payload: ByteArray?, body: ByteArray?): Dat.Response {
+        private suspend fun request(capability: Int, body: DwaRequestBody): DwaApiResponse =
+            ask { id -> listOf(Dat.request(id, capability, body, System.currentTimeMillis())) }
+
+        private suspend fun ask(frames: (String) -> List<ByteArray>): DwaApiResponse {
             if (ended.isCompleted) throw KitException(ErrorCode.CLOSED, "The toolkit session ended.", reason = "back")
             val id = "v${ids.incrementAndGet()}"
-            val answer = CompletableDeferred<Dat.Response>().also { answers[id] = it }
-            Dat.requests(id, capability, body, payload, System.currentTimeMillis()).forEach(::send)
+            val answer = CompletableDeferred<DwaApiResponse>().also { answers[id] = it }
+            frames(id).forEach(::send)
             val response = withTimeoutOrNull(ANSWER_MS) { answer.await() }
             answers.remove(id)
             when {
                 response == null -> throw KitException(ErrorCode.TIMEOUT, "The toolkit app did not answer.")
                 response.status != Dat.STATUS_OK -> throw KitException(
-                    ErrorCode.FAILED, "The toolkit app refused: ${response.error ?: response.denied ?: response.status}", reason = "toolkit_app",
+                    ErrorCode.FAILED, "The toolkit app refused: ${refusal(response)}", reason = "toolkit_app",
                 )
             }
             return response
+        }
+
+        private fun refusal(r: DwaApiResponse): Any = when {
+            r.hasError() -> "${r.error.code}: ${r.error.message}"
+            r.hasCapabilityDenied() -> r.capabilityDenied.reason
+            else -> r.status
         }
 
         // Only a channel's first frame names its service: a frame that names it again opens it anew.
@@ -434,24 +453,31 @@ class ToolkitSession @Inject constructor(
                 // The toolkit app was not up yet: the next request opens a new channel.
                 is DataXError -> if (event.serviceId == Dat.DWA_SERVICE) channel = null
                 is ProtocolError -> log.add("Toolkit: app link: ${event.detail}")
-                is ServiceData -> when (event.serviceId) {
-                    Dat.SESSION_SERVICE -> when (event.messageType) {
-                        Dat.SESSION_START_RESPONSE -> started.complete(Dat.sessionStarted(event.payload))
-                        Dat.SESSION_STOP -> ended(this, if (dam) "the wearer left the toolkit app" else "the glasses ended it")
-                        Dat.SESSION_INPUT -> runCatching { Dat.sessionInput(event.payload) }.getOrNull()?.let(::input)
-                    }
-                    Dat.DWA_SERVICE -> when (event.messageType) {
-                        Dat.RESPONSE -> Dat.response(event.payload).let { answers[it.requestId]?.complete(it) }
-                        Dat.EVENT -> event(Dat.event(event.payload))
-                    }
+                // A message that cannot be read must not end the session.
+                is ServiceData -> runCatching { heard(event) }
+                    .onFailure { log.add("Toolkit: unreadable svc${event.serviceId} type ${event.messageType}: ${it.message}") }
+            }
+        }
+
+        private fun heard(event: ServiceData) {
+            when (event.serviceId) {
+                Dat.SESSION_SERVICE -> when (event.messageType) {
+                    Dat.SESSION_START_RESPONSE -> started.complete(SessionStartResponse.parseFrom(event.payload))
+                    Dat.SESSION_STOP -> ended(this, if (dam) "the wearer left the toolkit app" else "the glasses ended it")
+                    Dat.SESSION_INPUT -> input(SessionInput.parseFrom(event.payload))
+                }
+                Dat.DWA_SERVICE -> when (event.messageType) {
+                    Dat.RESPONSE -> DwaApiResponse.parseFrom(event.payload).let { answers[it.requestMessageId]?.complete(it) }
+                    Dat.EVENT -> event(DwaEvent.parseFrom(event.payload))
                 }
             }
         }
 
-        private fun event(e: Dat.Event) {
-            val payload = e.payload ?: return
+        private fun event(e: DwaEvent) {
+            if (!e.hasCapabilityEventPayload()) return
+            val payload = e.capabilityEventPayload
             when (e.capability) {
-                Dat.INPUT -> Dat.navigation(payload).forEach { navigations.tryEmit(it) }
+                Dat.INPUT -> InputEventPayload.parseFrom(payload).inputData.eventsList.forEach { navigations.tryEmit(it) }
                 Dat.SPEECH -> Dat.speech(payload)?.let { heard ->
                     // The toolkit app hears one utterance a start, as DAT's: while apps listen, Visor starts the next.
                     if (heard.done && listeners > 0) {
@@ -464,9 +490,10 @@ class ToolkitSession @Inject constructor(
                 }
                 Dat.DISPLAY -> {
                     val app = owner.value ?: return
-                    Dat.displayClick(payload)?.let { clicks.tryEmit(app to LayoutClick(it, now())) }
-                    Dat.videoEvent(payload)?.let { (type, error) -> videoEvent(type, error)?.let { videos.tryEmit(app to it) } }
-                    if (Dat.displayBack(payload) && layoutSession === this) {
+                    val shown = DisplayEventPayload.parseFrom(payload)
+                    if (shown.displayEvent.hasClick()) clicks.tryEmit(app to LayoutClick(shown.displayEvent.click.identifier, now()))
+                    if (shown.hasVideoEvent()) videoEvent(shown.videoEvent)?.let { videos.tryEmit(app to it) }
+                    if (shown.displayEvent.hasBack() && layoutSession === this) {
                         owner.value = null
                         layoutSession = null
                         states.tryEmit(app to LayoutState(showing = false, reason = LayoutEnd.BACK, time = now()))
@@ -495,11 +522,11 @@ class ToolkitSession @Inject constructor(
     }
 
     // One gesture comes as several key codes (the finger's or the touchpad's, and the generic one) within milliseconds.
-    @Volatile private var lastInput: Dat.SessionInput? = null
+    @Volatile private var lastInput: SessionInput? = null
 
-    private fun input(input: Dat.SessionInput) {
+    private fun input(input: SessionInput) {
         val repeat = lastInput?.let {
-            it.source == input.source && it.gesture == input.gesture && it.actuator == input.actuator && input.timeMs - it.timeMs in 0..REPEAT_MS
+            it.source == input.source && it.gesture == input.gesture && it.actuator == input.actuator && input.timestampMs - it.timestampMs in 0..REPEAT_MS
         } == true
         lastInput = input
         if (!repeat) inputs.tryEmit(input)
@@ -508,10 +535,10 @@ class ToolkitSession @Inject constructor(
     private fun LayoutNode.all(): List<LayoutNode> = listOf(this) + children.flatMap { it.all() }
 
     // The toolkit app's VideoPlaybackEvent as the VDK names it; stopped means our own stop.
-    private fun videoEvent(type: Int, error: Int): LayoutVideoEvent? = when (type) {
+    private fun videoEvent(event: VideoPlaybackEvent): LayoutVideoEvent? = when (event.type) {
         Dat.VIDEO_STARTED -> LayoutVideoEvent(LayoutVideoState.PLAYING, time = now())
         Dat.VIDEO_ENDED, Dat.VIDEO_STOPPED -> LayoutVideoEvent(LayoutVideoState.ENDED, time = now())
-        Dat.VIDEO_ERROR -> LayoutVideoEvent(LayoutVideoState.FAILED, VIDEO_ERRORS[error] ?: "playback_failed", now())
+        Dat.VIDEO_ERROR -> LayoutVideoEvent(LayoutVideoState.FAILED, VIDEO_ERRORS[event.error] ?: "playback_failed", now())
         else -> null
     }
 
@@ -529,7 +556,7 @@ class ToolkitSession @Inject constructor(
         const val REPEAT_MS = 30L
         const val SPEECH_RESTART_MS = 300L
 
-        // VideoPlaybackEvent errors: 1 URL_INVALID, 2 ALREADY_PLAYING, 3 PLAYBACK_FAILED, 4 INVALID_DIMENSIONS.
+        // By VideoPlaybackEvent's error.
         val VIDEO_ERRORS = mapOf(1 to "invalid_url", 2 to "playback_failed", 3 to "playback_failed", 4 to "invalid_dimensions")
     }
 }

@@ -1,7 +1,7 @@
 package com.macedonga.visor.data.glasses.connection
 
 import com.macedonga.visor.data.glasses.session.DataXConnection
-import com.macedonga.visor.domain.util.Wire
+import com.macedonga.visor.data.proto.peerinfo.peerAppInfo
 
 /** The service the canary asks. */
 const val SVC_PEER_BUILD_INFO: Int = 100
@@ -15,7 +15,7 @@ const val MT_PEER_APP_INFO: Int = 2
 /** RX: the glasses answer with their build info. This arriving is the canary answering. */
 const val MT_PEER_DEVICE_INFO: Int = 3
 
-private const val PLATFORM_ANDROID = 2L
+private const val PLATFORM_ANDROID = 2
 
 /** The canary: ask svc100 for the glasses' build info. */
 suspend fun askPeerDeviceInfo(connection: DataXConnection) {
@@ -28,9 +28,12 @@ suspend fun askPeerDeviceInfo(connection: DataXConnection) {
     )
 }
 
-/** AppInfo {1 platform Android, 2 appVersion, 3 osVersion, 4 manufacturer, 5 phoneId, 6 model}; empty strings left out. */
-fun encodePeerAppInfo(appVersion: String, osVersion: String, manufacturer: String, phoneId: String, model: String): ByteArray =
-    Wire.message {
-        varint(1, PLATFORM_ANDROID)
-        listOf(appVersion, osVersion, manufacturer, phoneId, model).forEachIndexed { i, s -> if (s.isNotEmpty()) string(i + 2, s) }
-    }
+/** The phone's answer; empty strings left out. */
+fun encodePeerAppInfo(appVersion: String, osVersion: String, manufacturer: String, phoneId: String, model: String): ByteArray = peerAppInfo {
+    platform = PLATFORM_ANDROID
+    if (appVersion.isNotEmpty()) this.appVersion = appVersion
+    if (osVersion.isNotEmpty()) this.osVersion = osVersion
+    if (manufacturer.isNotEmpty()) this.manufacturer = manufacturer
+    if (phoneId.isNotEmpty()) this.phoneId = phoneId
+    if (model.isNotEmpty()) this.model = model
+}.toByteArray()

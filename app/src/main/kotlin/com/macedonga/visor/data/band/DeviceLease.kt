@@ -1,11 +1,11 @@
 package com.macedonga.visor.data.band
 
-import com.macedonga.visor.data.glasses.protocol.NotifyLease
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.Responder
 import com.macedonga.visor.data.identity.keyHintMatches
 import com.macedonga.visor.data.log.EventLog
+import com.macedonga.visor.data.proto.devicelease.NotifyLease
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,20 +31,31 @@ class DeviceLease @Inject constructor(
             _holder.value = null
             return
         }
-        if (info.messageType != NotifyLease.MESSAGE_TYPE) {
-            connection.sendStatus(reply, NotifyLease.UNKNOWN_TYPE)
+        if (info.messageType != NOTIFY_LEASE) {
+            connection.sendStatus(reply, UNKNOWN_TYPE)
             return
         }
-        val lease = runCatching { NotifyLease.decode(message.payload) }.getOrNull()
-        val band = lease?.let { l -> bands.all.value.firstOrNull { b -> b.publicKey?.let { keyHintMatches(l.keyHint, it) } == true } }
+        val lease = runCatching { NotifyLease.parseFrom(message.payload) }.getOrNull()
+        val band = lease?.let { l -> bands.all.value.firstOrNull { b -> b.publicKey?.let { keyHintMatches(l.peerKeyHint.toByteArray(), it) } == true } }
         if (lease == null || band == null) {
-            val hint = lease?.keyHint?.toHexString()
+            val hint = lease?.peerKeyHint?.toByteArray()?.toHexString()
             log.add("Band lease: no band here for hint $hint (${bands.all.value.size} known)")
-            connection.sendStatus(reply, NotifyLease.BAD_REQUEST)
+            connection.sendStatus(reply, BAD_REQUEST)
             return
         }
-        connection.sendStatus(reply, NotifyLease.OK)
-        log.add("Band lease: the Display holds ${band.serial} (type ${lease.type})")
-        if (!lease.relay) _holder.value = band.serial
+        connection.sendStatus(reply, OK)
+        log.add("Band lease: the Display holds ${band.serial} (type ${lease.leaseType})")
+        // A relay lease leaves the band's own phone link up; the others ask the phone to step back.
+        if (lease.leaseType != RELAY) _holder.value = band.serial
+    }
+
+    private companion object {
+        const val NOTIFY_LEASE = 1
+        const val RELAY = 1
+
+        // The phone's answers: Meta's DeviceLeaseService sends Error 0 ("OK") once the lease is held.
+        const val OK = 0x0000
+        const val UNKNOWN_TYPE = 0xD001
+        const val BAD_REQUEST = 0xD010
     }
 }

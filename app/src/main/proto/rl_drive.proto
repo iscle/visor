@@ -1,0 +1,59 @@
+edition = "2023";
+
+// svc33, RLDrive: the replicated store the glasses keep their settings in. Everything is type 1.
+package visor.rl_drive;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.rldrive";
+option java_multiple_files = true;
+
+message SyncEnvelope {
+  // 1 SYNC_MESSAGE, 5 CHUNKED_SYNC_MESSAGE.
+  int32 type = 1;
+  // A SyncMessage, or a slice of one.
+  bytes data = 2;
+  // Ties the slices of one message.
+  string chunk_id = 5;
+  string namespace = 6;
+  int32 chunk_count = 7;
+  // From 0.
+  int32 chunk_index = 8;
+}
+
+message SyncMessage {
+  repeated TypeData types = 16;
+  int64 round = 17;
+  string request_id = 18;
+  int32 api_version = 19;
+  string namespace = 20;
+  // The sender's writer id.
+  string writer = 21;
+  bool terminated = 22;
+  string usecase_tag = 31;
+}
+
+// What the sender has of one object type.
+message TypeData {
+  repeated WriterVersion versions = 11;
+  string type = 12;
+  // Each an InternalObject, kept as it came for looking at what Visor does not decode.
+  repeated bytes objects = 13;
+}
+
+message WriterVersion {
+  string writer = 1;
+  int64 version = 2;
+}
+
+message InternalObject {
+  ObjectData object_data = 6;
+  WriterVersion version = 7;
+}
+
+message ObjectData {
+  string uri = 1;
+  string type = 2;
+  // In the type's own encoding: text for kv, a FlatBuffer for others.
+  bytes data = 3;
+  bool deleted = 8;
+}

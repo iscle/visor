@@ -1,0 +1,23 @@
+edition = "2023";
+
+// svc151, cam_control: rules for the Display's context awareness manager.
+package visor.cam_control;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.camcontrol";
+option java_multiple_files = true;
+
+// Type 1. Its rule type, TEMPORARY (0), goes unsaid.
+message CamOverrideRule {
+  DeviceMatch glasses = 1;
+  DeviceMatch peer = 2;
+  // 1 disconnected, 2 low, 5 relay.
+  int32 scope = 3;
+}
+
+message DeviceMatch {
+  // 1 smart glasses, 2 AR glasses, 6 input device.
+  repeated int32 family = 1;
+  bool on_body = 6;
+  bytes peer_key_hint = 8;
+}

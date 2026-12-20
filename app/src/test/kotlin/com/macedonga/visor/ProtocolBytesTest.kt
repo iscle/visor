@@ -9,18 +9,29 @@ import com.macedonga.visor.data.glasses.protocol.BtPeer
 import com.macedonga.visor.data.glasses.protocol.CamControl
 import com.macedonga.visor.data.glasses.protocol.Dat
 import com.macedonga.visor.data.glasses.protocol.LinkUuid
-import com.macedonga.visor.data.glasses.protocol.NotifyLease
 import com.macedonga.visor.data.glasses.protocol.Thrift
 import com.macedonga.visor.data.glasses.protocol.ThriftWriter
 import com.macedonga.visor.data.glasses.protocol.endLinkSetupOf
 import com.macedonga.visor.data.glasses.protocol.linkUuidIn
 import com.macedonga.visor.data.glasses.protocol.toBytes
 import com.macedonga.visor.data.glasses.protocol.uuidText
+import com.macedonga.visor.data.proto.band.OtaDeviceInfo
+import com.macedonga.visor.data.proto.band.RpcResponse
+import com.macedonga.visor.data.proto.band.RpcStreamUpdate
 import com.macedonga.visor.data.proto.btpeer.BleAddr
 import com.macedonga.visor.data.proto.btpeer.BlePairingInfo
 import com.macedonga.visor.data.proto.btpeer.ConnectionEvent
 import com.macedonga.visor.data.proto.btpeer.Link
 import com.macedonga.visor.data.proto.btpeer.copy
+import com.macedonga.visor.data.proto.dat.DisplayEventPayload
+import com.macedonga.visor.data.proto.dat.DwaApiResponse
+import com.macedonga.visor.data.proto.dat.DwaEvent
+import com.macedonga.visor.data.proto.dat.DwaRequestBody
+import com.macedonga.visor.data.proto.dat.InputEventPayload
+import com.macedonga.visor.data.proto.dat.MotionEventPayload
+import com.macedonga.visor.data.proto.dat.SessionInput
+import com.macedonga.visor.data.proto.dat.SessionStartResponse
+import com.macedonga.visor.data.proto.devicelease.NotifyLease
 import com.macedonga.visor.data.proto.linksetup.EnableEncryption
 import com.macedonga.visor.data.proto.linksetup.EndLinkSetup
 import com.macedonga.visor.data.proto.linksetup.RequestEncryption
@@ -29,7 +40,6 @@ import com.macedonga.visor.data.proto.linksetup.enableEncryption
 import com.macedonga.visor.data.proto.linksetup.requestEncryption
 import com.macedonga.visor.data.proto.linksetup.switchLink
 import com.macedonga.visor.domain.util.ProtocolFormatException
-import com.macedonga.visor.domain.util.Wire
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.UUID
@@ -119,16 +129,18 @@ class ProtocolBytesTest {
     @Test
     fun `the band's answers`() {
         val battery = Pb.bytes(1, Pb.int(1, 81) + Pb.int(2, 1))
-        val full = Band.response(Pb.int(1, 300) + Pb.int(2, 4) + Pb.bytes(3, battery) + Pb.bytes(4, Pb.int(15, 2)) + Pb.bytes(6, Pb.int(10, 1)) + Pb.bytes(18, Pb.int(1, 5)))
-        assertEquals(listOf(300, 4, 81, true, true, 2, 5), listOf(full.seq, full.code, full.battery?.percent, full.battery?.charging, full.leftHanded, full.protocol, full.haptics))
-        val bare = Band.response(Pb.int(1, 1))
-        assertEquals(listOf(null, null, null, null), listOf(bare.battery, bare.leftHanded, bare.protocol, bare.haptics))
-        assertEquals(81, Band.streamBattery(Pb.bytes(2, battery))?.percent)
-        assertNull(Band.streamBattery(Pb.bytes(3, battery)))
+        val full = RpcResponse.parseFrom(Pb.int(1, 300) + Pb.int(2, 4) + Pb.bytes(3, battery) + Pb.bytes(4, Pb.int(15, 2)) + Pb.bytes(6, Pb.int(10, 1)) + Pb.bytes(18, Pb.int(1, 5)))
+        assertEquals(
+            listOf<Any>(300, 4, 81, true, true, 2, 5),
+            listOf(full.seq, full.code, full.batteryInfo.data.level, full.batteryInfo.data.charging, full.config.leftHanded, full.deviceInfo.protocolVersion, full.haptics.code),
+        )
+        val bare = RpcResponse.parseFrom(Pb.int(1, 1))
+        assertEquals(List(5) { false }, bare.run { listOf(batteryInfo.data.hasLevel(), config.hasLeftHanded(), deviceInfo.hasProtocolVersion(), haptics.hasCode(), ota.hasDeviceInfo()) })
+        assertEquals(81, RpcStreamUpdate.parseFrom(Pb.bytes(2, battery)).battery.data.level)
         Band.gesture(62, Pb.int(1, 9) + Pb.int(3, 1) + Pb.int(4, 2) + Pb.int(5, 3)).run { assertEquals(listOf(62, 9, 1, 2, 3), listOf(type, seq, finger, action, derived)) }
-        val ota = Band.otaInfo(Pb.int(1, 9) + Pb.bytes(8, Pb.bytes(2, Pb.int(3, 1) + Pb.int(4, 2) + Pb.bytes(5, Pb.int(2, 70)) + Pb.bytes(5, Pb.int(1, 1) + Pb.int(2, 71)) + Pb.bytes(5, Pb.int(1, 2) + Pb.int(2, 72)) + Pb.int(6, 4) + Pb.int(7, 6))))!!
-        assertEquals(listOf<Any>(70L, 71L, 72L, 4L, 1, 2, 6), listOf(ota.firmware, ota.latest, ota.ml, ota.kek, ota.device, ota.state, ota.unavailable))
-        assertNull(Band.otaInfo(Pb.int(1, 9)))
+        val ota = RpcResponse.parseFrom(Pb.int(1, 9) + Pb.bytes(8, Pb.bytes(2, Pb.int(3, 1) + Pb.int(4, 2) + Pb.bytes(5, Pb.int(2, 70)) + Pb.bytes(5, Pb.int(1, 1) + Pb.int(2, 71)) + Pb.bytes(5, Pb.int(1, 2) + Pb.int(2, 72)) + Pb.int(6, 4) + Pb.int(7, 6)))).ota.deviceInfo
+        assertEquals(listOf(70L, 0L), listOf(Band.firmware(ota), Band.firmware(OtaDeviceInfo.getDefaultInstance())))
+        assertEquals(listOf<Any>(listOf(70L, 71L, 72L), 4L, 1, 2, 6), listOf(ota.itemsList.map { it.version }, ota.kekId, ota.deviceState, ota.otaState, ota.unavailableReason))
         fun motion(type: Int, channels: ByteArray) = Band.motion(type, Pb.int(1, 3) + Pb.int(2, 4) + Pb.bytes(3, channels))
         val shorts = le(6) { putShort(1000); putShort(-1000); putShort(0) }
         assertArrayEquals(floatArrayOf(1.2217305f, -1.2217305f, 0f), motion(Band.IMU_GYRO, shorts).values, 1e-6f)
@@ -141,7 +153,7 @@ class ProtocolBytesTest {
     fun `a band rule for the Display's awareness manager`() {
         pin("CamControl default", CamControl.bandRule(hint))
         pin("CamControl off body, relay, ar", CamControl.bandRule(hint, CamControl.SCOPE_RELAY, onBody = false, glassesFamily = CamControl.FAMILY_AR_GLASSES))
-        assertArrayEquals(hint, NotifyLease.decode(Pb.bytes(1, hint) + Pb.int(2, 1)).also { assertTrue(it.relay) }.keyHint)
+        assertArrayEquals(hint, NotifyLease.parseFrom(Pb.bytes(1, hint) + Pb.int(2, 1)).also { assertEquals(1, it.leaseType) }.peerKeyHint.toByteArray())
     }
 
     @Test
@@ -183,10 +195,10 @@ class ProtocolBytesTest {
         pin("Dat session start, dam", Dat.sessionStart("app", "session", "Name \u00e9", "1.0.1"))
         pin("Dat session start, no dam", Dat.sessionStart("app", "session", "", "1.0.1", usesDam = false))
         pin("Dat session stop", Dat.sessionStop("session"))
-        pin("Dat capability query", Dat.requests("id", Dat.DISPLAY, Dat.capabilityQuery(), null, 1_700_000_000_123).single())
-        pin("Dat no body", Dat.requests("id", Dat.DISPLAY, null, null, 0).single())
-        pin("Dat add capability", Dat.addCapability(Dat.SPEECH))
-        pin("Dat remove capability", Dat.removeCapability(Dat.IMU))
+        pin("Dat capability query", Dat.request("id", Dat.DISPLAY, Dat.capabilityQuery(), 1_700_000_000_123))
+        pin("Dat no body", Dat.request("id", Dat.DISPLAY, DwaRequestBody.getDefaultInstance(), 0))
+        pin("Dat add capability", Dat.addCapability(Dat.SPEECH).toByteArray())
+        pin("Dat remove capability", Dat.removeCapability(Dat.IMU).toByteArray())
         pin("Dat display content", Dat.displayContent(run(5)))
         pin("Dat display clear", Dat.displayClear())
         pin("Dat video view", Dat.videoView("https://example.com/v.mp4"))
@@ -202,11 +214,11 @@ class ProtocolBytesTest {
 
     @Test
     fun `a payload over 15000 bytes goes in pieces, the request with the last`() {
-        pin("Dat payload", Dat.requests("id", Dat.DISPLAY, null, run(5), 1).single())
-        pin("Dat empty payload", Dat.requests("id", Dat.DISPLAY, null, ByteArray(0), 1).single())
+        pin("Dat payload", Dat.requests("id", Dat.DISPLAY, run(5), 1).single())
+        pin("Dat empty payload", Dat.requests("id", Dat.DISPLAY, ByteArray(0), 1).single())
         val payload = ByteArray(30_001) { (it * 7).toByte() }
-        assertEquals(1, Dat.requests("id", 1, null, payload.copyOf(15_000), 1).size)
-        val (a, b, last) = Dat.requests("id", Dat.DISPLAY, null, payload, 1).also { assertEquals(3, it.size) }
+        assertEquals(1, Dat.requests("id", 1, payload.copyOf(15_000), 1).size)
+        val (a, b, last) = Dat.requests("id", Dat.DISPLAY, payload, 1).also { assertEquals(3, it.size) }
         fun Map<Int, List<Any>>.raw(n: Int) = getValue(n).single() as ByteArray
         fun fragment(m: ByteArray) = Pb.read(m).also { assertEquals(setOf(3), it.keys) }.raw(3).let { Pb.read(it).raw(1) }
         assertArrayEquals(payload, fragment(a) + fragment(b) + Pb.read(Pb.read(last).raw(2)).raw(4))
@@ -216,18 +228,25 @@ class ProtocolBytesTest {
 
     @Test
     fun `the toolkit's answers`() {
-        val started = Dat.sessionStarted(Pb.int(1, 1) + Pb.text(2, "s") + Pb.text(3, "v") + Pb.int(4, 9) + Pb.int(5, 4) + Pb.int(6, 2))
-        assertEquals(listOf<Any>(1, "s", "v", 4, 2), listOf(started.status, started.sessionId, started.dwaVersion, started.dwaLaunch, started.compatibility))
-        val full = Dat.response(Pb.text(2, "r") + Pb.int(3, 1) + Pb.int(5, 2) + Pb.bytes(6, Pb.int(1, 5) + Pb.text(2, "no")) + Pb.bytes(7, Pb.int(1, 1)) + Pb.bytes(11, Pb.text(1, "why")) + Pb.bytes(12, run(2)))
-        assertEquals(listOf<Any?>("r", 1, 2, "5: no", true, "why", "0001"), listOf(full.requestId, full.capability, full.status, full.error, full.active, full.denied, full.payload?.toHexString()))
-        val bare = Dat.response(Pb.int(5, 1))
-        assertEquals(listOf(null, null, null, null), listOf(bare.error, bare.active, bare.denied, bare.payload))
-        val event = Dat.event(Pb.int(2, 5) + Pb.bytes(5, Pb.text(1, "hot")) + Pb.bytes(6, run(1)) + Pb.bytes(7, ByteArray(0)))
-        assertEquals(listOf<Any?>(5, "hot", 1, true), listOf(event.capability, event.shutdown, event.payload?.size, event.heartbeat))
-        assertEquals(1 to 2, Dat.videoEvent(Pb.bytes(2, Pb.int(1, 1) + Pb.int(2, 2)))); assertNull(Dat.videoEvent(ByteArray(0)))
-        assertEquals("b1", Dat.displayClick(Pb.bytes(1, Pb.bytes(1, Pb.text(1, "b1"))))); assertNull(Dat.displayClick(Pb.bytes(1, Pb.bytes(2, ByteArray(0)))))
-        assertTrue(Dat.displayBack(Pb.bytes(1, Pb.bytes(2, ByteArray(0))))); assertFalse(Dat.displayBack(Pb.bytes(1, Pb.bytes(1, ByteArray(0)))))
-        assertEquals("it", Dat.speechLocale(Pb.bytes(1, Pb.int(1, 1) + Pb.text(2, "it")))); assertNull(Dat.speechLocale(null))
+        val started = SessionStartResponse.parseFrom(Pb.int(1, 1) + Pb.text(2, "s") + Pb.text(3, "v") + Pb.int(4, 9) + Pb.int(5, 4) + Pb.int(6, 2))
+        assertEquals(listOf<Any>(1, "s", "v", 4, 2), listOf(started.status, started.sessionId, started.dwaVersionName, started.dwaLaunch, started.compatibility))
+        val input = SessionInput.parseFrom(Pb.int(1, 2) + Pb.int(2, 4) + Pb.int(3, 5) + Pb.int(4, 1_700_000_000_123))
+        assertEquals(listOf<Any>(2, 4, 5, 1_700_000_000_123), listOf(input.source, input.gesture, input.actuator, input.timestampMs))
+        val full = DwaApiResponse.parseFrom(Pb.text(2, "r") + Pb.int(3, 1) + Pb.int(5, 2) + Pb.bytes(6, Pb.int(1, 5) + Pb.text(2, "no")) + Pb.bytes(7, Pb.int(1, 1)) + Pb.bytes(11, Pb.text(1, "why")) + Pb.bytes(12, run(2)))
+        assertEquals(
+            listOf<Any>("r", 1, 2, 5, "no", true, "why", "0001"),
+            full.run { listOf(requestMessageId, capability, status, error.code, error.message, addCapability.active, capabilityDenied.reason, capabilityResponsePayload.toByteArray().toHexString()) },
+        )
+        val event = DwaEvent.parseFrom(Pb.int(2, 5) + Pb.bytes(5, Pb.text(1, "hot")) + Pb.bytes(6, run(1)) + Pb.bytes(7, ByteArray(0)))
+        assertEquals(listOf<Any>(5, "hot", 1, true), listOf(event.capability, event.forcedShutdown.reason, event.capabilityEventPayload.size(), event.hasHeartbeat()))
+        val video = DisplayEventPayload.parseFrom(Pb.bytes(2, Pb.int(1, 1) + Pb.int(2, 2))).videoEvent
+        assertEquals(1 to 2, video.type to video.error)
+        val click = DisplayEventPayload.parseFrom(Pb.bytes(1, Pb.bytes(1, Pb.text(1, "b1")))).displayEvent
+        assertEquals("b1", click.click.identifier); assertFalse(click.hasBack())
+        val back = DisplayEventPayload.parseFrom(Pb.bytes(1, Pb.bytes(2, ByteArray(0)))).displayEvent
+        assertTrue(back.hasBack()); assertFalse(back.hasClick())
+        fun locale(payload: ByteArray) = Dat.speechLocale(DwaApiResponse.parseFrom(Pb.bytes(12, payload)))
+        assertEquals("it", locale(Pb.bytes(1, Pb.int(1, 1) + Pb.text(2, "it")))); assertNull(locale(ByteArray(0)))
     }
 
     private fun float(field: Int, v: Float) = byteArrayOf((field * 8 + 5).toByte()) + le(4) { putFloat(v) }
@@ -236,24 +255,22 @@ class ProtocolBytesTest {
     fun `motion samples, every sensor there or not`() {
         fun vector(a: Float) = float(1, a) + float(2, a + 1) + float(3, a + 2)
         val full = Pb.int(1, 77) + Pb.bytes(2, vector(1f)) + Pb.bytes(3, vector(4f)) + Pb.bytes(4, vector(7f)) + Pb.bytes(5, vector(.1f) + float(4, .5f)) + Pb.int(6, 2)
-        val (a, b) = Dat.motionSamples(Pb.bytes(1, Pb.bytes(1, full) + Pb.bytes(1, Pb.int(1, 78) + Pb.bytes(2, ByteArray(0)))))
-        assertEquals(listOf(1f, 2f, 3f), a.accelerometer!!.run { listOf(x, y, z) })
-        assertEquals(listOf(4f, 5f, 6f), a.gyroscope!!.run { listOf(x, y, z) })
-        assertEquals(listOf(7f, 8f, 9f), a.magnetometer!!.run { listOf(x, y, z) })
-        assertEquals(listOf(.1f, 1.1f, 2.1f, .5f), a.orientation!!.run { listOf(x, y, z, w) })
-        assertTrue(a.band); assertEquals(77, a.timeNs)
-        assertEquals("an empty vector is there, at 0", listOf(0f, 0f, 0f), b.accelerometer!!.run { listOf(x, y, z) })
-        assertNull(b.gyroscope); assertNull(b.magnetometer); assertNull(b.orientation); assertFalse(b.band)
-        assertEquals(0, Dat.motionSamples(ByteArray(0)).size)
+        val (a, b) = MotionEventPayload.parseFrom(Pb.bytes(1, Pb.bytes(1, full) + Pb.bytes(1, Pb.int(1, 78) + Pb.bytes(2, ByteArray(0))))).imuData.samplesList
+        assertEquals(listOf(1f, 2f, 3f), a.accelerometer.run { listOf(x, y, z) })
+        assertEquals(listOf(4f, 5f, 6f), a.gyroscope.run { listOf(x, y, z) })
+        assertEquals(listOf(7f, 8f, 9f), a.magnetometer.run { listOf(x, y, z) })
+        assertEquals(listOf(.1f, 1.1f, 2.1f, .5f), a.orientation.run { listOf(x, y, z, w) })
+        assertEquals(2, a.source); assertEquals(77, a.timestampNs)
+        assertEquals(listOf(true, false, false, false), b.run { listOf(hasAccelerometer(), hasGyroscope(), hasMagnetometer(), hasOrientation()) })
     }
 
     @Test
     fun `input and speech events`() {
         val drag = Pb.int(1, 5) + Pb.int(2, 9) + Pb.bytes(8, Pb.int(1, 2) + float(2, 1f) + float(3, 2f) + float(4, 3f) + float(5, 4f))
-        val (nav, moved) = Dat.navigation(Pb.bytes(1, Pb.bytes(1, Pb.int(1, 1) + Pb.bytes(3, Pb.int(1, 4))) + Pb.bytes(1, drag)))
-        assertEquals(listOf(Dat.NAV, 4, 0), listOf(nav.kind, nav.direction, nav.dragAction))
-        assertEquals(listOf<Any>(Dat.DRAG, 0, 2, 1f, 2f, 3f, 4f), moved.run { listOf(kind, direction, dragAction, x, y, dx, dy) })
-        fun speech(e: ByteArray) = Dat.speech(Pb.bytes(1, e))!!
+        val (nav, moved) = InputEventPayload.parseFrom(Pb.bytes(1, Pb.bytes(1, Pb.int(1, 1) + Pb.bytes(3, Pb.int(1, 4))) + Pb.bytes(1, drag))).inputData.eventsList
+        assertEquals(listOf<Any>(1, true, 4, false), nav.run { listOf(source, hasNav(), getNav().direction, hasDrag()) })
+        assertEquals(listOf<Any>(false, 2, 1f, 2f, 3f, 4f), moved.drag.run { listOf(moved.hasNav(), action, x, y, dx, dy) })
+        fun speech(e: ByteArray) = Dat.speech(Pb.bytes(1, e).toByteString())!!
         speech(Pb.bytes(1, Pb.text(1, "hi") + Pb.int(2, 1) + float(3, .5f))).run { assertEquals(listOf<Any?>("hi", true, .5f, null, false), listOf(text, final, confidence, error, done)) }
         speech(Pb.bytes(2, Pb.int(1, 3) + Pb.text(2, "x"))).run { assertEquals("3: x", error); assertFalse(done) }
         // -2 as a ten-byte varint, the old end of an utterance.
@@ -265,12 +282,12 @@ class ProtocolBytesTest {
 
     @Test
     fun `app manager messages`() {
-        pin("SnApp data true", SnApp.data("k", true)); pin("SnApp data false", SnApp.data("k", false))
-        pin("SnApp data int", SnApp.data("k", 300)); pin("SnApp data double", SnApp.data("k", -0.5)); pin("SnApp data text", SnApp.data("k", "v"))
+        pin("SnApp data true", SnApp.data("k", true).toByteArray()); pin("SnApp data false", SnApp.data("k", false).toByteArray())
+        pin("SnApp data int", SnApp.data("k", 300).toByteArray()); pin("SnApp data double", SnApp.data("k", -0.5).toByteArray()); pin("SnApp data text", SnApp.data("k", "v").toByteArray())
         // Ten bytes of two's complement, as protobuf writes a negative int.
-        assertEquals("0a016b18ffffffffffffffffff01", SnApp.data("k", -1).toHexString())
+        assertEquals("0a016b18ffffffffffffffffff01", SnApp.data("k", -1).toByteArray().toHexString())
         pin("SnApp app bare", SnApp.app(14))
-        pin("SnApp app full", SnApp.app(14, listOf(SnApp.data("a", true), SnApp.data("b", "c")), policy = Wire.message { varint(1, 5) }))
+        pin("SnApp app full", SnApp.app(14, listOf(SnApp.data("a", true), SnApp.data("b", "c")), policy = Pb.int(1, 5)))
         pin("SnApp intent bare", SnApp.intent("act"))
         pin("SnApp intent full", SnApp.intent("act", listOf(SnApp.data("a", 1), SnApp.data("b", "c"))))
         pin("Ota start", Ota.start("full", "attempt", 700, false))

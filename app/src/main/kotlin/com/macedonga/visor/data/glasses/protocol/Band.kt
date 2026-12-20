@@ -1,8 +1,23 @@
 package com.macedonga.visor.data.glasses.protocol
 
+import com.macedonga.visor.data.proto.band.BatteryInfoReq
+import com.macedonga.visor.data.proto.band.DeviceInfoReq
+import com.macedonga.visor.data.proto.band.GestureEvent
+import com.macedonga.visor.data.proto.band.OtaDeviceInfo
+import com.macedonga.visor.data.proto.band.OtaDeviceInfoReq
+import com.macedonga.visor.data.proto.band.RawImuSample
+import com.macedonga.visor.data.proto.band.RpcRequestKt
+import com.macedonga.visor.data.proto.band.StreamControlReqKt
+import com.macedonga.visor.data.proto.band.configReq
+import com.macedonga.visor.data.proto.band.gestureAckReq
+import com.macedonga.visor.data.proto.band.hapticsReq
+import com.macedonga.visor.data.proto.band.otaReq
+import com.macedonga.visor.data.proto.band.rpcRequest
+import com.macedonga.visor.data.proto.band.streamControlReq
+import com.macedonga.visor.data.proto.band.vibrateReq
 import com.macedonga.visor.domain.model.band.BandGesture
 import com.macedonga.visor.domain.model.band.BandMotion
-import com.macedonga.visor.domain.util.Wire
+import java.nio.ByteOrder
 
 /**
  * The Neural Band's RPC on svc52822. A request goes out as DataX type 0x0314, whose low byte is the band's REQUEST;
@@ -19,78 +34,60 @@ object Band {
     /** The PSM the band's GATT names; the glasses' is 128. */
     const val PSM = 129
 
-    class Battery(val percent: Int, val charging: Boolean)
+    fun batteryRequest(seq: Int): ByteArray = request(seq) { batteryInfo = BatteryInfoReq.getDefaultInstance() }
 
-    /** RpcResponse {1: seq, 2: code, 3: BatteryInfoResp, 4: DeviceInfoResp, 6: ConfigResp, 18: HapticsResp, ...}, as far as Visor reads it. */
-    class Response(
-        val seq: Int,
-        val code: Int,
-        val battery: Battery?,
-        val leftHanded: Boolean?,
-        val protocol: Int? = null,
-        val haptics: Int? = null,
-    )
+    /** The answer names the band's protocol version. */
+    fun deviceInfoRequest(seq: Int): ByteArray = request(seq) { deviceInfo = DeviceInfoReq.getDefaultInstance() }
 
-    /** RpcRequest {1: seq, 2: BatteryInfoReq {}}. */
-    fun batteryRequest(seq: Int): ByteArray = request(seq, 2, ByteArray(0))
-
-    /** RpcRequest {1: seq, 3: DeviceInfoReq {}}: the answer names the band's protocol version (field 15). */
-    fun deviceInfoRequest(seq: Int): ByteArray = request(seq, 3, ByteArray(0))
-
-    /**
-     * RpcRequest {1: seq, 4: StreamControlReq}: the gestures on or off, as the Meta app asks. From protocol 2 a map by stream
-     * type (field 36) with priority 90 (35) and the use case "GenericC50" (37); before it the one bool, enableGestures (3).
-     */
-    fun gestureStreams(seq: Int, on: Boolean, protocol: Int?): ByteArray = request(seq, 4, Wire.message {
-        if (protocol == null || protocol < 2) flag(3, on)
-        if (protocol == null || protocol >= 2) {
-            for (type in GESTURE_STREAMS) entry(type, on)
-            genericC50()
+    /** The gestures on or off, as the Meta app asks: in both forms while the band's [protocol] is not known. */
+    fun gestureStreams(seq: Int, on: Boolean, protocol: Int?): ByteArray = request(seq) {
+        streamControl = streamControlReq {
+            if (protocol == null || protocol < 2) enableGestures = on
+            if (protocol == null || protocol >= 2) {
+                for (type in GESTURE_STREAMS) streams[type] = on
+                genericC50()
+            }
         }
-    })
+    }
 
     /**
-     * The gestures and the wrist's motion in one StreamControlReq, so neither turns the other off. From protocol 2 the
-     * map (36) names every gesture type and the IMU types (IMU_GYRO 15, IMU_ACCEL 16, IMU_MAG 17, IMU_QUAT 18); before
-     * it the bools enableGestures 3, enableAcc 5, enableGyro 6, enableMag 7 and enableQuat 8, where one left out reads
-     * false. [motion] null leaves the IMU out, as [gestureStreams] does.
+     * The gestures and the wrist's motion in one StreamControlReq, so neither turns the other off. [motion] null leaves
+     * the IMU out, as [gestureStreams] does.
      */
     fun streams(seq: Int, gestures: Boolean, motion: Boolean?, protocol: Int?): ByteArray {
         if (motion == null) return gestureStreams(seq, gestures, protocol)
-        return request(seq, 4, Wire.message {
-            if (protocol == null || protocol < 2) {
-                flag(3, gestures)
-                for (field in MOTION_BOOLS) flag(field, motion)
+        return request(seq) {
+            streamControl = streamControlReq {
+                if (protocol == null || protocol < 2) {
+                    enableGestures = gestures
+                    enableAcc = motion
+                    enableGyro = motion
+                    enableMag = motion
+                    enableQuat = motion
+                }
+                if (protocol == null || protocol >= 2) {
+                    for (type in GESTURE_STREAMS) streams[type] = gestures
+                    for (type in MOTION_STREAMS) streams[type] = motion
+                    genericC50()
+                }
             }
-            if (protocol == null || protocol >= 2) {
-                for (type in GESTURE_STREAMS) entry(type, gestures)
-                for (type in MOTION_STREAMS) entry(type, motion)
-                genericC50()
-            }
-        })
+        }
     }
 
-    private fun Wire.Writer.entry(type: Int, on: Boolean) = message(36) {
-        varint(1, type.toLong())
-        flag(2, on)
-    }
-
-    private fun Wire.Writer.genericC50() {
-        varint(35, PRIORITY_GENERIC_C50)
-        string(37, "GenericC50")
+    private fun StreamControlReqKt.Dsl.genericC50() {
+        priority = PRIORITY_GENERIC_C50
+        useCase = "GenericC50"
     }
 
     fun isMotion(type: Int): Boolean = type in MOTION_STREAMS
 
     /**
-     * EmgImu$RawImu{Gyro,Accel,Mag,Quat}Sample {1 seq, 2 timestamp, 3 channels}. Gyroscope and accelerometer channels are
-     * three little-endian int16, at 0.0012217305 rad/s and 0.0023928226 m/s² a step (the Meta app's defaults, its
-     * C22926C9g); the magnetometer's are int16 as the band reports them (scale 1); the orientation is four little-endian
-     * floats, x, y, z, w (EmgQuatOrientationData).
+     * An IMU sample. The gyroscope and accelerometer come at 0.0012217305 rad/s and 0.0023928226 m/s² a step (the Meta
+     * app's defaults, its C22926C9g), the magnetometer as the band reports it (scale 1).
      */
     fun motion(type: Int, payload: ByteArray): BandMotion {
-        val f = Wire.parse(payload)
-        val channels = java.nio.ByteBuffer.wrap(f.bytes(3)).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        val sample = RawImuSample.parseFrom(payload)
+        val channels = sample.channels.asReadOnlyByteBuffer().order(ByteOrder.LITTLE_ENDIAN)
         val values = when (type) {
             IMU_QUAT -> FloatArray(4) { channels.getFloat() }
             else -> {
@@ -102,7 +99,7 @@ object Band {
                 FloatArray(3) { channels.getShort() * scale }
             }
         }
-        return BandMotion(type, f.varint(1).toInt(), f.varint(2), values)
+        return BandMotion(type, sample.seq, sample.timestamp, values)
     }
 
     const val IMU_GYRO = 15
@@ -110,125 +107,54 @@ object Band {
     const val IMU_MAG = 17
     const val IMU_QUAT = 18
 
-    /** RpcRequest {1: seq, 11: GestureAckReq {1 the gesture's seq, 2 source MWA_ANDROID, 3 topology DIRECT}}, one per gesture. */
-    fun gestureAck(seq: Int, gesture: Int): ByteArray =
-        request(seq, 11, Wire.message {
-            varint(1, gesture.toLong())
-            varint(2, SOURCE_MWA_ANDROID)
-            varint(3, TOPOLOGY_DIRECT)
-        })
-
-    /** RpcRequest {1: seq, 17: HapticsReq {1: VibrateReq {1 duration in ms, 3 amplitude 0-255}}}, as the Display sends it: no frequency (2). */
-    fun vibrate(seq: Int, millis: Long, amplitude: Int): ByteArray =
-        request(seq, 17, Wire.message {
-            message(1) {
-                varint(1, millis)
-                varint(3, amplitude.toLong())
-            }
-        })
-
-    // The band's OTA service on RpcRequest 7 (answers in RpcResponse 8). Visor only reads its versions.
-    const val OTA_ITEM_FIRMWARE = 0
-    // The build the band has received and holds ready, not yet running.
-    const val OTA_ITEM_LATEST_FIRMWARE = 1
-    const val OTA_ITEM_ML_MODEL = 2
-
-    /**
-     * The band's OTA device info: the running, received and ML versions by item, the KEK id, the device state, the OTA
-     * state and why it is unavailable.
-     */
-    class OtaInfo(val firmware: Long, val latest: Long, val ml: Long, val kek: Long, val device: Int, val state: Int, val unavailable: Int)
-
-    /** RpcRequest {1: seq, 7: OtaReq {1: DeviceInfoRequest {}}}. */
-    fun otaDeviceInfo(seq: Int): ByteArray = ota(seq, 1, ByteArray(0))
-
-    /** The seq an answer echoes. */
-    fun seqOf(payload: ByteArray): Int = Wire.parse(payload).varint(1).toInt()
-
-    /** The OTA device info in an answer (OtaResp 2), or null when it is another answer. */
-    fun otaInfo(payload: ByteArray): OtaInfo? {
-        val ota = otaAnswer(payload) ?: return null
-        if (!ota.has(2)) return null
-        val info = Wire.parse(ota.bytes(2))
-        val items = info.repeatedBytes(5).map { Wire.parse(it) }.associate { it.varint(1).toInt() to it.varint(2) }
-        return OtaInfo(
-            firmware = items[OTA_ITEM_FIRMWARE] ?: 0,
-            latest = items[OTA_ITEM_LATEST_FIRMWARE] ?: 0,
-            ml = items[OTA_ITEM_ML_MODEL] ?: 0,
-            kek = info.varint(6),
-            device = info.varint(3).toInt(),
-            state = info.varint(4).toInt(),
-            unavailable = info.varint(7).toInt(),
-        )
+    /** One per gesture. */
+    fun gestureAck(seq: Int, gesture: Int): ByteArray = request(seq) {
+        gestureAck = gestureAckReq {
+            gestureSeq = gesture
+            source = SOURCE_MWA_ANDROID
+            topology = TOPOLOGY_DIRECT
+        }
     }
 
-    private fun otaAnswer(payload: ByteArray): Wire.Fields? = Wire.parse(payload).let { if (it.has(8)) Wire.parse(it.bytes(8)) else null }
+    /** A buzz as the Display sends it, [amplitude] up to 255. */
+    fun vibrate(seq: Int, millis: Long, amplitude: Int): ByteArray = request(seq) {
+        haptics = hapticsReq {
+            vibrate = vibrateReq {
+                durationMs = millis
+                this.amplitude = amplitude
+            }
+        }
+    }
 
-    private fun ota(seq: Int, field: Int, body: ByteArray): ByteArray = request(seq, 7, Wire.message { bytes(field, body) })
+    /** Visor only reads the versions of the band's OTA service. */
+    fun otaDeviceInfo(seq: Int): ByteArray = request(seq) { ota = otaReq { deviceInfo = OtaDeviceInfoReq.getDefaultInstance() } }
+
+    /** The version of the firmware the band runs, or 0. */
+    fun firmware(info: OtaDeviceInfo): Long = info.itemsList.lastOrNull { it.item == OTA_ITEM_FIRMWARE }?.version ?: 0
 
     fun isGesture(type: Int): Boolean = type == 13 || type in 60..200
 
     fun gesture(type: Int, payload: ByteArray): BandGesture {
-        val f = Wire.parse(payload)
-        return BandGesture(type, f.varint(1).toInt(), f.varint(3).toInt(), f.varint(4).toInt(), f.varint(5).toInt())
+        val g = GestureEvent.parseFrom(payload)
+        return BandGesture(type, g.seq, g.finger, g.action, g.derivedAction)
     }
 
-    /** RpcRequest {1: seq, 5: ConfigReq}: with [leftHanded] it sets the wrist (field 10), empty it reads the config. */
+    /** With [leftHanded] it sets the wrist, without it reads the config. */
     fun configRequest(seq: Int, leftHanded: Boolean? = null): ByteArray =
-        request(seq, 5, leftHanded?.let { Wire.message { flag(10, it) } } ?: ByteArray(0))
+        request(seq) { config = configReq { leftHanded?.let { this.leftHanded = it } } }
 
-    fun response(payload: ByteArray): Response {
-        val f = Wire.parse(payload)
-        val battery = if (f.has(3)) battery(Wire.parse(f.bytes(3)).bytes(1)) else null
-        val left = if (f.has(6)) Wire.parse(f.bytes(6)).let { c -> if (c.has(10)) c.varint(10) != 0L else null } else null
-        val protocol = if (f.has(4)) Wire.parse(f.bytes(4)).let { d -> if (d.has(15)) d.varint(15).toInt() else null } else null
-        // HapticsResp {1: code}, in field 18 of the response.
-        val haptics = if (f.has(18)) Wire.parse(f.bytes(18)).let { h -> if (h.has(1)) h.varint(1).toInt() else null } else null
-        return Response(f.varint(1).toInt(), f.varint(2).toInt(), battery, left, protocol, haptics)
-    }
-
-    /** RpcStreamUpdate field 2, BatteryUpdate {1: BatteryData}. */
-    fun streamBattery(payload: ByteArray): Battery? {
-        val f = Wire.parse(payload)
-        return if (f.has(2)) battery(Wire.parse(f.bytes(2)).bytes(1)) else null
-    }
-
-    // BatteryData {1: level, 2: charging, 3: temperature (float), 4: mV, 5: mA, 6: RTC seconds}.
-    private fun battery(data: ByteArray): Battery? {
-        val d = Wire.parse(data)
-        return if (d.has(1)) Battery(d.varint(1).toInt(), d.varint(2) != 0L) else null
-    }
-
-    private fun request(seq: Int, field: Int, body: ByteArray) = Wire.message { varint(1, seq.toLong()); bytes(field, body) }
+    private inline fun request(seq: Int, body: RpcRequestKt.Dsl.() -> Unit): ByteArray = rpcRequest {
+        this.seq = seq
+        body()
+    }.toByteArray()
 
     // Every gesture stream the Meta app turns on: 60-70, 100-109, 150-156 and 200.
     private val GESTURE_STREAMS = (60..70) + (100..109) + (150..156) + 200
     private val MOTION_STREAMS = listOf(IMU_GYRO, IMU_ACCEL, IMU_MAG, IMU_QUAT)
-    private val MOTION_BOOLS = listOf(5, 6, 7, 8)
     private const val GYRO_RAD_S = 0.0012217305f
     private const val ACCEL_M_S2 = 0.0023928226f
-    private const val PRIORITY_GENERIC_C50 = 90L
-    private const val SOURCE_MWA_ANDROID = 2L
-    private const val TOPOLOGY_DIRECT = 0L
-}
-
-/** svc150's NotifyLease {1: peerKeyHint, 2: leaseType}: the Display taking its band. Type 1 on the channel it opens. */
-class NotifyLease(val keyHint: ByteArray, val type: Int) {
-    /** A relay lease leaves the band's own phone link up; the others ask the phone to step back. */
-    val relay: Boolean get() = type == RELAY
-
-    companion object {
-        const val MESSAGE_TYPE = 1
-        const val RELAY = 1
-
-        // The phone's answers: Meta's DeviceLeaseService sends Error 0 ("OK") once the lease is held.
-        const val OK = 0x0000
-        const val UNKNOWN_TYPE = 0xD001
-        const val BAD_REQUEST = 0xD010
-
-        fun decode(payload: ByteArray): NotifyLease {
-            val f = Wire.parse(payload)
-            return NotifyLease(f.bytes(1), f.varint(2).toInt())
-        }
-    }
+    private const val PRIORITY_GENERIC_C50 = 90
+    private const val SOURCE_MWA_ANDROID = 2
+    private const val TOPOLOGY_DIRECT = 0
+    private const val OTA_ITEM_FIRMWARE = 0
 }

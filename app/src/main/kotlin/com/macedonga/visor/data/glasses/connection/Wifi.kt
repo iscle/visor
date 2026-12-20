@@ -15,12 +15,18 @@ import android.os.Build
 import android.os.HandlerThread
 import android.os.Looper
 import android.telephony.TelephonyManager
+import com.google.protobuf.kotlin.toByteString
 import com.macedonga.visor.data.glasses.protocol.toBytes
 import com.macedonga.visor.data.glasses.session.DataXConnection
+import com.macedonga.visor.data.proto.wifi.JoinAccessPointResult
+import com.macedonga.visor.data.proto.wifi.NetworkAddress
+import com.macedonga.visor.data.proto.wifi.SoftApNetworkInfo
+import com.macedonga.visor.data.proto.wifi.createSoftApNetwork
+import com.macedonga.visor.data.proto.wifi.joinAccessPoint
+import com.macedonga.visor.data.proto.wifi.networkCredentials
 import com.macedonga.visor.data.storage.Shelf
 import com.macedonga.visor.data.storage.Stores
 import com.macedonga.visor.domain.model.media.ImportProblem
-import com.macedonga.visor.domain.util.Wire
 import java.security.SecureRandom
 import java.util.Locale
 import java.util.UUID
@@ -77,28 +83,21 @@ const val BW_80MHZ = 3
  * the glasses' ATC applies it only to a SoftAP of their own.
  */
 private suspend fun joinAccessPoint(connection: DataXConnection, ssid: String, passphrase: String, bandwidth: Int = BW_UNSPECIFIED) {
-    val raw = UUID.randomUUID().toBytes()
-    val payload = Wire.message {
-        string(1, ssid)
-        if (passphrase.isNotEmpty()) string(2, passphrase)
-        bytes(3, raw)
-        varintNonZero(4, bandwidth.toLong())
+    val join = joinAccessPoint {
+        this.ssid = ssid
+        if (passphrase.isNotEmpty()) this.passphrase = passphrase
+        uuid = UUID.randomUUID().toBytes().toByteString()
+        if (bandwidth != BW_UNSPECIFIED) this.bandwidth = bandwidth
     }
-    connection.sendOnService(SVC_ATC, MT_JOIN_ACCESS_POINT, payload)
+    connection.sendOnService(SVC_ATC, MT_JOIN_ACCESS_POINT, join.toByteArray())
 }
 
-/** Pick a reachable address from repeated NetworkAddress entries: IPv4 first, else non-link-local IPv6, else first. */
-private fun pickAddress(raw: List<ByteArray>): String? {
-    val all = raw.map { Wire.parse(it).bytes(3).decodeToString().substringBefore('/').trim() }.filter { it.isNotEmpty() }
+/** Pick a reachable address: IPv4 first, else non-link-local IPv6, else first. */
+private fun pickAddress(addresses: List<NetworkAddress>): String? {
+    val all = addresses.map { it.address.substringBefore('/').trim() }.filter { it.isNotEmpty() }
     return all.firstOrNull { '.' in it && ':' !in it }
         ?: all.firstOrNull { !it.startsWith("fe80:", ignoreCase = true) }
         ?: all.firstOrNull()
-}
-
-/** JoinAccessPointResult: 1 status, 2 addresses (NetworkAddress, the address as text in 3), 3 port. */
-private fun parseJoinResult(payload: ByteArray): JoinResult {
-    val f = Wire.parse(payload)
-    return JoinResult(f.varint(1).toInt(), pickAddress(f.repeatedBytes(2)), f.varint(3).toInt())
 }
 
 /** JoinAccessPoint and its answer; null if none came in [timeoutMs]. [before] runs first, on the same turn. */
@@ -113,18 +112,19 @@ suspend fun joinGlasses(
     connection.serviceData
         .onSubscription { connection.submit { before(it); joinAccessPoint(it, ssid, passphrase, bandwidth) } }
         .first { it.serviceId == SVC_ATC && it.messageType == MT_JOIN_ACCESS_POINT_RESULT }
-        .let { parseJoinResult(it.payload) }
+        .let { JoinAccessPointResult.parseFrom(it.payload) }
+        .let { JoinResult(it.status, pickAddress(it.addressesList), it.port) }
 }
 
 private const val MT_CREATE_SOFT_AP = 0x1000
 const val MT_SOFT_AP_INFO = 0x1001
 const val MT_DESTROY_SOFT_AP = 0x1002
-private const val BAND_SOFT_AP_2GHZ = 1L
-private const val SOFT_AP_CHANNEL = 6L
+private const val BAND_SOFT_AP_2GHZ = 1
+private const val SOFT_AP_CHANNEL = 6
 // Where the glasses listen on every network they are on.
 private const val GLASSES_PORT = 20203
 
-/** SoftApNetworkInfo: 1 status, 2 addresses (NetworkAddress, the text in 3), 3 credentials {1 ssid, 2 password}, 4 port. */
+/** The network the glasses host, with what they left out filled in. */
 class SoftApInfo(val status: Int, val address: String?, val port: Int, val ssid: String, val password: String) {
     val ok: Boolean get() = status == 1 && !address.isNullOrEmpty() && ssid.isNotEmpty()
     val statusName: String get() = SOFT_AP_STATUS.getOrElse(status) { "status $status" }
@@ -137,29 +137,23 @@ private val SOFT_AP_STATUS = listOf("UNKNOWN", "SUCCESS", "INTERNAL_ERROR", "STA
  * mode where they take the width they are asked for; joining a network they take its width.
  */
 suspend fun createSoftAp(connection: DataXConnection, ssid: String, password: String, country: String) {
-    val raw = UUID.randomUUID().toBytes()
-    val credentials = Wire.message { string(1, ssid); string(2, password) }
-    val payload = Wire.message {
-        varintNonZero(3, BAND_SOFT_AP_2GHZ)
-        varintNonZero(4, SOFT_AP_CHANNEL)
-        string(6, country)
-        bytes(7, raw)
-        bytes(8, credentials)
-        varintNonZero(9, BW_20MHZ.toLong())
+    val create = createSoftApNetwork {
+        band = BAND_SOFT_AP_2GHZ
+        channel = SOFT_AP_CHANNEL
+        this.country = country
+        uuid = UUID.randomUUID().toBytes().toByteString()
+        credentials = networkCredentials { this.ssid = ssid; this.password = password }
+        bandwidth = BW_20MHZ
     }
-    connection.sendOnService(SVC_ATC, MT_CREATE_SOFT_AP, payload)
+    connection.sendOnService(SVC_ATC, MT_CREATE_SOFT_AP, create.toByteArray())
 }
 
 /** Their reply; the credentials they used, else [ssid] and [password], and port 20203 when they leave it out. */
 fun parseSoftApInfo(payload: ByteArray, ssid: String, password: String): SoftApInfo {
-    val f = Wire.parse(payload)
-    val address = pickAddress(f.repeatedBytes(2))
-    val credentials = f.repeatedBytes(3).firstOrNull()?.let(Wire::parse)
-    val theirSsid = credentials?.bytes(1)?.decodeToString().orEmpty()
-    val theirPassword = credentials?.bytes(2)?.decodeToString().orEmpty()
+    val info = SoftApNetworkInfo.parseFrom(payload)
     return SoftApInfo(
-        f.varint(1).toInt(), address, f.varint(4).toInt().takeIf { it > 0 } ?: GLASSES_PORT,
-        theirSsid.ifEmpty { ssid }, theirPassword.ifEmpty { password },
+        info.status, pickAddress(info.addressesList), info.port.takeIf { it > 0 } ?: GLASSES_PORT,
+        info.credentials.ssid.ifEmpty { ssid }, info.credentials.password.ifEmpty { password },
     )
 }
 

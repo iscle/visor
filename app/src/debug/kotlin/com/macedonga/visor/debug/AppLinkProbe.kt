@@ -10,10 +10,14 @@ import com.macedonga.visor.data.glasses.session.ServiceData
 import com.macedonga.visor.data.glasses.session.SessionCommand
 import com.macedonga.visor.data.glasses.transport.BluetoothLeTransport
 import com.macedonga.visor.data.identity.BundleCredentials
+import com.macedonga.visor.data.identity.IdentityBundle
 import com.macedonga.visor.data.identity.nowIso
 import com.macedonga.visor.data.log.EventLog
+import com.macedonga.visor.data.proto.dat.DwaApiResponse
+import com.macedonga.visor.data.proto.dat.DwaEvent
+import com.macedonga.visor.data.proto.dat.MotionEventPayload
+import com.macedonga.visor.data.proto.dat.SessionStartResponse
 import com.macedonga.visor.domain.model.glasses.BundleState
-import com.macedonga.visor.data.identity.IdentityBundle
 import com.macedonga.visor.domain.model.glasses.LinkState
 import java.security.PrivateKey
 import java.util.Locale
@@ -36,6 +40,8 @@ internal object AppLinkProbe {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var session: GlassesSession? = null
     private var job: Job? = null
+    // A MotionSample's source.
+    private const val SOURCE_BAND = 2
     private val ids = AtomicInteger()
     private val samples = AtomicInteger()
     private val bandSamples = AtomicInteger()
@@ -78,9 +84,9 @@ internal object AppLinkProbe {
     /** Adds a capability on the toolkit app, then sends its first request: motion at [rateHz], or a test layout. */
     fun capability(capability: Int, payload: ByteArray?): String {
         val now = System.currentTimeMillis()
-        send(Dat.DWA_SERVICE, Dat.REQUEST, Dat.requests("add-${ids.incrementAndGet()}", capability, Dat.addCapability(capability), null, now).single())
+        send(Dat.DWA_SERVICE, Dat.REQUEST, Dat.request("add-${ids.incrementAndGet()}", capability, Dat.addCapability(capability), now))
         if (payload != null) {
-            Dat.requests("req-${ids.incrementAndGet()}", capability, null, payload, now).forEach { send(Dat.DWA_SERVICE, Dat.REQUEST, it) }
+            Dat.requests("req-${ids.incrementAndGet()}", capability, payload, now).forEach { send(Dat.DWA_SERVICE, Dat.REQUEST, it) }
         }
         return "sent to capability $capability"
     }
@@ -114,8 +120,8 @@ internal object AppLinkProbe {
     private fun heard(event: ServiceData, log: EventLog) {
         when (event.serviceId) {
             Dat.SESSION_SERVICE -> if (event.messageType == Dat.SESSION_START_RESPONSE) {
-                val started = Dat.sessionStarted(event.payload)
-                log.add("AppLink: session status ${started.status}, toolkit app ${started.dwaVersion}, launch ${started.dwaLaunch}, compatibility ${started.compatibility}")
+                val started = SessionStartResponse.parseFrom(event.payload)
+                log.add("AppLink: session status ${started.status}, toolkit app ${started.dwaVersionName}, launch ${started.dwaLaunch}, compatibility ${started.compatibility}")
                 // The toolkit app needs about a second to come up after the launch before it hears svc6500.
                 if (started.status == Dat.START_OK && started.dwaLaunch == 1) scope.launch {
                     delay(2_000)
@@ -125,20 +131,21 @@ internal object AppLinkProbe {
                 log.add("AppLink: svc7009 type ${event.messageType} ${event.payload.toHexString()}")
             }
             Dat.DWA_SERVICE -> when (event.messageType) {
-                Dat.RESPONSE -> Dat.response(event.payload).let {
-                    log.add("AppLink: response ${it.requestId} capability ${it.capability} status ${it.status} active ${it.active} error ${it.error} denied ${it.denied}")
+                Dat.RESPONSE -> DwaApiResponse.parseFrom(event.payload).let {
+                    val error = if (it.hasError()) "${it.error.code}: ${it.error.message}" else "none"
+                    log.add("AppLink: response ${it.requestMessageId} capability ${it.capability} status ${it.status} active ${it.addCapability.active} error $error denied ${it.capabilityDenied.reason}")
                 }
-                Dat.EVENT -> Dat.event(event.payload).let { e ->
-                    val motion = if (e.capability == Dat.IMU) e.payload?.let(Dat::motionSamples).orEmpty() else emptyList()
+                Dat.EVENT -> DwaEvent.parseFrom(event.payload).let { e ->
+                    val motion = if (e.capability == Dat.IMU) MotionEventPayload.parseFrom(e.capabilityEventPayload).imuData.samplesList else emptyList()
                     val n = samples.addAndGet(motion.size)
-                    bandSamples.addAndGet(motion.count { it.band })
+                    bandSamples.addAndGet(motion.count { it.source == SOURCE_BAND })
                     when {
                         motion.isNotEmpty() -> if (n % 50 < motion.size) {
                             val a = motion.last().accelerometer
-                            log.add("AppLink: $n motion samples (${bandSamples.get()} from the band), last accelerometer ${a?.x} ${a?.y} ${a?.z}, orientation ${motion.last().orientation != null}")
+                            log.add("AppLink: $n motion samples (${bandSamples.get()} from the band), last accelerometer ${a.x} ${a.y} ${a.z}, orientation ${motion.last().hasOrientation()}")
                         }
-                        e.heartbeat -> Unit
-                        else -> log.add("AppLink: event capability ${e.capability} shutdown ${e.shutdown} ${e.payload?.toHexString()}")
+                        e.hasHeartbeat() -> Unit
+                        else -> log.add("AppLink: event capability ${e.capability} shutdown ${e.forcedShutdown.reason} ${e.capabilityEventPayload.toByteArray().toHexString()}")
                     }
                 }
                 else -> log.add("AppLink: svc6500 type ${event.messageType} ${event.payload.toHexString()}")

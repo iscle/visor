@@ -21,12 +21,12 @@ import com.macedonga.visor.data.live.sessionSettings
 import com.macedonga.visor.data.proto.mediastreaming.StreamResponse
 import com.macedonga.visor.data.proto.mediastreaming.copy
 import com.macedonga.visor.data.proto.mediastreaming.videoConfig
+import com.macedonga.visor.data.proto.rldrive.SyncEnvelope
 import com.macedonga.visor.domain.model.settings.Kind
 import com.macedonga.visor.domain.model.settings.SettingInfo
 import com.macedonga.visor.domain.model.settings.encodeProto
 import com.macedonga.visor.domain.model.settings.number
 import com.macedonga.visor.domain.model.settings.parseProto
-import com.macedonga.visor.domain.util.Wire
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -83,7 +83,7 @@ class StreamAndSettingsBytesTest {
         assertEquals("one id for all", 1, pieces.map { (Pb.read(it).getValue(5).single() as ByteArray).decodeToString() }.distinct().size)
         pieces.forEachIndexed { i, p -> pin("rldrive piece $i", still(p, "5", ::isUuidText)) }
         pin("rldrive piece of one byte", still(chunks(small, 1).last(), "5", ::isUuidText))
-        val size = Wire.parse(small).bytes(2).size
+        val size = SyncEnvelope.parseFrom(small).data.size()
         assertEquals("the limit itself still goes whole", 1, chunks(small, size).size); assertEquals(2, chunks(small, size - 1).size)
     }
 
