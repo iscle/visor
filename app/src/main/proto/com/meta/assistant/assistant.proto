@@ -1,0 +1,680 @@
+edition = "2023";
+
+// svc15, the assistant: its channels and envelopes. The events inside (type 1010) are Thrift.
+package com.meta.assistant;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.assistant";
+option java_multiple_files = true;
+option java_outer_classname = "AssistantFile";
+
+enum CallSvcCallStateProvider {
+  MERGED = 0;
+  HFP = 1;
+  MESSENGER = 2;
+  WHATSAPP = 3;
+  ANDROID_SDK = 4;
+  INSTAGRAM = 5;
+}
+
+enum CallSvcCallState {
+  IDLE = 0;
+  RINGING = 1;
+  ACTIVE = 2;
+}
+
+message ActiveDeviceStateRequest {
+}
+
+message ActiveDeviceStateResponse {
+  bool is_active = 1;
+}
+
+message AnswerCall {
+  string interaction_id = 1;
+}
+
+message ApiAckMessage {
+  uint32 profile_id = 1;
+  uint64 request_id = 2;
+  uint32 max_supported_version = 3;
+}
+
+message ApiMessage {
+  uint32 profile_id = 1;
+  uint64 request_id = 2;
+  uint32 max_supported_version = 3;
+}
+
+message ArbitrationResult {
+  int32 fulfillment_type = 1;
+}
+
+message AssistantGenericEvent {
+  string event_id = 1;
+  repeated StringArgument string_arguments = 2;
+  repeated BoolArgument bool_arguments = 3;
+  repeated IntArgument int_arguments = 4;
+  repeated FloatArgument float_arguments = 5;
+  string interaction_id = 6;
+}
+
+message AssistantResourcesOnDisk {
+  repeated string resource_hashes = 1;
+}
+
+message AudioStreamerSpec {
+  enum AudioEncoding {
+    RAW = 0;
+    OPUS = 1;
+    OPUS_METADATA = 2;
+    OPUS_MULTISTREAM = 3;
+    OPUS_4B_LE = 4;
+  }
+
+  AudioStreamerSpec.AudioEncoding audio_encoding = 1;
+  int32 audio_sample_rate = 2;
+  int32 channel_count = 3;
+  repeated int32 channel_map = 4;
+  int32 sample_data_type = 5;  // enum, values not known
+}
+
+message BoolArgument {
+  string key = 1;
+  bool value = 2;
+}
+
+message CallControlResponseAction {
+  enum Operation {
+    CALL_CONTROL_UNKNOWN = 0;
+    ACCEPT_CALL = 1;
+    REJECT_CALL = 2;
+  }
+
+  CallControlResponseAction.Operation operation = 1;
+}
+
+message CallSvcCallContainer {
+  enum Attributes {
+    GROUP_CALL = 0;
+    VIDEO_CALL = 1;
+    MICROPHONE_MUTED = 2;
+    CAMERA_OFF = 3;
+  }
+
+  CallSvcCallStateProvider state_for = 1;
+  CallSvcCallState state = 2;
+  repeated CallSvcCallContainer.Attributes attributes = 3;
+  string data = 4;
+  CallSvcFamilyOfAppsCallRequestData request_data = 5;
+  string associated_ids = 6;
+  int64 created_timestamp = 7;
+  int64 device_time = 8;
+  bool connected = 9;
+}
+
+message CallSvcFamilyOfAppsCallRequestAttributes {
+  bool is_group = 1;
+  bool is_video = 2;
+  bool is_warp = 3;
+  bool camera_off = 4;
+  bool mic_muted = 5;
+}
+
+message CallSvcFamilyOfAppsCallRequestData {
+  CallSvcFamilyOfAppsCallRequestAttributes attributes = 1;
+  CallSvcFamilyOfAppsContact caller = 2;
+  CallSvcFamilyOfAppsGroup group = 3;
+  repeated CallSvcTelemetryPoint telemetryPoints = 4;
+  string interactionId = 5;
+  string callId = 6;
+}
+
+message CallSvcFamilyOfAppsContact {
+  string callerName = 1;
+  string callerId = 2;
+  string nickName = 3;
+  string firstName = 4;
+  string providerContactId = 5;
+  bool isKnown = 6;
+}
+
+message CallSvcFamilyOfAppsGroup {
+  string threadId = 1;
+  string title = 2;
+  string description = 3;
+  repeated string participantIds = 4;
+  string providerThreadId = 5;
+  int32 numberOfParticipants = 6;
+  repeated CallSvcFamilyOfAppsContact participants = 7;
+}
+
+message CallSvcMessengerContact {
+  string caller_name = 1;
+  string caller_id = 2;
+}
+
+message CallSvcQueryStateRequest {
+  int32 state_for = 1;  // enum, values not known
+}
+
+message CallSvcQueryStateResponse {
+  CallSvcCallContainer current_state = 1;
+  CallSvcCallContainer previous_state = 2;
+}
+
+message CallSvcTelemetryPoint {
+  string key = 1;
+  int32 value = 2;
+}
+
+message CustomWakewordCaptureControl {
+  bool start = 1;
+  string request_id = 2;
+}
+
+message CustomWakewordEnrollmentSessionBegin {
+  string suppression_session_id = 1;
+}
+
+message CustomWakewordEnrollmentSessionEnd {
+  string suppression_session_id = 1;
+  int32 reason = 2;  // enum, values not known
+}
+
+message CustomWakewordEnrollmentStreamHeader {
+  string request_id = 1;
+  AudioStreamerSpec audio_streamer_spec = 2;
+}
+
+message DeviceAction {
+  oneof action {
+    MediaControlResponseAction media_control_response_action = 1;  // name ours
+    VolumeControlResponseAction volume_control_response_action = 2;  // name ours
+    CallControlResponseAction call_control_response_action = 3;  // name ours
+    SessionControlResponseAction session_control_response_action = 4;  // name ours
+    HearingControlResponseAction hearing_control_response_action = 5;  // name ours
+  }
+}
+
+message DeviceAssistantReadyMessage {
+  bool is_assistant_enabled = 1;
+}
+
+message EndCall {
+  string interaction_id = 1;
+}
+
+message FinalTranscription {
+  string interaction_id = 8;
+  int32 end_of_speech_client_timestamp_ms = 13;
+}
+
+message FloatArgument {
+  string key = 1;
+  float value = 2;
+}
+
+message HearingControlResponseAction {
+  int32 operation = 1;  // enum, values not known
+}
+
+message ImageTransferMetadata {
+  string media_uuid = 1;
+  string mime_type = 2;
+  string capture_id = 3;
+  int32 kind = 4;  // enum, values not known
+}
+
+// Type 1000 registers the message channel, 5000 the stream channel.
+message InitChannelRequest {
+  enum DeviceType {
+    Unknown = 0;
+    PhoneIos = 1;
+    PhoneAndroid = 2;
+  }
+
+  string lifecycle_id = 1;
+  string connection_id = 2;
+  // The client id, then "-m0" for messages or "-s0" for streams.
+  string channel_id = 3;
+  // Always 2 from the phone.
+  InitChannelRequest.DeviceType device_type = 4;
+}
+
+// Types 1001 and 5001. Some glasses answer with the bare version in 4 bytes of their byte order instead, or with
+// nothing.
+message InitChannelResponse {
+  uint32 protocol_version = 1;
+  string lifecycle_id = 2;
+  string connection_id = 3;
+  string channel_id = 4;
+  oneof optional_warp_enabled {
+    bool bool_5 = 5;  // name ours
+  }
+}
+
+message IntArgument {
+  string key = 1;
+  int32 value = 2;
+}
+
+message InteractionContext {
+  MediaEntry mediaEntry = 1;
+  bool isFllmArbitrationEnabled = 2;
+  bool isBLVSceneReaderEnabled = 3;
+  string ttsVoiceId = 4;
+  repeated string connectedPartners = 5;
+  int32 defaultMusicProvider = 6;
+  string encodedDefaultProviders = 7;
+  string encodedPartnerAppSettings = 8;
+  bool isMediaPlaying = 9;
+  string currentMediaServiceName = 10;
+}
+
+message KeepWearableAirSessionAlive {
+  string reason = 1;
+  int32 duration_ms = 2;
+  int32 sequence_number = 3;
+  bool replaces_deadline = 5;
+}
+
+message KeywordVerificationResponse {
+  string interaction_id = 2;
+  int32 state = 3;  // enum, values not known
+  int32 verifier = 5;  // enum, values not known
+}
+
+message LstStreamHeader {
+  string request_id = 1;
+  AudioStreamerSpec audio_streamer_spec = 2;
+  string self_lang = 3;
+  string other_lang = 4;
+}
+
+message MapMessage {
+  string sender_name = 1;
+  string sender_uri = 2;
+  string message = 3;
+  int32 hash_code = 4;
+  bool is_local_forwarding_enabled = 5;
+  string interaction_id = 6;
+  string phone_number = 7;
+  bool expects_send_response = 8;
+  int32 requested_response_stage = 9;  // enum, values not known
+}
+
+message MapSendMessageResponse {
+  string interaction_id = 1;
+  int32 outcome = 2;  // enum, values not known
+  int32 stage = 3;  // enum, values not known
+}
+
+message McuCancelProactiveEvent {
+  string event_id = 1;
+  string target_device_id = 2;
+}
+
+message McuDeviceContext {
+  int32 volume_level = 1;
+  McuMediaEntry current_media = 2;
+  bool is_media_playing = 91;
+  int32 battery_level = 115;
+}
+
+message McuDeviceContextUpdate {
+  McuDeviceContext device_context = 1;
+}
+
+message McuDuration {
+  int64 seconds = 1;
+  int32 nanos = 2;
+}
+
+message McuEarconControlMessage {
+  enum EarconId {
+    EARCON_NOTIF_UNKNOWN = 0;
+    EARCON_NOTIF_INCOMING_ANNOUNCEMENT = 2;
+    EARCON_NOTIF_FBA_HATCH_INCOMING_ANNOUNCEMENT = 46;
+    EARCON_NOTIF_CAPTOUCH_TAP_AND_HOLD = 51;
+    EARCON_NOTIF_VOICE_RECORDING_START = 120;
+    EARCON_NOTIF_VOICE_RECORDING_STOP = 121;
+    EARCON_NOTIF_VERIFIED_SESSION_STARTED = 130;
+    EARCON_NOTIF_DEVICE_LOCKED = 131;
+  }
+
+  McuEarconControlMessage.EarconId earcon_id = 1;
+  string request_id = 2;
+  int32 use_case = 3;  // enum, values not known
+}
+
+message McuIncomingCallPayload {
+  string call_id = 1;
+  string call_service = 2;
+  string contact_name = 3;
+  string contact_id = 4;
+  string group_name = 5;
+  string group_id = 6;
+  string group_caller_name = 7;
+  bool is_group = 8;
+  bool is_video_call = 9;
+}
+
+message McuIncomingMessageBatchPayload {
+  repeated McuIncomingMessageOccurrence messages = 1;
+}
+
+message McuIncomingMessageOccurrence {
+  string message_occurrence_id = 1;
+  bytes notification = 2;
+}
+
+message McuMediaEntry {
+  string track_name = 2;
+  string album_name = 3;
+  string artist_name = 4;
+  string genre_name = 7;
+  bool is_playing = 17;
+}
+
+message McuProactiveEvent {
+  uint32 schema_version = 1;
+  string event_id = 2;
+  string target_device_id = 3;
+  int32 event_type = 4;  // enum, values not known
+  bytes payload = 5;
+  bool should_preempt = 6;
+  bool collapsible = 7;
+  McuDuration quiet_delay = 8;
+}
+
+message McuSessionBootstrapTerminalOutcome {
+  string bootstrap_request_id = 1;
+  int32 status = 2;  // enum, values not known
+  string session_id = 3;
+  string reason = 4;
+}
+
+message McuStartRemoteSession {
+  string bootstrap_request_id = 1;
+  int32 proactive_event_type = 2;  // enum, values not known
+  int32 air_infra_path = 3;
+  string opening = 5;
+  bool cancel = 6;
+}
+
+message McuVoiceActionResponseMessage {
+  enum EarconState {
+    NATIVE_EARCON_UNKNOWN = 0;
+    CONFIRMATION_WITH_EARCON = 1;
+    CONFIRMATION_NO_EARCON = 2;
+    ERROR_WITH_EARCON = 3;
+    INACTIVE_WITH_EARCON = 4;
+    NO_EARCON = 5;
+    DEFAULT = 6;
+    AI_PHONE_CALL_INACTIVE_EARCON = 7;
+  }
+
+  string interaction_id = 1;
+  bool streaming_back_tts = 2;
+  DeviceAction control_action = 3;
+  McuVoiceActionResponseMessage.EarconState earcon_state = 4;
+  bool is_terminal_command = 5;
+  OnPhoneFulfillResult on_phone_fulfill_result = 6;
+  ArbitrationResult arbitration_result = 7;
+}
+
+message MediaControlCommand {
+  enum Operation {
+    MEDIA_UNKNOWN = 0;
+    PAUSE = 1;
+    RESUME = 2;
+    LIKE = 3;
+    DISLIKE = 4;
+    NEXT_MEDIA = 5;
+    PREVIOUS_MEDIA = 6;
+    UNSET_LIKE_DISLIKE = 7;
+    PLAY = 8;
+    SHUFFLE_ON = 9;
+    SHUFFLE_OFF = 10;
+    REPEAT_ONE = 11;
+    REPEAT_ALL = 12;
+    REPEAT_OFF = 13;
+    REWIND = 14;
+  }
+
+  MediaControlCommand.Operation operation = 1;
+  string command_id = 2;
+}
+
+message MediaControlResponseAction {
+  int32 media_control = 1;  // enum, values not known
+  string command_id = 2;
+}
+
+message MediaEntry {
+  string artistName = 1;
+  string trackName = 2;
+  string albumName = 3;
+  string genreName = 4;
+  bool isPlaying = 5;
+}
+
+// Type 9001.
+message MessageAck {
+  int32 message_id = 1;
+}
+
+// Type 9000: a message from the glasses, sent again until it is acknowledged.
+message MessageEnvelope {
+  int32 message_id = 1;
+  // The message type of the body.
+  int32 message_type = 2;  // enum
+  bytes buffer = 3;
+}
+
+message MuseTurnComplete {
+  string capture_id = 1;
+}
+
+message MwaResourceSnapshotRequest {
+  string requestId = 1;
+  int32 reason = 2;  // enum, values not known
+}
+
+message MwaResourceSyncAck {
+  string syncId = 1;
+}
+
+message MwaResourceSyncRequest {
+  string syncId = 1;
+  string requestId = 2;
+}
+
+message MwaVoiceInteractionComplete {
+  string interaction_id = 1;
+  int32 status_code = 2;
+}
+
+message NativeCallRequest {
+  string number = 1;
+  string interaction_id = 2;
+}
+
+message OnPhoneFulfillResult {
+  int32 interaction_result = 1;
+  bool expect_follow_up = 2;
+}
+
+message PairedDevice {
+  string paired_device_session_life_id = 1;
+}
+
+// Type 1003.
+message SegmentedMessageBuffer {
+  bytes buffer = 1;
+  string message_id = 2;
+  bool eom = 3;
+}
+
+// Type 1002: a message over 1 KB, then its pieces.
+message SegmentedMessageHeader {
+  // The message type of the whole.
+  int32 type = 1;  // enum
+  uint32 total_size = 2;
+  string message_id = 3;
+}
+
+message SessionControlResponseAction {
+  int32 operation = 1;  // enum, values not known
+}
+
+message SessionStopped {
+  string session_id = 1;
+  int32 reason = 2;  // enum, values not known
+}
+
+message StartOfUserSpeech {
+  string interaction_id = 1;
+  int32 start_of_speech_client_timestamp_ms = 2;
+  int32 interaction_mode = 4;  // enum, values not known
+}
+
+message StartRemoteInteraction {
+  string interaction_id = 1;
+  string overridden_interaction_id = 2;
+}
+
+message StartSession {
+  enum InvocationMethod {
+    UNKNOWN = 0;
+    WAKEWORD = 1;
+    USER_GESTURE = 2;
+    MULTITURN = 3;
+    EVENT = 4;
+    SMART_FOLLOW_UP = 5;
+    AUDIO_LOGGING = 6;
+    APP = 7;
+    LIVE_AI = 8;
+    SESSION_BOOTSTRAP = 12;
+  }
+
+  enum Orchestrator {
+    META_AI_ASSISTANT = 0;
+    HATCH = 1;
+    DUET = 2;
+  }
+
+  string session_id = 1;
+  StartSession.InvocationMethod invocation_method = 2;
+  McuDeviceContext device_context = 3;
+  string interaction_id = 4;
+  StartSession.Orchestrator orchestrator = 5;
+  string bootstrap_request_id = 6;
+  bool enable_phone_wakeword_verification = 7;
+}
+
+message StringArgument {
+  string key = 1;
+  string value = 2;
+}
+
+message TtsControl {
+  int32 type = 1;  // enum, values not known
+  int32 request_id = 2;
+  string interaction_id = 3;
+  int32 begin_of_speech_client_timestamp_ms = 4;
+}
+
+message TtsStreamConsumed {
+  string interaction_id = 1;
+  int32 playback_outcome = 2;  // enum, values not known
+}
+
+message VoiceNotification {
+  enum Type {
+    UNKNOWN_NOTIFICATION = 0;
+    MESSENGER_GRANT_CALL_PERMISSIONS = 1;
+    WHATSAPP_GRANT_CALL_PERMISSIONS = 2;
+    MESSENGER_MESSAGE_SEND_FAIL = 3;
+    WHATSAPP_MESSAGE_SEND_FAIL = 4;
+    MWA_FITNESS_ALERT = 266;
+    WORKOUT_COACHING_CUE = 372;
+    LOW_TEMP_BATTERY_SAVER_ON = 393;
+    SAY_TEXT = 1000;
+  }
+
+  message Arg {
+    string key = 1;
+    oneof value {
+      string string_value = 2;
+      int64 int64_3 = 3;  // name ours
+    }
+  }
+
+  VoiceNotification.Type type = 1;
+  repeated VoiceNotification.Arg args = 2;
+}
+
+message VoiceShortcutsMessage {
+  enum StateUpdateType {
+    START = 0;
+    END = 1;
+  }
+
+  enum TriggeredSource {
+    UI_TOGGLE = 0;
+    GARMIN = 1;
+  }
+
+  VoiceShortcutsMessage.StateUpdateType state_update_type = 1;
+  VoiceShortcutsMessage.TriggeredSource triggered_source = 2;
+}
+
+// Type 5002: opens the microphone's audio from the glasses, and an answer's audio to them.
+message VoiceStreamHeader {
+  enum TtsUseCase {
+    TTS_USE_CASE_UNSPECIFIED = 0;
+    TTS_USE_CASE_ASSISTANT = 1;
+    TTS_USE_CASE_IMA = 2;
+    TTS_USE_CASE_ICA = 3;
+    TTS_USE_CASE_LST = 4;
+    TTS_USE_CASE_NOTIFICATION = 5;
+    TTS_USE_CASE_NAVIGATION = 6;
+    TTS_USE_CASE_TAR = 7;
+  }
+
+  // Allocated by the glasses. An answer without it is dropped silently.
+  string stream_id = 1;
+  string interaction_id = 2;
+  StartSession.InvocationMethod invocation_method = 3;
+  // These three always 1 from the phone.
+  AudioStreamerSpec.AudioEncoding audio_encoding = 4;
+  bool is_audio_recording_requested = 5;
+  string session_id = 6;
+  bool is_interruptible = 7;
+  bool system_level_tts = 8;
+  bool should_skip_mwa_interaction_start = 9;
+  int32 interaction_use_case = 10;  // enum, values not known
+  bool is_server_understanding_enabled = 11;
+  int32 audio_sample_rate = 12;
+  bool is_frame_filler_audio_control_enabled = 13;
+  bool include_audio_metadata = 14;
+  InteractionContext interaction_context = 15;
+  bool is_frame_filler_audio_for_live_ai_enabled = 16;
+  bool is_live_ai_voice_only = 17;
+  bool is_live_speech_translation = 18;
+  VoiceStreamHeader.TtsUseCase tts_use_case = 19;
+  uint32 opus_celt_cbr_bitrate_bps = 20;
+  string bootstrap_request_id = 21;
+}
+
+message VolumeControlResponseAction {
+  int32 level = 1;
+  int32 operation = 2;  // enum, values not known
+}
+
+message WakewordGatedTtsRequest {
+  string text = 1;
+  string request_id = 2;
+}

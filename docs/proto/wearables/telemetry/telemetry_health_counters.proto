@@ -1,0 +1,88 @@
+edition = "2023";
+
+package wearables.telemetry;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.wearables.telemetry";
+option java_multiple_files = true;
+option java_outer_classname = "TelemetryHealthCountersFile";
+
+enum TelemetryHealthCountersPriority {
+  NORMAL = 0;
+  IMMEDIATE = 1;
+  CRITICAL = 2;
+}
+
+enum TelemetryHealthCountersProductCounterKind {
+  PRODUCT_COUNTER_TOTAL = 0;
+  PRODUCT_COUNTER_LEVEL = 1;
+}
+
+message TelemetryHealthCounters {
+  uint32 core_id = 1;
+  uint32 seq_id = 2;
+  uint32 unique_event_id_count = 3;
+  uint32 total_publication_success = 4;
+  uint32 total_publication_faults = 5;
+  uint32 total_service_events_success = 6;
+  uint32 total_service_faults = 7;
+  uint32 total_relayed_success = 8;
+  uint32 total_relayed_faults = 9;
+  repeated fixed32 counter_event_ids = 10;
+  repeated fixed32 counter_publication_counts = 11;
+  TelemetryHealthCountersPriority priority = 12;
+  repeated TelemetryHealthCountersPerEvent per_event_counters = 13;
+  uint32 total_sampled_dropped = 14;
+  TelemetryHealthCountersCumulative cumulative = 15;
+  uint32 ring_max_util_pct = 16;
+}
+
+message TelemetryHealthCountersCumulative {
+  uint32 publication_success = 1;
+  uint32 publication_faults = 2;
+  uint32 service_events_success = 3;
+  uint32 service_faults = 4;
+  uint32 relayed_success = 5;
+  uint32 relayed_faults = 6;
+}
+
+message TelemetryHealthCountersDropTotals {
+  uint32 buffer_full = 1;
+  uint32 link_down = 2;
+  uint32 global_disabled = 3;
+  uint32 event_disabled = 4;
+  uint32 sampled = 5;
+  uint32 publish_alloc = 6;
+  uint32 publish_commit = 7;
+  uint32 evicted_oldest_events = 8;
+  uint32 evicted_oldest_bytes = 9;
+  uint32 rate_limited = 10;
+  uint32 rate_limit_untracked = 11;
+}
+
+message TelemetryHealthCountersProductCounter {
+  string key = 1;
+  uint32 value = 2;
+  TelemetryHealthCountersProductCounterKind kind = 3;
+}
+
+message TelemetryHealthCountersPerEvent {
+  fixed32 event_id = 1;
+  fixed32 publication_success = 2;
+  fixed32 publication_faults = 3;
+  fixed32 rate_limited = 4;
+}
+
+message TelemetryHealthCountersArray {
+  repeated TelemetryHealthCounters counters = 1;
+  bytes extra_data = 2;
+  string boot_session_id = 3;
+  TelemetryHealthCountersDropTotals drop_totals = 4;
+  repeated TelemetryHealthCountersProductCounter product_counters = 5;
+  uint32 boot_count = 6;
+}
+
+message TelemetryHealthCountersArrayDeviceCounters {
+  TelemetryHealthCountersDropTotals drop_totals = 4;
+  repeated TelemetryHealthCountersProductCounter product_counters = 5;
+}

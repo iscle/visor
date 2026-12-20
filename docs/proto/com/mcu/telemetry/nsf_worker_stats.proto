@@ -1,0 +1,18 @@
+edition = "2023";
+
+package com.mcu.telemetry;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.mcu.telemetry";
+option java_multiple_files = true;
+option java_outer_classname = "NsfWorkerStatsFile";
+
+message nsf_worker_stats {
+  string name = 1;  // required
+  uint32 runs = 2;  // required
+  uint32 total_us = 3;  // required
+  uint32 avg_us = 4;  // required
+  uint32 max_us = 5;  // required
+  uint32 interval_us = 6;  // required
+  uint32 nsf_job_id = 7;  // required
+}

@@ -1,0 +1,28 @@
+edition = "2023";
+
+package com.oculus.snappmanager;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.oculus.snappmanager";
+option java_multiple_files = true;
+option java_outer_classname = "CompanionDeviceErrorCodeFile";
+
+enum CompanionDeviceErrorCode {
+  SNAPP_UNKNOWN_ERROR = 0;
+  SNAPP_SUCCESS = 1;
+  SNAPP_UNKNOWN_MESSAGE = 2;
+  SNAPP_UNHANDLED_MESSAGE = 3;
+  SNAPP_PAYLOAD_CORRUPTED = 4;
+  SNAPP_UNSUPPORTED_APP = 5;
+  SNAPP_NOT_ENOUGH_BATTERY = 6;
+  SNAPP_THERMAL_THROTTLING = 7;
+  SNAPP_NOT_ENOUGH_STORAGE = 8;
+  SNAPP_START_APP_FAILED = 9;
+  SNAPP_STOP_APP_FAILED = 10;
+  SNAPP_APP_NOT_RUNNING = 11;
+  SNAPP_APP_ALREADY_STARTED = 12;
+  SNAPP_NOT_ENOUGH_PRIORITY = 13;
+  SNAPP_CHARGING_NOT_CONNECTED = 14;
+  SNAPP_DENIED_BY_PEAK_POWER = 15;
+  SNAPP_POWER_DOWN = 16;
+}

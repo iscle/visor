@@ -1,0 +1,20 @@
+edition = "2023";
+
+package com.oculus.snremoteio;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.oculus.snremoteio";
+option java_multiple_files = true;
+option java_outer_classname = "RemoteIoInputFile";
+
+message UserInput {
+  enum InputAction {
+    UNKNOWN = 0;
+    ACTION_BUTTON_SHORT_PRESS = 1;
+    ACTION_BUTTON_LONG_PRESS = 2;
+  }
+
+  UserInput.InputAction input_action = 1;  // enum matched by name
+  bytes session_id = 2;
+  bytes uuid = 3;
+}

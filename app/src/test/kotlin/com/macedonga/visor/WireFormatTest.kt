@@ -13,7 +13,7 @@ import com.macedonga.visor.data.glasses.transport.Sdu
 import com.macedonga.visor.data.identity.keyHint
 import com.macedonga.visor.data.identity.keyHintMatches
 import com.macedonga.visor.data.identity.signDigest
-import com.macedonga.visor.data.proto.linksetup.EndLinkSetup
+import com.macedonga.visor.data.proto.oculus.atc.EndLinkSetup
 import java.math.BigInteger
 import java.security.*
 import java.security.interfaces.ECPublicKey

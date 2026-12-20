@@ -1,0 +1,19 @@
+edition = "2023";
+
+package com.meta.rememberx;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.rememberx";
+option java_multiple_files = true;
+option java_outer_classname = "RememberxIntentResponseFile";
+
+message RememberXResponse {
+  enum Result {
+    UNKNOWN = 0;
+    SUCCESS = 1;
+    ERROR_STORING = 2;
+  }
+
+  string errorReason = 1;
+  RememberXResponse.Result result = 2;
+}

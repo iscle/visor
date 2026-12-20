@@ -1,0 +1,36 @@
+edition = "2023";
+
+package com.meta.mediashare;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.mediashare";
+option java_multiple_files = true;
+option java_outer_classname = "ShareIntentResponseFile";
+
+message ShareIntentResponse {
+  enum Result {
+    UNKNOWN = 0;
+    SUCCESS = 1;
+    ERROR_MEDIA_PROCESSING = 2;
+    ERROR_PORTAL_GUN_SETUP = 3;
+    ERROR_PORTAL_GUN_TRANSFER = 4;
+    ERROR_APP = 5;
+    SUCCESS_DRAFT = 6;
+    ERROR_MISSING_NOTIFICATION_PERMISSION = 7;
+    ERROR_NATIVE_DISABLED = 8;
+    ERROR_RELAY_BUS = 9;
+    ERROR_UPLOAD = 10;
+    SUCCESS_MAP_MESSAGE = 11;
+    NOTIFICATION_DISMISSED = 12;
+    ERROR_COMPOSE_MESSAGE = 13;
+    USER_CANCELLED = 14;
+    USER_TIMEOUT = 15;
+    ERROR_MAP_SEND = 16;
+    SUCCESS_DRAFT_DEVICE_TTS = 64;
+  }
+
+  string errorReason = 1;
+  // 1 success, 2 media processing, 5 app error, 8 native texts disabled.
+  ShareIntentResponse.Result result = 2;
+  int64 intentSentToProviderTimestampMs = 3;
+}

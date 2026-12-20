@@ -1,0 +1,108 @@
+edition = "2023";
+
+package com.meta.wts;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.wts";
+option java_multiple_files = true;
+option java_outer_classname = "WtsFile";
+
+message LastTimeSyncResult {
+  enum DeviceType {
+    COMPANION_ANDROID = 0;
+    COMPANION_IOS = 1;
+    STARFISH = 2;
+    MERLOT = 3;
+    HAMMERHEAD = 4;
+    SWIFTLET = 5;
+    GREATWHITE = 6;
+    COLADA = 7;
+    FLORIAN = 8;
+    SSG = 9;
+    TIKI = 10;
+    DIAMOND = 11;
+    AMETHYST = 12;
+    ATOMIC_CLOCK_SERVER = 13;
+    ORCA = 14;
+    TOPAZ = 15;
+    ITHACA = 16;
+  }
+
+  LastTimeSyncResult.DeviceType device_type = 1;
+  int64 offset = 2;
+  int64 rtt = 3;
+  string time_zone = 4;
+  uint32 time_format = 5;
+  double slope = 6;
+  uint32 attempts = 7;
+  uint64 timestamp_before = 8;
+  uint64 timestamp_after = 9;
+  // enum: 0 UNKNOWN_SOURCE, 1 ACK_NOT_RECEIVED, 2 MWA_ANDROID, 3 MWA_IOS, 4 HYPERNOVA, 5 ORION, 6 DIAMOND, 7 TOPAZ, 8
+  // BLUBRIDGE_DONGLE, 9 TIKI, 10 DAT_ANDROID, 11 DAT_IOS
+  int32 time_source = 10;
+  uint64 t_minus_boot = 11;
+  uint64 monotonic_offset = 12;
+  TimeDestination time_destination = 13;
+  uint32 boot_counter = 14;
+}
+
+message SystemTimeRequest {
+  uint64 t0 = 1;
+  LastTimeSyncResult last_time_sync_result = 2;
+  LastTimeSyncResult last_time_sync_with_companion = 3;
+  LastTimeSyncResult.DeviceType device_type = 4;  // enum matched by name
+}
+
+message SystemTimeResponse {
+  uint64 t0 = 1;
+  uint64 t1 = 2;
+  uint64 t2 = 3;
+  string timezone = 4;
+  uint64 time = 5;
+  uint32 time_format = 6;
+  bool success = 7;
+  bool is_time_manually_set = 8;
+  bool is_timezone_manually_set = 9;
+  bool has_time_changed = 10;
+  bool has_timezone_changed = 11;
+  bool has_time_format_changed = 12;
+  uint64 t3 = 13;
+  LastTimeSyncResult last_time_sync_result = 14;
+  LastTimeSyncResult last_time_sync_with_companion = 15;
+  int32 raw_timezone_offset_minutes = 16;
+  int32 timezone_offset_minutes = 17;
+  int32 ds_offset_minutes = 18;
+  LastTimeSyncResult.DeviceType device_type = 19;  // enum matched by name
+}
+
+message TimeDestination {
+  LastTimeSyncResult.DeviceType device_type = 1;
+}
+
+message WTSConfig {
+  bool enabled_d2_d = 1;
+  bool enabled_wifi_sync = 2;
+  bool enabled_cellular_sync = 3;
+  bool enabled_gps_sync = 4;
+  bool enabled_for_device = 5;
+  bool enabled_wifi_sync_for_device = 6;
+  int32 priority_d2_d = 10;
+  int32 priority_wifi_sync = 11;
+  int32 priority_gps_sync = 12;
+  int32 priority_cellular_sync = 13;
+  int32 desired_offset_millis = 20;
+  int64 hard_stop_offset_millis = 21;
+  int32 max_attempts = 22;
+  int32 max_post_success_attempts = 23;
+  int32 retry_sync_interval_minutes = 30;
+  int32 wifi_sync_timeout_millis = 40;
+  int32 wifi_sync_retry_max = 41;
+  string wifi_sync_clock_uri = 42;
+  int64 wifi_sync_max_offset_override_millis = 43;
+  bool wifi_sync_overrides_d2_d = 44;
+  int32 max_drift_threshold_ms = 60;
+  int32 sync_safety_factor_percent = 61;
+  int32 min_sync_interval_minutes = 62;
+  int32 max_sync_interval_minutes = 63;
+  LastTimeSyncResult.DeviceType device_type = 70;
+}

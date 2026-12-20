@@ -1,0 +1,16 @@
+edition = "2023";
+
+package oculus.internal.bledata;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.oculus.internal.bledata";
+option java_multiple_files = true;
+option java_outer_classname = "BleSecurityFile";
+
+message Authentication {
+  bytes payload = 1;
+}
+
+message Encryption {
+  bytes payload = 1;
+}

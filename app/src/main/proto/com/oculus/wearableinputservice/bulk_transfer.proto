@@ -1,0 +1,71 @@
+edition = "2023";
+
+package com.oculus.wearableinputservice;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.oculus.wearableinputservice";
+option java_multiple_files = true;
+option java_outer_classname = "BulkTransferFile";
+
+enum BulkDataTransferType {
+  BULK_DATA_TRANSFER_TYPE_UNKNOWN = 0;
+  BULK_DATA_TRANSFER_TYPE_OTA = 1;
+  BULK_DATA_TRANSFER_TYPE_MODEL_UPDATE = 2;
+  BULK_DATA_TRANSFER_TYPE_CORE_DUMP = 3;
+  BULK_DATA_TRANSFER_TYPE_LOG = 4;
+}
+
+enum BulkDataTransferState {
+  BULK_DATA_TRANSFER_STATE_UNKNOWN = 0;
+  BULK_DATA_TRANSFER_STATE_NEW = 1;
+  BULK_DATA_TRANSFER_STATE_PARTIAL = 2;
+  BULK_DATA_TRANSFER_STATE_FULL = 3;
+}
+
+message BulkDataTransferInfoRequest {
+  bytes transferHash = 1;
+  uint32 transferSize = 2;
+  BulkDataTransferType transferType = 3;
+  uint32 transferID = 4;
+}
+
+message BulkDataTransferInfoResponse {
+  BulkDataTransferState transferState = 1;
+  uint32 memAvailable = 2;
+  uint32 initialChunkDataOffset = 3;
+  uint32 protocolVersion = 4;
+  uint32 transferID = 5;
+}
+
+message ChunkData {
+  uint32 transferID = 1;
+  uint32 chunkOffset = 2;
+  bytes chunkData = 3;
+}
+
+message ChunkAck {
+  uint32 transferID = 1;
+  uint32 chunkOffset = 2;
+}
+
+message ChunkNack {
+  uint32 transferID = 1;
+  string reason = 2;
+  bool isSender = 3;
+}
+
+message BulkDataTransferReq {
+  oneof messages {
+    BulkDataTransferInfoRequest infoRequest = 1;
+    ChunkData chunkData = 2;
+    ChunkNack chunkNack = 3;
+  }
+}
+
+message BulkDataTransferResp {
+  oneof messages {
+    BulkDataTransferInfoResponse infoResponse = 1;
+    ChunkAck chunkAck = 2;
+    ChunkNack chunkNack = 3;
+  }
+}

@@ -1,0 +1,400 @@
+edition = "2023";
+
+// svc9012, partner_ecosystem. Players: 0 any other, 1 Spotify, 2 Apple Music, 3 Amazon Music, 4 Audible, 5
+// iHeartRadio, 6 Calm, 7 no notification access.
+package com.meta.smartglasses.partnerecosystem;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.smartglasses.partnerecosystem";
+option java_multiple_files = true;
+option java_outer_classname = "PartnerecosystemFile";
+
+enum MediaPlayer {
+  UNKNOWN = 0;
+  SPOTIFY = 1;
+  APPLE_MUSIC = 2;
+  AMAZON_MUSIC = 3;
+  AUDIBLE = 4;
+  IHEART = 5;
+  CALM = 6;
+  PROVIDER_NO_NOTIFICATION_ACCESS = 7;
+}
+
+enum MediaContentType {
+  CONTENT_TYPE_UNKNOWN = 0;
+  CONTENT_TYPE_MUSIC = 1;
+  CONTENT_TYPE_PODCAST = 2;
+  CONTENT_TYPE_AUDIOBOOK = 3;
+}
+
+enum MediaLikedState {
+  LIKED_STATE_UNKNOWN = 0;
+  LIKED_STATE_LIKED = 1;
+  LIKED_STATE_NOT_LIKED = 2;
+}
+
+enum PartnerFulfillmentEngineMsgType {
+  NOT_SPECIFIED = 0;
+}
+
+enum AIActionsMsgType {
+  UNSPECIFIED = 0;
+  AI_ACTIONS_INIT_MESSAGE_REQUEST = 1;
+  AI_ACTIONS_INIT_MESSAGE_RESPONSE = 2;
+  AI_ACTION = 4;
+  AI_ACTION_RESPONSE = 5;
+  AI_ACTIONS_LAUNCH_APP = 7;
+}
+
+message AIAction {
+  string requestId = 1;
+  string action = 2;
+  string clientData = 3;
+}
+
+message AIActionGlassesAck {
+  string requestId = 1;
+}
+
+message AIActionResponse {
+  enum ResultCode {
+    SUCCESS = 0;
+    FAILURE = 1;
+    RECEIVED = 2;
+  }
+
+  message ActionOutput {
+    string actionOutput = 1;
+  }
+
+  message ActionResult {
+    AIActionResponse.ResultCode resultCode = 1;
+    string failureDescription = 2;
+    string errorCode = 3;
+  }
+
+  string requestId = 1;
+  AIActionResponse.ActionResult actionResult = 2;
+  AIActionResponse.ActionOutput actionOutput = 3;
+}
+
+message AIActionsInitRequest {
+  message SDKVersion {
+    uint32 release = 1;
+    uint32 hotfix = 2;
+    uint32 experimentation = 3;
+    uint32 beta = 4;
+    uint32 alpha = 5;
+  }
+
+  string appPackageId = 1;
+  AIActionsInitRequest.SDKVersion sdkVersion = 2;
+  string clientAppVersion = 3;
+}
+
+message AIActionsInitResponse {
+  enum InitResult {
+    SUCCESS = 0;
+    SDK_UPDATE_RECOMMENDED = 1;
+    FW_UPDATE_RECOMMENDED = 2;
+    SDK_UPDATE_REQUIRED = 3;
+    FW_UPDATE_REQUIRED = 4;
+    FW_VERSION_UNSUPPORTED = 5;
+    SDK_VERSION_UNSUPPORTED = 6;
+  }
+
+  string firmwareVersion = 1;
+  AIActionsInitResponse.InitResult initResult = 2;
+}
+
+// Type 7 from the native music handler; from the music screen's connect button it is empty.
+message AIActionsLaunchApp {
+  string appName = 1;
+  string androidPackageName = 2;
+  string iosBundleId = 3;
+  string clientData = 4;
+}
+
+message AIActionsMwaOutput {
+  message AppActivationData {
+    string appIdentifier = 1;
+    string minSupportedVersion = 2;
+    bool isAppInstalled = 3;
+  }
+
+  message UnderstandingResult {
+    string action = 1;
+    string clientData = 2;
+  }
+
+  message UxTemplate {
+    string uxTemplateData = 1;
+  }
+
+  string requestId = 1;
+  AIActionsMwaOutput.AppActivationData appActivationData = 2;
+  AIActionsMwaOutput.UnderstandingResult understandingResult = 3;
+  AIActionsMwaOutput.UxTemplate uxData = 4;
+}
+
+message ConnectAudioAppRequest {
+}
+
+// Type 15.
+message LikeCurrentTrackRequest {
+  // 1 to like.
+  bool like = 1;
+}
+
+// Types 101 and, for the last piece, 102: the cover art as a JPEG.
+message MediaCoverArtChunk {
+  bytes chunk = 1;
+}
+
+// Type 100, on the channel of the subscription (5).
+message MediaPlayerInfo {
+  MediaPlayer mediaPlayer = 1;
+  // 0 is unknown.
+  MediaContentType contentType = 2;
+  // 0 unknown, 1 yes, 2 no.
+  MediaLikedState likedState = 3;
+  string mediaPlayerName = 4;
+}
+
+// Type 4, to the empty type 3.
+message MediaPlayerInfoResponse {
+  MediaPlayer mediaPlayer = 1;
+  string mediaPlayerName = 2;
+}
+
+message MetaAILaunchMediaPlayerAppRequest {
+  enum Source {
+    VOICE = 0;
+  }
+
+  string requestId = 1;
+  MetaAILaunchMediaPlayerAppRequest.Source source = 2;
+  uint32 dismissTimeout = 3;
+  string messageDedupId = 4;
+  string partnerName = 5;
+}
+
+message MetaAILaunchMediaPlayerAppResponse {
+  bool isSuccess = 1;
+  string statusCode = 2;
+  string description = 3;
+  string messageDedupId = 4;
+}
+
+message MetaAIMusicPlaybackDetectionMessage {
+  string requestId = 1;
+  string detectedAudioOutput = 2;
+}
+
+message MetaAIPayloadDeliveryRequest {
+  string requestId = 1;
+  string packageName = 2;
+  string action = 3;
+  string stringPayload = 4;
+  bytes binarypayload = 5;
+  string connectionType = 6;
+  bytes bytePayload = 7;
+  string messageDedupId = 8;
+  string partnerUuid = 9;
+  string triggerType = 10;
+}
+
+message MetaAIPayloadDeliveryResponse {
+  enum PayloadDeliveryResult {
+    SUCCESS = 0;
+    FAILURE = 1;
+    APP_NOT_LAUNCH = 2;
+    SEND_FAILED = 3;
+    NO_REMOTE_CHANNEL_FOUND = 4;
+    APP_LAUNCHED = 5;
+  }
+
+  string requestId = 1;
+  MetaAIPayloadDeliveryResponse.PayloadDeliveryResult payloadDeliveryResult = 2;
+  string failureReason = 3;
+  string resultStatusCode = 4;
+  string resultDescription = 5;
+  string messageDedupId = 6;
+}
+
+message MetaAIStartMusicDetectionRequest {
+  string requestId = 1;
+  uint32 musicDetectionTimeoutSeconds = 2;
+  uint32 musicOnGlassesWaitTimeSeconds = 3;
+}
+
+message MetaAIStartMusicDetectionResponse {
+  enum MusicDetectionInitialState {
+    NO_MUSIC_PLAYING = 0;
+    MUSIC_PLAYING = 1;
+  }
+
+  string requestId = 1;
+  MetaAIStartMusicDetectionResponse.MusicDetectionInitialState musicDetectionInitialState = 2;
+}
+
+message MetaAITryLaunchPartnerAppRequest {
+  string requestId = 1;
+  string packageName = 2;
+  string messageDedupId = 3;
+}
+
+message MetaAITryLaunchPartnerAppResponse {
+  bool isSuccess = 1;
+  string statusCode = 2;
+  string description = 3;
+  string messageDedupId = 4;
+  string interactionId = 5;
+}
+
+message MsmSubscriptionRequest {
+  enum SubscriptionType {
+    NONE = 0;
+    MEDIA_PLAYER_INFO = 1;
+    COVER_ART = 2;
+  }
+
+  repeated MsmSubscriptionRequest.SubscriptionType subscriptions = 1;
+}
+
+message MsmSubscriptionResponse {
+  enum ErrorCode {
+    SUCCESS = 0;
+    FAILED_MISSING_PERMISSION = 1;
+    FAILED_UNSUPPORTED = 2;
+  }
+
+  MsmSubscriptionResponse.ErrorCode result = 1;
+  MediaPlayerInfo mediaPlayer = 2;
+}
+
+message PartnerAppChannelOpenedMessage {
+  string packageName = 1;
+  string partnerMetadata = 2;
+  string messageDedupId = 3;
+}
+
+message PartnerFulfillmentInputRequest {
+  enum InputSource {
+    UNKNOWN = 0;
+    TAP_HOLD = 1;
+    ACTION_BUTTON = 2;
+    UI_PLAY_RECOMMENDED = 3;
+    EMG = 4;
+    UI_PLAY_SELECTED = 5;
+  }
+
+  string interactionId = 1;
+  PartnerFulfillmentInputRequest.InputSource inputSource = 2;
+  string partnerName = 3;
+  string partnerPayload = 4;
+  string triggerType = 5;
+  string messageDedupId = 6;
+}
+
+message PartnerFulfillmentPlaybackContext {
+  string requestId = 1;
+}
+
+message PartnerFulfillmentReceivedAck {
+  enum OriginalMessageType {
+    NOT_SPECIFIED = 0;
+    PARTNER_FULFILLMENT_INPUT_MESSAGE_REQUEST = 2001;
+    METAAI_PAYLOAD_DELIVERY_REQUEST = 2002;
+    METAAI_PAYLOAD_DELIVERY_RESPONSE = 2003;
+    PARTNER_OUTPUT = 2004;
+    METAAI_TRY_LAUNCH_PARTNER_APP_REQUEST = 2005;
+    METAAI_TRY_LAUNCH_PARTNER_APP_RESPONSE = 2006;
+    PARTNER_APP_CHANNEL_OPENED_MESSAGE = 2007;
+    METAAI_LAUNCH_MEDIA_PLAYER_APP_REQUEST = 2008;
+    METAAI_LAUNCH_MEDIA_PLAYER_APP_RESPONSE = 2009;
+    PARTNER_FULFILLMENT_RECEIVED_ACK = 2010;
+    RELIABLE_MESSAGE = 2011;
+    METAAI_START_MUSIC_DETECTION_REQUEST = 2012;
+    METAAI_START_MUSIC_DETECTION_RESPONSE = 2013;
+    METAAI_MUSIC_PLAYBACK_DETECTION_MESSAGE = 2014;
+  }
+
+  string requestId = 1;
+  PartnerFulfillmentReceivedAck.OriginalMessageType originalMessageType = 2;
+  string messageDedupId = 3;
+}
+
+message PartnerOutput {
+  string requestId = 1;
+  string stringPartnerOutput = 2;
+  string messageDedupId = 3;
+  string packageName = 4;
+  bytes partnerOutput = 5;
+}
+
+message PlaylistImageDataResponse {
+  string content_uri = 1;
+  string image_data = 2;
+  string partner_id = 3;
+}
+
+message PlaylistInfo {
+  string title = 1;
+  string subtitle = 2;
+  string image_url = 3;
+  string content_uri = 4;
+  string image_data = 5;
+}
+
+// Type 12.
+message PlaylistInfoRequest {
+  // Opaque: goes back as it came.
+  string partner_id = 1;
+  string interaction_id = 2;
+}
+
+// Type 13.
+message PlaylistInfoResponse {
+  uint32 playlist_count = 1;
+  repeated PlaylistInfo playlists = 2;
+  string partner_id = 3;
+}
+
+message ReliableMessage {
+  string requestId = 1;
+  string messageDedupId = 2;
+  PartnerFulfillmentEngineMsgType internalMessageType = 3;
+  bytes internalMessageData = 4;
+}
+
+message SpotifyPlaylistImageDataResponse {
+  string spotify_url = 1;
+  string image_data = 2;
+}
+
+message SpotifyPlaylistInfo {
+  string title = 1;
+  string subtitle = 2;
+  string image_url = 3;
+  string spotify_url = 4;
+  string image_data = 5;
+}
+
+message SpotifyPlaylistInfoRequest {
+  string interactionId = 1;
+}
+
+message SpotifyPlaylistInfoResponse {
+  uint32 playlist_count = 1;
+  repeated SpotifyPlaylistInfo playlists = 2;
+}
+
+// Type 1.
+message TryLaunchAppMessage {
+  string packageName = 1;
+  string payload = 2;
+  map<string, string> metadataMap = 3;
+  string amazonMusicMessageID = 4;
+  map<string, string> amazonMusicMessagePayload = 5;
+}

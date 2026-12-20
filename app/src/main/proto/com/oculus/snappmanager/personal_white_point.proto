@@ -1,0 +1,67 @@
+edition = "2023";
+
+package com.oculus.snappmanager;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.oculus.snappmanager";
+option java_multiple_files = true;
+option java_outer_classname = "PersonalWhitePointFile";
+
+message PersonalWhitePointRequest {
+  message Apply {
+    bytes session_token = 1;
+    int32 eye = 2;  // enum, values not known
+    uint64 revision = 3;
+    WhitePointSelection desired = 4;
+  }
+
+  message Open {
+    uint32 min_protocol_version = 1;
+    uint32 max_protocol_version = 2;
+  }
+
+  fixed64 request_id = 1;
+  oneof operation {
+    PersonalWhitePointRequest.Open open = 2;  // name ours
+    PersonalWhitePointRequest.Apply apply = 3;  // name ours
+  }
+}
+
+message PersonalWhitePointResponse {
+  message Capability {
+    uint32 capability_version = 1;
+    bool supported = 2;
+    uint32 grid_rows = 3;
+    uint32 grid_cols = 4;
+    uint32 grid_version = 5;
+    bool grid_available = 6;
+    uint32 eye_count = 7;
+  }
+
+  message EyeState {
+    int32 eye = 1;  // enum, values not known
+    int32 history = 2;  // enum, values not known
+    uint64 accepted_revision = 3;
+    WhitePointSelection accepted = 4;
+    int32 last_write = 5;  // enum, values not known
+    WhitePointSelection native_live = 6;
+    int32 observed = 7;  // enum, values not known
+  }
+
+  fixed64 request_id = 1;
+  int32 result = 2;  // enum, values not known
+  uint32 protocol_version = 3;
+  bytes session_token = 4;
+  PersonalWhitePointResponse.Capability capability = 5;
+  repeated PersonalWhitePointResponse.EyeState eyes = 6;
+}
+
+message WhitePointSelection {
+  bool enabled = 1;
+  oneof row_milli_presence {
+    uint32 uint32_2 = 2;  // name ours
+  }
+  oneof col_milli_presence {
+    uint32 uint32_3 = 3;  // name ours
+  }
+}

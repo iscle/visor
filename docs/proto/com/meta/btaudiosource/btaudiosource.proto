@@ -1,0 +1,42 @@
+edition = "2023";
+
+package com.meta.btaudiosource;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.btaudiosource";
+option java_multiple_files = true;
+option java_outer_classname = "BtaudiosourceFile";
+
+message BondedDevicesList {
+  repeated DeviceInfo devices = 1;
+}
+
+message DeviceInfo {
+  enum Role {
+    DEVICE_ROLE_UNKNOWN = 0;
+    DEVICE_ROLE_COMPANION = 1;
+    DEVICE_ROLE_PEER = 2;
+    DEVICE_ROLE_NON_PEER = 3;
+  }
+
+  enum Type {
+    DEVICE_TYPE_UNKNOWN = 0;
+    DEVICE_TYPE_LE = 1;
+    DEVICE_TYPE_CLASSIC = 2;
+    DEVICE_TYPE_DUAL = 3;
+  }
+
+  bytes address = 1;
+  string name = 2;
+  bool state = 3;
+  DeviceInfo.Role role = 4;
+  DeviceInfo.Type type = 5;  // enum matched by name
+  int32 device_class = 6;  // enum, values not known
+}
+
+message MonitorBondedDevices {
+}
+
+message SetPreferences {
+  repeated bytes device_mac_addr = 1;
+}

@@ -1,0 +1,15 @@
+edition = "2023";
+
+package com.oculus.settings;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.oculus.settings";
+option java_multiple_files = true;
+option java_outer_classname = "EmgInstantActionMappingFile";
+
+enum EmgInstantActionMapping {
+  EMG_INSTANT_ACTION_ASSISTANT = 0;
+  EMG_INSTANT_ACTION_CAMERA = 1;
+  EMG_INSTANT_ACTION_MMAI = 2;
+  EMG_INSTANT_ACTION_NONE = 3;
+}

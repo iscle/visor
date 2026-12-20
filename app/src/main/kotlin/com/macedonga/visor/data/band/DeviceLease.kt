@@ -5,7 +5,7 @@ import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.Responder
 import com.macedonga.visor.data.identity.keyHintMatches
 import com.macedonga.visor.data.log.EventLog
-import com.macedonga.visor.data.proto.devicelease.NotifyLease
+import com.macedonga.visor.data.proto.meta.conndevicelease.NotifyLease
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -44,9 +44,9 @@ class DeviceLease @Inject constructor(
             return
         }
         connection.sendStatus(reply, OK)
-        log.add("Band lease: the Display holds ${band.serial} (type ${lease.leaseType})")
+        log.add("Band lease: the Display holds ${band.serial} (type ${lease.leaseTypeValue})")
         // A relay lease leaves the band's own phone link up; the others ask the phone to step back.
-        if (lease.leaseType != RELAY) _holder.value = band.serial
+        if (lease.leaseTypeValue != RELAY) _holder.value = band.serial
     }
 
     private companion object {

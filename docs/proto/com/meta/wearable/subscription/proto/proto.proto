@@ -1,0 +1,60 @@
+edition = "2023";
+
+package com.meta.wearable.subscription.proto;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.wearable.subscription.proto";
+option java_multiple_files = true;
+option java_outer_classname = "ProtoFile";
+
+enum Feature {
+  UNSPECIFIED = 0;
+  CONVERSATION_FOCUS = 1;
+  VOICE_NOTES = 2;
+  HC_BENEFIT = 3;
+  CS_WEARABLE = 4;
+}
+
+message CSInfo {
+  bool benefit_active = 1;
+  int64 bytes_used = 2;
+  int64 bytes_limit = 3;
+}
+
+message ConversationFocusInfo {
+  int32 minutes_left = 1;
+  bool benefit_active = 2;
+  int32 source = 3;  // enum, values not known
+  repeated string owning_serials = 4;
+  int32 status = 5;  // enum, values not known
+  int32 tier = 6;  // enum, values not known
+  int64 remaining_days = 7;
+}
+
+message HCInfo {
+  bool benefit_active = 1;
+  int32 source = 2;  // enum, values not known
+  repeated string owning_serials = 3;
+  int32 status = 4;  // enum, values not known
+  int32 tier = 5;  // enum, values not known
+  int64 remaining_days = 6;
+}
+
+message PremiumSupportInfo {
+  bool benefit_active = 1;
+}
+
+message SubscriptionInfo {
+  int32 subscription_status = 1;  // enum, values not known
+  ConversationFocusInfo cf_info = 2;
+  VoiceNotesInfo vn_info = 3;
+  PremiumSupportInfo ps_info = 4;
+  int32 tier = 5;  // enum, values not known
+  HCInfo hc_info = 6;
+  CSInfo cs_info = 7;
+}
+
+message VoiceNotesInfo {
+  int32 minutes_left = 1;
+  bool benefit_active = 2;
+}

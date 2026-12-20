@@ -1,0 +1,129 @@
+edition = "2023";
+
+package com.oculus.wearableinputservice;
+
+import "com/oculus/wearableinputservice/actions.proto";
+import "com/oculus/wearableinputservice/emg_imu.proto";
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.oculus.wearableinputservice";
+option java_multiple_files = true;
+option java_outer_classname = "TelemetryFile";
+
+enum WakeReason {
+  WAKE_REASON_INVALID = 0;
+  WAKE_REASON_BUTTON = 1;
+  WAKE_REASON_IMU = 2;
+}
+
+enum NewWakeReason {
+  BLE_WSS_WAKE_REASON_INVALID = 0;
+  BLE_WSS_WAKE_REASON_BUTTON = 1;
+  BLE_WSS_WAKE_REASON_IMU = 2;
+  BLE_WSS_WAKE_REASON_TIME = 3;
+  BLE_WSS_WAKE_REASON_BT = 4;
+  BLE_WSS_WAKE_REASON_EMG = 5;
+}
+
+message SensorTelemetryUpdate {
+  uint64 timestamp = 1;
+  uint32 rawEmgSamples = 2;
+  uint32 rawImuSamples = 3;
+  uint32 indexPinchPressGestures = 4;
+  uint32 indexPinchReleaseGestures = 5;
+  uint32 middlePinchPressGestures = 6;
+  uint32 middlePinchReleaseGestures = 7;
+  uint32 leftSwipeGestures = 8;
+  uint32 rightSwipeGestures = 9;
+  uint32 upSwipeGestures = 10;
+  uint32 downSwipeGestures = 11;
+  uint32 thumbClickGestures = 12;
+  uint32 rawEmgSamplesDiscarded = 13;
+  uint32 rawImuSamplesDiscarded = 14;
+  uint32 indexPinchPressGesturesDiscarded = 15;
+  uint32 indexPinchReleaseGesturesDiscarded = 16;
+  uint32 middlePinchPressGesturesDiscarded = 17;
+  uint32 middlePinchReleaseGesturesDiscarded = 18;
+  uint32 leftSwipeGesturesDiscarded = 19;
+  uint32 rightSwipeGesturesDiscarded = 20;
+  uint32 upSwipeGesturesDiscarded = 21;
+  uint32 downSwipeGesturesDiscarded = 22;
+  uint32 thumbClickGesturesDiscarded = 23;
+}
+
+message WakeTelemetryUpdate {
+  uint64 timestamp = 1;
+  uint64 session_id = 2;
+  WakeReason reason = 3;
+  uint64 wake_initiate_ts_us = 4;
+  uint64 wake_complete_ts_us = 5;
+  uint64 wake_event_id = 6;
+  bool is_left_hand = 7;
+  uint32 emg_model_start_ts_ms = 8;
+  NewWakeReason wake_reason = 9;
+}
+
+message GestureProxy {
+  uint32 peaks = 1;
+}
+
+message GestureTelemetryUpdate {
+  uint64 gesture_uuid = 1;
+  Finger finger = 2;
+  Action action = 3;
+  uint64 session_id = 4;
+  uint32 gesture_duration_ms = 5;
+  bool is_left_hand = 6;
+  uint32 gesture_transmit_timestamp_ms = 7;
+  uint32 emg_model_start_ts_ms = 8;
+  uint64 action_uuid = 9;
+  DerivedAction derived_action = 10;
+  uint32 gesture_sequence_number = 11;
+  GestureProxy proxy = 12;
+}
+
+message DerivedGestureTelemetryUpdate {
+  uint64 gesture_uuid = 1;
+  uint32 finger = 2;
+  DerivedAction derived_action = 3;
+  uint64 action_uuid = 4;
+  uint64 session_id = 5;
+  uint32 gesture_duration_ms = 6;
+  bool is_left_hand = 7;
+  uint32 gesture_transmit_timestamp_ms = 8;
+  uint32 emg_model_start_ts_ms = 9;
+  uint32 gesture_sequence_number = 10;
+  GestureProxy proxy = 11;
+}
+
+message HeartbeatTelemetryUpdate {
+  uint64 heartbeat_uuid = 1;
+  uint32 power_state = 2;
+  uint32 batt_level_percent = 3;
+  uint32 batt_cycles = 4;
+  uint32 batt_temp_c = 5;
+  uint32 ambient_temp_c = 6;
+  uint32 mem_avail_bytes = 7;
+  uint32 total_mem_bytes = 8;
+  uint32 disk_avail_bytes = 9;
+  bool ble_connected = 10;
+  uint32 num_ble_disconnects = 11;
+  uint64 impedance = 12;
+  uint32 ts_ms = 13;
+  uint32 dead_channel = 14;
+}
+
+message CrashlogTelemetryUpdate {
+  uint64 crash_uuid = 1;
+  uint32 pc = 2;
+  uint32 lr = 3;
+  uint32 current_thread_addr = 4;
+  string mcu_build_hash = 5;
+  string crash_reason = 6;
+  uint32 ts_ms = 7;
+}
+
+message QualityCheckTelemetryUpdate {
+  uint32 ts_ms = 1;
+  uint32 emg_dead_chan_bitfield = 2;
+}

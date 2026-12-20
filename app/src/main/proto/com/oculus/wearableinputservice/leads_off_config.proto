@@ -1,0 +1,23 @@
+edition = "2023";
+
+package com.oculus.wearableinputservice;
+
+import "com/oculus/wearableinputservice/config_common.proto";
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.oculus.wearableinputservice";
+option java_multiple_files = true;
+option java_outer_classname = "LeadsOffConfigFile";
+
+message AcloConfig {
+  uint32 samplingFrequency = 1;
+  uint32 numChannels = 2;
+  uint32 numReadingsPerChannel = 3;
+  uint32 numBytesPerReading = 4;
+}
+
+message DcloConfig {
+  uint32 samplingFrequency = 1;
+  uint32 numEmgMappedChannels = 2;
+  uint32 numReferenceChannels = 3;
+}

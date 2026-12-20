@@ -1,0 +1,56 @@
+edition = "2023";
+
+package com.oculus.wearableinputservice;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.oculus.wearableinputservice";
+option java_multiple_files = true;
+option java_outer_classname = "BiozCalibrationFile";
+
+message BiozHwConfigReq {
+  bool apply_config = 1;
+  uint32 enabled_channels_mask = 2;
+  uint32 measurement_period_us = 3;
+  uint32 measurement_freq_count = 4;
+  float stimulus_amplitude_volts = 5;
+  float stimulus_bias_offset_volts = 6;
+  repeated float measurement_freqs = 7;
+  uint32 device_config_flags = 8;
+  uint32 device_config_rtia = 9;
+  uint32 device_config_ctia = 10;
+  uint32 device_config_dftnum = 11;
+  uint32 device_config_oversample_ratio = 12;
+  float device_config_pgagain = 13;
+}
+
+message BiozHwConfigResp {
+  uint32 available_channels_mask = 1;
+  uint32 enabled_channels_mask = 2;
+  uint32 measurement_period_us = 3;
+  uint32 calibration_resistor_count = 4;
+  uint32 bits_per_sample = 5;
+  uint32 measurement_freq_count_max = 6;
+  uint32 measurement_freq_count = 7;
+  float stimulus_amplitude_volts = 8;
+  float stimulus_bias_offset_volts = 9;
+  repeated float measurement_freqs = 10;
+  uint32 device_config_flags = 11;
+  uint32 device_config_rtia = 12;
+  uint32 device_config_ctia = 13;
+  uint32 device_config_dftnum = 14;
+  uint32 device_config_oversample_ratio = 15;
+  float device_config_pgagain = 16;
+}
+
+message BiozCalibrationReq {
+  uint32 resistor_id = 1;
+}
+
+message BiozCalibrationResp {
+  uint32 resistor_id = 1;
+  float resistor_value = 2;
+  uint32 measurement_freq_count = 3;
+  uint64 timestamp_us = 4;
+  repeated int32 calibration_data = 5;
+  repeated float measurement_freqs = 6;
+}

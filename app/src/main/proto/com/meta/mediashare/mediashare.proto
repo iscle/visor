@@ -1,0 +1,90 @@
+edition = "2023";
+
+// svc26, smartglasses_sharing, on a channel the phone opens with an empty type 3.
+package com.meta.mediashare;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.mediashare";
+option java_multiple_files = true;
+option java_outer_classname = "MediashareFile";
+
+// Name ours.
+enum MessageType {
+  UNKNOWN_MESSAGE = 0;
+  SHARE_REQUEST = 1;
+  SHARE_RESPONSE = 2;
+  ENUMERATE_REQUEST = 3;
+  ENUMERATE_RESPONSE = 4;
+  MEDIA_INTENT_REQUEST = 5;
+  MEDIA_INTENT_RESPONSE = 6;
+  MEDIA_OFFER_REQUEST = 7;
+  MEDIA_OFFER_RESPONSE = 8;
+  INIT_REQUEST = 9;
+  INIT_RESPONSE = 10;
+  MEDIA_OFFER_LAST_REQUEST = 11;
+  LINK_SWITCH_REQUEST = 12;
+  LINK_UPDATE = 13;
+  INTENT_REQUEST = 14;
+  INTENT_RESPONSE = 15;
+  DEVICE_EVENT = 16;
+}
+
+message PostcardFilter {
+  string title = 1;
+  string body = 2;
+}
+
+message ShareDestination {
+  enum Channel {
+    UNKNOWN_CHANNEL = 0;
+    PRIVATE = 1;
+    STORIES = 2;
+    POST = 3;
+    REELS = 4;
+    INSTANTS = 5;
+  }
+
+  enum Audience {
+    UNKNOWN_AUDIENCE = 0;
+    PUBLIC = 1;
+    CLOSE_FRIENDS = 2;
+  }
+
+  int32 provider = 1;  // enum
+  ShareDestination.Channel channel = 2;  // enum matched by name
+  string threadID = 3;
+  bool isGroup = 4;
+  bool isE2Ee = 5;
+  repeated ShareNumber numbers = 6;
+  ShareDestination.Audience audience = 7;
+  string providerThreadId = 8;
+  bool isSelf = 9;
+}
+
+message ShareEnumerateRequest {
+}
+
+message ShareEnumerateResponse {
+  repeated ShareRequest requests = 1;
+}
+
+message ShareNumber {
+  string number = 1;
+  string label = 2;
+}
+
+message ShareRequest {
+  bytes uuid = 1;
+  int32 type = 2;  // enum, values not known
+  ShareDestination destination = 3;
+  string senderID = 4;
+  oneof filter {
+    PostcardFilter postcard_filter = 5;  // name ours
+  }
+}
+
+message ShareResponse {
+  bytes uuid = 1;
+  int32 result = 2;  // enum, values not known
+  string errorReason = 3;
+}

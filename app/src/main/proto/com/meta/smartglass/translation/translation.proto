@@ -1,0 +1,235 @@
+edition = "2023";
+
+// svc72: live captions and translation, from the glasses. Their start goes to the app manager, on svc28.
+package com.meta.smartglass.translation;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.smartglass.translation";
+option java_multiple_files = true;
+option java_outer_classname = "TranslationFile";
+
+message FrameSelectLanguageRequest {
+  enum Category {
+    CATEGORY_UNSPECIFIED = 0;
+    CATEGORY_TRANSLATION = 1;
+    CATEGORY_CAPTION = 2;
+    CATEGORY_VOICE_MEMO = 3;
+  }
+
+  string request_id = 1;
+  FrameSelectLanguageRequest.Category category = 2;  // enum matched by name
+}
+
+message InviteToJoin {
+  enum StartMethod {
+    VOICE = 0;
+    MWA = 1;
+    GESTURE = 2;
+    UNKNOWN = 99;
+  }
+
+  enum ExperiencePath {
+    FRAME = 0;
+    SERVER = 1;
+  }
+
+  FrameSelectLanguageRequest.Category category = 1;
+  string selfLanguage = 2;
+  string otherLanguage = 3;
+  string sessionId = 4;
+  int64 timestampMs = 5;
+  string requestId = 6;
+  InviteToJoin.StartMethod startMethod = 7;
+  SpeechSessionStatus status = 8;
+  InviteToJoin.ExperiencePath experiencePath = 9;
+  bool playTts = 10;
+  bool disableTts = 11;
+  MicArrayMetadata micArrayMetadata = 12;
+  string deviceType = 13;
+  bool lstAudioStream3Channel = 14;
+}
+
+message LanguageTutorVoiceStartRequest {
+  string request_id = 1;
+}
+
+message MicArrayMetadata {
+  repeated uint32 channel_order = 1;
+  map<uint32, int32> mic_placement = 2;  // an enum
+  uint32 array_id = 3;
+  repeated uint32 bitrates_per_channel = 4;
+  int32 encoder_type = 5;  // enum, values not known
+}
+
+message PauseAndResumeRequest {
+  enum RequestType {
+    PAUSE = 0;
+    RESUME = 1;
+  }
+
+  PauseAndResumeRequest.RequestType requestType = 1;
+  string requestId = 2;
+  int32 pauseTriggerSource = 3;  // enum, values not known
+  int32 resumeTriggerSource = 4;  // enum, values not known
+}
+
+// Type 2 invites to join a session, types 4 and 24 end it from the glasses; none of them is read. Type 17.
+message SpeechSessionStatus {
+  enum Status {
+    ACTIVE = 0;
+    PAUSED = 1;
+  }
+
+  // 0 is idle.
+  SpeechSessionStatus.Status status = 1;
+}
+
+message StoppingConversationFromFrame {
+  enum StopReason {
+    STOP_REASON_UNSPECIFIED = 0;
+    STOP_REASON_USER_REQUESTED = 1;
+    STOP_REASON_ERROR = 2;
+  }
+
+  string session_id = 1;
+  StoppingConversationFromFrame.StopReason stop_reason = 2;
+}
+
+message TranslationAck {
+  string session_id = 1;
+  string request_id = 2;
+  bool is_success = 3;
+  string failure_cause = 4;
+}
+
+message TranslationLatencyEvent {
+  string eventName = 1;
+  string speechId = 2;
+  bool isSelf = 3;
+  int64 timestampInMs = 4;
+}
+
+message TranslationResourceResponse {
+  enum State {
+    NONE = 0;
+    DOWNLOADING = 1;
+    DOWNLOADING_FAILED = 2;
+    INSTALLING = 3;
+    INSTALLING_FAILED = 4;
+    SUCCESS = 5;
+  }
+
+  FrameSelectLanguageRequest.Category category = 1;
+  string resource_feature_name = 2;
+  TranslationResourceResponse.State state = 3;
+  int32 progress = 4;
+  int64 timestamp_ms = 5;
+}
+
+message TranslationSession {
+  string sessionId = 1;
+  repeated TranslationTranscription transcriptions = 2;
+  int32 experiencePath = 3;  // enum, values not known
+}
+
+message TranslationStatusChange {
+  bool is_conversation_ended = 1;
+  bool is_connected = 2;
+}
+
+message TranslationStopRequest {
+  string session_id = 1;
+  string request_id = 2;
+  FrameSelectLanguageRequest.Category category = 3;
+}
+
+message TranslationTranscription {
+  int32 speaker_id = 1;
+  string transcription = 2;
+  int64 start_time_ms = 3;
+}
+
+message TranslationVoiceStartForServerPathRequest {
+  string requestId = 1;
+  string selfLanguage = 2;
+  string otherLanguage = 3;
+}
+
+message TtsNotification {
+  string speechID = 1;
+  string sessionId = 2;
+  int64 timestampInMs = 3;
+}
+
+// Type 1: one turn, sent again as it grows. A partial goes on with its own space.
+message TwoWayTranslation {
+  string speechId = 1;
+  string text = 2;
+  bool hnSpeaking = 3;
+  // What the Display shows, formatted or translated, is 10 and 9, or 4 and 5; "..." while that catches up.
+  string finalizedSpeech = 4;
+  string partialSpeech = 5;
+  int64 timestampMs = 6;
+  string sessionId = 7;
+  bool isTranslated = 8;
+  string translatedPartialText = 9;
+  string translatedFinalizedText = 10;
+  // What was heard, as it is recognised.
+  string sourcePartialText = 11;
+  string sourceFinalizedText = 12;
+  bool speechTurnFinalized = 13;
+  bool stopSession = 14;
+  bool isProactiveAiNotification = 15;
+  string suggestedFollowUp = 16;
+  string proactiveInsightCategory = 17;
+}
+
+message VoiceMemoDetailsRequest {
+  string requestId = 1;
+  string sessionId = 2;
+}
+
+message VoiceMemoDetailsResponse {
+  enum SummarizationStatus {
+    SUMMARIZATION_STATUS_UNKNOWN = 0;
+    SUMMARIZATION_STATUS_PENDING = 1;
+    SUMMARIZATION_STATUS_COMPLETE = 2;
+    SUMMARIZATION_STATUS_SKIPPED = 3;
+  }
+
+  string requestId = 1;
+  string sessionId = 2;
+  int64 timestampMs = 3;
+  string title = 4;
+  string summary = 5;
+  string actionItems = 6;
+  string deviceSummary = 7;
+  VoiceMemoDetailsResponse.SummarizationStatus summarizationStatus = 8;
+}
+
+message VoiceMemoHistoryRequest {
+  string requestId = 1;
+  int32 limit = 2;
+  string cursor = 3;
+}
+
+message VoiceMemoHistoryResponse {
+  string requestId = 1;
+  repeated VoiceMemoSessionMetadata sessions = 2;
+  bool hasMore = 3;
+  string nextCursor = 4;
+}
+
+message VoiceMemoSessionMetadata {
+  string sessionId = 1;
+  int64 timestampMs = 2;
+  string title = 3;
+  string summarySnippet = 4;
+}
+
+message VoiceMemoSummaryReady {
+  string sessionId = 1;
+  string title = 2;
+  string summary = 3;
+  string actionItems = 4;
+}

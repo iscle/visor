@@ -1,0 +1,28 @@
+edition = "2023";
+
+package snverifiedsessions;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.snverifiedsessions";
+option java_multiple_files = true;
+option java_outer_classname = "VerifiedSessionsMessagePayloadFile";
+
+message CompanionDeviceSendSessionControlAction {
+  enum ControlCode {
+    CONTROL_ACTION_UNKNOWN = 0;
+    START_VERIFIED_SESSION = 1;
+    STOP_VERIFIED_SESSION = 2;
+  }
+
+  CompanionDeviceSendSessionControlAction.ControlCode control_code = 1;
+  bytes hat = 2;
+}
+
+message SmartGlassesRecvVerificationWorkflowResult {
+  int32 result_code = 1;  // enum, values not known
+}
+
+message SmartGlassesSendVerificationWorkflowAction {
+  int32 actionCode = 1;  // enum, values not known
+  string requestId = 2;
+}

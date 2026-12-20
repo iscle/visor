@@ -1,0 +1,13 @@
+edition = "2023";
+
+package com.meta.assistant_offload;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.assistant_offload";
+option java_multiple_files = true;
+option java_outer_classname = "AssistantOffloadStreamIntentFile";
+
+message AssistantOffloadStreamIntent {
+  bytes uuid = 1;
+  string ocrText = 2;
+}

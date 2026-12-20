@@ -1,0 +1,53 @@
+edition = "2023";
+
+package com.oculus.wearableinputservice;
+
+import "com/oculus/wearableinputservice/config.proto";
+import "com/oculus/wearableinputservice/features.proto";
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.oculus.wearableinputservice";
+option java_multiple_files = true;
+option java_outer_classname = "DeviceFile";
+
+enum OnBodyDetectionState {
+  OFF_BODY = 0;
+  ON_BODY = 1;
+  LOOSE_BODY = 2;
+  UNKNOWN_BODY = 3;
+}
+
+message DeviceInfoReq {
+}
+
+message DeviceInfoResp {
+  string manufacturerName = 1;
+  string firmwareRevision = 2;
+  string softwareRevision = 3;
+  string hardwareRevision = 4;
+  string modelNumber = 5;
+  string serialNumber = 6;
+  uint32 emgSamplingFrequency = 7;
+  uint32 imuSamplingFrequency = 8;
+  string modelId = 9;
+  repeated string allModelIds = 10;
+  bool rebootRequired = 11;
+  string rebootRequiredReason = 12;
+  string releaseBranch = 13;
+  string softwareRevisionOBI = 14;
+  uint32 protocolVersion = 15;
+  string swVerAlifSe = 16;
+  string swVerConnMCU = 17;
+  repeated string experimentalModelIds = 18;
+  Features features = 19;
+  uint32 hardwareSiliconRevision = 20;
+}
+
+message DeviceStateUpdate {
+  WakeState deviceState = 1;
+  string modelId = 2;
+  bool rebootRequired = 3;
+  string rebootRequiredReason = 4;
+  OnBodyDetectionState onBodyDetectionState = 5;
+  StateChangeReason stateChangeReason = 6;
+}

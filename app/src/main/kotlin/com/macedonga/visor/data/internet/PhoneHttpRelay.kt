@@ -6,9 +6,9 @@ import com.macedonga.visor.data.http.httpRequest
 import com.macedonga.visor.data.http.read
 import com.macedonga.visor.data.http.within
 import com.macedonga.visor.data.log.EventLog
-import com.macedonga.visor.data.proto.httprelay.HttpRequest
-import com.macedonga.visor.data.proto.httprelay.httpHeader
-import com.macedonga.visor.data.proto.httprelay.httpResponse
+import com.macedonga.visor.data.proto.meta.internetproxy.remote.protobuf.HttpRequest
+import com.macedonga.visor.data.proto.meta.internetproxy.remote.protobuf.httpHeader
+import com.macedonga.visor.data.proto.meta.internetproxy.remote.protobuf.httpResponse
 import com.macedonga.visor.domain.model.log.RequestSource
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.ConcurrentHashMap
@@ -49,7 +49,7 @@ class PhoneHttpRelay @Inject constructor(
                     return
                 }
                 // Only a streamed request has a body; any other is served at once, as the Meta app does.
-                if (request.streamed) streaming[channel] = Streamed(request, connection, ByteArrayOutputStream())
+                if (request.streamRequestBody) streaming[channel] = Streamed(request, connection, ByteArrayOutputStream())
                 else scope.launch { serve(channel, request, null, connection) }
             }
             MT_REQUEST_BODY -> streaming[channel]?.body?.write(message.payload)
@@ -104,14 +104,14 @@ class PhoneHttpRelay @Inject constructor(
         require(method in METHODS) { "no such method: $method" }
         // What has a body is no GET; what must have one gets an empty one.
         val sent = if (body != null && method == "GET") "POST" else method
-        return httpRequest(request.url, request.headersList.associate { it.name to it.value }, body ?: ByteArray(0).takeIf { method in WITH_BODY }, sent)
+        return httpRequest(request.url, request.headersList.associate { it.key to it.value }, body ?: ByteArray(0).takeIf { method in WITH_BODY }, sent)
     }
 
     private fun head(response: Response): ByteArray = httpResponse {
-        status = response.code
-        message = response.message
+        statusCode = response.code
+        statusMessage = response.message
         for (name in response.headers.names()) for (value in response.headers.values(name)) headers += httpHeader {
-            this.name = name
+            this.key = name
             this.value = value
         }
     }.toByteArray()

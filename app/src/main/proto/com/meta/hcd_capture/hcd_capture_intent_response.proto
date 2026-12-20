@@ -1,0 +1,13 @@
+edition = "2023";
+
+package com.meta.hcd_capture;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.hcd_capture";
+option java_multiple_files = true;
+option java_outer_classname = "HcdCaptureIntentResponseFile";
+
+message HcdCaptureIntentResponse {
+  string errorReason = 1;
+  int32 result = 2;  // enum, values not known
+}

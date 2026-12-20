@@ -1,0 +1,28 @@
+edition = "2023";
+
+package com.mcu.telemetry;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.mcu.telemetry";
+option java_multiple_files = true;
+option java_outer_classname = "PowerManagerMetricsFile";
+
+message power_manager_metrics_payload {
+  uint32 ap_num_wakeups = 1;  // required
+  uint32 ap_total_awake_time = 2;  // required
+  repeated .com.mcu.telemetry.power_manager_wakeup_reason_counts ap_num_wakeups_by_reason = 3;
+  repeated .com.mcu.telemetry.power_manager_service_metrics service_metrics = 4;
+}
+
+message power_manager_service_metrics {
+  uint32 power_service = 1;  // required
+  uint32 num_ipc_requests = 3;  // required
+  uint64 avg_wait_time_requested = 4;  // required
+  uint64 avg_time_ipc_complete = 5;  // required
+  uint64 avg_wait_for_lock_granted = 6;  // required
+}
+
+message power_manager_wakeup_reason_counts {
+  uint32 reason = 1;  // required
+  uint32 count = 2;  // required
+}

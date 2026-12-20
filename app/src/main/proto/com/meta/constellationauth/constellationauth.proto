@@ -1,0 +1,29 @@
+edition = "2023";
+
+package com.meta.constellationauth;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.constellationauth";
+option java_multiple_files = true;
+option java_outer_classname = "ConstellationauthFile";
+
+// svc79 type 1, both ways.
+message EnableTrust {
+  // 8 bytes of the key tag.
+  bytes key_tag = 1;
+  // Over the sender's channel binding: r then low s, 64 bytes.
+  bytes signature = 2;
+  uint64 manifest_version = 3;
+  bytes key_hint = 4;
+  string client_version = 5;
+  uint64 subscope_type = 6;
+  ManifestCapabilities manifest_capabilities = 7;
+}
+
+message ManifestCapabilities {
+  int32 can_send_manifest = 1;  // enum, values not known
+}
+
+message ManifestFileComplete {
+  bytes authority_pub_key = 1;
+}

@@ -1,0 +1,196 @@
+edition = "2023";
+
+package com.meta.wearable.palmexp;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.wearable.palmexp";
+option java_multiple_files = true;
+option java_outer_classname = "PalmexpFile";
+
+enum AuthRequestType {
+  AUTH_REQUEST_TYPE_DEFAULT = 0;
+  AUTH_REQUEST_TYPE_POST_ENROLLMENT_TEST = 1;
+}
+
+enum OperationState {
+  IDLE = 0;
+  IN_PROGRESS = 1;
+  FINISHED = 3;
+}
+
+enum OperationResult {
+  SUCCESS = 0;
+  FAILURE = 1;
+  UNKNOWN = 2;
+}
+
+enum EnrollmentPose {
+  LEFT_OPEN = 0;
+  RIGHT_OPEN = 1;
+}
+
+enum Hand {
+  UNKNOWN_PALM = 0;
+  RIGHT = 1;
+  LEFT = 2;
+}
+
+message AuthOperationRequest {
+  string operation_id = 1;
+  int64 challenge_id = 2;
+  bool is_retry = 3;
+  AuthRequestType auth_request_type = 4;
+}
+
+message AuthOperationResult {
+  string operationId = 1;
+  int64 challengeId = 2;
+  string errorMsg = 3;
+  OperationState enrollmentState = 4;
+  OperationResult result = 5;
+  bytes hat = 6;
+  int32 errorCode = 7;
+  bool dataCollectionEnabled = 8;
+  int32 hatVersion = 9;
+}
+
+message BootstrapCheckOperationRequest {
+  string operationId = 1;
+  EnrollmentPose pose = 2;
+  int64 challengeId = 3;
+  bool dataCollectionEnabled = 4;
+}
+
+message BootstrapCheckOperationResult {
+  string operationId = 1;
+  string errorCode = 2;
+  OperationResult result = 3;
+}
+
+message CancelOperationRequest {
+  string operationId = 1;
+}
+
+message CancelOperationResult {
+  string operationId = 1;
+  OperationResult result = 2;
+  string operationType = 3;
+}
+
+message DeleteOperationRequest {
+  string operationId = 1;
+  int32 palmTemplateId = 2;
+  int64 challengeId = 3;
+  bytes hat = 4;
+}
+
+message DeleteOperationResult {
+  string operationId = 1;
+  string templateId = 2;
+  string errorMsg = 3;
+  OperationResult result = 4;
+  bytes hat = 5;
+  int32 hatVersion = 6;
+}
+
+message EnrollmentOperationRequest {
+  string operationId = 1;
+  EnrollmentPose pose = 2;
+  int64 challengeId = 3;
+  bool dataCollectionEnabled = 4;
+  AuthRequestType auth_request_type = 5;
+}
+
+message EnrollmentOperationResult {
+  string operationId = 1;
+  string errorMsg = 2;
+  string templateId = 3;
+  OperationState enrollmentState = 4;
+  OperationResult result = 5;
+  Hand handDetected = 6;
+  int32 palmTemplateId = 7;
+  bytes hat = 8;
+  int32 errorCode = 9;
+  int32 hatVersion = 10;
+}
+
+message GenerateAuthChallengeOperationRequest {
+  string operationId = 1;
+}
+
+message GenerateAuthChallengeOperationResponse {
+  string operationId = 1;
+  int64 challengeId = 2;
+  string errorMsg = 3;
+  OperationResult result = 4;
+}
+
+message GetDeviceCredentialOperationRequest {
+  string operationId = 1;
+  bytes hat = 2;
+  int32 hatVersion = 3;
+  int64 challengeId = 4;
+}
+
+message GetDeviceCredentialOperationResponse {
+  string operationId = 1;
+  string deviceCredential = 2;
+  string errorMsg = 3;
+  OperationResult result = 4;
+}
+
+message GetPalmsOperationRequest {
+  string operationId = 1;
+  int64 challengeId = 2;
+}
+
+message GetPalmsOperationResult {
+  string operationId = 1;
+  repeated PalmObject palms = 2;
+  OperationResult result = 3;
+  bytes hat = 4;
+  int32 hatVersion = 5;
+}
+
+message PalmEventNotification {
+  string operationId = 1;
+  int32 vendorCode = 2;
+}
+
+message PalmObject {
+  Hand handDetected = 1;
+  int32 palmTemplateId = 2;
+}
+
+message ProvisionOperationRequest {
+  string operationId = 1;
+  int64 challengeId = 2;
+  string resource = 3;
+  bytes publicKey = 4;
+  bytes hat = 5;
+  bool dataCollectionEnabled = 6;
+  string featureName = 7;
+  int32 hatVersion = 8;
+}
+
+message ProvisionOperationResult {
+  string operationId = 1;
+  OperationResult result = 2;
+  string publicKey = 3;
+  bytes hat = 4;
+  string resource = 5;
+  int32 hatVersion = 6;
+}
+
+message ResetLockoutOperationRequest {
+  string operationId = 1;
+  bytes hat = 2;
+  int32 hatVersion = 3;
+}
+
+message ResetLockoutOperationResult {
+  string operationId = 1;
+  OperationResult result = 2;
+  bytes hat = 3;
+  int32 hatVersion = 4;
+}

@@ -1,10 +1,11 @@
 package com.macedonga.visor.data.glasses.connection
 
 import com.macedonga.visor.data.glasses.session.DataXConnection
-import com.macedonga.visor.data.proto.devicestatus.CaseState
-import com.macedonga.visor.data.proto.devicestatus.DeviceState as StateMessage
-import com.macedonga.visor.data.proto.devicestatus.HNDeviceState
-import com.macedonga.visor.data.proto.devicestatus.companionDeviceInit
+import com.macedonga.visor.data.proto.oculus.snappmanager.CompanionDeviceSubscriptions
+import com.macedonga.visor.data.proto.oculus.snappmanager.DeviceState as StateMessage
+import com.macedonga.visor.data.proto.oculus.snappmanager.DeviceState.CaseBatteryState
+import com.macedonga.visor.data.proto.oculus.snappmanager.HNDeviceState
+import com.macedonga.visor.data.proto.oculus.snappmanager.companionDeviceInit
 import com.macedonga.visor.domain.model.glasses.Battery
 import com.macedonga.visor.domain.model.glasses.CAMERA_PHOTO_STARTED
 import com.macedonga.visor.domain.model.glasses.CAMERA_VIDEO_STARTED
@@ -21,7 +22,6 @@ import java.util.UUID
 const val SVC_STATUS: Int = 28
 const val MT_INIT: Int = 1000
 
-private const val SUBSCRIPTION_DEVICE_STATE = 1
 
 /** Every svc28 type the Display knows. Any other non-zero type kills its system process (an NPE in the svc28 parser). */
 val DISPLAY_STATUS_TYPES: Set<Int> = (
@@ -92,9 +92,9 @@ fun decodeInputs(messageType: Int, payload: ByteArray, display: Boolean): List<G
     if (messageType == MT_DEVICE_STATE_START) return emptyList()
     val state = deviceState(payload, display)
     return listOfNotNull(
-        if (state.hasCaptouch()) input("captouch", CAPTOUCH, state.captouch) else null,
-        if (state.hasCaptureButton()) input("capture_button", CAPTURE_BUTTON, state.captureButton) else null,
-        if (state.hasActionButton()) input("action_button", ACTION_BUTTON, state.actionButton) else null,
+        if (state.hasCaptouchState()) input("captouch", CAPTOUCH, state.captouchStateValue) else null,
+        if (state.hasCaptureButton()) input("capture_button", CAPTURE_BUTTON, state.captureButtonValue) else null,
+        if (state.hasActionButton()) input("action_button", ACTION_BUTTON, state.actionButtonValue) else null,
     )
 }
 
@@ -109,23 +109,24 @@ fun decodeDeviceStatePush(payload: ByteArray, display: Boolean, base: DeviceStat
     merge(base ?: DeviceState(), deviceState(payload, display))
 
 // The Meta app's when the scale is left out.
-private const val DEFAULT_CASE_SCALE = 4L
+private const val DEFAULT_CASE_SCALE = 4
 private const val EMG_CHARGING = 1
 
 private val BAND_FIT = mapOf(0 to "OFF", 1 to "LOOSE", 2 to "TIGHT", 3 to "UNKNOWN")
 private val BAND_ORIENTATION = mapOf(0 to "UNKNOWN", 1 to "INCONCLUSIVE", 2 to "CORRECT", 3 to "INCORRECT")
 
-private fun decodeCase(c: CaseState): CaseBattery {
-    val scale = c.scale.takeIf { it != 0L } ?: DEFAULT_CASE_SCALE
-    val known = c.level in 0L..scale
+private fun decodeCase(c: CaseBatteryState): CaseBattery {
+    val firmware = c.fwVersion.toStringUtf8()
+    val scale = c.scale.takeIf { it != 0 } ?: DEFAULT_CASE_SCALE
+    val known = c.level in 0..scale
     return CaseBattery(
-        known = known, present = c.present, level = c.level, scale = scale,
-        percent = if (known && scale == 100L) c.level else null,
-        charging = c.charging, health = name(BATTERY_HEALTH, c.batteryHealth),
-        serial = c.serial.ifEmpty { null },
-        firmware = if (c.firmware == "" || c.firmware == "0.0.0") null else c.firmware,
-        platform = name(CASE_PLATFORM, c.platform),
-        incompatibleCharger = c.incompatibleCharger, liquidDetected = c.liquidDetected,
+        known = known, present = c.casePresent, level = c.level, scale = scale.toLong(),
+        percent = if (known && scale == 100) c.level else null,
+        charging = c.isCharging, health = name(BATTERY_HEALTH, c.healthValue),
+        serial = c.serialNumber.toStringUtf8().ifEmpty { null },
+        firmware = firmware.takeIf { it != "" && it != "0.0.0" },
+        platform = name(CASE_PLATFORM, c.platformIdValue),
+        incompatibleCharger = c.incompatibleChargerDetected, liquidDetected = c.caseLiquidDetected,
     )
 }
 
@@ -134,16 +135,16 @@ private fun merge(base: DeviceState, push: StateMessage): DeviceState {
 
     if (push.hasBattery()) {
         val b = push.battery
-        val charge = name(CHARGE_STATE, b.chargeState)
+        val charge = name(CHARGE_STATE, b.chargeValue)
         state = state.copy(battery = Battery(
-            percent = b.percent, charging = charge in CHARGING_STATES, chargeState = charge,
-            health = name(BATTERY_HEALTH, b.health),
-            volts = b.millivolts / 1000.0, temperatureC = b.temperatureMillicelsius / 1000.0,
+            percent = b.level.toLong(), charging = charge in CHARGING_STATES, chargeState = charge,
+            health = name(BATTERY_HEALTH, b.healthValue),
+            volts = b.voltage / 1000.0, temperatureC = b.temperature / 1000.0,
         ))
     }
-    if (push.hasCase()) state = state.copy(case = decodeCase(push.case))
-    if (push.hasCamera()) state = state.copy(camera = name(CAMERA_STATE, push.camera))
-    if (push.hasHinge()) state = state.copy(hinge = name(HINGE, push.hinge))
+    if (push.hasCaseBattery()) state = state.copy(case = decodeCase(push.caseBattery))
+    if (push.hasCamera()) state = state.copy(camera = name(CAMERA_STATE, push.cameraValue))
+    if (push.hasHinge()) state = state.copy(hinge = name(HINGE, push.hingeValue))
     if (push.hasLed()) {
         val led = push.led
         state = state.copy(led = Led(
@@ -151,32 +152,32 @@ private fun merge(base: DeviceState, push: StateMessage): DeviceState {
             ledActive = led.ledActive, privacyLedActive = led.privacyLedActive,
         ))
     }
-    if (push.hasMount()) state = state.copy(mount = name(MOUNT_STATE, push.mount))
-    if (push.hasDeepSleep()) state = state.copy(deepSleepPending = push.deepSleep.pending, inDeepSleep = push.deepSleep.inDeepSleep)
+    if (push.hasMount()) state = state.copy(mount = name(MOUNT_STATE, push.mountValue))
+    if (push.hasPower()) state = state.copy(deepSleepPending = push.power.deepSleepPending, inDeepSleep = push.power.inDeepSleep)
     if (push.hasThermal()) {
         val t = push.thermal
         state = state.copy(thermal = Thermal(
-            health = name(THERMAL_HEALTH, t.health), temperature = t.temperature,
-            throttling = t.throttling, throttleReason = t.throttleReason,
+            health = name(THERMAL_HEALTH, t.healthValue), temperature = t.temperature.toLong(),
+            throttling = t.thermalThrottlingOn, throttleReason = t.throttleReason.toLong(),
         ))
     }
-    if (push.hasStreamingActive()) state = state.copy(streamingActive = push.streamingActive)
-    if (push.hasStorage()) state = state.copy(storage = Storage(freeMb = push.storage.freeMb, totalMb = push.storage.totalMb))
-    if (push.hasEmgBattery()) state = state.copy(bandBattery = push.emgBattery.level, bandCharging = push.emgBattery.charge == EMG_CHARGING)
-    if (push.hasBandFit()) state = state.copy(bandFit = name(BAND_FIT, push.bandFit.fit))
-    if (push.hasBandOrientation()) state = state.copy(bandOrientation = name(BAND_ORIENTATION, push.bandOrientation.orientation))
+    if (push.hasIsStreamingActive()) state = state.copy(streamingActive = push.isStreamingActive)
+    if (push.hasStorageDetails()) state = state.copy(storage = Storage(freeMb = push.storageDetails.freeStorageInMb, totalMb = push.storageDetails.totalStorageInMb))
+    if (push.hasEmgBattery()) state = state.copy(bandBattery = push.emgBattery.level, bandCharging = push.emgBattery.chargeValue == EMG_CHARGING)
+    if (push.hasEmgBandTightnessState()) state = state.copy(bandFit = name(BAND_FIT, push.emgBandTightnessState.stateValue))
+    if (push.hasEmgBandOrientationState()) state = state.copy(bandOrientation = name(BAND_ORIENTATION, push.emgBandOrientationState.stateValue))
     if (push.hasVolume()) {
         val v = push.volume
-        state = state.copy(volume = Volume(level = v.level, percent = v.percent, stream = name(VOLUME_STREAM, v.stream)))
+        state = state.copy(volume = Volume(level = v.level.toLong(), percent = v.percentage.toLong(), stream = name(VOLUME_STREAM, v.streamValue)))
     }
-    if (push.hasAssistant()) state = state.copy(assistantAttention = name(ASSISTANT_ATTENTION, push.assistant.attention))
+    if (push.hasAssistantState()) state = state.copy(assistantAttention = name(ASSISTANT_ATTENTION, push.assistantState.assistantAttentionStateValue))
     return state
 }
 
 /** Subscribes to the device state. */
 private fun subscribePayload(): ByteArray = companionDeviceInit {
-    subscriptions += SUBSCRIPTION_DEVICE_STATE
-    uuid = UUID.randomUUID().toString()
+    subscriptions += CompanionDeviceSubscriptions.DEVICE_STATE
+    interactionKey = UUID.randomUUID().toString()
 }.toByteArray()
 
 /**

@@ -1,0 +1,53 @@
+edition = "2023";
+
+package com.meta.wearable.wearableslockcontrol;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.wearable.wearableslockcontrol";
+option java_multiple_files = true;
+option java_outer_classname = "WearableslockcontrolFile";
+
+enum LockDeviceResult {
+  UNKNOWN = 0;
+  SUCCESS = 1;
+  FAILED = 2;
+}
+
+enum PasscodeSettingType {
+  SETUP = 0;
+  CLEAR = 1;
+  RESET = 2;
+  LOCK = 3;
+}
+
+enum PasscodeSettingResult {
+  PASSCODE_RESULT_UNKNOWN = 0;
+  PASSCODE_RESULT_SUCCESS = 1;
+  PASSCODE_RESULT_CANCELLED = 2;
+  PASSCODE_RESULT_FAILURE = 3;
+}
+
+enum MessageType {
+  MESSAGE_TYPE_UNSPECIFIED = 0;
+  LOCK_DEVICE = 1;
+  LOCK_DEVICE_RESPONSE = 2;
+  PASSCODE_SETTING = 3;
+}
+
+message LockDevice {
+}
+
+message LockDeviceResponse {
+  LockDeviceResult result = 1;
+}
+
+message PasscodeSetting {
+  PasscodeSettingType type = 1;
+  string sessionId = 2;
+}
+
+message PasscodeSettingResponse {
+  PasscodeSettingResult result = 1;
+  PasscodeSettingType type = 2;
+  string sessionId = 3;
+}

@@ -5,18 +5,19 @@ import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.glasses.connection.SnApp
 import com.macedonga.visor.data.glasses.protocol.SVC_LEASE
 import com.macedonga.visor.data.glasses.session.ServiceData
-import com.macedonga.visor.data.proto.appmanager.InstallAppResponse
-import com.macedonga.visor.data.proto.appmanager.InstallError
-import com.macedonga.visor.data.proto.appmanager.InstallProgress
-import com.macedonga.visor.data.proto.appmanager.LeaseLifecycle
-import com.macedonga.visor.data.proto.appmanager.QueryAppResponse
-import com.macedonga.visor.data.proto.appmanager.featureLease
-import com.macedonga.visor.data.proto.appmanager.installApp
-import com.macedonga.visor.data.proto.appmanager.queryApp
-import com.macedonga.visor.data.proto.appmanager.requestKey
-import com.macedonga.visor.data.proto.snapp.AppResult
-import com.macedonga.visor.data.proto.snapp.startPolicy
-import com.macedonga.visor.data.proto.snapp.storageNeed
+import com.macedonga.visor.data.proto.meta.wearable.remoteservicemanager.ServiceLifecycleUpdate
+import com.macedonga.visor.data.proto.meta.wearable.remoteservicemanager.leaseService
+import com.macedonga.visor.data.proto.oculus.snappmanager.AppInstallError
+import com.macedonga.visor.data.proto.oculus.snappmanager.AppInstallProgress
+import com.macedonga.visor.data.proto.oculus.snappmanager.AppInstallResponse
+import com.macedonga.visor.data.proto.oculus.snappmanager.AppVersionQueryResponse
+import com.macedonga.visor.data.proto.oculus.snappmanager.CompanionDeviceAppID
+import com.macedonga.visor.data.proto.oculus.snappmanager.CompanionDeviceStartAppKt.CompanionDeviceAppLaunchPolicyKt.requiredStorage
+import com.macedonga.visor.data.proto.oculus.snappmanager.CompanionDeviceStartAppKt.companionDeviceAppLaunchPolicy
+import com.macedonga.visor.data.proto.oculus.snappmanager.CompanionDeviceStartAppResponse
+import com.macedonga.visor.data.proto.oculus.snappmanager.appInstallRequest
+import com.macedonga.visor.data.proto.oculus.snappmanager.appInstallSessionKey
+import com.macedonga.visor.data.proto.oculus.snappmanager.appVersionQueryRequest
 import java.io.File
 import java.security.SecureRandom
 import java.util.UUID
@@ -35,19 +36,19 @@ class AppInstall(private val connection: GlassesConnection, private val airship:
     suspend fun install(apk: File, packageName: String, versionCode: Long, note: (String) -> Unit): String =
         withAppManager(apk.length() / 1_048_576 + 50, note) { send, next ->
         val uuid = ByteArray(16).also { SecureRandom().nextBytes(it) }
-        val request = installApp {
-            key = requestKey { this.uuid = UUID.randomUUID().toString() }
-            this.packageName = packageName
-            this.versionCode = versionCode.toString()
+        val request = appInstallRequest {
+            key = appInstallSessionKey { this.sessionId = UUID.randomUUID().toString() }
+            this.artifactId = packageName
+            this.version = versionCode.toString()
             fileUuid = uuid.toByteString()
-            if (apk.length() != 0L) fileSize = apk.length()
-            appName = packageName
+            if (apk.length() != 0L) payloadSize = apk.length()
+            this.packageName = packageName
         }
         send(MT_INSTALL, request.toByteArray())
         note("App install: asked to install $packageName (${sizeWords(apk.length())})")
         val answer = next(ANSWER_MS) ?: return@withAppManager "no answer to the install request"
         note("App install: ${describe(answer)}")
-        val go = answer.messageType == MT_ANSWER && InstallAppResponse.parseFrom(answer.payload).let { it.fileAction == ACTION_SEND && it.error == 0 }
+        val go = answer.messageType == MT_ANSWER && AppInstallResponse.parseFrom(answer.payload).let { it.fileActionValue == ACTION_SEND && it.errorCodeValue == 0 }
         if (!go) return@withAppManager describe(answer)
 
         val sent = CompletableDeferred<String?>()
@@ -60,22 +61,22 @@ class AppInstall(private val connection: GlassesConnection, private val airship:
             val m = next(INSTALL_MS) ?: return@withAppManager "no word from the glasses after the transfer"
             note("App install: ${describe(m)}")
             if (m.messageType == MT_ERROR) return@withAppManager describe(m)
-        } while (m.messageType != MT_PROGRESS || InstallProgress.parseFrom(m.payload).stage != STAGE_COMPLETE)
+        } while (m.messageType != MT_PROGRESS || AppInstallProgress.parseFrom(m.payload).stageValue != STAGE_COMPLETE)
         "installed"
     }
 
     /** What the app manager knows about [packageName]: installed, version, sideloaded. */
     suspend fun query(packageName: String, note: (String) -> Unit = {}): String = withAppManager(50, note) { send, next ->
-        val request = queryApp {
-            key = requestKey { uuid = UUID.randomUUID().toString() }
+        val request = appVersionQueryRequest {
+            key = appInstallSessionKey { sessionId = UUID.randomUUID().toString() }
             this.packageName = packageName
         }
         send(MT_QUERY, request.toByteArray())
         val m = next(ANSWER_MS) ?: return@withAppManager "no answer"
         if (m.messageType != MT_QUERY_ANSWER) return@withAppManager describe(m)
-        val app = QueryAppResponse.parseFrom(m.payload)
-        "installed=${app.installed} versionCode=${app.versionCode} versionName=${app.versionName} sideloaded=${app.sideloaded} " +
-            "system=${app.system} entitled=${app.entitled}"
+        val app = AppVersionQueryResponse.parseFrom(m.payload)
+        "installed=${app.isInstalled} versionCode=${app.installedVersionCode} versionName=${app.installedVersionName} sideloaded=${app.isSideloaded} " +
+            "system=${app.isSystemApp} entitled=${app.isEntitled}"
     }
 
     /**
@@ -108,21 +109,21 @@ class AppInstall(private val connection: GlassesConnection, private val airship:
             }
         }
         val next: suspend (Long) -> ServiceData? = { ms -> withTimeoutOrNull(ms) { inbox.getValue(SVC).receive() } }
-        val lease = featureLease { feature = FEATURE_APP_MANAGER }.toByteArray()
+        val lease = leaseService { feature = FEATURE_APP_MANAGER }.toByteArray()
         try {
             connection.submit { it.sendOnService(SVC_LEASE, MT_LEASE, lease) }
             val bound = withTimeoutOrNull(ANSWER_MS) {
                 var m: ServiceData
                 do {
                     m = inbox.getValue(SVC_LEASE).receive()
-                    val state = LeaseLifecycle.parseFrom(m.payload).state
+                    val state = ServiceLifecycleUpdate.parseFrom(m.payload).stateValue
                     note("App install: lease answer type ${m.messageType}, state $state")
                 } while (m.messageType != MT_LEASE_ERROR && !(m.messageType == MT_LIFECYCLE && state == STATE_BOUND))
                 m.messageType != MT_LEASE_ERROR
             }
             if (bound != true) return@coroutineScope "the app manager was not bound (${if (bound == null) "no answer" else "lease refused"})"
 
-            val start = SnApp.app(APP_MANAGER, policy = startPolicy { storage = storageNeed { this.megabytes = megabytes } })
+            val start = SnApp.app(APP_MANAGER, policy = companionDeviceAppLaunchPolicy { requiredSpace = requiredStorage { this.requiredSpaceMB = megabytes } })
             var started: ServiceData? = null
             for (attempt in 1..START_TRIES) {
                 delay(REGISTER_MS)
@@ -142,10 +143,10 @@ class AppInstall(private val connection: GlassesConnection, private val airship:
     }
 
     private fun describe(m: ServiceData): String = when (m.messageType) {
-        SnApp.MT_START_APP_RESPONSE -> AppResult.parseFrom(m.payload).let { "app manager start: ${SnApp.words(it.code)}, status ${it.status}" }
-        MT_ANSWER -> InstallAppResponse.parseFrom(m.payload).let { "answer: file action ${it.fileAction}, error ${it.error} ${it.message}".trim() }
-        MT_PROGRESS -> InstallProgress.parseFrom(m.payload).let { "stage ${STAGES.getOrElse(it.stage) { n -> n.toString() }}" }
-        MT_ERROR -> InstallError.parseFrom(m.payload).let { "${SnApp.words(it.error.toLong())} at stage ${it.stage}: ${it.message}" }
+        SnApp.MT_START_APP_RESPONSE -> CompanionDeviceStartAppResponse.parseFrom(m.payload).let { "app manager start: ${SnApp.words(it.errorCodeValue)}" }
+        MT_ANSWER -> AppInstallResponse.parseFrom(m.payload).let { "answer: file action ${it.fileActionValue}, error ${it.errorCodeValue} ${it.errorMessage}".trim() }
+        MT_PROGRESS -> AppInstallProgress.parseFrom(m.payload).let { "stage ${STAGES.getOrElse(it.stageValue) { n -> n.toString() }}" }
+        MT_ERROR -> AppInstallError.parseFrom(m.payload).let { "${SnApp.words(it.errorCodeValue)} at stage ${it.stageValue}: ${it.errorMessage}" }
         else -> "message ${m.messageType}, ${m.payload.size} bytes"
     }
 
@@ -160,7 +161,7 @@ class AppInstall(private val connection: GlassesConnection, private val airship:
         const val START_TRIES = 4
         const val FEATURE_APP_MANAGER = 18
         const val SVC = 66
-        const val APP_MANAGER = 14L
+        const val APP_MANAGER = CompanionDeviceAppID.APP_MANAGER_VALUE
         const val MT_INSTALL = 2500
         const val MT_ANSWER = 2501
         const val MT_PROGRESS = 2502

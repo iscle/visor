@@ -1,0 +1,23 @@
+edition = "2023";
+
+package com.oculus.wearableinputservice.experimental;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.oculus.wearableinputservice.experimental";
+option java_multiple_files = true;
+option java_outer_classname = "ExperimentalFile";
+
+enum CustomGestureAction {
+  NO_ACTION = 0;
+  OPEN_CAMERA = 1;
+  OPEN_MUSIC = 2;
+  OPEN_NAVIGATION = 3;
+  OPEN_PHONE = 4;
+  OPEN_MESSAGES = 5;
+  OPEN_ASSISTANT = 6;
+}
+
+message CustomGesture {
+  string gesture = 1;
+  CustomGestureAction action = 2;
+}

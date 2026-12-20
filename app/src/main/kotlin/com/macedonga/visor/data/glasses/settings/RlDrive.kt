@@ -5,15 +5,14 @@ import com.google.protobuf.kotlin.toByteString
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.Responder
-import com.macedonga.visor.data.proto.rldrive.InternalObject
-import com.macedonga.visor.data.proto.rldrive.SyncEnvelope
-import com.macedonga.visor.data.proto.rldrive.SyncMessage
-import com.macedonga.visor.data.proto.rldrive.internalObject
-import com.macedonga.visor.data.proto.rldrive.objectData
-import com.macedonga.visor.data.proto.rldrive.syncEnvelope
-import com.macedonga.visor.data.proto.rldrive.syncMessage
-import com.macedonga.visor.data.proto.rldrive.typeData
-import com.macedonga.visor.data.proto.rldrive.writerVersion
+import com.macedonga.visor.data.proto.facebook.rldrive.core.InternalObject
+import com.macedonga.visor.data.proto.facebook.rldrive.core.SyncMessage
+import com.macedonga.visor.data.proto.facebook.rldrive.core.internalObject
+import com.macedonga.visor.data.proto.facebook.rldrive.core.rLDriveObject
+import com.macedonga.visor.data.proto.facebook.rldrive.core.syncMessage
+import com.macedonga.visor.data.proto.facebook.rldrive.core.typeData
+import com.macedonga.visor.data.proto.meta.rldrive.core.message.RLDriveMessage
+import com.macedonga.visor.data.proto.meta.rldrive.core.message.rLDriveMessage
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -74,31 +73,31 @@ fun buildSync(
             // Each object we add is one step of our writer's counter.
             val own = base + mine.size
             val writers = theirs + (LOCAL_WRITER to (if (round == 0L) 0L else own))
-            this.types += typeData {
-                for ((writer, version) in writers) versions += writerVersion { this.writer = writer; this.version = version }
-                this.type = type
+            this.data += typeData {
+                for ((writer, version) in writers) this.version[writer] = version.toInt()
+                this.typename = type
                 mine.forEachIndexed { i, o ->
                     this.objects += internalObject {
-                        objectData = objectData {
+                        object_ = rLDriveObject {
                             uri = o.uri
                             this.type = o.type
                             data = o.data.toByteString()
                             if (o.deleted) deleted = true
                         }
-                        version = writerVersion { writer = LOCAL_WRITER; version = base + i + 1 }
-                    }.toByteString()
+                        version[LOCAL_WRITER] = (base + i + 1).toInt()
+                    }
                 }
             }
         }
-        this.round = round
-        this.requestId = requestId
+        this.round = round.toInt()
+        this.requestid = requestId
         apiVersion = API_VERSION
         this.namespace = namespace
-        writer = LOCAL_WRITER
+        fromPeerID = LOCAL_WRITER
         if (terminated) this.terminated = true
         if (usecaseTag.isNotEmpty()) this.usecaseTag = usecaseTag
     }
-    return syncEnvelope { type = TYPE_SYNC_MESSAGE; data = sync.toByteString(); this.namespace = namespace }.toByteArray()
+    return rLDriveMessage { typeValue = TYPE_SYNC_MESSAGE; data = sync.toByteString(); this.namespace = namespace }.toByteArray()
 }
 
 /**
@@ -106,42 +105,42 @@ fun buildSync(
  * CHUNKED_SYNC_MESSAGE slices tied by an id and counted from 0.
  */
 fun chunks(message: ByteArray, max: Int = 1024): List<ByteArray> {
-    val outer = SyncEnvelope.parseFrom(message)
+    val outer = RLDriveMessage.parseFrom(message)
     val size = outer.data.size()
     if (size <= max) return listOf(message)
     val id = java.util.UUID.randomUUID().toString()
     val starts = 0 until size step max
     return starts.mapIndexed { i, start ->
-        syncEnvelope {
-            type = TYPE_CHUNKED_SYNC_MESSAGE
+        rLDriveMessage {
+            typeValue = TYPE_CHUNKED_SYNC_MESSAGE
             data = outer.data.substring(start, minOf(start + max, size))
-            chunkId = id
+            chunkedSyncRequestId = id
             namespace = outer.namespace
-            chunkCount = starts.count()
-            chunkIndex = i
+            totalChunksCount = starts.count()
+            currentChunkIndex = i
         }.toByteArray()
     }
 }
 
-fun decodeSync(payload: ByteArray): SyncReply = decodeSync(SyncEnvelope.parseFrom(payload))
+fun decodeSync(payload: ByteArray): SyncReply = decodeSync(RLDriveMessage.parseFrom(payload))
 
-private fun decodeSync(outer: SyncEnvelope): SyncReply {
+private fun decodeSync(outer: RLDriveMessage): SyncReply {
     val sync = SyncMessage.parseFrom(outer.data)
     val versions = HashMap<String, Map<String, Long>>()
     val objects = ArrayList<DriveObject>()
-    for (typeData in sync.typesList) {
-        versions[typeData.type] = typeData.versionsList.associate { it.writer to it.version }
+    for (typeData in sync.dataList) {
+        versions[typeData.typename] = typeData.versionMap.mapValues { it.value.toUInt().toLong() }
         for (internal in typeData.objectsList) {
-            val obj = InternalObject.parseFrom(internal).objectData
+            val obj = internal.`object`
             if (!obj.hasUri()) continue
             objects += DriveObject(obj.uri, obj.type, obj.data.toStringUtf8(), obj.deleted, internal.toByteArray(), obj.data.toByteArray())
         }
     }
     return SyncReply(
         namespace = outer.namespace.ifEmpty { sync.namespace },
-        round = sync.round,
+        round = sync.round.toLong(),
         terminated = sync.terminated,
-        requestId = sync.requestId,
+        requestId = sync.requestid,
         versions = versions,
         objects = objects,
         usecaseTag = sync.usecaseTag,
@@ -162,18 +161,18 @@ class RlDriveResponder @Inject constructor() : Responder {
 
     override suspend fun respond(message: DataXMessage, connection: DataXConnection) {
         if (message.info.messageType != MT_SYNC_MESSAGE) return
-        val whole = assemble(SyncEnvelope.parseFrom(message.payload)) ?: return
+        val whole = assemble(RLDriveMessage.parseFrom(message.payload)) ?: return
         handler?.invoke(decodeSync(whole), connection)
     }
 
-    private fun assemble(part: SyncEnvelope): SyncEnvelope? {
-        if (part.type != TYPE_CHUNKED_SYNC_MESSAGE || part.chunkCount <= 1) return part
-        val chunks = parts.getOrPut(part.chunkId) { HashMap() }
-        chunks[part.chunkIndex] = part.data
-        if (chunks.size < part.chunkCount) return null
-        parts.remove(part.chunkId)
-        return syncEnvelope {
-            type = TYPE_SYNC_MESSAGE
+    private fun assemble(part: RLDriveMessage): RLDriveMessage? {
+        if (part.typeValue != TYPE_CHUNKED_SYNC_MESSAGE || part.totalChunksCount <= 1) return part
+        val chunks = parts.getOrPut(part.chunkedSyncRequestId) { HashMap() }
+        chunks[part.currentChunkIndex] = part.data
+        if (chunks.size < part.totalChunksCount) return null
+        parts.remove(part.chunkedSyncRequestId)
+        return rLDriveMessage {
+            typeValue = TYPE_SYNC_MESSAGE
             data = ByteString.copyFrom(chunks.toSortedMap().values)
             namespace = part.namespace
         }

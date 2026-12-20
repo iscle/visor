@@ -1,0 +1,59 @@
+edition = "2023";
+
+package com.oculus.connectivityhealth;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.oculus.connectivityhealth";
+option java_multiple_files = true;
+option java_outer_classname = "ConnectivityhealthFile";
+
+message BufferStats {
+  uint64 failures_to_allocate_tx_buffer = 1;
+  uint64 tx_buffer_overflow = 2;
+}
+
+message ConnectionStatusRequest {
+  uint32 request_id = 1;
+  uint32 connection_idx = 2;
+  uint32 update_interval_seconds = 3;
+  bool include_last_connections = 4;
+}
+
+message ConnectionStatusResponse {
+  uint32 request_id = 1;
+  uint32 connection_idx = 2;
+  SessionTelemetryUpdate update = 3;
+}
+
+message DataStats {
+  uint64 nr_messages_sent = 1;
+  uint64 nr_bytes_sent = 2;
+  uint64 nr_messages_failed_to_send = 3;
+}
+
+message LinkManagerStats {
+  uint64 conn_event_cnt = 1;
+  uint64 transaction_cnt = 2;
+  LinkManagerStatsForPhy phy1_m = 3;
+  LinkManagerStatsForPhy phy2_m = 4;
+  LinkManagerStatsForPhy phy_coded = 5;
+}
+
+message LinkManagerStatsForPhy {
+  uint64 retransmission_count = 1;
+  uint64 rx_miss_count = 2;
+  sint32 rssi = 3;
+  int32 snr = 4;
+  uint64 tx_bytes = 5;
+  uint64 rx_bytes = 6;
+}
+
+message SessionTelemetryUpdate {
+  uint64 session_uuid = 1;
+  uint32 session_duration_seconds = 2;
+  bool session_closed = 3;
+  BufferStats buffer_stats = 4;
+  DataStats data_stats = 5;
+  LinkManagerStats lm_stats = 6;
+  int32 disconnect_reason = 7;
+}

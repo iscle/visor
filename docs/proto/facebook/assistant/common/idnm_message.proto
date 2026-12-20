@@ -1,0 +1,13 @@
+edition = "2023";
+
+package facebook.assistant.common;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.facebook.assistant.common";
+option java_multiple_files = true;
+option java_outer_classname = "IdnmMessageFile";
+
+message IdnmMessage {
+  int32 message_type = 1;  // enum, values not known
+  bytes payload = 2;
+}

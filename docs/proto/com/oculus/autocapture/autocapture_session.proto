@@ -1,0 +1,89 @@
+edition = "2023";
+
+package com.oculus.autocapture;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.oculus.autocapture";
+option java_multiple_files = true;
+option java_outer_classname = "AutocaptureSessionFile";
+
+message AutoCaptureSessionControlFromDevice {
+  enum SessionState {
+    AUTO_CAPTURE_SESSION_DEVICE_STATE_UNKNOWN = 0;
+    AUTO_CAPTURE_SESSION_DEVICE_STATE_START = 1;
+    AUTO_CAPTURE_SESSION_DEVICE_STATE_STOP = 2;
+    AUTO_CAPTURE_SESSION_DEVICE_STATE_PAUSE = 3;
+    AUTO_CAPTURE_SESSION_DEVICE_STATE_RESUME = 4;
+    AUTO_CAPTURE_SESSION_DEVICE_STATE_CONNECT = 5;
+    AUTO_CAPTURE_SESSION_DEVICE_STATE_RECONNECT = 6;
+    AUTO_CAPTURE_SESSION_DEVICE_STATE_STARTED = 7;
+    AUTO_CAPTURE_SESSION_DEVICE_STATE_STOPPED = 8;
+  }
+
+  enum Experience {
+    AUTO_CAPTURE_SESSION_EXPERIENCE_UNKNOWN = 0;
+    AUTO_CAPTURE_SESSION_EXPERIENCE_ACTIVITY = 1;
+    AUTO_CAPTURE_SESSION_EXPERIENCE_LIVE_AI = 2;
+  }
+
+  AutoCaptureSessionControlFromDevice.SessionState session_state = 1;
+  AutoCaptureSessionControlFromDevice.Experience experience = 2;
+  AutoCaptureSessionMetadata metadata = 3;
+}
+
+message AutoCaptureSessionControlFromMWA {
+  enum SessionState {
+    AUTO_CAPTURE_SESSION_MWA_STATE_UNKNOWN = 0;
+    AUTO_CAPTURE_SESSION_MWA_STATE_START = 1;
+    AUTO_CAPTURE_SESSION_MWA_STATE_STOP = 2;
+    AUTO_CAPTURE_SESSION_MWA_STATE_STATUS_UPDATE = 3;
+    AUTO_CAPTURE_SESSION_MWA_STATE_PAUSE = 4;
+    AUTO_CAPTURE_SESSION_MWA_STATE_RESUME = 5;
+    AUTO_CAPTURE_SESSION_MWA_STATE_METADATA_UPDATE = 6;
+    AUTO_CAPTURE_SESSION_MWA_STATE_QUERY = 7;
+  }
+
+  enum Result {
+    AUTO_CAPTURE_SESSION_CONTROL_RESULT_UNKNOWN = 0;
+    AUTO_CAPTURE_SESSION_CONTROL_RESULT_SUCCESS = 1;
+    AUTO_CAPTURE_SESSION_CONTROL_RESULT_ERROR_UNKNOWN = 2;
+    AUTO_CAPTURE_SESSION_CONTROL_RESULT_ERROR_LOCATION_UNAVAILABLE = 3;
+    AUTO_CAPTURE_SESSION_CONTROL_RESULT_ERROR_SMART_WATCH_UNAVAILABLE = 4;
+    AUTO_CAPTURE_SESSION_CONTROL_RESULT_ERROR_INTERNET_UNAVAILABLE = 5;
+    AUTO_CAPTURE_SESSION_CONTROL_RESULT_ERROR_CLOUD_MEDIA_DISABLED = 6;
+    AUTO_CAPTURE_SESSION_CONTROL_RESULT_ERROR_CONNECTION_UNAVAILABLE = 7;
+    AUTO_CAPTURE_SESSION_CONTROL_RESULT_ERROR_DATA_FIELD_NOT_INSTALLED = 8;
+  }
+
+  AutoCaptureSessionControlFromMWA.SessionState session_state = 1;
+  AutoCaptureSessionControlFromMWA.Result result = 2;
+  AutoCaptureSessionControlFromDevice.Experience experience = 3;
+  AutoCaptureSessionMetadata metadata = 4;
+}
+
+message AutoCaptureSessionMetadata {
+  string session_id = 1;
+  uint32 version = 2;
+  repeated AutoCaptureSessionMetadataValue metadata = 3;
+}
+
+message AutoCaptureSessionMetadataValue {
+  string key = 1;
+  string value = 2;
+  oneof metadata_value {
+    int32 int32_3 = 3;  // name ours
+    double double_4 = 4;  // name ours
+    string string_5 = 5;  // name ours
+  }
+}
+
+message AutoCaptureSessionStateResponse {
+  message ExperienceState {
+    AutoCaptureSessionControlFromDevice.Experience experience = 1;
+    AutoCaptureSessionControlFromDevice.SessionState state = 2;
+  }
+
+  string session_id = 1;
+  AutoCaptureSessionControlFromDevice.SessionState overall_state = 2;
+  repeated AutoCaptureSessionStateResponse.ExperienceState experience_states = 3;
+}

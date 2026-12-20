@@ -15,12 +15,12 @@ import com.macedonga.visor.data.language.downloadPack
 import com.macedonga.visor.data.live.LiveStream
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.media.AirshipReceiver
-import com.macedonga.visor.data.proto.captionpacks.InstallError
-import com.macedonga.visor.data.proto.captionpacks.featureChange
-import com.macedonga.visor.data.proto.captionpacks.featureChangeRequest
-import com.macedonga.visor.data.proto.captionpacks.installKey
-import com.macedonga.visor.data.proto.captionpacks.installPackage
-import com.macedonga.visor.data.proto.captionpacks.installRequest
+import com.macedonga.visor.data.proto.oculus.ota.OtaUpdateInstallError
+import com.macedonga.visor.data.proto.oculus.ota.additionalPackage
+import com.macedonga.visor.data.proto.oculus.ota.oTAFeature
+import com.macedonga.visor.data.proto.oculus.ota.otaFeatureChangeRequests
+import com.macedonga.visor.data.proto.oculus.ota.otaUpdateInstall
+import com.macedonga.visor.data.proto.oculus.ota.otaUpdateInstallKey
 import com.macedonga.visor.data.storage.PerPair
 import com.macedonga.visor.data.storage.Stores
 import com.macedonga.visor.domain.model.display.PackStep
@@ -210,37 +210,37 @@ class CaptionPacks @Inject constructor(
         private const val ANSWER_MS = 15_000L
         private const val INSTALL_MS = 240_000L
 
-        internal fun installRequest(id: String, session: String, artifact: UUID, offer: PackOffer, size: Long): ByteArray = installRequest {
-            key = installKey {
-                this.id = id
-                sessionId = session
-                artifactId = artifact.toString()
+        internal fun installRequest(id: String, session: String, artifact: UUID, offer: PackOffer, size: Long): ByteArray = otaUpdateInstall {
+            key = otaUpdateInstallKey {
+                this.updateVersionSessionId = id
+                installSessionId = session
+                attemptId = artifact.toString()
             }
-            artifactUuid = artifact.toBytes().toByteString()
-            this.size = size
-            installPackage = installPackage {
-                type = APP_RESOURCE
-                artifactUuid = artifact.toBytes().toByteString()
+            fileUuid = artifact.toBytes().toByteString()
+            this.payloadSize = size
+            additionalPacks += additionalPackage {
+                forAppValue = APP_RESOURCE
+                packageUuid = artifact.toBytes().toByteString()
                 version = offer.version
-                appId = offer.appId
+                artifactId = offer.appId
                 feature = offer.feature
-                fileName = "$artifact.zip"
+                filename = "$artifact.zip"
             }
-            unknown9 = 1
+            resourceArtifactsOnly = true
         }.toByteArray()
 
-        internal fun featureChange(session: String, feature: String): ByteArray = featureChangeRequest {
-            key = installKey { sessionId = session }
-            change = featureChange {
-                packageType = APP_RESOURCE
+        internal fun featureChange(session: String, feature: String): ByteArray = otaFeatureChangeRequests {
+            key = otaUpdateInstallKey { installSessionId = session }
+            features += oTAFeature {
+                appIdValue = APP_RESOURCE
                 this.feature = feature
-                action = ENABLE
+                featureStatusRequest = ENABLE
             }
         }.toByteArray()
 
         internal fun errorWords(payload: ByteArray): String = runCatching {
-            val error = InstallError.parseFrom(payload)
-            "code ${error.code}" + if (error.text.isNotBlank()) ", ${error.text}" else ""
+            val error = OtaUpdateInstallError.parseFrom(payload)
+            "code ${error.errorCode}" + if (error.hasError()) ", ${error.error.name}" else ""
         }.getOrDefault(payload.toHexString())
     }
 }

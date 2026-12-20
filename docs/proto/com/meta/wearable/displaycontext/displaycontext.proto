@@ -1,0 +1,63 @@
+edition = "2023";
+
+package com.meta.wearable.displaycontext;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.wearable.displaycontext";
+option java_multiple_files = true;
+option java_outer_classname = "DisplaycontextFile";
+
+message DeviceDisplayMetrics {
+  uint32 width_pixels = 1;
+  uint32 height_pixels = 2;
+  double density = 3;
+}
+
+message DisplayContextRequest {
+}
+
+message DisplayContextResponse {
+  SupportedOutputActions supported_output_actions = 1;
+  SupportedOutputTypes supported_output_types = 2;
+  SupportedDeepLinkTypes supported_deeplink_types = 3;
+  DeviceDisplayMetrics device_display_metrics = 4;
+  string design_system_version = 5;
+  string blocks_version_id = 6;
+}
+
+message SupportedDeepLinkTypes {
+  bool weather = 1;
+  bool alarm = 2;
+  bool timer = 3;
+  bool stopwatch = 4;
+  bool workout = 5;
+}
+
+message SupportedOutputActions {
+  bool confirm = 1;
+  bool cancel = 2;
+  bool disambiguate = 3;
+}
+
+message SupportedOutputTypes {
+  bool simple_template = 1;
+  bool list_template = 2;
+  bool weather_template = 3;
+  bool poi_template = 4;
+  bool help_list_template = 5;
+  bool help_detail_template = 6;
+  bool time_template = 7;
+  bool confirm_action_template = 8;
+  bool score_template = 9;
+  bool stocks_template = 10;
+  bool scene_understanding_template = 11;
+  bool sharing_template = 12;
+  bool battery_template = 13;
+  bool volume_template = 14;
+  bool battery_list_template = 15;
+  bool notification_template = 16;
+  bool shopping_template = 17;
+  bool map_template = 18;
+  bool comms_dictation_template = 19;
+  bool generic_template = 20;
+}

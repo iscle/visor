@@ -1,0 +1,49 @@
+edition = "2023";
+
+package com.mcu.telemetry;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.mcu.telemetry";
+option java_multiple_files = true;
+option java_outer_classname = "GlobalSystemStatFile";
+
+message general_heap_statistic {
+  uint32 id = 1;  // required
+  uint32 remaining_bytes = 2;  // required
+  uint32 remaining_bytes_peak = 3;  // required
+  uint32 total_size_bytes = 4;  // required
+}
+
+message global_os_statistic {
+  oneof value {
+    .com.mcu.telemetry.general_heap_statistic general_heap_statistic = 101;  // name ours
+    .com.mcu.telemetry.general_heap_statistic general_heap_statistic_102 = 102;  // name ours
+    .com.mcu.telemetry.koru_mem_type_statistic koru_mem_type_statistic = 103;  // name ours
+    .com.mcu.telemetry.wup_heap_pool_statistic wup_heap_pool_statistic = 104;  // name ours
+    .com.mcu.telemetry.slab_pool_statistic slab_pool_statistic = 105;  // name ours
+    .com.mcu.telemetry.general_heap_statistic general_heap_statistic_201 = 201;  // name ours
+  }
+}
+
+message koru_mem_type_statistic {
+  uint32 id = 1;  // required
+  uint32 default_pool = 2;  // required
+  uint32 used_bytes = 3;  // required
+  uint32 used_bytes_peak = 4;  // required
+}
+
+message slab_pool_statistic {
+  uint32 id = 1;  // required
+  uint32 buffer_count = 2;  // required
+  uint32 buffer_size = 3;  // required
+  uint32 free_buffer_count = 4;  // required
+  uint32 free_buffer_count_peak = 5;  // required
+}
+
+message wup_heap_pool_statistic {
+  uint32 block_size_bytes = 1;  // required
+  uint32 allocated_blocks_cnt = 2;  // required
+  uint32 allocated_blocks_peak_cnt = 3;  // required
+  uint32 total_blocks_cnt = 4;  // required
+  uint32 alloc_fail_cnt = 5;  // required
+}

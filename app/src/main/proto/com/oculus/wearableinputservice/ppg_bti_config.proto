@@ -1,0 +1,55 @@
+edition = "2023";
+
+package com.oculus.wearableinputservice;
+
+import "com/oculus/wearableinputservice/config_common.proto";
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.oculus.wearableinputservice";
+option java_multiple_files = true;
+option java_outer_classname = "PpgBtiConfigFile";
+
+enum PpgLedColor {
+  PPG_LED_COLOR_RED = 0;
+  PPG_LED_COLOR_GREEN = 1;
+  PPG_LED_COLOR_IR = 2;
+}
+
+enum PpgLedId {
+  PPG_AMBIENT = 0;
+  PPG_LED_COLOR_GREEN_CENTRAL = 1;
+  PPG_LED_COLOR_GREEN_1 = 2;
+  PPG_LED_COLOR_GREEN_2 = 3;
+  PPG_LED_COLOR_RED_1 = 4;
+  PPG_LED_COLOR_RED_2 = 5;
+  PPG_LED_COLOR_IR_1 = 6;
+  PPG_LED_COLOR_IR_2 = 7;
+}
+
+message PpgConfig {
+  PowerMode power_mode = 1;
+  uint32 frequency = 2;
+  uint32 imax_mA = 3;
+  repeated PpgLedColor color = 4;
+}
+
+message BtiConfig {
+  PowerMode power_mode = 1;
+  uint32 frequency = 2;
+}
+
+message PpgMeasurementConfig {
+  uint32 current_mA = 1;
+  PpgLedId color = 2;
+  uint32 integration_time = 3;
+  uint32 gain_uA = 4;
+}
+
+message PpgDataCollectionConfig {
+  PowerMode power_mode = 1;
+  uint32 frequency_hz = 2;
+  uint32 readings_per_led = 3;
+  int32 adc_min = 4;
+  int32 adc_max = 5;
+  repeated PpgMeasurementConfig configs = 6;
+}

@@ -24,10 +24,10 @@ import com.macedonga.visor.data.proto.dat.inputStart
 import com.macedonga.visor.data.proto.dat.motionRequestPayload
 import com.macedonga.visor.data.proto.dat.motionStart
 import com.macedonga.visor.data.proto.dat.removeCapability
-import com.macedonga.visor.data.proto.dat.sessionStartRequest
-import com.macedonga.visor.data.proto.dat.sessionStopRequest
 import com.macedonga.visor.data.proto.dat.speechRequestPayload
 import com.macedonga.visor.data.proto.dat.videoView
+import com.macedonga.visor.data.proto.meta.coreux.session.proto.sessionStartRequest
+import com.macedonga.visor.data.proto.meta.coreux.session.proto.sessionStopRequest
 
 /**
  * Meta's device access toolkit, as a phone app speaks it on an app-scope link: the session on svc7009, then the
@@ -66,7 +66,7 @@ object Dat {
         sessionName = name
         isDevMode = true
         if (usesDam) this.usesDam = true
-        platform = PLATFORM_ANDROID
+        platformValue = PLATFORM_ANDROID
         this.sdkVersion = sdkVersion
     }.toByteArray()
 

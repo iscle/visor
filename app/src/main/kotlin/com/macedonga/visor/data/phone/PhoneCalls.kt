@@ -3,7 +3,6 @@ package com.macedonga.visor.data.phone
 import android.Manifest
 import android.content.Context
 import android.provider.CallLog
-import com.google.protobuf.ByteString
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.Responder
@@ -11,11 +10,11 @@ import com.macedonga.visor.data.internet.RequestLog
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.log.responderScope
 import com.macedonga.visor.data.notifications.GlassesNotification
-import com.macedonga.visor.data.proto.messaging.LoadCallLogRequest
-import com.macedonga.visor.data.proto.messaging.callLog
-import com.macedonga.visor.data.proto.messaging.loadCallLogResponse
-import com.macedonga.visor.data.proto.phonebook.PhoneBookSyncRequest
-import com.macedonga.visor.data.proto.phonebook.phoneBookSyncResponse
+import com.macedonga.visor.data.proto.meta.communicate.LoadCallLogRequest
+import com.macedonga.visor.data.proto.meta.communicate.callLog
+import com.macedonga.visor.data.proto.meta.communicate.loadCallLogResponse
+import com.macedonga.visor.data.proto.meta.wearable.phonebooksync.PhoneBookSyncRequest
+import com.macedonga.visor.data.proto.meta.wearable.phonebooksync.phoneBookSyncResponse
 import com.macedonga.visor.domain.model.log.RequestSource
 import com.macedonga.visor.domain.util.VisorJson
 import com.macedonga.visor.util.allows
@@ -56,7 +55,7 @@ class PhoneCalls @Inject constructor(
 
     override suspend fun respond(message: DataXMessage, connection: DataXConnection) {
         if (message.info.messageType != MT_SYNC_REQUEST || message.info.flags.isClosed) return
-        val requestId = runCatching { PhoneBookSyncRequest.parseFrom(message.payload).requestId }.getOrDefault(ByteString.EMPTY)
+        val requestId = runCatching { PhoneBookSyncRequest.parseFrom(message.payload).requestId }.getOrDefault("")
         val reply = DataXConnection.mirror(message.info.channelId)
         scope.launch {
             val id = requests.start("calls://sync", RequestSource.CALLS)
@@ -65,9 +64,9 @@ class PhoneCalls @Inject constructor(
                 val log = calls?.map { Added(id = it.date.toString(), entry = Entry(it.id, it.name, it.number, typeName(it.type), it.date, it.duration)) }
                 val body = phoneBookSyncResponse {
                     this.requestId = requestId
-                    callLog = if (log != null) NULLS_TOLD.encodeToString(log) else ""
-                    error = if (calls != null) SUCCESS else NO_PERMISSION
-                    phoneOs = OS_ANDROID
+                    serializedCallLog = if (log != null) NULLS_TOLD.encodeToString(log) else ""
+                    errorCodeValue = if (calls != null) SUCCESS else NO_PERMISSION
+                    companionPhoneOsType = OS_ANDROID
                 }.toByteArray()
                 connection.send(reply, body, messageType = MT_SYNC_RESPONSE)
                 if (calls != null) requests.finish(id, "${calls.size} calls", failed = false, bytes = body.size.toLong())
@@ -81,7 +80,7 @@ class PhoneCalls @Inject constructor(
     /** svc70 type 11, from [PhoneMessages]: [reply] is the request's mirror channel. */
     fun loadCallLog(request: LoadCallLogRequest, reply: Int, mux: DataXConnection) {
         scope.launch {
-            val provider = request.provider
+            val provider = request.providerValue
             val id = requests.start("calls://recent/$provider", RequestSource.CALLS)
             try {
                 val count = request.count.takeIf { it > 0 }?.coerceAtMost(MAX_CALLS) ?: DEFAULT_RECENT
@@ -92,10 +91,10 @@ class PhoneCalls @Inject constructor(
                     requestId = request.requestId
                     for (c in calls) callLogs += callLog {
                         if (!c.name.isNullOrEmpty()) name = c.name
-                        time = c.date
-                        type = wireType(c.type)
-                        if (!c.number.isNullOrEmpty()) number = c.number
-                        if (c.video) video = true
+                        callTimestampMs = c.date
+                        callTypeValue = wireType(c.type)
+                        if (!c.number.isNullOrEmpty()) phoneNumber = c.number
+                        if (c.video) isVideo = true
                     }
                 }.toByteArray()
                 mux.send(reply, body, messageType = MT_LOAD_CALL_LOG_RESPONSE)

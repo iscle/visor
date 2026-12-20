@@ -1,0 +1,27 @@
+edition = "2023";
+
+package com.meta.mediashare;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.mediashare";
+option java_multiple_files = true;
+option java_outer_classname = "ShareStatusNotificationFile";
+
+message DeviceEvent {
+  int32 type = 1;  // enum, values not known
+  uint64 seq = 2;
+  string key = 3;
+  bytes payload = 4;
+}
+
+message ShareStatusNotification {
+  string shareId = 1;
+  int32 outcome = 2;  // enum, values not known
+  int32 statusCode = 3;
+  string message = 4;
+  string extraPayloadJson = 5;
+  int32 step = 6;  // enum, values not known
+  string captureHandle = 7;
+  int32 intentType = 8;
+  uint64 seq = 9;
+}

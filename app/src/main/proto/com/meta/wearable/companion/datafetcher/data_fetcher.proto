@@ -1,0 +1,67 @@
+edition = "2023";
+
+// svc9000, the data fetcher: a URL asked for, its bytes back on the same channel, then an OK status. Both are type 0.
+package com.meta.wearable.companion.datafetcher;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.wearable.companion.datafetcher";
+option java_multiple_files = true;
+option java_outer_classname = "DataFetcherFile";
+
+message DataTransformation {
+  oneof transformation {
+    ImageScaleTransformation image_scale = 1;  // name ours
+  }
+}
+
+message ImageScaleTransformation {
+  enum ImageFormat {
+    JPEG = 0;
+    PNG = 1;
+    WEBP = 2;
+  }
+
+  int32 target_width = 1;
+  int32 target_height = 2;
+  // 0 JPEG, 1 PNG, 2 WebP.
+  ImageScaleTransformation.ImageFormat image_format = 3;
+  bool is_preview_request = 4;
+  bool maintain_aspect_ratio = 5;
+  float compression_quality = 6;
+}
+
+message RequestQuery {
+  enum RequestSource {
+    UNKNOWN = 0;
+    ASSISTANT = 1;
+    REELS = 2;
+    REELS_PREFETCH = 3;
+    REELS_HEARTBEAT = 4;
+    NAVIGATION_MAP_TILE = 5;
+    MESSAGING_MEDIA = 6;
+    MESSENGER_AI_MEDIA = 7;
+    IG_PROGRESSIVE_MEDIA = 8;
+    SYSTEM_UI_IMAGE = 9;
+    IOS_APP_ICON = 10;
+    CALLING_MEDIA = 11;
+    REMINDER_IMAGE = 12;
+    THREADS_MEDIA = 13;
+    DISCOVER_PREFETCH = 14;
+  }
+
+  string url = 1;
+  bool use_compression = 2;
+  repeated DataTransformation transformations = 3;
+  int32 chunk_size = 4;
+  bool use_btc = 5;
+  // Who asked.
+  RequestQuery.RequestSource request_source = 6;
+}
+
+// One per chunk.
+message ResponseData {
+  bytes data = 1;
+  bool is_compressed = 2;
+  // 0 when it is not known.
+  int32 total_bytes = 3;
+}

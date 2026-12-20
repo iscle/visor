@@ -1,0 +1,14 @@
+edition = "2023";
+
+package com.oculus.snappmanager;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.oculus.snappmanager";
+option java_multiple_files = true;
+option java_outer_classname = "CompanionDeviceStateV2File";
+
+message DeviceStateV2 {
+  int32 state_id = 1;
+  int64 timestamp_ms = 2;
+  bytes value = 3;
+}

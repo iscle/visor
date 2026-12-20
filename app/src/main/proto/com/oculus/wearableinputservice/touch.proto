@@ -1,0 +1,32 @@
+edition = "2023";
+
+package com.oculus.wearableinputservice;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.oculus.wearableinputservice";
+option java_multiple_files = true;
+option java_outer_classname = "TouchFile";
+
+enum TouchType {
+  TOUCH_TYPE_UNKNOWN = 0;
+  TOUCH_TYPE_DOWN = 1;
+  TOUCH_TYPE_UP = 2;
+  TOUCH_TYPE_MOVE = 3;
+  TOUCH_TYPE_TAP = 4;
+}
+
+enum TouchMode {
+  TOUCH_MODE_UNKNOWN = 0;
+  TOUCH_MODE_ACTIVE = 1;
+  TOUCH_MODE_AOD = 2;
+}
+
+message TouchEvent {
+  uint32 sequence_number = 1;
+  uint64 timestamp = 2;
+  TouchType event = 3;
+  TouchMode mode = 4;
+  uint32 finger_count = 5;
+  bool glove = 6;
+  bool palm = 7;
+}

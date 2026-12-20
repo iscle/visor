@@ -1,0 +1,295 @@
+edition = "2023";
+
+package com.oculus.wearableinputservice;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.oculus.wearableinputservice";
+option java_multiple_files = true;
+option java_outer_classname = "CapabilitiesFile";
+
+enum Tags {
+  ConfigurableUx = 0;
+}
+
+enum Tag0Bits {
+  TAG_0_BIT_GENERAL = 0;
+  TAG_0_BIT_EMG = 1;
+  TAG_0_BIT_IMU = 2;
+  TAG_0_BIT_HAPTICS = 3;
+  TAG_0_BIT_LED = 4;
+  TAG_0_BIT_BLUETOOTH = 5;
+  TAG_0_BIT_BATTERY = 6;
+  TAG_0_BIT_ADV_DIAGNOSTICS = 7;
+  TAG_0_BIT_SETTING = 8;
+  TAG_0_BIT_USER_PROFILE = 9;
+  TAG_0_BIT_ALARM_TIMER = 10;
+}
+
+enum AccessLevel {
+  PUBLIC = 0;
+  META_PRODUCTION = 1;
+  META_INTERNAL = 2;
+}
+
+enum CapabilityAction {
+  READ = 0;
+  WRITE = 1;
+  EXEC = 2;
+  SUB = 3;
+  UNSUB = 4;
+  PUBLISH = 5;
+}
+
+enum ReturnCode {
+  CAPABILITY_ACTION_SUCCESS = 0;
+  CAPABILITY_ACTION_NOT_ALLOWED = 1;
+  CAPABILITY_ACTION_FAILED = 2;
+  CAPABILITY_ACTION_EALREADY = 3;
+  CAPABILITY_ACTION_ENOENT = 4;
+  CAPABILITY_ACTION_ENOTSUP = 5;
+}
+
+enum ResourceTransferProtocol {
+  RESOURCE_TRANSFER_PROTOCOL_AIRSHIP = 0;
+  RESOURCE_TRANSFER_PROTOCOL_BULK = 1;
+}
+
+message CapabilityCountRequest {
+  AccessLevel accessLevel = 1;
+  bool autoRequest = 2;
+}
+
+message CapabiltyCountResponse {
+  int32 capability_count = 1;
+  bool autoRequestSupported = 2;
+}
+
+message IntDataTypeInfo {
+  int32 current_value = 1;
+  int32 minValue = 2;
+  int32 maxValue = 3;
+  string param_name = 4;
+}
+
+message SingleEnumDataTypeInfo {
+  string name = 1;
+  int32 index = 2;
+}
+
+message EnumDataTypeInfo {
+  string param_name = 2;
+  repeated SingleEnumDataTypeInfo enums = 1;
+  int32 current_index = 3;
+}
+
+message FloatDataTypeInfo {
+  float current_value = 1;
+  float minValue = 2;
+  float maxValue = 3;
+  string param_name = 4;
+}
+
+message BoolDataTypeInfo {
+  bool current_value = 1;
+  string param_name = 2;
+}
+
+message Int64DataTypeInfo {
+  int64 current_value = 1;
+  int64 minValue = 2;
+  int64 maxValue = 3;
+  string param_name = 4;
+}
+
+message DateTimeDataType {
+  uint32 year = 1;
+  uint32 month = 2;
+  uint32 day = 3;
+  uint32 hour = 4;
+  uint32 minute = 5;
+  uint32 second = 6;
+}
+
+message TimespanDataType {
+  int64 duration_ms = 1;
+}
+
+message ScheduleDataType {
+  DateTimeDataType when = 1;
+  uint32 days_mask = 2;
+  bool is_enabled = 3;
+}
+
+message DateTimeDataTypeInfo {
+  DateTimeDataType current_value = 1;
+  string param_name = 2;
+}
+
+message TimespanDataTypeInfo {
+  TimespanDataType current_value = 1;
+  int64 min_ms = 2;
+  int64 max_ms = 3;
+  string param_name = 4;
+}
+
+message ScheduleDataTypeInfo {
+  ScheduleDataType current_value = 1;
+  string param_name = 2;
+}
+
+message IntArrayDataTypeInfo {
+  repeated IntDataTypeInfo list = 1;
+}
+
+message BoolArrayDataTypeInfo {
+  repeated BoolDataTypeInfo list = 1;
+}
+
+message NoneDataTypeInfo {
+  bool unused = 1;
+}
+
+message FloatArrayDataTypeInfo {
+  repeated FloatDataTypeInfo list = 1;
+}
+
+message EnumArrayDataTypeInfo {
+  repeated SingleEnumDataTypeInfo list = 1;
+}
+
+message ResourceInfo {
+  repeated ResourceTransferProtocol supported_protocols = 1;
+}
+
+message CapabilityInfoRequest {
+  AccessLevel accessLevel = 1;
+  int32 id = 2;
+}
+
+message CapabilityArgs {
+  string name = 1;
+  oneof arg {
+    IntDataTypeInfo intInfo = 2;
+    FloatDataTypeInfo floatInfo = 3;
+    BoolDataTypeInfo boolInfo = 4;
+    Int64DataTypeInfo int64Info = 5;
+  }
+}
+
+message CapabilityInfoResponse {
+  string name = 1;
+  string description = 2;
+  string command_name = 3;
+  AccessLevel accessLevel = 18;
+  int32 id = 4;
+  repeated Tags tags = 5;
+  repeated CapabilityAction actions = 6;
+  int64 stable_specifier = 20;
+  oneof capabilityInfo {
+    IntDataTypeInfo intInfo = 7;
+    IntArrayDataTypeInfo intArrayInfo = 8;
+    FloatDataTypeInfo floatInfo = 9;
+    FloatArrayDataTypeInfo floatArrayInfo = 10;
+    BoolDataTypeInfo boolInfo = 11;
+    BoolArrayDataTypeInfo boolArrayInfo = 12;
+    ResourceInfo resourceInfo = 14;
+    EnumDataTypeInfo enumInfo = 15;
+    EnumArrayDataTypeInfo enumArrayInfo = 16;
+    NoneDataTypeInfo noneInfo = 17;
+    Int64DataTypeInfo int64Info = 19;
+    DateTimeDataTypeInfo dateTimeInfo = 21;
+    TimespanDataTypeInfo timespanInfo = 22;
+    ScheduleDataTypeInfo scheduleInfo = 23;
+  }
+  repeated CapabilityArgs params = 13;
+  int64 Tag0 = 100;
+  int64 Tag1 = 101;
+  int64 Tag2 = 102;
+  int64 Tag3 = 103;
+}
+
+message CapabilityInfoResponseList {
+  repeated CapabilityInfoResponse capabilities = 1;
+}
+
+message FloatDataType {
+  float value = 1;
+}
+
+message BoolDataType {
+  bool value = 1;
+}
+
+message IntDataType {
+  int32 value = 1;
+}
+
+message Int64DataType {
+  int64 value = 1;
+}
+
+message EnumDataType {
+  int32 id = 1;
+}
+
+message IntArrayDataType {
+  repeated IntDataType list = 1;
+}
+
+message BoolArrayDataType {
+  repeated BoolDataType list = 1;
+}
+
+message FloatArrayDataType {
+  repeated FloatDataType list = 1;
+}
+
+message EnumArrayDataType {
+  repeated EnumDataType list = 1;
+}
+
+message ResourceTransferRequest {
+  ResourceTransferProtocol transfer_protocol = 1;
+  bool delete_after_send = 2;
+}
+
+message CapabilityRequest {
+  int32 id = 1;
+  CapabilityAction action = 2;
+  oneof data {
+    IntDataType intData = 3;
+    IntArrayDataType intArrayData = 4;
+    FloatDataType floatData = 5;
+    FloatArrayDataType floatArrayData = 6;
+    BoolDataType boolData = 7;
+    BoolArrayDataType boolArrayData = 8;
+    ResourceTransferRequest resourceTransferRequest = 9;
+    EnumDataType enumData = 10;
+    EnumArrayDataType enumArrayData = 11;
+    Int64DataType int64Data = 12;
+    DateTimeDataType dateTimeData = 13;
+    TimespanDataType timespanData = 14;
+    ScheduleDataType scheduleData = 15;
+  }
+}
+
+message CapabilityResponse {
+  int32 id = 1;
+  CapabilityAction action = 2;
+  ReturnCode returnCode = 3;
+  oneof data {
+    IntDataType intData = 4;
+    IntArrayDataType intArrayData = 5;
+    FloatDataType floatData = 6;
+    FloatArrayDataType floatArrayData = 7;
+    BoolDataType boolData = 8;
+    BoolArrayDataType boolArrayData = 9;
+    EnumDataType enumData = 11;
+    EnumArrayDataType enumArrayData = 12;
+    Int64DataType int64Data = 13;
+    DateTimeDataType dateTimeData = 14;
+    TimespanDataType timespanData = 15;
+    ScheduleDataType scheduleData = 16;
+  }
+  int64 Timestamp = 10;
+}

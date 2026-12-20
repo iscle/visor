@@ -1,0 +1,20 @@
+edition = "2023";
+
+package com.meta.smartglass.graphql.quickaction;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.smartglass.graphql.quickaction";
+option java_multiple_files = true;
+option java_outer_classname = "QuickactionFile";
+
+message TextSearchQueryParam {
+  string text = 1;
+}
+
+message TextSearchResult {
+  repeated WordDefinition word_definitions = 1;
+}
+
+message WordDefinition {
+  string text = 1;
+}

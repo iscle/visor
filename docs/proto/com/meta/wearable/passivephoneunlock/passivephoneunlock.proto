@@ -1,0 +1,62 @@
+edition = "2023";
+
+package com.meta.wearable.passivephoneunlock;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.wearable.passivephoneunlock";
+option java_multiple_files = true;
+option java_outer_classname = "PassivephoneunlockFile";
+
+enum PhoneOS {
+  PHONE_OS_IOS = 0;
+  PHONE_OS_ANDROID = 1;
+}
+
+enum MonitorState {
+  MONITOR_START = 0;
+  MONITOR_STOP = 1;
+  MONITOR_SHOW_NOTIF = 2;
+  REQUEST_TIMEOUT = 3;
+}
+
+enum MessageType {
+  SETUP_CONNECTION = 0;
+  PHONE_UNLOCK_EVENT_MONITOR_REQUEST = 1;
+  PHONE_LOCK_STATUS = 2;
+  RESET_VERIFIED_SESSION = 3;
+  DEVICE_LOCK_STATUS = 4;
+  PHONE_OS_TYPE = 5;
+  TEXT_TO_SPEECH = 6;
+  DEVICE_CREDENTIAL = 7;
+}
+
+message DeviceCredential {
+  string credential = 1;
+}
+
+message DeviceLockStatus {
+  bool isDeviceUnlocked = 1;
+}
+
+message PairedPhoneOS {
+  PhoneOS type = 1;
+}
+
+message PhoneLockStatus {
+  bool isPhoneUnlocked = 1;
+  string credential = 2;
+  string sessionId = 3;
+  bytes hat = 4;
+}
+
+message PhoneUnlockEventMonitorRequest {
+  MonitorState state = 1;
+  string requestId = 2;
+  string sessionUuid = 3;
+}
+
+message SetupConnection {
+}
+
+message TextToSpeech {
+}

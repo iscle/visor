@@ -1,0 +1,28 @@
+edition = "2023";
+
+package com.oculus.wearableinputservice.devicedatastream;
+
+import "com/oculus/wearableinputservice/detector.proto";
+import "com/oculus/wearableinputservice/devicedatastream/device_data_stream.proto";
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.oculus.wearableinputservice.devicedatastream";
+option java_multiple_files = true;
+option java_outer_classname = "BandOrientationFile";
+
+message BandOrientationAlgoState {
+  Header header = 1;
+  uint64 detector_window_start_us = 2;
+  uint64 detector_window_end_us = 3;
+  .com.oculus.wearableinputservice.BandOrientationDetectorResult detector_result = 4;
+  float accel_energy = 5;
+  repeated float detection_thresholds = 6;
+  repeated float positive_emg_energy = 7;
+  repeated float total_emg_energy = 8;
+  bool is_final_result = 9;
+}
+
+message BandOrientationResult {
+  Header header = 1;
+  .com.oculus.wearableinputservice.BandOrientationDetectorResult detector_result = 2;
+}

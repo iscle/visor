@@ -1,0 +1,14 @@
+edition = "2023";
+
+package com.oculus.nexus;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.oculus.nexus";
+option java_multiple_files = true;
+option java_outer_classname = "RemoteApDetailsFile";
+
+enum Source {
+  SOURCE_UNSPECIFIED = 0;
+  SYNCED = 1;
+  MANUAL = 2;
+}

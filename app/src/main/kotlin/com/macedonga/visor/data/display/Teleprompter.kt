@@ -4,7 +4,8 @@ import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.glasses.connection.SVC_STATUS
 import com.macedonga.visor.data.glasses.connection.SnApp
 import com.macedonga.visor.data.glasses.protocol.SVC_TRANSLATION
-import com.macedonga.visor.data.proto.snapp.AppResult
+import com.macedonga.visor.data.proto.oculus.snappmanager.CompanionDeviceAppID
+import com.macedonga.visor.data.proto.oculus.snappmanager.CompanionDeviceStartAppResponse
 import com.macedonga.visor.domain.model.display.PrompterLook
 import com.macedonga.visor.domain.model.display.PrompterPhase
 import com.macedonga.visor.domain.model.display.PrompterState
@@ -51,7 +52,7 @@ class Teleprompter @Inject constructor(private val connection: GlassesConnection
                 when (data.messageType) {
                     // Other apps' starts are answered here too; only the one being waited for counts.
                     SnApp.MT_START_APP_RESPONSE -> if (_state.value.phase == PrompterPhase.STARTING) {
-                        val code = runCatching { AppResult.parseFrom(data.payload).code }.getOrDefault(0L)
+                        val code = runCatching { CompanionDeviceStartAppResponse.parseFrom(data.payload).errorCodeValue }.getOrDefault(0)
                         wait?.cancel()
                         _state.update {
                             if (SnApp.started(code)) it.copy(phase = PrompterPhase.SHOWING, refusal = null)
@@ -87,7 +88,7 @@ class Teleprompter @Inject constructor(private val connection: GlassesConnection
     override fun close() {
         if (_state.value.phase == PrompterPhase.IDLE) return
         _state.update { it.copy(phase = PrompterPhase.CLOSING) }
-        connection.submit { it.sendOnService(SVC_STATUS, SnApp.MT_STOP_APP, SnApp.app(APP_TELEPROMPTER)) }
+        connection.submit { it.sendOnService(SVC_STATUS, SnApp.MT_STOP_APP, SnApp.stop(APP_TELEPROMPTER)) }
         settleAfter { if (it.phase == PrompterPhase.CLOSING) PrompterState() else it }
     }
 
@@ -101,7 +102,7 @@ class Teleprompter @Inject constructor(private val connection: GlassesConnection
 
     private companion object {
         const val MT_INVITE_TO_JOIN = 2
-        const val APP_TELEPROMPTER = 35L
+        const val APP_TELEPROMPTER = CompanionDeviceAppID.TELEPROMPTER_VALUE
         const val LAYOUT_SCROLL = 0
         const val LAYOUT_PAGED = 1
         const val APP_TYPE_NATIVE = 0

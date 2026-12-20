@@ -9,13 +9,13 @@ import com.macedonga.visor.data.identity.token.fetchLinkedAccounts
 import com.macedonga.visor.data.identity.token.fetchLinkedMetadata
 import com.macedonga.visor.data.identity.token.fetchLinkedTokens
 import com.macedonga.visor.data.log.EventLog
-import com.macedonga.visor.data.proto.accountlinking.AccountPresentResponse
-import com.macedonga.visor.data.proto.accountlinking.LinkedAccountSyncResponse
-import com.macedonga.visor.data.proto.accountlinking.MetaAccountSyncResponse
-import com.macedonga.visor.data.proto.accountlinking.accountPresentRequest
-import com.macedonga.visor.data.proto.accountlinking.linkedAccountCredentials
-import com.macedonga.visor.data.proto.accountlinking.linkedAccountSyncRequest
-import com.macedonga.visor.data.proto.accountlinking.metaAccountSyncRequest
+import com.macedonga.visor.data.proto.meta.wearable.whatsapp.IsMetaAccountPresentResponse
+import com.macedonga.visor.data.proto.meta.wearable.whatsapp.MetaAccountSyncResponse
+import com.macedonga.visor.data.proto.meta.wearable.whatsapp.MetaLinkedAccountSyncResponse
+import com.macedonga.visor.data.proto.meta.wearable.whatsapp.isMetaAccountPresentRequest
+import com.macedonga.visor.data.proto.meta.wearable.whatsapp.linkedAccountCredentials
+import com.macedonga.visor.data.proto.meta.wearable.whatsapp.metaAccountSyncRequest
+import com.macedonga.visor.data.proto.meta.wearable.whatsapp.metaLinkedAccountSyncRequest
 import com.macedonga.visor.domain.model.account.LinkOutcome
 import com.macedonga.visor.domain.model.account.LinkedAccountRef
 import com.macedonga.visor.domain.model.account.LinkedAccountType
@@ -50,9 +50,9 @@ class AccountLinking @Inject constructor(
     private val lock = Mutex()
 
     override suspend fun metaPresent(): Boolean? {
-        val request = accountPresentRequest { requestId = uuid() }
-        val answer = ask(MT_PRESENT_REQUEST, MT_PRESENT_RESPONSE, request, ANSWER_MS, AccountPresentResponse::parseFrom) ?: return null
-        return answer.present == 1
+        val request = isMetaAccountPresentRequest { attemptId = uuid() }
+        val answer = ask(MT_PRESENT_REQUEST, MT_PRESENT_RESPONSE, request, ANSWER_MS, IsMetaAccountPresentResponse::parseFrom) ?: return null
+        return answer.isPresent
     }
 
     override suspend fun syncMeta(): LinkOutcome {
@@ -64,7 +64,7 @@ class AccountLinking @Inject constructor(
             return if (error.unreachable) LinkOutcome.UNREACHABLE else LinkOutcome.META_REFUSED
         }
         val request = metaAccountSyncRequest {
-            requestId = uuid()
+            sessionId = uuid()
             accessToken = identity.accessToken
             appId = identity.appId
             userId = identity.userId
@@ -82,8 +82,8 @@ class AccountLinking @Inject constructor(
             log.add("Accounts: the glasses did not answer the Meta account")
             return LinkOutcome.NO_ANSWER
         }
-        if (answer.result != 1) {
-            log.add("Accounts: the glasses refused the Meta account, code ${answer.error}")
+        if (!answer.isSuccessful) {
+            log.add("Accounts: the glasses refused the Meta account, code ${answer.errorCode}")
             return LinkOutcome.REFUSED
         }
         log.add("Accounts: Meta account sent to the glasses")
@@ -125,26 +125,26 @@ class AccountLinking @Inject constructor(
             return LinkOutcome.NOT_LINKED
         }
         val (account, tokens, metadata) = found
-        val request = linkedAccountSyncRequest {
-            requestId = uuid()
-            this.type = type.wire
+        val request = metaLinkedAccountSyncRequest {
+            sessionId = uuid()
+            this.accountTypeValue = type.wire
             obfuscatedId = account.obfuscatedId
-            linked = true
+            isLogin = true
             if (metadata != null) credentials = linkedAccountCredentials {
                 accessToken = tokens.accessToken
                 tokens.firstPartyToken?.let { firstPartyToken = it }
-                this.metadata = metadata
+                this.accountMetadataJson = metadata
             }
         }
         if (metadata == null) log.add("Accounts: sending $name without its ids; the glasses look it up")
-        val answer = ask(MT_LINKED_SYNC_REQUEST, MT_LINKED_SYNC_RESPONSE, request, LINKED_MS, LinkedAccountSyncResponse::parseFrom)
+        val answer = ask(MT_LINKED_SYNC_REQUEST, MT_LINKED_SYNC_RESPONSE, request, LINKED_MS, MetaLinkedAccountSyncResponse::parseFrom)
         if (answer == null) {
             log.add("Accounts: the glasses did not answer the $name account")
             return LinkOutcome.NO_ANSWER
         }
-        if (answer.result != 1) {
-            log.add("Accounts: the glasses refused the $name account, code ${answer.error}")
-            return if (answer.error == CODE_NO_INTERNET) LinkOutcome.NEEDS_INTERNET else LinkOutcome.REFUSED
+        if (!answer.isSuccessful) {
+            log.add("Accounts: the glasses refused the $name account, code ${answer.errorCode}")
+            return if (answer.errorCode == CODE_NO_INTERNET) LinkOutcome.NEEDS_INTERNET else LinkOutcome.REFUSED
         }
         log.add("Accounts: $name account sent to the glasses")
         return LinkOutcome.LINKED

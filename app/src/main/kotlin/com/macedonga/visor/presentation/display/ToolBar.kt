@@ -48,7 +48,7 @@ internal fun ToolBar(line: String?, bad: Boolean, busy: Boolean, actions: @Compo
 }
 
 @Composable
-internal fun refusalWords(code: Long): String = stringResource(
+internal fun refusalWords(code: Int): String = stringResource(
     when (code) {
         StartRefusal.NOT_ENOUGH_BATTERY -> R.string.prompter_refused_battery
         StartRefusal.THERMAL_THROTTLING -> R.string.prompter_refused_heat

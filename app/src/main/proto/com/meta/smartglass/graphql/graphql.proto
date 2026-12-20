@@ -1,0 +1,155 @@
+edition = "2023";
+
+// svc43, smartglasses_graphql_query: Bloks screens from Meta's server through the phone.
+package com.meta.smartglass.graphql;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.smartglass.graphql";
+option java_multiple_files = true;
+option java_outer_classname = "GraphqlFile";
+
+message ActionListEntry {
+  string action = 1;
+  string response = 2;
+}
+
+message AgentQueryRequest {
+  string query_text = 1;
+}
+
+message AgentQueryResponse {
+  enum Source {
+    TEXT = 0;
+    BING = 1;
+    IMAGE_GEN = 2;
+    MOCK = 3;
+    WEATHER = 4;
+  }
+
+  enum Type {
+    SIMPLE_TEXT = 0;
+    IMAGE = 1;
+    RECIPE = 2;
+    PLACES = 3;
+    JSON = 4;
+  }
+
+  string id = 1;
+  AgentQueryResponse.Source source = 2;
+  AgentQueryResponse.Type type = 3;
+  string raw_response = 4;
+}
+
+message BloksAppRootQueryRequest {
+  BloksDeviceContext deviceContext = 1;
+  BloksRequestContext requestContext = 2;
+  string bloksAppID = 3;
+  map<string, string> params = 4;
+}
+
+message BloksAppRootQueryResponse {
+  bytes bloks_bundle = 1;
+}
+
+message BloksAsyncActionQueryRequest {
+  BloksDeviceContext deviceContext = 1;
+  BloksRequestContext requestContext = 2;
+  string bloksAppID = 3;
+  map<string, string> params = 4;
+}
+
+message BloksAsyncActionQueryResponse {
+  bytes bloks_bundle_action = 1;
+}
+
+// BloksAsyncComponentRequest (type 9) and BloksAsyncActionRequest (type 11).
+message BloksAsyncComponentQueryRequest {
+  BloksDeviceContext deviceContext = 1;
+  BloksRequestContext requestContext = 2;
+  string bloksAppID = 3;
+  map<string, string> params = 4;
+  bool isPrebundledRefresh = 5;
+}
+
+// Type 10 to a component request, 12 to an action. Empty for an app id the phone does not serve.
+message BloksAsyncComponentQueryResponse {
+  bytes bloks_bundle_component_query = 1;
+}
+
+message BloksDeviceContext {
+  string bloksVersioningID = 1;
+  double screenPixelRatio = 2 [default = 1];  // default ours
+  BloksDeviceThemeContext theme = 3;
+}
+
+message BloksDeviceThemeContext {
+  string design_system_name = 1;
+  repeated string theme_value = 2;
+}
+
+message BloksRequestContext {
+  enum Purpose {
+    FETCH = 0;
+    PREFETCH = 1;
+  }
+
+  BloksRequestContext.Purpose purpose = 1;
+}
+
+message BloksVersioningInfoRequest {
+  string versioning_data_json = 1;
+  int32 chunk_index = 2;
+  int32 total_chunks = 3;
+}
+
+message MapStyleSheetQueryRequest {
+  string endpoint_name = 1;  // required
+}
+
+message MapStyleSheetQueryResponse {
+  enum Result {
+    SUCCESS = 0;
+    ERROR = 1;
+  }
+
+  MapStyleSheetQueryResponse.Result result = 1;  // required
+  string url = 2;  // required
+}
+
+message TranslationBatchQueryParam {
+  repeated string query_text = 1;
+  string target_language = 2;
+  string source_language = 3;
+}
+
+message TranslationBatchResult {
+  repeated string translation = 1;
+}
+
+message TranslationQueryParam {
+  string query_text = 1;
+  string target_language = 2;
+  string source_language = 3;
+}
+
+message TranslationQuickActionsQueryParams {
+  repeated string query_text = 1;
+}
+
+message TranslationQuickActionsResult {
+  repeated ActionListEntry actions = 1;
+}
+
+message TranslationResult {
+  string translation = 1;
+}
+
+message TranslationSmartSummaryQueryParam {
+  repeated string query_text = 1;
+  string target_language = 2;
+  string source_language = 3;
+}
+
+message TranslationSmartSummaryResult {
+  string summary = 1;
+}

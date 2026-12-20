@@ -5,7 +5,7 @@ import android.media.AudioFormat
 import android.media.AudioTrack
 import android.media.MediaCodec
 import android.media.MediaFormat
-import com.macedonga.visor.data.proto.mediastreaming.AudioConfig
+import com.macedonga.visor.data.proto.meta.media.stream.proto.AudioConfig
 import com.macedonga.visor.domain.model.media.AacFormat
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -26,8 +26,8 @@ fun aacFormatOf(asc: ByteArray): AacFormat? {
 
 /** The AAC-LC AudioSpecificConfig for what [config] asks for: 11 90 for 48 kHz stereo. */
 fun aacFormatFor(config: AudioConfig): AacFormat? {
-    val index = AAC_RATES.indexOf(config.sampleRate).takeIf { it >= 0 } ?: return null
-    return aacFormatOf(byteArrayOf(((2 shl 3) or (index shr 1)).toByte(), (((index and 1) shl 7) or (config.channels shl 3)).toByte()))
+    val index = AAC_RATES.indexOf(config.sampleRateHz).takeIf { it >= 0 } ?: return null
+    return aacFormatOf(byteArrayOf(((2 shl 3) or (index shr 1)).toByte(), (((index and 1) shl 7) or (config.numberOfChannels shl 3)).toByte()))
 }
 
 private val AAC_RATES = intArrayOf(96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000, 7350)

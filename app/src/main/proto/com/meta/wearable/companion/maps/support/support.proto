@@ -1,0 +1,252 @@
+edition = "2023";
+
+package com.meta.wearable.companion.maps.support;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.wearable.companion.maps.support";
+option java_multiple_files = true;
+option java_outer_classname = "SupportFile";
+
+// Name ours.
+enum MessageType {
+  MWA_LOG_SG_LOCATION_SIGNAL = 0;
+  MWA_SEND_TRIP_FEEDBACK = 1;
+  SG_GET_THIRD_PARTY_ROUTES_REQUEST = 2;
+  MWA_GET_THIRD_PARTY_ROUTES_RESPONSE = 3;
+  SG_GET_THIRD_PARTY_ROUTE_DETAILS_REQUEST = 4;
+  MWA_GET_THIRD_PARTY_ROUTE_DETAILS_RESPONSE = 5;
+  SG_GET_FEATURE_CONFIG_REQUEST = 6;
+  MWA_GET_FEATURE_CONFIG_RESPONSE = 7;
+  SG_GET_SAVED_LOCATIONS_REQUEST = 8;
+  MWA_GET_SAVED_LOCATIONS_RESPONSE = 9;
+  SG_CHECK_SURVEY_ELIGIBILITY_REQUEST = 10;
+  MWA_CHECK_SURVEY_ELIGIBILITY_RESPONSE = 11;
+  SG_SUBMIT_SURVEY_ANSWERS_REQUEST = 12;
+  MWA_SUBMIT_SURVEY_ANSWERS_RESPONSE = 13;
+  SG_LOG_TESSA_EVENT_REQUEST = 14;
+  MWA_LOG_TESSA_EVENT_RESPONSE = 15;
+  SG_GET_RECENT_PLACES_REQUEST = 16;
+  MWA_GET_RECENT_PLACES_RESPONSE = 17;
+  SG_ADD_RECENT_PLACE_REQUEST = 18;
+  MWA_ADD_RECENT_PLACE_RESPONSE = 19;
+}
+
+message AddRecentPlaceRequest {
+  double latitude = 1;
+  double longitude = 2;
+  string place_id = 3;
+  string place_name = 4;
+}
+
+// --- svc11020, maps_support --- The odd types 3 to 19, each the answer to the request type before it.
+message AddRecentPlaceResponse {
+  enum Result {
+    RECENT_PLACES_SUCCESS = 0;
+    RECENT_PLACES_ERROR = 1;
+    RECENT_PLACES_NOT_CONNECTED = 2;
+  }
+
+  // 0 success.
+  AddRecentPlaceResponse.Result result = 1;
+  string sub_cluster_key = 2;
+  string error = 3;
+}
+
+message CheckSurveyEligibilityRequest {
+  string integration_point_id = 1;
+}
+
+message CheckSurveyEligibilityResponse {
+  enum Result {
+    ELIGIBILITY_SUCCESS = 0;
+    ELIGIBILITY_ERROR = 1;
+    ELIGIBILITY_NOT_ELIGIBLE = 2;
+  }
+
+  CheckSurveyEligibilityResponse.Result result = 1;
+  string response_id = 2;
+  string error = 3;
+}
+
+message GeoCoordinate {
+  double lat = 1;
+  double lng = 2;
+  float bearing = 3;
+}
+
+message GetFeatureConfigRequest {
+}
+
+message GetFeatureConfigResponse {
+  bool strava_enabled = 1;
+}
+
+message GetRecentPlacesRequest {
+}
+
+message GetRecentPlacesResponse {
+  AddRecentPlaceResponse.Result result = 1;
+  repeated RecentPlace places = 2;
+  string error = 3;
+}
+
+message GetSavedLocationsRequest {
+}
+
+message GetSavedLocationsResponse {
+  enum Result {
+    SAVED_LOCATIONS_SUCCESS = 0;
+    SAVED_LOCATIONS_ERROR = 1;
+    SAVED_LOCATIONS_NOT_CONNECTED = 2;
+  }
+
+  GetSavedLocationsResponse.Result result = 1;
+  repeated SavedLocation locations = 2;
+  string error = 3;
+}
+
+message GetThirdPartyRouteDetailsRequest {
+  int32 provider = 1;  // enum, values not known
+  int64 route_id = 2;
+}
+
+message GetThirdPartyRouteDetailsResponse {
+  int32 result = 1;  // enum, values not known
+  int32 provider = 2;  // enum, values not known
+  ThirdPartyRouteDetails route = 3;
+  string error = 4;
+}
+
+message GetThirdPartyRoutesRequest {
+  int32 provider = 1;  // enum, values not known
+  int32 page = 2;
+  int32 per_page = 3;
+}
+
+message GetThirdPartyRoutesResponse {
+  int32 result = 1;  // enum, values not known
+  int32 provider = 2;  // enum, values not known
+  repeated ThirdPartyRouteSummary routes = 3;
+  string error = 4;
+}
+
+message LogTessaEventRequest {
+  string survey_id = 1;
+  string response_id = 2;
+  string impression_event = 3;
+  string core_event = 4;
+  string ux_phase = 5;
+}
+
+message LogTessaEventResponse {
+  enum Result {
+    EVENT_SUCCESS = 0;
+    EVENT_ERROR = 1;
+  }
+
+  LogTessaEventResponse.Result result = 1;
+  string error = 2;
+}
+
+message RecentPlace {
+  enum OpeningStatus {
+    OPENING_UNKNOWN = 0;
+    OPENING_OPEN = 1;
+    OPENING_CLOSED = 2;
+  }
+
+  string place_id = 1;
+  string place_name = 2;
+  string address = 3;
+  double latitude = 4;
+  double longitude = 5;
+  int64 last_visited_ms = 6;
+  int32 visit_count = 7;
+  string sub_cluster_key = 8;
+  float rating = 9;
+  int32 rating_count = 10;
+  int32 price_level = 11;  // enum, values not known
+  string category = 12;
+  RecentPlace.OpeningStatus opening_status = 13;  // enum matched by name
+  string hours = 14;
+}
+
+message SavedLocation {
+  string label = 1;
+  string address = 2;
+  double latitude = 3;
+  double longitude = 4;
+  string cluster_id = 5;
+}
+
+message SgLocationSignal {
+  float heading_deg = 1;
+  GeoCoordinate location = 2;
+}
+
+message SubmitSurveyAnswersRequest {
+  string survey_id = 1;
+  string response_id = 2;
+  string rating_question_id = 3;
+  int32 rating_value = 4;
+  string rating_string = 5;
+  string comment_question_id = 6;
+  string comment = 7;
+}
+
+message SubmitSurveyAnswersResponse {
+  enum Result {
+    SUBMIT_SUCCESS = 0;
+    SUBMIT_ERROR = 1;
+  }
+
+  SubmitSurveyAnswersResponse.Result result = 1;
+  string error = 2;
+}
+
+message ThirdPartyRouteCoordinate {
+  double latitude = 1;
+  double longitude = 2;
+  double elevation = 3;
+}
+
+message ThirdPartyRouteDetails {
+  int64 id = 1;
+  string name = 2;
+  string description = 3;
+  double distance_meters = 4;
+  double elevation_gain_meters = 5;
+  int32 type = 6;
+  string polyline = 7;
+  int64 estimated_moving_time_seconds = 8;
+  repeated ThirdPartyRouteCoordinate coordinates = 9;
+  repeated ThirdPartyWaypoint waypoints = 10;
+}
+
+message ThirdPartyRouteSummary {
+  int64 id = 1;
+  string name = 2;
+  string description = 3;
+  double distance_meters = 4;
+  double elevation_gain_meters = 5;
+  int32 type = 6;
+  string summary_polyline = 7;
+  int64 estimated_moving_time_seconds = 8;
+}
+
+message ThirdPartyWaypoint {
+  double latitude = 1;
+  double longitude = 2;
+  double target_latitude = 3;
+  double target_longitude = 4;
+  string title = 5;
+  string description = 6;
+  double distance_into_route = 7;
+  repeated string categories = 8;
+}
+
+message TripFeedback {
+  uint32 id = 1;
+  int32 rating = 2;  // enum, values not known
+  string comment = 3;
+}

@@ -1,0 +1,133 @@
+edition = "2023";
+
+package com.oculus.applinks;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.oculus.applinks";
+option java_multiple_files = true;
+option java_outer_classname = "ApplinksFile";
+
+// Name ours.
+enum MessageType {
+  UNSPECIFIED = 0;
+  LINK_APP_REQUEST_TYPE = 8192;
+  LINK_APP_RESPONSE_TYPE = 8193;
+  LINKED_APP_EVENT_TYPE = 8194;
+  UNLINK_APP_REQUEST_TYPE = 8195;
+  UNLINK_APP_RESPONSE_TYPE = 8196;
+  ENABLE_TRUST = 8197;
+  RELAY_BIND_TYPE = 12288;
+  RELAY_MESSAGE_TYPE = 12289;
+  RELAY_RESPONSE_TYPE = 12290;
+  RELAY_ERROR_TYPE = 12291;
+  RELAY_CONNECTED_TYPE = 12304;
+  RELAY_DISCONNECTED_TYPE = 12305;
+  RELAY_RESET_TYPE = 16384;
+  SERVICES_CHANGED_TYPE = 20480;
+}
+
+message EnableTrust {
+  bytes identifier = 1;
+  bytes signature = 2;
+}
+
+message LinkAddress {
+  enum AddressType {
+    EMPTY = 0;
+    IPV4 = 1;
+    IPV6 = 2;
+    BTC = 3;
+  }
+
+  LinkAddress.AddressType address_type = 1;
+  uint32 prefix_length = 2;
+  bytes data = 3;
+}
+
+message LinkAppDeviceIdentityRequest {
+  uint32 nonce = 1;
+  bytes serviceUUID = 2;
+}
+
+message LinkAppDeviceIdentityResponse {
+  uint32 nonce = 1;
+  int32 error = 2;  // enum, values not known
+  bytes serviceUUID = 3;
+  bytes devicePublicKey = 4;
+}
+
+message LinkAppLinkInfoRequest {
+  enum RequestType {
+    ACQUIRE = 0;
+    RELEASE = 1;
+  }
+
+  uint32 nonce = 1;
+  bytes serviceUUID = 2;
+  LinkAddress.AddressType linkType = 3;
+  LinkAppLinkInfoRequest.RequestType requestType = 4;
+}
+
+message LinkAppLinkInfoResponse {
+  uint32 nonce = 1;
+  int32 error = 2;  // enum, values not known
+  repeated LinkAddress addresses = 3;
+  bytes firmwareVersion = 4;
+  bytes deviceSerial = 5;
+  bytes deviceImageAssetURI = 6;
+  bytes deviceModelName = 7;
+  bytes buildFlavor = 8;
+  bytes deviceName = 9;
+  bytes hardwareType = 10;
+  bytes macAddress = 11;
+  bytes loggingName = 12;
+}
+
+message LinkAppRegisterRequest {
+  uint32 nonce = 1;
+  bytes app_public_key = 2;
+}
+
+message LinkAppRegisterResponse {
+  uint32 nonce = 1;
+  int32 error = 2;  // enum, values not known
+  bytes serviceUUID = 3;
+}
+
+message LinkAppRequest {
+  uint32 nonce = 1;
+  bytes serviceUUID = 2;
+  bytes appPublicKey = 3;
+  string bundleIdentifier = 4;
+}
+
+message LinkAppResponse {
+  uint32 nonce = 1;
+  int32 error = 2;  // enum, values not known
+  bytes device_public_key = 3;
+}
+
+message LinkedAppConnectedEvent {
+  bytes serviceUUID = 1;
+}
+
+message LinkedAppDisconnectedEvent {
+  bytes serviceUUID = 1;
+}
+
+message LinkedAppEvent {
+  oneof event {
+    LinkedAppConnectedEvent linked_app_connected_event = 10;  // name ours
+    LinkedAppDisconnectedEvent linked_app_disconnected_event = 11;  // name ours
+  }
+}
+
+message UnlinkAppRequest {
+  uint32 nonce = 1;
+  bytes serviceUUID = 2;
+}
+
+message UnlinkAppResponse {
+  uint32 nonce = 1;
+  int32 error = 2;  // enum, values not known
+}

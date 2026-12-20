@@ -1,0 +1,443 @@
+edition = "2023";
+
+// svc51350, media streaming control. Video, audio and photo buffers (types 9 to 12, 34, 35) go as they are.
+package com.meta.media.stream.proto;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.media.stream.proto";
+option java_multiple_files = true;
+option java_outer_classname = "ProtoFile";
+
+message AbrSettings {
+  bool enable_glasses_abr = 1;
+  uint32 monitor_interval_ms = 2;
+  uint32 scale_down_interval_ms = 3;
+  uint32 scale_up_interval_ms = 4;
+  uint32 queue_low_threshold = 5;
+  uint32 queue_high_threshold = 6;
+  uint32 queue_growth_margin = 7;
+  uint32 max_send_queue_size = 8;
+}
+
+message ActivityUpdate {
+  enum Activity {
+    ACTIVITY_TYPE_UNKNOWN = 0;
+    ACTIVITY_TYPE_STILL = 1;
+    ACTIVITY_TYPE_WALKING = 2;
+    ACTIVITY_TYPE_RUNNING = 3;
+    ACTIVITY_TYPE_BIKING = 4;
+    ACTIVITY_TYPE_IN_VEHICLE = 5;
+  }
+
+  enum Transition {
+    ACTIVITY_TRANSITION_TYPE_UNKNOWN = 0;
+    ACTIVITY_TRANSITION_TYPE_ENTER = 1;
+    ACTIVITY_TRANSITION_TYPE_EXIT = 2;
+    ACTIVITY_TRANSITION_TYPE_CURRENT = 3;
+  }
+
+  ActivityUpdate.Activity activity = 1;
+  ActivityUpdate.Transition transition = 2;
+  int64 sensor_time_ns = 3;
+  int32 event_seq_num = 4;
+}
+
+message AudioConfig {
+  enum CodecProfile {
+    AUDIO_CODEC_PROFILE_AAC_LC = 0;
+    AUDIO_CODEC_PROFILE_AAC_HE = 1;
+  }
+
+  // The only codec is AAC.
+  string mime = 1;
+  uint32 sample_rate_hz = 2;
+  uint32 bitrate_bps = 3;
+  uint32 number_of_channels = 4;
+  // 0 is AAC-LC.
+  AudioConfig.CodecProfile codec_profile = 5;
+  int32 audio_capture_profile = 6;  // enum, values not known
+}
+
+message ClientAppSettings {
+  int32 stream_mode = 1;  // enum, values not known
+}
+
+// Type 1.
+message CodecConfigurationUpdateRequest {
+  enum Type {
+    CODEC_TYPE_NONE = 0;
+    CODEC_TYPE_AUDIO = 1;
+    CODEC_TYPE_VIDEO = 2;
+  }
+
+  uint32 nonce = 1;
+  // 1 audio, 2 video.
+  CodecConfigurationUpdateRequest.Type type = 2;
+  bytes config = 3;
+}
+
+message CodecConfigurationUpdateResponse {
+  uint32 nonce = 1;
+  Error error = 2;
+}
+
+message CommentEvent {
+  string comment = 1;
+  bool first_comment = 2;
+  string user_name = 3;
+  bytes profile_picture = 4;
+}
+
+// Type 3.
+message ConfigureAudioStreamRequest {
+  uint32 nonce = 1;
+  AudioConfig config = 2;
+  bool enabled = 3;
+}
+
+// Types 4, 6 and 8. No error means success.
+message ConfigureAudioStreamResponse {
+  uint32 nonce = 1;
+  Error error = 2;
+}
+
+message ConfigureMediaStreamFeatures {
+  bool engagement_status_update_enabled = 1;
+}
+
+message ConfigureMetadataStreamRequest {
+  uint32 nonce = 1;
+  int32 tag = 2;
+  bool enabled = 3;
+}
+
+message ConfigureMetadataStreamResponse {
+  uint32 nonce = 1;
+  int32 tag = 2;
+  Error error = 3;
+}
+
+message ConfigureUserEngagement {
+  sint32 comment_interval_sec = 1;
+  sint32 reaction_interval_sec = 2;
+  sint32 viewer_stat_interval_sec = 3;
+  uint32 max_comments_per_update = 4;
+}
+
+// Type 5.
+message ConfigureVideoStreamRequest {
+  uint32 nonce = 1;
+  VideoConfig config = 2;
+  bool enabled = 3;
+}
+
+message ConfigureVideoStreamResponse {
+  uint32 nonce = 1;
+  Error error = 2;
+}
+
+message ConnectivitySettings {
+  float strength_low_threshold = 1;
+  float strength_high_threhsold = 2;
+}
+
+// Type 7. Field 3 is a session id.
+message ControlStreamRequest {
+  enum Action {
+    CONTROL_STREAM_ACTION_NONE = 0;
+    CONTROL_STREAM_ACTION_START = 1;
+    CONTROL_STREAM_ACTION_STOP = 2;
+    CONTROL_STREAM_ACTION_PREEMPT_STOP = 3;
+  }
+
+  uint32 nonce = 1;
+  // 1 start, 2 stop.
+  ControlStreamRequest.Action action = 2;
+  string session_id = 3;
+}
+
+message ControlStreamResponse {
+  uint32 nonce = 1;
+  Error error = 2;
+}
+
+// Type 13.
+message ControlStreamStopped {
+  enum Reason {
+    STREAM_STOPPED_REASON_UNKNOWN = 0;
+    STREAM_STOPPED_REASON_USER_INITIATED = 1;
+    STREAM_STOPPED_REASON_SYSTEM_PREEMPT = 2;
+    STREAM_STOPPED_REASON_SYSTEM_SHUTDOWN = 3;
+    STREAM_STOPPED_REASON_BATTERY_LOW = 4;
+    STREAM_STOPPED_REASON_THERMAL_THRESHOLD = 5;
+    STREAM_STOPPED_REASON_INACTIVITY = 6;
+    STREAM_STOPPED_REASON_CAMERA_FAILURE = 7;
+    STREAM_STOPPED_REASON_DOFF = 8;
+    STREAM_STOPPED_REASON_CLOSE_ARMS = 9;
+    STREAM_STOPPED_REASON_AUDIO_FAILURE = 10;
+    STREAM_STOPPED_REASON_MOBILE_STREAM_ERROR = 11;
+    STREAM_STOPPED_REASON_PEAK_POWER_INTERRUPT = 12;
+    STREAM_STOPPED_REASON_USER_PAUSE = 13;
+    STREAM_STOPPED_REASON_TAMPER_DETECTED = 14;
+    STREAM_STOPPED_REASON_HARDWARE_TOGGLE = 15;
+    STREAM_STOPPED_REASON_SYSTEM_SHUTDOWN_BATTERY = 16;
+    STREAM_STOPPED_REASON_FRAME_INITIATED = 17;
+    STREAM_STOPPED_REASON_CLIENT_PREEMPT = 18;
+    STREAM_STOPPED_REASON_VERSION_NOT_SUPPORTED = 19;
+    STREAM_STOPPED_REASON_CLIENT_INITIATED = 20;
+    STREAM_STOPPED_REASON_COMPANION_DEVICE_REQUESTED_SERVICE_STOP = 21;
+    STREAM_STOPPED_REASON_WEAK_SIGNAL = 22;
+    STREAM_STOPPED_REASON_SERVICE_DESTROYED = 23;
+  }
+
+  uint32 nonce = 1;
+  ControlStreamStopped.Reason reason = 2;  // enum matched by name
+}
+
+message Error {
+  int32 code = 1;  // enum
+  string reason = 2;
+}
+
+message FirstPersonJoinsEvent {
+  string name = 1;
+  bool is_first_viewer = 2;
+}
+
+message LastPersonLeavesEvent {
+  string name = 1;
+}
+
+message ModelResponseMessage {
+  ResponseEvent response_event = 1;
+}
+
+message OverrideSettings {
+  bool bypass_don_check = 1;
+  uint32 media_batching_interval_ms = 2;
+  bool allow_frame_capture = 3;
+  bool allow_ocr_streaming = 4;
+}
+
+message ReactionEvent {
+  int32 reaction = 1;  // enum, values not known
+  bool reaction_type_first_seen = 2;
+}
+
+message ResponseEvent {
+  string response = 1;
+}
+
+// Type 27. Field 1 is connectivity, 2 abr.
+message SessionSettings {
+  enum ApplicationType {
+    APPLICATION_TYPE_UNKNOWN = 0;
+    APPLICATION_TYPE_FACEBOOK = 1;
+    APPLICATION_TYPE_INSTAGRAM = 2;
+    APPLICATION_TYPE_FAIR_DEMO = 3;
+    APPLICATION_TYPE_MMAI_LIVE = 4;
+  }
+
+  ConnectivitySettings connectivity_settings = 1;
+  AbrSettings abr_settings = 2;
+  TimerSettings timer_settings = 3;
+  SessionSettings.ApplicationType application_type = 4;
+  OverrideSettings override_settings = 5;
+  string application_name = 6;
+  SupportedVersions supported_versions = 7;
+}
+
+message StepCountUpdate {
+  int64 step_count = 1;
+}
+
+message StreamMetadata {
+  int32 tag = 1;
+  int64 presentation_time_us = 2;
+  bytes metadata = 3;
+  string uuid = 4;
+}
+
+message StreamTelemetryEvent {
+  enum EventType {
+    STREAM_TELEMETRY_CANONICALS_EVENT = 0;
+    STREAM_TELEMETRY_START_EVENT = 1;
+    STREAM_TELEMETRY_CONFIGURE_AUDIO_EVENT = 2;
+    STREAM_TELEMETRY_CONFIGURE_VIDEO_EVENT = 3;
+    STREAM_TELEMETRY_END_EVENT = 4;
+    STREAM_TELEMETRY_IN_PROGRESS_EVENT = 5;
+    STREAM_TELEMETRY_SESSION_START_EVENT = 6;
+    STREAM_TELEMETRY_SESSION_END_EVENT = 7;
+    STREAM_TELEMETRY_CLIENT_CONNECT_EVENT = 8;
+    STREAM_TELEMETRY_CLIENT_DISCONNECT_EVENT = 9;
+    STREAM_TELEMETRY_FRAME_CAPTURE_START_EVENT = 10;
+    STREAM_TELEMETRY_FRAME_CAPTURE_END_EVENT = 11;
+    STREAM_TELEMETRY_WARP_PERFORMANCE_MONITOR_EVENT = 12;
+  }
+
+  StreamTelemetryEvent.EventType event_type = 1;
+  map<string, string> string_type_event_map = 2;
+  map<string, float> float_type_event_map = 3;
+  map<string, bool> bool_type_event_map = 4;
+}
+
+message StreamingLifecycleNotification {
+  enum Event {
+    NONE = 0;
+    PHONE_SCREEN_OFF = 1;
+    STREAM_STARTING = 2;
+    STREAM_STARTED = 3;
+    STREAM_PAUSE = 4;
+    STREAM_RESUME = 5;
+    STREAM_ENDS = 6;
+    STREAM_ERROR = 7;
+    TOGGLE_TO_PHONE = 8;
+    TOGGLE_TO_SG = 9;
+    PHONE_SCREEN_ON = 10;
+    PROMPT_DOUBLE_CAPTURE_PRESS = 11;
+    STREAM_ENDING = 12;
+    TOGGLE_TO_SG_PRE_LIVE = 13;
+    TOGGLE_TO_SG_WHILE_LIVE = 14;
+    STREAM_BROADCASTING = 15;
+    PHONE_VIDEO_OFF = 16;
+    PHONE_SCREEN_OFF_PRE_LIVE = 17;
+    PROMPT_PHONE_VIDEO_OFF_ERROR = 18;
+    PROMPT_GENERIC_ERROR = 19;
+    PROMPT_VIDEO_CAPTURE_USER_ED = 20;
+    PROMPT_PHOTO_CAPTURE_USER_ED = 21;
+    PHOTO_CAPTURED = 22;
+    PROMPT_PREVIEWING_FROM_GLASSES = 23;
+    PROMPT_SWITCH_TO_GLASSES_CAPTURE_USER_ED = 24;
+    PROMPT_ENABLE_PERMISSIONS_ERROR = 25;
+    PROMPT_DOUBLE_CAPTURE_PRESS_VARIATION = 26;
+    STREAM_STARTING_CANCEL = 27;
+  }
+
+  StreamingLifecycleNotification.Event event = 1;
+}
+
+// Type 22: the ceiling the glasses offer right now.
+message SupportedConfiguration {
+  enum VideoQuality {
+    VIDEO_QUALITY_LOW = 0;
+    VIDEO_QUALITY_MEDIUM = 1;
+    VIDEO_QUALITY_HIGH = 2;
+  }
+
+  uint32 nonce = 1;
+  // 0 low, 1 medium, 2 high.
+  SupportedConfiguration.VideoQuality video_quality = 2;  // enum matched by name
+}
+
+message SupportedVersions {
+  uint32 min_version = 1;
+  uint32 max_version = 2;
+}
+
+// Type 21.
+message SystemHealthEvent {
+  enum Status {
+    Unknown = 0;
+    Critical = 1;
+    PreCritical = 2;
+    Warning = 3;
+    Normal = 4;
+    Ideal = 5;
+  }
+
+  enum Type {
+    SystemHealthEventTypeUnknown = 0;
+    Connectivity = 1;
+    Battery = 2;
+    Thermal = 3;
+    PeakPower = 4;
+  }
+
+  // 1 critical, 2 pre-critical, 3 warning, 4 normal, 5 ideal.
+  SystemHealthEvent.Status status = 1;
+  // 1 connectivity, 2 battery, 3 thermal, 4 peak power.
+  SystemHealthEvent.Type type = 2;
+  sint64 level = 3;
+}
+
+message TimerSettings {
+  uint32 doff_timer_sec = 1;
+  uint32 inactivity_timer_sec = 2;
+}
+
+message UserEngagementResponse {
+  ViewerStatEvent viewer_stat_event = 1;
+  CommentEvent comment_event = 2;
+}
+
+message UserEngagementStatusUpdate {
+  ViewerStatEvent viewer_stat = 1;
+  repeated ReactionEvent reactions = 2;
+  repeated CommentEvent comments = 3;
+}
+
+// Type 23. Field 1 is the event.
+message UserEventNotification {
+  enum UserEvent {
+    UnknownUserEvent = 0;
+    Don = 1;
+    Doff = 2;
+    CloseArms = 3;
+    OpenArms = 4;
+    DoubleCapturePress = 5;
+    LongCapturePress = 6;
+    ShortCapturePress = 7;
+    DoubleTapCaptouch = 8;
+    SingleTapCaptouch = 9;
+    TapHoldCaptouch = 10;
+    EndStreamButtonClick = 11;
+    PauseStreamBackGesture = 12;
+    ResumeStreamButtonClick = 13;
+    DisplayButtonClick = 14;
+  }
+
+  enum UserEventAction {
+    USER_EVENT_ACTION_NONE = 0;
+    USER_EVENT_ACTION_REQUEST_SG_CAMERA_ON = 1;
+    USER_EVENT_ACTION_SG_MEDIA_STREAM_PAUSED = 2;
+    USER_EVENT_ACTION_TOGGLE_CAMERA_BACKGROUND = 3;
+    USER_EVENT_ACTION_REQUEST_PHOTO_CAPTURE = 4;
+    USER_EVENT_ACTION_REQUEST_TOGGLE_VIDEO_CAPTURE = 5;
+    USER_EVENT_ACTION_REQUEST_MODEL_RESPONSE = 6;
+    USER_EVENT_ACTION_REQUEST_END_CAPTURE = 7;
+    USER_EVENT_ACTION_REQUEST_END_STREAM_AND_SAVE = 8;
+    USER_EVENT_ACTION_REQUEST_END_STREAM_AND_DISCARD = 9;
+    USER_EVENT_ACTION_REQUEST_START_LIVE = 10;
+    USER_EVENT_ACTION_REQUEST_CANCEL_START_LIVE = 11;
+  }
+
+  UserEventNotification.UserEvent user_event = 1;
+  // 4 asks for a photo while streaming.
+  UserEventNotification.UserEventAction user_event_action = 2;
+}
+
+message VideoConfig {
+  enum EisMode {
+    EIS_MODE_AUTO = 0;
+    EIS_MODE_CINEMATIC = 1;
+    EIS_MODE_BALANCED = 2;
+    EIS_MODE_SPORT = 3;
+  }
+
+  string mime = 1;
+  uint32 width = 2;
+  uint32 height = 3;
+  uint32 bitrate = 4;
+  uint32 frame_rate = 5;
+  uint32 i_frame_interval = 6;
+  VideoConfig.EisMode eis_mode = 7;  // enum matched by name
+  uint32 capture_frame_rate = 8;
+  uint32 live_preview_width = 9;
+  uint32 live_preview_height = 10;
+  string step_up_ladder = 11;
+  string step_down_ladder = 12;
+}
+
+message ViewerStatEvent {
+  uint32 num_viewers = 1;
+}

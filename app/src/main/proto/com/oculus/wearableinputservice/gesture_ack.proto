@@ -1,0 +1,40 @@
+edition = "2023";
+
+package com.oculus.wearableinputservice;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.oculus.wearableinputservice";
+option java_multiple_files = true;
+option java_outer_classname = "GestureAckFile";
+
+enum GestureAckSource {
+  UNKNOWN_SOURCE = 0;
+  ACK_NOT_RECEIVED = 1;
+  MWA_ANDROID = 2;
+  MWA_IOS = 3;
+  HYPERNOVA = 4;
+  ORION = 5;
+  DIAMOND = 6;
+  TOPAZ = 7;
+  BLUBRIDGE_DONGLE = 8;
+  TIKI = 9;
+  DAT_ANDROID = 10;
+  DAT_IOS = 11;
+}
+
+enum GestureAckTopology {
+  DIRECT_CONNECTION = 0;
+  RELAY = 1;
+  UNKNOWN = 2;
+}
+
+message GestureAckReq {
+  uint32 gesture_event_sequence_number = 1;
+  // 2 is MWA_ANDROID.
+  GestureAckSource source = 2;
+  // 0 is DIRECT.
+  GestureAckTopology topology = 3;
+}
+
+message GestureAckResp {
+}

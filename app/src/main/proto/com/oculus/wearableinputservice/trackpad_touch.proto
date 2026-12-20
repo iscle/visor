@@ -1,0 +1,29 @@
+edition = "2023";
+
+package com.oculus.wearableinputservice;
+
+import "com/oculus/wearableinputservice/touch.proto";
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.oculus.wearableinputservice";
+option java_multiple_files = true;
+option java_outer_classname = "TrackpadTouchFile";
+
+message TrackpadContact {
+  uint32 cid = 1;
+  uint32 uid = 2;
+  TouchType type = 3;
+  float x_mm = 4;
+  float y_mm = 5;
+  float vx_mm_s = 6;
+  float vy_mm_s = 7;
+  float force_gf = 8;
+}
+
+message TrackpadTouchFrame {
+  uint32 sequence_number = 1;
+  uint64 timestamp_us = 2;
+  repeated TrackpadContact contacts = 3;
+  uint32 device_latency_us = 4;
+  uint64 interaction_id = 5;
+}

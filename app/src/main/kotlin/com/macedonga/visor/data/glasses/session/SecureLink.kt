@@ -14,11 +14,11 @@ import com.macedonga.visor.data.glasses.protocol.LinkUuid
 import com.macedonga.visor.data.glasses.protocol.ServiceId
 import com.macedonga.visor.data.glasses.protocol.endLinkSetupOf
 import com.macedonga.visor.data.glasses.transport.Transport
-import com.macedonga.visor.data.proto.linksetup.EnableEncryption
-import com.macedonga.visor.data.proto.linksetup.EndLinkSetup
-import com.macedonga.visor.data.proto.linksetup.RequestEncryption
-import com.macedonga.visor.data.proto.linksetup.enableEncryption
-import com.macedonga.visor.data.proto.linksetup.requestEncryption
+import com.macedonga.visor.data.proto.oculus.atc.EnableEncryption
+import com.macedonga.visor.data.proto.oculus.atc.EndLinkSetup
+import com.macedonga.visor.data.proto.oculus.atc.RequestEncryption
+import com.macedonga.visor.data.proto.oculus.atc.enableEncryption
+import com.macedonga.visor.data.proto.oculus.atc.requestEncryption
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.security.SecureRandom
@@ -94,7 +94,7 @@ class SecureLink(private val transport: Transport) {
             requestEncryption {
                 publicKey = myPublic.toByteString()
                 challenge = myChallenge.toByteString()
-                ellipticCurve = 0
+                ellipticCurve = RequestEncryption.EllipticCurve.Secp256r1
                 supportedParameters = OUR_PARAMETERS
                 airshieldVersion = AIRSHIELD_VERSION
             }.toByteArray(),
@@ -107,7 +107,7 @@ class SecureLink(private val transport: Transport) {
                 publicKey = myPublic.toByteString()
                 seed = mySeed.toByteString()
                 iv = myIv.toByteString()
-                base = mySeq
+                base = mySeq.toInt()
                 parameters = OUR_PARAMETERS
             }.toByteArray(),
         )
@@ -175,7 +175,7 @@ class SecureLink(private val transport: Transport) {
         val enableParameters = if (enable.hasParameters()) enable.parameters.toString() else "absent"
         return "peer RequestEncryption supportedParameters=$requestParameters ellipticCurve=${request.ellipticCurve} " +
             "quirks=${request.quirks} airshieldVersion=${request.airshieldVersion} keyHints=${request.keyHintCount}; " +
-            "peer EnableEncryption parameters=$enableParameters quirks=${enable.quirks} base=${enable.base} " +
+            "peer EnableEncryption parameters=$enableParameters quirks=${enable.quirks} base=${enable.base.toUInt()} " +
             "phasedLinkSetupSupported=${enable.phasedLinkSetupSupported} " +
             "supportedLinkSetupServices=${enable.supportedLinkSetupServices} " +
             "linkSwitchVersionSupported=${enable.linkSwitchVersionSupported}; " +

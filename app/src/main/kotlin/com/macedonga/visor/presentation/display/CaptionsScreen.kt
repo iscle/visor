@@ -177,7 +177,7 @@ private fun Turn(text: String, source: String?, current: Boolean) {
 private fun CaptionsBar(
     ready: Boolean,
     phase: CaptionsPhase,
-    refusal: Long?,
+    refusal: Int?,
     pack: PackView,
     onGet: () -> Unit,
     onCancel: () -> Unit,

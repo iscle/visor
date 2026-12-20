@@ -1,0 +1,150 @@
+edition = "2023";
+
+package com.meta.ota;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.ota";
+option java_multiple_files = true;
+option java_outer_classname = "UnifiedOtaFile";
+
+message ApiLevelReq {
+  int32 target = 1;  // enum, values not known
+  uint32 max_level = 2;
+  uint32 max_payload_size = 3;
+}
+
+message ApiLevelResp {
+  int32 target = 1;  // enum, values not known
+  uint32 max_level = 2;
+  uint32 max_payload_size = 3;
+}
+
+message AvailableUpdatesReq {
+  string context = 1;
+  int32 target = 2;  // enum, values not known
+}
+
+message AvailableUpdatesResp {
+  string context = 1;
+  repeated GenericPropertyBag updates = 2;
+}
+
+message CommandResp {
+  string context = 1;
+  int32 result = 2;  // enum, values not known
+  string nameId = 3;
+}
+
+message CommitCommandReq {
+  string context = 1;
+  int32 target = 2;  // enum, values not known
+}
+
+message ConfigCommandReq {
+  string context = 1;
+  int32 target = 2;  // enum, values not known
+  map<string, string> info = 3;
+}
+
+message DeviceInfoReq {
+  string context = 1;
+  int32 target = 2;  // enum, values not known
+}
+
+message DeviceInfoResp {
+  string context = 1;
+  repeated GenericPropertyBag properties = 2;
+}
+
+message DeviceState {
+  string serial = 1;
+  int32 type = 2;  // enum, values not known
+  string version = 3;
+}
+
+message GenericPropertyBag {
+  int32 target = 1;  // enum, values not known
+  map<string, string> properties = 2;
+}
+
+message OrchestratorReq {
+  oneof reqs {
+    ApiLevelReq api_level_req = 100;  // name ours
+    DeviceInfoReq device_info_req = 101;  // name ours
+    AvailableUpdatesReq available_updates_req = 102;  // name ours
+    UpdateCommandReq update_command_req = 103;  // name ours
+    VerifyCommandReq verify_command_req = 104;  // name ours
+    CommitCommandReq commit_command_req = 105;  // name ours
+    RebootCommandReq reboot_command_req = 106;  // name ours
+    ConfigCommandReq config_command_req = 107;  // name ours
+  }
+}
+
+message OrchestratorResp {
+  oneof resps {
+    ApiLevelResp api_level_resp = 100;  // name ours
+    DeviceInfoResp device_info_resp = 101;  // name ours
+    AvailableUpdatesResp available_updates_resp = 102;  // name ours
+    OtaProgress ota_progress = 103;  // name ours
+    CommandResp command_resp = 104;  // name ours
+    RebootCommandResp reboot_command_resp = 105;  // name ours
+    UpdateCommandResp update_command_resp = 106;  // name ours
+  }
+}
+
+message OrchestratorState {
+  int32 version = 1;  // enum, values not known
+  uint32 smstate = 2;
+  repeated DeviceState rebooting = 3;
+  repeated DeviceState updating = 4;
+  map<string, string> props = 6;
+}
+
+message OtaProgress {
+  string context = 1;
+  int32 target = 2;  // enum, values not known
+  int32 state = 3;  // enum, values not known
+  string stateName = 4;
+  double progress = 5;
+}
+
+message ProtocolErrorResp {
+  string context = 1;
+  int32 result = 2;  // enum, values not known
+}
+
+message RebootCommandReq {
+  string context = 1;
+  int32 target = 2;  // enum, values not known
+}
+
+message RebootCommandResp {
+  string context = 1;
+  int32 result_code = 2;  // enum, values not known
+  string info = 3;
+}
+
+message TargetState {
+  int32 version = 1;  // enum, values not known
+  uint32 smstate = 2;
+  map<string, string> props = 3;
+}
+
+message UpdateCommandReq {
+  string context = 1;
+  int32 target = 2;  // enum, values not known
+  map<string, string> info = 3;
+}
+
+message UpdateCommandResp {
+  string context = 1;
+  int32 target = 2;  // enum, values not known
+  int32 result = 3;  // enum, values not known
+  string info = 4;
+}
+
+message VerifyCommandReq {
+  string context = 1;
+  int32 target = 2;  // enum, values not known
+  map<string, string> info = 3;
+}

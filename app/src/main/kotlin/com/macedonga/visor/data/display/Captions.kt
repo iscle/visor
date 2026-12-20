@@ -4,9 +4,10 @@ import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.glasses.connection.SVC_STATUS
 import com.macedonga.visor.data.glasses.connection.SnApp
 import com.macedonga.visor.data.glasses.protocol.SVC_TRANSLATION
-import com.macedonga.visor.data.proto.captions.SessionStatus
-import com.macedonga.visor.data.proto.captions.TwoWayTranslation
-import com.macedonga.visor.data.proto.snapp.AppResult
+import com.macedonga.visor.data.proto.meta.smartglass.translation.SpeechSessionStatus
+import com.macedonga.visor.data.proto.meta.smartglass.translation.TwoWayTranslation
+import com.macedonga.visor.data.proto.oculus.snappmanager.CompanionDeviceAppID
+import com.macedonga.visor.data.proto.oculus.snappmanager.CompanionDeviceStartAppResponse
 import com.macedonga.visor.domain.model.display.CaptionLine
 import com.macedonga.visor.domain.model.display.CaptionsMode
 import com.macedonga.visor.domain.model.display.CaptionsPhase
@@ -74,7 +75,7 @@ class Captions @Inject constructor(private val connection: GlassesConnection) : 
         if (now.phase == CaptionsPhase.IDLE) return
         _state.update { it.copy(phase = CaptionsPhase.STOPPING) }
         val data = listOf(SnApp.data("action.lst_lc.action", action(now.mode, "stop")), SnApp.data("action.lst_lc.request_id", UUID.randomUUID().toString()))
-        connection.submit { it.sendOnService(SVC_STATUS, SnApp.MT_STOP_APP, SnApp.app(APP_TRANSLATION, data)) }
+        connection.submit { it.sendOnService(SVC_STATUS, SnApp.MT_STOP_APP, SnApp.stop(APP_TRANSLATION, data)) }
         settleAfter { if (it.phase == CaptionsPhase.STOPPING) it.copy(phase = CaptionsPhase.IDLE) else it }
     }
 
@@ -82,7 +83,7 @@ class Captions @Inject constructor(private val connection: GlassesConnection) : 
     private fun fromAppManager(type: Int, payload: ByteArray) {
         val phase = _state.value.phase
         if (type == SnApp.MT_START_APP_RESPONSE && phase == CaptionsPhase.STARTING) {
-            val code = runCatching { AppResult.parseFrom(payload).code }.getOrDefault(0L)
+            val code = runCatching { CompanionDeviceStartAppResponse.parseFrom(payload).errorCodeValue }.getOrDefault(0)
             wait?.cancel()
             _state.update {
                 if (SnApp.started(code)) it.copy(phase = CaptionsPhase.LIVE)
@@ -107,7 +108,7 @@ class Captions @Inject constructor(private val connection: GlassesConnection) : 
             MT_INVITE_TO_JOIN -> _state.update {
                 if (it.phase == CaptionsPhase.IDLE) it.restart(CaptionsPhase.LIVE) else it.copy(phase = CaptionsPhase.LIVE)
             }
-            MT_SESSION_STATUS -> if (SessionStatus.parseFrom(payload).status == STATUS_IDLE) ended()
+            MT_SESSION_STATUS -> if (SpeechSessionStatus.parseFrom(payload).statusValue == STATUS_IDLE) ended()
             MT_END_FROM_FRAME, MT_STOPPING_FROM_FRAME -> ended()
         }
     }
@@ -121,13 +122,13 @@ class Captions @Inject constructor(private val connection: GlassesConnection) : 
 
     private fun turn(t: TwoWayTranslation, mode: CaptionsMode): CaptionLine? {
         fun shown(done: String, partial: String) = (done + partial.takeUnless { it.trim() == PENDING }.orEmpty()).trim()
-        val heard = (t.heardFinal + t.heardPartial).trim()
-        val shown = shown(t.formattedFinal, t.formattedPartial).ifEmpty { shown(t.shownFinal, t.shownPartial) }.ifEmpty { t.text.trim() }
+        val heard = (t.sourceFinalizedText + t.sourcePartialText).trim()
+        val shown = shown(t.translatedFinalizedText, t.translatedPartialText).ifEmpty { shown(t.finalizedSpeech, t.partialSpeech) }.ifEmpty { t.text.trim() }
         // As the glasses show it; what was heard stands in until their text comes.
         val text = shown.ifEmpty { if (mode == CaptionsMode.CAPTIONS) heard else PENDING }
         if (text.isEmpty() || text == PENDING && heard.isEmpty()) return null
-        val id = t.id.ifEmpty { "t${t.number}" }
-        val done = t.done || t.heardPartial.isEmpty() && t.formattedPartial.isEmpty() && t.shownPartial.isEmpty()
+        val id = t.speechId.ifEmpty { "t${t.timestampMs}" }
+        val done = t.speechTurnFinalized || t.sourcePartialText.isEmpty() && t.translatedPartialText.isEmpty() && t.partialSpeech.isEmpty()
         return CaptionLine(id, text, heard.takeIf { mode == CaptionsMode.TRANSLATION && it.isNotEmpty() && it != text }, done, System.currentTimeMillis())
     }
 
@@ -149,7 +150,7 @@ class Captions @Inject constructor(private val connection: GlassesConnection) : 
         const val MT_SESSION_STATUS = 17
         const val MT_STOPPING_FROM_FRAME = 24
         const val STATUS_IDLE = 0
-        const val APP_TRANSLATION = 31L
+        const val APP_TRANSLATION = CompanionDeviceAppID.TRANSLATION_VALUE
         const val MAX_LINES = 300
         const val PENDING = "..."
         const val ANSWER_MS = 7_000L

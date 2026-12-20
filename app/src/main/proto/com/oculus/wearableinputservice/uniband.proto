@@ -1,0 +1,30 @@
+edition = "2023";
+
+package com.oculus.wearableinputservice;
+
+import "com/oculus/wearableinputservice/capabilities.proto";
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.oculus.wearableinputservice";
+option java_multiple_files = true;
+option java_outer_classname = "UnibandFile";
+
+message UnibandReq {
+  oneof message {
+    CapabilityCountRequest getCapabilityCount = 1;
+    CapabilityInfoRequest getCapabilityInfo = 2;
+    CapabilityRequest call = 3;
+  }
+}
+
+message UnibandResp {
+  oneof message {
+    CapabiltyCountResponse count = 1;
+    CapabilityInfoResponse info = 2;
+    CapabilityResponse response = 3;
+  }
+}
+
+message UnibandUpdate {
+  CapabilityResponse message = 1;
+}

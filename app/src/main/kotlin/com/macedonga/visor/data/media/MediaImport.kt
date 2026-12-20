@@ -21,9 +21,9 @@ import com.macedonga.visor.data.identity.IdentityBundle
 import com.macedonga.visor.data.identity.IdentityStore
 import com.macedonga.visor.data.preferences.KeepOnGlasses
 import com.macedonga.visor.data.preferences.PhoneSteady
-import com.macedonga.visor.data.proto.bugreporter.RequestBugReportResponse
-import com.macedonga.visor.data.proto.bugreporter.bugReportMode
-import com.macedonga.visor.data.proto.bugreporter.requestBugReport
+import com.macedonga.visor.data.proto.meta.wearable.bugreporter.RequestBugReportResponse
+import com.macedonga.visor.data.proto.meta.wearable.bugreporter.bugReportParams
+import com.macedonga.visor.data.proto.meta.wearable.bugreporter.requestBugReport
 import com.macedonga.visor.domain.model.glasses.GlassesLink
 import com.macedonga.visor.domain.model.glasses.GlassesTarget
 import com.macedonga.visor.domain.model.glasses.LinkState
@@ -590,14 +590,14 @@ class MediaImport @Inject constructor(
     override fun requestBugReport(mode: Int?) {
         val id = UUID.randomUUID().toString()
         val request = requestBugReport {
-            source = "Meta AI"
-            trigger = 1
+            caller = "Meta AI"
+            callerUid = 1
             description = ""
-            bugReportId = id
-            metadata["bug_category_label"] = "visor"
-            metadata["is_constellation"] = "false"
-            metadata["bug_report_id"] = id
-            if (mode != null) this.mode = bugReportMode { if (mode != 0) this.mode = mode }
+            sessionId = id
+            metaData["bug_category_label"] = "visor"
+            metaData["is_constellation"] = "false"
+            metaData["bug_report_id"] = id
+            if (mode != null) this.params = bugReportParams { if (mode != 0) this.mode = mode }
         }
         connection.submit { it.sendOnService(SVC_BUG_REPORTER, MT_REQUEST_BUG_REPORT, request.toByteArray()) }
         say("Asked the glasses for a bug report. It comes over airship: minutes over Bluetooth, seconds over Wi-Fi.")
@@ -607,7 +607,7 @@ class MediaImport @Inject constructor(
         when (data.messageType) {
             MT_REQUEST_BUG_REPORT_RESPONSE -> {
                 val answer = RequestBugReportResponse.parseFrom(data.payload)
-                say(if (answer.status == 0) "The glasses are making a bug report" else "The glasses refused the bug report: ${answer.errorMessage}")
+                say(if (answer.status == RequestBugReportResponse.Status.SUCCESS) "The glasses are making a bug report" else "The glasses refused the bug report: ${answer.errorMessage}")
             }
             else -> say("Bug reporter: type ${data.messageType}, ${data.payload.size} bytes " + data.payload.toHexString(0, minOf(24, data.payload.size)))
         }

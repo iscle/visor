@@ -1,0 +1,15 @@
+edition = "2023";
+
+package com.meta.mediashare;
+
+import "com/meta/mediashare/media_config_last.proto";
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.mediashare";
+option java_multiple_files = true;
+option java_outer_classname = "MediaOfferLastFile";
+
+message MediaOfferLast {
+  bytes uuid = 1;
+  MediaConfigLast config = 2;
+}

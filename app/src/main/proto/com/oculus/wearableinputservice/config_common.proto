@@ -1,0 +1,43 @@
+edition = "2023";
+
+package com.oculus.wearableinputservice;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.oculus.wearableinputservice";
+option java_multiple_files = true;
+option java_outer_classname = "ConfigCommonFile";
+
+enum PowerMode {
+  POWER_MODE_OFF = 0;
+  POWER_MODE_IDLE = 1;
+  POWER_MODE_ACTIVE = 2;
+  POWER_MODE_SLEEP = 3;
+}
+
+enum EmgEncoding {
+  NONE = 0;
+  SEE_V1 = 1;
+  WRIST_13 = 2;
+  WRIST_16 = 3;
+  WRIST_19 = 4;
+  DELTA_PACK = 5;
+  DP_TRUNC3 = 6;
+  LPC_RANGE_V1 = 7;
+}
+
+enum PipelineType {
+  PIPELINE_TYPE_INVALID = 0;
+  PIPELINE_TYPE_WAKE = 1;
+  PIPELINE_TYPE_ACTIVE = 2;
+  PIPELINE_TYPE_TEXT = 3;
+  PIPELINE_TYPE_NONE = 4;
+  PIPELINE_TYPE_EMG_TIGHTNESS = 5;
+  PIPELINE_TYPE_EMG_BOD = 6;
+  PIPELINE_TYPE_PLI_DETECT = 7;
+  PIPELINE_TYPE_EDD = 8;
+  PIPELINE_TYPE_CASCADE_DETECTOR = 9;
+  PIPELINE_TYPE_CASCADE_CC_CLASSIFIER = 10;
+  PIPELINE_TYPE_TRACKPAD_CLASSIFIER = 11;
+  PIPELINE_TYPE_CASCADE_GRIP_STRENGTH = 12;
+  PIPELINE_TYPE_CASCADE_PC_CLASSIFIER = 13;
+}

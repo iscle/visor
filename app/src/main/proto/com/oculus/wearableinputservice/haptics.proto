@@ -1,0 +1,80 @@
+edition = "2023";
+
+package com.oculus.wearableinputservice;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.oculus.wearableinputservice";
+option java_multiple_files = true;
+option java_outer_classname = "HapticsFile";
+
+enum HapticsRespCode {
+  HAPTICS_SUCCESS = 0;
+  HAPTICS_INTERNAL_ERROR = 1;
+  HAPTICS_INSUFFICIENT_MEMORY = 2;
+  HAPTICS_UNSUPPORTED_OPERATION = 3;
+  HAPTICS_UNKNOWN_ERROR = 4;
+}
+
+message HapticSegment {
+  uint64 duration = 1;
+  uint32 amplitude = 2;
+}
+
+message HapticPattern {
+  string name = 1;
+  repeated HapticSegment segments = 2;
+}
+
+// The Display sends no frequency (field 2).
+message VibrateReq {
+  uint64 duration = 1;
+  float frequency = 2;
+  // 0 to 255.
+  uint32 amplitude = 3;
+}
+
+message PerformReq {
+  uint32 patternID = 1;
+}
+
+message StopReq {
+}
+
+message HapticPatternReq {
+  HapticPattern pattern = 1;
+  bool autoPlay = 2;
+}
+
+message HapticsReq {
+  oneof message {
+    VibrateReq vibrate = 1;
+    PerformReq perform = 2;
+    StopReq stop = 3;
+    HapticPatternReq hapticPattern = 4;
+  }
+}
+
+message PerformResp {
+}
+
+message VibrateResp {
+}
+
+message StopResp {
+}
+
+message HapticPatternResp {
+}
+
+message HapticsResp {
+  HapticsRespCode code = 1;
+  oneof response {
+    VibrateResp vibrateResp = 2;
+    PerformResp performResp = 3;
+    StopResp stopResp = 4;
+    HapticPatternResp hapticPatternResp = 5;
+  }
+}
+
+message HapticsUpdate {
+}

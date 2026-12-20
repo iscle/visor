@@ -1,0 +1,75 @@
+edition = "2023";
+
+// svc41108, internet_switch: how the phone's internet is; and svc76, wearables_ping.
+package com.meta.internetswitch;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.internetswitch";
+option java_multiple_files = true;
+option java_outer_classname = "InternetswitchFile";
+
+enum TransportType {
+  NONE = 0;
+  BLUETOOTH_LOW_ENERGY = 1;
+  BLUETOOTH_CLASSIC = 2;
+  WIFI = 3;
+}
+
+enum MessageType {
+  INITIAL = 0;
+  DATAX_STATE_UPDATE = 1;
+  RESOLVER_STATE_UPDATE = 2;
+  COMPANION_INTERNET_STATE_UPDATE = 3;
+  HINGE_STATE_UPDATE = 4;
+  INTERNET_PROXY_SESSION_UPDATE = 5;
+  LISTEN_FOR_COMPANION_INTERNET_STATUS = 6;
+}
+
+message CompanionDnsConfiguration {
+  repeated string server_addresses = 1;
+}
+
+// svc41108 type 3. Every field always goes.
+message CompanionInternetState {
+  bool connected = 1;
+  bool metered = 2;
+  CompanionDnsConfiguration dns_configuration = 3;
+}
+
+message DataXState {
+  bool connected = 1;
+  TransportType transport_type = 2;
+}
+
+message HingeState {
+  bool open = 1;
+}
+
+message InternetProxySession {
+  uint32 session_id = 1;
+  uint64 tx_bytes = 2;
+  uint64 rx_bytes = 3;
+}
+
+message ResolvedState {
+  enum RequirementType {
+    REQUIRED = 0;
+    NOT_REQUIRED = 1;
+    BLOCKED = 2;
+    IDLE = 3;
+    BLOCKED_AND_IDLE = 4;
+  }
+
+  enum LinkType {
+    NONE = 0;
+    BLUETOOTH_LOW_ENERGY = 1;
+    BLUETOOTH_CLASSIC = 2;
+    WIFI = 3;
+    BLOCK_WIFI = 4;
+  }
+
+  ResolvedState.RequirementType wifi_state = 1;  // enum matched by name
+  ResolvedState.LinkType proxy_link_type = 2;  // enum matched by name
+  ResolvedState.RequirementType proxy_state = 3;  // enum matched by name
+  ResolvedState.RequirementType cellular_state = 4;  // enum matched by name
+}

@@ -24,17 +24,19 @@ import com.macedonga.visor.data.media.ExtraFiles
 import com.macedonga.visor.data.media.NAMESPACE_SHARING
 import com.macedonga.visor.data.media.Offer
 import com.macedonga.visor.data.media.Received
-import com.macedonga.visor.data.proto.assistant.Envelope
-import com.macedonga.visor.data.proto.assistant.InitChannelResponse
-import com.macedonga.visor.data.proto.assistant.SegmentedBuffer
-import com.macedonga.visor.data.proto.assistant.SegmentedHeader
-import com.macedonga.visor.data.proto.assistant.StreamHeader
-import com.macedonga.visor.data.proto.assistant.envelopeAck
-import com.macedonga.visor.data.proto.assistant.initChannelRequest
 import com.macedonga.visor.data.proto.assistant.resource
-import com.macedonga.visor.data.proto.assistant.segmentedBuffer
-import com.macedonga.visor.data.proto.assistant.segmentedHeader
-import com.macedonga.visor.data.proto.assistant.streamHeader
+import com.macedonga.visor.data.proto.meta.assistant.InitChannelRequest
+import com.macedonga.visor.data.proto.meta.assistant.InitChannelResponse
+import com.macedonga.visor.data.proto.meta.assistant.MessageEnvelope
+import com.macedonga.visor.data.proto.meta.assistant.SegmentedMessageBuffer
+import com.macedonga.visor.data.proto.meta.assistant.SegmentedMessageHeader
+import com.macedonga.visor.data.proto.meta.assistant.VoiceStreamHeader
+import com.macedonga.visor.data.proto.meta.assistant.initChannelRequest
+import com.macedonga.visor.data.proto.meta.assistant.messageAck
+import com.macedonga.visor.data.proto.meta.assistant.segmentedMessageBuffer
+import com.macedonga.visor.data.proto.meta.assistant.segmentedMessageHeader
+import com.macedonga.visor.data.proto.meta.assistant.voiceStreamHeader
+import com.macedonga.visor.data.proto.oculus.snappmanager.CompanionDeviceAppID
 import com.macedonga.visor.data.storage.Shelf
 import com.macedonga.visor.data.storage.Stores
 import com.macedonga.visor.domain.model.assistant.ANSWER_TOO_LATE
@@ -196,15 +198,15 @@ class Assistant(
     private suspend fun sendNetEvent(l: Link, m0: Int, event: ByteArray, type: Int = MT_NET_EVENT) {
         if (event.size <= SEGMENT_BYTES || l.protocol == 0) return l.mux.send(m0, event, messageType = type)
         val id = UUID.randomUUID().toString()
-        l.mux.send(m0, segmentedHeader {
+        l.mux.send(m0, segmentedMessageHeader {
             this.type = MT_NET_EVENT
-            size = event.size
-            this.id = id
+            totalSize = event.size
+            this.messageId = id
         }.toByteArray(), messageType = MT_SEGMENTED_HEADER)
         var at = 0
         while (at < event.size) {
             val end = minOf(event.size, at + SEGMENT_BYTES)
-            val piece = segmentedBuffer { data = ByteString.copyFrom(event, at, end - at); this.id = id; last = end == event.size }.toByteArray()
+            val piece = segmentedMessageBuffer { buffer = ByteString.copyFrom(event, at, end - at); this.messageId = id; eom = end == event.size }.toByteArray()
             l.mux.send(m0, piece, messageType = MT_SEGMENTED_BUFFER)
             at = end
         }
@@ -749,10 +751,10 @@ class Assistant(
             val client = UUID.randomUUID().toString()
             val session = "${System.currentTimeMillis()}-${UUID.randomUUID()}"
             fun registration(endpoint: String) = initChannelRequest {
-                sessionId = session
-                clientId = client
-                endpointId = endpoint
-                unknown4 = 2
+                lifecycleId = session
+                connectionId = client
+                channelId = endpoint
+                deviceType = InitChannelRequest.DeviceType.PhoneAndroid
             }.toByteArray()
 
             val m0 = mux.openChannel(SVC_ASSISTANT).also { l.m0 = it }
@@ -829,7 +831,7 @@ class Assistant(
                 prepareSpeech(spoken(l))
             }
             MT_STREAM_HEADER -> {
-                val header = StreamHeader.parseFrom(payload)
+                val header = VoiceStreamHeader.parseFrom(payload)
                 val stream = header.streamId
                 val interaction = header.interactionId
                 // Short ids are real: Orca sends "2" (#145).
@@ -860,10 +862,10 @@ class Assistant(
 
     private suspend fun envelope(l: Link, payload: ByteArray) {
         val m0 = l.m0 ?: return
-        val env = Envelope.parseFrom(payload)
+        val env = MessageEnvelope.parseFrom(payload)
         // Unacked, the glasses resend the same envelope for minutes.
-        if (env.hasId()) l.mux.send(m0, envelopeAck { id = env.id }.toByteArray(), messageType = MT_ENVELOPE_ACK)
-        inner(l, env.type, env.body.toByteArray())
+        if (env.hasMessageId()) l.mux.send(m0, messageAck { messageId = env.messageId }.toByteArray(), messageType = MT_ENVELOPE_ACK)
+        inner(l, env.messageType, env.buffer.toByteArray())
     }
 
     /** A start of interaction or a NetEvent, from an envelope or sent bare. */
@@ -1085,15 +1087,15 @@ class Assistant(
     /** 1002 opens a segmented message, 1003 carries its pieces; the whole one goes on as its own type. */
     private suspend fun segment(l: Link, type: Int, blob: ByteArray) {
         if (type == MT_SEGMENTED_HEADER) {
-            val header = SegmentedHeader.parseFrom(blob)
-            l.segments[header.id] = Triple(header.type, header.size, ByteArrayOutputStream())
+            val header = SegmentedMessageHeader.parseFrom(blob)
+            l.segments[header.messageId] = Triple(header.type, header.totalSize, ByteArrayOutputStream())
             return
         }
-        val piece = SegmentedBuffer.parseFrom(blob)
-        val id = piece.id
+        val piece = SegmentedMessageBuffer.parseFrom(blob)
+        val id = piece.messageId
         val (kind, size, bytes) = l.segments[id] ?: return say("A segment of unknown message $id")
-        piece.data.writeTo(bytes)
-        if (!piece.last) return
+        piece.buffer.writeTo(bytes)
+        if (!piece.eom) return
         l.segments.remove(id)
         if (bytes.size() != size) return say("Segmented message $id came to ${bytes.size()} bytes of $size")
         inner(l, kind, bytes.toByteArray())
@@ -1269,8 +1271,8 @@ class Assistant(
             }
             // The same for a group conversation: the glasses' group app (svc28 app 47) finds or opens the group itself.
             "IN:START_GROUP_CONVERSATION", "IN:JOIN_GROUP_CONVERSATION", "IN:LEAVE_GROUP_CONVERSATION" -> {
-                val type = if (intent == "IN:LEAVE_GROUP_CONVERSATION") SnApp.MT_STOP_APP else SnApp.MT_START_APP
-                connection.submit { it.sendOnService(SVC_STATUS, type, SnApp.app(APP_GROUP_CONVERSATIONS)) }
+                if (intent == "IN:LEAVE_GROUP_CONVERSATION") connection.submit { it.sendOnService(SVC_STATUS, SnApp.MT_STOP_APP, SnApp.stop(APP_GROUP_CONVERSATIONS)) }
+                else connection.submit { it.sendOnService(SVC_STATUS, SnApp.MT_START_APP, SnApp.app(APP_GROUP_CONVERSATIONS)) }
                 say("Group conversation: $intent")
             }
             else -> return false
@@ -2485,12 +2487,12 @@ private fun plain(s: String) = s.filter(Char::isLetterOrDigit).lowercase()
 private fun hex(b: ByteArray): String = b.toHexString(0, minOf(24, b.size))
 
 /** The header of an answer's audio; an empty [streamId] is left out. */
-internal fun streamHeader(streamId: String, interaction: String): ByteArray = streamHeader {
+internal fun streamHeader(streamId: String, interaction: String): ByteArray = voiceStreamHeader {
     if (streamId.isNotEmpty()) this.streamId = streamId
     interactionId = interaction
-    unknown4 = 1
-    unknown7 = 1
-    unknown19 = 1
+    audioEncodingValue = 1
+    isInterruptible = true
+    ttsUseCaseValue = 1
 }.toByteArray()
 
 private fun present(s: String) = if (s.isEmpty()) "empty" else "present"
@@ -2553,7 +2555,7 @@ private val MEDIA_CONTROLS = mapOf(
     "IN:REPLAY_MUSIC" to MediaControl.RESTART, "IN:START_OVER_MEDIA" to MediaControl.RESTART,
 )
 
-private const val APP_GROUP_CONVERSATIONS = 47L
+private const val APP_GROUP_CONVERSATIONS = CompanionDeviceAppID.GROUP_CONVERSATIONS_VALUE
 
 /** ev289's mode for a Live AI session. */
 private const val MODE_LIVE_AI = 2L

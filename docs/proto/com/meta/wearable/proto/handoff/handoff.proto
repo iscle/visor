@@ -1,0 +1,48 @@
+edition = "2023";
+
+package com.meta.wearable.proto.handoff;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.wearable.proto.handoff";
+option java_multiple_files = true;
+option java_outer_classname = "HandoffFile";
+
+message BackgroundLaunchRequestMessage {
+  int32 background_app = 1;  // enum, values not known
+  string package_name = 2;
+  string class_name = 3;
+  repeated HandoffIntentData intent_data = 4;
+}
+
+message BackgroundLaunchResultMessage {
+  string package_name = 1;
+  string class_name = 2;
+  bool success = 3;
+}
+
+message ConstellationDebuggerResponseMessage {
+  bool direct_connection_status = 1;
+  repeated ConstellationDebuggerState constellation_state = 2;
+}
+
+message ConstellationDebuggerState {
+  string state_name = 1;
+  string state_value = 2;
+  uint64 timestamp = 3;
+}
+
+message HandoffIntentData {
+  string key = 1;
+  oneof value {
+    bool bool_2 = 2;  // name ours
+    int32 int32_3 = 3;  // name ours
+    double double_4 = 4;  // name ours
+    int64 int64_5 = 5;  // name ours
+    bytes bytes_6 = 6;  // name ours
+  }
+}
+
+message RemoteRequestMessage {
+  int32 remote_action = 1;  // enum, values not known
+  repeated HandoffIntentData intent_data = 2;
+}

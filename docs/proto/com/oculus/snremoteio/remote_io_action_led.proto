@@ -1,0 +1,64 @@
+edition = "2023";
+
+package com.oculus.snremoteio;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.oculus.snremoteio";
+option java_multiple_files = true;
+option java_outer_classname = "RemoteIoActionLedFile";
+
+message PlayActionLED {
+  enum Animation {
+    UNKNOWN_ANIMATION = 0;
+    ACTIVITY_ON_TARGET_NOTIF = 1;
+    ACTIVITY_OFF_TARGET_NOTIF = 2;
+    ACTIVITY_OFF_TARGET_STATE_WARNING = 3;
+    START_WORKOUT_WHITE_PULSE_OPTION_1 = 4;
+    ACTIVITY_OFF_TRACK_WHITE_OPTION_1 = 5;
+    ACTIVITY_OFF_TRACK_30S_WHITE_OPTION_1 = 6;
+    ACTIVITY_ON_TRACK_WHITE_OPTION_1 = 7;
+    START_WORKOUT_WHITE_PULSE_OPTION_2 = 8;
+    ACTIVITY_OFF_TRACK_RED_OPTION_2 = 9;
+    ACTIVITY_OFF_TRACK_30S_RED_OPTION_2 = 10;
+    ACTIVITY_ON_TRACK_GREEN_OPTION_2 = 11;
+    START_WORKOUT_GREEN_PULSE_OPTION_3 = 12;
+    ACTIVITY_OFF_TRACK_GREEN_OPTION_3 = 13;
+    ACTIVITY_ON_TRACK_GREEN_OPTION_3 = 14;
+    TEST_ANIMATION_GREEN_LOW_PRIORITY = 10000;
+    TEST_ANIMATION_WHITE_LOW_PRIORITY = 10009;
+  }
+
+  int32 app_name = 1;  // enum, values not known
+  PlayActionLED.Animation animation = 2;
+  bytes uuid = 3;
+}
+
+message PlayActionLEDResponse {
+  enum ErrorCode {
+    UNKNOWN_ERROR = 0;
+    SUCCESS = 1;
+    PAYLOAD_CORRUPTED = 2;
+    INVALID_ANIMATION = 3;
+    INVALID_APP = 4;
+    DENIED = 5;
+    NO_ACTIVE_IO_SESSION = 6;
+    FAILED = 7;
+    NO_ACTIVE_ANIMATION = 8;
+  }
+
+  PlayActionLEDResponse.ErrorCode error_code = 1;
+  bytes session_id = 2;
+  bytes uuid = 3;
+}
+
+message StopActionLED {
+  int32 app_name = 1;  // enum, values not known
+  PlayActionLED.Animation animation = 2;
+  bytes uuid = 3;
+}
+
+message StopActionLEDResponse {
+  PlayActionLEDResponse.ErrorCode error_code = 1;
+  bytes session_id = 2;
+  bytes uuid = 3;
+}

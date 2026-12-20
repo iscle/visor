@@ -1,0 +1,18 @@
+edition = "2023";
+
+package com.meta.audio_data_collection_offload;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.audio_data_collection_offload";
+option java_multiple_files = true;
+option java_outer_classname = "AudioDataCollectionOffloadIntentResponseFile";
+
+message AudioDataCollectionOffloadIntentResponse {
+  enum Result {
+    UNKNOWN = 0;
+    SUCCESS = 1;
+    ERROR = 2;
+  }
+
+  AudioDataCollectionOffloadIntentResponse.Result result = 1;
+}

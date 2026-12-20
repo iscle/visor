@@ -1,0 +1,31 @@
+edition = "2023";
+
+package com.meta.ai_editor_offload;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.ai_editor_offload";
+option java_multiple_files = true;
+option java_outer_classname = "AiEditorOffloadIntentFile";
+
+message AIEditorOffloadIntent {
+  enum EditType {
+    AI_EDIT_TYPE_UNSPECIFIED = 0;
+    AI_EDIT_TYPE_RESTYLE = 1;
+    AI_EDIT_TYPE_ANIMATE = 2;
+    AI_EDIT_TYPE_EDIT = 3;
+  }
+
+  enum Action {
+    AI_EDITOR_OFFLOAD_ACTION_CREATE = 0;
+    AI_EDITOR_OFFLOAD_ACTION_READ = 1;
+  }
+
+  string edit_session_uuid = 1;
+  int32 edit_source = 2;  // enum, values not known
+  AIEditorOffloadIntent.EditType edit_type = 3;  // enum matched by name
+  string parent_media_uuid = 4;
+  string prompt = 5;
+  AIEditorOffloadIntent.Action action = 6;
+  string request_id = 8;
+  repeated string received_media_ids = 9;
+}

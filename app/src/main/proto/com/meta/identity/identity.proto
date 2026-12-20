@@ -1,0 +1,86 @@
+edition = "2023";
+
+// svc36, identity: trust on every link, and the change of owner.
+package com.meta.identity;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.identity";
+option java_multiple_files = true;
+option java_outer_classname = "IdentityFile";
+
+// Type 0x1000.
+message EnableTrust {
+  // SHA-256 of the owner's 64-byte public key.
+  bytes identifier = 1;
+  // Over the link's channel binding: r then low s, 64 bytes.
+  bytes signature = 2;
+  uint32 provisioning_capabilities = 3;
+}
+
+message EnableTrustEC {
+  bytes key_hint = 1;
+  bytes signature = 2;
+  uint32 provisioning_capabilities = 3;
+}
+
+message FinishChangeOwnerRequest {
+  bytes final_receipt_signature = 1;
+  string final_receipt = 2;
+}
+
+message IdentityRequest {
+}
+
+// Type 0x3001, to the empty 0x3000.
+message IdentityResponse {
+  // DER.
+  bytes certificate = 1;
+  string serial = 2;
+  string registration_challenge_request_package = 3;
+  bool drk_certificate_present = 4;
+  // Glasses have none.
+  bytes secondary_certificate = 5;
+}
+
+message ManifestKey {
+  bytes pubkey = 1;
+}
+
+message NuxInstallDeviceIdentityRequest {
+  string device_identity_certificate = 1;
+}
+
+message NuxInstallDeviceIdentityResponse {
+  bytes certificate = 1;
+  string serial = 2;
+}
+
+message NuxRegistrationChallengeRequest {
+  string registration_challenge_package = 1;
+}
+
+message NuxRegistrationChallengeResponse {
+  string signed_registration_package = 1;
+  bytes drk_certificate = 2;
+}
+
+message SkipChallengeRequest {
+}
+
+// Type 0x2001, to the empty 0x2000.
+message SkipChallengeResponse {
+  bytes pending_ownership_change_nonce = 1;
+}
+
+// Types 0x2002 and 0x2003 (START_CHANGE_OWNER, there and back) and 0x2004 (FINISH_CHANGE_OWNER). The signature covers
+// the body's very bytes.
+message StartChangeOwnerRequest {
+  bytes pending_receipt_signature = 1;
+  // JSON.
+  string pending_receipt = 2;
+}
+
+message StartChangeOwnerResponse {
+  bytes pending_ownership_receipt_signature = 1;
+  string pending_ownership_receipt = 2;
+}

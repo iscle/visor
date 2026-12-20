@@ -1,0 +1,35 @@
+edition = "2023";
+
+package com.meta.wearable.telecom_messaging_relay;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.wearable.telecom_messaging_relay";
+option java_multiple_files = true;
+option java_outer_classname = "TelecomMessagingRelayFile";
+
+message MapInboundSms {
+  string message_id = 1;
+  string sender_address = 2;
+  string sender_name = 3;
+  string body = 4;
+  uint64 timestamp_ms = 5;
+  bool is_read = 6;
+  string map_handle = 7;
+}
+
+message MapOutboundSms {
+  uint64 timestamp_ms = 1;
+  string recipient_address = 2;
+  string message_id = 3;
+}
+
+message MapSmsBoomerangRequest {
+  string request_id = 1;
+  repeated MapInboundSms incoming = 2;
+  repeated MapOutboundSms outgoing = 3;
+}
+
+message MapSmsBoomerangResponse {
+  string request_id = 1;
+  int32 status = 2;  // enum, values not known
+}

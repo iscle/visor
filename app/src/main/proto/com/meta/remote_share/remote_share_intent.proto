@@ -1,0 +1,16 @@
+edition = "2023";
+
+package com.meta.remote_share;
+
+import "com/meta/mediashare/share_intent.proto";
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.remote_share";
+option java_multiple_files = true;
+option java_outer_classname = "RemoteShareIntentFile";
+
+message RemoteShareIntent {
+  bytes media_uuid = 1;
+  .com.meta.mediashare.ShareIntent share_intent = 2;
+  bool needs_assistant_confirmation = 3;
+}

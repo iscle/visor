@@ -1,0 +1,24 @@
+edition = "2023";
+
+package com.meta.mediastore;
+
+import "com/meta/mediashare/mediashare.proto";
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.mediastore";
+option java_multiple_files = true;
+option java_outer_classname = "StoreIntentFile";
+
+message StoreIntent {
+  enum ImportStrategy {
+    UNKNOWN_STORE_IMPORT_STRATEGY = 0;
+    STORE_IMPORTED = 1;
+    STORE_NOT_IMPORTED = 2;
+  }
+
+  int32 type = 1;  // enum, values not known
+  oneof filter {
+    .com.meta.mediashare.PostcardFilter postcard_filter = 2;  // name ours
+  }
+  StoreIntent.ImportStrategy import_strategy = 3;  // enum matched by name
+}

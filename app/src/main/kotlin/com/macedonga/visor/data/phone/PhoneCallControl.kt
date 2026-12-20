@@ -21,14 +21,16 @@ import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.internet.RequestLog
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.notifications.GlassesNotification
-import com.macedonga.visor.data.proto.messaging.AnswerIncomingCallRequest
-import com.macedonga.visor.data.proto.messaging.CommsHealthRequest
-import com.macedonga.visor.data.proto.messaging.OutgoingCallRequest
-import com.macedonga.visor.data.proto.messaging.answerIncomingCallResponse
-import com.macedonga.visor.data.proto.messaging.callState
-import com.macedonga.visor.data.proto.messaging.commsHealthResponse
-import com.macedonga.visor.data.proto.messaging.getCallStatesResponse
-import com.macedonga.visor.data.proto.messaging.outgoingCallResponse
+import com.macedonga.visor.data.proto.meta.communicate.AnswerIncomingCallRequest
+import com.macedonga.visor.data.proto.meta.communicate.CallState
+import com.macedonga.visor.data.proto.meta.communicate.CommsHealthRequest
+import com.macedonga.visor.data.proto.meta.communicate.CommunicateProvider
+import com.macedonga.visor.data.proto.meta.communicate.OutgoingCallRequest
+import com.macedonga.visor.data.proto.meta.communicate.answerIncomingCallResponse
+import com.macedonga.visor.data.proto.meta.communicate.callState
+import com.macedonga.visor.data.proto.meta.communicate.commsHealthResponse
+import com.macedonga.visor.data.proto.meta.communicate.getCallStatesResponse
+import com.macedonga.visor.data.proto.meta.communicate.outgoingCallResponse
 import com.macedonga.visor.domain.model.log.RequestSource
 import com.macedonga.visor.util.allows
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -68,14 +70,14 @@ class PhoneCallControl @Inject constructor(
         }
         val state = runCatching { context.getSystemService(TelephonyManager::class.java)?.callState }.getOrNull()
         val entry = when (state) {
-            TelephonyManager.CALL_STATE_RINGING -> STATE_RINGING_INBOUND
-            TelephonyManager.CALL_STATE_OFFHOOK -> STATE_ACTIVE
+            TelephonyManager.CALL_STATE_RINGING -> CallState.State.RINGING_INBOUND
+            TelephonyManager.CALL_STATE_OFFHOOK -> CallState.State.ACTIVE
             else -> null
         }
         val body = getCallStatesResponse {
             if (entry != null) callStates += callState {
-                callId = CELLULAR_CALL_ID
-                provider = GlassesNotification.PROVIDER_NATIVE
+                callID = CELLULAR_CALL_ID
+                provider = CommunicateProvider.NATIVE
                 this.state = entry
             }
         }
@@ -83,15 +85,15 @@ class PhoneCallControl @Inject constructor(
     }
 
     private suspend fun outgoing(request: OutgoingCallRequest, reply: Int, mux: DataXConnection) {
-        val provider = request.provider
+        val provider = request.providerValue
         val (result, error) = when (provider) {
-            GlassesNotification.PROVIDER_NATIVE -> placeCall(request.callee)
-            GlassesNotification.PROVIDER_WHATSAPP -> startWhatsApp(request.callee)
+            GlassesNotification.PROVIDER_NATIVE -> placeCall(request.calleeId)
+            GlassesNotification.PROVIDER_WHATSAPP -> startWhatsApp(request.calleeId)
             else -> RESULT_UNKNOWN to "Calls on this provider are not supported"
         }
         val body = outgoingCallResponse {
             requestId = request.requestId
-            this.result = result
+            this.resultValue = result
             error?.let { errorDetail = it }
         }.toByteArray()
         send("calls://outgoing/$provider", reply, mux, MT_OUTGOING_CALL_RESPONSE, body, error ?: "call started", failed = result != RESULT_OK)
@@ -170,7 +172,7 @@ class PhoneCallControl @Inject constructor(
     private suspend fun answer(request: AnswerIncomingCallRequest, reply: Int, mux: DataXConnection) {
         val provider = request.provider
         val error = when {
-            provider != GlassesNotification.PROVIDER_NATIVE -> "Answering on this provider is not supported"
+            provider != CommunicateProvider.NATIVE -> "Answering on this provider is not supported"
             !context.allows(Manifest.permission.ANSWER_PHONE_CALLS) || !context.allows(Manifest.permission.READ_PHONE_STATE) ->
                 "Call permission is not allowed in Visor"
             !ringing() -> "No ringing call"
@@ -195,10 +197,10 @@ class PhoneCallControl @Inject constructor(
         val body = commsHealthResponse {
             requestId = request.requestId
             hasState = true
-            this.network = network
-            this.bluetooth = bluetooth
-            networkTime = now
-            stateTime = now
+            this.networkConnectedValue = network
+            this.bluetoothEnabledValue = bluetooth
+            networkUpdatedAtMs = now
+            updatedAtMs = now
         }.toByteArray()
         val outcome = "network ${signal(network)}, bluetooth ${signal(bluetooth)}"
         send("calls://health", reply, mux, MT_COMMS_HEALTH_RESPONSE, body, outcome, failed = network == SIGNAL_FAIL || bluetooth == SIGNAL_FAIL)
@@ -252,8 +254,6 @@ class PhoneCallControl @Inject constructor(
         private const val RESULT_UNKNOWN = 12
         private const val WHATSAPP_PACKAGE = "com.whatsapp"
         private const val WHATSAPP_CALL = "vnd.android.cursor.item/vnd.com.whatsapp.voip.call"
-        private const val STATE_RINGING_INBOUND = 1
-        private const val STATE_ACTIVE = 3
         private const val CELLULAR_CALL_ID = "cellular"
         private const val STATE_URL = "calls://state"
         private const val SIGNAL_PASS = 1

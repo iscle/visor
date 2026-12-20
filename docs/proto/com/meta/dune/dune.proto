@@ -1,0 +1,23 @@
+edition = "2023";
+
+package com.meta.dune;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.dune";
+option java_multiple_files = true;
+option java_outer_classname = "DuneFile";
+
+message DisableSensingRequest {
+}
+
+message StatusRequest {
+  uint32 nonce = 1;
+}
+
+message StatusResponse {
+  uint32 nonce = 1;
+  bool feature_enabled = 2;
+  bool camera_recording = 3;
+  bool audio_recording = 4;
+  bool pmc_enabled = 5;
+}

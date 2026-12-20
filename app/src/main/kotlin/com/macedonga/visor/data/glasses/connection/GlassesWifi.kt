@@ -1,11 +1,12 @@
 package com.macedonga.visor.data.glasses.connection
 
-import com.macedonga.visor.data.proto.cloudconfig.NetworkResult
-import com.macedonga.visor.data.proto.cloudconfig.QueryNetworksResult
-import com.macedonga.visor.data.proto.cloudconfig.removeNetwork
-import com.macedonga.visor.data.proto.cloudconfig.saveNetwork
-import com.macedonga.visor.data.proto.cloudconfig.saveNetworkList
-import com.macedonga.visor.data.proto.snapp.AppResult
+import com.macedonga.visor.data.proto.meta.cloudconfiguration.proto.QueryNetworksResult
+import com.macedonga.visor.data.proto.meta.cloudconfiguration.proto.RemoveNetworkResult
+import com.macedonga.visor.data.proto.meta.cloudconfiguration.proto.removeNetwork
+import com.macedonga.visor.data.proto.meta.cloudconfiguration.proto.saveNetwork
+import com.macedonga.visor.data.proto.meta.cloudconfiguration.proto.saveNetworkList
+import com.macedonga.visor.data.proto.oculus.snappmanager.CompanionDeviceAppID
+import com.macedonga.visor.data.proto.oculus.snappmanager.CompanionDeviceStartAppResponse
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.repository.glasses.WifiNetworkRepository
 import javax.inject.Inject
@@ -35,7 +36,7 @@ private const val MT_SAVE_NETWORK = 1
 private const val MT_SAVE_NETWORK_LIST = 18
 private const val MT_SAVE_NETWORK_RESULT = 2
 
-private const val APP_CLOUD_CONFIGURATION = 6L
+private const val APP_CLOUD_CONFIGURATION = CompanionDeviceAppID.CLOUD_CONFIGURATION_VALUE
 
 private const val SECURITY_OPEN = 1
 private const val SECURITY_WPA_PSK = 3
@@ -75,14 +76,14 @@ class GlassesWifi @Inject constructor(private val connection: GlassesConnection)
     suspend fun keyOf(ssid: String): String? = lock.withLock {
         val answer = ask(MT_QUERY_NETWORKS, ByteArray(0), MT_QUERY_NETWORKS_RESULT) ?: return null
         val list = QueryNetworksResult.parseFrom(answer)
-        if (list.status != 0) return null
-        list.resultsList.firstOrNull { it.ssid == ssid }?.takeIf { it.hasPassphrase() }?.passphrase
+        if (list.statusValue != 0) return null
+        list.resultsList.firstOrNull { it.ssid == ssid }?.takeIf { it.hasSecurityKey() }?.securityKey
     }
 
     private fun readList(answer: ByteArray): List<String>? {
         val list = QueryNetworksResult.parseFrom(answer)
-        if (list.status != 0) {
-            note("list refused, status ${list.status}")
+        if (list.statusValue != 0) {
+            note("list refused, status ${list.statusValue}")
             return null
         }
         return list.resultsList.map { it.ssid }.filter { it.isNotBlank() }
@@ -91,21 +92,21 @@ class GlassesWifi @Inject constructor(private val connection: GlassesConnection)
     override suspend fun save(ssid: String, passphrase: String, open: Boolean): Int? = lock.withLock {
         val network = saveNetwork {
             this.ssid = ssid
-            if (!open) this.passphrase = passphrase
-            security = if (open) SECURITY_OPEN else SECURITY_WPA_PSK
-            unknown5 = 1
-            macRandomization = RANDOMIZATION_PUBLIC
-            request = REQUEST_CONNECT
+            if (!open) this.securityKey = passphrase
+            securityTypeValue = if (open) SECURITY_OPEN else SECURITY_WPA_PSK
+            validateNetwork = true
+            randomizationTypeValue = RANDOMIZATION_PUBLIC
+            requestTypeValue = REQUEST_CONNECT
         }
         // The Display's firmware knows only the single SaveNetwork (type 1) and answers the list (18) with 0xD001.
         val answer = ask(MT_SAVE_NETWORK, network.toByteArray(), MT_SAVE_NETWORK_RESULT)
             ?: ask(MT_SAVE_NETWORK_LIST, saveNetworkList { networks += network }.toByteArray(), MT_SAVE_NETWORK_RESULT)
-        answer?.let { NetworkResult.parseFrom(it).status.also { status -> note("save: status $status") } }
+        answer?.let { RemoveNetworkResult.parseFrom(it).statusValue.also { status -> note("save: status $status") } }
     }
 
     override suspend fun remove(ssid: String): Int? = lock.withLock {
         val answer = ask(MT_REMOVE_NETWORK, removeNetwork { this.ssid = ssid }.toByteArray(), MT_REMOVE_NETWORK_RESULT)
-        answer?.let { NetworkResult.parseFrom(it).status.also { status -> note("remove: status $status") } }
+        answer?.let { RemoveNetworkResult.parseFrom(it).statusValue.also { status -> note("remove: status $status") } }
     }
 
     /** Sends one svc47 message and returns the answer's payload, or null after [ANSWER_MS]. */
@@ -134,7 +135,7 @@ class GlassesWifi @Inject constructor(private val connection: GlassesConnection)
                     connection.submit { it.sendOnService(SVC_STATUS, SnApp.MT_START_APP, SnApp.app(APP_CLOUD_CONFIGURATION)) }
                 }
                 .first { it.serviceId == SVC_STATUS && it.messageType == SnApp.MT_START_APP_RESPONSE }
-                .let { AppResult.parseFrom(it.payload).code }
+                .let { CompanionDeviceStartAppResponse.parseFrom(it.payload).errorCodeValue }
         }
         started = SnApp.started(code)
         if (!started) note("cloud configuration did not start, code ${code ?: "none"}")

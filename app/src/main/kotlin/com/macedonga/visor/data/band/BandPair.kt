@@ -9,10 +9,10 @@ import com.macedonga.visor.data.glasses.session.SessionEvent
 import com.macedonga.visor.data.identity.keyHint
 import com.macedonga.visor.data.identity.rawPublicKey
 import com.macedonga.visor.data.log.EventLog
-import com.macedonga.visor.data.proto.btpeer.BlePairingInfo
-import com.macedonga.visor.data.proto.btpeer.ConnectionEvent
-import com.macedonga.visor.data.proto.btpeer.PairingEvent
-import com.macedonga.visor.data.proto.btpeer.PairingModeReady
+import com.macedonga.visor.data.proto.meta.btpeerconnection.BlePairingInfo
+import com.macedonga.visor.data.proto.meta.btpeerconnection.ConnectionEvent
+import com.macedonga.visor.data.proto.meta.btpeerconnection.PairingEvent
+import com.macedonga.visor.data.proto.meta.btpeerconnection.PairingModeReady
 import com.macedonga.visor.data.toolkit.Manifests
 import com.macedonga.visor.domain.model.band.BandPairReason
 import com.macedonga.visor.domain.model.band.BandPairStatus
@@ -186,8 +186,8 @@ class BandPair @Inject constructor(
         val hint = keyHint(key)
         _status.value = BandPairStatus.Running(BandPairStep.BAND)
         val display = peers.refresh() ?: throw noAnswer("glasses")
-        if (BtPeer.JUST_WORKS !in display.supportedPairingMethodsList || BtPeer.TOPOLOGY_SWITCHING !in display.supportedCapabilitiesList) {
-            throw Stop(BandPairReason.UNSUPPORTED, "methods ${display.supportedPairingMethodsList}, capabilities ${display.supportedCapabilitiesList}")
+        if (BtPeer.JUST_WORKS !in display.supportedPairingMethodsValueList || BtPeer.TOPOLOGY_SWITCHING !in display.supportedCapabilitiesValueList) {
+            throw Stop(BandPairReason.UNSUPPORTED, "methods ${display.supportedPairingMethodsValueList}, capabilities ${display.supportedCapabilitiesValueList}")
         }
         log.add("Band pairing: ${band.serial} with $glasses")
         coroutineScope {
@@ -241,7 +241,7 @@ class BandPair @Inject constructor(
         link.endPairing()
         val paired = ask(
             fromDisplay, BtPeer.PAIRING_EVENT, BOND_MS,
-            accept = { payload -> PairingEvent.parseFrom(payload).let { it.event == BtPeer.PAIRED && BtPeer.sameAddress(it.peerIdentityAddr, mode.bleIdentityAddr) } },
+            accept = { payload -> PairingEvent.parseFrom(payload).let { it.eventValue == BtPeer.PAIRED && BtPeer.sameAddress(it.peerIdentityAddr, mode.bleIdentityAddr) } },
         ) { toDisplay(BtPeer.PAIR, BtPeer.pair(mode.bleIdentityAddr, mode.bleAdvAddr, hint)) }
         if (paired is DataXError) throw refused(paired)
         if (paired == null) throw noAnswer("glasses")
@@ -256,7 +256,7 @@ class BandPair @Inject constructor(
         link.endPairing()
         val connected = ask(
             fromDisplay, BtPeer.CONNECTION_EVENT, BOND_MS,
-            accept = { payload -> ConnectionEvent.parseFrom(payload).let { it.event == BtPeer.CONNECTED && BtPeer.sameAddress(it.peerIdentityAddr, band.bleIdentityAddr) } },
+            accept = { payload -> ConnectionEvent.parseFrom(payload).let { it.eventValue == BtPeer.CONNECTED && BtPeer.sameAddress(it.peerIdentityAddr, band.bleIdentityAddr) } },
         ) { toDisplay(BtPeer.CONNECT, BtPeer.connect(band.bleIdentityAddr, hint)) }
         if (connected is DataXError) throw refused(connected)
         if (connected == null) throw noAnswer("glasses")

@@ -25,12 +25,12 @@ import com.macedonga.visor.data.identity.keyHint
 import com.macedonga.visor.data.identity.nowIso
 import com.macedonga.visor.data.identity.rawPublicKey
 import com.macedonga.visor.data.log.EventLog
-import com.macedonga.visor.data.proto.band.BatteryData
-import com.macedonga.visor.data.proto.band.RpcResponse
-import com.macedonga.visor.data.proto.band.RpcStreamUpdate
-import com.macedonga.visor.data.proto.btpeer.BleAddr
-import com.macedonga.visor.data.proto.btpeer.ConnectionEvent
-import com.macedonga.visor.data.proto.btpeer.Link
+import com.macedonga.visor.data.proto.meta.btpeerconnection.ActiveLink.Link
+import com.macedonga.visor.data.proto.meta.btpeerconnection.BleAddr
+import com.macedonga.visor.data.proto.meta.btpeerconnection.ConnectionEvent
+import com.macedonga.visor.data.proto.oculus.wearableinputservice.BatteryData
+import com.macedonga.visor.data.proto.oculus.wearableinputservice.RpcResponse
+import com.macedonga.visor.data.proto.oculus.wearableinputservice.RpcStreamUpdate
 import com.macedonga.visor.data.setup.NearbyGlasses
 import com.macedonga.visor.data.storage.Shelf
 import com.macedonga.visor.data.storage.Stores
@@ -188,7 +188,7 @@ class BandLink @Inject constructor(
                                 _share.value = ShareState.On
                                 // As the Meta app does: told RELAY, the Display stops reaching for its band directly,
                                 // which every few minutes took the band off the phone.
-                                preferLink(Link.LINK_RELAY)
+                                preferLink(Link.RELAY)
                             }
                             is RelayState.Failed -> stopSharing(if (s.silent) ShareProblem.DISPLAY_SILENT else ShareProblem.KEPT_DROPPING)
                         }
@@ -227,7 +227,7 @@ class BandLink @Inject constructor(
     }
 
     private fun setSharing(on: Boolean) {
-        if (!on && sharing.value) preferLink(Link.LINK_DIRECT)
+        if (!on && sharing.value) preferLink(Link.DIRECT)
         sharing.update { on }
     }
 
@@ -313,7 +313,7 @@ class BandLink @Inject constructor(
 
     // The Display never reads the band's haptics answers: none is fine, an error code is not.
     private fun haptic(answer: RpcResponse?, what: String): BandErrand {
-        val code = answer?.let { if (it.haptics.hasCode()) it.haptics.code else it.code } ?: return BandErrand.DONE
+        val code = answer?.let { if (it.hapticsResp.hasCode()) it.hapticsResp.codeValue else it.codeValue } ?: return BandErrand.DONE
         // The band answers a buzz it plays with 1, and plays it as it answers.
         if (code == Band.OK || code == HAPTICS_PLAYED) return BandErrand.DONE
         log.add("Band: the $what was refused, code $code")
@@ -325,7 +325,7 @@ class BandLink @Inject constructor(
         for (attempt in 1..WRIST_TRIES) {
             if (attempt > 1) delay(RETRY_MS)
             val back = call(REPLY_MS, { Band.configRequest(it, left) }, { Band.configRequest(it) })
-            if (back != null && back.config.hasLeftHanded() && back.config.leftHanded == left) return@errand BandErrand.DONE
+            if (back != null && back.configResp.hasIsLeftHanded() && back.configResp.isLeftHanded == left) return@errand BandErrand.DONE
             if (back != null) outcome = BandErrand.NOT_CHANGED
         }
         log.add("Band: the wrist " + if (outcome == BandErrand.NOT_CHANGED) "did not change" else "got no answer")
@@ -566,7 +566,7 @@ class BandLink @Inject constructor(
                 .onSubscription { connection.submit { it.sendOnService(BtPeer.SERVICE, BtPeer.DISCONNECT, BtPeer.disconnect(held.peerIdentityAddr, hint)) } }
                 .first {
                     it.serviceId == BtPeer.SERVICE && it.messageType == BtPeer.CONNECTION_EVENT &&
-                        ConnectionEvent.parseFrom(it.payload).let { e -> e.event == BtPeer.DISCONNECTED && BtPeer.sameAddress(e.peerIdentityAddr, held.peerIdentityAddr) }
+                        ConnectionEvent.parseFrom(it.payload).let { e -> e.eventValue == BtPeer.DISCONNECTED && BtPeer.sameAddress(e.peerIdentityAddr, held.peerIdentityAddr) }
                 }
         } != null
         log.add(if (released) "Band: the Display let go" else "Band: the Display did not say it let go in ${RELEASE_MS / 1000} s")
@@ -627,23 +627,23 @@ class BandLink @Inject constructor(
         val battery = runCatching {
             when (type) {
                 Band.RESPONSE -> onResponse(RpcResponse.parseFrom(event.payload))
-                Band.STREAM_UPDATE -> RpcStreamUpdate.parseFrom(event.payload).battery.data
+                Band.STREAM_UPDATE -> RpcStreamUpdate.parseFrom(event.payload).batteryUpdate.batteryData
                 else -> null
             }
         }.onFailure { log.add("Band: unreadable message type ${event.messageType}: ${it.message}") }.getOrNull() ?: return
-        if (battery.hasLevel()) _state.update { it.copy(battery = battery.level, charging = battery.charging) }
+        if (battery.hasBatteryLevel()) _state.update { it.copy(battery = battery.batteryLevel, charging = battery.charging) }
     }
 
     /** The battery it carries, empty when it is another answer. */
     private fun onResponse(r: RpcResponse): BatteryData {
         replies.remove(r.seq)?.complete(r)
-        if (r.ota.hasDeviceInfo()) _state.update { it.copy(firmware = Band.firmware(r.ota.deviceInfo)) }
-        if (r.config.hasLeftHanded()) _state.update { it.copy(leftHanded = r.config.leftHanded) }
-        if (r.deviceInfo.hasProtocolVersion()) {
-            _state.update { it.copy(protocol = r.deviceInfo.protocolVersion) }
+        if (r.otaResp.hasDeviceInfoResponse()) _state.update { it.copy(firmware = Band.firmware(r.otaResp.deviceInfoResponse)) }
+        if (r.configResp.hasIsLeftHanded()) _state.update { it.copy(leftHanded = r.configResp.isLeftHanded) }
+        if (r.deviceInfoResp.hasProtocolVersion()) {
+            _state.update { it.copy(protocol = r.deviceInfoResp.protocolVersion) }
             if (lessons.value > 0 && !_state.value.gestures || motionUsers.value > 0 && !motionOn) streams(lessons.value > 0)
         }
-        return r.batteryInfo.data
+        return r.batteryInfoResp.batteryData
     }
 
     // Every gesture is acked.

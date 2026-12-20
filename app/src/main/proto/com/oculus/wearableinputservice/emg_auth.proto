@@ -1,0 +1,324 @@
+edition = "2023";
+
+package com.oculus.wearableinputservice;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.oculus.wearableinputservice";
+option java_multiple_files = true;
+option java_outer_classname = "EmgAuthFile";
+
+enum EmgAuthStatusCode {
+  EMG_AUTH_OK = 0;
+  EMG_AUTH_INVALID_COMMAND = 1;
+  EMG_AUTH_INVALID_PARAMETER = 2;
+  EMG_AUTH_INVALID_LENGTH = 3;
+  EMG_AUTH_BUSY = 6;
+  EMG_AUTH_MISSING_PARAMETER = 20;
+  EMG_AUTH_TEMPLATE_DATABASE_FULL = 23;
+  EMG_AUTH_CREDENTIAL_EXCLUDED = 25;
+  EMG_AUTH_OPERATION_DENIED = 39;
+  EMG_AUTH_KEY_STORE_FULL = 40;
+  EMG_AUTH_INVALID_OPTION = 44;
+  EMG_AUTH_KEEPALIVE_CANCEL = 45;
+  EMG_AUTH_NO_CREDENTIALS = 46;
+  EMG_AUTH_USER_ACTION_TIMEOUT = 47;
+  EMG_AUTH_UV_BLOCKED = 60;
+  EMG_AUTH_UV_INVALID = 63;
+}
+
+enum EmgAuthModality {
+  EMG_AUTH_MODALITY_UNSPECIFIED = 0;
+  EMG_AUTH_MODALITY_EMG = 64;
+}
+
+enum EmgAuthBioSubCommand {
+  EMG_AUTH_BIO_SUB_COMMAND_UNSPECIFIED = 0;
+  EMG_AUTH_BIO_SUB_COMMAND_ENROLL_BEGIN = 1;
+  EMG_AUTH_BIO_SUB_COMMAND_ENROLL_CAPTURE_NEXT = 2;
+  EMG_AUTH_BIO_SUB_COMMAND_CANCEL_CURRENT_ENROLL = 3;
+  EMG_AUTH_BIO_SUB_COMMAND_ENUMERATE_ENROLLMENTS = 4;
+  EMG_AUTH_BIO_SUB_COMMAND_SET_FRIENDLY_NAME = 5;
+  EMG_AUTH_BIO_SUB_COMMAND_REMOVE_ENROLLMENT = 6;
+  EMG_AUTH_BIO_SUB_COMMAND_GET_EMG_SENSOR_INFO = 7;
+}
+
+enum EmgAuthEnrollSampleStatus {
+  EMG_AUTH_ENROLL_SAMPLE_STATUS_GOOD = 0;
+  EMG_AUTH_ENROLL_SAMPLE_STATUS_WRONG_GESTURE = 1;
+  EMG_AUTH_ENROLL_SAMPLE_STATUS_TIMEOUT = 2;
+}
+
+enum EmgAuthPermission {
+  EMG_AUTH_PERMISSION_UNSPECIFIED = 0;
+  EMG_AUTH_PERMISSION_MC = 1;
+  EMG_AUTH_PERMISSION_GA = 2;
+  EMG_AUTH_PERMISSION_CM = 4;
+  EMG_AUTH_PERMISSION_BE = 8;
+  EMG_AUTH_PERMISSION_LBW = 16;
+  EMG_AUTH_PERMISSION_ACFG = 32;
+}
+
+enum EmgAuthCoseKeyType {
+  EMG_AUTH_COSE_KEY_TYPE_UNSPECIFIED = 0;
+  EMG_AUTH_COSE_KEY_TYPE_EC2 = 2;
+}
+
+enum EmgAuthCoseCurve {
+  EMG_AUTH_COSE_CURVE_UNSPECIFIED = 0;
+  EMG_AUTH_COSE_CURVE_P256 = 1;
+}
+
+enum EmgAuthHand {
+  EMG_AUTH_HAND_UNSPECIFIED = 0;
+  EMG_AUTH_HAND_LEFT = 1;
+  EMG_AUTH_HAND_RIGHT = 2;
+}
+
+enum AuthEmbeddingModelId {
+  AUTH_EMBEDDING_MODEL_ID_UNSPECIFIED = 0;
+  AUTH_EMBEDDING_MODEL_ID_AUTH_15_0_A42CA73E34 = 1;
+}
+
+message EmgAuthCoseKey {
+  EmgAuthCoseKeyType key_type = 1;
+  int32 algorithm = 2;
+  EmgAuthCoseCurve curve_type = 3;
+  bytes x_coordinate = 4;
+  bytes y_coordinate = 5;
+}
+
+message EmgAuthGesture {
+  uint32 gesture_finger = 1;
+  uint32 gesture_action = 2;
+  EmgAuthHand hand = 3;
+}
+
+message EmgAuthTemplateInfo {
+  bytes template_id = 1;
+  string template_friendly_name = 2;
+  EmgAuthGesture gesture = 3;
+}
+
+message EmgAuthAttestationStatement {
+  int32 algorithm = 1;
+  bytes signature = 2;
+  repeated bytes x5c = 3;
+  bool enterprise_attestation = 4;
+}
+
+message EmgAuthAck {
+  int32 error_code = 1;
+}
+
+message AuthEmbeddingSample {
+  uint32 sequence_number = 1;
+  uint64 timestamp_us = 2;
+  repeated float logits = 3;
+  AuthEmbeddingModelId model_id = 4;
+}
+
+message EmgAuthRequest {
+  message GetInfoRequest {
+  }
+
+  message GetKeyAgreementRequest {
+    uint32 pin_uv_auth_protocol = 1;
+  }
+
+  message GetAuthTokenRequest {
+    uint32 permissions = 1;
+    string rp_id = 2;
+    EmgAuthCoseKey key_agreement = 3;
+    uint32 pin_uv_auth_protocol = 4;
+  }
+
+  message MakeCredentialRequest {
+    bytes client_data_hash = 1;
+    string rp_id = 2;
+    bytes user_id_hash = 3;
+    bool option_rk = 4;
+    bool option_uv = 5;
+    bool option_up = 6;
+    int32 cred_public_key_cose_type = 7;
+    uint32 pin_uv_auth_protocol = 8;
+    bytes signature = 9;
+    bool enterprise_attestation = 10;
+  }
+
+  message GetAssertionRequest {
+    string rp_id = 1;
+    bytes client_data_hash = 2;
+    repeated bytes allow_list = 3;
+    bool option_up = 4;
+    bool option_uv = 5;
+    uint32 pin_uv_auth_protocol = 6;
+    bytes signature = 7;
+  }
+
+  message GetNextAssertionRequest {
+  }
+
+  message BioEnrollmentRequest {
+    message EnrollBeginParams {
+      EmgAuthGesture gesture = 1;
+      uint32 timeout_milliseconds = 2;
+    }
+
+    message EnrollCaptureNextParams {
+      bytes template_id = 1;
+      uint32 timeout_milliseconds = 2;
+    }
+
+    message SetFriendlyNameParams {
+      bytes template_id = 1;
+      string template_friendly_name = 2;
+    }
+
+    message RemoveEnrollmentParams {
+      bytes template_id = 1;
+    }
+
+    EmgAuthModality modality = 1;
+    EmgAuthBioSubCommand sub_command = 2;
+    uint32 pin_uv_auth_protocol = 3;
+    bytes signature = 4;
+    oneof params {
+      EmgAuthRequest.BioEnrollmentRequest.EnrollBeginParams enroll_begin = 5;
+      EmgAuthRequest.BioEnrollmentRequest.EnrollCaptureNextParams enroll_capture_next = 6;
+      EmgAuthRequest.BioEnrollmentRequest.SetFriendlyNameParams set_friendly_name = 7;
+      EmgAuthRequest.BioEnrollmentRequest.RemoveEnrollmentParams remove_enrollment = 8;
+    }
+  }
+
+  message DeleteCredentialRequest {
+    bytes credential_id = 1;
+    uint32 pin_uv_auth_protocol = 2;
+    bytes signature = 3;
+  }
+
+  message ResetRequest {
+  }
+
+  message ResetLockoutRequest {
+  }
+
+  message CancelRequest {
+    string target_session_id = 1;
+  }
+
+  string session_id = 1;
+  oneof command {
+    EmgAuthRequest.GetInfoRequest get_info = 2;
+    EmgAuthRequest.MakeCredentialRequest make_credential = 3;
+    EmgAuthRequest.GetAssertionRequest assertion = 4;
+    EmgAuthRequest.GetNextAssertionRequest next_assertion = 5;
+    EmgAuthRequest.ResetRequest reset = 6;
+    EmgAuthRequest.DeleteCredentialRequest delete_credential = 7;
+    EmgAuthRequest.BioEnrollmentRequest enroll = 8;
+    EmgAuthRequest.GetAuthTokenRequest get_auth_token = 9;
+    EmgAuthRequest.CancelRequest cancel = 10;
+    EmgAuthRequest.ResetLockoutRequest reset_lockout = 11;
+    EmgAuthRequest.GetKeyAgreementRequest get_key_agreement = 12;
+  }
+}
+
+message EmgAuthResponse {
+  message GetInfoResponse {
+    repeated string versions = 1;
+    repeated string extensions = 2;
+    bytes aaguid = 3;
+    bool option_rk = 4;
+    bool option_up = 5;
+    bool option_uv = 6;
+    bool option_bio_enroll = 7;
+    bool option_pin_uv_auth_token = 8;
+    bool option_always_uv = 9;
+    bool option_make_cred_uv_not_rqd = 10;
+    repeated uint32 pin_uv_auth_protocols = 11;
+    string auth_model_id = 12;
+  }
+
+  message GetKeyAgreementResponse {
+    EmgAuthCoseKey pub_key = 1;
+  }
+
+  message GetAuthTokenResponse {
+    bytes auth_token = 1;
+  }
+
+  message MakeCredentialResponse {
+    string fmt = 1;
+    bytes auth_data = 2;
+    EmgAuthAttestationStatement att_stm = 3;
+  }
+
+  message GetAssertionResponse {
+    bytes credential_id = 1;
+    bytes auth_data = 2;
+    bytes signature = 3;
+    uint32 sign_count = 4;
+    bytes user_id_hash = 5;
+    uint32 num_credentials = 6;
+  }
+
+  message GetNextAssertionResponse {
+    bytes credential_id = 1;
+    bytes auth_data = 2;
+    bytes signature = 3;
+    uint32 sign_count = 4;
+    bytes user_id_hash = 5;
+  }
+
+  message BioEnrollmentResponse {
+    message EnrollSampleResponse {
+      bytes template_id = 1;
+      EmgAuthEnrollSampleStatus last_enroll_sample_status = 2;
+      uint32 remaining_samples = 3;
+    }
+
+    message EnumerateEnrollmentsResponse {
+      repeated EmgAuthTemplateInfo template_infos = 1;
+    }
+
+    message EmgSensorInfo {
+      repeated EmgAuthGesture gesture_set = 1;
+      uint32 max_capture_gestures_required_for_enroll = 2;
+      uint32 max_template_count = 3;
+    }
+
+    EmgAuthModality modality = 1;
+    oneof sub_command_response {
+      EmgAuthResponse.BioEnrollmentResponse.EnrollSampleResponse enroll_response = 2;
+      EmgAuthResponse.BioEnrollmentResponse.EnumerateEnrollmentsResponse enumerate_response = 3;
+      EmgAuthResponse.BioEnrollmentResponse.EmgSensorInfo sensor_info = 4;
+    }
+  }
+
+  message DeleteCredentialResponse {
+  }
+
+  message ResetResponse {
+  }
+
+  message ResetLockoutResponse {
+  }
+
+  message CancelResponse {
+  }
+
+  string session_id = 1;
+  EmgAuthStatusCode status = 2;
+  oneof response {
+    EmgAuthResponse.GetInfoResponse get_info = 3;
+    EmgAuthResponse.MakeCredentialResponse make_credential = 4;
+    EmgAuthResponse.GetAssertionResponse assertion = 5;
+    EmgAuthResponse.GetNextAssertionResponse next_assertion = 6;
+    EmgAuthResponse.ResetResponse reset = 7;
+    EmgAuthResponse.DeleteCredentialResponse delete_credential = 8;
+    EmgAuthResponse.BioEnrollmentResponse enroll = 9;
+    EmgAuthResponse.GetAuthTokenResponse get_auth_token = 10;
+    EmgAuthResponse.CancelResponse cancel = 11;
+    EmgAuthResponse.ResetLockoutResponse reset_lockout = 12;
+    EmgAuthResponse.GetKeyAgreementResponse get_key_agreement = 13;
+  }
+}

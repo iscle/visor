@@ -1,0 +1,73 @@
+edition = "2023";
+
+package com.meta.crossword;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.crossword";
+option java_multiple_files = true;
+option java_outer_classname = "CrosswordFile";
+
+message Cell {
+  bool is_block = 1;
+  string answer = 2;
+  int32 clue_number = 3;
+}
+
+message CellEntry {
+  int32 row = 1;
+  int32 col = 2;
+  string content = 3;
+}
+
+message CellUpdate {
+  enum PuzzleType {
+    PUZZLE_TYPE_UNKNOWN = 0;
+    PUZZLE_TYPE_MINI = 1;
+    PUZZLE_TYPE_MIDI = 2;
+    PUZZLE_TYPE_DAILY = 3;
+  }
+
+  CellUpdate.PuzzleType puzzle_type = 1;  // enum matched by name
+  string date = 2;
+  int32 row = 3;
+  int32 col = 4;
+  string content = 5;
+}
+
+message Clue {
+  enum Direction {
+    CLUE_DIRECTION_UNKNOWN = 0;
+    CLUE_DIRECTION_ACROSS = 1;
+    CLUE_DIRECTION_DOWN = 2;
+  }
+
+  int32 number = 1;
+  Clue.Direction direction = 2;
+  string text = 3;
+  repeated int32 cell_indices = 4;
+}
+
+message CrosswordPuzzle {
+  string title = 1;
+  string author = 2;
+  string date = 3;
+  int32 width = 4;
+  int32 height = 5;
+  repeated Cell cells = 6;
+  repeated Clue clues = 7;
+}
+
+message CrosswordRequest {
+  CellUpdate.PuzzleType puzzle_type = 1;  // enum matched by name
+  string date = 2;
+}
+
+message CrosswordResponse {
+  CrosswordPuzzle puzzle = 1;
+  string error = 2;
+  PuzzleProgress saved_progress = 3;
+}
+
+message PuzzleProgress {
+  repeated CellEntry entries = 1;
+}

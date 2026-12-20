@@ -20,9 +20,9 @@ import com.macedonga.visor.data.proto.dat.DwaEvent
 import com.macedonga.visor.data.proto.dat.DwaRequestBody
 import com.macedonga.visor.data.proto.dat.InputEvent
 import com.macedonga.visor.data.proto.dat.InputEventPayload
-import com.macedonga.visor.data.proto.dat.SessionInput
-import com.macedonga.visor.data.proto.dat.SessionStartResponse
 import com.macedonga.visor.data.proto.dat.VideoPlaybackEvent
+import com.macedonga.visor.data.proto.meta.coreux.session.experimental.proto.SessionInput
+import com.macedonga.visor.data.proto.meta.coreux.session.proto.SessionStartResponse
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.kit.KitException
 import com.macedonga.visor.kit.protocol.ErrorCode
@@ -375,9 +375,9 @@ class ToolkitSession @Inject constructor(
             events = scope.launch { link.events.collect { heard(it) } }
             link.start(scope)
             val result = withTimeoutOrNull(START_MS) { started.await() }
-            if (result?.status != Dat.START_OK) {
+            if (result?.statusValue != Dat.START_OK) {
                 stop()
-                throw KitException(ErrorCode.FAILED, "The glasses did not start the toolkit session (status ${result?.status}).", reason = "session_failed")
+                throw KitException(ErrorCode.FAILED, "The glasses did not start the toolkit session (status ${result?.statusValue}).", reason = "session_failed")
             }
             log.add(if (dam) "Toolkit: session open, toolkit app ${result.dwaVersionName}" else "Toolkit: session open without the toolkit app")
         }
@@ -526,7 +526,7 @@ class ToolkitSession @Inject constructor(
 
     private fun input(input: SessionInput) {
         val repeat = lastInput?.let {
-            it.source == input.source && it.gesture == input.gesture && it.actuator == input.actuator && input.timestampMs - it.timestampMs in 0..REPEAT_MS
+            it.sourceValue == input.sourceValue && it.gestureValue == input.gestureValue && it.actuatorValue == input.actuatorValue && input.timestampMs - it.timestampMs in 0..REPEAT_MS
         } == true
         lastInput = input
         if (!repeat) inputs.tryEmit(input)

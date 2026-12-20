@@ -1,0 +1,293 @@
+edition = "2023";
+
+package facebook.mwa.media_quality;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.facebook.mwa.media_quality";
+option java_multiple_files = true;
+option java_outer_classname = "MediaQualityFile";
+
+enum ExecutionMode {
+  EXECUTION_MODE_UNKNOWN = 0;
+  EXECUTION_MODE_IMPORT_PIPELINE = 1;
+}
+
+enum ProcessingSource {
+  PROCESSING_SOURCE_UNKNOWN = 0;
+  PROCESSING_SOURCE_PHONE_GPU = 1;
+  PROCESSING_SOURCE_PHONE_CPU = 2;
+  PROCESSING_SOURCE_CLOUD = 3;
+  PROCESSING_SOURCE_ON_DEVICE = 4;
+}
+
+enum CaptureType {
+  UNKNOWN = 0;
+  PHOTO = 1;
+  VIDEO = 2;
+  QUICKCLIP = 3;
+  PANORAMA = 4;
+  VOICE_COMMAND = 5;
+  TREATMENT = 6;
+  COMPILATION = 7;
+  HYPERLAPSE = 8;
+  SLOWMOTION = 9;
+  POV_CAPTURE = 10;
+  INSIGHTS = 11;
+  PRO_CAMERA = 12;
+  XR_DATA_COLLECTION = 13;
+  POV_CAPTURE_PHOTO = 14;
+  COMMUNICATION_ATTACHMENT = 15;
+}
+
+enum Orientation {
+  ORIENTATION_UNKNOWN = 0;
+  ORIENTATION_PORTRAIT = 1;
+  ORIENTATION_LANDSCAPE = 2;
+  ORIENTATION_SQUARE = 3;
+}
+
+enum OperationOutcome {
+  OUTCOME_NOT_EVALUATED = 0;
+  OUTCOME_SUCCESS = 1;
+  OUTCOME_FAILURE = 2;
+  OUTCOME_INELIGIBLE = 3;
+}
+
+enum MediaQualityCheckStatus {
+  NOT_EVALUATED = 0;
+  PASS = 1;
+  FAIL = 2;
+  NOT_APPLICABLE = 3;
+}
+
+enum PhotoOutputFormat {
+  PHOTO_OUTPUT_FORMAT_UNKNOWN = 0;
+  PHOTO_OUTPUT_FORMAT_JPEG = 1;
+  PHOTO_OUTPUT_FORMAT_HEIC = 2;
+}
+
+enum DisplayColor {
+  DISPLAY_COLOR_UNKNOWN = 0;
+  DISPLAY_COLOR_NORMAL = 1;
+  DISPLAY_COLOR_BLACK = 2;
+  DISPLAY_COLOR_WHITE = 3;
+}
+
+message MediaFileReference {
+  enum MediaAssetType {
+    UNKNOWN = 0;
+    PHOTO = 1;
+    VIDEO = 2;
+  }
+
+  MediaFileReference.MediaAssetType media_asset_type = 1;
+  int64 media_file_id = 2;
+  int32 item_version = 3;
+}
+
+message RecordedError {
+  string message = 1;
+  string details = 2;
+}
+
+message FinalPhotoObservations {
+  MediaFileReference media_file = 1;
+  bool exists = 2;
+  int64 file_size_bytes = 3;
+  bool decoded = 4;
+  int32 pixel_width = 5;
+  int32 pixel_height = 6;
+  int32 exif_orientation = 7;
+  double expected_aspect_ratio = 8;
+  Orientation expected_orientation = 9;
+  repeated RecordedError errors = 10;
+}
+
+message FinalPhotoResult {
+  uint32 criteria_version = 1;
+  MediaQualityCheckStatus status = 2;
+  MediaQualityCheckStatus file_presence_status = 3;
+  MediaQualityCheckStatus file_size_status = 4;
+  MediaQualityCheckStatus decode_status = 5;
+  MediaQualityCheckStatus dimensions_status = 6;
+  MediaQualityCheckStatus exif_orientation_status = 7;
+  MediaQualityCheckStatus orientation_status = 8;
+  MediaQualityCheckStatus aspect_ratio_status = 9;
+}
+
+message PhotoUltraHdrObservations {
+  bool requested = 1;
+  bool gain_map_available = 2;
+  bool hdr_save_attempted = 3;
+  PhotoOutputFormat output_format = 4;
+  bool gain_map_in_file = 5;
+}
+
+message PhotoUltraHdrResult {
+  uint32 criteria_version = 1;
+  MediaQualityCheckStatus status = 2;
+  MediaQualityCheckStatus gain_map_status = 3;
+}
+
+message AutoLevelObservations {
+  OperationOutcome outcome = 1;
+  double requested_angle_degrees = 2;
+  bool applied = 3;
+  repeated RecordedError errors = 4;
+}
+
+message AutoLevelResult {
+  uint32 criteria_version = 1;
+  MediaQualityCheckStatus status = 2;
+  MediaQualityCheckStatus execution_status = 3;
+  MediaQualityCheckStatus applied_status = 4;
+}
+
+message PhotoPortraitFramingObservations {
+  OperationOutcome outcome = 1;
+  MediaFileReference output_media_file = 2;
+  int32 output_pixel_width = 3;
+  int32 output_pixel_height = 4;
+  repeated RecordedError errors = 5;
+  AutoLevelObservations auto_level = 6;
+  OperationOutcome framing_outcome = 7;
+  bool occlusion_detection_enabled = 8;
+  bool smart_framing_enabled = 9;
+  bool occlusion_detected = 10;
+  bool framing_crop_applied = 11;
+  repeated RecordedError framing_errors = 12;
+  bool deblur_enabled = 13;
+  bool deblur_applied = 14;
+  PhotoUltraHdrObservations ultra_hdr = 15;
+  bool document_framing_applied = 16;
+}
+
+message PhotoPortraitFramingResult {
+  uint32 criteria_version = 1;
+  MediaQualityCheckStatus status = 2;
+  MediaQualityCheckStatus execution_status = 3;
+  AutoLevelResult auto_level = 4;
+  MediaQualityCheckStatus framing_status = 5;
+  MediaQualityCheckStatus framing_applied_status = 6;
+  PhotoUltraHdrResult ultra_hdr = 7;
+}
+
+message PhotoLandscapeFramingObservations {
+  OperationOutcome outcome = 1;
+  MediaFileReference output_media_file = 2;
+  int32 output_pixel_width = 3;
+  int32 output_pixel_height = 4;
+  repeated RecordedError errors = 5;
+  bool crop_required = 6;
+  bool crop_applied = 7;
+  string framing_strategy = 8;
+  string fallback_reason = 9;
+  PhotoUltraHdrObservations ultra_hdr = 10;
+}
+
+message PhotoLandscapeFramingResult {
+  uint32 criteria_version = 1;
+  MediaQualityCheckStatus status = 2;
+  MediaQualityCheckStatus execution_status = 3;
+  MediaQualityCheckStatus crop_applied_status = 4;
+  MediaQualityCheckStatus framing_status = 5;
+  PhotoUltraHdrResult ultra_hdr = 6;
+}
+
+message PhotoMetadataObservation {
+  MediaFileReference media_file = 1;
+  int32 pixel_width = 2;
+  int32 pixel_height = 3;
+  int32 exif_orientation = 4;
+  bool maker_note_present = 5;
+}
+
+message DewarpObservations {
+  bool dewarp_requested = 1;
+  bool auto_level_requested = 2;
+  bool telemetry_available = 3;
+  string init_status = 4;
+  string init_error_message = 5;
+  string run_status = 6;
+  string pipeline_status = 7;
+  string auto_level_init_status = 8;
+  bool auto_level_enabled = 9;
+  string dewarp_type = 10;
+  repeated RecordedError errors = 11;
+}
+
+message DewarpResult {
+  uint32 criteria_version = 1;
+  MediaQualityCheckStatus status = 2;
+  MediaQualityCheckStatus execution_status = 3;
+}
+
+message PhotoCompPhotoObservations {
+  OperationOutcome outcome = 1;
+  PhotoMetadataObservation input_metadata = 2;
+  PhotoMetadataObservation output_metadata = 3;
+  int32 output_pixel_width = 4;
+  int32 output_pixel_height = 5;
+  repeated RecordedError errors = 6;
+  AutoLevelObservations auto_level = 7;
+  bool sanity_checks_ran = 8;
+  float red_cosine_similarity = 9;
+  float green_cosine_similarity = 10;
+  float blue_cosine_similarity = 11;
+  float cosine_similarity_threshold = 12;
+  bool cosine_similarity_check_enabled = 13;
+  DisplayColor display_color = 14;
+  DewarpObservations dewarp = 15;
+  PhotoUltraHdrObservations ultra_hdr = 16;
+}
+
+message PhotoCompPhotoResult {
+  uint32 criteria_version = 1;
+  MediaQualityCheckStatus status = 2;
+  MediaQualityCheckStatus execution_status = 3;
+  MediaQualityCheckStatus output_orientation_status = 4;
+  MediaQualityCheckStatus output_size_status = 5;
+  AutoLevelResult auto_level = 6;
+  MediaQualityCheckStatus cosine_similarity_status = 7;
+  MediaQualityCheckStatus display_color_status = 8;
+  DewarpResult dewarp = 9;
+  PhotoUltraHdrResult ultra_hdr = 10;
+}
+
+message PhotoQualityReport {
+  MediaQualityCheckStatus status = 1;
+  MediaFileReference media_file = 2;
+  ProcessingSource processing_source = 3;
+  FinalPhotoObservations final_photo_observations = 4;
+  FinalPhotoResult final_photo_result = 5;
+  PhotoPortraitFramingObservations portrait_framing_observations = 6;
+  PhotoPortraitFramingResult portrait_framing_result = 7;
+  PhotoLandscapeFramingObservations landscape_framing_observations = 8;
+  PhotoLandscapeFramingResult landscape_framing_result = 9;
+  PhotoCompPhotoObservations comp_photo_observations = 10;
+  PhotoCompPhotoResult comp_photo_result = 11;
+}
+
+message VideoQualityReport {
+  MediaQualityCheckStatus status = 1;
+  MediaFileReference media_file = 2;
+  ProcessingSource processing_source = 3;
+}
+
+message MediaQualityReport {
+  uint32 schema_version = 1;
+  MediaQualityCheckStatus status = 2;
+  CaptureType capture_type = 3;
+  ExecutionMode execution_mode = 4;
+  PhotoQualityReport photo = 5;
+  VideoQualityReport video = 6;
+  repeated RecordedError reporting_errors = 7;
+  int64 media_item_id = 8;
+  uint64 import_flow_id = 9;
+}
+
+message QPLAnnotations {
+  string media_quality_result = 1;
+  string failure_reasons = 2;
+  string report_json = 3;
+}

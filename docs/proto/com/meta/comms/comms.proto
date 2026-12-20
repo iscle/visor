@@ -1,0 +1,134 @@
+edition = "2023";
+
+package com.meta.comms;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.comms";
+option java_multiple_files = true;
+option java_outer_classname = "CommsFile";
+
+enum CommunicationProviderID {
+  UNKNOWN_PROVIDER = 0;
+  MESSENGER = 1;
+  WHATSAPP = 2;
+  NATIVE = 3;
+  INSTAGRAM = 4;
+  OCULUS_PARTIES = 5;
+  OCULUS = 6;
+  PERSONA = 7;
+  META = 8;
+  FACEBOOK = 9;
+  APPLE_MUSIC = 10;
+}
+
+enum Domain {
+  UNSPECIFIED = 0;
+  COMMS = 1;
+  SHARING = 2;
+}
+
+message AncsMessage {
+  int64 identifier = 1;
+  string app_bundle_name = 2;
+  string title = 3;
+  string subtitle = 4;
+  string timestamp = 5;
+  string positive_label = 6;
+  string negative_label = 7;
+  bool positive = 8;
+  bool negative = 9;
+}
+
+message AncsMessageContent {
+  int64 indentifier = 1;
+  string message = 2;
+}
+
+message CommunicationProviderSetting {
+  CommunicationProviderID provider = 1;
+  bool is_enabled = 2;
+  bool announce_messages_enabled = 3;
+  bool readout_enabled = 4;
+  bool reply_enabled = 5;
+  bool is_test_account = 6;
+  Domain domain = 7;
+  bool wake_display_on_notification_enabled = 8;
+  bool is_reconnect_required = 9;
+  bool is_search_and_summarization_enabled = 10;
+  bool is_tethered_mode_enabled = 11;
+  bool is_codec_avatar_available = 12;
+}
+
+message CommunicationProviderSettings {
+  CommunicationProviderID default_provider = 1;
+  repeated CommunicationProviderSetting settings = 2;
+  SpecialPermissions special_permissions = 3;
+}
+
+message FreeText {
+  string text = 1;
+  repeated FreeTextRange entity_ranges = 2;
+}
+
+message FreeTextRange {
+  int32 start = 1;
+  int32 end = 2;
+}
+
+message InboxMessageEntity {
+  FreeText text_with_ranges = 1;
+  string original_text = 2;
+  string mid = 3;
+  int32 length = 4;
+  InboxMessageMetadata metadata = 5;
+  bool is_obfuscated = 6;
+  bool is_pronounceable = 7;
+  bool is_deleted = 8;
+  string text_summary = 9;
+}
+
+message InboxMessageMetadata {
+  int64 timestamp = 1;
+  int32 attachment = 2;  // enum, values not known
+  PersonEntity sender = 3;
+}
+
+message InboxSnapshot {
+  int32 provider = 1;  // enum, values not known
+  int64 timestamp = 2;
+  repeated InboxThread threads = 3;
+  string current_thread = 4;
+  string current_message = 5;
+  bool is_obfuscated = 6;
+}
+
+message InboxSnapshotCollection {
+  repeated InboxSnapshot snapshots = 1;
+}
+
+message InboxThread {
+  string thread_id = 1;
+  repeated PersonEntity participants = 2;
+  string thread_name = 3;
+  repeated InboxMessageEntity message_list = 4;
+  int32 thread_type = 5;  // enum, values not known
+  bool is_obfuscated = 6;
+  bool is_known_thread = 7;
+  bool is_pronounceable = 8;
+}
+
+message PersonEntity {
+  int64 fbid = 1;
+  string name = 2;
+  string nickname = 3;
+  string firstName = 4;
+  int64 obfuscatedId = 5;
+  int32 provider = 6;  // enum, values not known
+  string providerSpecificContactID = 7;
+  bool isKnownContact = 8;
+  bool isPronounceable = 9;
+}
+
+message SpecialPermissions {
+  bool is_igd_upsell_granted = 1;
+}

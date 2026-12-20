@@ -1,0 +1,14 @@
+edition = "2023";
+
+package com.oculus.settings;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.oculus.settings";
+option java_multiple_files = true;
+option java_outer_classname = "AssignableActionLedMappingFile";
+
+enum AssignableActionLEDMapping {
+  ASSIGNABLE_ACTION_LED_UNKNOWN = 0;
+  ASSIGNABLE_ACTION_LED_NONE = 1;
+  ASSIGNABLE_ACTION_LED_WELLNESS_PARTNER_6 = 2;
+}

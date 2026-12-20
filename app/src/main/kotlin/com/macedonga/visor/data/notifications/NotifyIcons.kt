@@ -9,8 +9,8 @@ import com.google.protobuf.kotlin.toByteString
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.Responder
-import com.macedonga.visor.data.proto.notifications.IconRequest
-import com.macedonga.visor.data.proto.notifications.iconResponse
+import com.macedonga.visor.data.proto.meta.wearable.notification.IconRequest
+import com.macedonga.visor.data.proto.meta.wearable.notification.iconResponse
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.ByteArrayOutputStream
 import javax.inject.Inject
@@ -24,12 +24,12 @@ class NotifyIcons @Inject constructor(
 
     override suspend fun respond(message: DataXMessage, connection: DataXConnection) {
         if (message.info.messageType != MT_ICON_REQUEST) return
-        val pkg = runCatching { IconRequest.parseFrom(message.payload).appId }.getOrDefault("")
+        val pkg = runCatching { IconRequest.parseFrom(message.payload).appIdentifier }.getOrDefault("")
         val jpeg = withContext(Dispatchers.Default) { render(pkg) }
         val response = iconResponse {
-            appId = pkg
-            found = jpeg != null
-            if (jpeg != null) this.jpeg = jpeg.toByteString() else error = "unknown package"
+            appIdentifier = pkg
+            success = jpeg != null
+            if (jpeg != null) this.iconData = jpeg.toByteString() else errorReason = "unknown package"
         }
         connection.send(DataXConnection.mirror(message.info.channelId), response.toByteArray(), messageType = MT_ICON_RESPONSE)
     }

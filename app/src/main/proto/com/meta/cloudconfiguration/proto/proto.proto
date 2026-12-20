@@ -1,0 +1,204 @@
+edition = "2023";
+
+// svc47, cloud configuration: the Wi-Fi networks the glasses keep.
+package com.meta.cloudconfiguration.proto;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.cloudconfiguration.proto";
+option java_multiple_files = true;
+option java_outer_classname = "ProtoFile";
+
+message CompanionWifiResult {
+  int32 status = 1;  // enum, values not known
+  string ssid = 2;
+  string security_key = 3;
+}
+
+message ConnectedNetworkResult {
+  enum Status {
+    STATUS_SUCCESS = 0;
+    STATUS_INTERNAL_ERROR = 1;
+    STATUS_NOT_SUPPORTED = 2;
+  }
+
+  enum SignalStrength {
+    SIGNAL_STRENGTH_UNKNOWN = 0;
+    SIGNAL_STRENGTH_NONE = 1;
+    SIGNAL_STRENGTH_POOR = 2;
+    SIGNAL_STRENGTH_FAIR = 3;
+    SIGNAL_STRENGTH_GOOD = 4;
+    SIGNAL_STRENGTH_EXCELLENT = 5;
+  }
+
+  ConnectedNetworkResult.Status status = 1;
+  bool connected = 2;
+  string ssid = 3;
+  ConnectedNetworkResult.SignalStrength signal_strength = 4;  // enum matched by name
+}
+
+message DppProvisionCompleteRequest {
+}
+
+message DppUriRequest {
+}
+
+message DppUriResponse {
+  int32 status = 1;  // enum, values not known
+  string uri = 2;
+}
+
+message GetConnectedNetwork {
+}
+
+message ProvisionCompleteResponse {
+  int32 status = 1;  // enum, values not known
+  string ssid = 2;
+  string password = 3;
+  int32 security_type = 4;  // enum, values not known
+}
+
+message QueryNetworks {
+}
+
+// Type 6, for an empty type 5.
+message QueryNetworksResult {
+  enum Status {
+    STATUS_SUCCESS = 0;
+    STATUS_INTERNAL_ERROR = 1;
+  }
+
+  message Result {
+    enum LastStatus {
+      CONNECTIVITY_STATUS_SUCCESS = 0;
+      CONNECTIVITY_STATUS_FAILED = 1;
+      CONNECTIVITY_STATUS_NEVER_CONNECTED = 2;
+      CONNECTIVITY_STATUS_DELETED = 3;
+      CONNECTIVITY_STATUS_WIFI_ASSOCIATION_TIMEOUT = 257;
+      CONNECTIVITY_STATUS_WIFI_ASSOCIATION_AP_BUSY = 258;
+      CONNECTIVITY_STATUS_WIFI_ASSOCIATION_FAILED = 511;
+      CONNECTIVITY_STATUS_WIFI_AUTHENTICATION_TIMEOUT = 513;
+      CONNECTIVITY_STATUS_WIFI_AUTHENTICATION_WRONG_SECURITY_KEY = 514;
+      CONNECTIVITY_STATUS_WIFI_AUTHENTICATION_EAP = 515;
+      CONNECTIVITY_STATUS_WIFI_AUTHENTICATION_FAILED = 767;
+      CONNECTIVITY_STATUS_INET_DHCP_FAILURE = 769;
+      CONNECTIVITY_STATUS_INET_CAPTIVE_PORTAL = 770;
+      CONNECTIVITY_STATUS_INET_PARTIAL_CONNECTIVITY = 771;
+      CONNECTIVITY_STATUS_UNSPECIFIED = 65535;
+    }
+
+    enum RandomizationType {
+      RANDOMIZATION_TYPE_UNSPECIFIED = 0;
+      RANDOMIZATION_TYPE_PUBLIC = 1;
+      RANDOMIZATION_TYPE_RANDOM = 2;
+    }
+
+    string ssid = 1;
+    int32 security_type = 2;  // enum, values not known
+    QueryNetworksResult.Result.LastStatus last_status = 3;
+    bytes security_key_hash = 4;
+    bytes oui = 5;
+    QueryNetworksResult.Result.RandomizationType randomization_type = 6;  // enum matched by name
+    int64 last_attempt_timestamp = 7;
+    int64 last_success_timestamp = 8;
+    bool is_hidden = 9;
+    int32 source = 10;  // enum, values not known
+    // A secret: never logged.
+    string security_key = 11;
+  }
+
+  QueryNetworksResult.Status status = 1;
+  repeated QueryNetworksResult.Result results = 2;
+}
+
+// Type 3.
+message RemoveNetwork {
+  string ssid = 1;
+}
+
+// Types 2 and 4.
+message RemoveNetworkResult {
+  enum Status {
+    STATUS_SUCCESS = 0;
+    STATUS_INTERNAL_ERROR = 1;
+    STATUS_INVALID_NETWORK_SSID = 2;
+  }
+
+  // 0 is done.
+  RemoveNetworkResult.Status status = 1;
+  string ssid = 2;
+}
+
+message RequestCompanionWifi {
+}
+
+// SaveNetwork, type 1.
+message SaveNetwork {
+  enum SecurityType {
+    UNSPECIFIED = 0;
+    OPEN = 1;
+    WEP = 2;
+    WPA_PSK = 3;
+    WPA_SAE = 4;
+    EAP = 5;
+    OWE = 6;
+    WAPI_PSK = 7;
+    WAPI_CERT = 8;
+    EAP_WPA3_ENTERPRISE_192_BIT = 9;
+    EAP_WPA3_ENTERPRISE = 10;
+  }
+
+  enum RequestType {
+    SAVE = 0;
+    VALIDATE = 1;
+    CONNECT = 2;
+  }
+
+  string ssid = 1;
+  // Left out for an open network.
+  string security_key = 2;
+  // 1 open, 3 WPA-PSK.
+  SaveNetwork.SecurityType security_type = 3;
+  bool replace = 4;
+  // Always 1; what it says is not known.
+  bool validate_network = 5;
+  // 1 is public, the glasses' own address.
+  QueryNetworksResult.Result.RandomizationType randomization_type = 6;
+  bool is_hidden = 7;
+  int32 source = 8;  // enum, values not known
+  // 2 connects at once.
+  SaveNetwork.RequestType request_type = 9;
+  bool allow_captive_portal = 10;
+}
+
+// Type 18, which the Display does not know.
+message SaveNetworkList {
+  repeated SaveNetwork networks = 1;
+}
+
+message ScanNetworks {
+  bool include_hidden_networks = 1;
+}
+
+message ScanNetworksResult {
+  enum Status {
+    STATUS_SUCCESS = 0;
+    STATUS_INTERNAL_ERROR = 1;
+    STATUS_BUSY = 2;
+  }
+
+  message Result {
+    string ssid = 1;
+    SaveNetwork.SecurityType security_type = 2;
+    int32 rssi = 3;
+    bytes oui = 4;
+  }
+
+  ScanNetworksResult.Status status = 1;
+  repeated ScanNetworksResult.Result results = 2;
+}
+
+message SubscribeConnectedNetwork {
+}
+
+message UnsubscribeConnectedNetwork {
+}

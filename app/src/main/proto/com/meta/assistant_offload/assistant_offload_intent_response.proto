@@ -1,0 +1,19 @@
+edition = "2023";
+
+package com.meta.assistant_offload;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.assistant_offload";
+option java_multiple_files = true;
+option java_outer_classname = "AssistantOffloadIntentResponseFile";
+
+message AssistantOffloadIntentResponse {
+  enum Result {
+    UNKNOWN = 0;
+    SUCCESS = 1;
+    ERROR = 2;
+  }
+
+  // 1 is success.
+  AssistantOffloadIntentResponse.Result result = 1;
+}

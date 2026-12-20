@@ -1,0 +1,22 @@
+edition = "2023";
+
+package com.mcu.telemetry;
+
+import "com/mcu/telemetry/build_info.proto";
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.mcu.telemetry";
+option java_multiple_files = true;
+option java_outer_classname = "CrashContextFile";
+
+message crash_register {
+  uint32 p_c = 1;
+  uint32 l_r = 2;
+  uint32 s_p = 3;
+}
+
+message mcu_telemetry_crash_context {
+  .com.mcu.telemetry.mcu_telemetry_build_info build_info = 1;
+  .com.mcu.telemetry.crash_register registers = 2;
+  uint32 crash_reason = 3;
+}

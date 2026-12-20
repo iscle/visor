@@ -1,0 +1,32 @@
+edition = "2023";
+
+package com.oculus.settings;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.oculus.settings";
+option java_multiple_files = true;
+option java_outer_classname = "PartnerAppPreconditionsFile";
+
+message AppRegistrationPrecondition {
+  string universal_link = 1;
+}
+
+message AppVersionPrecondition {
+  string min_version = 1;
+}
+
+message FirmwarePrecondition {
+  string min_version = 1;
+}
+
+message OSVersionPrecondition {
+  string min_version = 1;
+}
+
+message Precondition {
+  string type = 1;
+  FirmwarePrecondition firmware_precondition = 2;
+  AppVersionPrecondition app_version_precondition = 3;
+  OSVersionPrecondition os_version_precondition = 4;
+  AppRegistrationPrecondition app_registration_precondition = 5;
+}

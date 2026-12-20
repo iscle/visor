@@ -1,0 +1,99 @@
+edition = "2023";
+
+package com.oculus.wearableinputservice;
+
+import "com/oculus/wearableinputservice/config_common.proto";
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.oculus.wearableinputservice";
+option java_multiple_files = true;
+option java_outer_classname = "EmgImuConfigFile";
+
+enum ImuCalibrationApplied {
+  IMU_UNCALIBRATED = 0;
+  IMU_CALIBRATED_ALL = 1;
+  IMU_CALIBRATED_GYRO_ONLINE_BIAS = 2;
+  IMU_CALIBRATED_ONLINE_BIAS = 3;
+}
+
+enum AdcChip {
+  ADC_CHIP_UNKNOWN = 0;
+  ADC_CHIP_AD469X = 1;
+  ADC_CHIP_MAX30020 = 2;
+  ADC_CHIP_HYPATIA = 3;
+}
+
+message ImuCalibrationValues {
+  uint32 sigfigs = 1;
+  repeated int32 offline_accel_offset = 2;
+  repeated int32 offline_gyro_offset = 3;
+  repeated int32 online_accel_offset = 4;
+  repeated int32 online_gyro_offset = 5;
+  repeated int32 gyro_linear_g_rect_matrix = 6;
+  repeated int32 accel_cross_axis_rect_matrix = 7;
+  repeated int32 gyro_cross_axis_rect_matrix = 8;
+}
+
+message ImuConfig {
+  uint32 odr = 1;
+  float samplingFrequency = 2;
+  uint32 powerMode = 3;
+  float gain = 4;
+  uint32 fs_range = 5;
+  bool eis_on = 6;
+  ImuCalibrationApplied calibrationApplied = 7;
+  ImuCalibrationValues calibration = 8;
+  repeated int32 sampleOrientation = 9;
+  string modelNumber = 10;
+  string manufacturerName = 11;
+  repeated sint32 mountingOrientation = 12;
+}
+
+message InferenceConfig {
+  PipelineType pipeline_type = 3;
+  uint32 DownsampleWindow = 1;
+  uint32 ModelStride = 2;
+  uint32 normalized = 4;
+  uint32 numLogits = 5;
+  bool supportsGranularStreams = 6;
+  uint32 btType = 7;
+}
+
+message EmgTruncationConfig {
+  uint32 numBitsTransmittedPerSample = 1;
+  uint32 numAdcMsbBitsTruncated = 2;
+  uint32 numAdcLsbBitsTruncated = 3;
+}
+
+message EmgConfig {
+  uint32 samplingFrequency = 1;
+  uint32 numChannels = 2;
+  float gain = 3;
+  uint32 numBitsPerAdcReading = 4;
+  uint32 numEmgSamplesPerBatch = 5;
+  float adcVMin = 6;
+  float adcVMax = 7;
+  float adcVDc = 8;
+  EmgTruncationConfig truncationConfig = 9;
+  EmgEncoding emgEncoding = 10;
+  AdcChip adcChip = 11;
+  EmgEncoding preferredEmgEncoding = 12;
+}
+
+message EmgImuBatchConfig {
+  uint32 numEmgBatches = 1;
+  uint32 numAccelSamples = 2;
+  uint32 numGyroSamples = 3;
+}
+
+message MagnetometerConfig {
+  uint32 odr = 1;
+  float samplingFrequency = 2;
+  float gain = 3;
+}
+
+message BandOrientationConfig {
+  repeated string BandOrientationDetectorResultMapping = 1;
+  repeated float detection_thresholds = 2;
+  bool supportsUnconditional = 3;
+}

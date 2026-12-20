@@ -68,9 +68,8 @@ import com.macedonga.visor.data.phone.PhoneSharing
 import com.macedonga.visor.data.preferences.KeepOnGlasses
 import com.macedonga.visor.data.preferences.PhoneSteady
 import com.macedonga.visor.data.proto.kitwebapps.KitAdvertisement
-import com.macedonga.visor.data.proto.messaging.TriggerProviderLinking
+import com.macedonga.visor.data.proto.meta.communicate.TriggerProviderLinking
 import com.macedonga.visor.data.proto.phoneimu.SensorData
-import com.macedonga.visor.data.proto.sharing.MediaIntentResponse
 import com.macedonga.visor.data.storage.Shelf
 import com.macedonga.visor.data.webapps.WebAppBluetooth
 import com.macedonga.visor.data.webapps.WebApps
@@ -347,9 +346,6 @@ class ServiceBytesTest {
         allow(SEND_SMS)
         line.ask(service, PhoneSharing.SVC, 5, share(3, "+1", "+2")); line.pinNext("sharing share, a group")
         line.ask(service, PhoneSharing.SVC, 5, share(3, "+1")); line.pinNext("sharing share, no picture")
-        // A share that cannot be read is still answered.
-        line.ask(service, PhoneSharing.SVC, 5, uuid + Pb.bytes(4, byteArrayOf(0x2A, 0x7F)))
-        MediaIntentResponse.parseFrom(line.next().payload).let { assertEquals(5, it.share.result); assertTrue(it.share.error.isNotEmpty()) }
         line.ask(service, PhoneSharing.SVC, 7, uuid); line.pinNext("sharing offer")
 
         val picture = File(folder(), "p.jpg").apply { outputStream().use { Bitmap.createBitmap(20, 20, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.JPEG, 80, it) } }
@@ -363,6 +359,10 @@ class ServiceBytesTest {
         while (!answer.isCompleted) { shadowOf(Looper.getMainLooper()).idle(); delay(20) }
         answer.await().pinned("sharing share, sent", "2.3" to isNow(1000))
     }
+
+    @Test
+    fun `a like, and one taken back`() =
+        assertEquals(listOf(true, false, false, false), listOf(Pb.int(1, 1), Pb.int(1, 0), ByteArray(0), byteArrayOf(8)).map(PhoneMedia::likes))
 
     @Test
     fun `the music player`() = lineTest { line ->

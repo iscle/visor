@@ -1,0 +1,16 @@
+edition = "2023";
+
+package com.mcu.telemetry;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.mcu.telemetry";
+option java_multiple_files = true;
+option java_outer_classname = "EmgDeviceConfigFile";
+
+message emg_device_config {
+  uint32 emg_sampling_frequency = 1;  // required
+  bool data_collection_mode_enabled = 2;  // required
+  int32 data_collection_mode = 3;  // enum, values not known, required
+  bool is_left_handed = 4;  // required
+  bool coredump_enabled = 5;  // required
+}

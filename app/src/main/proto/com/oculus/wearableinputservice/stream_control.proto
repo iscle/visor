@@ -1,0 +1,167 @@
+edition = "2023";
+
+package com.oculus.wearableinputservice;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.oculus.wearableinputservice";
+option java_multiple_files = true;
+option java_outer_classname = "StreamControlFile";
+
+enum StreamPriority {
+  PRIORITY_LEGACY = 0;
+  DATA_COLLECTION = 10;
+  GENERIC_C50 = 90;
+  LOCAL_AOD = 100;
+  LOCAL_SOC = 101;
+}
+
+enum StreamState {
+  STREAM_STATE_RELEASED = 0;
+  STREAM_STATE_INACTIVE = 1;
+  STREAM_STATE_ACTIVE = 2;
+}
+
+// Which streams run, as the Meta app asks. Before protocol 2 the bools, where one left out reads false; from protocol
+// 2 the map with the priority and use case.
+message StreamControlReq {
+  bool enableRawImu = 1;
+  bool enableRawEmg = 2;
+  bool enableGestures = 3;
+  bool enableRawInference = 4;
+  bool enableAcc = 5;
+  bool enableGyro = 6;
+  bool enableMag = 7;
+  bool enableQuat = 8;
+  bool enableWakeStatus = 9;
+  bool enableLogging = 10;
+  bool enableTelemetry = 11;
+  bool enableBatteryUpdates = 12;
+  bool enableDeviceTelemetry = 13;
+  bool enableRawBti = 14;
+  bool enableRawPpg = 15;
+  bool enableDeviceState = 16;
+  bool enableRawEmgImuBatch = 17;
+  bool enableRawCsa = 18;
+  bool enableConfigUpdate = 19;
+  bool enableAcloRaw = 20;
+  map<uint32, bool> opaqueStreams = 21;
+  bool enableUniband = 22;
+  bool enablePipelineEvent = 23;
+  bool enableTouchEvent = 24;
+  bool enableDcloRaw = 25;
+  bool enableRawPreprocessing = 26;
+  bool enableDetectorUpdate = 27;
+  bool enableKwaltzTelemetry = 28;
+  bool enableBandOrientationResult = 29;
+  bool enableBandOrientationAlgoState = 30;
+  bool enableRawCMSJ = 31;
+  bool enableVcmEvent = 32;
+  bool enableHealthDataBatch = 33;
+  bool enableBioz = 34;
+  bool enableObdStateEvent = 38;
+  bool enableWristTiltEvent = 39;
+  bool enableWristDownEvent = 40;
+  bool enableThermalData = 41;
+  bool enableRawInferenceDetector = 42;
+  bool enableInferenceText = 43;
+  bool enableHealthEventUpdates = 44;
+  bool enableTrackpadTouch = 45;
+  bool enableHealthAlgosStateUpdates = 46;
+  bool enableHr = 47;
+  bool enableMetaliftCapture = 48;
+  bool enableGripStrength = 49;
+  bool enableInferencePassiveContext = 50;
+  bool enableHealthHr = 51;
+  bool enableHealthSteps = 52;
+  bool enableHealthCalories = 53;
+  bool enableHealthExercisePoints = 54;
+  bool enableActivityDetection = 55;
+  bool enableInferenceJamba = 56;
+  bool enableEmgReducedImuBatch = 57;
+  bool enableInferenceCcSample = 58;
+  bool enableInferenceTrackpad = 59;
+  bool enableOpus = 60;
+  bool enablePassiveContextEpisodeEvents = 61;
+  StreamPriority priority = 35;
+  // By stream type.
+  map<uint32, bool> streams = 36;
+  string useCaseFocusName = 37;
+}
+
+message StreamControlResp {
+  bool enabledRawImu = 1;
+  bool enabledRawEmg = 2;
+  bool enabledGestures = 3;
+  bool enabledRawInference = 4;
+  bool enabledAcc = 5;
+  bool enabledGyro = 6;
+  bool enabledMag = 7;
+  bool enabledQuat = 8;
+  bool enabledWakeStatus = 9;
+  bool enabledLogging = 10;
+  bool enabledTelemetry = 11;
+  bool enabledBatteryUpdates = 12;
+  bool enabledDeviceTelemetry = 13;
+  bool enabledRawBti = 14;
+  bool enabledRawPpg = 15;
+  bool enabledDeviceState = 16;
+  bool enabledRawEmgImuBatch = 17;
+  bool enabledRawCsa = 18;
+  bool enabledConfigUpdate = 19;
+  bool enabledAcloRaw = 20;
+  map<uint32, bool> opaqueStreams = 21;
+  bool enabledUniband = 22;
+  bool enabledPipelineEvent = 23;
+  bool enabledTouchEvent = 24;
+  bool enabledDcloRaw = 25;
+  bool enabledRawPreprocessing = 26;
+  bool enabledDetectorUpdate = 27;
+  bool enabledKwaltzTelemetry = 28;
+  bool enabledBandOrientationResult = 29;
+  bool enabledBandOrientationAlgoState = 30;
+  bool enabledRawCMSJ = 31;
+  bool enabledVcmEvent = 32;
+  bool enabledHealthDataBatch = 33;
+  bool enabledBioz = 34;
+  bool enabledObdStateEvent = 38;
+  bool enabledWristTiltEvent = 39;
+  bool enabledWristDownEvent = 40;
+  bool enabledThermalData = 41;
+  bool enabledRawInferenceDetector = 42;
+  bool enabledInferenceText = 43;
+  bool enabledHealthEventUpdates = 44;
+  bool enabledTrackpadTouch = 45;
+  bool enabledHealthAlgosStateUpdates = 46;
+  bool enabledHr = 47;
+  bool enabledMetaliftCapture = 48;
+  bool enabledGripStrength = 49;
+  bool enabledInferencePassiveContext = 50;
+  bool enabledHealthHr = 51;
+  bool enabledHealthSteps = 52;
+  bool enabledHealthCalories = 53;
+  bool enabledHealthExercisePoints = 54;
+  bool enabledActivityDetection = 55;
+  bool enabledInferenceJamba = 56;
+  bool enabledEmgReducedImuBatch = 57;
+  bool enabledInferenceCcSample = 58;
+  bool enabledInferenceTrackpad = 59;
+  bool enabledOpus = 60;
+  bool enabledPassiveContextEpisodeEvents = 61;
+  map<uint32, StreamState> stream_states = 35;
+}
+
+message StreamControlUpdate {
+  uint32 seq = 7;
+  oneof notification {
+    StreamControlResp lost = 1;
+    StreamControlResp info = 2;
+    StreamControlResp active = 3;
+  }
+}
+
+message StreamUpdateAckReq {
+  uint32 seq = 1;
+}
+
+message StreamUpdateAckResp {
+}

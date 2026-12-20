@@ -10,10 +10,10 @@ import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.Responder
 import com.macedonga.visor.data.log.EventLog
-import com.macedonga.visor.data.proto.internetswitch.CompanionState
-import com.macedonga.visor.data.proto.internetswitch.companionState
-import com.macedonga.visor.data.proto.internetswitch.dnsServers
-import com.macedonga.visor.data.proto.internetswitch.pingResult
+import com.macedonga.visor.data.proto.meta.internetswitch.CompanionInternetState
+import com.macedonga.visor.data.proto.meta.internetswitch.companionDnsConfiguration
+import com.macedonga.visor.data.proto.meta.internetswitch.companionInternetState
+import com.macedonga.visor.data.proto.meta.wearable.sdk.datax.ping.pingResult
 import com.macedonga.visor.domain.model.glasses.LinkState
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.util.concurrent.atomic.AtomicBoolean
@@ -36,7 +36,7 @@ class InternetSwitch @Inject constructor(
     private val watching = AtomicBoolean(false)
 
     // The last state written and on which link, so an unchanged network is not sent again.
-    @Volatile private var sent: Pair<DataXConnection, CompanionState>? = null
+    @Volatile private var sent: Pair<DataXConnection, CompanionInternetState>? = null
 
     /** False keeps the Display off the phone's internet: it is told the phone is offline. */
     @Volatile var sharing = true
@@ -86,17 +86,17 @@ class InternetSwitch @Inject constructor(
         }
     }
 
-    private fun phoneInternet(): CompanionState {
+    private fun phoneInternet(): CompanionInternetState {
         if (!sharing) return OFFLINE
         val cm = context.getSystemService(ConnectivityManager::class.java) ?: return OFFLINE
         val network = cm.activeNetwork
         val caps = network?.let { cm.getNetworkCapabilities(it) }
         val online = caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
         val servers = network?.let { cm.getLinkProperties(it) }?.dnsServers.orEmpty().mapNotNull { it.hostAddress }
-        return companionState {
+        return companionInternetState {
             connected = online
             metered = cm.isActiveNetworkMetered
-            dns = dnsServers { addresses += servers }
+            dnsConfiguration = companionDnsConfiguration { serverAddresses += servers }
         }
     }
 
@@ -107,6 +107,6 @@ class InternetSwitch @Inject constructor(
         const val PING_SVC = 76
         private const val MT_PING = 1
         private const val MT_PING_RESULT = 2
-        private val OFFLINE = companionState { connected = false; metered = false; dns = dnsServers {} }
+        private val OFFLINE = companionInternetState { connected = false; metered = false; dnsConfiguration = companionDnsConfiguration {} }
     }
 }

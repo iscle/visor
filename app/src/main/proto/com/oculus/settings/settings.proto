@@ -1,0 +1,509 @@
+edition = "2023";
+
+// svc22, device info: where the phone sets the glasses' clock.
+package com.oculus.settings;
+
+import "com/oculus/settings/ota_error.proto";
+import "com/oculus/settings/ota_error_summary.proto";
+import "com/oculus/settings/timestamp.proto";
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.oculus.settings";
+option java_multiple_files = true;
+option java_outer_classname = "SettingsFile";
+
+enum OtaScheduleState {
+  OTA_SCHEDULE_NONE = 0;
+  OTA_SCHEDULE_SCHEDULED = 1;
+  OTA_SCHEDULE_IN_PROGRESS = 2;
+}
+
+enum FeatureStatus {
+  FEATURE_DISABLED = 0;
+  FEATURE_ENABLED = 1;
+}
+
+enum DeviceType {
+  UNKNOWN = 0;
+  HAMMERHEAD = 1;
+  GREATWHITE = 2;
+  DEMO_HAMMERHEAD = 3;
+  FLORIAN = 4;
+  DEMO_NOVA_HAMMERHEAD = 5;
+  NOVA_HAMMERHEAD = 6;
+  ORCA = 7;
+  AMETHYST_PINEAPPLE = 8;
+  DIAMOND = 9;
+  TOPAZ = 10;
+  BLUESHARK = 11;
+}
+
+enum DeviceInfoResponseStatus {
+  SUCCESS = 0;
+  SET_TIMESTAMP_FAILED = 1;
+  SET_TIMEZONE_FAILED = 2;
+  GET_DEVICE_INFO_FAILED = 3;
+}
+
+enum BuildFlavor {
+  USER = 0;
+  USERDEBUG = 1;
+  ENG = 2;
+}
+
+enum ProductType {
+  PRODUCT_UNKNOWN = 0;
+  PRODUCT_HAMMERHEAD = 1;
+  PRODUCT_GREATWHITE = 2;
+  PRODUCT_DEMO_HAMMERHEAD = 3;
+  PRODUCT_FLORIAN = 4;
+  PRODUCT_DEMO_NOVA_HAMMERHEAD = 5;
+  PRODUCT_NOVA_HAMMERHEAD = 6;
+  PRODUCT_ORCA = 7;
+  PRODUCT_AMETHYST_PINEAPPLE = 8;
+  PRODUCT_DIAMOND = 9;
+  PRODUCT_TOPAZ = 10;
+  PRODUCT_BLUESHARK = 11;
+}
+
+enum AssistantDetailedLoggingMode {
+  LOGGING_MODE_UNKNOWN = 0;
+  DISABLED = 1;
+  ENABLED_NO_ACTION = 2;
+  ENABLED_WITH_ACTION = 3;
+}
+
+enum HearingBoostSubscriptionStatus {
+  TRIAL_NOT_STARTED = 0;
+  TRIAL_ACTIVE = 1;
+  TRIAL_ENDED = 2;
+  SUBSCRIPTION_ACTIVE = 3;
+  SUBSCRIPTION_ENDING = 4;
+  SUBSCRIPTION_ENDED = 5;
+}
+
+enum TransferMpsUnprocessedVideoAssets {
+  DISABLED_TRANSFER_NO_RAW_VIDEO_ASSETS = 0;
+  TRANSFER_ALL_RAW_VIDEO_ASSETS = 1;
+}
+
+enum TransferMpsUnprocessedImageAssets {
+  DISABLED_TRANSFER_NO_RAW_IMAGE_ASSETS = 0;
+  TRANSFER_ALL_RAW_IMAGE_ASSETS = 1;
+}
+
+enum MsgType {
+  UNKNOWN_MSG_TYPE = 0;
+  DEVICE_INFO_REQUEST = 1;
+  DEVICE_INFO_RESPONSE = 2;
+}
+
+enum SettingStatusCode {
+  SETTING_STATUS_CODE_UNSPECIFIED = 0;
+  SETTINGS_STATUS_UNKNOWN = 1;
+  SETTINGS_STATUS_SUCCESS = 2;
+  SETTINGS_STATUS_FAIL = 3;
+  SETTINGS_STATUS_SOFT_DEFAULT_NEEDED = 4;
+}
+
+enum SettingsSyncMsgType {
+  SETTINGS_UNKNOWN_MSG_TYPE = 0;
+  SETTINGS_SYNC_REQUEST = 1;
+  SETTINGS_SYNC_DATA = 2;
+  SETTINGS_ACK = 3;
+}
+
+message BuildNumber {
+  string id = 1;
+}
+
+message DeferredOtaInfo {
+  DeferredOtaScheduleInfo schedule = 1;
+  OtaError lastRunError = 2;
+  string lastRunTargetVersion = 3;
+}
+
+message DeferredOtaScheduleInfo {
+  OtaScheduleState state = 1;
+  OtaPackageInfo otaPackage = 2;
+}
+
+message DeviceArtifactInfo {
+  string artifactId = 1;
+  string artifactVersion = 2;
+  string artifactType = 3;
+}
+
+message DeviceFeatureInfo {
+  string featureName = 1;
+  FeatureStatus featureStatus = 2;
+}
+
+// Type 1.
+message DeviceInfoRequest {
+  Timestamp timestamp = 1;
+  // A time zone id, as Europe/Rome.
+  string timezone = 2;
+  bytes requestUuid = 3;
+}
+
+message DeviceInfoResponse {
+  message CustomWakewordInfo {
+    oneof current_artifact_version_presence {
+      uint32 current_artifact_version = 1;
+    }
+    oneof target_artifact_version_presence {
+      uint32 target_artifact_version = 2;
+    }
+    oneof enrollment_id_presence {
+      string string_3 = 3;  // name ours
+    }
+  }
+
+  string buildInfo = 1;
+  string deviceSerial = 2;
+  uint64 skuCode = 3;
+  DeviceType deviceType = 4;
+  DeviceInfoResponseStatus status = 5;
+  string deviceUuid = 6;
+  BuildFlavor buildFlavor = 7;
+  OTADeviceInfo otaDeviceInfo = 8;
+  ProductType productType = 9;
+  repeated OtaErrorSummary errorSummary = 10;
+  string btcAddress = 11;
+  string hardwareType = 12;
+  string voiceInfo = 13;
+  repeated DeviceArtifactInfo deviceArtifacts = 14;
+  map<string, string> conversationVoiceInfo = 15;
+  repeated DeviceFeatureInfo deviceFeatures = 16;
+  repeated string buildFlags = 17;
+  bytes requestUuid = 18;
+  uint32 bootCount = 19;
+  DeferredOtaInfo deferredOtaInfo = 20;
+  string bundleSerial = 21;
+  uint32 preferredTtsPlaybackOpusCeltCbrBitrateBps = 22;
+  DeviceInfoResponse.CustomWakewordInfo custom_wakeword_info = 23;
+}
+
+message OTADeviceInfo {
+  bool activeOta = 1;
+  OtaError error = 2;
+  string updateVersionSessionID = 3;
+  string installSessionID = 4;
+  string otaServiceVersion = 5;
+}
+
+message OtaPackageInfo {
+  string targetVersion = 1;
+}
+
+message SettingsAck {
+  // enum: 1 SETTINGS_STATUS_UNKNOWN, 2 SETTINGS_STATUS_SUCCESS, 3 SETTINGS_STATUS_FAIL, 4
+  // SETTINGS_STATUS_SOFT_DEFAULT_NEEDED, required
+  int32 status = 1;
+  SettingsSyncMetadata metadata = 2;
+}
+
+message SettingsSyncData {
+  int32 test_setting_int32 = 1;
+  bool assistant_enabled = 2;
+  bool spotify_tap_enabled = 3;
+  string assistant_voice_id = 4;
+  int32 notification_volume = 5;
+  bool auto_play_pause_on_don_doff = 6;
+  int32 capture_button_short_long_press = 7;
+  bool verified_session_enabled = 8;
+  bool assistant_store_voice_transcripts = 9;
+  bool assistant_store_voice_recordings = 10;
+  int64 assistant_comms_provider_settings = 11;
+  bool occlusion_detection_enabled = 12;
+  bool voice_notification_enabled = 13;
+  int32 notification_led_brightness = 14;
+  bool location_global_enabled = 15;
+  bool location_camera_geotagging_enabled = 16;
+  int32 video_duration_ms = 17;
+  bool assistant_detailed_logging_enabled = 18;
+  bool cloud_ota_enabled = 19;
+  string wifi_ssid = 20;
+  string wifi_password = 21;
+  bool assistant_auto_trim_video = 22;
+  int32 gesture_x_mapping = 23;
+  int32 autocapture_interval = 24;
+  int32 autocapture_session_length = 25;
+  int32 autocapture_capture_mode = 26;
+  int32 autocapture_video_length = 27;
+  bool autocapture_enable_imu_stream = 28;
+  int32 tap_and_hold_mapping = 29;
+  bool assistant_llm_enabled = 30;
+  bool active_device = 31;
+  bool media_cloud_enabled = 32;
+  bool assistant_multimodal_enabled = 33;
+  string language_pack_build_number = 34;
+  bool location_chatbot_enabled = 35;
+  bool wakeword_enabled = 36;
+  bool wakeword_sound_enabled = 37;
+  bool wear_detection_enabled = 38;
+  bool cloud_ai_understanding_enabled = 39;
+  string device_privacy_identifier = 40;
+  bool autocapture_enable_mcu_mode = 41;
+  bool nose_occlusion_tuning_enabled = 42;
+  int32 tts_speak_speed = 43;
+  bool he_enabled = 44;
+  int32 cloud_ota_preferred_bandwidth = 45;
+  bool forest_enabled = 46;
+  bool eap_eligibility_enabled = 47;
+  bool eap_opt_in_enabled = 48;
+  string gesture_x_assistant_shortcut = 49;
+  string capture_button_assistant_shortcut = 50;
+  bool passive_phone_unlock_enabled = 51;
+  bool assistant_follow_up_enabled = 52;
+  string assistant_wakeword = 53;
+  bool ancs_enabled = 54;
+  bool assistant_voice_verification_enabled = 55;
+  bool cloud_media_processing_enabled = 56;
+  int32 capture_button_double_press = 57;
+  bool mmai_double_press_enabled = 58;
+  int32 phone_contacts_syncing = 59;
+  int32 messenger_contacts_syncing = 60;
+  int32 whatsapp_contacts_syncing = 61;
+  bool autocapture_imu_enabled = 62;
+  bool autocapture_timed_interval_enabled = 63;
+  int32 autocapture_imu_capture_mode = 64;
+  int32 autocapture_timed_interval_capture_mode = 65;
+  int32 autocapture_imu_video_duration = 66;
+  int32 autocapture_timed_interval_video_duration = 67;
+  AssistantDetailedLoggingMode assistant_detailed_logging_mode = 68;
+  bool wellness_partner_1_enabled = 69;
+  string mute_announcements_end_time = 70;
+  bool music_partner_3_enabled = 71;
+  int32 default_music_provider = 72;
+  int32 video_stabilization_mode = 73;
+  bool natural_invocation_enabled = 74;
+  string assistant_comms_provider_settings_protobuf = 75;
+  bool wellness_partner_5_enabled = 76;
+  string live_translation_voice_id = 77;
+  string live_caption_voice_id = 78;
+  bool device_share_additional_data_enabled = 79;
+  bool avc_enabled = 80;
+  bool education_partner_1_enabled = 81;
+  bool amazon_music_explicit_songs_blocked = 82;
+  string partner_app_settings = 83;
+  string default_providers = 84;
+  bool sample_app_1_enabled = 85;
+  bool developer_mode = 86;
+  bool assistant_store_mmai_media = 87;
+  bool devkit_developer_mode_enabled = 88;  // firmware only
+  bool blv_scene_reader_enabled = 89;
+  int32 mute_announcements_default_duration = 90;
+  bool reminders_eap_toggle_enabled = 91;
+  bool fast_auth_enabled = 92;
+  bool live_ai_enabled = 93;
+  int32 debug_video_capture_mode = 94;
+  bool live_speech_translation_eap_enabled = 95;
+  string current_media_provider = 96;
+  bool autocapture_timed_imu_exp_enabled = 97;
+  bool autocapture_long_capture_exp_enabled = 98;
+  bool autocapture_action_exp_enabled = 99;
+  bool quick_clips_photo_capture_enabled = 100;
+  int32 assignable_action_button_short_press_mapping = 101;
+  int32 assignable_action_button_long_press_mapping = 102;
+  int32 assignable_action_led_mapping = 103;
+  bool is_c50_enabled = 104;
+  int32 capture_mode = 105;
+  string quick_actions = 106;
+  bool live_ai_voice_only = 107;
+  int32 eis_mode = 108;
+  int32 resolution_and_framerate = 109;
+  string action_button_assistant_custom_prompt = 110;
+  bool mdm_enabled = 111;
+  HearingBoostSubscriptionStatus hearing_boost_subscription_status = 112;
+  bool hearing_boost_nux_completed = 113;
+  int64 hearing_boost_expiration_time = 114;
+  bool palm_auth_enabled = 115;
+  bool is_c50_with_in_app_meta_ai_enabled = 116;
+  int32 emg_instant_action = 117;
+  bool capture_auto_review = 118;
+  int32 mute_announcements_mode = 119;
+  bool autocapture_interactive_exp_enabled = 120;
+  int32 capture_mode_selection_long_press = 121;
+  bool audio_playback_during_capture_enabled = 122;
+  string action_button_assistant_custom_prompt_long_press = 123;
+  bool hand_tracking_enabled = 124;
+  TransferMpsUnprocessedVideoAssets mps_transfer_unprocessed_video_assets = 125;
+  TransferMpsUnprocessedImageAssets mps_transfer_unprocessed_image_assets = 126;
+  string hand_tracking_point_at_action = 127;
+  bool water_eject_enabled = 128;
+  bool qva_enabled = 129;
+  string sg_user_comms_setup_status = 130;
+  bool assistant_ai_phone_call_enabled = 131;
+  bool continuous_ai_camera_enabled = 132;
+  bool enable_calendar_event_alert = 133;
+  bool enable_calling_with_meta_ai = 134;
+  double continuous_ai_camera_fps = 135;
+  bool autocapture_motion_exp_enabled = 136;
+  string hand_tracking_point_at_custom_prompt = 137;
+  bool qva_wellness_sync_enabled = 138;
+  bool qr_payments_india_toggle_enabled = 139;
+  bool qr_payments_india_whatsapp_enabled = 140;
+  bool qr_payments_india_upi_eligible = 141;
+  bool qr_payments_india_mc_enabled = 142;
+  bool assistant_ai_phone_call_mvp_enabled = 143;
+  int32 wake_duration = 144;
+  bool qr_payments_india_setup_completed = 145;
+  int32 continuous_ai_camera_chunk_size = 146;
+  bool live_ai_mss_start_async_enabled = 147;
+  bool captouch_enabled = 148;
+  bool mmai_user_consent_enabled = 149;
+  bool camera_use_enabled = 150;
+  bool media_auto_leveling_enabled = 151;
+  bool media_occlusion_removal_enabled = 152;
+  int32 wake_handedness = 153;
+  bool detailed_responses_live_ai_enabled = 154;
+  bool live_speech_translation_server_enabled = 155;
+  bool wake_only_mode_enabled = 156;
+  int32 wake_thumb_middle_distance_threshold = 157;
+  int32 spatial_media_enabled = 158;
+  bool audio_noise_reduction_enabled = 159;
+  bool leak_crusher_enabled = 160;
+  int32 leak_crusher_intensity = 161;
+  bool hand_tracking_without_wake_enabled = 162;
+  bool meta_ai_in_call_concurrency_enabled = 163;
+  bool handwriting_enabled = 164;
+  bool smart_reply_enabled = 165;
+  bool enable_google_calendar_event_alert = 166;
+  bool enable_calendar_event_alert_announce_details = 167;
+  bool enable_calendar_event_alert_wake_display = 168;
+  bool enable_outlook_calendar_event_alert = 169;
+  bool enable_outlook_calendar_event_alert_wake_display = 171;
+  bool conversation_focus_eap_enabled = 172;
+  bool conversation_focus_use_eap_settings = 173;
+  bool conversation_focus_is_in_eap = 174;
+  bool conversation_focus_geogate = 175;
+  bool user_setup_ica_toggle_enabled = 176;
+  bool palm_auth_eap_enabled = 177;
+  string tap_and_hold_assistant_custom_prompt = 178;
+  bool enable_outlook_calendar_event_alert_announce_details = 179;
+  int32 continue_maneuvers_reassurance_distance = 180;
+  bool voice_notes_eap_enabled = 181;
+  int32 dashcam_duration_ms = 182;
+  bool music_concurrency_enabled = 183;
+  bool passive_meal_capture_enabled = 184;
+  bool passive_audio_capture_enabled = 185;
+  bool airship_on_c50_developer_mode = 186;
+  bool passive_visual_capture_enabled = 187;
+  bool enable_warp_in_air = 188;
+  bool landscape_mode_enabled = 189;
+  bool autocapture_low_power_mode_enabled = 190;
+  bool autocapture_phone_low_res_enabled = 191;
+  int32 dashcam_resolution_and_framerate = 192;
+  bool hatch_enabled = 193;
+  string continuous_ai_camera_calendar_and_profiles = 194;
+  bool cloud_ota_factory_reset_after_check = 195;
+  bool custom_wake_word_enabled = 196;
+  bool continuous_ai_camera_notification_led_on_pause_enable = 197;
+  bool sg_emg_display_off = 198;
+  string device_custom_name = 199;
+  bool ai_lens_user_enabled = 200;
+  bool developer_charging_leds_enabled = 201;
+  bool comms_in_hatch_enabled = 202;
+  bool crowdsourcing_enabled = 203;
+  bool homer_reset_enabled = 204;
+  bool meta_ai_handwriting_enabled = 205;
+  bool dashcam_fall_detection_enabled = 206;
+  bool test_setting_bool = 207;
+  double test_setting_float = 208;
+  string test_setting_string = 209;
+  bool waystone_connections_enabled = 210;
+  bool crowdsourcing_location_enabled = 211;
+  bool crowdsourcing_wifi_enabled = 212;
+  bool enable_nova_ica = 213;
+  bool battery_saver_mode_enabled = 214;
+  int32 homer_factory_reset_interval_minutes = 215;
+  bool live_notes_user_consented = 216;
+  int32 video_fps = 217;
+  bool advanced_video_quality_profile = 218;
+  bool sdr_enabled = 219;
+  bool motion_blur_reduction_enabled = 220;
+  double exposure_bias = 221;
+  int32 video_white_balance = 222;
+  int32 flicker_reduction_mode = 223;
+  int32 lens_brightness = 224;
+  double audio_balance = 225;
+  bool two_stage_eis = 226;
+  bool voice_memo_eligibility_verified = 227;
+  bool mono_audio_enabled = 228;
+  int32 lens_tint = 230;
+  bool attention_deferral_user_enabled = 231;
+  int32 two_stage_eis_buffer_size = 232;
+  int32 two_stage_eis_output_width = 233;
+  int32 two_stage_eis_output_height = 234;
+  int32 two_stage_eis_num_neighbor_frames = 235;
+  bool autocapture_show_viewfinder = 236;
+  int32 lens_tint_toggle_mode = 237;
+  int32 video_hdr_mode = 238;
+  int32 two_stage_eis_buffer_size_3k = 239;
+  int32 two_stage_eis_output_width_3k = 240;
+  int32 two_stage_eis_output_height_3k = 241;
+  int32 two_stage_eis_num_neighbor_frames_3k = 242;
+  bool passive_audio_self_speech_only_enabled = 243;
+  bool adaptive_frame_rate = 244;
+  int32 two_stage_eis_buffer_size_60fps = 245;
+  int32 two_stage_eis_output_width_60fps = 246;
+  int32 two_stage_eis_output_height_60fps = 247;
+  int32 two_stage_eis_num_neighbor_frames_60fps = 248;
+  int32 lens_tint_toggle_mode_2 = 249;
+  SettingsSyncMetadata metadata = 250;
+  int32 continuous_ai_camera_device_feedback_mode = 251;
+  int32 capture_aspect_ratio = 252;
+  bool continuous_ai_camera_headband_mode_enabled = 253;
+  int32 companion_developer_mode_enabled = 254;
+  bool head_nod_controls_enabled = 255;
+  bool autocapture_capture_earcon = 256;
+  bool willow_enabled = 257;
+  double willow_camera_fps = 258;
+  int32 willow_camera_chunk_size = 259;
+  bool willow_meal_enabled = 260;
+  bool willow_audio_enabled = 261;
+  bool willow_camera_enabled = 262;
+  string willow_calendar_and_profiles = 263;
+  bool willow_notification_led_on_pause_enable = 264;
+  bool willow_audio_self_speech_only_enabled = 265;
+  int32 willow_device_feedback_mode = 266;
+  bool willow_headband_mode_enabled = 267;
+  bool voice_memo_visual_context_enabled = 268;
+  bool solaris_disabled = 269;
+  bool assistant_comms_announce_messages_enabled = 270;
+  bool assistant_comms_readout_enabled = 271;
+  bool assistant_comms_wake_display_on_notification_enabled = 272;
+  bool whatsapp_search_and_summarization_enabled = 273;
+  int64 ipdc_consent_decision = 274;
+  bool enable_icloud_calendar_event_alert = 277;
+  bool enable_icloud_calendar_event_alert_announce_details = 278;
+  bool enable_icloud_calendar_event_alert_wake_display = 279;
+  int32 dune_resolution_tier = 280;
+  bool hatchling_enabled = 281;
+  bool muse_button_enabled = 282;
+  bool muse_button_live_rewind_enabled = 283;
+  bool dnd_mode_enabled = 284;
+  string nova_hatch_direct_config = 285;
+  bool photo_raw_compression_enabled = 287;
+  int32 ai_path_mode = 288;
+  int64 mcu_crash_request_id = 289;
+  bool duet_enabled = 290;
+  bool activity_inference_enabled = 291;
+  bool capture_assistant_enabled = 292;
+  int32 battery_saver_mode_enabled_by = 293;
+  bool muse_button_speech_enabled = 294;
+  bool safety_call_user_enabled = 295;
+  int64 companion_unpaired_at_ms = 296;
+  bool is_verified_dev_mode_enabled = 310;
+  bool posture_detection_enabled = 999;
+  bool feature_rollout_thru_settings_example_enabled = 10001;
+  int32 mobileconfig_apex_rollout_target_state = 10002;
+  string constellation_states = 11001;
+  bool assistant_preview_via_file_handle = 12001;
+}
+
+message SettingsSyncMetadata {
+  string sync_id = 1;
+}

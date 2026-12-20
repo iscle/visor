@@ -1,0 +1,309 @@
+edition = "2023";
+
+package com.oculus.snappmanager;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.oculus.snappmanager";
+option java_multiple_files = true;
+option java_outer_classname = "AudioControlFile";
+
+enum AdcState {
+  ADC_STATE_UNKNOWN = 0;
+  ADC_STATE_IDLE = 1;
+  ADC_STATE_CAPTURING = 2;
+  ADC_STATE_FINALIZING = 3;
+  ADC_STATE_READY = 4;
+  ADC_STATE_EXPORTING = 5;
+  ADC_STATE_ERROR = 6;
+}
+
+enum AdcCaptureState {
+  ADC_CAPTURE_STATE_UNKNOWN = 0;
+  ADC_CAPTURE_STATE_IDLE = 1;
+  ADC_CAPTURE_STATE_STARTING = 2;
+  ADC_CAPTURE_STATE_RECORDING = 3;
+  ADC_CAPTURE_STATE_STOPPING = 4;
+  ADC_CAPTURE_STATE_ERROR = 5;
+}
+
+enum AdcFileState {
+  ADC_FILE_STATE_UNKNOWN = 0;
+  ADC_FILE_STATE_EMPTY = 1;
+  ADC_FILE_STATE_FINALIZING = 2;
+  ADC_FILE_STATE_READY = 3;
+  ADC_FILE_STATE_TRANSFERRING = 4;
+  ADC_FILE_STATE_ERROR = 5;
+}
+
+enum AudioControlTarget {
+  AUDIO_CONTROL_TARGET_UNKNOWN = 0;
+  AUDIO_CONTROL_TARGET_OPERATING_MODE = 1;
+  AUDIO_CONTROL_TARGET_MICROPHONE_MUTE = 2;
+  AUDIO_CONTROL_TARGET_HFP_MICROPHONE_MUTE = 3;
+  AUDIO_CONTROL_TARGET_ADAPTIVE_VOLUME = 4;
+  AUDIO_CONTROL_TARGET_VOICE_PROBE = 5;
+}
+
+enum AudioControlAccess {
+  AUDIO_CONTROL_ACCESS_UNKNOWN = 0;
+  AUDIO_CONTROL_ACCESS_READ_WRITE = 1;
+  AUDIO_CONTROL_ACCESS_WRITE_ONLY = 2;
+}
+
+enum AudioControlScope {
+  AUDIO_CONTROL_SCOPE_UNKNOWN = 0;
+  AUDIO_CONTROL_SCOPE_TRANSIENT_SYSTEM = 1;
+  AUDIO_CONTROL_SCOPE_PERSISTED_SETTING = 2;
+}
+
+enum AudioControlSchemaVersion {
+  AUDIO_CONTROL_SCHEMA_VERSION_UNKNOWN = 0;
+  AUDIO_CONTROL_SCHEMA_VERSION_V1 = 1;
+}
+
+enum AudioControlMode {
+  AUDIO_CONTROL_MODE_UNKNOWN = 0;
+  AUDIO_CONTROL_MODE_NORMAL = 1;
+  AUDIO_CONTROL_MODE_IN_COMMUNICATION = 2;
+  AUDIO_CONTROL_MODE_IN_CALL = 3;
+  AUDIO_CONTROL_MODE_RINGTONE = 4;
+  AUDIO_CONTROL_MODE_CALL_SCREENING = 5;
+  AUDIO_CONTROL_MODE_CALL_REDIRECT = 6;
+  AUDIO_CONTROL_MODE_COMMUNICATION_REDIRECT = 7;
+}
+
+enum AudioControlRequestStatus {
+  AUDIO_CONTROL_REQUEST_STATUS_UNKNOWN = 0;
+  AUDIO_CONTROL_REQUEST_STATUS_ACCEPTED = 1;
+  AUDIO_CONTROL_REQUEST_STATUS_INVALID = 2;
+  AUDIO_CONTROL_REQUEST_STATUS_SCHEMA_VERSION_MISMATCH = 3;
+  AUDIO_CONTROL_REQUEST_STATUS_REJECTED = 4;
+}
+
+enum VoiceProbeAction {
+  VOICE_PROBE_ACTION_UNKNOWN = 0;
+  VOICE_PROBE_ACTION_START = 1;
+  VOICE_PROBE_ACTION_STOP = 2;
+  VOICE_PROBE_ACTION_PLAY = 3;
+  VOICE_PROBE_ACTION_DELETE = 4;
+  VOICE_PROBE_ACTION_DELETE_ALL = 5;
+}
+
+enum VoiceProbeRequestOutcome {
+  VOICE_PROBE_REQUEST_OUTCOME_UNKNOWN = 0;
+  VOICE_PROBE_REQUEST_OUTCOME_SUCCEEDED = 1;
+  VOICE_PROBE_REQUEST_OUTCOME_CANCELED = 2;
+  VOICE_PROBE_REQUEST_OUTCOME_FAILED = 3;
+}
+
+enum VoiceProbeOperation {
+  VOICE_PROBE_OPERATION_UNKNOWN = 0;
+  VOICE_PROBE_OPERATION_IDLE = 1;
+  VOICE_PROBE_OPERATION_RECORDING = 2;
+  VOICE_PROBE_OPERATION_PLAYING = 3;
+  VOICE_PROBE_OPERATION_DELETING = 4;
+}
+
+message AdcStatus {
+  AdcState state = 1;
+  int32 file_count = 2;
+  int64 total_bytes = 3;
+  int64 free_bytes = 4;
+  int64 capturing_elapsed_ms = 5;
+  int32 export_completed = 6;
+  int32 export_total = 7;
+  string error_reason = 8;
+  int32 schema_version = 9;
+  AdcCaptureState capture_state = 10;
+  AdcFileState file_state = 11;
+  string capture_error_reason = 12;
+  string file_error_reason = 13;
+}
+
+message AudioControlCapability {
+  AudioControlTarget target = 1;
+  AudioControlAccess access = 2;
+  AudioControlScope scope = 3;
+}
+
+message AudioControlRequest {
+  AudioControlSchemaVersion schema_version = 1;
+  string request_id = 2;
+  AudioControlTarget target = 3;
+  oneof value {
+    bool bool_value = 4;
+    AudioControlMode mode_value = 5;
+    VoiceProbeRequest voice_probe_value = 6;
+  }
+}
+
+message AudioControlResponse {
+  AudioControlSchemaVersion schema_version = 1;
+  string request_id = 2;
+  AudioControlRequestStatus status = 3;
+  int32 expected_schema_version = 4;
+  int32 received_schema_version = 5;
+  string error_reason = 6;
+  bool has_request_id = 7;
+}
+
+message AudioControlState {
+  AdcStatus adc_status = 1;
+  AudioPlatformState platform_state = 2;
+  VoiceProbeState voice_probe_state = 3;
+}
+
+message AudioPlatformState {
+  AudioControlSchemaVersion schema_version = 1;
+  repeated AudioControlCapability capabilities = 2;
+  AudioControlMode operating_mode = 3;
+  bool has_microphone_muted = 4;
+  bool microphone_muted = 5;
+  bool has_hfp_microphone_muted = 6;
+  bool hfp_microphone_muted = 7;
+  bool has_adaptive_volume_enabled = 8;
+  bool adaptive_volume_enabled = 9;
+  bool initialized = 10;
+  repeated AudioControlTarget unavailable_controls = 11;
+  AudioControlTarget applying_control = 12;
+  AudioControlTarget failed_control = 13;
+  string last_error = 14;
+}
+
+message VoiceProbeActiveCapture {
+  enum UseCase {
+    VOICE_PROBE_USE_CASE_UNKNOWN = 0;
+    VOICE_PROBE_USE_CASE_RAW = 1;
+    VOICE_PROBE_USE_CASE_ASSISTANT = 2;
+    VOICE_PROBE_USE_CASE_VOICE_CALL = 3;
+    VOICE_PROBE_USE_CASE_CAMCORDER = 4;
+  }
+
+  VoiceProbeActiveCapture.UseCase use_case = 1;
+  int32 sample_rate_hz = 2;
+  int64 requested_duration_ms = 3;
+  bool stop_controlled = 4;
+  int32 channel_count = 5;
+}
+
+message VoiceProbeCaptureCapability {
+  VoiceProbeActiveCapture.UseCase use_case = 1;
+  repeated int32 sample_rates_hz = 2;
+  repeated int32 channel_counts = 3;
+  int32 default_channel_count = 4;
+  int64 max_stop_controlled_duration_ms = 5;
+}
+
+message VoiceProbeLiveMetrics {
+  int64 elapsed_ms = 1;
+  bool has_signal_stats = 2;
+  double rms_dbfs = 3;
+  double peak_dbfs = 4;
+  bool has_estimated_pitch = 5;
+  double estimated_pitch_hz = 6;
+  int32 client_sample_rate_hz = 7;
+  int32 device_sample_rate_hz = 8;
+  int32 audio_session_id = 9;
+  string actual_audio_source = 10;
+  string routed_device = 11;
+  repeated VoiceProbeMicrophone active_microphones = 12;
+  repeated string client_effects = 13;
+  repeated string device_effects = 14;
+  int32 client_channel_count = 15;
+  int32 device_channel_count = 16;
+  bool has_audio_session_id = 17;
+}
+
+message VoiceProbeMicrophone {
+  string id = 1;
+  string label = 2;
+  string location = 3;
+  string directionality = 4;
+  repeated int32 channel_mapping = 5;
+}
+
+message VoiceProbeRecording {
+  string id = 1;
+  int64 created_at_ms = 2;
+  VoiceProbeActiveCapture.UseCase use_case = 3;
+  int32 requested_sample_rate_hz = 4;
+  int32 client_sample_rate_hz = 5;
+  int32 device_sample_rate_hz = 6;
+  int64 duration_ms = 7;
+  int64 file_size_bytes = 8;
+  bool has_signal_stats = 9;
+  double rms_dbfs = 10;
+  double peak_dbfs = 11;
+  int64 clipped_samples = 12;
+  int64 total_samples = 13;
+  string actual_audio_source = 14;
+  string routed_device = 15;
+  repeated VoiceProbeMicrophone active_microphones = 16;
+  repeated string client_effects = 17;
+  repeated string device_effects = 18;
+  string requested_audio_source = 19;
+  string requested_audio_mode = 20;
+  int32 requested_channel_count = 21;
+  string requested_encoding = 22;
+  int32 client_channel_count = 23;
+  string client_encoding = 24;
+  int32 device_channel_count = 25;
+  string device_encoding = 26;
+  int32 audio_session_id = 27;
+  bool has_aec_enabled = 28;
+  bool aec_enabled = 29;
+  bool has_noise_suppressor_enabled = 30;
+  bool noise_suppressor_enabled = 31;
+  bool has_automatic_gain_control_enabled = 32;
+  bool automatic_gain_control_enabled = 33;
+  string platform_mode_before = 34;
+  string platform_mode_during = 35;
+  string platform_mode_after = 36;
+  bool has_audio_session_id = 37;
+}
+
+message VoiceProbeRequest {
+  VoiceProbeAction action = 1;
+  VoiceProbeActiveCapture.UseCase use_case = 2;
+  int32 sample_rate_hz = 3;
+  int64 duration_ms = 4;
+  string recording_id = 5;
+  string expected_catalog_revision = 6;
+  bool stop_controlled = 7;
+  int32 channel_count = 8;
+}
+
+message VoiceProbeRequestResult {
+  string request_id = 1;
+  VoiceProbeRequestOutcome outcome = 2;
+}
+
+message VoiceProbeRetainedArtifact {
+  string id = 1;
+  bool contains_audio = 2;
+  int64 total_size_bytes = 3;
+}
+
+message VoiceProbeState {
+  AudioControlSchemaVersion schema_version = 1;
+  VoiceProbeOperation operation = 2;
+  string active_recording_id = 3;
+  string catalog_revision = 4;
+  repeated VoiceProbeRecording recordings = 5;
+  string last_error = 7;
+  bool commands_enabled = 8;
+  repeated VoiceProbeAction supported_actions = 9;
+  repeated VoiceProbeRetainedArtifact retained_artifacts = 10;
+  string active_request_id = 11;
+  string last_completed_request_id = 12;
+  VoiceProbeRequestOutcome last_request_outcome = 13;
+  bool audio_source_fallback_to_mic = 14;
+  int64 min_duration_ms = 15;
+  int64 max_duration_ms = 16;
+  repeated VoiceProbeRequestResult recent_request_results = 17;
+  bool supports_stop_controlled_recording = 18;
+  VoiceProbeActiveCapture active_capture = 19;
+  VoiceProbeLiveMetrics live_metrics = 20;
+  repeated VoiceProbeCaptureCapability capture_capabilities = 21;
+  bool has_last_request_result = 22;
+}

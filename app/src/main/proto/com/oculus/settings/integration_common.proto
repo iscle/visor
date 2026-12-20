@@ -1,0 +1,21 @@
+edition = "2023";
+
+package com.oculus.settings;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.oculus.settings";
+option java_multiple_files = true;
+option java_outer_classname = "IntegrationCommonFile";
+
+message Image {
+  string uri = 1;
+  int32 width = 2;
+  int32 height = 3;
+  string accessibility_label = 4;
+  string dark_mode_uri = 5;
+}
+
+message Item {
+  string title = 1;
+  Image icon = 2;
+}

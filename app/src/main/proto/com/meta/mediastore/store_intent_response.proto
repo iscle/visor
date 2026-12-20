@@ -1,0 +1,20 @@
+edition = "2023";
+
+package com.meta.mediastore;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.mediastore";
+option java_multiple_files = true;
+option java_outer_classname = "StoreIntentResponseFile";
+
+message StoreIntentResponse {
+  enum Result {
+    UNKNOWN = 0;
+    SUCCESS = 1;
+    ERROR_STITCHING = 2;
+    ERROR_STORING = 3;
+  }
+
+  string errorReason = 1;
+  StoreIntentResponse.Result result = 2;
+}

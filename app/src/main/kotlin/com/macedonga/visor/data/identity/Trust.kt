@@ -10,7 +10,7 @@ import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.TrustExchange
 import com.macedonga.visor.data.glasses.session.TrustResult
-import com.macedonga.visor.data.proto.identity.enableTrust
+import com.macedonga.visor.data.proto.meta.identity.enableTrust
 import java.math.BigInteger
 import java.security.MessageDigest
 import java.security.PrivateKey
@@ -39,7 +39,7 @@ private fun buildEnableTrust(credentials: BundleCredentials, txChallenge: ByteAr
         "the channel binding is a SHA-256 digest and must be 32 bytes, got ${txChallenge.size}"
     }
     return enableTrust {
-        publicKeyHash = MessageDigest.getInstance("SHA-256").digest(credentials.appPublicKey).toByteString()
+        identifier = MessageDigest.getInstance("SHA-256").digest(credentials.appPublicKey).toByteString()
         signature = signChallenge(credentials, txChallenge).toByteString()
         provisioningCapabilities = RESIGN_PROVISIONING_CAPABILITIES
     }.toByteArray()

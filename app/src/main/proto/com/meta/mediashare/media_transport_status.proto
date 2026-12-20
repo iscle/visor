@@ -1,0 +1,38 @@
+edition = "2023";
+
+package com.meta.mediashare;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.mediashare";
+option java_multiple_files = true;
+option java_outer_classname = "MediaTransportStatusFile";
+
+message MediaTransportStatus {
+  enum State {
+    MEDIA_TRANSPORT_STATE_UNKNOWN = 0;
+    MEDIA_TRANSPORT_STATE_CONNECTION_REQUESTED = 1;
+    MEDIA_TRANSPORT_STATE_CONNECTION_ESTABLISHED = 2;
+    MEDIA_TRANSPORT_STATE_CONNECTION_FAILED = 3;
+    MEDIA_TRANSPORT_STATE_FALLBACK_STARTED = 4;
+    MEDIA_TRANSPORT_STATE_ATTACHMENT_AVAILABLE = 5;
+    MEDIA_TRANSPORT_STATE_TRANSFER_FAILED = 6;
+    MEDIA_TRANSPORT_STATE_TRANSFER_STARTED = 7;
+    MEDIA_TRANSPORT_STATE_TRANSFER_COMPLETE = 8;
+  }
+
+  enum Transport {
+    MEDIA_TRANSPORT_TYPE_UNKNOWN = 0;
+    MEDIA_TRANSPORT_TYPE_WIFI_AWARE = 1;
+    MEDIA_TRANSPORT_TYPE_SOFT_AP = 2;
+    MEDIA_TRANSPORT_TYPE_BLUETOOTH = 3;
+  }
+
+  string attemptId = 2;
+  uint64 sequenceNumber = 3;
+  MediaTransportStatus.State state = 4;
+  MediaTransportStatus.Transport transport = 5;
+  int64 timestampMs = 6;
+  int32 errorCode = 7;
+  string errorReason = 8;
+  bool retryable = 9;
+}

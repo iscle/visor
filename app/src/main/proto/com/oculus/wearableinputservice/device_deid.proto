@@ -1,0 +1,53 @@
+edition = "2023";
+
+package com.oculus.wearableinputservice;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.oculus.wearableinputservice";
+option java_multiple_files = true;
+option java_outer_classname = "DeviceDeidFile";
+
+enum DeIdResult {
+  DEID_RESULT_SUCCESS = 0;
+  DEID_RESULT_NOT_SUPPORTED = 1;
+  DEID_RESULT_UNAVAILABLE = 2;
+  DEID_RESULT_BUSY = 3;
+  DEID_RESULT_INVALID_REQUEST = 4;
+  DEID_RESULT_GENERATION_UNAVAILABLE = 5;
+  DEID_RESULT_CRYPTO_ERROR = 6;
+  DEID_RESULT_STORAGE_ERROR = 7;
+  DEID_RESULT_INTERNAL_ERROR = 8;
+}
+
+message GetDeIdPackageReq {
+}
+
+message CreateDeletionProofReq {
+  bytes challenge = 1;
+  uint32 historyIndex = 2;
+}
+
+message DeviceDeIdRequest {
+  oneof operation {
+    GetDeIdPackageReq getPackage = 1;
+    CreateDeletionProofReq deletionProof = 2;
+  }
+}
+
+message GetDeIdPackageResp {
+  DeIdResult result = 1;
+  bytes deIdPackage = 2;
+  bool hasOlderGeneration = 3;
+}
+
+message CreateDeletionProofResp {
+  DeIdResult result = 1;
+  bytes deIdPackage = 2;
+}
+
+message DeviceDeIdResponse {
+  oneof operation {
+    GetDeIdPackageResp getPackage = 1;
+    CreateDeletionProofResp deletionProof = 2;
+  }
+}

@@ -1,0 +1,18 @@
+edition = "2023";
+
+package com.oculus.nexus;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.oculus.nexus";
+option java_multiple_files = true;
+option java_outer_classname = "HidHostStatusFile";
+
+enum Status {
+  SUCCESSFUL = 0;
+  NOT_READY = 1;
+  ERR_INVALID_REPORT_ID = 2;
+  ERR_UNSUPPORTED_REQUEST = 3;
+  ERR_INVALID_PARAMETER = 4;
+  ERR_UNKNOWN = 14;
+  ERR_FATAL = 15;
+}

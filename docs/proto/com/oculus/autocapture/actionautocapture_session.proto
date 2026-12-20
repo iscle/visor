@@ -1,0 +1,17 @@
+edition = "2023";
+
+package com.oculus.autocapture;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.oculus.autocapture";
+option java_multiple_files = true;
+option java_outer_classname = "ActionautocaptureSessionFile";
+
+message ActionAutoCaptureSessionControlFromDevice {
+  int32 session_state = 1;  // enum, values not known
+}
+
+message ActionAutoCaptureSessionControlFromMWA {
+  int32 session_state = 1;  // enum, values not known
+  int32 result = 2;  // enum, values not known
+}

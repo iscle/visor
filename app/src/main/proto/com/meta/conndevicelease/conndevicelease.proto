@@ -1,0 +1,29 @@
+edition = "2023";
+
+// svc150, conn_device_lease, on a channel the Display opens.
+package com.meta.conndevicelease;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.conndevicelease";
+option java_multiple_files = true;
+option java_outer_classname = "ConndeviceleaseFile";
+
+// Type 1: the Display takes its band.
+message NotifyLease {
+  enum LeaseType {
+    LEASE_TYPE_UNSPECIFIED = 0;
+    LEASE_TYPE_RELAY = 1;
+    LEASE_TYPE_LOW = 2;
+    LEASE_TYPE_MED = 3;
+    LEASE_TYPE_HIGH = 4;
+  }
+
+  bytes peer_key_hint = 1;
+  // 1 is a relay lease.
+  NotifyLease.LeaseType lease_type = 2;  // enum matched by name
+}
+
+message NotifyLeaseGranted {
+  bytes peer_key_hint = 1;
+  NotifyLease.LeaseType lease_type = 2;  // enum matched by name
+}

@@ -1,0 +1,13 @@
+edition = "2023";
+
+package com.meta.qosprobe;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.qosprobe";
+option java_multiple_files = true;
+option java_outer_classname = "QosprobeFile";
+
+message QosProbe {
+  uint64 rx_bytes = 1;
+  uint64 rx_sampled_at_us = 2;
+}

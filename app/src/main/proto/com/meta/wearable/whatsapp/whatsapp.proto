@@ -1,0 +1,315 @@
+edition = "2023";
+
+// svc89, wearables_whatsapp_linking, on a channel the phone opens.
+package com.meta.wearable.whatsapp;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.wearable.whatsapp";
+option java_multiple_files = true;
+option java_outer_classname = "WhatsappFile";
+
+// Type 25.
+message IsMetaAccountPresentRequest {
+  string attempt_id = 1;
+}
+
+// Type 26.
+message IsMetaAccountPresentResponse {
+  enum AccountHealth {
+    META_ACCOUNT_HEALTH_UNKNOWN = 0;
+    META_ACCOUNT_HEALTH_MISSING = 1;
+    META_ACCOUNT_HEALTH_PRESENT_NOT_MARKED_INVALID = 2;
+    META_ACCOUNT_HEALTH_PRESENT_INVALID = 3;
+  }
+
+  string attempt_id = 1;
+  // 1 with a Meta account.
+  bool is_present = 2;
+  int32 error_code = 3;
+  IsMetaAccountPresentResponse.AccountHealth account_health = 4;
+}
+
+message LinkedAccountCredentials {
+  string access_token = 1;
+  string first_party_token = 2;
+  // JSON.
+  string account_metadata_json = 3;
+  string link_status = 4;
+}
+
+message LinkingState {
+  enum Provider {
+    UNKNOWN = 0;
+    MESSENGER = 1;
+    WHATSAPP = 2;
+    NATIVE = 3;
+    INSTAGRAM = 4;
+    THREADS = 5;
+  }
+
+  enum State {
+    UNLINKED = 0;
+    IN_PROGRESS = 1;
+    LINKED = 2;
+    CANCEL = 3;
+    ERROR = 4;
+    EXPIRED = 5;
+    UNLINKING = 6;
+  }
+
+  LinkingState.Provider provider = 1;
+  LinkingState.State state = 2;
+  string error = 3;
+  bool isExpired = 4;
+  bool isReconnectRequired = 5;
+  string linkedAttemptId = 6;
+}
+
+message LinkingStatesSetting {
+  repeated LinkingState settings = 1;
+}
+
+message MetaAccountSyncAck {
+  string uuid = 1;
+  string session_id = 2;
+}
+
+// Type 5.
+message MetaAccountSyncRequest {
+  string session_id = 1;
+  string access_token = 2;
+  string app_id = 3;
+  string user_id = 4;
+  string analytics_claim = 5;
+  string source = 6;
+  string account_id = 7;
+  string profile_picture_url = 8;
+  bool is_employee = 9;
+  bool is_test_user = 10;
+  string name = 11;
+  // A fresh one each time.
+  string uuid = 12;
+}
+
+// Type 13.
+message MetaAccountSyncResponse {
+  string session_id = 1;
+  // 1 is success.
+  bool is_successful = 2;
+  int32 error_code = 3;
+  string error_message = 4;
+  string uuid = 5;
+}
+
+message MetaLinkedAccountSyncAck {
+  string uuid = 1;
+  string session_id = 2;
+}
+
+// Type 6.
+message MetaLinkedAccountSyncRequest {
+  enum AccountType {
+    UNKNOWN_ACCOUNT_TYPE = 0;
+    FACEBOOK_ACCOUNT = 1;
+    INSTAGRAM_ACCOUNT = 2;
+    THREADS_ACCOUNT = 3;
+  }
+
+  string session_id = 1;
+  // LinkedAccountType.wire.
+  MetaLinkedAccountSyncRequest.AccountType account_type = 2;
+  string obfuscated_id = 4;
+  // Always true here.
+  bool is_login = 5;
+  string uuid = 6;
+  // Left out, the glasses look it up.
+  LinkedAccountCredentials credentials = 7;
+}
+
+// Type 14.
+message MetaLinkedAccountSyncResponse {
+  string session_id = 1;
+  // 1 is success.
+  bool is_successful = 2;
+  // 101: the glasses could not reach the internet.
+  int32 error_code = 3;
+  string error_message = 4;
+  string uuid = 5;
+}
+
+message PairedToPhone {
+  string session_id = 1;
+  string phone_id = 2;
+}
+
+message PairedToPhoneAck {
+  string session_id = 1;
+}
+
+message UnsupportedMessageType {
+  int32 type = 1;
+}
+
+message WhatsAppCompanionEphIdentityRequest {
+  string uuid = 1;
+  string namespaceSecret = 2;
+}
+
+message WhatsAppCompanionEphIdentityRequestAck {
+  string uuid = 1;
+  string namespaceSecret = 2;
+}
+
+message WhatsAppCompanionEphIdentityResponse {
+  bool isSuccessful = 1;
+  bytes companionEphIdentity = 2;
+  int32 errorCode = 3;
+  string uuid = 4;
+  string namespaceSecret = 5;
+}
+
+message WhatsAppCompanionQRCodePairingAck {
+  string uuid = 1;
+}
+
+message WhatsAppCompanionQRCodePairingRequest {
+  string uuid = 1;
+}
+
+message WhatsAppCompanionQRCodePairingResponse {
+  string uuid = 1;
+  bool is_successful = 2;
+  int32 error_code = 3;
+}
+
+message WhatsAppCompanionReverseQRCodeAck {
+  string namespaceSecret = 1;
+  string uuid = 2;
+}
+
+message WhatsAppCompanionReverseQRCodeRequest {
+  string namespaceSecret = 1;
+  string uuid = 2;
+  string qrData = 3;
+}
+
+message WhatsAppCompanionReverseQRCodeResponse {
+  string uuid = 1;
+  int32 error_code = 2;
+}
+
+message WhatsAppDisconnectAck {
+  string uuid = 1;
+}
+
+message WhatsAppDisconnectNotification {
+  string uuid = 1;
+}
+
+message WhatsAppDisconnectRequest {
+  string uuid = 1;
+}
+
+message WhatsAppDisconnectResponse {
+  bool is_successful = 1;
+  int32 error_code = 2;
+  string uuid = 3;
+}
+
+message WhatsAppLinkStateRequest {
+  string uuid = 1;
+}
+
+message WhatsAppLinkStateResponse {
+  bool isLinked = 1;
+  string uuid = 2;
+  int32 errorCode = 3;
+  string settingsProto = 4;
+}
+
+message WhatsAppPairingCancelNotification {
+  string uuid = 1;
+  int32 error_code = 2;
+}
+
+message WhatsAppSilentQRAuthRequest {
+  string uuid = 1;
+  bytes nonce = 2;
+  string namespace_secret = 3;
+  int32 key_exchange_purpose = 4;  // enum, values not known
+}
+
+message WhatsAppSilentQRAuthResponse {
+  string uuid = 1;
+  string device_identity = 2;
+  bytes device_identity_signature = 3;
+  int32 error_code = 4;
+  bytes device_certificate = 5;
+  bytes nonce_signature = 6;
+}
+
+message WhatsAppSilentQRData {
+  string uuid = 1;
+  bytes encapsulated_key = 2;
+  bytes nonce = 3;
+  bytes ciphertext = 4;
+  bytes tag = 5;
+  int32 key_exchange_purpose = 6;  // enum, values not known
+}
+
+message WhatsAppSilentQRDataAck {
+  string uuid = 1;
+  int32 error_code = 2;
+}
+
+message WhatsAppSilentQRWarmup {
+  string session_id = 1;
+  int32 key_exchange_purpose = 2;  // enum, values not known
+}
+
+message WhatsAppTetheredInboxKeyCleanupAck {
+  string session_id = 1;
+  string request_id = 2;
+  int32 error_code = 3;
+}
+
+message WhatsAppTetheredInboxKeyCleanupRequest {
+  string session_id = 1;
+  string request_id = 2;
+}
+
+message WhatsAppTetheredSetupEnvelope {
+  string session_id = 1;
+  bytes setup_envelope = 2;
+  string round_trip_id = 3;
+  bytes primary_ready_envelope = 4;
+  int32 purpose = 5;  // enum, values not known
+}
+
+message WhatsAppTetheredShortcakeMessage1 {
+  string session_id = 1;
+  bytes shortcake_message1 = 2;
+}
+
+message WhatsAppTetheredShortcakeMessage2 {
+  string session_id = 1;
+  bytes shortcake_message2 = 2;
+  int32 purpose = 3;  // enum, values not known
+}
+
+message WhatsAppTetheredShortcakeMessage3 {
+  string session_id = 1;
+  bytes shortcake_message3 = 2;
+  bytes setup_envelope = 3;
+}
+
+message WhatsAppTetheredShortcakeStart {
+  string session_id = 1;
+  int32 purpose = 2;  // enum, values not known
+}
+
+message WhatsappRegistrationCompletionNotification {
+  string session_id = 1;
+  bool is_successful = 2;
+  int32 error_code = 3;
+}

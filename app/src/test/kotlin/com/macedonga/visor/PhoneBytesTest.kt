@@ -17,7 +17,7 @@ import com.macedonga.visor.data.phone.PhoneCallControl
 import com.macedonga.visor.data.phone.PhoneCalls
 import com.macedonga.visor.data.phone.PhoneMessages
 import com.macedonga.visor.data.phone.UserLocation
-import com.macedonga.visor.data.proto.messaging.LoadCallLogRequest
+import com.macedonga.visor.data.proto.meta.communicate.LoadCallLogRequest
 import java.util.Locale
 import javax.inject.Provider
 import org.junit.Assert.*

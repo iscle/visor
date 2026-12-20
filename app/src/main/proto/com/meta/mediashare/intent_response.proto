@@ -1,0 +1,19 @@
+edition = "2023";
+
+package com.meta.mediashare;
+
+import "com/meta/mwsdk/mwsdk_capture_intent_response.proto";
+import "com/meta/remote_share/remote_share_intent_response.proto";
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.mediashare";
+option java_multiple_files = true;
+option java_outer_classname = "IntentResponseFile";
+
+message IntentResponse {
+  bytes uuid = 1;
+  oneof response {
+    .com.meta.remote_share.RemoteShareIntentResponse remote_share_intent_response = 2;  // name ours
+    .com.meta.mwsdk.MWSDKCaptureIntentResponse mwsdk_capture_intent_response = 3;  // name ours
+  }
+}

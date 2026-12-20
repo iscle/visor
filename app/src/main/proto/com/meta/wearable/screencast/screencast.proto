@@ -1,0 +1,29 @@
+edition = "2023";
+
+// svc23464, hn_screencast_manager. What the phone sends there, and the frames on svc23463, are not protobuf.
+package com.meta.wearable.screencast;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.wearable.screencast";
+option java_multiple_files = true;
+option java_outer_classname = "ScreencastFile";
+
+message ScreencastFrameHeader {
+  int64 timestamp = 1;
+  uint32 flags = 2;
+  uint64 length = 3;
+  uint32 packets = 4;
+}
+
+message ScreencastResponseData {
+  enum FailureResponse {
+    NO_ERROR = 0;
+    ERROR_UNKNOWN = 1;
+    ERROR_SCREEN_ASLEEP = 2;
+    ERROR_TIMEOUT = 3;
+  }
+
+  bool success = 1;
+  // 2 asleep, 3 timed out.
+  ScreencastResponseData.FailureResponse failure_response = 2;
+}

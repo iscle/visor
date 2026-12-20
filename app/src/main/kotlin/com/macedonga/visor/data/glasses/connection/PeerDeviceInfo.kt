@@ -1,6 +1,6 @@
 package com.macedonga.visor.data.glasses.connection
 
-import com.macedonga.visor.data.proto.peerinfo.PeerDeviceInfo
+import com.macedonga.visor.data.proto.meta.peerbuildinfo.DeviceInfo as PeerDeviceInfo
 import com.macedonga.visor.domain.model.glasses.DeviceInfo
 
 private fun uuidShaped(text: String): Boolean =
@@ -10,11 +10,11 @@ private fun uuidShaped(text: String): Boolean =
 fun decodePeerDeviceInfo(payload: ByteArray): DeviceInfo {
     val info = PeerDeviceInfo.parseFrom(payload)
     return DeviceInfo(
-        build = info.build,
-        serial = info.serial,
+        build = info.socBuildNumber,
+        serial = info.deviceSerial,
         deviceUuid = if (uuidShaped(info.deviceUuid)) info.deviceUuid else "",
-        model = info.model,
-        wearablesRelease = info.wearablesRelease,
+        model = info.externalCodeName,
+        wearablesRelease = info.wearablesReleaseVersion,
         btcAddress = info.btcAddress,
     )
 }

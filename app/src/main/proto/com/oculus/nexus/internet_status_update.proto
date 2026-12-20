@@ -1,0 +1,29 @@
+edition = "2023";
+
+package com.oculus.nexus;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.oculus.nexus";
+option java_multiple_files = true;
+option java_outer_classname = "InternetStatusUpdateFile";
+
+enum DnsSource {
+  DNS_SOURCE_UNKNOWN = 0;
+  DNS_SOURCE_NETD = 1;
+  DNS_SOURCE_DOH = 2;
+  DNS_SOURCE_CACHE = 3;
+}
+
+enum NetworkStatus {
+  OFF = 0;
+  STARTING = 1;
+  CONNECTED = 2;
+  IDLE = 3;
+  VALIDATED = 4;
+}
+
+enum NetworkType {
+  WIFI = 0;
+  INTERNET_PROXY = 1;
+  CELLULAR = 2;
+}

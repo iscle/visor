@@ -1,0 +1,110 @@
+edition = "2023";
+
+package com.meta.wearable.telecom_remote_hfp_client;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.wearable.telecom_remote_hfp_client";
+option java_multiple_files = true;
+option java_outer_classname = "TelecomRemoteHfpClientFile";
+
+message AllCallsResponse {
+  repeated CallInfo calls = 1;
+  AudioRoutingState audio_routing_state = 2;
+  bool muted = 3;
+  int32 volume_level = 4;
+  int32 max_volume = 5;
+}
+
+message AudioRouteCommand {
+  bool route_to_hfp_client = 1;
+}
+
+message AudioRoutingState {
+  bool audio_on_hfp_client = 1;
+}
+
+message CallCommand {
+  enum Type {
+    CMD_TYPE_UNKNOWN = 0;
+    CMD_TYPE_ANSWER = 1;
+    CMD_TYPE_REJECT = 2;
+    CMD_TYPE_DISCONNECT = 3;
+    CMD_TYPE_HOLD = 4;
+    CMD_TYPE_UNHOLD = 5;
+    CMD_TYPE_DTMF = 6;
+    CMD_TYPE_SWAP = 7;
+    CMD_TYPE_MERGE = 8;
+  }
+
+  CallCommand.Type type = 1;
+  string call_id = 2;
+  string dtmf_digit = 3;
+}
+
+message CallInfo {
+  enum State {
+    STATE_UNKNOWN = 0;
+    STATE_NEW = 1;
+    STATE_DIALING = 2;
+    STATE_RINGING = 3;
+    STATE_HOLDING = 4;
+    STATE_ACTIVE = 5;
+    STATE_DISCONNECTED = 6;
+    STATE_CONNECTING = 7;
+    STATE_DISCONNECTING = 8;
+  }
+
+  enum Direction {
+    DIRECTION_UNKNOWN = 0;
+    DIRECTION_INCOMING = 1;
+    DIRECTION_OUTGOING = 2;
+  }
+
+  string call_id = 1;
+  CallInfo.State state = 2;
+  string phone_number = 3;
+  CallInfo.Direction direction = 4;  // enum matched by name
+  string caller_display_name = 5;
+  int64 creation_time_millis = 6;
+  int64 connect_time_millis = 7;
+  int32 capabilities = 8;
+  int32 properties = 9;
+  bool is_conference = 10;
+  int32 child_call_count = 11;
+  DisconnectCause disconnect_cause = 12;
+}
+
+message CallRemovedResponse {
+  string call_id = 1;
+}
+
+message DialCommand {
+  string phone_number = 1;
+}
+
+message DisconnectCause {
+  int32 code = 1;
+  string label = 2;
+  string description = 3;
+  string reason = 4;
+}
+
+message MuteCommand {
+  bool muted = 1;
+}
+
+message MuteState {
+  bool muted = 1;
+}
+
+message SubscribeRequest {
+}
+
+message VolumeCommand {
+  int32 volume_level = 1;
+}
+
+message VolumeState {
+  int32 volume_level = 1;
+  int32 max_volume = 2;
+}

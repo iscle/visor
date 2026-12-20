@@ -1,0 +1,193 @@
+edition = "2023";
+
+package com.oculus.wearableinputservice;
+
+import "com/oculus/wearableinputservice/config_common.proto";
+import "com/oculus/wearableinputservice/emg_imu.proto";
+import "com/oculus/wearableinputservice/emg_imu_config.proto";
+import "com/oculus/wearableinputservice/leads_off_config.proto";
+import "com/oculus/wearableinputservice/logging.proto";
+import "com/oculus/wearableinputservice/ppg_bti_config.proto";
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.oculus.wearableinputservice";
+option java_multiple_files = true;
+option java_outer_classname = "ConfigFile";
+
+enum StateChangeReason {
+  REASON_BUTTON_PRESS = 0;
+  REASON_TIMEOUT = 1;
+  REASON_GESTURE = 2;
+  REASON_BT_REQUEST = 3;
+  REASON_CHARGER_OUT = 4;
+}
+
+enum WakeState {
+  UNKNOWN_WAKESTATE = 0;
+  STANDBY = 1;
+  ACTIVE = 2;
+  DISCOVERY = 3;
+  HANDWRITING_CC = 4;
+}
+
+enum DataCollectionMode {
+  MODE_DEFAULT = 0;
+  MODE_DATA_COLLECTION_CC = 1;
+  MODE_DATA_COLLECTION_EMG_WAKE = 2;
+  MODE_DATA_COLLECTION_HANDWRITING = 3;
+  MODE_DATA_COLLECTION_NONE = 4;
+  MODE_DATA_COLLECTION_HANDWRITING_CC = 5;
+}
+
+enum Haptics {
+  HAPTICS_INVALID = 0;
+  HAPTICS_ALL_DISABLED = 1;
+  HAPTICS_GESTURE_DISABLED = 2;
+  HAPTICS_ALL_ENABLED = 3;
+}
+
+enum WakeMode {
+  WAKE_MODE_INVALID = 0;
+  WAKE_MODE_IMU = 1;
+  WAKE_MODE_EMG = 2;
+}
+
+enum StandbyGesture {
+  STANDBY_GESTURE_DISABLED = 0;
+  STANDBY_GESTURE_ENABLED = 1;
+}
+
+enum DeadElectrode {
+  DEAD_ELECTRODE_DISABLED = 0;
+  DEAD_ELECTRODE_ENABLED = 1;
+}
+
+// Empty it reads the config.
+message ConfigReq {
+  uint32 imuSamplingFrequency = 1;
+  uint32 emgSamplingFrequency = 2;
+  uint32 inactivityTimeout = 3;
+  WakeState imuSensorState = 4;
+  WakeState emgSensorState = 5;
+  WakeState deviceState = 6;
+  LoggingConfig loggingConfig = 7;
+  EmgEncoding emgEncoding = 8;
+  DataCollectionMode mode = 9;
+  bool is_left_handed = 10;
+  Haptics haptics = 11;
+  WakeMode wakeMode = 12;
+  StandbyGesture standbyGesture = 13;
+  DeadElectrode deadElectrode = 14;
+  float gyroBiasX = 15;
+  float gyroBiasY = 16;
+  float gyroBiasZ = 17;
+  float accelBiasX = 18;
+  float accelBiasY = 19;
+  float accelBiasZ = 20;
+  uint32 autoStandbyTimeoutSecs = 21;
+  uint32 autoSleepTimeoutMins = 22;
+  bool dataCollectionModeEnabled = 23;
+  bool streamInStandby = 24;
+  bool coredumpEnable = 25;
+  ImuConfig accelConfig = 40;
+  ImuConfig gyroConfig = 41;
+  EmgConfig emgConfig = 42;
+  EmgImuBatchConfig emgImuBatchConfig = 43;
+  PpgConfig ppgConfig = 44;
+  BtiConfig btiConfig = 45;
+  InferenceConfig inferenceConfig = 46;
+  MagnetometerConfig magnetometerConfig = 47;
+  BandOrientationConfig bandOrientationConfig = 48;
+  PpgDataCollectionConfig ppgDataCollectionConfig = 49;
+}
+
+message ConfigResp {
+  uint32 imuSamplingFrequency = 1;
+  uint32 emgSamplingFrequency = 2;
+  uint32 inactivityTimeout = 3;
+  WakeState imuSensorState = 4;
+  WakeState emgSensorState = 5;
+  WakeState deviceState = 6;
+  LoggingConfig loggingConfig = 7;
+  EmgEncoding emgEncoding = 8;
+  DataCollectionMode mode = 9;
+  bool is_left_handed = 10;
+  Haptics haptics = 11;
+  WakeMode wakeMode = 12;
+  StandbyGesture standbyGesture = 13;
+  DeadElectrode deadElectrode = 14;
+  float gyroBiasX = 15;
+  float gyroBiasY = 16;
+  float gyroBiasZ = 17;
+  float accelBiasX = 18;
+  float accelBiasY = 19;
+  float accelBiasZ = 20;
+  uint32 autoStandbyTimeoutSecs = 21;
+  uint32 autoSleepTimeoutMins = 22;
+  bool dataCollectionModeEnabled = 23;
+  bool streamInStandby = 24;
+  bool coredumpEnable = 25;
+  ImuConfig accelConfig = 40;
+  ImuConfig gyroConfig = 41;
+  EmgConfig emgConfig = 42;
+  EmgImuBatchConfig emgImuBatchConfig = 43;
+  PpgConfig ppgConfig = 44;
+  BtiConfig btiConfig = 45;
+  InferenceConfig inferenceConfig = 46;
+  AcloConfig acloConfig = 47;
+  DcloConfig dcloConfig = 48;
+  MagnetometerConfig magnetometerConfig = 49;
+  BandOrientationConfig bandOrientationConfig = 50;
+  PpgDataCollectionConfig ppgDataCollectionConfig = 51;
+  repeated InferenceConfig inferenceConfigs = 52;
+}
+
+message ConfigUpdate {
+  DataCollectionMode mode = 9;
+  bool is_left_handed = 10;
+  Haptics haptics = 11;
+  WakeMode wakeMode = 12;
+  StandbyGesture standbyGesture = 13;
+  DeadElectrode deadElectrode = 14;
+  float gyroBiasX = 15;
+  float gyroBiasY = 16;
+  float gyroBiasZ = 17;
+  float accelBiasX = 18;
+  float accelBiasY = 19;
+  float accelBiasZ = 20;
+  bool streamInStandby = 24;
+  bool coredumpEnable = 25;
+  ImuConfig accelConfig = 40;
+  ImuConfig gyroConfig = 41;
+  EmgConfig emgConfig = 42;
+  EmgImuBatchConfig emgImuBatchConfig = 43;
+  PpgConfig ppgConfig = 44;
+  BtiConfig btiConfig = 45;
+  InferenceConfig inferenceConfig = 46;
+  AcloConfig acloConfig = 47;
+  DcloConfig dcloConfig = 48;
+  MagnetometerConfig magnetometerConfig = 49;
+  BandOrientationConfig bandOrientationConfig = 50;
+  PpgDataCollectionConfig ppgDataCollectionConfig = 51;
+}
+
+message TailorReq {
+  bool enableCustomPipeline = 1;
+  int32 pipelineVersion = 2;
+  int32 metaDataBlobSize = 3;
+  bytes metaDataBlob = 4;
+}
+
+message TailorResp {
+  bool enableCustomPipeline = 1;
+  int32 pipelineVersion = 2;
+  int32 metaDataBlobSize = 3;
+  bytes metaDataBlob = 4;
+}
+
+message TailorUpdate {
+  bool enableCustomPipeline = 1;
+  int32 pipelineVersion = 2;
+  int32 metaDataBlobSize = 3;
+  bytes metaDataBlob = 4;
+}

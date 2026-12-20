@@ -51,8 +51,15 @@ A use case class only where there is logic to hold: no pass-throughs.
 
 ## Protobuf
 
-- The glasses' messages are in `app/src/main/proto`, one file per service, compiled by protoc into `data.proto.*`: lite
-  classes with Kotlin builders, used only in `data` and debug code. What a field means on the wire is said there.
+- The glasses' messages are in `app/src/main/proto`, compiled by protoc into `data.proto.*`: lite classes with Kotlin
+  builders, used only in `data` and debug code. What a field means on the wire is said there.
+- `com/` holds Meta's own messages, whole, with the names, numbers and types its app has: keep them, whatever the style.
+  The files outside it are ours, for what the app does not have. `docs/proto` has the rest of Meta's, not compiled.
+- Trailing comments say what the app does not tell: `name ours` (a oneof member's name is lost), `enum, values not known`
+  (so an `int32`), `enum matched by name` (a good guess), `default ours`, `firmware only` (from the glasses' software).
+- `uint32` is a signed `Int` in Kotlin: `toUInt()` before comparing or printing.
+- Text is not checked for UTF-8 (`utf8_validation = NONE`): bad text must not cost the whole message.
+- A release build drops the messages nothing uses (`proguard-rules.pro`); R8 changes nothing else.
 - Presence counts: a field set to 0 is sent, one left unset is not, and the glasses tell them apart.
 - `parseFrom` throws on a cut or broken message, a broken sub-message included. Bytes that may be something else are `bytes`.
 - Not protobuf: the DataX framing, Thrift (`Thrift.kt`), the maps stream (`Constellation.kt`), FlatBuffers.

@@ -1,0 +1,595 @@
+edition = "2023";
+
+// svc28, smartglasses_appmanager: the device state the glasses push.
+package com.oculus.snappmanager;
+
+import "com/oculus/snappmanager/companion_device_app_id.proto";
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.oculus.snappmanager";
+option java_multiple_files = true;
+option java_outer_classname = "DeviceStateFile";
+
+message DebugFlags {
+  enum Flags {
+    NO_FLAGS = 0;
+    DEEP_SLEEP_DISABLED = 1;
+    MOUNT_EVENTS_DISABLED = 2;
+  }
+
+  bool developer_mode_on = 1;
+  DebugFlags.Flags flags = 2;
+}
+
+// Types 2005 to 2037 and 2039 to 2044. 2005 is the snapshot; the rest name one field.
+message DeviceState {
+  enum CameraState {
+    NO_STATE = 0;
+    CAPTURE_PHOTO_STARTED = 1;
+    CAPTURE_VIDEO_STARTED = 2;
+    CAPTURE_COMPLETED = 3;
+    CAPTURE_FAILED = 4;
+    CAPTURE_READY = 5;
+    CAMERA_FAILING = 6;
+    CAPTURE_PREVIEW_STARTED = 7;
+    CAPTURE_PREVIEW_PHOTO_STARTED = 8;
+    CAPTURE_PREVIEW_VIDEO_STARTED = 9;
+    CAPTURE_READY_PREVIEW_ON = 10;
+  }
+
+  enum CaptureButtonState {
+    UNKNOWN_BUTTON_STATE = 0;
+    SHORT_PRESS_DOWN = 1;
+    LONG_PRESS = 2;
+    VERY_LONG_PRESS = 3;
+    VERY_VERY_LONG_PRESS = 4;
+    SHORT_PRESS_UP = 5;
+    EXTREMELY_LONG_PRESS = 6;
+    VERY_VERY_LONG_PRESS_UP = 7;
+    DOUBLE_PRESS = 8;
+  }
+
+  enum CaptouchState {
+    UNKNOWN_CAPTOUCH_STATE = 0;
+    SINGLE_TAP = 1;
+    DOUBLE_TAP = 2;
+    TAP_HOLD = 3;
+    SWIPE_BACKWARD = 4;
+    SWIPE_FORWARD = 5;
+    SLIDE_BACKWARD = 6;
+    SLIDE_FORWARD = 7;
+    TRIPLE_TAP = 8;
+    PRESENSE_TOUCHED = 9;
+    PRESENSE_CLEAR = 10;
+    PALM_TAP = 11;
+    PALM_HOLD = 12;
+  }
+
+  enum HingeState {
+    UNKNOWN = 0;
+    OPEN = 1;
+    CLOSED = 2;
+  }
+
+  enum MountState {
+    NONE = 0;
+    DON = 1;
+    DOFF = 2;
+  }
+
+  enum StorageState {
+    UNDEFINED = 0;
+    STABLE = 1;
+    LOW = 2;
+    ZERO = 3;
+  }
+
+  enum DeviceLockState {
+    NO_LOCK = 0;
+    LOCKED = 1;
+    UNLOCKED = 2;
+  }
+
+  enum ActionButtonState {
+    UNKNOWN_ACTION_BUTTON_STATE = 0;
+    ACTION_BUTTON_SHORT_PRESS_DOWN = 1;
+    ACTION_BUTTON_SHORT_PRESS_UP = 2;
+    ACTION_BUTTON_LONG_PRESS_UP = 3;
+  }
+
+  enum WaterDetectState {
+    UNKNOWN_WATER_DETECT_STATE = 0;
+    DETECTED = 1;
+    NOT_DETECTED = 2;
+  }
+
+  enum CameraSensingState {
+    UNKNOWN_CAMERA_SENSING_STATE = 0;
+    OFF = 1;
+    SENSING = 2;
+    PAUSED = 3;
+    UNMOUNTED = 4;
+    BUSY = 5;
+    ACS_ERROR = 6;
+  }
+
+  enum DeviceOdcState {
+    ODC_UNKNOWN = 0;
+    ODC_STARTING = 1;
+    ODC_STARTED = 2;
+    ODC_STOPPING = 3;
+    ODC_STOPPED = 4;
+    ODC_FAILED = 5;
+  }
+
+  enum BatteryHealthState {
+    UNKNOWN_BATTERY_HEALTH_STATE = 0;
+    NORMAL = 1;
+    WARNING = 2;
+    CRITICAL = 3;
+    SHUTDOWN = 4;
+    EMERGENCY_SHUTDOWN = 5;
+  }
+
+  message AssistantState {
+    enum AssistantAttentionState {
+      UNKNOWN = 0;
+      IDLE = 1;
+      WAKE = 2;
+      LISTENING = 3;
+      PROCESSING = 4;
+      RESPONDING = 5;
+      LONG_RUNNING_SESSION_ACTIVATED = 6;
+      AMBIENT = 7;
+    }
+
+    DeviceState.AssistantState.AssistantAttentionState assistantAttentionState = 1;
+  }
+
+  message BatteryState {
+    enum ChargingState {
+      NO_DATA = 0;
+      CHARGING = 1;
+      CHARGING_FULL = 2;
+      CHARGING_LOW = 3;
+      NOT_CHARGING = 4;
+    }
+
+    DeviceState.BatteryHealthState health = 1;
+    DeviceState.BatteryState.ChargingState charge = 2;  // enum matched by name
+    uint32 level = 3;
+    uint32 temperature = 4;
+    uint32 voltage = 5;
+  }
+
+  message BluetoothConnectionState {
+    enum ANCSConnectionState {
+      ANCS_UNKNOWN_CONNECTION_STATE = 0;
+      ANCS_READY_TO_CONNECT = 1;
+      ANCS_CONNECTING = 2;
+      ANCS_CONNECTED = 3;
+      ANCS_DISCONNECTED = 4;
+    }
+
+    enum MAPConnectionState {
+      MAP_UNKNOWN_CONNECTION_STATE = 0;
+      MAP_READY_TO_CONNECT = 1;
+      MAP_CONNECTING = 2;
+      MAP_CONNECTED = 3;
+      MAP_DISCONNECTED = 4;
+    }
+
+    enum PBAPConnectionState {
+      PBAP_UNKNOWN_CONNECTION_STATE = 0;
+      PBAP_READY_TO_CONNECT = 1;
+      PBAP_CONNECTING = 2;
+      PBAP_CONNECTED = 3;
+      PBAP_DISCONNECTED = 4;
+    }
+
+    enum BTCConnectionState {
+      BTC_UNKNOWN_CONNECTION_STATE = 0;
+      BTC_CONNECTED = 1;
+      BTC_DISCONNECTED = 2;
+    }
+
+    DeviceState.BluetoothConnectionState.ANCSConnectionState ancs_connection_state = 1;
+    DeviceState.BluetoothConnectionState.MAPConnectionState map_connection_state = 2;
+    DeviceState.BluetoothConnectionState.PBAPConnectionState pbap_connection_state = 3;
+    DeviceState.BluetoothConnectionState.BTCConnectionState btc_connection_state = 4;
+  }
+
+  message CallState {
+    enum HFPState {
+      UNKNOWN = 0;
+      TERMINATED = 1;
+      DIALING = 2;
+      ACTIVE = 3;
+      INCOMING = 4;
+      WAITING = 5;
+      ALERTING = 6;
+      HELD = 7;
+      HELD_BY_RESPONSE_AND_HOLD = 8;
+    }
+
+    enum CallingState {
+      CALLING_STATE_UNKNOWN = 0;
+      CALLING_STATE_IDLE = 1;
+      CALLING_STATE_ACTIVE = 2;
+      CALLING_STATE_RINGING = 3;
+      CALLING_STATE_VIDEO_ACTIVE = 4;
+      CALLING_STATE_PTT_ACTIVE = 5;
+      CALLING_STATE_DIALING = 6;
+      CALLING_STATE_ACTIVE_3P = 7;
+    }
+
+    enum CallingPlatform {
+      PLATFORM_UNKNOWN = 0;
+      PLATFORM_NATIVE = 1;
+      PLATFORM_MESSENGER = 2;
+      PLATFORM_INSTAGRAM = 3;
+      PLATFORM_WHATSAPP = 4;
+    }
+
+    enum HfpAudioState {
+      HFP_AUDIO_STATE_UNKNOWN = 0;
+      HFP_AUDIO_STATE_DISCONNECTED = 1;
+      HFP_AUDIO_STATE_CONNECTING = 2;
+      HFP_AUDIO_STATE_CONNECTED = 3;
+    }
+
+    DeviceState.CallState.HFPState state = 1;
+    DeviceState.CallState.CallingState calling_state = 2;
+    DeviceState.CallState.CallingPlatform platform = 3;
+    int64 call_start_time_ms = 4;
+    DeviceState.CallState.HfpAudioState hfp_audio_state = 5;
+  }
+
+  message CaseBatteryState {
+    enum CasePlatformId {
+      CASE_PLATFORM_ID_UNKNOWN = 0;
+      CASE_PLATFORM_ID_CABO = 1;
+      CASE_PLATFORM_ID_LYNX = 2;
+      CASE_PLATFORM_ID_BORA = 3;
+      CASE_PLATFORM_ID_RIO = 4;
+      CASE_PLATFORM_ID_BORACAY = 5;
+      CASE_PLATFORM_ID_BATAN = 6;
+      CASE_PLATFORM_ID_ORCA = 7;
+      CASE_PLATFORM_ID_TIGERFISH = 8;
+      CASE_PLATFORM_ID_BRANZINO = 9;
+      CASE_PLATFORM_ID_BORA_ULC = 10;
+      CASE_PLATFORM_ID_ORCA_ULC = 11;
+      CASE_PLATFORM_ID_SHALE = 16;
+      CASE_PLATFORM_ID_FUJI = 17;
+      CASE_PLATFORM_ID_RAPTOR = 18;
+      CASE_PLATFORM_ID_TOPAZ = 19;
+      CASE_PLATFORM_ID_BLUEFIN = 20;
+      CASE_PLATFORM_ID_BIGEYE = 21;
+      CASE_PLATFORM_ID_COCOS = 253;
+    }
+
+    DeviceState.BatteryHealthState health = 1;
+    bool is_charging = 2;
+    uint32 level = 3;
+    bytes serial_number = 4;
+    bytes fw_version = 5;
+    bool incompatible_charger_detected = 6;
+    // The level when full. Left out or 0, the Meta app takes 4.
+    uint32 scale = 7;
+    bool case_present = 8;
+    DeviceState.CaseBatteryState.CasePlatformId platform_id = 9;
+    bool case_liquid_detected = 10;
+  }
+
+  message CompanionAppInfo {
+    enum CompanionAppState {
+      UNKNOWN = 0;
+      ACTIVE = 1;
+      INACTIVE = 2;
+      PAUSED = 3;
+    }
+
+    CompanionDeviceAppID appId = 1;
+    DeviceState.CompanionAppInfo.CompanionAppState appState = 2;
+  }
+
+  message DeviceOdcRequestResult {
+    uint32 sequence = 1;
+    int32 reason = 2;  // enum, values not known
+  }
+
+  message EmgBandOrientationState {
+    enum BandOrientationState {
+      UNKNOWN = 0;
+      INCONCLUSIVE = 1;
+      CORRECT = 2;
+      INCORRECT = 3;
+    }
+
+    DeviceState.EmgBandOrientationState.BandOrientationState state = 1;  // enum matched by name
+  }
+
+  message EmgBandTightness {
+    uint32 tightnessLevel = 1;
+  }
+
+  message EmgBandTightnessState {
+    enum BandTightnessState {
+      BTS_OFF = 0;
+      BTS_LOOSE = 1;
+      BTS_TIGHT = 2;
+      BTS_UNKNOWN = 3;
+    }
+
+    DeviceState.EmgBandTightnessState.BandTightnessState state = 1;  // enum matched by name
+  }
+
+  message EmgBatteryState {
+    enum ChargingState {
+      UNKNOWN = 0;
+      CHARGING = 1;
+      NOT_CHARGING = 2;
+    }
+
+    uint32 level = 1;
+    // 1 charging, 2 not.
+    DeviceState.EmgBatteryState.ChargingState charge = 2;
+  }
+
+  message HardwareState {
+    bool dsp_ok = 1;
+    bool imu_ok = 2;
+    bool mcu_ok = 3;
+    bool microphone_ok = 4;
+    bool speaker_ok = 5;
+    bool captouch_ok = 6;
+    oneof irprox_health {
+      bool irprox_ok = 7;
+    }
+  }
+
+  message HigherPriorityAppInterrupt {
+    CompanionDeviceAppID interrupted_app = 1;
+    CompanionDeviceAppID higher_priority_app = 2;
+  }
+
+  message LEDState {
+    bool led_ok = 1;
+    bool privacy_led_ok = 2;
+    bool led_active = 3;
+    bool privacy_led_active = 4;
+  }
+
+  message MicrophoneHealthState {
+    enum MicrophoneHealthStatus {
+      MICROPHONE_HEALTH_STATUS_UNKNOWN = 0;
+      MICROPHONE_HEALTH_STATUS_OK = 1;
+      MICROPHONE_HEALTH_STATUS_BLOCKED = 2;
+      MICROPHONE_HEALTH_STATUS_BROKEN = 3;
+    }
+
+    message Microphone {
+      uint32 channel_index = 1;
+      DeviceState.MicrophoneHealthState.MicrophoneHealthStatus status = 2;
+    }
+
+    repeated DeviceState.MicrophoneHealthState.Microphone microphones = 1;
+  }
+
+  message PeakPower {
+    enum PeakPowerState {
+      UNKNOWN_PEAK_POWER_STATE = 0;
+      NORMAL = 1;
+      THROTTLE_LEVEL_1 = 2;
+      THROTTLE_LEVEL_2 = 3;
+      THROTTLE_LEVEL_3 = 4;
+      SHUTDOWN = 5;
+    }
+
+    CompanionDeviceAppID appId = 1;
+    DeviceState.PeakPower.PeakPowerState state = 2;
+  }
+
+  message PeakPowerUserExperienceThrottlingInfo {
+    enum UserExperienceType {
+      ANY = 0;
+      GALLERY_VIEWER = 1;
+      IMAGE_CAPTURE = 2;
+      LIVE_STREAMING_720P = 3;
+      NORMAL_SYSTEM_BOOT = 4;
+      PHONE_OTA = 5;
+      UI_NAVIGATION = 6;
+      VIDEO_CALL_120S = 7;
+      VIDEO_CAPTURE_60S = 8;
+      VISUAL_TRANSLATE = 9;
+      WIFI_TRANSFER_20_80MHZ = 10;
+      MMLLM = 11;
+      VIDEO_CAPTURE_SHORT = 12;
+      VIDEO_CAPTURE_LONG = 13;
+      AUTOCAPTURE = 14;
+      LIVE_STREAMING_BTC = 15;
+      LIVE_STREAMING_WIFIDIRECT = 16;
+      VIDEO_CALLING_WIFIDIRECT = 17;
+      BME = 18;
+      LIVE_AI = 19;
+      NAVIGATION = 20;
+      CHATBOT = 21;
+      VIDEO_PLAYBACK = 22;
+      VIDEO_CALL = 23;
+      CAPTURE_PREVIEW = 24;
+      LIVE_CAPTION = 25;
+      DICTATION = 26;
+      INSTAGRAM_STORIES = 27;
+      INSTAGRAM_REELS = 28;
+      PHOTO_SHARING = 29;
+      VIDEO_SHARING = 30;
+      VIDEO_CAPTURE_3K_SHORT = 31;
+      VIDEO_CAPTURE_3K_LONG = 32;
+      VIDEO_CAPTURE_HFR_SHORT = 33;
+      VIDEO_CAPTURE_HFR_LONG = 34;
+      VIDEO_CAPTURE_SLOWMOTION = 35;
+      VIDEO_CAPTURE_HYPERLAPSE = 36;
+      AUTOCAPTURE_3K = 37;
+      VIDEO_CALLING_BTC = 38;
+      CONVERSATION_FOCUS = 39;
+      VIDEO_CAPTURE_VERY_LONG = 40;
+      INSTAGRAM_PREVIEW = 41;
+      SPECULATIVE_MMLLM = 42;
+      INSTAGRAM_REELS_WIFIDIRECT = 43;
+      PALMCHECK = 44;
+      HFS_PHOTO = 45;
+      LIVE_AI_WIFIDIRECT = 46;
+      EMG_WRITING = 47;
+      DYNAMIC_PHOTO_CAPTURE = 48;
+      DYNAMIC_PHOTO_CAPTURE_VIDEO_ONLY = 49;
+      LIVE_AI_BTC = 50;
+      META_AI_IN_CALL_CONCURRENCY_AUDIO = 51;
+      META_AI_IN_CALL_CONCURRENCY_VIDEO = 52;
+      VIDEO_CAPTURE_SHORT_MUSIC_PLAYBACK = 53;
+      VIDEO_CAPTURE_LONG_MUSIC_PLAYBACK = 54;
+      VIDEO_CAPTURE_VERY_LONG_MUSIC_PLAYBACK = 55;
+      VIDEO_CAPTURE_3K_SHORT_MUSIC_PLAYBACK = 56;
+      VIDEO_CAPTURE_3K_LONG_MUSIC_PLAYBACK = 57;
+      VIDEO_CAPTURE_HFR_SHORT_MUSIC_PLAYBACK = 58;
+      VIDEO_CAPTURE_HFR_LONG_MUSIC_PLAYBACK = 59;
+      VIDEO_CAPTURE_HYPERLAPSE_MUSIC_PLAYBACK = 60;
+      VIDEO_CAPTURE_SLOWMOTION_MUSIC_PLAYBACK = 61;
+      YOUTUBE_PLAYER = 62;
+      WEB_APP = 63;
+      GROUP_CONVERSATIONS = 64;
+      FACEBOOK = 65;
+      FACEBOOK_WIFIDIRECT = 66;
+    }
+
+    enum PeakPowerThrottlingLevel {
+      UNKNOWN = 0;
+      NONE = 1;
+      CRITICAL = 2;
+      TERMINATION = 3;
+    }
+
+    DeviceState.PeakPowerUserExperienceThrottlingInfo.UserExperienceType type = 1;
+    DeviceState.PeakPowerUserExperienceThrottlingInfo.PeakPowerThrottlingLevel level = 2;
+  }
+
+  message PowerState {
+    bool deep_sleep_pending = 1;
+    bool in_deep_sleep = 2;
+  }
+
+  message RegisteredSNApp {
+    CompanionDeviceAppID registeredSNApp = 1;
+  }
+
+  message SolarisState {
+    uint32 tint_level = 1;
+    bool is_transitioning = 2;
+  }
+
+  message SpeechTranslationExperienceState {
+    enum SpeechTranslationState {
+      UNKNOWN_TRANSLATION_STATE = 0;
+      IDLE = 1;
+      ACTIVE = 2;
+    }
+
+    DeviceState.SpeechTranslationExperienceState.SpeechTranslationState speechTranslationState = 1;
+  }
+
+  message StorageStateDetails {
+    uint64 free_storage_in_mb = 1;
+    uint64 total_storage_in_mb = 2;
+  }
+
+  message TamperingState {
+    bool is_tampered = 1;
+    float lux_intensity = 2;
+    bool is_indoor = 3;
+  }
+
+  message ThermalState {
+    enum ThermalHealthState {
+      UNKNOWN_THERMAL_HEALTH_STATE = 0;
+      NORMAL = 1;
+      LIGHT = 2;
+      MODERATE = 3;
+      SEVERE = 4;
+      CRITICAL = 5;
+      SHUTDOWN = 6;
+    }
+
+    enum ThrottleReason {
+      UNAVAILABLE = 0;
+      BATTERY = 1;
+      HIGH_TEMPERATURE = 2;
+      NONE = 3;
+    }
+
+    DeviceState.ThermalState.ThermalHealthState health = 1;
+    uint32 temperature = 2;
+    bool thermal_throttling_on = 3;
+    uint32 throttle_reason = 4;
+  }
+
+  message VerifiedSessionInfo {
+    DeviceState.MountState mount = 1;
+    uint64 lastDoffTimestamp = 2;
+  }
+
+  message VolumeState {
+    enum VolumeStream {
+      UNKNOWN_VOLUME_STREAM = 0;
+      MEDIA = 1;
+      TELEPHONY = 2;
+      CURRENT = 3;
+    }
+
+    uint32 level = 1;
+    DeviceState.VolumeState.VolumeStream stream = 2;
+    uint32 percentage = 3;
+  }
+
+  DeviceState.BatteryState battery = 1;
+  DeviceState.CaseBatteryState case_battery = 2;
+  DeviceState.CameraState camera = 3;
+  DeviceState.CaptureButtonState capture_button = 4;
+  DeviceState.CaptouchState captouch_state = 5;
+  DeviceState.HingeState hinge = 6;
+  DeviceState.HardwareState hw_state = 7;
+  DeviceState.LEDState led = 8;
+  DeviceState.MountState mount = 9;
+  DeviceState.PowerState power = 10;
+  DeviceState.StorageState storage = 11;
+  DeviceState.TamperingState tampering = 12;
+  DeviceState.ThermalState thermal = 13;
+  bool is_session_verified = 14;
+  repeated DeviceState.PeakPower peak_power_states = 15;
+  bool is_audio_active = 16;
+  bool is_streaming_active = 17;
+  bool hot_car_event_occurred = 18;
+  DeviceState.BluetoothConnectionState bluetooth_connection_state = 19;
+  DeviceState.HigherPriorityAppInterrupt higher_priority_app_interrupt = 20;
+  DeviceState.StorageStateDetails storage_details = 21;
+  repeated DeviceState.RegisteredSNApp registeredSNApps = 22;
+  DeviceState.EmgBatteryState emg_battery = 23;
+  DeviceState.EmgBandTightness emg_band_tightness = 24;
+  DeviceState.VolumeState volume = 25;
+  DeviceState.DeviceLockState device_lock_state = 26;
+  repeated DeviceState.CompanionAppInfo app_info = 27;
+  DeviceState.CallState call_state = 28;
+  DeviceState.ActionButtonState action_button = 29;
+  DeviceState.EmgBandTightnessState emg_band_tightness_state = 30;
+  DeviceState.AssistantState assistant_state = 31;
+  DeviceState.SpeechTranslationExperienceState speech_translation_experience_state = 32;
+  repeated DeviceState.PeakPowerUserExperienceThrottlingInfo peak_power_user_experience_throttling_info = 33;
+  DeviceState.EmgBandOrientationState emg_band_orientation_state = 34;
+  DeviceState.WaterDetectState water_detect_state = 35;
+  DeviceState.CameraSensingState camera_sensing_state = 36;
+  DeviceState.DeviceOdcState device_odc_state = 37;
+  DeviceState.VerifiedSessionInfo verified_session_info = 38;
+  bool is_overhead = 39;
+  DeviceState.SolarisState solaris_state = 40;
+  DeviceState.MicrophoneHealthState microphone_health_state = 41;
+  DeviceState.DeviceOdcRequestResult odc_request_result = 43;
+  string interaction_key = 10000;
+}

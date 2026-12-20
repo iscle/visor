@@ -1,0 +1,59 @@
+edition = "2023";
+
+package com.meta.discoverer;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.discoverer";
+option java_multiple_files = true;
+option java_outer_classname = "DiscovererFile";
+
+message BleInfo {
+  bytes address = 1;
+}
+
+message FetchAllPeers {
+  PeerFilter filter = 1;
+}
+
+message Open {
+}
+
+message Peer {
+  bytes public_key_hint = 1;
+  bytes stable_id = 2;
+  uint32 device_type = 3;
+  PeerState state = 4;
+  BleInfo ble = 5;
+}
+
+message PeerEvent {
+  int32 type = 1;  // enum, values not known
+  Peer peer = 2;
+  uint64 state_mask = 3;
+  uint64 ble_mask = 4;
+}
+
+message PeerFilter {
+  bytes public_key_hint = 1;
+  int32 device_selection = 2;  // enum, values not known
+}
+
+message PeerList {
+  repeated Peer peers = 1;
+}
+
+message PeerState {
+  bool pairing = 1;
+  bool in_use = 2;
+  bool power_active = 3;
+  bool connected_to_phone = 4;
+  bool on_body = 5;
+  bool charging = 6;
+}
+
+message Subscribe {
+  PeerFilter filter = 1;
+}
+
+message Unsubscribe {
+}

@@ -1,0 +1,201 @@
+edition = "2023";
+
+// Meta's device access toolkit: the session on svc7009, then the toolkit app on svc6500.
+package com.meta.coreux.session.proto;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.coreux.session.proto";
+option java_multiple_files = true;
+option java_outer_classname = "ProtoFile";
+
+enum MessageType {
+  UNSPECIFIED = 0;
+  SESSION_START_REQUEST = 1;
+  SESSION_START_RESPONSE = 2;
+  SESSION_STOP_REQUEST = 3;
+  SESSION_STOP_RESPONSE = 4;
+  SESSION_STOP = 5;
+  SESSION_PAUSE = 6;
+  SESSION_RESUME = 7;
+  SESSION_PAUSE_REQUEST = 8;
+  SESSION_RESUME_REQUEST = 9;
+  SESSION_PAUSE_RESPONSE = 10;
+  SESSION_RESUME_RESPONSE = 11;
+  DEVICE_STATE_GET_REQUEST = 12;
+  DEVICE_STATE_GET_RESPONSE = 13;
+  DEVICE_STATE_SUBSCRIBE_REQUEST = 14;
+  DEVICE_STATE_UNSUBSCRIBE_REQUEST = 15;
+  DEVICE_STATE_UPDATE = 16;
+}
+
+message DeviceState {
+  enum DonState {
+    DON_STATE_UNKNOWN = 0;
+    DON_STATE_DOFFED = 1;
+    DON_STATE_DONNED = 2;
+  }
+
+  enum HingeState {
+    HINGE_STATE_UNKNOWN = 0;
+    HINGE_STATE_CLOSED = 1;
+    HINGE_STATE_OPEN = 2;
+  }
+
+  enum ChargingState {
+    CHARGING_STATE_UNKNOWN = 0;
+    CHARGING_STATE_CHARGING = 1;
+    CHARGING_STATE_NOT_CHARGING = 2;
+  }
+
+  enum ThermalLevel {
+    THERMAL_LEVEL_UNKNOWN = 0;
+    THERMAL_LEVEL_NONE = 1;
+    THERMAL_LEVEL_LIGHT = 2;
+    THERMAL_LEVEL_MODERATE = 3;
+    THERMAL_LEVEL_SEVERE = 4;
+    THERMAL_LEVEL_CRITICAL = 5;
+    THERMAL_LEVEL_EMERGENCY = 6;
+    THERMAL_LEVEL_SHUTDOWN = 7;
+  }
+
+  uint32 battery_level = 1;
+  DeviceState.DonState don_state = 2;
+  DeviceState.HingeState hinge_state = 3;
+  DeviceState.ChargingState charging_state = 4;
+  DeviceState.ThermalLevel thermal_level = 5;
+}
+
+message DeviceStateGetRequest {
+}
+
+message DeviceStateGetResponse {
+  enum Status {
+    SUCCESS = 0;
+    ERROR_UNAVAILABLE = 1;
+  }
+
+  DeviceStateGetResponse.Status status = 1;
+  DeviceState device_state = 2;
+}
+
+message DeviceStateSubscribeRequest {
+}
+
+message DeviceStateUnsubscribeRequest {
+}
+
+message DeviceStateUpdate {
+  DeviceState device_state = 1;
+}
+
+message SessionPause {
+  string session_id = 1;
+}
+
+message SessionPauseRequest {
+  string session_id = 1;
+}
+
+message SessionPauseResponse {
+  enum Status {
+    SUCCESS = 0;
+    ERROR_INVALID_SESSION_STATE = 1;
+    ERROR_REQUESTED_SESSION_NOT_AVAILABLE = 2;
+  }
+
+  string session_id = 1;
+  SessionPauseResponse.Status status = 2;
+}
+
+message SessionResume {
+  string session_id = 1;
+}
+
+message SessionResumeRequest {
+  string session_id = 1;
+}
+
+message SessionResumeResponse {
+  enum Status {
+    SUCCESS = 0;
+    ERROR_INVALID_SESSION_STATE = 1;
+    ERROR_REQUESTED_SESSION_NOT_AVAILABLE = 2;
+  }
+
+  string session_id = 1;
+  SessionResumeResponse.Status status = 2;
+}
+
+// --- svc7009 --- Type 1 from the phone. Developer mode names no toolkit app (field 6): the glasses run the developer
+// one.
+message SessionStartRequest {
+  enum Platform {
+    PLATFORM_UNKNOWN = 0;
+    PLATFORM_IOS = 1;
+    PLATFORM_ANDROID = 2;
+  }
+
+  string app_id = 1;
+  string session_id = 2;
+  string session_name = 3;
+  bool is_dev_mode = 4;
+  bool uses_dam = 5;
+  string dwa_package_name = 6;
+  // 2 is Android.
+  SessionStartRequest.Platform platform = 7;
+  string sdk_version = 8;
+}
+
+// Type 2.
+message SessionStartResponse {
+  enum Status {
+    SUCCESS = 0;
+    ERROR_UNAUTHORIZED = 1;
+    ERROR_DEVICE_UNAVAILABLE = 2;
+    ERROR_INSUFFICIENT_SDK_VERSION = 3;
+    ERROR_DEVICE_NOT_WORN = 4;
+  }
+
+  enum DwaLaunchStatus {
+    UNSPECIFIED = 0;
+    DWA_LAUNCHED = 1;
+    DWA_NOT_REQUESTED = 2;
+    DWA_LAUNCH_FAILED = 4;
+  }
+
+  enum DwaCompatibilityStatus {
+    DWA_COMPATIBILITY_UNSPECIFIED = 0;
+    DWA_COMPATIBILITY_IN_RANGE = 1;
+    DWA_COMPATIBILITY_OUT_OF_STU_RANGE = 2;
+  }
+
+  // 0 OK, 1 unauthorized, 2 device unavailable, 3 SDK too old.
+  SessionStartResponse.Status status = 1;
+  string session_id = 2;
+  string dwa_version_name = 3;
+  int64 dwa_version_code = 4;
+  // The toolkit app's launch: 1 launched, 2 not requested, 4 failed.
+  SessionStartResponse.DwaLaunchStatus dwa_launch_status = 5;
+  SessionStartResponse.DwaCompatibilityStatus dwa_compatibility_status = 6;
+}
+
+message SessionStop {
+  string session_id = 1;
+  string bundle_identifier = 2;
+}
+
+// Type 3.
+message SessionStopRequest {
+  string session_id = 1;
+  bool is_dev_mode = 2;
+}
+
+message SessionStopResponse {
+  enum Status {
+    SUCCESS = 0;
+    ERROR_REQUESTED_SESSION_NOT_AVAILABLE = 1;
+  }
+
+  string session_id = 1;
+  SessionStopResponse.Status status = 2;
+}

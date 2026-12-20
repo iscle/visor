@@ -1,0 +1,287 @@
+edition = "2023";
+
+// svc1027, miranda: the glasses' data collection daemon. Each request carries an id of the asker's making.
+package com.meta.miranda;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.miranda";
+option java_multiple_files = true;
+option java_outer_classname = "MirandaFile";
+
+message AckTelemetryBatchRequest {
+  string request_id = 1;
+  string spool_id = 2;
+  string batch_id = 3;
+  uint64 acked_through_sequence = 4;
+}
+
+message AckTelemetryBatchResponse {
+  string response_id = 1;
+  bool success = 2;
+  string response_message = 3;
+  uint64 acked_through_sequence = 4;
+  bool has_more = 5;
+}
+
+message CleanUpRequest {
+  string request_id = 1;
+  string session_id = 2;
+  string file_name = 3;
+}
+
+message CleanUpResponse {
+  string response_id = 1;
+  bool success = 2;
+  string response_message = 3;
+}
+
+// Type 7.
+message ConfigureRequest {
+  string request_id = 1;
+  string config_string = 2;
+}
+
+message ConfigureResponse {
+  string response_id = 1;
+  bool success = 2;
+  string response_message = 3;
+}
+
+message DiagnosticStatusEntry {
+  string name = 1;
+  int32 health = 2;  // enum, values not known
+  string description = 3;
+}
+
+message GetDiagnosticsStatusRequest {
+  string request_id = 1;
+}
+
+message GetDiagnosticsStatusResponse {
+  string response_id = 1;
+  bool success = 2;
+  string response_message = 3;
+  repeated DiagnosticStatusEntry diagnostics = 4;
+}
+
+message GetTelemetryBatchRequest {
+  string request_id = 1;
+  uint32 max_bytes = 2;
+}
+
+message GetTelemetryBatchResponse {
+  string response_id = 1;
+  bool success = 2;
+  string response_message = 3;
+  string spool_id = 4;
+  string batch_id = 5;
+  uint64 first_sequence = 6;
+  uint64 last_sequence = 7;
+  repeated TelemetryRecord records = 8;
+  bool has_more = 9;
+  uint64 dropped_record_count = 10;
+}
+
+message PauseRequest {
+  string request_id = 1;
+}
+
+message PauseResponse {
+  string response_id = 1;
+  bool success = 2;
+  string response_message = 3;
+}
+
+// Type 40.
+message PlayTtsRequest {
+  string request_id = 1;
+  string text = 2;
+}
+
+message PlayTtsResponse {
+  string response_id = 1;
+  bool success = 2;
+  string response_message = 3;
+}
+
+message PullDataRequest {
+  string request_id = 1;
+  string session_id = 2;
+  string file_name = 3;
+  bool stop = 4;
+}
+
+message PullDataResponse {
+  string response_id = 1;
+  bool success = 2;
+  string response_message = 3;
+  bytes data = 4;
+}
+
+message ResumeRequest {
+  string request_id = 1;
+}
+
+message ResumeResponse {
+  string response_id = 1;
+  bool success = 2;
+  string response_message = 3;
+}
+
+message SensorChannelSamples {
+  string channel_id = 1;
+  repeated int64 timestamps_ms = 2;
+  repeated double values = 3;
+  int32 values_per_sample = 4;
+}
+
+// Type 32.
+message SensorDataBatch {
+  repeated SensorChannelSamples channels = 1;
+}
+
+message StartDiagnosticsRequest {
+  string request_id = 1;
+  string config_json = 2;
+}
+
+message StartDiagnosticsResponse {
+  string response_id = 1;
+  bool success = 2;
+  string response_message = 3;
+}
+
+// Types 1 START_RECORDING, 3 STOP_RECORDING and 5 CLEANUP.
+message StartRecordingRequest {
+  string request_id = 1;
+}
+
+// Types 2, 8 and 41, the answers to a recording's start, CONFIGURE and PLAY_TTS.
+message StartRecordingResponse {
+  string response_id = 1;
+  bool success = 2;
+  string response_message = 3;
+}
+
+message StartTelemetryRequest {
+  string request_id = 1;
+  uint64 sampling_interval_ms = 2;
+}
+
+message StartTelemetryResponse {
+  string response_id = 1;
+  bool success = 2;
+  string response_message = 3;
+  bool running = 4;
+  uint64 effective_sampling_interval_ms = 5;
+}
+
+message StatusRequest {
+  string request_id = 1;
+  string request_payload = 2;
+}
+
+message StatusResponse {
+  string response_id = 1;
+  bool success = 2;
+  string response_message = 3;
+}
+
+message StopDiagnosticsRequest {
+  string request_id = 1;
+}
+
+message StopDiagnosticsResponse {
+  string response_id = 1;
+  bool success = 2;
+  string response_message = 3;
+}
+
+message StopRecordingRequest {
+  string request_id = 1;
+}
+
+message StopRecordingResponse {
+  string response_id = 1;
+  bool success = 2;
+  string response_message = 3;
+}
+
+message StopTelemetryRequest {
+  string request_id = 1;
+  bool drain_before_stop = 2;
+}
+
+message StopTelemetryResponse {
+  string response_id = 1;
+  bool success = 2;
+  string response_message = 3;
+  bool running = 4;
+}
+
+message StreamChannelConfig {
+  string channel_id = 1;
+  int32 target_rate_hz = 2;
+}
+
+// Type 30.
+message SubscribeStreamRequest {
+  string request_id = 1;
+  repeated StreamChannelConfig channels = 2;
+  int32 batch_interval_ms = 3;
+}
+
+// Type 31.
+message SubscribeStreamResponse {
+  string response_id = 1;
+  bool success = 2;
+  string response_message = 3;
+  // The channels it streams.
+  repeated string subscribed_channels = 4;
+}
+
+message TelemetryRecord {
+  uint64 sequence = 1;
+  int64 source_timestamp_ms = 2;
+  int64 source_monotonic_ms = 3;
+  string source_boot_id = 4;
+  string metric = 5;
+  int32 metric_type = 6;  // enum, values not known
+  int32 level = 7;  // enum, values not known
+  double value = 8;
+  string unit = 9;
+  bool is_error = 10;
+  string error_class = 11;
+  string message = 12;
+  map<string, string> tags = 13;
+  map<string, string> metadata = 14;
+  string stacktrace = 15;
+}
+
+message TimeSyncRequest {
+  string request_id = 1;
+  int64 server_xmt_boot_time_ms = 2;
+  int64 server_xmt_ntp_time_ms = 3;
+}
+
+message TimeSyncResponse {
+  string response_id = 1;
+  int64 server_xmt_boot_time_ms = 2;
+  int64 server_xmt_ntp_time_ms = 3;
+  int64 client_rcv_boot_time_ms = 4;
+  int64 client_rcv_ntp_time_ms = 5;
+  int64 client_xmt_boot_time_ms = 6;
+  int64 client_xmt_ntp_time_ms = 7;
+}
+
+// Type 33.
+message UnsubscribeStreamRequest {
+  string request_id = 1;
+  repeated string channel_ids = 2;
+}
+
+message UnsubscribeStreamResponse {
+  string response_id = 1;
+  bool success = 2;
+  string response_message = 3;
+}

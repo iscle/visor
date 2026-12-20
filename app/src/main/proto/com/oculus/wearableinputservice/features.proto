@@ -1,0 +1,52 @@
+edition = "2023";
+
+package com.oculus.wearableinputservice;
+
+import "com/oculus/wearableinputservice/config_common.proto";
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.oculus.wearableinputservice";
+option java_multiple_files = true;
+option java_outer_classname = "FeaturesFile";
+
+enum DeviceGeneration {
+  DEVICE_GENERATION_UNKNOWN = 0;
+  DEVICE_GENERATION_ONE = 1;
+  DEVICE_GENERATION_TWO = 2;
+}
+
+message Features {
+  HandwritingFeature handwritingFeature = 1;
+  IpdcFeature ipdcFeature = 2;
+  DeviceGenerationFeature deviceGenerationFeature = 3;
+}
+
+message DeviceGenerationFeature {
+  DeviceGeneration generation = 1;
+}
+
+message HandwritingFeature {
+  enum StreamType {
+    STREAM_TYPE_UNKNOWN = 0;
+    STREAM_TYPE_INFERENCE = 1;
+    STREAM_TYPE_INFERENCE_TEXT = 2;
+  }
+
+  enum DecoderProfile {
+    DECODER_PROFILE_UNKNOWN = 0;
+    DECODER_PROFILE_DEFAULT = 1;
+    DECODER_PROFILE_CASCADE = 2;
+  }
+
+  bool supported = 1;
+  HandwritingFeature.StreamType streamType = 2;
+  uint32 numLogits = 3;
+  HandwritingFeature.DecoderProfile decoderProfile = 4;
+  bool requiresModelSwitch = 5;
+}
+
+message IpdcFeature {
+  bool supported = 1;
+  EmgEncoding lowBandwidthEncoding = 2;
+  bool deIdEnabled = 3;
+}

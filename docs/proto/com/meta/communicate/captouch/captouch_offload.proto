@@ -1,0 +1,12 @@
+edition = "2023";
+
+package com.meta.communicate.captouch;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.communicate.captouch";
+option java_multiple_files = true;
+option java_outer_classname = "CaptouchOffloadFile";
+
+message CaptouchOffloadRequest {
+  int32 event = 1;  // enum, values not known
+}

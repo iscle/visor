@@ -1,0 +1,16 @@
+edition = "2023";
+
+package com.meta.mediashare;
+
+import "com/meta/mediashare/link_switch_request.proto";
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.mediashare";
+option java_multiple_files = true;
+option java_outer_classname = "LinkUpdateEventFile";
+
+// Type 13, to the link switch request (12).
+message LinkUpdateEvent {
+  // 1 BLE, 2 Classic.
+  LinkSwitchRequest.LinkType link_type = 1;
+}

@@ -1,0 +1,24 @@
+edition = "2023";
+
+package com.oculus.wearableinputservice;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.oculus.wearableinputservice";
+option java_multiple_files = true;
+option java_outer_classname = "SystemModeFile";
+
+message AggressorMode {
+  string name = 1;
+  uint32 modeId = 2;
+  string lookupTableSha256 = 3;
+}
+
+message AggressorModeReq {
+  AggressorMode mode = 1;
+}
+
+message AggressorModeResp {
+  AggressorMode mode = 1;
+  int32 errorReturnCode = 2;
+  string errorMessage = 3;
+}

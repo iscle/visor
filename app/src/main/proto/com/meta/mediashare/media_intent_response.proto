@@ -1,0 +1,41 @@
+edition = "2023";
+
+package com.meta.mediashare;
+
+import "com/meta/ai_editor_offload/ai_editor_offload_intent_response.proto";
+import "com/meta/assistant_offload/assistant_offload_intent_response.proto";
+import "com/meta/audio_data_collection_offload/audio_data_collection_offload_intent_response.proto";
+import "com/meta/bison_capture/bison_capture_intent_response.proto";
+import "com/meta/hcd_capture/hcd_capture_intent_response.proto";
+import "com/meta/mediashare/media_transport_status.proto";
+import "com/meta/mediashare/share_intent_response.proto";
+import "com/meta/mediastore/store_ai_media_output_intent_response.proto";
+import "com/meta/mediastore/store_intent_response.proto";
+import "com/meta/mmgen/mmgen_intent_response.proto";
+import "com/meta/ocr_patch_offload/ocr_patch_offload_intent_response.proto";
+import "com/meta/rememberx/rememberx_intent_response.proto";
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.mediashare";
+option java_multiple_files = true;
+option java_outer_classname = "MediaIntentResponseFile";
+
+// Type 6.
+message MediaIntentResponse {
+  bytes uuid = 1;
+  oneof response {
+    ShareIntentResponse share = 2;  // name ours
+    .com.meta.mmgen.MultimodalGenIntentResponse multimodal_gen_intent_response = 3;  // name ours
+    .com.meta.mediastore.StoreIntentResponse store_intent_response = 4;  // name ours
+    .com.meta.assistant_offload.AssistantOffloadIntentResponse assistant_offload = 5;  // name ours
+    .com.meta.rememberx.RememberXResponse remember_x_response = 6;  // name ours
+    .com.meta.mediastore.StoreAiMediaOutputIntentResponse store_ai_media_output_intent_response = 7;  // name ours
+    // name ours
+    .com.meta.audio_data_collection_offload.AudioDataCollectionOffloadIntentResponse audio_data_collection_offload_intent_response = 8;
+    .com.meta.ocr_patch_offload.OcrPatchOffloadIntentResponse ocr_patch_offload_intent_response = 9;  // name ours
+    .com.meta.bison_capture.BisonCaptureIntentResponse bison_capture_intent_response = 10;  // name ours
+    .com.meta.ai_editor_offload.AIEditorOffloadIntentResponse ai_editor_offload_intent_response = 11;  // name ours
+    .com.meta.hcd_capture.HcdCaptureIntentResponse hcd_capture_intent_response = 12;  // name ours
+    MediaTransportStatus media_transport_status = 13;  // name ours
+  }
+}

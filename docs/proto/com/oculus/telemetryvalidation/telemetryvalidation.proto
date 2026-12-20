@@ -1,0 +1,42 @@
+edition = "2023";
+
+package com.oculus.telemetryvalidation;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.oculus.telemetryvalidation";
+option java_multiple_files = true;
+option java_outer_classname = "TelemetryvalidationFile";
+
+message CounterDataPoint {
+  string key = 1;
+  string entity = 2;
+  int64 value = 3;
+}
+
+message CounterDataPoints {
+  repeated CounterDataPoint data_points = 1;
+  int64 time = 2;
+  bytes session_id = 3;
+  int64 monotonic_batch_start_us = 4;
+  int64 monotonic_batch_end_us = 5;
+  bytes boot_session_id = 6;
+  oneof boot_count_presence {
+    uint32 uint32_7 = 7;  // name ours
+  }
+}
+
+message ProcessingServiceMessageResponse {
+  int32 message = 1;  // enum, values not known
+  bytes session_id = 2;
+}
+
+message ProcessingServiceRequest {
+  int32 message = 1;  // enum, values not known
+  int32 version = 2;
+  repeated int32 supported_transports = 3;  // enum, values not known
+}
+
+message ValidatingServiceRequest {
+  int32 request_type = 1;  // enum, values not known
+  CounterDataPoints counters = 2;
+}

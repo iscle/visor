@@ -1,0 +1,14 @@
+edition = "2023";
+
+// svc41111, internet_proxy_remote, HTTP relay. The bodies go as they are, outside these messages.
+package com.meta.internetproxy.remote.protobuf;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.internetproxy.remote.protobuf";
+option java_multiple_files = true;
+option java_outer_classname = "HttpHeaderFile";
+
+message HttpHeader {
+  string key = 1;
+  string value = 2;
+}

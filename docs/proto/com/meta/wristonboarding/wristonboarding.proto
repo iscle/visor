@@ -1,0 +1,55 @@
+edition = "2023";
+
+package com.meta.wristonboarding;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.wristonboarding";
+option java_multiple_files = true;
+option java_outer_classname = "WristonboardingFile";
+
+message Acknowledgement {
+  int32 nonce = 1;
+}
+
+message EndOobeParameters {
+  int32 nonce = 1;
+}
+
+message OnboardingStatus {
+  enum CompletionState {
+    INCOMPLETE = 0;
+    COMPLETE = 1;
+  }
+
+  enum CurrentStep {
+    HOME = 0;
+    PAIRING = 1;
+    VALIDATE_RETAIL_DEMO = 2;
+    CLEAR_PASSCODE = 3;
+    RESTORE_IN_PROGRESS = 4;
+    SETUP_PASSCODE = 5;
+    RETAIL_DEMO = 6;
+    WAIT_FOR_COMPANION = 7;
+    PRODUCT_TOUR = 8;
+    GO_TO_WATCHFACE = 9;
+    HOLDING = 10;
+    OUTSIDE_OOBE = -2;
+  }
+
+  OnboardingStatus.CompletionState completion_state = 1;
+  OnboardingStatus.CurrentStep current_step = 2;
+  bool is_password_set = 3;
+  bool is_re_pairing = 4;
+}
+
+message PasswordParameters {
+  int32 nonce = 1;
+  bool allow_four_digit_pins = 2;
+  bool allow_gesture_passcodes = 3;
+  bool allow_pattern_passcodes = 4;
+}
+
+message TourParameters {
+  int32 nonce = 1;
+  string session_id = 2;
+}

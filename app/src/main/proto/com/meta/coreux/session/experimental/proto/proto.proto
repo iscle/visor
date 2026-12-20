@@ -1,0 +1,52 @@
+edition = "2023";
+
+package com.meta.coreux.session.experimental.proto;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.coreux.session.experimental.proto";
+option java_multiple_files = true;
+option java_outer_classname = "ProtoFile";
+
+enum ExperimentalMessageType {
+  UNSPECIFIED = 0;
+  SESSION_INPUT = 1;
+}
+
+// Type 1 from the glasses: a gesture they forward during a session, with or without the toolkit app. Measured on the
+// Display, 2026-11-08.
+message SessionInput {
+  enum Source {
+    UNKNOWN_SOURCE = 0;
+    EMG = 1;
+    CAPTOUCH = 2;
+  }
+
+  enum Gesture {
+    UNKNOWN_GESTURE = 0;
+    SINGLE_TAP = 1;
+    DOUBLE_TAP = 2;
+    TRIPLE_TAP = 3;
+    HOLD = 4;
+    SWIPE_UP = 5;
+    SWIPE_DOWN = 6;
+    SWIPE_LEFT = 7;
+    SWIPE_RIGHT = 8;
+  }
+
+  enum Actuator {
+    UNKNOWN_ACTUATOR = 0;
+    CAPTOUCH_1F = 1;
+    CAPTOUCH_2F = 2;
+    THUMB = 3;
+    INDEX = 4;
+    MIDDLE = 5;
+  }
+
+  // 1 the band, 2 the touchpad.
+  SessionInput.Source source = 1;
+  // 1 tap, 2 double tap, 3 triple tap, 4 hold, 5 to 8 a swipe up, down, left, right.
+  SessionInput.Gesture gesture = 2;
+  // 3 thumb, 4 index, 5 middle.
+  SessionInput.Actuator actuator = 3;
+  int64 timestamp_ms = 4;
+}

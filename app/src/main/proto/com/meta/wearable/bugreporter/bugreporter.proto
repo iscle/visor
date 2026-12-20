@@ -1,0 +1,94 @@
+edition = "2023";
+
+// svc7006, the glasses' bug reporter. The report comes over airship.
+package com.meta.wearable.bugreporter;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.wearable.bugreporter";
+option java_multiple_files = true;
+option java_outer_classname = "BugreporterFile";
+
+message BugReportParams {
+  // Left out for 0.
+  int32 mode = 1;
+  int32 flags = 2;
+}
+
+message BugReportStatus {
+  enum Status {
+    UNKNOWN = 0;
+    SUCCESS = 1;
+    FAILURE = 2;
+    PENDING_UPLOAD = 3;
+    IN_PROGRESS = 4;
+  }
+
+  BugReportStatus.Status status = 1;
+  string sessionId = 2;
+  string bugId = 3;
+  string message = 4;
+  float completedPercentage = 5;
+}
+
+message RequestBugReport {
+  string caller = 1;
+  int32 callerUid = 2;
+  string description = 3;
+  string sessionId = 4;
+  map<string, string> metaData = 5;
+  BugReportParams params = 6;
+}
+
+message RequestBugReportResponse {
+  enum Status {
+    SUCCESS = 0;
+    FAILURE = 1;
+  }
+
+  // 0 success, 1 failure.
+  RequestBugReportResponse.Status status = 1;
+  string errorMessage = 2;
+}
+
+message RequestBugReportStatus {
+  string sessionId = 1;
+  string bugId = 2;
+}
+
+message RequestBugReportStatusResponse {
+  int32 status = 1;  // enum, values not known
+  string message = 2;
+}
+
+message RequestDeviceReadiness {
+}
+
+message RequestDeviceReadinessResponse {
+  int32 wifi_readiness = 1;  // enum, values not known
+}
+
+message RequestDeviceScreenshot {
+  string caller = 1;
+  int32 callerUid = 2;
+  string sessionId = 3;
+}
+
+message RequestDeviceScreenshotResponse {
+  int32 status = 1;  // enum, values not known
+  string sessionId = 2;
+  string errorMessage = 4;
+  bytes screenshot = 5;
+}
+
+message TriggerReportResponse {
+  enum Status {
+    SUCCESS = 0;
+    FAILURE = 1;
+    SKIPPED = 2;
+  }
+
+  TriggerReportResponse.Status status = 1;
+  string sessionId = 2;
+  string bugId = 3;
+  string message = 4;
+}

@@ -1,7 +1,7 @@
 package com.macedonga.visor.data.glasses.connection
 
 import com.macedonga.visor.data.glasses.session.DataXConnection
-import com.macedonga.visor.data.proto.peerinfo.peerAppInfo
+import com.macedonga.visor.data.proto.meta.peerbuildinfo.appInfo
 
 /** The service the canary asks. */
 const val SVC_PEER_BUILD_INFO: Int = 100
@@ -29,8 +29,8 @@ suspend fun askPeerDeviceInfo(connection: DataXConnection) {
 }
 
 /** The phone's answer; empty strings left out. */
-fun encodePeerAppInfo(appVersion: String, osVersion: String, manufacturer: String, phoneId: String, model: String): ByteArray = peerAppInfo {
-    platform = PLATFORM_ANDROID
+fun encodePeerAppInfo(appVersion: String, osVersion: String, manufacturer: String, phoneId: String, model: String): ByteArray = appInfo {
+    platformValue = PLATFORM_ANDROID
     if (appVersion.isNotEmpty()) this.appVersion = appVersion
     if (osVersion.isNotEmpty()) this.osVersion = osVersion
     if (manufacturer.isNotEmpty()) this.manufacturer = manufacturer

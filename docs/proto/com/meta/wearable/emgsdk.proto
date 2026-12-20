@@ -1,0 +1,479 @@
+edition = "2023";
+
+package com.meta.wearable;
+
+import "com/meta/wearable/stream_focus.proto";
+import "com/oculus/wearableinputservice/actions.proto";
+import "com/oculus/wearableinputservice/audio.proto";
+import "com/oculus/wearableinputservice/battery.proto";
+import "com/oculus/wearableinputservice/bug_report.proto";
+import "com/oculus/wearableinputservice/bulk_transfer.proto";
+import "com/oculus/wearableinputservice/capabilities.proto";
+import "com/oculus/wearableinputservice/config.proto";
+import "com/oculus/wearableinputservice/config_common.proto";
+import "com/oculus/wearableinputservice/ctrl_study.proto";
+import "com/oculus/wearableinputservice/detector.proto";
+import "com/oculus/wearableinputservice/device.proto";
+import "com/oculus/wearableinputservice/device_telemetry.proto";
+import "com/oculus/wearableinputservice/emg_imu.proto";
+import "com/oculus/wearableinputservice/emg_imu_config.proto";
+import "com/oculus/wearableinputservice/emg_ota.proto";
+import "com/oculus/wearableinputservice/gesture_ack.proto";
+import "com/oculus/wearableinputservice/grip_strength.proto";
+import "com/oculus/wearableinputservice/haptics.proto";
+import "com/oculus/wearableinputservice/health.proto";
+import "com/oculus/wearableinputservice/health_dc.proto";
+import "com/oculus/wearableinputservice/identity.proto";
+import "com/oculus/wearableinputservice/kwaltz_telemetry.proto";
+import "com/oculus/wearableinputservice/logging.proto";
+import "com/oculus/wearableinputservice/opaque.proto";
+import "com/oculus/wearableinputservice/passive_context.proto";
+import "com/oculus/wearableinputservice/pipeline_event.proto";
+import "com/oculus/wearableinputservice/ppg_bti.proto";
+import "com/oculus/wearableinputservice/ppg_bti_config.proto";
+import "com/oculus/wearableinputservice/rpc.proto";
+import "com/oculus/wearableinputservice/stream_control.proto";
+import "com/oculus/wearableinputservice/system_mode.proto";
+import "com/oculus/wearableinputservice/system_settings.proto";
+import "com/oculus/wearableinputservice/telemetry.proto";
+import "com/oculus/wearableinputservice/test.proto";
+import "com/oculus/wearableinputservice/time_sync.proto";
+import "com/oculus/wearableinputservice/trackpad_touch.proto";
+import "com/oculus/wearableinputservice/uniband.proto";
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.wearable";
+option java_multiple_files = true;
+option java_outer_classname = "EmgsdkFile";
+
+enum BandTightnessState {
+  BTS_UNKNOWN = 0;
+  BTS_OFF = 1;
+  BTS_LOOSE = 2;
+  BTS_TIGHT = 3;
+}
+
+enum EmgEventType {
+  UNKNOWN = 0;
+  GESTURE = 1;
+  GESTURE_POST_PROC = 2;
+  DEVICE_STATE_UPDATE = 3;
+  BATTERY = 4;
+  INFERENCE = 5;
+  IMU_QUAT = 6;
+  RAW_EMG = 7;
+  ACCEL = 8;
+  GYRO = 9;
+  EMG_IMU = 10;
+  TELEMETRY = 11;
+  PIPELINE = 12;
+  UNIBAND = 13;
+  DEVICE_CONNECTED = 14;
+  DEVICE_DISCONNECTED = 15;
+  BAND_TIGHTNESS = 16;
+  STREAM_FOCUS = 17;
+  RAW_PREPROCESSING = 18;
+  DETECTOR_UPDATE = 19;
+  PPG = 20;
+  CMSJ = 21;
+  ACLO = 22;
+  OPAQUE = 23;
+  HEALTH_DATA_BATCH = 24;
+  THERMAL = 25;
+  CSA = 26;
+  MAG = 27;
+  VCM = 28;
+  HEALTH_EVENT_UPDATE = 29;
+  INFERENCE_DETECTOR = 30;
+  TRACKPAD_TOUCH = 31;
+  INFERENCE_TEXT = 32;
+  WRIST_TILT = 33;
+  WRIST_DOWN = 34;
+  HR = 35;
+  GRIP_STRENGTH = 36;
+  AUTH_EMBEDDING = 37;
+  INFERENCE_PASSIVE_CONTEXT = 38;
+  OBD_STATE = 39;
+  INFERENCE_JAMBA = 40;
+  SERVICE_DISCONNECTED = 41;
+  INFERENCE_CC_SAMPLE = 42;
+  INFERENCE_TRACKPAD = 43;
+  OPUS_AUDIO = 44;
+  HEALTH_STEPS = 45;
+  PASSIVE_CONTEXT_EPISODE_EVENTS = 46;
+  GESTURE_GRANULAR_MIN = 59;
+  GESTURE_PRESS = 60;
+  GESTURE_RELEASE = 61;
+  GESTURE_CLICK = 62;
+  GESTURE_UP = 63;
+  GESTURE_DOWN = 64;
+  GESTURE_LEFT = 65;
+  GESTURE_RIGHT = 66;
+  GESTURE_WAKE = 67;
+  GESTURE_SWIPE_IN = 68;
+  GESTURE_SWIPE_OUT = 69;
+  GESTURE_IA = 70;
+  GESTURE_SINGLE_TAP = 100;
+  GESTURE_DOUBLE_TAP = 101;
+  GESTURE_BUTTON_HOLD = 102;
+  GESTURE_BUTTON_RELEASE = 103;
+  GESTURE_BUTTON_UP = 104;
+  GESTURE_BUTTON_DOWN = 105;
+  GESTURE_BUTTON_LEFT = 106;
+  GESTURE_BUTTON_RIGHT = 107;
+  GESTURE_BUTTON_PRESS = 108;
+  GESTURE_BUTTON_HOLD_RELEASE = 109;
+  GESTURE_PARTIAL_PRESS = 150;
+  GESTURE_PARTIAL_RELEASE = 151;
+  GESTURE_PARTIAL_CLICK = 152;
+  GESTURE_PARTIAL_UP = 153;
+  GESTURE_PARTIAL_DOWN = 154;
+  GESTURE_PARTIAL_LEFT = 155;
+  GESTURE_PARTIAL_RIGHT = 156;
+  GESTURE_GRANULAR_MAX = 200;
+}
+
+message EmgGestureEvent {
+  bytes device_uuid = 1;
+  .com.oculus.wearableinputservice.GestureEvent event = 2;
+  uint64 receipt_timestamp_us = 3;
+  bytes uuid = 4;
+  uint64 receipt_boottime_us = 5;
+  uint64 receipt_monotonic_us = 6;
+}
+
+message EmgGesturePostProcEvent {
+  bytes device_uuid = 1;
+  .com.oculus.wearableinputservice.GestureEvent event = 2;
+  uint64 receipt_timestamp_us = 3;
+  bytes uuid = 4;
+  repeated EmgGestureEvent emg_gesture_events = 5;
+  uint64 receipt_boottime_us = 6;
+}
+
+message EmgDeviceStateUpdate {
+  bytes device_uuid = 1;
+  .com.oculus.wearableinputservice.DeviceStateUpdate update = 2;
+  uint64 receipt_timestamp_us = 3;
+  bytes uuid = 4;
+}
+
+message EmgBatteryData {
+  bytes device_uuid = 1;
+  .com.oculus.wearableinputservice.BatteryData batterydata = 2;
+  bytes uuid = 3;
+}
+
+message EmgInferenceEvent {
+  bytes device_uuid = 1;
+  .com.oculus.wearableinputservice.RawInferenceSample sample = 2;
+  bytes uuid = 3;
+}
+
+message EmgInferenceTextEvent {
+  bytes device_uuid = 1;
+  .com.oculus.wearableinputservice.RawInferenceSample sample = 2;
+  uint64 receipt_timestamp_us = 3;
+  bytes uuid = 4;
+}
+
+message EmgInferenceDetectorEvent {
+  bytes device_uuid = 1;
+  .com.oculus.wearableinputservice.RawInferenceSample sample = 2;
+  uint64 receipt_timestamp_us = 3;
+  bytes uuid = 4;
+}
+
+message EmgInferencePassiveContextEvent {
+  bytes device_uuid = 1;
+  .com.oculus.wearableinputservice.RawInferenceSample sample = 2;
+  uint64 receipt_timestamp_us = 3;
+  bytes uuid = 4;
+}
+
+message EmgImuQuatEvent {
+  bytes device_uuid = 1;
+  .com.oculus.wearableinputservice.RawImuQuatSample sample = 2;
+  bytes uuid = 3;
+  uint64 receipt_monotonic_us = 4;
+}
+
+message EmgRawEvent {
+  bytes device_uuid = 1;
+  .com.oculus.wearableinputservice.RawEmgSample sample = 2;
+}
+
+message EmgAccelEvent {
+  bytes device_uuid = 1;
+  .com.oculus.wearableinputservice.RawImuAccelSample sample = 2;
+}
+
+message EmgGyroEvent {
+  bytes device_uuid = 1;
+  .com.oculus.wearableinputservice.RawImuGyroSample sample = 2;
+}
+
+message EmgImuBatchEvent {
+  bytes device_uuid = 1;
+  .com.oculus.wearableinputservice.RawEmgImuBatch batch = 2;
+  uint32 channelCount = 3;
+  uint32 bitsPerAdcReading = 4;
+  uint32 samplesPerBatch = 5;
+}
+
+message EmgPpgEvent {
+  bytes device_uuid = 1;
+  .com.oculus.wearableinputservice.RawPpgSample sample = 2;
+}
+
+message EmgOpusAudioEvent {
+  bytes device_uuid = 1;
+  .com.oculus.wearableinputservice.OpusAudioPacket sample = 2;
+}
+
+message EmgCmsjEvent {
+  bytes device_uuid = 1;
+  .com.oculus.wearableinputservice.RawCMSJSample sample = 2;
+}
+
+message EmgAcloEvent {
+  bytes device_uuid = 1;
+  .com.oculus.wearableinputservice.AcloRawSample sample = 2;
+}
+
+message EmgDeviceInfo {
+  bytes device_uuid = 1;
+  .com.oculus.wearableinputservice.DeviceInfoResp deviceInfo = 2;
+  bool virtualDevice = 3;
+}
+
+message EmgDeviceConfig {
+  bytes device_uuid = 1;
+  .com.oculus.wearableinputservice.ConfigResp deviceInfo = 2;
+}
+
+message EmgTelemetryEvent {
+  bytes device_uuid = 1;
+  oneof telemetry {
+    .com.oculus.wearableinputservice.DeviceTelemetryUpdate event = 2;
+    .com.oculus.wearableinputservice.KwaltzTelemetryUpdate kwaltzUpdate = 3;
+  }
+}
+
+message EmgPipelineEvent {
+  bytes device_uuid = 1;
+  .com.oculus.wearableinputservice.PipelineEvent event = 2;
+}
+
+message UnibandEvent {
+  bytes device_uuid = 1;
+  .com.oculus.wearableinputservice.CapabilityResponse event = 2;
+}
+
+message BandTightnessEvent {
+  bytes device_uuid = 1;
+  uint32 tightness = 2;
+  BandTightnessState state = 3;
+}
+
+message StreamFocusEvent {
+  bytes device_uuid = 1;
+  StreamFocusType type = 2;
+  StreamFocusState state = 3;
+}
+
+message EmgRawPreprocessingEvent {
+  bytes device_uuid = 1;
+  .com.oculus.wearableinputservice.RawPreprocessingSample sample = 2;
+  uint64 receipt_timestamp_us = 3;
+  bytes uuid = 4;
+}
+
+message EmgDetectorUpdateEvent {
+  bytes device_uuid = 1;
+  .com.oculus.wearableinputservice.DetectorUpdate event = 2;
+  uint64 receipt_timestamp_us = 3;
+  bytes uuid = 4;
+}
+
+message EmgOpaqueEvent {
+  bytes device_uuid = 1;
+  .com.oculus.wearableinputservice.OpaqueMessage message = 2;
+}
+
+message EmgHealthBatchedSensorEvent {
+  bytes device_uuid = 1;
+  .com.oculus.wearableinputservice.BatchedSensorEvent sample = 2;
+}
+
+message EmgThermalEvent {
+  bytes device_uuid = 1;
+  .com.oculus.wearableinputservice.ThermalSample sample = 2;
+  uint64 receipt_timestamp_us = 3;
+}
+
+message EmgCsaEvent {
+  bytes device_uuid = 1;
+  .com.oculus.wearableinputservice.RawCsaSample sample = 2;
+}
+
+message EmgMagEvent {
+  bytes device_uuid = 1;
+  .com.oculus.wearableinputservice.RawImuMagSample sample = 2;
+}
+
+message EmgVcmEvent {
+  bytes device_uuid = 1;
+  .com.oculus.wearableinputservice.VcmEventSample sample = 2;
+}
+
+message EmgWristTiltEvent {
+  bytes device_uuid = 1;
+  .com.oculus.wearableinputservice.WristTiltEventSample sample = 2;
+}
+
+message EmgWristDownEvent {
+  bytes device_uuid = 1;
+  .com.oculus.wearableinputservice.WristDownEventSample sample = 2;
+}
+
+message EmgObdStateEvent {
+  bytes device_uuid = 1;
+  .com.oculus.wearableinputservice.ObdStateEventSample sample = 2;
+}
+
+message EmgHealthEventUpdateEvent {
+  bytes device_uuid = 1;
+  .com.oculus.wearableinputservice.HealthEventUpdate event = 2;
+  uint64 receipt_timestamp_us = 3;
+  bytes uuid = 4;
+}
+
+message EmgTrackpadTouchEvent {
+  bytes device_uuid = 1;
+  .com.oculus.wearableinputservice.TrackpadTouchFrame frame = 2;
+  uint64 receipt_timestamp_us = 3;
+  bytes uuid = 4;
+}
+
+message EmgHrEvent {
+  bytes device_uuid = 1;
+  .com.oculus.wearableinputservice.RawHrSample sample = 2;
+}
+
+message EmgMetaliftCaptureEvent {
+  bytes device_uuid = 1;
+  .com.oculus.wearableinputservice.MetaliftCaptureSample sample = 2;
+}
+
+message EmgGripStrengthEvent {
+  bytes device_uuid = 1;
+  .com.oculus.wearableinputservice.GripStrengthSample sample = 2;
+  uint64 receipt_timestamp_us = 3;
+  bytes uuid = 4;
+}
+
+message EmgAuthEmbeddingEvent {
+  bytes device_uuid = 1;
+  .com.oculus.wearableinputservice.RawInferenceSample sample = 2;
+  uint64 receipt_timestamp_us = 3;
+  bytes uuid = 4;
+}
+
+message EmgHealthDebugDataEvent {
+  bytes device_uuid = 1;
+  .com.oculus.wearableinputservice.HealthDebugFrame frame = 2;
+}
+
+message EmgInferenceJambaEvent {
+  bytes device_uuid = 1;
+  .com.oculus.wearableinputservice.RawInferenceSample sample = 2;
+  uint64 receipt_timestamp_us = 3;
+  bytes uuid = 4;
+}
+
+message EmgHealthStepsEvent {
+  bytes device_uuid = 1;
+  .com.oculus.wearableinputservice.StepsSample sample = 2;
+}
+
+message EmgPassiveContextEpisodeEvent {
+  bytes device_uuid = 1;
+  .com.oculus.wearableinputservice.PassiveContextEpisodeEventRecord sample = 2;
+  uint64 receipt_timestamp_us = 3;
+}
+
+message EmgServiceDisconnectedEvent {
+  bytes device_uuid = 1;
+}
+
+message EmgInferenceCcSampleEvent {
+  bytes device_uuid = 1;
+  .com.oculus.wearableinputservice.ClassifierEmbeddingSample sample = 2;
+  uint64 receipt_timestamp_us = 3;
+  bytes uuid = 4;
+}
+
+message EmgSdkEvent {
+  oneof events {
+    EmgGestureEvent gestureEvent = 1;
+    EmgGesturePostProcEvent postProcEvent = 2;
+    EmgDeviceStateUpdate deviceStateUpdate = 3;
+    EmgBatteryData batteryData = 4;
+    EmgInferenceEvent inferenceEvent = 5;
+    EmgImuQuatEvent imuQuatEvent = 6;
+    EmgRawEvent emgEvent = 7;
+    EmgAccelEvent accelEvent = 8;
+    EmgGyroEvent gyroEvent = 9;
+    EmgImuBatchEvent emgImuBatchEvent = 10;
+    EmgTelemetryEvent telemetryEvent = 11;
+    EmgPipelineEvent pipelineEvent = 12;
+    UnibandEvent unibandEvent = 13;
+    EmgDeviceInfo deviceConnected = 14;
+    EmgDeviceInfo deviceDisconnected = 15;
+    BandTightnessEvent bandTightnessEvent = 16;
+    StreamFocusEvent streamFocusEvent = 17;
+    EmgRawPreprocessingEvent rawPreprocessingEvent = 18;
+    EmgDetectorUpdateEvent detectorUpdateEvent = 19;
+    EmgPpgEvent ppgEvent = 20;
+    EmgCmsjEvent cmsjEvent = 21;
+    EmgAcloEvent acloEvent = 22;
+    EmgOpaqueEvent opaqueEvent = 23;
+    EmgHealthBatchedSensorEvent healthBatchedSensorEvent = 24;
+    EmgThermalEvent thermalEvent = 25;
+    EmgCsaEvent csaEvent = 26;
+    EmgMagEvent magEvent = 27;
+    EmgVcmEvent vcmEvent = 28;
+    EmgHealthEventUpdateEvent healthEventUpdateEvent = 29;
+    EmgInferenceDetectorEvent inferenceDetectorEvent = 30;
+    EmgTrackpadTouchEvent trackpadTouchEvent = 31;
+    EmgInferenceTextEvent inferenceTextEvent = 32;
+    EmgWristTiltEvent wristTiltEvent = 33;
+    EmgWristDownEvent wristDownEvent = 34;
+    EmgHrEvent hrEvent = 35;
+    EmgMetaliftCaptureEvent metaliftCaptureEvent = 36;
+    EmgGripStrengthEvent gripStrengthEvent = 37;
+    EmgAuthEmbeddingEvent authEmbeddingEvent = 38;
+    EmgInferencePassiveContextEvent inferencePassiveContextEvent = 39;
+    EmgObdStateEvent obdStateEvent = 40;
+    EmgHealthDebugDataEvent healthDebugDataEvent = 41;
+    EmgInferenceJambaEvent inferenceJambaEvent = 42;
+    EmgServiceDisconnectedEvent serviceDisconnected = 43;
+    EmgInferenceCcSampleEvent inferenceCcSampleEvent = 44;
+    EmgInferenceTrackpadEvent inferenceTrackpadEvent = 45;
+    EmgOpusAudioEvent opusAudioEvent = 46;
+    EmgHealthStepsEvent healthStepsEvent = 47;
+    EmgPassiveContextEpisodeEvent passiveContextEpisodeEvent = 48;
+  }
+}
+
+message EmgInferenceTrackpadEvent {
+  bytes device_uuid = 1;
+  .com.oculus.wearableinputservice.RawInferenceSample sample = 2;
+  uint64 receipt_timestamp_us = 3;
+  bytes uuid = 4;
+}
+
+message UnibandCapabilities {
+  repeated .com.oculus.wearableinputservice.CapabilityInfoResponse capabilities = 1;
+}

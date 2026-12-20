@@ -1,15 +1,15 @@
 package com.macedonga.visor.data.glasses.protocol
 
 import com.google.protobuf.kotlin.toByteString
-import com.macedonga.visor.data.proto.btpeer.BleAddr
-import com.macedonga.visor.data.proto.btpeer.BlePairingInfo
-import com.macedonga.visor.data.proto.btpeer.Link
-import com.macedonga.visor.data.proto.btpeer.connect
-import com.macedonga.visor.data.proto.btpeer.disconnect
-import com.macedonga.visor.data.proto.btpeer.enablePairingMode
-import com.macedonga.visor.data.proto.btpeer.pair
-import com.macedonga.visor.data.proto.btpeer.setPreferredLink
-import com.macedonga.visor.data.proto.btpeer.topologyEvent
+import com.macedonga.visor.data.proto.meta.btpeerconnection.ActiveLink.Link
+import com.macedonga.visor.data.proto.meta.btpeerconnection.BleAddr
+import com.macedonga.visor.data.proto.meta.btpeerconnection.BlePairingInfo
+import com.macedonga.visor.data.proto.meta.btpeerconnection.connect
+import com.macedonga.visor.data.proto.meta.btpeerconnection.disconnect
+import com.macedonga.visor.data.proto.meta.btpeerconnection.enablePairingMode
+import com.macedonga.visor.data.proto.meta.btpeerconnection.pair
+import com.macedonga.visor.data.proto.meta.btpeerconnection.setPreferredLink
+import com.macedonga.visor.data.proto.meta.btpeerconnection.topologyEvent
 import java.util.UUID
 
 /** svc41109, bt_peer_connection, on a channel the phone opens on the Display and on the band. */
@@ -77,8 +77,8 @@ object BtPeer {
         if (peerIdentity != BleAddr.getDefaultInstance()) peerIdentityAddr = peerIdentity
         if (keyHint.isNotEmpty()) peerKeyHint = keyHint.toByteString()
         this.uuid = uuid.toBytes().toByteString()
-        this.event = event
-        this.type = type
+        this.eventValue = event
+        this.typeValue = type
     }.toByteArray()
 
     /** Whether [peer] is among the peers the side of [info] has paired. */

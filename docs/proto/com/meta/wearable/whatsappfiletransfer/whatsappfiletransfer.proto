@@ -1,0 +1,79 @@
+edition = "2023";
+
+package com.meta.wearable.whatsappfiletransfer;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.wearable.whatsappfiletransfer";
+option java_multiple_files = true;
+option java_outer_classname = "WhatsappfiletransferFile";
+
+message WhatsAppDestination {
+  string thread_id = 1;
+  string provider_thread_id = 2;
+  string viewer_id = 3;
+  bool is_group = 4;
+  bool is_e2_ee = 5;
+  bool is_self = 6;
+  string audience = 7;
+}
+
+message WhatsAppFileTransferAbort {
+  enum Reason {
+    REASON_UNKNOWN = 0;
+    REASON_TRANSFER_TOO_LARGE = 1;
+    REASON_CHECKSUM_MISMATCH = 2;
+    REASON_CONCURRENT_TRANSFER_NOT_ALLOWED = 3;
+    REASON_BAD_STATE = 4;
+    REASON_SOURCE_TRUNCATED = 5;
+    REASON_SENDER_CANCELLED = 6;
+  }
+
+  string request_id = 1;
+  WhatsAppFileTransferAbort.Reason reason = 2;
+  string detail = 3;
+}
+
+message WhatsAppFileTransferCommit {
+  string request_id = 1;
+  uint64 total_bytes = 2;
+}
+
+message WhatsAppFileTransferInit {
+  enum MediaType {
+    WHATSAPP_MEDIA_TYPE_UNKNOWN = 0;
+    WHATSAPP_MEDIA_TYPE_PHOTO = 1;
+    WHATSAPP_MEDIA_TYPE_VIDEO = 2;
+    WHATSAPP_MEDIA_TYPE_AUDIO = 3;
+    WHATSAPP_MEDIA_TYPE_DOCUMENT = 4;
+  }
+
+  string request_id = 1;
+  string outbound_message_session_id = 2;
+  string filename = 3;
+  uint64 total_size = 4;
+  string content_type = 5;
+  bytes sha256 = 6;
+  WhatsAppFileTransferInit.MediaType media_type = 7;
+  WhatsAppDestination destination = 8;
+  string capture_uuid = 9;
+}
+
+message WhatsAppFileTransferProgress {
+  string request_id = 1;
+  uint64 bytes_received = 2;
+}
+
+message WhatsAppFileTransferResult {
+  enum Code {
+    CODE_UNKNOWN = 0;
+    CODE_SUCCESS = 1;
+    CODE_RECEIVER_DISPATCH_FAILED = 2;
+    CODE_RECEIVER_TIMEOUT = 3;
+    CODE_RECEIVER_INTERNAL_ERROR = 4;
+  }
+
+  string request_id = 1;
+  WhatsAppFileTransferResult.Code code = 2;
+  string detail = 3;
+  bool server_receipt_confirmed = 4;
+}

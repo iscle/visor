@@ -1,0 +1,406 @@
+edition = "2023";
+
+package com.oculus.wearableinputservice;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.oculus.wearableinputservice";
+option java_multiple_files = true;
+option java_outer_classname = "HealthFile";
+
+enum HealthStreamType {
+  HEALTH_STREAM_UNKNOWN = 0;
+  HEART_RATE = 100;
+  CALORIES = 101;
+  EXERCISE_POINTS = 102;
+  SLEEP_EVENT = 103;
+  SLEEP_SESSION = 104;
+  METALIFT_SET = 105;
+  METALIFT_REPS = 106;
+  HRV = 107;
+  RESPIRATORY_RATE = 108;
+  STRESS = 109;
+  SPO2 = 113;
+  SLEEP_TATS = 114;
+  GRIP_STRENGTH = 115;
+  EXPERIMENTAL_HEALTH_116 = 116;
+  EXPERIMENTAL_HEALTH_117 = 117;
+  EXERCISE_MINUTES = 118;
+  EATING_GESTURE = 119;
+  ACTIVITY = 200;
+  STEPS = 201;
+  DISTANCE = 202;
+  ELEVATION_GAIN = 203;
+}
+
+enum AggregationTypeMask {
+  AGGR_RAW = 0;
+  AGGR_MIN = 1;
+  AGGR_MAX = 2;
+  AGGR_AVERAGE = 4;
+  AGGR_SUM = 8;
+}
+
+enum HealthErrorCode {
+  HEALTH_OK = 0;
+  HEALTH_UNKNOWN_ERROR = 1;
+  HEALTH_INTERNAL_ERROR = 2;
+  HEALTH_STREAM_NOT_FOUND = 3;
+  HEALTH_UNSUPPORTED_AGGREGATION_TYPE = 4;
+  HEALTH_UNSUPPORTED_AGGREGATION_GRANULARITY = 5;
+  HEALTH_INVALID_TIMESTAMP = 6;
+  HEALTH_SUBSCRIPTION_NOT_FOUND = 7;
+  HEALTH_INVALID_PARAMETER = 8;
+  HEALTH_CAPACITY_FULL = 9;
+  HEALTH_SUBSCRIPTION_ALREADY_FINALIZED = 10;
+  HEALTH_SUBSCRIPTION_ABORTED = 11;
+}
+
+enum ActivityClass {
+  STILL = 0;
+  WALK = 1;
+  RUN = 2;
+  BIKE = 3;
+  OTHER = 4;
+  STRENGTH = 5;
+  ROWING = 6;
+  ELLIPTICAL = 7;
+}
+
+enum HealthModelType {
+  HEALTH_MODEL_UNKNOWN = 0;
+  HEALTH_MODEL_SLEEP = 1;
+  HEALTH_MODEL_METALIFT = 2;
+}
+
+enum ActivityDetectionEvent {
+  UNSPECIFIED = 0;
+  BEGIN_RECORDING = 1;
+  END_RECORDING = 2;
+  LOG_WORKOUT = 3;
+  WORKOUT_ONGOING = 4;
+  PAUSE_RECORDING = 5;
+  RESUME_RECORDING = 6;
+  VALID_WORKOUT_READY_TO_SYNC = 7;
+  SUSTAIN_WORKOUT_HB = 8;
+  SUGGEST_START = 10;
+  CANCEL_SUGGEST_START = 11;
+  SUGGEST_STOP = 12;
+  CANCEL_SUGGEST_STOP = 13;
+  PAUSE = 14;
+  RESUME = 15;
+  USE_STRIDE_RUN = 20;
+  USE_STRIDE_WALK = 21;
+  NOT_PEDESTRIAN = 30;
+  PEDESTRIAN_WALKING = 31;
+  PEDESTRIAN_RUNNING = 32;
+}
+
+enum SleepTatsStatus {
+  SLEEP_TATS_STATUS_UNSPECIFIED = 0;
+  SLEEP_TATS_STATUS_AVAILABLE = 1;
+  SLEEP_TATS_STATUS_UNAVAILABLE = 2;
+}
+
+enum EatingGestureState {
+  EATING_GESTURE_STATE_UNSPECIFIED = 0;
+  EATING_GESTURE_STATE_NOT_EATING = 1;
+  EATING_GESTURE_STATE_EATING = 2;
+}
+
+enum EatingGestureTransition {
+  EATING_GESTURE_TRANSITION_UNSPECIFIED = 0;
+  EATING_GESTURE_TRANSITION_NONE = 1;
+  EATING_GESTURE_TRANSITION_START = 2;
+  EATING_GESTURE_TRANSITION_STOP = 3;
+}
+
+enum SubscriptionFinalState {
+  SUB_FINAL_UNSPECIFIED = 0;
+  SUB_FINAL_COMPLETED = 1;
+  SUB_FINAL_ABORTED = 2;
+  SUB_FINAL_REJECTED = 3;
+  SUB_FINAL_UNSUBSCRIBED = 4;
+}
+
+enum StreamAbortReason {
+  STREAM_ABORT_REASON_UNSPECIFIED = 0;
+  STREAM_ABORT_REASON_OFF_WRIST = 1;
+}
+
+message UpdateUserProfileRequest {
+  int32 sex = 1;
+  int32 ageYears = 2;
+  float heightMeters = 3;
+  float weightKgs = 4;
+  int32 maximumHeartRateBpm = 5;
+  int32 restingHeartRateBpm = 6;
+  uint32 timeZoneOffsetMinutes = 7;
+  int32 stepLengthMm = 8;
+  int32 runningStepLengthMm = 9;
+}
+
+message UpdateUserProfileResponse {
+  HealthErrorCode errorCode = 1;
+}
+
+message SubscribeHealthStreamRequest {
+  HealthStreamType stream_type = 1;
+  uint32 aggr_type = 2;
+  uint64 aggr_seconds = 3;
+  uint64 start_timestamp_ns = 4;
+  uint64 end_timestamp_ns = 5;
+}
+
+message SubscribeHealthStreamResponse {
+  HealthErrorCode errorCode = 1;
+  uint32 subscription_id = 2;
+}
+
+message SubscribeHealthStreamRequest_v2 {
+  repeated HealthStreamType stream_types = 1;
+  uint32 aggr_type = 2;
+  uint64 aggr_seconds = 3;
+  uint64 start_timestamp_ns = 4;
+  uint64 end_timestamp_ns = 5;
+}
+
+message UnsubscribeHealthStreamRequest {
+  uint32 subscription_id = 1;
+}
+
+message StreamSummary {
+  HealthStreamType stream_type = 1;
+  uint32 events = 2;
+  uint32 first_seq = 3;
+  uint32 last_seq = 4;
+  uint64 first_ts_ns = 5;
+  uint64 last_ts_ns = 6;
+}
+
+message SubscriptionSummary {
+  uint32 subscription_id = 1;
+  repeated StreamSummary streams = 2;
+  uint64 req_start_ns = 3;
+  uint64 req_end_ns = 4;
+  uint64 request_uptime_ms = 5;
+  uint64 request_wall_time_ms = 6;
+  uint64 duration_ms = 7;
+  SubscriptionFinalState final_state = 8;
+  HealthErrorCode final_error_code = 9;
+}
+
+message UnsubscribeHealthStreamResponse {
+  HealthErrorCode errorCode = 1;
+  SubscriptionSummary summary = 2;
+}
+
+message RawSensorEvent {
+  HealthStreamType stream_type = 1;
+  uint64 timestamp_ns = 2;
+  repeated float values = 3;
+}
+
+message AggrSensorEvent {
+  HealthStreamType stream_type = 1;
+  uint32 aggr_type = 2;
+  uint64 start_timestamp_ns = 3;
+  uint64 end_timestamp_ns = 4;
+  float min = 5;
+  float max = 6;
+  float avg = 7;
+  float sum = 8;
+}
+
+message AggrSensorEvent2V {
+  HealthStreamType stream_type = 1;
+  uint32 aggr_type = 2;
+  uint64 start_timestamp_ns = 3;
+  uint64 end_timestamp_ns = 4;
+  float min_0 = 5;
+  float max_0 = 6;
+  float avg_0 = 7;
+  float sum_0 = 8;
+  float min_1 = 9;
+  float max_1 = 10;
+  float avg_1 = 11;
+  float sum_1 = 12;
+}
+
+message ActivityPrediction {
+  ActivityClass activity_class = 1;
+  float confidence = 2;
+}
+
+message SuggestStartPayload {
+  ActivityClass activity_class = 1;
+  int64 started_ns_ago = 2;
+}
+
+message WorkoutOngoingPayload {
+  repeated ActivityPrediction predictions = 1;
+}
+
+message LogWorkoutPayload {
+  bool workout_valid = 1;
+  int64 started_ns_ago = 2;
+  int64 ended_ns_ago = 3;
+  repeated ActivityPrediction predictions = 4;
+}
+
+message ActivityDetection {
+  ActivityDetectionEvent event = 1;
+  uint64 session_id = 2;
+  uint64 timestamp_ns = 6;
+  oneof payload {
+    SuggestStartPayload started = 3;
+    LogWorkoutPayload completed = 4;
+    WorkoutOngoingPayload ongoing = 5;
+  }
+}
+
+message ActivityDetectionNotification {
+  ActivityDetectionEvent event = 1;
+  uint32 session_id = 2;
+  uint64 timestamp_ns = 3;
+  oneof payload {
+    SuggestStartPayload started = 4;
+  }
+}
+
+message HealthAlgosState {
+  uint64 timestamp_ns = 1;
+  bool killswitch = 2;
+  bool on_body = 3;
+  bool hrm_running = 4;
+  bool hrv_running = 5;
+  bool sleepnet_running = 6;
+  bool sleepstager_running = 7;
+}
+
+message HealthEventUpdate {
+  oneof event {
+    ActivityDetectionNotification activity_detection = 1;
+    HealthAlgosState algos_state = 2;
+    bytes workout_frame = 3;
+    EatingGestureDetection eating_gesture_detection = 4;
+  }
+}
+
+message SleepSessionEvent {
+  uint32 uuid = 1;
+  uint32 sleep_quality_index = 2;
+  uint32 sleep_efficiency = 3;
+  uint32 padding = 4;
+  uint64 sleep_onset_ns = 5;
+  uint64 sleep_offset_ns = 6;
+  uint64 wake_duration_ns = 7;
+  uint64 rem_duration_ns = 8;
+  uint64 light_duration_ns = 9;
+  uint64 deep_duration_ns = 10;
+  float tats_min = 11;
+  uint32 sleep_score_tst = 12;
+  uint32 sleep_score_fragmentation = 13;
+  uint32 sleep_score_architecture = 14;
+  uint32 sleep_score_sri = 15;
+  uint32 awakening_num = 16;
+}
+
+message SleepEvent {
+  uint32 sleep_session = 1;
+  uint32 sleep_stage = 2;
+  float duration = 3;
+  uint64 timestamp_ns = 4;
+  uint32 breathing_interruption = 5;
+  uint32 cause_mask = 6;
+}
+
+message SleepTatsEvent {
+  uint64 sleep_onset_ns = 1;
+  float tats_min = 2;
+  SleepTatsStatus status = 3;
+}
+
+message ExperimentalHealthEvent {
+  uint32 type = 1;
+  uint32 version = 2;
+  bytes payload = 3;
+}
+
+message EatingGestureDetection {
+  uint64 decision_timestamp_ns = 1;
+  float gesture_score = 2;
+  uint32 positive_hits_in_window = 3;
+  uint32 window_seconds = 4;
+  uint32 required_hits = 5;
+  EatingGestureState state = 6;
+  EatingGestureTransition transition = 7;
+  uint32 episode_id = 8;
+  uint64 episode_start_timestamp_ns = 9;
+  uint64 episode_end_timestamp_ns = 10;
+  uint32 health_sync_latency_us = 11;
+}
+
+message StreamComplete {
+}
+
+message StreamAborted {
+  StreamAbortReason reason = 1;
+}
+
+message SensorEvent {
+  repeated uint32 subscription_ids = 1;
+  uint32 seq = 10;
+  oneof event {
+    RawSensorEvent raw_event = 2;
+    AggrSensorEvent aggr_event = 3;
+    ActivityDetection activity_detection = 4;
+    SleepSessionEvent sleep_session_event = 5;
+    SleepEvent sleep_event = 6;
+    StreamComplete stream_complete = 7;
+    AggrSensorEvent2V aggr_event_2v = 8;
+    SleepTatsEvent sleep_tats_event = 11;
+    StreamAborted stream_aborted = 12;
+    ExperimentalHealthEvent experimental_health_116_event = 13;
+    ExperimentalHealthEvent experimental_health_117_event = 14;
+    EatingGestureDetection eating_gesture_detection = 15;
+  }
+}
+
+message BatchedSensorEvent {
+  repeated SensorEvent events = 1;
+}
+
+message ExperimentalHealthControlRequest {
+  uint32 type = 1;
+  uint32 version = 2;
+  bytes payload = 3;
+}
+
+message ExperimentalHealthControlResponse {
+  uint32 type = 1;
+  uint32 version = 2;
+  bytes payload = 3;
+}
+
+message HealthReq {
+  oneof request {
+    UpdateUserProfileRequest updateUserProfileReq = 1;
+    SubscribeHealthStreamRequest subscribeHealthStreamReq = 2;
+    UnsubscribeHealthStreamRequest unsubscribeHealthStreamReq = 3;
+    SubscribeHealthStreamRequest_v2 subscribeHealthStreamReq_v2 = 4;
+    ExperimentalHealthControlRequest experimentalHealth117ControlReq = 5;
+    ExperimentalHealthControlRequest experimentalHealth116ControlReq = 6;
+    bytes workout_cmd = 7;
+  }
+}
+
+message HealthResp {
+  oneof response {
+    UpdateUserProfileResponse updateUserProfileResp = 1;
+    SubscribeHealthStreamResponse subscribeHealthStreamResp = 2;
+    UnsubscribeHealthStreamResponse unsubscribeHealthStreamResp = 3;
+    ExperimentalHealthControlResponse experimentalHealth117ControlResp = 4;
+    ExperimentalHealthControlResponse experimentalHealth116ControlResp = 5;
+    bytes workout_ack = 6;
+  }
+}

@@ -26,15 +26,15 @@ import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.Responder
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.log.responderScope
-import com.macedonga.visor.data.proto.partner.AIActionsLaunchApp
-import com.macedonga.visor.data.proto.partner.LikeRequest
-import com.macedonga.visor.data.proto.partner.MediaPlayerInfo
-import com.macedonga.visor.data.proto.partner.PlaylistRequest
-import com.macedonga.visor.data.proto.partner.TryLaunchAppMessage
-import com.macedonga.visor.data.proto.partner.coverArtPiece
-import com.macedonga.visor.data.proto.partner.mediaPlayerInfo
-import com.macedonga.visor.data.proto.partner.mediaPlayerInfoResponse
-import com.macedonga.visor.data.proto.partner.playlistResponse
+import com.macedonga.visor.data.proto.meta.smartglasses.partnerecosystem.AIActionsLaunchApp
+import com.macedonga.visor.data.proto.meta.smartglasses.partnerecosystem.LikeCurrentTrackRequest
+import com.macedonga.visor.data.proto.meta.smartglasses.partnerecosystem.MediaPlayerInfo
+import com.macedonga.visor.data.proto.meta.smartglasses.partnerecosystem.PlaylistInfoRequest
+import com.macedonga.visor.data.proto.meta.smartglasses.partnerecosystem.TryLaunchAppMessage
+import com.macedonga.visor.data.proto.meta.smartglasses.partnerecosystem.mediaCoverArtChunk
+import com.macedonga.visor.data.proto.meta.smartglasses.partnerecosystem.mediaPlayerInfo
+import com.macedonga.visor.data.proto.meta.smartglasses.partnerecosystem.mediaPlayerInfoResponse
+import com.macedonga.visor.data.proto.meta.smartglasses.partnerecosystem.playlistInfoResponse
 import com.macedonga.visor.entry.MirrorListener
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.ByteArrayOutputStream
@@ -91,24 +91,24 @@ class PhoneMedia @Inject constructor(@ApplicationContext private val context: Co
             MT_INFO_REQUEST -> {
                 val (player, name) = player(controller)
                 val response = mediaPlayerInfoResponse {
-                    this.player = player
-                    appPackage = name
+                    this.mediaPlayerValue = player
+                    mediaPlayerName = name
                 }
                 connection.send(reply, response.toByteArray(), messageType = MT_INFO_RESPONSE)
             }
             MT_TRY_LAUNCH -> {
                 val request = runCatching { TryLaunchAppMessage.parseFrom(message.payload) }.getOrNull()
-                scope.launch { tryLaunch(request?.appPackage.orEmpty(), request?.payload.orEmpty()) }
+                scope.launch { tryLaunch(request?.packageName.orEmpty(), request?.payload.orEmpty()) }
             }
             // Empty from the music screen's connect button, an app to launch from the native handler.
             MT_CONNECT_AUDIO_APP -> {
-                val pkg = runCatching { AIActionsLaunchApp.parseFrom(message.payload).androidPackage }.getOrDefault("")
+                val pkg = runCatching { AIActionsLaunchApp.parseFrom(message.payload).androidPackageName }.getOrDefault("")
                 if (pkg.isEmpty()) log.add("Partner ecosystem: the glasses asked to connect a music app")
                 else scope.launch { tryLaunch(pkg, "") }
             }
             MT_LIKE -> {
-                val like = runCatching { LikeRequest.parseFrom(message.payload).like }.getOrDefault(0)
-                scope.launch { setLiked(like == 1) }
+                val like = likes(message.payload)
+                scope.launch { setLiked(like) }
             }
             MT_NOTIFICATION_ACCESS -> scope.launch {
                 val page = listenerPage()
@@ -120,8 +120,8 @@ class PhoneMedia @Inject constructor(@ApplicationContext private val context: Co
             }
             MT_SPOTIFY_PLAYLISTS_REQUEST -> connection.send(reply, EMPTY, messageType = MT_SPOTIFY_PLAYLISTS_RESPONSE)
             MT_PLAYLIST_REQUEST -> {
-                val asked = runCatching { PlaylistRequest.parseFrom(message.payload) }.getOrDefault(PlaylistRequest.getDefaultInstance())
-                connection.send(reply, playlistResponse { partner = asked.partner }.toByteArray(), messageType = MT_PLAYLIST_RESPONSE)
+                val asked = runCatching { PlaylistInfoRequest.parseFrom(message.payload) }.getOrDefault(PlaylistInfoRequest.getDefaultInstance())
+                connection.send(reply, playlistInfoResponse { partnerId = asked.partnerId }.toByteArray(), messageType = MT_PLAYLIST_RESPONSE)
             }
             else -> if (unserved.add(message.info.messageType)) log.add("Partner ecosystem: request ${message.info.messageType} not served")
         }
@@ -173,10 +173,10 @@ class PhoneMedia @Inject constructor(@ApplicationContext private val context: Co
                 val (mux, reply) = subscriber ?: return@withLock
                 val (player, name) = player(session)
                 val info = mediaPlayerInfo {
-                    this.player = player
-                    contentType = CONTENT_UNKNOWN
-                    liked = liked(session)
-                    appPackage = name
+                    this.mediaPlayerValue = player
+                    contentTypeValue = CONTENT_UNKNOWN
+                    likedStateValue = liked(session)
+                    mediaPlayerName = name
                 }
                 val art = session?.metadata?.let { art(it) }
                 val newInfo = info != sentInfo
@@ -196,7 +196,7 @@ class PhoneMedia @Inject constructor(@ApplicationContext private val context: Co
         val jpeg = ByteArrayOutputStream().also { fit(art).compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, it) }.toByteArray()
         for (at in jpeg.indices step CHUNK) {
             val end = minOf(at + CHUNK, jpeg.size)
-            val piece = coverArtPiece { data = ByteString.copyFrom(jpeg, at, end - at) }
+            val piece = mediaCoverArtChunk { chunk = ByteString.copyFrom(jpeg, at, end - at) }
             mux.send(reply, piece.toByteArray(), messageType = if (end == jpeg.size) MT_ART_LAST else MT_ART_PIECE)
         }
     }
@@ -295,6 +295,9 @@ class PhoneMedia @Inject constructor(@ApplicationContext private val context: Co
         mayOpenApps(context) && runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
 
     companion object {
+        /** Whether a like request likes the track, rather than taking a like back. */
+        internal fun likes(payload: ByteArray): Boolean = runCatching { LikeCurrentTrackRequest.parseFrom(payload).like }.getOrDefault(false)
+
         const val SVC = 9012
         private const val MT_TRY_LAUNCH = 1
         private const val MT_INFO_REQUEST = 3

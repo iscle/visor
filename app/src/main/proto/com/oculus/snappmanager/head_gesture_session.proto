@@ -1,0 +1,46 @@
+edition = "2023";
+
+package com.oculus.snappmanager;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.oculus.snappmanager";
+option java_multiple_files = true;
+option java_outer_classname = "HeadGestureSessionFile";
+
+message HeadGestureSessionBeginRequest {
+  uint32 protocol_version = 1;
+  string request_id = 2;
+  int32 purpose = 3;  // enum, values not known
+  repeated int32 expected_gestures = 4;  // enum, values not known
+  uint32 duration_ms = 5;
+}
+
+message HeadGestureSessionCancelRequest {
+  uint32 protocol_version = 1;
+  string request_id = 2;
+}
+
+message HeadGestureSessionCapabilitiesRequest {
+  uint32 protocol_version = 1;
+  string request_id = 2;
+}
+
+message HeadGestureSessionCapabilitiesResponse {
+  uint32 protocol_version = 1;
+  string request_id = 2;
+  int32 status = 3;  // enum, values not known
+  repeated int32 supported_gestures = 4;  // enum, values not known
+  repeated int32 supported_purposes = 5;  // enum, values not known
+  uint32 max_duration_ms = 6;
+}
+
+message HeadGestureSessionEvent {
+  uint32 protocol_version = 1;
+  string request_id = 2;
+  int32 state = 3;  // enum, values not known
+  int32 reason = 4;  // enum, values not known
+  int32 gesture = 5;  // enum, values not known
+  oneof detection_time {
+    uint64 uint64_6 = 6;  // name ours
+  }
+}

@@ -1,0 +1,23 @@
+edition = "2023";
+
+package com.mcu.telemetry;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.mcu.telemetry";
+option java_multiple_files = true;
+option java_outer_classname = "SubsystemPowerResidencyStatsFile";
+
+message subsystem_power_mode_stats {
+  int32 mode = 1;  // enum, values not known, required
+  uint32 mode_enter_count = 2;  // required
+  uint32 mode_exit_count = 3;  // required
+  uint64 mode_last_duration_us = 4;  // required
+  uint64 mode_total_duration_us = 5;  // required
+}
+
+message subsystem_power_residency_stats {
+  repeated .com.mcu.telemetry.subsystem_power_mode_stats power_mode_stats = 1;
+  uint64 aggregation_timestamp_start_us = 2;
+  uint64 aggregation_timestamp_end_us = 3;
+  int32 component_id = 4;  // enum, values not known
+}

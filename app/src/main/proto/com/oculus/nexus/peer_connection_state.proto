@@ -1,0 +1,20 @@
+edition = "2023";
+
+package com.oculus.nexus;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.oculus.nexus";
+option java_multiple_files = true;
+option java_outer_classname = "PeerConnectionStateFile";
+
+enum ConnectionState {
+  GAP_ACL_UNSPECIFIED = 0;
+  GAP_ACL_CONNECTED = 3;
+  GAP_ACL_DISCONNECTED = 4;
+}
+
+enum PairingState {
+  GAP_PAIRING_UNSPECIFIED = 0;
+  GAP_PAIRING_BONDED = 1;
+  GAP_PAIRING_UNBONDED = 2;
+}

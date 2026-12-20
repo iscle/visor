@@ -60,7 +60,8 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            proguardFiles("proguard-rules.pro")
             signingConfig = signingConfigs.findByName("release")
             // Phones only; the emulator runs debug builds.
             ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }

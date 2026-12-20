@@ -1,0 +1,16 @@
+edition = "2023";
+
+package com.meta.smartglasses.weather;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.smartglasses.weather";
+option java_multiple_files = true;
+option java_outer_classname = "WeatherFile";
+
+message Location {
+  string id = 1;
+  string place_name = 2;
+  string state_name = 3;
+  double latitude = 4;
+  double longitude = 5;
+}

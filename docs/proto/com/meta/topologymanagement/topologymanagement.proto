@@ -1,0 +1,162 @@
+edition = "2023";
+
+package com.meta.topologymanagement;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.topologymanagement";
+option java_multiple_files = true;
+option java_outer_classname = "TopologymanagementFile";
+
+message ApCredentials {
+  string ssid = 1;
+  string password = 2;
+  bytes pmk = 3;
+}
+
+message BleTransportState {
+  uint32 flags = 1;
+}
+
+message BluetoothAddress {
+  enum AddressType {
+    UNSPECIFIED = 0;
+    PUBLIC = 1;
+    RANDOM_STATIC = 2;
+    RANDOM_NON_RESOLVABLE = 3;
+    RANDOM_RESOLVABLE = 4;
+  }
+
+  BluetoothAddress.AddressType address_type = 1;
+  bytes address = 2;
+}
+
+message BtcTransportState {
+  oneof capability_flags {
+    uint32 uint32_1 = 1;  // name ours
+  }
+}
+
+message ConnectionOptions {
+  SoftApOptions soft_ap = 1;
+  L2capOptions l2_cap = 2;
+  RfcommOptions rfcomm = 3;
+  StationOptions station = 4;
+  IapOptions iap = 5;
+  WifiAwareOptions wifi_aware = 6;
+  WifiDirectOptions wifi_direct = 7;
+}
+
+message CreateLease {
+  enum Transport {
+    NONE = 0;
+    LOW = 2;
+    MEDIUM = 3;
+    HIGH = 4;
+    RELAY = 5;
+  }
+
+  CreateLease.Transport transport = 1;
+  ConnectionOptions options = 2;
+}
+
+message IapOptions {
+}
+
+message L2capOptions {
+  BluetoothAddress address = 1;
+  uint32 psm = 2;
+  bool is_classic = 3;
+  bool as_client = 4;
+}
+
+message MonitorTransports {
+  uint32 transport_mask = 1;
+}
+
+message NetworkAddress {
+  enum AddressType {
+    EMPTY = 0;
+    IPV4 = 1;
+    IPV6 = 2;
+  }
+
+  NetworkAddress.AddressType address_type = 1;
+  uint32 prefix_length = 2;
+  bytes data = 3;
+}
+
+message RfcommOptions {
+  BluetoothAddress address = 1;
+  bytes service_uuid = 2;
+  uint32 channel = 3;
+  bool as_client = 4;
+}
+
+message SoftApOptions {
+  ApCredentials credentials = 1;
+  NetworkAddress host_address = 2;
+  uint32 host_port = 3;
+  uint32 frequency = 4;
+  string bssid = 5;
+}
+
+message StationOptions {
+  bool force_reset = 1;
+  string mac_address = 2;
+  int32 band = 3;  // enum, values not known
+}
+
+message WifiAwareOptions {
+  message PublishParameters {
+    string service_name = 1;
+    string password = 2;
+    int32 frequency = 3;
+    uint32 protocol = 4;
+    uint32 port_number = 5;
+    string pairing_name = 6;
+    string model_name = 7;
+    string vendor_name = 8;
+    bool clean_key = 9;
+  }
+
+  message PublishParametersRequest {
+  }
+
+  message Publishing {
+  }
+
+  oneof step {
+    WifiAwareOptions.PublishParametersRequest publish_parameters_request = 1;  // name ours
+    WifiAwareOptions.PublishParameters publish_parameters = 2;  // name ours
+    WifiAwareOptions.Publishing publishing = 3;  // name ours
+  }
+}
+
+message WifiDirectOptions {
+  message CreateGroupRequest {
+  }
+
+  message GroupJoined {
+    repeated NetworkAddress addresses = 1;
+    uint32 host_port = 2;
+  }
+
+  message GroupParameters {
+    ApCredentials credentials = 1;
+    NetworkAddress client_address = 2;
+    NetworkAddress owner_address = 3;
+    int32 frequency = 4;
+    int32 bandwidth = 5;  // enum, values not known
+  }
+
+  oneof step {
+    WifiDirectOptions.CreateGroupRequest create_group_request = 1;  // name ours
+    WifiDirectOptions.GroupParameters group_parameters = 2;  // name ours
+    WifiDirectOptions.GroupJoined group_joined = 3;  // name ours
+  }
+}
+
+message WifiTransportState {
+  uint32 flags = 1;
+  int32 mode = 2;  // enum, values not known
+}

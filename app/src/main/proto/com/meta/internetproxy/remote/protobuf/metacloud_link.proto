@@ -1,0 +1,18 @@
+edition = "2023";
+
+package com.meta.internetproxy.remote.protobuf;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.internetproxy.remote.protobuf";
+option java_multiple_files = true;
+option java_outer_classname = "MetacloudLinkFile";
+
+message MetaCloudLinkStart {
+  uint32 datax_service_id = 1;
+}
+
+message MetaCloudLinkStatus {
+  int32 state = 1;  // enum, values not known
+  int32 error_code = 2;
+  string message = 3;
+}

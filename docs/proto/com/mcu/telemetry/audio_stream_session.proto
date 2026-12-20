@@ -1,0 +1,18 @@
+edition = "2023";
+
+package com.mcu.telemetry;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.mcu.telemetry";
+option java_multiple_files = true;
+option java_outer_classname = "AudioStreamSessionFile";
+
+message audio_stream_session {
+  string session_id = 1;  // required
+  int32 event_type = 2;  // enum, values not known, required
+  uint32 start_ts = 3;  // required
+  uint32 end_ts = 4;  // required
+  uint32 first_buff_latency = 5;  // required
+  uint32 bytes_streamed = 6;  // required
+  uint32 first_buff_time_csc = 7;  // required
+}

@@ -1,10 +1,12 @@
 package com.macedonga.visor.data.glasses.connection
 
-import com.macedonga.visor.data.proto.snapp.IntentData
-import com.macedonga.visor.data.proto.snapp.StartPolicy
-import com.macedonga.visor.data.proto.snapp.intentData
-import com.macedonga.visor.data.proto.snapp.sNIntent
-import com.macedonga.visor.data.proto.snapp.startApp
+import com.google.protobuf.kotlin.toByteStringUtf8
+import com.macedonga.visor.data.proto.oculus.snappmanager.CompanionDeviceStartApp.CompanionDeviceAppLaunchPolicy
+import com.macedonga.visor.data.proto.oculus.snappmanager.SNIntentData
+import com.macedonga.visor.data.proto.oculus.snappmanager.companionDeviceStartApp
+import com.macedonga.visor.data.proto.oculus.snappmanager.companionDeviceStopApp
+import com.macedonga.visor.data.proto.oculus.snappmanager.sNIntent
+import com.macedonga.visor.data.proto.oculus.snappmanager.sNIntentData
 
 /** The app manager's StartApp, StopApp and SNIntent, on svc28 ([SVC_STATUS]) and svc29, and its result codes. */
 object SnApp {
@@ -14,8 +16,8 @@ object SnApp {
     const val MT_STOP_APP_RESPONSE = 2003
     const val MT_SNINTENT = 2300
 
-    const val SUCCESS = 1L
-    const val ALREADY_STARTED = 12L
+    const val SUCCESS = 1
+    const val ALREADY_STARTED = 12
 
     private val WORDS = listOf(
         "unknown", "success", "unknown message", "unhandled message", "payload corrupted", "unsupported app",
@@ -24,27 +26,33 @@ object SnApp {
     )
 
     /** A start answered [code]: the app runs. */
-    fun started(code: Long?): Boolean = code == SUCCESS || code == ALREADY_STARTED
+    fun started(code: Int?): Boolean = code == SUCCESS || code == ALREADY_STARTED
 
-    fun words(code: Long): String = if (code >= 0 && code < WORDS.size) WORDS[code.toInt()] else "error $code"
+    fun words(code: Int): String = WORDS.getOrElse(code) { "error $code" }
 
-    fun data(key: String, value: Boolean): IntentData = intentData { this.key = key; boolValue = value }
+    fun data(key: String, value: Boolean): SNIntentData = sNIntentData { this.key = key.toByteStringUtf8(); b = value }
 
-    fun data(key: String, value: Int): IntentData = intentData { this.key = key; intValue = value }
+    fun data(key: String, value: Int): SNIntentData = sNIntentData { this.key = key.toByteStringUtf8(); i = value }
 
-    fun data(key: String, value: Double): IntentData = intentData { this.key = key; doubleValue = value }
+    fun data(key: String, value: Double): SNIntentData = sNIntentData { this.key = key.toByteStringUtf8(); d = value }
 
-    fun data(key: String, value: String): IntentData = intentData { this.key = key; stringValue = value }
+    fun data(key: String, value: String): SNIntentData = sNIntentData { this.key = key.toByteStringUtf8(); s = value.toByteStringUtf8() }
 
-    /** StartApp or StopApp, which carry the same. */
-    fun app(id: Long, data: List<IntentData> = emptyList(), policy: StartPolicy? = null): ByteArray = startApp {
-        appId = id
+    /** StartApp. */
+    fun app(id: Int, data: List<SNIntentData> = emptyList(), policy: CompanionDeviceAppLaunchPolicy? = null): ByteArray = companionDeviceStartApp {
+        appIDValue = id
         policy?.let { this.policy = it }
         this.data += data
     }.toByteArray()
 
-    fun intent(action: String, data: List<IntentData> = emptyList()): ByteArray = sNIntent {
-        this.action = action
+    /** StopApp, whose data is another field than StartApp's. */
+    fun stop(id: Int, data: List<SNIntentData> = emptyList()): ByteArray = companionDeviceStopApp {
+        appIDValue = id
+        this.data += data
+    }.toByteArray()
+
+    fun intent(action: String, data: List<SNIntentData> = emptyList()): ByteArray = sNIntent {
+        this.action = action.toByteStringUtf8()
         this.data += data
     }.toByteArray()
 }

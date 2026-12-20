@@ -7,7 +7,7 @@ enum class PrompterPhase { IDLE, STARTING, SHOWING, CLOSING }
 /** [refusal] is the app manager's code when the glasses would not open it; [shown] and [look] what they have. */
 data class PrompterState(
     val phase: PrompterPhase = PrompterPhase.IDLE,
-    val refusal: Long? = null,
+    val refusal: Int? = null,
     val shown: String? = null,
     val look: PrompterLook? = null,
 )

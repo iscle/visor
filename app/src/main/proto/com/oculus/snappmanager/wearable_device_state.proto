@@ -1,0 +1,25 @@
+edition = "2023";
+
+package com.oculus.snappmanager;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.oculus.snappmanager";
+option java_multiple_files = true;
+option java_outer_classname = "WearableDeviceStateFile";
+
+message WearableDeviceState {
+  enum WornState {
+    UNKNOWN_WORN_STATE = 0;
+    ON = 1;
+    OFF = 2;
+  }
+
+  enum DeviceLockState {
+    UNKNOWN_DEVICELOCK_STATE = 0;
+    LOCKED = 1;
+    UNLOCKED = 2;
+  }
+
+  WearableDeviceState.WornState wornState = 1;
+  WearableDeviceState.DeviceLockState deviceLockState = 2;
+}

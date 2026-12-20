@@ -1,0 +1,16 @@
+edition = "2023";
+
+package snverifiedsessions;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.snverifiedsessions";
+option java_multiple_files = true;
+option java_outer_classname = "SnverifiedsessionsFile";
+
+// Name ours.
+enum MessageType {
+  UNKNOWN = 0;
+  SG_SEND_VERIFICATION_WORKFLOW_ACTION = 100;
+  SG_RECV_VERIFICATION_WORKFLOW_RESULT = 101;
+  CD_SEND_SESSION_CONTROL_ACTION = 200;
+}

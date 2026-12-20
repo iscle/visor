@@ -1,0 +1,124 @@
+edition = "2023";
+
+package com.meta.batteryhome;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.batteryhome";
+option java_multiple_files = true;
+option java_outer_classname = "BatteryhomeFile";
+
+enum AdaptiveChargingAnswerType {
+  ADAPTIVE_CHARGING_ANSWER_TYPE_UNSPECIFIED = 0;
+  ADAPTIVE_CHARGING_ANSWER_TYPE_WAKE_TIME = 1;
+  ADAPTIVE_CHARGING_ANSWER_TYPE_NOT_TONIGHT = 2;
+  ADAPTIVE_CHARGING_ANSWER_TYPE_DISABLED = 3;
+}
+
+enum ChargingEventType {
+  CHARGING_UNKNOWN = 0;
+  CHARGING_START = 1;
+  CHARGING_END = 2;
+}
+
+enum BatteryHomeFeature {
+  BATTERY_HOME_FEATURE_UNKNOWN = 0;
+  BATTERY_HOME_FEATURE_BATTERY_HISTORY_CHART = 1;
+  BATTERY_HOME_FEATURE_ADAPTIVE_CHARGING = 2;
+  BATTERY_HOME_FEATURE_TIME_TO_FULL = 3;
+}
+
+enum TtfStatus {
+  TTF_STATUS_UNKNOWN = 0;
+  TTF_STATUS_SUCCESS = 1;
+  TTF_STATUS_FAILED = 2;
+  TTF_STATUS_UNSUPPORTED = 3;
+  TTF_STATUS_NOT_CHARGING = 4;
+}
+
+enum MsgType {
+  UNSPECIFIED_MSG = 0;
+  BATTERY_HOME_REQUEST = 1;
+  BATTERY_HOME_RESPONSE = 2;
+  DATA_ACC = 3;
+  TTF_INPUTS_REQUEST = 4;
+  TTF_INPUTS_RESPONSE = 5;
+  FEATURES_UPDATE = 6;
+  FEATURES_SUBSCRIBE = 7;
+  ADAPTIVE_CHARGING_QUERY = 8;
+  ADAPTIVE_CHARGING_ANSWER = 9;
+}
+
+message AdaptiveChargingAnswer {
+  AdaptiveChargingAnswerType type = 1;
+  int64 wake_time_ms = 2;
+  int64 phone_time_ms = 3;
+}
+
+message AdaptiveChargingQuery {
+}
+
+message BatteryEvent {
+  int64 timestamp_ms = 1;
+  oneof event {
+    BatteryLevelEvent level_event = 2;
+    ChargingEvent charging_event = 3;
+  }
+}
+
+message BatteryEvents {
+  repeated BatteryEvent events = 1;
+}
+
+message BatteryHomeRequest {
+  int64 history_duration_ms = 1;
+}
+
+message BatteryHomeResponse {
+  BatteryEvents events = 1;
+  BatteryStats stats = 2;
+}
+
+message BatteryLevelEvent {
+  int32 level_percent = 1;
+}
+
+message BatteryStats {
+  int32 weekly_charge_cnt = 1;
+  int64 weekly_avg_charge_time_ms = 2;
+}
+
+message ChargingEvent {
+  ChargingEventType type = 1;
+  int32 level_percent = 2;
+}
+
+message FeaturesUpdate {
+  repeated BatteryHomeFeature enabled_features = 1;
+}
+
+message TtfChargeSession {
+  int32 initial_mix_soc = 1;
+  float initial_temp_c = 2;
+  float elapsed_min = 3;
+}
+
+message TtfInputsRequest {
+}
+
+message TtfInputsResponse {
+  TtfStatus status = 1;
+  uint32 model_version = 2;
+  TtfReadings readings = 3;
+  TtfChargeSession charge_session = 4;
+}
+
+message TtfReadings {
+  uint32 sample_age_ms = 1;
+  int32 cycle_count = 2;
+  int32 full_cap_rep_uah = 3;
+  int32 mix_soc = 4;
+  int32 soc_remaining = 5;
+  float temp_c = 6;
+  float voltage_avg_v = 7;
+  float case_temp_c = 8;
+}

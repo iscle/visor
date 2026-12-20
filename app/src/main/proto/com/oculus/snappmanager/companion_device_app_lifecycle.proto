@@ -1,0 +1,49 @@
+edition = "2023";
+
+// svc28, svc29 and svc66, the app manager: apps started and stopped, and intents.
+package com.oculus.snappmanager;
+
+import "com/oculus/snappmanager/companion_device_app_id.proto";
+import "com/oculus/snappmanager/companion_device_error_code.proto";
+import "com/oculus/snappmanager/companion_device_sn_intent.proto";
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.oculus.snappmanager";
+option java_multiple_files = true;
+option java_outer_classname = "CompanionDeviceAppLifecycleFile";
+
+// StartApp, type 2000, and StopApp, type 2002.
+message CompanionDeviceStartApp {
+  message CompanionDeviceAppLaunchPolicy {
+    // The room the app needs.
+    message RequiredStorage {
+      uint64 requiredSpaceMB = 1;
+    }
+
+    CompanionDeviceStartApp.CompanionDeviceAppLaunchPolicy.RequiredStorage requiredSpace = 1;
+  }
+
+  CompanionDeviceAppID appID = 1;
+  CompanionDeviceStartApp.CompanionDeviceAppLaunchPolicy policy = 2;
+  repeated SNIntentData data = 3;
+}
+
+// Types 2001 and 2003.
+message CompanionDeviceStartAppResponse {
+  // SnApp's result codes.
+  CompanionDeviceErrorCode errorCode = 1;
+  // Only svc66 sends it.
+  repeated bytes status = 2;
+  oneof errorData {
+    CompanionDeviceAppID highpriorityapp = 3;
+  }
+}
+
+message CompanionDeviceStopApp {
+  CompanionDeviceAppID appID = 1;
+  repeated SNIntentData data = 2;
+}
+
+message CompanionDeviceStopAppResponse {
+  CompanionDeviceErrorCode errorCode = 1;
+}

@@ -15,18 +15,18 @@ import com.macedonga.visor.data.internet.MetaAnswer
 import com.macedonga.visor.data.internet.RequestLog
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.log.responderScope
-import com.macedonga.visor.data.proto.briefing.HostInfo
-import com.macedonga.visor.data.proto.briefing.OpenPanel
-import com.macedonga.visor.data.proto.briefing.bloksCard
-import com.macedonga.visor.data.proto.briefing.bloksCards
-import com.macedonga.visor.data.proto.briefing.cardInfo
-import com.macedonga.visor.data.proto.briefing.enabledPanels
-import com.macedonga.visor.data.proto.briefing.panelCommand
-import com.macedonga.visor.data.proto.briefing.panelData
-import com.macedonga.visor.data.proto.briefing.panelError
-import com.macedonga.visor.data.proto.briefing.panelInfo
-import com.macedonga.visor.data.proto.briefing.panelStats
-import com.macedonga.visor.data.proto.briefing.prewarmResponse
+import com.macedonga.visor.data.proto.meta.wearable.companion.remoteui.HostInfo
+import com.macedonga.visor.data.proto.meta.wearable.companion.remoteui.OpenPanel
+import com.macedonga.visor.data.proto.meta.wearable.companion.remoteui.bloksItem
+import com.macedonga.visor.data.proto.meta.wearable.companion.remoteui.bloksPayload
+import com.macedonga.visor.data.proto.meta.wearable.companion.remoteui.cachePrewarmResponse
+import com.macedonga.visor.data.proto.meta.wearable.companion.remoteui.dataPayload
+import com.macedonga.visor.data.proto.meta.wearable.companion.remoteui.errorDetails
+import com.macedonga.visor.data.proto.meta.wearable.companion.remoteui.getEnabledPanelsResponse
+import com.macedonga.visor.data.proto.meta.wearable.companion.remoteui.panelConfig
+import com.macedonga.visor.data.proto.meta.wearable.companion.remoteui.panelInfo
+import com.macedonga.visor.data.proto.meta.wearable.companion.remoteui.stats
+import com.macedonga.visor.data.proto.meta.wearable.companion.remoteui.uICommand
 import com.macedonga.visor.data.toolkit.BloksScreen
 import com.macedonga.visor.data.toolkit.BriefingCards
 import com.macedonga.visor.domain.model.log.RequestSource
@@ -79,7 +79,7 @@ class Panels @Inject constructor(
                 val host = runCatching { OpenPanel.parseFrom(message.payload).hostInfo }.getOrNull() ?: return
                 scope.launch { open(host, reply, connection) }
             }
-            MT_PREWARM -> connection.send(reply, prewarmResponse { status = 0 }.toByteArray(), messageType = MT_PREWARMED)
+            MT_PREWARM -> connection.send(reply, cachePrewarmResponse { reloadNeeded = false }.toByteArray(), messageType = MT_PREWARMED)
         }
     }
 
@@ -93,12 +93,12 @@ class Panels @Inject constructor(
             val hashes = mutableMapOf<String, String>()
             Template.of(g.payloads)?.let { template = it }
             val template = template
-            val bloks = bloksCards {
+            val bloks = bloksPayload {
                 for (p in g.payloads) {
                     hashes[p.id] = p.hash
-                    cards += bloksCard {
+                    bloksItems += bloksItem {
                         this.id = p.id
-                        payload = p.payload
+                        jsonPayload = p.payload
                         hash = p.hash
                     }
                 }
@@ -107,55 +107,55 @@ class Panels @Inject constructor(
                     // The Display keeps a card while its hash stays: the hash of what it gets, click scripts and all.
                     val screenHash = md5(screen)
                     hashes[card.key] = screenHash
-                    cards += bloksCard {
+                    bloksItems += bloksItem {
                         this.id = card.key
-                        payload = screen
+                        jsonPayload = screen
                         hash = screenHash
                     }
                 }
-                preview = g.preview
+                l0Payload = g.preview
             }
             val gz = ByteArrayOutputStream().also { out -> GZIPOutputStream(out).use(bloks::writeTo) }.toByteArray()
-            val cardsData = panelData {
-                gzippedCards = UnsafeByteOperations.unsafeWrap(gz)
+            val cardsData = dataPayload {
+                payload = UnsafeByteOperations.unsafeWrap(gz)
                 for (c in g.cards) {
-                    allCards += cardInfo {
+                    panelConfig += panelConfig {
                         this.id = c.id
                         name = c.name
                         description = "Shows ${c.name.lowercase()} information"
                         enabled = c.enabled
                         hash = hashes[c.id].orEmpty()
-                        icon = c.icon
+                        iconURI = c.icon
                     }
                 }
                 for (card in ours) {
-                    allCards += cardInfo {
+                    panelConfig += panelConfig {
                         this.id = card.key
                         name = card.name
                         description = "Shows ${card.name}"
                         enabled = true
                         hash = hashes[card.key].orEmpty()
-                        icon = "drawable://${card.icon}_filled_32"
+                        iconURI = "drawable://${card.icon}_filled_32"
                     }
                 }
                 // With apps' cards on it, the Display asks again within seconds, so an app's live card keeps up.
-                freshTtlS = if (ours.isEmpty()) g.fresh else minOf(g.fresh, APPS_FRESH_S)
-                ttlS = g.ttl
+                freshTtlSeconds = (if (ours.isEmpty()) g.fresh else minOf(g.fresh, APPS_FRESH_S)).toInt()
+                staleTtlSeconds = g.ttl.toInt()
             }
             val ms = (System.nanoTime() - started) / 1_000_000f
-            val answer = panelCommand {
-                command = COMMAND_CREATE
-                widget = WIDGET_DATAPAYLOAD
-                stats = panelStats { os = OS_ANDROID; fetchMs = ms }
+            val answer = uICommand {
+                commandValue = COMMAND_CREATE
+                widgetValue = WIDGET_DATAPAYLOAD
+                stats = stats { companionOS = OS_ANDROID; companionFetchTimeMs = ms }
                 data = cardsData
             }
             mux.send(reply, answer.toByteArray(), messageType = MT_OPEN)
             requests.finish(id, "from Meta, ${g.payloads.size} cards, and ${ours.size} of apps", failed = false, bytes = gz.size.toLong())
         } catch (error: Exception) {
             requests.finish(id, "failed: ${error.message}", failed = true)
-            val answer = panelCommand {
-                command = COMMAND_ERROR
-                this.error = panelError { message = error.message ?: "failed" }
+            val answer = uICommand {
+                commandValue = COMMAND_ERROR
+                this.error = errorDetails { message = error.message ?: "failed" }
             }
             runCatching { mux.send(reply, answer.toByteArray(), messageType = MT_OPEN) }
         }
@@ -166,7 +166,7 @@ class Panels @Inject constructor(
      * cards the Display asks every few seconds, and Meta's change far less often.
      */
     private fun metaCards(host: HostInfo): Glanceables {
-        val key = listOf(host.bloksVersion, host.designSystem, host.persistConfigs, enabledCards(host).map { it.id to it.cachedHash }).toString()
+        val key = listOf(host.bloksVersioningId, host.designSystemVersion, host.persistPanelPreferences, enabledCards(host).map { it.id to it.hash }).toString()
         meta?.takeIf { it.key == key && SystemClock.elapsedRealtime() < it.until }?.let { return it.glanceables }
         val g = fetch(host)
         meta = Cached(key, g, SystemClock.elapsedRealtime() + g.fresh * 1_000)
@@ -218,15 +218,15 @@ class Panels @Inject constructor(
     @Serializable
     private class Known(val id: String, val name: String, @SerialName("cached_hash") val hash: String)
 
-    private fun enabledCards(host: HostInfo) = host.panelConfigsList.filter { it.panelId == BRIEFING && it.enabled }
+    private fun enabledCards(host: HostInfo) = host.panelConfigList.filter { it.panelId == BRIEFING && it.enabled }
 
     private fun fetch(host: HostInfo): Glanceables {
         val locale = Locale.getDefault().toString()
         val here = here()
         val vars = Variables(
-            host.bloksVersion, if (host.device == DEVICE_WRIST) "WRIST" else "GREATWHITE", host.designSystem, TimeZone.getDefault().id, host.requestId,
+            host.bloksVersioningId, if (host.deviceID == DEVICE_WRIST) "WRIST" else "GREATWHITE", host.designSystemVersion, TimeZone.getDefault().id, host.xqplInstanceKey,
             locale, locale, here?.first, here?.second,
-            if (host.persistConfigs) enabledCards(host).map { Known(it.id, it.name, it.cachedHash) } else null,
+            if (host.persistPanelPreferences) enabledCards(host).map { Known(it.id, it.name, it.hash) } else null,
         )
         val answer = login.get().graphql("XFBGlanceablesQuery", GLANCEABLES_DOC, VisorJson.encodeToString(vars))
         val data = MetaAnswer.data(answer)
@@ -297,14 +297,14 @@ class Panels @Inject constructor(
         private const val OS_ANDROID = 1
         private const val DEVICE_WRIST = 2
 
-        private val BRIEFING_ENABLED = enabledPanels {
-            panels += panelInfo {
+        private val BRIEFING_ENABLED = getEnabledPanelsResponse {
+            panelInfo += panelInfo {
                 id = BRIEFING
                 name = "Briefing"
-                ttlS = TTL_S
-                renderer = RENDERER_BLOKS
-                dataProvider = PROVIDER_DATAX
-                cachePolicy = CACHE_ENABLED
+                ttlSeconds = TTL_S.toInt()
+                rendererType = RENDERER_BLOKS
+                dataProviderTypeValue = PROVIDER_DATAX
+                dataProviderCachePolicyValue = CACHE_ENABLED
             }
         }.toByteArray()
         private const val GLANCEABLES_DOC = "168198258811666417495687582669"

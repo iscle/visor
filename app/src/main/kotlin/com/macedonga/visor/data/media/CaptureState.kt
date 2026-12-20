@@ -3,7 +3,7 @@ package com.macedonga.visor.data.media
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.Responder
-import com.macedonga.visor.data.proto.capturestate.ConcurrentSignal
+import com.macedonga.visor.data.proto.oculus.capture.ConcurrentSignal
 import javax.inject.Inject
 import javax.inject.Provider
 import javax.inject.Singleton

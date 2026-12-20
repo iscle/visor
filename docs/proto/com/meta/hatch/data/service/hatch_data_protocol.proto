@@ -1,0 +1,279 @@
+edition = "2023";
+
+package com.meta.hatch.data.service;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.hatch.data.service";
+option java_multiple_files = true;
+option java_outer_classname = "HatchDataProtocolFile";
+
+message Avatar {
+  string name = 1;
+  int64 updated_ms = 2;
+  bool has_image = 3;
+  string avatar_scope = 4;
+  string chat_theme_color = 5;
+}
+
+message AvatarMetadata {
+  string name = 1;
+  int64 updated_ms = 2;
+  bool has_avatar = 3;
+  string avatar_key = 4;
+  bool not_modified = 5;
+  uint32 image_size = 6;
+  bytes sha256 = 7;
+  bool retain_cached_avatar = 8;
+  string chat_theme_color = 9;
+}
+
+message AvatarVideoCatalog {
+  string avatar_scope = 1;
+  repeated AvatarVideoOption videos = 2;
+}
+
+message AvatarVideoCrop {
+  float x = 1;
+  float y = 2;
+  float size = 3;
+}
+
+message AvatarVideoMetadata {
+  string avatar_scope = 1;
+  string video_key = 2;
+  string variant = 3;
+  bool dark = 4;
+  uint64 size = 5;
+  bytes sha256 = 6;
+  AvatarVideoCrop crop = 7;
+}
+
+message AvatarVideoOption {
+  string variant = 1;
+  bool dark = 2;
+  repeated string aliases = 3;
+  AvatarVideoCrop crop = 4;
+}
+
+message AvatarVideoRange {
+  bool found = 1;
+  bool identity_changed = 2;
+  string avatar_scope = 3;
+  string asset_key = 4;
+  string variant = 5;
+  bool dark = 6;
+  string mime_type = 7;
+  uint64 total_size = 8;
+  string entity_tag = 9;
+  AvatarVideoCrop crop = 10;
+}
+
+message Cancel {
+}
+
+message ChatHistoryCapabilities {
+  string history_scope = 1;
+  uint32 max_page_events = 2;
+  uint32 max_page_bytes = 3;
+  bool incremental_pages = 4;
+}
+
+message ChatHistoryPage {
+  string history_scope = 1;
+  bool has_more = 2;
+  int64 oldest_event_seq = 3;
+  int64 newest_event_seq = 4;
+  int64 transcript_revision = 5;
+}
+
+message Failure {
+  enum Code {
+    UNKNOWN = 0;
+    UNAVAILABLE = 1;
+    INVALID_REQUEST = 2;
+    UNSUPPORTED_VERSION = 3;
+    TIMEOUT = 4;
+    TOO_LARGE = 5;
+    BUSY = 6;
+    STALE_SCOPE = 7;
+  }
+
+  Failure.Code code = 1;
+}
+
+message GetAvatar {
+}
+
+message GetAvatarVideoCatalog {
+}
+
+message GetAvatarVideoRange {
+  string variant = 1;
+  bool dark = 2;
+  uint64 position = 3;
+  uint32 size = 4;
+  string avatar_scope = 5;
+  string asset_key = 6;
+  string entity_tag = 7;
+}
+
+message GetChatHistoryCapabilities {
+}
+
+message GetChatHistoryPage {
+  uint32 limit = 1;
+  int64 before_seq = 2;
+  int64 after_seq = 3;
+  string expected_history_scope = 4;
+}
+
+message GetLibraryChanges {
+}
+
+message GetLibraryFileRange {
+  string reference = 1;
+  uint64 position = 2;
+  uint32 size = 3;
+  string if_range = 4;
+  string library_scope = 5;
+}
+
+message GetLibraryMediaChanges {
+}
+
+message GetLibraryMediaPage {
+  uint32 offset = 1;
+  uint32 limit = 2;
+}
+
+message GetLibraryMediaRange {
+  string reference = 1;
+  uint64 position = 2;
+  uint32 size = 3;
+  string if_range = 4;
+  string library_scope = 5;
+}
+
+message GetLibraryMediaThumbnail {
+  string reference = 1;
+  string library_scope = 2;
+}
+
+message GetLibraryPage {
+  string after_cursor = 1;
+  uint32 first = 2;
+}
+
+message GetLibraryThumbnail {
+  string reference = 1;
+}
+
+message GetVoiceReference {
+  string known_key = 1;
+}
+
+message LibraryChanged {
+  string library_scope = 1;
+}
+
+message LibraryMediaPage {
+  string library_scope = 1;
+}
+
+message LibraryMediaRange {
+  bool found = 1;
+  uint64 total_size = 2;
+  string entity_tag = 3;
+  bool identity_changed = 4;
+}
+
+message LibraryMediaThumbnail {
+  bool found = 1;
+  bool pending = 2;
+  uint32 retry_after_seconds = 3;
+}
+
+message LibraryPage {
+  bool catalog_changed = 1;
+  string owned_space_base_url = 2;
+  string library_scope = 3;
+}
+
+message LibraryThumbnail {
+  bool found = 1;
+}
+
+message Payload {
+  uint32 body_size = 1;
+  bytes sha256 = 2;
+  oneof details {
+    Avatar avatar = 3;  // name ours
+    LibraryPage library_page = 4;  // name ours
+    LibraryThumbnail library_thumbnail = 5;  // name ours
+    LibraryMediaPage library_media_page = 6;  // name ours
+    LibraryMediaThumbnail library_media_thumbnail = 7;  // name ours
+    LibraryMediaRange library_media_range = 8;  // name ours
+    AvatarVideoRange avatar_video_range = 9;  // name ours
+    AvatarVideoCatalog avatar_video_catalog = 10;  // name ours
+    ChatHistoryPage chat_history_page = 11;  // name ours
+    ChatHistoryCapabilities chat_history_capabilities = 12;  // name ours
+    VoiceReference voice_reference = 13;  // name ours
+    LibraryMediaRange library_media_range_14 = 14;  // name ours
+    LibraryChanged library_changed = 15;  // name ours
+  }
+}
+
+message Request {
+  uint32 version = 1;
+  string request_id = 2;
+  oneof operation {
+    Cancel cancel = 3;  // name ours
+    GetAvatar get_avatar = 4;  // name ours
+    GetLibraryPage get_library_page = 5;  // name ours
+    GetLibraryThumbnail get_library_thumbnail = 6;  // name ours
+    GetLibraryMediaPage get_library_media_page = 7;  // name ours
+    GetLibraryMediaThumbnail get_library_media_thumbnail = 8;  // name ours
+    GetLibraryMediaRange get_library_media_range = 9;  // name ours
+    GetAvatarVideoRange get_avatar_video_range = 10;  // name ours
+    GetAvatarVideoCatalog get_avatar_video_catalog = 11;  // name ours
+    GetChatHistoryPage get_chat_history_page = 12;  // name ours
+    GetChatHistoryCapabilities get_chat_history_capabilities = 13;  // name ours
+    GetVoiceReference get_voice_reference = 14;  // name ours
+    GetLibraryFileRange get_library_file_range = 15;  // name ours
+    GetLibraryChanges get_library_changes = 16;  // name ours
+    GetLibraryMediaChanges get_library_media_changes = 17;  // name ours
+    SubscribeChatHistory subscribe_chat_history = 18;  // name ours
+  }
+}
+
+message ResourceChunk {
+  uint32 offset = 1;
+  bytes data = 2;
+}
+
+message Response {
+  uint32 version = 1;
+  string request_id = 2;
+  oneof result {
+    ResourceChunk resource_chunk = 3;  // name ours
+    Failure failure = 4;  // name ours
+    Payload payload = 5;  // name ours
+  }
+}
+
+message SubscribeChatHistory {
+  string expected_history_scope = 1;
+}
+
+message VoiceReference {
+  enum VoiceGender {
+    VOICE_GENDER_UNKNOWN = 0;
+    VOICE_GENDER_FEMALE = 1;
+    VOICE_GENDER_MALE = 2;
+  }
+
+  bool not_modified = 1;
+  string key = 2;
+  string mime_type = 4;
+  VoiceReference.VoiceGender voice_gender = 5;  // enum matched by name
+}

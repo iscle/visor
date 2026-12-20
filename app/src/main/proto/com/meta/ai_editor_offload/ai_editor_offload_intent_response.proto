@@ -1,0 +1,47 @@
+edition = "2023";
+
+package com.meta.ai_editor_offload;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.ai_editor_offload";
+option java_multiple_files = true;
+option java_outer_classname = "AiEditorOffloadIntentResponseFile";
+
+message AIEditorOffloadIntentResponse {
+  enum Result {
+    UNSPECIFIED = 0;
+    SUCCESS = 1;
+    ERROR_UNKNOWN = 2;
+    ERROR_INTEGRITY = 3;
+    ERROR_RATE_LIMITED = 4;
+    ERROR_FEATURE_UNAVAILABLE = 5;
+    ERROR_INVALID_EDIT = 6;
+    ERROR_OUT_OF_QUOTA = 7;
+    ERROR_SERVER = 8;
+    ERROR_TIMEOUT = 9;
+    ERROR_CONNECTION = 10;
+    ERROR_UPLOAD = 11;
+    ERROR_NO_MEDIA = 12;
+    CANCELLED = 13;
+  }
+
+  string edit_session_uuid = 1;
+  string parent_media_uuid = 2;
+  string generated_media_uuid = 3;
+  AIEditorOffloadIntentResponse.Result result = 4;
+  repeated AIEditorOffloadResponseMedia generated_media = 5;
+  string request_id = 6;
+}
+
+message AIEditorOffloadResponseMedia {
+  enum MediaType {
+    UNKNOWN_TYPE = 0;
+    PHOTO = 1;
+    VIDEO = 2;
+    AUDIO = 3;
+  }
+
+  string media_id = 1;
+  AIEditorOffloadResponseMedia.MediaType media_type = 2;
+  uint32 video_duration_ms = 3;
+}

@@ -1,7 +1,7 @@
 package com.macedonga.visor.data.glasses.connection
 
 import com.macedonga.visor.data.glasses.session.DataXConnection
-import com.macedonga.visor.data.proto.nexus.BluetoothConnectionStatus
+import com.macedonga.visor.data.proto.oculus.nexus.BluetoothConnectionStatus
 import com.macedonga.visor.domain.model.glasses.LinkState
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CoroutineStart
@@ -82,7 +82,7 @@ class Nexus(private val connection: GlassesConnection) {
 
         /** The status in a CONNECTION_STATUS_TELEPHONY answer; null for any other reply. */
         fun telephony(reply: Reply?): Int? =
-            (reply as? Message)?.takeIf { it.type == CONNECTION_STATUS_TELEPHONY }?.let { runCatching { BluetoothConnectionStatus.parseFrom(it.payload).status }.getOrNull() }
+            (reply as? Message)?.takeIf { it.type == CONNECTION_STATUS_TELEPHONY }?.let { runCatching { BluetoothConnectionStatus.parseFrom(it.payload).statusValue }.getOrNull() }
 
         /** Whether [reply] is the bare OK status. */
         fun ok(reply: Reply?): Boolean = (reply as? Status)?.status == OK

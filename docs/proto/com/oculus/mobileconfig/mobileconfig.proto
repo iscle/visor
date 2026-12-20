@@ -1,0 +1,60 @@
+edition = "2023";
+
+package com.oculus.mobileconfig;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.oculus.mobileconfig";
+option java_multiple_files = true;
+option java_outer_classname = "MobileconfigFile";
+
+// Name ours.
+enum MessageType {
+  MSG_TYPE_UNKNOWN = 0;
+  PARAMS_MAP_REQUEST = 1;
+  PARAMS_VALUES_SYNC_STATUS = 2;
+  REQUEST_MC_UPDATE = 3;
+  CHANNEL_INIT = 4;
+  SYNC_DECLINE = 5;
+}
+
+message McUpdateRequest {
+  enum SyncReason {
+    SYNC_REASON_UNKNOWN = 0;
+    APP_UPDATED = 1;
+    TESTING = 2;
+  }
+
+  McUpdateRequest.SyncReason sync_reason = 1;
+}
+
+message ParamsFetchContext {
+  bytes params_map = 1;
+  map<string, string> user_agent_props = 2;
+}
+
+message SyncDecline {
+  bytes session_id = 1;
+}
+
+message SyncRequest {
+  enum ParamsFileFormat {
+    BINARY_STRING = 0;
+    PROTO = 1;
+  }
+
+  bytes session_id = 1;
+  SyncRequest.ParamsFileFormat params_file_format = 2;
+}
+
+message SyncResponse {
+  enum Status {
+    STATUS_UNKNOWN = 0;
+    SUCCESS = 1;
+    CORRUPTED_FILE = 2;
+    PARSE_FAILED = 3;
+    DEVICE_NOT_READY_TO_UPDATE = 4;
+  }
+
+  SyncResponse.Status status = 1;  // enum matched by name
+  bytes session_id = 2;
+}

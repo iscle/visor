@@ -1,0 +1,39 @@
+edition = "2023";
+
+package com.oculus.wearableinputservice;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.oculus.wearableinputservice";
+option java_multiple_files = true;
+option java_outer_classname = "TimeSyncFile";
+
+enum TimeSyncAction {
+  UNKNOWN_TIMESYNC_ACTION = 0;
+  SYN = 1;
+  SET = 2;
+  ACK = 3;
+  NACK = 4;
+  CONFIRM = 5;
+  REJECT = 6;
+  TIME_QUERY_REQUEST = 7;
+  TIME_QUERY_RESPONSE = 8;
+}
+
+message Timestamp {
+  int64 seconds = 1;
+  int32 nanos = 2;
+}
+
+message TimeSyncReq {
+  int64 seq = 1;
+  TimeSyncAction action = 2;
+  Timestamp systemTime = 3;
+}
+
+message TimeSyncResp {
+  int64 seq = 1;
+  TimeSyncAction action = 2;
+  uint64 requestRxTimeUs = 3;
+  uint64 responseTxTimeUs = 4;
+  uint32 clockEpoch = 5;
+}

@@ -1,0 +1,47 @@
+edition = "2023";
+
+package com.meta.wearable;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.wearable";
+option java_multiple_files = true;
+option java_outer_classname = "StreamFocusFile";
+
+enum StreamFocusState {
+  UNKNOWN_FOCUS_STATE = 0;
+  GAINED_STREAM_FOCUS = 1;
+  LOST_STREAM_FOCUS = 2;
+  STREAM_AVAILABLE = 3;
+}
+
+enum StreamFocusType {
+  UNKNOWN_STREAM_TYPE = 0;
+  GESTURE_STREAM = 1;
+  EMG_STREAM = 2;
+  ACCEL_STREAM = 3;
+  GYRO_STREAM = 4;
+  QUAT_STREAM = 5;
+  INFERENCE_STREAM = 6;
+  TELEM_STREAM = 7;
+  LOGGING_STREAM = 8;
+  DEVICE_STATE_STREAM = 9;
+  EMG_IMU_BATCH_STREAM = 10;
+  OPAQUE_STREAM = 11;
+  CSA_STREAM = 12;
+  UNIBAND_STREAM = 13;
+  PIPELINE_STREAM = 14;
+  VCM_STREAM = 15;
+  MAG_STREAM = 16;
+  PPG_STREAM = 17;
+  CMSJ_STREAM = 18;
+  GRIP_STRENGTH_STREAM = 19;
+  INFERENCE_DETECTOR_STREAM = 20;
+  AUTH_EMBEDDING_STREAM = 21;
+  INFERENCE_PASSIVE_CONTEXT_STREAM = 22;
+  INFERENCE_JAMBA_STREAM = 23;
+  INFERENCE_CC_SAMPLE_STREAM = 24;
+  INFERENCE_TRACKPAD_STREAM = 25;
+  OPUS_AUDIO_STREAM = 26;
+  HEALTH_STEPS_STREAM = 27;
+  PASSIVE_CONTEXT_EPISODE_EVENTS_STREAM = 28;
+}

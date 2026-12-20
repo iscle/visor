@@ -1,0 +1,22 @@
+edition = "2023";
+
+package com.meta.wearable.mdm;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.wearable.mdm";
+option java_multiple_files = true;
+option java_outer_classname = "MdmFile";
+
+message Request {
+  string url = 1;
+  int32 method = 2;  // enum, values not known
+  string body = 3;
+  bool with_response = 4;
+  int32 type = 5;  // enum, values not known
+}
+
+message Response {
+  int32 code = 1;
+  string body = 2;
+  int32 type = 3;  // enum, values not known
+}

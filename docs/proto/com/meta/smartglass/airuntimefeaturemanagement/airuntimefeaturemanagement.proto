@@ -1,0 +1,29 @@
+edition = "2023";
+
+package com.meta.smartglass.airuntimefeaturemanagement;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.smartglass.airuntimefeaturemanagement";
+option java_multiple_files = true;
+option java_outer_classname = "AiruntimefeaturemanagementFile";
+
+message AiRuntimeFeatureRequest {
+  enum Action {
+    ACTION_INSTALL = 0;
+    ACTION_UNINSTALL = 1;
+    ACTION_ENABLE = 2;
+    ACTION_DISABLE = 3;
+  }
+
+  string id = 1;
+  string transactional_id = 2;
+  AiRuntimeFeatureRequest.Action action = 3;
+  repeated string feature_names = 4;
+  string meta_data = 5;
+}
+
+message AiRuntimeFeatureResponse {
+  int32 result = 1;
+  string error_message = 2;
+  int32 error_code = 3;
+}

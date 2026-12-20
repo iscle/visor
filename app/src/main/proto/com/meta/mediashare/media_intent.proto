@@ -1,0 +1,48 @@
+edition = "2023";
+
+package com.meta.mediashare;
+
+import "com/meta/ai_editor_offload/ai_editor_offload_intent.proto";
+import "com/meta/assistant_offload/assistant_offload_intent.proto";
+import "com/meta/assistant_offload/assistant_offload_stream_intent.proto";
+import "com/meta/audio_data_collection_offload/audio_data_collection_offload_intent.proto";
+import "com/meta/bison_capture/bison_capture_intent.proto";
+import "com/meta/hcd_capture/hcd_capture_intent.proto";
+import "com/meta/mediashare/media_config.proto";
+import "com/meta/mediashare/share_intent.proto";
+import "com/meta/mediastore/store_ai_media_output_intent.proto";
+import "com/meta/mediastore/store_intent.proto";
+import "com/meta/mmgen/mmgen_intent.proto";
+import "com/meta/mwsdk/mwsdk_capture_message.proto";
+import "com/meta/ocr_patch_offload/ocr_patch_offload_intent.proto";
+import "com/meta/rememberx/rememberx_intent.proto";
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.mediashare";
+option java_multiple_files = true;
+option java_outer_classname = "MediaIntentFile";
+
+// Type 5. The intents are read apart: a broken share is answered with its error.
+message MediaIntent {
+  bytes uuid = 1;
+  bytes media_uuid = 2;
+  int32 type = 3;  // enum, values not known
+  oneof intent {
+    ShareIntent share = 4;  // name ours
+    .com.meta.mmgen.MultimodalGenIntent multimodal_gen_intent = 5;  // name ours
+    .com.meta.mediastore.StoreIntent store_intent = 6;  // name ours
+    .com.meta.assistant_offload.AssistantOffloadIntent assistant_offload = 8;  // name ours
+    .com.meta.rememberx.RememberXIntent remember_x_intent = 10;  // name ours
+    .com.meta.mediastore.StoreAiMediaOutputIntent store_ai_media_output_intent = 11;  // name ours
+    .com.meta.assistant_offload.AssistantOffloadStreamIntent assistant_offload_stream_intent = 12;  // name ours
+    // name ours
+    .com.meta.audio_data_collection_offload.AudioDataCollectionOffloadIntent audio_data_collection_offload_intent = 13;
+    .com.meta.mwsdk.MWSDKCaptureMessage mwsdk_capture_message = 14;  // name ours
+    .com.meta.ocr_patch_offload.OcrPatchOffloadIntent ocr_patch_offload_intent = 15;  // name ours
+    .com.meta.bison_capture.BisonCaptureIntent bison_capture_intent = 16;  // name ours
+    .com.meta.ai_editor_offload.AIEditorOffloadIntent ai_editor_offload_intent = 17;  // name ours
+    .com.meta.hcd_capture.HcdCaptureIntent hcd_capture_intent = 18;  // name ours
+  }
+  MediaConfig.Format format = 7;
+  MediaConfig config = 9;
+}

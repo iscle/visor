@@ -1,0 +1,56 @@
+edition = "2023";
+
+package meta.rldrive.core.message;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.rldrive.core.message";
+option java_multiple_files = true;
+option java_outer_classname = "MessageFile";
+
+message DataTypeVersion {
+  map<string, int32> version = 1;
+  string typename = 2;
+}
+
+message RLDriveDeviceRecord {
+  string device_id = 1;
+  int32 device_type = 2;  // enum, values not known
+}
+
+message RLDriveDeviceRecordList {
+  repeated RLDriveDeviceRecord device_record_list = 1;
+}
+
+message RLDriveMessage {
+  enum Type {
+    UNKNOWN = 0;
+    SYNC_MESSAGE = 1;
+    MULTI_NS_SYNC_MESSAGE = 2;
+    STATUS_REQUEST = 3;
+    STATUS_RESPONSE = 4;
+    SYNC_MESSAGE_CHUNKS = 5;
+    INITIATE_LOW_PRIORITY_MESSAGE = 6;
+  }
+
+  // 1 SYNC_MESSAGE, 5 CHUNKED_SYNC_MESSAGE.
+  RLDriveMessage.Type type = 1;
+  // A SyncMessage, or a slice of one.
+  bytes data = 2;
+  bool compressed = 3;
+  uint64 uncompressed_data_size = 4;
+  // Ties the slices of one message.
+  string chunked_sync_request_id = 5;
+  string namespace = 6;
+  int32 total_chunks_count = 7;
+  // From 0.
+  int32 current_chunk_index = 8;
+}
+
+message StatusRequest {
+  string namespace = 1;
+}
+
+message StatusResponse {
+  string namespace = 1;
+  repeated DataTypeVersion versions = 2;
+}

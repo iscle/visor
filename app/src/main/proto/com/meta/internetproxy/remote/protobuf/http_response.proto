@@ -1,0 +1,19 @@
+edition = "2023";
+
+package com.meta.internetproxy.remote.protobuf;
+
+import "com/meta/internetproxy/remote/protobuf/http_header.proto";
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.internetproxy.remote.protobuf";
+option java_multiple_files = true;
+option java_outer_classname = "HttpResponseFile";
+
+// Type 11 with the first three, before the body (12); type 13 with the error alone, at the end.
+message HttpResponse {
+  int32 status_code = 1;
+  string status_message = 2;
+  repeated HttpHeader headers = 3;
+  // 4096 when the response came whole, 4097 when it failed.
+  int32 error = 4;
+}

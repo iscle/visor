@@ -10,18 +10,18 @@ import com.macedonga.visor.data.glasses.settings.buildSync
 import com.macedonga.visor.data.glasses.settings.chunks
 import com.macedonga.visor.data.glasses.settings.decodeSync
 import com.macedonga.visor.data.glasses.settings.encodeWrite
+import com.macedonga.visor.data.live.LIVE_AUDIO
 import com.macedonga.visor.data.live.StreamAction
 import com.macedonga.visor.data.live.configureAudio
 import com.macedonga.visor.data.live.configureVideo
 import com.macedonga.visor.data.live.controlStream
-import com.macedonga.visor.data.live.LIVE_AUDIO
 import com.macedonga.visor.data.live.hevcVideo
 import com.macedonga.visor.data.live.requestPhotoCapture
 import com.macedonga.visor.data.live.sessionSettings
-import com.macedonga.visor.data.proto.mediastreaming.StreamResponse
-import com.macedonga.visor.data.proto.mediastreaming.copy
-import com.macedonga.visor.data.proto.mediastreaming.videoConfig
-import com.macedonga.visor.data.proto.rldrive.SyncEnvelope
+import com.macedonga.visor.data.proto.meta.media.stream.proto.ConfigureAudioStreamResponse
+import com.macedonga.visor.data.proto.meta.media.stream.proto.copy
+import com.macedonga.visor.data.proto.meta.media.stream.proto.videoConfig
+import com.macedonga.visor.data.proto.meta.rldrive.core.message.RLDriveMessage
 import com.macedonga.visor.domain.model.settings.Kind
 import com.macedonga.visor.domain.model.settings.SettingInfo
 import com.macedonga.visor.domain.model.settings.encodeProto
@@ -37,18 +37,18 @@ class StreamAndSettingsBytesTest {
         pin("stream settings", sessionSettings(3, 10, 300, bypassDonCheck = true, allowOcr = true))
         pin("stream settings, all off", sessionSettings(0, 0, 0, bypassDonCheck = false))
         pin("stream audio", configureAudio(1, LIVE_AUDIO))
-        pin("stream audio off", configureAudio(300, LIVE_AUDIO.copy { sampleRate = 16_000; bitrate = 32_000; channels = 1 }, enabled = false))
+        pin("stream audio off", configureAudio(300, LIVE_AUDIO.copy { sampleRateHz = 16_000; bitrateBps = 32_000; numberOfChannels = 1 }, enabled = false))
         pin("stream video", configureVideo(2, hevcVideo(width = 1080, height = 1920, bitrate = 4_000_000, frameRate = 30, iFrameInterval = 2)))
         val full = videoConfig {
-            mime = "video/avc"; width = 1; height = 2; bitrate = 3; frameRate = 4; iFrameInterval = 5; eisMode = 6; captureFrameRate = 7
+            mime = "video/avc"; width = 1; height = 2; bitrate = 3; frameRate = 4; iFrameInterval = 5; eisModeValue = 6; captureFrameRate = 7
         }
         pin("stream video full", configureVideo(2, full))
         pin("stream photo", requestPhotoCapture())
         pin("stream start", controlStream(3, StreamAction.START))
         pin("stream stop", controlStream(0, StreamAction.STOP))
-        val refused = StreamResponse.parseFrom(Pb.int(1, 2) + Pb.bytes(2, Pb.int(1, 5) + Pb.text(2, "busy")))
+        val refused = ConfigureAudioStreamResponse.parseFrom(Pb.int(1, 2) + Pb.bytes(2, Pb.int(1, 5) + Pb.text(2, "busy")))
         assertEquals(Triple(2, 5, "busy"), refused.run { Triple(nonce, error.code, error.reason) })
-        assertEquals("no error is success", 0, StreamResponse.parseFrom(Pb.int(1, 2)).error.code)
+        assertEquals("no error is success", 0, ConfigureAudioStreamResponse.parseFrom(Pb.int(1, 2)).error.code)
     }
 
     private val known = mapOf("kv" to linkedMapOf("w1" to 3L, LOCAL_WRITER to 7L), "other" to mapOf("w2" to 300L))
@@ -83,7 +83,7 @@ class StreamAndSettingsBytesTest {
         assertEquals("one id for all", 1, pieces.map { (Pb.read(it).getValue(5).single() as ByteArray).decodeToString() }.distinct().size)
         pieces.forEachIndexed { i, p -> pin("rldrive piece $i", still(p, "5", ::isUuidText)) }
         pin("rldrive piece of one byte", still(chunks(small, 1).last(), "5", ::isUuidText))
-        val size = SyncEnvelope.parseFrom(small).data.size()
+        val size = RLDriveMessage.parseFrom(small).data.size()
         assertEquals("the limit itself still goes whole", 1, chunks(small, size).size); assertEquals(2, chunks(small, size - 1).size)
     }
 

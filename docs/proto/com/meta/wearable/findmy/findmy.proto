@@ -1,0 +1,50 @@
+edition = "2023";
+
+package com.meta.wearable.findmy;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.wearable.findmy";
+option java_multiple_files = true;
+option java_outer_classname = "FindmyFile";
+
+message FindMyEnrollmentRequest {
+  string request_id = 1;
+}
+
+message FindMyEnrollmentResponse {
+  string request_id = 1;
+  int32 status = 2;  // enum, values not known
+  string public_key_base64 = 3;
+  int64 creation_time_seconds = 4;
+  int32 failure_code = 5;  // enum, values not known
+  string failure_reason = 6;
+}
+
+message FindMyRequest {
+  string request_id = 1;
+  oneof command {
+    StartFindMy start_find_my = 2;  // name ours
+    StopFindMy stop_find_my = 3;  // name ours
+  }
+}
+
+message FindMyResponse {
+  enum Status {
+    FIND_MY_RESPONSE_STATUS_UNSPECIFIED = 0;
+    STARTED = 1;
+    STOPPED = 2;
+    REJECTED = 3;
+    PLAYBACK_FAILED = 4;
+  }
+
+  string request_id = 1;
+  FindMyResponse.Status status = 2;
+  int32 rejection_reason = 3;  // enum, values not known
+}
+
+message StartFindMy {
+  uint32 duration_seconds = 1;
+}
+
+message StopFindMy {
+}

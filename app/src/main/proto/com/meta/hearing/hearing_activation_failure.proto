@@ -1,0 +1,32 @@
+edition = "2023";
+
+package com.meta.hearing;
+
+import "com/meta/hearing/hearing.proto";
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.hearing";
+option java_multiple_files = true;
+option java_outer_classname = "HearingActivationFailureFile";
+
+// Type 7: why a start was refused.
+message ActivationFailure {
+  enum Reason {
+    UNKNOWN_REASON = 0;
+    NUX_REQUIRED = 1;
+    FREE_TRIAL_ENDED = 2;
+    SUBSCRIPTION_EXPIRED = 3;
+    GEOGATED = 4;
+    BT_REQUIRED = 5;
+    OUTSIDE_GRACE_PERIOD = 6;
+    INVALID_DEVICE = 7;
+    CF_USER_SETTINGS_FAILURE = 8;
+    NO_ACCESS = 9;
+    USECASE_ENABLE_FAILURE = 10;
+  }
+
+  // HearingRefusal's number.
+  ActivationFailure.Reason reason = 1;
+  AppState.Mode mode = 2;
+  int32 voice_notification_id = 3;
+}

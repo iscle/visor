@@ -1,0 +1,56 @@
+edition = "2023";
+
+package com.oculus.wearableinputservice;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.oculus.wearableinputservice";
+option java_multiple_files = true;
+option java_outer_classname = "ActionsFile";
+
+enum Finger {
+  UNKNOWN_FINGER = 0;
+  THUMB = 1;
+  INDEX = 2;
+  MIDDLE = 3;
+  NOT_APPLICABLE = 4;
+  RING = 5;
+  PINKY = 6;
+}
+
+enum Action {
+  UNKNOWN_ACTION = 0;
+  PRESS = 1;
+  RELEASE = 2;
+  TAP = 3;
+  DOUBLETAP = 4;
+  CLICK = 5;
+  UP = 6;
+  DOWN = 7;
+  LEFT = 8;
+  RIGHT = 9;
+  ACTION_WAKE = 10;
+  SWIPE_IN = 11;
+  SWIPE_OUT = 12;
+  ACTION_IA = 13;
+  PARTIAL_PRESS = 14;
+  PARTIAL_RELEASE = 15;
+  PARTIAL_CLICK = 16;
+  PARTIAL_UP = 17;
+  PARTIAL_DOWN = 18;
+  PARTIAL_LEFT = 19;
+  PARTIAL_RIGHT = 20;
+}
+
+enum DerivedAction {
+  UNKNOWN_DERIVED_ACTION = 0;
+  SINGLE_TAP = 1;
+  DOUBLE_TAP = 2;
+  BUTTON_HOLD = 3;
+  BUTTON_RELEASE = 4;
+  BUTTON_UP = 5;
+  BUTTON_DOWN = 6;
+  BUTTON_LEFT = 7;
+  BUTTON_RIGHT = 8;
+  BUTTON_PRESS = 9;
+  BUTTON_HOLD_RELEASE = 10;
+}

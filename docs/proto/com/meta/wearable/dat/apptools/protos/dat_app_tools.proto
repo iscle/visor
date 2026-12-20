@@ -1,0 +1,101 @@
+edition = "2023";
+
+package com.meta.wearable.dat.apptools.protos;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.wearable.dat.apptools.protos";
+option java_multiple_files = true;
+option java_outer_classname = "DatAppToolsFile";
+
+enum ProviderLifecycle {
+  PROVIDER_LIFECYCLE_UNSPECIFIED = 0;
+  PROVIDER_LIFECYCLE_CONNECTED = 1;
+  PROVIDER_LIFECYCLE_DISCONNECTED = 2;
+  PROVIDER_LIFECYCLE_REMOVED = 3;
+}
+
+enum ToolErrorCode {
+  TOOL_ERROR_CODE_UNSPECIFIED = 0;
+  TOOL_ERROR_CODE_TOOL_NOT_FOUND = 1;
+  TOOL_ERROR_CODE_INVALID_INPUT = 2;
+  TOOL_ERROR_CODE_EXECUTION_FAILED = 3;
+  TOOL_ERROR_CODE_TIMEOUT = 4;
+  TOOL_ERROR_CODE_UNREACHABLE = 5;
+  TOOL_ERROR_CODE_DISCONNECTED = 6;
+  TOOL_ERROR_CODE_INTERNAL = 7;
+}
+
+enum MessageType {
+  MESSAGE_TYPE_UNSPECIFIED = 0;
+  SET_TOOLS_REQUEST = 1;
+  SET_TOOLS_RESPONSE = 2;
+  TOOL_CALL_REQUEST = 3;
+  TOOL_CALL_RESPONSE = 4;
+  RUNTIME_BRIDGE_EVENT = 5;
+  RUNTIME_INVOCATION_REQUEST = 6;
+  RUNTIME_SUBSCRIBE = 7;
+}
+
+message ProviderSnapshot {
+  string provider_id = 1;
+  repeated ToolDefinitionProto tools = 2;
+  string tool_set_hash = 3;
+  string app_version = 4;
+}
+
+message ProviderStatusChanged {
+  string provider_id = 1;
+  ProviderLifecycle state = 2;
+}
+
+message RuntimeBridgeEvent {
+  oneof event {
+    ProviderSnapshot provider_snapshot = 1;
+    ProviderStatusChanged provider_status = 2;
+  }
+}
+
+message RuntimeInvocationRequest {
+  string provider_id = 1;
+  ToolCallRequest call = 2;
+}
+
+message RuntimeSubscribe {
+}
+
+message SetToolsRequest {
+  repeated ToolDefinitionProto tools = 1;
+  string tool_set_hash = 2;
+  string app_version = 3;
+}
+
+message SetToolsResponse {
+  bool accepted = 1;
+}
+
+message ToolCallRequest {
+  string call_id = 1;
+  string tool_name = 2;
+  string input_json = 3;
+  int64 deadline_ms = 4;
+}
+
+message ToolCallResponse {
+  string call_id = 1;
+  oneof outcome {
+    string output_json = 2;
+    ToolErrorProto error = 3;
+  }
+}
+
+message ToolDefinitionProto {
+  string name = 1;
+  string description = 2;
+  string input_schema_json = 3;
+  string output_schema_json = 4;
+}
+
+message ToolErrorProto {
+  ToolErrorCode code = 1;
+  string message = 2;
+}

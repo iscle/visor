@@ -1,0 +1,27 @@
+edition = "2023";
+
+package com.meta.atc.relay;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.atc.relay";
+option java_multiple_files = true;
+option java_outer_classname = "RelayFile";
+
+message MonitorPeers {
+  repeated uint32 services = 1;
+}
+
+message PeerAvailable {
+  bytes uuid = 1;
+  uint32 product_id = 2;
+  repeated uint32 services = 3;
+}
+
+message PeerUnavailable {
+  bytes uuid = 1;
+}
+
+message Tunnel {
+  bytes peer_uuid = 1;
+  uint32 service_id = 2;
+}

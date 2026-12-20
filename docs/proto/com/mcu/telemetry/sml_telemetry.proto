@@ -1,0 +1,185 @@
+edition = "2023";
+
+package com.mcu.telemetry;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.mcu.telemetry";
+option java_multiple_files = true;
+option java_outer_classname = "SmlTelemetryFile";
+
+message sml_status_telemetry {
+  .com.mcu.telemetry.sml_telemetry_pipeline_stats pipeline_stats = 1;  // required
+}
+
+message sml_telemetry_latency {
+  uint32 min = 1;  // required
+  uint32 max = 2;  // required
+  uint32 avg = 3;  // required
+}
+
+message sml_telemetry_pipeline_state {
+  string name = 38;  // required
+  uint32 exit_state = 39;  // required
+  uint32 enter_state = 40;  // required
+}
+
+message sml_telemetry_pipeline_stats {
+  string name = 1;  // required
+  float uptime_percent = 2;  // required
+  uint32 run_period_ms = 3;  // required
+  .com.mcu.telemetry.sml_telemetry_latency inference_latency_ms = 4;  // required
+  .com.mcu.telemetry.sml_telemetry_latency preprocess_latency_ms = 5;  // required
+  .com.mcu.telemetry.sml_telemetry_latency postprocess_latency_ms = 6;  // required
+  .com.mcu.telemetry.sml_telemetry_latency done_cb_latency_ms = 7;  // required
+  repeated .com.mcu.telemetry.sml_telemetry_stream_stats streams = 8;
+  string status = 9;  // required
+}
+
+message sml_telemetry_stream_stats {
+  uint32 input_tensor = 1;  // required
+  float rate_hz = 2;  // required
+  uint32 dropped = 3;  // required
+}
+
+message sml_usecase_register {
+  string usecase_name = 38;
+  uint32 registration_event = 39;
+  int32 status = 40;
+  uint32 duration_ms = 41;
+}
+
+message wearables_sml_allocator_stats {
+  string pipeline_name = 38;
+  string allocator_name = 39;
+  uint64 bytes_allocated = 40;
+  uint64 peak_bytes_allocated = 41;
+  uint32 num_allocs = 42;
+  uint32 num_frees = 43;
+  uint64 total_size = 44;
+  uint64 high_water = 45;
+}
+
+message wearables_sml_log_error {
+  int32 context = 72;
+  int32 error_code = 73;
+  int32 error_subcode = 74;
+  int32 count = 75;
+}
+
+message wearables_sml_stream_rate {
+  string usecase_name = 38;
+  string stream_name = 39;
+  uint32 expected_rate = 40;
+  uint32 actual_rate = 41;
+  uint32 dropped_samples = 42;
+}
+
+message wearables_sml_usecase_stats {
+  string usecase_name = 38;  // required
+  int32 state = 39;  // required
+  float uptime_percent = 40;  // required
+  int32 run_period_ms = 41;  // required
+  int32 preprocess_latency_max_ms = 42;  // required
+  int32 preprocess_latency_min_ms = 43;  // required
+  int32 preprocess_latency_avg_ms = 44;  // required
+  int32 inference_latency_max_ms = 45;  // required
+  int32 inference_latency_min_ms = 46;  // required
+  int32 inference_latency_avg_ms = 47;  // required
+  int32 postprocess_latency_max_ms = 48;  // required
+  int32 postprocess_latency_min_ms = 49;  // required
+  int32 postprocess_latency_avg_ms = 50;  // required
+  int32 done_callback_latency_max_ms = 51;  // required
+  int32 done_callback_latency_min_ms = 52;  // required
+  int32 done_callback_latency_avg_ms = 53;  // required
+  int32 total_latency_max_ms = 54;  // required
+  int32 total_latency_min_ms = 55;  // required
+  int32 total_latency_avg_ms = 56;  // required
+  uint32 model_weights_bytes = 57;  // required
+  bool thread_time_supported = 58;
+  bool npu_time_supported = 59;
+  uint32 preprocess_thread_time_avg_us = 60;
+  uint32 preprocess_thread_time_min_us = 61;
+  uint32 preprocess_thread_time_max_us = 62;
+  uint32 inference_thread_time_avg_us = 63;
+  uint32 inference_thread_time_min_us = 64;
+  uint32 inference_thread_time_max_us = 65;
+  uint32 postprocess_thread_time_avg_us = 66;
+  uint32 postprocess_thread_time_min_us = 67;
+  uint32 postprocess_thread_time_max_us = 68;
+  uint32 gatedprocess_thread_time_avg_us = 69;
+  uint32 gatedprocess_thread_time_min_us = 70;
+  uint32 gatedprocess_thread_time_max_us = 71;
+  uint32 done_callback_thread_time_avg_us = 72;
+  uint32 done_callback_thread_time_min_us = 73;
+  uint32 done_callback_thread_time_max_us = 74;
+  uint32 inference_npu_time_avg_us = 75;
+  uint32 inference_npu_time_min_us = 76;
+  uint32 inference_npu_time_max_us = 77;
+  uint32 total_working_time_avg_us = 78;
+  uint32 total_working_time_min_us = 79;
+  uint32 total_working_time_max_us = 80;
+  uint32 preprocess_thread_time_count = 81;
+  uint32 inference_thread_time_count = 82;
+  uint32 postprocess_thread_time_count = 83;
+  uint32 gatedprocess_thread_time_count = 84;
+  uint32 done_callback_thread_time_count = 85;
+  uint32 inference_npu_time_count = 86;
+  uint32 total_working_time_count = 87;
+  uint32 popeye_vote_pocket = 88;
+  uint32 popeye_vote_hand = 89;
+  uint32 popeye_vote_face_up = 90;
+  uint32 popeye_vote_face_down = 91;
+  uint32 popeye_pending_reset_count = 92;
+  uint32 popeye_confirmed_change_count = 93;
+  uint32 popeye_emitted_sample_count = 94;
+  uint32 popeye_stay_limit_hold_count = 95;
+  uint32 popeye_unsteady_flat_block_count = 96;
+  uint32 popeye_dark_flat_pocket_count = 97;
+  uint32 popeye_nonfinite_input_count = 98;
+  uint32 popeye_rule_pocket_rf_pocket = 99;
+  uint32 popeye_rule_pocket_rf_hand = 100;
+  uint32 popeye_rule_pocket_rf_face_up = 101;
+  uint32 popeye_rule_pocket_rf_face_down = 102;
+  uint32 popeye_rule_hand_rf_pocket = 103;
+  uint32 popeye_rule_hand_rf_hand = 104;
+  uint32 popeye_rule_hand_rf_face_up = 105;
+  uint32 popeye_rule_hand_rf_face_down = 106;
+  uint32 popeye_rule_face_up_rf_pocket = 107;
+  uint32 popeye_rule_face_up_rf_hand = 108;
+  uint32 popeye_rule_face_up_rf_face_up = 109;
+  uint32 popeye_rule_face_up_rf_face_down = 110;
+  uint32 popeye_rule_face_down_rf_pocket = 111;
+  uint32 popeye_rule_face_down_rf_hand = 112;
+  uint32 popeye_rule_face_down_rf_face_up = 113;
+  uint32 popeye_rule_face_down_rf_face_down = 114;
+  uint32 popeye_rf_conf_lt50 = 115;
+  uint32 popeye_rf_conf5060 = 116;
+  uint32 popeye_rf_conf6070 = 117;
+  uint32 popeye_rf_conf7080 = 118;
+  uint32 popeye_rf_conf_ge80 = 119;
+  uint32 popeye_rf_pocket_below_gate_count = 120;
+  uint32 popeye_rf_unavailable_count = 121;
+  uint32 drop_count = 126;
+  uint32 drop_height_lt05_m = 127;
+  uint32 drop_height0510_m = 128;
+  uint32 drop_height1012_m = 129;
+  uint32 drop_height1215_m = 130;
+  uint32 drop_height_gt15_m = 131;
+  uint32 drop_impact48_g = 132;
+  uint32 drop_impact816_g = 133;
+  uint32 drop_impact1632_g = 134;
+  uint32 drop_impact3264_g = 135;
+  uint32 drop_impact64128_g = 136;
+  uint32 drop_impact_ge128_g = 137;
+  uint32 drop_impact_saturated = 138;
+  uint32 drop_stage_before_pocket = 139;
+  uint32 drop_stage_before_hand = 140;
+  uint32 drop_stage_before_face_up = 141;
+  uint32 drop_stage_before_face_down = 142;
+  uint32 drop_landing_face_up = 143;
+  uint32 drop_landing_face_down = 144;
+  uint32 drop_landing_edge = 145;
+  uint32 drop_rejected_no_impact = 146;
+  uint32 drop_rejected_short = 147;
+  uint32 drop_rejected_no_rest = 148;
+}

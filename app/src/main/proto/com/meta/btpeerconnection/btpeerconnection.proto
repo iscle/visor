@@ -1,0 +1,211 @@
+edition = "2023";
+
+// svc41109, bt_peer_connection, on a channel the phone opens on the Display and on the band.
+package com.meta.btpeerconnection;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.btpeerconnection";
+option java_multiple_files = true;
+option java_outer_classname = "BtpeerconnectionFile";
+
+// Name ours.
+enum MessageType {
+  UNSPECIFIED = 0;
+  GET_BLE_PAIRING_INFO = 1;
+  BLE_PAIRING_INFO = 2;
+  ENABLE_PAIRING_MODE = 3;
+  PAIRING_MODE_READY = 4;
+  PAIR = 5;
+  PAIRING_EVENT = 6;
+  CONNECT = 7;
+  CONNECTION_EVENT = 8;
+  DISCONNECT = 9;
+  UNPAIR = 10;
+  ACTIVE_LINK = 11;
+  SET_PREFERRED_LINK = 12;
+  TOPOLOGY_EVENT = 13;
+}
+
+message ActiveLink {
+  enum Link {
+    NONE = 0;
+    RELAY = 1;
+    DIRECT = 2;
+  }
+
+  ActiveLink.Link link = 1;
+  BleAddr peer_identity_addr = 2;
+  bytes peer_key_hint = 3;
+}
+
+message BleAddr {
+  enum Type {
+    PUBLIC = 0;
+    RANDOM = 1;
+  }
+
+  BleAddr.Type type = 1;
+  // Least significant byte first.
+  bytes addr = 2;
+}
+
+// Type 2.
+message BlePairingInfo {
+  enum SupportedPairingMethods {
+    JUST_WORKS = 0;
+    OUT_OF_BAND = 1;
+  }
+
+  enum SupportedCapabilities {
+    TOPOLOGY_SWITCHING = 0;
+    SEAMLESS_TOPOLOGY_SWITCHING = 1;
+  }
+
+  BleAddr ble_identity_addr = 1;
+  // 0 is JUST_WORKS.
+  repeated BlePairingInfo.SupportedPairingMethods supported_pairing_methods = 2;
+  repeated ConnectionState paired_peers = 3;
+  // 0 is TOPOLOGY_SWITCHING.
+  repeated BlePairingInfo.SupportedCapabilities supported_capabilities = 4;
+  repeated ActiveLink active_link = 5;
+  repeated PeerState peer_states = 6;
+  BleAddr ble_resolvable_private_addr = 7;
+}
+
+message BtAddr {
+  int32 type = 1;  // enum, values not known
+  bytes addr = 2;
+}
+
+// Type 7.
+message Connect {
+  BleAddr ble_identity_addr = 1;
+  bytes peer_key_hint = 2;
+}
+
+// Type 8.
+message ConnectionEvent {
+  enum Event {
+    SCANNING = 0;
+    CONNECTING = 1;
+    GAP_CONNECTED = 2;
+    CONNECTED = 3;
+    GAP_DISCONNECTED = 4;
+    DISCONNECTED = 5;
+    CONNECTION_DISABLED = 6;
+    CONNECTION_ENABLED = 7;
+    RELAY_CONNECTED = 8;
+    RELAY_DISCONNECTED = 9;
+    AUTHENTICATED = 10;
+    RELAY_AUTHENTICATED = 11;
+    LINK_SWITCH_TO_RELAY_INITIATED = 12;
+    LINK_SWITCH_TO_DIRECT_INITIATED = 13;
+  }
+
+  // 3 connected, 5 disconnected.
+  ConnectionEvent.Event event = 1;
+  BleAddr peer_identity_addr = 2;
+  uint32 error = 3;
+}
+
+message ConnectionState {
+  BleAddr peer_identity_addr = 1;
+  bool is_connected = 2;
+  bytes peer_key_hint = 3;
+}
+
+// Type 9: the Display lets go of the peer and says so in a ConnectionEvent.
+message Disconnect {
+  BleAddr ble_identity_addr = 1;
+  bytes peer_key_hint = 2;
+}
+
+// Type 3. Both addresses always go, empty or not.
+message EnablePairingMode {
+  BleAddr peer_identity_addr = 1;
+  bool use_force = 2;
+  bytes peer_key_hint = 3;
+  BleAddr peer_resolvable_private_addr = 4;
+}
+
+message GetBlePairingInfo {
+}
+
+// Type 5.
+message Pair {
+  BlePairingInfo.SupportedPairingMethods pairing_method = 1;  // enum matched by name
+  BleAddr ble_identity_addr = 2;
+  BleAddr ble_adv_addr = 3;
+  bytes peer_key_hint = 4;
+}
+
+// Type 6.
+message PairingEvent {
+  enum Event {
+    PAIRED = 0;
+  }
+
+  // 0 is paired.
+  PairingEvent.Event event = 1;
+  BleAddr peer_identity_addr = 2;
+}
+
+// Type 4.
+message PairingModeReady {
+  BleAddr ble_identity_addr = 1;
+  BleAddr ble_adv_addr = 2;
+  repeated BlePairingInfo.SupportedPairingMethods supported_pairing_methods = 3;  // enum matched by name
+}
+
+message PeerState {
+  enum Low {
+    CONNECTION_STATE_UNKNOWN = 0;
+    CONNECTION_STATE_DISCONNECTED = 1;
+    CONNECTION_STATE_CONNECTED = 2;
+    CONNECTION_STATE_AUTHENTICATED = 3;
+    CONNECTION_STATE_ACTIVE = 4;
+  }
+
+  BleAddr peer_identity_addr = 1;
+  bytes peer_key_hint = 2;
+  PeerState.Low low = 3;
+  PeerState.Low mid = 4;
+  PeerState.Low high = 5;
+  PeerState.Low relay = 6;
+}
+
+// Type 12: how the Display should reach the peer.
+message SetPreferredLink {
+  ActiveLink.Link link = 1;
+  BleAddr peer_identity_addr = 2;
+  bytes peer_key_hint = 3;
+}
+
+// Type 13. An empty address or hint is left out.
+message TopologyEvent {
+  enum Event {
+    TOPOLOGY_EVENT_UNKNOWN = 0;
+    TOPOLOGY_EVENT_START = 1;
+    TOPOLOGY_EVENT_END = 2;
+  }
+
+  enum Type {
+    TOPOLOGY_EVENT_TYPE_UNKNOWN = 0;
+    TOPOLOGY_EVENT_TYPE_PAIR_AND_CONNECT = 1;
+    TOPOLOGY_EVENT_TYPE_CONNECT = 2;
+    TOPOLOGY_EVENT_TYPE_DISCONNECT = 3;
+  }
+
+  BleAddr peer_identity_addr = 1;
+  bytes peer_key_hint = 2;
+  bytes uuid = 3;
+  // 1 start, 2 end.
+  TopologyEvent.Event event = 4;
+  // 1 pair and connect, 2 connect.
+  TopologyEvent.Type type = 5;
+}
+
+message Unpair {
+  BtAddr identity_addr = 1;
+  bytes peer_key_hint = 2;
+}

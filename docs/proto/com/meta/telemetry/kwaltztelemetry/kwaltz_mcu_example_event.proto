@@ -1,0 +1,19 @@
+edition = "2023";
+
+package com.meta.telemetry.kwaltztelemetry;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.telemetry.kwaltztelemetry";
+option java_multiple_files = true;
+option java_outer_classname = "KwaltzMcuExampleEventFile";
+
+message kwaltz_mcu_example_event {
+  int32 int_field_name = 1;
+  string string_field_name = 2;
+  float float_field_name = 3;
+  bool bool_field_name = 4;
+  repeated int32 int_array_field_name = 5;
+  repeated string string_array_field_name = 6;
+  repeated float float_array_field_name = 7;
+  repeated bool bool_array_field_name = 8;
+}

@@ -1,0 +1,12 @@
+edition = "2023";
+
+package com.oculus.crashreport;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.oculus.crashreport";
+option java_multiple_files = true;
+option java_outer_classname = "CrashreportFile";
+
+message CrashReportMetadata {
+  map<string, string> metadata = 1;
+}

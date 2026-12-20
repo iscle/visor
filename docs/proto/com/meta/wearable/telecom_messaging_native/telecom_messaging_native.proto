@@ -1,0 +1,57 @@
+edition = "2023";
+
+package com.meta.wearable.telecom_messaging_native;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.wearable.telecom_messaging_native";
+option java_multiple_files = true;
+option java_outer_classname = "TelecomMessagingNativeFile";
+
+message MapState {
+  bool connected = 1;
+}
+
+message MapStateRequest {
+}
+
+message NotificationData {
+  string notification_id = 1;
+  int64 timestamp = 2;
+  string sender_name = 3;
+  string local_message_uri = 4;
+  string text = 5;
+  repeated string participants = 6;
+  string companion_message_uri = 7;
+  int64 companion_thread_id = 8;
+  string bt_map_handle = 9;
+  string group_name = 10;
+  bytes thumbnail_bytes = 11;
+  string sender_address = 12;
+}
+
+message SendSmsRequest {
+  string request_id = 1;
+  string destination_address = 2;
+  string text = 3;
+}
+
+message SendSmsResult {
+  string request_id = 1;
+  bool success = 2;
+  int32 result_code = 3;
+}
+
+message SubscribeRequest {
+  string trace_id = 1;
+  string package_name = 2;
+}
+
+message SubscribeResponse {
+  bool success = 1;
+  string error_reason = 2;
+}
+
+message UnsubscribeRequest {
+  string trace_id = 1;
+  string package_name = 2;
+}

@@ -1,0 +1,39 @@
+edition = "2023";
+
+package com.meta.internetproxy.local.protobuf;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.internetproxy.local.protobuf";
+option java_multiple_files = true;
+option java_outer_classname = "ProtobufFile";
+
+enum LocalServiceError {
+  OK = 0;
+  POLL_FAILURE = 1;
+  ICEE_HEADER_FAILURE = 2;
+  DATAX_FAILURE = 3;
+}
+
+enum MessageType {
+  UNSPECIFIED = 0;
+  START_REMOTE_PROXY_SERVICE = 1;
+  START_LOCAL_PROXY_SERVICE = 2;
+  SET_TUN_FILE_DESCRIPTOR = 3;
+  REMOVE_TUN_FILE_DESCRIPTOR = 4;
+  INITIAL = 5;
+  LOCAL_PROXY_SERVICE_STOPPED = 6;
+  STOP_REMOTE_PROXY_SERVICE = 7;
+}
+
+message LocalProxyServiceStopped {
+  uint32 sessionId = 1;
+  LocalServiceError error = 2;
+}
+
+message SetTunFileDescriptor {
+  uint32 fd = 1;
+}
+
+message StartLocalProxyService {
+  uint32 sessionId = 1;
+}

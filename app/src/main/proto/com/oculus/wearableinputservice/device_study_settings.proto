@@ -1,0 +1,46 @@
+edition = "2023";
+
+package com.oculus.wearableinputservice;
+
+import "com/oculus/wearableinputservice/config.proto";
+import "com/oculus/wearableinputservice/detector.proto";
+import "com/oculus/wearableinputservice/emg_imu.proto";
+import "com/oculus/wearableinputservice/emg_imu_config.proto";
+import "com/oculus/wearableinputservice/haptics.proto";
+import "com/oculus/wearableinputservice/ppg_bti_config.proto";
+import "com/oculus/wearableinputservice/system_mode.proto";
+import "com/oculus/wearableinputservice/system_settings.proto";
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.oculus.wearableinputservice";
+option java_multiple_files = true;
+option java_outer_classname = "DeviceStudySettingsFile";
+
+message DeviceStudy {
+  oneof DeviceStudySettings {
+    EmgConfig emgConfig = 1;
+    ImuConfig accelConfig = 2;
+    ImuConfig gyroConfig = 3;
+    EmgImuBatchConfig emgImuBatchConfig = 4;
+    PpgConfig ppgConfig = 5;
+    BtiConfig btiConfig = 6;
+    WiFiSettings wifiSettings = 7;
+    SpeakerSettings speakerSettings = 8;
+    CameraSettings cameraSettings = 9;
+    DisplaySettings displaySettings = 10;
+    TouchscreenSettings touchscreenSettings = 11;
+    NfcSettings nfcSettings = 12;
+    CompassSettings compassSettings = 13;
+    AmbientLightSensorSettings alsSettings = 14;
+    AltimeterSettings altimeterSettings = 15;
+    MicrophoneSettings microphoneSettings = 16;
+    BluetoothSettings bluetoothSettings = 17;
+    SimLoadSettings simLoadSettings = 18;
+    HapticEvent HapticEvent = 19;
+    AggressorMode aggressorMode = 20;
+    CMNCSettings cmncSettings = 21;
+    HapticsReq hapticsReq = 22;
+    DetectorRequest detectorRequest = 23;
+    PpgDataCollectionConfig ppgDataCollectionConfig = 24;
+  }
+}

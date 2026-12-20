@@ -1,8 +1,9 @@
 package com.macedonga.visor.data.glasses.protocol
 
 import com.google.protobuf.kotlin.toByteString
-import com.macedonga.visor.data.proto.camcontrol.camOverrideRule
-import com.macedonga.visor.data.proto.camcontrol.deviceMatch
+import com.macedonga.visor.data.proto.facebook.wearable.common.constellation.datax.proto.DeviceMatch.Family
+import com.macedonga.visor.data.proto.facebook.wearable.common.constellation.datax.proto.camOverrideRule
+import com.macedonga.visor.data.proto.facebook.wearable.common.constellation.datax.proto.deviceMatch
 
 /**
  * svc151, cam_control: rules for the Display's context awareness manager, which decides which peers in its manifest it
@@ -18,24 +19,19 @@ object CamControl {
 
     const val SCOPE_RELAY = 5
 
-    // Device family.
-    const val FAMILY_SMART_GLASSES = 1
-    const val FAMILY_AR_GLASSES = 2
-    private const val FAMILY_INPUT = 6
-
     /**
      * The rule for the input device whose key hint is [peerHint] on these glasses. With LOW it is the rule the Meta app
      * sends when a band is moved to a pair of glasses.
      */
-    fun bandRule(peerHint: ByteArray, scope: Int = SCOPE_LOW, onBody: Boolean = true, glassesFamily: Int = FAMILY_SMART_GLASSES): ByteArray = camOverrideRule {
-        glasses = deviceMatch {
+    fun bandRule(peerHint: ByteArray, scope: Int = SCOPE_LOW, onBody: Boolean = true, glassesFamily: Family = Family.DEVICE_FAMILY_SMART_GLASSES): ByteArray = camOverrideRule {
+        currentDevice = deviceMatch {
             family += glassesFamily
             if (onBody) this.onBody = true
         }
-        peer = deviceMatch {
-            family += FAMILY_INPUT
-            peerKeyHint = peerHint.toByteString()
+        peerDevice = deviceMatch {
+            family += Family.DEVICE_FAMILY_INPUT
+            uniquePeer = peerHint.toByteString()
         }
-        this.scope = scope
+        this.leaseValue = scope
     }.toByteArray()
 }

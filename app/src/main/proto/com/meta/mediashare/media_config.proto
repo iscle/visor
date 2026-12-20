@@ -1,0 +1,26 @@
+edition = "2023";
+
+package com.meta.mediashare;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.mediashare";
+option java_multiple_files = true;
+option java_outer_classname = "MediaConfigFile";
+
+message MediaConfig {
+  enum Format {
+    UNKNOWN_FORMAT = 0;
+    JPG = 1;
+    HEIC = 2;
+    AVC = 3;
+    HEVC = 4;
+  }
+
+  string captureHandle = 1;
+  repeated int32 tags = 2;  // enum, values not known
+  int32 type = 3;  // enum, values not known
+  MediaConfig.Format format = 4;
+  string invokeIdentifier = 5;
+  int32 category = 6;  // enum, values not known
+  int32 transferTransport = 7;  // enum, values not known
+}

@@ -1,0 +1,47 @@
+edition = "2023";
+
+package com.oculus.snappmanager;
+
+import "com/oculus/snappmanager/companion_device_app_id.proto";
+import "com/oculus/snappmanager/companion_device_error_code.proto";
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.oculus.snappmanager";
+option java_multiple_files = true;
+option java_outer_classname = "CompanionDeviceSnIntentFile";
+
+// Type 2300.
+message SNIntent {
+  bytes action = 1;
+  repeated SNIntentData data = 2;
+}
+
+// SNIntentData: the value in its type's field.
+message SNIntentData {
+  bytes key = 1;
+  oneof value {
+    bool b = 2;
+    int32 i = 3;
+    double d = 4;
+    bytes s = 5;
+  }
+}
+
+message SNIntentResp {
+  enum SNIntentStatus {
+    UNKNOWN = 0;
+    SUCCESS = 1;
+    FAILURE = 2;
+  }
+
+  message FailureReason {
+    CompanionDeviceErrorCode errorCode = 1;
+    oneof errorData {
+      CompanionDeviceAppID highpriorityapp = 2;
+    }
+  }
+
+  SNIntentResp.SNIntentStatus code = 1;
+  bytes message = 2;
+  SNIntentResp.FailureReason failureReason = 3;
+}

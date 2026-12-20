@@ -1,0 +1,38 @@
+edition = "2023";
+
+// svc101, the phone's motion activity.
+package com.meta.wearables.motionactivityservice;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.wearables.motionactivityservice";
+option java_multiple_files = true;
+option java_outer_classname = "MotionactivityserviceFile";
+
+message MotionActivityData {
+  enum ActivityType {
+    UNKNOWN = 0;
+    STATIONARY = 1;
+    AUTOMOTIVE = 2;
+    WALKING = 3;
+    RUNNING = 4;
+    CYCLING = 5;
+  }
+
+  MotionActivityData.ActivityType activity_type = 1;
+  double timestamp = 2;
+}
+
+message MotionActivityRequest {
+}
+
+// Type 3.
+message MotionActivityServiceError {
+  enum ErrorType {
+    UNKNOWN_ERROR = 0;
+    PERMISSION_NOT_GRANTED = 1;
+    SETTINGS_NOT_ENABLED = 2;
+  }
+
+  // 2 is SETTINGS_NOT_ENABLED.
+  MotionActivityServiceError.ErrorType error_type = 1;
+}

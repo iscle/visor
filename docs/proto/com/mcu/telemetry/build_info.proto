@@ -1,0 +1,20 @@
+edition = "2023";
+
+package com.mcu.telemetry;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.mcu.telemetry";
+option java_multiple_files = true;
+option java_outer_classname = "BuildInfoFile";
+
+message mcu_telemetry_build_info {
+  message build_version {
+    int32 major = 1;  // required
+    int32 minor = 2;  // required
+    int32 patch = 3;  // required
+  }
+
+  string hash = 1;  // required
+  string build_timestamp = 2;  // required
+  .com.mcu.telemetry.mcu_telemetry_build_info.build_version version = 3;
+}

@@ -6,16 +6,20 @@ import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.glasses.connection.SVC_STATUS
 import com.macedonga.visor.data.glasses.connection.SnApp
 import com.macedonga.visor.data.log.EventLog
-import com.macedonga.visor.data.proto.motion.DaemonResult
-import com.macedonga.visor.data.proto.motion.SensorChannelSamples
-import com.macedonga.visor.data.proto.motion.SensorDataBatch
-import com.macedonga.visor.data.proto.motion.SubscribeResult
-import com.macedonga.visor.data.proto.motion.SubscribeStreamKt
-import com.macedonga.visor.data.proto.motion.configure
-import com.macedonga.visor.data.proto.motion.daemonRequest
-import com.macedonga.visor.data.proto.motion.playTts
-import com.macedonga.visor.data.proto.motion.subscribeStream
-import com.macedonga.visor.data.proto.motion.unsubscribeStream
+import com.macedonga.visor.data.proto.meta.miranda.ConfigureResponse
+import com.macedonga.visor.data.proto.meta.miranda.PlayTtsResponse
+import com.macedonga.visor.data.proto.meta.miranda.SensorChannelSamples
+import com.macedonga.visor.data.proto.meta.miranda.SensorDataBatch
+import com.macedonga.visor.data.proto.meta.miranda.StartRecordingResponse
+import com.macedonga.visor.data.proto.meta.miranda.SubscribeStreamResponse
+import com.macedonga.visor.data.proto.meta.miranda.cleanUpRequest
+import com.macedonga.visor.data.proto.meta.miranda.configureRequest
+import com.macedonga.visor.data.proto.meta.miranda.playTtsRequest
+import com.macedonga.visor.data.proto.meta.miranda.startRecordingRequest
+import com.macedonga.visor.data.proto.meta.miranda.stopRecordingRequest
+import com.macedonga.visor.data.proto.meta.miranda.streamChannelConfig
+import com.macedonga.visor.data.proto.meta.miranda.subscribeStreamRequest
+import com.macedonga.visor.data.proto.meta.miranda.unsubscribeStreamRequest
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.kit.KitException
 import com.macedonga.visor.kit.protocol.ErrorCode
@@ -88,14 +92,14 @@ class GlassesMotion @Inject constructor(
         if (!speaking) {
             restartDaemon()
             val answer = configure(SPEECH_CONFIG) ?: throw KitException(ErrorCode.TIMEOUT, "The glasses' data collection did not answer.")
-            if (!answer.success) throw KitException(ErrorCode.FAILED, "The glasses refused the speech setup: ${answer.message}")
+            if (!answer.success) throw KitException(ErrorCode.FAILED, "The glasses refused the speech setup: ${answer.responseMessage}")
             speaking = true
         }
-        val line = playTts { requestId = "visor-say"; this.text = text.trim() }
+        val line = playTtsRequest { requestId = "visor-say"; this.text = text.trim() }
         val reply = ask(PLAY_TTS, line.toByteArray(), PLAYED, ANSWER_MS * 4)
             ?: throw KitException(ErrorCode.TIMEOUT, "The glasses did not answer the speech.")
-        val played = DaemonResult.parseFrom(reply)
-        if (!played.success) throw KitException(ErrorCode.FAILED, "The glasses did not speak: ${played.message}")
+        val played = PlayTtsResponse.parseFrom(reply)
+        if (!played.success) throw KitException(ErrorCode.FAILED, "The glasses did not speak: ${played.responseMessage}")
         idle = scope.launch {
             delay(SPEECH_IDLE_MS)
             daemon.withLock {
@@ -117,11 +121,11 @@ class GlassesMotion @Inject constructor(
     }
 
     // CONFIGURE, sent again while svc1027 is not registered yet; the answer, or null.
-    private suspend fun configure(json: String): DaemonResult? = (1..CONFIGURE_TRIES).firstNotNullOfOrNull {
-        ask(CONFIGURE, configure { requestId = "visor-configure"; this.json = json }.toByteArray(), CONFIGURED, ANSWER_MS)
-    }?.let(DaemonResult::parseFrom)
+    private suspend fun configure(json: String): ConfigureResponse? = (1..CONFIGURE_TRIES).firstNotNullOfOrNull {
+        ask(CONFIGURE, configureRequest { requestId = "visor-configure"; this.configString = json }.toByteArray(), CONFIGURED, ANSWER_MS)
+    }?.let(ConfigureResponse::parseFrom)
 
-    private fun request(id: String): ByteArray = daemonRequest { requestId = id }.toByteArray()
+    private fun stopRecording(id: String): ByteArray = stopRecordingRequest { requestId = id }.toByteArray()
 
     /** The glasses' motion at [rateHz] while collected. */
     fun samples(rateHz: Int): Flow<MotionSample> = flow {
@@ -161,21 +165,21 @@ class GlassesMotion @Inject constructor(
         restartDaemon()
         // A daemon still recording from before the link dropped refuses a new configure, so its recording stops first;
         // with none running, that is a no-op.
-        connection.submit { it.sendOnService(SERVICE, STOP_RECORDING, request("visor-reset")) }
+        connection.submit { it.sendOnService(SERVICE, STOP_RECORDING, stopRecording("visor-reset")) }
         val periodUs = 1_000_000 / rateHz
         val configured = configure(config(periodUs, rateHz)) ?: error("the glasses' data collection did not answer")
-        if (!configured.success) error("the glasses refused the motion setup: ${configured.message}")
+        if (!configured.success) error("the glasses refused the motion setup: ${configured.responseMessage}")
         speaking = true
-        val recording = ask(START_RECORDING, request("visor-record"), RECORDING, ANSWER_MS)
-        if (recording == null || !DaemonResult.parseFrom(recording).success) error("the glasses did not start their sensors")
-        val request = subscribeStream {
+        val recording = ask(START_RECORDING, startRecordingRequest { requestId = "visor-record" }.toByteArray(), RECORDING, ANSWER_MS)
+        if (recording == null || !StartRecordingResponse.parseFrom(recording).success) error("the glasses did not start their sensors")
+        val request = subscribeStreamRequest {
             requestId = "visor-subscribe"
-            for (id in CHANNELS) channels += SubscribeStreamKt.channel { channelId = id; this.rateHz = rateHz }
-            batchMs = BATCH_MS
+            for (id in CHANNELS) channels += streamChannelConfig { channelId = id; this.targetRateHz = rateHz }
+            batchIntervalMs = BATCH_MS
         }
-        val answer = ask(SUBSCRIBE, request.toByteArray(), SUBSCRIBED, ANSWER_MS)?.let(SubscribeResult::parseFrom) ?: error("the glasses did not answer the subscribe")
-        val channels: List<String> = answer.channelIdsList
-        if (!answer.success || "accelerometer" !in channels) error("the glasses streamed ${channels.ifEmpty { listOf("nothing") }}: ${answer.message}")
+        val answer = ask(SUBSCRIBE, request.toByteArray(), SUBSCRIBED, ANSWER_MS)?.let(SubscribeStreamResponse::parseFrom) ?: error("the glasses did not answer the subscribe")
+        val channels: List<String> = answer.subscribedChannelsList
+        if (!answer.success || "accelerometer" !in channels) error("the glasses streamed ${channels.ifEmpty { listOf("nothing") }}: ${answer.responseMessage}")
         true
     }
 
@@ -196,12 +200,12 @@ class GlassesMotion @Inject constructor(
 
     private suspend fun stop() = daemon.withLock {
         speaking = false
-        val unsubscribe = unsubscribeStream { requestId = "visor-unsubscribe"; channelIds += CHANNELS }
+        val unsubscribe = unsubscribeStreamRequest { requestId = "visor-unsubscribe"; channelIds += CHANNELS }
         connection.submit { it.sendOnService(SERVICE, UNSUBSCRIBE, unsubscribe.toByteArray()) }
-        connection.submit { it.sendOnService(SERVICE, STOP_RECORDING, request("visor-stop")) }
+        connection.submit { it.sendOnService(SERVICE, STOP_RECORDING, stopRecording("visor-stop")) }
         // The stop finishes the recording file; the cleanup then deletes it, so nothing stays on the glasses.
         delay(STOP_MS)
-        connection.submit { it.sendOnService(SERVICE, CLEANUP, request("visor-cleanup")) }
+        connection.submit { it.sendOnService(SERVICE, CLEANUP, cleanUpRequest { requestId = "visor-cleanup" }.toByteArray()) }
         delay(STOP_MS)
         connection.submit { it.sendOnService(SVC_STATUS, SnApp.MT_SNINTENT, SnApp.intent(STOP_DAEMON)) }
         log.add("Motion: stopped the glasses' data collection")

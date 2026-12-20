@@ -1,0 +1,16 @@
+edition = "2023";
+
+package com.oculus.settings;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.oculus.settings";
+option java_multiple_files = true;
+option java_outer_classname = "LedBrightnessFile";
+
+enum LEDBrightness {
+  UNKNOWN_BRIGHTNESS = 0;
+  AUTO = 1;
+  LOW = 2;
+  MEDIUM = 3;
+  HIGH = 4;
+}

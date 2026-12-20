@@ -1,0 +1,105 @@
+edition = "2023";
+
+package com.oculus.wearableinputservice;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.oculus.wearableinputservice";
+option java_multiple_files = true;
+option java_outer_classname = "DetectorFile";
+
+enum DetectorType {
+  DETECTOR_UNKNOWN = 0;
+  DETECTOR_BAND_TIGHTNESS = 1;
+  DETECTOR_BAND_ORIENTATION = 2;
+  DETECTOR_POWER_LINE_INTERFERENCE = 3;
+  DETECTOR_EMG_DOFF = 4;
+  DETECTOR_ON_BODY_DETECT_V2 = 5;
+}
+
+enum BandTightnessDetectorResult {
+  BAND_TIGHTNESS_UNKNOWN = 0;
+  BAND_TIGHTNESS_OFF = 1;
+  BAND_TIGHTNESS_LOOSE = 2;
+  BAND_TIGHTNESS_TIGHT = 3;
+}
+
+enum BandOrientationDetectorResult {
+  BAND_ORIENTATION_UNKNOWN = 0;
+  BAND_ORIENTATION_INCONCLUSIVE = 1;
+  BAND_ORIENTATION_CORRECT = 2;
+  BAND_ORIENTATION_INCORRECT = 3;
+}
+
+enum OnBodyDetectV2Status {
+  ON_BODY_DETECT_V2_STATUS_UNKNOWN = 0;
+  ON_BODY_DETECT_V2_STATUS_OFF_BODY = 1;
+  ON_BODY_DETECT_V2_STATUS_UNCONFIRMED_ON_BODY = 2;
+  ON_BODY_DETECT_V2_STATUS_CONFIRMED_ON_BODY = 3;
+}
+
+enum OnBodyDetectV2InternalState {
+  ON_BODY_DETECT_V2_STATE_UNKNOWN = 0;
+  ON_BODY_DETECT_V2_STATE_OFF_BODY = 1;
+  ON_BODY_DETECT_V2_STATE_ON_BODY_PPG = 2;
+  ON_BODY_DETECT_V2_STATE_ON_BODY = 3;
+  ON_BODY_DETECT_V2_STATE_WAITING_FOR_PROX = 4;
+  ON_BODY_DETECT_V2_STATE_ON_BODY_EDD = 5;
+  ON_BODY_DETECT_V2_STATE_ON_BODY_DOFF_CALIBRATING = 6;
+  ON_BODY_DETECT_V2_STATE_ON_BODY_DOFF_BASELINING = 7;
+  ON_BODY_DETECT_V2_STATE_ON_BODY_DOFF_MONITORING = 8;
+}
+
+enum PowerLineInterferenceDetectorResult {
+  POWER_LINE_INTERFERENCE_UNKNOWN = 0;
+  POWER_LINE_INTERFERENCE_NOT_DETECTED = 1;
+  POWER_LINE_INTERFERENCE_DETECTED = 2;
+}
+
+enum EmgDoffDetectorResult {
+  EMG_DOFF_UNKNOWN = 0;
+  EMG_DOFF_OFF_BODY = 1;
+  EMG_DOFF_ON_BODY = 2;
+}
+
+message DetectorRequest {
+  message RunRequest {
+  }
+
+  message CancelRequest {
+  }
+
+  bytes request_uuid = 1;
+  DetectorType detector_type = 2;
+  oneof action {
+    DetectorRequest.RunRequest run = 3;
+    DetectorRequest.CancelRequest cancel = 4;
+  }
+}
+
+message DetectorResponse {
+  int32 error_code = 1;
+}
+
+message OnBodyDetectV2Result {
+  OnBodyDetectV2Status status = 1;
+  OnBodyDetectV2InternalState current_state = 2;
+  OnBodyDetectV2InternalState previous_state = 3;
+  bool smd_active = 4;
+}
+
+message PowerLineInterferenceResult {
+  PowerLineInterferenceDetectorResult status = 1;
+  float interference_ratio = 2;
+}
+
+message DetectorUpdate {
+  bytes event_uuid = 1;
+  uint32 seq_number = 2;
+  oneof result {
+    BandTightnessDetectorResult band_tightness = 3;
+    BandOrientationDetectorResult band_orientation = 4;
+    OnBodyDetectV2Result on_body_detect_v2 = 5;
+    PowerLineInterferenceResult power_line_interference = 6;
+    EmgDoffDetectorResult emg_doff = 7;
+  }
+}

@@ -2,7 +2,7 @@ package com.macedonga.visor.data.band
 
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.glasses.protocol.BtPeer
-import com.macedonga.visor.data.proto.btpeer.BlePairingInfo
+import com.macedonga.visor.data.proto.meta.btpeerconnection.BlePairingInfo
 import com.macedonga.visor.domain.model.band.PairedBand
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.repository.band.PairedBandsRepository

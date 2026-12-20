@@ -1,0 +1,245 @@
+edition = "2023";
+
+package com.oculus.wearableinputservice;
+
+import "com/oculus/wearableinputservice/actions.proto";
+import "com/oculus/wearableinputservice/config_common.proto";
+import "com/oculus/wearableinputservice/opaque.proto";
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.oculus.wearableinputservice";
+option java_multiple_files = true;
+option java_outer_classname = "EmgImuFile";
+
+enum OpaqueStreamId {
+  UNKNOWN_OPAQUE_STREAM_ID = 0;
+  CUSTOM_GESTURES = 1;
+  TRACKPAD = 2;
+  GESTURES = 3;
+}
+
+message RawEmgSample {
+  uint32 sequence_number = 1;
+  uint64 timestamp = 2;
+  bytes channels = 3;
+  EmgEncoding encoding = 4;
+}
+
+message ReducedEmgSample {
+  uint32 sequence_number = 1;
+  uint64 timestamp = 2;
+  bytes channels = 3;
+  uint32 num_bursts = 4;
+  uint32 sample_bits = 5;
+  bytes samples = 6;
+  EmgEncoding encoding = 7;
+}
+
+message ReducedEmgImuBatch {
+  uint32 sequence_number = 1;
+  repeated ReducedEmgSample emg = 2;
+  repeated RawImuAccelSample accel = 3;
+  repeated RawImuGyroSample gyro = 4;
+}
+
+message RawCsaSample {
+  uint32 sequence_number = 1;
+  uint64 timestamp = 2;
+  uint32 valueAdcCounts = 3;
+  uint32 obd_result = 4;
+  float temp_celsius = 5;
+}
+
+// EmgImu$RawImu{Gyro,Accel,Mag,Quat}Sample, types 15 to 18.
+message RawImuSample {
+  uint32 sequence_number = 1;
+  uint64 timestamp = 2;
+  // Three little-endian int16, or for the orientation four little-endian floats, x, y, z, w (EmgQuatOrientationData).
+  bytes channels = 3;
+}
+
+message RawImuAccelSample {
+  uint32 sequence_number = 1;
+  uint64 timestamp = 2;
+  bytes channels = 3;
+}
+
+message RawImuGyroSample {
+  uint32 sequence_number = 1;
+  uint64 timestamp = 2;
+  bytes channels = 3;
+}
+
+message RawImuMagSample {
+  uint32 sequence_number = 1;
+  uint64 timestamp = 2;
+  bytes channels = 3;
+}
+
+message RawImuQuatSample {
+  uint32 sequence_number = 1;
+  uint64 timestamp = 2;
+  bytes channels = 3;
+}
+
+message RawInferenceSample {
+  PipelineType pipeline_type = 10;
+  uint32 sequence_number = 1;
+  uint64 timestamp = 2;
+  bytes channels = 3;
+  uint32 emg_batch_id_low = 4;
+  uint32 emg_batch_id_high = 5;
+  uint32 imu_sequence_number = 6;
+  uint32 device_latency_us = 7;
+  uint32 inference_trigger_emg_offset = 8;
+  bytes imu_index = 9;
+}
+
+message ClassifierEmbeddingSample {
+  uint32 sequence_number = 1;
+  uint64 timestamp_us = 2;
+  repeated float embedding = 3;
+  uint32 predicted_class = 4;
+  uint32 peaks_since_last_sample = 5;
+}
+
+message RawPreprocessingSample {
+  uint32 sequence_number = 1;
+  uint64 sys_ts_us = 2;
+  PipelineType pipeline_type = 3;
+  uint32 version = 4;
+  repeated float data = 5;
+}
+
+// EmgImu$GestureEvent, types 13 and 60 to 200. BandGesture documents the values.
+message GestureEvent {
+  uint32 sequence_number = 1;
+  uint64 timestamp = 2;
+  Finger finger = 3;
+  Action action = 4;
+  DerivedAction derived_action = 5;
+  uint32 emg_batch_id_low = 6;
+  uint32 emg_batch_id_high = 7;
+  uint32 imu_sequence_number = 8;
+  uint32 device_latency_us = 9;
+  uint32 inference_trigger_emg_offset = 10;
+  uint64 emg_raw_gesture_id = 11;
+  bool is_synthetic_gesture = 12;
+  bool is_experimental_model = 13;
+  bool is_emg_streaming_active = 14;
+  uint64 epoch_timestamp = 15;
+  float duration_ms = 16;
+  uint32 n_successive_actions = 17;
+}
+
+message HapticEvent {
+  uint64 duration = 1;
+  float frequency = 2;
+  float amplitude = 3;
+  float duty_cycle = 4;
+  string pattern = 5;
+}
+
+message RawEmgImuBatch {
+  uint32 sequence_number = 1;
+  repeated RawEmgSample emg = 2;
+  repeated RawImuAccelSample accel = 3;
+  repeated RawImuGyroSample gyro = 4;
+}
+
+message AcloRawSample {
+  uint32 sequence_number = 1;
+  uint64 timestamp = 2;
+  bytes channels = 3;
+}
+
+message DcloRawSample {
+  uint32 sequence_number = 1;
+  uint64 timestamp = 2;
+  bytes channels = 3;
+}
+
+message OpaqueMessage {
+  OpaqueData opaqueData = 1;
+  OpaqueStreamId streamId = 2;
+  uint64 timestamp = 3;
+}
+
+message RawCMSJSample {
+  uint32 sequence_number = 1;
+  uint64 timestamp = 2;
+  bytes channels = 3;
+}
+
+message VcmEventSample {
+  uint32 sequence_number = 1;
+  uint64 timestamp = 2;
+  uint32 state = 3;
+}
+
+message ObdStateEventSample {
+  uint32 sequence_number = 1;
+  uint64 timestamp = 2;
+  uint32 status = 3;
+  uint32 current_state = 4;
+  uint32 previous_state = 5;
+  bool last_smd_active = 6;
+  uint32 scratch_0 = 7;
+  uint32 scratch_1 = 8;
+  uint32 scratch_2 = 9;
+  uint32 scratch_3 = 10;
+}
+
+message BiozSample {
+  uint32 sequence_number = 1;
+  uint64 timestamp = 2;
+  bytes bioz = 3;
+}
+
+message WristTiltEventSample {
+  uint32 sequence_number = 1;
+  uint64 timestamp = 2;
+  uint32 detected = 3;
+}
+
+message WristDownEventSample {
+  uint32 sequence_number = 1;
+  uint64 timestamp = 2;
+  uint32 detected = 3;
+}
+
+message ThermalReading {
+  string name = 1;
+  float temperature = 2;
+  int32 type = 3;
+}
+
+message ThermalSample {
+  uint32 sequence_number = 1;
+  uint64 timestamp = 2;
+  repeated ThermalReading readings = 3;
+}
+
+message RawHrSample {
+  uint32 sequence_number = 1;
+  uint64 timestamp = 2;
+  uint32 heart_rate_bpm = 3;
+  float confidence = 4;
+  bool is_valid = 5;
+}
+
+message MetaliftCaptureSample {
+  uint32 capture_stream = 1;
+  bytes item = 2;
+}
+
+message HealthDebugRecord {
+  uint32 type = 1;
+  uint64 device_ts_ns = 2;
+  bytes payload = 3;
+}
+
+message HealthDebugFrame {
+  repeated HealthDebugRecord records = 1;
+  uint32 sequence_number = 2;
+}

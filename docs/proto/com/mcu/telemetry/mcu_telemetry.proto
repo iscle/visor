@@ -1,0 +1,138 @@
+edition = "2023";
+
+package com.mcu.telemetry;
+
+import "com/mcu/telemetry/audio_stream_session.proto";
+import "com/mcu/telemetry/build_info.proto";
+import "com/mcu/telemetry/constellation_emg_stats.proto";
+import "com/mcu/telemetry/constellation_step_telemetry.proto";
+import "com/mcu/telemetry/emg_device_config.proto";
+import "com/mcu/telemetry/emg_model_state.proto";
+import "com/mcu/telemetry/emg_pipeline_metadata.proto";
+import "com/mcu/telemetry/global_system_stat.proto";
+import "com/mcu/telemetry/ipc_statistic.proto";
+import "com/mcu/telemetry/mpl.proto";
+import "com/mcu/telemetry/nsf_worker_stats.proto";
+import "com/mcu/telemetry/pmic_telemetry.proto";
+import "com/mcu/telemetry/power_manager_metrics.proto";
+import "com/mcu/telemetry/rtos_system_state.proto";
+import "com/mcu/telemetry/sml_telemetry.proto";
+import "com/mcu/telemetry/subsystem_power_residency_stats.proto";
+import "com/mcu/telemetry/ui_perf_stats.proto";
+import "com/mcu/telemetry/utils.proto";
+import "com/mcu/telemetry/wake_sleep_telemetry.proto";
+import "com/mcu/telemetry/wrist_gesture_telemetry.proto";
+import "com/meta/telemetry/kwaltztelemetry/kwaltz_mcu_example_event.proto";
+import "com/meta/wearable/emg/protocol/protos/emg_ceres_telemetry.proto";
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.mcu.telemetry";
+option java_multiple_files = true;
+option java_outer_classname = "McuTelemetryFile";
+
+message event_duration_avg {
+  uint32 worst_case_ticks = 1;  // required
+  .com.mcu.telemetry.min_max_avg mma = 2;  // required
+  .com.mcu.telemetry.int_array payload = 3;
+}
+
+message event_duration_ext {
+  uint32 duration_us = 1;  // required
+  .com.mcu.telemetry.event_duration_ext_cpus cpus = 2;
+}
+
+message event_duration_ext_cpus {
+  repeated .com.mcu.telemetry.event_duration_ext_thread_cpu data = 1;
+  uint32 total_ticks = 2;  // required
+  uint32 ticks_per_sec = 3;  // required
+}
+
+message event_duration_ext_thread_cpu {
+  uint32 id = 1;  // required
+  uint32 ticks = 2;  // required
+}
+
+message event_duration_sum {
+  uint32 ticks = 1;  // required
+}
+
+message event_duration_timeseries {
+  uint32 ticks = 1;  // required
+  .com.mcu.telemetry.int_array payload = 2;
+}
+
+message int_array {
+  repeated int32 data = 1 [features.repeated_field_encoding = EXPANDED];
+}
+
+message mcu_telemetry_event {
+  uint64 timestamp_ms = 1;
+  int32 type = 2;  // enum, values not known, required
+  int32 code = 3;  // enum, values not known, required
+  .com.mcu.telemetry.mcu_telemetry_payload payload = 4;
+  uint64 timestamp_us = 5;
+  uint32 thread_id = 6;
+  int32 source_mcu = 7;  // enum, values not known
+  uint32 sequence_number = 8;
+  uint32 per_event_sequence_number = 9;
+}
+
+message mcu_telemetry_payload {
+  oneof value {
+    string string_1 = 1;  // name ours
+    bytes bytes_2 = 2;  // name ours
+    .com.mcu.telemetry.int_array int_array = 3;  // name ours
+    .com.mcu.telemetry.event_duration_timeseries event_duration_timeseries = 5;  // name ours
+    .com.mcu.telemetry.event_duration_avg event_duration_avg = 6;  // name ours
+    .com.mcu.telemetry.event_duration_sum event_duration_sum = 7;  // name ours
+    .com.mcu.telemetry.event_duration_ext event_duration_ext = 8;  // name ours
+    .com.mcu.telemetry.rtos_task_state_aggregated rtos_task_state_aggregated = 101;  // name ours
+    .com.mcu.telemetry.ipc_statistic ipc_statistic = 102;  // name ours
+    .com.mcu.telemetry.mcu_telemetry_build_info mcu_telemetry_build_info = 103;  // name ours
+    .com.mcu.telemetry.mcu_telemetry_pmic_entity_states mcu_telemetry_pmic_entity_states = 104;  // name ours
+    .com.mcu.telemetry.nsf_worker_stats nsf_worker_stats = 105;  // name ours
+    .com.mcu.telemetry.global_os_statistic global_os_statistic = 106;  // name ours
+    .com.mcu.telemetry.ui_perf_statistic ui_perf_statistic = 107;  // name ours
+    .com.mcu.telemetry.audio_stream_session audio_stream_session = 108;  // name ours
+    .com.mcu.telemetry.mpl mpl = 109;  // name ours
+    .com.mcu.telemetry.wake_sleep_telemetry_payload wake_sleep_telemetry_payload = 110;  // name ours
+    .com.mcu.telemetry.sml_status_telemetry sml_status_telemetry = 111;  // name ours
+    .com.mcu.telemetry.subsystem_power_residency_stats subsystem_power_residency_stats = 112;  // name ours
+    .com.mcu.telemetry.power_manager_metrics_payload power_manager_metrics_payload = 113;  // name ours
+    .com.mcu.telemetry.constellation_step_event constellation_step_event = 114;  // name ours
+    .com.meta.telemetry.kwaltztelemetry.kwaltz_mcu_example_event kwaltz_mcu_example_event = 115;  // name ours
+    .com.mcu.telemetry.constellation_emg_stats constellation_emg_stats = 116;  // name ours
+    .com.mcu.telemetry.emg_device_config emg_device_config = 117;  // name ours
+    .com.mcu.telemetry.emg_pipeline_metadata emg_pipeline_metadata = 118;  // name ours
+    .com.mcu.telemetry.emg_model_state emg_model_state = 119;  // name ours
+    .com.mcu.telemetry.wrist_gesture_telemetry_update wrist_gesture_telemetry_update = 120;  // name ours
+    // name ours
+    .com.meta.wearable.emg.protocol.protos.EmgRawGestureTelemetryUpdate emg_raw_gesture_telemetry_update = 201;
+    // name ours
+    .com.meta.wearable.emg.protocol.protos.CeresHeartbeatTelemetryUpdate ceres_heartbeat_telemetry_update = 202;
+    .com.meta.wearable.emg.protocol.protos.CeresWakeTelemetryUpdate ceres_wake_telemetry_update = 203;  // name ours
+    // name ours
+    .com.meta.wearable.emg.protocol.protos.CeresCrashlogTelemetryUpdate ceres_crashlog_telemetry_update = 204;
+    // name ours
+    .com.meta.wearable.emg.protocol.protos.CeresQualityCheckTelemetryUpdate ceres_quality_check_telemetry_update = 205;
+    // name ours
+    .com.meta.wearable.emg.protocol.protos.CeresConnectivitySessionTelemetryUpdate ceres_connectivity_session_telemetry_update = 206;
+    // name ours
+    .com.meta.wearable.emg.protocol.protos.CeresIntervalTelemetryUpdate ceres_interval_telemetry_update = 207;
+    // name ours
+    .com.meta.wearable.emg.protocol.protos.CeresBugReportPipelineTelemetryUpdate ceres_bug_report_pipeline_telemetry_update = 208;
+    .com.meta.wearable.emg.protocol.protos.CeresThermalShutdownUpdate ceres_thermal_shutdown_update = 209;  // name ours
+    .com.meta.wearable.emg.protocol.protos.CeresShutdownUpdate ceres_shutdown_update = 210;  // name ours
+    .com.meta.wearable.emg.protocol.protos.CeresTelemetryPingUpdate ceres_telemetry_ping_update = 211;  // name ours
+    .com.meta.wearable.emg.protocol.protos.CeresEventCounterUpdate ceres_event_counter_update = 212;  // name ours
+    .com.meta.wearable.emg.protocol.protos.CeresSystemCounterUpdate ceres_system_counter_update = 213;  // name ours
+    // name ours
+    .com.meta.wearable.emg.protocol.protos.CeresTIFuelGaugeStatusEvent ceres_ti_fuel_gauge_status_event = 214;
+    // name ours
+    .com.meta.wearable.emg.protocol.protos.CeresTIFuelGaugeLifetimeEvent ceres_ti_fuel_gauge_lifetime_event = 215;
+    // name ours
+    .com.meta.wearable.emg.protocol.protos.DetectorPipelineTelemetryEvent detector_pipeline_telemetry_event = 216;
+    // name ours
+    .com.meta.wearable.emg.protocol.protos.EmgModelProxyMetricsUpdate emg_model_proxy_metrics_update = 217;
+  }
+}

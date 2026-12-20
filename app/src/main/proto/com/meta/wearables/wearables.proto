@@ -1,0 +1,1125 @@
+edition = "2023";
+
+package com.meta.wearables;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.wearables";
+option java_multiple_files = true;
+option java_outer_classname = "WearablesFile";
+
+message AccountInfo {
+  bytes account_id = 1;
+  string account_name = 2;
+  string phone_number = 3;
+}
+
+message AppContext {
+  enum CompanionDeviceProductLine {
+    COMPANION_DEVICE_PRODUCT_LINE_UNKNOWN = 0;
+    COMPANION_DEVICE_PRODUCT_LINE_GREATWHITE = 1;
+    COMPANION_DEVICE_PRODUCT_LINE_DIAMOND = 2;
+    COMPANION_DEVICE_PRODUCT_LINE_KITEFIN = 3;
+    COMPANION_DEVICE_PRODUCT_LINE_GARMIN = 4;
+    COMPANION_DEVICE_PRODUCT_LINE_KITEFIN_B = 5;
+    COMPANION_DEVICE_PRODUCT_LINE_KITEFIN_M = 6;
+  }
+
+  string app_version = 1;
+  int32 firmware_major_version = 2;
+  int32 firmware_minor_version = 3;
+  int32 contract_version = 4;
+  uint32 capabilities = 5;
+  AppContext.CompanionDeviceProductLine companion_device_product_line = 6;
+  string device_model_identifier = 7;
+}
+
+message AudioStreamChunk {
+  string transfer_id = 1;
+  uint32 chunk_index = 2;
+  bytes data = 3;
+  bool is_last = 4;
+}
+
+message BlockUnblockContactRequest {
+  bytes thread_id = 1;
+  bool block = 2;
+}
+
+message ContactInfo {
+  bytes contact_id = 1;
+  string display_name = 2;
+  string phone_number = 3;
+  bool is_self = 4;
+  string profile_picture_path = 5;
+  int64 profile_picture_etag = 6;
+}
+
+message DeclineCallRequest {
+  string call_id = 1;
+  bool is_video_call = 2;
+}
+
+message DeleteMessageRequest {
+  bytes thread_id = 1;
+  bytes message_id = 2;
+  bool is_from_me = 3;
+}
+
+message EmbeddedProfilePicture {
+  bytes owner_id = 1;
+  int64 etag = 2;
+  bytes image_data = 3;
+}
+
+message EncryptedMediaBlob {
+  string blob_id = 1;
+  bytes encrypted_data = 2;
+}
+
+message EncryptedPayload {
+  bytes key_id = 1;
+  bytes nonce = 2;
+  bytes ciphertext = 3;
+  bytes tag = 4;
+}
+
+message Event {
+  string event_name = 1;
+  int64 timestamp = 2;
+  repeated EventField fields = 3;
+}
+
+message EventField {
+  string key = 1;
+  string string_value = 2;
+  int64 int_value = 3;
+  float float_value = 4;
+  bool bool_value = 5;
+}
+
+message FetchAudioChunkRequest {
+  string transfer_id = 1;
+  uint32 chunk_index = 2;
+}
+
+message FetchChatsWithMessagesRequest {
+  int32 message_limit = 1;
+  int32 thread_limit = 2;
+}
+
+message FetchContactsRequest {
+  int32 offset = 1;
+  int32 limit = 2;
+}
+
+message FetchContactsResponse {
+  repeated ContactInfo contacts = 1;
+  bool has_more = 2;
+}
+
+message FetchFileRequest {
+  enum FileType {
+    FILE_TYPE_PTT = 0;
+    FILE_TYPE_PROFILE_PICTURE = 1;
+    FILE_TYPE_IMAGE = 2;
+    FILE_TYPE_STICKER = 3;
+    FILE_TYPE_CONTACT_SYNC = 4;
+    FILE_TYPE_VIDEO = 5;
+    FILE_TYPE_ENCRYPTED_BLOB = 6;
+  }
+
+  FetchFileRequest.FileType file_type = 1;
+  string relative_path = 2;
+  bytes thread_id = 3;
+  bytes message_id = 4;
+  StickerFileMetadata sticker_metadata = 5;
+  bytes contact_id = 6;
+  uint64 offset = 7;
+  uint32 max_bytes = 8;
+  repeated bytes profile_picture_owner_ids = 9;
+}
+
+message FetchFileResponse {
+  bool success = 1;
+  bytes file_data = 2;
+  string mime_type = 3;
+  EncryptedPayload encrypted_payload = 4;
+  uint64 offset = 5;
+  uint64 total_size = 6;
+  bool has_more = 7;
+  repeated EmbeddedProfilePicture profile_pictures = 8;
+}
+
+message FetchMessageRequest {
+  bytes thread_id = 1;
+  bytes message_id = 2;
+  bool is_from_me = 3;
+  bool include_profile_picture = 4;
+}
+
+message FetchMessageResponse {
+  Message message = 1;
+  repeated bytes media_collection_message_ids = 2;
+  EmbeddedProfilePicture profile_picture = 3;
+}
+
+message FetchPeripheralPropsRequest {
+}
+
+message FetchPeripheralPropsResponse {
+  bool enable_debug_menu = 1;
+  bool enable_calling = 2;
+  string app_version = 4;
+  bool is_account_active = 5;
+  bool is_app_locked = 6;
+  string rating_prompt_triggers = 7;
+  bool enable_voice_messages = 8;
+  uint32 voice_message_max_length_seconds = 9;
+  string latest_watch_app_version = 10;
+}
+
+message FetchThreadMessagesRequest {
+  bytes thread_id = 1;
+  int64 etag = 2;
+  uint32 message_limit = 3;
+  bytes foa_data = 4;
+  bool include_profile_picture = 5;
+}
+
+message FetchThreadsOverviewRequest {
+  int64 etag = 1;
+  uint32 thread_limit = 2;
+}
+
+message FindOrCreateChatRequest {
+  bytes contact_id = 1;
+}
+
+message FindOrCreateChatResponse {
+  bytes thread_id = 1;
+}
+
+message IgMediaMetadata {
+  IgXMAMetadata xma = 1;
+}
+
+message IgXMAMetadata {
+  string attribution = 1;
+  string preview_url = 2;
+  string playable_url = 3;
+  string title = 4;
+  string subtitle = 5;
+}
+
+message KeyRotationRequest {
+  bytes new_public_key = 1;
+}
+
+message KeyRotationResponse {
+  bytes new_public_key = 1;
+  bytes request_key_hash = 2;
+}
+
+message LinkMetadata {
+  string title = 1;
+  string description = 2;
+  string canonical_url = 3;
+  string favicon_url = 4;
+  bytes thumbnail = 5;
+  bytes favicon = 6;
+}
+
+message LocationMetadata {
+  float latitude = 1;
+  float longitude = 2;
+  string name = 3;
+  string address = 4;
+  string url = 5;
+  bytes thumbnail = 6;
+  bool thumbnail_encrypted = 7;
+  bool is_live = 8;
+}
+
+message LogEvent {
+  int64 timestamp = 1;
+  int32 level = 2;
+  string category = 3;
+  string method = 4;
+  string message = 5;
+  string file_name = 6;
+  int32 line_number = 7;
+}
+
+message MarkMessagesReadRequest {
+  bytes thread_id = 1;
+  bytes latest_read_message_id = 2;
+  int64 timestamp = 6;
+  bool is_read = 7;
+  bool send_read_receipts = 8;
+}
+
+message MediaMetadata {
+  int32 duration = 1;
+  string file_path = 2;
+  string thumbnail_path = 3;
+  repeated int32 waveform = 4;
+  bytes thumbnail_data = 5;
+  bytes media_data = 6;
+  string direct_path = 7;
+  bytes media_key = 8;
+  bytes media_key_enc_hash = 9;
+  bytes file_hash = 10;
+  bool is_animated = 11;
+  bool thumbnail_encrypted = 12;
+  bool media_encrypted = 13;
+  string encrypted_blob_id = 14;
+  bytes foa_data = 15;
+  bool available_on_phone = 16;
+  uint64 file_size = 17;
+  bool is_video_note = 18;
+}
+
+message Message {
+  enum MessageType {
+    MESSAGE_TYPE_UNKNOWN = 0;
+    MESSAGE_TYPE_TEXT = 1;
+    MESSAGE_TYPE_IMAGE = 2;
+    MESSAGE_TYPE_AUDIO = 3;
+    MESSAGE_TYPE_VIDEO = 4;
+    MESSAGE_TYPE_CONTACT = 5;
+    MESSAGE_TYPE_LOCATION = 6;
+    MESSAGE_TYPE_DOCUMENT = 7;
+    MESSAGE_TYPE_VOICE_CALL = 8;
+    MESSAGE_TYPE_EVENT = 9;
+    MESSAGE_TYPE_POLL = 10;
+    MESSAGE_TYPE_SYSTEM_EVENT = 11;
+    MESSAGE_TYPE_SYSTEM_EVENT_ENCRYPTION = 12;
+    MESSAGE_TYPE_DELETED = 13;
+    MESSAGE_TYPE_ADMIN_DELETED = 14;
+    MESSAGE_TYPE_VIEW_ONCE = 15;
+    MESSAGE_TYPE_VIDEO_CALL = 16;
+    MESSAGE_TYPE_MISSED_VOICE_CALL = 17;
+    MESSAGE_TYPE_MISSED_VIDEO_CALL = 18;
+    MESSAGE_TYPE_SYSTEM_EVENT_CONTACT_INFO = 19;
+    MESSAGE_TYPE_STICKER = 20;
+    MESSAGE_TYPE_GIF = 21;
+    MESSAGE_TYPE_XMA = 22;
+  }
+
+  enum CheckmarkType {
+    CHECKMARK_TYPE_NONE = 0;
+    CHECKMARK_TYPE_SENDING = 1;
+    CHECKMARK_TYPE_SENT = 2;
+    CHECKMARK_TYPE_DELIVERED = 3;
+    CHECKMARK_TYPE_READ = 4;
+    CHECKMARK_TYPE_FAILED = 5;
+    CHECKMARK_TYPE_PLAYED = 6;
+  }
+
+  bool is_self_message = 1;
+  bytes message_id = 2;
+  Message.MessageType message_type = 3;
+  string message_content = 4;
+  int64 timestamp = 6;
+  string sender_name = 7;
+  bool is_reply = 8;
+  string self_reaction = 9;
+  Message.CheckmarkType checkmark_type = 10;
+  bool is_self_admin = 11;
+  bool is_truncated = 12;
+  bool is_edited = 13;
+  repeated string top_reactions = 14;
+  int64 reactions_count = 15;
+  int64 self_reaction_count = 16;
+  bool sender_name_different_from_chat_name = 17;
+  string message_type_string = 18;
+  QuotedMessage quoted_message = 19;
+  bool is_forwarded = 20;
+  bool is_starred = 21;
+  int64 expiration_timestamp = 22;
+  MediaMetadata media_metadata = 23;
+  repeated Reaction reactions_detail = 24;
+  LocationMetadata location_metadata = 25;
+  LinkMetadata link_metadata = 26;
+  bytes sender_id = 27;
+  bool is_kept = 28;
+  string outgoing_request_id = 29;
+  bool is_ptt = 30;
+  bool is_unread = 31;
+  TemplateMetadata template_metadata = 32;
+  int32 system_event_type = 33;  // enum, values not known
+  bool is_placeholder = 34;
+}
+
+message MsgrFetchThreadMessagesRequestData {
+  bool is_e2_ee = 1;
+}
+
+message MsgrSendMessageRequestData {
+  bool is_e2_ee = 1;
+  string reply_source_id = 2;
+}
+
+message MsgrSendReactionRequestData {
+  bool is_e2_ee = 1;
+}
+
+message MsgrThreadOverviewData {
+  bool is_e2_ee = 1;
+  repeated ThreadParticipant participants = 2;
+}
+
+message PhonePairingData {
+  bytes key_data = 1;
+  bytes hmac_data = 2;
+}
+
+message ProfilePictureReference {
+  string resource_id = 1;
+  int64 etag = 2;
+}
+
+message QuotedMessage {
+  bytes message_id = 1;
+  string sender_name = 2;
+  string content = 3;
+  int32 content_type = 4;  // enum, values not known
+  bytes thumbnail = 5;
+  bool is_self_message = 6;
+  MediaMetadata media_metadata = 7;
+  LocationMetadata location_metadata = 8;
+  bytes sender_id = 9;
+  bool is_unavailable = 10;
+}
+
+// Types 1, 2, 8, 16, 44, 50 and 52 from the Display's WhatsApp. The texts' requests have a provider number in field
+// 1.
+message RPCRequest {
+  string request_id = 1;
+  int32 rpc = 2;  // enum
+  bytes payload = 3;
+  KeyRotationRequest key_rotation_request = 4;
+  bytes account_id = 5;
+  repeated WatchQPLEventInstance qpl_events = 6;
+  AppContext app_context = 7;
+  bytes inbox_key_id = 8;
+  RequestContext context = 9;
+  TetheredEncryptedEnvelope tethered_envelope = 10;
+}
+
+// On the request's type.
+message RPCResponse {
+  enum ErrorReason {
+    ERROR_REASON_UNSUPPORTED_API = 0;
+    ERROR_REASON_UNKNOWN_THREAD = 1;
+    ERROR_REASON_FAILED_TO_SEND = 2;
+    ERROR_REASON_REQUEST_TIMEOUT = 3;
+    ERROR_REASON_ACCOUNT_MISMATCH = 4;
+    ERROR_REASON_UNKNOWN_MESSAGE = 5;
+    ERROR_REASON_APP_LOCKED = 6;
+    ERROR_REASON_UNSUPPORTED_APP_VERSION = 7;
+    ERROR_REASON_UNSUPPORTED_FIRMWARE = 8;
+    ERROR_REASON_UNSUPPORTED_FOA_VERSION = 9;
+    ERROR_REASON_UNSUPPORTED_COMPANION_APP_VERSION = 10;
+    ERROR_REASON_UNSUPPORTED_CUSTOM_ERROR = 11;
+    ERROR_REASON_API_ERRORED_OUT = 12;
+    ERROR_REASON_NO_CONNECTION = 13;
+    ERROR_REASON_INBOX_KEY_EXPIRED = 14;
+    ERROR_REASON_ACCOUNT_UNAVAILABLE = 15;
+    ERROR_REASON_MISSING_MICROPHONE_PERMISSION = 16;
+    ERROR_REASON_MISSING_PHONE_STATE_PERMISSION = 17;
+    ERROR_REASON_MISSING_CAMERA_PERMISSION = 18;
+  }
+
+  string request_id = 1;
+  // Set on an answer that carries a payload. Its Meta name is unknown.
+  bool is_success = 2;
+  // 12 is API_ERRORED_OUT.
+  RPCResponse.ErrorReason error_reason = 3;
+  bytes response = 4;
+  int32 phone_message_type = 5;  // enum, values not known
+  KeyRotationResponse key_rotation_response = 6;
+  AccountInfo account_info = 7;
+  EncryptedPayload encrypted_payload = 8;
+  repeated EncryptedMediaBlob media_blobs = 9;
+  bool inbox_key_rotation_requested = 10;
+  TetheredEncryptedEnvelope tethered_envelope = 11;
+}
+
+message Reaction {
+  string emoji = 1;
+  repeated string actor_names = 2;
+  string self_actor_name = 3;
+}
+
+message RequestContext {
+  enum Initiator {
+    REQUEST_INITIATOR_UNKNOWN = 0;
+    REQUEST_INITIATOR_USER_ACTION = 1;
+    REQUEST_INITIATOR_BACKGROUND_REFRESH = 2;
+  }
+
+  RequestContext.Initiator initiator = 1;
+}
+
+message RetryMessageRequest {
+  bytes thread_id = 1;
+  bytes message_id = 2;
+  bool is_from_me = 3;
+}
+
+message SearchThreadsRequest {
+  string query = 1;
+}
+
+message SendEventsRequest {
+  repeated Event events = 1;
+}
+
+message SendLogEventsRequest {
+  repeated LogEvent events = 1;
+}
+
+message SendMediaMessageRequest {
+  bytes thread_id = 1;
+  string caption = 2;
+  bytes placeholder_message_id = 3;
+  Message.MessageType media_type = 4;
+  bytes media_data = 5;
+  string mime_type = 6;
+  string content_uri = 7;
+  int32 audio_duration_ms = 8;
+}
+
+message SendMessageRequest {
+  bytes thread_id = 1;
+  string message = 2;
+  bytes placeholder_message_id = 3;
+  bytes foa_data = 4;
+  bytes shareable_encrypted_chat_id = 5;
+}
+
+message SendPttMessageRequest {
+  bytes thread_id = 1;
+  bytes audio_data = 2;
+  int32 duration_ms = 3;
+  bytes placeholder_message_id = 4;
+  int32 audio_format = 5;  // enum, values not known
+  string transfer_id = 6;
+  bytes reply_to_message_id = 7;
+}
+
+message SendReactionRequest {
+  bytes thread_id = 1;
+  bytes message_id = 2;
+  string reaction = 3;
+  bool is_from_me = 4;
+  bytes placeholder_message_id = 5;
+  bytes foa_data = 6;
+}
+
+message SendReactionResponse {
+  bytes placeholder_message_id = 1;
+  bool success = 2;
+}
+
+message SendReplyRequest {
+  bytes thread_id = 1;
+  bytes message_id = 2;
+  string reply_message = 3;
+  bytes placeholder_message_id = 4;
+  bool is_from_me = 5;
+}
+
+message SentMessagesUpdate {
+  repeated Message messages = 1;
+  bytes placeholder_message_id = 2;
+  bool success = 3;
+  bool has_more_messages = 4;
+  int64 etag = 5;
+  int64 etag_for_vibration = 6;
+}
+
+message StartAudioStreamRequest {
+  bytes thread_id = 1;
+  bytes message_id = 2;
+  string transfer_id = 3;
+  bool is_from_me = 4;
+  bool cancel = 5;
+  bool is_preview = 6;
+}
+
+message StartAudioStreamResponse {
+  uint32 duration_ms = 1;
+  bool is_truncated = 2;
+  uint32 total_bytes = 3;
+}
+
+message StartCallRequest {
+  bytes thread_id = 1;
+  bool is_video_call = 2;
+}
+
+message StickerFileMetadata {
+  string file_hash = 1;
+  bool is_animated = 2;
+}
+
+message TemplateMetadata {
+  string header_text = 1;
+  string footer_text = 2;
+}
+
+message TetheredEncryptedEnvelope {
+  TetheredEnvelopeHeader header = 1;
+  bytes ciphertext = 2;
+  bytes tag = 3;
+}
+
+message TetheredEnvelopeHeader {
+  bytes link_id = 1;
+  uint64 epoch_id = 2;
+  uint64 sequence_number = 3;
+  bytes nonce = 4;
+  bytes epoch_instance_id = 6;
+  int32 lane = 7;  // enum, values not known
+}
+
+message TetheredEnvelopePlaintext {
+  oneof payload {
+    bytes bytes_1 = 1;  // name ours
+    bytes bytes_2 = 2;  // name ours
+    TetheredPrimaryReady tethered_primary_ready = 3;  // name ours
+    TetheredPeripheralAck tethered_peripheral_ack = 4;  // name ours
+    TetheredRotationControl tethered_rotation_control = 5;  // name ours
+    TetheredRequestStatus tethered_request_status = 6;  // name ours
+    TetheredMigrationPostCommitProof tethered_migration_post_commit_proof = 7;  // name ours
+    TetheredMigrationStatusRequest tethered_migration_status_request = 8;  // name ours
+    TetheredMigrationStatusResponse tethered_migration_status_response = 9;  // name ours
+    TetheredMigrationProbeRequest tethered_migration_probe_request = 10;  // name ours
+    TetheredMigrationProbeResponse tethered_migration_probe_response = 11;  // name ours
+  }
+}
+
+message TetheredExactCleanupAck {
+  TetheredExactCleanupAckBody body = 1;
+  bytes signature = 2;
+  bytes serialized_body = 3;
+}
+
+message TetheredExactCleanupAckBody {
+  uint32 protocol_version = 1;
+  bytes unlink_transaction_id = 2;
+  bytes link_id = 3;
+  bytes receipt_hash = 4;
+}
+
+message TetheredExactCleanupReceipt {
+  TetheredExactCleanupReceiptBody body = 1;
+  bytes signature = 2;
+  bytes serialized_body = 3;
+}
+
+message TetheredExactCleanupReceiptBody {
+  uint32 protocol_version = 1;
+  bytes unlink_transaction_id = 2;
+  bytes link_id = 3;
+  bytes hn_device_serial = 4;
+  int32 outcome = 5;  // enum, values not known
+}
+
+message TetheredExactCleanupRequest {
+  TetheredExactCleanupRequestBody body = 1;
+  bytes signature = 2;
+  bytes serialized_body = 3;
+}
+
+message TetheredExactCleanupRequestBody {
+  uint32 protocol_version = 1;
+  bytes unlink_transaction_id = 2;
+  bytes link_id = 3;
+  bytes hn_device_serial = 4;
+  int32 reason = 5;  // enum, values not known
+}
+
+message TetheredMigrationBootstrapAndHello {
+  bytes signal_ciphertext = 1;
+  int32 signal_message_type = 2;  // enum, values not known
+  bytes peripheral_hello = 3;
+  bytes signal_request_id = 4;
+  bytes companion_adv_fingerprint = 5;
+  bytes primary_signal_peer_fingerprint = 6;
+}
+
+message TetheredMigrationBootstrapPayload {
+  bytes migration_id = 1;
+  bytes link_id = 2;
+  bytes bootstrap_auth_secret = 3;
+  bytes hn_device_serial = 4;
+  uint32 protocol_version = 5;
+  repeated bytes selected_capabilities = 6;
+  bytes request_id = 7;
+  bytes hn_account_incarnation = 8;
+  bytes primary_signal_peer_fingerprint = 9;
+  bytes companion_adv_fingerprint = 10;
+  bytes migration_context_hash = 11;
+  TetheredMigrationPredecessorDescriptor hn_predecessor = 12;
+  bool cleanup_only = 13;
+  bytes cleanup_expected_wa_predecessor = 14;
+}
+
+message TetheredMigrationFinishAndReady {
+  bytes primary_finish = 1;
+  bytes primary_ready = 2;
+  TetheredMigrationReconciliationResponse reconciliation = 3;
+}
+
+// RPC kind 28.
+message TetheredMigrationIntentRequest {
+  bytes request_id = 1;
+  bytes hn_device_serial = 2;
+  uint32 protocol_version = 3;
+  // A bit mask.
+  uint64 supported_capability_bits = 4;
+  int32 effective_transport = 5;  // enum, values not known
+}
+
+message TetheredMigrationIntentResponse {
+  enum DesiredTransport {
+    TETHERED_DESIRED_TRANSPORT_UNSPECIFIED = 0;
+    TETHERED_DESIRED_TRANSPORT_WHATSAPI = 1;
+    TETHERED_DESIRED_TRANSPORT_TETHERED = 2;
+  }
+
+  bytes request_id = 1;
+  bytes hn_device_serial = 2;
+  bytes controller_epoch = 3;
+  uint64 intent_revision = 4;
+  TetheredMigrationIntentResponse.DesiredTransport desired_transport = 5;  // enum matched by name
+  uint32 protocol_version = 6;
+  uint64 selected_capability_bits = 7;
+  TetheredMigrationTelemetryContext telemetry_context = 8;
+}
+
+message TetheredMigrationOpaqueFrame {
+  uint32 protocol_version = 1;
+  oneof payload {
+    TetheredMigrationBootstrapAndHello tethered_migration_bootstrap_and_hello = 2;  // name ours
+    TetheredMigrationFinishAndReady tethered_migration_finish_and_ready = 3;  // name ours
+    bytes bytes_4 = 4;  // name ours
+    bytes bytes_5 = 5;  // name ours
+    bytes bytes_6 = 6;  // name ours
+    bytes bytes_7 = 7;  // name ours
+    TetheredExactCleanupRequest tethered_exact_cleanup_request = 8;  // name ours
+    TetheredExactCleanupReceipt tethered_exact_cleanup_receipt = 9;  // name ours
+  }
+}
+
+message TetheredMigrationPostCommitProof {
+  uint32 protocol_version = 1;
+  bytes transition_id = 2;
+  bytes request_id = 3;
+  bytes link_id = 4;
+  bytes migration_context_hash = 5;
+  bytes setup_attempt_id = 6;
+  uint64 epoch_id = 7;
+  bytes epoch_instance_id = 8;
+  bytes reconciliation_hash = 9;
+}
+
+message TetheredMigrationPredecessorDescriptor {
+  int32 presence = 1;  // enum, values not known
+  bytes link_id = 2;
+  uint64 epoch_id = 3;
+  bytes epoch_instance_id = 4;
+  bytes hn_sign_pub_fingerprint = 5;
+  bytes wa_sign_pub_fingerprint = 6;
+  bytes state_token = 7;
+  bytes key_confirmation_nonce = 8;
+  bytes key_confirmation_tag = 9;
+}
+
+message TetheredMigrationProbeRequest {
+  uint32 protocol_version = 1;
+  bytes request_id = 2;
+  bytes link_id = 3;
+  bytes epoch_instance_id = 4;
+  bytes nonce = 5;
+  int32 kind = 6;  // enum, values not known
+}
+
+message TetheredMigrationProbeResponse {
+  uint32 protocol_version = 1;
+  bytes request_id = 2;
+  bytes link_id = 3;
+  bytes epoch_instance_id = 4;
+  bytes nonce = 5;
+  int32 kind = 6;  // enum, values not known
+  bool succeeded = 7;
+  bytes read_only_rpc_response = 8;
+}
+
+message TetheredMigrationReconciliationBody {
+  uint32 protocol_version = 1;
+  bytes request_id = 2;
+  int32 mode = 3;  // enum, values not known
+  bytes hn_predecessor_hash = 4;
+  TetheredMigrationPredecessorDescriptor wa_predecessor = 5;
+}
+
+message TetheredMigrationReconciliationResponse {
+  TetheredMigrationReconciliationBody body = 1;
+  bytes serialized_body = 2;
+  bytes authentication_tag = 3;
+}
+
+message TetheredMigrationRelay {
+  enum Direction {
+    TETHERED_MIGRATION_RELAY_DIRECTION_UNSPECIFIED = 0;
+    TETHERED_MIGRATION_RELAY_DIRECTION_HN_TO_WA = 1;
+    TETHERED_MIGRATION_RELAY_DIRECTION_WA_TO_HN = 2;
+  }
+
+  uint32 protocol_version = 1;
+  bytes controller_epoch = 2;
+  bytes transition_id = 3;
+  bytes request_id = 4;
+  bytes hn_device_serial = 5;
+  TetheredMigrationRelay.Direction direction = 6;
+  bytes opaque_payload = 7;
+}
+
+message TetheredMigrationStatusRequest {
+  uint32 protocol_version = 1;
+  bytes request_id = 2;
+  bytes transition_id = 3;
+  bytes link_id = 4;
+  bytes migration_context_hash = 5;
+  int32 requested_phase = 6;  // enum, values not known
+}
+
+message TetheredMigrationStatusResponse {
+  uint32 protocol_version = 1;
+  bytes request_id = 2;
+  bytes transition_id = 3;
+  bytes link_id = 4;
+  bytes migration_context_hash = 5;
+  int32 phase = 6;  // enum, values not known
+  uint64 epoch_id = 7;
+  bytes epoch_instance_id = 8;
+}
+
+message TetheredMigrationTelemetryContext {
+  uint32 context_version = 1;
+  int64 capture_time_ms = 2;
+  string c50_app_version = 3;
+  string c50_app_build = 4;
+  string phone_os = 5;
+  string phone_os_version = 6;
+  string phone_wa_version = 7;
+  string phone_wa_version_source = 8;
+  int64 phone_wa_version_observed_time_ms = 9;
+  string phone_wa_version_status = 10;
+}
+
+message TetheredPeripheralAck {
+  bytes purpose_payload = 1;
+}
+
+message TetheredPeripheralHello {
+  TetheredPeripheralHelloBody body = 1;
+  bytes hn_key_pop_signature = 2;
+  bytes bootstrap_mac = 3;
+  bytes serialized_body = 4;
+}
+
+message TetheredPeripheralHelloBody {
+  bytes link_id = 1;
+  bytes setup_attempt_id = 2;
+  uint64 epoch_id = 3;
+  int32 purpose = 4;  // enum, values not known
+  bytes hn_sign_pub = 5;
+  bytes hn_epoch1_eph_pub = 6;
+  bytes hn_mlkem_pub = 7;
+  uint32 protocol_version = 8;
+  repeated bytes selected_capabilities = 9;
+  bytes migration_context_hash = 10;
+  bytes hn_device_serial = 11;
+}
+
+message TetheredPrimaryFinish {
+  TetheredPrimaryFinishBody body = 1;
+  bytes wa_key_pop_signature = 2;
+  bytes bootstrap_mac = 3;
+  bytes serialized_body = 4;
+}
+
+message TetheredPrimaryFinishBody {
+  bytes link_id = 1;
+  bytes setup_attempt_id = 2;
+  uint64 epoch_id = 3;
+  bytes hello_hash = 4;
+  bytes primary_sign_pub = 5;
+  bytes primary_epoch1_eph_pub = 6;
+  bytes mlkem_ciphertext = 7;
+}
+
+message TetheredPrimaryReady {
+  bytes setup_attempt_id = 1;
+  uint64 epoch_id = 2;
+  bytes epoch1_transcript_hash = 3;
+}
+
+message TetheredRequestStatus {
+  string request_id = 1;
+  int32 outcome = 2;  // enum, values not known
+}
+
+message TetheredRotationAck {
+  TetheredRotationAckBody body = 1;
+  bytes signature = 2;
+  bytes serialized_body = 3;
+}
+
+message TetheredRotationAckBody {
+  bytes link_id = 1;
+  uint64 old_epoch_id = 2;
+  uint64 new_epoch_id = 3;
+  bytes rotation_attempt_id = 4;
+  bytes rotation_transcript_hash = 5;
+  bytes rotation_control_message_id = 6;
+}
+
+message TetheredRotationAnswer {
+  TetheredRotationAnswerBody body = 1;
+  bytes signature = 2;
+  bytes serialized_body = 3;
+}
+
+message TetheredRotationAnswerBody {
+  bytes link_id = 1;
+  uint64 old_epoch_id = 2;
+  uint64 new_epoch_id = 3;
+  bytes rotation_attempt_id = 4;
+  bytes offer_hash = 5;
+  bytes hn_rotation_eph_pub = 6;
+  bytes mlkem_ciphertext = 7;
+  bytes rotation_control_message_id = 8;
+}
+
+message TetheredRotationCommitted {
+  TetheredRotationCommittedBody body = 1;
+  bytes signature = 2;
+  bytes serialized_body = 3;
+}
+
+message TetheredRotationCommittedBody {
+  bytes link_id = 1;
+  uint64 old_epoch_id = 2;
+  uint64 new_epoch_id = 3;
+  bytes rotation_attempt_id = 4;
+  bytes rotation_transcript_hash = 5;
+  bytes rotation_control_message_id = 6;
+}
+
+message TetheredRotationControl {
+  oneof control {
+    TetheredRotationWake tethered_rotation_wake = 1;  // name ours
+    TetheredRotationOffer tethered_rotation_offer = 2;  // name ours
+    TetheredRotationAnswer tethered_rotation_answer = 3;  // name ours
+    TetheredRotationReady tethered_rotation_ready = 4;  // name ours
+    TetheredRotationAck tethered_rotation_ack = 5;  // name ours
+    TetheredRotationCommitted tethered_rotation_committed = 6;  // name ours
+  }
+}
+
+message TetheredRotationOffer {
+  TetheredRotationOfferBody body = 1;
+  bytes signature = 2;
+  bytes serialized_body = 3;
+}
+
+message TetheredRotationOfferBody {
+  bytes link_id = 1;
+  uint64 old_epoch_id = 2;
+  uint64 new_epoch_id = 3;
+  bytes rotation_attempt_id = 4;
+  bytes link_identity_context_hash = 5;
+  bytes wa_rotation_eph_pub = 6;
+  bytes wa_mlkem_pub = 7;
+  uint64 max_attempt_lifetime_ms = 8;
+  uint64 inactivity_timeout_ms = 9;
+  bytes rotation_control_message_id = 10;
+  bytes recovery_wake_hash = 11;
+}
+
+message TetheredRotationReady {
+  TetheredRotationReadyBody body = 1;
+  bytes signature = 2;
+  bytes serialized_body = 3;
+}
+
+message TetheredRotationReadyBody {
+  bytes link_id = 1;
+  uint64 old_epoch_id = 2;
+  uint64 new_epoch_id = 3;
+  bytes rotation_attempt_id = 4;
+  bytes rotation_transcript_hash = 5;
+  bytes rotation_control_message_id = 6;
+}
+
+message TetheredRotationWake {
+  TetheredRotationWakeBody body = 1;
+  bytes signature = 2;
+  bytes serialized_body = 3;
+}
+
+message TetheredRotationWakeBody {
+  bytes link_id = 1;
+  bytes link_identity_context_hash = 2;
+  uint64 active_epoch_id = 3;
+  bytes active_epoch_instance_id = 4;
+  uint64 recovery_epoch_id = 5;
+  bytes recovery_epoch_instance_id = 6;
+  int32 reason = 7;  // enum, values not known
+  bytes rotation_control_message_id = 8;
+  uint64 observed_aggregate_send_count = 9;
+}
+
+message ThreadLastReaction {
+  string emoji = 1;
+  bytes target_message_id = 2;
+  bytes sender_id = 3;
+  bool is_self_reaction = 4;
+  int64 timestamp = 5;
+}
+
+message ThreadMessages {
+  enum InactiveReason {
+    INACTIVE_REASON_BLOCKED_CONTACT = 0;
+    INACTIVE_REASON_ANNOUNCEMENT_GROUP = 1;
+    INACTIVE_REASON_USER_NO_LONGER_IN_GROUP = 2;
+    INACTIVE_REASON_READ_ONLY_PSA = 3;
+  }
+
+  repeated Message messages = 1;
+  bool has_more_messages = 2;
+  int64 other_threads_etag = 3;
+  int64 etag = 4;
+  int64 etag_for_vibration = 5;
+  repeated ContactInfo contacts = 7;
+  EmbeddedProfilePicture profile_picture = 8;
+  bool send_acknowledged = 9;
+  ProfilePictureReference current_thread_profile_picture = 10;
+  int32 profile_picture_transport = 11;  // enum, values not known
+  string chat_name = 12;
+  bool is_read_only = 13;
+  ThreadMessages.InactiveReason inactive_reason = 14;  // enum matched by name
+  bool is_marked_unread = 15;
+}
+
+message ThreadOverview {
+  bytes thread_id = 1;
+  string chat_name = 2;
+  Message latest_message = 3;
+  bool is_latest_message_read = 4;
+  bool is_read_only = 5;
+  bool is_group = 6;
+  bool is_pinned = 7;
+  string message_type_string = 8;
+  repeated Message messages = 9;
+  int32 unread_count = 10;
+  bytes first_unread_message_id = 11;
+  bytes last_message_id = 12;
+  string profile_picture_path = 13;
+  bool is_muted = 14;
+  bool is_ephemeral = 15;
+  ThreadMessages.InactiveReason inactive_reason = 16;  // enum matched by name
+  bytes thread_lid_id = 17;
+  bytes foa_data = 18;
+  int64 profile_picture_etag = 19;
+  string secure_chat_id = 20;
+  int32 pin_position = 21;
+  ThreadLastReaction last_reaction = 22;
+}
+
+message ThreadOverviews {
+  repeated ThreadOverview threads = 1;
+  int64 etag = 2;
+  int64 etag_for_vibration = 3;
+  string date_format = 4;
+  bytes viewer_id = 5;
+  bytes profile_picture_cache_key = 6;
+  string viewer_profile_picture_path = 7;
+  int64 viewer_profile_picture_etag = 8;
+  bool images_enabled = 9;
+  bool inbox_profile_pictures_enabled = 10;
+  int32 profile_picture_transport = 11;  // enum, values not known
+}
+
+message ThreadParticipant {
+  bytes contact_id = 1;
+  string name = 2;
+  string profile_picture = 3;
+}
+
+message TransferFileRequest {
+  enum FileType {
+    FILE_TYPE_UNSPECIFIED = 0;
+    FILE_TYPE_PTT = 1;
+    FILE_TYPE_PROFILE_PICTURE = 2;
+    FILE_TYPE_IMAGE = 3;
+    FILE_TYPE_STICKER = 4;
+    FILE_TYPE_CONTACT_SYNC = 5;
+  }
+
+  TransferFileRequest.FileType file_type = 1;  // enum matched by name
+  bytes file_data = 2;
+  bytes thread_id = 3;
+  bytes message_id = 4;
+  string file_name = 5;
+  string transfer_id = 6;
+  uint32 chunk_index = 7;
+  bool cancel = 8;
+  bool complete = 9;
+  uint32 total_chunks = 10;
+  uint32 total_bytes = 11;
+  uint32 duration_ms = 12;
+  int32 audio_format = 13;  // enum, values not known
+  bool one_way = 14;
+}
+
+message TransferFileResponse {
+  uint32 accepted_chunks = 1;
+  uint32 total_bytes = 2;
+  uint32 duration_ms = 3;
+}
+
+message UnsupportedCustomError {
+  string client_error_message = 1;
+}
+
+message WatchQPLEventInstance {
+  message Annotation {
+    int32 name = 1;  // enum, values not known
+    string string_value = 2;
+    int32 request_type_value = 3;  // enum, values not known
+    int32 error_reason_value = 4;  // enum, values not known
+    int64 int_value = 5;
+    int32 voice_message_failure_reason_value = 6;  // enum, values not known
+  }
+
+  int32 qpl_marker = 1;  // enum, values not known
+  repeated WatchQPLEventInternal events = 2;
+  repeated WatchQPLEventInstance.Annotation annotations = 3;
+}
+
+message WatchQPLEventInternal {
+  message EventType {
+    int32 type = 1;  // enum, values not known
+    int32 point_name = 2;  // enum, values not known
+  }
+
+  WatchQPLEventInternal.EventType event_type = 1;
+  int64 timestamp_ms = 2;
+}

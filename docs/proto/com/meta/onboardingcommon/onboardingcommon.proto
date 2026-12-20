@@ -1,0 +1,29 @@
+edition = "2023";
+
+package com.meta.onboardingcommon;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.onboardingcommon";
+option java_multiple_files = true;
+option java_outer_classname = "OnboardingcommonFile";
+
+message Acknowledgement {
+  int32 nonce = 1;
+}
+
+message OobeKeyValuePackage {
+  int32 nonce = 1;
+  string attribution = 2;
+  repeated OobeKeyValuePair pairs = 3;
+}
+
+message OobeKeyValuePair {
+  string namespace = 1;
+  string key = 2;
+  oneof value {
+    string string_3 = 3;  // name ours
+    int32 int32_4 = 4;  // name ours
+    bool bool_5 = 5;  // name ours
+    int64 int64_6 = 6;  // name ours
+  }
+}

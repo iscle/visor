@@ -9,48 +9,6 @@ option java_multiple_files = true;
 
 // --- svc7009 ---
 
-// Type 1 from the phone. Developer mode names no toolkit app (field 6): the glasses run the developer one.
-message SessionStartRequest {
-  string app_id = 1;
-  string session_id = 2;
-  string session_name = 3;
-  bool is_dev_mode = 4;
-  bool uses_dam = 5;
-  // 2 is Android.
-  int32 platform = 7;
-  string sdk_version = 8;
-}
-
-// Type 2.
-message SessionStartResponse {
-  // 0 OK, 1 unauthorized, 2 device unavailable, 3 SDK too old.
-  int32 status = 1;
-  string session_id = 2;
-  string dwa_version_name = 3;
-  int64 dwa_version_code = 4;
-  // The toolkit app's launch: 1 launched, 2 not requested, 4 failed.
-  int32 dwa_launch = 5;
-  int32 compatibility = 6;
-}
-
-// Type 3.
-message SessionStopRequest {
-  string session_id = 1;
-  bool is_dev_mode = 2;
-}
-
-// Type 1 from the glasses: a gesture they forward during a session, with or without the toolkit app. Measured on the
-// Display, 2026-11-08.
-message SessionInput {
-  // 1 the band, 2 the touchpad.
-  int32 source = 1;
-  // 1 tap, 2 double tap, 3 triple tap, 4 hold, 5 to 8 a swipe up, down, left, right.
-  int32 gesture = 2;
-  // 3 thumb, 4 index, 5 middle.
-  int32 actuator = 3;
-  int64 timestamp_ms = 4;
-}
-
 // --- svc6500 ---
 
 // Type 1. A capability payload too long for one message goes in fragments first, then the header and body with the last

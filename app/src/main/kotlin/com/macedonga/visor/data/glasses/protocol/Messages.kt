@@ -1,8 +1,8 @@
 package com.macedonga.visor.data.glasses.protocol
 
 import com.google.protobuf.kotlin.toByteString
-import com.macedonga.visor.data.proto.linksetup.EndLinkSetup
-import com.macedonga.visor.data.proto.linksetup.endLinkSetup
+import com.macedonga.visor.data.proto.oculus.atc.EndLinkSetup
+import com.macedonga.visor.data.proto.oculus.atc.endLinkSetup
 import java.nio.ByteBuffer
 import java.util.UUID
 
@@ -12,7 +12,7 @@ fun endLinkSetupOf(state: EndLinkSetup.State, streamUuid: ByteArray, linkUuid: B
     require(LinkUuid.isValid(streamUuid) && LinkUuid.isValid(linkUuid)) { "EndLinkSetup uuids must be RFC 4122 v4" }
     return endLinkSetup {
         this.state = state
-        this.streamUuid = streamUuid.toByteString()
+        this.uuid = streamUuid.toByteString()
         this.linkUuid = linkUuid.toByteString()
     }
 }

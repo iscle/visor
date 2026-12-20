@@ -1,0 +1,142 @@
+edition = "2023";
+
+// The Neural Band's RPC on svc52822. A request goes out as DataX type 0x0314; what the band sends carries its own
+// type in the low byte: 21 RpcResponse, 22 RpcStreamUpdate, the rest a gesture or an IMU sample.
+package com.oculus.wearableinputservice;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.oculus.wearableinputservice";
+option java_multiple_files = true;
+option java_outer_classname = "EmgOtaFile";
+
+enum DeviceState {
+  RUNNING_STABLE_FW = 0;
+  RUNNING_TRIAL_FW = 1;
+  RUNNING_RECOVERY_FW = 2;
+}
+
+enum OtaState {
+  UNAVAILABLE = 0;
+  IDLE = 1;
+  UPDATE_IN_PROGRESS = 2;
+  UPDATE_READY = 3;
+}
+
+enum UnavailableReason {
+  NONE_OR_UNKNOWN = 0;
+  NO_BLE = 1;
+  DISABLED_ON_DEVICE = 2;
+  POWER_LIMITATION = 3;
+  TRIAL_MODE = 4;
+}
+
+enum ResultCode {
+  OK = 0;
+  INVALID_ITEM = 100;
+  REJECTED_NO_SPACE = 200;
+  REJECTED_POWER_STATE = 201;
+  REJECTED_OLD_VERSION = 202;
+  REJECTED_UPDATE_IN_PROGRESS = 203;
+  REJECTED_NO_UPDATE_IN_PROGRESS = 204;
+  REJECTED_INCORRECT_STATE = 205;
+  REJECTED_RUNNING_TRIAL_FIRMWARE = 206;
+  REJECTED_MISMATCHED_KEK_VERSION = 207;
+  REJECTED_INVALID_KEK = 208;
+  REJECTED_KEK_INSTALL_FAILED = 209;
+  INCORRECT_FILE_CHECKSUM = 300;
+}
+
+enum KEKKeyType {
+  AES128 = 0;
+  AES256 = 1;
+}
+
+message Result {
+  ResultCode resultCode = 1;
+  uint32 retryDelay = 2;
+}
+
+message ItemInfo {
+  enum ItemType {
+    ActiveFirmware = 0;
+    LatestFirmware = 1;
+    MLModel = 2;
+  }
+
+  // 0 the firmware that runs, 1 the one received and held ready, 2 the ML model.
+  ItemInfo.ItemType itemType = 1;
+  uint64 itemVersion = 2;
+}
+
+message DeviceInfoRequest {
+  repeated ItemInfo.ItemType itemTypes = 1;
+}
+
+message DeviceInfoResponse {
+  ResultCode resultCode = 1;
+  uint32 otaProtocolVersion = 2;
+  DeviceState deviceState = 3;
+  OtaState otaState = 4;
+  repeated ItemInfo items = 5;
+  uint64 kekVersion = 6;
+  // Why an OTA is unavailable.
+  UnavailableReason otaUnavailableReason = 7;
+}
+
+message StartItemUpdateRequest {
+  ItemInfo itemInfo = 1;
+  uint64 size = 2;
+  bool skipVersionCheck = 3;
+  uint64 kekVersion = 4;
+}
+
+message VerifyItemUpdateRequest {
+  ItemInfo itemInfo = 1;
+}
+
+message VerifyItemUpdateResponse {
+  Result result = 1;
+  bool mustCommitWithoutDefer = 2;
+}
+
+message CommitUpdateRequest {
+  bool deferReboot = 1;
+}
+
+message CommitUpdateResponse {
+  Result result = 1;
+  bool willReboot = 2;
+}
+
+message AbortUpdateRequest {
+}
+
+message GeneralResponse {
+  Result result = 1;
+}
+
+message InstallKEKRequest {
+  uint64 kekVersion = 1;
+  KEKKeyType keyType = 2;
+  bytes encryptedKek = 3;
+}
+
+message OtaReq {
+  oneof requests {
+    DeviceInfoRequest deviceInfoRequest = 1;
+    StartItemUpdateRequest startItemUpdateRequest = 2;
+    VerifyItemUpdateRequest verifyItemUpdateRequest = 3;
+    CommitUpdateRequest commitUpdateRequest = 4;
+    AbortUpdateRequest abortUpdateRequest = 5;
+    InstallKEKRequest installKEKRequest = 6;
+  }
+}
+
+message OtaResp {
+  oneof responses {
+    GeneralResponse generalResponse = 1;
+    DeviceInfoResponse deviceInfoResponse = 2;
+    VerifyItemUpdateResponse verifyItemUpdateResponse = 3;
+    CommitUpdateResponse commitUpdateResponse = 4;
+  }
+}

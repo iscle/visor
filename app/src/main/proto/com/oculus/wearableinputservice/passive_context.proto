@@ -1,0 +1,39 @@
+edition = "2023";
+
+package com.oculus.wearableinputservice;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.oculus.wearableinputservice";
+option java_multiple_files = true;
+option java_outer_classname = "PassiveContextFile";
+
+enum PassiveContextEpisodeEvent {
+  PASSIVE_CONTEXT_EPISODE_EVENT_START = 0;
+  PASSIVE_CONTEXT_EPISODE_EVENT_STOP = 1;
+  PASSIVE_CONTEXT_EPISODE_EVENT_CANCEL = 2;
+}
+
+enum PassiveContextActivity {
+  PASSIVE_CONTEXT_ACTIVITY_ARTS_CRAFTS = 0;
+  PASSIVE_CONTEXT_ACTIVITY_CLEANING = 1;
+  PASSIVE_CONTEXT_ACTIVITY_COMPUTER_USE = 2;
+  PASSIVE_CONTEXT_ACTIVITY_COOKING = 3;
+  PASSIVE_CONTEXT_ACTIVITY_CYCLING = 4;
+  PASSIVE_CONTEXT_ACTIVITY_EATING_DRINKING = 5;
+  PASSIVE_CONTEXT_ACTIVITY_EXERCISE = 6;
+  PASSIVE_CONTEXT_ACTIVITY_PERSONAL_CARE = 7;
+  PASSIVE_CONTEXT_ACTIVITY_PHONE_USE = 8;
+  PASSIVE_CONTEXT_ACTIVITY_RESTING_AND_NAPPING = 9;
+  PASSIVE_CONTEXT_ACTIVITY_RUNNING = 10;
+  PASSIVE_CONTEXT_ACTIVITY_VEHICLE = 11;
+  PASSIVE_CONTEXT_ACTIVITY_WALKING = 12;
+  PASSIVE_CONTEXT_ACTIVITY_WEIGHTLIFTING = 13;
+}
+
+message PassiveContextEpisodeEventRecord {
+  uint32 sequence_number = 1;
+  uint64 timestamp_us = 2;
+  uint64 episode_event_timestamp_us = 3;
+  PassiveContextEpisodeEvent event = 4;
+  PassiveContextActivity activity = 5;
+}

@@ -1,0 +1,140 @@
+edition = "2023";
+
+package com.oculus.settings;
+
+import "com/oculus/settings/integration_common.proto";
+import "com/oculus/settings/partner_app_preconditions.proto";
+import "com/oculus/settings/partner_app_settings.proto";
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.oculus.settings";
+option java_multiple_files = true;
+option java_outer_classname = "IntegrationBundleFile";
+
+enum Category {
+  AUDIOBOOK = 0;
+  FITNESS = 1;
+  MUSIC = 2;
+  PODCAST = 3;
+  RADIO = 4;
+}
+
+enum PermissionType {
+  PERMISSION_TYPE_UNSPECIFIED = 0;
+  STANDARD = 1;
+  DANGEROUS = 2;
+}
+
+message AppMetadata {
+  string account_linking_integration_id = 1;
+  string custom_url_scheme = 2;
+  string package_name = 3;
+  string enabled_sync_settings_key = 4;
+  string tap_and_hold_sync_settings_value = 5;
+  string universal_link = 6;
+  repeated string oauth_allowlisted_domains = 7;
+  string android_account_linking_integration_id = 8;
+  string ios_account_linking_integration_id = 9;
+  string android_app_signature_hash = 10;
+  string consent_flow_name = 11;
+}
+
+message Card {
+  string title = 1;
+  string subtitle = 2;
+  string type = 3;
+  ToggleSettingsCard toggle_settings_card = 4;
+}
+
+message ConnectScreen {
+  repeated Precondition preconditions = 1;
+  string header = 2;
+  string title = 3;
+  string subtitle = 4;
+  Image logo = 5;
+  string header_video_uri = 6;
+  Image header_image = 7;
+  repeated DescriptionItem description_items = 8;
+  string primary_button_title = 9;
+  repeated Card cards = 10;
+  Video header_video = 11;
+}
+
+message Content {
+  InstallScreen install_screen = 1;
+  ConnectScreen connect_screen = 2;
+  DisconnectScreen disconnect_screen = 3;
+  Item item = 4;
+  string partner_description = 5;
+}
+
+message DATToolPolicyRef {
+  string raw_tool_name = 1;
+  string content_hash = 2;
+}
+
+message DescriptionItem {
+  string title = 1;
+  repeated string subtitle_items = 2;
+  Image icon = 3;
+}
+
+message DisconnectScreen {
+  string header = 1;
+  string title = 2;
+  string subtitle = 3;
+  Image logo = 4;
+  string header_video_uri = 5;
+  Image header_image = 6;
+  repeated DescriptionItem description_items = 7;
+  string primary_button_title = 8;
+  repeated Card cards = 9;
+  Video header_video = 10;
+}
+
+message InstallScreen {
+  string app_store_url = 1;
+  string header = 2;
+  string title = 3;
+  string subtitle = 4;
+  Image logo = 5;
+  string header_video_uri = 6;
+  Image header_image = 7;
+  repeated DescriptionItem description_items = 8;
+  string primary_button_title = 9;
+  repeated Card cards = 10;
+  string google_play_url = 11;
+  Video header_video = 12;
+}
+
+message IntegrationBundle {
+  string partner_id = 1;
+  string version = 2;
+  AppMetadata app_metadata = 3;
+  PartnerConfig partner_config = 4;
+  repeated Category categories = 5;
+  Content content = 6;
+  repeated Permission permissions = 7;
+  DisplayConfig display_config = 8;
+  repeated string feature_flags = 9;
+  repeated DATToolPolicyRef dat_tool_policy_refs = 10;
+}
+
+message IntegrationBundles {
+  map<string, IntegrationBundle> bundles = 1;
+}
+
+message Permission {
+  string name = 1;
+  PermissionType type = 2;
+}
+
+message ToggleSettingsCard {
+  string settings_key = 1;
+}
+
+message Video {
+  string uri = 1;
+  string dark_mode_uri = 2;
+  string accessibility_label = 3;
+}

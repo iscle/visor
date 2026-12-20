@@ -1,0 +1,16 @@
+edition = "2023";
+
+package com.oculus.nexus;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.oculus.nexus";
+option java_multiple_files = true;
+option java_outer_classname = "ConnectivityManagerStatusFile";
+
+enum ConnectivityEvent {
+  EVENT_UNSPECIFIED = 0;
+  CONNECTIVITY_ENABLED = 1;
+  CONNECTIVITY_DISABLED = 2;
+  CONNECTION_COMPLETE = 3;
+  DISCONNECTION_COMPLETE = 4;
+}

@@ -1,0 +1,55 @@
+edition = "2023";
+
+package com.oculus.wearableinputservice;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.oculus.wearableinputservice";
+option java_multiple_files = true;
+option java_outer_classname = "IdentityFile";
+
+enum IdentityResult {
+  RESULT_SUCCESS = 0;
+  RESULT_ALREADY_IN_PROGRESS = 1;
+  RESULT_INTERNAL_ERROR = 2;
+  RESULT_CERT_ERROR = 3;
+  RESULT_NOT_SUPPORTED = 4;
+}
+
+message DeviceBeginIdentityRequest {
+  string fileName = 1;
+  string airshipNamespace = 2;
+}
+
+message DeviceBeginIdentityResponse {
+  IdentityResult result = 1;
+  uint32 protocolVersion = 2;
+  bytes deviceNonce = 3;
+}
+
+message DeviceChallengeRequest {
+  bytes serverChallenge = 1;
+  bytes signature = 2;
+  bytes deviceNonce = 3;
+  bytes appPublicKey = 4;
+  uint64 currentTimeSec = 5;
+  uint64 expirationTimeSec = 6;
+}
+
+message DeviceChallengeResponse {
+  IdentityResult result = 1;
+  bytes signature = 2;
+}
+
+message DeviceIdentityRequest {
+  oneof messages {
+    DeviceBeginIdentityRequest beginIdentityRequest = 1;
+    DeviceChallengeRequest challengeRequest = 2;
+  }
+}
+
+message DeviceIdentityResponse {
+  oneof messages {
+    DeviceBeginIdentityResponse beginIdentityResponse = 1;
+    DeviceChallengeResponse challengeResponse = 2;
+  }
+}

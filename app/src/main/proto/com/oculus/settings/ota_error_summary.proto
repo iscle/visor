@@ -1,0 +1,32 @@
+edition = "2023";
+
+package com.oculus.settings;
+
+import "com/oculus/settings/timestamp.proto";
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.oculus.settings";
+option java_multiple_files = true;
+option java_outer_classname = "OtaErrorSummaryFile";
+
+enum OtaType {
+  OTATYPE_UNSPECIFIED = 0;
+  OTATYPE_APP = 1;
+  OTATYPE_CLOUD = 2;
+}
+
+enum OtaUserErrorType {
+  OTA_USER_ERROR_TYPE_UNSPECIFIED = 0;
+  OTA_USER_ERROR_TYPE_NETWORK = 1;
+  OTA_USER_ERROR_TYPE_THERMAL = 2;
+  OTA_USER_ERROR_TYPE_WRONG_WIFI_PASSWORD = 3;
+  OTA_USER_ERROR_TYPE_UNKNOWN = 1000;
+}
+
+message OtaErrorSummary {
+  OtaType type = 1;
+  OtaUserErrorType errorType = 2;  // enum matched by name
+  Timestamp errorRecordedTime = 3;
+  string baseVersion = 4;
+  string targetVersion = 5;
+}

@@ -1,0 +1,56 @@
+edition = "2023";
+
+package com.meta.wearable.common.visualcontext;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.wearable.common.visualcontext";
+option java_multiple_files = true;
+option java_outer_classname = "VisualcontextFile";
+
+message CaptureFailed {
+  enum Reason {
+    CAPTURE_FAILURE_REASON_UNSPECIFIED = 0;
+    CAPTURE_FAILURE_REASON_CAMERA_IN_USE = 1;
+    CAPTURE_FAILURE_REASON_POWER_THROTTLED = 2;
+    CAPTURE_FAILURE_REASON_THERMAL_THROTTLED = 3;
+  }
+
+  string request_id = 1;
+  string airship_uuid = 2;
+  string error = 3;
+  CaptureFailed.Reason reason = 4;
+}
+
+message CaptureSettings {
+  enum Resolution {
+    RESOLUTION_UNSPECIFIED = 0;
+    REDUCED = 1;
+    MID_RES = 2;
+  }
+
+  CaptureSettings.Resolution resolution = 1;
+  bool sync_capture_to_gallery = 2;
+  bool face_blur = 3;
+}
+
+message ImagePending {
+  enum Profile {
+    DEVICE_SNAPSHOT = 0;
+    CUSTOM_AGENTIC_SNAPSHOT = 1;
+  }
+
+  string request_id = 1;
+  string airship_uuid = 2;
+  string uuid = 3;
+  string mime_type = 4;
+  ImagePending.Profile profile = 5;
+  CaptureSettings settings = 6;
+}
+
+message RequestCapture {
+  string request_id = 1;
+  int32 width = 2;
+  int32 height = 3;
+  ImagePending.Profile profile = 4;
+  CaptureSettings settings = 5;
+}

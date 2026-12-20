@@ -1,0 +1,463 @@
+edition = "2023";
+
+// Link setup: the handshake, and switching between links (svc10).
+// svc10, ATC LinkManager2: moves the glasses onto a network.
+package com.oculus.atc;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.oculus.atc";
+option java_multiple_files = true;
+option java_outer_classname = "AtcFile";
+
+message ActiveWifiNetworkInfo {
+  message NANChannelInfo {
+    uint32 channel_number = 1;
+    uint32 slot_map = 2;
+  }
+
+  int32 active_transport = 1;  // enum, values not known
+  int32 bandwidth = 2;  // enum, values not known
+  uint32 frequency = 3;
+  repeated ActiveWifiNetworkInfo.NANChannelInfo nan_channel_info = 4;
+}
+
+message AuthFailed {
+  int32 reason = 1;  // enum, values not known
+}
+
+// Type 0x1000: the glasses host a network of their own.
+message CreateSoftApNetwork {
+  enum Band {
+    BAND_UNSPECIFIED = 0;
+    BAND_2_4_GHZ = 1;
+    BAND_5_GHZ = 2;
+  }
+
+  enum Bandwidth {
+    BW_UNSPECIFIED = 0;
+    BW_20MHZ = 1;
+    BW_40MHZ = 2;
+    BW_80MHZ = 3;
+    BW_80P80MHZ = 4;
+    BW_160MHZ = 5;
+    BW_320MHZ = 6;
+  }
+
+  // 1 is 2.4 GHz.
+  CreateSoftApNetwork.Band band = 3;
+  uint32 channel = 4;
+  bool hidden = 5;
+  string countryCode = 6;
+  bytes uuid = 7;
+  SoftApCredentials credentials = 8;
+  // As in JoinAccessPoint.
+  CreateSoftApNetwork.Bandwidth bandwidth = 9;
+}
+
+message CreateWifiDirectNetwork {
+  int32 band = 1;  // enum, values not known
+  bytes uuid = 2;
+  Credentials credentials = 3;
+  uint32 timeout = 4;
+  repeated NetworkAddress client_addresses = 5;
+  NetworkAddress owner_address = 6;
+  int32 frequency = 7;
+  int32 bandwidth = 8;  // enum, values not known
+}
+
+message CreateWifiDirectNetworkResult {
+  int32 status = 1;  // enum, values not known
+  bytes uuid = 2;
+  repeated NetworkAddress addresses = 3;
+  uint32 port_number = 4;
+  uint32 freq = 5;
+  Credentials credentials = 6;
+}
+
+message Credentials {
+  string network_name = 1;
+  string passphrase = 2;
+}
+
+message DestroySoftApNetwork {
+}
+
+message DestroySoftApNetworkResult {
+  int32 status = 1;  // enum, values not known
+}
+
+message DestroyWifiAwareNetwork {
+}
+
+message DestroyWifiAwareNetworkResult {
+  int32 status = 1;  // enum, values not known
+  string reason = 2;
+}
+
+message DestroyWifiDirectNetwork {
+}
+
+message DestroyWifiDirectNetworkResult {
+  int32 status = 1;  // enum, values not known
+}
+
+// Second handshake message: the responder accepts and provides the seed and IV.
+message EnableEncryption {
+  bytes public_key = 1;
+  bytes seed = 2;
+  bytes iv = 3;
+  // The sender's preamble seq, unsigned 32-bit.
+  uint32 base = 4;
+  // Left out, the glasses mean 31: Multikey on.
+  uint32 parameters = 5 [default = 31];  // default ours
+  int32 quirks = 6;  // enum
+  bool phased_link_setup_supported = 7;
+  uint64 supported_link_setup_services = 8;
+  uint32 link_switch_version_supported = 9;
+  uint64 supported_auth_services = 10;
+}
+
+// Final handshake message. The glasses file the link under the two sides' link uuids.
+message EndLinkSetup {
+  enum State {
+    // Kept beside the main link for a switch.
+    READY = 0;
+    // The one in use.
+    MAIN = 1;
+  }
+
+  EndLinkSetup.State state = 1;  // enum ours
+  bytes uuid = 2;
+  bytes link_uuid = 3;
+  map<uint32, bytes> user_data = 4;
+}
+
+message EndWifiSession {
+}
+
+message GetActiveWifiNetwork {
+}
+
+message GetManifestVersion {
+}
+
+message GetWifiAwareStatusRequest {
+  string request_id = 1;
+}
+
+message GetWifiAwareStatusResponse {
+  string request_id = 1;
+  int32 status = 2;  // enum, values not known
+}
+
+// Type 0x1010.
+message JoinAccessPoint {
+  string ssid = 1;
+  // Left out for an open network.
+  string passphrase = 2;
+  // v4, or the glasses answer status 2.
+  bytes uuid = 3;
+  // 1 to 3: 20, 40, 80 MHz. Unspecified goes unsaid.
+  CreateSoftApNetwork.Bandwidth bandwidth = 4;
+}
+
+// Type 0x1011.
+message JoinAccessPointResult {
+  enum Status {
+    STATUS_UNKNOWN = 0;
+    STATUS_SUCCESS = 1;
+    STATUS_INTERNAL_ERROR = 2;
+    STATUS_BAD_INPUT = 3;
+    STATUS_AUTH_FAILED = 4;
+    STATUS_TIMED_OUT = 5;
+    STATUS_DHCP_FAILED = 6;
+    STATUS_CONNECTION_FAILED = 7;
+    STATUS_THROTTLED_THERMAL = 8;
+    STATUS_THROTTLED_LOW_BATTERY = 9;
+    STATUS_DENIED_ACTION_IN_PROGRESS = 10;
+    STATUS_LOW_SIGNAL_STRENGTH = 11;
+    STATUS_AUTH_TIMEOUT = 12;
+    STATUS_AUTH_FAILED_WRONG_PASSWORD = 13;
+    STATUS_ASSOC_FAILED = 14;
+    STATUS_ASSOC_TIMEOUT = 15;
+    STATUS_ASSOC_FAILED_AP_BUSY = 16;
+    STATUS_SCAN_TIMEOUT = 17;
+  }
+
+  // 1 is success.
+  JoinAccessPointResult.Status status = 1;
+  repeated NetworkAddress addresses = 2;
+  uint32 port_number = 3;
+}
+
+message JoinWifiDirectGroup {
+  string ssid = 1;
+  string passphrase = 2;
+  uint32 timeout = 3;
+  repeated NetworkAddress client_addresses = 4;
+  NetworkAddress owner_address = 5;
+  bytes uuid = 6;
+  int32 frequency = 7;
+  CreateSoftApNetwork.Bandwidth bandwidth = 8;
+}
+
+message JoinWifiDirectGroupResult {
+  enum Status {
+    STATUS_UNKNOWN = 0;
+    STATUS_SUCCESS = 1;
+    STATUS_INTERNAL_ERROR = 2;
+    STATUS_JOIN_FAILED = 3;
+    STATUS_UNAVAILABLE = 4;
+    STATUS_BAD_INPUT = 5;
+    STATUS_TIMED_OUT = 6;
+    STATUS_CANCELLED = 7;
+    STATUS_BUSY = 8;
+    STATUS_WIFI_NOT_ENABLED = 9;
+    STATUS_THROTTLED_THERMAL = 10;
+    STATUS_THROTTLED_LOW_BATTERY = 11;
+    STATUS_THROTTLED_THERMAL_BATTERY = 12;
+    STATUS_ENABLING_WIFI_FAILED = 13;
+    STATUS_ENABLING_WIFI_TIMEOUT = 14;
+    STATUS_UNSUPPORTED_BANDWIDTH = 15;
+  }
+
+  JoinWifiDirectGroupResult.Status status = 1;
+  repeated NetworkAddress addresses = 2;
+  uint32 port_number = 3;
+}
+
+message LePairingInfo {
+  uint32 appearance = 1;
+}
+
+message LeaveAccessPoint {
+}
+
+message LeaveAccessPointResult {
+  int32 status = 1;  // enum, values not known
+}
+
+message LeaveWifiDirectGroup {
+}
+
+message LeaveWifiDirectGroupResult {
+  enum Status {
+    STATUS_UNKNOWN = 0;
+    STATUS_SUCCESS = 1;
+    STATUS_INTERNAL_ERROR = 2;
+    STATUS_NO_GROUP = 3;
+    STATUS_UNAVAILABLE = 4;
+  }
+
+  LeaveWifiDirectGroupResult.Status status = 1;
+}
+
+message LinkHealthUpdate {
+  bytes uuid = 1;
+  int32 rssi = 2;
+  int32 event = 3;  // enum, values not known
+}
+
+message LinkSetupConfig {
+  uint64 required_link_setup_services = 1;
+}
+
+message ManifestComplete {
+  bytes authority_pub_key = 1;
+}
+
+// Type 4145, to the empty GET_VERSION (4144).
+message ManifestVersionInfo {
+  uint64 version = 1;
+  bytes key_salt = 2;
+}
+
+message NanPinReq {
+}
+
+message NanPinResp {
+  int32 status = 1;  // enum, values not known
+  string pin = 2;
+}
+
+message NanPublishReq {
+  string pairing_name = 1;
+  string model_name = 2;
+  string vendor_name = 3;
+  string service_name = 4;
+  uint32 port_number = 5;
+  uint32 protocol = 6;
+  string connection_session_id = 7;
+  string transport_session_id = 8;
+  string service_specific_info = 9;
+  string password = 10;
+  int32 frequency = 11;
+}
+
+message NanPublishResult {
+  int32 status = 1;  // enum, values not known
+  string reason = 2;
+}
+
+message NanStop {
+}
+
+message NanStopResult {
+  int32 status = 1;  // enum, values not known
+  string reason = 2;
+}
+
+message NetworkAddress {
+  enum AddressType {
+    EMPTY = 0;
+    IPV4 = 1;
+    IPV6 = 2;
+  }
+
+  NetworkAddress.AddressType address_type = 1;
+  uint32 prefix_length = 2;
+  // As text, maybe with the prefix length after a slash.
+  bytes data = 3;
+}
+
+message PublishWifiAwareNetwork {
+  string pairing_name = 1;
+  string model_name = 2;
+  string vendor_name = 3;
+  string service_name = 4;
+  uint32 port_number = 5;
+  uint32 protocol = 6;
+  string connection_session_id = 7;
+  string transport_session_id = 8;
+  string service_specific_info = 9;
+  string password = 10;
+  int32 frequency = 11;
+  bool clean_key = 12;
+  bytes connection_session_uuid = 13;
+  bytes transport_session_uuid = 14;
+  bool dbs_enable = 15;
+}
+
+// First handshake message: the initiator proposes ECDH parameters.
+message RequestEncryption {
+  enum EllipticCurve {
+    Secp256r1 = 0;
+  }
+
+  bytes public_key = 1;
+  bytes challenge = 2;
+  oneof key_type {
+    RequestEncryption.EllipticCurve elliptic_curve = 3;  // name ours
+  }
+  uint32 supported_parameters = 4;
+  repeated bytes key_hint = 5;
+  int32 quirks = 6;  // enum
+  uint32 airshield_version = 7;
+}
+
+message SetBtcConnectionMode {
+  int32 mode = 1;  // enum, values not known
+}
+
+message SetBtcConnectionModeResult {
+  int32 status = 1;  // enum, values not known
+}
+
+message SetLinkMessage {
+  int32 link = 1;  // enum, values not known
+}
+
+// Type 4127. Installing it clears the glasses' manifest.
+message SetManifestAuthorityKey {
+  // 64 raw bytes.
+  bytes authority_pub_key = 1;
+}
+
+message SetSessionInfo {
+  bytes uuid = 1;
+}
+
+message SetWifiProperties {
+  string countryCode = 1;
+  bool enableDhcpNack = 2;
+  bool acceptSoftApAssignIp = 3;
+  bool enableMCS1011 = 4;
+  bool enableMgmtRetry = 5;
+  bool enableWakelockTimeout = 6;
+}
+
+message SetWifiPropertiesResult {
+  uint32 status = 1;
+}
+
+message SoftApClientAddressUpdatedEvent {
+  repeated NetworkAddress addresses = 1;
+}
+
+message SoftApClientConnectedEvent {
+}
+
+message SoftApClientDisconnectedEvent {
+}
+
+message SoftApCredentials {
+  string ssid = 1;
+  string password = 2;
+}
+
+// Type 0x1001.
+message SoftApNetworkInfo {
+  enum Status {
+    STATUS_UNKNOWN = 0;
+    STATUS_SUCCESS = 1;
+    STATUS_INTERNAL_ERROR = 2;
+    STATUS_START_AP_FAILED = 3;
+    STATUS_GET_IP_FAILED = 4;
+  }
+
+  // 1 is success.
+  SoftApNetworkInfo.Status status = 1;
+  repeated NetworkAddress addresses = 2;
+  SoftApCredentials credentials = 3;
+  uint32 port_number = 4;
+  uint32 channel = 5;
+}
+
+// svc10 types 4117 and 4128.
+message SwitchLink {
+  // The link uuid the sender gave the link.
+  bytes target = 1;
+}
+
+message SwitchTransportLink {
+  bytes target = 1;
+}
+
+message WifiAwareNetworkInfo {
+  int32 status = 1;  // enum, values not known
+  string reason = 2;
+}
+
+message WifiAwarePairingStatusEvent {
+  int32 status = 1;  // enum, values not known
+}
+
+message WifiAwarePinResponse {
+  int32 status = 1;  // enum, values not known
+  string pin = 2;
+}
+
+message WifiAwareRequestPin {
+}
+
+message WifiDirectNetworkInfo {
+  message Credentials {
+    string network_name = 1;
+    string passphrase = 2;
+  }
+
+  int32 status = 1;  // enum, values not known
+  repeated NetworkAddress addresses = 2;
+  WifiDirectNetworkInfo.Credentials credentials = 3;
+  uint32 port_number = 4;
+}

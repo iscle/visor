@@ -14,7 +14,7 @@ data class CaptionLine(val id: String, val text: String, val source: String?, va
 data class CaptionsState(
     val phase: CaptionsPhase = CaptionsPhase.IDLE,
     val mode: CaptionsMode = CaptionsMode.CAPTIONS,
-    val refusal: Long? = null,
+    val refusal: Int? = null,
     val lines: List<CaptionLine> = emptyList(),
     val earlier: List<CaptionLine> = emptyList(),
     val session: Long = System.currentTimeMillis(),

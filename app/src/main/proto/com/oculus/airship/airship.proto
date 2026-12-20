@@ -1,0 +1,35 @@
+edition = "2023";
+
+// svc20, airship: files, either way. Their bytes (type 4) go as they are. The messages' names are the glasses' own; of
+// the fields' they only tell name and namespace.
+package com.oculus.airship;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.oculus.airship";
+option java_multiple_files = true;
+option java_outer_classname = "AirshipFile";
+
+// Types 1 and 12.
+message FileOffer {
+  bytes uuid = 1;
+  int64 size = 2;
+  string namespace = 3;
+  string name = 4;
+}
+
+// How far a file is: type 2 from the receiver, 5 (check) and 6 (complete) from the sender. A 0 goes unsaid.
+message Cursor {
+  int64 offset = 1;
+  // Of everything before the offset, unsigned 32-bit.
+  int64 adler32 = 2;
+}
+
+// Type 7, the receiver's refusal or thanks.
+message FileID {
+  bytes uuid = 1;
+}
+
+// Type 11.
+message FileStop {
+  int32 reason = 2;
+}

@@ -1,0 +1,13 @@
+edition = "2023";
+
+package com.mcu.telemetry;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.mcu.telemetry";
+option java_multiple_files = true;
+option java_outer_classname = "EmgModelStateFile";
+
+message emg_model_state {
+  uint32 timestamp = 1;  // required
+  string active_model_id = 2;  // required
+}

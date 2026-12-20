@@ -1,0 +1,139 @@
+edition = "2023";
+
+package com.meta.wearable.telecom_messaging_tethered;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.wearable.telecom_messaging_tethered";
+option java_multiple_files = true;
+option java_outer_classname = "TelecomMessagingTetheredFile";
+
+message AckMetadata {
+  string message_uri = 1;
+  string timeout_job_id = 2;
+  string encrypted_serialized_sent_callback = 3;
+}
+
+message AckRequest {
+  string message_id = 1;
+  string message_service_type = 2;
+  string error_message = 3;
+  AckMetadata ack_metadata = 4;
+  int32 result_code = 5;
+  string transport_route = 6;
+}
+
+message DeletionSyncRequest {
+  string request_id = 1;
+  repeated string deleted_message_uris = 2;
+}
+
+message DeletionSyncResponse {
+  string request_id = 1;
+  int32 num_sms_deleted = 2;
+  int32 num_mms_deleted = 3;
+  int32 error_code = 4;
+  string error_reason = 5;
+}
+
+message FetchHistoricalMessagesRequest {
+  int32 version = 1;
+  string request_id = 2;
+  int32 sync_type = 3;  // enum, values not known
+  string peer_device_message_uri = 4;
+}
+
+message FetchHistoricalMessagesResponse {
+  int32 version = 1;
+  string request_id = 2;
+  string message_data = 3;
+  uint64 start_time_ms = 4;
+  uint64 end_time_ms = 5;
+  int32 error_code = 6;
+  string error_reason = 7;
+}
+
+message HistoricalMessagesSyncRequest {
+  string request_id = 1;
+  uint64 start_time_ms = 2;
+  uint64 end_time_ms = 3;
+  string message_data = 4;
+}
+
+message HistoricalMessagesSyncResponse {
+  int32 version = 1;
+  string request_id = 2;
+  int32 num_sms_synced = 3;
+  int32 num_mms_synced = 4;
+  string sms_error_reason = 5;
+  int32 sms_error_code = 6;
+  string mms_error_reason = 7;
+  int32 mms_error_code = 8;
+}
+
+message IndicateDeviceReadyForMessagesRelayRequest {
+  int32 version = 1;
+  string request_id = 2;
+  bool enable = 3;
+  uint64 awake_duration = 4;
+}
+
+message IndicateDeviceReadyForMessagesRelayResponse {
+  int32 version = 1;
+  string request_id = 2;
+  int32 error_code = 3;
+  string error_message = 4;
+}
+
+message MessageResponse {
+  string message_id = 1;
+  bool send_attempted = 2;
+  string error_reason = 3;
+  int32 error_code = 4;
+}
+
+message MmsContentRequest {
+  string request_id = 1;
+  string peer_device_mms_uri = 2;
+}
+
+message MmsContentResponse {
+  string request_id = 1;
+  int32 error_code = 2;
+  string error_reason = 3;
+}
+
+message MmsMessageRequest {
+  string message_id = 1;
+  AckMetadata ack_metadata = 2;
+  bool is_read = 3;
+  int32 folder = 4;  // enum, values not known
+  int32 messaging_service_type = 5;  // enum, values not known
+}
+
+message SendFetchHistoricalSyncAckRequest {
+  int32 version = 1;
+  string request_id = 2;
+  int32 num_sms_synced = 3;
+  int32 num_mms_synced = 4;
+  string sms_error_reason = 5;
+  int32 sms_error_code = 6;
+  string mms_error_reason = 7;
+  int32 mms_error_code = 8;
+}
+
+message SendFetchHistoricalSyncAckResponse {
+  int32 version = 1;
+  string request_id = 2;
+  int32 result_code = 3;
+  string error_message = 4;
+}
+
+message SmsMessageRequest {
+  string message_id = 1;
+  string address = 2;
+  string body = 3;
+  int32 folder = 4;  // enum, values not known
+  uint64 date_ms = 5;
+  AckMetadata ack_metadata = 6;
+  bool is_read = 7;
+}

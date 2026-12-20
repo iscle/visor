@@ -152,7 +152,7 @@ private fun PrompterBar(
     empty: Boolean,
     phase: PrompterPhase,
     changed: Boolean,
-    refusal: Long?,
+    refusal: Int?,
     onShow: () -> Unit,
     onClose: () -> Unit,
 ) {

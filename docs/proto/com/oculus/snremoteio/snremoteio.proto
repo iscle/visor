@@ -1,0 +1,21 @@
+edition = "2023";
+
+package com.oculus.snremoteio;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.oculus.snremoteio";
+option java_multiple_files = true;
+option java_outer_classname = "SnremoteioFile";
+
+// Name ours.
+enum MessageType {
+  UNKNOWN_MESSAGE = 0;
+  RECV_START_REMOTE_IO_SESSION = 100;
+  RESP_START_REMOTE_IO_SESSION = 101;
+  SEND_DEVICE_IO_STOPPED = 102;
+  SEND_USER_INPUT = 200;
+  RECV_PLAY_ACTION_LED = 300;
+  RESP_PLAY_ACTION_LED = 301;
+  RECV_STOP_ACTION_LED = 302;
+  RESP_STOP_ACTION_LED = 303;
+}

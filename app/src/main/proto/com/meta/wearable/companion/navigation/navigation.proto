@@ -1,0 +1,569 @@
+edition = "2023";
+
+// The Display's Maps: turn-by-turn (svc42), its settings (svc87), place search (svc55072) and maps_support
+// (svc11020).
+// svc51, NavigationProto's user location.
+package com.meta.wearable.companion.navigation;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.wearable.companion.navigation";
+option java_multiple_files = true;
+option java_outer_classname = "NavigationFile";
+
+// Name ours.
+enum MessageType {
+  RECV_INIT_CHANNEL = 0;
+  RESP_INIT_CHANNEL = 1;
+  NAV_MESSAGE = 2;
+}
+
+message Address {
+  string street_address = 1;
+  string city = 2;
+  string state_or_province = 3;
+  string country = 4;
+  string postal_code = 5;
+  string neighborhood = 6;
+}
+
+message ArrivalExperienceData {
+  string destination_id = 1;
+}
+
+message CameraCaptureRequest {
+  uint32 request_id = 1;
+}
+
+message CameraCaptureResponse {
+  uint32 request_id = 1;
+  bool done = 2;
+  bytes image_data = 3;
+  FloatValue heading_deg = 4;
+  GeoCoordinate location = 5;
+}
+
+message DeeplinkToPlace {
+  Place place = 1;
+}
+
+message DockInfo {
+  int32 available_dock_count = 1;
+  int32 available_ebike_count = 2;
+  int32 available_bike_count = 3;
+}
+
+message EarconCompletion {
+  string notification_id = 1;
+}
+
+message EarconFailed {
+  enum Reason {
+    EARCON_FAILURE_UNKNOWN = 0;
+    EARCON_FAILURE_CHARGING_IN_CASE = 1;
+    EARCON_FAILURE_HINGE_CLOSED = 2;
+    EARCON_FAILURE_UX_GATE = 3;
+    EARCON_FAILURE_APP_INACTIVE = 4;
+    EARCON_FAILURE_QUEUE_FULL = 5;
+    EARCON_FAILURE_AUDIO_START_REJECTED = 6;
+    EARCON_FAILURE_AUDIO_PLAYBACK = 7;
+    EARCON_FAILURE_STOPPED_WHILE_QUEUED = 8;
+    EARCON_FAILURE_APP_START_FAILED = 9;
+    EARCON_FAILURE_REPLACED = 10;
+  }
+
+  enum BlockedBy {
+    GLASSES_ACTIVITY_UNKNOWN = 0;
+    GLASSES_ACTIVITY_ASSISTANT = 1;
+    GLASSES_ACTIVITY_CALL = 2;
+    GLASSES_ACTIVITY_LIVE_TRANSLATION = 3;
+    GLASSES_ACTIVITY_VOICE_MODE = 4;
+    GLASSES_ACTIVITY_OTA_UPDATE = 5;
+    GLASSES_ACTIVITY_OTHER = 6;
+  }
+
+  string notification_id = 1;
+  EarconFailed.Reason reason = 2;
+  EarconFailed.BlockedBy blocked_by = 3;
+}
+
+message ExperienceState {
+  uint32 state = 1;
+  uint64 id = 2;
+  PlaceSearchExperienceData place_search_experience_data = 3;
+  RouteRequestExperienceData route_request_experience_data = 4;
+  NavRequestExperienceData nav_request_experience_data = 5;
+  ArrivalExperienceData arrival_experience_data = 6;
+  repeated uint32 previous_states = 7;
+}
+
+message ExperienceStateAction {
+  int32 action_type = 1;  // enum, values not known
+  oneof message_bundle {
+    PlaceSearchExperienceData place_search_experience_data = 2;  // name ours
+    RouteRequestExperienceData route_request_experience_data = 4;  // name ours
+    NavRequestExperienceData nav_request_experience_data = 5;  // name ours
+    ArrivalExperienceData arrival_experience_data = 6;  // name ours
+  }
+}
+
+message FloatValue {
+  float value = 1;
+}
+
+message GeoCoordinate {
+  double lat = 1;
+  double lng = 2;
+  float bearing = 3;
+}
+
+message Maneuver {
+  enum Direction {
+    DEPART = 0;
+    ARRIVE = 1;
+    SHARP_LEFT_TURN = 2;
+    LEFT_TURN = 3;
+    SLIGHT_LEFT_TURN = 4;
+    CONTINUE_ON = 5;
+    SLIGHT_RIGHT_TURN = 6;
+    RIGHT_TURN = 7;
+    SHARP_RIGHT_TURN = 8;
+    LEFT_FORK = 9;
+    MIDDLE_FORK = 10;
+    RIGHT_FORK = 11;
+    U_TURN = 12;
+    ARRIVE_LEFT = 13;
+    ARRIVE_RIGHT = 14;
+  }
+
+  Maneuver.Direction direction = 1;
+  string street = 2;
+  int32 distance_in_meters = 3;
+  int32 duration_in_seconds = 4;
+  string instruction = 5;
+  string full_display_instruction = 6;
+  int32 priority_level = 7;
+}
+
+message ManeuverNotification {
+  Maneuver maneuver = 1;
+  string id = 2;
+}
+
+message MapQuery {
+  string url = 1;
+}
+
+message MapResponse {
+  bytes map_data = 1;
+}
+
+message MapsPersistentStoreDeviceFeatures {
+  bool is_nav2_enabled = 1;
+}
+
+message MapsPersistentStoreRequest {
+}
+
+// --- svc87, the settings --- Type 0 asks, with nothing inside, and type 1 sets; each is answered on its own type
+// with a MapsSettings.
+message MapsPersistentStoreSet {
+  MapsPersistentStoreValues value = 1;
+}
+
+message MapsPersistentStoreValues {
+  enum DistanceUnit {
+    MPS_DISTANCE_UNIT_UNCHANGED = 0;
+    MPS_DISTANCE_FEET = 1;
+    MPS_DISTANCE_METERS = 2;
+  }
+
+  enum MapMode {
+    MPS_ACTIVE_NAVIGATION_MAP_VIEW_MODE_UNCHANGED = 0;
+    MPS_ACTIVE_NAVIGATION_MAP_VIEW_MODE_PERSPECTIVE = 1;
+    MPS_ACTIVE_NAVIGATION_MAP_VIEW_MODE_NORTH_UP = 2;
+  }
+
+  enum HomeMapMode {
+    MPS_HOME_MAP_VIEW_MODE_UNCHANGED = 0;
+    MPS_HOME_MAP_VIEW_MODE_PERSPECTIVE = 1;
+    MPS_HOME_MAP_VIEW_MODE_NORTH_UP = 2;
+  }
+
+  enum ActiveNavigationRoutingMode {
+    MPS_ACTIVE_NAVIGATION_ROUTING_MODE_UNCHANGED = 0;
+    MPS_ACTIVE_NAVIGATION_ROUTING_MODE_REAL = 1;
+    MPS_ACTIVE_NAVIGATION_ROUTING_MODE_SIMULATED = 2;
+  }
+
+  enum TimeFormat {
+    MPS_TIME_FORMAT_UNCHANGED = 0;
+    MPS_TIME_FORMAT_12_HR = 1;
+    MPS_TIME_FORMAT_24_HR = 2;
+  }
+
+  enum ManeuverDisplayToggle {
+    MPS_MANEUVER_DISPLAY_TOGGLE_UNCHANGED = 0;
+    MPS_MANEUVER_DISPLAY_TOGGLE_DISABLED = 1;
+    MPS_MANEUVER_DISPLAY_TOGGLE_ENABLED = 2;
+  }
+
+  // 1 muted, 2 not.
+  int32 is_muted = 1;  // enum
+  // 1 imperial, 2 metric.
+  MapsPersistentStoreValues.DistanceUnit distance_unit = 2;
+  // 1 perspective, 2 north up.
+  MapsPersistentStoreValues.MapMode map_mode = 3;
+  MapsPersistentStoreValues.HomeMapMode home_map_mode = 4;
+  // 1 is REAL; SIMULATED replays a fake trip.
+  MapsPersistentStoreValues.ActiveNavigationRoutingMode active_navigation_routing_mode = 5;
+  // 1 12-hour, 2 24-hour.
+  MapsPersistentStoreValues.TimeFormat time_format = 6;
+  MapsPersistentStoreDeviceFeatures device_features = 7;
+  // 2 is on.
+  MapsPersistentStoreValues.ManeuverDisplayToggle maneuver_display_toggle = 8;
+}
+
+message NavInProgressExperienceData {
+  RouteDetails route_details = 1;
+  Place place_info = 2;
+}
+
+// --- svc42, navigation --- Type 0.
+message NavInitChannelRequest {
+  enum Platform {
+    Apple = 0;
+    Android = 1;
+  }
+
+  // 1 is Android.
+  NavInitChannelRequest.Platform platform = 1;
+}
+
+message NavInitChannelResponse {
+  int32 result = 1;  // enum, values not known
+}
+
+message NavLocationState {
+  enum State {
+    LOCATION_CLIENT_INIT = 0;
+    LOCATION_CLIENT_DEINIT = 1;
+  }
+
+  NavLocationState.State state = 1;
+}
+
+// Type 2, both ways. The type says which body is there; most types have none.
+message NavMessage {
+  // 0 route request, 1 route response, 2 guidance asked, 3 nav update, 6 stop navigation, 7 reroute update, 8
+  // maneuver notification, 13 app start, 14 app exit, 15 app died, 17 keep alive.
+  int32 msg_type = 1;  // enum
+  oneof message_bundle {
+    RouteRequest route_request = 2;  // name ours
+    RouteResponse route_response = 3;  // name ours
+    NavRequest nav_request = 4;  // name ours
+    NavUpdate nav_update = 5;  // name ours
+    StopNavigation stop_navigation = 6;  // name ours
+    RerouteUpdate reroute_update = 7;  // name ours
+    ManeuverNotification maneuver_notification = 8;  // name ours
+    DeeplinkToPlace deeplink_to_place = 9;  // name ours
+    SgLocationSignal sg_location_signal = 10;  // name ours
+    ExperienceState experience_state = 11;  // name ours
+    ExperienceStateAction experience_state_action = 12;  // name ours
+    bytes bytes_13 = 13;  // name ours
+    TripFeedback trip_feedback = 14;  // name ours
+    NavLocationState nav_location_state = 15;  // name ours
+    EarconCompletion earcon_completion = 16;  // name ours
+    EarconFailed earcon_failed = 17;  // name ours
+    CameraCaptureRequest camera_capture_request = 1001;  // name ours
+    CameraCaptureResponse camera_capture_response = 1002;  // name ours
+    Speak speak = 1003;  // name ours
+  }
+}
+
+message NavRequest {
+  int32 routeid = 1;
+}
+
+message NavRequestExperienceData {
+  string destination_name = 1;
+  oneof message_bundle {
+    NavRequestStartExperienceData nav_request_start_experience_data = 2;  // name ours
+    NavInProgressExperienceData nav_in_progress_experience_data = 3;  // name ours
+    NavWithBlobExperienceData nav_with_blob_experience_data = 4;  // name ours
+  }
+}
+
+message NavRequestStartExperienceData {
+  RouteDetails route_details = 1;
+  Place place_info = 2;
+}
+
+message NavResponse {
+  int32 result = 1;  // enum, values not known
+  int32 routeid = 2;
+}
+
+message NavRuntimeUpdate {
+  int32 state = 1;  // enum, values not known
+}
+
+// Each second.
+message NavUpdate {
+  enum State {
+    NAV_STARTED = 0;
+    NAV_IN_PROGRESS = 1;
+    NAV_STOPPED = 2;
+    NAV_ARRIVED = 3;
+  }
+
+  // 0 started, 1 in progress, 2 stopped, 3 arrived.
+  NavUpdate.State state = 1;
+  GeoCoordinate snapped_location = 2;
+  // The position's place in the polyline.
+  int32 snapped_location_index = 3;
+  // The next maneuver.
+  int32 maneuver_index = 4;
+  int32 duration_remaining_in_seconds = 5;
+  int32 distance_remaining_in_meters = 6;
+  int32 maneuver_duration_remaining_in_seconds = 7;
+  int32 maneuver_distance_remaining_in_meters = 8;
+  string xri_sdk_session_id = 9;
+  string next_turn_instruction = 10;
+  string estimated_time_of_arrival = 11;
+  float lookahead_map_orientation = 12;
+  // 1 on route, 2 off route, 3 bad GPS, 4 rerouting, 5 stopped.
+  int32 navigator_state = 13;  // enum
+}
+
+message NavWithBlobExperienceData {
+  bytes blob = 1;
+}
+
+message Place {
+  string title = 1;
+  int32 distance_in_meters = 2;
+  string address = 3;
+  GeoCoordinate geo = 4;
+  string phone_number = 5;
+  string place_id = 6;
+}
+
+message PlaceMediaItem {
+  enum Type {
+    PLACE_MEDIA_PHOTO = 0;
+    PLACE_MEDIA_REEL = 1;
+  }
+
+  PlaceMediaItem.Type type = 1;
+  string url = 2;
+  string thumbnail_url = 3;
+  string username = 4;
+  string avatar_url = 5;
+  string caption = 6;
+  string source = 7;
+}
+
+message PlaceMediaRequest {
+  string place_id = 1;
+  int32 offset = 2;
+  int32 limit = 3;
+}
+
+message PlaceMediaResponse {
+  repeated PlaceMediaItem items = 1;
+  int32 total_count = 2;
+  bool has_more = 3;
+}
+
+message PlaceSearchExperienceData {
+  int32 subType = 1;  // enum, values not known
+  uint32 placeSearchType = 2;
+  string searchTitle = 3;
+  string searchText = 4;
+  float distanceInMeters = 5;
+  uint32 soActionType = 6;
+  uint32 soSearchContext = 7;
+  uint32 soId = 8;
+  string soUUID = 9;
+  string soTitle = 10;
+}
+
+message PlaceSearchPhoto {
+  string url = 1;
+  int32 type = 2;  // enum, values not known
+}
+
+// --- svc55072, place search --- Types 0 and 1, answered by type 2.
+message PlaceSearchRequest {
+  enum SearchType {
+    PLACES_ONLY = 0;
+    PLACES_AND_ADDRESSES = 1;
+    URL = 2;
+  }
+
+  string query = 1;
+  float radius_in_meters = 2;
+  PlaceSearchRequest.SearchType search_type = 3;
+  string request_id = 4;
+  // Only fills the phone's cache: the answer is empty.
+  bool prewarm = 5;
+}
+
+message PlaceSearchResponse {
+  enum Result {
+    SUCCESS = 0;
+    ERROR = 1;
+  }
+
+  enum ErrorCode {
+    INTERNAL_ERROR = 0;
+    NETWORK_ERROR = 1;
+  }
+
+  // 0 success, 1 error.
+  PlaceSearchResponse.Result result = 1;
+  repeated PlaceSearchResult places = 2;
+  string error = 3;
+  // 0 internal, 1 network.
+  PlaceSearchResponse.ErrorCode error_code = 4;
+}
+
+message PlaceSearchResult {
+  enum OpeningStatus {
+    OPENING_UNKNOWN = 0;
+    OPENING_OPEN = 1;
+    OPENING_CLOSED = 2;
+  }
+
+  string id = 1;
+  string title = 2;
+  Address address = 3;
+  GeoCoordinate location = 4;
+  int32 price_level = 5;
+  float rating = 6;
+  string hours = 7;
+  string category = 8;
+  repeated PlaceSearchPhoto photos = 9;
+  PlaceSearchResult.OpeningStatus opening_status = 10;  // enum matched by name
+  string top_level_category = 11;
+  int32 rating_count = 12;
+  PlaceSearchWalkingInfo walking_info = 13;
+  string phone_number = 14;
+  DockInfo dock_info = 15;
+  string rich_summary = 16;
+  string reel_video_url = 17;
+  repeated string tags = 18;
+  int32 rich_content_count = 19;
+  repeated string recommended_questions = 20;
+}
+
+message PlaceSearchWalkingInfo {
+  int32 distance_in_meters = 1;
+  int32 duration_in_seconds = 2;
+}
+
+message RerouteUpdate {
+  // As in RouteResponse.
+  int32 result = 1;  // enum
+  RouteDetails route_details = 2;
+}
+
+message RouteDetails {
+  int32 route_id = 1;
+  int32 duration_in_seconds = 2;
+  int32 distance_in_meters = 3;
+  repeated Maneuver maneuvers = 4;
+  string encoded_geometry = 5;
+  repeated Section sections = 6;
+  int32 geo_coverage_quality_level = 7;  // enum, values not known
+}
+
+message RouteRequest {
+  Place place = 1;
+  // Handed back in the response.
+  string request_id = 2;
+}
+
+message RouteRequestExperienceData {
+  int32 source = 1;  // enum, values not known
+  Place place_info = 2;
+  bool skip_disambiguation = 3;
+  uint32 xqpl_event = 4;
+  string xqpl_instance = 5;
+  Place start_place_info = 6;
+  string xqpl_source = 7;
+}
+
+message RouteResponse {
+  enum Source {
+    Glass = 0;
+    MWA = 1;
+    Wrist = 2;
+  }
+
+  // 0 success, 1 error.
+  PlaceSearchResponse.Result result = 1;
+  // 0 the glasses, 1 the phone's app.
+  RouteResponse.Source source = 2;
+  RouteDetails route_details = 3;
+  string route_error = 4;
+  int32 route_error_code = 5;
+  string request_id = 6;
+}
+
+message Section {
+  repeated Maneuver maneuvers = 1;
+  Waypoint origin = 2;
+  Waypoint destination = 3;
+  float length_in_meters = 4;
+  float duration_in_seconds = 5;
+  string summary = 6;
+}
+
+message SgLocationSignal {
+  float heading_deg = 1;
+  GeoCoordinate location = 2;
+}
+
+message Speak {
+  string text = 1;
+}
+
+message StopNavigation {
+}
+
+message TripFeedback {
+  uint32 id = 1;
+  int32 rating = 2;  // enum, values not known
+  string comment = 3;
+}
+
+message UserLocationRequest {
+}
+
+// Type 1, to the empty USER_LOCATION_REQUEST (30).
+message UserLocationResponse {
+  enum Error {
+    USER_LOCATION_SUCCESS = 0;
+    LOCATION_PERMISSIONS_DISABLED = 1;
+    GOOGLE_LOCATION_ACCURACY_DISABLED = 2;
+    OTHER_ERROR = 3;
+  }
+
+  GeoCoordinate user_location = 1;
+  int64 timestamp = 2;
+  // 0 success, 1 LOCATION_PERMISSIONS_DISABLED, 2 GOOGLE_LOCATION_ACCURACY_DISABLED, 3 other.
+  UserLocationResponse.Error error = 3;
+  // In metres.
+  float location_accuracy_radius = 4;
+  float phone_heading = 5;
+}
+
+message Waypoint {
+  GeoCoordinate coordinates = 1;
+  float level = 2;
+  float course = 3;
+  int32 type = 4;  // enum, values not known
+  string place_id = 5;
+  string address = 6;
+}

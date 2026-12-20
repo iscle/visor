@@ -1,0 +1,36 @@
+edition = "2023";
+
+package com.oculus.wearableinputservice;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.oculus.wearableinputservice";
+option java_multiple_files = true;
+option java_outer_classname = "HealthDcFile";
+
+message HeartRateSample {
+  uint64 timestamp_ns = 1;
+  uint32 sequence_number = 2;
+  uint32 heart_rate_bpm = 3;
+  float confidence = 4;
+  bool isValid = 5;
+}
+
+message StepsSample {
+  uint64 timestamp_ns = 1;
+  uint32 sequence_number = 2;
+  uint32 step_count = 3;
+}
+
+message CaloriesSample {
+  uint64 timestamp_ns = 1;
+  uint32 sequence_number = 2;
+  float total_cal_30s = 3;
+  float active_cal_30s = 4;
+}
+
+message ExercisePointsSample {
+  uint64 timestamp_ns = 1;
+  uint32 sequence_number = 2;
+  float moderate = 3;
+  float high = 4;
+}

@@ -1,0 +1,13 @@
+edition = "2023";
+
+package com.meta.wearable.demodata;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.wearable.demodata";
+option java_multiple_files = true;
+option java_outer_classname = "DemodataFile";
+
+message DemoDataGestureMessage {
+  int32 gesture = 1;
+  int32 location = 2;
+}

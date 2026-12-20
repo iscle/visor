@@ -1,0 +1,125 @@
+edition = "2023";
+
+package com.oculus.wearableinputservice;
+
+import "com/oculus/wearableinputservice/config_common.proto";
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.oculus.wearableinputservice";
+option java_multiple_files = true;
+option java_outer_classname = "SystemSettingsFile";
+
+enum DisplayMode {
+  DISPLAY_MODE_OFF = 0;
+  DISPLAY_MODE_MCU_ACTIVE = 1;
+  DISPLAY_MODE_AOD = 2;
+  DISPLAY_MODE_SOC_ACTIVE = 3;
+}
+
+enum DisplayPattern {
+  DISPLAY_PATTERN_SINGLE_FRAME = 0;
+  DISPLAY_PATTERN_MULTI_FRAME = 1;
+}
+
+message WiFiEvent {
+  string replay_file = 1;
+  uint32 repeat_count = 2;
+}
+
+message WiFiSettings {
+  PowerMode power_mode = 1;
+  int32 tx_power = 2;
+  uint32 frames_per_second = 3;
+  WiFiEvent event = 4;
+}
+
+message SpeakerEvent {
+  string replay_file = 1;
+  uint32 repeat_count = 2;
+}
+
+message SpeakerSettings {
+  PowerMode power_mode = 1;
+  uint32 volume_percent = 2;
+  SpeakerEvent event = 3;
+}
+
+message CameraSettings {
+  PowerMode power_mode = 1;
+  bool eis_on = 2;
+  uint32 readout_mode = 3;
+  uint32 dimension_pixels = 4;
+  uint32 duration_ms = 5;
+}
+
+message DisplayEvent {
+  DisplayPattern pattern = 1;
+}
+
+message DisplaySettings {
+  DisplayMode mode = 1;
+  uint32 brightness_index = 2;
+  uint32 display_timeout_ms = 3;
+  DisplayEvent event = 4;
+}
+
+message TouchscreenSettings {
+  PowerMode power_mode = 1;
+  uint32 refresh_rate = 2;
+}
+
+message NfcSettings {
+  PowerMode power_mode = 1;
+}
+
+message CompassSettings {
+  PowerMode power_mode = 1;
+}
+
+message AmbientLightSensorSettings {
+  PowerMode power_mode = 1;
+  uint32 frequency = 2;
+}
+
+message AltimeterSettings {
+  PowerMode power_mode = 1;
+  uint32 frequency = 2;
+  uint32 number_of_samples = 3;
+}
+
+message MicrophoneSettings {
+  PowerMode power_mode = 1;
+}
+
+message BluetoothSettings {
+  PowerMode power_mode = 1;
+  uint32 tx_power = 2;
+  uint64 data_rate_dps = 3;
+  uint32 duty_cycle_us = 4;
+}
+
+message SimLoadSettings {
+  PowerMode soc_mode = 1;
+  PowerMode mcu_mode = 2;
+  PowerMode cop_mode = 3;
+}
+
+message CMNCSettings {
+  bool enable = 1;
+}
+
+message DeviceSystemSettings {
+  WiFiSettings wifi = 1;
+  SpeakerSettings speaker = 2;
+  CameraSettings camera = 3;
+  DisplaySettings display = 4;
+  TouchscreenSettings touchscreen = 5;
+  NfcSettings nfc = 6;
+  CompassSettings compass = 7;
+  AmbientLightSensorSettings als = 8;
+  AltimeterSettings altimeter = 9;
+  MicrophoneSettings microphone = 10;
+  BluetoothSettings bluetooth = 11;
+  SimLoadSettings sim_load = 12;
+  CMNCSettings cmnc = 13;
+}

@@ -1,0 +1,53 @@
+edition = "2023";
+
+package com.oculus.wearableinputservice;
+
+import "com/oculus/wearableinputservice/config_common.proto";
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.oculus.wearableinputservice";
+option java_multiple_files = true;
+option java_outer_classname = "PipelineEventFile";
+
+message SequenceNumbers {
+  uint32 inference_sequence_number = 1;
+  uint32 bundle_sequence_number = 2;
+  int32 bundle_sequence_emg_offset = 3;
+  int32 bundle_sequence_accel_offset = 4;
+  int32 bundle_sequence_gyro_offset = 5;
+}
+
+message UserMetadata {
+  bool is_left_handed = 1;
+  bool enableCustomPipelineMetadata = 2;
+}
+
+message rLstmSwapEvent {
+  SequenceNumbers sequence_numbers = 1;
+}
+
+message HeartbeatEvent {
+  SequenceNumbers sequence_numbers = 1;
+}
+
+message PipelineStartEvent {
+  SequenceNumbers sequence_numbers = 1;
+  bytes pipeline_metadata = 2;
+  UserMetadata user_metadata = 3;
+}
+
+message PipelineParameterChangeEvent {
+  SequenceNumbers sequence_numbers = 1;
+  bytes pipeline_metadata = 2;
+  UserMetadata user_metadata = 3;
+}
+
+message PipelineEvent {
+  oneof events {
+    .com.oculus.wearableinputservice.rLstmSwapEvent rlstm_swap = 1;
+    HeartbeatEvent heartbeat = 2;
+    PipelineStartEvent pipeline_start = 3;
+    PipelineParameterChangeEvent pipeline_parameter_change = 4;
+  }
+  PipelineType pipeline_type = 5;
+}

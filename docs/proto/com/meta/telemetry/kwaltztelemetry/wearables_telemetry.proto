@@ -1,0 +1,39 @@
+edition = "2023";
+
+package com.meta.telemetry.kwaltztelemetry;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.telemetry.kwaltztelemetry";
+option java_multiple_files = true;
+option java_outer_classname = "WearablesTelemetryFile";
+
+message kwaltz_event_header {
+  oneof header_version {
+    .com.meta.telemetry.kwaltztelemetry.kwaltz_event_header_v1 kwaltz_event_header_v1 = 1;  // name ours
+    .com.meta.telemetry.kwaltztelemetry.kwaltz_event_header_v2 kwaltz_event_header_v2 = 2;  // name ours
+  }
+}
+
+message kwaltz_event_header_v1 {
+  uint32 event_id = 2;
+  uint64 timestamp_ns = 3;
+  int32 event_type = 4;  // enum, values not known
+  int32 priority = 5;  // enum, values not known
+  uint32 core_id = 6;
+  string join_id = 7;
+  uint32 payload_length_in_bytes = 8;
+  uint64 monotonic_timestamp_ns = 9;
+  uint32 per_event_sequence_number = 10;
+}
+
+message kwaltz_event_header_v2 {
+  uint32 event_id = 2;
+  uint64 timestamp_ms = 3;
+  int32 event_type = 4;  // enum, values not known
+  int32 priority = 5;  // enum, values not known
+  uint32 core_id = 6;
+  string join_id = 7;
+  uint32 payload_length_in_bytes = 8;
+  uint64 monotonic_timestamp_ms = 9;
+  uint32 per_event_sequence_number = 10;
+}

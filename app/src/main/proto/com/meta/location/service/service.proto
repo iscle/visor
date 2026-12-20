@@ -1,0 +1,379 @@
+edition = "2023";
+
+// svc41102, locationservice.
+package com.meta.location.service;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.location.service";
+option java_multiple_files = true;
+option java_outer_classname = "ServiceFile";
+
+message CameraCalibrations {
+  int32 imageWidth = 1;
+  int32 imageHeight = 2;
+  string cameraModel = 3;
+  repeated float cameraIntrinsics = 4;
+}
+
+message CameraCaptureRequest {
+  uint32 requestId = 1;
+  uint32 captureWidth = 2;
+  uint32 captureHeight = 3;
+  uint32 maxAcceptableCachedAgeMs = 4;
+  uint32 desiredHeadingDegrees = 5;
+  uint32 desiredHeadingToleranceDegrees = 6;
+  uint32 captureTimeoutMs = 7;
+  string navigationSessionId = 8;
+  string nsfSessionId = 9;
+  string vglSessionId = 10;
+  string vglFrameId = 11;
+  int32 captureMode = 12;  // enum, values not known
+  float cameraZoomRatio = 13;
+  float cameraZoomCenterX = 14;
+  float cameraZoomCenterY = 15;
+  uint32 heicEncodingQuality = 16;
+  bool useBtcTransport = 17;
+  float lookaheadHeadingDegrees = 18;
+}
+
+message CameraCaptureResponse {
+  enum Status {
+    CAMERA_CAPTURE_SUCCESS = 0;
+    CAMERA_CAPTURE_FAILED = 1;
+    CAMERA_CAPTURE_FACE_BLUR_FAILED = 2;
+    CAMERA_CAPTURE_CONVERSION_FAILED = 3;
+    CAMERA_CAPTURE_ENCODING_FAILED = 4;
+    CAMERA_CAPTURE_ORIENTATION_REJECTED = 5;
+    CAMERA_CAPTURE_NOT_SUPPORTED = 6;
+    CAMERA_CAPTURE_PEAK_POWER_THROTTLED = 7;
+    CAMERA_CAPTURE_ORIENTATION_TIMEOUT = 8;
+  }
+
+  uint32 request_id = 1;
+  bytes image_data = 2;
+  CameraCaptureResponseMetadata metadata = 3;
+  uint32 capture_latency_ms = 4;
+  CameraCaptureResponse.Status status = 5;
+}
+
+message CameraCaptureResponseMetadata {
+  LocationPrior location_prior = 1;
+  repeated float gravity_in_camera = 2;
+  CameraCalibrations camera_calibrations = 3;
+  int32 image_encoding = 4;  // enum, values not known
+  OrientationCheck orientation = 5;
+}
+
+message Ecef6Dof {
+  message Rotation {
+    message Quaternion {
+      double w = 1;
+      double x = 2;
+      double y = 3;
+      double z = 4;
+    }
+  }
+
+  message Translation {
+    double x = 1;
+    double y = 2;
+    double z = 3;
+  }
+}
+
+message Extra {
+  int64 scan_latency_ms = 1;
+}
+
+message FusedLocationRequest {
+}
+
+message FusedLocationResponse {
+  Location fused_location = 1;
+  int32 status = 2;  // enum, values not known
+  float heading_deg = 3;
+  repeated float t_odom_world_imu = 4;
+  float secondary_heading_deg = 5;
+  bool is_phone_location = 6;
+  float secondary_heading_accuracy_deg = 7;
+}
+
+message GeocoderRequest {
+  double latitude = 1;
+  double longitude = 2;
+}
+
+message GeocoderResponse {
+  repeated Place places = 1;
+  int32 status = 2;  // enum, values not known
+}
+
+message ImuSample {
+  int64 timestamp_ns = 1;
+  float accel_x = 2;
+  float accel_y = 3;
+  float accel_z = 4;
+  float gyro_x = 5;
+  float gyro_y = 6;
+  float gyro_z = 7;
+}
+
+message ImuStreamRequest {
+  uint32 window_size_ms = 1;
+}
+
+message ImuStreamResponse {
+  repeated ImuSample samples = 1;
+  int64 batch_timestamp_ns = 2;
+  repeated MagSample mag_samples = 3;
+}
+
+// Metres, degrees and metres a second.
+message Location {
+  enum Source {
+    PHONE = 0;
+    BMPS = 1;
+    MAP_MATCHING = 2;
+    VPS = 3;
+  }
+
+  double latitude = 1;
+  double longitude = 2;
+  float accuracy = 3;
+  float magnetic_declination = 4;
+  int64 timestamp_ms = 5;
+  double heading = 6;
+  float magnetic_strength_ut = 7;
+  double altitude = 8;
+  float vertical_accuracy_meters = 9;
+  float bearing_degrees = 10;
+  float bearing_accuracy_degrees = 11;
+  float speed_meters_per_second = 12;
+  float speed_accuracy_meters_per_second = 13;
+  Location.Source source = 14;
+  map<string, string> extras = 15;
+  LocationExtras location_extras = 16;
+}
+
+message LocationAndHeading {
+  double latitude = 1;
+  double longitude = 2;
+  double altitude = 3;
+  double heading = 4;
+  repeated float r_enu_from_imu = 5;
+  repeated float r_enu_from_imu_covariance = 6;
+  repeated float location_covariance_enu = 7;
+}
+
+message LocationExtras {
+  float headingUncertaintyDegrees = 1;
+  repeated float rEnuFromImu = 2;
+  repeated float rEnuFromImuCovariance = 3;
+  repeated float locationCovarianceEnu = 4;
+  string tripId = 5;
+  string nsfSessionId = 6;
+  string bmpsSessionId = 7;
+  string bmpsFrameId = 8;
+}
+
+message LocationPrior {
+  double latitude = 1;
+  double longitude = 2;
+  float accuracy_meters = 3;
+  double heading_degrees = 4;
+  int64 timestamp_ms = 5;
+  float heading_accuracy_degrees = 6;
+}
+
+// Type 3.
+message LocationRequest {
+  enum ActivityType {
+    ACTIVITY_TYPE_UNKNOWN = 0;
+    ACTIVITY_TYPE_STILL = 1;
+    ACTIVITY_TYPE_WALKING = 2;
+    ACTIVITY_TYPE_RUNNING = 3;
+    ACTIVITY_TYPE_BIKING = 4;
+    ACTIVITY_TYPE_IN_VEHICLE = 5;
+  }
+
+  LocationRequest.ActivityType activity_type = 1;  // enum matched by name
+  float distance_filter = 2;
+  // 0 is the best; so is one left out.
+  int32 location_accuracy = 3;  // enum
+}
+
+// Type 4.
+message LocationResult {
+  enum Status {
+    SUCCESS = 0;
+    ERROR_PERMISSION = 1;
+    ERROR_OTHER = 2;
+    ERROR_NOT_CONNECTED = 3;
+  }
+
+  // 0 OK, 1 no permission, 2 ERROR_OTHER.
+  LocationResult.Status status = 1;
+  repeated Location locations = 2;
+}
+
+message MagSample {
+  int64 timestamp_ns = 1;
+  float mag_x = 2;
+  float mag_y = 3;
+  float mag_z = 4;
+}
+
+message OrientationCheck {
+  bool waited = 1;
+  bool ok = 2;
+  float heading_diff_degrees = 3;
+  float pitch_degrees = 4;
+  float roll_degrees = 5;
+  float turn_rate_degrees_per_second = 6;
+  uint32 wait_ms = 7;
+}
+
+message OsmRequest {
+}
+
+message OsmSegments {
+  repeated StreetSegment segments = 1;
+  Location device_location = 2;
+}
+
+message PayloadChunk {
+  int32 sequence_number = 1;
+  int32 offset = 2;
+  bytes payload = 3;
+}
+
+message PdrResponse {
+  repeated float velocity = 1;
+  repeated float sigma = 2;
+  float heading_deg = 3;
+  uint64 imu_timestamp_ms = 4;
+  uint64 heading_timestamp_ms = 5;
+  repeated float t_odom_world_imu = 6;
+}
+
+message Place {
+  repeated string address_line = 1;
+  string locality = 2;
+  string sub_locality = 3;
+  string admin_area = 4;
+  string sub_admin_area = 5;
+  string postal_code = 6;
+  string country_code = 7;
+  string country = 8;
+  string feature_name = 9;
+  string thumbnail_url = 10;
+}
+
+message StreetSegment {
+  float latitude_start = 1;
+  float longitude_start = 2;
+  float latitude_end = 3;
+  float longitude_end = 4;
+}
+
+message TimedPose {
+  int64 timestamp = 1;
+  float confidence = 2;
+  oneof pose {
+    Ecef6Dof ecef6_dof = 3;  // name ours
+    LocationAndHeading location_and_heading = 4;  // name ours
+  }
+}
+
+message VpsProfilingData {
+  int32 number_of_features_requested = 1;
+  int32 number_of_features_extracted = 2;
+  int32 extraction_latency_ms = 3;
+  int32 vps_call_latency_ms = 4;
+  int32 send_request_to_phone_latency_ms = 5;
+}
+
+message VpsQueryData {
+  enum QueryImageFormat {
+    HEIC = 0;
+    JPEG = 1;
+  }
+
+  enum RequestedPoseType {
+    ECEF_6DOF = 0;
+    LOCATION_AND_HEADING = 1;
+  }
+
+  int64 image_timestamp_ms = 1;
+  bytes image_blob = 2;
+  LocationPrior location_prior = 3;
+  VpsQueryData.QueryImageFormat query_image_format = 4;
+  CameraCalibrations camera_calibrations = 5;
+  repeated float gravity_in_camera = 6;
+  VpsQueryData.RequestedPoseType requested_pose_type = 7;  // enum matched by name
+}
+
+message VpsRequest {
+  int64 request_id = 1;
+  oneof data {
+    VpsRequestMetadata vps_request_metadata = 2;  // name ours
+    PayloadChunk payload_chunk = 3;  // name ours
+  }
+}
+
+message VpsRequestMetadata {
+  int32 requestType = 1;  // enum, values not known
+  int32 imageFormat = 2;  // enum, values not known
+  VpsQueryData.RequestedPoseType requestedPoseType = 3;  // enum matched by name
+  int64 timestampMs = 4;
+  CameraCalibrations cameraCalibrations = 5;
+  repeated float gravityInCamera = 6;
+  LocationPrior locationPrior = 7;
+  int32 payloadSize = 8;
+  VpsRequestProfilingData profilingData = 9;
+  string frameId = 10;
+  string vglSessionId = 11;
+  string navigationSessionId = 12;
+  string nsfSessionId = 13;
+}
+
+message VpsRequestProfilingData {
+  int32 number_of_features_to_extract = 1;
+}
+
+message VpsResponse {
+  enum StatusCode {
+    Sucess = 0;
+    ImageDecodingError = 1;
+    NetworkError = 2;
+    CloudServiceError = 3;
+    OtherError = 99999;
+  }
+
+  int64 request_id = 1;
+  VpsResponse.StatusCode status_code = 2;
+  oneof result {
+    string string_3 = 3;  // name ours
+    TimedPose timed_pose = 4;  // name ours
+  }
+  VpsProfilingData profiling_data = 5;
+}
+
+message WifiScanRequest {
+  int32 band = 1;  // enum, values not known
+  bool bypass_cache = 2;
+}
+
+message WifiScanResult {
+  repeated WifiSignal signals = 1;
+  int32 status_code = 2;  // enum, values not known
+  Extra extra = 3;
+}
+
+message WifiSignal {
+  string bssid = 1;
+  int32 rssi_dbm = 2;
+  int32 frequency_mhz = 3;
+  int64 timestamp_ms = 4;
+  bool is_connected = 5;
+}

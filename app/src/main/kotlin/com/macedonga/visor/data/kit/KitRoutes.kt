@@ -26,7 +26,7 @@ import com.macedonga.visor.data.pairs.LastSeen
 import com.macedonga.visor.data.pairs.Looks
 import com.macedonga.visor.data.pairs.Pairs
 import com.macedonga.visor.data.proto.dat.InputEvent
-import com.macedonga.visor.data.proto.dat.SessionInput
+import com.macedonga.visor.data.proto.meta.coreux.session.experimental.proto.SessionInput
 import com.macedonga.visor.data.toolkit.BriefingCards
 import com.macedonga.visor.data.toolkit.ToolkitSession
 import com.macedonga.visor.domain.model.band.BandErrand
@@ -574,7 +574,7 @@ class KitRoutes @Inject constructor(
                 if (!paired() && connection.state.value.device?.bandBattery == null) {
                     throw KitException(ErrorCode.UNSUPPORTED, "No Neural Band is paired with these glasses.")
                 }
-                emitAll(toolkit.inputs(app).filter { it.source == Dat.INPUT_EMG }.map(::kitGesture))
+                emitAll(toolkit.inputs(app).filter { it.sourceValue == Dat.INPUT_EMG }.map(::kitGesture))
             }
         }
     }
@@ -629,12 +629,12 @@ class KitRoutes @Inject constructor(
 
     // A touchpad or band gesture forwarded by a toolkit session, as DAT names them.
     private fun sessionInput(input: SessionInput): GlassesInput? = GlassesInput(
-        source = when (input.source) {
+        source = when (input.sourceValue) {
             Dat.INPUT_CAPTOUCH -> InputSource.TOUCHPAD
             Dat.INPUT_EMG -> InputSource.BAND
             else -> return null
         },
-        action = SESSION_INPUTS[input.gesture] ?: InputAction("unknown"),
+        action = SESSION_INPUTS[input.gestureValue] ?: InputAction("unknown"),
         time = System.currentTimeMillis(),
     )
 
@@ -665,15 +665,15 @@ class KitRoutes @Inject constructor(
     }
 
     private fun kitGesture(input: SessionInput) = Gesture(
-        finger = when (input.actuator) {
+        finger = when (input.actuatorValue) {
             3 -> Finger.THUMB
             4 -> Finger.INDEX
             5 -> Finger.MIDDLE
             else -> Finger("unknown")
         },
-        action = SESSION_GESTURES[input.gesture] ?: GestureAction.UNKNOWN,
+        action = SESSION_GESTURES[input.gestureValue] ?: GestureAction.UNKNOWN,
         // The glasses forward the gesture as the band made it out: an app reading [Gesture.derived] gets it too.
-        derived = SESSION_GESTURES[input.gesture] ?: GestureAction.UNKNOWN,
+        derived = SESSION_GESTURES[input.gestureValue] ?: GestureAction.UNKNOWN,
         time = System.currentTimeMillis(),
     )
 

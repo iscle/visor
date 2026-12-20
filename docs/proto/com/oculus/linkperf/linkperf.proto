@@ -1,0 +1,94 @@
+edition = "2023";
+
+package com.oculus.linkperf;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.oculus.linkperf";
+option java_multiple_files = true;
+option java_outer_classname = "LinkperfFile";
+
+message TestRequest {
+  int32 type = 1;  // enum, values not known
+  uint32 counter = 2;
+  bytes data = 3;
+  bool echo = 4;
+}
+
+message TestResponse {
+  enum Type {
+    PING = 0;
+    PERF = 1;
+  }
+
+  TestResponse.Type type = 1;
+  uint32 counter = 2;
+  int64 time_stamp_since_start = 3;
+  bytes data = 4;
+}
+
+message TrafficSimulatorControl {
+  enum Type {
+    INIT = 0;
+    START = 1;
+    COMPLETE = 2;
+    COMPLETE_ACK = 3;
+    TIMEOUT = 4;
+  }
+
+  TrafficSimulatorHeader header = 1;
+  TrafficSimulatorControl.Type type = 2;
+  oneof data {
+    TrafficSimulatorControlInit traffic_simulator_control_init = 3;  // name ours
+    TrafficSimulatorControlStart traffic_simulator_control_start = 4;  // name ours
+    TrafficSimulatorControlComplete traffic_simulator_control_complete = 5;  // name ours
+    TrafficSimulatorControlCompleteAck traffic_simulator_control_complete_ack = 6;  // name ours
+    TrafficSimulatorControlTimeout traffic_simulator_control_timeout = 7;  // name ours
+  }
+}
+
+message TrafficSimulatorControlComplete {
+  bytes origin_aggregate_result = 1;
+}
+
+message TrafficSimulatorControlCompleteAck {
+  string receiver_stats = 1;
+}
+
+message TrafficSimulatorControlInit {
+  bool reverse_mode = 1;
+  uint32 count = 2;
+  uint32 delay_us = 3;
+  uint32 size = 4;
+}
+
+message TrafficSimulatorControlStart {
+}
+
+message TrafficSimulatorControlTimeout {
+  string reason = 1;
+}
+
+message TrafficSimulatorData {
+  TrafficSimulatorHeader header = 1;
+  bytes chunk_data = 2;
+}
+
+message TrafficSimulatorHeader {
+  enum Type {
+    STREAMING = 0;
+  }
+
+  TrafficSimulatorHeader.Type type = 1;
+  uint32 test_id = 2;
+  uint64 timestamp_ms = 3;
+}
+
+message TransferRequest {
+  uint64 bytes = 1;
+}
+
+message UploadResults {
+  uint64 bytes_received = 1;
+  double average_speed = 2;
+  double peak_speed = 3;
+}

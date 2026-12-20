@@ -1,0 +1,361 @@
+edition = "2023";
+
+// svc46, the glasses' notifications (wearable/notification protos).
+package com.meta.wearable.notification;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.wearable.notification";
+option java_multiple_files = true;
+option java_outer_classname = "NotificationFile";
+
+message AncsEnableResponse {
+  bool is_enabled = 1;
+}
+
+message BatchedNotificationRequest {
+  repeated NotificationRequest notificationrequests = 1;
+}
+
+message BatchedNotificationResponse {
+  repeated NotificationResponse responses = 1;
+}
+
+message CallNotificationExtras {
+  string callId = 1;
+  string remoteCallId = 2;
+  string selfId = 3;
+  string threadProfilePicUrl = 4;
+  repeated string participantIds = 5;
+  repeated string participantNames = 6;
+  bool isVideo = 7;
+  bool isGroup = 8;
+  bool isE2EE = 9;
+}
+
+// Type 1.
+message ChunkEnvelope {
+  string identifier = 1;
+  int64 index = 2;
+  bool is_final_chunk = 3;
+  // A piece of the NotificationData, here always the whole.
+  bytes chunk = 4;
+}
+
+message ExploreEducationNotificationExtras {
+  enum Action {
+    ACTION_UNSPECIFIED = 0;
+    OPEN_EXPLORE = 1;
+  }
+
+  ExploreEducationNotificationExtras.Action action = 1;
+}
+
+// Messenger, WhatsApp and Instagram.
+message FoAMessageNotificationExtras {
+  enum MessageType {
+    TEXT = 0;
+    IMAGE = 1;
+    VIDEO = 2;
+    AUDIO = 3;
+    STICKER = 4;
+    GIF = 5;
+    LINK = 6;
+    LOCATION_MSG = 7;
+    ATTACHMENT = 8;
+    CONTACT = 9;
+    UNKNOWN_MSG = 10;
+    REACTION = 11;
+    RESHARED_STORY = 12;
+    RESHARED_REELS = 13;
+    RESHARED_POST = 14;
+    STORY_REPLY = 15;
+    STORY_REACTION = 16;
+    STORY_MENTION = 17;
+    SUBSCRIPTION_NEW_POST = 18;
+    SUBSCRIPTION_NEW_STORY = 19;
+    SUBSCRIPTION_NEW_LIVE_VIDEO = 20;
+    SUBSCRIPTION_NEW_REEL = 21;
+  }
+
+  enum KnownContactStatus {
+    KNOWN_CONTACT_STATUS_UNSPECIFIED = 0;
+    KNOWN_CONTACT_STATUS_UNKNOWN = 1;
+    KNOWN_CONTACT_STATUS_KNOWN = 2;
+  }
+
+  string groupChatName = 1;
+  string threadId = 2;
+  string groupChatSenderName = 3;
+  bytes mediaThumbnail = 4;
+  string groupChatSenderID = 5;
+  repeated string participantIDs = 6;
+  repeated string participantNames = 7;
+  int32 attachmentCount = 8;
+  // 0 is TEXT.
+  FoAMessageNotificationExtras.MessageType messageType = 9;
+  bool isGroupThread = 10;
+  bool isE2EEThread = 11;
+  string senderID = 12;
+  string senderName = 13;
+  string threadName = 14;
+  string messageId = 15;
+  string viewerId = 16;
+  int64 msgTimestamp = 17;
+  int64 stickerId = 18;
+  string attachmentUrl = 19;
+  int32 mediaDurationInSec = 20;
+  string attachmentId = 21;
+  string mediaEncHash = 22;
+  string mediaDecHash = 23;
+  string threadProfilePicUrl = 24;
+  repeated string participantProfilePicUrls = 25;
+  string igThreadFBId = 26;
+  string waThreadSeciId = 27;
+  string waConsistentChatId = 28;
+  bytes profilePicThumbnail = 29;
+  bool isSubscriptionNotification = 30;
+  string subscriptionContentType = 31;
+  string subscriptionCreatorName = 32;
+  bytes groupProfilePicThumbnail = 33;
+  string notificationKey = 34;
+  int64 numParticipants = 35;
+  FoAMessageNotificationExtras.KnownContactStatus knownContactStatus = 36;
+}
+
+message HatchNotificationExtras {
+  string appName = 1;
+  string requestOrigin = 2;
+  string clientInteractionId = 3;
+  int32 urgency = 4;  // enum, values not known
+  bool skipStartCue = 5;
+  uint32 listeningWindowMs = 6;
+  bool muteMicUntilFirstResponse = 7;
+  bool ignoreWakeWordUntilFirstResponse = 8;
+  string messageId = 18;
+}
+
+// Type 9.
+message IconRequest {
+  string appIdentifier = 1;
+}
+
+// Type 10.
+message IconResponse {
+  string appIdentifier = 1;
+  bool success = 2;
+  bytes iconData = 3;
+  string errorReason = 4;
+}
+
+message MetaAIAsyncNotificationExtras {
+  string conversationId = 1;
+  string sourceInteractionId = 2;
+  int64 expiresAtUnixMs = 3;
+}
+
+message MirroredNotificationExtras {
+  string appName = 1;
+  // Android's notification flags.
+  int32 flags = 2;
+  string category = 3;
+  string notificationKey = 4;
+  bytes attachmentData = 5;
+  string channelId = 6;
+  string conversationTitle = 7;
+  bool isGroupConversation = 8;
+  string groupKey = 9;
+  string shortcutId = 10;
+}
+
+message MirroredNotificationSettings {
+  map<string, bool> enabled_third_party_apps = 1;
+}
+
+message NativeMessageNotificationExtras {
+  enum MessageSourceProtocol {
+    SOURCE_PROTOCOL_UNKNOWN = 0;
+    SOURCE_PROTOCOL_MAP_ONLY = 1;
+    SOURCE_PROTOCOL_ANCS_ONLY = 2;
+    SOURCE_PROTOCOL_MAP_AND_ANCS = 3;
+    SOURCE_PROTOCOL_MWA = 4;
+  }
+
+  string senderPhoneNumber = 1;
+  string smsUri = 2;
+  int32 serviceType = 3;  // enum, values not known
+  bool isUserMentioned = 4;
+  repeated string attachmentUris = 5;
+  bytes media = 6;
+  string threadId = 7;
+  string threadName = 8;
+  repeated string participantIDs = 9;
+  repeated string participantNames = 10;
+  string senderID = 11;
+  string senderName = 12;
+  int32 attachmentCount = 13;
+  FoAMessageNotificationExtras.MessageType messageType = 14;
+  bool isGroupThread = 15;
+  bool isSharedContact = 16;
+  string companionUri = 17;
+  int64 msgTimestamp = 18;
+  NativeMessageNotificationExtras.MessageSourceProtocol messageSourceProtocol = 19;  // enum matched by name
+  int64 mediaDurationMs = 20;
+  repeated string attachmentMimeTypes = 21;
+  repeated FoAMessageNotificationExtras.MessageType attachmentTypes = 22;
+  bool doesThreadContainRCSMessage = 23;
+  FoAMessageNotificationExtras.KnownContactStatus knownContactStatus = 24;
+}
+
+message NavigationMessageExtras {
+  string iconResId = 1;
+  int32 maneuverPriorityLevel = 2;
+}
+
+// An empty text is left out.
+message NotificationData {
+  enum Type {
+    UNKNOWN_NOTIFICATION_TYPE = 0;
+    INCOMING_MESSAGE = 1;
+    INCOMING_CALL = 2;
+    MISSED_CALL = 3;
+    EMAIL = 4;
+    VOICEMAIL = 5;
+    LOCATION = 6;
+    APPS = 7;
+    REMINDER = 8;
+    REVOKE_NOTIFICATION = 9;
+    THREAD_READ_NOTIFICATION = 10;
+    NAVIGATION = 11;
+    TAR = 12;
+    HATCH_NOTIFICATION = 13;
+    MIRRORED_NOTIFICATION = 14;
+    CALL_STATE = 15;
+    CONTACT_CHANGE_EVENT = 16;
+    GROUP_THREAD_CHANGE_EVENT = 17;
+    SPORTS_NOTIFICATION = 18;
+    AUTHORIZATION_REVOKED = 19;
+    CALL_ENDED = 20;
+    HERA_ENGINE_DATA = 21;
+    META_AI_ASYNC_RESPONSE = 22;
+  }
+
+  enum NotificationProvider {
+    UNKNOWN = 0;
+    MESSENGER = 1;
+    WHATSAPP = 2;
+    NATIVE = 3;
+    INSTAGRAM = 4;
+    MWA_NAVIGATION = 5;
+    HATCH = 6;
+    SMS = 7;
+    MIRRORED = 8;
+    SYSTEM = 9;
+  }
+
+  enum PresentationDecision {
+    PRESENTATION_DEFAULT = 0;
+    PRESENTATION_HAPTIC_ONLY = 1;
+    PRESENTATION_SILENT = 2;
+    PRESENTATION_NO_SOUND_AND_HAPTIC = 3;
+  }
+
+  string identifier = 1;
+  // NotificationType: 1 incoming message, 7 apps, 14 mirrored.
+  NotificationData.Type type = 2;
+  string title = 3;
+  string subtitle = 4;
+  string appIdentifier = 5;
+  string accountId = 6;
+  Timestamp timestamp = 7;
+  repeated UserAction actions = 8;
+  bytes icon = 9;
+  int32 importance = 10;
+  string pushId = 11;
+  oneof extras {
+    FoAMessageNotificationExtras foa_message = 12;  // name ours
+    NativeMessageNotificationExtras native_message = 13;  // name ours
+    MirroredNotificationExtras mirrored = 14;  // name ours
+    CallNotificationExtras call_notification_extras = 15;  // name ours
+    NavigationMessageExtras navigation_message_extras = 24;  // name ours
+    TARNotificationExtras tar_notification_extras = 28;  // name ours
+    HatchNotificationExtras hatch_notification_extras = 29;  // name ours
+    MetaAIAsyncNotificationExtras meta_ai_async_notification_extras = 31;  // name ours
+    ExploreEducationNotificationExtras explore_education_notification_extras = 33;  // name ours
+  }
+  // NotificationProvider: 1 Messenger, 2 WhatsApp, 3 native, 4 Instagram, 7 SMS, 8 mirrored.
+  NotificationData.NotificationProvider notificationProvider = 16;
+  bytes senderIcon = 17;
+  string ancsSubtitle = 18;
+  int32 hashCode = 19;
+  // The same uuid again.
+  string uuid = 20;
+  string companionAppId = 21;
+  // Always 0; what it means is not known.
+  NotificationData.PresentationDecision presentationDecision = 22;
+  int64 receiptTimestamp = 23;
+  int32 earconSoundId = 25;
+  string ttsText = 26;
+  bool isAudioOnly = 27;
+  bool awaitEarcon = 30;
+  repeated string enrichments = 32;
+  string forwardJourneyId = 34;
+}
+
+message NotificationRequest {
+  oneof requests {
+    UpsertNotificationRequest upsert_notification_request = 1;  // name ours
+    RemoveNotificationRequest remove_notification_request = 2;  // name ours
+    IconRequest icon_request = 3;  // name ours
+    IconResponse icon_response = 4;  // name ours
+  }
+}
+
+message NotificationResponse {
+  string identifier = 1;
+  string appIdentifier = 2;
+  string uuid = 3;
+  NotificationData.Type type = 4;
+  NotificationData.NotificationProvider provider = 5;
+}
+
+// Type 1022.
+message RemoveNotificationRequest {
+  string identifier = 1;
+  NotificationData.NotificationProvider notificationProvider = 2;
+  string threadId = 3;
+  string appIdentifier = 4;
+  int32 hashCode = 5;
+  string uuid = 6;
+}
+
+message TARNotificationExtras {
+  int32 type = 1;  // enum, values not known
+  repeated TARObject tar_objects = 2;
+  map<string, string> extras = 3;
+}
+
+message TARObject {
+  string tarId = 1;
+  string title = 2;
+  string triggerDescription = 3;
+  map<string, string> extras = 4;
+}
+
+message Timestamp {
+  int64 seconds = 1;
+  int32 nanos = 2;
+}
+
+message UpdateNotification {
+  NotificationData notification = 1;
+  string identifier = 2;
+}
+
+message UpsertNotificationRequest {
+  NotificationData notification_data = 1;
+}
+
+message UserAction {
+  string actionDisplayName = 1;
+  int32 actionID = 2;
+}

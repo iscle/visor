@@ -1,0 +1,115 @@
+edition = "2023";
+
+// svc41107, lease_service: the glasses ask the phone for internet or for a link.
+package com.meta.lease;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.lease";
+option java_multiple_files = true;
+option java_outer_classname = "LeaseFile";
+
+// Name ours.
+enum MessageType {
+  UNSPECIFIED = 0;
+  INTERNET_LEASE_REQUEST = 1;
+  INTERNET_LEASE_RESPONSE = 2;
+  LEASE_EXPIRATION_REQUEST = 3;
+  LINK_LEASE_REQUEST = 4;
+  LINK_LEASE_RESPONSE = 5;
+}
+
+// Type 1.
+message InternetLeaseRequest {
+  bytes id = 1;
+  // 0 AUTO_BIND, 1 WARM, 2 WARM_THEN_IDLE, 3 BLOCK.
+  int32 type = 2;  // enum
+  uint32 attribution = 3;
+  oneof requirement {
+    uint32 uint32_4 = 4;  // name ours
+    uint32 uint32_5 = 5;  // name ours
+    int32 enum_6 = 6;  // enum, values not known, name ours
+    int32 enum_7 = 7;  // enum, values not known, name ours
+  }
+}
+
+// Types 2 and 5, the answers to 1 and 4. Granted without an error.
+message InternetLeaseResponse {
+  message ErrorResponse {
+    // 0 bad request, 4 use the device's Wi-Fi, 104 Wi-Fi Direct not available.
+    int32 errorCode = 1;  // enum
+    string errorMessage = 2;
+  }
+
+  bytes id = 1;
+  InternetLeaseResponse.ErrorResponse error = 2;
+}
+
+message LeaseConfig {
+  enum WifiBandwidth {
+    BW_UNSPECIFIED = 0;
+    BW_20MHZ = 1;
+    BW_40MHZ = 2;
+    BW_80MHZ = 3;
+    BW_80P80MHZ = 4;
+    BW_160MHZ = 5;
+    BW_320MHZ = 6;
+  }
+
+  LeaseConfig.WifiBandwidth wifi_bandwidth = 1;
+}
+
+// Type 3: a lease ended. No answer.
+message LeaseExpirationRequest {
+  enum Reason {
+    REASON_UNSPECIFIED = 0;
+    REASON_CLIENT_RELEASED = 1;
+    REASON_CLIENT_DIED = 2;
+  }
+
+  bytes id = 1;
+  LeaseExpirationRequest.Reason reason = 2;  // enum matched by name
+}
+
+// Type 4. What the link must do is in one of fields 4 to 7, as the Meta app reads them.
+message LinkLeaseRequest {
+  enum Bandwidth {
+    BANDWIDTH_LOW = 0;
+    BANDWIDTH_MEDIUM = 1;
+    BANDWIDTH_HIGH = 2;
+  }
+
+  enum LinkType {
+    LINK_TYPE_BLE = 0;
+    LINK_TYPE_BTC = 1;
+    LINK_TYPE_WIFI_DIRECT = 2;
+    LINK_TYPE_SOFTAP = 3;
+    LINK_TYPE_LOCAL_WIFI = 4;
+  }
+
+  bytes id = 1;
+  int32 type = 2;  // enum, values not known
+  uint32 attribution = 3;
+  oneof requirement {
+    // Wi-Fi from 1000 up.
+    uint32 throughput_4 = 4;  // name ours
+    // Wi-Fi from 600 up.
+    uint32 throughput_5 = 5;  // name ours
+    // 0 low, no link; 1 medium, Bluetooth Classic; 2 high, Wi-Fi.
+    LinkLeaseRequest.Bandwidth bandwidth = 6;  // name ours
+    // 0 BLE, 1 Bluetooth Classic, 2 Wi-Fi Direct, 3 SoftAP, 4 local Wi-Fi.
+    LinkLeaseRequest.LinkType link_type = 7;  // name ours
+  }
+  bool prompt_user_if_needed = 8;
+  int32 prompt_user = 9;  // enum, values not known
+  LeaseConfig config = 10;
+}
+
+message LinkLeaseResponse {
+  message ErrorResponse {
+    int32 errorCode = 1;  // enum, values not known
+    string errorMessage = 2;
+  }
+
+  bytes id = 1;
+  LinkLeaseResponse.ErrorResponse error = 2;
+}

@@ -1,0 +1,304 @@
+edition = "2023";
+
+package com.meta.wearable.telecom_esim;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.wearable.telecom_esim";
+option java_multiple_files = true;
+option java_outer_classname = "TelecomEsimFile";
+
+message CarrierAuthTokenRequest {
+  enum Purpose {
+    PURPOSE_UNSPECIFIED = 0;
+    PURPOSE_ACTIVATION = 1;
+    PURPOSE_MANAGE = 2;
+  }
+
+  enum TokenFormat {
+    TOKEN_FORMAT_UNSPECIFIED = 0;
+    TOKEN_FORMAT_JWS = 1;
+    TOKEN_FORMAT_JWE = 2;
+  }
+
+  string request_id = 1;
+  string carrier = 2;
+  CarrierAuthTokenRequest.Purpose purpose = 3;
+  string first_name = 4;
+  string last_name = 5;
+  string email = 6;
+  CarrierAuthTokenRequest.TokenFormat token_format = 7;
+  string entitlement_attempt_id = 8;
+}
+
+message CarrierAuthTokenResponse {
+  string request_id = 1;
+  int32 result_code = 2;  // enum, values not known
+  string carrier_auth_token = 3;
+  int32 expires_in = 4;
+  string error_message = 5;
+}
+
+message DeleteProfileRequest {
+  string request_id = 1;
+  string iccid = 2;
+}
+
+message DeleteProfileResponse {
+  string request_id = 1;
+  int32 result_code = 2;  // enum, values not known
+  string error_message = 3;
+}
+
+message DisableProfileRequest {
+  string request_id = 1;
+  string iccid = 2;
+}
+
+message DisableProfileResponse {
+  string request_id = 1;
+  int32 result_code = 2;  // enum, values not known
+  string error_message = 3;
+}
+
+message DownloadProfileRequest {
+  string request_id = 1;
+  string activation_code = 2;
+  string confirmation_code = 3;
+  bool enable_after_download = 4;
+  string mdn_encrypted = 5;
+  string mdn_encrypted_carrier = 6;
+  string entitlement_carrier = 7;
+  bool entitlement_iccid_only = 8;
+}
+
+message DownloadProfileResponse {
+  enum ResultCode {
+    ACTIVATION_RESULT_UNSPECIFIED = 0;
+    ACTIVATION_RESULT_ACKNOWLEDGED = 1;
+    ACTIVATION_RESULT_PENDING = 2;
+    ACTIVATION_RESULT_NOT_ELIGIBLE = 3;
+    ACTIVATION_RESULT_NOT_SUPPORTED = 4;
+    ACTIVATION_RESULT_PROMO_EXPIRED = 5;
+    ACTIVATION_RESULT_HELD = 6;
+  }
+
+  string request_id = 1;
+  DownloadProfileResponse.ResultCode result_code = 2;
+  string iccid = 3;
+  string error_message = 4;
+  string mdn = 5;
+  DownloadProfileResponse.ResultCode entitlement_activation_result = 6;
+  int64 entitlement_start_time = 7;
+  int64 entitlement_end_time = 8;
+  int32 entitlement_remaining_days = 9;
+}
+
+message DownloadProgressUpdate {
+  enum Phase {
+    PHASE_UNKNOWN = 0;
+    PHASE_CONNECTING = 1;
+    PHASE_AUTHENTICATING = 2;
+    PHASE_DOWNLOADING = 3;
+    PHASE_INSTALLING = 4;
+    PHASE_COMPLETE = 5;
+  }
+
+  string request_id = 1;
+  int32 progress = 2;
+  DownloadProgressUpdate.Phase phase = 3;  // enum matched by name
+}
+
+message DownloadStatusEvent {
+  enum Status {
+    DOWNLOAD_STATUS_UNKNOWN = 0;
+    DOWNLOAD_STATUS_RUNNING = 1;
+    DOWNLOAD_STATUS_SUCCEEDED = 2;
+    DOWNLOAD_STATUS_FAILED = 3;
+  }
+
+  string download_request_id = 1;
+  DownloadStatusEvent.Status status = 2;  // enum matched by name
+  string iccid = 3;
+  bool enabled = 4;
+  DownloadProfileResponse.ResultCode failure_code = 5;
+  DownloadProfileResponse.ResultCode entitlement_activation_result = 6;
+  int64 entitlement_start_time = 7;
+  int64 entitlement_end_time = 8;
+  int32 entitlement_remaining_days = 9;
+}
+
+message EnableProfileRequest {
+  string request_id = 1;
+  string iccid = 2;
+}
+
+message EnableProfileResponse {
+  string request_id = 1;
+  int32 result_code = 2;  // enum, values not known
+  string error_message = 3;
+}
+
+message EntitlementMdnRequest {
+  string request_id = 1;
+  string carrier = 2;
+}
+
+message EntitlementMdnResponse {
+  enum LineStatus {
+    LINE_STATUS_UNSPECIFIED = 0;
+    LINE_STATUS_SHIPPED = 1;
+    LINE_STATUS_ACTIVE = 2;
+    LINE_STATUS_CLOSED = 3;
+  }
+
+  string request_id = 1;
+  int32 result_code = 2;  // enum, values not known
+  string mdn = 3;
+  EntitlementMdnResponse.LineStatus line_status = 4;  // enum matched by name
+  string error_message = 5;
+}
+
+message EntitlementNextStepRequest {
+  string request_id = 1;
+  string carrier = 2;
+}
+
+message EntitlementNextStepResponse {
+  enum NextStep {
+    NEXT_STEP_UNSPECIFIED = 0;
+    NEXT_STEP_CREATE_NEW_ACCOUNT = 1;
+    NEXT_STEP_REACTIVATE_EXISTING_ACCOUNT = 2;
+    NEXT_STEP_ALREADY_ACTIVE = 3;
+    NEXT_STEP_NOT_ELIGIBLE = 4;
+    NEXT_STEP_PROMO_EXPIRED = 5;
+  }
+
+  string request_id = 1;
+  int32 result_code = 2;  // enum, values not known
+  EntitlementNextStepResponse.NextStep next_step = 3;  // enum matched by name
+  int64 end_time = 4;
+  int32 remaining_days = 5;
+  string error_message = 6;
+}
+
+message EntitlementProfileDeleteRequest {
+  string request_id = 1;
+}
+
+message EntitlementProfileDeleteResponse {
+  string request_id = 1;
+  int32 result_code = 2;  // enum, values not known
+  bool done = 3;
+  string error_message = 4;
+}
+
+message EntitlementStatusRequest {
+  string request_id = 1;
+  string carrier = 2;
+}
+
+message EntitlementStatusResponse {
+  string request_id = 1;
+  int32 result_code = 2;  // enum, values not known
+  bool has_entitlement = 3;
+  int32 entitlement_state = 4;  // enum, values not known
+  int64 start_time = 5;
+  int64 end_time = 6;
+  int32 remaining_days = 7;
+  string error_message = 8;
+}
+
+message EsimProfile {
+  enum State {
+    STATE_UNKNOWN = 0;
+    STATE_DISABLED = 1;
+    STATE_ENABLED = 2;
+  }
+
+  enum ProfileClass {
+    CLASS_UNKNOWN = 0;
+    CLASS_TEST = 1;
+    CLASS_PROVISIONING = 2;
+    CLASS_OPERATIONAL = 3;
+  }
+
+  string iccid = 1;
+  string nickname = 2;
+  string service_provider_name = 3;
+  EsimProfile.State state = 4;  // enum matched by name
+  EsimProfile.ProfileClass profile_class = 5;  // enum matched by name
+  string mcc = 6;
+  string mnc = 7;
+}
+
+message GetDownloadStatusRequest {
+  string request_id = 1;
+  string download_request_id = 2;
+}
+
+message GetDownloadStatusResponse {
+  string request_id = 1;
+  int32 result_code = 2;  // enum, values not known
+  string download_request_id = 3;
+  DownloadStatusEvent.Status status = 4;  // enum matched by name
+  string iccid = 5;
+  bool enabled = 6;
+  DownloadProfileResponse.ResultCode failure_code = 7;
+  string error_message = 8;
+  DownloadProfileResponse.ResultCode entitlement_activation_result = 9;
+  int64 entitlement_start_time = 10;
+  int64 entitlement_end_time = 11;
+  int32 entitlement_remaining_days = 12;
+}
+
+message GetEidRequest {
+  string request_id = 1;
+}
+
+message GetEuiccInfoRequest {
+  string request_id = 1;
+}
+
+message GetEuiccInfoResponse {
+  string request_id = 1;
+  int32 result_code = 2;  // enum, values not known
+  string os_version = 3;
+  string error_message = 4;
+}
+
+message GetImeiRequest {
+  string request_id = 1;
+}
+
+message ListProfilesRequest {
+  string request_id = 1;
+  bool force_refresh = 2;
+}
+
+message ListProfilesResponse {
+  string request_id = 1;
+  int32 result_code = 2;  // enum, values not known
+  repeated EsimProfile profiles = 3;
+  string error_message = 4;
+}
+
+message ProfilesChangedEvent {
+  string request_id = 1;
+  repeated EsimProfile profiles = 2;
+}
+
+message SetNicknameRequest {
+  string request_id = 1;
+  string iccid = 2;
+  string nickname = 3;
+}
+
+message SetNicknameResponse {
+  string request_id = 1;
+  int32 result_code = 2;  // enum, values not known
+  string error_message = 3;
+}
+
+message SubscribeProfilesRequest {
+  string request_id = 1;
+}

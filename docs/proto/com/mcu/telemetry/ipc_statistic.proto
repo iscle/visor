@@ -1,0 +1,44 @@
+edition = "2023";
+
+package com.mcu.telemetry;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.mcu.telemetry";
+option java_multiple_files = true;
+option java_outer_classname = "IpcStatisticFile";
+
+message ipc_statistic {
+  oneof value {
+    .com.mcu.telemetry.ipc_statistic_latency ipc_statistic_latency = 1;  // name ours
+    .com.mcu.telemetry.ipc_statistic_endpoint_utilization_tx ipc_statistic_endpoint_utilization_tx = 2;  // name ours
+    .com.mcu.telemetry.ipc_statistic_endpoint_utilization_rx ipc_statistic_endpoint_utilization_rx = 3;  // name ours
+    .com.mcu.telemetry.ipc_statistic_global ipc_statistic_global = 4;  // name ours
+  }
+}
+
+message ipc_statistic_endpoint_utilization_rx {
+  uint32 endpoint = 1;  // required
+  uint32 count = 2;  // required
+  uint32 bytes = 3;  // required
+}
+
+message ipc_statistic_endpoint_utilization_tx {
+  uint32 endpoint = 1;  // required
+  uint32 count = 2;  // required
+  uint32 bytes = 3;  // required
+  uint32 wake_count = 4;  // required
+}
+
+message ipc_statistic_global {
+  uint32 glink_error_count = 1;  // required
+  uint32 soc_sleep_suppress_count = 2;  // required
+  uint32 meta_ipc_error_count = 3;  // required
+}
+
+message ipc_statistic_latency {
+  uint32 min = 1;  // required
+  uint32 max = 2;  // required
+  uint32 average = 3;  // required
+  uint32 sum = 4;  // required
+  uint32 count = 5;  // required
+}

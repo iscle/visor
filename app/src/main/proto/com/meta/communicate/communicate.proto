@@ -1,0 +1,1099 @@
+edition = "2023";
+
+// svc70, smartglasses_messaging: the phone's texts, its recent calls, call control and account linking prompts.
+// Request ids are opaque and go back as they came. Providers: 1 Messenger, 2 WhatsApp, 3 native, 4 Instagram, 6
+// Facebook, 7 Threads.
+package com.meta.communicate;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.communicate";
+option java_multiple_files = true;
+option java_outer_classname = "CommunicateFile";
+
+enum CommunicateProvider {
+  UNKNOWN_PROVIDER = 0;
+  MESSENGER = 1;
+  WHATSAPP = 2;
+  NATIVE = 3;
+  INSTAGRAM = 4;
+  NATIVE_IOS = 5;
+  FACEBOOK = 6;
+  THREADS = 7;
+}
+
+enum CommsHealthSignal {
+  COMMS_HEALTH_SIGNAL_UNKNOWN = 0;
+  COMMS_HEALTH_SIGNAL_PASS = 1;
+  COMMS_HEALTH_SIGNAL_FAIL = 2;
+}
+
+enum CommsHealthLinkIntent {
+  COMMS_HEALTH_LINK_INTENT_UNKNOWN = 0;
+  COMMS_HEALTH_LINK_INTENT_ENABLED = 1;
+  COMMS_HEALTH_LINK_INTENT_DISABLED = 2;
+  COMMS_HEALTH_LINK_INTENT_INVALIDATED = 3;
+  COMMS_HEALTH_LINK_INTENT_UNSET = 4;
+}
+
+enum CommsHealthLoggedIn {
+  COMMS_HEALTH_LOGGED_IN_UNKNOWN = 0;
+  COMMS_HEALTH_LOGGED_IN_LINKED = 1;
+  COMMS_HEALTH_LOGGED_IN_ACCOUNT_NOT_ACTIVE = 2;
+  COMMS_HEALTH_LOGGED_IN_NOT_APPLICABLE = 3;
+  COMMS_HEALTH_LOGGED_IN_ACCOUNT_NOT_LINKED = 4;
+}
+
+enum CommsHealthAccountMatch {
+  COMMS_HEALTH_ACCOUNT_MATCH_UNKNOWN = 0;
+  COMMS_HEALTH_ACCOUNT_MATCH_MATCH = 1;
+  COMMS_HEALTH_ACCOUNT_MATCH_NO_MATCH = 2;
+  COMMS_HEALTH_ACCOUNT_MATCH_NOT_APPLICABLE = 3;
+}
+
+enum NativeCallAudioEvidenceKind {
+  NATIVE_CALL_AUDIO_EVIDENCE_KIND_UNSPECIFIED = 0;
+  NATIVE_CALL_AUDIO_EVIDENCE_KIND_HFP_PROFILE = 1;
+  NATIVE_CALL_AUDIO_EVIDENCE_KIND_A2DP_PROFILE = 2;
+  NATIVE_CALL_AUDIO_EVIDENCE_KIND_WEARABLE_DEVICE_REMOVED = 3;
+  NATIVE_CALL_AUDIO_EVIDENCE_KIND_ROUTE_CHANGED = 4;
+  NATIVE_CALL_AUDIO_EVIDENCE_KIND_ROUTE_UNOBSERVABLE = 5;
+}
+
+enum NativeCallAudioConnectivityState {
+  NATIVE_CALL_AUDIO_CONNECTIVITY_STATE_UNSPECIFIED = 0;
+  NATIVE_CALL_AUDIO_CONNECTIVITY_STATE_UNKNOWN = 1;
+  NATIVE_CALL_AUDIO_CONNECTIVITY_STATE_DISCONNECTED = 2;
+  NATIVE_CALL_AUDIO_CONNECTIVITY_STATE_CONNECTING = 3;
+  NATIVE_CALL_AUDIO_CONNECTIVITY_STATE_CONNECTED = 4;
+  NATIVE_CALL_AUDIO_CONNECTIVITY_STATE_DISCONNECTING = 5;
+  NATIVE_CALL_AUDIO_CONNECTIVITY_STATE_ERROR = 6;
+}
+
+enum NativeCallAudioRouteObservability {
+  NATIVE_CALL_AUDIO_ROUTE_OBSERVABILITY_UNSPECIFIED = 0;
+  NATIVE_CALL_AUDIO_ROUTE_OBSERVABILITY_UNKNOWN = 1;
+  NATIVE_CALL_AUDIO_ROUTE_OBSERVABILITY_OBSERVED = 2;
+  NATIVE_CALL_AUDIO_ROUTE_OBSERVABILITY_UNOBSERVABLE = 3;
+}
+
+enum CompanionErrorTts {
+  COMPANION_ERROR_TTS_UNSPECIFIED = 0;
+  COMPANION_ERROR_TTS_ANNOUNCED = 1;
+  COMPANION_ERROR_TTS_NOT_ANNOUNCED = 2;
+}
+
+// Type 38.
+message AnswerIncomingCallRequest {
+  CommunicateProvider provider = 1;
+  string request_id = 2;
+  string call_id = 3;
+}
+
+// Type 39.
+message AnswerIncomingCallResponse {
+  string request_id = 1;
+  bool success = 2;
+}
+
+message CallEngineActionDispatch {
+  CommunicateProvider provider = 1;
+  bytes data = 2;
+  uint64 request_timestamp = 3;
+}
+
+message CallEngineStateUpdate {
+  CommunicateProvider provider = 1;
+  bytes data = 2;
+  uint64 request_timestamp = 3;
+}
+
+message CallEngineUpdateSubscriptionAck {
+  uint32 warp_relay_version = 1;
+}
+
+message CallEngineUpdateSubscriptionRequest {
+  string device_uuid = 1;
+}
+
+message CallEngineWearableTimeSync {
+  uint64 wearable_timestamp = 1;
+  string call_id = 2;
+}
+
+message CallLog {
+  enum CallType {
+    UNSUPPORTED = 0;
+    INCOMING = 1;
+    OUTGOING = 2;
+    MISSED = 3;
+  }
+
+  string name = 1;
+  uint32 call_state = 2;
+  int64 call_timestamp_ms = 3;
+  int64 thread_fbid = 4;
+  // 1 incoming, 2 outgoing, 3 missed, 0 other.
+  CallLog.CallType call_type = 5;
+  string thread_id = 6;
+  string phone_number = 7;
+  bool is_e2_ee = 8;
+  bool is_group = 9;
+  string profile_image_url = 10;
+  bool is_video = 11;
+  bool is_avatar = 12;
+  repeated string participant_contact_ids = 13;
+}
+
+message CallState {
+  enum State {
+    UNKNOWN = 0;
+    RINGING_INBOUND = 1;
+    RINGING_OUTBOUND = 2;
+    ACTIVE = 3;
+    ENDED = 4;
+  }
+
+  string callID = 1;
+  CommunicateProvider provider = 2;
+  // 1 RINGING_INBOUND, 3 ACTIVE.
+  CallState.State state = 3;
+  string threadID = 4;
+  bool isVideoCall = 5;
+  bool isGroupCall = 6;
+  Timestamp timestamp = 7;
+}
+
+message CallingPushUserNotif {
+  string request_id = 1;
+}
+
+message CallingPushUserNotifResponse {
+  string request_id = 1;
+  bool success = 2;
+}
+
+message CommsHealthProvider {
+  CommunicateProvider provider = 1;
+  CommsHealthSignal app_installed = 2;
+  CommsHealthSignal is_linked = 3;
+  CommsHealthLinkIntent intent = 4;
+  CommsHealthLoggedIn logged_in = 5;
+  CommsHealthAccountMatch account_matches = 6;
+}
+
+// Type 59.
+message CommsHealthRequest {
+  string request_id = 1;
+  string interaction_id = 2;
+}
+
+// Type 60. A signal is 1 pass, 2 fail; times in ms.
+message CommsHealthResponse {
+  string request_id = 1;
+  bool has_state = 2;
+  repeated CommsHealthProvider providers = 3;
+  CommsHealthSignal network_connected = 4;  // enum matched by name
+  CommsHealthSignal bluetooth_enabled = 5;  // enum matched by name
+  int64 network_updated_at_ms = 6;
+  int64 updated_at_ms = 7;
+}
+
+message Contact {
+  string id = 1;
+  string name = 2;
+  string display_name = 3;
+  CommunicateProvider provider = 4;
+  string account_id = 5;
+  string profile_picture_url = 6;
+  int64 profile_picture_update_time = 7;
+  double score_calculated = 8;
+  string shareable_encrypted_chat_id = 9;
+  repeated string phone_numbers = 12;
+  bool is_group = 13;
+  bool is_e2_ee = 14;
+  repeated string nicknames = 15;
+  string relationship = 16;
+}
+
+message FetchFileRequest {
+  enum FileType {
+    FILE_TYPE_PTT = 0;
+    FILE_TYPE_PROFILE_PICTURE = 1;
+    FILE_TYPE_IMAGE = 2;
+    FILE_TYPE_STICKER = 3;
+    FILE_TYPE_CONTACT_SYNC = 4;
+    FILE_TYPE_VIDEO = 5;
+    FILE_TYPE_ENCRYPTED_BLOB = 6;
+  }
+
+  FetchFileRequest.FileType file_type = 1;
+  string relative_path = 2;
+  string thread_id = 3;
+  string message_id = 4;
+}
+
+message FetchFileResponse {
+  bool success = 1;
+  bytes file_data = 2;
+  string mime_type = 3;
+  string error_message = 4;
+}
+
+message FoaDialerMessage {
+  oneof payload {
+    OutgoingCallRequest outgoing_call_request = 1;  // name ours
+    OutgoingCallResponse outgoing_call_response = 2;  // name ours
+  }
+}
+
+message GetCallStateRequest {
+}
+
+// Type 9, to the empty CALL_STATE_REQUEST (3).
+message GetCallStatesResponse {
+  repeated CallState call_states = 1;
+}
+
+message GetProfilePictureRequest {
+  string request_id = 1;
+  string contact_id = 2;
+  CommunicateProvider provider = 3;
+  string account_id = 4;
+  int32 max_dimension = 5;
+  string journey_id = 6;
+}
+
+message GetProfilePictureResponse {
+  enum Error {
+    GET_PROFILE_PICTURE_RESPONSE_OK = 0;
+    GET_PROFILE_PICTURE_RESPONSE_NOT_FOUND = 1;
+    GET_PROFILE_PICTURE_RESPONSE_TIMEOUT = 2;
+    GET_PROFILE_PICTURE_RESPONSE_INTERNAL = 3;
+    GET_PROFILE_PICTURE_RESPONSE_PROVIDER_NOT_SUPPORTED = 4;
+  }
+
+  string request_id = 1;
+  GetProfilePictureResponse.Error error = 2;
+  bytes picture_bytes = 3;
+  string mime_type = 4;
+}
+
+message IAPLaunchStatusRequest {
+  string session_id = 1;
+  repeated string source_request_ids = 2;
+}
+
+message IAPLaunchStatusUpdate {
+  string session_id = 1;
+  string attempt_id = 2;
+  int64 phone_timestamp_ms = 3;
+  bool history_is_empty = 4;
+  string history_generation = 5;
+}
+
+// Type 11.
+message LoadCallLogRequest {
+  CommunicateProvider provider = 1;
+  string request_id = 2;
+  uint32 count = 3;
+  int32 request_type = 4;  // enum
+}
+
+// Type 12.
+message LoadCallLogResponse {
+  string request_id = 1;
+  repeated CallLog call_logs = 2;
+  int32 status = 3;  // enum, values not known
+  int32 error_reason = 4;  // enum, values not known
+}
+
+// Type 2.
+message LoadMessagesRequest {
+  enum Type {
+    SG_COMMS_REQUEST_CACHE_ONLY = 0;
+    SG_COMMS_REQUEST_USER_ACTION = 1;
+    SG_COMMS_REQUEST_WITHOUT_USER_ACTION = 2;
+  }
+
+  enum ThreadType {
+    DIRECT = 0;
+    GROUP = 1;
+  }
+
+  CommunicateProvider provider = 1;
+  string request_id = 2;
+  uint32 count = 3;
+  string thread_id = 4;
+  LoadMessagesRequest.Type type = 5;
+  bool is_e2_ee = 6;
+  LoadMessagesRequest.ThreadType thread_type = 7;
+  bool support_chunked_response = 8;
+  repeated string phone_numbers = 9;
+  int64 etag = 10;
+}
+
+// Type 2, oldest message first.
+message LoadMessagesResponse {
+  enum Type {
+    SG_COMMS_RESPONSE_CACHE = 0;
+    SG_COMMS_RESPONSE_CACHE_LOADING = 1;
+    SG_COMMS_RESPONSE_FILE_BUS = 2;
+  }
+
+  string request_id = 1;
+  repeated SgMessage messages = 2;
+  int64 timestamp_ms = 3;
+  int32 sync_source = 4;  // enum, values not known
+  // 2 is FILE_BUS.
+  LoadMessagesResponse.Type type = 5;
+  SgError sg_error = 6;
+  string thread_id = 7;
+  int64 etag = 8;
+}
+
+// Type 1.
+message LoadThreadsRequest {
+  CommunicateProvider provider = 1;
+  string request_id = 2;
+  uint32 count = 3;
+  LoadMessagesRequest.Type type = 4;
+  bool support_chunked_response = 5;
+  int64 etag = 6;
+  string mute_refresh_thread_id = 7;
+  bool mute_refresh_expected_muted = 8;
+}
+
+// Type 1.
+message LoadThreadsResponse {
+  string request_id = 1;
+  repeated SgThread threads = 2;
+  // Of the newest thread, in ms.
+  int64 timestamp_ms = 3;
+  int32 sync_source = 4;  // enum, values not known
+  LoadMessagesResponse.Type type = 5;
+  SgError sg_error = 6;
+  int64 etag = 7;
+}
+
+message LogCallEventMessage {
+  CommunicateProvider provider = 1;
+  bytes data = 2;
+}
+
+message MarkAsReadRequest {
+  CommunicateProvider provider = 1;
+  string request_id = 2;
+  string thread_id = 3;
+  int64 timestamp_ms = 4;
+  string msg_id = 5;
+  LoadMessagesRequest.ThreadType thread_type = 6;
+}
+
+message MarkAsReadResponse {
+  enum Status {
+    OUT_MSG_UNKNOWN = 0;
+    OUT_MSG_GLASSES_QUEUE = 1;
+    OUT_MSG_MWA_SUCCESS = 2;
+    OUT_MSG_MWA_FAILURE = 3;
+    OUT_MSG_FOA_SUCCESS = 4;
+    OUT_MSG_FOA_FAILURE = 5;
+    OUT_MSG_DELIVERED = 6;
+    OUT_PROVIDER_ERROR = 7;
+    OUT_MSG_FOA_SENT = 8;
+  }
+
+  string request_id = 1;
+  MarkAsReadResponse.Status status = 2;
+  string error_msg = 3;
+}
+
+message NativeCallAudioEvidence {
+  NativeCallAudioEvidenceKind kind = 1;
+  NativeCallAudioConnectivityState state = 2;
+  string source = 3;
+  uint64 observed_elapsed_realtime_ms = 4;
+  oneof device_type_value {
+    int32 int32_5 = 5;  // name ours
+    string string_10 = 10;  // name ours
+  }
+  oneof previous_device_type_value {
+    int32 int32_6 = 6;  // name ours
+    string string_11 = 11;  // name ours
+  }
+  oneof is_wearable_value {
+    bool bool_7 = 7;  // name ours
+  }
+  oneof previous_is_wearable_value {
+    bool bool_8 = 8;  // name ours
+  }
+  string platform_reason = 9;
+}
+
+message NativeCallAudioRouteState {
+  oneof device_type_value {
+    int32 int32_1 = 1;  // name ours
+    string string_3 = 3;  // name ours
+  }
+  oneof is_wearable_value {
+    bool bool_2 = 2;  // name ours
+  }
+}
+
+message NativeCallAudioState {
+  NativeCallAudioConnectivityState hfp = 1;
+  NativeCallAudioConnectivityState a2_dp = 2;
+  NativeCallAudioRouteObservability route_observability = 3;
+  NativeCallAudioRouteState route = 4;
+}
+
+message NativeCallAudioStateRequest {
+  string request_id = 1;
+  string call_id = 2;
+}
+
+message NativeCallAudioStateUpdate {
+  string request_id = 1;
+  uint64 sequence = 2;
+  NativeCallAudioState state = 3;
+  repeated NativeCallAudioEvidence evidence = 4;
+}
+
+message NativeCallMuteStateRequest {
+}
+
+message NativeCallMuteStateUpdate {
+  bool available = 1;
+  bool muted = 2;
+}
+
+message NativeCallRouteAudioRequest {
+}
+
+message NativeCallRouteAudioResponse {
+  bool accepted = 1;
+}
+
+message NativeCallSetMuteRequest {
+  oneof muted_value {
+    bool bool_1 = 1;  // name ours
+  }
+}
+
+message NativeCallSetMuteResponse {
+  bool accepted = 1;
+}
+
+message OpenUrlRequest {
+  string request_id = 1;
+  string url = 2;
+  string url_title = 3;
+  string image_url = 4;
+  bytes image_bitmap = 5;
+}
+
+message OpenUrlResponse {
+  enum Status {
+    OPEN_URL_STATUS_UNSPECIFIED = 0;
+    OPEN_URL_STATUS_DELIVERED = 1;
+    OPEN_URL_STATUS_PHONE_OFFLINE = 2;
+    OPEN_URL_STATUS_NOTIFICATIONS_OFF = 3;
+  }
+
+  string request_id = 1;
+  OpenUrlResponse.Status status = 2;
+}
+
+message OutgoingCallError {
+  enum Error {
+    MICROPHONE_PERMISSION_DENIED_ERROR = 0;
+    MICROPHONE_PERMISSION_REQUEST_ERROR = 1;
+    OUTGOING_CALL_UNKNOWN_ERROR = 2;
+    MISSING_CALL_PERMISSION_ERROR = 3;
+    CONTACT_BLOCKED_ERROR = 4;
+    NETWORK_ERROR = 5;
+    VOIP_DISABLED = 6;
+    CALL_IN_PROGRESS = 7;
+    CAMERA_PERMISSION_DENIED_ERROR = 8;
+    ACCOUNT_NOT_MATCH_ERROR = 9;
+    FOA_OUTDATED_ERROR = 10;
+    WA_IN_BAD_STATE_ERROR = 11;
+    PENDING_INVITE_ERROR = 12;
+    FOA_NOT_LINKED_ERROR = 13;
+  }
+
+  OutgoingCallError.Error error = 1;
+}
+
+message OutgoingCallErrorListener {
+}
+
+// Type 4.
+message OutgoingCallRequest {
+  enum CallTriggerType {
+    UNKNOWN = 0;
+    RECENT_CALLS = 1;
+    MESSAGING = 2;
+    IN_CHAT_CALL_ENTRY = 3;
+    ASSISTANT = 4;
+    NAVIGATION = 5;
+    MISS_CALL_NOTIFICATION = 6;
+    AGENT = 7;
+  }
+
+  CommunicateProvider provider = 1;
+  string callee_id = 2;
+  bool is_video_call = 3;
+  bool is_e2_ee = 4;
+  bool is_group_call = 5;
+  bool is_whats_app_seci_id = 6;
+  string request_id = 7;
+  bool is_avatar = 8;
+  repeated string callee_ids = 9;
+  OutgoingCallRequest.CallTriggerType trigger = 10;
+  int64 device_outgoing_call_timeout_ms = 11;
+  string self_id = 12;
+  bool supports_companion_error_tts = 13;
+}
+
+// Type 10.
+message OutgoingCallResponse {
+  enum Result {
+    OUTGOING_CALL_REQUEST_UNKNOWN = 0;
+    OUTGOING_CALL_REQUEST_OK = 1;
+    OUTGOING_CALL_REQUEST_ERROR_MICROPHONE_PERMISSION_DENIED = 2;
+    OUTGOING_CALL_REQUEST_ERROR_MICROPHONE_PERMISSION_REQUESTED = 3;
+    OUTGOING_CALL_REQUEST_ERROR_MISSING_CALL_PERMISSION = 4;
+    OUTGOING_CALL_REQUEST_ERROR_CONTACT_BLOCKED = 5;
+    OUTGOING_CALL_REQUEST_ERROR_NETWORK = 6;
+    OUTGOING_CALL_REQUEST_ERROR_VOIP_DISABLED = 7;
+    OUTGOING_CALL_REQUEST_ERROR_CALL_IN_PROGRESS = 8;
+    OUTGOING_CALL_REQUEST_ERROR_CAMERA_PERMISSION_DENIED = 9;
+    OUTGOING_CALL_REQUEST_ERROR_FOA_NOT_LINKED = 10;
+    OUTGOING_CALL_REQUEST_ERROR_FOA_NO_RESPONSE = 11;
+    OUTGOING_CALL_REQUEST_ERROR_UNKNOWN = 12;
+    OUTGOING_CALL_REQUEST_ERROR_COMPANION_NO_RESPONSE = 13;
+    OUTGOING_CALL_REQUEST_ERROR_THERMAL_THROTTLING = 14;
+    OUTGOING_CALL_REQUEST_ERROR_ACCOUNT_NOT_MATCH = 15;
+    OUTGOING_CALL_REQUEST_ERROR_INVALID_WHATSAPP_ID = 16;
+    OUTGOING_CALL_REQUEST_ERROR_PROTOCOL = 21;
+    OUTGOING_CALL_REQUEST_ERROR_EMPTY_RESPONSE = 22;
+    OUTGOING_CALL_REQUEST_ERROR_FOA_OUTDATED = 23;
+    OUTGOING_CALL_REQUEST_ERROR_WA_IN_BAD_STATE = 24;
+    OUTGOING_CALL_REQUEST_ERROR_PENDING_INVITE = 25;
+    OUTGOING_CALL_REQUEST_ERROR_GROUP_CALL_ALREADY_ACTIVE = 26;
+    OUTGOING_CALL_REQUEST_ERROR_CALLEE_ON_SAME_DEVICE = 27;
+    OUTGOING_CALL_REQUEST_ERROR_FOA_NOT_INSTALLED = 28;
+    OUTGOING_CALL_REQUEST_ERROR_COMPANION_AIRPLANE_MODE_ENABLED = 29;
+    OUTGOING_CALL_REQUEST_ERROR_FOA_NOT_LOGGED_IN = 30;
+    OUTGOING_CALL_REQUEST_ERROR_FOA_AUTH_FAILED = 31;
+    OUTGOING_CALL_REQUEST_ERROR_CALLEE_UNREACHABLE = 32;
+    OUTGOING_CALL_REQUEST_ERROR_COMPANION_DEVICE_DISCONNECTED = 33;
+    OUTGOING_CALL_REQUEST_ERROR_COMPANION_ENCRYPTION_ERROR = 34;
+    OUTGOING_CALL_REQUEST_ERROR_COMPANION_TRANSPORT_ERROR = 35;
+    OUTGOING_CALL_REQUEST_ERROR_COMPANION_CONFIG_ERROR = 36;
+    OUTGOING_CALL_REQUEST_ERROR_FOA_APP_BLUETOOTH_PERMISSION_DENIED = 37;
+    OUTGOING_CALL_REQUEST_ERROR_FOA_APP_WAKE_FAILED = 38;
+    OUTGOING_CALL_REQUEST_ERROR_GROUP_PARTICIPANTS_LIMIT_EXCEEDED = 39;
+    OUTGOING_CALL_REQUEST_ERROR_FOA_CALL_INTENT_FAILED = 40;
+    OUTGOING_CALL_REQUEST_ERROR_NOOP_COMMS_ENABLED = 41;
+  }
+
+  string request_id = 1;
+  // 1 started, 4 no permission, 12 unknown error.
+  OutgoingCallResponse.Result result = 2;
+  string error_detail = 3;
+  CompanionErrorTts companion_error_tts = 4;
+}
+
+// Type 8.
+message OutgoingMessageRequest {
+  enum MessageType {
+    OUTGOING_MESSAGE_TYPE_TEXT = 0;
+    OUTGOING_MESSAGE_TYPE_URL = 1;
+    OUTGOING_MESSAGE_TYPE_MEDIA_TRACKING = 2;
+    OUTGOING_MESSAGE_TYPE_AUDIO = 3;
+  }
+
+  CommunicateProvider provider = 1;
+  string request_id = 2;
+  string thread_id = 3;
+  string text = 4;
+  LoadMessagesRequest.ThreadType thread_type = 5;
+  int64 request_timestamp = 6;
+  repeated string participants = 7;
+  bool is_e2_ee = 8;
+  string source = 9;
+  string source_id = 10;
+  OutgoingMessageRequest.MessageType message_type = 11;
+  bool is_self = 12;
+  bytes audio_data = 13;
+  int32 audio_duration_ms = 14;
+  int32 audio_format = 15;  // enum, values not known
+  string shareable_encrypted_chat_id = 16;
+}
+
+// Type 8.
+message OutgoingMessageResponse {
+  string request_id = 1;
+  // 2 success, 3 failure.
+  MarkAsReadResponse.Status status = 2;
+  string error_msg = 3;
+}
+
+message OutgoingReactionRequest {
+  int32 provider = 1;  // enum, values not known
+  string request_id = 2;
+  string thread_id = 3;
+  string message_id = 4;
+  string reaction = 5;
+  int32 thread_type = 6;  // enum, values not known
+  int64 request_timestamp = 7;
+  bool is_e2_ee = 8;
+}
+
+message OutgoingReactionResponse {
+  string request_id = 1;
+  bool success = 2;
+  string error_msg = 3;
+}
+
+message Participant {
+  string id = 1;
+  bool is_admin = 2;
+}
+
+message PasskeyBootstrapRequest {
+  string request_id = 1;
+  string fido_url = 2;
+  uint32 expires_in_ms = 3;
+}
+
+message PasskeyBootstrapResponse {
+  string request_id = 1;
+}
+
+message PasskeyBootstrapUiClosed {
+  string request_id = 1;
+}
+
+message ProviderBadgeStatus {
+  int32 provider = 1;  // enum, values not known
+  bool has_unread = 2;
+}
+
+message ProviderOnDeviceConnectRequest {
+  enum Action {
+    PROVIDER_ON_DEVICE_CONNECT_ACTION_UNKNOWN = 0;
+    PROVIDER_ON_DEVICE_CONNECT_ACTION_CHECK_ACCOUNT = 1;
+    PROVIDER_ON_DEVICE_CONNECT_ACTION_HANDSHAKE = 2;
+    PROVIDER_ON_DEVICE_CONNECT_ACTION_MARK_CONNECTED = 3;
+    PROVIDER_ON_DEVICE_CONNECT_ACTION_OPEN_ACCOUNTS_CENTER_ON_PHONE = 4;
+    PROVIDER_ON_DEVICE_CONNECT_ACTION_FINISH_ON_PHONE = 5;
+    PROVIDER_ON_DEVICE_CONNECT_ACTION_OPEN_PROVIDER_SETTINGS_ON_PHONE = 6;
+  }
+
+  string request_id = 1;
+  CommunicateProvider provider = 2;
+  ProviderOnDeviceConnectRequest.Action action = 3;
+  string expected_username = 4;
+}
+
+message ProviderOnDeviceConnectResponse {
+  enum Status {
+    PROVIDER_ON_DEVICE_CONNECT_STATUS_UNKNOWN = 0;
+    PROVIDER_ON_DEVICE_CONNECT_STATUS_OK = 1;
+    PROVIDER_ON_DEVICE_CONNECT_STATUS_FEATURE_DISABLED = 2;
+    PROVIDER_ON_DEVICE_CONNECT_STATUS_APP_NOT_INSTALLED = 3;
+    PROVIDER_ON_DEVICE_CONNECT_STATUS_APP_TOO_OLD = 4;
+    PROVIDER_ON_DEVICE_CONNECT_STATUS_NO_ACTIVE_ACCOUNT = 5;
+    PROVIDER_ON_DEVICE_CONNECT_STATUS_ACCOUNT_MISMATCH = 6;
+    PROVIDER_ON_DEVICE_CONNECT_STATUS_NEEDS_PHONE = 7;
+    PROVIDER_ON_DEVICE_CONNECT_STATUS_BLUETOOTH_DENIED = 8;
+    PROVIDER_ON_DEVICE_CONNECT_STATUS_BLUETOOTH_RESTRICTED = 9;
+    PROVIDER_ON_DEVICE_CONNECT_STATUS_NOTIFICATIONS_OFF = 10;
+    PROVIDER_ON_DEVICE_CONNECT_STATUS_FAILED = 11;
+  }
+
+  string request_id = 1;
+  ProviderOnDeviceConnectResponse.Status status = 2;  // enum matched by name
+  string active_username = 3;
+}
+
+message ReadStatus {
+  repeated string read_names = 2;
+  repeated string delivered_names = 3;
+  int32 read_count = 4;
+  int32 delivered_count = 5;
+  int64 read_timestamp = 6;
+}
+
+message RemoteHfpBind {
+  uint32 protocol_version = 1;
+  bytes client_nonce = 2;
+}
+
+message RemoteHfpBindIncompatible {
+  uint32 requested_protocol_version = 1;
+  repeated uint32 supported_protocol_versions = 2;
+  bytes client_nonce = 3;
+}
+
+message RemoteHfpCall {
+  enum Direction {
+    DIRECTION_UNKNOWN = 0;
+    DIRECTION_INCOMING = 1;
+    DIRECTION_OUTGOING = 2;
+  }
+
+  string call_id = 1;
+  uint64 call_incarnation = 2;
+  int32 state = 3;  // enum, values not known
+  RemoteHfpCall.Direction direction = 4;  // enum matched by name
+  string participant_name = 5;
+  string participant_number = 6;
+  uint64 connected_duration_ms = 7;
+  uint64 state_entered_seq = 8;
+  repeated int32 allowed_actions = 9;  // enum, values not known
+  int32 participant_presentation = 10;  // enum, values not known
+}
+
+message RemoteHfpCallSnapshot {
+  uint32 protocol_version = 1;
+  bytes client_nonce = 2;
+  bytes host_instance_id = 3;
+  bytes session_id = 4;
+  uint64 snapshot_seq = 5;
+  repeated int32 capabilities = 6;  // enum, values not known
+  repeated RemoteHfpCall calls = 7;
+  oneof mic_muted_value {
+    bool bool_8 = 8;  // name ours
+  }
+  oneof sco_on_glasses_value {
+    bool bool_9 = 9;  // name ours
+  }
+}
+
+message RemoteHfpControlRequest {
+  bytes host_instance_id = 1;
+  bytes session_id = 2;
+  bytes client_nonce = 3;
+  uint64 request_seq = 4;
+  uint64 observed_snapshot_seq = 5;
+  string call_id = 6;
+  uint64 call_incarnation = 7;
+  int32 action = 8;  // enum, values not known
+  oneof muted_value {
+    bool bool_9 = 9;  // name ours
+  }
+}
+
+message RemoteHfpControlResult {
+  bytes host_instance_id = 1;
+  bytes session_id = 2;
+  bytes client_nonce = 3;
+  uint64 request_seq = 4;
+  int32 status = 5;  // enum, values not known
+}
+
+message ResolveThreadForContactRequest {
+  CommunicateProvider provider = 1;
+  string request_id = 2;
+  string contact_id = 3;
+  bool is_e2_ee = 4;
+}
+
+message ResolveThreadForContactResponse {
+  string request_id = 1;
+  string thread_id = 2;
+  bool is_e2_ee = 3;
+  LoadMessagesResponse.Type type = 4;
+  SgError sg_error = 5;
+}
+
+message SendQrToPhoneRequest {
+  string request_id = 1;
+  string qr_text = 2;
+  string qr_type = 3;
+}
+
+message SendQrToPhoneResponse {
+  string request_id = 1;
+}
+
+message SetActionButtonMappingRequest {
+  string request_id = 1;
+  int32 mapping = 2;
+}
+
+message SetActionButtonMappingResponse {
+  string request_id = 1;
+  bool success = 2;
+}
+
+message SgError {
+  string title = 1;
+  string message = 2;
+}
+
+message SgMediaMetadata {
+  string mediaEncHash = 1;
+  string mediaDecHash = 2;
+  string mediaKey = 3;
+}
+
+message SgMessage {
+  enum SeenStatus {
+    SENDING_GLASSES = 0;
+    SENDING_FOA = 1;
+    DELIVERED_FOA = 2;
+    SEEN_FOA = 3;
+    SENT_FOA = 4;
+    SEEN_BY_ALL_FOA = 5;
+    PLAYED_FOA = 6;
+    FAILED_FOA = 7;
+    UNKNOWN_STATUS = 8;
+  }
+
+  enum MessagingServiceType {
+    UNKNOWN_MESSAGING_SERVICE_TYPE = 0;
+    SMS = 1;
+    MMS = 2;
+    RCS = 3;
+  }
+
+  string msg_id = 1;
+  string text = 2;
+  int64 timestamp_ms = 3;
+  // The other side's, in or out.
+  string sender_id = 4;
+  string outgoing_msg_request_id = 5;
+  bool is_unsent = 6;
+  // 1 with one.
+  bool has_attachment = 7;
+  int64 sticker_id = 8;
+  repeated SgMsgAttachment attachments = 9;
+  bool is_admin_msg = 10;
+  int32 msg_content_subtype = 11;
+  repeated SgMsgReactions reactions = 12;
+  SgMessage.SeenStatus seen_status = 13;
+  string prev_msg_id = 14;
+  int64 expiry_ts_ms = 15;
+  string sender_name = 16;
+  ReadStatus read_status = 17;
+  bool is_view_once = 18;
+  // The box, in lowercase.
+  string folder = 19;
+  // 1 SMS, 2 MMS.
+  SgMessage.MessagingServiceType messaging_service_type = 20;
+  SgQuotedMessage quoted_message = 21;
+}
+
+message SgMsgAttachment {
+  enum Type {
+    SG_MSG_ATTACHMENT_TYPE_NONE = 0;
+    SG_MSG_ATTACHMENT_TYPE_GENERIC = 1;
+    SG_MSG_ATTACHMENT_TYPE_PHOTO = 2;
+    SG_MSG_ATTACHMENT_TYPE_VIDEO = 3;
+    SG_MSG_ATTACHMENT_TYPE_AUDIO = 4;
+    SG_MSG_ATTACHMENT_TYPE_GIF = 5;
+    SG_MSG_ATTACHMENT_TYPE_EMOJI = 6;
+    SG_MSG_ATTACHMENT_TYPE_STICKER = 7;
+    SG_MSG_ATTACHMENT_TYPE_LOCATION = 8;
+    SG_MSG_ATTACHMENT_TYPE_LINK = 9;
+    SG_MSG_ATTACHMENT_TYPE_ATTACHMENT = 10;
+  }
+
+  string attachment_id = 1;
+  int64 expiry_timestamp_ms = 2;
+  SgMsgAttachment.Type type = 3;
+  string url = 4;
+  string fallback_url = 5;
+  string mime_type = 6;
+  string favicon_url = 7;
+  SgMediaMetadata metadata = 8;
+  int64 duration_ms = 9;
+}
+
+message SgMsgReactions {
+  string reaction = 1;
+  repeated string actors = 2;
+  string self_actor_name = 3;
+}
+
+message SgQuotedMessage {
+  string message_id = 1;
+  string sender_name = 2;
+  string content = 3;
+  int32 attachment_type = 4;  // enum, values not known
+}
+
+message SgThread {
+  enum ContentTypes {
+    TEXT = 0;
+    IMAGE = 1;
+    AUDIO = 2;
+    VIDEO = 3;
+    UNKNOWN_CONTENT = 4;
+  }
+
+  enum InactiveReason {
+    INACTIVE_REASON_BLOCKED_CONTACT = 0;
+    INACTIVE_REASON_ANNOUNCEMENT_GROUP = 1;
+    INACTIVE_REASON_USER_NO_LONGER_IN_GROUP = 2;
+    INACTIVE_REASON_READ_ONLY_PSA = 3;
+  }
+
+  string thread_id = 1;
+  string thread_name = 2;
+  // 1 is a group.
+  int32 thread_type = 3;  // enum
+  string latest_activity_message = 4;
+  int64 last_activity_timestamp = 5;
+  repeated Participant participants = 6;
+  int32 unread_count = 7;
+  string viewer_id = 8;
+  bool is_e2_ee = 9;
+  bool is_latest_message_unsent = 10;
+  bool is_muted = 11;
+  bool is_ephemeral = 12;
+  bool is_blocked = 13;
+  repeated SgThread.ContentTypes content_types = 14;
+  string profile_picture_path = 15;
+  bool is_read_only = 16;
+  SgThread.InactiveReason inactive_reason = 17;  // enum matched by name
+  bool is_pinned = 18;
+}
+
+message SummarizeUrlRequest {
+  enum HtmlFetchStrategy {
+    RAW_HTML = 0;
+    RENDERED_DOM = 1;
+    STRATEGY_UNKNOWN = 2;
+    DOM_CONTENT_LOADED = 3;
+  }
+
+  string request_id = 1;
+  string url = 2;
+  string rendered_dom = 3;
+  SummarizeUrlRequest.HtmlFetchStrategy html_fetch_strategy = 4;
+}
+
+message SummarizeUrlResponse {
+  enum ErrorCode {
+    SUMMARIZE_URL_SUCCESS = 0;
+    HTTP_FETCH_FAILED = 1;
+    CONNECTION_ERROR = 2;
+    REQUEST_ERROR = 3;
+    GRAPHQL_ERROR = 4;
+    MISSING_SUMMARY = 5;
+    SUMMARIZATION_REQUEST_TIMEOUT = 6;
+    INSECURE_HTTP_URL = 7;
+    LLM_PROMPT_TOO_LONG = 101;
+    LLM_MAX_OUTPUT_TOKENS = 102;
+    UNHANDLED_EXCEPTION = 103;
+    HTTP_FORBIDDEN = 104;
+    HTTP_REDIRECT_REQUIRED = 105;
+    HTTP_INTERNAL_SERVER_ERROR = 106;
+    HTTP_NOT_FOUND = 107;
+    HTTP_EMPTY_RESPONSE = 109;
+    FAILED_RULE_LEGAL_BLOCK_LIST = 110;
+    FAILED_RULE_PLATFORM_DOMAIN_LIST = 111;
+    LLM_EMPTY_RESPONSE = 113;
+    LLM_SUMMARIZATION_LANGUAGE_NOT_SUPPORTED = 114;
+    CACHED_WEB_PAGE_HTML_EMPTY = 115;
+    LANGUAGE_NOT_SUPPORTED = 116;
+    LLM_SUMMARY_MISSING_FROM_RESPONSE = 117;
+    METAGEN_SEMAPHORE_TIMEOUT = 118;
+    METAGEN_RATE_LIMIT_EXCEEDED = 119;
+    LLM_MALFORMED_RESPONSE = 120;
+    PAGE_ANALYSIS_PIPELINE_DID_NOT_FINISH = 121;
+    LLM_JSON_PARSING_FAILED = 122;
+    SUMMARY_PAGE_FEATURE_MISSING = 123;
+    CRAWLED_CONTENT_TOO_SHORT = 124;
+    INTEGRITY_VIOLATION = 125;
+    EMPTY_PAGE = 128;
+    LOGIN_PAGE = 129;
+    BOT_DETECTION = 130;
+    MALFORMED_CONTENT = 131;
+    NO_SUMMARIZABLE_CONTENT = 132;
+    ACCESS_FORBIDDEN = 133;
+    PAYWALL = 134;
+    NO_SCREENSHOT = 135;
+    PROCESSED_RAW_HTML_EMPTY = 136;
+    PROCESSED_RENDERED_DOM_EMPTY = 137;
+    LLAMA_FIREWALL_SECURITY_RISK_DETECTED = 138;
+    IMAGE_ANALYSIS_NOT_SUPPORTED = 139;
+    PDF_ANALYSIS_NOT_SUPPORTED = 140;
+    SUMMARY_TOO_LONG = 141;
+    BROTLI_DECOMPRESS_FAILED = 142;
+    UNKNOWN_ERROR = 199;
+  }
+
+  enum PageAnalysisStatus {
+    UNKNOWN_AWP_STATUS = 0;
+    SUCCESS = 1;
+    FAILED = 2;
+    CANCELED = 3;
+  }
+
+  string request_id = 1;
+  string summary = 2;
+  string error_msg = 3;
+  SummarizeUrlResponse.ErrorCode error_code = 4;
+  SummarizeUrlResponse.PageAnalysisStatus page_analysis_status = 5;
+}
+
+message Timestamp {
+  int64 seconds = 1;
+  int32 nanos = 2;
+}
+
+// Type 28: a Display app's "Open on phone".
+message TriggerProviderLinking {
+  int32 provider = 1;  // enum
+  string request_id = 2;
+  int32 source = 3;  // enum
+  // 0 connect, 1 reconnect.
+  int32 scenario = 4;  // enum
+}
+
+// Type 29.
+message TriggerProviderLinkingResponse {
+  enum FailureReason {
+    TRIGGER_PROVIDER_LINKING_FAILURE_UNKNOWN = 0;
+    TRIGGER_PROVIDER_LINKING_FAILURE_NOTIFICATIONS_OFF = 1;
+  }
+
+  string request_id = 1;
+  bool success = 2;
+  TriggerProviderLinkingResponse.FailureReason failure_reason = 3;  // enum matched by name
+}
+
+message UnreadBadgeRequest {
+  string request_id = 1;
+  repeated int32 providers = 2;  // enum, values not known
+}
+
+message UnreadBadgeResponse {
+  string request_id = 1;
+  repeated ProviderBadgeStatus provider_statuses = 2;
+}
+
+message WarpRelayMessage {
+  uint32 src_node_id = 1;
+  uint32 dst_node_id = 2;
+  oneof body {
+    bytes data = 3;
+    WarpRelayNodeRegistration registration = 4;
+    WarpRelayNodeDeregistration warp_relay_node_deregistration = 5;  // name ours
+  }
+}
+
+message WarpRelayNodeDeregistration {
+  uint32 epoch = 1;
+}
+
+message WarpRelayNodeRegistration {
+  uint32 epoch = 1;
+  bool reply_requested = 2;
+}

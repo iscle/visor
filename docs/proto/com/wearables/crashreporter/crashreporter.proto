@@ -1,0 +1,19 @@
+edition = "2023";
+
+package com.wearables.crashreporter;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.wearables.crashreporter";
+option java_multiple_files = true;
+option java_outer_classname = "CrashreporterFile";
+
+message WearableCrashreporterReceiver {
+  uint32 version = 1;
+  map<string, string> metadata = 2;
+}
+
+message WearablesCrashreporterPayload {
+  map<string, string> metadata = 1;
+  map<string, string> attachments = 2;
+  int32 upload_attempt_count = 3;
+}

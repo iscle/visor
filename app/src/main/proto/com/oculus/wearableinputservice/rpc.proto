@@ -1,0 +1,146 @@
+edition = "2023";
+
+package com.oculus.wearableinputservice;
+
+import "com/oculus/wearableinputservice/battery.proto";
+import "com/oculus/wearableinputservice/bioz_calibration.proto";
+import "com/oculus/wearableinputservice/bug_report.proto";
+import "com/oculus/wearableinputservice/bulk_transfer.proto";
+import "com/oculus/wearableinputservice/config.proto";
+import "com/oculus/wearableinputservice/ctrl_study.proto";
+import "com/oculus/wearableinputservice/detector.proto";
+import "com/oculus/wearableinputservice/device.proto";
+import "com/oculus/wearableinputservice/device_deid.proto";
+import "com/oculus/wearableinputservice/device_telemetry.proto";
+import "com/oculus/wearableinputservice/emg_auth.proto";
+import "com/oculus/wearableinputservice/emg_ota.proto";
+import "com/oculus/wearableinputservice/gesture_ack.proto";
+import "com/oculus/wearableinputservice/haptics.proto";
+import "com/oculus/wearableinputservice/health.proto";
+import "com/oculus/wearableinputservice/identity.proto";
+import "com/oculus/wearableinputservice/kwaltz_telemetry.proto";
+import "com/oculus/wearableinputservice/logging.proto";
+import "com/oculus/wearableinputservice/opaque.proto";
+import "com/oculus/wearableinputservice/pipeline_event.proto";
+import "com/oculus/wearableinputservice/stream_control.proto";
+import "com/oculus/wearableinputservice/system_mode.proto";
+import "com/oculus/wearableinputservice/system_settings.proto";
+import "com/oculus/wearableinputservice/telemetry.proto";
+import "com/oculus/wearableinputservice/test.proto";
+import "com/oculus/wearableinputservice/time_sync.proto";
+import "com/oculus/wearableinputservice/uniband.proto";
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.oculus.wearableinputservice";
+option java_multiple_files = true;
+option java_outer_classname = "RpcFile";
+
+enum RpcResponseCode {
+  UNKNOWN_ERROR = 0;
+  SUCCESS = 1;
+  ERROR = 2;
+  TIMEOUT = 3;
+  ERROR_SEND = 4;
+  ERROR_NO_CONNECTION = 5;
+}
+
+// One request at a time beside the seq.
+message RpcRequest {
+  uint32 protocolVersion = 255;
+  uint32 seq = 1;
+  oneof requests {
+    BatteryInfoReq batteryInfoReq = 2;
+    DeviceInfoReq deviceInfoReq = 3;
+    StreamControlReq streamControlReq = 4;
+    ConfigReq configReq = 5;
+    TimeSyncReq timeSyncReq = 6;
+    OtaReq otaReq = 7;
+    OpaqueInfoReq opaqueInfoReq = 8;
+    BulkDataTransferReq bulkDataTransferReq = 9;
+    IntegrationTestReq integrationTestReq = 10;
+    GestureAckReq gestureAckReq = 11;
+    BugReportReq bugReportReq = 12;
+    TailorReq tailorReq = 13;
+    UnibandReq unibandReq = 14;
+    DeviceSystemSettings systemSettingsReq = 15;
+    AggressorModeReq aggressorReq = 16;
+    HapticsReq hapticsReq = 17;
+    DeviceIdentityRequest deviceIdentityReq = 18;
+    CtrlStudyJsonEventRequest ctrlStudyJsonEventReq = 19;
+    PipelineEvent pipelineEventReq = 20;
+    DetectorRequest detectorReq = 21;
+    HealthReq healthReq = 22;
+    BiozCalibrationReq biozCalibrationReq = 23;
+    BiozHwConfigReq biozHwConfigReq = 24;
+    StreamUpdateAckReq streamUpdateAckReq = 25;
+    EmgAuthRequest emgAuthReq = 26;
+    DeviceDeIdRequest deviceDeIdReq = 27;
+  }
+}
+
+// Type 21, as far as Visor reads it.
+message RpcResponse {
+  // The request's.
+  uint32 seq = 1;
+  // 0 when the band did what it was asked.
+  RpcResponseCode code = 2;
+  oneof responses {
+    BatteryInfoResp batteryInfoResp = 3;
+    DeviceInfoResp deviceInfoResp = 4;
+    StreamControlResp streamControlResp = 5;
+    ConfigResp configResp = 6;
+    TimeSyncResp timeSyncResp = 7;
+    OtaResp otaResp = 8;
+    OpaqueInfoResp opaqueInfoResp = 9;
+    BulkDataTransferResp bulkDataTransferResp = 10;
+    IntegrationTestResp integrationTestResp = 11;
+    GestureAckResp gestureAckResp = 12;
+    TailorResp tailorResp = 13;
+    UnibandResp unibandResp = 14;
+    BugReportResp bugReportResp = 15;
+    DeviceSystemSettings systemSettingsResp = 16;
+    AggressorModeResp aggressorResp = 17;
+    HapticsResp hapticsResp = 18;
+    DeviceIdentityResponse deviceIdentityResp = 19;
+    CtrlStudyJsonEventResponse ctrlStudyJsonEventResp = 20;
+    PipelineEvent pipelineEventResp = 21;
+    DetectorResponse detectorResp = 22;
+    HealthResp healthResp = 23;
+    BiozCalibrationResp biozCalibrationResp = 24;
+    BiozHwConfigResp biozHwConfigReadResp = 25;
+    BiozHwConfigResp biozHwConfigWriteResp = 26;
+    StreamUpdateAckResp streamUpdateAckResp = 27;
+    EmgAuthAck emgAuthAck = 28;
+    DeviceDeIdResponse deviceDeIdResp = 29;
+  }
+}
+
+// Type 22.
+message RpcStreamUpdate {
+  oneof updates {
+    DeviceStateUpdate deviceStateUpdate = 1;
+    BatteryUpdate batteryUpdate = 2;
+    LoggingUpdate loggingUpdate = 3;
+    SensorTelemetryUpdate sensorTelemetryUpdate = 4;
+    WakeTelemetryUpdate wakeTelemetryUpdate = 5;
+    GestureTelemetryUpdate gestureTelemetryUpdate = 6;
+    OpaqueUpdate opaqueUpdate = 7;
+    ConfigUpdate configUpdate = 8;
+    QualityCheckTelemetryUpdate qualityCheckTelemetryUpdate = 9;
+    DeviceTelemetryUpdate deviceTelemetryUpdate = 10;
+    DerivedGestureTelemetryUpdate derivedGestureTelemetryUpdate = 11;
+    HeartbeatTelemetryUpdate heartbeatTelemetryUpdate = 12;
+    CrashlogTelemetryUpdate crashlogTelemetryUpdate = 13;
+    TailorUpdate tailorUpdate = 14;
+    UnibandUpdate unibandUpdate = 15;
+    StreamControlUpdate streamControlUpdate = 16;
+    DeviceSystemSettings systemSettingsUpdate = 17;
+    HapticsUpdate hapticsUpdate = 18;
+    CtrlStudyJsonEvent ctrlStudyJsonEventUpdate = 19;
+    PipelineEvent pipelineEventUpdate = 20;
+    DetectorUpdate detectorUpdate = 21;
+    KwaltzTelemetryUpdate kwaltzTelemetryUpdate = 22;
+    HealthEventUpdate healthEventUpdate = 23;
+    EmgAuthResponse emgAuthResponse = 24;
+  }
+}

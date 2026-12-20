@@ -1,0 +1,121 @@
+edition = "2023";
+
+package com.meta.smartglass.voicenotes;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.smartglass.voicenotes";
+option java_multiple_files = true;
+option java_outer_classname = "VoicenotesFile";
+
+message InviteToJoin {
+  enum Status {
+    SESSION_STATUS_UNSPECIFIED = 0;
+    SESSION_STATUS_ACTIVE = 1;
+    SESSION_STATUS_PAUSED = 2;
+  }
+
+  enum NoteType {
+    NOTE_TYPE_MEETING = 0;
+    NOTE_TYPE_PERSONAL = 1;
+  }
+
+  string sessionId = 1;
+  int64 timestampMs = 2;
+  string requestId = 3;
+  InviteToJoin.Status status = 4;
+  int32 startMethod = 5;  // enum, values not known
+  string imageMimeType = 6;
+  bool visualContextEnabled = 7;
+  InviteToJoin.NoteType noteType = 8;
+  bool mediaE2EeCapable = 9;
+}
+
+message NotesAudioCaptureConfiguration {
+}
+
+message NotesCaptureConfiguration {
+  uint32 schema_version = 1;
+  repeated NotesCaptureSource sources = 2;
+  InviteToJoin.NoteType note_type = 3;  // enum matched by name
+}
+
+message NotesCaptureSource {
+  oneof configuration {
+    NotesAudioCaptureConfiguration notes_audio_capture_configuration = 1;  // name ours
+    NotesImageSequenceCaptureConfiguration notes_image_sequence_capture_configuration = 2;  // name ours
+  }
+}
+
+message NotesImageSequenceCaptureConfiguration {
+  int32 resolution_preference = 1;  // enum, values not known
+}
+
+message PauseAndResumeRequest {
+  enum RequestType {
+    PAUSE = 0;
+    RESUME = 1;
+  }
+
+  PauseAndResumeRequest.RequestType requestType = 1;
+  string requestId = 2;
+}
+
+message VoiceMemoDetailsRequest {
+  string request_id = 1;
+  string session_id = 2;
+}
+
+message VoiceMemoDetailsResponse {
+  enum SummarizationStatus {
+    SUMMARIZATION_STATUS_UNKNOWN = 0;
+    SUMMARIZATION_STATUS_PENDING = 1;
+    SUMMARIZATION_STATUS_COMPLETE = 2;
+    SUMMARIZATION_STATUS_SKIPPED = 3;
+  }
+
+  string request_id = 1;
+  string session_id = 2;
+  int64 timestamp_ms = 3;
+  string title = 4;
+  string summary = 5;
+  string action_items = 6;
+  string device_summary = 7;
+  VoiceMemoDetailsResponse.SummarizationStatus summarization_status = 8;  // enum matched by name
+}
+
+message VoiceMemoHistoryRequest {
+  string request_id = 1;
+  int32 limit = 2;
+  string cursor = 3;
+}
+
+message VoiceMemoHistoryResponse {
+  string request_id = 1;
+  repeated VoiceMemoSessionMetadata sessions = 2;
+  bool has_more = 3;
+  string next_cursor = 4;
+}
+
+message VoiceMemoSessionMetadata {
+  string session_id = 1;
+  int64 timestamp_ms = 2;
+  string title = 3;
+  string summary_snippet = 4;
+}
+
+message VoiceNotesAck {
+  string session_id = 1;
+  string request_id = 2;
+  bool is_success = 3;
+  string failure_cause = 4;
+}
+
+message VoiceNotesSessionProto {
+  string session_id = 1;
+  int32 end_reason = 2;  // enum, values not known
+}
+
+message VoiceNotesStopRequest {
+  string session_id = 1;
+  string request_id = 2;
+}

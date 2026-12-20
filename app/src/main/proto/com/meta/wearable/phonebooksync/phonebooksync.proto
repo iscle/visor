@@ -1,0 +1,78 @@
+edition = "2023";
+
+// svc11006, phone_book_sync.
+package com.meta.wearable.phonebooksync;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.wearable.phonebooksync";
+option java_multiple_files = true;
+option java_outer_classname = "PhonebooksyncFile";
+
+message CallLogEntry {
+  string name = 1;
+  string phoneNumber = 2;
+  int64 timestampMs = 3;
+  int32 type = 4;  // enum, values not known
+}
+
+message FavoriteContactEntry {
+  string name = 1;
+  string phoneNumber = 2;
+}
+
+message MessageHistoryEntry {
+  enum Direction {
+    DIRECTION_UNKNOWN = 0;
+    DIRECTION_INCOMING = 1;
+    DIRECTION_OUTGOING = 2;
+  }
+
+  int64 timestamp_ms = 1;
+  string phone_number = 2;
+  MessageHistoryEntry.Direction direction = 3;  // enum matched by name
+}
+
+message PhoneBookDataRequest {
+  int32 type = 1;  // enum, values not known
+  repeated CallLogEntry call_logs = 2;
+  repeated FavoriteContactEntry favorites = 3;
+  uint32 chunk_index = 4;
+  bool more_chunks = 5;
+  bool favorites_incomplete = 6;
+}
+
+message PhoneBookDataResponse {
+  int32 errorCode = 1;  // enum, values not known
+  string errorMessage = 2;
+}
+
+message PhoneBookSyncConsent {
+  enum ErrorCode {
+    SUCCESS = 0;
+    NO_PHONE_BOOK_PERMISSION = 1;
+    PHONE_BOOK_DISABLED = 2;
+  }
+
+  bool enabled = 1;
+  PhoneBookSyncConsent.ErrorCode error_code = 2;
+}
+
+message PhoneBookSyncConsentRequest {
+}
+
+// Type 1. The id is opaque and goes back as it came.
+message PhoneBookSyncRequest {
+  string requestId = 1;
+}
+
+// Type 2.
+message PhoneBookSyncResponse {
+  string requestId = 1;
+  // JSON, see PhoneCalls.
+  string serializedCallLog = 2;
+  // 0 success, 1 no permission.
+  PhoneBookSyncConsent.ErrorCode errorCode = 3;
+  // 1 is Android.
+  int32 companionPhoneOsType = 4;  // enum
+  bool favoritesChunksSupported = 5;
+}

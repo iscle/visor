@@ -48,14 +48,14 @@ import com.macedonga.visor.data.glasses.transport.LinkMeter
 import com.macedonga.visor.data.identity.IdentityBundle
 import com.macedonga.visor.data.identity.IdentityStore
 import com.macedonga.visor.data.media.sizeWords
-import com.macedonga.visor.data.proto.mediastreaming.CodecConfigurationUpdateRequest
-import com.macedonga.visor.data.proto.mediastreaming.ControlStreamStopped
-import com.macedonga.visor.data.proto.mediastreaming.StreamResponse
-import com.macedonga.visor.data.proto.mediastreaming.SupportedConfiguration
-import com.macedonga.visor.data.proto.mediastreaming.SystemHealthEvent
-import com.macedonga.visor.data.proto.mediastreaming.VideoConfig
-import com.macedonga.visor.data.proto.mediastreaming.audioConfig
-import com.macedonga.visor.data.proto.snapp.AppResult
+import com.macedonga.visor.data.proto.meta.media.stream.proto.CodecConfigurationUpdateRequest
+import com.macedonga.visor.data.proto.meta.media.stream.proto.ConfigureAudioStreamResponse
+import com.macedonga.visor.data.proto.meta.media.stream.proto.ControlStreamStopped
+import com.macedonga.visor.data.proto.meta.media.stream.proto.SupportedConfiguration
+import com.macedonga.visor.data.proto.meta.media.stream.proto.SystemHealthEvent
+import com.macedonga.visor.data.proto.meta.media.stream.proto.VideoConfig
+import com.macedonga.visor.data.proto.meta.media.stream.proto.audioConfig
+import com.macedonga.visor.data.proto.oculus.snappmanager.CompanionDeviceStartAppResponse
 import com.macedonga.visor.domain.model.glasses.DeviceState
 import com.macedonga.visor.domain.model.glasses.GlassesLink
 import com.macedonga.visor.domain.model.glasses.GlassesTarget
@@ -206,8 +206,8 @@ class LiveStream(
     override var requested: StreamQuality = StreamQuality.LOW
         private set
 
-    private val answers = ConcurrentHashMap<Int, CompletableDeferred<StreamResponse>>()
-    private var startAnswer: CompletableDeferred<Long>? = null
+    private val answers = ConcurrentHashMap<Int, CompletableDeferred<ConfigureAudioStreamResponse>>()
+    private var startAnswer: CompletableDeferred<Int>? = null
     private var hosted: SoftApAsk? = null
     private var onGlassesNetwork = false
     private var onLanNetwork = false
@@ -303,7 +303,7 @@ class LiveStream(
             connection.serviceData.collect { data ->
                 runCatching<Unit> {
                     when {
-                        data.serviceId == SVC_STATUS && data.messageType == SnApp.MT_START_APP_RESPONSE -> startAnswer?.complete(AppResult.parseFrom(data.payload).code)
+                        data.serviceId == SVC_STATUS && data.messageType == SnApp.MT_START_APP_RESPONSE -> startAnswer?.complete(CompanionDeviceStartAppResponse.parseFrom(data.payload).errorCodeValue)
                         data.serviceId == SVC_ATC && data.messageType == MT_SOFT_AP_INFO -> hosted?.let { ask ->
                             ask.answer.complete(parseSoftApInfo(data.payload, ask.ssid, ask.password))
                         }
@@ -433,8 +433,8 @@ class LiveStream(
         phase(LivePhase.CAMERA)
 
         say("Starting ${p.app.label} (app ${p.app.id}) on the glasses")
-        val started = CompletableDeferred<Long>().also { startAnswer = it }
-        send { it.sendOnService(SVC_STATUS, SnApp.MT_START_APP, SnApp.app(p.app.id.toLong())) }
+        val started = CompletableDeferred<Int>().also { startAnswer = it }
+        send { it.sendOnService(SVC_STATUS, SnApp.MT_START_APP, SnApp.app(p.app.id)) }
         val code = withTimeoutOrNull(APP_START_MS) { started.await() }
         say(if (code == null) "No answer from the app manager in ${APP_START_MS / 1000} s, going on" else "App manager: ${SnApp.words(code)}")
 
@@ -538,7 +538,7 @@ class LiveStream(
         }
     }
 
-    private suspend fun configure(r: Rung, iFrameInterval: Int = 1): StreamResponse? {
+    private suspend fun configure(r: Rung, iFrameInterval: Int = 1): ConfigureAudioStreamResponse? {
         val config = hevcVideo(width = r.quality.width, height = r.quality.height, bitrate = r.bitrate, frameRate = r.frameRate, iFrameInterval = iFrameInterval)
         lastConfig = config
         return ask(StreamType.CONFIGURE_VIDEO_STREAM_REQUEST) { configureVideo(it, config) }
@@ -864,7 +864,7 @@ class LiveStream(
             event.serviceId == SVC_PEER_BUILD_INFO && event.messageType == MT_PEER_DEVICE_INFO ->
                 keepaliveAnsweredAt = System.currentTimeMillis()
             event.serviceId == SVC_STATUS && event.messageType == SnApp.MT_START_APP_RESPONSE ->
-                startAnswer?.complete(AppResult.parseFrom(event.payload).code)
+                startAnswer?.complete(CompanionDeviceStartAppResponse.parseFrom(event.payload).errorCodeValue)
             event.serviceId == SVC_STATUS && isDeviceStateType(event.messageType) -> runCatching {
                 val display = isDisplayBuild(connection.state.value.info?.build)
                 _device.update { decodeDeviceStatePush(event.payload, display, it ?: DeviceState()) }
@@ -1004,9 +1004,9 @@ class LiveStream(
         if (host != null) host.submit(work) else connection.submit(work)
     }
 
-    private suspend fun ask(type: Int, body: (Int) -> ByteArray): StreamResponse? {
+    private suspend fun ask(type: Int, body: (Int) -> ByteArray): ConfigureAudioStreamResponse? {
         val n = nonce.getAndIncrement()
-        val answer = CompletableDeferred<StreamResponse>().also { answers[n] = it }
+        val answer = CompletableDeferred<ConfigureAudioStreamResponse>().also { answers[n] = it }
         send { it.sendOnService(SVC_MEDIA_STREAMING_CONTROL, type, body(n)) }
         return withTimeoutOrNull(ANSWER_MS) { answer.await() }.also { answers.remove(n) }
     }
@@ -1016,36 +1016,37 @@ class LiveStream(
         when (type) {
             StreamType.CONFIGURE_VIDEO_STREAM_RESPONSE, StreamType.CONTROL_STREAM_RESPONSE,
             StreamType.CONFIGURE_AUDIO_STREAM_RESPONSE -> {
-                val answer = StreamResponse.parseFrom(message.payload)
+                val answer = ConfigureAudioStreamResponse.parseFrom(message.payload)
                 answers[answer.nonce]?.complete(answer) ?: say("Answer type $type for nonce ${answer.nonce}: ${answer.words()}")
             }
             StreamType.CONTROL_STREAM_STOPPED -> {
-                val reason = ControlStreamStopped.parseFrom(message.payload).reason.toLong()
+                val reason = ControlStreamStopped.parseFrom(message.payload).reasonValue.toLong()
                 say("The glasses stopped the stream: ${stopReasonWords(reason)}")
                 _stopped.tryEmit(reason)
             }
             StreamType.SYSTEM_HEALTH_EVENT -> {
                 val h = SystemHealthEvent.parseFrom(message.payload)
                 when (h.type) {
-                    2 -> _health.update { it.copy(battery = h.level.toInt()) }
-                    3 -> _health.update { it.copy(thermal = healthThermalWords(h.status)) }
+                    SystemHealthEvent.Type.Battery -> _health.update { it.copy(battery = h.level.toInt()) }
+                    SystemHealthEvent.Type.Thermal -> _health.update { it.copy(thermal = healthThermalWords(h.statusValue)) }
+                    else -> {}
                 }
-                say("Health: type ${h.type}, status ${h.status}, level ${h.level}")
+                say("Health: type ${h.typeValue}, status ${h.statusValue}, level ${h.level}")
             }
             StreamType.SUPPORTED_CONFIGURATION_UPDATE_REQUEST -> {
-                val q = SupportedConfiguration.parseFrom(message.payload).videoQuality
+                val q = SupportedConfiguration.parseFrom(message.payload).videoQualityValue
                 supported = q
                 say("The glasses support up to ${listOf("LOW", "MEDIUM", "HIGH").getOrElse(q) { "quality $q" }}")
             }
             StreamType.CODEC_CONFIGURATION_UPDATE_REQUEST -> {
                 val update = CodecConfigurationUpdateRequest.parseFrom(message.payload)
-                say("Codec config, type ${update.type}, ${update.config.size()} bytes, NAL types ${nalTypes(update.config.toByteArray())}")
+                say("Codec config, type ${update.typeValue}, ${update.config.size()} bytes, NAL types ${nalTypes(update.config.toByteArray())}")
             }
             else -> say("Type $type, ${message.payload.size} bytes: ${message.payload.toHexString(0, minOf(24, message.payload.size))}")
         }
     }
 
-    private fun StreamResponse?.words(): String = when {
+    private fun ConfigureAudioStreamResponse?.words(): String = when {
         this == null -> "no answer in ${ANSWER_MS / 1000} s"
         error.code == 0 -> "ok"
         else -> streamErrorWords(error.code) + if (error.reason.isNotEmpty()) " (${error.reason})" else ""
@@ -1070,8 +1071,8 @@ private const val PHOTO_WAIT_MS = 8_000L
 // The audio every Live asks for: AAC-LC at 48 kHz, stereo.
 internal val LIVE_AUDIO = audioConfig {
     mime = "audio/mp4a-latm"
-    sampleRate = 48_000
-    bitrate = 96_000
-    channels = 2
-    profile = 0
+    sampleRateHz = 48_000
+    bitrateBps = 96_000
+    numberOfChannels = 2
+    codecProfileValue = 0
 }

@@ -1,0 +1,11 @@
+edition = "2023";
+
+package com.meta.mediastore;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.mediastore";
+option java_multiple_files = true;
+option java_outer_classname = "StoreAiMediaOutputIntentFile";
+
+message StoreAiMediaOutputIntent {
+}

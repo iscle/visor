@@ -1,0 +1,151 @@
+edition = "2023";
+
+package com.meta.wearable.willow.proto;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.wearable.willow.proto";
+option java_multiple_files = true;
+option java_outer_classname = "ProtoFile";
+
+// Name ours.
+enum MessageType {
+  UNKNOWN_MESSAGE_TYPE = 0;
+  CAPTURE = 1;
+  ARTIFACT_NOTIFICATION = 2;
+  ARTIFACT_CHUNK = 3;
+  CONTROL_MESSAGE = 4;
+  CAPTURE_CHUNK = 5;
+}
+
+message ACSAudioHandleMetadata {
+  ACSChunkMetadata chunk_metadata = 1;
+  int64 audio_start_time_ms = 2;
+  int64 audio_duration_ms = 3;
+  string audio_format = 4;
+}
+
+message ACSAudioMetadata {
+  ACSChunkMetadata chunk_metadata = 1;
+  string zip_file_path = 2;
+  bool is_ple_encrypted = 3;
+}
+
+message ACSChunkMetadata {
+  string chunk_id = 1;
+  int64 start_time_ms = 2;
+  int64 end_time_ms = 3;
+  int64 zip_file_count = 4;
+  repeated int32 media_types = 5;  // enum, values not known
+  string session_id = 6;
+  int64 audio_file_count = 7;
+  int64 image_file_count = 8;
+  int64 pmc_file_count = 9;
+  int64 high_res_image_file_count = 10;
+}
+
+message ACSHandleMetadata {
+  string session_id = 1;
+  string chunk_id = 2;
+  int64 frame_time_ms = 3;
+  ACSChunkMetadata chunk_metadata = 4;
+  string media_format = 5;
+  string capture_type = 6;
+  int64 audio_duration_ms = 7;
+  int32 unknown_status_retry_count = 8;
+}
+
+message ACSLocationMetadata {
+  string session_id = 1;
+  string chunk_id = 2;
+  string location_json_string = 3;
+  ACSChunkMetadata chunk_metadata = 4;
+}
+
+message ACSMnemoServerProcessingSubmission {
+  int32 owner = 1;  // enum, values not known
+  repeated int32 submitted_use_case_raw_values = 2;
+  bool manual_upload = 3;
+}
+
+message ACSZipMetadata {
+  string session_id = 1;
+  string chunk_id = 2;
+  int64 start_time_ms = 3;
+  int64 end_time_ms = 4;
+  string zip_file_path = 5;
+  int64 times_attempted = 6;
+  bool is_ple_encrypted = 7;
+  int64 zip_file_count = 8;
+  int64 part_index = 9;
+  int64 total_parts = 10;
+  ACSChunkMetadata chunk_metadata = 11;
+  string server_storage_handle = 12;
+  bool manual_upload = 13;
+  ACSMnemoServerProcessingSubmission mnemo_server_processing_submission = 14;
+  bool zip_matches_declared_layout = 15;
+  bool encrypted_on_device = 16;
+  int32 audio_outcome = 17;
+  string server_failure_code = 18;
+}
+
+message PMCZipMetadata {
+  ACSChunkMetadata chunk_metadata = 1;
+  string zip_file_path = 2;
+  int64 times_attempted = 3;
+  int32 offload_type = 4;
+  string server_storage_handle = 5;
+  int64 sequence_session_id = 6;
+  int64 sequence_number = 7;
+  int64 v6_hint_generated_time_ms = 8;
+  int64 v6_hint_boundary_sequence_session_id = 9;
+  int64 v6_hint_boundary_sequence_number = 10;
+  int64 pmc_capture_timestamp_ms = 11;
+  string trigger_source = 12;
+  int64 imported_timestamp_ms = 13;
+  string server_failure_code = 14;
+}
+
+message WearableCaptureBundleMetadata {
+  string schema_version = 1;
+  string source_capture_id = 2;
+  string trace_id = 3;
+  string bundle_file_path = 4;
+  int64 bundle_byte_count = 5;
+  bytes bundle_sha256 = 6;
+  bytes content_digest_sha256 = 7;
+  int64 capture_start_time_ms = 8;
+  int64 capture_end_time_ms = 9;
+  string device_family = 10;
+  string stable_device_id_digest = 11;
+  uint32 adapter_version = 12;
+  string source_type = 13;
+  string raw_upload_id = 14;
+  string raw_async_job_id = 15;
+  int64 raw_accepted_at_ms = 16;
+  bool raw_upload_was_duplicate = 17;
+  int32 raw_upload_attempt_count = 18;
+  int64 raw_next_eligible_at_ms = 19;
+  string raw_last_failure_category = 20;
+  string raw_encrypted_file_path = 21;
+  int64 raw_encrypted_byte_count = 22;
+  bytes raw_encrypted_sha256 = 23;
+  string raw_encryption_scheme = 24;
+  bytes raw_encryption_key_fingerprint = 25;
+  int32 raw_upload_content_mode = 26;  // enum, values not known
+  int64 raw_oil_stored_at_ms = 27;
+  string raw_oil_handle = 28;
+  string raw_upload_contract = 29;
+  int32 raw_last_upload_http_status = 30;
+  string raw_last_upload_server_error_type = 31;
+  bool raw_last_upload_retriable = 32;
+  string raw_last_attempt_content_mode = 33;
+  int64 raw_last_attempt_at_ms = 34;
+  int64 raw_last_upload_underlying_code = 35;
+  string raw_last_upload_underlying_domain = 36;
+  bool raw_local_body_recovery_attempted = 37;
+  string capture_frame_metrics_json = 38;
+  int64 raw_payload_limit_retry_bytes = 39;
+  string raw_last_upload_failure_reason = 40;
+  string deferred_bundle_json = 41;
+  bool pendant_cloud_forward = 42;
+}

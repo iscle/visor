@@ -1,0 +1,22 @@
+edition = "2023";
+
+package com.mcu.telemetry;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.mcu.telemetry";
+option java_multiple_files = true;
+option java_outer_classname = "UtilsFile";
+
+message histogram {
+  int32 bucket_width = 1;  // required
+  int32 bucket_min = 3;  // required
+  int32 bucket_max = 4;  // required
+  repeated int32 bucket = 6 [features.repeated_field_encoding = EXPANDED];
+}
+
+message min_max_avg {
+  int32 min = 1;  // required
+  int32 max = 2;  // required
+  int64 sum = 3;  // required
+  int32 count = 4;  // required
+}

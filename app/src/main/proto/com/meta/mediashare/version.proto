@@ -1,0 +1,14 @@
+edition = "2023";
+
+package com.meta.mediashare;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.mediashare";
+option java_multiple_files = true;
+option java_outer_classname = "VersionFile";
+
+message Version {
+  int32 major = 1;
+  int32 minor = 2;
+  bool communication_attachment_import_supported = 3;
+}

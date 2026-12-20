@@ -1,0 +1,47 @@
+edition = "2023";
+
+package com.meta.wearable.remoteservicemanager;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.wearable.remoteservicemanager";
+option java_multiple_files = true;
+option java_outer_classname = "RemoteservicemanagerFile";
+
+enum ErrorCode {
+  ERROR_CODE_UNKNOWN = 0;
+  ERROR_CODE_NOT_REGISTERED = 1;
+  ERROR_CODE_PERMISSION_DENIED = 2;
+  ERROR_CODE_SERVICE_UNAVAILABLE = 3;
+  ERROR_CODE_SERVICE_TIMEOUT = 4;
+  ERROR_CODE_SERVICE_CRASHED = 5;
+}
+
+enum LifecycleEvent {
+  LIFECYCLE_EVENT_UNKNOWN = 0;
+  LIFECYCLE_EVENT_SERVICE_BOUND = 1;
+  LIFECYCLE_EVENT_SERVICE_UNBOUND = 2;
+  LIFECYCLE_EVENT_SERVICE_EXIT = 3;
+}
+
+message Error {
+  int32 feature = 1;
+  ErrorCode code = 2;
+  string error_message = 3;
+}
+
+// svc56: type 1 takes the lease, 2 gives it back.
+message LeaseService {
+  // 18 is the app manager.
+  int32 feature = 1;
+}
+
+message ReleaseService {
+  int32 feature = 1;
+}
+
+// svc56 type 3.
+message ServiceLifecycleUpdate {
+  int32 feature = 1;
+  // 1 is bound.
+  LifecycleEvent state = 2;
+}

@@ -1,0 +1,25 @@
+edition = "2023";
+
+package com.oculus.wearableinputservice;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.oculus.wearableinputservice";
+option java_multiple_files = true;
+option java_outer_classname = "PpgBtiFile";
+
+message RawPpgSample {
+  uint32 sequence_number = 1;
+  uint64 timestamp = 2;
+  bytes channels = 3;
+  bytes led_currents_mA = 4;
+}
+
+message RawBtiSample {
+  uint32 sequence_number = 1;
+  uint64 timestamp = 2;
+  uint32 sensor_idx = 3;
+  int32 force = 4;
+  int32 baseline = 5;
+  int32 preldadj = 6;
+  float temp_celsius = 7;
+}

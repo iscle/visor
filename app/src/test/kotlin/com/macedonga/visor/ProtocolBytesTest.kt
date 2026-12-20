@@ -16,31 +16,32 @@ import com.macedonga.visor.data.glasses.protocol.endLinkSetupOf
 import com.macedonga.visor.data.glasses.protocol.linkUuidIn
 import com.macedonga.visor.data.glasses.protocol.toBytes
 import com.macedonga.visor.data.glasses.protocol.uuidText
-import com.macedonga.visor.data.proto.band.OtaDeviceInfo
-import com.macedonga.visor.data.proto.band.RpcResponse
-import com.macedonga.visor.data.proto.band.RpcStreamUpdate
-import com.macedonga.visor.data.proto.btpeer.BleAddr
-import com.macedonga.visor.data.proto.btpeer.BlePairingInfo
-import com.macedonga.visor.data.proto.btpeer.ConnectionEvent
-import com.macedonga.visor.data.proto.btpeer.Link
-import com.macedonga.visor.data.proto.btpeer.copy
 import com.macedonga.visor.data.proto.dat.DisplayEventPayload
 import com.macedonga.visor.data.proto.dat.DwaApiResponse
 import com.macedonga.visor.data.proto.dat.DwaEvent
 import com.macedonga.visor.data.proto.dat.DwaRequestBody
 import com.macedonga.visor.data.proto.dat.InputEventPayload
 import com.macedonga.visor.data.proto.dat.MotionEventPayload
-import com.macedonga.visor.data.proto.dat.SessionInput
-import com.macedonga.visor.data.proto.dat.SessionStartResponse
-import com.macedonga.visor.data.proto.devicelease.NotifyLease
-import com.macedonga.visor.data.proto.linksetup.EnableEncryption
-import com.macedonga.visor.data.proto.linksetup.EndLinkSetup
-import com.macedonga.visor.data.proto.linksetup.RequestEncryption
-import com.macedonga.visor.data.proto.linksetup.copy
-import com.macedonga.visor.data.proto.linksetup.enableEncryption
-import com.macedonga.visor.data.proto.linksetup.requestEncryption
-import com.macedonga.visor.data.proto.linksetup.switchLink
-import com.macedonga.visor.data.proto.snapp.StartPolicy
+import com.macedonga.visor.data.proto.facebook.wearable.common.constellation.datax.proto.DeviceMatch.Family
+import com.macedonga.visor.data.proto.meta.btpeerconnection.ActiveLink.Link
+import com.macedonga.visor.data.proto.meta.btpeerconnection.BleAddr
+import com.macedonga.visor.data.proto.meta.btpeerconnection.BlePairingInfo
+import com.macedonga.visor.data.proto.meta.btpeerconnection.ConnectionEvent
+import com.macedonga.visor.data.proto.meta.btpeerconnection.copy
+import com.macedonga.visor.data.proto.meta.conndevicelease.NotifyLease
+import com.macedonga.visor.data.proto.meta.coreux.session.experimental.proto.SessionInput
+import com.macedonga.visor.data.proto.meta.coreux.session.proto.SessionStartResponse
+import com.macedonga.visor.data.proto.oculus.atc.EnableEncryption
+import com.macedonga.visor.data.proto.oculus.atc.EndLinkSetup
+import com.macedonga.visor.data.proto.oculus.atc.RequestEncryption
+import com.macedonga.visor.data.proto.oculus.atc.copy
+import com.macedonga.visor.data.proto.oculus.atc.enableEncryption
+import com.macedonga.visor.data.proto.oculus.atc.requestEncryption
+import com.macedonga.visor.data.proto.oculus.atc.switchLink
+import com.macedonga.visor.data.proto.oculus.snappmanager.CompanionDeviceStartApp.CompanionDeviceAppLaunchPolicy
+import com.macedonga.visor.data.proto.oculus.wearableinputservice.DeviceInfoResponse
+import com.macedonga.visor.data.proto.oculus.wearableinputservice.RpcResponse
+import com.macedonga.visor.data.proto.oculus.wearableinputservice.RpcStreamUpdate
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.UUID
@@ -70,9 +71,9 @@ class ProtocolBytesTest {
     fun `the handshake messages`() {
         val least = requestEncryption {
             publicKey = run(64).toByteString(); challenge = run(16, 64).toByteString()
-            ellipticCurve = 0; supportedParameters = 31; airshieldVersion = 16
+            ellipticCurveValue = 0; supportedParameters = 31; airshieldVersion = 16
         }
-        val full = least.copy { ellipticCurve = 1; supportedParameters = 300; keyHint += listOf(hint.toByteString(), run(8).toByteString()); quirks = 1; airshieldVersion = 17 }
+        val full = least.copy { ellipticCurveValue = 1; supportedParameters = 300; keyHint += listOf(hint.toByteString(), run(8).toByteString()); quirks = 1; airshieldVersion = 17 }
         pin("RequestEncryption least", least.toByteArray())
         pin("RequestEncryption full", full.toByteArray())
         assertEquals(full, RequestEncryption.parseFrom(full.toByteArray()))
@@ -81,7 +82,7 @@ class ProtocolBytesTest {
             publicKey = run(64).toByteString(); seed = run(32).toByteString(); iv = run(16).toByteString(); base = 0; parameters = 31
         }
         val all = enable.copy {
-            base = 0xFFFFFFFFL; parameters = 300; quirks = 1; phasedLinkSetupSupported = 2
+            base = -1; parameters = 300; quirks = 1; phasedLinkSetupSupported = true
             supportedLinkSetupServices = Long.MIN_VALUE; linkSwitchVersionSupported = 3
         }
         pin("EnableEncryption least", enable.toByteArray())
@@ -130,18 +131,18 @@ class ProtocolBytesTest {
     @Test
     fun `the band's answers`() {
         val battery = Pb.bytes(1, Pb.int(1, 81) + Pb.int(2, 1))
-        val full = RpcResponse.parseFrom(Pb.int(1, 300) + Pb.int(2, 4) + Pb.bytes(3, battery) + Pb.bytes(4, Pb.int(15, 2)) + Pb.bytes(6, Pb.int(10, 1)) + Pb.bytes(18, Pb.int(1, 5)))
-        assertEquals(
-            listOf<Any>(300, 4, 81, true, true, 2, 5),
-            listOf(full.seq, full.code, full.batteryInfo.data.level, full.batteryInfo.data.charging, full.config.leftHanded, full.deviceInfo.protocolVersion, full.haptics.code),
-        )
+        fun answer(body: ByteArray) = RpcResponse.parseFrom(Pb.int(1, 300) + Pb.int(2, 4) + body)
+        answer(Pb.bytes(3, battery)).run { assertEquals(listOf<Any>(300, 4, 81, true), listOf(seq, codeValue, batteryInfoResp.batteryData.batteryLevel, batteryInfoResp.batteryData.charging)) }
+        assertEquals(2, answer(Pb.bytes(4, Pb.int(15, 2))).deviceInfoResp.protocolVersion)
+        assertTrue(answer(Pb.bytes(6, Pb.int(10, 1))).configResp.isLeftHanded)
+        assertEquals(5, answer(Pb.bytes(18, Pb.int(1, 5))).hapticsResp.codeValue)
         val bare = RpcResponse.parseFrom(Pb.int(1, 1))
-        assertEquals(List(5) { false }, bare.run { listOf(batteryInfo.data.hasLevel(), config.hasLeftHanded(), deviceInfo.hasProtocolVersion(), haptics.hasCode(), ota.hasDeviceInfo()) })
-        assertEquals(81, RpcStreamUpdate.parseFrom(Pb.bytes(2, battery)).battery.data.level)
+        assertEquals(List(5) { false }, bare.run { listOf(batteryInfoResp.batteryData.hasBatteryLevel(), configResp.hasIsLeftHanded(), deviceInfoResp.hasProtocolVersion(), hapticsResp.hasCode(), otaResp.hasDeviceInfoResponse()) })
+        assertEquals(81, RpcStreamUpdate.parseFrom(Pb.bytes(2, battery)).batteryUpdate.batteryData.batteryLevel)
         Band.gesture(62, Pb.int(1, 9) + Pb.int(3, 1) + Pb.int(4, 2) + Pb.int(5, 3)).run { assertEquals(listOf(62, 9, 1, 2, 3), listOf(type, seq, finger, action, derived)) }
-        val ota = RpcResponse.parseFrom(Pb.int(1, 9) + Pb.bytes(8, Pb.bytes(2, Pb.int(3, 1) + Pb.int(4, 2) + Pb.bytes(5, Pb.int(2, 70)) + Pb.bytes(5, Pb.int(1, 1) + Pb.int(2, 71)) + Pb.bytes(5, Pb.int(1, 2) + Pb.int(2, 72)) + Pb.int(6, 4) + Pb.int(7, 6)))).ota.deviceInfo
-        assertEquals(listOf(70L, 0L), listOf(Band.firmware(ota), Band.firmware(OtaDeviceInfo.getDefaultInstance())))
-        assertEquals(listOf<Any>(listOf(70L, 71L, 72L), 4L, 1, 2, 6), listOf(ota.itemsList.map { it.version }, ota.kekId, ota.deviceState, ota.otaState, ota.unavailableReason))
+        val ota = RpcResponse.parseFrom(Pb.int(1, 9) + Pb.bytes(8, Pb.bytes(2, Pb.int(3, 1) + Pb.int(4, 2) + Pb.bytes(5, Pb.int(2, 70)) + Pb.bytes(5, Pb.int(1, 1) + Pb.int(2, 71)) + Pb.bytes(5, Pb.int(1, 2) + Pb.int(2, 72)) + Pb.int(6, 4) + Pb.int(7, 6)))).otaResp.deviceInfoResponse
+        assertEquals(listOf(70L, 0L), listOf(Band.firmware(ota), Band.firmware(DeviceInfoResponse.getDefaultInstance())))
+        assertEquals(listOf<Any>(listOf(70L, 71L, 72L), 4L, 1, 2, 6), listOf(ota.itemsList.map { it.itemVersion }, ota.kekVersion, ota.deviceStateValue, ota.otaStateValue, ota.otaUnavailableReasonValue))
         fun motion(type: Int, channels: ByteArray) = Band.motion(type, Pb.int(1, 3) + Pb.int(2, 4) + Pb.bytes(3, channels))
         val shorts = le(6) { putShort(1000); putShort(-1000); putShort(0) }
         assertArrayEquals(floatArrayOf(1.2217305f, -1.2217305f, 0f), motion(Band.IMU_GYRO, shorts).values, 1e-6f)
@@ -153,8 +154,8 @@ class ProtocolBytesTest {
     @Test
     fun `a band rule for the Display's awareness manager`() {
         pin("CamControl default", CamControl.bandRule(hint))
-        pin("CamControl off body, relay, ar", CamControl.bandRule(hint, CamControl.SCOPE_RELAY, onBody = false, glassesFamily = CamControl.FAMILY_AR_GLASSES))
-        assertArrayEquals(hint, NotifyLease.parseFrom(Pb.bytes(1, hint) + Pb.int(2, 1)).also { assertEquals(1, it.leaseType) }.peerKeyHint.toByteArray())
+        pin("CamControl off body, relay, ar", CamControl.bandRule(hint, CamControl.SCOPE_RELAY, onBody = false, glassesFamily = Family.DEVICE_FAMILY_AR_GLASSES))
+        assertArrayEquals(hint, NotifyLease.parseFrom(Pb.bytes(1, hint) + Pb.int(2, 1)).also { assertEquals(1, it.leaseTypeValue) }.peerKeyHint.toByteArray())
     }
 
     @Test
@@ -166,7 +167,7 @@ class ProtocolBytesTest {
         pin("BtPeer pair", BtPeer.pair(identity, backwards, hint))
         pin("BtPeer connect", BtPeer.connect(identity, hint))
         pin("BtPeer disconnect", BtPeer.disconnect(identity, hint))
-        pin("BtPeer preferred link", BtPeer.setPreferredLink(Link.LINK_DIRECT, identity, hint))
+        pin("BtPeer preferred link", BtPeer.setPreferredLink(Link.DIRECT, identity, hint))
         pin("BtPeer topology full", BtPeer.topologyEvent(identity, hint, uuid, BtPeer.TOPOLOGY_START, BtPeer.TOPOLOGY_CONNECT))
         pin("BtPeer topology no address", BtPeer.topologyEvent(none, hint, uuid, BtPeer.TOPOLOGY_END, BtPeer.TOPOLOGY_PAIR_AND_CONNECT))
         pin("BtPeer topology no hint", BtPeer.topologyEvent(identity, ByteArray(0), uuid, BtPeer.TOPOLOGY_END, BtPeer.TOPOLOGY_PAIR_AND_CONNECT))
@@ -179,14 +180,14 @@ class ProtocolBytesTest {
                 Pb.bytes(4, byteArrayOf(3)) + Pb.bytes(5, Pb.int(1, 2) + Pb.bytes(2, identity)) + Pb.bytes(7, identity),
         )
         val address = BleAddr.parseFrom(identity)
-        assertEquals(listOf(1, 2, 150), info.supportedPairingMethodsList)
-        assertEquals(listOf(3), info.supportedCapabilitiesList)
-        assertTrue(info.pairedPeersList.single().isConnected); assertEquals(Link.LINK_DIRECT, info.activeLinkList.single().link)
+        assertEquals(listOf(1, 2, 150), info.supportedPairingMethodsValueList)
+        assertEquals(listOf(3), info.supportedCapabilitiesValueList)
+        assertTrue(info.pairedPeersList.single().isConnected); assertEquals(Link.DIRECT, info.activeLinkList.single().link)
         assertEquals(address, info.bleResolvablePrivateAddr)
-        assertTrue("the type does not count", BtPeer.lists(info, address.copy { type = 0 }))
+        assertTrue("the type does not count", BtPeer.lists(info, address.copy { typeValue = 0 }))
         assertFalse(BtPeer.lists(info, BleAddr.getDefaultInstance()))
         assertArrayEquals("112233445566".hexToByteArray(), address.addr.toByteArray())
-        assertEquals(BtPeer.CONNECTED, ConnectionEvent.parseFrom(Pb.int(1, 3) + Pb.bytes(2, identity)).event)
+        assertEquals(BtPeer.CONNECTED, ConnectionEvent.parseFrom(Pb.int(1, 3) + Pb.bytes(2, identity)).eventValue)
     }
 
     // --- Dat ---
@@ -230,9 +231,9 @@ class ProtocolBytesTest {
     @Test
     fun `the toolkit's answers`() {
         val started = SessionStartResponse.parseFrom(Pb.int(1, 1) + Pb.text(2, "s") + Pb.text(3, "v") + Pb.int(4, 9) + Pb.int(5, 4) + Pb.int(6, 2))
-        assertEquals(listOf<Any>(1, "s", "v", 4, 2), listOf(started.status, started.sessionId, started.dwaVersionName, started.dwaLaunch, started.compatibility))
+        assertEquals(listOf<Any>(1, "s", "v", 4, 2), listOf(started.statusValue, started.sessionId, started.dwaVersionName, started.dwaLaunchStatusValue, started.dwaCompatibilityStatusValue))
         val input = SessionInput.parseFrom(Pb.int(1, 2) + Pb.int(2, 4) + Pb.int(3, 5) + Pb.int(4, 1_700_000_000_123))
-        assertEquals(listOf<Any>(2, 4, 5, 1_700_000_000_123), listOf(input.source, input.gesture, input.actuator, input.timestampMs))
+        assertEquals(listOf<Any>(2, 4, 5, 1_700_000_000_123), listOf(input.sourceValue, input.gestureValue, input.actuatorValue, input.timestampMs))
         val full = DwaApiResponse.parseFrom(Pb.text(2, "r") + Pb.int(3, 1) + Pb.int(5, 2) + Pb.bytes(6, Pb.int(1, 5) + Pb.text(2, "no")) + Pb.bytes(7, Pb.int(1, 1)) + Pb.bytes(11, Pb.text(1, "why")) + Pb.bytes(12, run(2)))
         assertEquals(
             listOf<Any>("r", 1, 2, 5, "no", true, "why", "0001"),
@@ -287,8 +288,9 @@ class ProtocolBytesTest {
         pin("SnApp data int", SnApp.data("k", 300).toByteArray()); pin("SnApp data double", SnApp.data("k", -0.5).toByteArray()); pin("SnApp data text", SnApp.data("k", "v").toByteArray())
         // Ten bytes of two's complement, as protobuf writes a negative int.
         assertEquals("0a016b18ffffffffffffffffff01", SnApp.data("k", -1).toByteArray().toHexString())
+        pin("SnApp stop", SnApp.stop(31, listOf(SnApp.data("a", true))))
         pin("SnApp app bare", SnApp.app(14))
-        pin("SnApp app full", SnApp.app(14, listOf(SnApp.data("a", true), SnApp.data("b", "c")), policy = StartPolicy.parseFrom(Pb.int(1, 5))))
+        pin("SnApp app full", SnApp.app(14, listOf(SnApp.data("a", true), SnApp.data("b", "c")), policy = CompanionDeviceAppLaunchPolicy.parseFrom(Pb.int(1, 5))))
         pin("SnApp intent bare", SnApp.intent("act"))
         pin("SnApp intent full", SnApp.intent("act", listOf(SnApp.data("a", 1), SnApp.data("b", "c"))))
         pin("Ota start", Ota.start("full", "attempt", 700, false))

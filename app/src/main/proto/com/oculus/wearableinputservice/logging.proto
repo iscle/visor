@@ -1,0 +1,26 @@
+edition = "2023";
+
+package com.oculus.wearableinputservice;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.oculus.wearableinputservice";
+option java_multiple_files = true;
+option java_outer_classname = "LoggingFile";
+
+enum LogLevel {
+  UNKNOWN_LOGLEVEL = 0;
+  TRACE = 1;
+  DEBUG = 2;
+  INFO = 3;
+  WARN = 4;
+  ERR = 5;
+}
+
+message LoggingConfig {
+  LogLevel logLevel = 1;
+  uint32 logInterval = 2;
+}
+
+message LoggingUpdate {
+  string log = 1;
+}

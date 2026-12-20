@@ -15,9 +15,10 @@ import com.macedonga.visor.data.http.read
 import com.macedonga.visor.data.http.within
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.log.responderScope
-import com.macedonga.visor.data.proto.datafetcher.ImageScale
-import com.macedonga.visor.data.proto.datafetcher.RequestQuery
-import com.macedonga.visor.data.proto.datafetcher.responseData
+import com.macedonga.visor.data.proto.meta.wearable.companion.datafetcher.ImageScaleTransformation
+import com.macedonga.visor.data.proto.meta.wearable.companion.datafetcher.ImageScaleTransformation.ImageFormat
+import com.macedonga.visor.data.proto.meta.wearable.companion.datafetcher.RequestQuery
+import com.macedonga.visor.data.proto.meta.wearable.companion.datafetcher.responseData
 import com.macedonga.visor.domain.util.LooseString
 import com.macedonga.visor.domain.util.VisorJson
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -88,7 +89,7 @@ class DataFetcher @Inject constructor(
     private suspend fun serve(q: RequestQuery, reply: Int, mux: DataXConnection) {
         // The first transformation that is a scale.
         val scale = q.transformationsList.firstOrNull { it.hasImageScale() }?.imageScale
-        val id = requests.start(q.url, q.source, options(q, scale))
+        val id = requests.start(q.url, q.requestSourceValue, options(q, scale))
         suspend fun refuse(why: String, failed: Boolean = true, code: Int = INTERNAL_ERROR) {
             requests.finish(id, why, failed)
             mux.sendStatus(reply, code)
@@ -145,7 +146,7 @@ class DataFetcher @Inject constructor(
                 } else {
                     var body = response.body.bytes()
                     scaled(body, scale)?.let { body = it; resized = true }
-                    val compressed = q.compress
+                    val compressed = q.useCompression
                     if (compressed) body = ByteArrayOutputStream().also { out -> DeflaterOutputStream(out).use { it.write(body) } }.toByteArray()
                     sendAll(mux, reply, body, chunk, compressed)
                     sent = body.size.toLong()
@@ -221,9 +222,9 @@ class DataFetcher @Inject constructor(
     private suspend fun send(mux: DataXConnection, reply: Int, bytes: ByteArray, at: Int, size: Int, total: Long, compressed: Boolean) {
         val body = responseData {
             data = UnsafeByteOperations.unsafeWrap(bytes, at, size)
-            this.compressed = compressed
+            this.isCompressed = compressed
             // An unknown length goes as 0.
-            this.total = total.coerceIn(0, Int.MAX_VALUE.toLong()).toInt()
+            this.totalBytes = total.coerceIn(0, Int.MAX_VALUE.toLong()).toInt()
         }
         mux.send(reply, body.toByteArray(), messageType = MT_REQUEST)
     }
@@ -233,24 +234,26 @@ class DataFetcher @Inject constructor(
     }
 
     /** The image fitted to the asked size and format; null to send it as it came, also when that is no bigger. */
-    private fun scaled(image: ByteArray, s: ImageScale): ByteArray? {
+    private fun scaled(image: ByteArray, s: ImageScaleTransformation): ByteArray? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(image, 0, image.size, bounds)
-        if (bounds.outWidth <= 0 || s.width <= 0 || s.height <= 0) return null
+        if (bounds.outWidth <= 0 || s.targetWidth <= 0 || s.targetHeight <= 0) return null
         var sample = 1
-        while (bounds.outWidth / (sample * 2) >= s.width && bounds.outHeight / (sample * 2) >= s.height) sample *= 2
+        while (bounds.outWidth / (sample * 2) >= s.targetWidth && bounds.outHeight / (sample * 2) >= s.targetHeight) sample *= 2
         val decoded = BitmapFactory.decodeByteArray(image, 0, image.size, BitmapFactory.Options().apply { inSampleSize = sample }) ?: return null
-        val (w, h) = if (s.keepAspect) {
-            val k = minOf(s.width.toFloat() / decoded.width, s.height.toFloat() / decoded.height, 1f)
+        val (w, h) = if (s.maintainAspectRatio) {
+            val k = minOf(s.targetWidth.toFloat() / decoded.width, s.targetHeight.toFloat() / decoded.height, 1f)
             max(1, (decoded.width * k).roundToInt()) to max(1, (decoded.height * k).roundToInt())
-        } else s.width to s.height
+        } else s.targetWidth to s.targetHeight
         val fitted = if (w == decoded.width && h == decoded.height) decoded else Bitmap.createScaledBitmap(decoded, w, h, true)
-        val format = when (s.format) {
-            FORMAT_PNG -> Bitmap.CompressFormat.PNG
-            FORMAT_WEBP -> Bitmap.CompressFormat.WEBP_LOSSY
+        val format = when (s.imageFormat) {
+            ImageFormat.PNG -> Bitmap.CompressFormat.PNG
+            ImageFormat.WEBP -> Bitmap.CompressFormat.WEBP_LOSSY
             else -> Bitmap.CompressFormat.JPEG
         }
-        val out = ByteArrayOutputStream().also { fitted.compress(format, if (s.quality in 1..100) s.quality else DEFAULT_QUALITY, it) }.toByteArray()
+        // From 0 to 1, with 0 for unset.
+        val quality = if (s.compressionQuality > 0f) (s.compressionQuality * 100).roundToInt().coerceIn(1, 100) else DEFAULT_QUALITY
+        val out = ByteArrayOutputStream().also { fitted.compress(format, quality, it) }.toByteArray()
         return out.takeIf { it.size < image.size }
     }
 
@@ -280,9 +283,9 @@ class DataFetcher @Inject constructor(
     }
 
     /** What [q] asks for besides the URL, in words. */
-    private fun options(q: RequestQuery, scale: ImageScale?): String = listOfNotNull(
-        scale?.let { s -> "${s.width}x${s.height} ${listOf("jpeg", "png", "webp").getOrElse(s.format) { "format ${s.format}" }}" },
-        "zlib".takeIf { q.compress },
+    private fun options(q: RequestQuery, scale: ImageScaleTransformation?): String = listOfNotNull(
+        scale?.let { s -> "${s.targetWidth}x${s.targetHeight} ${listOf("jpeg", "png", "webp").getOrElse(s.imageFormatValue) { "format ${s.imageFormatValue}" }}" },
+        "zlib".takeIf { q.useCompression },
         "chunk ${q.chunkSize}".takeIf { q.chunkSize > 0 },
     ).joinToString(", ")
 
@@ -295,8 +298,6 @@ class DataFetcher @Inject constructor(
         private const val DEFAULT_CHUNK = 1024
         // A DataX message holds at most 16383 bytes, header included.
         private const val MAX_CHUNK = 16_000
-        private const val FORMAT_PNG = 1
-        private const val FORMAT_WEBP = 2
         private const val DEFAULT_QUALITY = 85
         private const val PARALLEL = 4
         private const val TIMEOUT_MS = 20_000L

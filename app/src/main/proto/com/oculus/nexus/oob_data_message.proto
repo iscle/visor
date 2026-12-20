@@ -1,0 +1,25 @@
+edition = "2023";
+
+package com.oculus.nexus;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.oculus.nexus";
+option java_multiple_files = true;
+option java_outer_classname = "OobDataMessageFile";
+
+enum LeDeviceRole {
+  LE_DEVICE_ROLE_UNKNOWN = 0;
+  LE_DEVICE_ROLE_PERIPHERAL_ONLY = 1;
+  LE_DEVICE_ROLE_CENTRAL_ONLY = 2;
+  LE_DEVICE_ROLE_BOTH_PREFER_PERIPHERAL = 3;
+  LE_DEVICE_ROLE_BOTH_PREFER_CENTRAL = 4;
+}
+
+enum LeFlag {
+  LE_FLAG_UNKNOWN = 0;
+  LE_FLAG_LIMITED_DISCOVERY_MODE = 1;
+  LE_FLAG_GENERAL_DISCOVERY_MODE = 2;
+  LE_FLAG_BREDR_NOT_SUPPORTED = 3;
+  LE_FLAG_SIMULTANEOUS_CONTROLLER = 4;
+  LE_FLAG_SIMULTANEOUS_HOST = 5;
+}

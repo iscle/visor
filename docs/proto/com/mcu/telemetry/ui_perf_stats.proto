@@ -1,0 +1,41 @@
+edition = "2023";
+
+package com.mcu.telemetry;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.mcu.telemetry";
+option java_multiple_files = true;
+option java_outer_classname = "UiPerfStatsFile";
+
+message ui_perf_code {
+  oneof value {
+    int32 enum_1 = 1;  // enum, values not known, name ours
+    int32 enum_2 = 2;  // enum, values not known, name ours
+    int32 enum_3 = 3;  // enum, values not known, name ours
+    int32 enum_4 = 4;  // enum, values not known, name ours
+    int32 enum_5 = 5;  // enum, values not known, name ours
+  }
+}
+
+message ui_perf_percentiles {
+  uint32 p50 = 1;
+  uint32 p75 = 2;
+  uint32 p90 = 3;
+  uint32 p95 = 4;
+  uint32 worst = 5;
+}
+
+message ui_perf_statistic {
+  .com.mcu.telemetry.ui_perf_code code = 1;  // required
+  uint32 duration_us = 2;  // required
+  uint32 lfd_count = 3;
+  uint32 sfd_count = 4;
+  uint32 start_delay_us = 5;
+  .com.mcu.telemetry.ui_perf_percentiles render_delays_us = 6;
+  .com.mcu.telemetry.ui_perf_percentiles total_delays_us = 7;
+  .com.mcu.telemetry.ui_perf_percentiles things_changed_delays_us = 8;
+  .com.mcu.telemetry.ui_perf_percentiles dc_pending_delays_us = 9;
+  .com.mcu.telemetry.ui_perf_percentiles dc_dma_delays_us = 10;
+  .com.mcu.telemetry.ui_perf_percentiles frame_delays_us = 11;
+  string join_id = 12;
+}

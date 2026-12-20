@@ -1,0 +1,46 @@
+edition = "2023";
+
+package com.oculus.autocapture;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.oculus.autocapture";
+option java_multiple_files = true;
+option java_outer_classname = "ActionautocaptureTriggerFile";
+
+message ActionAutoCaptureTriggerEvent {
+  enum Trigger {
+    UNKNOWN = 0;
+    PLANNED = 1;
+    PREDICTED = 2;
+    PREDICTED_APPROVED = 3;
+    MANUAL = 4;
+  }
+
+  ActionAutoCaptureTriggerEvent.Trigger trigger = 1;  // enum matched by name
+  int32 capture_type = 2;  // enum, values not known
+  oneof action_auto_capture_trigger_data {
+    CheckpointData checkpoint_data = 3;  // name ours
+    TopSpeedData top_speed_data = 4;  // name ours
+    LocationData location_data = 6;  // name ours
+  }
+  oneof capture_type_metadata {
+    ActionAutoCaptureVideoMetadata action_auto_capture_video_metadata = 5;  // name ours
+  }
+}
+
+message ActionAutoCaptureVideoMetadata {
+  int64 duration_seconds = 1;
+}
+
+message CheckpointData {
+  int64 distance_meters = 1;
+}
+
+message LocationData {
+  double latitude = 1;
+  double longitude = 2;
+}
+
+message TopSpeedData {
+  int64 speed_meters_per_second = 1;
+}

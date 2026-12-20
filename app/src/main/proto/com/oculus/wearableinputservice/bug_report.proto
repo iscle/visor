@@ -1,0 +1,39 @@
+edition = "2023";
+
+package com.oculus.wearableinputservice;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.oculus.wearableinputservice";
+option java_multiple_files = true;
+option java_outer_classname = "BugReportFile";
+
+enum TransferType {
+  AIRSHIP = 0;
+  BULK = 1;
+}
+
+message GenerateBugReport {
+  string uuid = 1;
+  string rageShakeId = 2;
+  TransferType transferType = 3;
+  string date = 4;
+}
+
+message BugReportReq {
+  GetLogs getLogs = 1;
+  GetCoreDump getCoreDump = 2;
+  GetMCUDumpsys getMCUDumpsys = 3;
+  GenerateBugReport generateBugReport = 4;
+}
+
+message GetLogs {
+}
+
+message GetCoreDump {
+}
+
+message GetMCUDumpsys {
+}
+
+message BugReportResp {
+}

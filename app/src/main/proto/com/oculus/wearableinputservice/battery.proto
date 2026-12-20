@@ -1,0 +1,28 @@
+edition = "2023";
+
+package com.oculus.wearableinputservice;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.oculus.wearableinputservice";
+option java_multiple_files = true;
+option java_outer_classname = "BatteryFile";
+
+message BatteryInfoReq {
+}
+
+message BatteryData {
+  uint32 batteryLevel = 1;
+  bool charging = 2;
+  float temperature = 3;
+  uint32 batteryVoltage = 4;
+  int32 batteryCurrent = 5;
+  uint64 pmicRtcSeconds = 6;
+}
+
+message BatteryInfoResp {
+  BatteryData batteryData = 1;
+}
+
+message BatteryUpdate {
+  BatteryData batteryData = 1;
+}

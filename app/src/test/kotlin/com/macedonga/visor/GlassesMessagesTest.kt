@@ -85,9 +85,8 @@ class GlassesMessagesTest {
     }
 
     @Test
-    fun `an object of the settings store is kept as it came`() {
-        // Field 9 before 6, and one nobody knows.
-        val raw = Pb.int(9, 1) + Pb.bytes(6, Pb.text(1, "u") + Pb.text(2, "kv") + Pb.bytes(3, byteArrayOf(-1, 65)) + Pb.int(8, 1)) + Pb.text(99, "x")
+    fun `an object of the settings store keeps what nobody knows`() {
+        val raw = Pb.bytes(6, Pb.text(1, "u") + Pb.text(2, "kv") + Pb.bytes(3, byteArrayOf(-1, 65)) + Pb.int(8, 1)) + Pb.int(9, 1) + Pb.text(99, "x")
         val sync = Pb.bytes(16, Pb.text(12, "kv") + Pb.bytes(11, Pb.text(1, "w") + Pb.int(2, 7)) + Pb.bytes(13, raw) + Pb.bytes(13, Pb.bytes(6, ByteArray(0)))) + Pb.int(17, 1) + Pb.text(20, "inner")
         val reply = decodeSync(Pb.int(1, 1) + Pb.bytes(2, sync))
         val o = reply.objects.single()

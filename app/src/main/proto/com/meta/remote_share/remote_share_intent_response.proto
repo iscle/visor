@@ -1,0 +1,18 @@
+edition = "2023";
+
+package com.meta.remote_share;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.remote_share";
+option java_multiple_files = true;
+option java_outer_classname = "RemoteShareIntentResponseFile";
+
+message RemoteShareIntentResponse {
+  enum Result {
+    UNKNOWN = 0;
+    SUCCESS = 1;
+    NOT_CONFIRMED = 2;
+  }
+
+  RemoteShareIntentResponse.Result result = 1;
+}

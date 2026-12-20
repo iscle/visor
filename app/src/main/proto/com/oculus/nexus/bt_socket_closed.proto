@@ -1,0 +1,20 @@
+edition = "2023";
+
+package com.oculus.nexus;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.oculus.nexus";
+option java_multiple_files = true;
+option java_outer_classname = "BtSocketClosedFile";
+
+enum CloseReason {
+  CLOSE_REASON_UNSPECIFIED = 0;
+  IAP2_LINK_SYNCHRONIZATION_TIMEOUT = 1;
+}
+
+enum Transport {
+  UNSPECIFIED = 0;
+  L2CAP = 1;
+  RFCOMM = 2;
+  IAP2 = 3;
+}

@@ -1,0 +1,29 @@
+edition = "2023";
+
+package com.mcu.telemetry;
+
+import "com/mcu/telemetry/utils.proto";
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.mcu.telemetry";
+option java_multiple_files = true;
+option java_outer_classname = "RtosSystemStateFile";
+
+message rtos_task_state_aggregated {
+  uint32 id = 1;  // required
+  .com.mcu.telemetry.histogram cpu_pct = 2;  // required
+  uint32 stack_watermark = 3;  // required
+  int32 task_state = 4;  // enum, values not known, required
+  uint32 duration_ms = 5;  // required
+  string name = 6;
+  uint32 execution_ms = 7;  // required
+  uint32 cpu_pct_now = 8;  // required
+  .com.mcu.telemetry.worst_total_count scheduling_latency = 9;
+  uint32 worst_spinlock_duration_cycles = 10;
+}
+
+message worst_total_count {
+  int32 worst = 1;  // required
+  int32 total = 2;  // required
+  int32 count = 3;  // required
+}

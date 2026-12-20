@@ -1,0 +1,18 @@
+edition = "2023";
+
+package com.oculus.settings;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.oculus.settings";
+option java_multiple_files = true;
+option java_outer_classname = "GestureXMappingFile";
+
+enum GestureXMapping {
+  GESTURE_X_UNKNOWN = 0;
+  GESTURE_X_NONE = 1;
+  GESTURE_X_ASSISTANT = 2;
+  GESTURE_X_LIVE_CAPTION = 3;
+  GESTURE_X_SPEECH_TRANSLATION = 4;
+  GESTURE_X_HEARING = 5;
+  GESTURE_X_VIP_MESSAGE = 6;
+}

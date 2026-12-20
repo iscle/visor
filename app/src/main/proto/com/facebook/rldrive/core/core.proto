@@ -1,0 +1,69 @@
+edition = "2023";
+
+// svc33, RLDrive: the replicated store the glasses keep their settings in. Everything is type 1.
+package com.facebook.rldrive.core;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.facebook.rldrive.core";
+option java_multiple_files = true;
+option java_outer_classname = "CoreFile";
+
+message InternalObject {
+  RLDriveObject object = 6;
+  map<string, uint32> version = 7;
+}
+
+message MultiObject {
+  repeated RLDriveObject objects = 25;
+}
+
+message RLDriveObject {
+  string uri = 1;
+  string type = 2;
+  // In the type's own encoding: text for kv, a FlatBuffer for others.
+  bytes data = 3;
+  bool deleted = 8;
+  string usecase_tag = 41;
+}
+
+message SubscriberCallbackPayload {
+  enum Status {
+    SYNC_ROUND_RECEIVED = 0;
+    SYNC_UPDATES_WRITTEN = 1;
+    SYNC_TERMINATE_HANDLED = 2;
+  }
+
+  repeated string updated_object_uris = 27;
+  string remote_device_id = 28;
+  string typename = 29;
+  string namespace = 30;
+  string usecase_tag = 32;
+  bool terminated = 33;
+  SubscriberCallbackPayload.Status status = 34;
+  repeated RLDriveObject updated_objects = 40;
+}
+
+message SyncMessage {
+  repeated TypeData data = 16;
+  int32 round = 17;
+  string requestid = 18;
+  int32 apiVersion = 19;
+  string namespace = 20;
+  // The sender's writer id.
+  string fromPeerID = 21;
+  bool terminated = 22;
+  string usecaseTag = 31;
+  bool oneWaySync = 35;
+  repeated TypeData remoteVersion = 36;
+  bool fallbackToTwoWay = 37;
+  bool encrypted = 38;
+  string encryptionKey = 39;
+  bool enableVVPruning = 42;
+}
+
+// What the sender has of one object type.
+message TypeData {
+  map<string, uint32> version = 11;
+  string typename = 12;
+  repeated InternalObject objects = 13;
+}

@@ -1,0 +1,26 @@
+edition = "2023";
+
+package com.meta.prototypeidentity;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.prototypeidentity";
+option java_multiple_files = true;
+option java_outer_classname = "PrototypeidentityFile";
+
+message EnableTrust {
+  bytes identifier = 1;
+  bytes signature = 2;
+  int32 cert_status = 3;  // enum, values not known
+}
+
+message KeyAccepted {
+  bytes acceptor_pubkey = 1;
+  bytes key_derivation_key = 2;
+  bytes peer_cert_body = 3;
+}
+
+message RegisterKey {
+  bytes pubkey = 1;
+  string user_id = 2;
+  bytes provisioner_cert = 3;
+}

@@ -7,13 +7,13 @@ import com.macedonga.visor.data.internet.RequestLog
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.log.responderScope
 import com.macedonga.visor.data.phone.PhonePosition
-import com.macedonga.visor.data.proto.maps.PlaceSearchRequest
-import com.macedonga.visor.data.proto.maps.PlaceSearchResult
-import com.macedonga.visor.data.proto.maps.address
-import com.macedonga.visor.data.proto.maps.geoCoordinate
-import com.macedonga.visor.data.proto.maps.placeSearchResponse
-import com.macedonga.visor.data.proto.maps.placeSearchResult
-import com.macedonga.visor.data.proto.maps.walk
+import com.macedonga.visor.data.proto.meta.wearable.companion.navigation.PlaceSearchRequest
+import com.macedonga.visor.data.proto.meta.wearable.companion.navigation.PlaceSearchResult
+import com.macedonga.visor.data.proto.meta.wearable.companion.navigation.address
+import com.macedonga.visor.data.proto.meta.wearable.companion.navigation.geoCoordinate
+import com.macedonga.visor.data.proto.meta.wearable.companion.navigation.placeSearchResponse
+import com.macedonga.visor.data.proto.meta.wearable.companion.navigation.placeSearchResult
+import com.macedonga.visor.data.proto.meta.wearable.companion.navigation.placeSearchWalkingInfo
 import com.macedonga.visor.domain.model.log.RequestSource
 import com.macedonga.visor.domain.util.LooseList
 import com.macedonga.visor.domain.util.LooseLong
@@ -26,7 +26,7 @@ import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.math.cos
-import kotlin.math.roundToLong
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
@@ -73,9 +73,9 @@ class PlaceSearch @Inject constructor(
             MT_SEARCH, MT_SEARCH_REQUEST -> {
                 val req = runCatching { PlaceSearchRequest.parseFrom(message.payload) }.getOrNull() ?: return
                 val query = req.query.trim()
-                val radius = req.radiusMetres.takeIf { it > 0f }?.toDouble() ?: DEFAULT_RADIUS_M
+                val radius = req.radiusInMeters.takeIf { it > 0f }?.toDouble() ?: DEFAULT_RADIUS_M
                 if (req.prewarm) {
-                    connection.send(reply, placeSearchResponse { result = RESULT_SUCCESS }.toByteArray(), messageType = MT_SEARCH_RESPONSE)
+                    connection.send(reply, placeSearchResponse { resultValue = RESULT_SUCCESS }.toByteArray(), messageType = MT_SEARCH_RESPONSE)
                     scope.launch { places(query, radius, here()) }
                     return
                 }
@@ -101,7 +101,7 @@ class PlaceSearch @Inject constructor(
         requests.finish(logId, "${found.size} places", failed = false)
         log.add("Place search: \"$query\", ${found.size} places" + if (here == null) ", without the phone's position" else "")
         return placeSearchResponse {
-            result = RESULT_SUCCESS
+            resultValue = RESULT_SUCCESS
             places += found.map { result(it, here) }
         }.toByteArray()
     }
@@ -220,26 +220,26 @@ class PlaceSearch @Inject constructor(
         id = p.id
         title = p.name
         address = address {
-            if (p.street.isNotBlank()) street = p.street
+            if (p.street.isNotBlank()) streetAddress = p.street
             if (p.city.isNotBlank()) city = p.city
             if (p.country.isNotBlank()) country = p.country
-            if (p.postcode.isNotBlank()) postcode = p.postcode
+            if (p.postcode.isNotBlank()) postalCode = p.postcode
         }
-        coordinate = geoCoordinate {
-            latitude = p.at.lat
-            longitude = p.at.lng
+        location = geoCoordinate {
+            lat = p.at.lat
+            lng = p.at.lng
         }
         if (p.category.isNotEmpty()) category = p.category
-        if (here != null) walking = walk {
+        if (here != null) walkingInfo = placeSearchWalkingInfo {
             val distance = haversine(here, p.at)
-            metres = distance.roundToLong()
-            seconds = (distance / WALK_MPS).roundToLong()
+            distanceInMeters = distance.roundToInt()
+            durationInSeconds = (distance / WALK_MPS).roundToInt()
         }
-        if (p.phone.isNotEmpty()) phone = p.phone
+        if (p.phone.isNotEmpty()) phoneNumber = p.phone
     }
 
     private fun error(text: String, code: Int): ByteArray =
-        placeSearchResponse { result = RESULT_ERROR; error = text; errorCode = code }.toByteArray()
+        placeSearchResponse { resultValue = RESULT_ERROR; error = text; errorCodeValue = code }.toByteArray()
 
     companion object {
         const val SVC = 55072

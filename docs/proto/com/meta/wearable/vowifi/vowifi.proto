@@ -1,0 +1,74 @@
+edition = "2023";
+
+package com.meta.wearable.vowifi;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.wearable.vowifi";
+option java_multiple_files = true;
+option java_outer_classname = "VowifiFile";
+
+message AllSlotsResponse {
+  repeated EntitlementStateResponse slots = 1;
+}
+
+message EntitlementStateRequest {
+  int32 sim_slot = 1;
+}
+
+message EntitlementStateResponse {
+  enum State {
+    STATE_UNKNOWN = 0;
+    STATE_IDLE = 1;
+    STATE_QUERYING = 2;
+    STATE_PROVISIONING_IN_PROGRESS = 3;
+    STATE_WAITING_FOR_SERVICE_FLOW = 4;
+    STATE_ENABLED = 6;
+    STATE_INCOMPATIBLE = 7;
+    STATE_ERROR = 8;
+    STATE_DISABLED_MANUAL = 9;
+  }
+
+  int32 sim_slot = 1;
+  bool vowifi_entitlement_supported = 2;
+  EntitlementStateResponse.State state = 3;
+  string carrier_name = 4;
+  bool vowifi_toggle_enabled = 5;
+  int32 error_reason = 6;  // enum, values not known
+  string message_for_incompatible = 7;
+  int32 wfc_mode = 8;  // enum, values not known
+  int32 wfc_roaming_mode = 9;  // enum, values not known
+  bool wfc_mode_editable = 10;
+  bool wfc_roaming_mode_editable = 11;
+  bool wfc_wifi_only_supported = 12;
+  string service_flow_url = 13;
+  string service_flow_user_data = 14;
+  string service_flow_contents_type = 15;
+  bool emergency_address_available = 16;
+  string emergency_address_flow_url = 17;
+  string emergency_address_flow_user_data = 18;
+  string emergency_address_flow_contents_type = 19;
+  bool emergency_address_update_supported = 20;
+}
+
+message SetWfcModeRequest {
+  int32 sim_slot = 1;
+  int32 mode = 2;  // enum, values not known
+  bool is_roaming = 3;
+}
+
+message SubscribeRequest {
+}
+
+message ToggleRequest {
+  int32 sim_slot = 1;
+  bool enabled = 2;
+}
+
+message UpdateEmergencyAddressRequest {
+  int32 sim_slot = 1;
+}
+
+message UserAction {
+  int32 sim_slot = 1;
+  int32 action = 2;  // enum, values not known
+}

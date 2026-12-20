@@ -5,12 +5,16 @@ import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.Responder
 import com.macedonga.visor.data.log.EventLog
-import com.macedonga.visor.data.proto.lease.InternetLeaseRequest
-import com.macedonga.visor.data.proto.lease.LeaseExpiration
-import com.macedonga.visor.data.proto.lease.LeaseResponse
-import com.macedonga.visor.data.proto.lease.LinkLeaseRequest
-import com.macedonga.visor.data.proto.lease.leaseError
-import com.macedonga.visor.data.proto.lease.leaseResponse
+import com.macedonga.visor.data.proto.meta.lease.InternetLeaseRequest
+import com.macedonga.visor.data.proto.meta.lease.InternetLeaseResponse
+import com.macedonga.visor.data.proto.meta.lease.InternetLeaseResponseKt
+import com.macedonga.visor.data.proto.meta.lease.InternetLeaseResponseKt.errorResponse
+import com.macedonga.visor.data.proto.meta.lease.LeaseExpirationRequest
+import com.macedonga.visor.data.proto.meta.lease.LinkLeaseRequest
+import com.macedonga.visor.data.proto.meta.lease.LinkLeaseResponse
+import com.macedonga.visor.data.proto.meta.lease.LinkLeaseResponseKt
+import com.macedonga.visor.data.proto.meta.lease.internetLeaseResponse
+import com.macedonga.visor.data.proto.meta.lease.linkLeaseResponse
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Provider
@@ -44,21 +48,21 @@ class LeaseService @Inject constructor(
                     return
                 }
                 log.add("Lease: the glasses asked for internet ($type); answered: use the glasses' Wi-Fi")
-                val reply = refused(request.leaseId, ERROR_USE_DEVICE_WIFI, "ERROR_CODE_USE_DEVICE_WIFI")
+                val reply = refused(request.id, ERROR_USE_DEVICE_WIFI, "ERROR_CODE_USE_DEVICE_WIFI")
                 connection.send(channel, reply.toByteArray(), messageType = MT_INTERNET_RESPONSE)
             }
             MT_LINK_REQUEST -> {
                 val request = LinkLeaseRequest.parseFrom(message.payload)
-                val id = request.leaseId
+                val id = request.id
                 val wifi = wantsWifi(request)
                 val unavailable = if (wifi == true) wifiLink.get().refusal() else null
                 val (reply, line) = when {
-                    wifi == null -> refused(id, ERROR_BAD_REQUEST, "Invalid Request") to
+                    wifi == null -> refusedLink(id, ERROR_BAD_REQUEST, "Invalid Request") to
                         "Lease: the glasses asked for a link with no requirement; refused"
-                    unavailable != null -> refused(id, ERROR_WIFI_DIRECT_NOT_AVAILABLE, "Wi-Fi is not available for this link.") to
+                    unavailable != null -> refusedLink(id, ERROR_WIFI_DIRECT_NOT_AVAILABLE, "Wi-Fi is not available for this link.") to
                         "Lease: the glasses asked for Wi-Fi; refused, $unavailable"
-                    wifi == true -> leaseResponse { leaseId = id } to "Lease: the glasses asked for Wi-Fi; answered OK"
-                    else -> leaseResponse { leaseId = id } to "Lease: the glasses asked for a link on Bluetooth; answered OK"
+                    wifi == true -> linkLeaseResponse { this.id = id } to "Lease: the glasses asked for Wi-Fi; answered OK"
+                    else -> linkLeaseResponse { this.id = id } to "Lease: the glasses asked for a link on Bluetooth; answered OK"
                 }
                 log.add(line)
                 if (wifi == false) held[keyOf(id)] = "link"
@@ -70,7 +74,7 @@ class LeaseService @Inject constructor(
                 }
             }
             MT_LEASE_EXPIRATION -> {
-                val key = keyOf(LeaseExpiration.parseFrom(message.payload).leaseId)
+                val key = keyOf(LeaseExpirationRequest.parseFrom(message.payload).id)
                 held.remove(key)?.let { log.add("Lease: a $it lease ended") }
                 wifiLink.get().release(key)
             }
@@ -87,20 +91,25 @@ class LeaseService @Inject constructor(
      * channel on the glasses.
      */
     private fun wantsWifi(request: LinkLeaseRequest): Boolean? = when {
-        request.hasLinkType() -> request.linkType in 2..4
+        request.hasLinkType() -> request.linkTypeValue in 2..4
         request.hasBandwidth() -> when (request.bandwidth) {
-            1 -> false
-            2 -> true
+            LinkLeaseRequest.Bandwidth.BANDWIDTH_MEDIUM -> false
+            LinkLeaseRequest.Bandwidth.BANDWIDTH_HIGH -> true
             else -> null
         }
-        request.hasThroughput4() -> request.throughput4 >= 1000
-        request.hasThroughput5() -> request.throughput5 >= 600
+        request.hasThroughput4() -> request.throughput4.toUInt() >= 1000u
+        request.hasThroughput5() -> request.throughput5.toUInt() >= 600u
         else -> null
     }
 
-    private fun refused(id: ByteString, code: Int, text: String): LeaseResponse = leaseResponse {
-        leaseId = id
-        error = leaseError { this.code = code; message = text }
+    private fun refused(id: ByteString, code: Int, text: String): InternetLeaseResponse = internetLeaseResponse {
+        this.id = id
+        error = InternetLeaseResponseKt.errorResponse { errorCode = code; errorMessage = text }
+    }
+
+    private fun refusedLink(id: ByteString, code: Int, text: String): LinkLeaseResponse = linkLeaseResponse {
+        this.id = id
+        error = LinkLeaseResponseKt.errorResponse { errorCode = code; errorMessage = text }
     }
 
     companion object {

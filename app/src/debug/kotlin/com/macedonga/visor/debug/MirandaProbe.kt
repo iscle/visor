@@ -4,15 +4,17 @@ import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.glasses.connection.SVC_STATUS
 import com.macedonga.visor.data.glasses.connection.SnApp
 import com.macedonga.visor.data.log.EventLog
-import com.macedonga.visor.data.proto.motion.DaemonResult
-import com.macedonga.visor.data.proto.motion.SensorChannelSamples
-import com.macedonga.visor.data.proto.motion.SensorDataBatch
-import com.macedonga.visor.data.proto.motion.SubscribeResult
-import com.macedonga.visor.data.proto.motion.SubscribeStreamKt
-import com.macedonga.visor.data.proto.motion.configure
-import com.macedonga.visor.data.proto.motion.daemonRequest
-import com.macedonga.visor.data.proto.motion.subscribeStream
-import com.macedonga.visor.data.proto.motion.unsubscribeStream
+import com.macedonga.visor.data.proto.meta.miranda.ConfigureResponse
+import com.macedonga.visor.data.proto.meta.miranda.SensorChannelSamples
+import com.macedonga.visor.data.proto.meta.miranda.SensorDataBatch
+import com.macedonga.visor.data.proto.meta.miranda.SubscribeStreamResponse
+import com.macedonga.visor.data.proto.meta.miranda.cleanUpRequest
+import com.macedonga.visor.data.proto.meta.miranda.configureRequest
+import com.macedonga.visor.data.proto.meta.miranda.startRecordingRequest
+import com.macedonga.visor.data.proto.meta.miranda.stopRecordingRequest
+import com.macedonga.visor.data.proto.meta.miranda.streamChannelConfig
+import com.macedonga.visor.data.proto.meta.miranda.subscribeStreamRequest
+import com.macedonga.visor.data.proto.meta.miranda.unsubscribeStreamRequest
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -73,20 +75,20 @@ internal object MirandaProbe {
             log.add("Miranda: asked the glasses to start data collection")
             delay(2_500)
             val json = config(1_000_000 / rateHz.coerceAtLeast(1), rateHz, extra)
-            connection.submit { it.sendOnService(SERVICE, CONFIGURE, configure {
+            connection.submit { it.sendOnService(SERVICE, CONFIGURE, configureRequest {
                 requestId = "visor-config"
-                this.json = json
+                this.configString = json
             }.toByteArray()) }
             log.add("Miranda: configured $json")
             delay(1_500)
             // Recording first: the subscribe wires the running sensors to the stream.
-            connection.submit { it.sendOnService(SERVICE, START_RECORDING, daemonRequest { requestId = "visor-recording" }.toByteArray()) }
+            connection.submit { it.sendOnService(SERVICE, START_RECORDING, startRecordingRequest { requestId = "visor-recording" }.toByteArray()) }
             log.add("Miranda: started recording")
             delay(1_500)
-            val request = subscribeStream {
+            val request = subscribeStreamRequest {
                 requestId = "visor-motion"
-                for (id in channels) this.channels += SubscribeStreamKt.channel { channelId = id; this.rateHz = rateHz }
-                batchMs = 100
+                for (id in channels) this.channels += streamChannelConfig { channelId = id; this.targetRateHz = rateHz }
+                batchIntervalMs = 100
             }.toByteArray()
             connection.submit { it.sendOnService(SERVICE, SUBSCRIBE, request) }
             log.add("Miranda: subscribed to ${channels.joinToString()} at $rateHz Hz")
@@ -98,16 +100,16 @@ internal object MirandaProbe {
         if (job == null) return "not running"
         job?.cancel()
         job = null
-        val request = unsubscribeStream {
+        val request = unsubscribeStreamRequest {
             requestId = "visor-motion-stop"
             channelIds += CANDIDATES
         }.toByteArray()
         // Unsubscribe, stop recording, delete what the daemon kept on the glasses, then stop the daemon.
         scope.launch {
             connection.submit { it.sendOnService(SERVICE, UNSUBSCRIBE, request) }
-            connection.submit { it.sendOnService(SERVICE, STOP_RECORDING, daemonRequest { requestId = "visor-recording-stop" }.toByteArray()) }
+            connection.submit { it.sendOnService(SERVICE, STOP_RECORDING, stopRecordingRequest { requestId = "visor-recording-stop" }.toByteArray()) }
             delay(1_500)
-            connection.submit { it.sendOnService(SERVICE, CLEANUP, daemonRequest { requestId = "visor-cleanup" }.toByteArray()) }
+            connection.submit { it.sendOnService(SERVICE, CLEANUP, cleanUpRequest { requestId = "visor-cleanup" }.toByteArray()) }
             delay(1_000)
             connection.submit { it.sendOnService(SVC_STATUS, SnApp.MT_SNINTENT, SnApp.intent(STOP)) }
         }
@@ -119,12 +121,12 @@ internal object MirandaProbe {
         if (service == SVC_STATUS) return log.add("Miranda: svc28 answered the intent: ${payload.toHexString()}")
         when (type) {
             CONFIGURED -> {
-                val r = DaemonResult.parseFrom(payload)
-                log.add("Miranda: configure answered success=${r.success} \"${r.message}\" ${payload.take(80).toByteArray().toHexString()}")
+                val r = ConfigureResponse.parseFrom(payload)
+                log.add("Miranda: configure answered success=${r.success} \"${r.responseMessage}\" ${payload.take(80).toByteArray().toHexString()}")
             }
             SUBSCRIBED -> {
-                val r = SubscribeResult.parseFrom(payload)
-                log.add("Miranda: subscribe answered success=${r.success} \"${r.message}\" channels ${r.channelIdsList}")
+                val r = SubscribeStreamResponse.parseFrom(payload)
+                log.add("Miranda: subscribe answered success=${r.success} \"${r.responseMessage}\" channels ${r.subscribedChannelsList}")
             }
             BATCH -> {
                 val n = batches.incrementAndGet()

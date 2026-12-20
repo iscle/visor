@@ -1,0 +1,13 @@
+edition = "2023";
+
+package com.meta.mmgen;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.mmgen";
+option java_multiple_files = true;
+option java_outer_classname = "MmgenIntentResponseFile";
+
+message MultimodalGenIntentResponse {
+  int32 result = 1;  // enum, values not known
+  string textResponse = 2;
+}

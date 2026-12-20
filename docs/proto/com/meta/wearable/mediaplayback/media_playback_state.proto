@@ -1,0 +1,48 @@
+edition = "2023";
+
+package com.meta.wearable.mediaplayback;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.wearable.mediaplayback";
+option java_multiple_files = true;
+option java_outer_classname = "MediaPlaybackStateFile";
+
+message MediaPlaybackStateUpdate {
+  enum PlaybackState {
+    MEDIA_PLAYBACK_STATE_UNSPECIFIED = 0;
+    MEDIA_PLAYBACK_STATE_NONE = 1;
+    MEDIA_PLAYBACK_STATE_STOPPED = 2;
+    MEDIA_PLAYBACK_STATE_PAUSED = 3;
+    MEDIA_PLAYBACK_STATE_PAUSED_TRANSIENT = 4;
+    MEDIA_PLAYBACK_STATE_PLAYING = 5;
+  }
+
+  enum ShuffleMode {
+    MEDIA_SHUFFLE_MODE_UNSPECIFIED = 0;
+    MEDIA_SHUFFLE_MODE_OFF = 1;
+    MEDIA_SHUFFLE_MODE_ALL = 2;
+    MEDIA_SHUFFLE_MODE_GROUP = 3;
+  }
+
+  enum RepeatMode {
+    MEDIA_REPEAT_MODE_UNSPECIFIED = 0;
+    MEDIA_REPEAT_MODE_OFF = 1;
+    MEDIA_REPEAT_MODE_ONE = 2;
+    MEDIA_REPEAT_MODE_ALL = 3;
+    MEDIA_REPEAT_MODE_GROUP = 4;
+  }
+
+  MediaPlaybackStateUpdate.PlaybackState playback_state = 1;
+  MediaTrack track = 2;
+  MediaPlaybackStateUpdate.ShuffleMode shuffle_mode = 3;
+  MediaPlaybackStateUpdate.RepeatMode repeat_mode = 4;
+  string player_name = 5;
+}
+
+message MediaTrack {
+  string title = 1;
+  string artist = 2;
+  string album = 3;
+  string genre = 4;
+  int64 duration_ms = 5;
+}

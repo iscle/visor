@@ -1,0 +1,26 @@
+edition = "2023";
+
+package com.meta.blackbox_trigger;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.blackbox_trigger";
+option java_multiple_files = true;
+option java_outer_classname = "BlackboxTriggerFile";
+
+enum MsgType {
+  _DATAX_RESERVED_DONOTUSE = 0;
+  STOP_TRACE_REQUEST = 1;
+  TRACE_RESPONSE = 2;
+}
+
+message StopTraceRequest {
+  string scenario = 1;
+  string join_trace_id = 2;
+  map<string, string> metadata = 3;
+}
+
+message TraceResponse {
+  bool success = 1;
+  string trace_id = 2;
+  string error_message = 3;
+}

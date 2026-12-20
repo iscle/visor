@@ -1,0 +1,25 @@
+edition = "2023";
+
+package com.meta.comms;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.comms";
+option java_multiple_files = true;
+option java_outer_classname = "BluetoothProfileStateFile";
+
+message ConnectionStatus {
+  bool is_connected = 1;
+  int32 state = 2;  // enum, values not known
+}
+
+message MAPConnectionCheckResponse {
+  int32 state = 1;  // enum, values not known
+  int32 disconnection_reason = 2;
+}
+
+message ProfileConnectResponse {
+  int32 profile_state = 1;  // enum, values not known
+  int32 result = 2;  // enum, values not known
+  int32 error_code = 3;
+  int32 btc_connection_state = 4;  // enum, values not known
+}

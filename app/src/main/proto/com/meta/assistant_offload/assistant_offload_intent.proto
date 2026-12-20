@@ -1,0 +1,20 @@
+edition = "2023";
+
+package com.meta.assistant_offload;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.assistant_offload";
+option java_multiple_files = true;
+option java_outer_classname = "AssistantOffloadIntentFile";
+
+message AssistantOffloadIntent {
+  enum ImportStrategy {
+    UNKNOWN_OFFLOAD_IMPORT_STRATEGY = 0;
+    OFFLOAD_IMPORTED = 1;
+    OFFLOAD_NOT_IMPORTED = 2;
+  }
+
+  bytes uuid = 1;
+  string ocrText = 2;
+  AssistantOffloadIntent.ImportStrategy importStrategy = 3;
+}

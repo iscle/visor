@@ -1,25 +1,26 @@
 package com.macedonga.visor.data.assistant
 
 import android.util.Base64
-import com.google.protobuf.ByteString
-import com.google.protobuf.kotlin.toByteString
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.Responder
-import com.macedonga.visor.data.proto.timers.Alert
-import com.macedonga.visor.data.proto.timers.CreateRequest
-import com.macedonga.visor.data.proto.timers.DeleteRequest
-import com.macedonga.visor.data.proto.timers.QueryRequest
-import com.macedonga.visor.data.proto.timers.Success
-import com.macedonga.visor.data.proto.timers.Tar
-import com.macedonga.visor.data.proto.timers.TarQuery
-import com.macedonga.visor.data.proto.timers.TarResult
-import com.macedonga.visor.data.proto.timers.UpdateRequest
-import com.macedonga.visor.data.proto.timers.copy
-import com.macedonga.visor.data.proto.timers.failure
-import com.macedonga.visor.data.proto.timers.tarResponse
-import com.macedonga.visor.data.proto.timers.tarResult
-import com.macedonga.visor.data.proto.timers.tarSyncRequest
+import com.macedonga.visor.data.proto.meta.smartglasses.tar.CreateTARRequest
+import com.macedonga.visor.data.proto.meta.smartglasses.tar.DeleteTARRequest
+import com.macedonga.visor.data.proto.meta.smartglasses.tar.QueryTARRequest
+import com.macedonga.visor.data.proto.meta.smartglasses.tar.ResultSuccess
+import com.macedonga.visor.data.proto.meta.smartglasses.tar.TAR
+import com.macedonga.visor.data.proto.meta.smartglasses.tar.TARAlertResponse
+import com.macedonga.visor.data.proto.meta.smartglasses.tar.TARQuery
+import com.macedonga.visor.data.proto.meta.smartglasses.tar.UpdateTARRequest
+import com.macedonga.visor.data.proto.meta.smartglasses.tar.copy
+import com.macedonga.visor.data.proto.meta.smartglasses.tar.createTARResponse
+import com.macedonga.visor.data.proto.meta.smartglasses.tar.deleteTARResponse
+import com.macedonga.visor.data.proto.meta.smartglasses.tar.queryTARResponse
+import com.macedonga.visor.data.proto.meta.smartglasses.tar.result
+import com.macedonga.visor.data.proto.meta.smartglasses.tar.resultError
+import com.macedonga.visor.data.proto.meta.smartglasses.tar.tARSyncOnDemandResponse
+import com.macedonga.visor.data.proto.meta.smartglasses.tar.tARSyncRequest
+import com.macedonga.visor.data.proto.meta.smartglasses.tar.updateTARResponse
 import com.macedonga.visor.domain.util.VisorJson
 import java.io.File
 import java.util.UUID
@@ -31,29 +32,28 @@ import kotlinx.serialization.Serializable
 /** The phone's timers and alarms service ("tar"), which the glasses open when they are asked for a timer. */
 const val SVC_TAR = 53210
 
-/** A TAR the phone keeps: [raw] is the message as the glasses sent it, handed back unchanged. */
-private class KeptTar(val raw: ByteString) {
-    private val tar = Tar.parseFrom(raw)
+/** A TAR the phone keeps, handed back as the glasses sent it: what Visor does not name stays in [tar]. */
+private class KeptTar(val tar: TAR) {
     val id: String get() = tar.id
-    val type: Tar.Type get() = tar.type
+    val type: TAR.Type get() = tar.type
     val title: String get() = tar.title
-    val completed: Boolean get() = tar.completed
+    val completed: Boolean get() = tar.isCompleted
 
     /** When it goes off, by the wall clock; null for a paused timer or a weekly alarm. */
     val fireAt: Long? = when {
-        tar.hasDate() -> tar.date.atMs
-        tar.hasDuration() -> tar.duration.let { d -> if (d.startedMs > 0 && d.state != DURATION_PAUSED) d.startedMs + d.lengthMs else null }
+        tar.hasDate() -> tar.date.triggerTimestampMs
+        tar.hasDuration() -> tar.duration.let { d -> if (d.startTimestampMs > 0 && d.stateValue != DURATION_PAUSED) d.startTimestampMs + d.durationMs else null }
         else -> null
     }
 
     /** A timer's full length. */
-    val durationMs: Long? get() = if (tar.hasDuration()) tar.duration.lengthMs else null
+    val durationMs: Long? get() = if (tar.hasDuration()) tar.duration.durationMs else null
 
     /** Goes off again: an alarm set for days of the week. */
     val repeats: Boolean get() = tar.hasDays()
 
-    /** The same TAR under [id]; what Visor does not name stays in it. */
-    fun withId(id: String): KeptTar = KeptTar(tar.copy { this.id = id }.toByteString())
+    /** The same TAR under [id]. */
+    fun withId(id: String): KeptTar = KeptTar(tar.copy { this.id = id })
 
     private companion object {
         const val DURATION_PAUSED = 2
@@ -77,40 +77,40 @@ class Timers(private val file: File) : Responder {
         val reply = DataXConnection.mirror(message.info.channelId)
         when (message.info.messageType) {
             MT_CREATE -> {
-                val request = runCatching { CreateRequest.parseFrom(message.payload) }.getOrNull() ?: return
-                val sent = KeptTar(request.tar)
-                val tar = if (sent.id.isEmpty()) sent.withId(UUID.randomUUID().toString()) else sent
-                keep(kept.filterNot { it.id == tar.id } + tar)
-                connection.send(reply, tarResponse { result = done; tars += tar.raw }.toByteArray(), messageType = MT_CREATE + 1)
-                note("Glasses created ${words(tar)}")
+                val request = runCatching { CreateTARRequest.parseFrom(message.payload) }.getOrNull() ?: return
+                val sent = KeptTar(request.`object`)
+                val new = if (sent.id.isEmpty()) sent.withId(UUID.randomUUID().toString()) else sent
+                keep(kept.filterNot { it.id == new.id } + new)
+                connection.send(reply, createTARResponse { result = done; tar = new.tar }.toByteArray(), messageType = MT_CREATE + 1)
+                note("Glasses created ${words(new)}")
                 sync(connection)
             }
             MT_UPDATE -> {
-                val request = runCatching { UpdateRequest.parseFrom(message.payload) }.getOrNull() ?: return
-                val tar = KeptTar(request.tar)
+                val request = runCatching { UpdateTARRequest.parseFrom(message.payload) }.getOrNull() ?: return
+                val tar = KeptTar(request.`object`)
                 val known = kept.any { it.id == tar.id }
                 if (known) keep(kept.map { if (it.id == tar.id) tar else it })
-                connection.send(reply, answer(if (known) done else failed(ERROR_UPDATE, "no such id")), messageType = MT_UPDATE + 1)
+                connection.send(reply, updateTARResponse { result = if (known) done else failed(ERROR_UPDATE, "no such id") }.toByteArray(), messageType = MT_UPDATE + 1)
                 note("Glasses updated ${words(tar)}")
                 if (known) sync(connection)
             }
             MT_DELETE -> {
-                val request = runCatching { DeleteRequest.parseFrom(message.payload) }.getOrNull() ?: return
+                val request = runCatching { DeleteTARRequest.parseFrom(message.payload) }.getOrNull() ?: return
                 val gone = matching(request.query)
                 keep(kept - gone.toSet())
-                connection.send(reply, answer(if (gone.isEmpty()) failed(ERROR_NO_MATCHES, "nothing matches") else done), messageType = MT_DELETE + 1)
+                connection.send(reply, deleteTARResponse { result = if (gone.isEmpty()) failed(ERROR_NO_MATCHES, "nothing matches") else done }.toByteArray(), messageType = MT_DELETE + 1)
                 note("Glasses deleted ${gone.size}: ${gone.joinToString { words(it) }}")
                 if (gone.isNotEmpty()) sync(connection)
             }
             MT_QUERY -> {
-                val request = runCatching { QueryRequest.parseFrom(message.payload) }.getOrNull() ?: return
+                val request = runCatching { QueryTARRequest.parseFrom(message.payload) }.getOrNull() ?: return
                 val found = matching(request.query)
-                connection.send(reply, tarResponse { result = done; tars += found.map { it.raw } }.toByteArray(), messageType = MT_QUERY + 1)
+                connection.send(reply, queryTARResponse { result = done; objects += found.map { it.tar } }.toByteArray(), messageType = MT_QUERY + 1)
                 note("Glasses asked for timers: ${found.size} found")
             }
             MT_ALERT -> {
                 // It rang: a timer or a one-off alarm is done with; a weekly alarm stays.
-                val id = (runCatching { Alert.parseFrom(message.payload) }.getOrNull() ?: return).id
+                val id = (runCatching { TARAlertResponse.parseFrom(message.payload) }.getOrNull() ?: return).tarId
                 val over = kept.filter { it.id == id && !it.repeats }
                 if (over.isNotEmpty()) {
                     keep(kept - over.toSet())
@@ -119,7 +119,7 @@ class Timers(private val file: File) : Responder {
                 note("Rang on the glasses: ${over.joinToString { words(it) }.ifEmpty { id }}")
             }
             MT_SYNC_ON_DEMAND -> {
-                connection.send(reply, answer(done), messageType = MT_SYNC_ON_DEMAND + 1)
+                connection.send(reply, tARSyncOnDemandResponse { result = done }.toByteArray(), messageType = MT_SYNC_ON_DEMAND + 1)
                 sync(connection)
             }
             else -> note("message type ${message.info.messageType} not handled")
@@ -130,36 +130,34 @@ class Timers(private val file: File) : Responder {
     private suspend fun sync(connection: DataXConnection) {
         val now = System.currentTimeMillis()
         keep(kept.filterNot { t -> t.completed || (t.fireAt != null && !t.repeats && t.fireAt < now - STALE_MS) })
-        val body = tarSyncRequest {
-            tars += kept.map { it.raw }
-            id = UUID.randomUUID().toString()
+        val body = tARSyncRequest {
+            tars += kept.map { it.tar }
+            syncSessionId = UUID.randomUUID().toString()
         }.toByteArray()
         connection.sendOnService(SVC_TAR, MT_SYNC_TO_GLASSES, body)
     }
 
     /** What [q] picks out. */
-    private fun matching(q: TarQuery): List<KeptTar> {
+    private fun matching(q: TARQuery): List<KeptTar> {
         if (q.idsCount > 0) return kept.filter { it.id in q.idsList }
-        val title = q.title.text.trim().lowercase()
+        val title = q.title.query.trim().lowercase()
         return kept.filter { t -> (!q.hasType() || t.type == q.type) && (title.isEmpty() || title in t.title.lowercase()) }
     }
 
-    private val done = tarResult { success = Success.getDefaultInstance() }
+    private val done = result { success = ResultSuccess.getDefaultInstance() }
 
-    private fun failed(code: Int, why: String) = tarResult { failure = failure { this.code = code; this.why = why } }
-
-    private fun answer(result: TarResult): ByteArray = tarResponse { this.result = result }.toByteArray()
+    private fun failed(code: Int, why: String) = result { failure = resultError { this.codeValue = code; this.message = why } }
 
     private fun keep(list: List<KeptTar>) {
         kept = list
         runCatching {
             file.parentFile?.mkdirs()
-            file.writeText(VisorJson.encodeToString(list.map { StoredTar(Base64.encodeToString(it.raw.toByteArray(), Base64.NO_WRAP)) }))
+            file.writeText(VisorJson.encodeToString(list.map { StoredTar(Base64.encodeToString(it.tar.toByteArray(), Base64.NO_WRAP)) }))
         }
     }
 
     private fun load(): List<KeptTar> = runCatching {
-        VisorJson.decodeFromString<List<StoredTar>>(file.readText()).map { KeptTar(Base64.decode(it.raw, Base64.NO_WRAP).toByteString()) }
+        VisorJson.decodeFromString<List<StoredTar>>(file.readText()).map { KeptTar(TAR.parseFrom(Base64.decode(it.raw, Base64.NO_WRAP))) }
     }.getOrDefault(emptyList())
 
     @Serializable

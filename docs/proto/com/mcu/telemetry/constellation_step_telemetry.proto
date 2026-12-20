@@ -1,0 +1,38 @@
+edition = "2023";
+
+package com.mcu.telemetry;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.mcu.telemetry";
+option java_multiple_files = true;
+option java_outer_classname = "ConstellationStepTelemetryFile";
+
+message constellation_state_sync_metadata {
+  string sync_type = 1;
+  string state_name = 2;
+  string topic_path = 3;
+  string config_name = 4;
+}
+
+message constellation_step_event {
+  uint32 use_case_type = 1;  // required
+  string step_name = 2;  // required
+  string interaction_id = 3;  // required
+  uint32 source_timestamp_ms = 4;
+  string source_device_type = 5;
+  string source_device_id = 6;
+  string tag = 7;
+  uint32 step_result = 8;
+  uint32 payload_size_b = 9;
+  uint32 rtt_ms = 10;
+  .com.mcu.telemetry.constellation_target_metadata target_metadata = 11;
+  .com.mcu.telemetry.constellation_state_sync_metadata constellation_state_sync_metadata = 12;
+}
+
+message constellation_target_metadata {
+  string app_name = 1;
+  string template_name = 2;
+  string session_id = 3;
+  string target_tag = 4;
+  string device_type = 5;
+}

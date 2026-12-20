@@ -1,0 +1,19 @@
+edition = "2023";
+
+package com.meta.wearable.calllogsync;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.wearable.calllogsync";
+option java_multiple_files = true;
+option java_outer_classname = "CalllogsyncFile";
+
+message CallLogSyncRequest {
+  string request_id = 1;
+}
+
+message CallLogSyncResponse {
+  string request_id = 1;
+  string serialized_call_log = 2;
+  int32 error_code = 3;  // enum, values not known
+  int32 companion_phone_os_type = 4;  // enum, values not known
+}

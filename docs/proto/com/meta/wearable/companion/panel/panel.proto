@@ -1,0 +1,61 @@
+edition = "2023";
+
+package com.meta.wearable.companion.panel;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.wearable.companion.panel";
+option java_multiple_files = true;
+option java_outer_classname = "PanelFile";
+
+message CalendarEvent {
+  string title = 1;
+  string location = 2;
+  int64 start_timestamp_ms = 3;
+  int64 end_timestamp_ms = 4;
+}
+
+message CalendarEvents {
+  repeated CalendarEvent events = 1;
+}
+
+message ConversationStarters {
+  string category_title = 1;
+  Suggestions suggestions = 2;
+}
+
+message ConversationStartersByCategories {
+  repeated ConversationStarters conversation_starters = 1;
+}
+
+message CurrentWeather {
+  string condition = 1;
+  double temp_f = 2;
+  string icon_url = 3;
+  string city_name = 4;
+  int32 high_f = 5;
+  int32 low_f = 6;
+  string condition_code = 7;
+}
+
+message GlanceablesPillData {
+  string text = 1;
+  bytes payload = 2;
+}
+
+message Reminder {
+  string title = 1;
+  int64 trigger_timestamp_ms = 2;
+}
+
+message Reminders {
+  repeated Reminder reminders = 1;
+}
+
+message Suggestion {
+  string text = 1;
+  string text_to_send = 2;
+}
+
+message Suggestions {
+  repeated Suggestion suggestions = 1;
+}

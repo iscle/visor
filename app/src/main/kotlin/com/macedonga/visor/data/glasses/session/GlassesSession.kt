@@ -8,8 +8,8 @@ import com.macedonga.visor.data.glasses.protocol.linkUuidIn
 import com.macedonga.visor.data.glasses.protocol.uuidText
 import com.macedonga.visor.data.glasses.transport.Transport
 import com.macedonga.visor.data.glasses.transport.TransportConnectException
-import com.macedonga.visor.data.proto.linksetup.SwitchLink
-import com.macedonga.visor.data.proto.linksetup.switchLink
+import com.macedonga.visor.data.proto.oculus.atc.SwitchLink
+import com.macedonga.visor.data.proto.oculus.atc.switchLink
 import com.macedonga.visor.domain.model.glasses.LinkState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred

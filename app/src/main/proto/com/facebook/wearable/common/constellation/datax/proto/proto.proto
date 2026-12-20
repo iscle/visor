@@ -1,0 +1,115 @@
+edition = "2023";
+
+// svc151, cam_control: rules for the Display's context awareness manager.
+package com.facebook.wearable.common.constellation.datax.proto;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.facebook.wearable.common.constellation.datax.proto";
+option java_multiple_files = true;
+option java_outer_classname = "ProtoFile";
+
+message BatteryStatusRequest {
+}
+
+message BatteryStatusResponse {
+  uint32 device_battery_percentage = 1;
+  int32 device_charging_status = 2;  // enum, values not known
+}
+
+// Type 1. Its rule type, TEMPORARY (0), goes unsaid.
+message CamOverrideRule {
+  enum Lease {
+    SCOPE_STATE_REMOVED = 0;
+    SCOPE_STATE_DISCONNECTED = 1;
+    SCOPE_STATE_LOW = 2;
+    SCOPE_STATE_MEDIUM = 3;
+    SCOPE_STATE_HIGH = 4;
+    SCOPE_STATE_RELAY = 5;
+  }
+
+  enum RuleType {
+    RULE_TYPE_TEMPORARY = 0;
+    RULE_TYPE_PERMANENT = 1;
+  }
+
+  DeviceMatch current_device = 1;
+  DeviceMatch peer_device = 2;
+  // 1 disconnected, 2 low, 5 relay.
+  CamOverrideRule.Lease lease = 3;
+  CamOverrideRule.RuleType rule_type = 4;
+}
+
+message DeviceMatch {
+  enum Family {
+    DEVICE_FAMILY_UNKNOWN = 0;
+    DEVICE_FAMILY_SMART_GLASSES = 1;
+    DEVICE_FAMILY_AR_GLASSES = 2;
+    DEVICE_FAMILY_WATCH = 3;
+    DEVICE_FAMILY_PORTAL = 4;
+    DEVICE_FAMILY_VR_HEADSET = 5;
+    DEVICE_FAMILY_INPUT = 6;
+    DEVICE_FAMILY_COMPUTE = 7;
+    DEVICE_FAMILY_AGENT_DEVICE = 8;
+  }
+
+  // 1 smart glasses, 2 AR glasses, 6 input device.
+  repeated DeviceMatch.Family family = 1;  // enum matched by name
+  uint32 pid_device = 2;
+  bool in_use = 3;
+  bool active_power = 4;
+  bool connected_to_phone = 5;
+  bool on_body = 6;
+  bool charging = 7;
+  bytes unique_peer = 8;
+}
+
+message InboxSyncKickOff {
+}
+
+message InboxSyncRequest {
+}
+
+message InboxSyncResponse {
+  map<string, ThreadList> inbox_data = 1;
+}
+
+message ListenToNotificationRequest {
+}
+
+message ListenToSpotifyTapRequest {
+}
+
+message ListenToVideoCaptureAlertRequest {
+}
+
+message MessageNotification {
+  uint64 timestamp = 1;
+  string sender = 2;
+  string text = 3;
+}
+
+message SendNotificationResponse {
+  int32 type = 1;  // enum, values not known
+}
+
+message SpotifyTapResponse {
+}
+
+message Thread {
+  string name = 1;
+  string snippet = 2;
+  uint64 timestamp = 3;
+  bool unread = 4;
+  repeated string profile_urls = 5;
+}
+
+message ThreadList {
+  repeated Thread threads = 1;
+}
+
+message VideoCaptureEndResponse {
+}
+
+message VideoCaptureStartResponse {
+  int32 total_duration_ms = 1;
+}

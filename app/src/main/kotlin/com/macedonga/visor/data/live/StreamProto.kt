@@ -1,15 +1,15 @@
 package com.macedonga.visor.data.live
 
-import com.macedonga.visor.data.proto.mediastreaming.AudioConfig
-import com.macedonga.visor.data.proto.mediastreaming.VideoConfig
-import com.macedonga.visor.data.proto.mediastreaming.configureAudioStreamRequest
-import com.macedonga.visor.data.proto.mediastreaming.configureVideoStreamRequest
-import com.macedonga.visor.data.proto.mediastreaming.controlStreamRequest
-import com.macedonga.visor.data.proto.mediastreaming.overrideSettings
-import com.macedonga.visor.data.proto.mediastreaming.sessionSettings
-import com.macedonga.visor.data.proto.mediastreaming.streamTimers
-import com.macedonga.visor.data.proto.mediastreaming.userEventNotification
-import com.macedonga.visor.data.proto.mediastreaming.videoConfig
+import com.macedonga.visor.data.proto.meta.media.stream.proto.AudioConfig
+import com.macedonga.visor.data.proto.meta.media.stream.proto.VideoConfig
+import com.macedonga.visor.data.proto.meta.media.stream.proto.configureAudioStreamRequest
+import com.macedonga.visor.data.proto.meta.media.stream.proto.configureVideoStreamRequest
+import com.macedonga.visor.data.proto.meta.media.stream.proto.controlStreamRequest
+import com.macedonga.visor.data.proto.meta.media.stream.proto.overrideSettings
+import com.macedonga.visor.data.proto.meta.media.stream.proto.sessionSettings
+import com.macedonga.visor.data.proto.meta.media.stream.proto.timerSettings
+import com.macedonga.visor.data.proto.meta.media.stream.proto.userEventNotification
+import com.macedonga.visor.data.proto.meta.media.stream.proto.videoConfig
 
 object StreamType {
     const val CODEC_CONFIGURATION_UPDATE_REQUEST = 1
@@ -56,12 +56,12 @@ fun streamErrorWords(code: Int): String = when (code) {
 
 fun sessionSettings(app: Int, doffTimerSec: Int, inactivityTimerSec: Int, bypassDonCheck: Boolean, allowOcr: Boolean = false): ByteArray =
     sessionSettings {
-        timers = streamTimers {
+        timerSettings = timerSettings {
             this.doffTimerSec = doffTimerSec
             this.inactivityTimerSec = inactivityTimerSec
         }
-        applicationType = app
-        overrides = overrideSettings {
+        applicationTypeValue = app
+        overrideSettings = overrideSettings {
             this.bypassDonCheck = bypassDonCheck
             mediaBatchingIntervalMs = 0
             allowFrameCapture = true
@@ -76,7 +76,7 @@ fun configureAudio(nonce: Int, config: AudioConfig, enabled: Boolean = true): By
 }.toByteArray()
 
 /** Asks for a photo while streaming. */
-fun requestPhotoCapture(): ByteArray = userEventNotification { userEventAction = 4 }.toByteArray()
+fun requestPhotoCapture(): ByteArray = userEventNotification { userEventActionValue = 4 }.toByteArray()
 
 /** CodecConfigurationUpdateRequest field 2. */
 object CodecType {
@@ -92,7 +92,7 @@ fun hevcVideo(width: Int, height: Int, bitrate: Int, frameRate: Int, iFrameInter
     this.bitrate = bitrate
     this.frameRate = frameRate
     this.iFrameInterval = iFrameInterval
-    eisMode = 1
+    eisModeValue = 1
     captureFrameRate = frameRate
 }
 
@@ -104,7 +104,7 @@ fun configureVideo(nonce: Int, config: VideoConfig): ByteArray = configureVideoS
 
 fun controlStream(nonce: Int, action: Int): ByteArray = controlStreamRequest {
     this.nonce = nonce
-    this.action = action
+    this.actionValue = action
 }.toByteArray()
 
 /** ControlStreamStopped's reason, as the firmware names it. */

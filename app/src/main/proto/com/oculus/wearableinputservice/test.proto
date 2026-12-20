@@ -1,0 +1,137 @@
+edition = "2023";
+
+package com.oculus.wearableinputservice;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.oculus.wearableinputservice";
+option java_multiple_files = true;
+option java_outer_classname = "TestFile";
+
+enum TestResponse {
+  TEST_UNKNOWN_ERROR = 0;
+  TEST_SUCCESS = 1;
+  TEST_FAIL = 2;
+  TEST_TIMEOUT = 3;
+  TEST_ABORT = 4;
+  TEST_SKIPPED = 5;
+  TEST_NOEXIST = 6;
+}
+
+message Ping {
+  int32 id = 1;
+  uint64 timestamp = 2;
+  bytes data = 3;
+}
+
+message TestSetupPingRequest {
+  bool reflectId = 1;
+}
+
+message LatencyTestConfig {
+  uint32 pingCount = 1;
+}
+
+message TestSetupUniLatencyToPeripheralRequest {
+  LatencyTestConfig config = 1;
+}
+
+message TestSetupUniLatencyToCentralRequest {
+  LatencyTestConfig config = 1;
+}
+
+message TestSetupBiLatencyRequest {
+  LatencyTestConfig config = 1;
+}
+
+message ThroughputTestConfig {
+  uint32 pingCount = 1;
+  uint32 numBytes = 2;
+}
+
+message TestSetupUniThroughputToPeripheralRequest {
+  ThroughputTestConfig config = 1;
+}
+
+message TestSetupUniThroughputToCentralRequest {
+  ThroughputTestConfig config = 1;
+}
+
+message TestSetupBiThroughputRequest {
+  ThroughputTestConfig config = 1;
+}
+
+message TestSetupRequest {
+  oneof messages {
+    TestSetupPingRequest pingSetup = 1;
+    TestSetupUniLatencyToPeripheralRequest uniLatencyToPeripheralSetup = 2;
+    TestSetupUniLatencyToCentralRequest uniLatencyToCentralSetup = 3;
+    TestSetupBiLatencyRequest biLatencySetup = 4;
+    TestSetupUniThroughputToPeripheralRequest uniThroughputToPeripheralSetup = 5;
+    TestSetupUniThroughputToCentralRequest uniThroughputToCentralSetup = 6;
+    TestSetupBiThroughputRequest biThroughputSetup = 7;
+  }
+}
+
+message TestStartGenericRequest {
+  uint32 phase = 1;
+}
+
+message TestStartRequest {
+  oneof messages {
+    TestStartGenericRequest genericStart = 1;
+  }
+}
+
+message TestTeardownGenericRequest {
+  uint32 phase = 1;
+}
+
+message TestTeardownRequest {
+  oneof messages {
+    TestTeardownGenericRequest genericTeardown = 1;
+  }
+}
+
+message TestResultsRequest {
+  uint32 phase = 1;
+}
+
+message TestAbortRequest {
+  string reason = 1;
+}
+
+message TestResultsLatency {
+  uint64 minLatency = 1;
+  uint64 maxLatency = 2;
+  uint64 p50Latency = 3;
+  uint64 p90Latency = 4;
+  uint64 p99Latency = 5;
+}
+
+message TestResultsThroughput {
+  uint64 rateInBps = 1;
+}
+
+message TestResultsResponse {
+  oneof messages {
+    TestResultsLatency latencyResults = 1;
+    TestResultsThroughput throughputResults = 2;
+  }
+}
+
+message IntegrationTestReq {
+  oneof messages {
+    TestSetupRequest testSetupRequest = 1;
+    TestStartRequest testStartRequest = 2;
+    TestTeardownRequest testTeardownRequest = 3;
+    TestResultsRequest testResultsRequest = 4;
+    TestAbortRequest testAbortRequest = 5;
+  }
+}
+
+message IntegrationTestResp {
+  oneof messages {
+    TestResponse testResponse = 1;
+    TestResultsResponse testResultsResponse = 2;
+  }
+}

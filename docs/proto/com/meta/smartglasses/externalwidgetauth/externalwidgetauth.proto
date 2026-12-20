@@ -1,0 +1,36 @@
+edition = "2023";
+
+package com.meta.smartglasses.externalwidgetauth;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.smartglasses.externalwidgetauth";
+option java_multiple_files = true;
+option java_outer_classname = "ExternalwidgetauthFile";
+
+message ExternalWidgetCookie {
+  string name = 1;
+  string value = 2;
+  string domain = 3;
+  string path = 4;
+  int64 expiration_ms = 5;
+  bool secure = 6;
+  bool http_only = 7;
+  string same_site = 8;
+}
+
+message ExternalWidgetGetCookiesRequest {
+  string request_id = 1;
+  string origin = 2;
+}
+
+message ExternalWidgetGetCookiesResponse {
+  string request_id = 1;
+  string origin = 2;
+  repeated ExternalWidgetCookie cookies = 3;
+  bool authorized = 4;
+}
+
+message ExternalWidgetRequestAuthPromptRequest {
+  string origin = 2;
+  string client_id = 3;
+}

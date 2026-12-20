@@ -1,7 +1,6 @@
 package com.macedonga.visor.data.maps
 
 import android.content.Context
-import com.google.protobuf.ByteString
 import com.macedonga.visor.R
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.glasses.session.DataXConnection
@@ -11,19 +10,20 @@ import com.macedonga.visor.data.internet.RequestLog
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.log.responderScope
 import com.macedonga.visor.data.phone.PhonePosition
-import com.macedonga.visor.data.proto.maps.Maneuver
-import com.macedonga.visor.data.proto.maps.NavMessage
-import com.macedonga.visor.data.proto.maps.RouteDetails
-import com.macedonga.visor.data.proto.maps.RouteRequest
-import com.macedonga.visor.data.proto.maps.geoCoordinate
-import com.macedonga.visor.data.proto.maps.initRequest
-import com.macedonga.visor.data.proto.maps.maneuver
-import com.macedonga.visor.data.proto.maps.maneuverNotification
-import com.macedonga.visor.data.proto.maps.navMessage
-import com.macedonga.visor.data.proto.maps.navUpdate
-import com.macedonga.visor.data.proto.maps.rerouteUpdate
-import com.macedonga.visor.data.proto.maps.routeDetails
-import com.macedonga.visor.data.proto.maps.routeResponse
+import com.macedonga.visor.data.proto.meta.wearable.companion.navigation.Maneuver
+import com.macedonga.visor.data.proto.meta.wearable.companion.navigation.NavInitChannelRequest
+import com.macedonga.visor.data.proto.meta.wearable.companion.navigation.NavMessage
+import com.macedonga.visor.data.proto.meta.wearable.companion.navigation.RouteDetails
+import com.macedonga.visor.data.proto.meta.wearable.companion.navigation.RouteRequest
+import com.macedonga.visor.data.proto.meta.wearable.companion.navigation.geoCoordinate
+import com.macedonga.visor.data.proto.meta.wearable.companion.navigation.maneuver
+import com.macedonga.visor.data.proto.meta.wearable.companion.navigation.maneuverNotification
+import com.macedonga.visor.data.proto.meta.wearable.companion.navigation.navInitChannelRequest
+import com.macedonga.visor.data.proto.meta.wearable.companion.navigation.navMessage
+import com.macedonga.visor.data.proto.meta.wearable.companion.navigation.navUpdate
+import com.macedonga.visor.data.proto.meta.wearable.companion.navigation.rerouteUpdate
+import com.macedonga.visor.data.proto.meta.wearable.companion.navigation.routeDetails
+import com.macedonga.visor.data.proto.meta.wearable.companion.navigation.routeResponse
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.glasses.isDisplayBuild
 import com.macedonga.visor.domain.model.log.RequestSource
@@ -34,7 +34,7 @@ import javax.inject.Inject
 import javax.inject.Provider
 import javax.inject.Singleton
 import kotlin.math.max
-import kotlin.math.roundToLong
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -64,7 +64,7 @@ class Navigation @Inject constructor(
         owner.launch {
             glasses.get().state.map { it.link == LinkState.READY && isDisplayBuild(it.info?.build) }.distinctUntilChanged().collect { ready ->
                 if (ready) {
-                    glasses.get().submit { it.sendOnService(SVC, MT_INIT_REQUEST, initRequest { platform = PLATFORM_ANDROID }.toByteArray()) }
+                    glasses.get().submit { it.sendOnService(SVC, MT_INIT_REQUEST, navInitChannelRequest { platform = NavInitChannelRequest.Platform.Android }.toByteArray()) }
                 } else {
                     endSession()
                 }
@@ -80,7 +80,7 @@ class Navigation @Inject constructor(
             // The bit flipped: set on Visor's own channel, cleared on one the glasses opened.
             Session(connection, message.info.channelId xor DataXConnection.ORIGINATOR_BIT).also { session = it }
         }
-        when (f.type) {
+        when (f.msgType) {
             MSG_ROUTE_REQUEST -> scope.launch { routeRequest(f.routeRequest, s) }
             MSG_NAV_REQUEST -> startGuidance(s)
             MSG_STOP_NAVIGATION -> stopGuidance(s, "stopped")
@@ -96,10 +96,10 @@ class Navigation @Inject constructor(
 
     private suspend fun routeRequest(req: RouteRequest, s: Session) {
         val requestId = req.requestId
-        val place = req.destination
-        val geo = place.coordinate
+        val place = req.place
+        val geo = place.geo
         val title = place.title.ifBlank { "place" }
-        val to = if (geo.hasLatitude()) LatLng(geo.latitude, geo.longitude) else null
+        val to = if (geo.hasLat()) LatLng(geo.lat, geo.lng) else null
         val logId = requests.start("route://$title", RequestSource.MAPS, "walking")
         if (s.guiding.get()) return answerRoute(s, requestId, null, "Error: Navigation in progress.", logId)
         val from = position.current()
@@ -116,13 +116,13 @@ class Navigation @Inject constructor(
         answerRoute(s, requestId, route, null, logId)
     }
 
-    private suspend fun answerRoute(s: Session, requestId: ByteString, route: Route?, error: String?, logId: Long, detail: String? = null) {
+    private suspend fun answerRoute(s: Session, requestId: String, route: Route?, error: String?, logId: Long, detail: String? = null) {
         say(s, navMessage {
-            type = MSG_ROUTE_RESPONSE
+            msgType = MSG_ROUTE_RESPONSE
             routeResponse = routeResponse {
-                result = if (route != null) RESULT_SUCCESS else RESULT_ERROR
-                source = if (route != null) SOURCE_GLASS else SOURCE_MWA
-                if (route != null) this.route = routeDetails(route) else this.error = error ?: ""
+                resultValue = if (route != null) RESULT_SUCCESS else RESULT_ERROR
+                sourceValue = if (route != null) SOURCE_GLASS else SOURCE_MWA
+                if (route != null) this.routeDetails = routeDetails(route) else this.routeError = error ?: ""
                 this.requestId = requestId
             }
         })
@@ -182,7 +182,7 @@ class Navigation @Inject constructor(
         if (next != s.notified) {
             s.notified = next
             say(s, navMessage {
-                type = MSG_MANEUVER_NOTIFICATION
+                msgType = MSG_MANEUVER_NOTIFICATION
                 maneuverNotification = maneuverNotification {
                     maneuver = maneuver(steps[next])
                     id = "HNNAV-${UUID.randomUUID().toString().take(8)}"
@@ -200,15 +200,15 @@ class Navigation @Inject constructor(
             router.route(here, to)
         } catch (e: Exception) {
             log.add("Navigation: reroute failed: ${e.message}")
-            say(s, navMessage { type = MSG_REROUTE_UPDATE; rerouteUpdate = rerouteUpdate { result = RESULT_ERROR } })
+            say(s, navMessage { msgType = MSG_REROUTE_UPDATE; rerouteUpdate = rerouteUpdate { result = RESULT_ERROR } })
             return
         }
         s.route = fresh
         s.spot = Spot(fresh.line[0], 0, 0.0)
         s.notified = -1
         say(s, navMessage {
-            type = MSG_REROUTE_UPDATE
-            rerouteUpdate = rerouteUpdate { result = RESULT_SUCCESS; route = routeDetails(fresh) }
+            msgType = MSG_REROUTE_UPDATE
+            rerouteUpdate = rerouteUpdate { result = RESULT_SUCCESS; routeDetails = routeDetails(fresh) }
         })
         log.add("Navigation: rerouted, ${fresh.steps.size} maneuvers")
     }
@@ -236,7 +236,7 @@ class Navigation @Inject constructor(
         s.keepAlive?.cancel()
         s.keepAlive = scope.launch {
             while (true) {
-                say(s, navMessage { type = MSG_KEEPALIVE })
+                say(s, navMessage { msgType = MSG_KEEPALIVE })
                 delay(KEEPALIVE_MS)
             }
         }
@@ -257,36 +257,36 @@ class Navigation @Inject constructor(
         val toNext = max(0.0, (next?.along ?: route.metres) - spot.along)
         val perMetre = route.secondsPerMetre
         say(s, navMessage {
-            type = MSG_NAV_UPDATE
+            msgType = MSG_NAV_UPDATE
             navUpdate = navUpdate {
-                this.state = state
-                position = geoCoordinate { latitude = spot.at.lat; longitude = spot.at.lng }
-                lineIndex = spot.index
+                this.stateValue = state
+                snappedLocation = geoCoordinate { lat = spot.at.lat; lng = spot.at.lng }
+                snappedLocationIndex = spot.index
                 maneuverIndex = maneuver
-                remainingSeconds = (remaining * perMetre).roundToLong()
-                remainingMetres = remaining.roundToLong()
-                maneuverSeconds = (toNext * perMetre).roundToLong()
-                maneuverMetres = toNext.roundToLong()
-                text = next?.text ?: ""
-                this.navigator = navigator
+                durationRemainingInSeconds = (remaining * perMetre).roundToInt()
+                distanceRemainingInMeters = remaining.roundToInt()
+                maneuverDurationRemainingInSeconds = (toNext * perMetre).roundToInt()
+                maneuverDistanceRemainingInMeters = toNext.roundToInt()
+                nextTurnInstruction = next?.text ?: ""
+                this.navigatorState = navigator
             }
         })
     }
 
     private fun routeDetails(r: Route): RouteDetails = routeDetails {
-        id = ROUTE_ID
-        seconds = r.seconds.roundToLong()
-        metres = r.metres.roundToLong()
+        routeId = ROUTE_ID
+        durationInSeconds = r.seconds.roundToInt()
+        distanceInMeters = r.metres.roundToInt()
         maneuvers += r.steps.map(::maneuver)
-        polyline = r.encoded
+        encodedGeometry = r.encoded
     }
 
     private fun maneuver(step: Step): Maneuver = maneuver {
-        direction = step.direction
+        directionValue = step.direction
         street = step.street
-        metres = step.metres
-        seconds = step.seconds
-        text = step.text
+        distanceInMeters = step.metres
+        durationInSeconds = step.seconds
+        instruction = step.text
     }
 
     private suspend fun say(s: Session, message: NavMessage) = s.mux.send(s.reply, message.toByteArray(), MT_NAV_MESSAGE)
@@ -311,7 +311,6 @@ class Navigation @Inject constructor(
         const val SVC = 42
         private const val MT_INIT_REQUEST = 0
         private const val MT_NAV_MESSAGE = 2
-        private const val PLATFORM_ANDROID = 1
 
         private const val MSG_ROUTE_REQUEST = 0
         private const val MSG_ROUTE_RESPONSE = 1

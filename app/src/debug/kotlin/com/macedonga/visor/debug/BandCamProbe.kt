@@ -9,14 +9,15 @@ import com.macedonga.visor.data.glasses.protocol.CamControl
 import com.macedonga.visor.data.identity.keyHint
 import com.macedonga.visor.data.identity.rawPublicKey
 import com.macedonga.visor.data.log.EventLog
-import com.macedonga.visor.data.proto.btpeer.ConnectionEvent
-import com.macedonga.visor.data.proto.btpeer.Link
+import com.macedonga.visor.data.proto.meta.btpeerconnection.ActiveLink.Link
+import com.macedonga.visor.data.proto.meta.btpeerconnection.ConnectionEvent
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.onSubscription
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import com.macedonga.visor.data.proto.facebook.wearable.common.constellation.datax.proto.DeviceMatch.Family
 
 /**
  * Debug only: whether the Display's context awareness manager takes the band back on its own. The Display lets go
@@ -38,7 +39,7 @@ internal object BandCamProbe {
                 .onSubscription { connection.submit { it.sendOnService(BtPeer.SERVICE, BtPeer.DISCONNECT, BtPeer.disconnect(held.peerIdentityAddr, hint)) } }
                 .first {
                     it.serviceId == BtPeer.SERVICE && it.messageType == BtPeer.CONNECTION_EVENT &&
-                        ConnectionEvent.parseFrom(it.payload).event == BtPeer.DISCONNECTED
+                        ConnectionEvent.parseFrom(it.payload).eventValue == BtPeer.DISCONNECTED
                 }
         } != null
         note(if (released) "the Display let go" else "the Display did not say it let go")
@@ -94,14 +95,14 @@ internal object BandCamProbe {
             return false
         }
         note("band ${held.peerIdentityAddr.toByteArray().toHexString()} connected=${held.isConnected}; preferred link RELAY")
-        connection.submit { it.sendOnService(BtPeer.SERVICE, BtPeer.SET_PREFERRED_LINK, BtPeer.setPreferredLink(Link.LINK_RELAY, held.peerIdentityAddr, hint)) }
+        connection.submit { it.sendOnService(BtPeer.SERVICE, BtPeer.SET_PREFERRED_LINK, BtPeer.setPreferredLink(Link.RELAY, held.peerIdentityAddr, hint)) }
         delay(3_000)
         note("asking the Display to let go")
         connection.submit { it.sendOnService(BtPeer.SERVICE, BtPeer.DISCONNECT, BtPeer.disconnect(held.peerIdentityAddr, hint)) }
         val retook = watch("after RELAY + DISCONNECT")
         note(if (retook) "the Display took the band back despite RELAY" else "the Display stayed off the band")
         note("preferred link DIRECT")
-        connection.submit { it.sendOnService(BtPeer.SERVICE, BtPeer.SET_PREFERRED_LINK, BtPeer.setPreferredLink(Link.LINK_DIRECT, held.peerIdentityAddr, hint)) }
+        connection.submit { it.sendOnService(BtPeer.SERVICE, BtPeer.SET_PREFERRED_LINK, BtPeer.setPreferredLink(Link.DIRECT, held.peerIdentityAddr, hint)) }
         if (!retook && !watch("after DIRECT")) {
             note("no band yet; CONNECT")
             connection.submit { it.sendOnService(BtPeer.SERVICE, BtPeer.CONNECT, BtPeer.connect(held.peerIdentityAddr, hint)) }
@@ -145,7 +146,7 @@ internal object BandCamProbe {
             return false
         }
         note("band ${held.peerIdentityAddr.toByteArray().toHexString()} connected=${held.isConnected}; rule with scope $scope, onBody $onBody, family $family")
-        connection.submit { it.sendOnService(CamControl.SERVICE, CamControl.OVERRIDE_RULE, CamControl.bandRule(keyHint(key), scope, onBody, family)) }
+        connection.submit { it.sendOnService(CamControl.SERVICE, CamControl.OVERRIDE_RULE, CamControl.bandRule(keyHint(key), scope, onBody, Family.forNumber(family) ?: Family.DEVICE_FAMILY_UNKNOWN)) }
         if (disconnect) {
             delay(2_000)
             note("asking the Display to let go")
@@ -158,7 +159,7 @@ internal object BandCamProbe {
             note(if (stayed) "the Display stayed off the band for ${watchMs / 1000} s" else "the Display took the band back")
         }
         note("LOW rule again")
-        connection.submit { it.sendOnService(CamControl.SERVICE, CamControl.OVERRIDE_RULE, CamControl.bandRule(keyHint(key), onBody = onBody, glassesFamily = family)) }
+        connection.submit { it.sendOnService(CamControl.SERVICE, CamControl.OVERRIDE_RULE, CamControl.bandRule(keyHint(key), onBody = onBody, glassesFamily = Family.forNumber(family) ?: Family.DEVICE_FAMILY_UNKNOWN)) }
         if (!watch("after LOW", until = true)) {
             note("no band yet; CONNECT")
             connection.submit { it.sendOnService(BtPeer.SERVICE, BtPeer.CONNECT, BtPeer.connect(held.peerIdentityAddr, keyHint(key))) }

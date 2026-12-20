@@ -1,0 +1,36 @@
+edition = "2023";
+
+package com.oculus.telemetry;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.oculus.telemetry";
+option java_multiple_files = true;
+option java_outer_classname = "TelemetryFile";
+
+message BuildNumber {
+  string id = 1;
+}
+
+message SendDeviceRequest {
+  int32 message = 1;  // enum, values not known
+}
+
+message SendTelemetryRequest {
+  TelemetryEvents events = 1;
+}
+
+message TelemetryEvent {
+  uint64 time = 1;
+  string name = 2;
+  string data = 3;
+  sint64 app_id = 4;
+  sint64 client_id = 5;
+  int32 source = 6;  // enum, values not known
+}
+
+message TelemetryEvents {
+  repeated TelemetryEvent events = 1;
+  BuildNumber build_number = 2;
+  int32 build_flavor = 3;  // enum, values not known
+  uint32 batch_number = 4;
+}

@@ -16,7 +16,7 @@ import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.proto.dat.DwaApiResponse
 import com.macedonga.visor.data.proto.dat.DwaEvent
 import com.macedonga.visor.data.proto.dat.MotionEventPayload
-import com.macedonga.visor.data.proto.dat.SessionStartResponse
+import com.macedonga.visor.data.proto.meta.coreux.session.proto.SessionStartResponse
 import com.macedonga.visor.domain.model.glasses.BundleState
 import com.macedonga.visor.domain.model.glasses.LinkState
 import java.security.PrivateKey
@@ -121,9 +121,9 @@ internal object AppLinkProbe {
         when (event.serviceId) {
             Dat.SESSION_SERVICE -> if (event.messageType == Dat.SESSION_START_RESPONSE) {
                 val started = SessionStartResponse.parseFrom(event.payload)
-                log.add("AppLink: session status ${started.status}, toolkit app ${started.dwaVersionName}, launch ${started.dwaLaunch}, compatibility ${started.compatibility}")
+                log.add("AppLink: session status ${started.statusValue}, toolkit app ${started.dwaVersionName}, launch ${started.dwaLaunchStatusValue}, compatibility ${started.dwaCompatibilityStatusValue}")
                 // The toolkit app needs about a second to come up after the launch before it hears svc6500.
-                if (started.status == Dat.START_OK && started.dwaLaunch == 1) scope.launch {
+                if (started.statusValue == Dat.START_OK && started.dwaLaunchStatusValue == 1) scope.launch {
                     delay(2_000)
                     log.add("AppLink: ${capability(Dat.IMU, Dat.motionStart(10))}")
                 }

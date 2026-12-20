@@ -1,0 +1,140 @@
+edition = "2023";
+
+package com.meta.wearable.callingtool;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.wearable.callingtool";
+option java_multiple_files = true;
+option java_outer_classname = "CallingtoolFile";
+
+enum CallAction {
+  CALL_ACTION_UNSPECIFIED = 0;
+  CREATE_CALL = 1;
+  ANSWER_CALL = 2;
+  DECLINE_CALL = 3;
+  CANCEL_CALL = 4;
+}
+
+enum CallCommandResultStatus {
+  CALL_COMMAND_RESULT_STATUS_UNSPECIFIED = 0;
+  CALL_COMMAND_RESULT_STATUS_SUCCEEDED = 1;
+  CALL_COMMAND_RESULT_STATUS_FAILED = 2;
+  CALL_COMMAND_RESULT_STATUS_INDETERMINATE = 3;
+}
+
+enum CallCommandResultReason {
+  CALL_COMMAND_RESULT_REASON_UNSPECIFIED = 0;
+  CALL_COMMAND_RESULT_REASON_NETWORK = 1;
+  CALL_COMMAND_RESULT_REASON_PERMISSION = 2;
+  CALL_COMMAND_RESULT_REASON_CALL_IN_PROGRESS = 3;
+  CALL_COMMAND_RESULT_REASON_PROVIDER_OR_ACCOUNT = 4;
+  CALL_COMMAND_RESULT_REASON_CALLEE_UNAVAILABLE = 5;
+  CALL_COMMAND_RESULT_REASON_DEVICE_OR_TRANSPORT = 6;
+  CALL_COMMAND_RESULT_REASON_RESOURCE_OR_POLICY = 7;
+  CALL_COMMAND_RESULT_REASON_TIMEOUT = 8;
+  CALL_COMMAND_RESULT_REASON_DUPLICATE_SUPPRESSED = 9;
+  CALL_COMMAND_RESULT_REASON_INVALID_REQUEST = 10;
+  CALL_COMMAND_RESULT_REASON_UNKNOWN = 11;
+}
+
+message CallCommandRequest {
+  enum TriggerSource {
+    TRIGGER_SOURCE_UNSPECIFIED = 0;
+    META_AI = 1;
+    AGENT = 2;
+  }
+
+  enum RequestedResultMode {
+    CALL_COMMAND_RESULT_MODE_UNSPECIFIED = 0;
+    CALL_COMMAND_RESULT_MODE_DISPATCH_ONLY = 1;
+    CALL_COMMAND_RESULT_MODE_TERMINAL = 2;
+  }
+
+  CallAction action = 1;
+  string command_id = 2;
+  string interaction_id = 3;
+  CreateCallPayload create = 4;
+  CallCommandRequest.TriggerSource trigger_source = 5;
+  CallCommandRequest.RequestedResultMode requested_result_mode = 6;
+  int64 terminal_result_timeout_ms = 7;
+}
+
+message CallCommandResponse {
+  enum Error {
+    CALL_COMMAND_ERROR_UNSPECIFIED = 0;
+    UNSUPPORTED_ACTION = 1;
+    MISSING_PAYLOAD = 2;
+    UNSUPPORTED_PROVIDER = 3;
+    NO_CALLEE = 4;
+    DISPATCH_FAILED = 5;
+    PARSE_FAILED = 6;
+    TRANSPORT_FAILED = 7;
+    COMMAND_FAILED = 8;
+    CALL_IN_PROGRESS = 9;
+    CALLEE_UNAVAILABLE = 10;
+    PERMISSION_DENIED = 11;
+    NETWORK = 12;
+    PROVIDER_OR_ACCOUNT = 13;
+    RESOURCE_OR_POLICY = 14;
+    INVALID_REQUEST = 15;
+  }
+
+  bool dispatched = 1;
+  string command_id = 2;
+  CallCommandResponse.Error error = 3;
+  string error_message = 4;
+  CallCommandRequest.RequestedResultMode accepted_result_mode = 5;
+  int64 accepted_terminal_timeout_ms = 6;
+}
+
+message CallCommandTerminalResult {
+  string command_id = 1;
+  string interaction_id = 2;
+  CallCommandResultStatus status = 3;
+  CallCommandResultReason reason_category = 4;
+  string downstream_error_code = 5;
+  int64 source_elapsed_ms = 6;
+  CallAction action = 7;
+}
+
+message Callee {
+  enum Type {
+    CALLEE_TYPE_UNSPECIFIED = 0;
+    CONTACT = 1;
+    GROUP = 2;
+  }
+
+  string id = 1;
+  string name = 2;
+  Callee.Type type = 3;
+  repeated PhoneNumber numbers = 4;
+}
+
+message CreateCallPayload {
+  enum Provider {
+    CALL_PROVIDER_UNSPECIFIED = 0;
+    MESSENGER = 1;
+    WHATSAPP = 2;
+    NATIVE = 3;
+    INSTAGRAM = 4;
+  }
+
+  enum Modality {
+    CALL_MODALITY_UNSPECIFIED = 0;
+    AUDIO = 1;
+    VIDEO = 2;
+  }
+
+  CreateCallPayload.Provider provider = 1;
+  repeated Callee callees = 2;
+  CreateCallPayload.Modality modality = 3;
+  bool is_e2_ee = 4;
+  string type_contact = 5;
+  bool acdc_eligible = 6;
+  string self_id = 7;
+}
+
+message PhoneNumber {
+  string number = 1;
+  string label = 2;
+}

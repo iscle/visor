@@ -1,0 +1,23 @@
+edition = "2023";
+
+package com.mcu.telemetry;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.mcu.telemetry";
+option java_multiple_files = true;
+option java_outer_classname = "EmgPipelineMetadataFile";
+
+message emg_pipeline {
+  uint32 version = 1;  // required
+  string model_id = 2;  // required
+  uint32 model_size = 3;  // required
+  uint32 payload_type = 4;  // required
+  uint32 min_mhz_clock_rate = 5;  // required
+  uint32 warmup_count = 6;  // required
+  uint32 stride_count = 7;  // required
+  repeated float thresholds = 8 [features.repeated_field_encoding = EXPANDED];
+}
+
+message emg_pipeline_metadata {
+  repeated .com.mcu.telemetry.emg_pipeline pipelines = 1;
+}

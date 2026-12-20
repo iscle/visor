@@ -1,0 +1,72 @@
+edition = "2023";
+
+// svc100: what each side is.
+package com.meta.peerbuildinfo;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.peerbuildinfo";
+option java_multiple_files = true;
+option java_outer_classname = "PeerbuildinfoFile";
+
+enum MessageType {
+  MESSAGE_TYPE_UNSPECIFIED = 0;
+  GET_INFO = 1;
+  APP_INFO = 2;
+  DEVICE_INFO = 3;
+  GET_COMPANION_INFO = 4;
+}
+
+// Type 2, the phone's answer to an empty GET_INFO (1). An empty string is left out.
+message AppInfo {
+  enum AppPlatform {
+    PLATFORM_UNKNOWN = 0;
+    PLATFORM_iOS = 1;
+    PLATFORM_ANDROID = 2;
+  }
+
+  // 2 is Android.
+  AppInfo.AppPlatform platform = 1;
+  string appVersion = 2;
+  string osVersion = 3;
+  string manufacturer = 4;
+  string phoneId = 5;
+  string model = 6;
+  string bundleId = 7;
+}
+
+// Type 3, the glasses' answer.
+message DeviceInfo {
+  enum DeviceType {
+    UNKNOWN = 0;
+    HAMMERHEAD = 1;
+    GREATWHITE = 2;
+    DEMO_HAMMERHEAD = 3;
+    FLORIAN = 4;
+    DEMO_NOVA_HAMMERHEAD = 5;
+    NOVA_HAMMERHEAD = 6;
+    ORCA = 7;
+    AMETHYST_PINEAPPLE = 8;
+    DIAMOND = 9;
+    TOPAZ = 10;
+    BLUESHARK = 11;
+  }
+
+  message DeviceBuildNumber {
+    string id = 1;
+  }
+
+  // The build fingerprint.
+  string socBuildNumber = 1;
+  string deviceSerial = 2;
+  DeviceInfo.DeviceType deviceType = 3;
+  string deviceUuid = 4;
+  int32 buildFlavor = 5;  // enum, values not known
+  // The Bluetooth Classic address, as AA:BB:CC:DD:EE:FF.
+  string btcAddress = 6;
+  string hardwareType = 7;
+  string externalCodeName = 8;
+  string wearablesReleaseVersion = 9;
+  uint32 bootCount = 10;
+  string bundleSerial = 11;
+  uint32 preferredTtsPlaybackOpusCeltCbrBitrateBps = 12;
+}

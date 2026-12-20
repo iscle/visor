@@ -1,0 +1,178 @@
+edition = "2023";
+
+// svc9002, the Display home's panels, of which Visor serves the Briefing.
+package com.meta.wearable.companion.remoteui;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.wearable.companion.remoteui";
+option java_multiple_files = true;
+option java_outer_classname = "RemoteUiFile";
+
+message BloksItem {
+  string id = 1;
+  // A Bloks screen as JSON.
+  string json_payload = 2;
+  string hash = 3;
+}
+
+// Goes gzipped in PanelData.
+message BloksPayload {
+  repeated BloksItem bloks_items = 1;
+  string l0_payload = 2;
+}
+
+message BrowserProviderInfo {
+  string url = 1;
+  string l2_url = 2;
+}
+
+message CachePrewarmRequest {
+  HostInfo host_info = 1;
+  string reason = 2;
+}
+
+// Type 4, the answer to a type 3.
+message CachePrewarmResponse {
+  bool reload_needed = 1;
+}
+
+message DataPayload {
+  bytes payload = 1;
+  repeated PanelConfig panel_config = 2;
+  int32 fresh_ttl_seconds = 3;
+  int32 stale_ttl_seconds = 4;
+  bool bypass_wearable_cache = 5;
+}
+
+message ErrorDetails {
+  enum Code {
+    ERROR_CODE_UNSPECIFIED = 0;
+    ERROR_CODE_RATE_LIMIT_EXCEEDED = 1;
+  }
+
+  string message = 1;
+  ErrorDetails.Code code = 2;
+}
+
+message GetEnabledPanelsRequest {
+  bool supports_catalog_incomplete = 1;
+  bool supports_bypass_wearable_cache = 2;
+}
+
+// Type 2, the answer to an empty type 1.
+message GetEnabledPanelsResponse {
+  repeated PanelInfo panel_info = 1;
+  bool catalog_incomplete = 2;
+}
+
+message HostInfo {
+  // 2 is a wrist.
+  int32 deviceID = 1;  // enum
+  int32 resolutionX = 2;
+  int32 resolutionY = 3;
+  string bloksVersioningId = 4;
+  string designSystemVersion = 5;
+  double screenPixelRatio = 6;
+  repeated PanelConfig panelConfig = 7;
+  bool persistPanelPreferences = 8;
+  string xqplInstanceKey = 9;
+}
+
+// Type 0 from the Display.
+message OpenPanel {
+  int32 panel_id = 1;
+  HostInfo host_info = 2;
+  int32 level_of_detail = 3;  // enum, values not known
+}
+
+message PanelConfig {
+  string id = 1;
+  string name = 2;
+  string description = 3;
+  bool enabled = 4;
+  // The PanelInfo id this card belongs to.
+  int32 panelId = 5;
+  string hash = 6;
+  string iconURI = 7;
+  string config = 8;
+  bytes persistenceToken = 9;
+  bool enabledAuthoritative = 10;
+}
+
+message PanelInfo {
+  enum DataProviderType {
+    DATA_PROVIDER_TYPE_UNSPECIFIED = 0;
+    DATA_PROVIDER_TYPE_DATAX = 1;
+    DATA_PROVIDER_TYPE_BROWSER = 2;
+  }
+
+  enum DataProviderCachePolicy {
+    DATA_PROVIDER_CACHE_POLICY_UNSPECIFIED = 0;
+    DATA_PROVIDER_CACHE_POLICY_ENABLED = 1;
+    DATA_PROVIDER_CACHE_POLICY_DISABLED = 2;
+  }
+
+  enum PanelConfigPersistenceMode {
+    PANEL_CONFIG_PERSISTENCE_MODE_UNSPECIFIED = 0;
+    PANEL_CONFIG_PERSISTENCE_MODE_OUT_OF_BAND = 1;
+  }
+
+  // 30 is the Briefing.
+  int32 id = 1;
+  string name = 2;
+  uint32 ttl_seconds = 3;
+  // 2 is Bloks.
+  int32 renderer_type = 4;  // enum
+  // 1 is DataX.
+  PanelInfo.DataProviderType data_provider_type = 5;  // enum matched by name
+  // 1 is enabled.
+  PanelInfo.DataProviderCachePolicy data_provider_cache_policy = 6;  // enum matched by name
+  bytes tag = 7;
+  repeated PanelConfig default_panel_config = 8;
+  PanelInfo.PanelConfigPersistenceMode panel_config_persistence_mode = 9;  // enum matched by name
+}
+
+message PersistPanelConfigsRequest {
+  repeated PanelConfig panel_config = 1;
+}
+
+message PersistPanelConfigsResponse {
+  bool success = 1;
+}
+
+message Stats {
+  // 1 is Android.
+  int32 companionOS = 1;  // enum
+  bool companionCached = 2;
+  float companionFetchTimeMs = 3;
+  bool wearableCached = 4;
+}
+
+// Type 0 from the phone.
+message UICommand {
+  enum Command {
+    COMMAND_CREATE = 0;
+    COMMAND_ADD_TO_LAYOUT = 1;
+    COMMAND_UPDATE_WIDGET = 2;
+    COMMAND_ERROR = 3;
+  }
+
+  enum Widget {
+    WIDGET_LABEL = 0;
+    WIDGET_TEXTVIEW = 1;
+    WIDGET_BUTTON = 2;
+    WIDGET_LINEARLAYOUT = 3;
+    WIDGET_CARDINFO = 4;
+    WIDGET_DATAPAYLOAD = 5;
+  }
+
+  // 0 create, 3 error.
+  UICommand.Command command = 1;
+  // 5 is a data payload.
+  UICommand.Widget widget = 2;
+  Stats stats = 3;
+  oneof payload {
+    DataPayload data = 10;  // name ours
+    ErrorDetails error = 11;  // name ours
+  }
+}

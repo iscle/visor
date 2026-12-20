@@ -8,7 +8,7 @@ import com.macedonga.visor.data.live.streamErrorWords
 import com.macedonga.visor.data.media.Assembly
 import com.macedonga.visor.data.media.GalleryIndex
 import com.macedonga.visor.data.media.readSensors
-import com.macedonga.visor.data.proto.mediastreaming.SystemHealthEvent
+import com.macedonga.visor.data.proto.meta.media.stream.proto.SystemHealthEvent
 import com.macedonga.visor.domain.model.media.CaptureType
 import com.macedonga.visor.domain.model.media.Edit
 import com.macedonga.visor.domain.model.media.Kept

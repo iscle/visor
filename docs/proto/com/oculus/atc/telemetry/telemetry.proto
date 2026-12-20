@@ -1,0 +1,868 @@
+edition = "2023";
+
+package com.oculus.atc.telemetry;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.oculus.atc.telemetry";
+option java_multiple_files = true;
+option java_outer_classname = "TelemetryFile";
+
+enum ValidationState {
+  VALIDATION_STATE_UNKNOWN = 0;
+  VALIDATION_STATE_VALIDATED = 1;
+  VALIDATION_STATE_UNVALIDATED = 2;
+}
+
+enum TransportType {
+  NONE = 0;
+  BLUETOOTH_LOW_ENERGY = 1;
+  BLUETOOTH_CLASSIC = 2;
+  WIFI = 3;
+}
+
+enum MessageType {
+  UNSPECIFIED = 0;
+  SET_CONNECTION_SESSION_INFO = 1;
+  SUBSCRIBE_REQUEST = 2;
+  LINK_HEALTH_EVENT = 3;
+  GET_COMPANION_SESSION_INFO = 4;
+  COMPANION_SESSION_INFO = 5;
+  BLUETOOTH_SYNC_STATE = 6;
+  TAKE_WIFI_SNAPSHOT = 7;
+  WIFI_SNAPSHOT = 8;
+  TAKE_BLUETOOTH_SNAPSHOT = 9;
+  BLUETOOTH_SNAPSHOT = 10;
+  BLUETOOTH_BAND_WIDTH_ESTIMATION_START = 11;
+  BLUETOOTH_BAND_WIDTH_ESTIMATION_END = 12;
+  BLUETOOTH_BAND_WIDTH_ESTIMATION = 13;
+  FORWARD_EVENT = 14;
+  WIFI_CONNECTING_EVENT = 200;
+  WIFI_CONNECTED_EVENT = 201;
+  WIFI_DISCONNECTING_EVENT = 202;
+  WIFI_DISCONNECTED_EVENT = 203;
+  WIFI_DHCP_EVENT = 204;
+  WIFI_TCP_CONNECT_EVENT = 205;
+  WIFI_TCP_DISCONNECT_EVENT = 206;
+  WIFI_SUPPLICANT_STATE_CHANGE_EVENT = 207;
+  WIFI_AWARE_NDP_DATA_PATH_EVENT = 208;
+  WIFI_AWARE_NDP_CONTROL_EVENT = 209;
+  WIFI_AWARE_PAIR_EVENT = 210;
+  WIFI_SAVED_NETWORK_AVAILABILITY_EVENT = 211;
+  BLUETOOTH_ADVERTISEMENT_STARTED_EVENT = 400;
+  BLUETOOTH_ADVERTISEMENT_STOPPED_EVENT = 401;
+  BLUETOOTH_DEVICE_CONNECTED_EVENT = 402;
+  BLUETOOTH_DEVICE_DISCONNECTED_EVENT = 403;
+  BLUETOOTH_FEATURE_STATE_CHANGED_EVENT = 404;
+  BLUETOOTH_PBAP_DOWNLOAD_EVENT = 405;
+  BLUETOOTH_PEER_CONNECTION_STATE_CHANGED_EVENT = 406;
+  BLUETOOTH_RSSI_EVENT = 407;
+  BLUETOOTH_AUDIO_STATE_CHANGED_EVENT = 408;
+  BLUETOOTH_GATT_CHARACTERISTIC_CHANGED_EVENT = 409;
+  BLUETOOTH_MEDIA_PLAYER_CHANGED_EVENT = 410;
+  LINK_AVAILABLE = 600;
+  LINK_STATE_CHANGE = 601;
+  LINK_DISCONNECTED = 602;
+  LINK_AUTH_STATE_CHANGE = 603;
+  LINK_SCOPE_RESOLVED = 604;
+  LINK_IDENTITY = 605;
+  LINK_STREAM_AVAILABLE = 606;
+  LINK_ON_REQUEST_ENCRYPTION = 607;
+  LINK_ANNOTATION = 608;
+  LINK_CRITICAL_ERROR = 609;
+  MANIFEST_INFO = 800;
+  MANIFEST_PEER_CHANGED = 801;
+  INTERNET_LEASE_STARTED = 900;
+  INTERNET_LEASE_CONNECTED = 901;
+  INTERNET_LEASE_ENDED = 902;
+  INTERNET_LEASE_STATE_CHANGED = 903;
+  INTERNET_SYSTEM_STATE_UPDATED = 904;
+  INTERNET_PROXY_SESSION_COMPLETED = 905;
+  INTERNET_LEASE_VALIDATED = 906;
+  TOPOLOGY_MANAGER_SESSION_STARTED = 1000;
+  TOPOLOGY_MANAGER_SESSION_ENDED = 1001;
+  TOPOLOGY_MANAGER_LEASE_EVENT = 1010;
+  TOPOLOGY_MANAGER_LEASE_ENDED = 1011;
+  TOPOLOGY_MANAGER_LINK_EVENT = 1020;
+  TOPOLOGY_MANAGER_LINK_SWITCH_INITIATED = 1021;
+  TOPOLOGY_MANAGER_LOCAL_CLIENT_LEASE_ADDED = 1030;
+  TOPOLOGY_MANAGER_LOCAL_CLIENT_LEASE_REMOVED = 1031;
+  IAP_LAUNCH_RESULT = 1200;
+  FOA_PING_RESULT = 1201;
+  FOA_PING_WRITE_RESULT = 1202;
+  FOA_INCOMING_NUDGE_RESULT = 1203;
+}
+
+message BluetoothAdvertisementStartedEvent {
+  enum Mode {
+    ADV_MODE_UNKNOWN = 0;
+    ADV_MODE_PAIRING = 1;
+    ADV_MODE_RECONNECTION = 2;
+  }
+
+  int32 start_reason = 1;  // enum, values not known
+  BluetoothAdvertisementStartedEvent.Mode mode = 2;
+  bytes conn_session_id = 3;
+  bytes tran_session_id = 4;
+  int32 advertisement_version = 5;  // enum, values not known
+  bool is_fast_adv = 6;
+}
+
+message BluetoothAdvertisementStoppedEvent {
+  enum StopReason {
+    STOP_REASON_UNKNOWN = 0;
+    STOP_REASON_LOCAL = 1;
+    STOP_REASON_TIMEOUT = 2;
+    STOP_REASON_DEVICE_CONNECTED = 3;
+    STOP_REASON_POWER_OFF = 4;
+    STOP_REASON_RESTART = 5;
+  }
+
+  BluetoothAdvertisementStoppedEvent.StopReason stop_reason = 1;
+}
+
+message BluetoothAudioStateChangedEvent {
+  int32 profile = 1;  // enum, values not known
+  int32 state = 2;  // enum, values not known
+}
+
+message BluetoothBandWidthEstimation {
+  enum Protocol {
+    PROTOCOL_UNSPECIFIED = 0;
+    PROTOCOL_BLE = 1;
+    PROTOCOL_BTC = 2;
+  }
+
+  int32 type = 1;  // enum, values not known
+  bytes tran_session_id = 2;
+  uint64 timestamp_ms = 3;
+  sint32 rssi = 4;
+  sint32 tx_power = 5;
+  uint32 afh_select_unideal_channel_count = 6;
+  uint32 retransmission_count = 7;
+  uint32 no_rx_count = 8;
+  uint32 nak_count = 9;
+  uint32 crc_error_count = 10;
+  uint32 mic_failure_count = 11;
+  BluetoothBandWidthEstimation.Protocol protocol = 12;  // enum matched by name
+  uint64 tx_buffer_used_bytes = 13;
+  uint64 tx_buffer_length_bytes = 14;
+}
+
+message BluetoothBandWidthEstimationRequest {
+  bytes tran_session_id = 1;
+  string app_name = 2;
+}
+
+message BluetoothConnectedEvent {
+  bytes tran_session_id = 1;
+  bool is_primary = 2;
+  bytes device_id = 3;
+  int32 device_class = 4;
+}
+
+message BluetoothDisconnectedEvent {
+  enum DisconnectReason {
+    DISCONNECT_REASON_UNKNOWN = 0;
+    DISCONNECT_REASON_LOCAL = 1;
+    DISCONNECT_REASON_HCI_ERROR = 2;
+    DISCONNECT_REASON_POWER_OFF = 3;
+    DISCONNECT_REASON_HINGE_CLOSED = 4;
+    DISCONNECT_REASON_CONNECTION_LIMIT = 5;
+    DISCONNECT_REASON_UNPAIRED = 6;
+    DISCONNECT_REASON_NOT_IN_PAIRING_MODE = 7;
+    DISCONNECT_REASON_LOW_SIGNAL = 8;
+  }
+
+  int32 hci_error = 1;  // enum, values not known
+  bytes tran_session_id = 2;
+  BluetoothDisconnectedEvent.DisconnectReason disconnect_reason = 3;
+}
+
+message BluetoothEvent {
+  int32 type = 1;  // enum, values not known
+  uint64 timestamp_ms = 2;
+  oneof event {
+    BluetoothAdvertisementStartedEvent bluetooth_advertisement_started_event = 3;  // name ours
+    BluetoothAdvertisementStoppedEvent bluetooth_advertisement_stopped_event = 4;  // name ours
+    BluetoothConnectedEvent bluetooth_connected_event = 5;  // name ours
+    BluetoothDisconnectedEvent bluetooth_disconnected_event = 6;  // name ours
+    BluetoothFeatureStateChangedEvent bluetooth_feature_state_changed_event = 7;  // name ours
+    BluetoothPBAPDownloadEvent bluetooth_pbap_download_event = 8;  // name ours
+    BluetoothPeerConnectionStateChangedEvent bluetooth_peer_connection_state_changed_event = 9;  // name ours
+    BluetoothRssiEvent bluetooth_rssi_event = 10;  // name ours
+    BluetoothAudioStateChangedEvent bluetooth_audio_state_changed_event = 11;  // name ours
+    BluetoothGattCharacteristicStateChangedEvent bluetooth_gatt_characteristic_state_changed_event = 13;  // name ours
+    BluetoothMediaPlayerChangedEvent bluetooth_media_player_changed_event = 14;  // name ours
+  }
+  uint64 boot_timestamp_ms = 12;
+  bytes mac_address = 15;
+  bool is_primary = 16;
+}
+
+message BluetoothFeatureStateChangedEvent {
+  enum Feature {
+    FEATURE_UNKNOWN = 0;
+    FEATURE_MUSIC = 1;
+    FEATURE_TELEPHONY = 3;
+    FEATURE_MESSAGING = 4;
+    FEATURE_SPOTIFY = 5;
+    FEATURE_IAP = 6;
+    FEATURE_PHONEBOOK = 7;
+    FEATURE_ANCS = 8;
+    FEATURE_DIS = 9;
+  }
+
+  enum Reason {
+    REASON_UNKNOWN = 0;
+    REASON_NORMAL = 1;
+    REASON_IAP_ACTIVATION_TIMEOUT = 2;
+    REASON_IAP_IDENTIFICATION_ERROR = 3;
+    REASON_IAP_AUTHENTICATION_ERROR = 4;
+  }
+
+  BluetoothFeatureStateChangedEvent.Feature feature = 1;
+  int32 state = 2;  // enum, values not known
+  bytes tran_session_id = 3;
+  BluetoothFeatureStateChangedEvent.Reason reason = 4;
+  bytes disabled_session_id = 5;
+}
+
+message BluetoothGattCharacteristicStateChangedEvent {
+  int32 state = 1;  // enum, values not known
+  string characteristic_id = 2;
+  uint32 type = 3;
+  string payload = 4;
+  string extra = 5;
+}
+
+message BluetoothMediaPlayerChangedEvent {
+  string name = 1;
+}
+
+message BluetoothPBAPDownloadEvent {
+  int32 status = 1;  // enum, values not known
+  int32 download_type = 2;  // enum, values not known
+  uint32 number_of_vcards = 3;
+  uint64 time_to_download_ms = 4;
+  bytes tran_session_id = 5;
+}
+
+message BluetoothPeerConnectionStateChangedEvent {
+  bytes tran_session_id = 1;
+  int32 state = 2;  // enum, values not known
+  repeated PeerAnnotation annotations = 3;
+}
+
+message BluetoothRssiEvent {
+  sint32 rssi = 1;
+  bytes tran_session_id = 2;
+}
+
+message BluetoothSnapshot {
+  int32 type = 1;  // enum, values not known
+  bytes tran_session_id = 2;
+  uint64 begin_timestamp_ms = 3;
+  uint64 end_timestamp_ms = 4;
+  repeated sint32 rssi_list = 5;
+  sint32 rssi_average = 6;
+}
+
+message BluetoothSnapshotRequest {
+  bytes tran_session_id = 1;
+  uint64 length_ms = 2;
+}
+
+message BluetoothSyncState {
+  message AdvertisementInfo {
+    int32 type = 1;  // enum, values not known
+    int32 mode = 2;  // enum, values not known
+    bytes adv_session_id = 3;
+  }
+
+  message AudioInfo {
+    int32 profile = 1;  // enum, values not known
+  }
+
+  message ConnectionInfo {
+    int32 type = 1;  // enum, values not known
+    int32 mode = 2;  // enum, values not known
+    bytes tran_session_id = 3;
+    repeated int32 connected_features = 4;  // enum, values not known
+  }
+
+  repeated BluetoothSyncState.AdvertisementInfo adv_info = 1;
+  repeated BluetoothSyncState.ConnectionInfo conn_info = 2;
+  repeated BluetoothSyncState.AudioInfo audio_info = 3;
+}
+
+message CellularState {
+  bool connected = 1;
+  bool user_preference = 2;
+  bool disable_due_to_airplane_mode = 3;
+  string signal_strength = 4;
+  ValidationState validation_state = 5;
+  bool esim_activated = 6;
+  bool home_cell = 7;
+}
+
+message CompanionState {
+  enum InternetProxyStatus {
+    OFF = 0;
+    IDLE = 1;
+    RUNNING = 2;
+    INVALIDATED = 3;
+  }
+
+  TransportType transport_type = 1;
+  bool companion_internet_connected = 2;
+  bool companion_internet_metered = 3;
+  CompanionState.InternetProxyStatus internet_proxy_status = 4;
+}
+
+message ConnectionErrorEvent {
+  int32 error = 1;  // enum, values not known
+  bytes uuid = 2;
+}
+
+message ConnectionSessionInfo {
+  bytes uuid = 1;
+}
+
+message DeviceSessionInfo {
+  bytes ble_tran_session_id = 1;
+  bytes btc_tran_session_id = 2;
+  bytes wifi_tran_session_id = 3;
+}
+
+message FoaIncomingNudgeResult {
+  string service_uuid = 1;
+  string provider = 2;
+  string triggering_journey_id = 3;
+  string bt_status = 4;
+  string error_reason = 5;
+  string implementation = 6;
+  string journey_id = 7;
+  string covering_journey_id = 8;
+  int64 ms_since_covering_wake = 9;
+  string ima_notification_uuid = 10;
+}
+
+message FoaPingResult {
+  string service_uuid = 1;
+  string phone_request_id = 2;
+  string triggering_journey_id = 3;
+  string failed_step = 4;
+  string error_reason = 5;
+  int32 error_code = 6;
+  string bt_status = 7;
+  int64 processing_time_ms = 8;
+  string journey_id = 9;
+}
+
+message FoaPingWriteResult {
+  string service_uuid = 1;
+  string phone_request_id = 2;
+  string triggering_journey_id = 3;
+  string failed_step = 4;
+  string error_reason = 5;
+  oneof gatt_status_value {
+    int32 int32_6 = 6;  // name ours
+  }
+  int64 processing_time_ms = 7;
+  oneof queue_wait_ms_value {
+    int64 int64_8 = 8;  // name ours
+  }
+  oneof write_latency_ms_value {
+    int64 int64_9 = 9;  // name ours
+  }
+  string ping_journey_id = 10;
+}
+
+message ForwardedEvent {
+  SubscribeRequest subscribeRequest = 1;
+  MessageType messageType = 2;
+  bytes event = 3;
+}
+
+message IapLaunchResult {
+  string caller_process = 1;
+  string bundle_id = 2;
+  bool backgrounded = 3;
+  string error = 4;
+  int32 error_code = 5;
+  string phone_request_id = 6;
+  string triggering_journey_id = 7;
+  string failed_step = 8;
+  string error_reason = 9;
+  int64 processing_time_ms = 10;
+}
+
+message InternetLeaseConnected {
+  TrafficStats traffic = 1;
+}
+
+message InternetLeaseEnd {
+  int32 error_code = 2;
+  TrafficStats traffic = 3;
+}
+
+message InternetLeaseEvent {
+  bytes uuid = 1;
+  oneof event {
+    InternetLeaseStart internet_lease_start = 2;  // name ours
+    InternetLeaseConnected internet_lease_connected = 3;  // name ours
+    InternetLeaseEnd internet_lease_end = 4;  // name ours
+    InternetLeaseValidated internet_lease_validated = 5;  // name ours
+  }
+}
+
+message InternetLeaseStart {
+  int32 networkType = 2;  // enum, values not known
+  string attributionName = 3;
+  string attributionOncall = 4;
+  bool coldStart = 5;
+  int32 requestType = 6;  // enum, values not known
+}
+
+message InternetLeaseState {
+  int32 network_type = 1;  // enum, values not known
+  bool enabled = 2;
+}
+
+message InternetLeaseValidated {
+  ValidationResults results = 1;
+}
+
+message InternetProxySession {
+  uint32 session_id = 1;
+  uint32 tx_bytes = 2;
+  uint32 rx_bytes = 3;
+}
+
+message LinkAnnotationEvent {
+  string name = 1;
+  string value = 2;
+}
+
+message LinkAuthStateChangeEvent {
+  int32 state = 1;  // enum, values not known
+  int32 auth_service = 2;  // enum, values not known
+  uint32 result_code = 3;
+  string state_info = 4;
+}
+
+message LinkAvailableEvent {
+  enum LinkType {
+    LINK_TYPE_BLE = 0;
+    LINK_TYPE_BTC = 1;
+    LINK_TYPE_WIFI_DIRECT = 2;
+    LINK_TYPE_SOFTAP = 3;
+    LINK_TYPE_LOCAL_WIFI = 4;
+  }
+
+  TransportType transport_type = 1;
+  LinkAvailableEvent.LinkType link_type = 2;  // enum matched by name
+}
+
+message LinkCriticalErrorEvent {
+  int32 error_code = 1;  // enum, values not known
+}
+
+message LinkDisconnectedEvent {
+  int32 reason = 1;  // enum, values not known
+}
+
+message LinkEvent {
+  uint64 timestamp_ms = 1;
+  bytes link_session_id = 2;
+  oneof detail {
+    LinkAvailableEvent link_available_event = 3;  // name ours
+    LinkStateChangeEvent link_state_change_event = 4;  // name ours
+    LinkDisconnectedEvent link_disconnected_event = 5;  // name ours
+    LinkAuthStateChangeEvent link_auth_state_change_event = 6;  // name ours
+    LinkScopeResolvedEvent link_scope_resolved_event = 7;  // name ours
+    LinkIdentityEvent link_identity_event = 9;  // name ours
+    LinkStreamAvailableEvent link_stream_available_event = 10;  // name ours
+    LinkOnRequestEncryption link_on_request_encryption = 11;  // name ours
+    PairingManagerStateChangeEvent pairing_manager_state_change_event = 12;  // name ours
+    LinkAnnotationEvent link_annotation_event = 13;  // name ours
+    LinkCriticalErrorEvent link_critical_error_event = 14;  // name ours
+  }
+  uint64 boot_timestamp_ms = 8;
+}
+
+message LinkHealthEvent {
+  uint64 timestamp_ms = 1;
+  uint64 boot_timestamp_ms = 2;
+  oneof event {
+    RssiEvent rssi_event = 10;  // name ours
+    ConnectionErrorEvent connection_error_event = 11;  // name ours
+    RttEvent rtt_event = 12;  // name ours
+  }
+}
+
+message LinkIdentityEvent {
+  string key_hint = 1;
+  string identifier = 2;
+}
+
+message LinkOnRequestEncryption {
+  string auth_session_uuid = 1;
+  bool is_relayed = 2;
+  uint32 stream_id = 3;
+}
+
+message LinkScopeResolvedEvent {
+  string space_name = 1;
+}
+
+message LinkStateChangeEvent {
+  int32 state = 1;  // enum, values not known
+}
+
+message LinkStreamAvailableEvent {
+  string rx_uuid = 1;
+  string tx_uuid = 2;
+  bool is_main = 3;
+  bool is_relayed = 4;
+  uint32 stream_id = 5;
+}
+
+message ManifestEvent {
+  uint64 timestamp_ms = 1;
+  bytes manifest_session_id = 2;
+  oneof detail {
+    ManifestInfoEvent manifest_info_event = 3;  // name ours
+    ManifestPeerChangedEvent manifest_peer_changed_event = 4;  // name ours
+  }
+}
+
+message ManifestInfoEvent {
+  int32 state = 1;  // enum, values not known
+  uint32 event_value = 2;
+}
+
+message ManifestPeerChangedEvent {
+  int32 state = 1;  // enum, values not known
+  string identifier = 2;
+}
+
+message PairingManagerStateChangeEvent {
+  int32 state = 1;  // enum, values not known
+}
+
+message PeerAnnotation {
+  string key = 1;
+  oneof value {
+    bool bool_2 = 2;  // name ours
+    int64 int64_3 = 3;  // name ours
+    double double_4 = 4;  // name ours
+    string string_value = 5;
+  }
+}
+
+message ResolvedState {
+  enum NetworkRequirement {
+    REQUIRED = 0;
+    NOT_REQUIRED = 1;
+    BLOCKED = 2;
+    IDLE = 3;
+    BLOCKED_AND_IDLE = 4;
+  }
+
+  enum DesiredLink {
+    TRANSPORT_UNKNOWN = 0;
+    TRANSPORT_BREDR = 1;
+    TRANSPORT_LE = 2;
+  }
+
+  ResolvedState.NetworkRequirement internet_proxy = 1;
+  ResolvedState.NetworkRequirement wifi = 2;
+  ResolvedState.DesiredLink desired_link = 3;
+  ResolvedState.NetworkRequirement cellular = 4;
+}
+
+message RssiEvent {
+  sint32 rssi = 1;
+}
+
+message RttEvent {
+  uint32 rtt_ms = 1;
+  bytes scope_uuid = 2;
+}
+
+message SubscribeRequest {
+  enum Subscription {
+    UNSPECIFIED = 0;
+    RSSI = 1;
+    ERRORS = 2;
+    WIFI = 4;
+    BLUETOOTH = 8;
+    BLUETOOTH_AUDIO = 16;
+    LINKS = 32;
+    MANIFEST = 64;
+    INTERNET_LEASE = 80;
+    TOPOLOGY_MANAGER = 128;
+    BLUETOOTH_EXCLUDE_RSSI = 256;
+    BLUETOOTH_RSSI = 512;
+    BLUETOOTH_GATT = 1024;
+    BLUETOOTH_MEDIA_PLAYER = 2048;
+    LINK_RTT = 4096;
+  }
+
+  uint32 subscriptions = 1;
+}
+
+message SupplicantStateChangeEvent {
+  int32 state = 1;  // enum, values not known
+}
+
+message SystemState {
+  bool charging = 1;
+  bool in_oobe = 2;
+  bool nexus_tunnel_connected = 3;
+  uint32 battery_charge_counter = 4;
+  WifiState wifi = 5;
+  CompanionState companion = 6;
+  bool system_restricted = 7;
+  bool hinge_open = 8;
+  ResolvedState resolved_state = 9;
+  CellularState cellular = 10;
+  map<string, bool> filter_status = 11;
+}
+
+message TopologyManagerEvent {
+  uint64 timestamp_ms = 1;
+  uint64 boot_timestamp_ms = 2;
+  bytes session_id = 3;
+  oneof detail {
+    TopologyManagerSessionStartedEvent topology_manager_session_started_event = 4;  // name ours
+    TopologyManagerLinkStateEvent topology_manager_link_state_event = 5;  // name ours
+    TopologyManagerLinkSwitchInitiatedEvent topology_manager_link_switch_initiated_event = 6;  // name ours
+    TopologyManagerLeaseStateEvent topology_manager_lease_state_event = 7;  // name ours
+    TopologyManagerLeaseEndedEvent topology_manager_lease_ended_event = 8;  // name ours
+    TopologyManagerLocalClientLeasesChangedEvent topology_manager_local_client_leases_changed_event = 9;  // name ours
+  }
+}
+
+message TopologyManagerLeaseEndedEvent {
+  int32 reason = 1;  // enum, values not known
+}
+
+message TopologyManagerLeaseStateEvent {
+  int32 state = 1;  // enum, values not known
+}
+
+message TopologyManagerLinkStateEvent {
+  int32 state = 1;  // enum, values not known
+  LinkAvailableEvent.LinkType link_type = 2;  // enum matched by name
+}
+
+message TopologyManagerLinkSwitchInitiatedEvent {
+  int32 from = 1;  // enum, values not known
+  int32 to = 2;  // enum, values not known
+}
+
+message TopologyManagerLocalClientLeasesChangedEvent {
+  bytes lease_uuid = 1;
+  uint64 attribution = 2;
+}
+
+message TopologyManagerSessionStartedEvent {
+  int32 source = 1;  // enum, values not known
+  int32 starting_state = 2;  // enum, values not known
+  int32 target_state = 3;  // enum, values not known
+  string space_name = 4;
+}
+
+message TrafficStats {
+  uint64 tx_bytes = 1;
+  uint64 rx_bytes = 2;
+}
+
+message ValidationResults {
+  enum DnsSource {
+    DNS_SOURCE_UNKNOWN = 0;
+    DNS_SOURCE_NETD = 1;
+    DNS_SOURCE_DOH = 2;
+    DNS_SOURCE_CACHE = 3;
+  }
+
+  bool ipv4_available = 1;
+  bool ipv6_available = 2;
+  uint32 dns_latency_ms = 3;
+  uint32 socket_connect_latency_ms = 4;
+  ValidationResults.DnsSource dns_source = 5;  // enum matched by name
+  int32 validation_error = 6;  // enum, values not known
+}
+
+message WifiAwareNdpControlEvent {
+  int32 sub_cmd = 1;  // enum, values not known
+  bytes session_id = 2;
+  uint32 ndp_instance_id = 3;
+  uint32 handler = 4;
+  uint32 opcode = 5;
+}
+
+message WifiAwareNdpDataPathEvent {
+  int32 sub_cmd = 1;  // enum, values not known
+  bytes session_id = 2;
+  uint32 ndp_instance_id = 3;
+  repeated uint32 tx_bytes_per_slot = 4;
+  repeated uint32 rx_bytes_per_slot = 5;
+  uint64 total_tx_bytes = 6;
+  uint64 total_rx_bytes = 7;
+  uint32 homeap_channel = 8;
+  uint64 channel6_slot_info = 9;
+  uint64 channel149_slot_info = 10;
+  uint64 homeap_slot_info = 11;
+  int32 last_tx_event = 12;  // enum, values not known
+  int32 last_rx_event = 13;  // enum, values not known
+  uint64 last_tx_timestamp_ms = 14;
+  uint64 last_rx_timestamp_ms = 15;
+  int32 rssi = 16;
+  uint32 tx_failed = 17;
+}
+
+message WifiAwarePairEvent {
+  int32 state = 1;  // enum, values not known
+  bytes session_id = 2;
+}
+
+message WifiConnectedEvent {
+  enum Bw {
+    BW_UNSPECIFIED = 0;
+    BW_20MHZ = 1;
+    BW_40MHZ = 2;
+    BW_80MHZ = 3;
+    BW_80P80MHZ = 4;
+    BW_160MHZ = 5;
+    BW_320MHZ = 6;
+  }
+
+  WifiConnectedEvent.Bw bw = 1;  // enum matched by name
+  int32 freq = 2;  // enum, values not known
+}
+
+message WifiConnectingEvent {
+  int32 start_reason = 1;  // enum, values not known
+  bytes conn_session_id = 2;
+  bytes tran_session_id = 3;
+}
+
+message WifiDhcpEvent {
+  int32 type = 1;  // enum, values not known
+  uint32 ip = 2;
+}
+
+message WifiDisconnectedEvent {
+  enum SetupResult {
+    SETUP_RESULT_UNKNOWN = 0;
+    SETUP_RESULT_SUCCESS = 1;
+    SETUP_RESULT_SYSTEM_ERROR = 2;
+    SETUP_RESULT_ERROR_INVALID_ARGS = 3;
+    SETUP_RESULT_ERROR_TIMEOUT = 4;
+    SETUP_RESULT_ERROR_UNAVAILABLE = 5;
+    SETUP_RESULT_ERROR_BUSY = 6;
+    SETUP_RESULT_ERROR_CANCELLED = 7;
+    SETUP_RESULT_ERROR_CONNECT_FAILED = 8;
+    SETUP_RESULT_ERROR_SCAN_TIMEOUT = 9;
+    SETUP_RESULT_ERROR_AUTH_FAILED = 10;
+    SETUP_RESULT_ERROR_AUTH_TIMEOUT = 11;
+    SETUP_RESULT_ERROR_WRONG_PASSWORD = 12;
+    SETUP_RESULT_ERROR_ASSOC_FAILED = 13;
+    SETUP_RESULT_ERROR_ASSOC_TIMEOUT = 14;
+    SETUP_RESULT_ERROR_DHCP = 15;
+    SETUP_RESULT_INET_FAILED = 16;
+    SETUP_RESULT_INET_CAPTIVE_PORTAL = 17;
+    SETUP_RESULT_INET_PARTIAL_CONNECTIVITY = 18;
+    SETUP_RESULT_CONNECTION_LOST = 19;
+    SETUP_RESULT_ERROR_ANDROID = 20;
+    SETUP_RESULT_ERROR_NEVER_CONNECTED = 21;
+    SETUP_RESULT_SOFTAP_ACTIVATION_ERROR = 22;
+    SETUP_RESULT_FAILED_TO_PARSE_IP_ADDRESS = 23;
+    SETUP_RESULT_FAILED_TO_RETRIEVE_IP_ADDRESS = 24;
+    SETUP_RESULT_FAILED_TO_OPEN_TCP_TRANSPORT = 25;
+  }
+
+  WifiDisconnectedEvent.SetupResult setup_result = 1;
+  int32 end_reason = 2;  // enum, values not known
+  uint64 txbytes = 3;
+  uint64 rxbytes = 4;
+  uint32 txrate = 5;
+  uint32 txfailed = 6;
+  uint32 tcp_sync_rx_count = 7;
+  uint32 tcp_reset_count = 8;
+  uint32 tcp_input_error_count = 9;
+  uint32 rssi = 10;
+  uint32 tx_packets = 11;
+  uint32 rx_packets = 12;
+  int32 last_auth_event = 13;  // enum, values not known
+  int32 last_eapol_key_event = 14;  // enum, values not known
+  uint32 arp_gratuitous_count = 15;
+  int32 last_dhcp_event = 16;  // enum, values not known
+  uint32 arw_error_code = 17;
+  uint32 nx_error_code = 18;
+}
+
+message WifiDisconnectingEvent {
+}
+
+message WifiEvent {
+  int32 type = 1;  // enum, values not known
+  uint64 timestamp_ms = 2;
+  oneof event {
+    WifiConnectingEvent wifi_connecting_event = 3;  // name ours
+    WifiConnectedEvent wifi_connected_event = 4;  // name ours
+    WifiDisconnectingEvent wifi_disconnecting_event = 5;  // name ours
+    WifiDisconnectedEvent wifi_disconnected_event = 6;  // name ours
+    WifiTcpConnectEvent wifi_tcp_connect_event = 7;  // name ours
+    WifiTcpDisconnectEvent wifi_tcp_disconnect_event = 8;  // name ours
+    WifiDhcpEvent wifi_dhcp_event = 9;  // name ours
+    SupplicantStateChangeEvent supplicant_state_change_event = 11;  // name ours
+    WifiAwareNdpDataPathEvent wifi_aware_ndp_data_path_event = 12;  // name ours
+    WifiAwareNdpControlEvent wifi_aware_ndp_control_event = 13;  // name ours
+    WifiAwarePairEvent wifi_aware_pair_event = 14;  // name ours
+  }
+  uint64 boot_timestamp_ms = 10;
+}
+
+message WifiSavedNetworkAvailabilityEvent {
+  oneof availability {
+    bool saved_network_available = 1;
+  }
+}
+
+message WifiSnapshot {
+  bytes tran_session_id = 1;
+  uint64 begin_timestamp_ms = 2;
+  uint64 end_timestamp_ms = 3;
+  repeated uint32 rssi_list = 4;
+  uint32 rssi_average = 5;
+  uint64 tx_bytes = 6;
+  uint64 rx_bytes = 7;
+  uint32 tx_packets = 8;
+  uint32 rx_packets = 9;
+  uint32 tx_rate_average = 10;
+  uint32 tx_failed = 11;
+}
+
+message WifiSnapshotRequest {
+  bytes uuid = 1;
+  uint64 length_ms = 2;
+}
+
+message WifiState {
+  bool connected = 1;
+  bool user_preference = 2;
+  bool disable_due_to_airplane_mode = 3;
+  ValidationState validation_state = 4;
+  sint32 rssi = 5;
+  uint32 frequency_mhz = 6;
+}
+
+message WifiTcpConnectEvent {
+}
+
+message WifiTcpDisconnectEvent {
+}

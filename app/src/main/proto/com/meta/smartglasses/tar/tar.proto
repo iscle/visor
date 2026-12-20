@@ -1,0 +1,252 @@
+edition = "2023";
+
+// svc53210: the glasses' timers, alarms and reminders, their TARs, which the phone keeps.
+package com.meta.smartglasses.tar;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.smartglasses.tar";
+option java_multiple_files = true;
+option java_outer_classname = "TarFile";
+
+// Name ours.
+enum MessageType {
+  UNSPECIFIED = 0;
+  CREATE_REQUEST = 1;
+  CREATE_RESPONSE = 2;
+  UPDATE_REQUEST = 3;
+  UPDATE_RESPONSE = 4;
+  DELETE_REQUEST = 5;
+  DELETE_RESPONSE = 6;
+  QUERY_REQUEST = 7;
+  QUERY_RESPONSE = 8;
+  ALERT_RESPONSE = 9;
+  SYNC_REQUEST = 10;
+  SYNC_RESPONSE = 11;
+}
+
+// Type 1, answered by type 2. A TAR goes back to the glasses with all they wrote in it.
+message CreateTARRequest {
+  TAR object = 1;
+  string tarSessionId = 2;
+}
+
+message CreateTARResponse {
+  Result result = 1;
+  oneof optional_object {
+    TAR tar = 2;  // name ours
+  }
+}
+
+// Type 5, answered by type 6.
+message DeleteTARRequest {
+  TARQuery query = 1;
+  string tarSessionId = 2;
+}
+
+message DeleteTARResponse {
+  Result result = 1;
+}
+
+// Type 7, answered by type 8.
+message QueryTARRequest {
+  TARQuery query = 1;
+  string tarSessionId = 2;
+}
+
+// Types 2, 4, 6, 8, and 11, the answer to type 10, which asks for a sync.
+message QueryTARResponse {
+  Result result = 1;
+  // The one created, or those found.
+  repeated TAR objects = 2;
+}
+
+// One of the two.
+message Result {
+  oneof result {
+    ResultSuccess success = 1;  // name ours
+    ResultError failure = 2;  // name ours
+  }
+}
+
+message ResultError {
+  enum Code {
+    UNSPECIFIED = 0;
+    FEATURE_DISABLED = 1;
+    INVALID_REQUEST = 2;
+    CREATE_ERROR = 3;
+    UPDATE_ERROR = 4;
+    QUERY_ERROR = 5;
+    QUERY_FOR_DELETE_ERROR = 6;
+    NO_MATCHES_FOR_DELETE_ERROR = 7;
+    DELETE_ERROR = 8;
+    ALARMS_NOT_ENABLED = 9;
+    REMINDERS_NOT_ENABLED = 10;
+    ALERT_ERROR = 20;
+    UNKNOWN = 100;
+  }
+
+  // 4 an update failed, 7 nothing matches.
+  ResultError.Code code = 1;
+  string message = 2;
+}
+
+message ResultSuccess {
+}
+
+message TAR {
+  enum Type {
+    REMINDER = 0;
+    TIMER = 1;
+    ALARM = 2;
+    CALENDAR_EVENT = 3;
+    SPORTS = 4;
+    EMAIL = 5;
+  }
+
+  string id = 1;
+  TAR.Type type = 2;
+  uint64 created_timestamp_ms = 3;
+  uint64 modified_timestamp_ms = 4;
+  TARSource source = 5;
+  string title = 6;
+  bool is_disabled = 7;
+  bool is_completed = 8;
+  uint64 dismissed_timestamp_ms = 9;
+  oneof trigger {
+    TARDateTrigger date = 100;  // name ours
+    TARDurationTrigger duration = 101;  // name ours
+    // Set on an alarm for days of the week. What it holds is not read.
+    TARDaysOfWeekTrigger days = 102;  // name ours
+  }
+}
+
+message TARAlertRequest {
+  TAR tar = 1;
+  string tarSessionId = 2;
+  bool skipEarcon = 3;
+  bool skipTts = 4;
+}
+
+// Type 9: one rang.
+message TARAlertResponse {
+  enum Status {
+    UNSPECIFIED = 0;
+    DISMISSED = 1;
+    CANCELLED = 2;
+  }
+
+  Result result = 1;
+  TAR.Type type = 2;
+  string tar_id = 3;
+  string tar_alert_session_id = 4;
+  TARAlertResponse.Status status = 5;
+}
+
+message TARDateTrigger {
+  // Wall clock.
+  uint64 trigger_timestamp_ms = 1;
+}
+
+message TARDaysOfWeekTrigger {
+  uint32 trigger_days = 1;
+  uint64 trigger_time_ms = 2;
+}
+
+message TARDurationTrigger {
+  enum State {
+    NOT_STARTED = 0;
+    ACTIVE = 1;
+    PAUSED = 2;
+  }
+
+  uint64 duration_ms = 1;
+  // Wall clock, 0 while it does not run.
+  uint64 start_timestamp_ms = 2;
+  oneof optional_last_resumed_timestamp_ms {
+    uint64 uint64_3 = 3;  // name ours
+  }
+  oneof optional_last_paused_at_duration_ms {
+    uint64 uint64_4 = 4;  // name ours
+  }
+  // 2 paused.
+  TARDurationTrigger.State state = 5;
+}
+
+// By ids, else by type and title.
+message TARQuery {
+  repeated string ids = 1;
+  oneof optional_type {
+    TAR.Type type = 2;  // name ours
+  }
+  oneof optional_is_disabled {
+    bool bool_3 = 3;  // name ours
+  }
+  oneof optional_is_completed {
+    bool bool_4 = 4;  // name ours
+  }
+  oneof optional_duration_trigger_state {
+    TARDurationTrigger.State enum_5 = 5;  // name ours
+  }
+  oneof optional_trigger_timestamp_ms_range {
+    TARTimeQueryParameter tar_time_query_parameter = 100;  // name ours
+  }
+  oneof optional_title {
+    TARTitleQueryParameter title = 101;  // name ours
+  }
+}
+
+message TARSource {
+  oneof source {
+    TARSourceDevice tar_source_device = 1;  // name ours
+    TARSourceApp tar_source_app = 2;  // name ours
+    TARSourceNative tar_source_native = 3;  // name ours
+  }
+}
+
+message TARSourceApp {
+}
+
+message TARSourceDevice {
+  string deviceId = 1;
+}
+
+message TARSourceNative {
+  string nativeId = 1;
+}
+
+message TARSyncOnDemandRequest {
+  string reason = 1;
+}
+
+message TARSyncOnDemandResponse {
+  Result result = 1;
+}
+
+// Type 1100: the phone sends the whole list.
+message TARSyncRequest {
+  repeated TAR tars = 1;
+  string syncSessionId = 2;
+}
+
+message TARSyncResponse {
+  Result result = 1;
+}
+
+message TARTimeQueryParameter {
+  uint64 start_timestamp_ms = 1;
+  uint64 end_timestamp_ms = 2;
+}
+
+message TARTitleQueryParameter {
+  string query = 1;
+}
+
+// Type 3, answered by type 4.
+message UpdateTARRequest {
+  TAR object = 1;
+  string tarSessionId = 2;
+}
+
+message UpdateTARResponse {
+  Result result = 1;
+}

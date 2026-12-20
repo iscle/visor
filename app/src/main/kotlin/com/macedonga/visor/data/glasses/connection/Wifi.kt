@@ -18,12 +18,12 @@ import android.telephony.TelephonyManager
 import com.google.protobuf.kotlin.toByteString
 import com.macedonga.visor.data.glasses.protocol.toBytes
 import com.macedonga.visor.data.glasses.session.DataXConnection
-import com.macedonga.visor.data.proto.wifi.JoinAccessPointResult
-import com.macedonga.visor.data.proto.wifi.NetworkAddress
-import com.macedonga.visor.data.proto.wifi.SoftApNetworkInfo
-import com.macedonga.visor.data.proto.wifi.createSoftApNetwork
-import com.macedonga.visor.data.proto.wifi.joinAccessPoint
-import com.macedonga.visor.data.proto.wifi.networkCredentials
+import com.macedonga.visor.data.proto.oculus.atc.JoinAccessPointResult
+import com.macedonga.visor.data.proto.oculus.atc.NetworkAddress
+import com.macedonga.visor.data.proto.oculus.atc.SoftApNetworkInfo
+import com.macedonga.visor.data.proto.oculus.atc.createSoftApNetwork
+import com.macedonga.visor.data.proto.oculus.atc.joinAccessPoint
+import com.macedonga.visor.data.proto.oculus.atc.softApCredentials
 import com.macedonga.visor.data.storage.Shelf
 import com.macedonga.visor.data.storage.Stores
 import com.macedonga.visor.domain.model.media.ImportProblem
@@ -87,14 +87,14 @@ private suspend fun joinAccessPoint(connection: DataXConnection, ssid: String, p
         this.ssid = ssid
         if (passphrase.isNotEmpty()) this.passphrase = passphrase
         uuid = UUID.randomUUID().toBytes().toByteString()
-        if (bandwidth != BW_UNSPECIFIED) this.bandwidth = bandwidth
+        if (bandwidth != BW_UNSPECIFIED) this.bandwidthValue = bandwidth
     }
     connection.sendOnService(SVC_ATC, MT_JOIN_ACCESS_POINT, join.toByteArray())
 }
 
 /** Pick a reachable address: IPv4 first, else non-link-local IPv6, else first. */
 private fun pickAddress(addresses: List<NetworkAddress>): String? {
-    val all = addresses.map { it.address.substringBefore('/').trim() }.filter { it.isNotEmpty() }
+    val all = addresses.map { it.data.toStringUtf8().substringBefore('/').trim() }.filter { it.isNotEmpty() }
     return all.firstOrNull { '.' in it && ':' !in it }
         ?: all.firstOrNull { !it.startsWith("fe80:", ignoreCase = true) }
         ?: all.firstOrNull()
@@ -113,7 +113,7 @@ suspend fun joinGlasses(
         .onSubscription { connection.submit { before(it); joinAccessPoint(it, ssid, passphrase, bandwidth) } }
         .first { it.serviceId == SVC_ATC && it.messageType == MT_JOIN_ACCESS_POINT_RESULT }
         .let { JoinAccessPointResult.parseFrom(it.payload) }
-        .let { JoinResult(it.status, pickAddress(it.addressesList), it.port) }
+        .let { JoinResult(it.statusValue, pickAddress(it.addressesList), it.portNumber) }
 }
 
 private const val MT_CREATE_SOFT_AP = 0x1000
@@ -138,12 +138,12 @@ private val SOFT_AP_STATUS = listOf("UNKNOWN", "SUCCESS", "INTERNAL_ERROR", "STA
  */
 suspend fun createSoftAp(connection: DataXConnection, ssid: String, password: String, country: String) {
     val create = createSoftApNetwork {
-        band = BAND_SOFT_AP_2GHZ
+        bandValue = BAND_SOFT_AP_2GHZ
         channel = SOFT_AP_CHANNEL
-        this.country = country
+        this.countryCode = country
         uuid = UUID.randomUUID().toBytes().toByteString()
-        credentials = networkCredentials { this.ssid = ssid; this.password = password }
-        bandwidth = BW_20MHZ
+        credentials = softApCredentials { this.ssid = ssid; this.password = password }
+        bandwidthValue = BW_20MHZ
     }
     connection.sendOnService(SVC_ATC, MT_CREATE_SOFT_AP, create.toByteArray())
 }
@@ -152,7 +152,7 @@ suspend fun createSoftAp(connection: DataXConnection, ssid: String, password: St
 fun parseSoftApInfo(payload: ByteArray, ssid: String, password: String): SoftApInfo {
     val info = SoftApNetworkInfo.parseFrom(payload)
     return SoftApInfo(
-        info.status, pickAddress(info.addressesList), info.port.takeIf { it > 0 } ?: GLASSES_PORT,
+        info.statusValue, pickAddress(info.addressesList), info.portNumber.takeIf { it > 0 } ?: GLASSES_PORT,
         info.credentials.ssid.ifEmpty { ssid }, info.credentials.password.ifEmpty { password },
     )
 }

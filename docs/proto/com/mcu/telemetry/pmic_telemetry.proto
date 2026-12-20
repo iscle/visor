@@ -1,0 +1,14 @@
+edition = "2023";
+
+package com.mcu.telemetry;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.mcu.telemetry";
+option java_multiple_files = true;
+option java_outer_classname = "PmicTelemetryFile";
+
+message mcu_telemetry_pmic_entity_states {
+  bytes anded_states_array = 1;  // required
+  bytes ored_states_array = 2;  // required
+  uint32 battery_socs = 3;  // required
+}

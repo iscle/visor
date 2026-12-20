@@ -1,0 +1,359 @@
+edition = "2023";
+
+package com.meta.wearable.emg.protocol.protos;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.wearable.emg.protocol.protos";
+option java_multiple_files = true;
+option java_outer_classname = "EmgCeresTelemetryFile";
+
+message CeresBugReportPipelineTelemetryUpdate {
+  string uuid = 1;
+  uint64 bugreport_id = 2;
+  string step_name = 3;
+  string error_message = 4;
+}
+
+message CeresConnectivityBufferStats {
+  uint64 failures_to_allocate_tx_buffer = 1;
+  uint64 tx_buffer_overflow = 2;
+}
+
+message CeresConnectivityDataStats {
+  uint64 nr_messages_sent = 1;
+  uint64 nr_bytes_sent = 2;
+  uint64 nr_messages_failed_to_send = 3;
+}
+
+message CeresConnectivityLinkManagerStats {
+  CeresConnectivityLinkManagerStatsForPhy phy1_m = 1;
+  CeresConnectivityLinkManagerStatsForPhy phy2_m = 2;
+  CeresConnectivityLinkManagerStatsForPhy phy_coded = 3;
+}
+
+message CeresConnectivityLinkManagerStatsForPhy {
+  uint64 retransmission_count = 1;
+  uint64 rx_miss_count = 2;
+  sint32 rssi = 3;
+  int32 snr = 4;
+  uint64 tx_bytes = 5;
+  uint64 rx_bytes = 6;
+}
+
+message CeresConnectivitySessionTelemetryUpdate {
+  uint64 session_uuid = 1;
+  uint32 session_duration_seconds = 2;
+  bool session_closed = 3;
+  CeresConnectivityBufferStats buffer_stats = 4;
+  CeresConnectivityDataStats data_stats = 5;
+  CeresConnectivityLinkManagerStats lm_stats = 6;
+}
+
+message CeresCrashlogTelemetryUpdate {
+  uint32 sequence_number = 1;
+  uint64 ts_us = 2;
+  uint64 crash_uuid = 3;
+  uint32 pc = 4;
+  uint32 lr = 5;
+  uint32 current_thread_addr = 6;
+  string mcu_build_hash = 7;
+  string crash_reason = 8;
+  string coredump_uuid = 9;
+  uint32 msp = 10;
+  uint32 psp = 11;
+  uint32 xpsr = 12;
+  uint32 coredump_size = 13;
+  uint32 coredump_error = 14;
+  uint64 build_number = 15;
+}
+
+message CeresDevicePowerStateDuration {
+  string power_state_name = 1;
+}
+
+message CeresEventCounterUpdate {
+  uint64 session_id = 1;
+  uint32 sequence_number = 2;
+  uint64 start_ts_us = 3;
+  uint64 end_ts_us = 4;
+  uint64 count = 5;
+  string event_name = 6;
+}
+
+message CeresHeartbeatTelemetryUpdate {
+  uint32 sequence_number = 1;
+  uint64 heartbeat_uuid = 2;
+  uint64 ts_us = 3;
+  uint32 power_state = 4;
+  uint32 batt_level_percent = 5;
+  uint32 batt_cycles = 6;
+  uint32 batt_temp_c = 7;
+  uint32 ambient_temp_c = 8;
+  uint32 mem_avail_bytes = 9;
+  uint32 total_mem_bytes = 10;
+  uint32 disk_avail_bytes = 11;
+  bool ble_connected = 12;
+  uint32 num_ble_disconnects = 13;
+  uint64 impedance = 14;
+  uint32 dead_channel = 15;
+  uint32 charger_state = 16;
+  PLIData pli_samples = 17;
+  uint32 back_case_temp_c = 18;
+  int32 batt_current_ma = 19;
+  uint32 batt_voltage_mv = 20;
+  uint64 pmic_rtc_seconds = 21;
+}
+
+message CeresIntervalTelemetryPayload {
+  oneof value {
+    CeresPowerStatsInterval ceres_power_stats_interval = 1;  // name ours
+  }
+}
+
+message CeresIntervalTelemetryUpdate {
+  uint32 start_ts_ms = 1;
+  uint32 end_ts_ms = 2;
+  CeresIntervalTelemetryPayload payload = 3;
+  uint64 session_id = 4;
+}
+
+message CeresLowBatteryShutdown {
+  uint32 battery_min_voltage = 1;
+}
+
+message CeresPowerStatsInterval {
+  uint32 startBatteryLevel = 1;
+  uint32 endBatteryLevel = 2;
+  oneof data {
+    CeresSubsystemActivitySummary ceres_subsystem_activity_summary = 3;  // name ours
+    CeresDevicePowerStateDuration ceres_device_power_state_duration = 6;  // name ours
+  }
+  uint64 intervalId = 4;
+  uint32 chargerState = 5;
+  uint64 chargeSessionId = 7;
+  uint64 globalUWsStart = 8;
+  uint64 globalUWsEnd = 9;
+  uint32 sequenceNumber = 10;
+}
+
+message CeresQualityCheckTelemetryUpdate {
+  uint32 sequence_number = 1;
+  uint64 ts_us = 2;
+  uint32 emg_dead_chan_bitfield = 3;
+}
+
+message CeresShutdownUpdate {
+  oneof data {
+    CeresThermalShutdownUpdate ceres_thermal_shutdown_update = 1;  // name ours
+    CeresLowBatteryShutdown ceres_low_battery_shutdown = 2;  // name ours
+  }
+}
+
+message CeresSubsystemActivitySummary {
+  string subsystem_name = 1;
+  repeated CeresTimeSpentStat time_spent_per_state = 2;
+  uint32 state_change_count = 3;
+}
+
+message CeresSystemCounterUpdate {
+  uint64 session_id = 1;
+  uint32 sequence_number = 2;
+  uint32 start_ts_ms = 3;
+  uint32 end_ts_ms = 4;
+  oneof value {
+    CeresTelemetryServiceCounters ceres_telemetry_service_counters = 5;  // name ours
+  }
+}
+
+message CeresTIFuelGaugeLifetimeEvent {
+  message ManufacturerInfo {
+    uint32 pack_sn = 1;
+    string device_name = 2;
+    bytes man_info_a = 3;
+    bytes man_info_b = 4;
+    bytes man_info_c = 5;
+  }
+
+  message SocRangeHeatmap {
+    repeated uint32 data = 1;
+  }
+
+  uint32 total_runtime_s = 1;
+  int32 cell1_max_voltage = 2;
+  int32 cell1_min_voltage = 3;
+  int32 max_charge_current = 4;
+  int32 max_discharge_current = 5;
+  int32 max_avg_discharge_current = 6;
+  int32 max_avg_dsg_power = 7;
+  int32 max_temp_cell = 8;
+  int32 min_temp_cell = 9;
+  int32 max_circuit_temp = 10;
+  int32 min_circuit_temp = 11;
+  int32 num_valid_charge_terminations = 12;
+  int32 last_valid_charge_term = 13;
+  int32 num_qmax_updates = 14;
+  int32 last_qmax_update = 15;
+  int32 num_ra_update = 16;
+  int32 last_ra_update = 17;
+  CeresTIFuelGaugeLifetimeEvent.ManufacturerInfo man_info = 18;
+  repeated CeresTIFuelGaugeLifetimeEvent.SocRangeHeatmap soc_range_heatmap = 19;
+}
+
+message CeresTIFuelGaugeStatusEvent {
+  uint32 total_runtime_s = 1;
+  uint32 status = 2;
+  float temperature = 3;
+  uint32 voltage = 4;
+  int32 current = 5;
+  uint32 remaining_capacity = 6;
+  uint32 full_charge_capacity = 7;
+  uint32 cycle_count = 8;
+  uint32 relative_state_of_charge = 9;
+  uint32 state_of_health = 10;
+}
+
+message CeresTelemetryEventCounter {
+  uint32 event_code = 1;
+  uint32 sent_count = 2;
+  uint32 dropped_count = 3;
+  uint32 max_encoded_size_bytes = 4;
+}
+
+message CeresTelemetryEventStats {
+  uint32 event_code = 1;
+  uint32 sent_count = 2;
+  uint32 dropped_count = 3;
+  uint32 max_encoded_size_bytes = 4;
+}
+
+message CeresTelemetryPingUpdate {
+  uint32 sequence_number = 1;
+}
+
+message CeresTelemetryServiceCounters {
+  repeated CeresTelemetryEventCounter counters = 1;
+}
+
+message CeresThermalShutdownUpdate {
+  uint32 shutdown_temperature_celsius = 1;
+  uint32 shutdown_timeout_ms = 2;
+}
+
+message CeresTimeSpentStat {
+  string state = 1;
+  uint32 time_in_state_ms = 2;
+}
+
+message CeresWakeTelemetryUpdate {
+  uint32 sequence_number = 1;
+  uint64 session_id = 2;
+  int32 reason = 3;  // enum, values not known
+  uint64 wake_initiate_ts_us = 4;
+  uint64 wake_complete_ts_us = 5;
+  uint64 wake_event_id = 6;
+  bool is_left_hand = 7;
+  uint64 emg_model_start_ts_us = 8;
+  string emg_model_id = 9;
+  uint64 standby_time_us = 10;
+  uint64 sleep_time_us = 11;
+}
+
+message DetectorPipelineTelemetryEvent {
+  message BandOrientationPipelineData {
+    repeated float positive_emg_energy = 1;
+    repeated float total_emg_energy = 2;
+    float acceleration_energy = 3;
+    uint32 result = 4;
+  }
+
+  message BandTightnessPipelineData {
+    repeated float input_values = 1;
+    repeated float output_values = 2;
+    uint32 result = 3;
+  }
+
+  bytes event_uuid = 1;
+  uint64 detector_window_start_ts_us = 2;
+  uint64 detector_window_end_ts_us = 3;
+  uint32 detector_version = 4;
+  oneof detector_value {
+    DetectorPipelineTelemetryEvent.BandTightnessPipelineData band_tightness_pipeline_data = 5;  // name ours
+    DetectorPipelineTelemetryEvent.BandOrientationPipelineData band_orientation_pipeline_data = 7;  // name ours
+  }
+  uint32 sequence_number = 6;
+}
+
+message EmgModelProxyMetricsUpdate {
+  uint64 emg_raw_gesture_id = 1;
+  uint32 gesture_index = 2;
+  uint32 proxy_metric_id_type = 3;
+  uint32 proxy_metric_sequence_number = 4;
+  uint64 wake_session_id = 5;
+  float cascade_confusion_metrics_highest_peak = 6;
+  float cascade_confusion_metrics_second_highest_peak = 7;
+  uint32 cascade_confusion_metrics_second_highest_class = 8;
+  repeated uint64 cascade_fn_metrics_fn_peak_timestamps = 9;
+  repeated float cascade_fn_metrics_fn_peak_values = 10;
+  uint32 cascade_fn_metrics_fn_peak_count = 11;
+}
+
+message EmgRawGestureFalseNegativeEvent {
+  float peak = 1;
+  uint64 timestamp = 2;
+}
+
+message EmgRawGestureTelemetryUpdate {
+  uint64 emg_raw_gesture_id = 1;
+  uint32 emg_raw_gesture_sequence_number = 2;
+  int32 emg_raw_gesture_finger = 3;  // enum, values not known
+  int32 emg_raw_gesture_action = 4;  // enum, values not known
+  uint64 emg_raw_gesture_wake_session_id = 5;
+  uint64 emg_raw_gesture_inference_model_load_ts_us = 6;
+  uint64 emg_raw_gesture_inference_output_ts_us = 7;
+  uint64 emg_raw_gesture_rf_queue_ts_us = 8;
+  uint64 emg_raw_gesture_transmission_rtt_us = 9;
+  int32 emg_raw_gesture_ack_source = 10;  // enum, values not known
+  uint32 emg_device_latency_us = 11;
+  bool emg_raw_gesture_is_synthetic = 12;
+  int32 emg_raw_gesture_ack_topology = 13;  // enum, values not known
+  uint32 emg_raw_gesture_enabled_streams = 14;
+  repeated EmgRawGestureFalseNegativeEvent false_negative_events = 15;
+  bool emg_ble_rx_tput_mode_is_fast = 16;
+  uint32 emg_index_press_count = 17;
+  uint32 emg_middle_press_count = 18;
+  uint32 emg_index_press_middle_press_confusion_count = 19;
+  uint32 emg_middle_press_index_press_confusion_count = 20;
+  uint32 emg_ble_connection_interval_ms = 21;
+  repeated uint32 emg_gesture_counts = 22;
+  repeated uint32 emg_confusion_counts = 23;
+  float cascade_confusion_metrics_highest_peak = 24;
+  float cascade_confusion_metrics_second_highest_peak = 25;
+  uint32 cascade_confusion_metrics_second_highest_class = 26;
+  repeated uint64 cascade_fn_metrics_fn_peak_timestamps = 27;
+  repeated float cascade_fn_metrics_fn_peak_values = 28;
+  uint32 cascade_fn_metrics_fn_peak_count = 29;
+  bool emg_is_experimental_model = 30;
+  uint64 emg_raw_gesture_emgsdk_handling_ts_us = 101;
+  uint64 emg_raw_testure_emgsdk_handled_ts_us = 102;
+  uint64 wrist_tilt_ts_us = 103;
+}
+
+message PLIData {
+  repeated PLISample pli_samples = 1;
+}
+
+message PLISample {
+  uint64 ts_us = 1;
+  float value = 2;
+}
+
+message TelemetryHealthMetricsUpdate {
+  uint64 session_id = 1;
+  uint32 sequence_number = 2;
+  uint32 start_ts_ms = 3;
+  uint32 end_ts_ms = 4;
+  uint32 publish_success_count = 5;
+  uint32 publish_failure_count = 6;
+  uint32 send_success_count = 7;
+  uint32 send_failure_count = 8;
+}

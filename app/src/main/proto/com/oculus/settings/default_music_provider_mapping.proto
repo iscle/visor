@@ -1,0 +1,17 @@
+edition = "2023";
+
+package com.oculus.settings;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.oculus.settings";
+option java_multiple_files = true;
+option java_outer_classname = "DefaultMusicProviderMappingFile";
+
+enum DefaultMusicProviderMapping {
+  MUSIC_PROVIDER_UNKNOWN = 0;
+  MUSIC_PROVIDER_1 = 1;
+  MUSIC_PROVIDER_2 = 2;
+  MUSIC_PROVIDER_3 = 3;
+  WELLNESS_PARTNER_1 = 4;
+  MUSIC_PROVIDER_4 = 6;
+}

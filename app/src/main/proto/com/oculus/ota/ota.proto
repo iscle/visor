@@ -1,0 +1,368 @@
+edition = "2023";
+
+// svc29: installing a caption or translation pack through the glasses' OTA app.
+package com.oculus.ota;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.oculus.ota";
+option java_multiple_files = true;
+option java_outer_classname = "OtaFile";
+
+// Name ours.
+enum MessageType {
+  UNKNOWN_MSG_TYPE = 0;
+  OTA_UPDATE_INSTALL = 1;
+  OTA_UPDATE_INSTALL_PROGRESS = 2;
+  OTA_UPDATE_INSTALL_ERROR = 3;
+  OTA_UPDATE_FILE_STATUS = 4;
+  OTA_MOCK_ERROR = 5;
+  OTA_REBOOT_ACK = 6;
+  OTA_UPDATE_INSTALL_COMPLETE = 7;
+  OTA_FEATURE_CHANGE_REQUEST = 8;
+  OTA_FEATURE_CHANGE_RESPONSE = 9;
+  OTA_CONSTELLATION_CAPABILITIES = 10;
+  OTA_DEBUG_COMMAND_REQUEST = 11;
+  OTA_DEBUG_COMMAND_RESPONSE = 12;
+  OTA_UPDATE_RESOURCE_VERIFY_STATUS = 13;
+  OTA_DEVICE_INFO_REQUEST = 14;
+  OTA_DEVICE_INFO_RESPONSE = 15;
+  OTA_TARGET_REQUEST = 100;
+  OTA_TARGET_RESPONSE = 101;
+  OTA_ORCHESTRATOR_REQUEST = 102;
+  OTA_ORCHESTRATOR_RESPONSE = 103;
+}
+
+message AdditionalPackage {
+  enum ForApp {
+    ADDITIONAL_PACKAGE_ID_UNSPECIFIED = 0;
+    ADDITIONAL_PACKAGE_ID_SN_ASSISTANT_LANG = 1;
+    AI_RUN_TIME_RESOURCE_PACK = 2;
+    AI_RUN_TIME_FEATURE = 3;
+    MODELS = 4;
+    APPS = 5;
+    SKU_SPECIFIC_AUDIO_TUNINGS = 6;
+    ADDITIONAL_FIRMWARE_FILE = 7;
+    CANNED_TTS = 8;
+  }
+
+  // 1 is RESOURCE_PACK.
+  AdditionalPackage.ForApp for_app = 1;
+  bytes package_uuid = 2;
+  string version = 3;
+  string artifact_id = 4;
+  string package_download_url = 5;
+  string feature = 6;
+  string filename = 7;
+  repeated OtaSecurityMetadataKey package_metadata_keys = 8;
+}
+
+message OTAFeature {
+  // As in InstallPackage.
+  AdditionalPackage.ForApp app_id = 1;
+  string feature = 2;
+  // 1 is on.
+  int32 feature_status_request = 3;  // enum
+  int32 update_result = 4;  // enum, values not known
+}
+
+message OtaConstellationCapabilitiesUpdateRequest {
+  OtaUpdateInstallKey key = 1;
+  repeated OtaConstellationDevice coconstellation_devices = 2;
+}
+
+message OtaConstellationCapability {
+  string capability_name = 1;
+  string capability_version = 2;
+}
+
+message OtaConstellationDevice {
+  string device_id = 1;
+  string device_type = 2;
+  repeated OtaConstellationCapability constellation_capabilities = 3;
+}
+
+message OtaDebugCommand {
+  enum CommandType {
+    UNKNOWN_DEBUG_COMMAND = 0;
+    TRIGGER_AUTO_OTA = 1;
+  }
+
+  string request_id = 1;
+  OtaDebugCommand.CommandType command_type = 2;
+  map<string, string> parameters = 3;
+  OtaUpdateInstallKey key = 4;
+}
+
+message OtaDebugCommandResponse {
+  string request_id = 1;
+  bool accepted = 2;
+  string reason = 3;
+  map<string, string> result_data = 4;
+}
+
+message OtaDeviceInfoRequest {
+}
+
+message OtaDeviceInfoResponse {
+  uint32 protocol_version = 1;
+  repeated int32 supported_security_metadata_types = 2;  // enum, values not known
+  repeated OtaSecurityMetadataKey installed_security_metadata_keys = 3;
+}
+
+// Type 8, answered by type 9. Captions turn on only through this.
+message OtaFeatureChangeRequests {
+  OtaUpdateInstallKey key = 1;
+  repeated OTAFeature features = 2;
+}
+
+message OtaMockError {
+  int32 error_code = 2;  // enum, values not known
+}
+
+message OtaRebootAck {
+  OtaUpdateInstallKey key = 1;
+}
+
+message OtaSecurityMetadata {
+  OtaSecurityMetadataKey key = 1;
+  bytes data = 2;
+}
+
+message OtaSecurityMetadataKey {
+  int32 type = 1;  // enum, values not known
+  uint64 id = 2;
+}
+
+message OtaUpdateFileStatus {
+  enum FileStatus {
+    STATUS_UNKNOWN = 0;
+    HAVE = 1;
+    SEND = 2;
+    WAITING = 3;
+  }
+
+  enum OtaType {
+    TYPE_UNKNOWN = 0;
+    APP_TRANSFER = 1;
+    HOMEAP_MANUAL = 2;
+  }
+
+  OtaUpdateInstallKey key = 1;
+  OtaUpdateFileStatus.FileStatus file_status = 2;
+  bytes file_uuid = 3;
+  OtaUpdateFileStatus.OtaType ota_type = 4;
+}
+
+message OtaUpdateFilesTransferStatus {
+  repeated OtaUpdateFileStatus file_status = 1;
+}
+
+// Type 1.
+message OtaUpdateInstall {
+  OtaUpdateInstallKey key = 1;
+  // The uuid's 16 raw bytes, the airship file's id too.
+  bytes file_uuid = 2;
+  string base_version = 3;
+  string target_version = 4;
+  uint64 payload_size = 5;
+  uint64 payload_offset = 6;
+  string meta_headers = 7;
+  repeated AdditionalPackage additional_packs = 8;
+  // Always 1 from the phone.
+  bool resource_artifacts_only = 9;
+  string firmware_package_download_url = 10;
+  uint64 kek_id = 11;
+  string kek_hash = 12;
+  string build_number_display_name = 13;
+  string channel_id = 14;
+  string firmware_full_package_download_url = 15;
+  string full_meta_headers = 16;
+  uint64 full_payload_offset = 17;
+  uint64 full_payload_size = 18;
+  repeated OtaSecurityMetadataKey firmware_metadata_keys = 19;
+  repeated OtaSecurityMetadata metadata = 20;
+}
+
+// Type 3.
+message OtaUpdateInstallError {
+  enum Stage {
+    STAGE_UNKNOWN = 0;
+    OTA_UPDATE_TRANSFER = 1;
+    OTA_UPDATE_APPLY = 2;
+    OTA_UPDATE_REBOOT = 3;
+    OTA_UPDATE_STOPPED = 4;
+    OTA_UPDATE_STARTUP = 5;
+    OTA_UPDATE_COMPLETE = 6;
+    OTA_UPDATE_DOWNLOAD = 7;
+  }
+
+  enum Error {
+    OTA_UNKNOWN_ERROR = 0;
+    ERROR = 1;
+    OMAHA_REQUEST_ERROR = 2;
+    OMAHA_RESPONSE_HANDLER_ERROR = 3;
+    FILESYSTEM_COPIER_ERROR = 4;
+    POSTINSTALL_RUNNER_ERROR = 5;
+    PAYLOAD_MISMATCHED_TYPE = 6;
+    INSTALL_DEVICE_OPEN_ERROR = 7;
+    KERNEL_DEVICE_OPEN_ERROR = 8;
+    DOWNLOAD_TRANSFER_ERROR = 9;
+    PAYLOAD_HASH_MISMATCH_ERROR = 10;
+    PAYLOAD_SIZE_MISMATCH_ERROR = 11;
+    DOWNLOAD_PAYLOAD_VERIFICATION_ERROR = 12;
+    DOWNLOAD_NEW_PARTITION_INFO_ERROR = 13;
+    DOWNLOAD_WRITE_ERROR = 14;
+    NEW_ROOTFS_VERIFICATION_ERROR = 15;
+    NEW_KERNEL_VERIFICATION_ERROR = 16;
+    SIGNED_DELTA_PAYLOAD_EXPECTED_ERROR = 17;
+    DOWNLOAD_PAYLOAD_PUB_KEY_VERIFICATION_ERROR = 18;
+    POSTINSTALL_BOOTED_FROM_FIRMWARE_B = 19;
+    DOWNLOAD_STATE_INITIALIZATION_ERROR = 20;
+    DOWNLOAD_INVALID_METADATA_MAGIC_STRING = 21;
+    DOWNLOAD_SIGNATURE_MISSING_IN_MANIFEST = 22;
+    DOWNLOAD_MANIFEST_PARSE_ERROR = 23;
+    DOWNLOAD_METADATA_SIGNATURE_ERROR = 24;
+    DOWNLOAD_METADATA_SIGNATURE_VERIFICATION_ERROR = 25;
+    DOWNLOAD_METADATA_SIGNATURE_MISMATCH = 26;
+    DOWNLOAD_OPERATION_HASH_VERIFICATION_ERROR = 27;
+    DOWNLOAD_OPERATION_EXECUTION_ERROR = 28;
+    DOWNLOAD_OPERATION_HASH_MISMATCH = 29;
+    OMAHA_REQUEST_EMPTY_RESPONSE_ERROR = 30;
+    OMAHA_REQUEST_XML_PARSE_ERROR = 31;
+    DOWNLOAD_INVALID_METADATA_SIZE = 32;
+    DOWNLOAD_INVALID_METADATA_SIGNATURE = 33;
+    OMAHA_RESPONSE_INVALID = 34;
+    OMAHA_UPDATE_IGNORED_PER_POLICY = 35;
+    OMAHA_UPDATE_DEFERRED_PER_POLICY = 36;
+    OMAHA_ERROR_IN_HTTP_RESPONSE = 37;
+    DOWNLOAD_OPERATION_HASH_MISSING_ERROR = 38;
+    DOWNLOAD_METADATA_SIGNATURE_MISSING_ERROR = 39;
+    OMAHA_UPDATE_DEFERRED_FOR_BACKOFF = 40;
+    POSTINSTALL_POWERWASH_ERROR = 41;
+    UPDATE_CANCELED_BY_CHANNEL_CHANGE = 42;
+    POSTINSTALL_FIRMWARE_RO_NOT_UPDATABLE = 43;
+    UNSUPPORTED_MAJOR_PAYLOAD_VERSION = 44;
+    UNSUPPORTED_MINOR_PAYLOAD_VERSION = 45;
+    OMAHA_REQUEST_XML_HAS_ENTITY_DECL = 46;
+    FILESYSTEM_VERIFIER_ERROR = 47;
+    USER_CANCELED = 48;
+    NON_CRITICAL_UPDATE_IN_OOBE = 49;
+    OMAHA_UPDATE_IGNORED_OVER_CELLULAR = 50;
+    PAYLOAD_TIMESTAMP_ERROR = 51;
+    UPDATED_BUT_NOT_ACTIVE = 52;
+    NO_UPDATE = 53;
+    ROLLBACK_NOT_POSSIBLE = 54;
+    FIRST_ACTIVE_OMAHA_PING_SENT_PERSISTENCE_ERROR = 55;
+    VERITY_CALCULATION_ERROR = 56;
+    INTERNAL_LIB_CURL_ERROR = 57;
+    UNRESOLVED_HOST_ERROR = 58;
+    UNRESOLVED_HOST_RECOVERED = 59;
+    NOT_ENOUGH_SPACE = 60;
+    DEVICE_CORRUPTED = 61;
+    PACKAGE_EXCLUDED_FROM_UPDATE = 62;
+    POST_INSTALL_MOUNT_ERROR = 63;
+    AIRSHIP_TRANSFER_STALLED = 1002;
+    FILE_NOT_FOUND = 1003;
+    AIRSHIP_TRANSFER_TIMEOUT = 1004;
+    WRONG_UUID_FILE_FOUND = 1005;
+    FILE_TRANSFER_START_TIMEOUT = 1006;
+    FILE_TRANSFER_STALLED = 1007;
+    LANGPACK_FILE_NOT_FOUND = 1008;
+    LANGPACK_WRONG_UUID_FILE_FOUND = 1009;
+    LANGPACK_FILE_TRANSFER_STALLED = 1010;
+    LANGPACK_FINAL_MOVE_FAILED = 1011;
+    BATTERY_CRITICAL = 2001;
+    THERMAL_THROTTLING = 2002;
+    SNAPP_STOP_REQ = 2003;
+    SIGNAL = 2004;
+    NO_POWER_MANAGER = 2005;
+    SNAPP_UNKNOWN = 2006;
+    SNAPP_HIGHER_PRIORITY_APP_LAUNCH_PREEMPT = 2007;
+    SNAPP_SYSTEM_SHUTDOWN = 2008;
+    SNAPP_COMPANION_DEVICE_REQUESTED = 2009;
+    SNAPP_HIGHER_PRIORITY_AUDIO_INTERRUPT = 2010;
+    SNAPP_PEAK_POWER_INTERRUPT = 2011;
+    NOT_CHARGING = 2012;
+    BACKGROUND_OTA_CANCELED_BY_CONSTRAINT = 2013;
+    MCU_ERROR_UNKNOWN = 3000;
+    FAILED_TO_RESET_PERSISTED_MD5 = 3001;
+    FAILED_TO_OPEN_TUB = 3002;
+    FAILED_TO_PARSE_TUB_METADATA = 3003;
+    FAILED_TO_FALLBACK_ISP = 3004;
+    FAILED_TO_UPDATE_LAYOUT = 3005;
+    FAILED_TO_FIND_IMAGE_IN_TUB = 3006;
+    FAILED_TO_READ_IMAGE = 3007;
+    FAILED_TO_FIND_IMAGE_IN_LAYOUT = 3008;
+    FAILED_TO_PROGRAM_IMAGE = 3009;
+    FAILED_TO_UPDATE_SEC_REGION = 3010;
+    FLASHING_EXCEPTION = 3011;
+    FAILED_TO_SETUP_STP = 3012;
+    TIMED_OUT_WAITING_FOR_MCU_BOOT = 3013;
+    UNSUPPORTED_TUB_METADATA = 3014;
+    FAILED_TO_ERASE_IMAGE = 3015;
+    VERITY_ERROR_UNKNOWN = 4000;
+    BOOTCTRL_MODULE = 4001;
+    BAD_VERITY_MODE = 4002;
+    VERIFICATION_ERROR = 4003;
+    DEFERRED_BOOT_MARK = 4005;
+    FIRMWAREOTA_SERVICE_IDLE_TIMEOUT = 5000;
+    FIRMWAREOTA_SERVICE_ERROR = 5001;
+    FIRMWAREOTA_SERVICE_DELTA_UPDATE_MISMATCH = 5003;
+    FIRMWAREOTA_SERVICE_SESSION_TIMEOUT = 5004;
+    HOST_WIFI_NETWORK_OUT_OF_RANGE = 6000;
+    HOST_WIFI_NETWORK_AUTH = 6001;
+    HOST_WIFI_NETWORK_INTERNET_UNAVAILABLE = 6002;
+    HOST_WIFI_NETWORK_METERED = 6003;
+    HOST_WIFI_OTA_CHECKER_ENDPOINT_UNAVAILABLE = 6004;
+    HOST_WIFI_OTA_CHECKER_ENDPOINT_ERROR = 6005;
+    HOST_WIFI_OTA_DOWNLOAD_ENDPOINT_UNAVAILABLE = 6006;
+    HOST_WIFI_OTA_DOWNLOAD_ENDPOINT_ERROR = 6007;
+    HOST_WIFI_INCONSISTENT_UPDATE_FOUND = 6008;
+    HOST_WIFI_OTA_INCONSISTENT_NULL_UPDATE_FOUND = 6009;
+    HOST_WIFI_DISCONNECT = 6010;
+    HOST_WIFI_RESOURCE_DOWNLOAD_TIMEOUT = 6011;
+    MISMATCHED_KEK_VERSION = 7000;
+    INVALID_KEK = 7001;
+    KEK_INSTALL_FAILED = 7002;
+    TESTING_DISCONNECT = 999999998;
+    OTA_NO_ERROR = 999999999;
+  }
+
+  OtaUpdateInstallKey key = 1;
+  OtaUpdateInstallError.Stage stage = 2;
+  uint32 error_code = 3;
+  bool retryable = 4;
+  OtaUpdateInstallError.Error error = 5;
+  oneof error_data {
+    int32 enum_6 = 6;  // enum, values not known, name ours
+  }
+  OtaUpdateFileStatus.OtaType ota_type = 7;
+}
+
+message OtaUpdateInstallKey {
+  string update_version_session_id = 1;
+  // The same in the feature change that follows.
+  string install_session_id = 2;
+  string attempt_id = 3;
+}
+
+message OtaUpdateInstallProgress {
+  OtaUpdateInstallKey key = 1;
+  OtaUpdateInstallError.Stage stage = 2;
+  double progress_percentage = 3;
+  bytes package_uuid = 4;
+  OtaUpdateFileStatus.OtaType ota_type = 5;
+}
+
+message OtaUpdateResourceVerifyStatus {
+  enum Status {
+    FAILURE = 0;
+    SUCCESS = 1;
+  }
+
+  string artifact_id = 1;
+  string artifact_version = 2;
+  string feature = 3;
+  OtaUpdateResourceVerifyStatus.Status status = 4;
+  string error_message = 5;
+}

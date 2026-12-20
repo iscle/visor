@@ -10,8 +10,8 @@ import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.Responder
 import com.macedonga.visor.data.log.EventLog
-import com.macedonga.visor.data.proto.userlocation.geoCoordinate
-import com.macedonga.visor.data.proto.userlocation.userLocationResponse
+import com.macedonga.visor.data.proto.meta.wearable.companion.navigation.geoCoordinate
+import com.macedonga.visor.data.proto.meta.wearable.companion.navigation.userLocationResponse
 import com.macedonga.visor.util.allows
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
@@ -48,15 +48,15 @@ class UserLocation @Inject constructor(
         if (!manager.isLocationEnabled) return error(GOOGLE_LOCATION_ACCURACY_DISABLED)
         val fix = current(manager) ?: return error(OTHER_ERROR)
         return userLocationResponse {
-            coordinate = geoCoordinate {
+            userLocation = geoCoordinate {
                 lat = fix.latitude
                 lng = fix.longitude
                 if (fix.hasBearing()) bearing = fix.bearing
             }
-            timeMs = fix.time
-            error = USER_LOCATION_SUCCESS
-            if (fix.hasAccuracy()) accuracy = fix.accuracy
-            if (fix.hasBearing()) heading = fix.bearing
+            timestamp = fix.time
+            errorValue = USER_LOCATION_SUCCESS
+            if (fix.hasAccuracy()) locationAccuracyRadius = fix.accuracy
+            if (fix.hasBearing()) phoneHeading = fix.bearing
         }.toByteArray()
     }
 
@@ -79,7 +79,7 @@ class UserLocation @Inject constructor(
         }
     }
 
-    private fun error(code: Int) = userLocationResponse { error = code }.toByteArray()
+    private fun error(code: Int) = userLocationResponse { errorValue = code }.toByteArray()
 
     companion object {
         const val SVC = 51

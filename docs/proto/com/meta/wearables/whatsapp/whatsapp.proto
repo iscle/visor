@@ -1,0 +1,34 @@
+edition = "2023";
+
+package com.meta.wearables.whatsapp;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.wearables.whatsapp";
+option java_multiple_files = true;
+option java_outer_classname = "WhatsappFile";
+
+message ChangeTrackerUpdateNotification {
+  message DeletedMessages {
+    repeated bytes message_ids = 1;
+  }
+
+  repeated bytes deleted_chat_ids = 1;
+  map<string, ChangeTrackerUpdateNotification.DeletedMessages> deleted_messages_by_chat = 2;
+  int64 timestamp = 3;
+}
+
+message RegisterPushTokenRequest {
+  bytes token = 1;
+  bytes encryption_key = 2;
+  string device_type = 3;
+  int64 last_rotation_date = 4;
+}
+
+message SendLinkedDeviceInfoRequest {
+  int64 timestamp_ms = 1;
+  string watch_machine_identifier = 2;
+}
+
+message SyncABPropsNotification {
+  map<string, string> ab_prop_values = 1;
+}

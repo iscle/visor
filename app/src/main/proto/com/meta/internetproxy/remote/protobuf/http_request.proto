@@ -1,0 +1,23 @@
+edition = "2023";
+
+package com.meta.internetproxy.remote.protobuf;
+
+import "com/meta/internetproxy/remote/protobuf/http_header.proto";
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.internetproxy.remote.protobuf";
+option java_multiple_files = true;
+option java_outer_classname = "HttpRequestFile";
+
+// Type 8. Field 1 is the request's uuid, not needed: each request has its own channel.
+message HttpRequest {
+  string uuid = 1;
+  string url = 2;
+  string name = 3;
+  int32 attribution = 4;
+  repeated HttpHeader headers = 5;
+  // The body follows, in pieces (9) and an end (10).
+  bool stream_request_body = 6;
+  string method = 7;
+  bool disable_redirects = 8;
+}

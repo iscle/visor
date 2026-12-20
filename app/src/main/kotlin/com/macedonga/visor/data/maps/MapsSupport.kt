@@ -7,10 +7,10 @@ import android.text.format.DateFormat
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.Responder
-import com.macedonga.visor.data.proto.maps.SetMapsSettings
-import com.macedonga.visor.data.proto.maps.mapsFeatures
-import com.macedonga.visor.data.proto.maps.mapsSettings
-import com.macedonga.visor.data.proto.maps.mapsSupportResponse
+import com.macedonga.visor.data.proto.meta.wearable.companion.maps.support.addRecentPlaceResponse
+import com.macedonga.visor.data.proto.meta.wearable.companion.navigation.MapsPersistentStoreSet
+import com.macedonga.visor.data.proto.meta.wearable.companion.navigation.mapsPersistentStoreDeviceFeatures
+import com.macedonga.visor.data.proto.meta.wearable.companion.navigation.mapsPersistentStoreValues
 import com.macedonga.visor.data.storage.Shelf
 import com.macedonga.visor.data.storage.Stores
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -26,14 +26,14 @@ class MapsSupport @Inject constructor() : Responder {
         val type = message.info.messageType
         // Requests are the even types 2..18, each answered on type + 1; 0 and 1 are notes.
         if (type !in 2..18 || type % 2 != 0) return
-        // Route details (4 -> 5) have no decoded reply, so theirs is empty.
+        // Route details (4 -> 5) are answered empty.
         val payload = if (type == REQUEST_ROUTE_DETAILS) ByteArray(0) else EMPTY_RESULT
         connection.send(DataXConnection.mirror(message.info.channelId), payload, messageType = type + 1)
     }
 
     companion object {
         const val SVC = 11020
-        private val EMPTY_RESULT = mapsSupportResponse { result = 0 }.toByteArray()
+        private val EMPTY_RESULT = addRecentPlaceResponse { resultValue = 0 }.toByteArray()
         private const val REQUEST_ROUTE_DETAILS = 4
     }
 }
@@ -55,16 +55,16 @@ class MapsStore @Inject constructor(@ApplicationContext private val context: Con
     }
 
     private fun keep(payload: ByteArray) {
-        val v = runCatching { SetMapsSettings.parseFrom(payload).settings }.getOrNull() ?: return
+        val v = runCatching { MapsPersistentStoreSet.parseFrom(payload).value }.getOrNull() ?: return
         saved.update { before ->
             Choices(
-                muted = when (v.muted) {
+                muted = when (v.isMuted) {
                     MUTE_ON -> true
                     MUTE_OFF -> false
                     else -> before.muted
                 },
-                mapMode = v.mapMode.takeIf { it == PERSPECTIVE || it == NORTH_UP } ?: before.mapMode,
-                nav2 = if (v.hasFeatures()) v.features.nav2 else before.nav2,
+                mapMode = v.mapModeValue.takeIf { it == PERSPECTIVE || it == NORTH_UP } ?: before.mapMode,
+                nav2 = if (v.hasDeviceFeatures()) v.deviceFeatures.isNav2Enabled else before.nav2,
             )
         }
     }
@@ -77,16 +77,16 @@ class MapsStore @Inject constructor(@ApplicationContext private val context: Con
     private fun values(all: Boolean): ByteArray {
         val choices = saved.value
         val metric = LocaleData.getMeasurementSystem(ULocale.getDefault()) == LocaleData.MeasurementSystem.SI
-        return mapsSettings {
-            muted = if (choices.muted) MUTE_ON else MUTE_OFF
-            units = if (metric) UNITS_METRIC else UNITS_IMPERIAL
-            mapMode = choices.mapMode
-            features = mapsFeatures { nav2 = choices.nav2 }
+        return mapsPersistentStoreValues {
+            isMuted = if (choices.muted) MUTE_ON else MUTE_OFF
+            distanceUnitValue = if (metric) UNITS_METRIC else UNITS_IMPERIAL
+            mapModeValue = choices.mapMode
+            deviceFeatures = mapsPersistentStoreDeviceFeatures { isNav2Enabled = choices.nav2 }
             if (all) {
-                homeMapMode = PERSPECTIVE
-                routingMode = ROUTING_REAL
-                timeFormat = if (DateFormat.is24HourFormat(context)) CLOCK_24H else CLOCK_12H
-                maneuverDisplay = ENABLED
+                homeMapModeValue = PERSPECTIVE
+                activeNavigationRoutingModeValue = ROUTING_REAL
+                timeFormatValue = if (DateFormat.is24HourFormat(context)) CLOCK_24H else CLOCK_12H
+                maneuverDisplayToggleValue = ENABLED
             }
         }.toByteArray()
     }

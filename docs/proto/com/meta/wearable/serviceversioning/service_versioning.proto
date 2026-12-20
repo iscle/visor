@@ -1,0 +1,21 @@
+edition = "2023";
+
+package com.meta.wearable.serviceversioning;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.wearable.serviceversioning";
+option java_multiple_files = true;
+option java_outer_classname = "ServiceVersioningFile";
+
+message RequestInfo {
+  repeated ServiceInfo services = 1;
+}
+
+message ResponseInfo {
+  repeated ServiceInfo incompatible_services = 3;
+}
+
+message ServiceInfo {
+  int32 service_id = 1;
+  int32 schema_version = 2;
+}

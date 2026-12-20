@@ -62,7 +62,7 @@ class AssistantAndDisplayMessagesTest {
         val offer = PackOffer("feature.x", "x-resource", "12", "https://x", 5, "00", appId = "750")
         pin("caption pack install", CaptionPacks.installRequest("id", "session", artifact, offer, 5_000_000_000))
         pin("caption pack feature change", CaptionPacks.featureChange("session", "feature.x"))
-        assertEquals("code 7, no room", CaptionPacks.errorWords(Pb.int(3, 7) + Pb.text(5, "no room")))
+        assertEquals("code 7, OMAHA_REQUEST_ERROR", CaptionPacks.errorWords(Pb.int(3, 7) + Pb.int(5, 2)))
         assertEquals("code -1", CaptionPacks.errorWords(Pb.int(3, -1)))
         assertEquals("08ff", CaptionPacks.errorWords(broken))
     }
@@ -78,7 +78,7 @@ class AssistantAndDisplayMessagesTest {
             assertEquals(listOf(FocusStyle.BOOSTED, -2, true), listOf(it.style, it.volume, it.fitted))
         }
         // What it leaves out stays; its run and cause do not.
-        heard(1, Pb.bytes(5, ByteArray(0)) + Pb.bytes(8, Pb.int(1, 2))).let {
+        heard(1, Pb.bytes(5, ByteArray(0)) + Pb.bytes(8, Pb.int(1, 0))).let {
             assertEquals(listOf(HearingRun.UNKNOWN, HearingCause.NONE, HearingMode.CORRECTION_NARROW), listOf(it.run, it.cause, it.mode))
             assertEquals(listOf(FocusStyle.BOOSTED, -2, false), listOf(it.style, it.volume, it.fitted))
         }
@@ -131,14 +131,14 @@ class AssistantAndDisplayMessagesTest {
         captions.start(CaptionsMode.CAPTIONS, "en", "it")
         line.next()
         session.say(SVC_STATUS, SnApp.MT_START_APP_RESPONSE, Pb.int(1, 6))
-        assertEquals(6L, captions.state.first { it.phase == CaptionsPhase.IDLE && it.refusal != null }.refusal)
+        assertEquals(6, captions.state.first { it.phase == CaptionsPhase.IDLE && it.refusal != null }.refusal)
     }
 
     @Test
     fun `the teleprompter's start, answered`() = lineTest { line ->
         val (glasses, session) = connected(line)
         val prompter = Teleprompter(glasses)
-        for ((answer, refusal) in listOf(Pb.int(1, 5) to 5L, broken to 0L)) {
+        for ((answer, refusal) in listOf(Pb.int(1, 5) to 5, broken to 0)) {
             prompter.show("text", PrompterLook())
             line.next()
             until({ session.say(SVC_STATUS, SnApp.MT_START_APP_RESPONSE, answer) }) { assertEquals(refusal, prompter.state.first { it.refusal != null }.refusal) }

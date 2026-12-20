@@ -1,0 +1,22 @@
+edition = "2023";
+
+package com.meta.wearable.xrdatacollection.proto;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.wearable.xrdatacollection.proto";
+option java_multiple_files = true;
+option java_outer_classname = "ProtoFile";
+
+message XRDataCollectionMetadata {
+  uint32 frame_number = 1;
+  uint64 max_item_per_chunk = 2;
+  uint32 current_zip_file_count = 3;
+  uint32 regular_image_count = 4;
+  uint32 high_res_image_count = 5;
+  uint32 imu_sample_count = 6;
+  uint32 media_capture_id = 7;
+  uint32 media_file_id = 8;
+  string chunk_id = 9;
+  uint64 start_time_ms = 10;
+  uint64 end_time_ms = 11;
+}

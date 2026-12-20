@@ -1,0 +1,26 @@
+edition = "2023";
+
+package com.meta.kwaltz;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.kwaltz";
+option java_multiple_files = true;
+option java_outer_classname = "KwaltzFile";
+
+message KwaltzAppFeatureCheckRequest {
+  int32 type = 1;  // enum, values not known
+}
+
+message KwaltzAppFeatureCheckResponse {
+  int32 type = 1;  // enum, values not known
+}
+
+message KwaltzEventBatchMetadata {
+  repeated KwaltzEventMetadata metadatas = 1;
+}
+
+message KwaltzEventMetadata {
+  sint64 app_id = 1;
+  sint64 client_id = 2;
+  int32 source = 3;  // enum, values not known
+}

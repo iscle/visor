@@ -1,0 +1,66 @@
+edition = "2023";
+
+package com.meta.wearable.companion.companionnotification;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.wearable.companion.companionnotification";
+option java_multiple_files = true;
+option java_outer_classname = "CompanionNotificationFile";
+
+message DeeplinkData {
+  string deeplink_url = 1;
+  string source = 2;
+}
+
+message NavigationCoordinates {
+  double lat = 1;
+  double lng = 2;
+}
+
+message ProductSpecificData {
+  NavigationCoordinates nav_coordinates = 1;
+  SubscriptionData subscription_data = 2;
+  DeeplinkData deeplink_data = 3;
+}
+
+message SubscriptionData {
+  int32 feature = 1;  // enum, values not known
+  string session_uuid = 2;
+}
+
+message TriggerCompanionNotification {
+  enum Handler {
+    MAPS = 0;
+    SUBSCRIPTIONS = 1;
+    DEEPLINK = 2;
+  }
+
+  string uid = 1;
+  string title = 2;
+  string body = 3;
+  TriggerCompanionNotification.Handler handler = 4;
+  bytes icon = 5;
+  ProductSpecificData product_specific_data = 6;
+  string metadata = 7;
+}
+
+message TriggerCompanionNotificationResponse {
+  enum Status {
+    SUCCESS = 0;
+    FAILURE = 1;
+  }
+
+  enum ErrorCode {
+    NOTIFICATIONS_DISABLED = 0;
+    NOTIFICATION_HANDLER_NOT_FOUND = 1;
+    NOTIFICATION_MANAGER_ERROR = 2;
+    DATAX_CHANNEL_CLOSED = 3;
+    DATAX_ERROR_SENDING_REQUEST = 4;
+    SERVICE_UNKNOWN_RESPONSE = 5;
+  }
+
+  TriggerCompanionNotificationResponse.Status status = 1;
+  string uid = 2;
+  string message = 3;
+  TriggerCompanionNotificationResponse.ErrorCode error_code = 4;
+}

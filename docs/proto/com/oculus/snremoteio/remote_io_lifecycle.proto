@@ -1,0 +1,44 @@
+edition = "2023";
+
+package com.oculus.snremoteio;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.oculus.snremoteio";
+option java_multiple_files = true;
+option java_outer_classname = "RemoteIoLifecycleFile";
+
+message DeviceIOStopped {
+  enum Reason {
+    UNKNOWN_REASON = 0;
+    HIGHER_PRIORITY_APP_LAUNCH_PREEMPT = 1;
+    SYSTEM_SHUTDOWN = 2;
+    THERMAL_INTERRUPT = 5;
+    PEAK_POWER_INTERRUPT = 6;
+    USER_UNSET = 20;
+    HINGE_CLOSED = 21;
+  }
+
+  DeviceIOStopped.Reason reason = 1;
+  bytes session_id = 2;
+}
+
+message StartRemoteIO {
+  enum AppName {
+    UNKNOWN_APP_NAME = 0;
+    WELLNESS_PARTNER_6 = 6;
+    TEST_APP = 10000;
+  }
+
+  StartRemoteIO.AppName app_name = 1;
+}
+
+message StartRemoteIOResponse {
+  enum ErrorCode {
+    UNKNOWN = 0;
+    SUCCESS = 1;
+    IO_THROTTLED = 2;
+  }
+
+  StartRemoteIOResponse.ErrorCode error_code = 1;
+  bytes session_id = 2;
+}

@@ -1,0 +1,76 @@
+edition = "2023";
+
+package com.meta.wearable.mediacontrol_v2.proto;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.wearable.mediacontrol_v2.proto";
+option java_multiple_files = true;
+option java_outer_classname = "ProtoFile";
+
+message CommandMessage {
+  enum Command {
+    COMMAND_UNKNOWN = 0;
+    COMMAND_PLAY = 1;
+    COMMAND_PAUSE = 2;
+    COMMAND_NEXT_TRACK = 3;
+    COMMAND_PREVIOUS_TRACK = 4;
+    COMMAND_SKIP_FORWARD = 5;
+    COMMAND_SKIP_BACKWARD = 6;
+    COMMAND_VOLUME_UP = 7;
+    COMMAND_VOLUME_DOWN = 8;
+  }
+
+  CommandMessage.Command command = 1;
+  string interaction_id = 2;
+}
+
+message InitializeMessage {
+  int32 schema_version = 1;
+  repeated string supported_commands = 2;
+}
+
+message InstructionMessage {
+  enum Instruction {
+    NULL_INSTRUCTION = 0;
+    PLAY_TRACK_FIRST_ON_PHONE = 1;
+    ANDROID_ENABLE_NOTIFICATION_ACCESS_ON_PHONE = 2;
+  }
+
+  InstructionMessage.Instruction instruction = 1;
+}
+
+message MediaMetadata {
+  string artist_name = 1;
+  string track_name = 2;
+  string app_name = 3;
+  int64 track_length_ms = 4;
+}
+
+message PlayerState {
+  enum State {
+    STATE_NONE = 0;
+    STATE_STOPPED = 1;
+    STATE_PLAYING = 2;
+    STATE_PAUSED = 3;
+    STATE_FAST_FORWARDING = 4;
+    STATE_REWINDING = 5;
+    STATE_BUFFERING = 6;
+    STATE_ERROR = 7;
+    STATE_CONNECTING = 8;
+    STATE_SKIPPING_TO_PREVIOUS = 9;
+    STATE_SKIPPING_TO_NEXT = 10;
+    STATE_SKIPPING_TO_QUEUE_ITEM = 11;
+  }
+
+  PlayerState.State state = 1;
+  int64 track_position_ms = 2;
+  float playback_speed = 3;
+  bool should_use_seek_forward_backward = 4;
+  bool shuffle_enabled = 5;
+  bool repeat_enabled = 6;
+}
+
+message VolumeInfo {
+  int32 current_volume_index = 1;
+  int32 max_volume = 2;
+}

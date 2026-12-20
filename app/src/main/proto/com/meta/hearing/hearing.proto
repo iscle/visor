@@ -1,0 +1,323 @@
+edition = "2023";
+
+// svc31337: conversation focus, hearing correction and the hearing test.
+package com.meta.hearing;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.hearing";
+option java_multiple_files = true;
+option java_outer_classname = "HearingFile";
+
+// Name ours.
+enum MessageType {
+  UNKNOWN = 0;
+  SEND_APP_STATE = 1;
+  PLAY_TONE = 2;
+  PROFILE = 3;
+  PERSONALIZATION = 4;
+  HEARING_INPUTS = 5;
+  FIT_COMPLETE = 6;
+  SEND_ACTIVATION_FAILURE = 7;
+  SEND_NOISE_LEVEL = 8;
+  START_PRO_FIT = 9;
+  SEND_PRO_FIT = 10;
+  UPDATE_PRO_FIT = 11;
+  SELECT_FIT = 12;
+  PRO_FIT_FINISHED = 13;
+  UPLOAD_PRO_FIT = 14;
+  USER_SETTING = 15;
+  CONFIRM_FIT = 16;
+  SEND_PLAYTONE_RESPONSE = 17;
+  SEND_USER_SETTING_FAILURE = 18;
+  SEND_RESET_COMPLETE = 19;
+  RESUME_HEARING = 20;
+  RESUME_HEARING_RESPONSE = 21;
+  SEND_PERSONALIZATION_FAILURE = 22;
+  SEND_RESUME_HEARING_FAILURE = 23;
+  RESET_HC_REQUEST = 24;
+  CF_SETUP_REQUEST = 25;
+}
+
+// Type 1, from the glasses. What has not changed may be left out.
+message AppState {
+  enum Value {
+    UNSET_STATE = 0;
+    ACTIVE = 1;
+    PAUSED = 2;
+    OFF = 3;
+    PAUSED_BY_USER = 4;
+  }
+
+  enum Cause {
+    UNSET_CAUSE = 0;
+    PHONE_CALL = 1;
+    MUSIC = 2;
+    LIVE_STREAMING = 3;
+    STREAMING_AUDIO = 4;
+    CAPTURING_VIDEO = 5;
+    C50 = 6;
+    THERMAL = 7;
+    SHUTDOWN = 8;
+    TIMEOUT = 9;
+    CRASH = 10;
+  }
+
+  enum Mode {
+    UNSET_MODE = 0;
+    CF = 1;
+    HC = 2;
+    HC_SETUP = 3;
+    HC_FITTING_MODE = 4;
+    HC_PRO_FIT = 5;
+    HC_PRO_FIT_FITTING_MODE = 6;
+    HC_SELF_FIT = 7;
+    HC_SELF_FIT_FITTING_MODE = 8;
+    CF_SETUP = 9;
+    HC_NARROW = 10;
+  }
+
+  // HearingRun's number.
+  AppState.Value value = 1;
+  // HearingCause's number.
+  AppState.Cause cause = 2;
+  // HearingMode's number.
+  AppState.Mode mode = 3;
+  Personalization personalization = 4;
+  UserSetting userSetting = 5;
+  TelemetryData telemetryData = 6;
+  string requestId = 7;
+  HearingProfileStatus hearingProfileStatus = 8;
+}
+
+message CfSetupRequest {
+  enum EnhancementPreset {
+    ENHANCEMENT_PRESET_UNSPECIFIED = 0;
+    ENHANCEMENT_PRESET_A = 1;
+    ENHANCEMENT_PRESET_B = 2;
+    ENHANCEMENT_PRESET_C = 3;
+  }
+
+  string request_id = 1;
+  CfSetupRequest.EnhancementPreset enhancement_preset = 2;
+}
+
+message ConfirmFit {
+  string event_id = 1;
+  bool success = 2;
+}
+
+message EstimatedNoiseLevel {
+  float noise_level = 1;
+  int64 timestamp_millis = 2;
+}
+
+message Fit {
+  FitOneSide left = 1;
+  FitOneSide right = 2;
+}
+
+// Type 6.
+message FitComplete {
+  // 1 is a profile made.
+  bool success = 1;
+  Fit originalFit = 2;
+  int32 algorithmVersion = 3;
+  bytes compressorParamsFbs = 4;
+  MatchedThresholds matchedThresholds = 5;
+  bool supportsRequestId = 6;
+  string requestId = 7;
+}
+
+message FitOneSide {
+  repeated float mg = 1;
+  repeated float cr = 2;
+  repeated float mpo = 3;
+  repeated float ct = 4;
+}
+
+// Type 5: what the hearing test found, answered by type 6.
+message HearingInputs {
+  HearingSideInput left = 1;
+  HearingSideInput right = 2;
+  string requestId = 3;
+}
+
+message HearingProfileStatus {
+  // 1 once there is a profile from a hearing test.
+  bool setup_complete = 1;
+}
+
+// The quietest level heard, in dB HL.
+message HearingSideInput {
+  int32 dBHLFreq1000 = 1;
+  int32 dBHLFreq2000 = 2;
+  int32 dBHLFreq4000 = 3;
+}
+
+message MatchedThresholds {
+  repeated int32 left = 1;
+  repeated int32 right = 2;
+}
+
+// Type 4: hearing correction's sound. Refused with type 22.
+message Personalization {
+  enum Environment {
+    ENVIRONMENT_UNSET = 0;
+    ENVIRONMENT_REGULAR = 1;
+    ENVIRONMENT_NOISY = 2;
+  }
+
+  // These three from -3 to 3.
+  int32 volume_offset = 1;
+  int32 sharpness_offset = 2;
+  // Negative to the left.
+  int32 balance_offset = 3;
+  Personalization.Environment environment = 4;
+  uint64 request_id = 5;
+}
+
+message PersonalizationFailure {
+  Personalization personalization_params = 1;
+}
+
+// Type 2, answered by type 17.
+message PlayTone {
+  // 1 left, 2 right.
+  int32 side = 1;  // enum
+  int32 frequency = 2;
+  int32 dbHL = 3;
+  bool enabled = 4;
+  // Random.
+  int32 requestId = 5;
+}
+
+// Type 17.
+message PlayToneResponse {
+  enum ResponseCode {
+    ERROR_CODE_SUCCESS = 0;
+    ERROR_CODE_INTERNAL = 1;
+    ERROR_CODE_INVALID_PARAMETER = 2;
+    ERROR_CODE_UNSUPPORTED_PARAMETER = 3;
+    ERROR_CODE_DOFF = 4;
+    ERROR_CODE_BUSY = 5;
+  }
+
+  PlayTone requested_tone = 1;
+  PlayToneResponse.ResponseCode response_code = 2;  // enum matched by name
+  // 1 is played.
+  bool success = 3;
+}
+
+message ProFit {
+  ProFitSide left = 1;
+  ProFitSide right = 2;
+}
+
+message ProFitFinished {
+  string event_id = 1;
+}
+
+message ProFitGain {
+  int32 soft = 1;
+  int32 mod = 2;
+}
+
+message ProFitSide {
+  ProFitGain freq500 = 1;
+  ProFitGain freq1000 = 2;
+  ProFitGain freq2000 = 3;
+  ProFitGain freq4000 = 4;
+  ProFitGain freq6000 = 5;
+}
+
+message ProFitUploadFit {
+  string event_id = 1;
+  bytes serialized_fit = 2;
+}
+
+message Profile {
+  int32 version = 1;
+  bytes data_raw = 2;
+}
+
+message ResetComplete {
+  bool success = 1;
+  string event_id = 2;
+}
+
+message ResetRequest {
+  string event_id = 1;
+}
+
+// Type 20.
+message ResumeHearing {
+  string requestId = 1;
+}
+
+message ResumeHearingFailure {
+  enum Reason {
+    RESUME_HEARING_FAILURE_REASON_UNSPECIFIED = 0;
+    INVALID_RESUME_HEARING_STATE = 1;
+  }
+
+  string requestId = 1;
+  ResumeHearingFailure.Reason reason = 2;  // enum matched by name
+}
+
+message ResumeHearingResponse {
+  string requestId = 1;
+  bool success = 2;
+}
+
+message SelectFit {
+  int32 selection = 1;  // enum, values not known
+  string event_id = 2;
+}
+
+message SendProFit {
+  string event_id = 1;
+  ProFit pro_fit = 2;
+}
+
+message StartProFit {
+  string event_id = 1;
+  bytes serialized_fit = 2;
+}
+
+message TelemetryData {
+  string hearingSessionId = 1;
+}
+
+message UpdateProFit {
+  string event_id = 1;
+  int32 ear = 2;  // enum, values not known
+  int32 freq_band = 3;  // enum, values not known
+  int32 gain_type = 4;  // enum, values not known
+  int32 delta = 5;  // enum, values not known
+}
+
+// Type 8, EstimatedNoiseLevel {1 float, 2 timestamp}, is not read. Type 15: conversation focus's style and volume.
+// Refused with type 18.
+message UserSetting {
+  int32 gainProfile = 1;  // enum, values not known
+  // How much louder the voice is, -2 to 2.
+  int32 volumeOffset = 2;
+  int32 micMode = 3;  // enum, values not known
+  int32 noiseSupressionOffset = 4;
+  int32 ownVoiceOffset = 5;
+  int32 windNoiseOffset = 6;
+  int32 limiterOffset = 7;
+  int32 frequencyShiftOffset = 8;
+  int32 gainProfileV2 = 9;  // enum, values not known
+  // Always "1" from the phone.
+  string version = 10;
+  string requestId = 11;
+  int32 awarenessProfile = 12;  // enum, values not known
+  // 1 standard, 2 boosted.
+  CfSetupRequest.EnhancementPreset enhancementPreset = 13;
+}
+
+message UserSettingFailure {
+  UserSetting user_setting = 1;
+  int32 reason = 2;  // enum, values not known
+}

@@ -1,0 +1,65 @@
+edition = "2023";
+
+package com.meta.hearing.storage;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.hearing.storage";
+option java_multiple_files = true;
+option java_outer_classname = "HcGainsFile";
+
+message BinauralFittingGains {
+  FittingGains left = 1;
+  FittingGains right = 2;
+}
+
+message BinauralStreamGains {
+  StreamGains left = 1;
+  StreamGains right = 2;
+}
+
+message BinauralThresholds {
+  SelfFittingSideThresholds left = 1;
+  SelfFittingSideThresholds right = 2;
+}
+
+message FittingGains {
+  repeated float max_gain = 1;
+  repeated float compression_gain1 = 2;
+  repeated float compression_gain2 = 3;
+  repeated float compression_gain3 = 4;
+}
+
+message GainMapParams {
+  repeated float compression_threshold0 = 1;
+  repeated float compression_threshold1 = 2;
+  repeated float compression_threshold2 = 3;
+  repeated float compression_threshold3 = 4;
+  repeated float expansion_ratio = 5;
+  repeated float expansion_threshold = 6;
+  repeated float compression_ratio3 = 7;
+}
+
+message GainsFile {
+  GainsMetadata metadata = 1;
+  repeated BinauralFittingGains gain_cells = 2;
+}
+
+message GainsMetadata {
+  GainMapParams gain_map_params = 1;
+  BinauralThresholds thresholds = 2;
+  repeated BinauralStreamGains stream_gains = 3;
+  uint32 version = 4;
+  uint32 fit_algorithm_version = 5;
+}
+
+message SelfFittingSideThresholds {
+  uint32 dbhl1000 = 1;
+  uint32 dbhl2000 = 2;
+  uint32 dbhl4000 = 3;
+}
+
+message StreamGains {
+  float low = 1;
+  float mid = 2;
+  float high = 3;
+}

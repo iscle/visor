@@ -14,10 +14,10 @@ import com.macedonga.visor.data.glasses.session.Responder
 import com.macedonga.visor.data.internet.RequestLog
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.log.responderScope
-import com.macedonga.visor.data.proto.locationservice.LocationRequest
-import com.macedonga.visor.data.proto.locationservice.LocationResult
-import com.macedonga.visor.data.proto.locationservice.location
-import com.macedonga.visor.data.proto.locationservice.locationResult
+import com.macedonga.visor.data.proto.meta.location.service.LocationRequest
+import com.macedonga.visor.data.proto.meta.location.service.LocationResult
+import com.macedonga.visor.data.proto.meta.location.service.location
+import com.macedonga.visor.data.proto.meta.location.service.locationResult
 import com.macedonga.visor.domain.model.glasses.isDisplayBuild
 import com.macedonga.visor.domain.model.log.RequestSource
 import com.macedonga.visor.util.allows
@@ -51,7 +51,7 @@ class LocationShare @Inject constructor(
                 val display = isDisplayBuild(glasses.get().state.value.info?.build)
                 // The Display asks again on the same channel when only the accuracy changes; the new request replaces the old.
                 if (!display && listening.containsKey(channel)) return
-                val precise = runCatching { LocationRequest.parseFrom(message.payload).accuracy }.getOrDefault(ACCURACY_BEST) == ACCURACY_BEST
+                val precise = runCatching { LocationRequest.parseFrom(message.payload).locationAccuracy }.getOrDefault(ACCURACY_BEST) == ACCURACY_BEST
                 val next = Subscription(connection, channel, precise, display)
                 listening.put(channel, next)?.stop()
                 next.start()
@@ -113,7 +113,7 @@ class LocationShare @Inject constructor(
         }
 
         private fun fail(status: Int, why: String) {
-            send(locationResult { this.status = status })
+            send(locationResult { this.statusValue = status })
             requests.finish(logId, why, failed = true)
             finished = true
         }
@@ -122,8 +122,8 @@ class LocationShare @Inject constructor(
             fixes++
             send(
                 locationResult {
-                    status = STATUS_OK
-                    this.location = encode(location, display)
+                    statusValue = STATUS_OK
+                    locations += encode(location, display)
                 },
             )
         }
@@ -137,15 +137,15 @@ class LocationShare @Inject constructor(
         latitude = l.latitude
         longitude = l.longitude
         accuracy = l.accuracy
-        timeMs = l.time
+        timestampMs = l.time
         if (l.hasAltitude()) altitude = l.altitude
-        if (l.hasVerticalAccuracy()) altitudeAccuracy = l.verticalAccuracyMeters
+        if (l.hasVerticalAccuracy()) verticalAccuracyMeters = l.verticalAccuracyMeters
         // The Display takes an unknown bearing or speed as -1.
         fun motion(known: Boolean, value: Float): Float? = if (known) value else if (display) UNKNOWN else null
-        motion(l.hasBearing(), l.bearing)?.let { bearing = it }
-        motion(l.hasBearingAccuracy(), l.bearingAccuracyDegrees)?.let { bearingAccuracy = it }
-        motion(l.hasSpeed(), l.speed)?.let { speed = it }
-        motion(l.hasSpeedAccuracy(), l.speedAccuracyMetersPerSecond)?.let { speedAccuracy = it }
+        motion(l.hasBearing(), l.bearing)?.let { bearingDegrees = it }
+        motion(l.hasBearingAccuracy(), l.bearingAccuracyDegrees)?.let { bearingAccuracyDegrees = it }
+        motion(l.hasSpeed(), l.speed)?.let { speedMetersPerSecond = it }
+        motion(l.hasSpeedAccuracy(), l.speedAccuracyMetersPerSecond)?.let { speedAccuracyMetersPerSecond = it }
     }
 
     companion object {

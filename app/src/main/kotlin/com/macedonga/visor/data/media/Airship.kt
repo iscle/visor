@@ -6,12 +6,12 @@ import com.macedonga.visor.data.glasses.protocol.uuidText
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.Responder
-import com.macedonga.visor.data.proto.airship.FileCursor
-import com.macedonga.visor.data.proto.airship.FileOffer
-import com.macedonga.visor.data.proto.airship.FileStopped
-import com.macedonga.visor.data.proto.airship.fileCursor
-import com.macedonga.visor.data.proto.airship.fileDrop
-import com.macedonga.visor.data.proto.airship.fileOffer
+import com.macedonga.visor.data.proto.oculus.airship.Cursor
+import com.macedonga.visor.data.proto.oculus.airship.FileOffer
+import com.macedonga.visor.data.proto.oculus.airship.FileStop
+import com.macedonga.visor.data.proto.oculus.airship.cursor
+import com.macedonga.visor.data.proto.oculus.airship.fileID
+import com.macedonga.visor.data.proto.oculus.airship.fileOffer
 import com.macedonga.visor.domain.model.media.Transfer
 import java.io.File
 import java.io.FileOutputStream
@@ -226,7 +226,7 @@ class AirshipReceiver(private val spool: File) : Responder {
                 this.uuid = id.toByteString()
                 if (size != 0L) this.size = size
                 this.namespace = namespace
-                this.baseName = baseName
+                this.name = baseName
             }.toByteArray()
             connection.send(channel, offer, messageType = MT_OFFER, serviceId = SVC_AIRSHIP)
             var answer = withTimeoutOrNull(ANSWER_MS) { answers.receive() } ?: return "no answer to the offer"
@@ -348,7 +348,7 @@ class AirshipReceiver(private val spool: File) : Responder {
             }
 
             MT_STOPPED -> {
-                val reason = parsed(FileStopped.getDefaultInstance()) { FileStopped.parseFrom(payload) }.reason
+                val reason = parsed(FileStop.getDefaultInstance()) { FileStop.parseFrom(payload) }.reason
                 incoming.remove(channel)?.let {
                     it.discard()
                     _notes.trySend(
@@ -377,17 +377,17 @@ class AirshipReceiver(private val spool: File) : Responder {
     }
 }
 
-private fun cursor(offset: Long, adler: Long): ByteArray = fileCursor {
+private fun cursor(offset: Long, adler: Long): ByteArray = cursor {
     if (offset != 0L) this.offset = offset
     if (adler != 0L) adler32 = adler
 }.toByteArray()
 
-private fun fileId(uuid: ByteArray): ByteArray = fileDrop { this.uuid = uuid.toByteString() }.toByteArray()
+private fun fileId(uuid: ByteArray): ByteArray = fileID { this.uuid = uuid.toByteString() }.toByteArray()
 
 // A malformed payload reads as empty, so the offer or file still gets its drop.
 private inline fun <T> parsed(empty: T, parse: () -> T): T = runCatching(parse).getOrDefault(empty)
 
-private fun cursorIn(payload: ByteArray): FileCursor = parsed(FileCursor.getDefaultInstance()) { FileCursor.parseFrom(payload) }
+private fun cursorIn(payload: ByteArray): Cursor = parsed(Cursor.getDefaultInstance()) { Cursor.parseFrom(payload) }
 
 /** 14.9 MB, 380 KB, 22 B. */
 fun sizeWords(bytes: Long): String = when {

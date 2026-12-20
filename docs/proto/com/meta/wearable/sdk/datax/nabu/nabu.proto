@@ -1,0 +1,18 @@
+edition = "2023";
+
+package com.meta.wearable.sdk.datax.nabu;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.wearable.sdk.datax.nabu";
+option java_multiple_files = true;
+option java_outer_classname = "NabuFile";
+
+message JitRequest {
+  string event_type = 1;
+  int64 triggered_at = 2;
+  repeated string delivery_errors = 3;
+  map<string, string> metadata = 4;
+}
+
+message JitResult {
+}

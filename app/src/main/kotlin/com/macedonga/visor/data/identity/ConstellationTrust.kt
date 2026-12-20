@@ -6,7 +6,7 @@ import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.TrustExchange
 import com.macedonga.visor.data.glasses.session.TrustResult
-import com.macedonga.visor.data.proto.constellation.enableTrust
+import com.macedonga.visor.data.proto.meta.constellationauth.enableTrust
 import java.security.PrivateKey
 import kotlinx.coroutines.withTimeoutOrNull
 

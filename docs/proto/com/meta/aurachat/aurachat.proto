@@ -1,0 +1,210 @@
+edition = "2023";
+
+package com.meta.aurachat;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.aurachat";
+option java_multiple_files = true;
+option java_outer_classname = "AurachatFile";
+
+message ConfigDevice {
+  Mute mute = 1;
+  Volume volume = 2;
+}
+
+message ConfigParams {
+  enum Phy {
+    PHY_UNKNOWN = 0;
+    PHY_LE_1M = 1;
+    PHY_LE_2M = 2;
+    PHY_LE_CODED = 3;
+  }
+
+  int32 join_timeout_ms = 1;
+  int32 reconnect_timeout_ms = 2;
+  int32 pgo_broadcast_timeout_ms = 3;
+  int32 pgo_selection_scan_duration_ms = 4;
+  int32 join_rssi_threshold_dbm = 5;
+  int32 reconnect_rssi_threshold_dbm = 6;
+  int32 max_participants_before_lock = 7;
+  int32 ble_connection_interval = 8;
+  int32 bis_rtn_plus_one = 9;
+  int32 dbig_occupancy_leave_grace_ms_plus_one = 10;
+  ConfigParams.Phy phy = 11;  // enum matched by name
+}
+
+message ConnectGroup {
+  enum GroupRole {
+    GROUP_ROLE_UNKNOWN = 0;
+    GROUP_ROLE_AGP = 1;
+    GROUP_ROLE_PGP = 2;
+    GROUP_ROLE_PGO = 3;
+    GROUP_ROLE_SGO = 4;
+  }
+
+  ConnectGroup.GroupRole group_role = 1;  // enum matched by name
+  GroupInfo group_info = 2;
+  string user_name = 3;
+  int32 rssi_join_threshold_dbm = 4;
+}
+
+message DeviceState {
+  Mute mute = 1;
+  Volume volume = 2;
+  bool tx_acquired = 3;
+  int32 source = 4;  // enum, values not known
+}
+
+message DisconnectGroup {
+  GroupId id = 1;
+  bool self_only = 2;
+}
+
+message DiscoveredPgo {
+  GroupInfo info = 1;
+  int32 rssi_dbm = 2;
+  uint32 group_size = 3;
+}
+
+message DiscoveredPgos {
+  repeated DiscoveredPgo pgos = 1;
+  bool scan_active = 2;
+}
+
+message GetDeviceState {
+}
+
+message GetGroupState {
+}
+
+message GroupChatLock {
+  bool is_unlocked = 1;
+  uint32 timeout_seconds = 2;
+  string triggering_journey_id = 3;
+  string user_session_id = 4;
+}
+
+message GroupId {
+  bytes id = 1;
+}
+
+message GroupInfo {
+  GroupId id = 1;
+  string name = 2;
+  bytes broadcast_code = 3;
+}
+
+message GroupStateChangeEvent {
+  enum Event {
+    GROUP_EVENT_UNKNOWN = 0;
+    GROUP_EVENT_CONNECTED = 1;
+    GROUP_EVENT_DISCONNECTED = 2;
+    GROUP_EVENT_RECONNECTING = 3;
+    GROUP_EVENT_AGP_JOINED = 4;
+    GROUP_EVENT_AGP_LEFT = 5;
+    GROUP_EVENT_ROLE_CHANGED = 6;
+    GROUP_EVENT_LOCK_STATE_CHANGED = 7;
+    GROUP_EVENT_PAUSED = 8;
+    GROUP_EVENT_RESUMED = 9;
+    GROUP_EVENT_LAUNCH_FAILED = 10;
+    GROUP_EVENT_NAME_UPDATED = 11;
+    GROUP_EVENT_LOCK_CHANGE_FAILED = 12;
+    GROUP_EVENT_SEEKING = 13;
+  }
+
+  enum TriggerSource {
+    GC_TRIGGER_SOURCE_UNKNOWN = 0;
+    GC_TRIGGER_SOURCE_MWA = 1;
+    GC_TRIGGER_SOURCE_ASSISTANT = 2;
+  }
+
+  GroupInfo info = 1;
+  ConnectGroup.GroupRole role = 2;
+  GroupStateChangeEvent.Event event = 3;
+  int32 reason = 4;  // enum, values not known
+  string pgo_name = 5;
+  repeated string participant_names = 6;
+  GroupChatLock group_chat_lock = 7;
+  uint32 group_size = 8;
+  GroupStateChangeEvent.TriggerSource trigger_source = 9;
+  string telemetry_session_id = 10;
+  repeated Participant participants = 11;
+  int32 coex_source = 12;  // enum, values not known
+}
+
+message KeyFetchProxyHeader {
+  string name = 1;
+  string value = 2;
+}
+
+message KeyFetchProxyRequest {
+  repeated KeyFetchProxyHeader headers = 1;
+  bytes body = 2;
+  string request_id = 3;
+}
+
+message KeyFetchProxyResponse {
+  oneof result {
+    int32 int32_1 = 1;  // name ours
+    KeyFetchProxyTransportError key_fetch_proxy_transport_error = 2;  // name ours
+  }
+  repeated KeyFetchProxyHeader headers = 3;
+  bytes body = 4;
+  string request_id = 5;
+}
+
+message KeyFetchProxyTransportError {
+  enum Code {
+    KEY_FETCH_PROXY_TRANSPORT_ERROR_UNKNOWN = 0;
+    KEY_FETCH_PROXY_TRANSPORT_ERROR_NETWORK_UNAVAILABLE = 1;
+    KEY_FETCH_PROXY_TRANSPORT_ERROR_TIMEOUT = 2;
+    KEY_FETCH_PROXY_TRANSPORT_ERROR_DNS_FAILURE = 3;
+  }
+
+  KeyFetchProxyTransportError.Code code = 1;
+  string message = 2;
+}
+
+message Mute {
+  enum State {
+    MUTE_STATE_UNKNOWN = 0;
+    MUTE_STATE_MUTED = 1;
+    MUTE_STATE_UNMUTED = 2;
+    MUTE_STATE_TOGGLE = 3;
+  }
+
+  Mute.State state = 1;
+}
+
+message Participant {
+  string name = 1;
+  uint32 dev_id = 2;
+}
+
+message Pause {
+}
+
+message RemoveParticipant {
+  uint32 dev_id = 1;
+}
+
+message Resume {
+}
+
+message SetUserName {
+  string user_name = 1;
+}
+
+message StartPgoDiscovery {
+}
+
+message StopPgoDiscovery {
+}
+
+message UserName {
+  string user_name = 1;
+}
+
+message Volume {
+  int32 percent = 1;
+}

@@ -1,0 +1,31 @@
+edition = "2023";
+
+package com.oculus.autocapture;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.oculus.autocapture";
+option java_multiple_files = true;
+option java_outer_classname = "AutocaptureMsgFile";
+
+message EndAutocaptureSession {
+  int64 timestamp = 1;
+  string session_id = 2;
+}
+
+message StartAutocaptureSession {
+  int64 timestamp = 1;
+  string session_id = 2;
+}
+
+message StartAutocaptureSessionFromApp {
+  int32 capture_interval = 1;
+  int32 session_length = 2;
+  int32 capture_mode = 3;
+  int32 video_length = 4;
+  bool enable_imu_stream = 5;
+}
+
+message UpdateAutocaptureSessionState {
+  int64 timestamp = 1;
+  int32 session_state = 2;
+}

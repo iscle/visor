@@ -1,0 +1,280 @@
+edition = "2023";
+
+package com.meta.wearable.onboarding;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.wearable.onboarding";
+option java_multiple_files = true;
+option java_outer_classname = "OnboardingFile";
+
+message AppOtaStep {
+}
+
+message AppendWristStepsCommand {
+  repeated WristStep steps = 1;
+  string oobe_session_id = 2;
+}
+
+message CommandRequest {
+  int32 nonce = 1;
+  oneof body {
+    WristCommands wrist_commands = 2;  // name ours
+    DisplayGlassesCommands display_glasses_commands = 3;  // name ours
+    CommonCommands common_commands = 10;  // name ours
+  }
+}
+
+message CommandResponse {
+  enum Status {
+    SUCCESS = 0;
+    UNKNOWN_ERROR = 1;
+    TIMEOUT = 2;
+    SEND_FAILED = 3;
+    CHANNEL_CLOSED = 4;
+    CHANNEL_ERROR = 5;
+  }
+
+  int32 nonce = 1;
+  CommandResponse.Status status = 2;
+  oneof device_status {
+    WristResponseBody wrist_response_body = 3;  // name ours
+    DisplayGlassesResponseBody display_glasses_response_body = 5;  // name ours
+  }
+  string error_message = 4;
+}
+
+message CommonCommands {
+  oneof command {
+    GetStatusCommand get_status_command = 1;  // name ours
+  }
+}
+
+message CurrentStep {
+  oneof step {
+    InitialStep initial_step = 1;  // name ours
+    PairingStep pairing_step = 2;  // name ours
+    HoldingStep holding_step = 3;  // name ours
+    PasscodeStep passcode_step = 4;  // name ours
+    LocationStep location_step = 5;  // name ours
+    ProductTourStep product_tour_step = 6;  // name ours
+    EndStep end_step = 7;  // name ours
+    OnboardingCompleteStep onboarding_complete_step = 8;  // name ours
+    FingerprintStep fingerprint_step = 9;  // name ours
+    MuseHandoffStep muse_handoff_step = 10;  // name ours
+    DeviceTourStep device_tour_step = 11;  // name ours
+    AppOtaStep app_ota_step = 12;  // name ours
+    SecurityStep security_step = 13;  // name ours
+  }
+  string id = 20;
+}
+
+message DeviceTourStep {
+  int32 step_index = 1;
+  int32 step_count = 2;
+  string step = 3;
+}
+
+message DisplayGlassesCommands {
+  oneof command {
+    DisplayGlassesSetStepsCommand display_glasses_set_steps_command = 1;  // name ours
+    SkipTourCommand skip_tour_command = 2;  // name ours
+    SkipTourStepCommand skip_tour_step_command = 3;  // name ours
+  }
+}
+
+message DisplayGlassesCurrentStep {
+  oneof step {
+    DisplayGlassesStartStep display_glasses_start_step = 1;  // name ours
+    DisplayGlassesProductTourStep display_glasses_product_tour_step = 2;  // name ours
+    DisplayGlassesEndStep display_glasses_end_step = 3;  // name ours
+    DisplayGlassesOnboardingCompleteStep display_glasses_onboarding_complete_step = 4;  // name ours
+    DeviceTourStep device_tour_step = 5;  // name ours
+  }
+}
+
+message DisplayGlassesEndStep {
+}
+
+message DisplayGlassesOnboardingCompleteStep {
+}
+
+message DisplayGlassesProductTourStep {
+}
+
+message DisplayGlassesResponseBody {
+  enum OverallStatus {
+    NOT_STARTED = 0;
+    IN_PROGRESS = 1;
+    COMPLETE = 2;
+  }
+
+  DisplayGlassesResponseBody.OverallStatus overall_status = 1;
+  string step_debug_name = 2;
+  DisplayGlassesCurrentStep current_step = 3;
+}
+
+message DisplayGlassesSetStepsCommand {
+  repeated DisplayGlassesStep steps = 1;
+  string oobe_session_id = 2;
+}
+
+message DisplayGlassesStartStep {
+}
+
+message DisplayGlassesStep {
+  oneof step {
+    ShowProductTourStep show_product_tour_step = 1;  // name ours
+    ShowEndStep show_end_step = 2;  // name ours
+  }
+}
+
+message EndStep {
+}
+
+message FingerprintStep {
+}
+
+message GetStatusCommand {
+}
+
+message HoldingStep {
+}
+
+message InitialStep {
+}
+
+message LocationStep {
+}
+
+message MuseHandoffStep {
+}
+
+message OnboardingCompleteStep {
+}
+
+message OnboardingStatusResponse {
+  oneof device_specific {
+    WristResponseBody wrist_response_body = 1;  // name ours
+    DisplayGlassesResponseBody display_glasses_response_body = 2;  // name ours
+  }
+}
+
+message PairingStep {
+}
+
+message PasscodeStep {
+}
+
+message ProductTourStep {
+}
+
+message SecurityStep {
+  enum Substate {
+    SUBSTATE_UNSPECIFIED = 0;
+    FINGERPRINT_DECISION = 1;
+    PASSCODE_DECISION = 2;
+  }
+
+  SecurityStep.Substate substate = 1;
+  bool enrolling = 2;
+}
+
+message SetWristStepsCommand {
+  repeated WristStep steps = 1;
+  string oobe_session_id = 2;
+}
+
+message ShowDeviceTourStep {
+  enum Audience {
+    DEVICE_TOUR_AUDIENCE_UNKNOWN = 0;
+    DEVICE_TOUR_AUDIENCE_NEW = 1;
+    DEVICE_TOUR_AUDIENCE_RETURNING = 2;
+  }
+
+  ShowDeviceTourStep.Audience audience = 1;
+}
+
+message ShowEndStep {
+}
+
+message ShowFingerprintStep {
+}
+
+message ShowHoldingStep {
+}
+
+message ShowLocationStep {
+}
+
+message ShowMuseHandoffStep {
+}
+
+message ShowNoticeCommand {
+  enum Notice {
+    NOTICE_UNSPECIFIED = 0;
+    CELLULAR = 1;
+  }
+
+  ShowNoticeCommand.Notice notice = 1;
+}
+
+message ShowPasscodeStep {
+}
+
+message ShowProductTourStep {
+}
+
+message ShowSecurityStep {
+}
+
+message SkipTourCommand {
+  string oobe_session_id = 1;
+}
+
+message SkipTourStepCommand {
+  int32 step_index = 1;
+  string step = 2;
+}
+
+message SupportedWristStep {
+  WristStep step = 1;
+  uint32 version = 2;
+}
+
+message WristCommands {
+  oneof command {
+    SetWristStepsCommand set_wrist_steps_command = 1;  // name ours
+    SkipTourCommand skip_tour_command = 2;  // name ours
+    SkipTourStepCommand skip_tour_step_command = 3;  // name ours
+    AppendWristStepsCommand append_wrist_steps_command = 4;  // name ours
+    ShowNoticeCommand show_notice_command = 5;  // name ours
+  }
+}
+
+message WristQueueState {
+  repeated CurrentStep completed = 1;
+  repeated CurrentStep upcoming = 2;
+}
+
+message WristResponseBody {
+  DisplayGlassesResponseBody.OverallStatus overall_status = 1;
+  string step_debug_name = 2;
+  CurrentStep current_step = 3;
+  WristQueueState queue = 4;
+  repeated SupportedWristStep supported_steps = 5;
+}
+
+message WristStep {
+  oneof step {
+    ShowPasscodeStep show_passcode_step = 1;  // name ours
+    ShowLocationStep show_location_step = 2;  // name ours
+    ShowProductTourStep show_product_tour_step = 3;  // name ours
+    ShowEndStep show_end_step = 4;  // name ours
+    ShowHoldingStep show_holding_step = 5;  // name ours
+    ShowFingerprintStep show_fingerprint_step = 6;  // name ours
+    ShowMuseHandoffStep show_muse_handoff_step = 7;  // name ours
+    ShowDeviceTourStep show_device_tour_step = 8;  // name ours
+    ShowSecurityStep show_security_step = 9;  // name ours
+  }
+  string id = 20;
+}

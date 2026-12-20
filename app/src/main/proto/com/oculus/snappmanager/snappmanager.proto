@@ -1,0 +1,161 @@
+edition = "2023";
+
+// The glasses' app manager, svc66, and what brings it up: a lease on svc56 and a start of its app.
+package com.oculus.snappmanager;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.oculus.snappmanager";
+option java_multiple_files = true;
+option java_outer_classname = "SnappmanagerFile";
+
+enum AppInstallStage {
+  APP_INSTALL_STAGE_UNKNOWN = 0;
+  APP_INSTALL_TRANSFER = 1;
+  APP_INSTALL_INSTALLING = 2;
+  APP_INSTALL_COMPLETE = 3;
+  APP_INSTALL_STOPPED = 4;
+}
+
+enum AppInstallErrorCode {
+  APP_INSTALL_ERROR_UNKNOWN = 0;
+  APP_INSTALL_INSUFFICIENT_STORAGE = 1;
+  APP_INSTALL_INCOMPATIBLE_ABI = 2;
+  APP_INSTALL_VERSION_DOWNGRADE = 3;
+  APP_INSTALL_UPDATE_INCOMPATIBLE = 4;
+  APP_INSTALL_TRANSFER_FAILED = 5;
+  APP_INSTALL_TRANSFER_TIMEOUT = 6;
+  APP_INSTALL_INVALID_APK = 7;
+  APP_INSTALL_SESSION_IN_PROGRESS = 8;
+  APP_INSTALL_FEATURE_DISABLED = 9;
+  APP_INSTALL_PACKAGE_INSTALLER_ERROR = 10;
+  APP_INSTALL_TRANSFER_STALLED = 11;
+  APP_INSTALL_CONSTRAINT_FAILED = 12;
+}
+
+enum AppInstallTriggerSource {
+  APP_INSTALL_TRIGGER_SOURCE_UNKNOWN = 0;
+}
+
+enum AppInstallArtifactType {
+  APP_INSTALL_ARTIFACT_TYPE_UNKNOWN = 0;
+  APP_INSTALL_ARTIFACT_TYPE_APK = 1;
+  APP_INSTALL_ARTIFACT_TYPE_WEB_APP = 2;
+}
+
+enum AppInstallFileAction {
+  APP_INSTALL_FILE_SEND = 0;
+  APP_INSTALL_FILE_SKIP = 1;
+}
+
+enum AppUninstallErrorCode {
+  APP_UNINSTALL_ERROR_UNKNOWN = 0;
+  APP_UNINSTALL_PACKAGE_NOT_FOUND = 1;
+  APP_UNINSTALL_SESSION_IN_PROGRESS = 2;
+  APP_UNINSTALL_PACKAGE_MANAGER_ERROR = 3;
+}
+
+// Type 2503.
+message AppInstallError {
+  AppInstallSessionKey key = 1;
+  string artifact_id = 2;
+  AppInstallStage stage = 3;
+  AppInstallErrorCode error_code = 4;
+  string error_message = 5;
+  bool retryable = 6;
+}
+
+// Type 2502.
+message AppInstallProgress {
+  AppInstallSessionKey key = 1;
+  string artifact_id = 2;
+  // 1 transfer, 2 installing, 3 complete, 4 stopped.
+  AppInstallStage stage = 3;
+  double progress_percentage = 4;
+}
+
+// Type 2500.
+message AppInstallRequest {
+  AppInstallSessionKey key = 1;
+  string artifact_id = 2;
+  string version = 3;
+  // The id the APK is offered under on airship.
+  bytes file_uuid = 4;
+  uint64 payload_size = 5;
+  AppInstallTriggerSource trigger_source = 6;
+  AppInstallArtifactType artifact_type = 7;
+  string package_name = 8;
+}
+
+// Type 2501.
+message AppInstallResponse {
+  AppInstallSessionKey key = 1;
+  // 0 is SEND.
+  AppInstallFileAction file_action = 2;
+  bytes file_uuid = 3;
+  AppInstallErrorCode error_code = 4;
+  string error_message = 5;
+}
+
+message AppInstallSessionKey {
+  string session_id = 1;
+}
+
+message AppUninstallError {
+  AppInstallSessionKey key = 1;
+  string package_name = 2;
+  AppUninstallErrorCode error_code = 3;
+  string error_message = 4;
+  bool retryable = 5;
+}
+
+message AppUninstallRequest {
+  AppInstallSessionKey key = 1;
+  string package_name = 2;
+}
+
+message AppUninstallResponse {
+  AppInstallSessionKey key = 1;
+  bool accepted = 2;
+  AppUninstallErrorCode error_code = 3;
+  string error_message = 4;
+}
+
+// Type 2800.
+message AppVersionQueryRequest {
+  AppInstallSessionKey key = 1;
+  string package_name = 2;
+}
+
+// Type 2801.
+message AppVersionQueryResponse {
+  AppInstallSessionKey key = 1;
+  string package_name = 2;
+  int64 installed_version_code = 3;
+  string installed_version_name = 4;
+  bool is_installed = 5;
+  bool is_entitled = 6;
+  bool is_system_app = 7;
+  bool is_sideloaded = 8;
+}
+
+message InstalledPackageInfo {
+  string package_name = 1;
+  int64 version_code = 2;
+  string version_name = 3;
+  string app_id = 4;
+  bool is_installed = 5;
+  bool is_entitled = 6;
+  bool is_system_app = 7;
+  bool is_sideloaded = 8;
+}
+
+message InstalledPackagesQueryRequest {
+  AppInstallSessionKey key = 1;
+  repeated string package_names = 2;
+}
+
+message InstalledPackagesQueryResponse {
+  AppInstallSessionKey key = 1;
+  repeated InstalledPackageInfo packages = 2;
+  int64 timestamp_ms = 3;
+}

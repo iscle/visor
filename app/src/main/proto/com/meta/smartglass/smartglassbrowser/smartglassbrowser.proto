@@ -1,0 +1,283 @@
+edition = "2023";
+
+// svc55074, the Display's web apps: the list of them, and the BLE scans their pages run.
+package com.meta.smartglass.smartglassbrowser;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.smartglass.smartglassbrowser";
+option java_multiple_files = true;
+option java_outer_classname = "SmartglassbrowserFile";
+
+message BluetoothDataFilter {
+  bytes data_prefix = 1;
+  bytes mask = 2;
+}
+
+message BrowserScreenshotChunk {
+  string request_id = 1;
+  bytes chunk_data = 2;
+  int64 chunk_id = 3;
+  int64 total_chunks = 4;
+  string chunk_group_id = 5;
+  int64 timestamp_ms = 6;
+}
+
+message BrowserScreenshotChunkResponse {
+  string request_id = 1;
+  bool success = 2;
+  string error_msg = 3;
+}
+
+message DevToolsRelay {
+  string relay_url = 1;
+  string cert_sha256 = 2;
+  string token = 3;
+  int64 expires_at_ms = 4;
+}
+
+message StartAgentTaskRequest {
+  string url = 1;
+  string task_prompt = 2;
+}
+
+message StartAgentTaskResponse {
+  bool success = 1;
+  string message = 2;
+}
+
+message WebappAppInfo {
+  string partner_key = 1;
+  string app_name = 2;
+  string app_url = 3;
+  string icon_url = 4;
+}
+
+// Type 18.
+message WebappBleAdvertisement {
+  string request_id = 1;
+  string device_address = 2;
+  string name = 3;
+  int32 rssi = 4;
+  int32 tx_power = 5;
+  bool has_tx_power = 6;
+  repeated string uuids = 7;
+  repeated WebappBleManufacturerData manufacturer_data = 8;
+  repeated WebappBleServiceData service_data = 9;
+  int64 timestamp_ms = 10;
+  bool has_rssi = 11;
+}
+
+message WebappBleManufacturerData {
+  uint32 company_id = 1;
+  bytes data = 2;
+}
+
+// A filter as Web Bluetooth has it.
+message WebappBleScanFilter {
+  repeated string services = 1;
+  string name = 2;
+  string name_prefix = 3;
+  // By company.
+  map<uint32, BluetoothDataFilter> manufacturer_data = 4;
+  // By service.
+  map<string, BluetoothDataFilter> service_data = 5;
+}
+
+// Type 17.
+message WebappBleScanStartRequest {
+  string request_id = 1;
+  bool accept_all_advertisements = 2;
+  bool keep_repeated_devices = 3;
+  // visor-kit hides its frames in them.
+  repeated WebappBleScanFilter filters = 4;
+}
+
+// Type 20.
+message WebappBleScanStartResponse {
+  string request_id = 1;
+}
+
+message WebappBleScanStopRequest {
+  string request_id = 1;
+}
+
+message WebappBleServiceData {
+  string service = 1;
+  bytes data = 2;
+}
+
+message WebappClearCookiesRequest {
+  string request_id = 1;
+  string domain = 2;
+}
+
+message WebappClearCookiesResponse {
+  string request_id = 1;
+  bool success = 2;
+  int32 cookies_cleared = 3;
+  string error_msg = 4;
+}
+
+message WebappCookie {
+  string name = 1;
+  string value = 2;
+  string domain = 3;
+  string path = 4;
+  int64 expiration_date = 5;
+  bool secure = 6;
+  bool http_only = 7;
+}
+
+// Type 11.
+message WebappGetCookiesRequest {
+  // Echoed as it came.
+  string request_id = 1;
+  string url = 2;
+}
+
+message WebappGetCookiesResponse {
+  string request_id = 1;
+  bool success = 2;
+  repeated WebappCookie cookies = 3;
+  string error_msg = 4;
+}
+
+message WebappInjectTextRequest {
+  string request_id = 1;
+  string text = 2;
+  bool append = 3;
+  bool submit = 4;
+}
+
+message WebappInjectTextResponse {
+  enum ErrorCode {
+    NO_ERROR = 0;
+    ERROR_UNKNOWN = 1;
+    ERROR_SCREEN_ASLEEP = 2;
+    ERROR_TIMEOUT = 3;
+  }
+
+  string request_id = 1;
+  bool success = 2;
+  string error_msg = 3;
+  WebappInjectTextResponse.ErrorCode error_code = 4;  // enum matched by name
+}
+
+message WebappInputFocusRequest {
+  string request_id = 1;
+  string selector = 2;
+}
+
+message WebappInputFocusResponse {
+  string request_id = 1;
+  bool success = 2;
+  bool has_focused_input = 3;
+  string input_type = 4;
+  string current_value = 5;
+  string placeholder = 6;
+  string error_msg = 7;
+}
+
+// Type 15.
+message WebappManageAppsRequest {
+  enum Action {
+    WEBAPP_MANAGE_APPS_ACTION_UNKNOWN = 0;
+    WEBAPP_MANAGE_APPS_ACTION_CREATE = 1;
+    WEBAPP_MANAGE_APPS_ACTION_DELETE = 2;
+    WEBAPP_MANAGE_APPS_ACTION_LIST = 3;
+    WEBAPP_MANAGE_APPS_ACTION_UPDATE = 4;
+    WEBAPP_MANAGE_APPS_ACTION_OPEN = 5;
+    WEBAPP_MANAGE_APPS_ACTION_REQUEST_DEV_MODE_STATUS = 6;
+  }
+
+  // Echoed as it came.
+  string request_id = 1;
+  // 1 create, 2 delete, 3 list, 4 update, 5 open, 6 developer mode status.
+  WebappManageAppsRequest.Action action = 2;
+  string app_name = 3;
+  string app_url = 4;
+  string partner_key = 5;
+  string icon_url = 6;
+  string signed_web_app_manifest = 7;
+  oneof display_glasses_appearance_presence {
+    bytes bytes_8 = 8;  // name ours
+  }
+}
+
+// Type 16.
+message WebappManageAppsResponse {
+  string request_id = 1;
+  bool success = 2;
+  string error_msg = 3;
+  repeated WebappAppInfo apps = 4;
+}
+
+message WebappRuntimeRequest {
+  enum Action {
+    WEBAPP_RUNTIME_ACTION_UNKNOWN = 0;
+    WEBAPP_RUNTIME_ACTION_OPEN = 1;
+    WEBAPP_RUNTIME_ACTION_CLOSE = 2;
+    WEBAPP_RUNTIME_ACTION_REQUEST_STATE = 3;
+  }
+
+  string request_id = 1;
+  WebappRuntimeRequest.Action action = 2;
+  string partner_key = 3;
+  DevToolsRelay debug_relay = 4;
+}
+
+message WebappRuntimeState {
+  enum Status {
+    WEBAPP_RUNTIME_STATUS_UNKNOWN = 0;
+    WEBAPP_RUNTIME_STATUS_NOT_RUNNING = 1;
+    WEBAPP_RUNTIME_STATUS_LAUNCHING = 2;
+    WEBAPP_RUNTIME_STATUS_RUNNING = 3;
+    WEBAPP_RUNTIME_STATUS_UNAVAILABLE = 4;
+    WEBAPP_RUNTIME_STATUS_LAUNCH_FAILED = 5;
+  }
+
+  enum Reason {
+    WEBAPP_RUNTIME_REASON_NONE = 0;
+    WEBAPP_RUNTIME_REASON_RUNTIME_DISABLED = 1;
+    WEBAPP_RUNTIME_REASON_NO_WEBVIEW = 2;
+    WEBAPP_RUNTIME_REASON_NOT_SYNCED = 3;
+    WEBAPP_RUNTIME_REASON_REJECTED = 4;
+    WEBAPP_RUNTIME_REASON_LOAD_FAILED = 5;
+    WEBAPP_RUNTIME_REASON_CRASHED = 6;
+    WEBAPP_RUNTIME_REASON_CLOSED = 7;
+    WEBAPP_RUNTIME_REASON_HOST_NOT_PRIVILEGED = 8;
+    WEBAPP_RUNTIME_REASON_NO_NETWORK = 9;
+    WEBAPP_RUNTIME_REASON_TOO_WARM = 10;
+  }
+
+  string request_id = 1;
+  WebappRuntimeState.Status status = 2;  // enum matched by name
+  string partner_key = 3;
+  string app_name = 4;
+  string app_url = 5;
+  bool foreground = 6;
+  string entry_point = 7;
+  WebappRuntimeState.Reason reason = 8;
+  string detail = 9;
+  bool paused = 10;
+  oneof page_ready_presence {
+    bool bool_11 = 11;  // name ours
+  }
+  string visit_id = 12;
+  string launch_request_id = 13;
+  string accepted_stop_request_id = 14;
+}
+
+// Type 9, with no cookies in it.
+message WebappSetCookiesRequest {
+  string request_id = 1;
+  string url = 2;
+  repeated WebappCookie cookies = 3;
+}
+
+message WebappSetCookiesResponse {
+  string request_id = 1;
+  bool success = 2;
+  int32 cookies_set = 3;
+  string error_msg = 4;
+}

@@ -6,17 +6,18 @@ import com.macedonga.visor.data.glasses.connection.SnApp
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.Responder
-import com.macedonga.visor.data.proto.hearing.ActivationFailure
-import com.macedonga.visor.data.proto.hearing.AppState
-import com.macedonga.visor.data.proto.hearing.FitComplete
-import com.macedonga.visor.data.proto.hearing.Personalization.Environment
-import com.macedonga.visor.data.proto.hearing.PlayToneResponse
-import com.macedonga.visor.data.proto.hearing.earThresholds
-import com.macedonga.visor.data.proto.hearing.hearingInputs
-import com.macedonga.visor.data.proto.hearing.personalization
-import com.macedonga.visor.data.proto.hearing.playTone
-import com.macedonga.visor.data.proto.hearing.resume
-import com.macedonga.visor.data.proto.hearing.userSetting
+import com.macedonga.visor.data.proto.meta.hearing.ActivationFailure
+import com.macedonga.visor.data.proto.meta.hearing.AppState
+import com.macedonga.visor.data.proto.meta.hearing.FitComplete
+import com.macedonga.visor.data.proto.meta.hearing.Personalization.Environment
+import com.macedonga.visor.data.proto.meta.hearing.PlayToneResponse
+import com.macedonga.visor.data.proto.meta.hearing.hearingInputs
+import com.macedonga.visor.data.proto.meta.hearing.hearingSideInput
+import com.macedonga.visor.data.proto.meta.hearing.personalization
+import com.macedonga.visor.data.proto.meta.hearing.playTone
+import com.macedonga.visor.data.proto.meta.hearing.resumeHearing
+import com.macedonga.visor.data.proto.meta.hearing.userSetting
+import com.macedonga.visor.data.proto.oculus.snappmanager.CompanionDeviceAppID
 import com.macedonga.visor.domain.model.assistant.CorrectionTone
 import com.macedonga.visor.domain.model.assistant.Ear
 import com.macedonga.visor.domain.model.assistant.FocusStyle
@@ -82,14 +83,14 @@ class Hearing @Inject constructor(private val connection: GlassesConnection) : R
                 val tone = app.personalization
                 _state.update {
                     it.copy(
-                        run = HearingRun.of(app.run.toLong()),
-                        cause = HearingCause.of(app.cause.toLong()),
-                        style = (if (setting.hasEnhancementPreset()) FocusStyle.entries.firstOrNull { st -> st.preset == setting.enhancementPreset } else null) ?: it.style,
-                        volume = if (setting.hasVolume()) setting.volume else it.volume,
-                        refusal = if (app.run == RUNNING) null else it.refusal,
-                        mode = if (app.hasMode()) HearingMode.of(app.mode.toLong()) else it.mode,
-                        fitted = if (app.hasProfile()) app.profile.state == PROFILE_MADE else it.fitted,
-                        correction = if (app.hasPersonalization()) CorrectionTone(tone.volume, tone.sharpness, tone.balance, tone.environment == Environment.NOISY) else it.correction,
+                        run = HearingRun.of(app.valueValue.toLong()),
+                        cause = HearingCause.of(app.causeValue.toLong()),
+                        style = (if (setting.hasEnhancementPreset()) FocusStyle.entries.firstOrNull { st -> st.preset == setting.enhancementPresetValue } else null) ?: it.style,
+                        volume = if (setting.hasVolumeOffset()) setting.volumeOffset else it.volume,
+                        refusal = if (app.valueValue == RUNNING) null else it.refusal,
+                        mode = if (app.hasMode()) HearingMode.of(app.modeValue.toLong()) else it.mode,
+                        fitted = if (app.hasHearingProfileStatus()) app.hearingProfileStatus.setupComplete else it.fitted,
+                        correction = if (app.hasPersonalization()) CorrectionTone(tone.volumeOffset, tone.sharpnessOffset, tone.balanceOffset, tone.environment == Environment.ENVIRONMENT_NOISY) else it.correction,
                         at = System.currentTimeMillis(),
                     )
                 }
@@ -101,19 +102,19 @@ class Hearing @Inject constructor(private val connection: GlassesConnection) : R
             }
             MT_ACTIVATION_FAILURE -> {
                 val failure = runCatching { ActivationFailure.parseFrom(message.payload) }.getOrNull() ?: return
-                val why = HearingRefusal.of(failure.reason.toLong())
+                val why = HearingRefusal.of(failure.reasonValue.toLong())
                 _state.update { it.copy(refusal = why, run = HearingRun.OFF, at = System.currentTimeMillis()) }
                 note("Start refused: ${why.name.lowercase()}")
             }
             MT_USER_SETTING_FAILURE -> note("Conversation focus did not take the style or volume")
             MT_PLAY_TONE_RESPONSE -> {
                 val response = runCatching { PlayToneResponse.parseFrom(message.payload) }.getOrNull() ?: return
-                val ok = response.result == TONE_PLAYED
+                val ok = response.success
                 toneAnswer?.complete(ok)
-                if (!ok) note("Tone not played (code ${response.code})")
+                if (!ok) note("Tone not played (code ${response.responseCodeValue})")
             }
             MT_FIT_COMPLETE -> {
-                val ok = (runCatching { FitComplete.parseFrom(message.payload) }.getOrNull() ?: return).result == PROFILE_MADE
+                val ok = (runCatching { FitComplete.parseFrom(message.payload) }.getOrNull() ?: return).success
                 fitAnswer?.complete(ok)
                 note(if (ok) "Hearing correction profile made" else "Hearing correction profile failed")
             }
@@ -144,7 +145,7 @@ class Hearing @Inject constructor(private val connection: GlassesConnection) : R
     }
 
     override fun stop() {
-        connection.submit { it.sendOnService(SVC_STATUS, SnApp.MT_STOP_APP, SnApp.app(APP_HEARING)) }
+        connection.submit { it.sendOnService(SVC_STATUS, SnApp.MT_STOP_APP, SnApp.stop(APP_HEARING)) }
         note("Stopping the hearing app")
     }
 
@@ -163,11 +164,11 @@ class Hearing @Inject constructor(private val connection: GlassesConnection) : R
         sendHearing(
             MT_PLAY_TONE,
             playTone {
-                this.ear = ear.side.toInt()
-                frequencyHz = hz
-                levelDbhl = dbHl.coerceIn(HearingRange.MIN_DBHL, HearingRange.MAX_DBHL)
-                this.on = on
-                id = Random.nextInt(1, Int.MAX_VALUE)
+                this.side = ear.side.toInt()
+                frequency = hz
+                dbHL = dbHl.coerceIn(HearingRange.MIN_DBHL, HearingRange.MAX_DBHL)
+                this.enabled = on
+                requestId = Random.nextInt(1, Int.MAX_VALUE)
             }.toByteArray(),
         )
         return withTimeoutOrNull(ANSWER_MS) { answer.await() } ?: false
@@ -176,15 +177,15 @@ class Hearing @Inject constructor(private val connection: GlassesConnection) : R
     override suspend fun fit(left: Thresholds, right: Thresholds): Boolean {
         val answer = CompletableDeferred<Boolean>()
         fitAnswer = answer
-        fun side(t: Thresholds) = earThresholds {
-            at1K = t.at1k.coerceIn(HearingRange.MIN_DBHL, HearingRange.MAX_DBHL)
-            at2K = t.at2k.coerceIn(HearingRange.MIN_DBHL, HearingRange.MAX_DBHL)
-            at4K = t.at4k.coerceIn(HearingRange.MIN_DBHL, HearingRange.MAX_DBHL)
+        fun side(t: Thresholds) = hearingSideInput {
+            dBHLFreq1000 = t.at1k.coerceIn(HearingRange.MIN_DBHL, HearingRange.MAX_DBHL)
+            dBHLFreq2000 = t.at2k.coerceIn(HearingRange.MIN_DBHL, HearingRange.MAX_DBHL)
+            dBHLFreq4000 = t.at4k.coerceIn(HearingRange.MIN_DBHL, HearingRange.MAX_DBHL)
         }
         sendHearing(MT_HEARING_INPUTS, hearingInputs {
             this.left = side(left)
             this.right = side(right)
-            id = UUID.randomUUID().toString()
+            requestId = UUID.randomUUID().toString()
         }.toByteArray())
         note("Hearing test sent")
         return withTimeoutOrNull(FIT_MS) { answer.await() } ?: false
@@ -199,16 +200,16 @@ class Hearing @Inject constructor(private val connection: GlassesConnection) : R
         sendHearing(
             MT_PERSONALIZATION,
             personalization {
-                volume = t.volume
-                sharpness = t.sharpness
-                balance = t.balance
-                environment = if (t.noisy) Environment.NOISY else Environment.REGULAR
+                volumeOffset = t.volume
+                sharpnessOffset = t.sharpness
+                balanceOffset = t.balance
+                environment = if (t.noisy) Environment.ENVIRONMENT_NOISY else Environment.ENVIRONMENT_REGULAR
             }.toByteArray(),
         )
         _state.update { it.copy(correction = t) }
     }
 
-    override fun resume() = sendHearing(MT_RESUME, resume { id = UUID.randomUUID().toString() }.toByteArray())
+    override fun resume() = sendHearing(MT_RESUME, resumeHearing { requestId = UUID.randomUUID().toString() }.toByteArray())
 
     /** The style and how much louder the voice is (-2 to 2): applied at once while it runs, kept for next time otherwise. */
     fun tune(style: FocusStyle, volume: Int) {
@@ -216,10 +217,10 @@ class Hearing @Inject constructor(private val connection: GlassesConnection) : R
         sendHearing(
             MT_USER_SETTING,
             userSetting {
-                this.volume = v
-                unknown10 = "1"
-                id = UUID.randomUUID().toString()
-                enhancementPreset = style.preset
+                this.volumeOffset = v
+                version = "1"
+                requestId = UUID.randomUUID().toString()
+                enhancementPresetValue = style.preset
             }.toByteArray(),
         )
         _state.update { it.copy(style = style, volume = v) }
@@ -241,9 +242,7 @@ class Hearing @Inject constructor(private val connection: GlassesConnection) : R
         private const val ANSWER_MS = 5_000L
         private const val FIT_MS = 15_000L
         private const val RUNNING = 1
-        private const val PROFILE_MADE = 1
-        private const val TONE_PLAYED = 1
-        private const val APP_HEARING = 22L
+        private const val APP_HEARING = CompanionDeviceAppID.HEARING_VALUE
         private const val TRIGGER_PHONE = 9
         private const val MT_APP_STATE = 1
         private const val MT_PLAY_TONE = 2

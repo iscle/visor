@@ -1,0 +1,34 @@
+edition = "2023";
+
+package com.mcu.telemetry;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.mcu.telemetry";
+option java_multiple_files = true;
+option java_outer_classname = "ConstellationEmgStatsFile";
+
+message constellation_emg_stats {
+  uint32 num_gestures = 1;  // required
+  uint32 num_batches = 2;  // required
+  uint32 num_logits = 3;  // required
+  uint32 num_acks = 4;  // required
+  uint32 num_datax_closed = 5;  // required
+  uint32 num_datax_errors = 6;  // required
+  uint32 num_datax_received = 7;  // required
+  uint32 num_pongs = 8;  // required
+  uint32 num_pings = 9;  // required
+  uint32 num_emg_imu_bundles = 10;  // required
+  uint32 num_emg_gestures = 11;  // required
+  uint32 num_emg_logits = 12;  // required
+  uint32 num_emg_batches = 13;  // required
+  uint32 num_messages_consumed = 14;  // required
+  uint32 num_messages_dropped = 15;  // required
+  uint32 num_samples_low_freq = 16;  // required
+  uint32 num_samples_dropped_batch = 17;  // required
+  uint32 num_samples_dropped_emg = 18;  // required
+  uint32 num_samples_dropped_accel = 19;  // required
+  uint32 num_samples_dropped_gyro = 20;  // required
+  uint32 num_samples_jittered_emg = 21;  // required
+  uint32 num_samples_jittered_accel = 22;  // required
+  uint32 num_samples_jittered_gyro = 23;  // required
+}

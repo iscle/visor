@@ -1,0 +1,14 @@
+edition = "2023";
+
+package com.oculus.snappmanager;
+
+import "com/oculus/snappmanager/companion_device_error_code.proto";
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.oculus.snappmanager";
+option java_multiple_files = true;
+option java_outer_classname = "CompanionDeviceOobeFile";
+
+message CompanionDeviceOOBEResponse {
+  CompanionDeviceErrorCode errorCode = 1;
+}

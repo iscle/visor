@@ -10,8 +10,8 @@ import com.macedonga.visor.MainActivity
 import com.macedonga.visor.R
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.log.EventLog
-import com.macedonga.visor.data.proto.messaging.TriggerProviderLinking
-import com.macedonga.visor.data.proto.messaging.triggerProviderLinkingResponse
+import com.macedonga.visor.data.proto.meta.communicate.TriggerProviderLinking
+import com.macedonga.visor.data.proto.meta.communicate.triggerProviderLinkingResponse
 import com.macedonga.visor.domain.model.account.LinkedAccountType
 import com.macedonga.visor.domain.model.setup.Place
 import com.macedonga.visor.domain.repository.account.LinkPromptRepository

@@ -1,7 +1,6 @@
 package com.macedonga.visor
 
 import com.google.protobuf.kotlin.toByteString
-import com.google.protobuf.kotlin.toByteStringUtf8
 import com.macedonga.visor.data.glasses.protocol.Ecdh
 import com.macedonga.visor.data.identity.ConstellationManifest
 import com.macedonga.visor.data.identity.CredentialsException
@@ -15,10 +14,10 @@ import com.macedonga.visor.data.identity.path
 import com.macedonga.visor.data.identity.rawPublicKey
 import com.macedonga.visor.data.identity.readPrivateKeyPem
 import com.macedonga.visor.data.identity.to32
-import com.macedonga.visor.data.proto.identity.IdentityResponse
-import com.macedonga.visor.data.proto.identity.OwnershipReceipt
-import com.macedonga.visor.data.proto.identity.SkipChallengeAck
-import com.macedonga.visor.data.proto.identity.ownershipReceipt
+import com.macedonga.visor.data.proto.meta.identity.IdentityResponse
+import com.macedonga.visor.data.proto.meta.identity.SkipChallengeResponse
+import com.macedonga.visor.data.proto.meta.identity.StartChangeOwnerRequest
+import com.macedonga.visor.data.proto.meta.identity.startChangeOwnerRequest
 import java.math.BigInteger
 import java.security.Signature
 import javax.crypto.Cipher
@@ -106,20 +105,20 @@ class IdentityBytesTest {
         assertEquals(listOf(4122 to 1024, 4126 to 1), sizes(1025))
         val whole = ByteArray(3000) { it.toByte() }
         assertArrayEquals(whole, ConstellationManifest.chunks(whole).fold(ByteArray(0)) { out, (_, piece) -> out + piece })
-        pin("receipt", ownershipReceipt { signature = byteArrayOf(1, 2).toByteString(); body = "{}".toByteStringUtf8() }.toByteArray())
+        pin("receipt", startChangeOwnerRequest { pendingReceiptSignature = byteArrayOf(1, 2).toByteString(); pendingReceipt = "{}" }.toByteArray())
     }
 
     @Test
     fun `what the glasses say in a change of owner`() {
         val identity = IdentityResponse.parseFrom(Pb.bytes(1, byteArrayOf(0x30, 1)) + Pb.text(2, "S1") + Pb.bytes(3, byteArrayOf(5)) + Pb.int(4, 1) + Pb.bytes(5, byteArrayOf(6)))
-        assertEquals(listOf("3001", "05", "06"), listOf(identity.certificate, identity.registrationChallenge, identity.secondaryCertificate).map { it.toByteArray().toHexString() })
+        assertEquals(listOf("3001", "05", "06"), listOf(identity.certificate, identity.registrationChallengeRequestPackageBytes, identity.secondaryCertificate).map { it.toByteArray().toHexString() })
         assertEquals("S1", identity.serial)
         // Glasses Meta never registered (#118).
-        IdentityResponse.parseFrom(Pb.bytes(3, byteArrayOf(5))).let { assertTrue(it.certificate.isEmpty); assertEquals(1, it.registrationChallenge.size()) }
-        assertEquals("0708", SkipChallengeAck.parseFrom(Pb.bytes(1, byteArrayOf(7, 8))).nonce.toByteArray().toHexString())
+        IdentityResponse.parseFrom(Pb.bytes(3, byteArrayOf(5))).let { assertTrue(it.certificate.isEmpty); assertEquals(1, it.registrationChallengeRequestPackage.length) }
+        assertEquals("0708", SkipChallengeResponse.parseFrom(Pb.bytes(1, byteArrayOf(7, 8))).pendingOwnershipChangeNonce.toByteArray().toHexString())
         // Meta gets the glasses' receipt back as it was, whatever order it is in.
-        val receipt = OwnershipReceipt.parseFrom(Pb.text(2, """{"b":1, "a":2}""") + Pb.bytes(1, byteArrayOf(9)))
-        assertEquals("""{"b":1, "a":2}""", receipt.body.toStringUtf8()); assertEquals("09", receipt.signature.toByteArray().toHexString())
+        val receipt = StartChangeOwnerRequest.parseFrom(Pb.text(2, """{"b":1, "a":2}""") + Pb.bytes(1, byteArrayOf(9)))
+        assertEquals("""{"b":1, "a":2}""", receipt.pendingReceipt); assertEquals("09", receipt.pendingReceiptSignature.toByteArray().toHexString())
     }
 
     @Test

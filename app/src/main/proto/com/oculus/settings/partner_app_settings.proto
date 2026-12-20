@@ -1,0 +1,85 @@
+edition = "2023";
+
+package com.oculus.settings;
+
+import "com/oculus/settings/integration_common.proto";
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.oculus.settings";
+option java_multiple_files = true;
+option java_outer_classname = "PartnerAppSettingsFile";
+
+enum WebAppPermission {
+  WEB_APP_PERMISSION_UNSPECIFIED = 0;
+  WEB_APP_PERMISSION_MICROPHONE = 1;
+  WEB_APP_PERMISSION_CAMERA = 2;
+  WEB_APP_PERMISSION_SENSORS = 3;
+  WEB_APP_PERMISSION_LOCATION = 4;
+}
+
+enum WebAppSupportedSurface {
+  WEB_APP_SUPPORTED_SURFACE_UNSPECIFIED = 0;
+  WEB_APP_SUPPORTED_SURFACE_DISPLAY_GLASSES = 1;
+  WEB_APP_SUPPORTED_SURFACE_DISPLAYLESS_GLASSES = 2;
+}
+
+message DisplayConfig {
+  Item item = 1;
+  string url = 2;
+  SignedWebAppManifest signedWebAppManifest = 3;
+  DisplayGlassesAppearance displayGlassesAppearance = 4;
+  string deviceFamily = 5;
+}
+
+message DisplayGlassesAppearance {
+  string iconUrl = 1;
+  string themeColor = 2;
+  string iconType = 3;
+  repeated string iconBackgroundColors = 4;
+  repeated float iconBackgroundStops = 5;
+  string iconBackgroundInnerGlowColor = 6;
+}
+
+message PartnerAppParam {
+  oneof val {
+    int32 intval = 1;
+    bool boolval = 2;
+    string stringval = 3;
+  }
+}
+
+message PartnerAppSetting {
+  map<string, PartnerAppParam> params = 1;
+}
+
+message PartnerAppSettings {
+  map<string, PartnerAppSetting> settings = 1;
+  map<string, PartnerConfig> partnerConfigs = 2;
+  map<string, DisplayConfig> displayConfigs = 3;
+}
+
+message PartnerConfig {
+  string partnerName = 1;
+  string friendlyName = 2;
+  string iosBundleId = 3;
+  string androidPackageName = 4;
+  string defaultTapAndHoldGestureAction = 5;
+}
+
+message SignedWebAppManifest {
+  bytes manifest = 1;
+  string checksumSha256 = 2;
+  string digitalSignature = 3;
+  uint32 keyId = 4;
+}
+
+message WebAppManifest {
+  uint32 schemaVersion = 1;
+  string appId = 2;
+  uint64 releaseVersion = 3;
+  Item item = 4;
+  string startUrl = 5;
+  string scope = 6;
+  repeated WebAppPermission permissions = 7;
+  repeated WebAppSupportedSurface supportedSurfaces = 8;
+}

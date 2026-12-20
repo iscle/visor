@@ -1,0 +1,20 @@
+edition = "2023";
+
+package com.oculus.nexus;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.oculus.nexus";
+option java_multiple_files = true;
+option java_outer_classname = "DhcpUpdateEventFile";
+
+enum DhcpType {
+  DHCP_UNKNOWN = 0;
+  DHCP_DISCOVER = 1;
+  DHCP_OFFER = 2;
+  DHCP_REQUEST = 3;
+  DHCP_DECLINE = 4;
+  DHCP_ACK = 5;
+  DHCP_NAK = 6;
+  DHCP_RELEASE = 7;
+  DHCP_INFORM = 8;
+}

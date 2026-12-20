@@ -17,14 +17,15 @@ import com.macedonga.visor.data.media.NAMESPACE_SHARING
 import com.macedonga.visor.data.media.Offer
 import com.macedonga.visor.data.media.Received
 import com.macedonga.visor.data.notifications.GlassesNotification
-import com.macedonga.visor.data.proto.sharing.MediaIntent
-import com.macedonga.visor.data.proto.sharing.MediaOffer
-import com.macedonga.visor.data.proto.sharing.ShareIntent
-import com.macedonga.visor.data.proto.sharing.assistantOffloadResponse
-import com.macedonga.visor.data.proto.sharing.linkUpdate
-import com.macedonga.visor.data.proto.sharing.mediaIntentResponse
-import com.macedonga.visor.data.proto.sharing.mediaOfferResponse
-import com.macedonga.visor.data.proto.sharing.shareResponse
+import com.macedonga.visor.data.proto.meta.assistant_offload.assistantOffloadIntentResponse
+import com.macedonga.visor.data.proto.meta.mediashare.MediaIntent
+import com.macedonga.visor.data.proto.meta.mediashare.MediaOffer
+import com.macedonga.visor.data.proto.meta.mediashare.MediaOfferResponse
+import com.macedonga.visor.data.proto.meta.mediashare.ShareIntent
+import com.macedonga.visor.data.proto.meta.mediashare.linkUpdateEvent
+import com.macedonga.visor.data.proto.meta.mediashare.mediaIntentResponse
+import com.macedonga.visor.data.proto.meta.mediashare.mediaOfferResponse
+import com.macedonga.visor.data.proto.meta.mediashare.shareIntentResponse
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.glasses.isDisplayBuild
 import com.macedonga.visor.domain.model.log.RequestSource
@@ -90,13 +91,13 @@ class PhoneSharing @Inject constructor(
                 files.getOrPut(uuidText(offer.uuid.toByteArray())) { CompletableDeferred() }
                 val response = mediaOfferResponse {
                     uuid = offer.uuid
-                    answer = ACCEPT
+                    response = MediaOfferResponse.Response.ACCEPT
                 }
                 connection.send(reply, response.toByteArray(), messageType = MT_MEDIA_OFFER_RESPONSE)
             }
             // The phone keeps the link it has: the glasses are told which one that is.
             MT_LINK_SWITCH -> {
-                val update = linkUpdate { link = if (kind.overLe.value) LINK_BLE else LINK_BTC }
+                val update = linkUpdateEvent { linkTypeValue = if (kind.overLe.value) LINK_BLE else LINK_BTC }
                 connection.send(reply, update.toByteArray(), messageType = MT_LINK_UPDATE)
             }
             MT_MEDIA_INTENT -> {
@@ -123,16 +124,16 @@ class PhoneSharing @Inject constructor(
             when {
                 intent.hasShare() -> {
                     val (result, error) = try {
-                        share(ShareIntent.parseFrom(intent.share), media)
+                        share(intent.share, media)
                     } catch (e: Exception) {
                         SHARE_ERROR_APP to (e.message ?: e.toString())
                     }
                     val response = mediaIntentResponse {
                         uuid = intent.uuid
-                        share = shareResponse {
-                            error?.let { this.error = it }
-                            this.result = result
-                            if (result == SHARE_SUCCESS) timeMs = System.currentTimeMillis()
+                        share = shareIntentResponse {
+                            error?.let { this.errorReason = it }
+                            this.resultValue = result
+                            if (result == SHARE_SUCCESS) intentSentToProviderTimestampMs = System.currentTimeMillis()
                         }
                     }
                     mux.send(reply, response.toByteArray(), messageType = MT_MEDIA_INTENT_RESPONSE)
@@ -141,7 +142,7 @@ class PhoneSharing @Inject constructor(
                 intent.hasAssistantOffload() -> {
                     val response = mediaIntentResponse {
                         uuid = intent.uuid
-                        assistantOffload = assistantOffloadResponse { result = OFFLOAD_SUCCESS }
+                        assistantOffload = assistantOffloadIntentResponse { resultValue = OFFLOAD_SUCCESS }
                     }
                     mux.send(reply, response.toByteArray(), messageType = MT_MEDIA_INTENT_RESPONSE)
                 }
@@ -161,7 +162,7 @@ class PhoneSharing @Inject constructor(
             SHARE_ERROR_APP to "Only the phone's texts can be sent through Visor"
         } else {
             val numbers = destination.numbersList.map { it.number }.filter { it.isNotBlank() }
-            val to = numbers.ifEmpty { messages.addressesOf(destination.threadId) }
+            val to = numbers.ifEmpty { messages.addressesOf(destination.threadID) }
             val file = files[media]?.let { withTimeoutOrNull(FILE_WAIT_MS) { it.await() } }
             when {
                 !context.allows(Manifest.permission.SEND_SMS) -> SHARE_ERROR_NATIVE_DISABLED to "SMS not allowed in Visor"
@@ -185,7 +186,6 @@ class PhoneSharing @Inject constructor(
         private const val MT_MEDIA_OFFER_LAST = 11
         private const val MT_LINK_SWITCH = 12
         private const val MT_LINK_UPDATE = 13
-        private const val ACCEPT = 0
         private const val LINK_BLE = 1
         private const val LINK_BTC = 2
         private const val OFFLOAD_SUCCESS = 1

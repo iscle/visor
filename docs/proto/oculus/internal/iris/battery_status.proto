@@ -1,0 +1,16 @@
+edition = "2023";
+
+package oculus.internal.iris;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.oculus.internal.iris";
+option java_multiple_files = true;
+option java_outer_classname = "BatteryStatusFile";
+
+message BatteryStatusResponse {
+  uint32 device_battery_percentage = 1;
+  int32 device_charging_status = 2;  // enum, values not known
+  uint32 case_battery_percentage = 3;
+  int32 case_charging_status = 4;  // enum, values not known
+  int32 device_plugged_in_status = 5;  // enum, values not known
+}

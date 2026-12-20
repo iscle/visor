@@ -1,0 +1,18 @@
+edition = "2023";
+
+package com.meta.bison_capture;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.meta.bison_capture";
+option java_multiple_files = true;
+option java_outer_classname = "BisonCaptureIntentResponseFile";
+
+message BisonCaptureIntentResponse {
+  enum Result {
+    UNKNOWN = 0;
+    SUCCESS = 1;
+  }
+
+  string errorReason = 1;
+  BisonCaptureIntentResponse.Result result = 2;
+}

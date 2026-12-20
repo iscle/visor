@@ -1,0 +1,13 @@
+edition = "2023";
+
+package com.oculus.wearableinputservice.devicedatastream;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.oculus.wearableinputservice.devicedatastream";
+option java_multiple_files = true;
+option java_outer_classname = "DeviceDataStreamFile";
+
+message Header {
+  uint32 sequence_number = 1;
+  uint64 timestamp = 2;
+}
