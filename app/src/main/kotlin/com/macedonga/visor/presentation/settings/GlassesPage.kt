@@ -35,7 +35,6 @@ import com.macedonga.visor.domain.model.glasses.PAIR_NAME_KEY
 import com.macedonga.visor.domain.model.glasses.PAIR_NAME_MAX
 import com.macedonga.visor.domain.model.glasses.levelPercent
 import com.macedonga.visor.domain.model.glasses.parseBuild
-import com.macedonga.visor.entry.GlassesService
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.home.pairName
 import com.macedonga.visor.presentation.live.thermalWords
@@ -106,7 +105,6 @@ fun GlassesPage(open: (NavKey) -> Unit, model: GlassesPageViewModel = hiltViewMo
                 ConfirmSheet(
                     stringResource(R.string.glasses_forget_title), stringResource(R.string.glasses_forget_text), stringResource(R.string.glasses_forget),
                     onConfirm = {
-                        GlassesService.stop(context)
                         model.forget(serial, back)
                     },
                     onDismiss = { forgetting = false },
@@ -197,9 +195,9 @@ fun GlassesPage(open: (NavKey) -> Unit, model: GlassesPageViewModel = hiltViewMo
                             busy = searching,
                         ) {
                             if (ui.running) {
-                                ActionPill(stringResource(R.string.glasses_disconnect), { GlassesService.disconnect(context) }, quiet = true, modifier = Modifier.padding(start = 12.dp))
+                                ActionPill(stringResource(R.string.glasses_disconnect), { model.disconnect() }, quiet = true, modifier = Modifier.padding(start = 12.dp))
                             } else if (serial != null) {
-                                ActionPill(stringResource(R.string.glasses_connect), { GlassesService.start(context) }, modifier = Modifier.padding(start = 12.dp))
+                                ActionPill(stringResource(R.string.glasses_connect), { model.connect() }, modifier = Modifier.padding(start = 12.dp))
                             }
                         }
                     },
@@ -211,7 +209,7 @@ fun GlassesPage(open: (NavKey) -> Unit, model: GlassesPageViewModel = hiltViewMo
                                 sub = other?.glasses?.let { g -> other.case?.let { c -> stringResource(R.string.glasses_other_batteries, g, c) } ?: "$g%" },
                             ) {
                                 ActionPill(stringResource(R.string.glasses_connect), {
-                                    GlassesService.start(context, GlassesTarget(GlassesLink.Bluetooth(b.glassesAddress), b.serial))
+                                    model.connect(GlassesTarget(GlassesLink.Bluetooth(b.glassesAddress), b.serial))
                                 }, quiet = true, modifier = Modifier.padding(start = 12.dp))
                             }
                         }

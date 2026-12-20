@@ -3,6 +3,7 @@ package com.macedonga.visor.di
 import android.graphics.Bitmap
 import androidx.compose.ui.graphics.ImageBitmap
 import com.macedonga.visor.data.account.AccountLinking
+import com.macedonga.visor.data.account.LinkPrompt
 import com.macedonga.visor.data.account.MetaLogin
 import com.macedonga.visor.data.assistant.Assistant
 import com.macedonga.visor.data.assistant.AssistantConfigStore
@@ -27,6 +28,7 @@ import com.macedonga.visor.data.display.PrompterScript
 import com.macedonga.visor.data.features.Features
 import com.macedonga.visor.data.gallery.ImportChoice
 import com.macedonga.visor.data.gallery.PhoneLibrary
+import com.macedonga.visor.data.gallery.RecentShots
 import com.macedonga.visor.data.display.Captions
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.glasses.connection.GlassesWifi
@@ -42,23 +44,21 @@ import com.macedonga.visor.data.kit.NetworkClients
 import com.macedonga.visor.data.language.LanguageInstaller
 import com.macedonga.visor.data.link.ClassicBond
 import com.macedonga.visor.data.link.LinkKind
-import com.macedonga.visor.data.account.LinkPrompt
-import com.macedonga.visor.data.log.EventLog
-import com.macedonga.visor.data.media.Albums
-import com.macedonga.visor.data.media.GlassesConfig
 import com.macedonga.visor.data.live.LiveOutputs
 import com.macedonga.visor.data.live.LiveSettingsStore
 import com.macedonga.visor.data.live.LiveStream
-import com.macedonga.visor.data.media.MediaImport
 import com.macedonga.visor.data.live.Screencast
-import com.macedonga.visor.data.media.SensorLogs
 import com.macedonga.visor.data.live.StreamReceiver
+import com.macedonga.visor.data.log.EventLog
+import com.macedonga.visor.data.media.Albums
+import com.macedonga.visor.data.media.GlassesConfig
+import com.macedonga.visor.data.media.MediaImport
+import com.macedonga.visor.data.media.SensorLogs
 import com.macedonga.visor.data.notifications.NotifyApps
 import com.macedonga.visor.data.notifications.NotifyChoice
 import com.macedonga.visor.data.pairs.LastSeen
 import com.macedonga.visor.data.pairs.Looks
 import com.macedonga.visor.data.pairs.Pairs
-import com.macedonga.visor.data.gallery.RecentShots
 import com.macedonga.visor.data.phone.Owner
 import com.macedonga.visor.data.phone.SpotifySearch
 import com.macedonga.visor.data.preferences.Pins
@@ -108,6 +108,7 @@ import com.macedonga.visor.domain.repository.display.PrompterScriptRepository
 import com.macedonga.visor.domain.repository.display.TeleprompterRepository
 import com.macedonga.visor.domain.repository.display.TranscriptRepository
 import com.macedonga.visor.domain.repository.glasses.ClassicBondRepository
+import com.macedonga.visor.domain.repository.glasses.ConnectionControl
 import com.macedonga.visor.domain.repository.glasses.GlassesRepository
 import com.macedonga.visor.domain.repository.glasses.IdentityRepository
 import com.macedonga.visor.domain.repository.glasses.LastSeenRepository
@@ -143,6 +144,7 @@ import com.macedonga.visor.domain.repository.setup.GlassesScanRepository
 import com.macedonga.visor.domain.repository.setup.ProvisioningRepository
 import com.macedonga.visor.domain.repository.update.StarAskRepository
 import com.macedonga.visor.domain.repository.update.UpdateRepository
+import com.macedonga.visor.entry.ServiceControl
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -213,6 +215,7 @@ interface RepositoryModule {
     @Binds fun requestLog(it: RequestLog): RequestLogRepository
     @Binds fun screencast(it: Screencast): ScreencastRepository
     @Binds fun sensorLogs(it: SensorLogs): SensorRepository
+    @Binds fun serviceControl(it: ServiceControl): ConnectionControl
     @Binds fun spotifySearch(it: SpotifySearch): SpotifyRepository
     @Binds fun starAsk(it: StarAsk): StarAskRepository
     @Binds fun streamReceiver(it: StreamReceiver): LiveFrameRepository

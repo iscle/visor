@@ -18,6 +18,7 @@ import com.macedonga.visor.domain.model.media.PhoneShot
 import com.macedonga.visor.domain.repository.account.OwnerRepository
 import com.macedonga.visor.domain.repository.band.BandRecordRepository
 import com.macedonga.visor.domain.repository.band.BandRepository
+import com.macedonga.visor.domain.repository.glasses.ConnectionControl
 import com.macedonga.visor.domain.repository.glasses.GlassesRepository
 import com.macedonga.visor.domain.repository.glasses.LastSeenRepository
 import com.macedonga.visor.domain.repository.glasses.LookRepository
@@ -82,6 +83,7 @@ class HomeViewModel @Inject constructor(
     private val recent: PhoneShotRepository,
     private val owner: OwnerRepository,
     private val connection: GlassesRepository,
+    private val control: ConnectionControl,
     private val live: LiveRepository,
     private val media: MediaImportRepository,
     keeper: NearbyRepository,
@@ -93,6 +95,12 @@ class HomeViewModel @Inject constructor(
     private val star: StarAskRepository,
 ) : ViewModel() {
     val fresh: StateFlow<List<Capture>> = media.fresh
+
+    /** The person disconnected by hand: the home waits for Connect. */
+    val stoppedByUser: Boolean get() = control.stoppedByUser
+
+    fun connect() = control.start()
+
     val glasses: StateFlow<GlassesState> = connection.state
 
     /** The LE link is up: the glasses are right here, whatever RFCOMM says. */

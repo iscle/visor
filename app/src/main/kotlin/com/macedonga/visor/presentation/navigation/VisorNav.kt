@@ -25,7 +25,6 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
 import com.macedonga.visor.MainActivity
 import com.macedonga.visor.domain.model.glasses.GlassesTarget
-import com.macedonga.visor.entry.GlassesService
 import com.macedonga.visor.presentation.assistant.LiveSessionScreen
 import com.macedonga.visor.presentation.assistant.MemoriesScreen
 import com.macedonga.visor.presentation.assistant.MetaAiScreen
@@ -191,7 +190,6 @@ data object AccountsKey : NavKey
 /** The app's graph: the home, and every screen it opens. */
 @Composable
 fun VisorNav(opens: Flow<String>, markAtLaunch: Boolean, model: NavViewModel = hiltViewModel()) {
-    val context = LocalContext.current
     val backStack = rememberNavBackStack(*remember { if (model.firstRun) arrayOf(HomeKey, OnboardingKey(welcome = true)) else arrayOf(HomeKey) })
     val stage = rememberStageHolder(markAtLaunch)
     val homeReturn = remember { HomeReturn() }
@@ -271,7 +269,8 @@ fun VisorNav(opens: Flow<String>, markAtLaunch: Boolean, model: NavViewModel = h
                             onEventLog = { backStack.add(EventLogKey) },
                             onDone = { target ->
                                 model.onboarded()
-                                finishSetUp(context, backStack, target)
+                                finishSetUp(backStack)
+                                model.connect(target)
                             },
                             onLeave = {
                                 model.onboarded()
@@ -360,8 +359,7 @@ private fun crossFade(ms: Int) =
         NavDisplay.predictivePopTransitionSpec { (EnterTransition.None togetherWith fadeOut(tween(ms))).apply { targetContentZIndex = -1f } }
 
 /** Back home with nothing above it, connecting to the glasses just set up. */
-private fun finishSetUp(context: Context, backStack: NavBackStack<NavKey>, target: GlassesTarget) {
+private fun finishSetUp(backStack: NavBackStack<NavKey>) {
     backStack.retainAll { it == HomeKey }
     if (backStack.isEmpty()) backStack.add(HomeKey)
-    GlassesService.start(context, target)
 }

@@ -6,15 +6,15 @@ import com.macedonga.visor.data.glasses.connection.RealSessionHostFactory
 import com.macedonga.visor.data.glasses.transport.LeKeeper
 import com.macedonga.visor.data.identity.IdentityStore
 import com.macedonga.visor.data.link.AndroidTransportFactory
-import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.live.LiveStream
+import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.media.MediaImport
 import com.macedonga.visor.domain.model.glasses.GlassesLink
 import com.macedonga.visor.domain.model.glasses.GlassesTarget
 import com.macedonga.visor.domain.model.glasses.KnownPair
 import com.macedonga.visor.domain.model.glasses.PairSeen
+import com.macedonga.visor.domain.repository.glasses.ConnectionControl
 import com.macedonga.visor.domain.repository.glasses.PairRepository
-import com.macedonga.visor.entry.GlassesService
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -38,6 +38,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 @Singleton
 class Pairs @Inject constructor(
     @ApplicationContext private val context: Context,
+    private val control: ConnectionControl,
     private val store: IdentityStore,
     private val connection: GlassesConnection,
     private val live: LiveStream,
@@ -75,7 +76,7 @@ class Pairs @Inject constructor(
         if (live.usingWifi || media.importing.value) return
         val pair = all.value.firstOrNull { it.serial == serial }?.takeIf { !it.demo } ?: return
         stopPeek()
-        GlassesService.start(context, GlassesTarget(GlassesLink.Bluetooth(pair.address), pair.serial))
+        control.start(GlassesTarget(GlassesLink.Bluetooth(pair.address), pair.serial))
     }
 
     override fun peek(serial: String) {

@@ -1,0 +1,17 @@
+package com.macedonga.visor.entry
+
+import android.content.Context
+import com.macedonga.visor.domain.model.glasses.GlassesTarget
+import com.macedonga.visor.domain.repository.glasses.ConnectionControl
+import dagger.hilt.android.qualifiers.ApplicationContext
+import javax.inject.Inject
+
+/** [ConnectionControl] as intents to [GlassesService]. */
+class ServiceControl @Inject constructor(@ApplicationContext private val context: Context) : ConnectionControl {
+    override val stoppedByUser: Boolean get() = GlassesService.stoppedByUser
+    override fun start(target: GlassesTarget?) = GlassesService.start(context, target)
+    override fun reconnect() = GlassesService.reconnect(context)
+    override fun reload(target: GlassesTarget?) = GlassesService.reload(context, target)
+    override fun stop() = GlassesService.stop(context)
+    override fun disconnect() = GlassesService.disconnect(context)
+}

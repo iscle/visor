@@ -79,7 +79,6 @@ import com.macedonga.visor.domain.model.glasses.moodOf
 import com.macedonga.visor.domain.model.glasses.productId
 import com.macedonga.visor.domain.model.glasses.restingMood
 import com.macedonga.visor.domain.model.media.moments
-import com.macedonga.visor.entry.GlassesService
 import com.macedonga.visor.presentation.common.REPO_URL
 import com.macedonga.visor.presentation.common.openLink
 import com.macedonga.visor.presentation.common.rememberHaptics
@@ -197,10 +196,10 @@ fun HomeScreen(
     }
     // Reach the glasses as soon as there are glasses to reach.
     LaunchedEffect(allowed, ui.paired, ui.running) {
-        if (allowed && ui.paired == true && !ui.running && !GlassesService.stoppedByUser) GlassesService.start(context)
+        if (allowed && ui.paired == true && !ui.running && !model.stoppedByUser) model.connect()
     }
     // Disconnected by hand: the pill offers Connect.
-    val disconnected = allowed && ui.paired == true && !ui.running && GlassesService.stoppedByUser
+    val disconnected = allowed && ui.paired == true && !ui.running && model.stoppedByUser
 
     val fresh by model.fresh.collectAsStateWithLifecycle()
     var leaving by remember { mutableStateOf(false) }
@@ -449,7 +448,7 @@ fun HomeScreen(
                         )
                         disconnected -> ActionPill(stringResource(R.string.glasses_connect), {
                             haptics.toggle()
-                            GlassesService.start(context)
+                            model.connect()
                         })
                         else -> StatusPill(
                             ui.glasses, mood, ui.lastBattery, paired = ui.paired, allowed = allowed,

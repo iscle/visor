@@ -47,7 +47,7 @@ import com.macedonga.visor.domain.model.glasses.productName
 import com.macedonga.visor.domain.model.media.Capture as GlassesCapture
 import com.macedonga.visor.domain.model.media.CaptureType as GlassesCaptureType
 import com.macedonga.visor.domain.model.media.Kept
-import com.macedonga.visor.entry.GlassesService
+import com.macedonga.visor.domain.repository.glasses.ConnectionControl
 import com.macedonga.visor.kit.KitException
 import com.macedonga.visor.kit.protocol.BandStatus
 import com.macedonga.visor.kit.protocol.Capture
@@ -112,6 +112,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 @Singleton
 class KitRoutes @Inject constructor(
     @ApplicationContext private val context: Context,
+    private val control: ConnectionControl,
     private val connection: GlassesConnection,
     private val shutter: Shutter,
     private val media: MediaImport,
@@ -397,7 +398,7 @@ class KitRoutes @Inject constructor(
     /** Waits for the glasses when they are not connected, as Developer mode's intents do; not for long. */
     private suspend fun ready() {
         if (connection.state.value.link == LinkState.READY) return
-        runCatching { GlassesService.reconnect(context) }
+        runCatching { control.reconnect() }
         withTimeoutOrNull(WAKE_MS) { connection.state.first { it.link == LinkState.READY } }
             ?: throw KitException(ErrorCode.NOT_CONNECTED, "The glasses are not connected.")
     }

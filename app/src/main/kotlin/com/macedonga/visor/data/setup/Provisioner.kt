@@ -1,6 +1,5 @@
 package com.macedonga.visor.data.setup
 
-import android.content.Context
 import com.macedonga.visor.data.account.MetaLogin
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.glasses.connection.TransportFactory
@@ -19,9 +18,8 @@ import com.macedonga.visor.domain.model.setup.ProvisionStatus
 import com.macedonga.visor.domain.model.setup.ProvisionStep
 import com.macedonga.visor.domain.model.setup.WrongOwnerError
 import com.macedonga.visor.domain.model.setup.words
+import com.macedonga.visor.domain.repository.glasses.ConnectionControl
 import com.macedonga.visor.domain.repository.setup.ProvisioningRepository
-import com.macedonga.visor.entry.GlassesService
-import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
@@ -38,7 +36,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 /** Runs one change owner setup, and keeps its progress for whoever is watching. */
 @Singleton
 class Provisioner @Inject constructor(
-    @ApplicationContext private val context: Context,
+    private val control: ConnectionControl,
     private val connection: GlassesConnection,
     private val store: IdentityStore,
     private val transports: TransportFactory,
@@ -113,7 +111,7 @@ class Provisioner @Inject constructor(
         withTimeoutOrNull(RELEASE_TIMEOUT_MILLIS) { media.stop() }
         if (!connection.running.value) return
         log.add("Setup: stopping the current connection first")
-        GlassesService.stop(context)
+        control.stop()
         withTimeoutOrNull(RELEASE_TIMEOUT_MILLIS) { connection.running.first { !it } }
             ?: throw IllegalStateException("the current connection did not let go of the glasses")
     }

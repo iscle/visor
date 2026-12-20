@@ -17,12 +17,12 @@ import com.macedonga.visor.domain.model.setup.ProvisionStatus
 import com.macedonga.visor.domain.repository.account.LoginRepository
 import com.macedonga.visor.domain.repository.band.BandPairingRepository
 import com.macedonga.visor.domain.repository.band.BandRepository
+import com.macedonga.visor.domain.repository.glasses.ConnectionControl
 import com.macedonga.visor.domain.repository.glasses.GlassesRepository
 import com.macedonga.visor.domain.repository.glasses.IdentityRepository
 import com.macedonga.visor.domain.repository.log.EventLogRepository
 import com.macedonga.visor.domain.repository.setup.GlassesScanRepository
 import com.macedonga.visor.domain.repository.setup.ProvisioningRepository
-import com.macedonga.visor.entry.GlassesService
 import com.macedonga.visor.presentation.settings.Need
 import com.macedonga.visor.util.uiState
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -49,6 +49,7 @@ data class OnboardingUiState(
 @HiltViewModel
 class OnboardingViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
+    private val control: ConnectionControl,
     private val login: LoginRepository,
     private val provisioner: ProvisioningRepository,
     private val nearby: GlassesScanRepository,
@@ -208,7 +209,7 @@ class OnboardingViewModel @Inject constructor(
     }
 
     /** The pair just set up, connected at once so a Display can be told apart and its band paired. */
-    fun connect(target: GlassesTarget) = GlassesService.start(context, target)
+    fun connect(target: GlassesTarget) = control.start(target)
 
     /** True for a Display, false for other glasses, null until the session with [serial] is up. */
     fun display(serial: String): Flow<Boolean?> = connection.state.map { s ->

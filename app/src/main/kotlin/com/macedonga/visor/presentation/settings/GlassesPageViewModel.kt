@@ -6,12 +6,14 @@ import androidx.lifecycle.viewModelScope
 import com.macedonga.visor.domain.model.account.LoginStatus
 import com.macedonga.visor.domain.model.glasses.GlassesLook
 import com.macedonga.visor.domain.model.glasses.GlassesState
+import com.macedonga.visor.domain.model.glasses.GlassesTarget
 import com.macedonga.visor.domain.model.glasses.IdentityBundle
 import com.macedonga.visor.domain.model.glasses.LastBattery
 import com.macedonga.visor.domain.model.glasses.LookProblem
 import com.macedonga.visor.domain.model.glasses.PairSeen
 import com.macedonga.visor.domain.model.settings.SettingsState
 import com.macedonga.visor.domain.repository.account.LoginRepository
+import com.macedonga.visor.domain.repository.glasses.ConnectionControl
 import com.macedonga.visor.domain.repository.glasses.GlassesRepository
 import com.macedonga.visor.domain.repository.glasses.IdentityRepository
 import com.macedonga.visor.domain.repository.glasses.LastSeenRepository
@@ -46,6 +48,7 @@ data class GlassesPageUiState(
 @HiltViewModel
 class GlassesPageViewModel @Inject constructor(
     private val connection: GlassesRepository,
+    private val control: ConnectionControl,
     private val settings: SettingsRepository,
     private val loginRepository: LoginRepository,
     private val kind: LinkKindRepository,
@@ -94,7 +97,12 @@ class GlassesPageViewModel @Inject constructor(
         viewModelScope.launch(Dispatchers.IO) { reload() }
     }
 
+    fun connect(target: GlassesTarget? = null) = control.start(target)
+
+    fun disconnect() = control.disconnect()
+
     fun forget(serial: String, then: () -> Unit) {
+        control.stop()
         viewModelScope.launch(Dispatchers.IO) {
             store.remove(serial)
             lastSeen.forget(serial)

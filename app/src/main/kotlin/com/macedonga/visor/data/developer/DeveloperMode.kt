@@ -27,10 +27,10 @@ import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.media.CaptureType
 import com.macedonga.visor.domain.model.media.Kept
 import com.macedonga.visor.domain.repository.apps.DeveloperRepository
+import com.macedonga.visor.domain.repository.glasses.ConnectionControl
 import com.macedonga.visor.entry.DeveloperActivity
 import com.macedonga.visor.entry.DeveloperReceiver
 import com.macedonga.visor.entry.FrameService
-import com.macedonga.visor.entry.GlassesService
 import com.macedonga.visor.kit.protocol.Scope
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.security.MessageDigest
@@ -67,6 +67,7 @@ const val ROBUSTA = "wearables_robusta.demo_enabled"
 @Singleton
 class DeveloperMode @Inject constructor(
     @ApplicationContext private val context: Context,
+    private val control: ConnectionControl,
     private val connection: GlassesConnection,
     private val config: GlassesConfig,
     private val media: MediaImport,
@@ -179,7 +180,7 @@ class DeveloperMode @Inject constructor(
             return
         }
         if (connection.state.value.link != LinkState.READY) {
-            runCatching { GlassesService.reconnect(context) }
+            runCatching { control.reconnect() }
             withTimeoutOrNull(WAKE_MS) { connection.state.first { it.link == LinkState.READY } }
         }
         val kind = VideoKind.of(intent.getStringExtra(I.EXTRA_CAPTURE_TYPE))

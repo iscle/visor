@@ -15,9 +15,9 @@ import com.macedonga.visor.data.identity.IdentityStore
 import com.macedonga.visor.data.identity.readPrivateKeyPem
 import com.macedonga.visor.data.kit.NetworkClients
 import com.macedonga.visor.data.language.LanguageInstaller
+import com.macedonga.visor.data.live.LiveSettingsStore
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.media.Albums
-import com.macedonga.visor.data.live.LiveSettingsStore
 import com.macedonga.visor.data.notifications.NotifyApps
 import com.macedonga.visor.data.notifications.NotifyChoice
 import com.macedonga.visor.data.pairs.Pairs
@@ -49,8 +49,8 @@ import com.macedonga.visor.domain.model.settings.changed
 import com.macedonga.visor.domain.model.settings.same
 import com.macedonga.visor.domain.model.settings.valueOf
 import com.macedonga.visor.domain.repository.backup.BackupRepository
+import com.macedonga.visor.domain.repository.glasses.ConnectionControl
 import com.macedonga.visor.domain.util.strings
-import com.macedonga.visor.entry.GlassesService
 import com.macedonga.visor.kit.protocol.Scope
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.time.Instant
@@ -75,6 +75,7 @@ import org.json.JSONObject
 @Singleton
 class Backups @Inject constructor(
     @ApplicationContext private val context: Context,
+    private val control: ConnectionControl,
     private val settings: GlassesSettings,
     private val connection: GlassesConnection,
     private val assistant: AssistantConfigStore,
@@ -486,7 +487,7 @@ class Backups @Inject constructor(
         if (identitiesRestored > 0) {
             val chosen = withContext(Dispatchers.IO) { runCatching { identities.chosen() }.getOrNull() }
             if (chosen != null && (!connection.running.value || connection.state.value.link != LinkState.READY || activeIdentityChanged)) {
-                GlassesService.reload(context, GlassesTarget(GlassesLink.Bluetooth(chosen.glassesAddress), chosen.serial))
+                control.reload(GlassesTarget(GlassesLink.Bluetooth(chosen.glassesAddress), chosen.serial))
             }
         }
 
