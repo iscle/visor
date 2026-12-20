@@ -9,6 +9,10 @@ import com.macedonga.visor.data.glasses.session.SessionEvent
 import com.macedonga.visor.data.identity.keyHint
 import com.macedonga.visor.data.identity.rawPublicKey
 import com.macedonga.visor.data.log.EventLog
+import com.macedonga.visor.data.proto.btpeer.BlePairingInfo
+import com.macedonga.visor.data.proto.btpeer.ConnectionEvent
+import com.macedonga.visor.data.proto.btpeer.PairingEvent
+import com.macedonga.visor.data.proto.btpeer.PairingModeReady
 import com.macedonga.visor.data.toolkit.Manifests
 import com.macedonga.visor.domain.model.band.BandPairReason
 import com.macedonga.visor.domain.model.band.BandPairStatus
@@ -105,7 +109,7 @@ class BandPair @Inject constructor(
         var linked = viaManifest(glasses)
         // A band set up here before that does not answer, and that the Display does not list either, has likely
         // forgotten this phone (paired elsewhere, or reset): it is set up again, as a new band is.
-        if (linked == Linked.BAND_AWAY && !setUpNow && peers.refresh()?.peers?.isEmpty() == true) {
+        if (linked == Linked.BAND_AWAY && !setUpNow && peers.refresh()?.pairedPeersList?.isEmpty() == true) {
             log.add("Band pairing: the band did not answer; setting it up again")
             setUp()
             setUpNow = true
@@ -143,7 +147,7 @@ class BandPair @Inject constructor(
         val address = (state.target?.link as? GlassesLink.Bluetooth)?.address ?: return Linked.NO
         val build = state.info?.build ?: return Linked.NO
         // Connected to the Display already: linked, and taking it away to install the manifest again could only lose it.
-        if (peers.refresh()?.peers?.any { it.connected } == true) {
+        if (peers.refresh()?.pairedPeersList?.any { it.isConnected } == true) {
             log.add("Band pairing: the glasses already hold the band")
             return Linked.YES
         }
@@ -166,7 +170,7 @@ class BandPair @Inject constructor(
             }
             log.add("Band pairing: the band is on the glasses' manifest; waiting for them to reach it")
             val held = withTimeoutOrNull(LINK_MS) {
-                while (!leased.isCompleted && peers.refresh()?.peers?.any { it.connected } != true) delay(POLL_MS)
+                while (!leased.isCompleted && peers.refresh()?.pairedPeersList?.any { it.isConnected } != true) delay(POLL_MS)
                 true
             } == true
             leased.cancel()
@@ -182,8 +186,8 @@ class BandPair @Inject constructor(
         val hint = keyHint(key)
         _status.value = BandPairStatus.Running(BandPairStep.BAND)
         val display = peers.refresh() ?: throw noAnswer("glasses")
-        if (BtPeer.JUST_WORKS !in display.methods || BtPeer.TOPOLOGY_SWITCHING !in display.capabilities) {
-            throw Stop(BandPairReason.UNSUPPORTED, "methods ${display.methods}, capabilities ${display.capabilities}")
+        if (BtPeer.JUST_WORKS !in display.supportedPairingMethodsList || BtPeer.TOPOLOGY_SWITCHING !in display.supportedCapabilitiesList) {
+            throw Stop(BandPairReason.UNSUPPORTED, "methods ${display.supportedPairingMethodsList}, capabilities ${display.supportedCapabilitiesList}")
         }
         log.add("Band pairing: ${band.serial} with $glasses")
         coroutineScope {
@@ -203,32 +207,32 @@ class BandPair @Inject constructor(
         }
     }
 
-    private suspend fun steps(display: BtPeer.PairingInfo, hint: ByteArray, fromDisplay: Channel<SessionEvent>, fromBand: Channel<SessionEvent>) {
+    private suspend fun steps(display: BlePairingInfo, hint: ByteArray, fromDisplay: Channel<SessionEvent>, fromBand: Channel<SessionEvent>) {
         if (!link.startPairing()) throw Stop(BandPairReason.NO_ANSWER, "band", unreached = true)
         var band = bandInfo(fromBand)
         val session = UUID.randomUUID()
-        val known = band.lists(display.identity) && display.lists(band.identity)
-        toDisplay(BtPeer.TOPOLOGY_EVENT, BtPeer.topologyEvent(band.identity, hint, session, BtPeer.TOPOLOGY_START, if (known) BtPeer.TOPOLOGY_CONNECT else BtPeer.TOPOLOGY_PAIR_AND_CONNECT))
+        val known = BtPeer.lists(band, display.bleIdentityAddr) && BtPeer.lists(display, band.bleIdentityAddr)
+        toDisplay(BtPeer.TOPOLOGY_EVENT, BtPeer.topologyEvent(band.bleIdentityAddr, hint, session, BtPeer.TOPOLOGY_START, if (known) BtPeer.TOPOLOGY_CONNECT else BtPeer.TOPOLOGY_PAIR_AND_CONNECT))
         if (known) return connect(band, hint, session, fromDisplay)
 
         // ALREADY_PAIRED: the band still has a bond. Both listing each other only need a connect; else the band is forced.
         var force = false
-        var ready: BtPeer.PairingModeReady? = null
+        var ready: PairingModeReady? = null
         while (ready == null) {
-            when (val answer = ask(fromBand, BtPeer.PAIRING_MODE_READY, ANSWER_MS) { link.sendPeer(BtPeer.ENABLE_PAIRING_MODE, BtPeer.enablePairingMode(display.identity, force, display.rpa)) }) {
-                is ServiceData -> ready = BtPeer.pairingModeReady(answer.payload)
+            when (val answer = ask(fromBand, BtPeer.PAIRING_MODE_READY, ANSWER_MS) { link.sendPeer(BtPeer.ENABLE_PAIRING_MODE, BtPeer.enablePairingMode(display.bleIdentityAddr, force, display.bleResolvablePrivateAddr)) }) {
+                is ServiceData -> ready = PairingModeReady.parseFrom(answer.payload)
                 is DataXError -> {
                     if (answer.errorId != BtPeer.ALREADY_PAIRED || force) throw refused(answer)
                     log.add("Band pairing: the band is already paired")
                     band = bandInfo(fromBand)
-                    if (band.lists(display.identity) && display.lists(band.identity)) return connect(band, hint, session, fromDisplay)
+                    if (BtPeer.lists(band, display.bleIdentityAddr) && BtPeer.lists(display, band.bleIdentityAddr)) return connect(band, hint, session, fromDisplay)
                     force = true
                 }
                 else -> throw Stop(BandPairReason.NO_ANSWER, "band")
             }
         }
         val mode = checkNotNull(ready)
-        if (mode.identity.isEmpty() || mode.advertising.isEmpty()) throw Stop(BandPairReason.FAILED, "the band named no address")
+        if (mode.bleIdentityAddr.addr.isEmpty || mode.bleAdvAddr.addr.isEmpty) throw Stop(BandPairReason.FAILED, "the band named no address")
         log.add("Band pairing: the band is in pairing mode")
 
         // The band takes one host: the phone lets go of it and sends it nothing more.
@@ -237,32 +241,32 @@ class BandPair @Inject constructor(
         link.endPairing()
         val paired = ask(
             fromDisplay, BtPeer.PAIRING_EVENT, BOND_MS,
-            accept = { payload -> BtPeer.pairingEvent(payload).let { it.event == BtPeer.PAIRED && BtPeer.sameAddress(it.identity, mode.identity) } },
-        ) { toDisplay(BtPeer.PAIR, BtPeer.pair(mode.identity, mode.advertising, hint)) }
+            accept = { payload -> PairingEvent.parseFrom(payload).let { it.event == BtPeer.PAIRED && BtPeer.sameAddress(it.peerIdentityAddr, mode.bleIdentityAddr) } },
+        ) { toDisplay(BtPeer.PAIR, BtPeer.pair(mode.bleIdentityAddr, mode.bleAdvAddr, hint)) }
         if (paired is DataXError) throw refused(paired)
         if (paired == null) throw noAnswer("glasses")
-        toDisplay(BtPeer.TOPOLOGY_EVENT, BtPeer.topologyEvent(band.identity, hint, session, BtPeer.TOPOLOGY_END, BtPeer.TOPOLOGY_PAIR_AND_CONNECT))
+        toDisplay(BtPeer.TOPOLOGY_EVENT, BtPeer.topologyEvent(band.bleIdentityAddr, hint, session, BtPeer.TOPOLOGY_END, BtPeer.TOPOLOGY_PAIR_AND_CONNECT))
     }
 
     /** CONNECT for a band the Display has bonded: the phone lets go of it first. */
-    private suspend fun connect(band: BtPeer.PairingInfo, hint: ByteArray, session: UUID, fromDisplay: Channel<SessionEvent>) {
+    private suspend fun connect(band: BlePairingInfo, hint: ByteArray, session: UUID, fromDisplay: Channel<SessionEvent>) {
         _status.value = BandPairStatus.Running(BandPairStep.CONNECTING)
         log.add("Band pairing: the glasses and the band know each other, connecting")
         link.release()
         link.endPairing()
         val connected = ask(
             fromDisplay, BtPeer.CONNECTION_EVENT, BOND_MS,
-            accept = { payload -> BtPeer.connectionEvent(payload).let { it.event == BtPeer.CONNECTED && BtPeer.sameAddress(it.identity, band.identity) } },
-        ) { toDisplay(BtPeer.CONNECT, BtPeer.connect(band.identity, hint)) }
+            accept = { payload -> ConnectionEvent.parseFrom(payload).let { it.event == BtPeer.CONNECTED && BtPeer.sameAddress(it.peerIdentityAddr, band.bleIdentityAddr) } },
+        ) { toDisplay(BtPeer.CONNECT, BtPeer.connect(band.bleIdentityAddr, hint)) }
         if (connected is DataXError) throw refused(connected)
         if (connected == null) throw noAnswer("glasses")
-        toDisplay(BtPeer.TOPOLOGY_EVENT, BtPeer.topologyEvent(band.identity, hint, session, BtPeer.TOPOLOGY_END, BtPeer.TOPOLOGY_CONNECT))
+        toDisplay(BtPeer.TOPOLOGY_EVENT, BtPeer.topologyEvent(band.bleIdentityAddr, hint, session, BtPeer.TOPOLOGY_END, BtPeer.TOPOLOGY_CONNECT))
     }
 
-    private suspend fun bandInfo(fromBand: Channel<SessionEvent>): BtPeer.PairingInfo {
-        val answer = ask(fromBand, BtPeer.BLE_PAIRING_INFO, ANSWER_MS) { link.sendPeer(BtPeer.GET_BLE_PAIRING_INFO, BtPeer.getPairingInfo()) }
+    private suspend fun bandInfo(fromBand: Channel<SessionEvent>): BlePairingInfo {
+        val answer = ask(fromBand, BtPeer.BLE_PAIRING_INFO, ANSWER_MS) { link.sendPeer(BtPeer.GET_BLE_PAIRING_INFO, ByteArray(0)) }
         if (answer is DataXError) throw refused(answer)
-        return (answer as? ServiceData)?.let { BtPeer.pairingInfo(it.payload) } ?: throw Stop(BandPairReason.NO_ANSWER, "band")
+        return (answer as? ServiceData)?.let { BlePairingInfo.parseFrom(it.payload) } ?: throw Stop(BandPairReason.NO_ANSWER, "band")
     }
 
     private suspend fun setUp() {

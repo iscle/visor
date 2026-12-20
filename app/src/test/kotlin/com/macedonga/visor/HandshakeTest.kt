@@ -2,7 +2,6 @@ package com.macedonga.visor
 
 import com.macedonga.visor.data.glasses.protocol.AirShieldCipher
 import com.macedonga.visor.data.glasses.protocol.AuthenticationException
-import com.macedonga.visor.data.glasses.protocol.EndLinkSetup
 import com.macedonga.visor.data.glasses.session.ChannelRegistry
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.GlassesSession

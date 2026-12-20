@@ -1,0 +1,54 @@
+edition = "2023";
+
+// Link setup: the handshake, and switching between links (svc10).
+package visor.link_setup;
+
+// The glasses' text is taken as it comes: bad UTF-8 must not cost the whole message.
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.linksetup";
+option java_multiple_files = true;
+
+// First handshake message: the initiator proposes ECDH parameters.
+message RequestEncryption {
+  bytes public_key = 1;
+  bytes challenge = 2;
+  int32 elliptic_curve = 3;
+  int32 supported_parameters = 4;
+  repeated bytes key_hint = 5;
+  int32 quirks = 6;
+  int32 airshield_version = 7;
+}
+
+// Second handshake message: the responder accepts and provides the seed and IV.
+message EnableEncryption {
+  bytes public_key = 1;
+  bytes seed = 2;
+  bytes iv = 3;
+  // The sender's preamble seq, unsigned 32-bit.
+  int64 base = 4;
+  // Left out, the glasses mean 31: Multikey on.
+  int32 parameters = 5 [default = 31];
+  int32 quirks = 6;
+  int32 phased_link_setup_supported = 7;
+  int64 supported_link_setup_services = 8;
+  int32 link_switch_version_supported = 9;
+}
+
+// Final handshake message. The glasses file the link under the two sides' link uuids.
+message EndLinkSetup {
+  enum State {
+    // Kept beside the main link for a switch.
+    READY = 0;
+    // The one in use.
+    MAIN = 1;
+  }
+  State state = 1;
+  bytes stream_uuid = 2;
+  bytes link_uuid = 3;
+}
+
+// svc10 types 4117 and 4128.
+message SwitchLink {
+  // The link uuid the sender gave the link.
+  bytes target = 1;
+}

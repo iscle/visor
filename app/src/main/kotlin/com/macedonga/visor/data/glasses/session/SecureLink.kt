@@ -1,9 +1,8 @@
 package com.macedonga.visor.data.glasses.session
 
+import com.google.protobuf.kotlin.toByteString
 import com.macedonga.visor.data.glasses.protocol.AuthenticationException
 import com.macedonga.visor.data.glasses.protocol.Ecdh
-import com.macedonga.visor.data.glasses.protocol.EnableEncryption
-import com.macedonga.visor.data.glasses.protocol.EndLinkSetup
 import com.macedonga.visor.data.glasses.protocol.FrameCrypto
 import com.macedonga.visor.data.glasses.protocol.FrameType
 import com.macedonga.visor.data.glasses.protocol.Framing
@@ -12,9 +11,14 @@ import com.macedonga.visor.data.glasses.protocol.Header
 import com.macedonga.visor.data.glasses.protocol.Kdf
 import com.macedonga.visor.data.glasses.protocol.LinkSetupMsgType
 import com.macedonga.visor.data.glasses.protocol.LinkUuid
-import com.macedonga.visor.data.glasses.protocol.RequestEncryption
 import com.macedonga.visor.data.glasses.protocol.ServiceId
+import com.macedonga.visor.data.glasses.protocol.endLinkSetupOf
 import com.macedonga.visor.data.glasses.transport.Transport
+import com.macedonga.visor.data.proto.linksetup.EnableEncryption
+import com.macedonga.visor.data.proto.linksetup.EndLinkSetup
+import com.macedonga.visor.data.proto.linksetup.RequestEncryption
+import com.macedonga.visor.data.proto.linksetup.enableEncryption
+import com.macedonga.visor.data.proto.linksetup.requestEncryption
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.security.SecureRandom
@@ -87,13 +91,25 @@ class SecureLink(private val transport: Transport) {
         sendLinkSetup(
             LINK_SETUP_CHANNEL,
             LinkSetupMsgType.REQUEST_ENCRYPTION,
-            RequestEncryption(publicKey = myPublic, challenge = myChallenge, supportedParameters = OUR_PARAMETERS).encode(),
+            requestEncryption {
+                publicKey = myPublic.toByteString()
+                challenge = myChallenge.toByteString()
+                ellipticCurve = 0
+                supportedParameters = OUR_PARAMETERS
+                airshieldVersion = AIRSHIELD_VERSION
+            }.toByteArray(),
         )
         // Send our EnableEncryption IMMEDIATELY.
         sendLinkSetup(
             ENABLE_CHANNEL,
             LinkSetupMsgType.ENABLE_ENCRYPTION,
-            EnableEncryption(publicKey = myPublic, seed = mySeed, iv = myIv, base = mySeq, parameters = OUR_PARAMETERS).encode(),
+            enableEncryption {
+                publicKey = myPublic.toByteString()
+                seed = mySeed.toByteString()
+                iv = myIv.toByteString()
+                base = mySeq
+                parameters = OUR_PARAMETERS
+            }.toByteArray(),
         )
 
         var peerRequest: RequestEncryption? = null
@@ -111,10 +127,10 @@ class SecureLink(private val transport: Transport) {
             val payload = sdu.copyOfRange(info.headerLen, sdu.size)
             when (info.messageType) {
                 LinkSetupMsgType.REQUEST_ENCRYPTION.value ->
-                    peerRequest = RequestEncryption.decode(payload)
+                    peerRequest = RequestEncryption.parseFrom(payload)
 
                 LinkSetupMsgType.ENABLE_ENCRYPTION.value ->
-                    peerEnable = EnableEncryption.decode(payload)
+                    peerEnable = EnableEncryption.parseFrom(payload)
             }
             if (peerRequest != null && peerEnable != null) break
         }
@@ -130,12 +146,12 @@ class SecureLink(private val transport: Transport) {
         // Only DATA and COMMAND frames follow, and a COMMAND shares DataX's bit 7: a relay's commands would unframe the link.
         transport.handshakeDone()
 
-        val secret = Ecdh.computeSharedSecret(keyPair.privateKey, enable.publicKey)
+        val secret = Ecdh.computeSharedSecret(keyPair.privateKey, enable.publicKey.toByteArray())
 
         binding = HandshakeBinding(
-            glChallenge = request.challenge,
+            glChallenge = request.challenge.toByteArray(),
             mySeed = mySeed,
-            glReqPub = request.publicKey,
+            glReqPub = request.publicKey.toByteArray(),
             myPub = myPublic,
         )
 
@@ -144,8 +160,8 @@ class SecureLink(private val transport: Transport) {
         // Keep exactly as measured: TX takes the peer's RequestEncryption challenge as nonce and
         // our seed.
         // The quirks of each peer message pick its direction's HKDF info and MAC word, as libairshield does (#80).
-        val rxKeys = Kdf.deriveDirectionKeys(secret, myChallenge, enable.seed, enable.iv, multikey = multikey, quirks = enable.quirks)
-        val txKeys = Kdf.deriveDirectionKeys(secret, request.challenge, mySeed, myIv, multikey = multikey, quirks = request.quirks)
+        val rxKeys = Kdf.deriveDirectionKeys(secret, myChallenge, enable.seed.toByteArray(), enable.iv.toByteArray(), multikey = multikey, quirks = enable.quirks)
+        val txKeys = Kdf.deriveDirectionKeys(secret, request.challenge.toByteArray(), mySeed, myIv, multikey = multikey, quirks = request.quirks)
         rxCrypto = FrameCrypto(rxKeys, enable.base.toInt(), quirks = enable.quirks)
         txCrypto = FrameCrypto(txKeys, mySeq.toInt(), quirks = request.quirks)
         handshake = describe(request, enable, multikey)
@@ -155,15 +171,15 @@ class SecureLink(private val transport: Transport) {
     }
 
     private fun describe(request: RequestEncryption, enable: EnableEncryption, multikey: Boolean): String {
-        val requestParameters = if (request.hasSupportedParameters) request.supportedParameters.toString() else "absent"
-        val enableParameters = if (enable.hasParameters) enable.parameters.toString() else "absent"
+        val requestParameters = if (request.hasSupportedParameters()) request.supportedParameters.toString() else "absent"
+        val enableParameters = if (enable.hasParameters()) enable.parameters.toString() else "absent"
         return "peer RequestEncryption supportedParameters=$requestParameters ellipticCurve=${request.ellipticCurve} " +
-            "quirks=${request.quirks} airshieldVersion=${request.airshieldVersion} keyHints=${request.keyHint.size}; " +
+            "quirks=${request.quirks} airshieldVersion=${request.airshieldVersion} keyHints=${request.keyHintCount}; " +
             "peer EnableEncryption parameters=$enableParameters quirks=${enable.quirks} base=${enable.base} " +
             "phasedLinkSetupSupported=${enable.phasedLinkSetupSupported} " +
             "supportedLinkSetupServices=${enable.supportedLinkSetupServices} " +
             "linkSwitchVersionSupported=${enable.linkSwitchVersionSupported}; " +
-            "publicKeysEqual=${request.publicKey.contentEquals(enable.publicKey)} multikey=$multikey " +
+            "publicKeysEqual=${request.publicKey == enable.publicKey} multikey=$multikey " +
             "queuedDuringHandshake=$handshakeQueued"
     }
 
@@ -172,8 +188,8 @@ class SecureLink(private val transport: Transport) {
 
     /** Send EndLinkSetup as the first encrypted DATA frame: as the main link, or as one kept ready for a switch. */
     suspend fun finishLinkSetup(main: Boolean = true) {
-        val state = if (main) EndLinkSetup.MAIN else EndLinkSetup.READY
-        val body = EndLinkSetup.encode(state = state, streamUuid = LinkUuid.random(), linkUuid = linkUuid)
+        val state = if (main) EndLinkSetup.State.MAIN else EndLinkSetup.State.READY
+        val body = endLinkSetupOf(state, streamUuid = LinkUuid.random(), linkUuid = linkUuid).toByteArray()
         val sdu = Header.build(
             channelId = LINK_SETUP_CHANNEL,
             dataLen = body.size,
@@ -278,6 +294,8 @@ class SecureLink(private val transport: Transport) {
 
         /** How many frames [open] will read while waiting for the peer's two messages. */
         const val HANDSHAKE_READS = 8
+
+        private const val AIRSHIELD_VERSION = 16
 
         /** The parameters this side's RequestEncryption and EnableEncryption announce. */
         const val OUR_PARAMETERS = 31

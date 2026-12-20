@@ -1,9 +1,18 @@
 package com.macedonga.visor.data.glasses.protocol
 
-import com.macedonga.visor.domain.util.Wire
+import com.google.protobuf.kotlin.toByteString
+import com.macedonga.visor.data.proto.btpeer.BleAddr
+import com.macedonga.visor.data.proto.btpeer.BlePairingInfo
+import com.macedonga.visor.data.proto.btpeer.Link
+import com.macedonga.visor.data.proto.btpeer.connect
+import com.macedonga.visor.data.proto.btpeer.disconnect
+import com.macedonga.visor.data.proto.btpeer.enablePairingMode
+import com.macedonga.visor.data.proto.btpeer.pair
+import com.macedonga.visor.data.proto.btpeer.setPreferredLink
+import com.macedonga.visor.data.proto.btpeer.topologyEvent
 import java.util.UUID
 
-/** svc41109, bt_peer_connection, on a channel the phone opens on the Display and on the band; a BleAddr is {1 type, 2 addr}. */
+/** svc41109, bt_peer_connection, on a channel the phone opens on the Display and on the band. */
 object BtPeer {
     const val SERVICE = 41109
 
@@ -33,119 +42,48 @@ object BtPeer {
     const val TOPOLOGY_PAIR_AND_CONNECT = 1
     const val TOPOLOGY_CONNECT = 2
 
-    // Link.
-    const val LINK_RELAY = 1
-    const val LINK_DIRECT = 2
+    /** ENABLE_PAIRING_MODE: both addresses always go, empty or not. */
+    fun enablePairingMode(peerIdentity: BleAddr, force: Boolean, peerRpa: BleAddr): ByteArray = enablePairingMode {
+        peerIdentityAddr = peerIdentity
+        if (force) useForce = true
+        peerResolvablePrivateAddr = peerRpa
+    }.toByteArray()
 
-    /** ConnectionState {1 peerIdentityAddr, 2 isConnected, 3 peerKeyHint}. */
-    class Peer(val identity: ByteArray, val connected: Boolean)
+    /** PAIR, by JUST_WORKS, which goes unsaid. */
+    fun pair(identity: BleAddr, advertising: BleAddr, keyHint: ByteArray): ByteArray = pair {
+        bleIdentityAddr = identity
+        bleAdvAddr = advertising
+        peerKeyHint = keyHint.toByteString()
+    }.toByteArray()
 
-    /** ActiveLink {1 link, 2 peerIdentityAddr, 3 peerKeyHint}. */
-    class ActiveLink(val link: Int, val identity: ByteArray)
+    fun connect(identity: BleAddr, keyHint: ByteArray): ByteArray = connect {
+        bleIdentityAddr = identity
+        peerKeyHint = keyHint.toByteString()
+    }.toByteArray()
 
-    /**
-     * BLE_PAIRING_INFO {1 bleIdentityAddr, 2 supportedPairingMethods, 3 pairedPeers, 4 supportedCapabilities, 5 activeLink,
-     * 7 bleResolvablePrivateAddr}; a missing address is empty.
-     */
-    class PairingInfo(
-        val identity: ByteArray,
-        val methods: List<Int>,
-        val peers: List<Peer>,
-        val capabilities: List<Int>,
-        val links: List<ActiveLink>,
-        val rpa: ByteArray,
-    ) {
-        /** Whether [bleAddr] is among the peers this side has paired. */
-        fun lists(bleAddr: ByteArray): Boolean = peers.any { BtPeer.sameAddress(it.identity, bleAddr) }
-    }
+    fun disconnect(identity: BleAddr, keyHint: ByteArray): ByteArray = disconnect {
+        bleIdentityAddr = identity
+        peerKeyHint = keyHint.toByteString()
+    }.toByteArray()
 
-    /** PAIRING_MODE_READY {1 bleIdentityAddr, 2 bleAdvAddr, 3 supportedPairingMethods}. */
-    class PairingModeReady(val identity: ByteArray, val advertising: ByteArray)
+    fun setPreferredLink(link: Link, identity: BleAddr, keyHint: ByteArray): ByteArray = setPreferredLink {
+        this.link = link
+        peerIdentityAddr = identity
+        peerKeyHint = keyHint.toByteString()
+    }.toByteArray()
 
-    /** PAIRING_EVENT {1 event, 2 peerIdentityAddr}. */
-    class PairingEvent(val event: Int, val identity: ByteArray)
+    /** TOPOLOGY_EVENT; an empty address or hint is left out. */
+    fun topologyEvent(peerIdentity: BleAddr, keyHint: ByteArray, uuid: UUID, event: Int, type: Int): ByteArray = topologyEvent {
+        if (peerIdentity != BleAddr.getDefaultInstance()) peerIdentityAddr = peerIdentity
+        if (keyHint.isNotEmpty()) peerKeyHint = keyHint.toByteString()
+        this.uuid = uuid.toBytes().toByteString()
+        this.event = event
+        this.type = type
+    }.toByteArray()
 
-    /** CONNECTION_EVENT {1 event, 2 peerIdentityAddr, 3 error}. */
-    class ConnectionEvent(val event: Int, val identity: ByteArray)
+    /** Whether [peer] is among the peers the side of [info] has paired. */
+    fun lists(info: BlePairingInfo, peer: BleAddr): Boolean = info.pairedPeersList.any { sameAddress(it.peerIdentityAddr, peer) }
 
-    fun getPairingInfo(): ByteArray = ByteArray(0)
-
-    /** ENABLE_PAIRING_MODE {1 peerIdentityAddr, 2 useForce, 4 peerResolvablePrivateAddr}: both addresses always go, empty or not. */
-    fun enablePairingMode(peerIdentity: ByteArray, force: Boolean, peerRpa: ByteArray): ByteArray =
-        Wire.message { bytes(1, peerIdentity); if (force) varint(2, 1); bytes(4, peerRpa) }
-
-    /** PAIR {1 pairingMethod JUST_WORKS (left out), 2 bleIdentityAddr, 3 bleAdvAddr, 4 peerKeyHint}. */
-    fun pair(identity: ByteArray, advertising: ByteArray, keyHint: ByteArray): ByteArray =
-        Wire.message { bytes(2, identity); bytes(3, advertising); bytes(4, keyHint) }
-
-    /** CONNECT {1 bleIdentityAddr, 2 peerKeyHint}. */
-    fun connect(identity: ByteArray, keyHint: ByteArray): ByteArray = Wire.message { bytes(1, identity); bytes(2, keyHint) }
-
-    /** DISCONNECT {1 bleIdentityAddr, 2 peerKeyHint}: the Display lets go of the peer and says so in CONNECTION_EVENT. */
-    fun disconnect(identity: ByteArray, keyHint: ByteArray): ByteArray = Wire.message {
-        bytes(1, identity)
-        bytes(2, keyHint)
-    }
-
-    /** SetPreferredLink {1 link, 2 the peer's identity (a BleAddr), 3 its key hint}: how the Display should reach the peer. */
-    fun setPreferredLink(link: Int, identity: ByteArray, keyHint: ByteArray): ByteArray =
-        Wire.message { varint(1, link.toLong()); bytes(2, identity); bytes(3, keyHint) }
-
-    /** TOPOLOGY_EVENT {1 peerIdentityAddr, 2 peerKeyHint, 3 uuid, 4 event, 5 type}; an empty address or hint is left out. */
-    fun topologyEvent(peerIdentity: ByteArray, keyHint: ByteArray, uuid: UUID, event: Int, type: Int): ByteArray = Wire.message {
-        if (peerIdentity.isNotEmpty()) bytes(1, peerIdentity)
-        if (keyHint.isNotEmpty()) bytes(2, keyHint)
-        bytes(3, uuid.toBytes())
-        varint(4, event.toLong())
-        varint(5, type.toLong())
-    }
-
-    fun pairingInfo(payload: ByteArray): PairingInfo {
-        val f = Wire.parse(payload)
-        return PairingInfo(
-            identity = f.bytes(1),
-            methods = enums(f, 2),
-            peers = f.repeatedBytes(3).map(Wire::parse).map { Peer(it.bytes(1), it.varint(2) != 0L) },
-            capabilities = enums(f, 4),
-            links = f.repeatedBytes(5).map(Wire::parse).map { ActiveLink(it.varint(1).toInt(), it.bytes(2)) },
-            rpa = f.bytes(7),
-        )
-    }
-
-    fun pairingModeReady(payload: ByteArray): PairingModeReady {
-        val f = Wire.parse(payload)
-        return PairingModeReady(f.bytes(1), f.bytes(2))
-    }
-
-    fun pairingEvent(payload: ByteArray): PairingEvent {
-        val f = Wire.parse(payload)
-        return PairingEvent(f.varint(1).toInt(), f.bytes(2))
-    }
-
-    fun connectionEvent(payload: ByteArray): ConnectionEvent {
-        val f = Wire.parse(payload)
-        return ConnectionEvent(f.varint(1).toInt(), f.bytes(2))
-    }
-
-    /** The address bytes of a BleAddr, least significant first. */
-    fun address(bleAddr: ByteArray): ByteArray = Wire.parse(bleAddr).bytes(2)
-
-    /** Whether two BleAddr name the same address, whatever type each gives. */
-    fun sameAddress(a: ByteArray, b: ByteArray): Boolean = runCatching {
-        val x = address(a)
-        x.isNotEmpty() && x.contentEquals(address(b))
-    }.getOrDefault(false)
-
-    // A repeated enum, packed or not.
-    private fun enums(f: Wire.Fields, n: Int): List<Int> =
-        f.repeatedVarints(n).map { it.toInt() } + f.repeatedBytes(n).flatMap { packed ->
-            buildList<Int> {
-                var at = 0
-                while (at < packed.size) {
-                    val v = Wire.decodeVarint(packed, at)
-                    add(v.value.toInt())
-                    at = v.offset
-                }
-            }
-        }
+    /** Whether two name the same address, whatever type each gives. */
+    fun sameAddress(a: BleAddr, b: BleAddr): Boolean = !a.addr.isEmpty && a.addr == b.addr
 }

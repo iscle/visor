@@ -2,17 +2,18 @@ package com.macedonga.visor
 
 import com.macedonga.visor.data.glasses.protocol.AirShieldCipher
 import com.macedonga.visor.data.glasses.protocol.AuthenticationException
-import com.macedonga.visor.data.glasses.protocol.EndLinkSetup
 import com.macedonga.visor.data.glasses.protocol.FrameCrypto
 import com.macedonga.visor.data.glasses.protocol.Header
 import com.macedonga.visor.data.glasses.protocol.Kdf
 import com.macedonga.visor.data.glasses.protocol.SessionKeys
+import com.macedonga.visor.data.glasses.protocol.endLinkSetupOf
 import com.macedonga.visor.data.glasses.session.ChannelRegistry
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.transport.Sdu
 import com.macedonga.visor.data.identity.keyHint
 import com.macedonga.visor.data.identity.keyHintMatches
 import com.macedonga.visor.data.identity.signDigest
+import com.macedonga.visor.data.proto.linksetup.EndLinkSetup
 import java.math.BigInteger
 import java.security.*
 import java.security.interfaces.ECPublicKey
@@ -57,10 +58,10 @@ class WireFormatTest {
 
     @Test fun `end link setup refuses uuids that are not v4`() {
         val ok = ByteArray(16).also { it[6] = 0x40; it[8] = 0x80.toByte() }
-        EndLinkSetup.encode(EndLinkSetup.MAIN, ok, ok)
+        endLinkSetupOf(EndLinkSetup.State.MAIN, ok, ok)
         val bad = ok.copyOf().also { it[6] = 0x10 }
-        assertThrows(IllegalArgumentException::class.java) { EndLinkSetup.encode(EndLinkSetup.MAIN, bad, ok) }
-        assertThrows(IllegalArgumentException::class.java) { EndLinkSetup.encode(EndLinkSetup.MAIN, ok, ok.copyOf().also { it[8] = 0x00 }) }
+        assertThrows(IllegalArgumentException::class.java) { endLinkSetupOf(EndLinkSetup.State.MAIN, bad, ok) }
+        assertThrows(IllegalArgumentException::class.java) { endLinkSetupOf(EndLinkSetup.State.MAIN, ok, ok.copyOf().also { it[8] = 0x00 }) }
     }
 
     @Test fun `registry keeps the two sides apart by the high bit`() {

@@ -1,12 +1,15 @@
 package com.macedonga.visor.data.glasses.session
 
-import com.macedonga.visor.data.glasses.protocol.EndLinkSetup
+import com.google.protobuf.kotlin.toByteString
 import com.macedonga.visor.data.glasses.protocol.LinkSetupMsgType
 import com.macedonga.visor.data.glasses.protocol.LinkSwitch
 import com.macedonga.visor.data.glasses.protocol.StreamCommand
+import com.macedonga.visor.data.glasses.protocol.linkUuidIn
 import com.macedonga.visor.data.glasses.protocol.uuidText
 import com.macedonga.visor.data.glasses.transport.Transport
 import com.macedonga.visor.data.glasses.transport.TransportConnectException
+import com.macedonga.visor.data.proto.linksetup.SwitchLink
+import com.macedonga.visor.data.proto.linksetup.switchLink
 import com.macedonga.visor.domain.model.glasses.LinkState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -315,7 +318,7 @@ class GlassesSession(
                 }
             }
             extra = Extra(next, pump)
-            val ready = "the new link is ready (ours ${uuidText(link.linkUuid)}, theirs ${EndLinkSetup.linkUuid(theirs.payload)?.let(::uuidText)})"
+            val ready = "the new link is ready (ours ${uuidText(link.linkUuid)}, theirs ${linkUuidIn(theirs.payload)?.let(::uuidText)})"
             val main = checkNotNull(secureLink)
             val named = move(mux, { main.moveTx(next) }, frames, link.linkUuid)
             if (named == null) {
@@ -393,11 +396,11 @@ class GlassesSession(
             val theirs = !info.flags.hasError && DataXConnection.hasOriginatorBit(info.channelId) &&
                 (info.messageType == LinkSwitch.SWITCH_LINK || info.messageType == LinkSwitch.SWITCH_TRANSPORT_LINK) &&
                 (info.serviceId == LinkSwitch.SERVICE || registry.serviceForInbound(info.channelId) == LinkSwitch.SERVICE)
-            if (theirs) LinkSwitch.target(message.payload)?.let { named = uuidText(it) }
+            if (theirs) runCatching { SwitchLink.parseFrom(message.payload) }.getOrNull()?.let { named = uuidText(it.target.toByteArray()) }
             theirs
         }
         val switched = mux.switchLinks(
-            LinkSwitch.SERVICE, LinkSwitch.SWITCH_TRANSPORT_LINK, LinkSwitch.encode(ours), frames, answered, SWITCH_TIMEOUT_MILLIS, sendThere,
+            LinkSwitch.SERVICE, LinkSwitch.SWITCH_TRANSPORT_LINK, switchLink { target = ours.toByteString() }.toByteArray(), frames, answered, SWITCH_TIMEOUT_MILLIS, sendThere,
         )
         return if (switched) named else null
     }

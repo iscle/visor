@@ -730,7 +730,7 @@ class DebugReceiver : BroadcastReceiver() {
             // The bands the Display lists on svc41109, each with whether it is connected, and the band its lease names.
             "BAND_PEERS" -> answerLater {
                 val info = bandPeers.refresh()
-                "lease=${deviceLease.holder.value} listed=" + (info?.peers?.joinToString { "${it.identity.toHexString()} connected=${it.connected}" } ?: "no answer")
+                "lease=${deviceLease.holder.value} listed=" + (info?.pairedPeersList?.joinToString { "${it.peerIdentityAddr.toByteArray().toHexString()} connected=${it.isConnected}" } ?: "no answer")
             }
             // Shares the band with the Display through the phone's relay (--ez on false stops); LOG has the relay's steps.
             "BAND_SHARE" -> {

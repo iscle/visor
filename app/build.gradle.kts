@@ -6,6 +6,7 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt)
+    alias(libs.plugins.protobuf)
 }
 
 // Meta's app tokens are not in the repository: they come from local.properties, or from the CI's secrets.
@@ -91,6 +92,19 @@ android {
     }
 }
 
+// src/main/proto, as lite classes with Kotlin builders.
+protobuf {
+    protoc { artifact = libs.protobuf.protoc.get().toString() }
+    generateProtoTasks {
+        all().configureEach {
+            builtins {
+                create("java") { option("lite") }
+                create("kotlin") { option("lite") }
+            }
+        }
+    }
+}
+
 dependencies {
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)
@@ -117,6 +131,7 @@ dependencies {
     // The owner key's public point, Meta's JSON, the glasses' contact objects and the MCP servers' HTTP.
     implementation(libs.bouncycastle.bcprov)
     implementation(libs.kotlinx.serialization.json)
+    implementation(libs.protobuf.kotlin.lite)
     implementation(libs.flatbuffers.java)
     implementation(libs.okhttp)
 

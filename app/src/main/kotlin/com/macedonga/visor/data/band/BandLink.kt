@@ -25,6 +25,9 @@ import com.macedonga.visor.data.identity.keyHint
 import com.macedonga.visor.data.identity.nowIso
 import com.macedonga.visor.data.identity.rawPublicKey
 import com.macedonga.visor.data.log.EventLog
+import com.macedonga.visor.data.proto.btpeer.BleAddr
+import com.macedonga.visor.data.proto.btpeer.ConnectionEvent
+import com.macedonga.visor.data.proto.btpeer.Link
 import com.macedonga.visor.data.setup.NearbyGlasses
 import com.macedonga.visor.data.storage.Shelf
 import com.macedonga.visor.data.storage.Stores
@@ -85,7 +88,7 @@ class BandLink @Inject constructor(
     private val log: EventLog,
 ) : BandRepository {
     // The band the Display let go of for this phone, by its address as the Display names it and its key hint.
-    @Volatile private var lent: Pair<ByteArray, ByteArray>? = null
+    @Volatile private var lent: Pair<BleAddr, ByteArray>? = null
     // A borrow ended while the glasses' link was down: the band still has to go back to the Display.
     @Volatile private var pendingBack = false
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -147,8 +150,8 @@ class BandLink @Inject constructor(
                 val band = serial?.let { s -> bands.all.value.firstOrNull { it.glasses == s } } ?: return@collectLatest
                 delay(RULE_CHECK_MS)
                 if (session != null) return@collectLatest
-                val listed = peers.refresh()?.peers ?: return@collectLatest
-                if (listed.any { it.connected }) return@collectLatest
+                val listed = peers.refresh()?.pairedPeersList ?: return@collectLatest
+                if (listed.any { it.isConnected }) return@collectLatest
                 val hint = band.publicKey?.let(::rawPublicKey)?.let(::keyHint) ?: return@collectLatest
                 log.add("Band: the Display does not hold the band; sending it the band rule")
                 connection.submit { it.sendOnService(CamControl.SERVICE, CamControl.OVERRIDE_RULE, CamControl.bandRule(hint)) }
@@ -182,7 +185,7 @@ class BandLink @Inject constructor(
                                 _share.value = ShareState.On
                                 // As the Meta app does: told RELAY, the Display stops reaching for its band directly,
                                 // which every few minutes took the band off the phone.
-                                preferLink(BtPeer.LINK_RELAY)
+                                preferLink(Link.LINK_RELAY)
                             }
                             is RelayState.Failed -> stopSharing(if (s.silent) ShareProblem.DISPLAY_SILENT else ShareProblem.KEPT_DROPPING)
                         }
@@ -221,12 +224,12 @@ class BandLink @Inject constructor(
     }
 
     private fun setSharing(on: Boolean) {
-        if (!on && sharing.value) preferLink(BtPeer.LINK_DIRECT)
+        if (!on && sharing.value) preferLink(Link.LINK_DIRECT)
         sharing.update { on }
     }
 
     // svc41109 SET_PREFERRED_LINK for the band the Display let go of.
-    private fun preferLink(link: Int) {
+    private fun preferLink(link: Link) {
         val (identity, hint) = lent ?: return
         if (connection.state.value.link != LinkState.READY) return
         connection.submit { it.sendOnService(BtPeer.SERVICE, BtPeer.SET_PREFERRED_LINK, BtPeer.setPreferredLink(link, identity, hint)) }
@@ -549,21 +552,21 @@ class BandLink @Inject constructor(
      */
     private suspend fun takeFromDisplay(band: BandRecord) {
         if (connection.state.value.link != LinkState.READY) return
-        val listed = peers.refresh()?.peers.orEmpty()
-        val held = listed.firstOrNull { it.connected } ?: listed.firstOrNull() ?: return log.add("Band: the Display lists no band")
+        val listed = peers.refresh()?.pairedPeersList.orEmpty()
+        val held = listed.firstOrNull { it.isConnected } ?: listed.firstOrNull() ?: return log.add("Band: the Display lists no band")
         val hint = band.publicKey?.let(::rawPublicKey)?.let(::keyHint) ?: return log.add("Band: no key to name the band to the Display")
-        lent = held.identity to hint
-        if (!held.connected) return log.add("Band: the Display does not hold the band now")
+        lent = held.peerIdentityAddr to hint
+        if (!held.isConnected) return log.add("Band: the Display does not hold the band now")
         // Since firmware 7202 the Display takes a band it let go of back within a second. A RELAY rule first makes it
         // wait about 20 s for a way through the phone, time enough to reach the band; the hand-back undoes it.
         connection.submit { it.sendOnService(CamControl.SERVICE, CamControl.OVERRIDE_RULE, CamControl.bandRule(hint, CamControl.SCOPE_RELAY)) }
         log.add("Band: asking the Display to let go of the band")
         val released = withTimeoutOrNull(RELEASE_MS) {
             connection.serviceData
-                .onSubscription { connection.submit { it.sendOnService(BtPeer.SERVICE, BtPeer.DISCONNECT, BtPeer.disconnect(held.identity, hint)) } }
+                .onSubscription { connection.submit { it.sendOnService(BtPeer.SERVICE, BtPeer.DISCONNECT, BtPeer.disconnect(held.peerIdentityAddr, hint)) } }
                 .first {
                     it.serviceId == BtPeer.SERVICE && it.messageType == BtPeer.CONNECTION_EVENT &&
-                        BtPeer.connectionEvent(it.payload).let { e -> e.event == BtPeer.DISCONNECTED && BtPeer.sameAddress(e.identity, held.identity) }
+                        ConnectionEvent.parseFrom(it.payload).let { e -> e.event == BtPeer.DISCONNECTED && BtPeer.sameAddress(e.peerIdentityAddr, held.peerIdentityAddr) }
                 }
         } != null
         log.add(if (released) "Band: the Display let go" else "Band: the Display did not say it let go in ${RELEASE_MS / 1000} s")
@@ -589,11 +592,11 @@ class BandLink @Inject constructor(
 
     // The band the Display lists and does not hold, as the Display names it, with its key hint. With no band set up
     // here the Display is not asked: glasses without svc41109 answer 0xc001.
-    private suspend fun listedBand(): Pair<ByteArray, ByteArray>? {
+    private suspend fun listedBand(): Pair<BleAddr, ByteArray>? {
         val band = bands.all.value.firstOrNull { it.serial == _state.value.serial } ?: return null
         val hint = band.publicKey?.let(::rawPublicKey)?.let(::keyHint) ?: return null
-        val peer = peers.refresh()?.peers?.firstOrNull()?.takeIf { !it.connected } ?: return null
-        return peer.identity to hint
+        val peer = peers.refresh()?.pairedPeersList?.firstOrNull()?.takeIf { !it.isConnected } ?: return null
+        return peer.peerIdentityAddr to hint
     }
 
     // The band pushes battery changes too; a slow read keeps the reading fresh when it does not.

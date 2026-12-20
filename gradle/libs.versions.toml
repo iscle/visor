@@ -18,6 +18,10 @@ kotlinxCoroutines = "1.11.0"
 bouncycastle = "1.87"
 kotlinxSerialization = "1.13.0"
 
+# The glasses' own messages: app/src/main/proto, compiled by protoc.
+protobuf = "4.37.1"
+protobufPlugin = "0.10.1"
+
 # The glasses' contact objects are FlexBuffers maps, as the Meta app writes them.
 flatbuffers = "25.2.10"
 
@@ -92,6 +96,8 @@ androidx-hilt-lifecycle-viewmodel-compose = { module = "androidx.hilt:hilt-lifec
 
 kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "kotlinxCoroutines" }
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinxSerialization" }
+protobuf-kotlin-lite = { module = "com.google.protobuf:protobuf-kotlin-lite", version.ref = "protobuf" }
+protobuf-protoc = { module = "com.google.protobuf:protoc", version.ref = "protobuf" }
 flatbuffers-java = { module = "com.google.flatbuffers:flatbuffers-java", version.ref = "flatbuffers" }
 filament-android = { module = "com.google.android.filament:filament-android", version.ref = "filament" }
 filament-gltfio-android = { module = "com.google.android.filament:gltfio-android", version.ref = "filament" }
@@ -129,4 +135,5 @@ android-application = { id = "com.android.application", version.ref = "androidGr
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
+protobuf = { id = "com.google.protobuf", version.ref = "protobufPlugin" }
 hilt = { id = "com.google.dagger.hilt.android", version.ref = "hilt" }

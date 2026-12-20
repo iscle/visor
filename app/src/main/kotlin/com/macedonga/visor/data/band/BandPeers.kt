@@ -2,6 +2,7 @@ package com.macedonga.visor.data.band
 
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.glasses.protocol.BtPeer
+import com.macedonga.visor.data.proto.btpeer.BlePairingInfo
 import com.macedonga.visor.domain.model.band.PairedBand
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.repository.band.PairedBandsRepository
@@ -32,17 +33,17 @@ class BandPeers @Inject constructor(private val connection: GlassesConnection) :
     }
 
     /** Asks the Display again; without an answer [bands] stays as it was and the answer is null. */
-    suspend fun refresh(): BtPeer.PairingInfo? = lock.withLock {
+    suspend fun refresh(): BlePairingInfo? = lock.withLock {
         if (connection.state.value.link != LinkState.READY) return@withLock null
         val answer = withTimeoutOrNull(ANSWER_MS) {
             connection.serviceData
-                .onSubscription { connection.submit { it.sendOnService(BtPeer.SERVICE, BtPeer.GET_BLE_PAIRING_INFO, BtPeer.getPairingInfo()) } }
+                .onSubscription { connection.submit { it.sendOnService(BtPeer.SERVICE, BtPeer.GET_BLE_PAIRING_INFO, ByteArray(0)) } }
                 .first { it.serviceId == BtPeer.SERVICE && it.messageType == BtPeer.BLE_PAIRING_INFO }
                 .payload
         } ?: return@withLock null
         val (info, found) = runCatching {
-            val parsed = BtPeer.pairingInfo(answer)
-            parsed to parsed.peers.map { PairedBand(it.connected) }
+            val parsed = BlePairingInfo.parseFrom(answer)
+            parsed to parsed.pairedPeersList.map { PairedBand(it.isConnected) }
         }.getOrNull() ?: return@withLock null
         _bands.value = found
         info

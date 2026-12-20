@@ -1,5 +1,6 @@
 package com.macedonga.visor
 
+import com.google.protobuf.kotlin.toByteString
 import com.macedonga.visor.data.glasses.connection.SnApp
 import com.macedonga.visor.data.glasses.connection.encodePeerAppInfo
 import com.macedonga.visor.data.glasses.firmware.Ota
@@ -7,16 +8,26 @@ import com.macedonga.visor.data.glasses.protocol.Band
 import com.macedonga.visor.data.glasses.protocol.BtPeer
 import com.macedonga.visor.data.glasses.protocol.CamControl
 import com.macedonga.visor.data.glasses.protocol.Dat
-import com.macedonga.visor.data.glasses.protocol.EnableEncryption
-import com.macedonga.visor.data.glasses.protocol.EndLinkSetup
-import com.macedonga.visor.data.glasses.protocol.LinkSwitch
 import com.macedonga.visor.data.glasses.protocol.LinkUuid
 import com.macedonga.visor.data.glasses.protocol.NotifyLease
-import com.macedonga.visor.data.glasses.protocol.RequestEncryption
 import com.macedonga.visor.data.glasses.protocol.Thrift
 import com.macedonga.visor.data.glasses.protocol.ThriftWriter
+import com.macedonga.visor.data.glasses.protocol.endLinkSetupOf
+import com.macedonga.visor.data.glasses.protocol.linkUuidIn
 import com.macedonga.visor.data.glasses.protocol.toBytes
 import com.macedonga.visor.data.glasses.protocol.uuidText
+import com.macedonga.visor.data.proto.btpeer.BleAddr
+import com.macedonga.visor.data.proto.btpeer.BlePairingInfo
+import com.macedonga.visor.data.proto.btpeer.ConnectionEvent
+import com.macedonga.visor.data.proto.btpeer.Link
+import com.macedonga.visor.data.proto.btpeer.copy
+import com.macedonga.visor.data.proto.linksetup.EnableEncryption
+import com.macedonga.visor.data.proto.linksetup.EndLinkSetup
+import com.macedonga.visor.data.proto.linksetup.RequestEncryption
+import com.macedonga.visor.data.proto.linksetup.copy
+import com.macedonga.visor.data.proto.linksetup.enableEncryption
+import com.macedonga.visor.data.proto.linksetup.requestEncryption
+import com.macedonga.visor.data.proto.linksetup.switchLink
 import com.macedonga.visor.domain.util.ProtocolFormatException
 import com.macedonga.visor.domain.util.Wire
 import java.nio.ByteBuffer
@@ -46,39 +57,44 @@ class ProtocolBytesTest {
 
     @Test
     fun `the handshake messages`() {
-        val least = RequestEncryption(run(64), run(16, 64), supportedParameters = 31)
-        val full = RequestEncryption(run(64), run(16, 64), ellipticCurve = 1, supportedParameters = 300, keyHint = listOf(hint, run(8)), quirks = 1, airshieldVersion = 17)
-        pin("RequestEncryption least", least.encode())
-        pin("RequestEncryption full", full.encode())
-        val back = RequestEncryption.decode(full.encode())
-        assertEquals(listOf(1, 300, 1, 17, true), listOf(back.ellipticCurve, back.supportedParameters, back.quirks, back.airshieldVersion, back.hasSupportedParameters))
-        assertEquals(listOf(hint.toHexString(), run(8).toHexString()), back.keyHint.map { it.toHexString() })
-        assertArrayEquals(full.encode(), back.encode())
+        val least = requestEncryption {
+            publicKey = run(64).toByteString(); challenge = run(16, 64).toByteString()
+            ellipticCurve = 0; supportedParameters = 31; airshieldVersion = 16
+        }
+        val full = least.copy { ellipticCurve = 1; supportedParameters = 300; keyHint += listOf(hint.toByteString(), run(8).toByteString()); quirks = 1; airshieldVersion = 17 }
+        pin("RequestEncryption least", least.toByteArray())
+        pin("RequestEncryption full", full.toByteArray())
+        assertEquals(full, RequestEncryption.parseFrom(full.toByteArray()))
 
-        val enable = EnableEncryption(run(64), run(32), run(16), parameters = 31)
-        val all = EnableEncryption(run(64), run(32), run(16), 0xFFFFFFFFL, 300, quirks = 1, phasedLinkSetupSupported = 2, supportedLinkSetupServices = Long.MIN_VALUE, linkSwitchVersionSupported = 3)
-        pin("EnableEncryption least", enable.encode())
-        pin("EnableEncryption full", all.encode())
-        assertArrayEquals(enable.encode(), EnableEncryption.decode(enable.encode()).encode())
-        assertArrayEquals(all.encode(), EnableEncryption.decode(all.encode()).encode())
-        // An int with the high bit set goes out sign extended in fieldVarintNonZero.
-        pin("EnableEncryption negative quirks", EnableEncryption(run(1), run(1), run(1), 0, 0, quirks = -1).encode())
+        val enable = enableEncryption {
+            publicKey = run(64).toByteString(); seed = run(32).toByteString(); iv = run(16).toByteString(); base = 0; parameters = 31
+        }
+        val all = enable.copy {
+            base = 0xFFFFFFFFL; parameters = 300; quirks = 1; phasedLinkSetupSupported = 2
+            supportedLinkSetupServices = Long.MIN_VALUE; linkSwitchVersionSupported = 3
+        }
+        pin("EnableEncryption least", enable.toByteArray())
+        pin("EnableEncryption full", all.toByteArray())
+        assertEquals(all, EnableEncryption.parseFrom(all.toByteArray()))
+        // Left out, the parameters are 31 and known to be missing.
+        EnableEncryption.parseFrom(Pb.int(4, 0)).let { assertEquals(31, it.parameters); assertFalse(it.hasParameters()) }
+        val one = run(1).toByteString()
+        pin("EnableEncryption negative quirks", enableEncryption { publicKey = one; seed = one; iv = one; base = 0; parameters = 0; quirks = -1 }.toByteArray())
     }
 
     @Test
     fun `the end of link setup, and only with v4 uuids`() {
         val stream = uuid.toBytes(); val link = run(16).also { it[6] = 0x4f; it[8] = 0xbf.toByte() }
-        pin("EndLinkSetup ready", EndLinkSetup.encode(EndLinkSetup.READY, stream, link))
-        pin("EndLinkSetup main", EndLinkSetup.encode(EndLinkSetup.MAIN, stream, link))
-        assertArrayEquals(link, EndLinkSetup.linkUuid(EndLinkSetup.encode(1, stream, link)))
-        assertNull(EndLinkSetup.linkUuid(Wire.message { bytes(3, run(15)) }))
+        pin("EndLinkSetup ready", endLinkSetupOf(EndLinkSetup.State.READY, stream, link).toByteArray())
+        pin("EndLinkSetup main", endLinkSetupOf(EndLinkSetup.State.MAIN, stream, link).toByteArray())
+        assertArrayEquals(link, linkUuidIn(endLinkSetupOf(EndLinkSetup.State.MAIN, stream, link).toByteArray()))
+        assertNull(linkUuidIn(Pb.bytes(3, run(15))))
         for (bad in listOf(stream.copyOf().also { it[6] = 0x50 }, stream.copyOf().also { it[8] = 0x40 }, run(15), ByteArray(0))) {
-            assertThrows(IllegalArgumentException::class.java) { EndLinkSetup.encode(1, bad, link) }
-            assertThrows(IllegalArgumentException::class.java) { EndLinkSetup.encode(1, stream, bad) }
+            assertThrows(IllegalArgumentException::class.java) { endLinkSetupOf(EndLinkSetup.State.MAIN, bad, link) }
+            assertThrows(IllegalArgumentException::class.java) { endLinkSetupOf(EndLinkSetup.State.MAIN, stream, bad) }
         }
         repeat(20) { assertTrue(isUuidBytes(LinkUuid.random())) }
-        pin("LinkSwitch", LinkSwitch.encode(stream))
-        assertArrayEquals(stream, LinkSwitch.target(LinkSwitch.encode(stream)))
+        pin("LinkSwitch", switchLink { target = stream.toByteString() }.toByteArray())
     }
 
     // --- Band, CamControl, BtPeer ---
@@ -130,34 +146,34 @@ class ProtocolBytesTest {
 
     @Test
     fun `the band and Display's pairing messages`() {
-        assertEquals(0, BtPeer.getPairingInfo().size)
+        val identity = BleAddr.parseFrom(identity); val none = BleAddr.getDefaultInstance()
+        val backwards = BleAddr.parseFrom("08011206665544332211".hexToByteArray())
         pin("BtPeer enable pairing, forced", BtPeer.enablePairingMode(identity, true, identity))
-        pin("BtPeer enable pairing, no addresses", BtPeer.enablePairingMode(ByteArray(0), false, ByteArray(0)))
-        pin("BtPeer pair", BtPeer.pair(identity, identity.reversedArray(), hint))
+        pin("BtPeer enable pairing, no addresses", BtPeer.enablePairingMode(none, false, none))
+        pin("BtPeer pair", BtPeer.pair(identity, backwards, hint))
         pin("BtPeer connect", BtPeer.connect(identity, hint))
         pin("BtPeer disconnect", BtPeer.disconnect(identity, hint))
-        pin("BtPeer preferred link", BtPeer.setPreferredLink(BtPeer.LINK_DIRECT, identity, hint))
+        pin("BtPeer preferred link", BtPeer.setPreferredLink(Link.LINK_DIRECT, identity, hint))
         pin("BtPeer topology full", BtPeer.topologyEvent(identity, hint, uuid, BtPeer.TOPOLOGY_START, BtPeer.TOPOLOGY_CONNECT))
-        pin("BtPeer topology no address", BtPeer.topologyEvent(ByteArray(0), hint, uuid, BtPeer.TOPOLOGY_END, BtPeer.TOPOLOGY_PAIR_AND_CONNECT))
+        pin("BtPeer topology no address", BtPeer.topologyEvent(none, hint, uuid, BtPeer.TOPOLOGY_END, BtPeer.TOPOLOGY_PAIR_AND_CONNECT))
         pin("BtPeer topology no hint", BtPeer.topologyEvent(identity, ByteArray(0), uuid, BtPeer.TOPOLOGY_END, BtPeer.TOPOLOGY_PAIR_AND_CONNECT))
     }
 
     @Test
     fun `pairing answers, their enums packed or not`() {
-        val info = BtPeer.pairingInfo(
+        val info = BlePairingInfo.parseFrom(
             Pb.bytes(1, identity) + Pb.int(2, 1) + Pb.bytes(2, byteArrayOf(2, 0x96.toByte(), 1)) + Pb.bytes(3, Pb.bytes(1, identity) + Pb.int(2, 1)) +
-                Pb.bytes(4, byteArrayOf(3)) + Pb.bytes(5, Pb.int(1, 2) + Pb.bytes(2, identity)) + Pb.bytes(7, hint),
+                Pb.bytes(4, byteArrayOf(3)) + Pb.bytes(5, Pb.int(1, 2) + Pb.bytes(2, identity)) + Pb.bytes(7, identity),
         )
-        assertEquals(listOf(1, 2, 150), info.methods)
-        assertEquals(listOf(3), info.capabilities)
-        assertTrue(info.peers.single().connected); assertEquals(2, info.links.single().link)
-        assertArrayEquals(hint, info.rpa)
-        assertTrue("the type does not count", info.lists(Pb.int(1, 0) + Pb.bytes(2, "112233445566".hexToByteArray())))
-        assertFalse(info.lists(ByteArray(0)))
-        assertEquals("112233445566", BtPeer.address(identity).toHexString())
-        assertEquals(3, BtPeer.connectionEvent(Pb.int(1, 3) + Pb.bytes(2, identity)).event)
-        assertArrayEquals(identity, BtPeer.pairingEvent(Pb.int(1, 0) + Pb.bytes(2, identity)).identity)
-        assertArrayEquals(hint, BtPeer.pairingModeReady(Pb.bytes(1, identity) + Pb.bytes(2, hint)).advertising)
+        val address = BleAddr.parseFrom(identity)
+        assertEquals(listOf(1, 2, 150), info.supportedPairingMethodsList)
+        assertEquals(listOf(3), info.supportedCapabilitiesList)
+        assertTrue(info.pairedPeersList.single().isConnected); assertEquals(Link.LINK_DIRECT, info.activeLinkList.single().link)
+        assertEquals(address, info.bleResolvablePrivateAddr)
+        assertTrue("the type does not count", BtPeer.lists(info, address.copy { type = 0 }))
+        assertFalse(BtPeer.lists(info, BleAddr.getDefaultInstance()))
+        assertArrayEquals("112233445566".hexToByteArray(), address.addr.toByteArray())
+        assertEquals(BtPeer.CONNECTED, ConnectionEvent.parseFrom(Pb.int(1, 3) + Pb.bytes(2, identity)).event)
     }
 
     // --- Dat ---
