@@ -161,7 +161,8 @@ class VoiceNotes(
             }
             MT_STATE -> {
                 val invite = runCatching { InviteToJoin.parseFrom(payload) }.getOrNull() ?: return
-                scope.launch { state(invite) }
+                // In order, not launched: audio right after it must find its note, not begin a second one.
+                state(invite)
             }
             MT_END -> {
                 connection.send(reply, ack(), messageType = MT_ACK)
