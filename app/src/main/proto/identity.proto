@@ -1,0 +1,40 @@
+edition = "2023";
+
+// svc36, identity: trust on every link, and the change of owner.
+package visor.identity;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.identity";
+option java_multiple_files = true;
+
+// Type 0x1000.
+message EnableTrust {
+  // SHA-256 of the owner's 64-byte public key.
+  bytes public_key_hash = 1;
+  // Over the link's channel binding: r then low s, 64 bytes.
+  bytes signature = 2;
+  int32 provisioning_capabilities = 3;
+}
+
+// Type 0x3001, to the empty 0x3000.
+message IdentityResponse {
+  // DER.
+  bytes certificate = 1;
+  string serial = 2;
+  bytes registration_challenge = 3;
+  bool drk_present = 4;
+  // Glasses have none.
+  bytes secondary_certificate = 5;
+}
+
+// Type 0x2001, to the empty 0x2000.
+message SkipChallengeAck {
+  bytes nonce = 1;
+}
+
+// Types 0x2002 and 0x2003 (START_CHANGE_OWNER, there and back) and 0x2004 (FINISH_CHANGE_OWNER). The signature covers the body's very bytes.
+message OwnershipReceipt {
+  bytes signature = 1;
+  // JSON.
+  bytes body = 2;
+}

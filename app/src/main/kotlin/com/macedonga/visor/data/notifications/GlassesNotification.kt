@@ -1,6 +1,15 @@
 package com.macedonga.visor.data.notifications
 
-import com.macedonga.visor.domain.util.Wire
+import com.google.protobuf.kotlin.toByteString
+import com.macedonga.visor.data.proto.notifications.NotificationData
+import com.macedonga.visor.data.proto.notifications.action
+import com.macedonga.visor.data.proto.notifications.chunkEnvelope
+import com.macedonga.visor.data.proto.notifications.foAMessageNotificationExtras
+import com.macedonga.visor.data.proto.notifications.mirroredNotificationExtras
+import com.macedonga.visor.data.proto.notifications.nativeMessageNotificationExtras
+import com.macedonga.visor.data.proto.notifications.notificationData
+import com.macedonga.visor.data.proto.notifications.removeNotification
+import com.macedonga.visor.data.proto.notifications.timestamp
 import java.util.UUID
 
 /** One notification as the glasses' NotificationData takes it (wearable/notification protos). */
@@ -30,76 +39,73 @@ data class GlassesNotification(
     // The uuid this notification carries, which a removal names.
     val uuid: String = UUID.randomUUID().toString(),
 ) {
-    /** svc46 type 1: a single ChunkEnvelope holding the NotificationData. */
-    fun envelope(): ByteArray = Wire.message {
-        string(1, UUID.randomUUID().toString())
-        varint(2, 0)
-        varint(3, 1)
-        bytes(4, data())
-    }
+    /** A single ChunkEnvelope holding the NotificationData. */
+    fun envelope(): ByteArray = chunkEnvelope {
+        id = UUID.randomUUID().toString()
+        index = 0
+        count = 1
+        data = data().toByteString()
+    }.toByteArray()
 
-    private fun data(): ByteArray = Wire.message {
-        text(1, key)
-        varint(2, type.toLong())
-        text(3, title)
-        text(4, text)
-        text(5, pkg)
-        message(7) {
-            varint(1, postTime / 1000)
-            varint(2, (postTime % 1000) * 1_000_000)
-        }
-        actions.forEachIndexed { i, a ->
-            message(8) {
-                string(1, a)
-                varint(2, i.toLong())
+    private fun data(): NotificationData {
+        // Inside a builder a bare name is the message's field.
+        val n = this
+        return notificationData {
+            if (n.key.isNotEmpty()) key = n.key
+            type = n.type
+            if (n.title.isNotEmpty()) title = n.title
+            if (n.text.isNotEmpty()) text = n.text
+            if (n.pkg.isNotEmpty()) appId = n.pkg
+            postTime = timestamp {
+                seconds = n.postTime / 1000
+                nanos = (n.postTime % 1000).toInt() * 1_000_000
             }
-        }
-        icon?.let { bytes(9, it) }
-        varint(10, importance.toLong().coerceAtLeast(0))
-        text(11, uuid)
-        when (provider) {
-            // Messenger, WhatsApp, Instagram: FoAMessageNotificationExtras. The glasses
-            // announce the thread by threadName (14) and say "unknown contact" without it.
-            PROVIDER_MESSENGER, PROVIDER_WHATSAPP, PROVIDER_INSTAGRAM -> message(12) {
-                val who = sender.ifEmpty { title }
-                if (isGroup && groupName.isNotEmpty()) string(1, groupName)
-                string(2, threadId.ifEmpty { key })
-                // Explicit TEXT, so the Display offers smart replies: an absent type reads as none.
-                varint(9, 0)
-                if (isGroup) varint(10, 1)
-                if (provider == PROVIDER_WHATSAPP) varint(11, 1)
-                if (senderId.isNotEmpty()) string(12, senderId)
-                string(13, who)
-                string(14, if (isGroup) groupName.ifEmpty { title } else who)
-                string(15, key)
-                varint(17, postTime)
+            n.actions.forEachIndexed { i, a ->
+                actions += action {
+                    title = a
+                    index = i
+                }
             }
-            // Native and SMS: NativeMessageNotificationExtras {1 phone number, 7 threadId, 8 threadName, 11 senderID,
-            // 12 senderName, 16 shared contact}. The Display's Messages app files it by threadId and senderID.
-            PROVIDER_NATIVE, PROVIDER_SMS -> message(13) {
-                if (senderId.isNotEmpty()) string(1, senderId)
-                string(7, threadId.ifEmpty { key })
-                string(8, if (isGroup) groupName.ifEmpty { title } else sender.ifEmpty { title })
-                if (senderId.isNotEmpty()) string(11, senderId)
-                string(12, sender.ifEmpty { title })
-                varint(16, 1)
+            n.icon?.let { icon = it.toByteString() }
+            importance = n.importance.coerceAtLeast(0)
+            if (n.uuid.isNotEmpty()) uuid = n.uuid
+            when (n.provider) {
+                // The glasses announce the thread by its name and say "unknown contact" without it.
+                PROVIDER_MESSENGER, PROVIDER_WHATSAPP, PROVIDER_INSTAGRAM -> foaMessage = foAMessageNotificationExtras {
+                    val who = n.sender.ifEmpty { n.title }
+                    if (n.isGroup && n.groupName.isNotEmpty()) groupName = n.groupName
+                    threadId = n.threadId.ifEmpty { n.key }
+                    // Explicit TEXT, so the Display offers smart replies: an absent type reads as none.
+                    messageType = 0
+                    if (n.isGroup) isGroup = true
+                    if (n.provider == PROVIDER_WHATSAPP) isWhatsapp = true
+                    if (n.senderId.isNotEmpty()) senderId = n.senderId
+                    senderName = who
+                    threadName = if (n.isGroup) n.groupName.ifEmpty { n.title } else who
+                    messageId = n.key
+                    timeMs = n.postTime
+                }
+                // The Display's Messages app files it by threadId and senderId.
+                PROVIDER_NATIVE, PROVIDER_SMS -> nativeMessage = nativeMessageNotificationExtras {
+                    if (n.senderId.isNotEmpty()) phoneNumber = n.senderId
+                    threadId = n.threadId.ifEmpty { n.key }
+                    threadName = if (n.isGroup) n.groupName.ifEmpty { n.title } else n.sender.ifEmpty { n.title }
+                    if (n.senderId.isNotEmpty()) senderId = n.senderId
+                    senderName = n.sender.ifEmpty { n.title }
+                    sharedContact = 1
+                }
             }
+            if (n.type == TYPE_MIRRORED) mirrored = mirroredNotificationExtras {
+                appName = n.appName
+                flags = n.flags
+                n.category?.let { category = it }
+                key = n.key
+                n.channel?.let { channel = it }
+            }
+            provider = n.provider
+            if (n.uuid.isNotEmpty()) notificationUuid = n.uuid
+            unknown22 = 0
         }
-        if (type == TYPE_MIRRORED) message(14) {
-            string(1, appName)
-            varint(2, flags.toLong() and 0xffffffffL)
-            category?.let { string(3, it) }
-            string(4, key)
-            channel?.let { string(6, it) }
-        }
-        varint(16, provider.toLong())
-        text(20, uuid)
-        varint(22, 0)
-    }
-
-    // An empty text is left out.
-    private fun Wire.Writer.text(field: Int, value: String) {
-        if (value.isNotEmpty()) string(field, value)
     }
 
     companion object {
@@ -116,7 +122,10 @@ data class GlassesNotification(
         const val PROVIDER_MIRRORED = 8
 
         /** svc46 type 1022: takes away the notification [key] sent with [provider] and [uuid]. */
-        fun removal(key: String, provider: Int, uuid: String): ByteArray =
-            Wire.message { string(1, key); varint(2, provider.toLong()); string(6, uuid) }
+        fun removal(key: String, provider: Int, uuid: String): ByteArray = removeNotification {
+            this.key = key
+            this.provider = provider
+            this.uuid = uuid
+        }.toByteArray()
     }
 }

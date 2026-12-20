@@ -67,6 +67,9 @@ import com.macedonga.visor.data.phone.PhoneSensors
 import com.macedonga.visor.data.phone.PhoneSharing
 import com.macedonga.visor.data.preferences.KeepOnGlasses
 import com.macedonga.visor.data.preferences.PhoneSteady
+import com.macedonga.visor.data.proto.messaging.TriggerProviderLinking
+import com.macedonga.visor.data.proto.phoneimu.SensorData
+import com.macedonga.visor.data.proto.sharing.MediaIntentResponse
 import com.macedonga.visor.data.storage.Shelf
 import com.macedonga.visor.data.webapps.WebAppBluetooth
 import com.macedonga.visor.data.webapps.WebApps
@@ -171,7 +174,7 @@ class ServiceBytesTest {
     @Test
     fun `an account to link`() = lineTest { line ->
         val prompt = LinkPrompt(app, log)
-        fun ask(provider: Long) = com.macedonga.visor.domain.util.Wire.parse(Pb.int(1, provider) + Pb.text(2, "r1") + Pb.int(4, 1))
+        fun ask(provider: Long) = TriggerProviderLinking.parseFrom(Pb.int(1, provider) + Pb.text(2, "r1") + Pb.int(4, 1))
         prompt.trigger(ask(6), 1, line.mux); line.pinNext("link prompt facebook")
         prompt.trigger(ask(2), 1, line.mux); line.pinNext("link prompt whatsapp")
     }
@@ -333,6 +336,9 @@ class ServiceBytesTest {
         allow(SEND_SMS)
         line.ask(service, PhoneSharing.SVC, 5, share(3, "+1", "+2")); line.pinNext("sharing share, a group")
         line.ask(service, PhoneSharing.SVC, 5, share(3, "+1")); line.pinNext("sharing share, no picture")
+        // A share that cannot be read is still answered.
+        line.ask(service, PhoneSharing.SVC, 5, uuid + Pb.bytes(4, byteArrayOf(0x2A, 0x7F)))
+        MediaIntentResponse.parseFrom(line.next().payload).let { assertEquals(5, it.share.result); assertTrue(it.share.error.isNotEmpty()) }
         line.ask(service, PhoneSharing.SVC, 7, uuid); line.pinNext("sharing offer")
 
         val picture = File(folder(), "p.jpg").apply { outputStream().use { Bitmap.createBitmap(20, 20, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.JPEG, 80, it) } }
@@ -410,6 +416,8 @@ class ServiceBytesTest {
         val service = PhoneSensors(app, log)
         line.ask(service, PhoneSensors.SVC, 1, start(2)); line.pinNext("sensor lacking")
         line.ask(service, PhoneSensors.SVC, 1, start(9)); line.pinNext("sensor unknown")
+        // Sensors not packed are read too.
+        line.ask(service, PhoneSensors.SVC, 1, Pb.int(1, 9)); line.pinNext("sensor unknown")
     }
 
     @Test
@@ -433,7 +441,7 @@ class ServiceBytesTest {
         // Ten a second were asked for, so the second one is too soon.
         for ((ms, x) in listOf(1_000L to 1f, 1_050L to 2f, 1_100L to 3f)) reading(Sensor.TYPE_ACCELEROMETER, ms * 1_000_000, x, 0f, 0f)
         val sent = ArrayList<Float>()
-        while (sent.size < 2) sent += Wire.parse(line.next().payload).repeatedBytes(1).map { Wire.parse(it).float(3) }
+        while (sent.size < 2) sent += SensorData.parseFrom(line.next().payload).readingsList.map { it.x }
         assertEquals(listOf(1f, 3f), sent)
     }
 

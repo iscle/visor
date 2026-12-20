@@ -69,12 +69,12 @@ suspend fun provision(
             transport.close()
         }
 
-        val info = changed.receipt.info
+        val info = receiptInfo(changed.receipt)
         return ProvisioningResult(
             serial = info.text("serial").orEmpty().ifEmpty { changed.identity.serial },
             keyPem = key.pem,
             reusedKey = existingKeyPem != null,
-            deviceCert = changed.identity.certDer,
+            deviceCert = changed.identity.certificate.toByteArray(),
             deviceEcPublicKey = runCatching {
                 // The Meta app reads it with getString, which takes a string or an object.
                 val extra = (info["additional_data"] as? JsonObject)

@@ -1,0 +1,71 @@
+edition = "2023";
+
+// svc26, smartglasses_sharing, on a channel the phone opens with an empty type 3.
+package visor.sharing;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.sharing";
+option java_multiple_files = true;
+
+// Types 7 and 11 (the last capture). The uuid is the airship offer's.
+message MediaOffer {
+  bytes uuid = 1;
+}
+
+// Type 8.
+message MediaOfferResponse {
+  bytes uuid = 1;
+  // 0 is accept.
+  int32 answer = 2;
+}
+
+// Type 5. The intents are read apart: a broken share is answered with its error.
+message MediaIntent {
+  bytes uuid = 1;
+  bytes media_uuid = 2;
+  // A ShareIntent.
+  bytes share = 4;
+  // An AssistantOffloadIntent.
+  bytes assistant_offload = 8;
+}
+
+message ShareIntent {
+  ShareDestination destination = 2;
+  string text = 5;
+  string share_id = 8;
+}
+
+message ShareDestination {
+  int32 provider = 1;
+  string thread_id = 3;
+  repeated ShareNumber numbers = 6;
+}
+
+message ShareNumber {
+  string number = 1;
+}
+
+// Type 6.
+message MediaIntentResponse {
+  bytes uuid = 1;
+  ShareResponse share = 2;
+  AssistantOffloadResponse assistant_offload = 5;
+}
+
+message ShareResponse {
+  string error = 1;
+  // 1 success, 2 media processing, 5 app error, 8 native texts disabled.
+  int32 result = 2;
+  int64 time_ms = 3;
+}
+
+message AssistantOffloadResponse {
+  // 1 is success.
+  int32 result = 1;
+}
+
+// Type 13, to the link switch request (12).
+message LinkUpdate {
+  // 1 BLE, 2 Classic.
+  int32 link = 1;
+}

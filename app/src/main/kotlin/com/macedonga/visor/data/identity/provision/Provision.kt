@@ -1,5 +1,8 @@
 package com.macedonga.visor.data.identity.provision
 
+import com.google.protobuf.ByteString
+import com.google.protobuf.kotlin.toByteString
+import com.google.protobuf.kotlin.toByteStringUtf8
 import com.macedonga.visor.BuildConfig
 import com.macedonga.visor.data.glasses.protocol.IdentityMsgType
 import com.macedonga.visor.data.glasses.protocol.IdentityStatus
@@ -12,10 +15,13 @@ import com.macedonga.visor.data.identity.pyUrlencode
 import com.macedonga.visor.data.identity.readPrivateKeyPem
 import com.macedonga.visor.data.identity.token.checkSession
 import com.macedonga.visor.data.identity.token.errorMessage
+import com.macedonga.visor.data.proto.identity.IdentityResponse
+import com.macedonga.visor.data.proto.identity.OwnershipReceipt
+import com.macedonga.visor.data.proto.identity.SkipChallengeAck
+import com.macedonga.visor.data.proto.identity.ownershipReceipt
 import com.macedonga.visor.domain.model.setup.ProvisionStep
 import com.macedonga.visor.domain.model.setup.ProvisioningError
 import com.macedonga.visor.domain.model.setup.WrongOwnerError
-import com.macedonga.visor.domain.util.Wire
 import java.io.ByteArrayOutputStream
 import java.security.KeyPairGenerator
 import java.security.interfaces.ECPublicKey
@@ -43,37 +49,11 @@ private fun hwAppToken(): String = BuildConfig.META_HW_TOKEN.ifEmpty {
     throw ProvisioningError("This build has no Meta app token. Add VISOR_META_HW_TOKEN to local.properties and build again.")
 }
 
-/** An ownership receipt as carried over svc36: {1: signature, 2: JSON body}. */
-class Receipt(val signature: ByteArray, val bodyJson: ByteArray) {
-
-    fun encode(): ByteArray = Wire.message { bytes(1, signature); bytes(2, bodyJson) }
-
-    val info: JsonObject
-        get() = try {
-            Json.parseToJsonElement(String(bodyJson, Charsets.UTF_8)).jsonObject
-        } catch (error: Exception) {
-            JsonObject(emptyMap())
-        }
-
-    companion object {
-        fun decode(data: ByteArray): Receipt {
-            val fields = Wire.parse(data)
-            return Receipt(signature = fields.bytes(1), bodyJson = fields.bytes(2))
-        }
-    }
-}
-
-/** IdentityResponse {1: certificate, 2: serial, 3: registration challenge, 4: DRK present, 5: secondary certificate}. */
-class DeviceIdentity(val certDer: ByteArray, val serial: String, val registration: ByteArray, val secondaryCert: ByteArray) {
-    companion object {
-        fun decode(data: ByteArray): DeviceIdentity {
-            val fields = Wire.parse(data)
-            return DeviceIdentity(
-                certDer = fields.bytes(1), serial = String(fields.bytes(2), Charsets.US_ASCII), registration = fields.bytes(3),
-                secondaryCert = fields.bytes(5),
-            )
-        }
-    }
+/** What a receipt says, or nothing when it is not JSON. */
+internal fun receiptInfo(receipt: OwnershipReceipt): JsonObject = try {
+    Json.parseToJsonElement(receipt.body.toStringUtf8()).jsonObject
+} catch (error: Exception) {
+    JsonObject(emptyMap())
 }
 
 /** An owner key in the two forms the flow and the store need. */
@@ -102,7 +82,7 @@ class PairingBackend(private val token: String) {
         "pair_protocol_version" to PAIR_PROTOCOL_VERSION,
     )
 
-    private fun post(method: String, fields: Map<String, String>, receiptKey: String): Receipt {
+    private fun post(method: String, fields: Map<String, String>, receiptKey: String): OwnershipReceipt {
         val form = gzip(pyUrlencode(fields).toByteArray(Charsets.US_ASCII))
         val reply = try {
             UrlConnectionPost.post(
@@ -125,34 +105,34 @@ class PairingBackend(private val token: String) {
         val value = payload[receiptKey] ?: throw ProvisioningError("$method: no $receiptKey in the response")
         val signature = (payload["receipt_signature"] as? JsonPrimitive)?.content
             ?: throw ProvisioningError("$method: no receipt_signature in the response")
-        val body = if (value is JsonPrimitive && value.isString) value.content else pyJsonDumps(value)
-        return Receipt(
+        val json = if (value is JsonPrimitive && value.isString) value.content else pyJsonDumps(value)
+        return ownershipReceipt {
             // The MIME decoder skips characters outside the base64 alphabet.
-            signature = Base64.getMimeDecoder().decode(signature),
-            bodyJson = body.toByteArray(Charsets.UTF_8),
-        )
+            this.signature = Base64.getMimeDecoder().decode(signature).toByteString()
+            body = json.toByteStringUtf8()
+        }
     }
 
-    fun pairRequest(certDer: ByteArray, serial: String, deviceNonce: ByteArray, appPubkey: ByteArray, secondaryCert: ByteArray): Receipt {
+    fun pairRequest(identity: IdentityResponse, deviceNonce: ByteString, appPubkey: ByteArray): OwnershipReceipt {
         val fields = common()
-        fields["device_cert"] = Base64.getEncoder().encodeToString(certDer)
-        fields["serial_number"] = serial
+        fields["device_cert"] = Base64.getEncoder().encodeToString(identity.certificate.toByteArray())
+        fields["serial_number"] = identity.serial
         fields["additional_data"] = pyJsonDumps(
             buildJsonObject {
-                put("device_nonce", Base64.getEncoder().encodeToString(deviceNonce))
+                put("device_nonce", Base64.getEncoder().encodeToString(deviceNonce.toByteArray()))
                 put("app_pubkey", Base64.getEncoder().encodeToString(appPubkey))
-                // IdentityResponse field 5, as the Meta app sends it; glasses have none.
-                put("secondary_cert", Base64.getEncoder().encodeToString(secondaryCert))
+                // As the Meta app sends it, empty or not.
+                put("secondary_cert", Base64.getEncoder().encodeToString(identity.secondaryCertificate.toByteArray()))
             },
         )
         return post("pair_request", fields, "pending_ownership_receipt")
     }
 
-    fun pair(devicePendingReceipt: Receipt): Receipt {
+    fun pair(devicePendingReceipt: OwnershipReceipt): OwnershipReceipt {
         val fields = common()
-        fields["device_pending_ownership_receipt"] = String(devicePendingReceipt.bodyJson, Charsets.UTF_8)
+        fields["device_pending_ownership_receipt"] = devicePendingReceipt.body.toStringUtf8()
         fields["device_pending_ownership_receipt_signature"] =
-            Base64.getEncoder().encodeToString(devicePendingReceipt.signature)
+            Base64.getEncoder().encodeToString(devicePendingReceipt.signature.toByteArray())
         // A normal pairing leaves ephemeral_pairing_flag out.
         return post("pair", fields, "final_ownership_receipt")
     }
@@ -165,7 +145,7 @@ class PairingBackend(private val token: String) {
 }
 
 /** Meta's final receipt, and the glasses' identity the change of owner ran with. */
-internal class Changed(val receipt: Receipt, val identity: DeviceIdentity)
+internal class Changed(val receipt: OwnershipReceipt, val identity: IdentityResponse)
 
 /** Change owner: four svc36 exchanges around Meta's pair_request and pair. */
 internal class ProvisioningFlow(
@@ -219,28 +199,25 @@ internal class ProvisioningFlow(
     suspend fun run(): Changed {
         onStep(ProvisionStep.IDENTITY)
         send(IdentityMsgType.IDENTITY_REQUEST)
-        val identity = DeviceIdentity.decode(await(IdentityMsgType.IDENTITY_RESPONSE))
+        val identity = IdentityResponse.parseFrom(await(IdentityMsgType.IDENTITY_RESPONSE))
         // Meta's pair_request needs the certificate; glasses Meta never registered may send only field 3 (#118).
-        if (identity.certDer.isEmpty()) {
-            throw ProvisioningError("the glasses sent no device certificate, and a registration package of ${identity.registration.size} bytes")
+        if (identity.certificate.isEmpty) {
+            throw ProvisioningError("the glasses sent no device certificate, and a registration package of ${identity.registrationChallenge.size()} bytes")
         }
 
         onStep(ProvisionStep.SKIP_CHALLENGE)
         send(IdentityMsgType.SKIP_CHALLENGE)
-        val nonce = Wire.parse(await(IdentityMsgType.SKIP_CHALLENGE_ACK)).bytes(1)
+        val nonce = SkipChallengeAck.parseFrom(await(IdentityMsgType.SKIP_CHALLENGE_ACK)).nonce
 
         onStep(ProvisionStep.PAIR_REQUEST)
         val pending = withContext(Dispatchers.IO) {
-            backend.pairRequest(
-                certDer = identity.certDer, serial = identity.serial, deviceNonce = nonce, appPubkey = appPubkey,
-                secondaryCert = identity.secondaryCert,
-            )
+            backend.pairRequest(identity, deviceNonce = nonce, appPubkey = appPubkey)
         }
 
         onStep(ProvisionStep.START_CHANGE_OWNER)
-        send(IdentityMsgType.START_CHANGE_OWNER_REQ, pending.encode())
+        send(IdentityMsgType.START_CHANGE_OWNER_REQ, pending.toByteArray())
         // Some glasses ack the skip and still answer only after a press of their button (#80).
-        val devicePending = Receipt.decode(
+        val devicePending = OwnershipReceipt.parseFrom(
             await(IdentityMsgType.START_CHANGE_OWNER_RESP, PRESS_TIMEOUT_MILLIS) { onStep(ProvisionStep.PRESS_BUTTON) },
         )
 
@@ -248,7 +225,7 @@ internal class ProvisioningFlow(
         val final = withContext(Dispatchers.IO) { backend.pair(devicePendingReceipt = devicePending) }
 
         onStep(ProvisionStep.FINISH_CHANGE_OWNER)
-        send(IdentityMsgType.FINISH_CHANGE_OWNER_REQ, final.encode())
+        send(IdentityMsgType.FINISH_CHANGE_OWNER_REQ, final.toByteArray())
         await(IdentityMsgType.FINISH_CHANGE_OWNER_RESP)
         return Changed(final, identity)
     }

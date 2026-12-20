@@ -1,0 +1,24 @@
+edition = "2023";
+
+// svc11006, phone_book_sync.
+package visor.phone_book_sync;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.phonebook";
+option java_multiple_files = true;
+
+// Type 1. The id is opaque and goes back as it came.
+message PhoneBookSyncRequest {
+  bytes request_id = 1;
+}
+
+// Type 2.
+message PhoneBookSyncResponse {
+  bytes request_id = 1;
+  // JSON, see PhoneCalls.
+  string call_log = 2;
+  // 0 success, 1 no permission.
+  int32 error = 3;
+  // 1 is Android.
+  int32 phone_os = 4;
+}

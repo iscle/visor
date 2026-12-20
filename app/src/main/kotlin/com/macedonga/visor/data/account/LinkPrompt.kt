@@ -10,10 +10,11 @@ import com.macedonga.visor.MainActivity
 import com.macedonga.visor.R
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.log.EventLog
+import com.macedonga.visor.data.proto.messaging.TriggerProviderLinking
+import com.macedonga.visor.data.proto.messaging.triggerProviderLinkingResponse
 import com.macedonga.visor.domain.model.account.LinkedAccountType
 import com.macedonga.visor.domain.model.setup.Place
 import com.macedonga.visor.domain.repository.account.LinkPromptRepository
-import com.macedonga.visor.domain.util.Wire
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -22,9 +23,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * svc70 type 28, TriggerProviderLinking {1 provider, 2 requestId, 3 source, 4 scenario (0 connect, 1 reconnect)}: a
- * Display app's "Open on phone". As the Meta app does, the phone posts a notification that opens its linking page, here
- * Accounts with the asked account first, and answers type 29 {1 requestId, 2 success}.
+ * svc70 type 28, TriggerProviderLinking: a Display app's "Open on phone". As the Meta app does, the phone posts a
+ * notification that opens its linking page, here Accounts with the asked account first, and answers whether it did.
  */
 @Singleton
 class LinkPrompt @Inject constructor(
@@ -39,16 +39,19 @@ class LinkPrompt @Inject constructor(
         _asked.value = null
     }
 
-    suspend fun trigger(request: Wire.Fields, reply: Int, connection: DataXConnection) {
-        val provider = request.varint(1)
+    suspend fun trigger(request: TriggerProviderLinking, reply: Int, connection: DataXConnection) {
+        val provider = request.provider
         val name = PROVIDERS[provider]
         val account = ACCOUNTS[provider]
-        val reconnect = request.varint(4) == SCENARIO_RECONNECT
+        val reconnect = request.scenario == SCENARIO_RECONNECT
         val shown = name != null && account != null && show(name, reconnect)
         if (shown) _asked.value = account
         log.add("Accounts: the glasses asked to link ${name ?: "provider $provider"} on the phone" + if (shown) "" else "; not shown")
-        val answer = Wire.message { bytes(1, request.bytes(2)); flag(2, shown) }
-        connection.send(reply, answer, messageType = MT_RESPONSE)
+        val answer = triggerProviderLinkingResponse {
+            requestId = request.requestId
+            success = shown
+        }
+        connection.send(reply, answer.toByteArray(), messageType = MT_RESPONSE)
     }
 
     private fun show(name: String, reconnect: Boolean): Boolean {
@@ -76,17 +79,17 @@ class LinkPrompt @Inject constructor(
     companion object {
         const val MT_TRIGGER = 28
         private const val MT_RESPONSE = 29
-        private const val SCENARIO_RECONNECT = 1L
+        private const val SCENARIO_RECONNECT = 1
         private const val CHANNEL = "linking"
         private const val NOTIFICATION_ID = 9
 
         // CommunicateProvider, as the Meta app numbers it.
-        private val PROVIDERS = mapOf(1L to "Messenger", 2L to "WhatsApp", 4L to "Instagram", 6L to "Facebook", 7L to "Threads")
+        private val PROVIDERS = mapOf(1 to "Messenger", 2 to "WhatsApp", 4 to "Instagram", 6 to "Facebook", 7 to "Threads")
 
         // The svc89 account each is linked as; WhatsApp has none (see AccountLinking).
         private val ACCOUNTS = mapOf(
-            1L to LinkedAccountType.FACEBOOK, 4L to LinkedAccountType.INSTAGRAM,
-            6L to LinkedAccountType.FACEBOOK, 7L to LinkedAccountType.THREADS,
+            1 to LinkedAccountType.FACEBOOK, 4 to LinkedAccountType.INSTAGRAM,
+            6 to LinkedAccountType.FACEBOOK, 7 to LinkedAccountType.THREADS,
         )
     }
 }

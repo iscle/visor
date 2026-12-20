@@ -1,0 +1,92 @@
+edition = "2023";
+
+// The constellation manifest (svc10, svc102 on newer bands) and the svc79 trust that rests on it. Field order matters: the
+// glasses check a signature over the encoded body.
+package visor.constellation_manifest;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.constellation";
+option java_multiple_files = true;
+
+// Types 4122 and 4126, in pieces.
+message ConstellationSignedContent {
+  bytes signature = 1;
+  // Always 0; what it means is not known.
+  int32 unknown_2 = 2;
+  // A ConstellationManifestBody, as the signature covers it.
+  bytes body = 3;
+}
+
+message ConstellationManifestBody {
+  int64 version = 1;
+  bytes key_salt = 2;
+  // One for each device, then one for each app.
+  repeated WrappedKey content_keys = 3;
+  PublicKey authority = 4;
+  // A DeviceList, sealed with a key derived from the content key.
+  Sealed device_list = 5;
+  // An AppList, sealed with the content key itself.
+  Sealed app_list = 6;
+}
+
+message PublicKey {
+  // 64 raw bytes.
+  bytes key = 1;
+  // 0 is secp256r1.
+  int32 curve = 2;
+}
+
+message WrappedKey {
+  bytes iv = 1;
+  bytes key = 2;
+  // 10 bytes of the peer's key tag.
+  bytes key_tag = 3;
+}
+
+message Sealed {
+  bytes iv = 1;
+  bytes data = 2;
+}
+
+message DeviceList {
+  repeated Device devices = 1;
+  bytes group_id = 2;
+}
+
+message Device {
+  PublicKey public_key = 1;
+  bytes vendor_data = 2;
+  string btc_address = 4;
+  string ble_address = 5;
+}
+
+message AppList {
+  repeated App apps = 1;
+}
+
+message App {
+  PublicKey public_key = 1;
+  string bundle_id = 3;
+}
+
+// Type 4145, to the empty GET_VERSION (4144).
+message ManifestVersion {
+  int64 version = 1;
+  bytes key_salt = 2;
+}
+
+// Type 4127. Installing it clears the glasses' manifest.
+message SetManifestAuthorityKey {
+  // 64 raw bytes.
+  bytes public_key = 1;
+}
+
+// svc79 type 1, both ways.
+message EnableTrust {
+  // 8 bytes of the key tag.
+  bytes key_tag = 1;
+  // Over the sender's channel binding: r then low s, 64 bytes.
+  bytes signature = 2;
+  int64 manifest_version = 3;
+  string client_version = 5;
+}

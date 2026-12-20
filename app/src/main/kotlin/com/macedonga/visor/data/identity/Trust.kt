@@ -1,5 +1,6 @@
 package com.macedonga.visor.data.identity
 
+import com.google.protobuf.kotlin.toByteString
 import com.macedonga.visor.data.glasses.protocol.HandshakeBinding
 import com.macedonga.visor.data.glasses.protocol.IdentityMsgType
 import com.macedonga.visor.data.glasses.protocol.IdentityStatus
@@ -9,7 +10,7 @@ import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.TrustExchange
 import com.macedonga.visor.data.glasses.session.TrustResult
-import com.macedonga.visor.domain.util.Wire
+import com.macedonga.visor.data.proto.identity.enableTrust
 import java.math.BigInteger
 import java.security.MessageDigest
 import java.security.PrivateKey
@@ -32,16 +33,15 @@ private val TRUST_PUSH_TYPES = setOf(
 /** How long the trust exchange waits for both directions. */
 private const val TRUST_TIMEOUT_MILLIS: Long = 5_000
 
-/** ENABLE_TRUST, message type 0x1000. */
 private fun buildEnableTrust(credentials: BundleCredentials, txChallenge: ByteArray): ByteArray {
     require(txChallenge.size == 32) {
         "the channel binding is a SHA-256 digest and must be 32 bytes, got ${txChallenge.size}"
     }
-    return Wire.message {
-        bytes(1, MessageDigest.getInstance("SHA-256").digest(credentials.appPublicKey))
-        bytes(2, signChallenge(credentials, txChallenge))
-        varint(3, RESIGN_PROVISIONING_CAPABILITIES.toLong())
-    }
+    return enableTrust {
+        publicKeyHash = MessageDigest.getInstance("SHA-256").digest(credentials.appPublicKey).toByteString()
+        signature = signChallenge(credentials, txChallenge).toByteString()
+        provisioningCapabilities = RESIGN_PROVISIONING_CAPABILITIES
+    }.toByteArray()
 }
 
 /** The link's channel binding signed as the glasses check it. */

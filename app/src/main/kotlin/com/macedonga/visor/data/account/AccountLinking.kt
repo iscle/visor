@@ -1,5 +1,6 @@
 package com.macedonga.visor.data.account
 
+import com.google.protobuf.MessageLite
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.glasses.session.ServiceData
 import com.macedonga.visor.data.identity.token.TokenError
@@ -8,11 +9,17 @@ import com.macedonga.visor.data.identity.token.fetchLinkedAccounts
 import com.macedonga.visor.data.identity.token.fetchLinkedMetadata
 import com.macedonga.visor.data.identity.token.fetchLinkedTokens
 import com.macedonga.visor.data.log.EventLog
+import com.macedonga.visor.data.proto.accountlinking.AccountPresentResponse
+import com.macedonga.visor.data.proto.accountlinking.LinkedAccountSyncResponse
+import com.macedonga.visor.data.proto.accountlinking.MetaAccountSyncResponse
+import com.macedonga.visor.data.proto.accountlinking.accountPresentRequest
+import com.macedonga.visor.data.proto.accountlinking.linkedAccountCredentials
+import com.macedonga.visor.data.proto.accountlinking.linkedAccountSyncRequest
+import com.macedonga.visor.data.proto.accountlinking.metaAccountSyncRequest
 import com.macedonga.visor.domain.model.account.LinkOutcome
 import com.macedonga.visor.domain.model.account.LinkedAccountRef
 import com.macedonga.visor.domain.model.account.LinkedAccountType
 import com.macedonga.visor.domain.repository.account.AccountLinkRepository
-import com.macedonga.visor.domain.util.Wire
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -43,8 +50,9 @@ class AccountLinking @Inject constructor(
     private val lock = Mutex()
 
     override suspend fun metaPresent(): Boolean? {
-        val f = ask(MT_PRESENT_REQUEST, MT_PRESENT_RESPONSE, Wire.message { string(1, uuid()) }, ANSWER_MS) ?: return null
-        return f.varint(2) == 1L
+        val request = accountPresentRequest { requestId = uuid() }
+        val answer = ask(MT_PRESENT_REQUEST, MT_PRESENT_RESPONSE, request, ANSWER_MS, AccountPresentResponse::parseFrom) ?: return null
+        return answer.present == 1
     }
 
     override suspend fun syncMeta(): LinkOutcome {
@@ -55,27 +63,27 @@ class AccountLinking @Inject constructor(
             log.add("Accounts: ${error.message}")
             return if (error.unreachable) LinkOutcome.UNREACHABLE else LinkOutcome.META_REFUSED
         }
-        val request = Wire.message {
-            string(1, uuid())
-            string(2, identity.accessToken)
-            string(3, identity.appId)
-            string(4, identity.userId)
-            string(5, identity.analyticsClaim)
-            string(6, SOURCE)
-            string(7, identity.accountId)
-            string(8, identity.profilePictureUrl)
-            varint(9, flag(identity.isEmployee))
-            varint(10, flag(identity.isTestUser))
-            string(11, identity.name)
-            string(12, uuid())
+        val request = metaAccountSyncRequest {
+            requestId = uuid()
+            accessToken = identity.accessToken
+            appId = identity.appId
+            userId = identity.userId
+            analyticsClaim = identity.analyticsClaim
+            source = SOURCE
+            accountId = identity.accountId
+            profilePictureUrl = identity.profilePictureUrl
+            isEmployee = identity.isEmployee
+            isTestUser = identity.isTestUser
+            name = identity.name
+            uuid = uuid()
         }
-        val f = ask(MT_META_SYNC_REQUEST, MT_META_SYNC_RESPONSE, request, ANSWER_MS)
-        if (f == null) {
+        val answer = ask(MT_META_SYNC_REQUEST, MT_META_SYNC_RESPONSE, request, ANSWER_MS, MetaAccountSyncResponse::parseFrom)
+        if (answer == null) {
             log.add("Accounts: the glasses did not answer the Meta account")
             return LinkOutcome.NO_ANSWER
         }
-        if (f.varint(2) != 1L) {
-            log.add("Accounts: the glasses refused the Meta account, code ${f.varint(3)}")
+        if (answer.result != 1) {
+            log.add("Accounts: the glasses refused the Meta account, code ${answer.error}")
             return LinkOutcome.REFUSED
         }
         log.add("Accounts: Meta account sent to the glasses")
@@ -117,32 +125,33 @@ class AccountLinking @Inject constructor(
             return LinkOutcome.NOT_LINKED
         }
         val (account, tokens, metadata) = found
-        val credentials = metadata?.let {
-            Wire.message { string(1, tokens.accessToken); tokens.firstPartyToken?.let { t -> string(2, t) }; string(3, it) }
+        val request = linkedAccountSyncRequest {
+            requestId = uuid()
+            this.type = type.wire
+            obfuscatedId = account.obfuscatedId
+            linked = true
+            if (metadata != null) credentials = linkedAccountCredentials {
+                accessToken = tokens.accessToken
+                tokens.firstPartyToken?.let { firstPartyToken = it }
+                this.metadata = metadata
+            }
         }
-        val request = Wire.message {
-            string(1, uuid())
-            varint(2, type.wire.toLong())
-            string(4, account.obfuscatedId)
-            varint(5, flag(true))
-            credentials?.let { bytes(7, it) }
-        }
-        if (credentials == null) log.add("Accounts: sending $name without its ids; the glasses look it up")
-        val f = ask(MT_LINKED_SYNC_REQUEST, MT_LINKED_SYNC_RESPONSE, request, LINKED_MS)
-        if (f == null) {
+        if (metadata == null) log.add("Accounts: sending $name without its ids; the glasses look it up")
+        val answer = ask(MT_LINKED_SYNC_REQUEST, MT_LINKED_SYNC_RESPONSE, request, LINKED_MS, LinkedAccountSyncResponse::parseFrom)
+        if (answer == null) {
             log.add("Accounts: the glasses did not answer the $name account")
             return LinkOutcome.NO_ANSWER
         }
-        if (f.varint(2) != 1L) {
-            log.add("Accounts: the glasses refused the $name account, code ${f.varint(3)}")
-            return if (f.varint(3) == CODE_NO_INTERNET) LinkOutcome.NEEDS_INTERNET else LinkOutcome.REFUSED
+        if (answer.result != 1) {
+            log.add("Accounts: the glasses refused the $name account, code ${answer.error}")
+            return if (answer.error == CODE_NO_INTERNET) LinkOutcome.NEEDS_INTERNET else LinkOutcome.REFUSED
         }
         log.add("Accounts: $name account sent to the glasses")
         return LinkOutcome.LINKED
     }
 
     /** Sends one request on svc89 and waits for the answer of [answer] type; null when none comes in [waitMs]. */
-    private suspend fun ask(type: Int, answer: Int, payload: ByteArray, waitMs: Long): Wire.Fields? = lock.withLock {
+    private suspend fun <T> ask(type: Int, answer: Int, request: MessageLite, waitMs: Long, parse: (ByteArray) -> T): T? = lock.withLock {
         coroutineScope {
             val fromGlasses = Channel<ServiceData>(Channel.UNLIMITED)
             // Subscribed before the request goes out, so the answer is not missed.
@@ -150,8 +159,8 @@ class AccountLinking @Inject constructor(
                 connection.serviceData.collect { if (it.serviceId == SVC && it.messageType == answer) fromGlasses.send(it) }
             }
             try {
-                connection.submit { it.sendOnService(SVC, type, payload) }
-                withTimeoutOrNull(waitMs) { fromGlasses.receive() }?.let { runCatching { Wire.parse(it.payload) }.getOrNull() }
+                connection.submit { it.sendOnService(SVC, type, request.toByteArray()) }
+                withTimeoutOrNull(waitMs) { fromGlasses.receive() }?.let { runCatching { parse(it.payload) }.getOrNull() }
             } finally {
                 listening.cancel()
                 fromGlasses.close()
@@ -160,8 +169,6 @@ class AccountLinking @Inject constructor(
     }
 
     private fun uuid() = UUID.randomUUID().toString()
-
-    private fun flag(on: Boolean) = if (on) 1L else 0L
 
     companion object {
         const val SVC = 89
@@ -173,7 +180,7 @@ class AccountLinking @Inject constructor(
         private const val LINKED_MS = 35_000L
 
         // LinkedAccountSyncResponse's error when the glasses could not reach the internet.
-        private const val CODE_NO_INTERNET = 101L
+        private const val CODE_NO_INTERNET = 101
 
         // The Meta app's source constant for the account sync.
         private const val SOURCE = "306760944872162"

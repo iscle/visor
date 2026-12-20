@@ -1,0 +1,70 @@
+edition = "2023";
+
+// svc89, wearables_whatsapp_linking, on a channel the phone opens.
+package visor.account_linking;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.accountlinking";
+option java_multiple_files = true;
+
+// Type 25.
+message AccountPresentRequest {
+  string request_id = 1;
+}
+
+// Type 26.
+message AccountPresentResponse {
+  // 1 with a Meta account.
+  int32 present = 2;
+}
+
+// Type 5.
+message MetaAccountSyncRequest {
+  string request_id = 1;
+  string access_token = 2;
+  string app_id = 3;
+  string user_id = 4;
+  string analytics_claim = 5;
+  string source = 6;
+  string account_id = 7;
+  string profile_picture_url = 8;
+  bool is_employee = 9;
+  bool is_test_user = 10;
+  string name = 11;
+  // A fresh one each time.
+  string uuid = 12;
+}
+
+// Type 13.
+message MetaAccountSyncResponse {
+  // 1 is success.
+  int32 result = 2;
+  int32 error = 3;
+}
+
+// Type 6.
+message LinkedAccountSyncRequest {
+  string request_id = 1;
+  // LinkedAccountType.wire.
+  int32 type = 2;
+  string obfuscated_id = 4;
+  // Always true here.
+  bool linked = 5;
+  // Left out, the glasses look it up.
+  LinkedAccountCredentials credentials = 7;
+}
+
+message LinkedAccountCredentials {
+  string access_token = 1;
+  string first_party_token = 2;
+  // JSON.
+  string metadata = 3;
+}
+
+// Type 14.
+message LinkedAccountSyncResponse {
+  // 1 is success.
+  int32 result = 2;
+  // 101: the glasses could not reach the internet.
+  int32 error = 3;
+}
