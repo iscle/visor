@@ -86,6 +86,24 @@ class HttpTest {
         assertTrue(runCatching { httpRequest(server.url, mapOf("X-Key" to "a\r\nX-B: 1")) }.exceptionOrNull() is IllegalArgumentException)
     }
 
+    @Test fun `a question on a dead connection is sent again, an answered one is not`() = runBlocking {
+        suspend fun post() = Http.client.newCall(httpRequest(server.url, body = "q".toByteArray())).read { it.code }
+        answer = { Reply() }
+        assertEquals(200, post())
+        // The second question finds the connection closing.
+        answer = { if (server.requests.size == 2) throw IOException() else Reply() }
+        assertEquals(200, post())
+        assertEquals(listOf("q", "q", "q"), server.requests.map { it.body })
+        for ((code, header) in listOf(307 to "Location", 308 to "Location", 503 to "Retry-After")) {
+            answer = { Reply(code, headers = listOf(header to if (code == 503) "0" else "/else")) }
+            server.requests.clear()
+            assertEquals(code to 1, post() to server.requests.size)
+        }
+    }
+
+    @Test fun `a header's loose ends are cut off`() =
+        assertEquals("a\tb", httpRequest(server.url, mapOf("X-Key" to " a\tb\r\n")).header("X-Key"))
+
     @Test fun `every client shares the connections`() {
         val other = Http.client.within(1, 2)
         assertSame(Http.client.connectionPool, other.connectionPool)

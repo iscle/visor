@@ -7,6 +7,7 @@ import coil3.SingletonImageLoader
 import com.macedonga.visor.data.diagnostics.LogFeed
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.transport.FileTrace
+import com.macedonga.visor.data.http.Http
 import com.macedonga.visor.data.identity.KeystoreSealer
 import com.macedonga.visor.data.kit.KitHost
 import com.macedonga.visor.data.storage.Stores
@@ -41,6 +42,7 @@ class VisorApp : Application(), SingletonImageLoader.Factory {
         super.onCreate()
         // Debug builds keep every DataX message in files/datax.log.
         if (BuildConfig.DEBUG) DataXConnection.trace = FileTrace(File(filesDir, "datax.log"))
+        Http.followNetwork(this)
         updates.start()
         kit.start()
     }

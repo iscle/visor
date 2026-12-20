@@ -1,5 +1,8 @@
 package com.macedonga.visor.data.http
 
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
 import java.io.IOException
 import java.net.MalformedURLException
 import java.util.concurrent.TimeUnit
@@ -35,7 +38,16 @@ object Http {
         .followSslRedirects(false)
         // A long question or photo takes the time the network needs.
         .writeTimeout(0, TimeUnit.MILLISECONDS)
+        // Before OkHttp looks at the answer, and so whether to follow it.
+        .addNetworkInterceptor { chain -> chain.proceed(chain.request()).also { (chain.request().body as? Bytes)?.answered = true } }
         .build()
+
+    /** Lets go of idle connections when the phone changes network: one may hang on a Wi-Fi that lost its internet. */
+    fun followNetwork(context: Context) {
+        context.getSystemService(ConnectivityManager::class.java)?.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) = client.connectionPool.evictAll()
+        })
+    }
 }
 
 /** This client with these timeouts: to connect, and between two reads. */
@@ -52,9 +64,10 @@ fun httpRequest(
     val address = url.toHttpUrlOrNull() ?: throw MalformedURLException("not a web address")
     val all = Headers.Builder()
     System.getProperty("http.agent")?.let { all["User-Agent"] = it.replace(NOT_ASCII, "?") }
-    for ((name, value) in headers) {
+    for ((name, given) in headers) {
+        val value = given.trim()
         // OkHttp's own check would also refuse what is not ASCII, such as an accent in a key typed wrong.
-        require(value.none { it < ' ' || it == '\u007f' }) { "a control character in $name" }
+        require(value.none { it < ' ' && it != '\t' || it == '\u007f' }) { "a control character in $name" }
         all.removeAll(name).addUnsafeNonAscii(name, value)
     }
     return Request.Builder().url(address).headers(all.build()).method(method, body?.let { Bytes(it, FORM.takeIf { all["Content-Type"] == null }) }).build()
@@ -63,11 +76,16 @@ fun httpRequest(
 private val NOT_ASCII = Regex("[^ -~]")
 private val FORM = "application/x-www-form-urlencoded".toMediaType()
 
-/** [bytes] of a [type] the headers do not say, sent once: a 307 or 308 does not take a question and its key elsewhere. */
+/**
+ * [bytes] of a [type] the headers do not say. Sent again when a kept connection turns out to be dead, but not once
+ * [answered]: a 307 or 308 does not take a question and its key elsewhere.
+ */
 private class Bytes(private val bytes: ByteArray, private val type: MediaType?) : RequestBody() {
+    @Volatile var answered = false
+
     override fun contentType() = type
     override fun contentLength() = bytes.size.toLong()
-    override fun isOneShot() = true
+    override fun isOneShot() = answered
     override fun writeTo(sink: BufferedSink) { sink.write(bytes) }
 }
 
