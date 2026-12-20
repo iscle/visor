@@ -24,8 +24,8 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
 import com.macedonga.visor.MainActivity
-import com.macedonga.visor.connection.GlassesService
 import com.macedonga.visor.domain.model.glasses.GlassesTarget
+import com.macedonga.visor.entry.GlassesService
 import com.macedonga.visor.presentation.assistant.LiveSessionScreen
 import com.macedonga.visor.presentation.assistant.MemoriesScreen
 import com.macedonga.visor.presentation.assistant.MetaAiScreen

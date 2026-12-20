@@ -29,7 +29,7 @@ fun askCompanionOnce(context: Context, address: String, ask: (IntentSender) -> U
 }
 
 /**
- * Asks Android to tell [com.macedonga.visor.connection.GlassesPresence] when each association's glasses appear, once per
+ * Asks Android to tell [com.macedonga.visor.entry.GlassesPresence] when each association's glasses appear, once per
  * association. Android keeps observing across restarts, and on some phones each repeat leaves one more Bluetooth scanner
  * running, until no app on the phone can scan at all.
  */

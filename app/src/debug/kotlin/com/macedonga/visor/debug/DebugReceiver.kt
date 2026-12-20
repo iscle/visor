@@ -18,7 +18,6 @@ import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.util.Base64
 import android.util.Log
-import com.macedonga.visor.connection.GlassesService
 import com.macedonga.visor.data.account.MetaLogin
 import com.macedonga.visor.data.assistant.Assistant
 import com.macedonga.visor.data.assistant.Hearing
@@ -95,6 +94,7 @@ import com.macedonga.visor.domain.model.glasses.isDisplayBuild
 import com.macedonga.visor.domain.model.media.RecordStart
 import com.macedonga.visor.domain.model.media.ScreencastPhase
 import com.macedonga.visor.domain.model.media.StreamQuality
+import com.macedonga.visor.entry.GlassesService
 import com.macedonga.visor.kit.protocol.BriefingCard
 import com.macedonga.visor.kit.protocol.Layout
 import com.macedonga.visor.kit.protocol.LayoutAlign

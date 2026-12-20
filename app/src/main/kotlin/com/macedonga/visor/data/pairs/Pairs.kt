@@ -1,7 +1,6 @@
 package com.macedonga.visor.data.pairs
 
 import android.content.Context
-import com.macedonga.visor.connection.GlassesService
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.glasses.connection.RealSessionHostFactory
 import com.macedonga.visor.data.glasses.transport.LeKeeper
@@ -15,6 +14,7 @@ import com.macedonga.visor.domain.model.glasses.GlassesTarget
 import com.macedonga.visor.domain.model.glasses.KnownPair
 import com.macedonga.visor.domain.model.glasses.PairSeen
 import com.macedonga.visor.domain.repository.glasses.PairRepository
+import com.macedonga.visor.entry.GlassesService
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton

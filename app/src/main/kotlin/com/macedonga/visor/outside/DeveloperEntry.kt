@@ -5,10 +5,10 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import com.macedonga.visor.connection.GlassesService
 import com.macedonga.visor.data.developer.DeveloperMode
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.domain.model.glasses.LinkState
+import com.macedonga.visor.entry.GlassesService
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlinx.coroutines.launch

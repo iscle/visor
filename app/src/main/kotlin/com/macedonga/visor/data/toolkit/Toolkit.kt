@@ -9,7 +9,6 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import com.macedonga.visor.R
-import com.macedonga.visor.dat.ToolkitActivity
 import com.macedonga.visor.data.account.MetaLogin
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.glasses.settings.GlassesSettings
@@ -22,6 +21,9 @@ import com.macedonga.visor.data.media.AirshipReceiver
 import com.macedonga.visor.data.media.AppInstall
 import com.macedonga.visor.domain.model.glasses.GlassesLink
 import com.macedonga.visor.domain.model.glasses.LinkState
+import com.macedonga.visor.domain.model.settings.ToolkitProgress
+import com.macedonga.visor.domain.model.settings.ToolkitStep
+import com.macedonga.visor.entry.ToolkitActivity
 import com.macedonga.visor.kit.KitException
 import com.macedonga.visor.kit.protocol.ErrorCode
 import com.macedonga.visor.kit.protocol.KitInternal
@@ -42,22 +44,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-
-/** The steps of setting a pair up for Meta's toolkit, in order. */
-enum class ToolkitStep { KEY, APP, MANIFEST, PERMISSIONS }
-
-/** Where the setup is, for its screen and its notification. */
-sealed interface ToolkitProgress {
-    data object Idle : ToolkitProgress
-
-    /** Waiting for the person to allow the setup that [app] needs. */
-    data class Asking(val app: String) : ToolkitProgress
-
-    /** At [step]; [fraction] while the toolkit app downloads. */
-    data class Running(val step: ToolkitStep, val fraction: Float? = null) : ToolkitProgress
-    data object Ready : ToolkitProgress
-    data class Failed(val step: ToolkitStep?, val reason: String) : ToolkitProgress
-}
 
 /** A pair set up for the toolkit: what an app link to it needs. */
 class ToolkitReady(val address: String, val appKey: PrivateKey, val appPublicKey: ByteArray, val version: Long, val salt: ByteArray)
@@ -240,7 +226,7 @@ class Toolkit @Inject constructor(
             Notification.Builder(context, CHANNEL)
                 .setSmallIcon(R.drawable.ic_stat_visor)
                 .setContentTitle(context.getString(R.string.toolkit_notification))
-                .setContentText(context.getString(stepText(running.step)))
+                .setContentText(context.getString(running.step.text))
                 .setProgress(100, percent ?: 0, percent == null)
                 .setOngoing(true)
                 .setContentIntent(open)
@@ -258,12 +244,5 @@ class Toolkit @Inject constructor(
 
         /** The glasses' permissions the toolkit app checks for Visor's package. */
         private val GRANTS = listOf("DEV_MODE", "IMU", "DISPLAY", "INPUTS")
-
-        fun stepText(step: ToolkitStep): Int = when (step) {
-            ToolkitStep.KEY -> R.string.toolkit_step_key
-            ToolkitStep.APP -> R.string.toolkit_step_app
-            ToolkitStep.MANIFEST -> R.string.toolkit_step_manifest
-            ToolkitStep.PERMISSIONS -> R.string.toolkit_step_permissions
-        }
     }
 }

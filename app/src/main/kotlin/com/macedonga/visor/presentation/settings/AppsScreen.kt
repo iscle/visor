@@ -43,11 +43,11 @@ import com.macedonga.visor.R
 import com.macedonga.visor.domain.model.glasses.isDisplayProduct
 import com.macedonga.visor.kit.protocol.Scope
 import com.macedonga.visor.kit.protocol.Topics
-import com.macedonga.visor.outside.KitConsentActivity
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.common.asHeading
 import com.macedonga.visor.presentation.common.copy
 import com.macedonga.visor.presentation.common.lineLimit
+import com.macedonga.visor.presentation.kit.KitScopes
 import com.macedonga.visor.presentation.settings.components.Card
 import com.macedonga.visor.presentation.settings.components.ConfirmSheet
 import com.macedonga.visor.presentation.settings.components.LocalHost
@@ -183,7 +183,7 @@ private fun AppSheet(app: String, model: AppsViewModel, onDismiss: () -> Unit) {
             if (scopes.isEmpty()) {
                 Text(stringResource(R.string.apps_sheet_none), style = Visor.type.body, color = colors.textSecondary, modifier = Modifier.padding(horizontal = SIDE).padding(bottom = 8.dp))
             }
-            for (scope in KitConsentActivity.KNOWN.filter { it in scopes }) {
+            for (scope in KitScopes.KNOWN.filter { it in scopes }) {
                 ToggleRow(scopeName(scope), true, { model.setScopes(app, scopes - scope) })
             }
             Spacer(Modifier.height(8.dp))
@@ -279,7 +279,7 @@ private fun NewClientSheet(onDismiss: () -> Unit, onCreate: (String, Set<Scope>,
         SheetBody {
             SheetField(name, { name = it }, hint = stringResource(R.string.settings_kit_client_name), focus = true)
             Spacer(Modifier.height(8.dp))
-            for (scope in KitConsentActivity.KNOWN) {
+            for (scope in KitScopes.KNOWN) {
                 ToggleRow(scopeName(scope), scope in scopes, { scopes = if (it) scopes + scope else scopes - scope })
             }
             Spacer(Modifier.height(8.dp))
@@ -349,7 +349,7 @@ private fun TokenRow(model: AppsViewModel) {
 }
 
 @Composable
-private fun scopeName(scope: Scope): String = KitConsentActivity.SCOPE_NAME[scope]?.let { stringResource(it) } ?: scope.id
+private fun scopeName(scope: Scope): String = KitScopes.NAME[scope]?.let { stringResource(it) } ?: scope.id
 
 @Composable
-private fun scopeNames(scopes: Set<Scope>): String = KitConsentActivity.KNOWN.filter { it in scopes }.map { scopeName(it) }.joinToString(", ")
+private fun scopeNames(scopes: Set<Scope>): String = KitScopes.KNOWN.filter { it in scopes }.map { scopeName(it) }.joinToString(", ")

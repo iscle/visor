@@ -37,9 +37,9 @@ import com.macedonga.visor.domain.model.apps.WebApp
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.settings.ConfigBusy
 import com.macedonga.visor.kit.protocol.Scope
-import com.macedonga.visor.outside.KitConsentActivity
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.common.lineLimit
+import com.macedonga.visor.presentation.kit.KitScopes
 import com.macedonga.visor.presentation.settings.components.ActionPill
 import com.macedonga.visor.presentation.settings.components.ConfirmSheet
 import com.macedonga.visor.presentation.settings.components.Footnote
@@ -234,9 +234,9 @@ private fun AppSheet(app: WebApp, model: WebAppsViewModel, ready: Boolean, onRem
             )
             SectionLabel(stringResource(R.string.webapps_access))
             // Raw DataX stays with Developer mode's own clients.
-            for (s in KitConsentActivity.KNOWN - Scope.RAW) {
+            for (s in KitScopes.KNOWN - Scope.RAW) {
                 ToggleRow(
-                    KitConsentActivity.SCOPE_NAME[s]?.let { stringResource(it) } ?: s.id, s in scopes,
+                    KitScopes.NAME[s]?.let { stringResource(it) } ?: s.id, s in scopes,
                     { scopes = if (it) scopes + s else scopes - s },
                     locked = saving,
                 )
@@ -264,4 +264,4 @@ private fun AppSheet(app: WebApp, model: WebAppsViewModel, ready: Boolean, onRem
 
 @Composable
 private fun scopeList(scopes: Set<Scope>): String =
-    scopes.map { scope -> KitConsentActivity.SCOPE_NAME[scope]?.let { stringResource(it) } ?: scope.id }.joinToString(", ")
+    scopes.map { scope -> KitScopes.NAME[scope]?.let { stringResource(it) } ?: scope.id }.joinToString(", ")

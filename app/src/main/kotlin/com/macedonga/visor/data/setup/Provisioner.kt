@@ -1,7 +1,6 @@
 package com.macedonga.visor.data.setup
 
 import android.content.Context
-import com.macedonga.visor.connection.GlassesService
 import com.macedonga.visor.data.account.MetaLogin
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.glasses.connection.TransportFactory
@@ -21,6 +20,7 @@ import com.macedonga.visor.domain.model.setup.ProvisionStep
 import com.macedonga.visor.domain.model.setup.WrongOwnerError
 import com.macedonga.visor.domain.model.setup.words
 import com.macedonga.visor.domain.repository.setup.ProvisioningRepository
+import com.macedonga.visor.entry.GlassesService
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton

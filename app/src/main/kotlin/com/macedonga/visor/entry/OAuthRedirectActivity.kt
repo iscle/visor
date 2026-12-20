@@ -1,8 +1,9 @@
-package com.macedonga.visor
+package com.macedonga.visor.entry
 
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import com.macedonga.visor.MainActivity
 import com.macedonga.visor.data.assistant.mcp.McpHub
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject

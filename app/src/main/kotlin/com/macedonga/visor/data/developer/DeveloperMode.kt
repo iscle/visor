@@ -11,7 +11,6 @@ import android.net.Uri
 import android.os.SystemClock
 import android.provider.MediaStore
 import com.macedonga.visor.R
-import com.macedonga.visor.connection.GlassesService
 import com.macedonga.visor.data.assistant.AssistantConfigStore
 import com.macedonga.visor.data.developer.DeveloperIntents as I
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
@@ -28,6 +27,7 @@ import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.media.CaptureType
 import com.macedonga.visor.domain.model.media.Kept
 import com.macedonga.visor.domain.repository.apps.DeveloperRepository
+import com.macedonga.visor.entry.GlassesService
 import com.macedonga.visor.kit.protocol.Scope
 import com.macedonga.visor.outside.DeveloperActivity
 import com.macedonga.visor.outside.DeveloperReceiver

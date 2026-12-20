@@ -1,4 +1,4 @@
-package com.macedonga.visor.connection
+package com.macedonga.visor.entry
 
 import android.companion.AssociationInfo
 import android.companion.CompanionDeviceManager

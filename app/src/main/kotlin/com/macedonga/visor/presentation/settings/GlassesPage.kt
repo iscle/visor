@@ -25,7 +25,6 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
 import com.macedonga.visor.R
-import com.macedonga.visor.connection.GlassesService
 import com.macedonga.visor.domain.model.account.LoginStatus
 import com.macedonga.visor.domain.model.glasses.GlassesLink
 import com.macedonga.visor.domain.model.glasses.GlassesTarget
@@ -36,6 +35,7 @@ import com.macedonga.visor.domain.model.glasses.PAIR_NAME_KEY
 import com.macedonga.visor.domain.model.glasses.PAIR_NAME_MAX
 import com.macedonga.visor.domain.model.glasses.levelPercent
 import com.macedonga.visor.domain.model.glasses.parseBuild
+import com.macedonga.visor.entry.GlassesService
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.home.pairName
 import com.macedonga.visor.presentation.live.thermalWords

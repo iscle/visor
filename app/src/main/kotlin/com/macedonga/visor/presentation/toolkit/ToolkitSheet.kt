@@ -1,9 +1,5 @@
-package com.macedonga.visor.dat
+package com.macedonga.visor.presentation.toolkit
 
-import android.os.Bundle
-import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
@@ -49,9 +45,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.macedonga.visor.R
-import com.macedonga.visor.data.toolkit.Toolkit
-import com.macedonga.visor.data.toolkit.ToolkitProgress
-import com.macedonga.visor.data.toolkit.ToolkitStep
+import com.macedonga.visor.domain.model.settings.ToolkitProgress
+import com.macedonga.visor.domain.model.settings.ToolkitStep
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.common.asHeading
 import com.macedonga.visor.presentation.common.rememberHaptics
@@ -62,92 +57,9 @@ import com.macedonga.visor.presentation.settings.components.VisorSheet
 import com.macedonga.visor.presentation.settings.components.WidePill
 import com.macedonga.visor.presentation.stage.SETTLE_EASE
 import com.macedonga.visor.presentation.theme.Visor
-import com.macedonga.visor.presentation.theme.VisorTheme
-import dagger.hilt.android.AndroidEntryPoint
-import javax.inject.Inject
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
-
-/**
- * The toolkit setup's sheet: the once-only question when an app first needs the glasses' motion or display, then
- * every step with its check as it ends, the toolkit app's download in percent, and how it ended. The ring round the
- * glasses fills with the whole setup.
- */
-@AndroidEntryPoint
-class ToolkitActivity : ComponentActivity() {
-    @Inject lateinit var toolkit: Toolkit
-
-    @OptIn(ExperimentalMaterial3Api::class)
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
-        setContent {
-            VisorTheme {
-                val progress by toolkit.progress.collectAsState()
-                val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-                val scope = rememberCoroutineScope()
-                val haptics = rememberHaptics()
-                // The answers slide the sheet away first; a swipe down has done that already.
-                val close: () -> Unit = { scope.launch { sheet.hide() }.invokeOnCompletion { leave() } }
-                LaunchedEffect(progress) {
-                    when (progress) {
-                        ToolkitProgress.Ready -> {
-                            haptics.done()
-                            delay(DONE_SHOWN_MS)
-                            close()
-                        }
-                        is ToolkitProgress.Failed -> haptics.error()
-                        ToolkitProgress.Idle -> leave()
-                        else -> Unit
-                    }
-                }
-                VisorSheet(onDismiss = ::leave, state = sheet) {
-                    SheetBody {
-                        Column(Modifier.fillMaxWidth().padding(horizontal = SIDE)) {
-                            Emblem(progress)
-                            AnimatedContent(
-                                targetState = progress,
-                                contentKey = ::phase,
-                                transitionSpec = {
-                                    (fadeIn(tween(260, delayMillis = 90)) togetherWith fadeOut(tween(120)))
-                                        .using(SizeTransform(clip = false) { _, _ -> tween(360, easing = SETTLE_EASE) })
-                                },
-                                label = "phase",
-                            ) { shown ->
-                                when (shown) {
-                                    is ToolkitProgress.Asking -> Ask(shown.app, onAllow = { toolkit.answer(true) }, onDeny = close)
-                                    is ToolkitProgress.Running -> Working(shown.step, shown.fraction)
-                                    ToolkitProgress.Ready -> Working(null, null)
-                                    is ToolkitProgress.Failed -> Stopped(shown, close)
-                                    ToolkitProgress.Idle -> Unit
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    // Going away while asked is a no; going away while the setup runs leaves it running, in its notification.
-    private fun leave() {
-        if (toolkit.progress.value is ToolkitProgress.Asking) toolkit.answer(false)
-        toolkit.dismiss()
-        finish()
-    }
-
-    private companion object {
-        const val DONE_SHOWN_MS = 1_600L
-
-        // Running and Ready share their page, so the last step's check lands in place before the sheet goes.
-        fun phase(progress: ToolkitProgress): Int = when (progress) {
-            is ToolkitProgress.Asking -> 0
-            is ToolkitProgress.Running, ToolkitProgress.Ready -> 1
-            is ToolkitProgress.Failed -> 2
-            ToolkitProgress.Idle -> 3
-        }
-    }
-}
 
 private enum class Mark { GLASSES, DONE, FAILED }
 
@@ -320,9 +232,71 @@ private fun StepRow(step: ToolkitStep, state: StepState, fraction: Float?) {
                 }
             }
         }
-        Text(stringResource(Toolkit.stepText(step)), style = Visor.type.body, color = words, modifier = Modifier.padding(start = 14.dp).weight(1f))
+        Text(stringResource(step.text), style = Visor.type.body, color = words, modifier = Modifier.padding(start = 14.dp).weight(1f))
         if (fraction != null) {
             Text("${(fraction * 100).toInt()}%", style = Visor.type.label.copy(fontFeatureSettings = "tnum"), color = colors.textSecondary)
         }
     }
+}
+
+/**
+ * The toolkit setup's sheet: the once-only question when an app first needs the glasses' motion or display, then
+ * every step with its check as it ends, the toolkit app's download in percent, and how it ended. The ring round the
+ * glasses fills with the whole setup.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ToolkitSheet(progressFlow: StateFlow<ToolkitProgress>, onAllow: () -> Unit, onLeave: () -> Unit) {
+    val progress by progressFlow.collectAsState()
+    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = rememberCoroutineScope()
+    val haptics = rememberHaptics()
+    // The answers slide the sheet away first; a swipe down has done that already.
+    val close: () -> Unit = { scope.launch { sheet.hide() }.invokeOnCompletion { onLeave() } }
+    LaunchedEffect(progress) {
+        when (progress) {
+            ToolkitProgress.Ready -> {
+                haptics.done()
+                delay(DONE_SHOWN_MS)
+                close()
+            }
+            is ToolkitProgress.Failed -> haptics.error()
+            ToolkitProgress.Idle -> onLeave()
+            else -> Unit
+        }
+    }
+    VisorSheet(onDismiss = onLeave, state = sheet) {
+        SheetBody {
+            Column(Modifier.fillMaxWidth().padding(horizontal = SIDE)) {
+                Emblem(progress)
+                AnimatedContent(
+                    targetState = progress,
+                    contentKey = ::phase,
+                    transitionSpec = {
+                        (fadeIn(tween(260, delayMillis = 90)) togetherWith fadeOut(tween(120)))
+                            .using(SizeTransform(clip = false) { _, _ -> tween(360, easing = SETTLE_EASE) })
+                    },
+                    label = "phase",
+                ) { shown ->
+                    when (shown) {
+                        is ToolkitProgress.Asking -> Ask(shown.app, onAllow = onAllow, onDeny = close)
+                        is ToolkitProgress.Running -> Working(shown.step, shown.fraction)
+                        ToolkitProgress.Ready -> Working(null, null)
+                        is ToolkitProgress.Failed -> Stopped(shown, close)
+                        ToolkitProgress.Idle -> Unit
+                    }
+                }
+            }
+        }
+    }
+}
+
+private const val DONE_SHOWN_MS = 1_600L
+
+// Running and Ready share their page, so the last step's check lands in place before the sheet goes.
+private fun phase(progress: ToolkitProgress): Int = when (progress) {
+    is ToolkitProgress.Asking -> 0
+    is ToolkitProgress.Running, ToolkitProgress.Ready -> 1
+    is ToolkitProgress.Failed -> 2
+    ToolkitProgress.Idle -> 3
 }

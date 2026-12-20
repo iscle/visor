@@ -2,7 +2,6 @@ package com.macedonga.visor.data.backup
 
 import android.content.Context
 import android.net.Uri
-import com.macedonga.visor.connection.GlassesService
 import com.macedonga.visor.data.account.MetaLogin
 import com.macedonga.visor.data.assistant.AssistantConfigStore
 import com.macedonga.visor.data.assistant.ChatGptPlan
@@ -51,6 +50,7 @@ import com.macedonga.visor.domain.model.settings.same
 import com.macedonga.visor.domain.model.settings.valueOf
 import com.macedonga.visor.domain.repository.backup.BackupRepository
 import com.macedonga.visor.domain.util.strings
+import com.macedonga.visor.entry.GlassesService
 import com.macedonga.visor.kit.protocol.Scope
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.time.Instant

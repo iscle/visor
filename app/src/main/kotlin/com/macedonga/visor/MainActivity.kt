@@ -10,7 +10,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
-import com.macedonga.visor.connection.GlassesService
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.phone.askCompanionOnce
@@ -18,6 +17,7 @@ import com.macedonga.visor.data.phone.observeCompanions
 import com.macedonga.visor.data.update.Updates
 import com.macedonga.visor.domain.model.glasses.GlassesLink
 import com.macedonga.visor.domain.model.glasses.LinkState
+import com.macedonga.visor.entry.GlassesService
 import com.macedonga.visor.presentation.common.openLink
 import com.macedonga.visor.presentation.navigation.VisorNav
 import com.macedonga.visor.presentation.theme.VisorTheme

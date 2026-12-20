@@ -5,7 +5,6 @@ package com.macedonga.visor.data.kit
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import com.macedonga.visor.connection.GlassesService
 import com.macedonga.visor.data.band.BandLink
 import com.macedonga.visor.data.band.Bands
 import com.macedonga.visor.data.developer.DeveloperMode
@@ -48,6 +47,7 @@ import com.macedonga.visor.domain.model.glasses.productName
 import com.macedonga.visor.domain.model.media.Capture as GlassesCapture
 import com.macedonga.visor.domain.model.media.CaptureType as GlassesCaptureType
 import com.macedonga.visor.domain.model.media.Kept
+import com.macedonga.visor.entry.GlassesService
 import com.macedonga.visor.kit.KitException
 import com.macedonga.visor.kit.protocol.BandStatus
 import com.macedonga.visor.kit.protocol.Capture

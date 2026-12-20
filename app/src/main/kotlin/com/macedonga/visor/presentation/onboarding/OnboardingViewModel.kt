@@ -6,7 +6,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.macedonga.visor.connection.GlassesService
 import com.macedonga.visor.domain.model.account.LoginStatus
 import com.macedonga.visor.domain.model.band.BandPairStatus
 import com.macedonga.visor.domain.model.glasses.GlassesTarget
@@ -23,6 +22,7 @@ import com.macedonga.visor.domain.repository.glasses.IdentityRepository
 import com.macedonga.visor.domain.repository.log.EventLogRepository
 import com.macedonga.visor.domain.repository.setup.GlassesScanRepository
 import com.macedonga.visor.domain.repository.setup.ProvisioningRepository
+import com.macedonga.visor.entry.GlassesService
 import com.macedonga.visor.presentation.settings.Need
 import com.macedonga.visor.util.uiState
 import dagger.hilt.android.lifecycle.HiltViewModel

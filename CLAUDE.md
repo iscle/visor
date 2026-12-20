@@ -24,8 +24,10 @@ One module, `app`, split by package. `presentation` and `data` both depend on `d
   ViewModel, never a repository. `navigation/VisorNav` is the way in, `theme` the colours and type.
 - `di`: Hilt: what is built how, and which class stands behind which interface.
 - `util`: small helpers without state, for `data` and `presentation` alike. `uiState()` joins flows into a `UiState`.
-- `connection`, `dat`, `notify`, `outside`, and the root: what the manifest names (`GlassesService`, the tile, the widget,
-  the kit). Don't rename or move these: installed phones and other apps know them by name.
+- `entry`: what Android starts: `GlassesService`, the presence and update receivers, the kit's service, the sheets over other
+  apps. Thin: their screens are in `presentation`, their work in `data`.
+- `notify`, `outside` and `MainActivity` stay where they are: a new class name would cost people their notification access,
+  their widget and tile, or the automations that name `outside`'s developer entries.
 
 A use case class only where there is logic to hold: no pass-throughs.
 

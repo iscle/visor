@@ -1,4 +1,4 @@
-package com.macedonga.visor.connection
+package com.macedonga.visor.entry
 
 import android.Manifest
 import android.app.Notification

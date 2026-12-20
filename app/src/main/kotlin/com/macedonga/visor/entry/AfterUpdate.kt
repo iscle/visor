@@ -1,4 +1,4 @@
-package com.macedonga.visor.connection
+package com.macedonga.visor.entry
 
 import android.content.BroadcastReceiver
 import android.content.Context

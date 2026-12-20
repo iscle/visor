@@ -67,7 +67,6 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.macedonga.visor.R
-import com.macedonga.visor.connection.GlassesService
 import com.macedonga.visor.domain.model.glasses.GlassesFacts
 import com.macedonga.visor.domain.model.glasses.GlassesState
 import com.macedonga.visor.domain.model.glasses.LinkState
@@ -80,6 +79,7 @@ import com.macedonga.visor.domain.model.glasses.moodOf
 import com.macedonga.visor.domain.model.glasses.productId
 import com.macedonga.visor.domain.model.glasses.restingMood
 import com.macedonga.visor.domain.model.media.moments
+import com.macedonga.visor.entry.GlassesService
 import com.macedonga.visor.presentation.common.REPO_URL
 import com.macedonga.visor.presentation.common.openLink
 import com.macedonga.visor.presentation.common.rememberHaptics

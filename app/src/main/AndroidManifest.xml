@@ -117,7 +117,7 @@
 
         <!-- An MCP server's OAuth sign-in comes back here from the browser. -->
         <activity
-            android:name=".OAuthRedirectActivity"
+            android:name=".entry.OAuthRedirectActivity"
             android:excludeFromRecents="true"
             android:exported="true"
             android:noHistory="true"
@@ -164,7 +164,7 @@
 
         <!-- The VDK, the Visor Development Kit: apps bind this, and get what the person grants them. -->
         <service
-            android:name=".outside.KitService"
+            android:name=".entry.KitService"
             android:exported="true">
             <intent-filter>
                 <action android:name="com.macedonga.visor.kit.action.BIND" />
@@ -173,13 +173,13 @@
 
         <!-- The VDK's consent screen, over the app that asks. -->
         <activity
-            android:name=".dat.ToolkitActivity"
+            android:name=".entry.ToolkitActivity"
             android:excludeFromRecents="true"
             android:exported="false"
             android:taskAffinity=""
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <activity
-            android:name=".outside.KitConsentActivity"
+            android:name=".entry.KitConsentActivity"
             android:excludeFromRecents="true"
             android:exported="true"
             android:taskAffinity=""
@@ -211,13 +211,13 @@
         </provider>
 
         <service
-            android:name=".connection.GlassesService"
+            android:name=".entry.GlassesService"
             android:exported="false"
             android:foregroundServiceType="connectedDevice|microphone" />
 
         <!-- An update kills the service; this starts the connection again, as the presence does. -->
         <receiver
-            android:name=".connection.AfterUpdate"
+            android:name=".entry.AfterUpdate"
             android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
@@ -226,7 +226,7 @@
 
         <!-- Bound by the system when the associated glasses appear, and starts the connection from the background. -->
         <service
-            android:name=".connection.GlassesPresence"
+            android:name=".entry.GlassesPresence"
             android:exported="false"
             android:permission="android.permission.BIND_COMPANION_DEVICE_SERVICE">
             <intent-filter>
