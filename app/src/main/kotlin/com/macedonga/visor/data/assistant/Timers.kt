@@ -60,12 +60,28 @@ private class KeptTar(val tar: TAR) {
     }
 }
 
+/** The phone's reminders, which go to the glasses with the timers and are kept elsewhere. */
+interface ReminderTars {
+    /** Those still to ring at [now]. */
+    fun tars(now: Long): List<TAR>
+
+    /** The glasses rang [id] and the wearer let it go. */
+    fun dismissed(id: String)
+
+    companion object {
+        val NONE = object : ReminderTars {
+            override fun tars(now: Long) = emptyList<TAR>()
+            override fun dismissed(id: String) = Unit
+        }
+    }
+}
+
 /**
  * The glasses' timers and alarms, kept on the phone as the Meta app keeps them: the glasses send create, update,
  * delete and query requests on svc 53210 and wait a few seconds for each answer; after every change the phone sends
  * them the whole list (TARSyncRequest, type 1100), and they ring each one themselves when its time comes.
  */
-class Timers(private val file: File) : Responder {
+class Timers(private val file: File, private val reminders: () -> ReminderTars = { ReminderTars.NONE }) : Responder {
     // Everything kept, oldest first.
     @Volatile
     private var kept: List<KeptTar> = load()
@@ -78,6 +94,7 @@ class Timers(private val file: File) : Responder {
         when (message.info.messageType) {
             MT_CREATE -> {
                 val request = runCatching { CreateTARRequest.parseFrom(message.payload) }.getOrNull() ?: return
+                if (request.`object`.isReminder()) return refuse(connection, reply, MT_CREATE, createTARResponse { result = noReminders }.toByteArray())
                 val sent = KeptTar(request.`object`)
                 val new = if (sent.id.isEmpty()) sent.withId(UUID.randomUUID().toString()) else sent
                 keep(kept.filterNot { it.id == new.id } + new)
@@ -87,6 +104,7 @@ class Timers(private val file: File) : Responder {
             }
             MT_UPDATE -> {
                 val request = runCatching { UpdateTARRequest.parseFrom(message.payload) }.getOrNull() ?: return
+                if (request.`object`.isReminder()) return refuse(connection, reply, MT_UPDATE, updateTARResponse { result = noReminders }.toByteArray())
                 val tar = KeptTar(request.`object`)
                 val known = kept.any { it.id == tar.id }
                 if (known) keep(kept.map { if (it.id == tar.id) tar else it })
@@ -96,6 +114,7 @@ class Timers(private val file: File) : Responder {
             }
             MT_DELETE -> {
                 val request = runCatching { DeleteTARRequest.parseFrom(message.payload) }.getOrNull() ?: return
+                if (request.query.hasType() && request.query.type == TAR.Type.REMINDER) return refuse(connection, reply, MT_DELETE, deleteTARResponse { result = noReminders }.toByteArray())
                 val gone = matching(request.query)
                 keep(kept - gone.toSet())
                 connection.send(reply, deleteTARResponse { result = if (gone.isEmpty()) failed(ERROR_NO_MATCHES, "nothing matches") else done }.toByteArray(), messageType = MT_DELETE + 1)
@@ -104,13 +123,20 @@ class Timers(private val file: File) : Responder {
             }
             MT_QUERY -> {
                 val request = runCatching { QueryTARRequest.parseFrom(message.payload) }.getOrNull() ?: return
+                if (request.query.hasType() && request.query.type == TAR.Type.REMINDER) return refuse(connection, reply, MT_QUERY, queryTARResponse { result = noReminders }.toByteArray())
                 val found = matching(request.query)
                 connection.send(reply, queryTARResponse { result = done; objects += found.map { it.tar } }.toByteArray(), messageType = MT_QUERY + 1)
                 note("Glasses asked for timers: ${found.size} found")
             }
             MT_ALERT -> {
-                // It rang: a timer or a one-off alarm is done with; a weekly alarm stays.
-                val id = (runCatching { TARAlertResponse.parseFrom(message.payload) }.getOrNull() ?: return).tarId
+                // It rang: a timer or a one-off alarm is done with; a weekly alarm stays. A reminder is the phone's own.
+                val alert = runCatching { TARAlertResponse.parseFrom(message.payload) }.getOrNull() ?: return
+                val id = alert.tarId
+                // A timer of the glasses' own is theirs whatever the type says: REMINDER is also type 0, the default.
+                if (alert.type == TAR.Type.REMINDER && kept.none { it.id == id }) {
+                    if (alert.status == TARAlertResponse.Status.DISMISSED) reminders().dismissed(id)
+                    return note("Reminder let go on the glasses: $id")
+                }
                 val over = kept.filter { it.id == id && !it.repeats }
                 if (over.isNotEmpty()) {
                     keep(kept - over.toSet())
@@ -126,12 +152,23 @@ class Timers(private val file: File) : Responder {
         }
     }
 
-    /** The whole list to the glasses, without what has long rung. */
-    private suspend fun sync(connection: DataXConnection) {
+    /** As Meta's app answers: reminders are made by the assistant's server, not on the glasses. */
+    private suspend fun refuse(connection: DataXConnection, reply: Int, type: Int, body: ByteArray) {
+        connection.send(reply, body, messageType = type + 1)
+        note("Glasses asked for a reminder change, which only the phone makes")
+    }
+
+    // REMINDER is type 0: a TAR that names no type is no reminder.
+    private fun TAR.isReminder() = hasType() && type == TAR.Type.REMINDER
+
+    private val noReminders get() = failed(ERROR_REMINDERS_NOT_ENABLED, "Reminders not supported on this code path")
+
+    /** The whole list to the glasses, the phone's reminders with it, without what has long rung. */
+    suspend fun sync(connection: DataXConnection) {
         val now = System.currentTimeMillis()
         keep(kept.filterNot { t -> t.completed || (t.fireAt != null && !t.repeats && t.fireAt < now - STALE_MS) })
         val body = tARSyncRequest {
-            tars += kept.map { it.tar }
+            tars += kept.map { it.tar } + reminders().tars(now)
             syncSessionId = UUID.randomUUID().toString()
         }.toByteArray()
         connection.sendOnService(SVC_TAR, MT_SYNC_TO_GLASSES, body)
@@ -183,6 +220,7 @@ class Timers(private val file: File) : Responder {
         const val MT_SYNC_TO_GLASSES = 1100
         const val ERROR_UPDATE = 4
         const val ERROR_NO_MATCHES = 7
+        const val ERROR_REMINDERS_NOT_ENABLED = 10
         const val STALE_MS = 60 * 60_000L
     }
 }

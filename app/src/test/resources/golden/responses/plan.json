@@ -7,7 +7,7 @@
     },
     "body": {
         "model": "gpt-6-codex",
-        "instructions": "golden:shared/text-208a84cc",
+        "instructions": "golden:shared/text-b5952b3d",
         "input": [
             {
                 "role": "user",
@@ -39,7 +39,7 @@
                 ]
             }
         ],
-        "tools": "golden:shared/tools-da55f19c",
+        "tools": "golden:shared/tools-bc161b33",
         "store": false,
         "stream": true,
         "reasoning": {

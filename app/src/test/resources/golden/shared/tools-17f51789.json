@@ -37,6 +37,15 @@
         "type": "function"
     },
     {
+        "name": "look_at_view",
+        "description": "Look at what the wearer sees through the glasses. Use it when their question needs the current view, such as identifying something, reading text or describing their surroundings. Do not use it for general knowledge or a request just to take a photo. The result includes the image; answer from it. For a photo to keep, use take_photo instead. At most one camera request per question.",
+        "parameters": {
+            "properties": {},
+            "type": "object"
+        },
+        "type": "function"
+    },
+    {
         "name": "directions",
         "description": "Open the route to a place in the phone's map app, ready for the wearer to start.",
         "parameters": {
@@ -307,6 +316,53 @@
                     "description": "How many days from today, 1 to 7: 1 for today, 2 to include tomorrow. 1 when the wearer did not say."
                 }
             },
+            "type": "object"
+        },
+        "type": "function"
+    },
+    {
+        "name": "set_reminder",
+        "description": "Set a reminder for the wearer, at a time or with none. It rings on the phone and on the glasses at that time. Never say it is set unless this tool says so.",
+        "parameters": {
+            "properties": {
+                "text": {
+                    "type": "string",
+                    "description": "What to remind the wearer of, short, as they would read it: \"Call Anna\"."
+                },
+                "time": {
+                    "type": "string",
+                    "description": "When, by the wearer's clock, as 2026-12-20T18:30. Work out a time the wearer gave in words (in an hour, tomorrow morning) from the time now. Empty for no time."
+                }
+            },
+            "required": [
+                "text"
+            ],
+            "type": "object"
+        },
+        "type": "function"
+    },
+    {
+        "name": "reminders",
+        "description": "The wearer's reminders not done yet, the next to ring first.",
+        "parameters": {
+            "properties": {},
+            "type": "object"
+        },
+        "type": "function"
+    },
+    {
+        "name": "delete_reminder",
+        "description": "Delete one of the wearer's reminders. When several match, the result lists them: ask the wearer which.",
+        "parameters": {
+            "properties": {
+                "text": {
+                    "type": "string",
+                    "description": "Words of the reminder, as the wearer said them or reminders lists it."
+                }
+            },
+            "required": [
+                "text"
+            ],
             "type": "object"
         },
         "type": "function"

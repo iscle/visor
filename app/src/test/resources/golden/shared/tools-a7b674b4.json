@@ -32,6 +32,14 @@
         }
     },
     {
+        "name": "end_conversation",
+        "description": "After each answer the glasses keep listening for another question. Call this when the wearer is done: they say no, that's all, thanks, stop or goodbye, or they turn down what you offered. The glasses then stop listening after this answer. Still answer, in a few words.",
+        "input_schema": {
+            "properties": {},
+            "type": "object"
+        }
+    },
+    {
         "name": "directions",
         "description": "Open the route to a place in the phone's map app, ready for the wearer to start.",
         "input_schema": {
@@ -293,39 +301,47 @@
         }
     },
     {
-        "name": "glasses_setVolume",
-        "description": "Set the glasses' volume, 0 to 100.",
+        "name": "set_reminder",
+        "description": "Set a reminder for the wearer, at a time or with none. It rings on the phone and on the glasses at that time. Never say it is set unless this tool says so.",
         "input_schema": {
             "properties": {
-                "percent": {
-                    "type": "integer"
+                "text": {
+                    "type": "string",
+                    "description": "What to remind the wearer of, short, as they would read it: \"Call Anna\"."
+                },
+                "time": {
+                    "type": "string",
+                    "description": "When, by the wearer's clock, as 2026-12-20T18:30. Work out a time the wearer gave in words (in an hour, tomorrow morning) from the time now. Empty for no time."
                 }
             },
             "required": [
-                "percent"
+                "text"
             ],
             "type": "object"
         }
     },
     {
-        "name": "count",
-        "description": "Counts.",
+        "name": "reminders",
+        "description": "The wearer's reminders not done yet, the next to ring first.",
         "input_schema": {
-            "type": "object",
+            "properties": {},
+            "type": "object"
+        }
+    },
+    {
+        "name": "delete_reminder",
+        "description": "Delete one of the wearer's reminders. When several match, the result lists them: ask the wearer which.",
+        "input_schema": {
             "properties": {
-                "z": {
-                    "type": "integer",
-                    "minimum": 0,
-                    "maximum": 10.5
-                },
-                "a": {
-                    "enum": [
-                        "x",
-                        1,
-                        null
-                    ]
+                "text": {
+                    "type": "string",
+                    "description": "Words of the reminder, as the wearer said them or reminders lists it."
                 }
-            }
+            },
+            "required": [
+                "text"
+            ],
+            "type": "object"
         }
     }
 ]

@@ -350,5 +350,58 @@
             }
         },
         "type": "function"
+    },
+    {
+        "function": {
+            "name": "set_reminder",
+            "description": "Set a reminder for the wearer, at a time or with none. It rings on the phone and on the glasses at that time. Never say it is set unless this tool says so.",
+            "parameters": {
+                "properties": {
+                    "text": {
+                        "type": "string",
+                        "description": "What to remind the wearer of, short, as they would read it: \"Call Anna\"."
+                    },
+                    "time": {
+                        "type": "string",
+                        "description": "When, by the wearer's clock, as 2026-12-20T18:30. Work out a time the wearer gave in words (in an hour, tomorrow morning) from the time now. Empty for no time."
+                    }
+                },
+                "required": [
+                    "text"
+                ],
+                "type": "object"
+            }
+        },
+        "type": "function"
+    },
+    {
+        "function": {
+            "name": "reminders",
+            "description": "The wearer's reminders not done yet, the next to ring first.",
+            "parameters": {
+                "properties": {},
+                "type": "object"
+            }
+        },
+        "type": "function"
+    },
+    {
+        "function": {
+            "name": "delete_reminder",
+            "description": "Delete one of the wearer's reminders. When several match, the result lists them: ask the wearer which.",
+            "parameters": {
+                "properties": {
+                    "text": {
+                        "type": "string",
+                        "description": "Words of the reminder, as the wearer said them or reminders lists it."
+                    }
+                },
+                "required": [
+                    "text"
+                ],
+                "type": "object"
+            }
+        },
+        "type": "function"
     }
 ]

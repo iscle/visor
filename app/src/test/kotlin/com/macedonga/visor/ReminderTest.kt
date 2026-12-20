@@ -1,0 +1,146 @@
+package com.macedonga.visor
+
+import android.app.Application
+import androidx.test.core.app.ApplicationProvider
+import com.macedonga.visor.data.assistant.Timers
+import com.macedonga.visor.data.log.EventLog
+import com.macedonga.visor.data.proto.meta.smartglasses.tar.CreateTARResponse
+import com.macedonga.visor.data.proto.meta.smartglasses.tar.TAR
+import com.macedonga.visor.data.proto.meta.smartglasses.tar.TARAlertResponse
+import com.macedonga.visor.data.proto.meta.smartglasses.tar.TARSyncRequest
+import com.macedonga.visor.data.proto.meta.smartglasses.tar.createTARRequest
+import com.macedonga.visor.data.proto.meta.smartglasses.tar.tAR
+import com.macedonga.visor.data.proto.meta.smartglasses.tar.tARAlertResponse
+import com.macedonga.visor.data.reminders.MetaReminders
+import com.macedonga.visor.data.reminders.ReminderBell
+import com.macedonga.visor.data.reminders.ReminderServer
+import com.macedonga.visor.data.reminders.Reminders
+import com.macedonga.visor.data.reminders.reminderTar
+import com.macedonga.visor.domain.model.assistant.Reminder
+import com.macedonga.visor.domain.model.assistant.ReminderSync
+import java.io.IOException
+import java.nio.file.Files
+import java.util.Collections
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeout
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/** Reminders: what goes to the glasses with the timers, what the glasses may do with them, and Meta's copy. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36], application = Application::class)
+@OptIn(ExperimentalStdlibApi::class)
+class ReminderTest {
+    private val app: Application get() = ApplicationProvider.getApplicationContext()
+    private val log by lazy { EventLog(app) }
+    private val soon = System.currentTimeMillis() + 3_600_000L
+
+    /** Meta, writing down what it was asked; [down] while it cannot be reached. */
+    private class FakeMeta : ReminderServer {
+        val asked: MutableList<String> = Collections.synchronizedList(ArrayList())
+        @Volatile var down = false
+        private fun ask(what: String): Boolean { if (down) throw IOException("offline"); asked += what; return true }
+        override fun create(r: Reminder) = ask("create ${r.title}")
+        override fun update(r: Reminder) = ask("update ${r.title}")
+        override fun delete(ids: List<String>) = ask("delete ${ids.size}")
+    }
+
+    private class FakeBell : ReminderBell {
+        val set: MutableSet<String> = Collections.synchronizedSet(HashSet())
+        override fun schedule(r: Reminder) { set += r.id }
+        override fun cancel(id: String) { set -= id }
+    }
+
+    private fun timers() = Timers(Files.createTempDirectory("tar").resolve("timers.json").toFile())
+
+    private suspend fun until(what: String, ok: () -> Boolean) = withTimeout(5_000) { while (!ok()) delay(10) }.also { assertTrue(what, ok()) }
+
+    @Test fun `a reminder is a TAR the way Meta's app hands it over`() {
+        val r = Reminder("6f0c1e2a-0000-4000-8000-000000000001", "Call Anna", at = 1_767_225_600_000, createdAt = 1_767_200_000_000, modifiedAt = 1_767_200_000_001)
+        // id, type REMINDER (0, sent: it is set), created, modified, source app {}, title, date trigger.
+        assertEquals(
+            "0a2436663063316532612d303030302d343030302d383030302d303030303030303030303031" + "1000" + "188090d0aab733" + "208190d0aab733" + "2a021200" +
+                "320943616c6c20416e6e61" + "a206070880d0eab6b733",
+            reminderTar(r).toByteArray().toHexString(),
+        )
+        assertFalse("no time, no trigger", reminderTar(r.copy(at = null)).hasDate())
+    }
+
+    @Test fun `Meta's variables, as its app sends them`() {
+        val r = Reminder("id-1", "Buy milk", at = 1_767_225_600_000, createdAt = 1, modifiedAt = 1)
+        assertEquals("""{"title":"Buy milk","trigger_type":"DATE","trigger_timestamp_ms":"1767225600000","reminder_id":"id-1"}""", MetaReminders.createVariables(r).toString())
+        assertEquals("""{"title":"Buy milk","trigger_type":"UNSCHEDULED","reminder_id":"id-1"}""", MetaReminders.createVariables(r.copy(at = null)).toString())
+        assertEquals("""{"reminder_id":"id-1","datetime":"1767225600000","title":"Buy milk","trigger_type":"DATE"}""", MetaReminders.updateVariables(r).toString())
+        assertEquals("""{"reminder_ids":["a","b"]}""", MetaReminders.deleteVariables(listOf("a", "b")).toString())
+    }
+
+    @Test fun `a reminder set goes to the glasses with their timers, and rings on the phone`() = lineTest { line ->
+        val (glasses, _) = connected(line)
+        var reminders: Reminders? = null
+        val timers = Timers(Files.createTempDirectory("tar").resolve("timers.json").toFile()) { reminders!! }
+        val bell = FakeBell()
+        reminders = Reminders(glasses, FakeMeta(), bell, timers, log, OwnDisk().stores)
+        val r = reminders.add(" Call Anna ", soon)
+        val sync = line.nextFor(53210)
+        assertEquals(1100, sync.type)
+        val tar = TARSyncRequest.parseFrom(sync.payload).tarsList.single()
+        assertEquals(listOf(r.id, "Call Anna", soon), listOf(tar.id, tar.title, tar.date.triggerTimestampMs))
+        assertEquals(TAR.Type.REMINDER, tar.type)
+        assertEquals(setOf(r.id), bell.set)
+
+        // Rung on the glasses and let go: kept as dismissed, not sent again.
+        reminders.edit(r.id, "Call Anna", System.currentTimeMillis() - 1)
+        line.nextFor(53210)
+        line.ask(timers, 53210, 9, tARAlertResponse { type = TAR.Type.REMINDER; tarId = r.id; status = TARAlertResponse.Status.DISMISSED }.toByteArray())
+        assertNotNull(reminders.reminders.value.single().dismissedAt)
+        assertNull("let go, it shows no more", reminders.rang(r.id))
+        assertEquals(emptySet<String>(), bell.set)
+    }
+
+    @Test fun `the glasses may not make a reminder, as with Meta's app`() = lineTest { line ->
+        connected(line)
+        val timers = timers()
+        line.ask(timers, 53210, 1, createTARRequest { object_ = tAR { type = TAR.Type.REMINDER; title = "x" } }.toByteArray())
+        val answer = line.next()
+        assertEquals(2, answer.type)
+        assertEquals(10, CreateTARResponse.parseFrom(answer.payload).result.failure.codeValue)
+        // A timer still may.
+        line.ask(timers, 53210, 1, createTARRequest { object_ = tAR { type = TAR.Type.TIMER; title = "t" } }.toByteArray())
+        assertTrue(CreateTARResponse.parseFrom(line.next().payload).result.hasSuccess())
+    }
+
+    @Test fun `Meta's copy follows each change, and waits while Meta is away`() = lineTest { line ->
+        val (glasses, _) = connected(line)
+        val meta = FakeMeta()
+        val reminders = Reminders(glasses, meta, FakeBell(), timers(), log, OwnDisk().stores)
+        val a = reminders.add("A", soon)
+        until("made on Meta") { meta.asked == listOf("create A") }
+        reminders.edit(a.id, "A2", null)
+        until("changed there") { meta.asked.last() == "update A2" }
+        assertEquals(ReminderSync.SAVED, reminders.sync.value)
+
+        meta.down = true
+        val b = reminders.add("B", null)
+        until("waiting") { reminders.sync.value == ReminderSync.WAITING }
+        meta.down = false
+        reminders.setDone(a.id, true)
+        until("both went when Meta came back") { meta.asked.takeLast(2) == listOf("update A2", "create B") }
+        until("saved") { reminders.sync.value == ReminderSync.SAVED }
+
+        reminders.delete(b.id)
+        until("deleted there, then here") { meta.asked.last() == "delete 1" && reminders.reminders.value.map { it.title } == listOf("A2") }
+
+        // Off: nothing goes, and one Meta never had is gone at once.
+        reminders.setOnMeta(false)
+        val c = reminders.add("C", null)
+        reminders.delete(c.id)
+        until("gone") { reminders.reminders.value.none { it.id == c.id } }
+        delay(100)
+        // create A, update A2, update A2 and create B once Meta was back, delete B.
+        assertEquals(5, meta.asked.size)
+        assertEquals(ReminderSync.OFF, reminders.sync.value)
+    }
+}

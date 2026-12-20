@@ -26,6 +26,7 @@ import com.macedonga.visor.R
 import com.macedonga.visor.data.assistant.Handset
 import com.macedonga.visor.data.assistant.HandsetDone
 import com.macedonga.visor.data.log.EventLog
+import com.macedonga.visor.domain.repository.assistant.ReminderRepository
 import com.macedonga.visor.util.allows
 import com.macedonga.visor.util.temperatureWords
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -56,7 +57,34 @@ class PhoneLine @Inject constructor(
     private val log: EventLog,
     private val confirm: DisplayConfirm,
     private val cards: DisplayCards,
+    private val reminders: ReminderRepository,
 ) : Handset {
+
+    override fun remind(what: String, at: Long?): HandsetDone {
+        val r = reminders.add(what, at)
+        log.add("Phone: reminder \"${r.title}\"${at?.let { " at ${spoken(it)}" }.orEmpty()}")
+        return HandsetDone(if (at == null) "Reminder set, with no time: \"${r.title}\"." else "Reminder set for ${spoken(at)}: \"${r.title}\".", subject = r.title)
+    }
+
+    override fun reminders(): HandsetDone {
+        val open = reminders.reminders.value.filter { !it.done }
+        if (open.isEmpty()) return HandsetDone("The wearer has no reminders.")
+        return HandsetDone(open.joinToString("\n") { r -> "${r.at?.let(::spoken) ?: "No time"}: ${r.title}" })
+    }
+
+    override fun forgetReminder(what: String): HandsetDone {
+        val w = what.lowercase()
+        val found = reminders.reminders.value.filter { w in it.title.lowercase() }
+        val one = found.singleOrNull() ?: found.singleOrNull { it.title.equals(what, true) }
+            ?: return if (found.isEmpty()) HandsetDone("No reminder says \"$what\".", failed = true)
+            else HandsetDone("Several reminders match: ${found.joinToString("; ") { it.title }}. Ask the wearer which.", asked = true)
+        reminders.delete(one.id)
+        return HandsetDone("Deleted the reminder \"${one.title}\".", subject = one.title)
+    }
+
+    /** "Sun 20 Dec 18:30", for the model to say again. */
+    private fun spoken(at: Long): String =
+        Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("EEE d MMM HH:mm", Locale.ENGLISH))
 
     override suspend fun call(who: String, kind: String, whatsApp: Boolean): HandsetDone = withContext(Dispatchers.IO) {
         if (!whatsApp && !context.allows(Manifest.permission.CALL_PHONE)) {

@@ -8,7 +8,7 @@
         "systemInstruction": {
             "parts": [
                 {
-                    "text": "golden:shared/text-208a84cc"
+                    "text": "golden:shared/text-b5952b3d"
                 }
             ]
         },
@@ -28,7 +28,7 @@
                 "thinkingLevel": "low"
             }
         },
-        "tools": "golden:shared/tools-a648d278",
+        "tools": "golden:shared/tools-65f15b4d",
         "toolConfig": {
             "includeServerSideToolInvocations": true,
             "functionCallingConfig": {

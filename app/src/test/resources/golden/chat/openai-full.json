@@ -9,7 +9,7 @@
         "messages": [
             {
                 "role": "system",
-                "content": "golden:shared/text-4693f2b2"
+                "content": "golden:shared/text-a7a47c9b"
             },
             {
                 "role": "user",
@@ -50,7 +50,7 @@
                 ]
             }
         ],
-        "tools": "golden:shared/tools-384dd3e5",
+        "tools": "golden:shared/tools-ae43c8da",
         "max_completion_tokens": 400,
         "reasoning_effort": "none"
     }

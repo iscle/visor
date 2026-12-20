@@ -8,7 +8,7 @@
     "body": {
         "model": "claude-sonnet-5-5",
         "max_tokens": 4400,
-        "system": "golden:shared/text-208a84cc",
+        "system": "golden:shared/text-b5952b3d",
         "messages": [
             {
                 "role": "user",
@@ -20,6 +20,6 @@
                 ]
             }
         ],
-        "tools": "golden:shared/tools-2aebec5d"
+        "tools": "golden:shared/tools-368c1deb"
     }
 }

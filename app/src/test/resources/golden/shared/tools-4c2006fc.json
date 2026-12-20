@@ -32,54 +32,6 @@
         }
     },
     {
-        "name": "end_conversation",
-        "description": "After each answer the glasses keep listening for another question. Call this when the wearer is done: they say no, that's all, thanks, stop or goodbye, or they turn down what you offered. The glasses then stop listening after this answer. Still answer, in a few words.",
-        "input_schema": {
-            "properties": {},
-            "type": "object"
-        }
-    },
-    {
-        "name": "look_at_view",
-        "description": "Look at what the wearer sees through the glasses. Use it when their question needs the current view, such as identifying something, reading text or describing their surroundings. Do not use it for general knowledge or a request just to take a photo. The result includes the image; answer from it. For a photo to keep, use take_photo instead. At most one camera request per question.",
-        "input_schema": {
-            "properties": {},
-            "type": "object"
-        }
-    },
-    {
-        "name": "take_photo",
-        "description": "Take a normal photo to keep on the glasses, without analyzing the scene. No image is returned. Report failure rather than substituting look_at_view. At most one camera request per question.",
-        "input_schema": {
-            "properties": {},
-            "type": "object"
-        }
-    },
-    {
-        "name": "record_video",
-        "description": "Start recording a normal video on the glasses. Use for requests to record or film a video. The video stays on the glasses, not in image analysis. At most one camera request per question.",
-        "input_schema": {
-            "properties": {},
-            "type": "object"
-        }
-    },
-    {
-        "name": "record_hyperlapse",
-        "description": "Start recording a hyperlapse on the glasses, only when the wearer asks for hyperlapse. The video stays on the glasses. At most one camera request per question.",
-        "input_schema": {
-            "properties": {},
-            "type": "object"
-        }
-    },
-    {
-        "name": "stop_recording",
-        "description": "Stop recording video or hyperlapse on the glasses. This does not stop music or end the conversation. It is available even when camera use is off. At most one camera request per question.",
-        "input_schema": {
-            "properties": {},
-            "type": "object"
-        }
-    },
-    {
         "name": "directions",
         "description": "Open the route to a place in the phone's map app, ready for the wearer to start.",
         "input_schema": {
@@ -338,6 +290,86 @@
                 }
             },
             "type": "object"
+        }
+    },
+    {
+        "name": "set_reminder",
+        "description": "Set a reminder for the wearer, at a time or with none. It rings on the phone and on the glasses at that time. Never say it is set unless this tool says so.",
+        "input_schema": {
+            "properties": {
+                "text": {
+                    "type": "string",
+                    "description": "What to remind the wearer of, short, as they would read it: \"Call Anna\"."
+                },
+                "time": {
+                    "type": "string",
+                    "description": "When, by the wearer's clock, as 2026-12-20T18:30. Work out a time the wearer gave in words (in an hour, tomorrow morning) from the time now. Empty for no time."
+                }
+            },
+            "required": [
+                "text"
+            ],
+            "type": "object"
+        }
+    },
+    {
+        "name": "reminders",
+        "description": "The wearer's reminders not done yet, the next to ring first.",
+        "input_schema": {
+            "properties": {},
+            "type": "object"
+        }
+    },
+    {
+        "name": "delete_reminder",
+        "description": "Delete one of the wearer's reminders. When several match, the result lists them: ask the wearer which.",
+        "input_schema": {
+            "properties": {
+                "text": {
+                    "type": "string",
+                    "description": "Words of the reminder, as the wearer said them or reminders lists it."
+                }
+            },
+            "required": [
+                "text"
+            ],
+            "type": "object"
+        }
+    },
+    {
+        "name": "glasses_setVolume",
+        "description": "Set the glasses' volume, 0 to 100.",
+        "input_schema": {
+            "properties": {
+                "percent": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "percent"
+            ],
+            "type": "object"
+        }
+    },
+    {
+        "name": "count",
+        "description": "Counts.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "z": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 10.5
+                },
+                "a": {
+                    "enum": [
+                        "x",
+                        1,
+                        null
+                    ]
+                }
+            }
         }
     }
 ]

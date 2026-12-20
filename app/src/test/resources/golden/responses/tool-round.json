@@ -6,7 +6,7 @@
     },
     "body": {
         "model": "gpt-6",
-        "instructions": "golden:shared/text-208a84cc",
+        "instructions": "golden:shared/text-b5952b3d",
         "input": [
             {
                 "role": "user",
@@ -18,7 +18,7 @@
                 ]
             }
         ],
-        "tools": "golden:shared/tools-f7e1ccd7",
+        "tools": "golden:shared/tools-17f51789",
         "store": false,
         "max_output_tokens": 4400,
         "reasoning": {

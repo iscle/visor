@@ -43,7 +43,7 @@ class NavigatorTest {
     }
 
     @Test fun `places keep the names shortcuts and notifications use`() {
-        assertEquals(listOf("gallery", "live", "metaai", "accounts", "update"), Place.entries.map { it.extra })
+        assertEquals(listOf("gallery", "live", "metaai", "accounts", "reminders", "update"), Place.entries.map { it.extra })
         assertNull(Place.of("elsewhere")); assertNull(Place.of(null))
     }
 }

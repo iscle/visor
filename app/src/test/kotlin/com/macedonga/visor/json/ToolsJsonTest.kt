@@ -79,6 +79,15 @@ class ToolsJsonTest {
         assertEquals("weather|Roma|2", asked("weather", """{"place":"Roma","days":2.0}"""))
         assertEquals("findPhone|true", asked("find_phone", """{"stop":"True"}"""))
         assertEquals("findPhone|false", asked("find_phone", """{"stop":0}"""))
+        val at = java.time.LocalDateTime.of(2030, 1, 2, 9, 30).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+        assertEquals("remind|Call Anna|$at", asked("set_reminder", """{"text":" Call Anna ","time":"2030-01-02T09:30"}"""))
+        assertEquals("a space and seconds", "remind|Call Anna|$at", asked("set_reminder", """{"text":"Call Anna","time":"2030-01-02 09:30:00"}"""))
+        assertEquals("remind|Milk|none", asked("set_reminder", """{"text":"Milk","time":null}"""))
+        assertEquals("! the time \"tomorrow\" is not understood; give it as 2026-12-20T18:30", asked("set_reminder", """{"text":"Milk","time":"tomorrow"}"""))
+        assertEquals("! that time has passed; ask the wearer when", asked("set_reminder", """{"text":"Milk","time":"2001-01-01T10:00"}"""))
+        assertEquals("! nothing to remind of; ask the wearer what", asked("set_reminder", """{"time":"2030-01-02T09:30"}"""))
+        assertEquals("reminders", asked("reminders", "{}"))
+        assertEquals("forgetReminder|milk", asked("delete_reminder", """{"text":" milk "}"""))
     }
 
     // --- the glasses' --------------------------------------------------------

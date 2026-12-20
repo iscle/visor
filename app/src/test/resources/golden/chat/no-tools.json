@@ -8,7 +8,7 @@
         "messages": [
             {
                 "role": "system",
-                "content": "golden:shared/text-208a84cc"
+                "content": "golden:shared/text-b5952b3d"
             },
             {
                 "role": "user",

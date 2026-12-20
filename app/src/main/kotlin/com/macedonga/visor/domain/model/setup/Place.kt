@@ -9,6 +9,7 @@ enum class Place(val extra: String) {
     LIVE("live"),
     META_AI("metaai"),
     ACCOUNTS("accounts"),
+    REMINDERS("reminders"),
     /** The new version's page, in the browser. */
     UPDATE("update");
 

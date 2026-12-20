@@ -8,14 +8,14 @@
         "messages": [
             {
                 "role": "system",
-                "content": "golden:shared/text-208a84cc"
+                "content": "golden:shared/text-b5952b3d"
             },
             {
                 "role": "user",
                 "content": "What is that?"
             }
         ],
-        "tools": "golden:shared/tools-9a7532fe",
+        "tools": "golden:shared/tools-ea76ff62",
         "max_tokens": 400,
         "reasoning_effort": "none"
     }

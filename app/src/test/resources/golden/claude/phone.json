@@ -8,7 +8,7 @@
     "body": {
         "model": "claude-opus-5-5",
         "max_tokens": 4900,
-        "system": "golden:shared/text-f60ad9c7",
+        "system": "golden:shared/text-58a0711f",
         "messages": [
             {
                 "role": "user",
@@ -116,6 +116,6 @@
                 ]
             }
         ],
-        "tools": "golden:shared/tools-bd05e40f"
+        "tools": "golden:shared/tools-a7b674b4"
     }
 }

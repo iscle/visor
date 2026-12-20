@@ -23,4 +23,7 @@ class FakePhone(val asked: MutableList<String> = ArrayList()) : Phone, Handset {
     override fun status() = HandsetDone("80%").also { note("status") }
     override suspend fun calendar(from: Int, days: Int) = HandsetDone("Nothing.").also { note("calendar", from, days) }
     override suspend fun weather(place: String, days: Int) = HandsetDone("Sunny.").also { note("weather", place, days) }
+    override fun remind(what: String, at: Long?) = HandsetDone("Set.").also { note("remind", what, at ?: "none") }
+    override fun reminders() = HandsetDone("None.").also { note("reminders") }
+    override fun forgetReminder(what: String) = HandsetDone("Deleted.").also { note("forgetReminder", what) }
 }

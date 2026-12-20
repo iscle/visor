@@ -6,7 +6,7 @@
     },
     "body": {
         "model": "grok-5",
-        "instructions": "golden:shared/text-208a84cc",
+        "instructions": "golden:shared/text-b5952b3d",
         "input": [
             {
                 "role": "user",
@@ -18,7 +18,7 @@
                 ]
             }
         ],
-        "tools": "golden:shared/tools-6bc5c386",
+        "tools": "golden:shared/tools-9b4ccc91",
         "store": false,
         "max_output_tokens": 4400
     }

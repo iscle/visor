@@ -59,6 +59,11 @@ import com.macedonga.visor.data.notifications.NotifyChoice
 import com.macedonga.visor.data.outside.OutsideSurfaces
 import com.macedonga.visor.data.pairs.Battery
 import com.macedonga.visor.data.pairs.FindMy
+import com.macedonga.visor.data.reminders.MetaReminders
+import com.macedonga.visor.data.reminders.ReminderAlarms
+import com.macedonga.visor.data.reminders.ReminderBell
+import com.macedonga.visor.data.reminders.ReminderServer
+import com.macedonga.visor.data.reminders.Reminders
 import com.macedonga.visor.data.pairs.LastSeen
 import com.macedonga.visor.data.pairs.Looks
 import com.macedonga.visor.data.pairs.Pairs
@@ -115,6 +120,7 @@ import com.macedonga.visor.domain.repository.glasses.BatteryRepository
 import com.macedonga.visor.domain.repository.glasses.ClassicBondRepository
 import com.macedonga.visor.domain.repository.glasses.ConnectionControl
 import com.macedonga.visor.domain.repository.glasses.FindMyRepository
+import com.macedonga.visor.domain.repository.assistant.ReminderRepository
 import com.macedonga.visor.domain.repository.glasses.GlassesRepository
 import com.macedonga.visor.domain.repository.glasses.IdentityRepository
 import com.macedonga.visor.domain.repository.glasses.LastSeenRepository
@@ -199,6 +205,12 @@ interface RepositoryModule {
     @Binds fun languageInstaller(it: LanguageInstaller): LanguageRepository
     @Binds fun battery(it: Battery): BatteryRepository
     @Binds fun findMy(it: FindMy): FindMyRepository
+
+    @Binds fun reminders(it: Reminders): ReminderRepository
+
+    @Binds fun reminderServer(it: MetaReminders): ReminderServer
+
+    @Binds fun reminderBell(it: ReminderAlarms): ReminderBell
     @Binds fun lastSeen(it: LastSeen): LastSeenRepository
     @Binds fun leKeeper(it: LeKeeper): NearbyRepository
     @Binds fun linkKind(it: LinkKind): LinkKindRepository

@@ -74,6 +74,7 @@ private fun OpenPlaces(places: Flow<Place>, nav: Navigator, model: NavViewModel)
                 Place.GALLERY -> nav.show(MediaKey)
                 Place.META_AI -> nav.show(MetaAiKey)
                 Place.ACCOUNTS -> nav.show(AccountsKey)
+                Place.REMINDERS -> nav.show(RemindersKey)
                 Place.LIVE -> nav.show(LiveKey)
                 // The update notification comes here, not to the browser: a PendingIntent stays explicit.
                 Place.UPDATE -> model.updatePage?.let { openLink(context, it) }

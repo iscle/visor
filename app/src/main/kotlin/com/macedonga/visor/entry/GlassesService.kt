@@ -42,6 +42,7 @@ import com.macedonga.visor.data.notifications.PhoneContacts
 import com.macedonga.visor.data.outside.Outside
 import com.macedonga.visor.data.pairs.Battery
 import com.macedonga.visor.data.pairs.FindMy
+import com.macedonga.visor.data.reminders.Reminders
 import com.macedonga.visor.data.phone.PhoneSharing
 import com.macedonga.visor.data.toolkit.ManifestSync
 import com.macedonga.visor.domain.model.glasses.GlassesLink
@@ -137,6 +138,10 @@ class GlassesService : Service() {
     // Injected so the place is noted each time the glasses come and go.
     @Inject
     lateinit var findMy: FindMy
+
+    // Injected so a reminder set while the glasses were away goes to them when they come.
+    @Inject
+    lateinit var reminders: Reminders
 
     @Inject
     lateinit var features: Features

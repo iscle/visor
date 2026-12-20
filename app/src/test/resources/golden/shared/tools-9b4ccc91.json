@@ -1,8 +1,11 @@
 [
     {
+        "type": "web_search"
+    },
+    {
         "name": "remember",
         "description": "Keep a lasting fact about the wearer for later conversations.",
-        "input_schema": {
+        "parameters": {
             "properties": {
                 "fact": {
                     "type": "string",
@@ -13,12 +16,13 @@
                 "fact"
             ],
             "type": "object"
-        }
+        },
+        "type": "function"
     },
     {
         "name": "forget",
         "description": "Drop a fact you remember that is wrong or outdated, or that the wearer asks you to forget.",
-        "input_schema": {
+        "parameters": {
             "properties": {
                 "id": {
                     "type": "string",
@@ -29,12 +33,13 @@
                 "id"
             ],
             "type": "object"
-        }
+        },
+        "type": "function"
     },
     {
         "name": "directions",
         "description": "Open the route to a place in the phone's map app, ready for the wearer to start.",
-        "input_schema": {
+        "parameters": {
             "properties": {
                 "destination": {
                     "type": "string",
@@ -55,12 +60,13 @@
                 "destination"
             ],
             "type": "object"
-        }
+        },
+        "type": "function"
     },
     {
         "name": "play_media",
         "description": "Play music, a podcast or radio in a phone app. A request to play or turn on music with no title is media_control resume when something is paused, else play_media with an empty query. Never say it plays without calling this tool; say only what its result says.",
-        "input_schema": {
+        "parameters": {
             "properties": {
                 "query": {
                     "type": "string",
@@ -75,12 +81,13 @@
                 "query"
             ],
             "type": "object"
-        }
+        },
+        "type": "function"
     },
     {
         "name": "media_control",
         "description": "Pause, resume, skip or stop what plays on the phone. A request to play or turn on music with no title is resume, when music is paused. Never say it is done without calling this tool; say only what its result says.",
-        "input_schema": {
+        "parameters": {
             "properties": {
                 "action": {
                     "type": "string",
@@ -99,20 +106,22 @@
                 "action"
             ],
             "type": "object"
-        }
+        },
+        "type": "function"
     },
     {
         "name": "now_playing",
         "description": "What plays on the phone now.",
-        "input_schema": {
+        "parameters": {
             "properties": {},
             "type": "object"
-        }
+        },
+        "type": "function"
     },
     {
         "name": "call",
         "description": "Call a contact or a number from the wearer's phone. When several contacts or numbers match, the result lists them: ask the wearer which, then call again. Never say a call started unless this tool says so.",
-        "input_schema": {
+        "parameters": {
             "properties": {
                 "who": {
                     "type": "string",
@@ -141,12 +150,13 @@
                 "who"
             ],
             "type": "object"
-        }
+        },
+        "type": "function"
     },
     {
         "name": "send_text",
         "description": "Send a text message (SMS) from the wearer's phone to a contact or a number. Send the wearer's own words. When the recipient or the words are unclear, ask first. Never say it was sent unless this tool says so.",
-        "input_schema": {
+        "parameters": {
             "properties": {
                 "to": {
                     "type": "string",
@@ -172,12 +182,13 @@
                 "text"
             ],
             "type": "object"
-        }
+        },
+        "type": "function"
     },
     {
         "name": "messages",
         "description": "Read the messages waiting in the phone's notifications (texts, WhatsApp, Telegram and other chats), newest first.",
-        "input_schema": {
+        "parameters": {
             "properties": {
                 "from": {
                     "type": "string",
@@ -185,12 +196,13 @@
                 }
             },
             "type": "object"
-        }
+        },
+        "type": "function"
     },
     {
         "name": "reply_message",
         "description": "Reply in a conversation from the phone's notifications, through its own app. Send the wearer's own words; ask first when they are unclear. Never say it was sent unless this tool says so.",
-        "input_schema": {
+        "parameters": {
             "properties": {
                 "to": {
                     "type": "string",
@@ -210,12 +222,13 @@
                 "text"
             ],
             "type": "object"
-        }
+        },
+        "type": "function"
     },
     {
         "name": "recent_calls",
         "description": "The calls in the phone's call log, newest first: who called the wearer, whom they called, and the missed ones.",
-        "input_schema": {
+        "parameters": {
             "properties": {
                 "count": {
                     "type": "integer",
@@ -227,12 +240,13 @@
                 }
             },
             "type": "object"
-        }
+        },
+        "type": "function"
     },
     {
         "name": "find_phone",
         "description": "Ring the wearer's phone loudly, even on silent, so they can find it. It stops by itself when the phone's screen turns on.",
-        "input_schema": {
+        "parameters": {
             "properties": {
                 "stop": {
                     "type": "boolean",
@@ -240,28 +254,31 @@
                 }
             },
             "type": "object"
-        }
+        },
+        "type": "function"
     },
     {
         "name": "location",
         "description": "Where the wearer is now, from the phone: the street address and coordinates. Use it for questions about here, such as where am I or what is near.",
-        "input_schema": {
+        "parameters": {
             "properties": {},
             "type": "object"
-        }
+        },
+        "type": "function"
     },
     {
         "name": "phone_status",
         "description": "The phone's own battery and charging, its internet connection, and whether it rings, vibrates or is silent, with Do not disturb.",
-        "input_schema": {
+        "parameters": {
             "properties": {},
             "type": "object"
-        }
+        },
+        "type": "function"
     },
     {
         "name": "calendar",
         "description": "The events on the wearer's calendars, in time order, for today or the days they ask about.",
-        "input_schema": {
+        "parameters": {
             "properties": {
                 "from": {
                     "type": "integer",
@@ -273,12 +290,13 @@
                 }
             },
             "type": "object"
-        }
+        },
+        "type": "function"
     },
     {
         "name": "weather",
         "description": "The weather now, the next hours and the coming days, where the wearer is or in a place they name. Use it for any question about the weather, rain or temperature, rather than a web search.",
-        "input_schema": {
+        "parameters": {
             "properties": {
                 "place": {
                     "type": "string",
@@ -290,6 +308,54 @@
                 }
             },
             "type": "object"
-        }
+        },
+        "type": "function"
+    },
+    {
+        "name": "set_reminder",
+        "description": "Set a reminder for the wearer, at a time or with none. It rings on the phone and on the glasses at that time. Never say it is set unless this tool says so.",
+        "parameters": {
+            "properties": {
+                "text": {
+                    "type": "string",
+                    "description": "What to remind the wearer of, short, as they would read it: \"Call Anna\"."
+                },
+                "time": {
+                    "type": "string",
+                    "description": "When, by the wearer's clock, as 2026-12-20T18:30. Work out a time the wearer gave in words (in an hour, tomorrow morning) from the time now. Empty for no time."
+                }
+            },
+            "required": [
+                "text"
+            ],
+            "type": "object"
+        },
+        "type": "function"
+    },
+    {
+        "name": "reminders",
+        "description": "The wearer's reminders not done yet, the next to ring first.",
+        "parameters": {
+            "properties": {},
+            "type": "object"
+        },
+        "type": "function"
+    },
+    {
+        "name": "delete_reminder",
+        "description": "Delete one of the wearer's reminders. When several match, the result lists them: ask the wearer which.",
+        "parameters": {
+            "properties": {
+                "text": {
+                    "type": "string",
+                    "description": "Words of the reminder, as the wearer said them or reminders lists it."
+                }
+            },
+            "required": [
+                "text"
+            ],
+            "type": "object"
+        },
+        "type": "function"
     }
 ]

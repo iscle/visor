@@ -35,6 +35,7 @@ import com.macedonga.visor.presentation.components.row
 import com.macedonga.visor.presentation.features.featureSection
 import com.macedonga.visor.presentation.gallery.rememberPlacesAsk
 import com.macedonga.visor.presentation.navigation.BatteryKey
+import com.macedonga.visor.presentation.navigation.RemindersKey
 import com.macedonga.visor.presentation.navigation.NotifyAppsKey
 import com.macedonga.visor.presentation.settings.components.GlassesRow
 import com.macedonga.visor.presentation.settings.components.SettingsPage
@@ -66,6 +67,7 @@ fun TopicScreen(name: String, open: (NavKey) -> Unit, model: TopicViewModel = hi
                 )
             }
             Topic.CAMERA -> item(key = "visor") { Rows({ VisorToggleRow(model.toggle("phone_steady")!!) }) }
+            Topic.META_AI -> item(key = "visor") { Rows({ ValueRow(stringResource(R.string.reminders_title), null, onClick = { open(RemindersKey) }) }) }
             Topic.WEAR -> item(key = "visor") { Rows({ ValueRow(stringResource(R.string.battery_title), null, onClick = { open(BatteryKey) }) }) }
             Topic.PHOTOS -> item(key = "visor") { PhotosPart(model) }
             Topic.BAND -> item(key = "visor") { BandPart() }

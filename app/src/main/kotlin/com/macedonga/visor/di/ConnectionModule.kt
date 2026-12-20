@@ -16,6 +16,7 @@ import com.macedonga.visor.data.assistant.SVC_GLASSES_PHOTO
 import com.macedonga.visor.data.assistant.SVC_HEARING
 import com.macedonga.visor.data.assistant.SVC_TAR
 import com.macedonga.visor.data.assistant.Timers
+import com.macedonga.visor.data.reminders.Reminders
 import com.macedonga.visor.data.assistant.Voice
 import com.macedonga.visor.data.assistant.mcp.McpHub
 import com.macedonga.visor.data.band.DeviceLease
@@ -213,7 +214,9 @@ object ConnectionModule {
 
     @Provides
     @Singleton
-    fun timers(@ApplicationContext context: Context): Timers = Timers(File(context.filesDir, "timers.json"))
+    // The reminders need the connection this feeds, so they are fetched when the glasses first ask.
+    fun timers(@ApplicationContext context: Context, reminders: Provider<Reminders>): Timers =
+        Timers(File(context.filesDir, "timers.json")) { reminders.get() }
 
     @Provides
     @Singleton

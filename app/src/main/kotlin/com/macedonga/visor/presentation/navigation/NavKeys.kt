@@ -50,6 +50,9 @@ data object BatteryKey : NavKey
 data object FindMyKey : NavKey
 
 @Serializable
+data object RemindersKey : NavKey
+
+@Serializable
 data object ConversationFocusKey : NavKey
 
 @Serializable
