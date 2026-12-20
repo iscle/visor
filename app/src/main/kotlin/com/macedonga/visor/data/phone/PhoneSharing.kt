@@ -17,6 +17,14 @@ import com.macedonga.visor.data.media.NAMESPACE_SHARING
 import com.macedonga.visor.data.media.Offer
 import com.macedonga.visor.data.media.Received
 import com.macedonga.visor.data.notifications.GlassesNotification
+import com.macedonga.visor.data.proto.sharing.MediaIntent
+import com.macedonga.visor.data.proto.sharing.MediaOffer
+import com.macedonga.visor.data.proto.sharing.ShareIntent
+import com.macedonga.visor.data.proto.sharing.assistantOffloadResponse
+import com.macedonga.visor.data.proto.sharing.linkUpdate
+import com.macedonga.visor.data.proto.sharing.mediaIntentResponse
+import com.macedonga.visor.data.proto.sharing.mediaOfferResponse
+import com.macedonga.visor.data.proto.sharing.shareResponse
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.glasses.isDisplayBuild
 import com.macedonga.visor.domain.model.log.RequestSource
@@ -76,21 +84,25 @@ class PhoneSharing @Inject constructor(
         if (message.payload.isEmpty() && message.info.flags.isClosed) return
         val type = message.info.messageType
         val reply = DataXConnection.own(message.info.channelId)
-        val f = runCatching { Wire.parse(message.payload) }.getOrNull() ?: return
         when (type) {
             MT_MEDIA_OFFER, MT_MEDIA_OFFER_LAST -> {
-                val uuid = f.bytes(1)
-                files.getOrPut(uuidText(uuid)) { CompletableDeferred() }
-                connection.send(reply, Wire.message {
-                    bytes(1, uuid)
-                    varint(2, ACCEPT)
-                }, messageType = MT_MEDIA_OFFER_RESPONSE)
+                val offer = runCatching { MediaOffer.parseFrom(message.payload) }.getOrNull() ?: return
+                files.getOrPut(uuidText(offer.uuid.toByteArray())) { CompletableDeferred() }
+                val response = mediaOfferResponse {
+                    uuid = offer.uuid
+                    answer = ACCEPT
+                }
+                connection.send(reply, response.toByteArray(), messageType = MT_MEDIA_OFFER_RESPONSE)
             }
             // The phone keeps the link it has: the glasses are told which one that is.
-            MT_LINK_SWITCH -> connection.send(reply, Wire.message {
-                varint(1, if (kind.overLe.value) LINK_BLE else LINK_BTC)
-            }, messageType = MT_LINK_UPDATE)
-            MT_MEDIA_INTENT -> scope.launch { intent(f, reply, connection) }
+            MT_LINK_SWITCH -> {
+                val update = linkUpdate { link = if (kind.overLe.value) LINK_BLE else LINK_BTC }
+                connection.send(reply, update.toByteArray(), messageType = MT_LINK_UPDATE)
+            }
+            MT_MEDIA_INTENT -> {
+                val asked = runCatching { MediaIntent.parseFrom(message.payload) }.getOrNull() ?: return
+                scope.launch { intent(asked, message.payload, reply, connection) }
+            }
         }
     }
 
@@ -103,59 +115,60 @@ class PhoneSharing @Inject constructor(
         files[received.offer.uuid]?.complete(kept)
     }
 
-    /** MediaIntent {1 uuid, 2 media uuid, 4 ShareIntent, 8 AssistantOffloadIntent}: answered with MediaIntentResponse. */
-    private suspend fun intent(f: Wire.Fields, reply: Int, mux: DataXConnection) {
-        val uuid = f.bytes(1)
+    /** Answered with a MediaIntentResponse. */
+    private suspend fun intent(intent: MediaIntent, payload: ByteArray, reply: Int, mux: DataXConnection) {
         // A share of a photo just offered names no media uuid: the intent's own uuid is the offer's.
-        val media = uuidText(if (f.has(2)) f.bytes(2) else uuid)
+        val media = uuidText((if (intent.hasMediaUuid()) intent.mediaUuid else intent.uuid).toByteArray())
         try {
             when {
-                f.has(INTENT_SHARE) -> {
+                intent.hasShare() -> {
                     val (result, error) = try {
-                        share(Wire.parse(f.bytes(INTENT_SHARE)), media)
+                        share(ShareIntent.parseFrom(intent.share), media)
                     } catch (e: Exception) {
                         SHARE_ERROR_APP to (e.message ?: e.toString())
                     }
-                    val response = Wire.message {
-                        error?.let { string(1, it) }
-                        varint(2, result)
-                        if (result == SHARE_SUCCESS) varint(3, System.currentTimeMillis())
+                    val response = mediaIntentResponse {
+                        uuid = intent.uuid
+                        share = shareResponse {
+                            error?.let { this.error = it }
+                            this.result = result
+                            if (result == SHARE_SUCCESS) timeMs = System.currentTimeMillis()
+                        }
                     }
-                    mux.send(reply, Wire.message {
-                        bytes(1, uuid)
-                        bytes(RESPONSE_SHARE, response)
-                    }, messageType = MT_MEDIA_INTENT_RESPONSE)
+                    mux.send(reply, response.toByteArray(), messageType = MT_MEDIA_INTENT_RESPONSE)
                 }
                 // The assistant has the photo from the airship transfer.
-                f.has(INTENT_ASSISTANT_OFFLOAD) ->
-                    mux.send(reply, Wire.message {
-                        bytes(1, uuid)
-                        message(RESPONSE_ASSISTANT_OFFLOAD) { varint(1, OFFLOAD_SUCCESS) }
-                    }, messageType = MT_MEDIA_INTENT_RESPONSE)
-                else -> log.add("Sharing: intent ${f.fieldNumbers()} not served")
+                intent.hasAssistantOffload() -> {
+                    val response = mediaIntentResponse {
+                        uuid = intent.uuid
+                        assistantOffload = assistantOffloadResponse { result = OFFLOAD_SUCCESS }
+                    }
+                    mux.send(reply, response.toByteArray(), messageType = MT_MEDIA_INTENT_RESPONSE)
+                }
+                // Another kind has no name here, so its field numbers are told.
+                else -> log.add("Sharing: intent ${Wire.parse(payload).fieldNumbers()} not served")
             }
         } finally {
             files.remove(media)?.let { d -> if (d.isCompleted) runCatching { d.getCompleted().delete() } }
         }
     }
 
-    /** ShareIntent {2 ShareDestination {1 provider, 3 thread, 6 numbers}, 5 text, 8 share id}: the result and why not. */
-    private suspend fun share(share: Wire.Fields, media: String): Pair<Long, String?> {
-        val destination = Wire.parse(share.bytes(2))
-        val id = requests.start("mms://share/${share.bytes(8).decodeToString()}", RequestSource.SMS)
-        val provider = destination.varint(1).toInt()
-        val outcome: Pair<Long, String?> = if (provider != GlassesNotification.PROVIDER_NATIVE) {
+    /** The result and why not. */
+    private suspend fun share(share: ShareIntent, media: String): Pair<Int, String?> {
+        val destination = share.destination
+        val id = requests.start("mms://share/${share.shareId}", RequestSource.SMS)
+        val outcome: Pair<Int, String?> = if (destination.provider != GlassesNotification.PROVIDER_NATIVE) {
             SHARE_ERROR_APP to "Only the phone's texts can be sent through Visor"
         } else {
-            val numbers = destination.repeatedBytes(6).map { Wire.parse(it).bytes(1).decodeToString() }.filter { it.isNotBlank() }
-            val to = numbers.ifEmpty { messages.addressesOf(destination.bytes(3).decodeToString()) }
+            val numbers = destination.numbersList.map { it.number }.filter { it.isNotBlank() }
+            val to = numbers.ifEmpty { messages.addressesOf(destination.threadId) }
             val file = files[media]?.let { withTimeoutOrNull(FILE_WAIT_MS) { it.await() } }
             when {
                 !context.allows(Manifest.permission.SEND_SMS) -> SHARE_ERROR_NATIVE_DISABLED to "SMS not allowed in Visor"
                 to.isEmpty() -> SHARE_ERROR_APP to "No recipient"
                 to.size > 1 -> SHARE_ERROR_APP to "Group messages are not supported"
                 file == null -> SHARE_ERROR_MEDIA_PROCESSING to "The picture did not arrive"
-                else -> Mms.send(context, to.single(), file.readBytes(), share.bytes(5).decodeToString())?.let { SHARE_ERROR_APP to it } ?: (SHARE_SUCCESS to null)
+                else -> Mms.send(context, to.single(), file.readBytes(), share.text)?.let { SHARE_ERROR_APP to it } ?: (SHARE_SUCCESS to null)
             }
         }
         requests.finish(id, outcome.second ?: "sent as MMS", failed = outcome.second != null)
@@ -172,18 +185,14 @@ class PhoneSharing @Inject constructor(
         private const val MT_MEDIA_OFFER_LAST = 11
         private const val MT_LINK_SWITCH = 12
         private const val MT_LINK_UPDATE = 13
-        private const val ACCEPT = 0L
-        private const val LINK_BLE = 1L
-        private const val LINK_BTC = 2L
-        private const val INTENT_SHARE = 4
-        private const val INTENT_ASSISTANT_OFFLOAD = 8
-        private const val RESPONSE_SHARE = 2
-        private const val RESPONSE_ASSISTANT_OFFLOAD = 5
-        private const val OFFLOAD_SUCCESS = 1L
-        private const val SHARE_SUCCESS = 1L
-        private const val SHARE_ERROR_MEDIA_PROCESSING = 2L
-        private const val SHARE_ERROR_APP = 5L
-        private const val SHARE_ERROR_NATIVE_DISABLED = 8L
+        private const val ACCEPT = 0
+        private const val LINK_BLE = 1
+        private const val LINK_BTC = 2
+        private const val OFFLOAD_SUCCESS = 1
+        private const val SHARE_SUCCESS = 1
+        private const val SHARE_ERROR_MEDIA_PROCESSING = 2
+        private const val SHARE_ERROR_APP = 5
+        private const val SHARE_ERROR_NATIVE_DISABLED = 8
         private const val FILE_WAIT_MS = 90_000L
         private const val SHARE_DIR = "share"
     }

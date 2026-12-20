@@ -3,6 +3,7 @@ package com.macedonga.visor.data.phone
 import android.Manifest
 import android.content.Context
 import android.provider.CallLog
+import com.google.protobuf.ByteString
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.Responder
@@ -10,9 +11,13 @@ import com.macedonga.visor.data.internet.RequestLog
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.log.responderScope
 import com.macedonga.visor.data.notifications.GlassesNotification
+import com.macedonga.visor.data.proto.messaging.LoadCallLogRequest
+import com.macedonga.visor.data.proto.messaging.callLog
+import com.macedonga.visor.data.proto.messaging.loadCallLogResponse
+import com.macedonga.visor.data.proto.phonebook.PhoneBookSyncRequest
+import com.macedonga.visor.data.proto.phonebook.phoneBookSyncResponse
 import com.macedonga.visor.domain.model.log.RequestSource
 import com.macedonga.visor.domain.util.VisorJson
-import com.macedonga.visor.domain.util.Wire
 import com.macedonga.visor.util.allows
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
@@ -24,14 +29,12 @@ import kotlinx.serialization.json.Json
 /**
  * The phone's recent calls, asked for twice by the Display:
  *
- * - svc11006, phone_book_sync, by its telephony service, on connect, after a call and now and then: type 1 {1 request
- *   id}, answered with PhoneBookSyncResponse {1 request id, 2 call log, 3 error, 4 phone OS} (type 2). Told the phone is
+ * - svc11006, phone_book_sync, by its telephony service, on connect, after a call and now and then. Told the phone is
  *   Android, it keeps the call log from the answer; an iPhone it would read over PBAP instead. The call log is JSON, a
  *   list of {"cType": "CDEntryAdd", "id", "entry": {id, cachedName, phoneNumber, type, dateEpochMilliseconds,
  *   durationSeconds}} with the type by name (INCOMING, OUTGOING, MISSED, ...).
- * - svc70 LoadCallLogRequest {1 provider, 2 request id, 3 count, 4 request type} (type 11), by the Phone app once per
- *   provider, answered with LoadCallLogResponse {1 request id, 2 CallLog} (type 12). The phone's own calls (provider 3)
- *   come from the call log; the other providers get an empty list, as the Meta app gives when it has no handler.
+ * - svc70 LoadCallLogRequest, by the Phone app once per provider. The phone's own calls (provider 3) come from the call
+ *   log; the other providers get an empty list, as the Meta app gives when it has no handler.
  */
 @Singleton
 class PhoneCalls @Inject constructor(
@@ -53,19 +56,19 @@ class PhoneCalls @Inject constructor(
 
     override suspend fun respond(message: DataXMessage, connection: DataXConnection) {
         if (message.info.messageType != MT_SYNC_REQUEST || message.info.flags.isClosed) return
-        val requestId = runCatching { Wire.parse(message.payload).bytes(1) }.getOrDefault(ByteArray(0))
+        val requestId = runCatching { PhoneBookSyncRequest.parseFrom(message.payload).requestId }.getOrDefault(ByteString.EMPTY)
         val reply = DataXConnection.mirror(message.info.channelId)
         scope.launch {
             val id = requests.start("calls://sync", RequestSource.CALLS)
             try {
                 val calls = if (context.allows(Manifest.permission.READ_CALL_LOG)) recent(MAX_CALLS) else null
                 val log = calls?.map { Added(id = it.date.toString(), entry = Entry(it.id, it.name, it.number, typeName(it.type), it.date, it.duration)) }
-                val body = Wire.message {
-                    bytes(1, requestId)
-                    string(2, if (log != null) NULLS_TOLD.encodeToString(log) else "")
-                    varint(3, if (calls != null) SUCCESS else NO_PERMISSION)
-                    varint(4, OS_ANDROID)
-                }
+                val body = phoneBookSyncResponse {
+                    this.requestId = requestId
+                    callLog = if (log != null) NULLS_TOLD.encodeToString(log) else ""
+                    error = if (calls != null) SUCCESS else NO_PERMISSION
+                    phoneOs = OS_ANDROID
+                }.toByteArray()
                 connection.send(reply, body, messageType = MT_SYNC_RESPONSE)
                 if (calls != null) requests.finish(id, "${calls.size} calls", failed = false, bytes = body.size.toLong())
                 else requests.finish(id, "call history not allowed", failed = true)
@@ -76,26 +79,25 @@ class PhoneCalls @Inject constructor(
     }
 
     /** svc70 type 11, from [PhoneMessages]: [reply] is the request's mirror channel. */
-    fun loadCallLog(request: Wire.Fields, reply: Int, mux: DataXConnection) {
+    fun loadCallLog(request: LoadCallLogRequest, reply: Int, mux: DataXConnection) {
         scope.launch {
-            val provider = request.varint(1).toInt()
+            val provider = request.provider
             val id = requests.start("calls://recent/$provider", RequestSource.CALLS)
             try {
-                val count = request.varint(3).toInt().takeIf { it > 0 }?.coerceAtMost(MAX_CALLS) ?: DEFAULT_RECENT
+                val count = request.count.takeIf { it > 0 }?.coerceAtMost(MAX_CALLS) ?: DEFAULT_RECENT
                 val native = provider == GlassesNotification.PROVIDER_NATIVE
                 val allowed = context.allows(Manifest.permission.READ_CALL_LOG)
                 val calls = if (native && allowed) recent(count).filter { it.type != CallLog.Calls.VOICEMAIL_TYPE } else emptyList()
-                val body = Wire.message {
-                    bytes(1, request.bytes(2))
-                    // CallLog: 1 name, 3 time, 5 type (1 incoming, 2 outgoing, 3 missed, 0 other), 7 number, 11 video.
-                    for (c in calls) message(2) {
-                        if (!c.name.isNullOrEmpty()) string(1, c.name)
-                        varint(3, c.date)
-                        varint(5, wireType(c.type))
-                        if (!c.number.isNullOrEmpty()) string(7, c.number)
-                        if (c.video) varint(11, 1)
+                val body = loadCallLogResponse {
+                    requestId = request.requestId
+                    for (c in calls) callLogs += callLog {
+                        if (!c.name.isNullOrEmpty()) name = c.name
+                        time = c.date
+                        type = wireType(c.type)
+                        if (!c.number.isNullOrEmpty()) number = c.number
+                        if (c.video) video = true
                     }
-                }
+                }.toByteArray()
                 mux.send(reply, body, messageType = MT_LOAD_CALL_LOG_RESPONSE)
                 val outcome = when {
                     !native -> "not the phone's, none"
@@ -139,7 +141,7 @@ class PhoneCalls @Inject constructor(
     }
 
     // A rejected call shows as missed, as the Meta app sends it.
-    private fun wireType(type: Int): Long = when (type) {
+    private fun wireType(type: Int): Int = when (type) {
         CallLog.Calls.INCOMING_TYPE -> 1
         CallLog.Calls.OUTGOING_TYPE -> 2
         CallLog.Calls.MISSED_TYPE, CallLog.Calls.REJECTED_TYPE -> 3
@@ -154,9 +156,9 @@ class PhoneCalls @Inject constructor(
         private const val MT_SYNC_REQUEST = 1
         private const val MT_SYNC_RESPONSE = 2
         private const val MT_LOAD_CALL_LOG_RESPONSE = 12
-        private const val SUCCESS = 0L
-        private const val NO_PERMISSION = 1L
-        private const val OS_ANDROID = 1L
+        private const val SUCCESS = 0
+        private const val NO_PERMISSION = 1
+        private const val OS_ANDROID = 1
         private const val MAX_CALLS = 100
         private const val DEFAULT_RECENT = 15
     }

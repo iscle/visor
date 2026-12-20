@@ -1,0 +1,14 @@
+edition = "2023";
+
+// svc101, the phone's motion activity.
+package visor.motion_activity;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.motionactivity";
+option java_multiple_files = true;
+
+// Type 3.
+message ServiceError {
+  // 2 is SETTINGS_NOT_ENABLED.
+  int32 error = 1;
+}

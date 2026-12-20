@@ -1,0 +1,46 @@
+edition = "2023";
+
+// svc41120, webapp_phone_imu. Sensors: 0 accelerometer, 1 gyroscope, 2 magnetometer, 3 linear acceleration, 4 gravity,
+// 5 absolute orientation.
+package visor.webapp_phone_imu;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.phoneimu";
+option java_multiple_files = true;
+
+// Type 1. The browser asks for its default rate by leaving it out.
+message StartSensors {
+  repeated int32 sensors = 1;
+  float frequency_hz = 2 [default = 60];
+}
+
+// Type 2.
+message StopSensors {
+  repeated int32 sensors = 1;
+}
+
+// Type 10.
+message SensorData {
+  repeated SensorReading readings = 1;
+}
+
+// x, y and z, or for the orientation the quaternion.
+message SensorReading {
+  int32 sensor = 1;
+  int64 time_ms = 2;
+  float x = 3;
+  float y = 4;
+  float z = 5;
+  float qw = 6;
+  float qx = 7;
+  float qy = 8;
+  float qz = 9;
+}
+
+// Type 11.
+message SensorError {
+  int32 sensor = 1;
+  // 2 is unavailable.
+  int32 code = 2;
+  string message = 3;
+}

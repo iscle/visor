@@ -14,21 +14,38 @@ import android.telephony.PhoneNumberUtils
 import android.telephony.SmsManager
 import android.telephony.TelephonyManager
 import androidx.core.content.ContextCompat
+import com.google.protobuf.ByteString
+import com.google.protobuf.kotlin.toByteStringUtf8
 import com.macedonga.visor.R
+import com.macedonga.visor.data.account.LinkPrompt
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.Responder
 import com.macedonga.visor.data.internet.RequestLog
-import com.macedonga.visor.data.account.LinkPrompt
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.log.responderScope
 import com.macedonga.visor.data.notifications.GlassesNotification
 import com.macedonga.visor.data.notifications.RecentChats
 import com.macedonga.visor.data.notifications.TextReplies
+import com.macedonga.visor.data.proto.messaging.LoadCallLogRequest
+import com.macedonga.visor.data.proto.messaging.LoadMessagesRequest
+import com.macedonga.visor.data.proto.messaging.LoadThreadsRequest
+import com.macedonga.visor.data.proto.messaging.OutgoingMessageRequest
+import com.macedonga.visor.data.proto.messaging.RpcRequest
+import com.macedonga.visor.data.proto.messaging.TetheredMigrationIntentRequest
+import com.macedonga.visor.data.proto.messaging.TriggerProviderLinking
+import com.macedonga.visor.data.proto.messaging.loadMessagesResponse
+import com.macedonga.visor.data.proto.messaging.loadThreadsResponse
+import com.macedonga.visor.data.proto.messaging.outgoingMessageResponse
+import com.macedonga.visor.data.proto.messaging.participant
+import com.macedonga.visor.data.proto.messaging.rpcResponse
+import com.macedonga.visor.data.proto.messaging.sgError
+import com.macedonga.visor.data.proto.messaging.sgMessage
+import com.macedonga.visor.data.proto.messaging.sgThread
+import com.macedonga.visor.data.proto.messaging.tetheredMigrationIntentResponse
 import com.macedonga.visor.domain.model.glasses.isDisplayBuild
 import com.macedonga.visor.domain.model.log.RequestSource
-import com.macedonga.visor.domain.util.Wire
 import com.macedonga.visor.util.allows
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.nio.ByteBuffer
@@ -74,67 +91,74 @@ class PhoneMessages @Inject constructor(
         // Call control has types with empty payloads, so it is checked before the text's.
         if (message.info.messageType in PhoneCallControl.TYPES) return control.respond(message, connection)
         if (message.payload.isEmpty()) return
-        val request = runCatching { Wire.parse(message.payload) }.getOrNull() ?: return
+        val payload = message.payload
+        // Reads any message: whatever is not the envelope's passes as unknown fields.
+        val envelope = runCatching { RpcRequest.parseFrom(payload) }.getOrNull() ?: return
         val type = message.info.messageType
         val reply = DataXConnection.mirror(message.info.channelId)
         // The Phone app's recent calls, asked once per provider, each waiting for its answer.
-        if (type == MT_LOAD_CALL_LOG) return calls.loadCallLog(request, reply, connection)
-        if (type == LinkPrompt.MT_TRIGGER) return linkPrompt.trigger(request, reply, connection)
-        // The RPC envelope's field 1 is a request id string; the texts' requests carry a provider number there.
-        if (type in RPC_TYPES && request.bytes(1).isNotEmpty() && isDisplayBuild(glasses.get().state.value.info?.build)) {
-            return nativeRpc(request, type, reply, connection)
+        if (type == MT_LOAD_CALL_LOG) return calls.loadCallLog(LoadCallLogRequest.parseFrom(payload), reply, connection)
+        if (type == LinkPrompt.MT_TRIGGER) return linkPrompt.trigger(TriggerProviderLinking.parseFrom(payload), reply, connection)
+        // The texts' requests carry a provider number in field 1, which leaves the envelope without an id.
+        if (type in RPC_TYPES && !envelope.id.isEmpty && isDisplayBuild(glasses.get().state.value.info?.build)) {
+            return nativeRpc(envelope, type, reply, connection)
         }
-        if (type !in SERVED) return log.add("Messages: type $type not served")
+        val (provider, work) = when (type) {
+            MT_LOAD_THREADS -> LoadThreadsRequest.parseFrom(payload).let { it.provider to suspend { threads(it, reply, connection) } }
+            MT_LOAD_MESSAGES -> LoadMessagesRequest.parseFrom(payload).let { it.provider to suspend { messages(it, reply, connection) } }
+            MT_OUTGOING -> OutgoingMessageRequest.parseFrom(payload).let { it.provider to suspend { send(it, reply, connection) } }
+            else -> return log.add("Messages: type $type not served")
+        }
         // The phone's texts, and replies to a chat notification (Messenger, WhatsApp, Instagram) through its reply action.
-        val provider = request.varint(1).toInt()
         val chat = type == MT_OUTGOING && provider in CHAT
         if (provider != GlassesNotification.PROVIDER_NATIVE && !chat) return log.add("Messages: provider $provider not served")
-        scope.launch {
-            when (type) {
-                MT_LOAD_THREADS -> threads(request, reply, connection)
-                MT_LOAD_MESSAGES -> messages(request, reply, connection)
-                MT_OUTGOING -> send(request, reply, connection, chat)
-            }
-        }
+        scope.launch { work() }
     }
 
-    /** RPCRequest {1 id, 2 kind, 3 payload}: kind 28 gets a no-preference migration answer, any other API_ERRORED_OUT. */
-    private suspend fun nativeRpc(request: Wire.Fields, type: Int, reply: Int, mux: DataXConnection) {
-        val id = request.bytes(1)
-        val kind = request.varint(2)
+    /** Kind 28 gets a no-preference migration answer, any other API_ERRORED_OUT. */
+    private suspend fun nativeRpc(request: RpcRequest, type: Int, reply: Int, mux: DataXConnection) {
+        val kind = request.kind
         if (type != MT_LOAD_THREADS || kind != RPC_MIGRATION_INTENT) {
-            mux.send(reply, Wire.message { bytes(1, id); varint(3, ERROR_API_ERRORED_OUT) }, messageType = type)
+            val refusal = rpcResponse {
+                id = request.id
+                error = ERROR_API_ERRORED_OUT
+            }
+            mux.send(reply, refusal.toByteArray(), messageType = type)
             return log.add("Messages: WhatsApp request $kind refused")
         }
-        // TetheredMigrationIntentRequest {1 id, 2 serial, 3 protocol, 4 capabilities}.
-        val intent = Wire.parse(request.bytes(3))
-        val answer = Wire.message {
-            bytes(1, intent.bytes(1))
-            bytes(2, intent.bytes(2))
-            bytes(3, epoch)
-            varint(6, MIGRATION_PROTOCOL)
-            varint(7, intent.varint(4) and CAPABILITIES)
+        val intent = TetheredMigrationIntentRequest.parseFrom(request.payload)
+        val answer = tetheredMigrationIntentResponse {
+            id = intent.id
+            serial = intent.serial
+            controllerEpoch = epoch
+            protocol = MIGRATION_PROTOCOL
+            capabilities = intent.capabilities and CAPABILITIES
         }
-        mux.send(reply, Wire.message { bytes(1, id); varint(2, 1); bytes(4, answer) }, messageType = type)
+        val response = rpcResponse {
+            id = request.id
+            answered = true
+            payload = answer.toByteString()
+        }
+        mux.send(reply, response.toByteArray(), messageType = type)
         log.add("Messages: WhatsApp transport query answered (no preference)")
     }
 
     // The controller epoch: any non-empty id; with transport 0 the Display does not keep it.
-    private val epoch: ByteArray by lazy { UUID.randomUUID().toString().encodeToByteArray() }
+    private val epoch: ByteString by lazy { UUID.randomUUID().toString().toByteStringUtf8() }
 
-    /** LoadThreadsRequest {2 request id, 3 count, 5 chunked}: the newest conversations, SMS, MMS and RCS alike. */
-    private suspend fun threads(request: Wire.Fields, reply: Int, mux: DataXConnection) {
+    /** The newest conversations, SMS, MMS and RCS alike. */
+    private suspend fun threads(request: LoadThreadsRequest, reply: Int, mux: DataXConnection) {
         val id = requests.start("sms://threads", RequestSource.SMS)
         try {
-            val requestId = request.bytes(2)
             if (!context.allows(Manifest.permission.READ_SMS)) {
-                answer(mux, reply, MT_LOAD_THREADS, Wire.message {
-                    bytes(1, requestId)
-                    raw(refused())
-                }, request.varint(5) != 0L)
+                val body = loadThreadsResponse {
+                    requestId = request.requestId
+                    error = refused()
+                }
+                answer(mux, reply, MT_LOAD_THREADS, body.toByteArray(), request.chunked)
                 return requests.finish(id, "SMS not allowed", failed = true)
             }
-            val count = request.varint(3).toInt().takeIf { it > 0 } ?: DEFAULT_THREADS
+            val count = request.count.takeIf { it > 0 } ?: DEFAULT_THREADS
             val stored = conversations(count, null)
             // The remembered chats the store does not hold, by thread id or by a number it has.
             val listed = stored.map { t ->
@@ -144,64 +168,64 @@ class PhoneMessages @Inject constructor(
             }.map { c ->
                 Listed(c.id, c.numbers, c.messages.firstOrNull()?.time ?: 0L, c.messages.firstOrNull()?.text.orEmpty(), c.title, c.group)
             }
-            val threads = listed.sortedByDescending { it.date }.take(count)
+            val newest = listed.sortedByDescending { it.date }.take(count)
             val names = HashMap<String, String>()
-            val body = Wire.message {
-                bytes(1, requestId)
-                for (t in threads) {
+            val body = loadThreadsResponse {
+                requestId = request.requestId
+                for (t in newest) {
                     val name = if (t.group && t.title.isNotBlank()) t.title else (t.numbers.joinToString(", ") { a -> names.getOrPut(a) { nameOf(a) } }.ifEmpty { t.title })
-                    // SgThread: 1 id, 2 name, 3 type (1 group), 4 latest message, 5 its time, 6 Participant {1 id}.
-                    message(2) {
-                        string(1, t.id)
-                        string(2, name)
-                        if (t.group) varint(3, THREAD_GROUP)
-                        string(4, t.snippet)
-                        varint(5, t.date)
-                        for (a in t.numbers) message(6) { string(1, a) }
+                    threads += sgThread {
+                        this.id = t.id
+                        this.name = name
+                        if (t.group) type = THREAD_GROUP
+                        latestMessage = t.snippet
+                        latestMessageTime = t.date
+                        for (a in t.numbers) participants += participant { this.id = a }
                     }
                 }
-                varint(3, threads.maxOfOrNull { it.date } ?: 0)
-            }
-            answer(mux, reply, MT_LOAD_THREADS, body, request.varint(5) != 0L)
-            requests.finish(id, "${threads.size} threads", failed = false, bytes = body.size.toLong())
+                latestTime = newest.maxOfOrNull { it.date } ?: 0
+            }.toByteArray()
+            answer(mux, reply, MT_LOAD_THREADS, body, request.chunked)
+            requests.finish(id, "${newest.size} threads", failed = false, bytes = body.size.toLong())
         } catch (e: Exception) {
             requests.finish(id, "failed: ${e.message}", failed = true)
         }
     }
 
-    /** LoadMessagesRequest {2 request id, 3 count, 4 thread id, 8 chunked, 9 phone numbers}: oldest first. */
-    private suspend fun messages(request: Wire.Fields, reply: Int, mux: DataXConnection) {
-        val requestId = request.bytes(2)
-        val numbers = request.repeatedBytes(9).map { it.decodeToString() }.filter { it.isNotBlank() }
-        val chunked = request.varint(8) != 0L
-        val key = request.bytes(4).decodeToString()
+    /** One thread's messages, oldest first. */
+    private suspend fun messages(request: LoadMessagesRequest, reply: Int, mux: DataXConnection) {
+        val numbers = request.phoneNumbersList.filter { it.isNotBlank() }
+        val key = request.threadId
         val id = requests.start("sms://thread/$key", RequestSource.SMS)
         try {
             if (!context.allows(Manifest.permission.READ_SMS)) {
-                answer(mux, reply, MT_LOAD_MESSAGES, Wire.message { bytes(1, requestId); raw(refused()) }, chunked)
+                val body = loadMessagesResponse {
+                    requestId = request.requestId
+                    error = refused()
+                }
+                answer(mux, reply, MT_LOAD_MESSAGES, body.toByteArray(), request.chunked)
                 return requests.finish(id, "SMS not allowed", failed = true)
             }
             val thread = key.toLongOrNull()
                 ?: numbers.takeIf { it.isNotEmpty() }?.let { runCatching { Telephony.Threads.getOrCreateThreadId(context, it.toSet()) }.getOrNull() }
-            val count = request.varint(3).toInt().takeIf { it > 0 }?.coerceAtMost(MAX_MESSAGES) ?: DEFAULT_MESSAGES
+            val count = request.count.takeIf { it > 0 }?.coerceAtMost(MAX_MESSAGES) ?: DEFAULT_MESSAGES
             // A store thread that came back empty, or a chat the store does not hold, is answered from what its notifications showed.
             val rows = (thread?.let { messagesOf(it, count) }.orEmpty()).ifEmpty { recentMessages(key, thread, numbers, count) }
-            val body = Wire.message {
-                bytes(1, requestId)
-                // SgMessage: 1 id, 2 text, 3 time, 4 the address (the other side's, in or out), 7 attachment, 19 box, 20 service.
-                for (m in rows.asReversed()) message(2) {
-                    string(1, m.id)
-                    string(2, m.text)
-                    varint(3, m.date)
-                    string(4, m.address)
-                    if (m.attachment) varint(7, 1)
-                    string(19, folder(m.box))
-                    varint(20, m.service)
+            val body = loadMessagesResponse {
+                requestId = request.requestId
+                for (m in rows.asReversed()) messages += sgMessage {
+                    this.id = m.id
+                    text = m.text
+                    time = m.date
+                    address = m.address
+                    if (m.attachment) attachment = 1
+                    folder = folder(m.box)
+                    service = m.service
                 }
-                varint(5, RESPONSE_FILE_BUS)
-                string(7, thread?.toString() ?: key.ifEmpty { "0" })
-            }
-            answer(mux, reply, MT_LOAD_MESSAGES, body, chunked)
+                responseType = RESPONSE_FILE_BUS
+                threadId = thread?.toString() ?: key.ifEmpty { "0" }
+            }.toByteArray()
+            answer(mux, reply, MT_LOAD_MESSAGES, body, request.chunked)
             requests.finish(id, "${rows.size} messages", failed = false, bytes = body.size.toLong())
         } catch (e: Exception) {
             requests.finish(id, "failed: ${e.message}", failed = true)
@@ -218,14 +242,12 @@ class PhoneMessages @Inject constructor(
         }
     }
 
-    /** OutgoingMessageRequest {2 request id, 3 thread id, 4 text, 7 participants}: OutgoingMessageResponse {1, 2 status, 3 error}. */
-    private suspend fun send(request: Wire.Fields, reply: Int, mux: DataXConnection, chat: Boolean) {
-        val requestId = request.bytes(2)
-        val text = request.bytes(4).decodeToString()
-        val thread = request.bytes(3).decodeToString()
-        val to = request.repeatedBytes(7).map { it.decodeToString() }.filter { it.isNotBlank() }.ifEmpty { addressesOf(thread) }
+    private suspend fun send(request: OutgoingMessageRequest, reply: Int, mux: DataXConnection) {
+        val text = request.text
+        val thread = request.threadId
+        val to = request.participantsList.filter { it.isNotBlank() }.ifEmpty { addressesOf(thread) }
         // A conversation with its notification up answers through the Messages app, as RCS when it is one. A chat only does that.
-        val viaApp = text.isNotBlank() && (chat || replies.has(thread))
+        val viaApp = text.isNotBlank() && (request.provider in CHAT || replies.has(thread))
         val id = requests.start("${if (viaApp) "messages" else "sms"}://send/${to.joinToString(",").ifEmpty { thread }}", RequestSource.SMS)
         val error = when {
             viaApp -> replies.reply(context, thread, text)
@@ -235,11 +257,11 @@ class PhoneMessages @Inject constructor(
             to.size > 1 -> "Group texts are not supported"
             else -> deliver(to.single(), text)
         }
-        val body = Wire.message {
-            bytes(1, requestId)
-            varint(2, if (error == null) OUT_SUCCESS else OUT_FAILURE)
-            error?.let { string(3, it) }
-        }
+        val body = outgoingMessageResponse {
+            requestId = request.requestId
+            status = if (error == null) OUT_SUCCESS else OUT_FAILURE
+            error?.let { this.error = it }
+        }.toByteArray()
         // The glasses may have closed the channel by now; the status is then theirs to miss.
         runCatching { mux.send(reply, body, messageType = MT_OUTGOING) }
         requests.finish(id, error ?: "sent", failed = error != null, bytes = text.encodeToByteArray().size.toLong())
@@ -400,7 +422,7 @@ class PhoneMessages @Inject constructor(
         return out
     }
 
-    private class Message(val id: String, val text: String, val date: Long, val address: String, val box: Int, val service: Long, val attachment: Boolean)
+    private class Message(val id: String, val text: String, val date: Long, val address: String, val box: Int, val service: Int, val attachment: Boolean)
 
     /** A thread's newest messages, SMS and MMS together, newest first. */
     private fun messagesOf(thread: Long, count: Int): List<Message> {
@@ -477,14 +499,10 @@ class PhoneMessages @Inject constructor(
         return PhoneNumberUtils.formatNumber(number, country) ?: number
     }
 
-    /** SgError {1 title, 2 message} in a reply's field 6. */
-    private fun refused(): ByteArray =
-        Wire.message {
-            message(6) {
-                string(1, context.getString(R.string.texts_refused_title))
-                string(2, context.getString(R.string.texts_refused))
-            }
-        }
+    private fun refused() = sgError {
+        title = context.getString(R.string.texts_refused_title)
+        message = context.getString(R.string.texts_refused)
+    }
 
     companion object {
         const val SVC = 70
@@ -493,20 +511,19 @@ class PhoneMessages @Inject constructor(
         private const val MT_OUTGOING = 8
         private const val MT_LOAD_CALL_LOG = 11
         private const val MT_CHUNK = 32
-        private val SERVED = setOf(MT_LOAD_THREADS, MT_LOAD_MESSAGES, MT_OUTGOING)
         // The types the Meta app reads WhatsApp's RPC envelope on.
         private val RPC_TYPES = setOf(1, 2, 8, 16, 44, 50, 52)
-        private const val RPC_MIGRATION_INTENT = 28L
-        private const val ERROR_API_ERRORED_OUT = 12L
-        private const val MIGRATION_PROTOCOL = 1L
-        private const val CAPABILITIES = 15L
+        private const val RPC_MIGRATION_INTENT = 28
+        private const val ERROR_API_ERRORED_OUT = 12
+        private const val MIGRATION_PROTOCOL = 1
+        private const val CAPABILITIES = 15
         private val CHAT = setOf(GlassesNotification.PROVIDER_MESSENGER, GlassesNotification.PROVIDER_WHATSAPP, GlassesNotification.PROVIDER_INSTAGRAM)
         private const val DEFAULT_THREADS = 10
         private const val DEFAULT_MESSAGES = 25
         private const val MAX_MESSAGES = 100
-        private const val SERVICE_SMS = 1L
-        private const val SERVICE_MMS = 2L
-        private const val THREAD_GROUP = 1L
+        private const val SERVICE_SMS = 1
+        private const val SERVICE_MMS = 2
+        private const val THREAD_GROUP = 1
         private const val PDU_FROM = 137
         private const val PDU_TO = 151
         private const val INSERT_ADDRESS = "insert-address-token"
@@ -516,9 +533,9 @@ class PhoneMessages @Inject constructor(
         )
         private val CANONICAL_ADDRESSES: Uri = Uri.parse("content://mms-sms/canonical-addresses")
         private val MMS_PARTS: Uri = Uri.parse("content://mms/part")
-        private const val RESPONSE_FILE_BUS = 2L
-        private const val OUT_SUCCESS = 2L
-        private const val OUT_FAILURE = 3L
+        private const val RESPONSE_FILE_BUS = 2
+        private const val OUT_SUCCESS = 2
+        private const val OUT_FAILURE = 3
         private const val SEND_TIMEOUT_MS = 30_000L
         private const val TAKEN_MS = 15_000L
         private const val POLL_MS = 500L

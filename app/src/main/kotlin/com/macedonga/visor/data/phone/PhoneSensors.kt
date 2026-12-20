@@ -12,7 +12,12 @@ import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.Responder
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.log.responderScope
-import com.macedonga.visor.domain.util.Wire
+import com.macedonga.visor.data.proto.phoneimu.SensorReading
+import com.macedonga.visor.data.proto.phoneimu.StartSensors
+import com.macedonga.visor.data.proto.phoneimu.StopSensors
+import com.macedonga.visor.data.proto.phoneimu.sensorData
+import com.macedonga.visor.data.proto.phoneimu.sensorError
+import com.macedonga.visor.data.proto.phoneimu.sensorReading
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
@@ -24,10 +29,8 @@ import kotlinx.coroutines.launch
 
 /**
  * svc41120, webapp_phone_imu: the phone's own motion sensors for the Display's web apps, which read them through the
- * Generic Sensor API with `sensorId: 'phone'` (the browser's NativePhoneImuBridge). START_SENSORS (1)
- * {1 sensors, packed, 2 frequency Hz, float} and STOP_SENSORS (2) {1 sensors}; the phone answers SENSOR_DATA (10)
- * {1 readings} or SENSOR_ERROR (11) {1 sensor, 2 code, 3 message}. A reading is {1 sensor, 2 time ms, 3 x, 4 y, 5 z}, or
- * for the orientation {6 qw, 7 qx, 8 qy, 9 qz}. The Display asks the wearer for each site before it starts a sensor.
+ * Generic Sensor API with `sensorId: 'phone'` (the browser's NativePhoneImuBridge). The Display asks the wearer for each
+ * site before it starts a sensor.
  */
 @Singleton
 class PhoneSensors @Inject constructor(
@@ -45,17 +48,17 @@ class PhoneSensors @Inject constructor(
             feeds.remove(channel)?.stop()
             return
         }
-        val f = runCatching { Wire.parse(message.payload) }.getOrNull() ?: return
-        val sensors = sensorsOf(f)
         when (message.info.messageType) {
             MT_START -> {
+                val request = runCatching { StartSensors.parseFrom(message.payload) }.getOrNull() ?: return
                 val feed = feeds.getOrPut(channel) { Feed(connection, channel).also { it.watch() } }
-                val hz = f.float(2, DEFAULT_HZ).coerceIn(MIN_HZ, MAX_HZ)
-                sensors.forEach { feed.start(it, hz) }
+                val hz = request.frequencyHz.coerceIn(MIN_HZ, MAX_HZ)
+                request.sensorsList.forEach { feed.start(it, hz) }
             }
             MT_STOP -> {
+                val request = runCatching { StopSensors.parseFrom(message.payload) }.getOrNull() ?: return
                 val feed = feeds[channel] ?: return
-                sensors.forEach { feed.stop(it) }
+                request.sensorsList.forEach { feed.stop(it) }
                 if (feed.idle) feeds.remove(channel, feed).also { feed.stop() }
             }
             else -> log.add("Phone sensors: type ${message.info.messageType} not served")
@@ -66,33 +69,11 @@ class PhoneSensors @Inject constructor(
         feeds.remove(channelId)?.stop()
     }
 
-    // The sensors as a packed list, the way the browser writes them, or one varint each.
-    private fun sensorsOf(f: Wire.Fields): List<Int> {
-        val packed = f.bytes(1)
-        if (packed.isNotEmpty()) {
-            val out = mutableListOf<Int>()
-            var at = 0
-            while (at < packed.size) {
-                var value = 0L
-                var shift = 0
-                while (at < packed.size) {
-                    val b = packed[at++].toInt() and 0xFF
-                    value = value or ((b and 0x7F).toLong() shl shift)
-                    if (b < 0x80) break
-                    shift += 7
-                }
-                out += value.toInt()
-            }
-            return out
-        }
-        return f.repeatedVarints(1).map { it.toInt() }
-    }
-
     // One channel's sensors; readings go out together every [FLUSH_MS] at most.
     private inner class Feed(private val mux: DataXConnection, private val channel: Int) {
         private val reply = DataXConnection.mirror(channel)
         private val listeners = ConcurrentHashMap<Int, SensorEventListener>()
-        private val pending = ArrayList<ByteArray>()
+        private val pending = ArrayList<SensorReading>()
         private var flusher: Job? = null
         private var linkWatch: Job? = null
 
@@ -109,8 +90,8 @@ class PhoneSensors @Inject constructor(
                     delay(FLUSH_MS)
                     val batch = synchronized(pending) { pending.toList().also { pending.clear() } }
                     if (batch.isNotEmpty()) {
-                        val body = Wire.message { for (reading in batch) bytes(1, reading) }
-                        runCatching { mux.send(reply, body, messageType = MT_DATA) }
+                        val body = sensorData { readings += batch }
+                        runCatching { mux.send(reply, body.toByteArray(), messageType = MT_DATA) }
                     }
                 }
             }
@@ -123,12 +104,12 @@ class PhoneSensors @Inject constructor(
             if (hardware == null) {
                 val why = if (type == null) "unknown sensor $sensor" else "this phone has no ${hardwareName(sensor)}"
                 scope.launch {
-                    val body = Wire.message {
-                        varint(1, sensor.toLong())
-                        varint(2, ERROR_SENSOR_UNAVAILABLE)
-                        string(3, why)
+                    val body = sensorError {
+                        this.sensor = sensor
+                        code = ERROR_SENSOR_UNAVAILABLE
+                        message = why
                     }
-                    runCatching { mux.send(reply, body, messageType = MT_ERROR) }
+                    runCatching { mux.send(reply, body.toByteArray(), messageType = MT_ERROR) }
                 }
                 log.add("Phone sensors: $why")
                 return
@@ -142,18 +123,21 @@ class PhoneSensors @Inject constructor(
                 override fun onSensorChanged(event: SensorEvent) {
                     lastNs?.let { if (event.timestamp - it < gapNs) return }
                     lastNs = event.timestamp
-                    var reading = Wire.message { varint(1, sensor.toLong()); varint(2, System.currentTimeMillis()) }
-                    reading += if (sensor == ORIENTATION) {
-                        // [w, x, y, z] from the rotation vector.
-                        SensorManager.getQuaternionFromVector(quaternion, event.values)
-                        Wire.message {
-                            float(6, quaternion[0])
-                            float(7, quaternion[1])
-                            float(8, quaternion[2])
-                            float(9, quaternion[3])
+                    val reading = sensorReading {
+                        this.sensor = sensor
+                        timeMs = System.currentTimeMillis()
+                        if (sensor == ORIENTATION) {
+                            // [w, x, y, z] from the rotation vector.
+                            SensorManager.getQuaternionFromVector(quaternion, event.values)
+                            qw = quaternion[0]
+                            qx = quaternion[1]
+                            qy = quaternion[2]
+                            qz = quaternion[3]
+                        } else {
+                            x = event.values[0]
+                            y = event.values[1]
+                            z = event.values[2]
                         }
-                    } else {
-                        Wire.message { float(3, event.values[0]); float(4, event.values[1]); float(5, event.values[2]) }
                     }
                     synchronized(pending) {
                         if (pending.size < MAX_PENDING) pending += reading
@@ -186,11 +170,10 @@ class PhoneSensors @Inject constructor(
         private const val MT_STOP = 2
         private const val MT_DATA = 10
         private const val MT_ERROR = 11
-        private const val ERROR_SENSOR_UNAVAILABLE = 2L
-        // The browser clamps the rate to 1 to 100 Hz and asks for its default otherwise.
+        private const val ERROR_SENSOR_UNAVAILABLE = 2
+        // The browser clamps the rate to 1 to 100 Hz.
         private const val MIN_HZ = 1f
         private const val MAX_HZ = 100f
-        private const val DEFAULT_HZ = 60f
         private const val FLUSH_MS = 30L
         private const val MAX_PENDING = 256
         private const val ORIENTATION = 5

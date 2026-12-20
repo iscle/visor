@@ -10,7 +10,8 @@ import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.Responder
 import com.macedonga.visor.data.log.EventLog
-import com.macedonga.visor.domain.util.Wire
+import com.macedonga.visor.data.proto.userlocation.geoCoordinate
+import com.macedonga.visor.data.proto.userlocation.userLocationResponse
 import com.macedonga.visor.util.allows
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
@@ -22,8 +23,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 /**
  * svc51: where the phone is, once. The Display's browser asks it (USER_LOCATION_REQUEST, type 30, empty) before a web
  * app's geolocation, to learn whether the phone may share a location at all, and takes LOCATION_PERMISSIONS_DISABLED
- * or GOOGLE_LOCATION_ACCURACY_DISABLED as a refusal. The answer, type 1, is NavigationProto UserLocationResponse
- * {1 GeoCoordinate {1 lat, 2 lng, 3 bearing}, 2 time ms, 3 error, 4 accuracy m, 5 heading}.
+ * or GOOGLE_LOCATION_ACCURACY_DISABLED as a refusal.
  */
 @Singleton
 class UserLocation @Inject constructor(
@@ -47,17 +47,17 @@ class UserLocation @Inject constructor(
         if (manager == null || !allowed) return error(LOCATION_PERMISSIONS_DISABLED)
         if (!manager.isLocationEnabled) return error(GOOGLE_LOCATION_ACCURACY_DISABLED)
         val fix = current(manager) ?: return error(OTHER_ERROR)
-        return Wire.message {
-            message(1) {
-                double(1, fix.latitude)
-                double(2, fix.longitude)
-                if (fix.hasBearing()) float(3, fix.bearing)
+        return userLocationResponse {
+            coordinate = geoCoordinate {
+                lat = fix.latitude
+                lng = fix.longitude
+                if (fix.hasBearing()) bearing = fix.bearing
             }
-            varint(2, fix.time)
-            varint(3, USER_LOCATION_SUCCESS)
-            if (fix.hasAccuracy()) float(4, fix.accuracy)
-            if (fix.hasBearing()) float(5, fix.bearing)
-        }
+            timeMs = fix.time
+            error = USER_LOCATION_SUCCESS
+            if (fix.hasAccuracy()) accuracy = fix.accuracy
+            if (fix.hasBearing()) heading = fix.bearing
+        }.toByteArray()
     }
 
     // A fix no older than a minute, or a fresh one within a few seconds.
@@ -79,16 +79,16 @@ class UserLocation @Inject constructor(
         }
     }
 
-    private fun error(code: Long) = Wire.message { varint(3, code) }
+    private fun error(code: Int) = userLocationResponse { error = code }.toByteArray()
 
     companion object {
         const val SVC = 51
         private const val MT_REQUEST = 30
         private const val MT_RESPONSE = 1
-        private const val USER_LOCATION_SUCCESS = 0L
-        private const val LOCATION_PERMISSIONS_DISABLED = 1L
-        private const val GOOGLE_LOCATION_ACCURACY_DISABLED = 2L
-        private const val OTHER_ERROR = 3L
+        private const val USER_LOCATION_SUCCESS = 0
+        private const val LOCATION_PERMISSIONS_DISABLED = 1
+        private const val GOOGLE_LOCATION_ACCURACY_DISABLED = 2
+        private const val OTHER_ERROR = 3
         private const val FRESH_MS = 60_000L
         private const val WAIT_MS = 5_000L
         private val PROVIDERS = listOf(LocationManager.FUSED_PROVIDER, LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER, LocationManager.PASSIVE_PROVIDER)

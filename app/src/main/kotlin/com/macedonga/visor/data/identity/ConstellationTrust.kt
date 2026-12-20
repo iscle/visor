@@ -1,19 +1,19 @@
 package com.macedonga.visor.data.identity
 
+import com.google.protobuf.kotlin.toByteString
 import com.macedonga.visor.data.glasses.protocol.HandshakeBinding
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.TrustExchange
 import com.macedonga.visor.data.glasses.session.TrustResult
-import com.macedonga.visor.domain.util.Wire
+import com.macedonga.visor.data.proto.constellation.enableTrust
 import java.security.PrivateKey
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * The svc79 exchange an app's own link runs instead of svc36, as Meta's toolkit does: the app proves a key that the
  * glasses' constellation manifest lists in its app list, which gives the link an App scope. Both sides send an
- * EnableTrust {1 key tag, 2 signature over their channel binding, 3 manifest version, 5 client version} and answer
- * the other's with a DataX status: 0 is OK, 2 an invalid manifest, 3 "send me yours", 4 a key the manifest does not
+ * EnableTrust and answer the other's with a DataX status: 0 is OK, 2 an invalid manifest, 3 "send me yours", 4 a key the manifest does not
  * list, 5 an older manifest than theirs.
  */
 class ConstellationTrustExchange(
@@ -26,13 +26,13 @@ class ConstellationTrustExchange(
     override suspend fun run(connection: DataXConnection, binding: HandshakeBinding): TrustResult {
         require(connection.hasReader) { "the trust exchange bounds its wait, which needs the session's reader" }
         val ours = connection.openChannel(SERVICE)
-        val message = Wire.message {
-            bytes(1, hintHash(publicKey, keySalt))
-            bytes(2, signDigest(key, binding.txChallenge()))
-            varint(3, manifestVersion)
-            string(5, CLIENT_VERSION)
+        val trust = enableTrust {
+            keyTag = hintHash(publicKey, keySalt).toByteString()
+            signature = signDigest(key, binding.txChallenge()).toByteString()
+            manifestVersion = this@ConstellationTrustExchange.manifestVersion
+            clientVersion = CLIENT_VERSION
         }
-        connection.send(ours, message, messageType = ENABLE_TRUST, serviceId = SERVICE)
+        connection.send(ours, trust.toByteArray(), messageType = ENABLE_TRUST, serviceId = SERVICE)
         val ourStatus = DataXConnection.mirror(ours)
 
         var txOk = false

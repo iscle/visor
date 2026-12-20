@@ -1,7 +1,20 @@
 package com.macedonga.visor.data.identity
 
+import com.google.protobuf.kotlin.toByteString
 import com.macedonga.visor.data.glasses.protocol.Ecdh
-import com.macedonga.visor.domain.util.Wire
+import com.macedonga.visor.data.proto.constellation.ManifestVersion
+import com.macedonga.visor.data.proto.constellation.Sealed
+import com.macedonga.visor.data.proto.constellation.WrappedKey
+import com.macedonga.visor.data.proto.constellation.app
+import com.macedonga.visor.data.proto.constellation.appList
+import com.macedonga.visor.data.proto.constellation.constellationManifestBody
+import com.macedonga.visor.data.proto.constellation.constellationSignedContent
+import com.macedonga.visor.data.proto.constellation.device
+import com.macedonga.visor.data.proto.constellation.deviceList
+import com.macedonga.visor.data.proto.constellation.publicKey
+import com.macedonga.visor.data.proto.constellation.sealed
+import com.macedonga.visor.data.proto.constellation.setManifestAuthorityKey
+import com.macedonga.visor.data.proto.constellation.wrappedKey
 import java.security.MessageDigest
 import java.security.PrivateKey
 import java.security.SecureRandom
@@ -12,14 +25,12 @@ import javax.crypto.spec.SecretKeySpec
 
 /**
  * The glasses' constellation manifest: the peers they trust, signed by an authority key the phone installs. Built as
- * Meta's own ManifestBuilder writes it (its output from the DAT SDK 1.0.1 checked against this layout, 2026-11-08):
- * ConstellationSignedContent {1 signature, 2 0, 3 body}; body {1 version, 2 a 4-byte key salt, 3 the content key
- * wrapped for each device and then each app, 4 a public key, 5 the device list, sealed with a key derived from the
- * content key, 6 the app list, sealed with the content key itself}.
+ * Meta's own ManifestBuilder writes it (its output from the DAT SDK 1.0.1 checked against constellation_manifest.proto,
+ * 2026-11-08).
  *
  * The glasses open their wrap with ECDH of their own key and the authority key that SetManifestAuthorityKey installed
- * (research notes/20), so every wrap is made with the authority key, never a fresh one. Field 4 carries the authority's
- * public key too. A wrap the glasses cannot open fails their loadDevices, and svc79 then refuses every app with
+ * (research notes/20), so every wrap is made with the authority key, never a fresh one. The body carries its
+ * public half too. A wrap the glasses cannot open fails their loadDevices, and svc79 then refuses every app with
  * status 1.
  */
 object ConstellationManifest {
@@ -38,10 +49,10 @@ object ConstellationManifest {
     /** An app: its key and its package, which the glasses name its link's App scope by. */
     class App(val publicKey: ByteArray, val bundleId: String)
 
-    /** The manifest the glasses hold: GET_VERSION's answer {1 version, 2 key salt}. */
+    /** The manifest the glasses hold: GET_VERSION's answer. */
     class Version(val version: Long, val salt: ByteArray)
 
-    fun version(payload: ByteArray): Version = Wire.parse(payload).let { Version(it.varint(1), it.bytes(2)) }
+    fun version(payload: ByteArray): Version = ManifestVersion.parseFrom(payload).let { Version(it.version, it.keySalt.toByteArray()) }
 
     /** Vendor data as the Meta app writes it: 0x01 0xAB, then the product id, big endian. */
     fun vendorData(product: Int): ByteArray = byteArrayOf(1, 0xAB.toByte(), (product shr 8).toByte(), product.toByte())
@@ -57,51 +68,59 @@ object ConstellationManifest {
         val contentKey = ByteArray(32).also(random::nextBytes)
         val listKey = hkdf(contentKey, sha(contentKey, sha(contentKey)))
 
-        fun wrap(publicKey: ByteArray): ByteArray {
-            val key = hkdf(Ecdh.computeSharedSecret(authority, publicKey), sha(salt))
+        fun wrap(publicKey: ByteArray): WrappedKey {
+            val wrapKey = hkdf(Ecdh.computeSharedSecret(authority, publicKey), sha(salt))
             val iv = ByteArray(16).also(random::nextBytes)
-            return Wire.message {
-                bytes(1, iv)
-                bytes(2, aes(key, iv, contentKey))
-                bytes(3, keyTag(publicKey, salt).copyOf(10))
+            return wrappedKey {
+                this.iv = iv.toByteString()
+                key = aes(wrapKey, iv, contentKey).toByteString()
+                keyTag = keyTag(publicKey, salt).copyOf(10).toByteString()
             }
         }
 
-        fun sealed(key: ByteArray, list: ByteArray): ByteArray {
+        fun seal(key: ByteArray, list: ByteArray): Sealed {
             val iv = ByteArray(16).also(random::nextBytes)
-            return Wire.message { bytes(1, iv); bytes(2, aes(key, iv, pad(list))) }
-        }
-
-        val deviceList = Wire.message {
-            for (d in devices) message(1) {
-                bytes(1, publicKeyMessage(d.publicKey))
-                bytes(2, d.vendorData)
-                if (d.btcAddress.isNotEmpty()) string(4, d.btcAddress)
-                string(5, d.bleAddress)
-            }
-            bytes(2, groupId)
-        }
-        val appList = Wire.message {
-            for (a in apps) message(1) {
-                bytes(1, publicKeyMessage(a.publicKey))
-                string(3, a.bundleId)
+            return sealed {
+                this.iv = iv.toByteString()
+                data = aes(key, iv, pad(list)).toByteString()
             }
         }
 
-        val body = Wire.message {
-            varint(1, version)
-            bytes(2, salt)
-            for (d in devices) bytes(3, wrap(d.publicKey))
-            for (a in apps) bytes(3, wrap(a.publicKey))
-            bytes(4, publicKeyMessage(authorityPublic))
-            bytes(5, sealed(listKey, deviceList))
-            if (apps.isNotEmpty()) bytes(6, sealed(contentKey, appList))
+        val deviceEntries = deviceList {
+            for (d in devices) this.devices += device {
+                publicKey = keyMessage(d.publicKey)
+                vendorData = d.vendorData.toByteString()
+                if (d.btcAddress.isNotEmpty()) btcAddress = d.btcAddress
+                bleAddress = d.bleAddress
+            }
+            this.groupId = groupId.toByteString()
         }
-        return Wire.message { bytes(1, signDigest(authority, sha(body))); varint(2, 0); bytes(3, body) }
+        val appEntries = appList {
+            for (a in apps) this.apps += app {
+                publicKey = keyMessage(a.publicKey)
+                bundleId = a.bundleId
+            }
+        }
+
+        // Encoded once: the signature covers these very bytes.
+        val signed = constellationManifestBody {
+            this.version = version
+            keySalt = salt.toByteString()
+            for (d in devices) contentKeys += wrap(d.publicKey)
+            for (a in apps) contentKeys += wrap(a.publicKey)
+            this.authority = keyMessage(authorityPublic)
+            deviceList = seal(listKey, deviceEntries.toByteArray())
+            if (apps.isNotEmpty()) appList = seal(contentKey, appEntries.toByteArray())
+        }.toByteArray()
+        return constellationSignedContent {
+            signature = signDigest(authority, sha(signed)).toByteString()
+            unknown2 = 0
+            body = signed.toByteString()
+        }.toByteArray()
     }
 
-    /** SetManifestAuthorityKey {1 the authority's 64-byte public key}. Installing it clears the glasses' manifest. */
-    fun authorityKey(publicKey: ByteArray): ByteArray = Wire.message { bytes(1, publicKey) }
+    /** SetManifestAuthorityKey. Installing it clears the glasses' manifest. */
+    fun authorityKey(publicKey: ByteArray): ByteArray = setManifestAuthorityKey { this.publicKey = publicKey.toByteString() }.toByteArray()
 
     /** The manifest in 1024-byte pieces, each with its message type: data, and the last one complete. */
     fun chunks(manifest: ByteArray): List<Pair<Int, ByteArray>> {
@@ -109,8 +128,10 @@ object ConstellationManifest {
         return pieces.mapIndexed { i, piece -> (if (i == pieces.lastIndex) FILE_COMPLETE else FILE_DATA) to piece }
     }
 
-    // ConstellationManifest.PublicKey {1 key, 2 curve: secp256r1 is 0}.
-    private fun publicKeyMessage(raw: ByteArray) = Wire.message { bytes(1, raw); varint(2, 0) }
+    private fun keyMessage(raw: ByteArray) = publicKey {
+        key = raw.toByteString()
+        curve = 0
+    }
 
     // AirShield's padding: PKCS#7 lengths with the top two bits of each pad byte set.
     private fun pad(data: ByteArray): ByteArray {

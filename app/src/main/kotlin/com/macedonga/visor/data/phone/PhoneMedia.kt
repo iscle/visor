@@ -19,13 +19,22 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import androidx.core.app.NotificationManagerCompat
+import com.google.protobuf.ByteString
 import com.macedonga.visor.R
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.Responder
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.log.responderScope
-import com.macedonga.visor.domain.util.Wire
+import com.macedonga.visor.data.proto.partner.AIActionsLaunchApp
+import com.macedonga.visor.data.proto.partner.LikeRequest
+import com.macedonga.visor.data.proto.partner.MediaPlayerInfo
+import com.macedonga.visor.data.proto.partner.PlaylistRequest
+import com.macedonga.visor.data.proto.partner.TryLaunchAppMessage
+import com.macedonga.visor.data.proto.partner.coverArtPiece
+import com.macedonga.visor.data.proto.partner.mediaPlayerInfo
+import com.macedonga.visor.data.proto.partner.mediaPlayerInfoResponse
+import com.macedonga.visor.data.proto.partner.playlistResponse
 import com.macedonga.visor.entry.MirrorListener
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.ByteArrayOutputStream
@@ -38,13 +47,13 @@ import kotlinx.coroutines.sync.withLock
 
 /**
  * svc9012, partner_ecosystem, for what the phone plays. The Display subscribes (type 5) on connect and takes, on that
- * channel, MediaPlayerInfo {1 player, 2 content type, 3 liked, 4 package} (type 100) and the cover art as a JPEG in
- * 1024-byte pieces (101, the last one 102; an empty 102 clears it), again whenever the playing session changes. With an
- * Android phone the Display's music screen takes the cover only from here; title and artist come over AVRCP.
- * SystemUI's music screen asks for playlists (8, 12), answered empty (9, 13), likes (15, the heart or thumb rating or
- * the app's like action; no reply, the new state goes in the next 100) and asks for notification access (11). The
- * native music handler launches apps (1, and 7 with a package) on a channel it closes at once, so they get no reply;
- * an app starts from the foreground or as a companion only. Other requests are logged once and not answered.
+ * channel, MediaPlayerInfo (type 100) and the cover art as a JPEG in 1024-byte pieces (101, the last one 102; an empty
+ * 102 clears it), again whenever the playing session changes. With an Android phone the Display's music screen takes
+ * the cover only from here; title and artist come over AVRCP. SystemUI's music screen asks for playlists (8, 12),
+ * answered empty (9, 13), likes (15, the heart or thumb rating or the app's like action; no reply, the new state goes
+ * in the next 100) and asks for notification access (11). The native music handler launches apps (1, and 7 with a
+ * package) on a channel it closes at once, so they get no reply; an app starts from the foreground or as a companion
+ * only. Other requests are logged once and not answered.
  */
 @Singleton
 class PhoneMedia @Inject constructor(@ApplicationContext private val context: Context, private val log: EventLog) : Responder {
@@ -56,7 +65,7 @@ class PhoneMedia @Inject constructor(@ApplicationContext private val context: Co
     @Volatile private var subscriber: Pair<DataXConnection, Int>? = null
     private var sessions: MediaSessionManager? = null
     @Volatile private var controller: MediaController? = null
-    private var sentInfo: ByteArray? = null
+    private var sentInfo: MediaPlayerInfo? = null
     private var sentArt: Bitmap? = null
 
     private val onSessions = MediaSessionManager.OnActiveSessionsChangedListener { follow(it.orEmpty()) }
@@ -81,22 +90,26 @@ class PhoneMedia @Inject constructor(@ApplicationContext private val context: Co
             }
             MT_INFO_REQUEST -> {
                 val (player, name) = player(controller)
-                connection.send(reply, Wire.message { varint(1, player); string(2, name) }, messageType = MT_INFO_RESPONSE)
+                val response = mediaPlayerInfoResponse {
+                    this.player = player
+                    appPackage = name
+                }
+                connection.send(reply, response.toByteArray(), messageType = MT_INFO_RESPONSE)
             }
-            // TryLaunchAppMessage {1 package, 2 payload, 3 metadata}.
             MT_TRY_LAUNCH -> {
-                val f = fields(message)
-                val pkg = f?.bytes(1)?.decodeToString().orEmpty()
-                val payload = f?.bytes(2)?.decodeToString().orEmpty()
-                scope.launch { tryLaunch(pkg, payload) }
+                val request = runCatching { TryLaunchAppMessage.parseFrom(message.payload) }.getOrNull()
+                scope.launch { tryLaunch(request?.appPackage.orEmpty(), request?.payload.orEmpty()) }
             }
-            // Empty from the music screen's connect button; AIActionsLaunchApp {2 Android package} from the native handler.
+            // Empty from the music screen's connect button, an app to launch from the native handler.
             MT_CONNECT_AUDIO_APP -> {
-                val pkg = fields(message)?.bytes(2)?.decodeToString().orEmpty()
+                val pkg = runCatching { AIActionsLaunchApp.parseFrom(message.payload).androidPackage }.getOrDefault("")
                 if (pkg.isEmpty()) log.add("Partner ecosystem: the glasses asked to connect a music app")
                 else scope.launch { tryLaunch(pkg, "") }
             }
-            MT_LIKE -> scope.launch { setLiked(fields(message)?.varint(1) == 1L) }
+            MT_LIKE -> {
+                val like = runCatching { LikeRequest.parseFrom(message.payload).like }.getOrDefault(0)
+                scope.launch { setLiked(like == 1) }
+            }
             MT_NOTIFICATION_ACCESS -> scope.launch {
                 val page = listenerPage()
                 val settings = page.resolveActivity(context.packageManager)
@@ -107,8 +120,8 @@ class PhoneMedia @Inject constructor(@ApplicationContext private val context: Co
             }
             MT_SPOTIFY_PLAYLISTS_REQUEST -> connection.send(reply, EMPTY, messageType = MT_SPOTIFY_PLAYLISTS_RESPONSE)
             MT_PLAYLIST_REQUEST -> {
-                val partner = fields(message)?.bytes(1) ?: EMPTY
-                connection.send(reply, Wire.message { bytes(3, partner) }, messageType = MT_PLAYLIST_RESPONSE)
+                val asked = runCatching { PlaylistRequest.parseFrom(message.payload) }.getOrDefault(PlaylistRequest.getDefaultInstance())
+                connection.send(reply, playlistResponse { partner = asked.partner }.toByteArray(), messageType = MT_PLAYLIST_RESPONSE)
             }
             else -> if (unserved.add(message.info.messageType)) log.add("Partner ecosystem: request ${message.info.messageType} not served")
         }
@@ -117,8 +130,6 @@ class PhoneMedia @Inject constructor(@ApplicationContext private val context: Co
     override suspend fun closed(channelId: Int, connection: DataXConnection) {
         if (subscriber?.let { it.first === connection && it.second == DataXConnection.mirror(channelId) } == true) subscriber = null
     }
-
-    private fun fields(message: DataXMessage) = runCatching { Wire.parse(message.payload) }.getOrNull()
 
     /** From the first subscription on, follows the playing session; without notification access there is none. */
     private fun watch() {
@@ -161,17 +172,17 @@ class PhoneMedia @Inject constructor(@ApplicationContext private val context: Co
             sending.withLock {
                 val (mux, reply) = subscriber ?: return@withLock
                 val (player, name) = player(session)
-                val info = Wire.message {
-                    varint(1, player)
-                    varint(2, CONTENT_UNKNOWN)
-                    varint(3, liked(session))
-                    string(4, name)
+                val info = mediaPlayerInfo {
+                    this.player = player
+                    contentType = CONTENT_UNKNOWN
+                    liked = liked(session)
+                    appPackage = name
                 }
                 val art = session?.metadata?.let { art(it) }
-                val newInfo = !info.contentEquals(sentInfo)
+                val newInfo = info != sentInfo
                 val newArt = !(art === sentArt || (art != null && sentArt?.let { art.sameAs(it) } == true))
                 runCatching {
-                    if (newInfo) mux.send(reply, info, messageType = MT_PLAYER_INFO)
+                    if (newInfo) mux.send(reply, info.toByteArray(), messageType = MT_PLAYER_INFO)
                     if (newArt) sendArt(mux, reply, art)
                     sentInfo = info
                     sentArt = art
@@ -185,9 +196,8 @@ class PhoneMedia @Inject constructor(@ApplicationContext private val context: Co
         val jpeg = ByteArrayOutputStream().also { fit(art).compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, it) }.toByteArray()
         for (at in jpeg.indices step CHUNK) {
             val end = minOf(at + CHUNK, jpeg.size)
-            mux.send(reply, Wire.message {
-                bytes(1, jpeg.copyOfRange(at, end))
-            }, messageType = if (end == jpeg.size) MT_ART_LAST else MT_ART_PIECE)
+            val piece = coverArtPiece { data = ByteString.copyFrom(jpeg, at, end - at) }
+            mux.send(reply, piece.toByteArray(), messageType = if (end == jpeg.size) MT_ART_LAST else MT_ART_PIECE)
         }
     }
 
@@ -210,14 +220,14 @@ class PhoneMedia @Inject constructor(@ApplicationContext private val context: Co
     }
 
     // MediaPlayer: the partner apps the Display knows by name, any other player as 0 with its package.
-    private fun player(session: MediaController?): Pair<Long, String> {
+    private fun player(session: MediaController?): Pair<Int, String> {
         if (context.packageName !in NotificationManagerCompat.getEnabledListenerPackages(context)) return NO_ACCESS to ""
-        val pkg = session?.packageName ?: return 0L to ""
-        return (PLAYERS[pkg] ?: 0L) to pkg
+        val pkg = session?.packageName ?: return 0 to ""
+        return (PLAYERS[pkg] ?: 0) to pkg
     }
 
     // The track's heart or thumb rating; for Spotify its like action, CHECK_FILL when the track is liked, ADD_TO when not.
-    private fun liked(session: MediaController?): Long {
+    private fun liked(session: MediaController?): Int {
         if (session?.packageName == SPOTIFY) {
             val actions = session.playbackState?.customActions.orEmpty().map { it.action }
             if (SPOTIFY_LIKED in actions) return LIKED_YES
@@ -300,11 +310,11 @@ class PhoneMedia @Inject constructor(@ApplicationContext private val context: Co
         private const val MT_PLAYER_INFO = 100
         private const val MT_ART_PIECE = 101
         private const val MT_ART_LAST = 102
-        private const val CONTENT_UNKNOWN = 0L
-        private const val LIKED_UNKNOWN = 0L
-        private const val LIKED_YES = 1L
-        private const val LIKED_NO = 2L
-        private const val NO_ACCESS = 7L
+        private const val CONTENT_UNKNOWN = 0
+        private const val LIKED_UNKNOWN = 0
+        private const val LIKED_YES = 1
+        private const val LIKED_NO = 2
+        private const val NO_ACCESS = 7
         private const val CHUNK = 1024
         private const val MAX_SIDE = 300
         private const val JPEG_QUALITY = 70
@@ -321,8 +331,8 @@ class PhoneMedia @Inject constructor(@ApplicationContext private val context: Co
         // Thumbs down and dislike sit beside the like action in many players.
         private val NOT_LIKE = Regex("dislike|unlike|down|remove", RegexOption.IGNORE_CASE)
         private val PLAYERS = mapOf(
-            SPOTIFY to 1L, "com.apple.android.music" to 2L, "com.amazon.mp3" to 3L,
-            "com.audible.application" to 4L, "com.clearchannel.iheartradio.controller" to 5L, "com.calm.android" to 6L,
+            SPOTIFY to 1, "com.apple.android.music" to 2, "com.amazon.mp3" to 3,
+            "com.audible.application" to 4, "com.clearchannel.iheartradio.controller" to 5, "com.calm.android" to 6,
         )
     }
 }

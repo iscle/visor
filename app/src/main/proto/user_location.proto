@@ -1,0 +1,25 @@
+edition = "2023";
+
+// svc51, NavigationProto's user location.
+package visor.user_location;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.userlocation";
+option java_multiple_files = true;
+
+message GeoCoordinate {
+  double lat = 1;
+  double lng = 2;
+  float bearing = 3;
+}
+
+// Type 1, to the empty USER_LOCATION_REQUEST (30).
+message UserLocationResponse {
+  GeoCoordinate coordinate = 1;
+  int64 time_ms = 2;
+  // 0 success, 1 LOCATION_PERMISSIONS_DISABLED, 2 GOOGLE_LOCATION_ACCURACY_DISABLED, 3 other.
+  int32 error = 3;
+  // In metres.
+  float accuracy = 4;
+  float heading = 5;
+}

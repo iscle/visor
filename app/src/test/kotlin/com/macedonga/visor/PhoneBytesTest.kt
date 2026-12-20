@@ -17,7 +17,7 @@ import com.macedonga.visor.data.phone.PhoneCallControl
 import com.macedonga.visor.data.phone.PhoneCalls
 import com.macedonga.visor.data.phone.PhoneMessages
 import com.macedonga.visor.data.phone.UserLocation
-import com.macedonga.visor.domain.util.Wire
+import com.macedonga.visor.data.proto.messaging.LoadCallLogRequest
 import java.util.Locale
 import javax.inject.Provider
 import org.junit.Assert.*
@@ -58,7 +58,7 @@ class PhoneBytesTest {
     @Test
     fun `the call history, and without permission for it`() = lineTest { line ->
         val calls = PhoneCalls(app, requests, log)
-        fun load(provider: Int, count: Int = 0) = Wire.parse(Pb.int(1, provider.toLong()) + Pb.text(2, "r1") + Pb.int(3, count.toLong()))
+        fun load(provider: Int, count: Int = 0) = LoadCallLogRequest.parseFrom(Pb.int(1, provider.toLong()) + Pb.text(2, "r1") + Pb.int(3, count.toLong()))
         line.ask(calls, PhoneCalls.SVC, 1, Pb.text(1, "r0")); line.pinNext("calls sync refused")
         calls.loadCallLog(load(3), 1, line.mux); line.pinNext("calls recent refused")
         allow(READ_CALL_LOG); callLog()

@@ -14,9 +14,12 @@ import com.macedonga.visor.data.glasses.session.Responder
 import com.macedonga.visor.data.internet.RequestLog
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.log.responderScope
+import com.macedonga.visor.data.proto.locationservice.LocationRequest
+import com.macedonga.visor.data.proto.locationservice.LocationResult
+import com.macedonga.visor.data.proto.locationservice.location
+import com.macedonga.visor.data.proto.locationservice.locationResult
 import com.macedonga.visor.domain.model.glasses.isDisplayBuild
 import com.macedonga.visor.domain.model.log.RequestSource
-import com.macedonga.visor.domain.util.Wire
 import com.macedonga.visor.util.allows
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.util.concurrent.ConcurrentHashMap
@@ -48,7 +51,7 @@ class LocationShare @Inject constructor(
                 val display = isDisplayBuild(glasses.get().state.value.info?.build)
                 // The Display asks again on the same channel when only the accuracy changes; the new request replaces the old.
                 if (!display && listening.containsKey(channel)) return
-                val precise = runCatching { Wire.parse(message.payload).varint(3) }.getOrDefault(0L) == ACCURACY_BEST
+                val precise = runCatching { LocationRequest.parseFrom(message.payload).accuracy }.getOrDefault(ACCURACY_BEST) == ACCURACY_BEST
                 val next = Subscription(connection, channel, precise, display)
                 listening.put(channel, next)?.stop()
                 next.start()
@@ -109,38 +112,40 @@ class LocationShare @Inject constructor(
             if (!finished) requests.finish(logId, "stopped after $fixes fixes", failed = false)
         }
 
-        private fun fail(status: Long, why: String) {
-            send(Wire.message { varint(1, status) })
+        private fun fail(status: Int, why: String) {
+            send(locationResult { this.status = status })
             requests.finish(logId, why, failed = true)
             finished = true
         }
 
         override fun onLocationChanged(location: Location) {
             fixes++
-            send(Wire.message { varint(1, STATUS_OK); bytes(2, encode(location, display)) })
+            send(
+                locationResult {
+                    status = STATUS_OK
+                    this.location = encode(location, display)
+                },
+            )
         }
 
-        private fun send(body: ByteArray) {
-            scope.launch { runCatching { mux.send(reply, body, messageType = MT_RESULT) } }
+        private fun send(result: LocationResult) {
+            scope.launch { runCatching { mux.send(reply, result.toByteArray(), messageType = MT_RESULT) } }
         }
     }
 
-    /** Location: 1 latitude, 2 longitude, 3 accuracy m, 5 time ms, 8 altitude, 9 its accuracy, 10 bearing, 11 its accuracy, 12 speed, 13 its accuracy. */
-    private fun encode(l: Location, display: Boolean): ByteArray = Wire.message {
-        double(1, l.latitude)
-        double(2, l.longitude)
-        float(3, l.accuracy)
-        varint(5, l.time)
-        if (l.hasAltitude()) double(8, l.altitude)
-        if (l.hasVerticalAccuracy()) float(9, l.verticalAccuracyMeters)
+    private fun encode(l: Location, display: Boolean) = location {
+        latitude = l.latitude
+        longitude = l.longitude
+        accuracy = l.accuracy
+        timeMs = l.time
+        if (l.hasAltitude()) altitude = l.altitude
+        if (l.hasVerticalAccuracy()) altitudeAccuracy = l.verticalAccuracyMeters
         // The Display takes an unknown bearing or speed as -1.
-        fun motion(field: Int, known: Boolean, value: Float) {
-            if (known) float(field, value) else if (display) float(field, UNKNOWN)
-        }
-        motion(10, l.hasBearing(), l.bearing)
-        motion(11, l.hasBearingAccuracy(), l.bearingAccuracyDegrees)
-        motion(12, l.hasSpeed(), l.speed)
-        motion(13, l.hasSpeedAccuracy(), l.speedAccuracyMetersPerSecond)
+        fun motion(known: Boolean, value: Float): Float? = if (known) value else if (display) UNKNOWN else null
+        motion(l.hasBearing(), l.bearing)?.let { bearing = it }
+        motion(l.hasBearingAccuracy(), l.bearingAccuracyDegrees)?.let { bearingAccuracy = it }
+        motion(l.hasSpeed(), l.speed)?.let { speed = it }
+        motion(l.hasSpeedAccuracy(), l.speedAccuracyMetersPerSecond)?.let { speedAccuracy = it }
     }
 
     companion object {
@@ -151,11 +156,11 @@ class LocationShare @Inject constructor(
         private const val MT_KEEPALIVE = 18
         private const val MT_REGISTER_PROVIDER = 26
         private const val UNKNOWN = -1f
-        private const val ACCURACY_BEST = 0L
-        private const val STATUS_OK = 0L
-        private const val STATUS_NO_PERMISSION = 1L
+        private const val ACCURACY_BEST = 0
+        private const val STATUS_OK = 0
+        private const val STATUS_NO_PERMISSION = 1
         // LocationResult ERROR_OTHER: no provider can answer.
-        private const val STATUS_OTHER_ERROR = 2L
+        private const val STATUS_OTHER_ERROR = 2
         private const val INTERVAL_MS = 2_000L
     }
 }

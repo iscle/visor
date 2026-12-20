@@ -1,11 +1,12 @@
 package com.macedonga.visor.debug
 
+import com.google.protobuf.kotlin.toByteString
 import com.macedonga.visor.data.glasses.protocol.HandshakeBinding
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.TrustExchange
 import com.macedonga.visor.data.glasses.session.TrustResult
-import com.macedonga.visor.domain.util.Wire
+import com.macedonga.visor.data.proto.constellation.enableTrust
 import java.math.BigInteger
 import java.security.MessageDigest
 import java.security.PrivateKey
@@ -30,14 +31,14 @@ internal class ProbeConstellationTrust(
     override suspend fun run(connection: DataXConnection, binding: HandshakeBinding): TrustResult {
         val ours = connection.openChannel(SERVICE)
         val keyTag = sha(sha(publicKey), if (tag == 1) sha(salt) else salt).copyOf(8)
-        val message = Wire.message {
-            bytes(1, keyTag)
-            bytes(2, signature(challenge(binding)))
-            varint(3, version)
-            string(5, "acdc-android:8.0.0.0.0")
+        val trust = enableTrust {
+            this.keyTag = keyTag.toByteString()
+            signature = signature(challenge(binding)).toByteString()
+            manifestVersion = version
+            clientVersion = "acdc-android:8.0.0.0.0"
         }
         said("sent tag ${keyTag.toHexString()} tagMode $tag signMode $sign")
-        connection.send(ours, message, messageType = 1, serviceId = SERVICE)
+        connection.send(ours, trust.toByteArray(), messageType = 1, serviceId = SERVICE)
         val ourStatus = DataXConnection.mirror(ours)
         var txOk = false
         var rxOk = false
