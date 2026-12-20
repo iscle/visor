@@ -15,11 +15,11 @@ import com.google.android.filament.Filament
 import com.google.android.filament.IndirectLight
 import com.google.android.filament.LightManager
 import com.google.android.filament.MaterialInstance
+import com.google.android.filament.PBRNeutralToneMapper
 import com.google.android.filament.Renderer
 import com.google.android.filament.Scene
 import com.google.android.filament.SwapChain
 import com.google.android.filament.Texture
-import com.google.android.filament.ToneMapper
 import com.google.android.filament.View
 import com.google.android.filament.Viewport
 import com.google.android.filament.android.UiHelper
@@ -113,7 +113,7 @@ class GlassesRenderer(context: Context, private val light: LightFrame, private v
         cameraEntity = EntityManager.get().create()
         // Exposure 1.3: f/1, 1.56 s, ISO 100.
         camera = engine.createCamera(cameraEntity).apply { setExposure(1f, 1.56f, 100f) }
-        grading = ColorGrading.Builder().toneMapper(ToneMapper.PBRNeutralToneMapper()).build(engine)
+        grading = ColorGrading.Builder().toneMapper(PBRNeutralToneMapper()).build(engine)
         view = engine.createView().apply {
             scene = this@GlassesRenderer.scene
             camera = this@GlassesRenderer.camera
@@ -178,7 +178,7 @@ class GlassesRenderer(context: Context, private val light: LightFrame, private v
         fun show(on: Boolean) {
             if (on == shown) return
             shown = on
-            if (on) scene.addEntity(entity) else scene.removeEntity(entity)
+            if (on) scene.addEntity(entity) else scene.removeEntities(intArrayOf(entity))
         }
     }
 

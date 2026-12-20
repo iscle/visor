@@ -47,7 +47,7 @@ jobs:
       - if: matrix.build-mode == 'manual'
         uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
         with:
-          packages: platform-tools platforms;android-37.0
+          packages: platform-tools platforms;android-37.1
           log-accepted-android-sdk-licenses: false
 
       # Read only: Build keeps the cache, so the two never write it at once.

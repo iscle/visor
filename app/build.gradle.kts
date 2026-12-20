@@ -2,7 +2,7 @@ import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.compose.compiler)
+    alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt)
@@ -18,7 +18,11 @@ fun metaToken(name: String): String =
 
 android {
     namespace = "com.macedonga.visor"
-    compileSdk = libs.versions.compileSdk.get().toInt()
+    compileSdk {
+        version = release(libs.versions.compileSdk.get().toInt()) {
+            minorApiLevel = libs.versions.compileSdkMinor.get().toInt()
+        }
+    }
 
     defaultConfig {
         applicationId = "com.macedonga.visor"
@@ -90,9 +94,9 @@ dependencies {
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
-    implementation(libs.androidx.lifecycle.runtime.ktx)
+    implementation(libs.androidx.lifecycle.runtime)
     implementation(libs.androidx.lifecycle.runtime.compose)
-    implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.androidx.lifecycle.viewmodel)
     implementation(libs.androidx.browser)
     implementation(libs.visor.kit)
     implementation(libs.ktor.server.cio)
@@ -104,7 +108,7 @@ dependencies {
     implementation(libs.androidx.navigation3.ui)
 
     // The owner key's public point, Meta's JSON, the glasses' contact objects and the MCP servers' HTTP.
-    implementation(libs.bouncycastle)
+    implementation(libs.bouncycastle.bcprov)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.flatbuffers.java)
     implementation(libs.okhttp)
@@ -114,7 +118,7 @@ dependencies {
     implementation(libs.androidx.media3.common)
 
     implementation(libs.filament.android)
-    implementation(libs.gltfio.android)
+    implementation(libs.filament.gltfio.android)
 
     // The Android build is the .aar; the module's main artifact is the desktop jar.
     implementation(libs.zstd.jni) {
@@ -126,7 +130,7 @@ dependencies {
 
     implementation(libs.hilt.android)
     implementation(libs.androidx.hilt.lifecycle.viewmodel.compose)
-    ksp(libs.hilt.compiler)
+    ksp(libs.hilt.android.compiler)
 
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)

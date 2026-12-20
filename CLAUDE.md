@@ -78,7 +78,7 @@ Display:
 
 ## Build
 
-JDK from Android Studio, SDK `platforms/android-37.0`. Versions only in `gradle/libs.versions.toml`.
+JDK from Android Studio, SDK `platforms/android-37.1`. Versions only in `gradle/libs.versions.toml`.
 
     ./gradlew :app:assembleDebug
     adb install -r app/build/outputs/apk/debug/app-debug.apk
