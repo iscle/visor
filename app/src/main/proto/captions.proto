@@ -30,9 +30,3 @@ message SessionStatus {
   // 0 is idle.
   int32 status = 1;
 }
-
-// svc28 type 2001, the app manager's answer to a start.
-message StartAppResponse {
-  // SnApp's result codes.
-  int64 code = 1;
-}

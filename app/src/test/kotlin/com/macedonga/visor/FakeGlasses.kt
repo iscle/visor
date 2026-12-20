@@ -27,7 +27,6 @@ import com.macedonga.visor.data.live.LiveStream
 import com.macedonga.visor.domain.model.glasses.GlassesLink
 import com.macedonga.visor.domain.model.glasses.GlassesTarget
 import com.macedonga.visor.domain.model.glasses.LinkState
-import com.macedonga.visor.domain.util.Wire
 import java.io.File
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream

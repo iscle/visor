@@ -9,10 +9,11 @@ import android.database.MatrixCursor
 import android.location.Location
 import android.location.LocationManager
 import android.net.Uri
-import com.macedonga.visor.Pb
 import com.macedonga.visor.AppDisk
 import com.macedonga.visor.FakeKeystore
 import com.macedonga.visor.JsonReach
+import com.macedonga.visor.Pb
+import com.macedonga.visor.Wire
 import com.macedonga.visor.data.assistant.asBytes
 import com.macedonga.visor.data.assistant.asText
 import com.macedonga.visor.data.glasses.connection.SessionHost
@@ -33,7 +34,6 @@ import com.macedonga.visor.data.webapps.Panels
 import com.macedonga.visor.domain.model.assistant.ToolResult
 import com.macedonga.visor.domain.model.band.BandMotion
 import com.macedonga.visor.domain.model.settings.ConfigNote
-import com.macedonga.visor.domain.util.Wire
 import com.macedonga.visor.kit.protocol.GlassesSetting
 import com.macedonga.visor.kit.protocol.Hello
 import com.macedonga.visor.kit.protocol.KitInternal

@@ -19,21 +19,6 @@ message LeaseLifecycle {
   int32 state = 2;
 }
 
-// The policy of a StartApp.
-message StartPolicy {
-  message Storage {
-    int64 megabytes = 1;
-  }
-  Storage storage = 1;
-}
-
-// Type 2001, on svc28 as well as on svc66.
-message StartAppResponse {
-  // 1 success, 12 already started.
-  int32 code = 1;
-  int32 status = 2;
-}
-
 message RequestKey {
   string uuid = 1;
 }

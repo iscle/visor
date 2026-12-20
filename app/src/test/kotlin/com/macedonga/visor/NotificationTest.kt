@@ -19,7 +19,6 @@ import androidx.test.core.app.ApplicationProvider
 import com.macedonga.visor.data.notifications.GlassesNotification
 import com.macedonga.visor.data.notifications.RecentChats
 import com.macedonga.visor.data.notifications.TextReplies
-import com.macedonga.visor.domain.util.Wire
 import com.macedonga.visor.entry.MirrorListener
 import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.CoroutineStart

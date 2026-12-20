@@ -28,7 +28,7 @@ import com.macedonga.visor.data.proto.sharing.shareResponse
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.glasses.isDisplayBuild
 import com.macedonga.visor.domain.model.log.RequestSource
-import com.macedonga.visor.domain.util.Wire
+import com.macedonga.visor.domain.model.settings.parseProto
 import com.macedonga.visor.util.allows
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
@@ -146,7 +146,7 @@ class PhoneSharing @Inject constructor(
                     mux.send(reply, response.toByteArray(), messageType = MT_MEDIA_INTENT_RESPONSE)
                 }
                 // Another kind has no name here, so its field numbers are told.
-                else -> log.add("Sharing: intent ${Wire.parse(payload).fieldNumbers()} not served")
+                else -> log.add("Sharing: intent ${parseProto(payload)?.map { it.number }} not served")
             }
         } finally {
             files.remove(media)?.let { d -> if (d.isCompleted) runCatching { d.getCompleted().delete() } }

@@ -20,7 +20,6 @@ import com.macedonga.visor.domain.model.settings.localeValue
 import com.macedonga.visor.domain.model.settings.number
 import com.macedonga.visor.domain.model.settings.same
 import com.macedonga.visor.domain.model.settings.unitSuffix
-import com.macedonga.visor.domain.util.Wire
 import com.macedonga.visor.presentation.settings.components.boolWire
 import dagger.hilt.android.EntryPointAccessors
 import java.util.Locale

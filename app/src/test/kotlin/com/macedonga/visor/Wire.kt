@@ -1,12 +1,8 @@
-package com.macedonga.visor.domain.util
+package com.macedonga.visor
 
-/** Thrown when bytes that came off the link cannot be read as the format claims. */
-class ProtocolFormatException(message: String) : Exception(message)
+import com.macedonga.visor.data.glasses.protocol.ProtocolFormatException
 
-/**
- * Minimal protobuf-lite primitives: enough to build and parse the link-setup and service messages
- * without a generated stub.
- */
+/** Protobuf written and read by field number, so a test says what is on the wire without the app's own definitions. */
 object Wire {
 
     private val EMPTY = ByteArray(0)

@@ -9,6 +9,7 @@ import com.macedonga.visor.data.glasses.protocol.BtPeer
 import com.macedonga.visor.data.glasses.protocol.CamControl
 import com.macedonga.visor.data.glasses.protocol.Dat
 import com.macedonga.visor.data.glasses.protocol.LinkUuid
+import com.macedonga.visor.data.glasses.protocol.ProtocolFormatException
 import com.macedonga.visor.data.glasses.protocol.Thrift
 import com.macedonga.visor.data.glasses.protocol.ThriftWriter
 import com.macedonga.visor.data.glasses.protocol.endLinkSetupOf
@@ -39,7 +40,7 @@ import com.macedonga.visor.data.proto.linksetup.copy
 import com.macedonga.visor.data.proto.linksetup.enableEncryption
 import com.macedonga.visor.data.proto.linksetup.requestEncryption
 import com.macedonga.visor.data.proto.linksetup.switchLink
-import com.macedonga.visor.domain.util.ProtocolFormatException
+import com.macedonga.visor.data.proto.snapp.StartPolicy
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.UUID
@@ -287,7 +288,7 @@ class ProtocolBytesTest {
         // Ten bytes of two's complement, as protobuf writes a negative int.
         assertEquals("0a016b18ffffffffffffffffff01", SnApp.data("k", -1).toByteArray().toHexString())
         pin("SnApp app bare", SnApp.app(14))
-        pin("SnApp app full", SnApp.app(14, listOf(SnApp.data("a", true), SnApp.data("b", "c")), policy = Pb.int(1, 5)))
+        pin("SnApp app full", SnApp.app(14, listOf(SnApp.data("a", true), SnApp.data("b", "c")), policy = StartPolicy.parseFrom(Pb.int(1, 5))))
         pin("SnApp intent bare", SnApp.intent("act"))
         pin("SnApp intent full", SnApp.intent("act", listOf(SnApp.data("a", 1), SnApp.data("b", "c"))))
         pin("Ota start", Ota.start("full", "attempt", 700, false))

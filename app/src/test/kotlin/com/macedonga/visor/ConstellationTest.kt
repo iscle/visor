@@ -3,7 +3,7 @@ package com.macedonga.visor
 import com.macedonga.visor.data.glasses.protocol.Constellation
 import com.macedonga.visor.data.glasses.protocol.Constellation.Geo
 import com.macedonga.visor.data.glasses.protocol.Constellation.Stamp
-import com.macedonga.visor.domain.util.ProtocolFormatException
+import com.macedonga.visor.data.glasses.protocol.ProtocolFormatException
 import java.io.ByteArrayOutputStream
 import org.junit.Assert.*
 import org.junit.Test

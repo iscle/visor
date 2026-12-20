@@ -38,7 +38,6 @@ import com.macedonga.visor.domain.model.media.LiveSettings
 import com.macedonga.visor.domain.model.media.LiveWifi
 import com.macedonga.visor.domain.model.media.StreamQuality
 import com.macedonga.visor.domain.util.VisorJson
-import com.macedonga.visor.domain.util.Wire
 import com.macedonga.visor.kit.protocol.Scope
 import java.io.ByteArrayOutputStream
 import java.net.Socket

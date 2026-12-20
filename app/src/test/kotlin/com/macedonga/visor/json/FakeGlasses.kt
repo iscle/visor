@@ -1,5 +1,6 @@
 package com.macedonga.visor.json
 
+import com.macedonga.visor.Wire
 import com.macedonga.visor.data.glasses.protocol.HeaderFlags
 import com.macedonga.visor.data.glasses.protocol.MessageInfo
 import com.macedonga.visor.data.glasses.session.ChannelRegistry
@@ -7,7 +8,6 @@ import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.SecureLink
 import com.macedonga.visor.data.glasses.transport.Transport
-import com.macedonga.visor.domain.util.Wire
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope

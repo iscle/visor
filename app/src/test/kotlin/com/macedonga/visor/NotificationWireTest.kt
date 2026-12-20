@@ -1,7 +1,6 @@
 package com.macedonga.visor
 
 import com.macedonga.visor.data.notifications.GlassesNotification
-import com.macedonga.visor.domain.util.Wire
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith

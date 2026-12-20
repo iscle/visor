@@ -1,7 +1,5 @@
 package com.macedonga.visor.data.glasses.protocol
 
-import com.macedonga.visor.domain.util.ProtocolFormatException
-import com.macedonga.visor.domain.util.Wire
 import java.io.ByteArrayOutputStream
 import java.nio.BufferUnderflowException
 import java.nio.ByteBuffer
@@ -43,7 +41,7 @@ object Thrift {
         val delta = h shr 4
         val type = h and 0x0F
         if (delta != 0) return FieldHead(lastFid + delta, type, at + 1)
-        val v = Wire.decodeVarint(b, at + 1)
+        val v = Varint.decode(b, at + 1)
         return FieldHead(zz(v.value).toInt(), type, v.offset)
     }
 
@@ -55,7 +53,7 @@ object Thrift {
         val etype = b[i].toInt() and 0x0F
         i += 1
         if (size == 15) {
-            val v = Wire.decodeVarint(b, i)
+            val v = Varint.decode(b, i)
             // A count above 2^31 narrows to a negative Int, and `repeat` on a negative count
             // silently does nothing, which would read a malformed frame as an empty collection.
             if (v.value !in 0..Int.MAX_VALUE.toLong()) {
@@ -70,7 +68,7 @@ object Thrift {
     private class MapHeader(val size: Int, val ktype: Int, val vtype: Int, val offset: Int)
 
     private fun mapHeader(b: ByteArray, start: Int): MapHeader {
-        val v = Wire.decodeVarint(b, start)
+        val v = Varint.decode(b, start)
         if (v.value !in 0..Int.MAX_VALUE.toLong()) {
             throw ProtocolFormatException("map size ${v.value} out of range at ${v.offset}")
         }
@@ -102,7 +100,7 @@ object Thrift {
             // I8 reads unsigned, 0 to 255.
             I8 -> return Read(b[i].toInt() and 0xFF, i + 1)
             I16, I32, I64 -> {
-                val v = Wire.decodeVarint(b, i)
+                val v = Varint.decode(b, i)
                 return Read(zz(v.value), v.offset)
             }
 
@@ -114,7 +112,7 @@ object Thrift {
             FLOAT -> return Read(ByteBuffer.wrap(b, i, 4).order(ByteOrder.BIG_ENDIAN).float.toDouble(), i + 4)
 
             BIN -> {
-                val len = Wire.decodeVarint(b, i)
+                val len = Varint.decode(b, i)
                 i = len.offset
                 // A length past the end takes what is there.
                 val remaining = (b.size - i).toLong()
@@ -224,15 +222,15 @@ object Thrift {
 
     /** Zigzag a 32-bit value and write it as a varint. */
     internal fun zigzagVarint32(value: Int): ByteArray =
-        Wire.encodeVarintUnsigned((value.toLong() shl 1) xor (value.toLong() shr 31))
+        Varint.encode((value.toLong() shl 1) xor (value.toLong() shr 31))
 
     /** Zigzag a 64-bit value and write it as a varint. */
     internal fun zigzagVarint64(value: Long): ByteArray =
-        Wire.encodeVarintUnsigned((value shl 1) xor (value shr 63))
+        Varint.encode((value shl 1) xor (value shr 63))
 
     /** Zigzag a 16-bit value, used only for the long-form field header. */
     internal fun zigzagVarint16(value: Int): ByteArray =
-        Wire.encodeVarintUnsigned((value.toLong() shl 1) xor (value.toLong() shr 15))
+        Varint.encode((value.toLong() shl 1) xor (value.toLong() shr 15))
 
     // --- patching ----------------------------------------------------------
 
@@ -260,12 +258,12 @@ object Thrift {
         when (t) {
             TRUE, FALSE -> return i
             I8 -> return i + 1
-            I16, I32, I64 -> return Wire.decodeVarint(b, i).offset
+            I16, I32, I64 -> return Varint.decode(b, i).offset
             DOUBLE -> return i + 8
             FLOAT -> return i + 4
             BIN -> {
                 val lengthStart = i
-                val len = Wire.decodeVarint(b, i)
+                val len = Varint.decode(b, i)
                 i = len.offset
                 // Clamped for the same reason as the reader, and so the scan cursor cannot move
                 // backwards.
@@ -311,7 +309,7 @@ object Thrift {
             val key = String(span.value, Charsets.UTF_8)
             val replacement = mapping[key] ?: continue
             out = out.copyOfRange(0, span.lengthStart) +
-                Wire.encodeVarintUnsigned(replacement.size.toLong()) +
+                Varint.encode(replacement.size.toLong()) +
                 replacement +
                 out.copyOfRange(minOf(span.dataEnd, out.size), out.size)
         }
@@ -397,7 +395,7 @@ class ThriftWriter {
             out.write((n shl 4) or Thrift.BIN)
         } else {
             out.write(0xF0 or Thrift.BIN)
-            put(Wire.encodeVarintUnsigned(n.toLong()))
+            put(Varint.encode(n.toLong()))
         }
         items.forEach(::binary)
         return this
@@ -411,7 +409,7 @@ class ThriftWriter {
     private fun put(bytes: ByteArray) = out.write(bytes, 0, bytes.size)
 
     private fun binary(v: ByteArray) {
-        put(Wire.encodeVarintUnsigned(v.size.toLong()))
+        put(Varint.encode(v.size.toLong()))
         put(v)
     }
 }

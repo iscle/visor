@@ -36,10 +36,10 @@ object SnApp {
 
     fun data(key: String, value: String): IntentData = intentData { this.key = key; stringValue = value }
 
-    /** StartApp or StopApp, which carry the same; [policy] is a StartPolicy. */
-    fun app(id: Long, data: List<IntentData> = emptyList(), policy: ByteArray? = null): ByteArray = startApp {
+    /** StartApp or StopApp, which carry the same. */
+    fun app(id: Long, data: List<IntentData> = emptyList(), policy: StartPolicy? = null): ByteArray = startApp {
         appId = id
-        policy?.let { this.policy = StartPolicy.parseFrom(it) }
+        policy?.let { this.policy = it }
         this.data += data
     }.toByteArray()
 

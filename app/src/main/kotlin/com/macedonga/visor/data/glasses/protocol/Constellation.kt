@@ -1,6 +1,5 @@
 package com.macedonga.visor.data.glasses.protocol
 
-import com.macedonga.visor.domain.util.ProtocolFormatException
 import java.io.ByteArrayOutputStream
 
 /** svc11004 messages before compression, version 26, little-endian: 1 and 11 JSON, 2 to 10 syncers led by clock and Timestamp, 0 a piece. */

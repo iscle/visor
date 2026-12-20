@@ -1,6 +1,5 @@
 package com.macedonga.visor.data.glasses.protocol
 
-import com.macedonga.visor.domain.util.ProtocolFormatException
 
 /** DataX 4-byte fixed header plus extension-tag codec. */
 object Header {

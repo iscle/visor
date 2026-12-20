@@ -22,7 +22,7 @@ internal object Ota {
         return SnApp.app(
             APP,
             if (autoTransfer) data + SnApp.data("app_transfer_auto", true) else data,
-            policy = startPolicy { storage = storageNeed { this.megabytes = megabytes } }.toByteArray(),
+            policy = startPolicy { storage = storageNeed { this.megabytes = megabytes } },
         )
     }
 

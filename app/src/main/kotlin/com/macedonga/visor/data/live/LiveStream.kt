@@ -48,7 +48,6 @@ import com.macedonga.visor.data.glasses.transport.LinkMeter
 import com.macedonga.visor.data.identity.IdentityBundle
 import com.macedonga.visor.data.identity.IdentityStore
 import com.macedonga.visor.data.media.sizeWords
-import com.macedonga.visor.data.proto.appmanager.StartAppResponse
 import com.macedonga.visor.data.proto.mediastreaming.CodecConfigurationUpdateRequest
 import com.macedonga.visor.data.proto.mediastreaming.ControlStreamStopped
 import com.macedonga.visor.data.proto.mediastreaming.StreamResponse
@@ -56,6 +55,7 @@ import com.macedonga.visor.data.proto.mediastreaming.SupportedConfiguration
 import com.macedonga.visor.data.proto.mediastreaming.SystemHealthEvent
 import com.macedonga.visor.data.proto.mediastreaming.VideoConfig
 import com.macedonga.visor.data.proto.mediastreaming.audioConfig
+import com.macedonga.visor.data.proto.snapp.AppResult
 import com.macedonga.visor.domain.model.glasses.DeviceState
 import com.macedonga.visor.domain.model.glasses.GlassesLink
 import com.macedonga.visor.domain.model.glasses.GlassesTarget
@@ -303,7 +303,7 @@ class LiveStream(
             connection.serviceData.collect { data ->
                 runCatching<Unit> {
                     when {
-                        data.serviceId == SVC_STATUS && data.messageType == SnApp.MT_START_APP_RESPONSE -> startAnswer?.complete(StartAppResponse.parseFrom(data.payload).code.toLong())
+                        data.serviceId == SVC_STATUS && data.messageType == SnApp.MT_START_APP_RESPONSE -> startAnswer?.complete(AppResult.parseFrom(data.payload).code)
                         data.serviceId == SVC_ATC && data.messageType == MT_SOFT_AP_INFO -> hosted?.let { ask ->
                             ask.answer.complete(parseSoftApInfo(data.payload, ask.ssid, ask.password))
                         }
@@ -864,7 +864,7 @@ class LiveStream(
             event.serviceId == SVC_PEER_BUILD_INFO && event.messageType == MT_PEER_DEVICE_INFO ->
                 keepaliveAnsweredAt = System.currentTimeMillis()
             event.serviceId == SVC_STATUS && event.messageType == SnApp.MT_START_APP_RESPONSE ->
-                startAnswer?.complete(StartAppResponse.parseFrom(event.payload).code.toLong())
+                startAnswer?.complete(AppResult.parseFrom(event.payload).code)
             event.serviceId == SVC_STATUS && isDeviceStateType(event.messageType) -> runCatching {
                 val display = isDisplayBuild(connection.state.value.info?.build)
                 _device.update { decodeDeviceStatePush(event.payload, display, it ?: DeviceState()) }

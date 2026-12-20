@@ -67,10 +67,10 @@ import com.macedonga.visor.data.phone.PhoneSensors
 import com.macedonga.visor.data.phone.PhoneSharing
 import com.macedonga.visor.data.preferences.KeepOnGlasses
 import com.macedonga.visor.data.preferences.PhoneSteady
+import com.macedonga.visor.data.proto.kitwebapps.KitAdvertisement
 import com.macedonga.visor.data.proto.messaging.TriggerProviderLinking
 import com.macedonga.visor.data.proto.phoneimu.SensorData
 import com.macedonga.visor.data.proto.sharing.MediaIntentResponse
-import com.macedonga.visor.data.proto.kitwebapps.KitAdvertisement
 import com.macedonga.visor.data.storage.Shelf
 import com.macedonga.visor.data.webapps.WebAppBluetooth
 import com.macedonga.visor.data.webapps.WebApps
@@ -79,7 +79,6 @@ import com.macedonga.visor.domain.model.assistant.CorrectionTone
 import com.macedonga.visor.domain.model.assistant.Ear
 import com.macedonga.visor.domain.model.assistant.FocusStyle
 import com.macedonga.visor.domain.model.assistant.Thresholds
-import com.macedonga.visor.domain.util.Wire
 import com.macedonga.visor.kit.protocol.Hello
 import com.macedonga.visor.kit.protocol.KitInternal
 import com.macedonga.visor.kit.protocol.Scope

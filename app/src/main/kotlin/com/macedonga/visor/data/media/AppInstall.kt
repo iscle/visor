@@ -10,13 +10,13 @@ import com.macedonga.visor.data.proto.appmanager.InstallError
 import com.macedonga.visor.data.proto.appmanager.InstallProgress
 import com.macedonga.visor.data.proto.appmanager.LeaseLifecycle
 import com.macedonga.visor.data.proto.appmanager.QueryAppResponse
-import com.macedonga.visor.data.proto.appmanager.StartAppResponse
-import com.macedonga.visor.data.proto.appmanager.StartPolicyKt.storage
 import com.macedonga.visor.data.proto.appmanager.featureLease
 import com.macedonga.visor.data.proto.appmanager.installApp
 import com.macedonga.visor.data.proto.appmanager.queryApp
 import com.macedonga.visor.data.proto.appmanager.requestKey
-import com.macedonga.visor.data.proto.appmanager.startPolicy
+import com.macedonga.visor.data.proto.snapp.AppResult
+import com.macedonga.visor.data.proto.snapp.startPolicy
+import com.macedonga.visor.data.proto.snapp.storageNeed
 import java.io.File
 import java.security.SecureRandom
 import java.util.UUID
@@ -122,7 +122,7 @@ class AppInstall(private val connection: GlassesConnection, private val airship:
             }
             if (bound != true) return@coroutineScope "the app manager was not bound (${if (bound == null) "no answer" else "lease refused"})"
 
-            val start = SnApp.app(APP_MANAGER, policy = startPolicy { storage = storage { this.megabytes = megabytes } }.toByteArray())
+            val start = SnApp.app(APP_MANAGER, policy = startPolicy { storage = storageNeed { this.megabytes = megabytes } })
             var started: ServiceData? = null
             for (attempt in 1..START_TRIES) {
                 delay(REGISTER_MS)
@@ -142,7 +142,7 @@ class AppInstall(private val connection: GlassesConnection, private val airship:
     }
 
     private fun describe(m: ServiceData): String = when (m.messageType) {
-        SnApp.MT_START_APP_RESPONSE -> StartAppResponse.parseFrom(m.payload).let { "app manager start: ${SnApp.words(it.code.toLong())}, status ${it.status}" }
+        SnApp.MT_START_APP_RESPONSE -> AppResult.parseFrom(m.payload).let { "app manager start: ${SnApp.words(it.code)}, status ${it.status}" }
         MT_ANSWER -> InstallAppResponse.parseFrom(m.payload).let { "answer: file action ${it.fileAction}, error ${it.error} ${it.message}".trim() }
         MT_PROGRESS -> InstallProgress.parseFrom(m.payload).let { "stage ${STAGES.getOrElse(it.stage) { n -> n.toString() }}" }
         MT_ERROR -> InstallError.parseFrom(m.payload).let { "${SnApp.words(it.error.toLong())} at stage ${it.stage}: ${it.message}" }

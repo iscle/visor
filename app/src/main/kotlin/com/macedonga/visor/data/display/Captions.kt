@@ -5,8 +5,8 @@ import com.macedonga.visor.data.glasses.connection.SVC_STATUS
 import com.macedonga.visor.data.glasses.connection.SnApp
 import com.macedonga.visor.data.glasses.protocol.SVC_TRANSLATION
 import com.macedonga.visor.data.proto.captions.SessionStatus
-import com.macedonga.visor.data.proto.captions.StartAppResponse
 import com.macedonga.visor.data.proto.captions.TwoWayTranslation
+import com.macedonga.visor.data.proto.snapp.AppResult
 import com.macedonga.visor.domain.model.display.CaptionLine
 import com.macedonga.visor.domain.model.display.CaptionsMode
 import com.macedonga.visor.domain.model.display.CaptionsPhase
@@ -82,7 +82,7 @@ class Captions @Inject constructor(private val connection: GlassesConnection) : 
     private fun fromAppManager(type: Int, payload: ByteArray) {
         val phase = _state.value.phase
         if (type == SnApp.MT_START_APP_RESPONSE && phase == CaptionsPhase.STARTING) {
-            val code = runCatching { StartAppResponse.parseFrom(payload).code }.getOrDefault(0L)
+            val code = runCatching { AppResult.parseFrom(payload).code }.getOrDefault(0L)
             wait?.cancel()
             _state.update {
                 if (SnApp.started(code)) it.copy(phase = CaptionsPhase.LIVE)

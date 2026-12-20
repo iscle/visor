@@ -1,5 +1,6 @@
 package com.macedonga.visor.data.glasses.settings
 
+import com.google.protobuf.WireFormat
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.domain.model.glasses.LinkState
@@ -8,14 +9,17 @@ import com.macedonga.visor.domain.model.glasses.productId
 import com.macedonga.visor.domain.model.settings.Control
 import com.macedonga.visor.domain.model.settings.Kind
 import com.macedonga.visor.domain.model.settings.PROTECTED
+import com.macedonga.visor.domain.model.settings.ProtoField
 import com.macedonga.visor.domain.model.settings.SettingInfo
 import com.macedonga.visor.domain.model.settings.SettingSpec
 import com.macedonga.visor.domain.model.settings.SettingsMap
 import com.macedonga.visor.domain.model.settings.SettingsState
 import com.macedonga.visor.domain.model.settings.asBool
+import com.macedonga.visor.domain.model.settings.encodeProto
 import com.macedonga.visor.domain.model.settings.same
 import com.macedonga.visor.domain.repository.settings.SettingsRepository
-import com.macedonga.visor.domain.util.Wire
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
@@ -408,15 +412,17 @@ class GlassesSettings @Inject constructor(private val connection: GlassesConnect
 /** SettingsSyncData with one field: the setting's number, and its value as the app encodes it. */
 fun encodeWrite(info: SettingInfo, value: String): ByteArray? {
     val field = info.field ?: return null
-    return when (info.kind) {
-        Kind.BOOL -> Wire.message { flag(field, asBool(value)) }
-        // Unsigned, so a negative int goes out as protobuf's ten-byte two's complement.
-        Kind.INT -> value.trim().toLongOrNull()?.let { Wire.message { varintUnsigned(field, it) } }
-        Kind.STR -> Wire.message { string(field, value) }
-        // SettingsSyncData keeps these as double: fixed64, wire type 1.
-        Kind.FLOAT -> value.trim().toDoubleOrNull()?.let { Wire.message { double(field, it) } }
+    val written = when (info.kind) {
+        Kind.BOOL -> ProtoField(field, WireFormat.WIRETYPE_VARINT, varint = if (asBool(value)) 1 else 0)
+        Kind.INT -> value.trim().toLongOrNull()?.let { ProtoField(field, WireFormat.WIRETYPE_VARINT, varint = it) }
+        Kind.STR -> ProtoField(field, WireFormat.WIRETYPE_LENGTH_DELIMITED, bytes = value.encodeToByteArray())
+        // SettingsSyncData keeps these as double.
+        Kind.FLOAT -> value.trim().toDoubleOrNull()?.let {
+            ProtoField(field, WireFormat.WIRETYPE_FIXED64, bytes = ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN).putDouble(it).array())
+        }
         else -> null
     }
+    return written?.let { encodeProto(listOf(it)) }
 }
 
 private fun loadCatalogue(): Map<String, SettingInfo> {

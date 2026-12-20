@@ -1,6 +1,6 @@
 edition = "2023";
 
-// svc28 and svc29, the app manager: apps started and stopped, and intents.
+// svc28, svc29 and svc66, the app manager: apps started and stopped, and intents.
 package visor.sn_app;
 
 option features.utf8_validation = NONE;
@@ -27,6 +27,8 @@ message StorageNeed {
 message AppResult {
   // SnApp's result codes.
   int64 code = 1;
+  // Only svc66 sends it.
+  int32 status = 2;
 }
 
 // Type 2300.
