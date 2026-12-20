@@ -28,7 +28,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -247,7 +247,7 @@ private fun StepRow(step: ToolkitStep, state: StepState, fraction: Float?) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ToolkitSheet(progressFlow: StateFlow<ToolkitProgress>, onAllow: () -> Unit, onLeave: () -> Unit) {
-    val progress by progressFlow.collectAsState()
+    val progress by progressFlow.collectAsStateWithLifecycle()
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
     val haptics = rememberHaptics()

@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -255,7 +255,7 @@ fun GlassesRow(key: String, overline: String? = null) {
 @Composable
 fun VisorToggleRow(toggle: VisorToggle, overline: String? = null, sub: String? = null, problem: String? = null) {
     val host = LocalHost.current
-    val on by toggle.on.collectAsState()
+    val on by toggle.on.collectAsStateWithLifecycle()
     val restriction = languageRestriction(toggle.id)
     if (restriction != null) ValueRow(
         stringResource(toggle.label), stringResource(R.string.ai_voice_phone), onClick = null,

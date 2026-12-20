@@ -41,7 +41,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -437,7 +436,7 @@ private fun Tile(id: String, model: SettingsViewModel, open: (NavKey) -> Unit, o
     when (pin) {
         is TogglePin -> {
             val toggle = model.toggle(pin.id) ?: return
-            val now by toggle.on.collectAsState()
+            val now by toggle.on.collectAsStateWithLifecycle()
             title = stringResource(toggle.label)
             on = now && restriction == null
             state = if (restriction != null) stringResource(R.string.ai_voice_phone) else stringResource(if (now) R.string.sum_on else R.string.sum_off)
