@@ -20,8 +20,6 @@ import com.macedonga.visor.domain.model.glasses.restingMood
 import com.macedonga.visor.domain.model.glasses.shownBattery
 import com.macedonga.visor.domain.model.media.PhoneShot
 import com.macedonga.visor.domain.model.media.moments
-import com.macedonga.visor.entry.GlassesTile
-import com.macedonga.visor.entry.showWidgets
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -50,6 +48,11 @@ data class Glimpse(
     val moment: List<PhoneShot>,
 )
 
+/** Where a [Glimpse] shows outside the app: the widget and the tile. */
+interface OutsideSurfaces {
+    suspend fun show(glimpse: Glimpse)
+}
+
 /** Follows the glasses for the widget and the tile while no screen is open, in the home's words and numbers, and pushes each change to both. */
 @Singleton
 class Outside @Inject constructor(
@@ -61,6 +64,7 @@ class Outside @Inject constructor(
     keeper: LeKeeper,
     live: LiveStream,
     private val media: MediaImport,
+    private val surfaces: OutsideSurfaces,
 ) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val paired = MutableStateFlow<Boolean?>(null)
@@ -86,8 +90,7 @@ class Outside @Inject constructor(
         }
         scope.launch {
             glimpse.collect {
-                showWidgets(context, it)
-                GlassesTile.ask(context)
+                surfaces.show(it)
             }
         }
     }

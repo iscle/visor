@@ -56,6 +56,7 @@ import com.macedonga.visor.data.media.MediaImport
 import com.macedonga.visor.data.media.SensorLogs
 import com.macedonga.visor.data.notifications.NotifyApps
 import com.macedonga.visor.data.notifications.NotifyChoice
+import com.macedonga.visor.data.outside.OutsideSurfaces
 import com.macedonga.visor.data.pairs.LastSeen
 import com.macedonga.visor.data.pairs.Looks
 import com.macedonga.visor.data.pairs.Pairs
@@ -145,6 +146,7 @@ import com.macedonga.visor.domain.repository.setup.ProvisioningRepository
 import com.macedonga.visor.domain.repository.update.StarAskRepository
 import com.macedonga.visor.domain.repository.update.UpdateRepository
 import com.macedonga.visor.entry.ServiceControl
+import com.macedonga.visor.entry.WidgetAndTile
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -225,6 +227,7 @@ interface RepositoryModule {
     @Binds fun wakePhrases(it: WakePhrases): WakePhraseRepository
     @Binds fun webAppBluetooth(it: WebAppBluetooth): WebAppBluetoothRepository
     @Binds fun webAppTools(it: WebAppTools): WebAppToolRepository
+    @Binds fun widgetAndTile(it: WidgetAndTile): OutsideSurfaces
     @Binds fun webApps(it: WebApps): WebAppRepository
 
     companion object {
