@@ -16,6 +16,8 @@ data class VoiceNote(
     val summary: String = "",
     val actions: List<String> = emptyList(),
     val state: NoteState = NoteState.RECORDING,
+    /** The language the glasses recorded it in, a BCP 47 tag; the summary is written in it. */
+    val language: String = "",
     /** Why the summary failed, as the model's provider said it. */
     val problem: String? = null,
 )

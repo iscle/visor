@@ -103,6 +103,15 @@ class GlassesEars(
         if (canRecognize) main.post { listen() }
     }
 
+    /** Opus packets already split from their framing, as a stream that says its own (6100's 4-byte LE lengths) sends them. */
+    fun hearPackets(packets: List<ByteArray>) {
+        if (!accepting) return
+        decoder?.decodePackets(packets, ::take)
+    }
+
+    /** Taking audio: false when the recogniser or the decoder could not start. */
+    val taking: Boolean get() = accepting
+
     /** One chunk from the glasses' s0 microphone stream. */
     fun hear(chunk: ByteArray) {
         if (!accepting) return
@@ -474,6 +483,15 @@ internal class MicOpusDecoder(private val onProblem: (String) -> Unit) {
             t += opusDurationUs(packet) / 1000
         }
         return true
+    }
+
+    @Synchronized
+    fun decodePackets(packets: List<ByteArray>, onSamples: (samples: ShortArray, clockMs: Long) -> Unit) {
+        if (closed) return
+        for (packet in packets) {
+            decodePacket(packet, clockMs, onSamples)
+            clockMs += opusDurationUs(packet) / 1000
+        }
     }
 
     private fun decodePacket(packet: ByteArray, ms: Long, onSamples: (samples: ShortArray, clockMs: Long) -> Unit) {

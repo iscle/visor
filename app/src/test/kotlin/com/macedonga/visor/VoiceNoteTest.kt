@@ -18,6 +18,8 @@ import com.macedonga.visor.domain.model.assistant.NoteState
 import com.macedonga.visor.domain.model.assistant.NoteSummary
 import com.macedonga.visor.domain.model.assistant.VoiceNote
 import com.macedonga.visor.domain.util.VisorJson
+import com.macedonga.visor.data.glasses.session.LinkStateChanged
+import com.macedonga.visor.domain.model.glasses.LinkState
 import java.io.File
 import java.nio.file.Files
 import java.util.Collections
@@ -32,13 +34,16 @@ class VoiceNoteTest {
     private class FakeEars(private val onLine: (String) -> Unit) : NoteEars {
         val heard: MutableList<String> = Collections.synchronizedList(ArrayList())
         override fun hear(chunk: ByteArray) { heard += chunk.decodeToString(); onLine(chunk.decodeToString()) }
-        override fun finish(onDone: () -> Unit) = onDone()
+        // The last words come after the end, as the phone's recogniser gives them.
+        @Volatile var last: String? = null
+        override fun finish(onDone: () -> Unit) { last?.let(onLine); onDone() }
+        override fun stop() = Unit
     }
 
     private val asked: MutableList<String> = Collections.synchronizedList(ArrayList())
     private var ears: FakeEars? = null
 
-    private fun notes(connection: GlassesConnection, file: File = Files.createTempDirectory("notes").resolve("notes.json").toFile(), fails: Boolean = false) = VoiceNotes(
+    private fun notes(connection: GlassesConnection, file: File = Files.createTempDirectory("notes").resolve("notes.json").toFile(), fails: Boolean = false, graceMs: Long = 60_000) = VoiceNotes(
         connection, file,
         ears = { _, onLine, _ -> FakeEars(onLine).also { ears = it } },
         summarize = { text, _ ->
@@ -46,6 +51,7 @@ class VoiceNoteTest {
             if (fails) error("no model")
             NoteSummary("Shopping", "Milk and bread.", listOf("Buy milk"))
         },
+        graceMs = graceMs,
     )
 
     private suspend fun until(what: String, ok: () -> Boolean) {
@@ -166,5 +172,45 @@ class VoiceNoteTest {
         )
         assertEquals("not JSON, the words are the summary", NoteSummary("", "Just words.", emptyList()), noteSummaryOf(" Just words. "))
         assertEquals("a bad list costs only itself", NoteSummary("T", "S", emptyList()), noteSummaryOf("""{"title":"T","summary":"S","action_items":"none"}"""))
+    }
+
+    @Test fun `the last words, heard after the end, are kept`() = lineTest { line ->
+        val (glasses, _) = connected(line)
+        val notes = notes(glasses)
+        line.ask(notes, VoiceNotes.SVC, 1, inviteToJoin { sessionId = "s5"; status = InviteToJoin.Status.SESSION_STATUS_ACTIVE }.toByteArray())
+        until("recording") { notes.notes.value.isNotEmpty() }
+        notes.onStream(VoiceNotes.MT_HEADER, voiceMemoStreamHeader { requestId = "r"; language = "it_IT" }.toByteArray())
+        notes.onStream(VoiceNotes.MT_AUDIO, "first".toByteArray())
+        ears!!.last = "and the last"
+        line.ask(notes, VoiceNotes.SVC, 2)
+        until("summed up") { notes.notes.value.single().state == NoteState.DONE }
+        assertEquals("first\nand the last", notes.notes.value.single().transcript)
+        assertEquals("it-IT", notes.notes.value.single().language)
+    }
+
+    @Test fun `a note the link cut ends after a while, and the next one is its own`() = lineTest { line ->
+        val (glasses, session) = connected(line)
+        val notes = notes(glasses, graceMs = 300)
+        line.ask(notes, VoiceNotes.SVC, 1, inviteToJoin { sessionId = "old"; status = InviteToJoin.Status.SESSION_STATUS_ACTIVE }.toByteArray())
+        notes.onStream(VoiceNotes.MT_HEADER, voiceMemoStreamHeader { requestId = "r" }.toByteArray())
+        notes.onStream(VoiceNotes.MT_AUDIO, "before".toByteArray())
+        until("heard") { notes.notes.value.single().transcript == "before" }
+        session.say(LinkStateChanged(LinkState.CONNECTING))
+        until("ended on its own") { notes.notes.value.single().state == NoteState.DONE }
+        assertFalse("ended, no audio taken", notes.onStream(VoiceNotes.MT_AUDIO, "x".toByteArray()))
+
+        session.say(LinkStateChanged(LinkState.READY))
+        notes.onStream(VoiceNotes.MT_HEADER, voiceMemoStreamHeader { requestId = "new" }.toByteArray())
+        notes.onStream(VoiceNotes.MT_AUDIO, "after".toByteArray())
+        until("a note of its own") { notes.notes.value.map { it.id to it.transcript } == listOf("new" to "after", "old" to "before") }
+    }
+
+    @Test fun `a notes file that does not read is put aside, not written over`() = lineTest { line ->
+        val (glasses, _) = connected(line)
+        val file = Files.createTempDirectory("notes").resolve("notes.json").toFile()
+        file.writeText("[{\"id\": cut")
+        val notes = notes(glasses, file)
+        assertEquals(emptyList<VoiceNote>(), notes.notes.value)
+        assertEquals("[{\"id\": cut", File(file.path + ".bad").readText())
     }
 }

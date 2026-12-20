@@ -151,11 +151,12 @@ private class Fact(@Serializable(LooseString::class) val fact: String = "", @Ser
 /** Who the answer is for: spoken by the glasses, or read on the phone. */
 enum class Audience { GLASSES, PHONE }
 
-/** Why a photo was refused before the glasses were asked: the wearer has not turned on Voice photos. */
 /** What a model wrote for a note: JSON, perhaps inside a code fence or after a word of its own. */
 internal fun noteSummaryOf(answer: String): NoteSummary {
-    val json = answer.substring(answer.indexOf('{').coerceAtLeast(0), (answer.lastIndexOf('}') + 1).takeIf { it > 0 } ?: answer.length)
-    val read = runCatching { VisorJson.decodeFromString<WrittenNote>(json) }.getOrNull()
+    val from = answer.indexOf('{')
+    val to = answer.lastIndexOf('}')
+    val read = (if (from >= 0 && to > from) answer.substring(from, to + 1) else null)
+        ?.let { runCatching { VisorJson.decodeFromString<WrittenNote>(it) }.getOrNull() }
         ?: return NoteSummary("", answer.trim(), emptyList())
     return NoteSummary(read.title.trim(), read.summary.trim(), read.actions.orEmpty().map { it.trim() }.filter { it.isNotEmpty() })
 }
@@ -167,6 +168,7 @@ private class WrittenNote(
     @SerialName("action_items") val actions: TextsField = null,
 )
 
+/** Why a photo was refused before the glasses were asked: the wearer has not turned on Voice photos. */
 const val VOICE_PHOTOS_OFF = "turn on Voice photos in Meta AI settings before taking photos"
 
 /** The model behind the assistant. The conversation comes with each question, from the diary; tools from [hub], [phone] and [handset]. */
