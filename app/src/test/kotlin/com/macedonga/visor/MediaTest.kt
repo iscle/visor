@@ -24,8 +24,6 @@ import com.macedonga.visor.domain.model.media.coverScale
 import com.macedonga.visor.domain.model.media.detectVideoCodec
 import com.macedonga.visor.domain.model.media.hevcParameterSets
 import com.macedonga.visor.domain.model.media.hvcC
-import com.macedonga.visor.domain.model.media.isKeyFrame
-import com.macedonga.visor.domain.model.media.isParameterSet
 import com.macedonga.visor.domain.model.media.videoSize
 import com.macedonga.visor.domain.util.Wire
 import com.macedonga.visor.presentation.common.copy

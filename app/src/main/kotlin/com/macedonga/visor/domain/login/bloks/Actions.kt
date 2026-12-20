@@ -18,6 +18,55 @@ internal class ActionCall(val session: BloksSession, val screen: BloksSession.Sc
     fun call(fn: Any?, vararg a: Any?): Any? = if (fn is Lambda) session.interpreter.call(fn, a.toList()) else null
 
     val interpreter get() = session.interpreter
+
+    /** The payload of the answer or embedded payload the call runs in, else the screen's. */
+    val current: Payload? get() = (ctx as? BloksSession.Nested)?.payload ?: screen?.payload
+
+    /** [pick] from the current payload, then from the screen's. */
+    fun <T> lookup(pick: (Payload) -> T?): T? = current?.let(pick) ?: screen?.payload?.let(pick)
+
+    /** An embedded payload of the current answer or screen, made ready to draw, its variables declared. */
+    fun instance(id: String, vars: Map<*, *>?): BloksSession.Instance {
+        val embedded = lookup { it.embedded[id] } ?: throw BloksException("no embedded payload $id")
+        val s = screen
+        val nested = s?.instances?.getOrPut("payload:$id") { session.Nested(embedded, s, ctx) } ?: session.Nested(embedded, null, ctx)
+        session.declare(embedded, nested)
+        vars?.forEach { (k, v) -> if (s != null && !s.vars.containsKey(k.toString())) s.vars[k.toString()] = v }
+        return BloksSession.Instance(embedded, nested)
+    }
+
+    /** The words of an embedded payload (a toast, a tooltip), as they would read on screen. */
+    fun words(instance: BloksSession.Instance): String? {
+        val tree = instance.payload.tree ?: return null
+        val s = screen ?: return null
+        val ui = UiBuilder(session, s).build(tree, instance.ctx)
+        return Flat.of(ui).items.mapNotNull { item ->
+            when (item) {
+                is Heading -> item.text
+                is Paragraph -> item.text
+                is Button -> item.label
+                else -> null
+            }
+        }.joinToString(" ")
+    }
+
+    /** The list argument at [i]; parse results (Instances) count as children, and so do nodes. */
+    fun list(i: Int): List<Any?> = (at(i) as? List<*>).orEmpty()
+
+    fun container(id: Any?): Node? = screen?.let { s -> s.payload.tree?.let { session.find(s, it, id.toString()) } }
+
+    fun parent(childId: String): Node? = screen?.let { s -> s.payload.tree?.let { session.parentOf(s, it, childId) } }
+
+    /** Applies a change to a node's children, kept as the screen's overlay. A missing node changes nothing. */
+    fun edit(node: Node?, change: (List<Any?>) -> List<Any?>): Any? {
+        val s = screen ?: return null
+        if (node == null) {
+            session.trace("tree edit $name found no node")
+            return null
+        }
+        s.children[node] = change(s.childrenOf(node))
+        return null
+    }
 }
 
 internal typealias Handler = ActionCall.() -> Any?
@@ -214,39 +263,8 @@ internal fun Registry.core() {
     }
 }
 
-/** The payload of the answer or embedded payload the call runs in, else the screen's. */
-private val ActionCall.current: Payload? get() = (ctx as? BloksSession.Nested)?.payload ?: screen?.payload
-
-/** [pick] from the current payload, then from the screen's. */
-private fun <T> ActionCall.lookup(pick: (Payload) -> T?): T? = current?.let(pick) ?: screen?.payload?.let(pick)
-
-/** An embedded payload of the current answer or screen, made ready to draw, its variables declared. */
-private fun ActionCall.instance(id: String, vars: Map<*, *>?): BloksSession.Instance {
-    val embedded = lookup { it.embedded[id] } ?: throw BloksException("no embedded payload $id")
-    val s = screen
-    val nested = s?.instances?.getOrPut("payload:$id") { session.Nested(embedded, s, ctx) } ?: session.Nested(embedded, null, ctx)
-    session.declare(embedded, nested)
-    vars?.forEach { (k, v) -> if (s != null && !s.vars.containsKey(k.toString())) s.vars[k.toString()] = v }
-    return BloksSession.Instance(embedded, nested)
-}
-
 /** A Lispy map as JSON, every key and value through String.valueOf. */
 internal fun flat(map: Any?): String {
     val m = map as? Map<*, *> ?: return "{}"
     return BloksJson.encode(m.entries.associate { (k, v) -> k.toString() to v.toString() }, boolsAsInts = false)
-}
-
-/** The words of an embedded payload (a toast, a tooltip), as they would read on screen. */
-internal fun ActionCall.words(instance: BloksSession.Instance): String? {
-    val tree = instance.payload.tree ?: return null
-    val s = screen ?: return null
-    val ui = UiBuilder(session, s).build(tree, instance.ctx)
-    return Flat.of(ui).items.mapNotNull { item ->
-        when (item) {
-            is Heading -> item.text
-            is Paragraph -> item.text
-            is Button -> item.label
-            else -> null
-        }
-    }.joinToString(" ")
 }

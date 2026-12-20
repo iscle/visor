@@ -21,17 +21,6 @@ fun checkSession(json: JsonObject) {
     if (code?.intOrNull == 190) throw SessionEnded()
 }
 
-/** Runs [block] with the token. When Meta ended its session, forgets the token and runs [block] once more with a fresh one. */
-inline fun <T> WebLoginSource.withToken(block: (Token) -> T): T {
-    val token = get()
-    return try {
-        block(token)
-    } catch (error: SessionEnded) {
-        forget(token)
-        block(get())
-    }
-}
-
 /** Meta's `error` as text: its message, else the raw value; null when there is none. */
 internal fun JsonObject.errorMessage(): String? = when (val e = this["error"]) {
     null -> null

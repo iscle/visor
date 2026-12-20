@@ -14,7 +14,6 @@ import com.macedonga.visor.domain.model.glasses.LastBattery
 import com.macedonga.visor.domain.model.glasses.LastPosture
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.glasses.Mood
-import com.macedonga.visor.domain.model.glasses.levelPercent
 import com.macedonga.visor.domain.model.glasses.moodOf
 import com.macedonga.visor.domain.model.glasses.restingMood
 import com.macedonga.visor.domain.model.glasses.shownBattery

@@ -131,7 +131,7 @@ fun IntegrationsScreen(open: (NavKey) -> Unit, model: IntegrationsViewModel = hi
 @Composable
 private fun ServerRow(server: McpServer, status: McpStatus?, onClick: () -> Unit) {
     val colors = Visor.colors
-    val problem = server.enabled && status?.isProblem() == true
+    val problem = server.enabled && status?.isProblem == true
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -184,7 +184,7 @@ private fun ServerMark(server: McpServer, status: McpStatus?, size: Int, onCard:
         val dot = when {
             !server.enabled || status == null -> null
             status.phase == McpStatus.Phase.READY -> Color.White
-            status.isProblem() -> colors.signal
+            status.isProblem -> colors.signal
             else -> null
         }
         if (dot != null) {
@@ -195,8 +195,6 @@ private fun ServerMark(server: McpServer, status: McpStatus?, size: Int, onCard:
         }
     }
 }
-
-private fun McpStatus.isProblem() = phase !in setOf(McpStatus.Phase.READY, McpStatus.Phase.IDLE, McpStatus.Phase.OFF)
 
 @Composable
 private fun phaseWords(phase: McpStatus.Phase): String = stringResource(
@@ -484,7 +482,7 @@ fun IntegrationScreen(id: String, onGone: () -> Unit, model: IntegrationsViewMod
 @Composable
 private fun ServerHead(server: McpServer, status: McpStatus?) {
     val colors = Visor.colors
-    val problem = server.enabled && status?.isProblem() == true
+    val problem = server.enabled && status?.isProblem == true
     Column(Modifier.fillMaxWidth().padding(horizontal = SIDE).padding(top = 4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             ServerMark(server, status, 56)

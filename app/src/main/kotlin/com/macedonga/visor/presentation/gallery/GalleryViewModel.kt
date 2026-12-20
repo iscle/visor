@@ -50,6 +50,10 @@ data class GalleryItem(
     val onGlassesOnly: Boolean get() = phone == null
     val date: LocalDate get() = Instant.ofEpochMilli(takenAt).atZone(ZoneId.systemDefault()).toLocalDate()
     val favorite: Boolean get() = phone?.favorite == true
+
+    /** Width over height: the phone copy's own, or the glasses' 3:4 portrait. */
+    val aspect: Float
+        get() = phone?.takeIf { it.width > 0 && it.height > 0 }?.let { it.width.toFloat() / it.height } ?: 0.75f
 }
 
 @Immutable

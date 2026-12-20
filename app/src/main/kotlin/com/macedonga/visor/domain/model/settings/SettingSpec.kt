@@ -1,5 +1,6 @@
 package com.macedonga.visor.domain.model.settings
 
+import kotlin.math.roundToInt
 import org.json.JSONObject
 
 /** How a setting is shown and what it accepts, from the firmware and Meta app mapping in settings_ui.json. */
@@ -15,12 +16,26 @@ data class SettingSpec(
     // Meta product ids the Meta app shows this on (null: all), and ones it never does.
     val products: Set<Int>? = null,
     val notProducts: Set<Int> = emptySet(),
-)
+) {
+    /** Whether the Meta app offers this on [product]; anything goes while the product is unknown. */
+    fun offeredOn(product: Int?) = offered(products, notProducts, product)
 
-/** Whether the Meta app offers this on [product]; anything goes while the product is unknown. */
-fun SettingSpec.offeredOn(product: Int?) = offered(products, notProducts, product)
-
-fun Control.Option.offeredOn(product: Int?) = offered(products, notProducts, product)
+    /** The value as a person reads it: the option's name, or a number with its unit. */
+    fun display(value: String, words: DisplayWords): String {
+        val v = value.trim()
+        return when (val c = control) {
+            Control.Toggle -> if (asBool(v) != invert) words.on else words.off
+            // A short spec line ("3K at 30fps") says more than its title ("High resolution").
+            is Control.Choice -> c.options.firstOrNull { it.value == v }?.let { o -> o.detail?.takeIf { it.length <= 24 } ?: o.label } ?: v.ifEmpty { words.notSet }
+            is Control.Range -> v.toDoubleOrNull()?.let { number(it) + unitSuffix(c.unit) } ?: v
+            is Control.Number -> v.toDoubleOrNull()?.let { number(it) + unitSuffix(c.unit) } ?: v
+            Control.Locale -> v.takeIf { it.isNotEmpty() }?.let { localeOf(it).displayName } ?: words.notSet
+            is Control.App -> c.extra.firstOrNull { it.value == v }?.label ?: v.ifEmpty { words.notSet }
+            is Control.PhoneList -> v.split(c.separator).map { it.trim() }.filter { it.isNotEmpty() }.joinToString(", ").ifEmpty { words.notSet }
+            else -> v.ifEmpty { words.notSet }
+        }
+    }
+}
 
 private fun offered(only: Set<Int>?, not: Set<Int>, product: Int?) =
     product == null || (product !in not && (only == null || product in only))
@@ -36,11 +51,24 @@ sealed interface Control {
         val detail: String? = null,
         val products: Set<Int>? = null,
         val notProducts: Set<Int> = emptySet(),
-    )
+    ) {
+        fun offeredOn(product: Int?) = offered(products, notProducts, product)
+    }
 
-    data class Choice(val options: List<Option>) : Control
+    data class Choice(val options: List<Option>) : Control {
+        /** The options a row offers; the ones the Meta app keeps for other glasses show only in Advanced. */
+        fun shown(current: String, product: Int?, engineering: Boolean = false) =
+            options.filter { engineering || it.value == current || (!it.hidden && it.offeredOn(product)) }
+    }
 
-    data class Range(val min: Double, val max: Double, val step: Double, val unit: String) : Control
+    data class Range(val min: Double, val max: Double, val step: Double, val unit: String) : Control {
+        /** A unitless range as a share of its span. */
+        fun percent(x: Double): String = "${((x - min) / (max - min) * 100).roundToInt()}%"
+
+
+        /** A range with no unit reads as a share of its span. */
+        val share: Boolean get() = unit.isEmpty() && min >= 0 && max > min
+    }
 
     /** An open count or size: no bounds exist beyond the optional [min] and [max]. */
     data class Number(val unit: String, val min: Long?, val max: Long?) : Control
@@ -80,22 +108,6 @@ val GROUPS = listOf(
 
 /** The phone's words for a switch's two states and for no value. */
 data class DisplayWords(val on: String, val off: String, val notSet: String)
-
-/** The value as a person reads it: the option's name, or a number with its unit. */
-fun SettingSpec.display(value: String, words: DisplayWords): String {
-    val v = value.trim()
-    return when (val c = control) {
-        Control.Toggle -> if (asBool(v) != invert) words.on else words.off
-        // A short spec line ("3K at 30fps") says more than its title ("High resolution").
-        is Control.Choice -> c.options.firstOrNull { it.value == v }?.let { o -> o.detail?.takeIf { it.length <= 24 } ?: o.label } ?: v.ifEmpty { words.notSet }
-        is Control.Range -> v.toDoubleOrNull()?.let { number(it) + unitSuffix(c.unit) } ?: v
-        is Control.Number -> v.toDoubleOrNull()?.let { number(it) + unitSuffix(c.unit) } ?: v
-        Control.Locale -> v.takeIf { it.isNotEmpty() }?.let { localeOf(it).displayName } ?: words.notSet
-        is Control.App -> c.extra.firstOrNull { it.value == v }?.label ?: v.ifEmpty { words.notSet }
-        is Control.PhoneList -> v.split(c.separator).map { it.trim() }.filter { it.isNotEmpty() }.joinToString(", ").ifEmpty { words.notSet }
-        else -> v.ifEmpty { words.notSet }
-    }
-}
 
 fun number(x: Double): String = if (x == Math.floor(x) && Math.abs(x) < 1e15) x.toLong().toString() else "%.2f".format(java.util.Locale.ROOT, x).trimEnd('0').trimEnd('.')
 

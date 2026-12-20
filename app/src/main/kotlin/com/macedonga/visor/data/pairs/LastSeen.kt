@@ -16,7 +16,6 @@ import com.macedonga.visor.domain.model.glasses.LastPosture
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.glasses.PAIR_NAME_KEY
 import com.macedonga.visor.domain.model.glasses.PairSeen
-import com.macedonga.visor.domain.model.glasses.levelPercent
 import com.macedonga.visor.domain.model.glasses.productId
 import com.macedonga.visor.domain.model.media.LivePhase
 import com.macedonga.visor.domain.repository.glasses.LastSeenRepository

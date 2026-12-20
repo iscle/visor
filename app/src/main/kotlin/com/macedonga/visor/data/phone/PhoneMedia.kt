@@ -25,7 +25,6 @@ import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.Responder
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.log.responderScope
-import com.macedonga.visor.domain.model.glasses.words
 import com.macedonga.visor.domain.util.Wire
 import com.macedonga.visor.entry.MirrorListener
 import dagger.hilt.android.qualifiers.ApplicationContext

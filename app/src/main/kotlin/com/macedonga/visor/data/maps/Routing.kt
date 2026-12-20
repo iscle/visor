@@ -2,7 +2,6 @@ package com.macedonga.visor.data.maps
 
 import android.content.Context
 import com.macedonga.visor.R
-import com.macedonga.visor.domain.model.glasses.words
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.IOException
 import java.net.HttpURLConnection

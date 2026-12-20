@@ -27,7 +27,7 @@ class KeystoreSealer(private val alias: String = DEFAULT_ALIAS) {
 
     /** @throws SealingException if the blob is not ours, is damaged, or will not open. */
     fun unseal(blob: ByteArray): ByteArray {
-        if (!blob.startsWithMagic()) throw SealingException("not a sealed blob")
+        if (blob.size < MAGIC.size || MAGIC.indices.any { blob[it] != MAGIC[it] }) throw SealingException("not a sealed blob")
         if (blob.size < MAGIC.size + IV_BYTES) {
             throw SealingException("the store is damaged")
         }
@@ -44,8 +44,6 @@ class KeystoreSealer(private val alias: String = DEFAULT_ALIAS) {
             throw SealingException("the store will not open", error)
         }
     }
-
-    private fun ByteArray.startsWithMagic(): Boolean = size >= MAGIC.size && MAGIC.indices.all { this[it] == MAGIC[it] }
 
     private fun key(): SecretKey {
         val store = KeyStore.getInstance(PROVIDER).apply { load(null) }

@@ -43,7 +43,6 @@ import com.macedonga.visor.domain.model.settings.Gate
 import com.macedonga.visor.domain.model.settings.PinId
 import com.macedonga.visor.domain.model.settings.Standing
 import com.macedonga.visor.domain.model.settings.Topic
-import com.macedonga.visor.domain.model.settings.runFor
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.common.asHeading
 import com.macedonga.visor.presentation.common.switchRow

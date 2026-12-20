@@ -87,7 +87,6 @@ import com.macedonga.visor.domain.model.assistant.AssistantConfig
 import com.macedonga.visor.domain.model.assistant.TtsPath
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.glasses.isDisplayProduct
-import com.macedonga.visor.domain.model.media.title
 import com.macedonga.visor.domain.model.settings.Control
 import com.macedonga.visor.domain.model.settings.DISPLAY_GROUPS
 import com.macedonga.visor.domain.model.settings.Feature
@@ -101,12 +100,8 @@ import com.macedonga.visor.domain.model.settings.Topic
 import com.macedonga.visor.domain.model.settings.VOICE_KEY
 import com.macedonga.visor.domain.model.settings.VisorToggle
 import com.macedonga.visor.domain.model.settings.asBool
-import com.macedonga.visor.domain.model.settings.changed
 import com.macedonga.visor.domain.model.settings.languageOfVoice
-import com.macedonga.visor.domain.model.settings.offeredOn
 import com.macedonga.visor.domain.model.settings.pinOf
-import com.macedonga.visor.domain.model.settings.shownOn
-import com.macedonga.visor.domain.model.settings.valueOf
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.common.lineLimit
 import com.macedonga.visor.presentation.common.rememberTrailingFold
@@ -154,7 +149,6 @@ import com.macedonga.visor.presentation.settings.components.SettingsHost
 import com.macedonga.visor.presentation.settings.components.VisorToggleRow
 import com.macedonga.visor.presentation.settings.components.boolWire
 import com.macedonga.visor.presentation.settings.components.languageRestriction
-import com.macedonga.visor.presentation.settings.components.shown
 import com.macedonga.visor.presentation.settings.components.words
 import com.macedonga.visor.presentation.stage.Choreography
 import com.macedonga.visor.presentation.stage.HOME_STRIP_SCALE

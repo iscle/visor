@@ -525,8 +525,6 @@ class LiveStream(
         }
     }
 
-    private val Rung.words: String get() = "${quality.label}, ${bitrate / 1000} kbit/s, $frameRate fps"
-
     private suspend fun configure(r: Rung, iFrameInterval: Int = 1): StreamAnswer? {
         val config = VideoConfig(width = r.quality.width, height = r.quality.height, bitrate = r.bitrate, frameRate = r.frameRate, iFrameInterval = iFrameInterval)
         lastConfig = config

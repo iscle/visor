@@ -9,7 +9,6 @@ import com.macedonga.visor.domain.model.assistant.LiveAiPhase
 import com.macedonga.visor.domain.model.assistant.Memory
 import com.macedonga.visor.domain.model.assistant.TurnRecord
 import com.macedonga.visor.domain.model.assistant.TurnSource
-import com.macedonga.visor.domain.model.assistant.date
 import com.macedonga.visor.domain.model.glasses.GlassesState
 import com.macedonga.visor.domain.repository.assistant.AssistantConfigRepository
 import com.macedonga.visor.domain.repository.assistant.AssistantRepository

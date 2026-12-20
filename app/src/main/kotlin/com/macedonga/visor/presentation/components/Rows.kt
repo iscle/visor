@@ -62,7 +62,6 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.macedonga.visor.R
-import com.macedonga.visor.domain.model.settings.changed
 import com.macedonga.visor.presentation.common.Haptics
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.common.asHeading

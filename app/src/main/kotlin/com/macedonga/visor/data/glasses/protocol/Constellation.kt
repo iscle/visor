@@ -190,33 +190,6 @@ object Constellation {
 
     private fun head(clockMs: Long, stamp: Stamp) = Out().u64(clockMs).stamp(stamp)
 
-    private fun Out.fix(f: Fix): Out {
-        f64(f.latitude).f64(f.longitude).of64(f.altitude).u64(f.timeNs).u32(SOURCE_PHONE)
-        for (v in listOf(f.course, null, f.speed, f.horizontalAccuracy, f.verticalAccuracy, f.courseAccuracy, null, f.speedAccuracy, null)) of64(v)
-        return this
-    }
-
-    private fun Out.metrics(m: Metrics) = f64(m.fraction).f64(m.travelled).f64(m.remaining).f64(m.secondsLeft)
-
-    private fun Out.waypoint(g: Geo) = f64(g.lat).f64(g.lng).of64(null).of64(null).of64(null).u32(0).ostr(null).ostr(null).ostr(null)
-
-    private fun Out.maneuver(m: Maneuver) =
-        u32(m.type).str(m.spoken).str(m.full).str(m.short).str(m.action).ostr(m.street).ostr(m.street)
-            .u32(m.startIndex).u32(m.endIndex).ou32(null).f64(m.metres).f64(m.seconds).ou32(m.travelMode).u32(PRIORITY_HIGH)
-            .ostr(null).u8(0).u8(0)
-
-    // With its presence byte. No roads, intersections, reassurances, times or alerts; coverage UNKNOWN.
-    private fun Out.route(r: Route): Out {
-        u8(1).str(r.id).raw(r.options)
-        count(1).count(r.maneuvers.size)
-        r.maneuvers.forEach { maneuver(it) }
-        waypoint(r.origin).waypoint(r.destination).f64(r.metres).f64(r.seconds).ostr(null)
-        f64(r.metres).f64(r.seconds).str(r.geometry)
-        count(0).count(0).count(0)
-        u64(r.createdMs).u32(0).str("")
-        return u8(0).u8(0).count(0)
-    }
-
     private class Out {
         private val b = ByteArrayOutputStream()
         fun u8(v: Int) = apply { b.write(v) }
@@ -244,6 +217,33 @@ object Constellation {
 
         fun ostr(s: String?) = if (s == null) u8(0) else u8(1).str(s)
         fun bytes(): ByteArray = b.toByteArray()
+
+        fun fix(f: Fix): Out {
+            f64(f.latitude).f64(f.longitude).of64(f.altitude).u64(f.timeNs).u32(SOURCE_PHONE)
+            for (v in listOf(f.course, null, f.speed, f.horizontalAccuracy, f.verticalAccuracy, f.courseAccuracy, null, f.speedAccuracy, null)) of64(v)
+            return this
+        }
+
+        fun metrics(m: Metrics) = f64(m.fraction).f64(m.travelled).f64(m.remaining).f64(m.secondsLeft)
+
+        fun waypoint(g: Geo) = f64(g.lat).f64(g.lng).of64(null).of64(null).of64(null).u32(0).ostr(null).ostr(null).ostr(null)
+
+        fun maneuver(m: Maneuver) =
+            u32(m.type).str(m.spoken).str(m.full).str(m.short).str(m.action).ostr(m.street).ostr(m.street)
+                .u32(m.startIndex).u32(m.endIndex).ou32(null).f64(m.metres).f64(m.seconds).ou32(m.travelMode).u32(PRIORITY_HIGH)
+                .ostr(null).u8(0).u8(0)
+
+        // With its presence byte. No roads, intersections, reassurances, times or alerts; coverage UNKNOWN.
+        fun route(r: Route): Out {
+            u8(1).str(r.id).raw(r.options)
+            count(1).count(r.maneuvers.size)
+            r.maneuvers.forEach { maneuver(it) }
+            waypoint(r.origin).waypoint(r.destination).f64(r.metres).f64(r.seconds).ostr(null)
+            f64(r.metres).f64(r.seconds).str(r.geometry)
+            count(0).count(0).count(0)
+            u64(r.createdMs).u32(0).str("")
+            return u8(0).u8(0).count(0)
+        }
     }
 
     /** A reader that throws on a short body. */

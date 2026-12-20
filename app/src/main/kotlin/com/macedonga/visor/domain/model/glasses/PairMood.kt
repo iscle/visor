@@ -1,8 +1,5 @@
 package com.macedonga.visor.domain.model.glasses
 
-/** Not talking to the phone now: out of reach, still looking, asleep or docked. */
-private val Mood.away: Boolean get() = this == Mood.FAR || this == Mood.ABSENT || this == Mood.SEARCHING || this == Mood.ASLEEP || this == Mood.IN_CASE
-
 /** The batteries a status line shows; [here] when they are live. */
 class ShownBattery(val here: Boolean, val glasses: Int?, val case: Int?)
 

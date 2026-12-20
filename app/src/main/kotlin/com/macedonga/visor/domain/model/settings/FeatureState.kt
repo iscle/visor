@@ -1,8 +1,5 @@
 package com.macedonga.visor.domain.model.settings
 
-import com.macedonga.visor.domain.model.assistant.HearingMode
-import com.macedonga.visor.domain.model.assistant.HearingRun
-import com.macedonga.visor.domain.model.assistant.HearingState
 
 /** Where a feature stands, from what the glasses last said. */
 enum class Standing {
@@ -59,10 +56,4 @@ internal fun matches(have: Any, want: Any): Boolean = when (want) {
     is Boolean -> have == want || have.toString().equals(want.toString(), ignoreCase = true)
     is Number -> (have as? Number)?.toDouble() == want.toDouble() || have.toString() == want.toString()
     else -> have.toString() == want.toString()
-}
-
-/** [feature]'s run: the hearing app runs one mode at a time. */
-internal fun HearingState.runFor(feature: Feature): HearingRun {
-    val modes = if (feature == Feature.CONVERSATION_FOCUS) setOf(HearingMode.FOCUS, HearingMode.UNSET) else setOf(HearingMode.CORRECTION, HearingMode.CORRECTION_NARROW)
-    return if (mode in modes) run else HearingRun.OFF
 }

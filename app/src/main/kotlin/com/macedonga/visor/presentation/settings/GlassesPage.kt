@@ -33,7 +33,6 @@ import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.glasses.LookProblem
 import com.macedonga.visor.domain.model.glasses.PAIR_NAME_KEY
 import com.macedonga.visor.domain.model.glasses.PAIR_NAME_MAX
-import com.macedonga.visor.domain.model.glasses.levelPercent
 import com.macedonga.visor.domain.model.glasses.parseBuild
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.home.pairName
@@ -51,7 +50,6 @@ import com.macedonga.visor.presentation.components.SectionLabel
 import com.macedonga.visor.presentation.settings.components.SettingsPage
 import com.macedonga.visor.presentation.components.TextSheet
 import com.macedonga.visor.presentation.components.ValueRow
-import com.macedonga.visor.presentation.settings.components.percent
 import com.macedonga.visor.presentation.components.row
 import com.macedonga.visor.presentation.settings.components.words
 import com.macedonga.visor.presentation.theme.Visor

@@ -158,7 +158,7 @@ class CatalogueJsonTest {
 
     private val editor = Class.forName("com.macedonga.visor.presentation.settings.components.ScheduleEditorKt")
     private fun calendar(json: String?): Any? = Private.call(editor, "parseCalendar", json)
-    private fun again(json: String?): String = Private.call(editor, "toJson", calendar(json)!!) as String
+    private fun again(json: String?): String = Private.call(calendar(json)!!, "toJson") as String
 
     @Test fun `the camera's calendar`() {
         val whole = """{"version":3,"default":"work \/ è","profiles":{"work \/ è":{"settings":[{"name":"a","type":"bool","arg":true},{"name":"b","type":"int","arg":4102444800000}]},"off":{"settings":[]}},

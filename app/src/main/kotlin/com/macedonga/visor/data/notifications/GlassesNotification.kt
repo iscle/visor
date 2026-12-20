@@ -1,7 +1,6 @@
 package com.macedonga.visor.data.notifications
 
 import com.macedonga.visor.domain.util.Wire
-import java.io.ByteArrayOutputStream
 import java.util.UUID
 
 /** One notification as the glasses' NotificationData takes it (wearable/notification protos). */

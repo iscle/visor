@@ -120,4 +120,15 @@ class WebLoginSource(private val cacheFile: File, private val sealer: KeystoreSe
         cacheFile.writeBytes(sealer.seal(frla.toByteArray(Charsets.UTF_8)))
         loggedIn = true
     }
+
+    /** Runs [block] with the token. When Meta ended its session, forgets the token and runs [block] once more with a fresh one. */
+    inline fun <T> withToken(block: (Token) -> T): T {
+        val token = get()
+        return try {
+            block(token)
+        } catch (error: SessionEnded) {
+            forget(token)
+            block(get())
+        }
+    }
 }

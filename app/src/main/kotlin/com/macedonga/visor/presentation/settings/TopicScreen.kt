@@ -20,10 +20,7 @@ import androidx.navigation3.runtime.NavKey
 import com.macedonga.visor.R
 import com.macedonga.visor.domain.model.media.AutoImport
 import com.macedonga.visor.domain.model.media.DEFAULT_ALBUM
-import com.macedonga.visor.domain.model.media.title
 import com.macedonga.visor.domain.model.settings.Topic
-import com.macedonga.visor.domain.model.settings.offeredOn
-import com.macedonga.visor.domain.model.settings.valueOf
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.features.featureSection
 import com.macedonga.visor.presentation.gallery.rememberPlacesAsk

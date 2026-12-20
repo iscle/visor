@@ -15,12 +15,10 @@ import com.macedonga.visor.presentation.stage.GlassesPose
 import com.macedonga.visor.presentation.stage.LightFrame
 import com.macedonga.visor.presentation.stage.LightLook
 import com.macedonga.visor.presentation.stage.closedOf
-import com.macedonga.visor.presentation.stage.flashedCore
 import com.macedonga.visor.presentation.stage.liveliness
 import com.macedonga.visor.presentation.stage.lookOf
 import com.macedonga.visor.presentation.stage.moodAway
 import com.macedonga.visor.presentation.stage.nod
-import com.macedonga.visor.presentation.stage.poolLevel
 import com.macedonga.visor.presentation.stage.shake
 import com.macedonga.visor.presentation.theme.VisorColors
 import kotlinx.coroutines.flow.first

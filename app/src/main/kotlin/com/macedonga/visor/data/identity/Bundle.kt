@@ -25,33 +25,35 @@ internal class BundleJson(
     @SerialName("provenance") val provenance: String,
     @SerialName("state") val state: String,
     @SerialName("device_public_key") val devicePublicKey: String? = null,
-)
+) {
+    fun toBundle(): IdentityBundle = IdentityBundle(
+        privateKeyPem = Base64.getDecoder().decode(privateKeyPem),
+        glassesAddress = glassesAddress,
+        serial = serial,
+        createdAt = createdAt,
+        provenance = provenance,
+        state = state,
+        devicePublicKey = devicePublicKey?.let { Base64.getDecoder().decode(it) },
+    )
+
+    companion object {
+        fun of(bundle: IdentityBundle) = BundleJson(
+            privateKeyPem = Base64.getEncoder().encodeToString(bundle.privateKeyPem),
+            glassesAddress = bundle.glassesAddress,
+            serial = bundle.serial,
+            createdAt = bundle.createdAt,
+            provenance = bundle.provenance,
+            state = bundle.state,
+            devicePublicKey = bundle.devicePublicKey?.let { Base64.getEncoder().encodeToString(it) },
+        )
+    }
+}
 
 internal val BundleFormat = Json { ignoreUnknownKeys = true }
 
-internal fun IdentityBundle.toJsonModel(): BundleJson = BundleJson(
-    privateKeyPem = Base64.getEncoder().encodeToString(privateKeyPem),
-    glassesAddress = glassesAddress,
-    serial = serial,
-    createdAt = createdAt,
-    provenance = provenance,
-    state = state,
-    devicePublicKey = devicePublicKey?.let { Base64.getEncoder().encodeToString(it) },
-)
-
-internal fun BundleJson.toBundle(): IdentityBundle = IdentityBundle(
-    privateKeyPem = Base64.getDecoder().decode(privateKeyPem),
-    glassesAddress = glassesAddress,
-    serial = serial,
-    createdAt = createdAt,
-    provenance = provenance,
-    state = state,
-    devicePublicKey = devicePublicKey?.let { Base64.getDecoder().decode(it) },
-)
-
 /** The store's contents: a JSON array of bundles. */
 internal fun bundlesToJson(bundles: List<IdentityBundle>): String =
-    BundleFormat.encodeToString(ListSerializer(BundleJson.serializer()), bundles.map { it.toJsonModel() })
+    BundleFormat.encodeToString(ListSerializer(BundleJson.serializer()), bundles.map(BundleJson::of))
 
 internal fun bundlesFromJson(text: String): List<IdentityBundle> =
     BundleFormat.decodeFromString(ListSerializer(BundleJson.serializer()), text).map { it.toBundle() }

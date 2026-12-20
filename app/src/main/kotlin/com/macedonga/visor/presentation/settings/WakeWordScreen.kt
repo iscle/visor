@@ -49,7 +49,6 @@ import com.macedonga.visor.presentation.settings.components.SettingsHost
 import com.macedonga.visor.presentation.components.StoryWords
 import com.macedonga.visor.presentation.components.TextSheet
 import com.macedonga.visor.presentation.components.WidePill
-import com.macedonga.visor.presentation.settings.components.shown
 import com.macedonga.visor.presentation.stage.LightLook
 import com.macedonga.visor.presentation.stage.LocalStage
 import com.macedonga.visor.presentation.stage.StageCue

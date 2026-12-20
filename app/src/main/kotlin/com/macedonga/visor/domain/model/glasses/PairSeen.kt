@@ -9,12 +9,6 @@ data class LastPosture(val folded: Boolean, val inCase: Boolean)
 /** What the glasses report besides their battery, live or as last read. */
 data class GlassesFacts(val freeMb: Long? = null, val volume: Int? = null, val temperatureC: Double? = null)
 
-/** The case's charge in percent, from its level on the glasses' own scale when no percent came; known with the case away too. */
-fun CaseBattery.levelPercent(): Int? = when {
-    !known || scale <= 0 -> null
-    else -> percent ?: (level * 100L / scale).toInt()
-}
-
 /** One pair as last heard from: batteries, how it sat, the home's numbers, and the name it gave itself. */
 data class PairSeen(
     val glasses: Int? = null,

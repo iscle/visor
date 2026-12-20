@@ -9,7 +9,6 @@ import com.macedonga.visor.data.identity.pyUrlencode
 import com.macedonga.visor.data.identity.token.SessionEnded
 import com.macedonga.visor.data.identity.token.Token
 import com.macedonga.visor.data.identity.token.WebLoginSource
-import com.macedonga.visor.data.identity.token.withToken
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.domain.login.HttpPost
 import com.macedonga.visor.domain.login.bloks.BloksClient

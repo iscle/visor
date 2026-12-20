@@ -17,7 +17,6 @@ import com.macedonga.visor.data.identity.IdentityBundle
 import com.macedonga.visor.domain.model.setup.ProvisionStatus
 import com.macedonga.visor.domain.model.setup.ProvisionStep
 import com.macedonga.visor.domain.model.setup.WrongOwnerError
-import com.macedonga.visor.domain.model.setup.words
 import com.macedonga.visor.domain.repository.glasses.ConnectionControl
 import com.macedonga.visor.domain.repository.setup.ProvisioningRepository
 import javax.inject.Inject

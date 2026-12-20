@@ -45,9 +45,7 @@ import com.macedonga.visor.domain.model.media.LiveOverlay
 import com.macedonga.visor.domain.model.media.LiveWifi
 import com.macedonga.visor.domain.model.media.StreamQuality
 import com.macedonga.visor.domain.model.settings.VOICE_KEY
-import com.macedonga.visor.domain.model.settings.changed
 import com.macedonga.visor.domain.model.settings.same
-import com.macedonga.visor.domain.model.settings.valueOf
 import com.macedonga.visor.domain.repository.backup.BackupRepository
 import com.macedonga.visor.domain.repository.glasses.ConnectionControl
 import com.macedonga.visor.domain.util.strings

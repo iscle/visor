@@ -110,10 +110,6 @@ class Captions @Inject constructor(private val connection: GlassesConnection) : 
         }
     }
 
-    // The turns so far become the earlier session's, so a restart keeps the transcript.
-    private fun CaptionsState.restart(phase: CaptionsPhase, mode: CaptionsMode = CaptionsMode.CAPTIONS) =
-        CaptionsState(phase, mode, earlier = lines.ifEmpty { earlier })
-
     // A start makes the glasses end the session before it first; that end is not this one's.
     private fun ended() {
         if (_state.value.phase == CaptionsPhase.STARTING) return

@@ -25,9 +25,7 @@ import com.macedonga.visor.presentation.components.RowFrame
 import com.macedonga.visor.presentation.components.Rows
 import com.macedonga.visor.presentation.components.ToggleRow
 import com.macedonga.visor.presentation.components.ValueRow
-import com.macedonga.visor.presentation.settings.components.percent
 import com.macedonga.visor.presentation.components.row
-import com.macedonga.visor.presentation.settings.components.share
 import com.macedonga.visor.presentation.settings.components.words
 import kotlinx.coroutines.launch
 

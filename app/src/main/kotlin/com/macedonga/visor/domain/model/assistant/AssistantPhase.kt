@@ -10,6 +10,3 @@ const val ON_GLASSES = "done on the glasses"
 
 /** The diary's answer for a turn that only acted: its actions' names. */
 internal fun List<ToolAction>.asAnswer() = joinToString { it.what }
-
-/** A turn whose diary answer is only its actions' names. */
-val TurnRecord.onlyActed: Boolean get() = actions.isNotEmpty() && answer == actions.asAnswer()

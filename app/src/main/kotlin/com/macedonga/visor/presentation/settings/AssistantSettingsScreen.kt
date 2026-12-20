@@ -88,7 +88,6 @@ import com.macedonga.visor.presentation.navigation.WakeWordKey
 import com.macedonga.visor.presentation.settings.components.GlassesRow
 import com.macedonga.visor.presentation.settings.components.SettingsPage
 import com.macedonga.visor.presentation.settings.components.VisorToggleRow
-import com.macedonga.visor.presentation.settings.components.shown
 import com.macedonga.visor.presentation.settings.components.words
 import com.macedonga.visor.presentation.theme.Visor
 import com.macedonga.visor.util.localNetworkAllowed

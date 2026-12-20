@@ -147,6 +147,12 @@ class LightFrame {
         into[2] += (to.blue - into[2]) * k
     }
 
+    /** The light's heart, turned towards white by a photo's flash. */
+    fun flashedCore() = FloatArray(3) { core[it] + (1 - core[it]) * flash }
+
+    /** How bright the pool is, with a photo's flash and the swell of a word. */
+    val poolLevel: Float get() = level + flash * 0.6f + swell
+
     private companion object {
         const val EASE_SECONDS = 0.45f
         const val FLASH_SECONDS = 0.35f
@@ -154,12 +160,6 @@ class LightFrame {
         const val FLICKER_SECONDS = 0.6f
     }
 }
-
-/** The light's heart, turned towards white by a photo's flash. */
-internal fun LightFrame.flashedCore() = FloatArray(3) { core[it] + (1 - core[it]) * flash }
-
-/** How bright the pool is, with a photo's flash and the swell of a word. */
-internal val LightFrame.poolLevel: Float get() = level + flash * 0.6f + swell
 
 /** Steps [frame] towards [look] every frame while this is composed: it eases between moods, breathes, and drifts. */
 @Composable

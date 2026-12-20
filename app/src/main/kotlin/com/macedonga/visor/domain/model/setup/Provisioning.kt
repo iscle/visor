@@ -17,19 +17,20 @@ enum class ProvisionStep {
     /** The glasses still wait for a press of their button. */
     PRESS_BUTTON,
     PAIR,
-    FINISH_CHANGE_OWNER,
-}
+    FINISH_CHANGE_OWNER;
 
-/** The setup steps in plain words, for the event log. */
-fun ProvisionStep.words(): String = when (this) {
-    ProvisionStep.TOKEN -> "getting a pairing token from Meta"
-    ProvisionStep.CONNECT -> "reaching the glasses over Bluetooth"
-    ProvisionStep.SECURE_LINK -> "setting up the encrypted link"
-    ProvisionStep.IDENTITY -> "asking the glasses who they are"
-    ProvisionStep.SKIP_CHALLENGE -> "asking the glasses to skip the button press"
-    ProvisionStep.PAIR_REQUEST -> "asking Meta to start the pairing"
-    ProvisionStep.START_CHANGE_OWNER -> "handing the glasses the pending pairing"
-    ProvisionStep.PRESS_BUTTON -> "waiting for a press of the glasses' button"
-    ProvisionStep.PAIR -> "asking Meta to finish the pairing"
-    ProvisionStep.FINISH_CHANGE_OWNER -> "the glasses saving this phone's key"
+
+    /** The setup steps in plain words, for the event log. */
+    fun words(): String = when (this) {
+        TOKEN -> "getting a pairing token from Meta"
+        CONNECT -> "reaching the glasses over Bluetooth"
+        SECURE_LINK -> "setting up the encrypted link"
+        IDENTITY -> "asking the glasses who they are"
+        SKIP_CHALLENGE -> "asking the glasses to skip the button press"
+        PAIR_REQUEST -> "asking Meta to start the pairing"
+        START_CHANGE_OWNER -> "handing the glasses the pending pairing"
+        PRESS_BUTTON -> "waiting for a press of the glasses' button"
+        PAIR -> "asking Meta to finish the pairing"
+        FINISH_CHANGE_OWNER -> "the glasses saving this phone's key"
+    }
 }

@@ -5,7 +5,6 @@ import com.macedonga.visor.domain.model.assistant.Memory
 import com.macedonga.visor.domain.model.assistant.ToolAction
 import com.macedonga.visor.domain.model.assistant.TurnRecord
 import com.macedonga.visor.domain.model.assistant.TurnSource
-import com.macedonga.visor.domain.model.assistant.date
 import com.macedonga.visor.domain.repository.assistant.DiaryRepository
 import com.macedonga.visor.domain.util.objects
 import com.macedonga.visor.domain.util.strings

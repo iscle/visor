@@ -8,7 +8,6 @@ import com.macedonga.visor.data.assistant.Voice
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.glasses.settings.GlassesSettings
 import com.macedonga.visor.data.identity.token.TokenError
-import com.macedonga.visor.data.identity.token.withToken
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.media.AirshipReceiver
 import com.macedonga.visor.data.live.LiveStream

@@ -21,7 +21,6 @@ import com.macedonga.visor.domain.model.band.BandSetupReason
 import com.macedonga.visor.domain.model.band.BandSetupStatus
 import com.macedonga.visor.domain.model.setup.BondFailed
 import com.macedonga.visor.domain.model.setup.WrongOwnerError
-import com.macedonga.visor.domain.model.setup.words
 import com.macedonga.visor.domain.repository.band.BandSetupRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject

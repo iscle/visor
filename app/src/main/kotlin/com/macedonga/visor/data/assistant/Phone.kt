@@ -34,13 +34,13 @@ data class PhoneDone(
     val tapToOpen: Boolean = false,
     val playing: String = "",
     val gaveUp: String = "",
-)
+) {
+    /** The line in the diary for [control] done in this app. */
+    fun action(control: MediaControl) = ToolAction(app, control.what, failure == null, kind = control.name.lowercase())
+}
 
 /** What plays on the phone, or [unknown] with the reason nothing is known. */
 data class NowPlaying(val app: String = "", val title: String = "", val artist: String = "", val playing: Boolean = false, val unknown: String? = null)
-
-/** The line in the diary for [control] done in [done]'s app. */
-internal fun MediaControl.action(done: PhoneDone) = ToolAction(done.app, what, done.failure == null, kind = name.lowercase())
 
 /** [Phone] as tools for the model. */
 internal class PhoneTools(private val phone: Phone) {
@@ -109,7 +109,7 @@ internal class PhoneTools(private val phone: Phone) {
         "media_control" -> {
             val control = MediaControl.entries.firstOrNull { it.name.equals(input.optString("action").trim(), ignoreCase = true) }
             if (control == null) ToolResult("unknown action", true) to null
-            else phone.control(control).let { done -> told(done) { "Done: ${control.done}." } to control.action(done) }
+            else phone.control(control).let { done -> told(done) { "Done: ${control.done}." } to done.action(control) }
         }
         "now_playing" -> phone.nowPlaying().let { now ->
             val text = now.unknown ?: (if (now.playing) "Playing" else "Paused") + " in ${now.app}: " +

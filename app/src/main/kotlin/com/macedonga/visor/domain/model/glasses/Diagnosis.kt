@@ -15,7 +15,14 @@ enum class Diagnosis {
     LINK_DOWN,
 
     /** Trust reported success and the canary said nothing. */
-    UNKNOWN,
+    UNKNOWN;
+
+    fun words(): String = when (this) {
+        HEALTHY -> "the glasses accepted this phone's key and answered"
+        EVICTED -> "the glasses answered but no longer accept this phone's key"
+        LINK_DOWN -> "nothing answered, so nothing is known about the key"
+        UNKNOWN -> "the key was accepted but the glasses did not answer the check"
+    }
 }
 
 /** The verdict from trust, the canary and the glasses' own credential. */

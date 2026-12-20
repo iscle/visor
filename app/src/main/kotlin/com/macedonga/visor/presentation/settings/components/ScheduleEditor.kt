@@ -101,7 +101,39 @@ private data class Profile(val name: String, val settings: List<ProfileSetting>)
 private data class Window(val day: String, val start: String, val end: String, val profile: Int)
 
 /** [default] is an index into [profiles], -1 for none; the JSON names them. */
-private data class Calendar(val version: Long, val default: Int, val profiles: List<Profile>, val schedule: List<Window>)
+private data class Calendar(val version: Long, val default: Int, val profiles: List<Profile>, val schedule: List<Window>) {
+    fun nameOf(i: Int): String = profiles.getOrNull(i)?.name?.trim().orEmpty()
+
+    fun toJson(): String = JSONObject().apply {
+        put("version", version)
+        put("default", nameOf(default))
+        put("profiles", JSONObject().apply {
+            for (p in profiles) {
+                put(p.name.trim(), JSONObject().put("settings", JSONArray().apply {
+                    for (s in p.settings) put(JSONObject().put("name", s.name).put("type", s.type).put("arg", if (s.type == "bool") s.arg != 0L else s.arg))
+                }))
+            }
+        })
+        put("schedule", JSONArray().apply {
+            for (w in schedule) put(JSONObject().put("day", w.day).put("start", w.start).put("end", w.end).put("profile", nameOf(w.profile)))
+        })
+    }.toString()
+
+    fun editProfile(i: Int, edit: (Profile) -> Profile) = copy(profiles = profiles.mapIndexed { j, q -> if (j == i) edit(q) else q })
+
+    fun editWindow(i: Int, edit: (Window) -> Window) = copy(schedule = schedule.mapIndexed { j, x -> if (j == i) edit(x) else x })
+
+    /** Drops profile [i] and the windows that use it; a default of [i] moves to the first profile left. */
+    fun withoutProfile(i: Int): Calendar {
+        val left = profiles.filterIndexed { j, _ -> j != i }
+        fun shift(p: Int) = if (p > i) p - 1 else p
+        return copy(
+            profiles = left,
+            default = if (default == i) (if (left.isEmpty()) -1 else 0) else shift(default),
+            schedule = schedule.filter { it.profile != i }.map { it.copy(profile = shift(it.profile)) },
+        )
+    }
+}
 
 private fun parseCalendar(text: String?): Calendar? {
     if (text.isNullOrBlank()) return Calendar(1, -1, emptyList(), emptyList())
@@ -128,23 +160,6 @@ private fun parseCalendar(text: String?): Calendar? {
         null
     }
 }
-
-private fun Calendar.nameOf(i: Int): String = profiles.getOrNull(i)?.name?.trim().orEmpty()
-
-private fun Calendar.toJson(): String = JSONObject().apply {
-    put("version", version)
-    put("default", nameOf(default))
-    put("profiles", JSONObject().apply {
-        for (p in profiles) {
-            put(p.name.trim(), JSONObject().put("settings", JSONArray().apply {
-                for (s in p.settings) put(JSONObject().put("name", s.name).put("type", s.type).put("arg", if (s.type == "bool") s.arg != 0L else s.arg))
-            }))
-        }
-    })
-    put("schedule", JSONArray().apply {
-        for (w in schedule) put(JSONObject().put("day", w.day).put("start", w.start).put("end", w.end).put("profile", nameOf(w.profile)))
-    })
-}.toString()
 
 /** The continuous AI camera calendar: named profiles that set switches and numbers, and weekly windows. */
 @Composable
@@ -221,21 +236,6 @@ internal fun ScheduleControl(spec: SettingSpec, settings: SettingsMap, value: St
             NumberField(cal.version, enabled) { cal = cal.copy(version = it) }
         }
     }
-}
-
-private fun Calendar.editProfile(i: Int, edit: (Profile) -> Profile) = copy(profiles = profiles.mapIndexed { j, q -> if (j == i) edit(q) else q })
-
-private fun Calendar.editWindow(i: Int, edit: (Window) -> Window) = copy(schedule = schedule.mapIndexed { j, x -> if (j == i) edit(x) else x })
-
-/** Drops profile [i] and the windows that use it; a default of [i] moves to the first profile left. */
-private fun Calendar.withoutProfile(i: Int): Calendar {
-    val left = profiles.filterIndexed { j, _ -> j != i }
-    fun shift(p: Int) = if (p > i) p - 1 else p
-    return copy(
-        profiles = left,
-        default = if (default == i) (if (left.isEmpty()) -1 else 0) else shift(default),
-        schedule = schedule.filter { it.profile != i }.map { it.copy(profile = shift(it.profile)) },
-    )
 }
 
 @Composable

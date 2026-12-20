@@ -45,7 +45,18 @@ data class SettingsState(
     val pair: String? = null,
     // RLDrive refused before any read: no store for this pair until the app restarts.
     val unserved: Boolean = false,
-)
+) {
+    /** The value in force: being written, else stored, else the firmware default once read (or once there is no store). */
+    fun valueOf(key: String, info: SettingInfo?): String? =
+        pending[key] ?: stored[key] ?: info?.default?.takeIf { readAt != null || unserved }
+
+    /** Set on the glasses to something other than the default. */
+    fun changed(key: String, info: SettingInfo?): Boolean {
+        val have = stored[key] ?: return false
+        val default = info?.default ?: return true
+        return !same(info.kind, have, default)
+    }
+}
 
 /** True when the stored text [have] means the same as [want]. RLDrive keeps every value as text. */
 fun same(kind: Kind?, have: String?, want: String): Boolean = when {
@@ -57,14 +68,3 @@ fun same(kind: Kind?, have: String?, want: String): Boolean = when {
 }
 
 fun asBool(text: String?): Boolean = text?.trim()?.lowercase() in setOf("true", "1")
-
-/** The value in force: being written, else stored, else the firmware default once read (or once there is no store). */
-internal fun SettingsState.valueOf(key: String, info: SettingInfo?): String? =
-    pending[key] ?: stored[key] ?: info?.default?.takeIf { readAt != null || unserved }
-
-/** Set on the glasses to something other than the default. */
-internal fun SettingsState.changed(key: String, info: SettingInfo?): Boolean {
-    val have = stored[key] ?: return false
-    val default = info?.default ?: return true
-    return !same(info.kind, have, default)
-}

@@ -33,15 +33,11 @@ import com.macedonga.visor.domain.model.settings.TogglePin
 import com.macedonga.visor.domain.model.settings.VOICE_KEY
 import com.macedonga.visor.domain.model.settings.VisorToggle
 import com.macedonga.visor.domain.model.settings.asBool
-import com.macedonga.visor.domain.model.settings.changed
-import com.macedonga.visor.domain.model.settings.display
 import com.macedonga.visor.domain.model.settings.isPhoneVoice
 import com.macedonga.visor.domain.model.settings.isProtected
 import com.macedonga.visor.domain.model.settings.number
-import com.macedonga.visor.domain.model.settings.offeredOn
 import com.macedonga.visor.domain.model.settings.pinOf
 import com.macedonga.visor.domain.model.settings.unitSuffix
-import com.macedonga.visor.domain.model.settings.valueOf
 import com.macedonga.visor.presentation.components.ActionPill
 import com.macedonga.visor.presentation.components.ChoiceSheet
 import com.macedonga.visor.presentation.components.KeyLine
@@ -55,26 +51,14 @@ import com.macedonga.visor.presentation.components.TextSheet
 import com.macedonga.visor.presentation.components.ToggleRow
 import com.macedonga.visor.presentation.components.ValueRow
 import com.macedonga.visor.presentation.components.VisorSheet
-import com.macedonga.visor.presentation.components.row
 import com.macedonga.visor.presentation.features.FeatureDetails
 import com.macedonga.visor.presentation.language.unavailableLanguageSettings
 import com.macedonga.visor.presentation.theme.Visor
-import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 import kotlinx.coroutines.delay
 
-/** A unitless range as a share of its span. */
-internal fun Control.Range.percent(x: Double): String = "${((x - min) / (max - min) * 100).roundToInt()}%"
-
-/** A range with no unit reads as a share of its span. */
-internal val Control.Range.share: Boolean get() = unit.isEmpty() && min >= 0 && max > min
-
 /** A switch as the wire takes it: ints as 1 and 0. */
 internal fun boolWire(info: SettingInfo?, on: Boolean) = if (info?.kind == Kind.INT) (if (on) "1" else "0") else on.toString()
-
-/** The options a row offers; the ones the Meta app keeps for other glasses show only in Advanced. */
-internal fun Control.Choice.shown(current: String, product: Int?, engineering: Boolean = false) =
-    options.filter { engineering || it.value == current || (!it.hidden && it.offeredOn(product)) }
 
 @Composable
 internal fun languageRestriction(key: String): String? {

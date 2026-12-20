@@ -13,7 +13,6 @@ import com.macedonga.visor.domain.model.media.VideoCodec
 import com.macedonga.visor.domain.model.media.VideoFrame
 import com.macedonga.visor.domain.model.media.annexBUnits
 import com.macedonga.visor.domain.model.media.configCodec
-import com.macedonga.visor.domain.model.media.isParameterSet
 import com.macedonga.visor.domain.model.media.videoSize
 import com.macedonga.visor.domain.repository.media.ReplayRepository
 import java.io.ByteArrayOutputStream

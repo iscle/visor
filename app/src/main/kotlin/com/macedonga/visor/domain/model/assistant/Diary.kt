@@ -31,13 +31,16 @@ data class TurnRecord(
     val remembered: List<String> = emptyList(),
     // What it did with the person's tools.
     val actions: List<ToolAction> = emptyList(),
-)
+) {
+    /** The day a turn was asked, on this phone's clock. */
+    val date: LocalDate get() = Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()).toLocalDate()
+
+    /** A turn whose diary answer is only its actions' names. */
+    val onlyActed: Boolean get() = actions.isNotEmpty() && answer == actions.asAnswer()
+}
 
 /** A day's lines, written by the model from that day's exchanges, and when. */
 data class DayLines(val text: String, val writtenAt: Long)
 
 /** Something lasting the assistant keeps about the wearer. */
 data class Memory(val id: String, val text: String, val at: Long)
-
-/** The day a turn was asked, on this phone's clock. */
-val TurnRecord.date: LocalDate get() = Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()).toLocalDate()

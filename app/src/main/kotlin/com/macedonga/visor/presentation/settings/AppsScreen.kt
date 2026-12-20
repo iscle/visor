@@ -66,7 +66,6 @@ import com.macedonga.visor.presentation.components.SheetTitle
 import com.macedonga.visor.presentation.components.ToggleRow
 import com.macedonga.visor.presentation.components.VisorSheet
 import com.macedonga.visor.presentation.components.row
-import com.macedonga.visor.presentation.settings.components.shown
 import com.macedonga.visor.presentation.theme.Visor
 
 const val DEVELOPERS_URL = "https://visor.macedonga.com/developers/"

@@ -22,7 +22,6 @@ import com.macedonga.visor.domain.model.settings.DISPLAY_GROUPS
 import com.macedonga.visor.domain.model.settings.GROUPS
 import com.macedonga.visor.domain.model.settings.SettingsMap
 import com.macedonga.visor.domain.model.settings.SettingsState
-import com.macedonga.visor.domain.model.settings.changed
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.navigation.DeviceKey
 import com.macedonga.visor.presentation.navigation.EventLogKey

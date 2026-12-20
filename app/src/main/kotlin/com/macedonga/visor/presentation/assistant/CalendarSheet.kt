@@ -44,7 +44,6 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.macedonga.visor.R
 import com.macedonga.visor.domain.model.assistant.TurnRecord
-import com.macedonga.visor.domain.model.assistant.date
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.gallery.clockTime
 import com.macedonga.visor.presentation.gallery.dayTitle

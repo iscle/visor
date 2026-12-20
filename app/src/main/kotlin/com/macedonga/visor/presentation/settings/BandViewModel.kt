@@ -14,7 +14,6 @@ import com.macedonga.visor.domain.repository.band.BandRepository
 import com.macedonga.visor.domain.repository.band.BandSetupRepository
 import com.macedonga.visor.domain.repository.band.PairedBandsRepository
 import com.macedonga.visor.domain.repository.glasses.GlassesRepository
-import com.macedonga.visor.presentation.settings.components.share
 import com.macedonga.visor.util.uiState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject

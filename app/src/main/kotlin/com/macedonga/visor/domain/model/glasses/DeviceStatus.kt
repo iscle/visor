@@ -27,7 +27,13 @@ data class CaseBattery(
     val platform: String,
     val incompatibleCharger: Boolean,
     val liquidDetected: Boolean,
-)
+) {
+    /** The case's charge in percent, from its level on the glasses' own scale when no percent came; known with the case away too. */
+    fun levelPercent(): Int? = when {
+        !known || scale <= 0 -> null
+        else -> percent ?: (level * 100L / scale).toInt()
+    }
+}
 
 data class Led(
     val ledOk: Boolean,

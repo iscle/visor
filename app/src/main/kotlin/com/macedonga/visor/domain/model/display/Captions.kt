@@ -18,4 +18,8 @@ data class CaptionsState(
     val lines: List<CaptionLine> = emptyList(),
     val earlier: List<CaptionLine> = emptyList(),
     val session: Long = System.currentTimeMillis(),
-)
+) {
+    // The turns so far become the earlier session's, so a restart keeps the transcript.
+    fun restart(phase: CaptionsPhase, mode: CaptionsMode = CaptionsMode.CAPTIONS) =
+        CaptionsState(phase, mode, earlier = lines.ifEmpty { earlier })
+}

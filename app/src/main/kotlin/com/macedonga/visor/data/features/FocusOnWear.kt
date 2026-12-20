@@ -6,7 +6,6 @@ import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.domain.model.assistant.HearingRun
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.settings.Feature
-import com.macedonga.visor.domain.model.settings.runFor
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest

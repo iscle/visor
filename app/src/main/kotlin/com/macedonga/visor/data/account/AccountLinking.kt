@@ -7,7 +7,6 @@ import com.macedonga.visor.data.identity.token.exchangeAccountToken
 import com.macedonga.visor.data.identity.token.fetchLinkedAccounts
 import com.macedonga.visor.data.identity.token.fetchLinkedMetadata
 import com.macedonga.visor.data.identity.token.fetchLinkedTokens
-import com.macedonga.visor.data.identity.token.withToken
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.domain.model.account.LinkOutcome
 import com.macedonga.visor.domain.model.account.LinkedAccountRef

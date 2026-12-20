@@ -9,7 +9,6 @@ import com.macedonga.visor.domain.model.settings.Control
 import com.macedonga.visor.domain.model.settings.GROUPS
 import com.macedonga.visor.domain.model.settings.Kind
 import com.macedonga.visor.domain.model.settings.SettingsState
-import com.macedonga.visor.domain.model.settings.offeredOn
 import com.macedonga.visor.kit.KitException
 import com.macedonga.visor.kit.protocol.ErrorCode
 import com.macedonga.visor.kit.protocol.GlassesSetting

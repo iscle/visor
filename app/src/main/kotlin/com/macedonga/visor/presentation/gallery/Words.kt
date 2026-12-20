@@ -13,10 +13,6 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-/** Width over height: the phone copy's own, or the glasses' 3:4 portrait. */
-val GalleryItem.aspect: Float
-    get() = phone?.takeIf { it.width > 0 && it.height > 0 }?.let { it.width.toFloat() / it.height } ?: 0.75f
-
 /** "Today", "Yesterday", a weekday within the week, a date within the year, a full date before it. */
 @Composable
 @ReadOnlyComposable

@@ -14,6 +14,8 @@ data class McpStatus(
     val icon: ByteArray? = null,
 ) {
     enum class Phase { IDLE, OFF, READY, SIGN_IN, NEEDS_KEY, REFUSED, LOCAL_NETWORK, UNREACHABLE, NOT_MCP, FAILED }
+
+    val isProblem: Boolean get() = phase != Phase.READY && phase != Phase.IDLE && phase != Phase.OFF
 }
 
 /** Something the assistant did through a tool, for the diary. [kind] and [subject] name Visor's own tools for the app to word; empty for a server's. */

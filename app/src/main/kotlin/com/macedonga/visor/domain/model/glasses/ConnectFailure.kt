@@ -18,5 +18,14 @@ enum class ConnectFailure {
     NOT_PAIRED,
 
     /** Everything was in place and nothing answered. Asleep, in the case, out of range. */
-    NO_ANSWER,
+    NO_ANSWER;
+
+    fun words(): String = when (this) {
+        BLUETOOTH_UNSUPPORTED -> "this phone has no Bluetooth"
+        BLUETOOTH_OFF -> "Bluetooth is off"
+        PERMISSION_REFUSED -> "the app is not allowed to use Bluetooth"
+        BAD_ADDRESS -> "the stored Bluetooth address is not valid"
+        NOT_PAIRED -> "the glasses are not paired with this phone"
+        NO_ANSWER -> "nothing answered: asleep, in the case or out of range"
+    }
 }

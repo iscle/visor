@@ -33,14 +33,14 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** One question, its answer and what the tools did for it: the conversation behind the next question. */
-data class Exchange(val question: String, val answer: String, val actions: List<ToolAction> = emptyList())
+data class Exchange(val question: String, val answer: String, val actions: List<ToolAction> = emptyList()) {
+    /** The question as the model reads it later: a turn sent as audio has no transcript. */
+    fun asked(): String = question.ifBlank { "(spoken question)" }
 
-/** The question as the model reads it later: a turn sent as audio has no transcript. */
-private fun Exchange.asked(): String = question.ifBlank { "(spoken question)" }
-
-/** The answer as the model reads it later: with Visor's note of what the tools did, so words alone never pass for an action. */
-private fun Exchange.told(): String = if (actions.isEmpty()) answer else
-    answer + " [Visor: " + actions.joinToString("; ") { "${it.server.ifEmpty { "Phone" }} · ${it.what}, " + if (it.ok) "done" else "failed" } + "]"
+    /** The answer as the model reads it later: with Visor's note of what the tools did, so words alone never pass for an action. */
+    fun told(): String = if (actions.isEmpty()) answer else
+        answer + " [Visor: " + actions.joinToString("; ") { "${it.server.ifEmpty { "Phone" }} · ${it.what}, " + if (it.ok) "done" else "failed" } + "]"
+}
 
 /** [past] as the conversation so far: each question and its answer. */
 private fun JSONArray.putPast(past: List<Exchange>): JSONArray = apply {

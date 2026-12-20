@@ -240,26 +240,8 @@ internal fun Registry.tree() {
     ) { null }
 }
 
-/** The list argument at [i]; parse results (Instances) count as children, and so do nodes. */
-private fun ActionCall.list(i: Int): List<Any?> = (at(i) as? List<*>).orEmpty()
-
-private fun ActionCall.container(id: Any?): Node? = screen?.let { s -> s.payload.tree?.let { session.find(s, it, id.toString()) } }
-
 /** A component tree written as Lispy maps, read back as nodes. */
 private fun inflate(x: Any?): Node? = runCatching { Payload.convert(Json.parseToJsonElement(BloksJson.encode(x, boolsAsInts = false))) as? Node }.getOrNull()
-
-private fun ActionCall.parent(childId: String): Node? = screen?.let { s -> s.payload.tree?.let { session.parentOf(s, it, childId) } }
-
-/** Applies a change to a node's children, kept as the screen's overlay. A missing node changes nothing. */
-private fun ActionCall.edit(node: Node?, change: (List<Any?>) -> List<Any?>): Any? {
-    val s = screen ?: return null
-    if (node == null) {
-        session.trace("tree edit $name found no node")
-        return null
-    }
-    s.children[node] = change(s.childrenOf(node))
-    return null
-}
 
 private fun List<Any?>.indexOfChild(id: String): Int = indexOfFirst { (it as? Node)?.get(BloksSession.ID)?.toString() == id }
 

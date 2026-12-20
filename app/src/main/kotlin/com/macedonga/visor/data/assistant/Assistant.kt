@@ -32,8 +32,6 @@ import com.macedonga.visor.domain.model.assistant.TtsPath
 import com.macedonga.visor.domain.model.assistant.TurnRecord
 import com.macedonga.visor.domain.model.assistant.TurnSource
 import com.macedonga.visor.domain.model.assistant.asAnswer
-import com.macedonga.visor.domain.model.assistant.date
-import com.macedonga.visor.domain.model.assistant.onlyActed
 import com.macedonga.visor.domain.model.glasses.GlassesLink
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.repository.assistant.AssistantRepository
@@ -1377,7 +1375,7 @@ class Assistant(
 
     private suspend fun mediaControl(l: Link, interaction: String, transcript: String, control: MediaControl) {
         val done = phone.control(control)
-        record(TurnRecord(interaction, System.currentTimeMillis(), transcript, actions = listOf(control.action(done))))
+        record(TurnRecord(interaction, System.currentTimeMillis(), transcript, actions = listOf(done.action(control))))
         say(if (done.failure == null) "${control.what}: done in ${done.app.ifEmpty { "the phone's player" }}" else "${control.what} did not work: ${done.failure}")
         speakTurn(
             l, interaction, transcript,

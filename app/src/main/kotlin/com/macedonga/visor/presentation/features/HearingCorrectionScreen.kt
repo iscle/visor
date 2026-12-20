@@ -16,7 +16,6 @@ import com.macedonga.visor.domain.model.assistant.HearingRun
 import com.macedonga.visor.domain.model.assistant.HearingState
 import com.macedonga.visor.domain.model.settings.Feature
 import com.macedonga.visor.domain.model.settings.Standing
-import com.macedonga.visor.domain.model.settings.runFor
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.navigation.HearingTestKey
 import com.macedonga.visor.presentation.settings.components.LocalHost

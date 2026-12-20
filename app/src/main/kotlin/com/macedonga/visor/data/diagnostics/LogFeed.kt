@@ -23,7 +23,6 @@ import com.macedonga.visor.data.media.MediaImport
 import com.macedonga.visor.data.phone.PhoneActions
 import com.macedonga.visor.domain.model.glasses.GlassesState
 import com.macedonga.visor.domain.model.glasses.LinkState
-import com.macedonga.visor.domain.model.glasses.words
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
