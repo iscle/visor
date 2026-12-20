@@ -3,7 +3,6 @@ package com.macedonga.visor.json
 import com.macedonga.visor.FakeKeystore
 import com.macedonga.visor.JsonReach
 import com.macedonga.visor.data.band.BandRecord
-import com.macedonga.visor.data.glasses.settings.GlassesSettings
 import com.macedonga.visor.data.identity.IdentityBundle
 import com.macedonga.visor.data.identity.readPrivateKeyPem
 import com.macedonga.visor.domain.model.assistant.AuthKind

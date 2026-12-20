@@ -3,7 +3,13 @@ package com.macedonga.visor
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
 import com.macedonga.visor.domain.model.setup.Place
-import com.macedonga.visor.presentation.navigation.*
+import com.macedonga.visor.presentation.navigation.HomeKey
+import com.macedonga.visor.presentation.navigation.LiveKey
+import com.macedonga.visor.presentation.navigation.LoginKey
+import com.macedonga.visor.presentation.navigation.MediaKey
+import com.macedonga.visor.presentation.navigation.Navigator
+import com.macedonga.visor.presentation.navigation.OnboardingKey
+import com.macedonga.visor.presentation.navigation.SettingsKey
 import org.junit.Assert.*
 import org.junit.Test
 

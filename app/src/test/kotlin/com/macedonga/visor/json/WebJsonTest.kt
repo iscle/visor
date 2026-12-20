@@ -1,6 +1,5 @@
 package com.macedonga.visor.json
 
-import android.content.Context
 import com.macedonga.visor.FakeKeystore
 import com.macedonga.visor.data.maps.LatLng
 import com.macedonga.visor.data.maps.Mode

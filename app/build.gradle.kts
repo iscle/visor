@@ -66,7 +66,13 @@ android {
         }
     }
 
-    testOptions { unitTests { isIncludeAndroidResources = true } }
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+            // Every test that restarts the app leaves a graph behind.
+            all { it.maxHeapSize = "2g" }
+        }
+    }
 
     buildFeatures {
         buildConfig = true

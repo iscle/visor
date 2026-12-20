@@ -4,7 +4,6 @@ import android.Manifest.permission.*
 import android.app.Application
 import android.location.Location
 import android.location.LocationManager
-import android.os.Looper
 import android.provider.CallLog.Calls
 import android.telephony.TelephonyManager
 import androidx.test.core.app.ApplicationProvider

@@ -31,10 +31,8 @@ import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.IOException
 import java.util.Locale
-import java.util.TimeZone
 import java.util.zip.GZIPInputStream
 import java.util.zip.InflaterInputStream
-import javax.inject.Provider
 import kotlinx.coroutines.*
 import org.junit.After
 import org.junit.Assert.*
