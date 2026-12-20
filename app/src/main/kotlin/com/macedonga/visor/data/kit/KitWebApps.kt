@@ -152,7 +152,7 @@ class KitWebApps @Inject constructor(
                 string(1, requestId)
                 string(2, ADDRESS)
                 string(3, NAME)
-                varint(4, RSSI)
+                varintUnsigned(4, RSSI)
                 message(8) {
                     varint(1, COMPANY.toLong())
                     bytes(2, frame)

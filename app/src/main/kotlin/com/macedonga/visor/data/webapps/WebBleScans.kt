@@ -197,10 +197,11 @@ class WebBleScans @Inject constructor(
             string(1, id)
             string(2, r.device.address)
             if (name != null) string(3, name)
-            varint(4, r.rssi.toLong())
+            // Negative, as on every real device: ten bytes, as protobuf writes a negative int32.
+            varintUnsigned(4, r.rssi.toLong())
             varint(11, 1)
             if (r.txPower != ScanResult.TX_POWER_NOT_PRESENT) {
-                varint(5, r.txPower.toLong())
+                varintUnsigned(5, r.txPower.toLong())
                 varint(6, 1)
             }
             record?.serviceUuids.orEmpty().forEach { string(7, it.uuid.toString()) }

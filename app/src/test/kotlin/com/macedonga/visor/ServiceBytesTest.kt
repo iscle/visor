@@ -568,7 +568,6 @@ class ServiceBytesTest {
         allow(BLUETOOTH_SCAN, BLUETOOTH_CONNECT)
         line.ask(service, WebApps.SVC, 17, Pb.text(1, "s1") + Pb.int(2, 1) + Pb.int(3, 1), channel = 0x8077)
         line.nextOn(0x77).pinned("web scan started")
-        // No real device has a signal above 0 dBm; see the next test.
         callback().onScanResult(1, seen(rssi = 4, power = null, record = null))
         line.nextOn(0x77).pinned("web scan bare", "10" to isNow(1000))
         line.ask(service, WebApps.SVC, 19, channel = 0x8077)
@@ -582,16 +581,18 @@ class ServiceBytesTest {
     private fun bytes(hex: String) = hex.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
 
     @Test
-    fun `BUG - a real signal strength, below zero, throws in the scan's callback`() = lineTest { line ->
+    fun `a real signal strength, below zero`() = lineTest { line ->
         val (glasses, _) = connected(line)
         val (service, _, _) = webApps(glasses)
         allow(BLUETOOTH_SCAN, BLUETOOTH_CONNECT)
-        line.ask(service, WebApps.SVC, 17, Pb.text(1, "s1") + Pb.int(2, 1), channel = 0x8077)
-        assertThrows(IllegalArgumentException::class.java) { callback().onScanResult(1, seen(rssi = -60, power = null, record = null)) }
+        line.ask(service, WebApps.SVC, 17, Pb.text(1, "s1") + Pb.int(2, 1), channel = 0x8077); line.nextOn(0x77)
+        callback().onScanResult(1, seen(rssi = -60, power = -7, record = null))
+        val sent = Wire.parse(line.nextOn(0x77).payload)
+        assertEquals(listOf(-60L, -7L), listOf(sent.varint(4), sent.varint(5)))
     }
 
     @Test
-    fun `BUG - a web app speaking to the kit through a scan never hears an answer`() = lineTest { line ->
+    fun `a web app speaking to the kit through a scan hears its answer`() = lineTest { line ->
         val (glasses, _) = connected(line)
         val (service, _, kit) = webApps(glasses)
         val gate = object : Gate {
@@ -609,8 +610,11 @@ class ServiceBytesTest {
         line.ask(service, WebApps.SVC, 17, scan(1, """{"origin":"https://a.b","session":"x","open":true}"""), channel = 0x8077)
         line.nextOn(0x77).pinned("kit web app opened")
         line.ask(service, WebApps.SVC, 17, scan(2, """{"origin":"https://a.b","session":"x","rpc":{"jsonrpc":"2.0","id":1,"method":"no.such"}}"""), channel = 0x8078)
-        // The answer is an advertisement with a signal of -40, which the encoder refuses; it is dropped without a word.
         line.nextOn(0x78)
-        assertNull(withTimeoutOrNull(1_000) { line.nextOn(0x77) })
+        val sent = Wire.parse(line.nextOn(0x77).payload)
+        assertEquals(-40L, sent.varint(4))
+        val frame = Wire.parse(sent.bytes(8)).bytes(2)
+        assertEquals("VDK1", frame.copyOf(4).decodeToString())
+        assertTrue(""""id":1""" in frame.decodeToString())
     }
 }

@@ -12,14 +12,14 @@ import android.location.LocationManager
 import android.net.Uri
 import com.macedonga.visor.FakeKeystore
 import com.macedonga.visor.JsonReach
-import com.macedonga.visor.data.glasses.session.SessionEvent
+import com.macedonga.visor.data.assistant.asBytes
+import com.macedonga.visor.data.assistant.asText
 import com.macedonga.visor.data.glasses.connection.SessionHost
 import com.macedonga.visor.data.glasses.protocol.Thrift
 import com.macedonga.visor.data.glasses.protocol.ThriftWriter
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.Responder
-import com.macedonga.visor.data.assistant.asBytes
-import com.macedonga.visor.data.assistant.asText
+import com.macedonga.visor.data.glasses.session.SessionEvent
 import com.macedonga.visor.data.identity.token.Token
 import com.macedonga.visor.data.internet.BloksRelay
 import com.macedonga.visor.data.internet.DataFetcher
@@ -407,7 +407,7 @@ class ServicesJsonTest {
     private val magic = byteArrayOf(0x56, 0x44, 0x4B, 0x31)
     private fun frame(id: Int, body: ByteArray, more: Boolean) = magic + byteArrayOf(if (more) 1 else 0) + ByteBuffer.allocate(4).putInt(id).array() + body
 
-    @Test fun `a web app's messages in a scan - BUG - it hears no answer`() = runBlocking {
+    @Test fun `a web app's messages in a scan, and its answers`() = runBlocking {
         val origin = "https://app.test"
         context.getSharedPreferences("web_apps", Context.MODE_PRIVATE).edit().putStringSet("bluetooth_origins", setOf(origin)).commit()
         val kit = restarted().kitWebApps()
@@ -437,9 +437,9 @@ class ServicesJsonTest {
         // JSON in and out again: an id of 2.0 becomes the whole number a request needs.
         scan(6, """{"origin":"$origin","session":"s","rpc":{"id":2.0,"method":"settings.set","params":{"key":"k","value":"v"}}}""")
         assertEquals("k" to "v", withTimeout(20_000) { written.receive() })
-        // BUG: no answer ever leaves, for the signal strength it names is below zero, which a varint refuses.
-        val session = (Private.get(kit, "sessions") as Map<*, *>).values.single()!!
-        assertThrows(IllegalArgumentException::class.java) { Private.call(session, "advertisement", ByteArray(9)) }
+        // The answers come back as advertisements of their own.
+        var heard = ""
+        while ("4102444800000" !in heard) heard = Wire.parse(glasses.next().payload).let { Wire.parse(it.bytes(8)).bytes(2) }.decodeToString()
         Unit
     }
 
