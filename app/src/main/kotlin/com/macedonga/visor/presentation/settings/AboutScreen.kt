@@ -77,6 +77,7 @@ fun AboutScreen(model: AboutViewModel = hiltViewModel()) {
 private val CREDITS = listOf(
     "Inter" to "SIL OFL 1.1",
     "Jetpack Compose, AndroidX" to "Apache 2.0",
+    "Coil" to "Apache 2.0",
     "Filament" to "Apache 2.0",
     "Kotlin, kotlinx" to "Apache 2.0",
     "Dagger Hilt" to "Apache 2.0",

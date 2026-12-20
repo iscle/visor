@@ -76,6 +76,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -97,6 +98,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.round
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil3.compose.AsyncImage
+import coil3.imageLoader
 import com.macedonga.visor.R
 import com.macedonga.visor.domain.model.media.CaptureType
 import com.macedonga.visor.domain.model.media.ImportProblem
@@ -398,9 +401,9 @@ fun GalleryScreen(model: GalleryViewModel = hiltViewModel()) {
                 kept = kept,
                 model = model,
                 originals = model.originals(kept.handle),
-                shown = Images.cached(Images.pictureKey(item, screenLong)),
+                shown = Images.picture(context, item, screenLong)?.let(context.imageLoader::cached)?.asImageBitmap(),
                 onSaved = {
-                    Images.forget(item)
+                    Images.forget(context.imageLoader, item)
                     model.reload()
                     editKey = null
                 },
@@ -557,7 +560,7 @@ private fun Stage(
                     .clickable(onClick = if (item.onGlassesOnly && !selecting && canImport) onImport else onOpen),
             ) {
                 Crossfade(item.key to picture, label = "stage") { (_, image) ->
-                    image?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+                    image?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
                 }
                 if (item.onGlassesOnly) {
                     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = GLASSES_VEIL)))
@@ -696,7 +699,6 @@ private fun Tile(
     onGone: () -> Unit,
 ) {
     val colors = Visor.colors
-    val thumb by rememberThumb(item, previews)
     val inset by animateFloatAsState(if (selected) 0.86f else 1f, spring(dampingRatio = 0.7f, stiffness = 600f), label = "inset")
     val described = spoken(item)
     DisposableEffect(item.key) { onDispose(onGone) }
@@ -719,7 +721,7 @@ private fun Tile(
                 shape = RoundedCornerShape(10.dp)
             },
         ) {
-            thumb?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+            AsyncImage(Images.thumb(LocalContext.current, item, previews), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             if (item.onGlassesOnly) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = GLASSES_VEIL)))
             if (item.type == CaptureType.VIDEO || item.favorite) {
                 Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(0.4f).background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.45f)))))
