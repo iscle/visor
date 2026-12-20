@@ -93,5 +93,5 @@ private class EditJson(
 ) {
     constructor(e: Edit) : this(e.frameUs, e.angle.toDouble(), e.crop.map { it.toDouble() })
 
-    fun edit() = Edit(frameUs, angle?.toFloat() ?: Float.NaN, List(4) { crop[it].toFloat() })
+    fun edit() = Edit(frameUs, angle?.toFloat()?.takeIf { it.isFinite() } ?: 0f, List(4) { crop[it].toFloat() })
 }
