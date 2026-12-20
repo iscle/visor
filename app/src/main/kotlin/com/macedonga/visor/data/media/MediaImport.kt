@@ -5,19 +5,23 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import android.provider.MediaStore
+import com.macedonga.visor.data.features.steadiedOnGlasses
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
+import com.macedonga.visor.data.glasses.connection.LINK_WIFI
+import com.macedonga.visor.data.glasses.connection.PhoneGroup
 import com.macedonga.visor.data.glasses.connection.SessionHostFactory
+import com.macedonga.visor.data.glasses.connection.WifiUnavailable
+import com.macedonga.visor.data.glasses.connection.joinGlasses
 import com.macedonga.visor.data.glasses.session.LinkStateChanged
 import com.macedonga.visor.data.glasses.session.ProtocolError
 import com.macedonga.visor.data.glasses.session.ServiceData
+import com.macedonga.visor.data.glasses.settings.GlassesSettings
+import com.macedonga.visor.data.identity.IdentityBundle
 import com.macedonga.visor.data.identity.IdentityStore
-import com.macedonga.visor.data.glasses.connection.LINK_WIFI
-import com.macedonga.visor.data.glasses.connection.PhoneGroup
-import com.macedonga.visor.data.glasses.connection.WifiUnavailable
-import com.macedonga.visor.data.glasses.connection.joinGlasses
+import com.macedonga.visor.data.preferences.KeepOnGlasses
+import com.macedonga.visor.data.preferences.PhoneSteady
 import com.macedonga.visor.domain.model.glasses.GlassesLink
 import com.macedonga.visor.domain.model.glasses.GlassesTarget
-import com.macedonga.visor.data.identity.IdentityBundle
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.glasses.hasCamera
 import com.macedonga.visor.domain.model.glasses.productId
@@ -86,6 +90,9 @@ class MediaImport @Inject constructor(
     private val receiver: AirshipReceiver,
     private val store: IdentityStore,
     private val hosts: SessionHostFactory,
+    settings: GlassesSettings,
+    private val steady: PhoneSteady,
+    private val keepOnGlasses: KeepOnGlasses,
 ) : MediaImportRepository {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -165,20 +172,7 @@ class MediaImport @Inject constructor(
     /** Each capture as it lands in the gallery, by handle; [index] says where. */
     val imported: SharedFlow<String> = _imported.asSharedFlow()
 
-    /**
-     * Whether a video this size came out of the glasses' own two-stage stabilization; any other is steadied on the phone.
-     * The app sets it from the glasses' settings; this is their default output.
-     */
-    @Volatile
-    var steadiedOnGlasses: (Int, Int) -> Boolean = { w, h -> minOf(w, h) == 1512 && maxOf(w, h) == 2016 }
-
-    /** Whether videos the glasses did not steady are steadied on the phone; the app sets it from the user's switch. */
-    @Volatile
-    var steadyOnPhone: () -> Boolean = { true }
-
-    /** Whether captures stay on the glasses after import or a delete here; the app sets it from the user's switch. */
-    @Volatile
-    var keepOnGlasses: () -> Boolean = { false }
+    private val steadiedOnGlasses = steadiedOnGlasses(settings)
 
     private val assembly = Assembly(
         context, albums, index, places, ::say,
@@ -191,8 +185,8 @@ class MediaImport @Inject constructor(
             deleteFromGlasses(handle)
         },
         onFailed = { handle, _ -> report(handle, ImportProblem.Kind.NOT_SAVED) },
-        steadyOnPhone = { steadyOnPhone() },
-        steadiedOnGlasses = { w, h -> steadiedOnGlasses(w, h) },
+        steadyOnPhone = { steady.on.value },
+        steadiedOnGlasses = steadiedOnGlasses,
     )
 
     /** [handle] is no longer coming: it joins the problem on show, or starts one of [kind]. */
@@ -316,7 +310,7 @@ class MediaImport @Inject constructor(
      * catches up.
      */
     private fun deleteFromGlasses(handle: String) {
-        if (keepOnGlasses() || !deleteAsked.add(handle)) return
+        if (keepOnGlasses.on.value || !deleteAsked.add(handle)) return
         connection.submit { deleteCapture(it, handle) }
     }
 
@@ -585,7 +579,7 @@ class MediaImport @Inject constructor(
     /** [input] steadied or cut as an import would, into [output], with the logs kept for [handle]: for checking by hand. */
     fun finishAgain(input: File, handle: String, output: File, landscape: Boolean, steadiness: Int): String {
         val logs = index.originals(handle)
-        val done = finishVideo(context, input, output, File(logs, Assembly.IMU), File(logs, Assembly.FRAMES), steadiness, landscape, { steadyOnPhone() }, steadiedOnGlasses)
+        val done = finishVideo(context, input, output, File(logs, Assembly.IMU), File(logs, Assembly.FRAMES), steadiness, landscape, { steady.on.value }, steadiedOnGlasses)
         return done?.let { "steadied ${it.steadied}, landscape ${it.landscape}, hyperlapsed ${it.hyperlapsed}" } ?: "nothing to do"
     }
 

@@ -17,6 +17,7 @@ import com.macedonga.visor.data.assistant.Timers
 import com.macedonga.visor.data.glasses.connection.BW_40MHZ
 import com.macedonga.visor.data.glasses.connection.BW_UNSPECIFIED
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
+import com.macedonga.visor.data.glasses.connection.SessionHostFactory
 import com.macedonga.visor.data.glasses.connection.GlassesWifi
 import com.macedonga.visor.data.glasses.connection.SVC_ATC
 import com.macedonga.visor.data.glasses.connection.SVC_CLOUD_CONFIG
@@ -55,6 +56,7 @@ import com.macedonga.visor.data.notifications.NotifyIcons
 import com.macedonga.visor.data.notifications.RecentChats
 import com.macedonga.visor.data.notifications.TextReplies
 import com.macedonga.visor.data.notifications.iconBytes
+import com.macedonga.visor.data.pairs.LastSeen
 import com.macedonga.visor.data.phone.MotionActivity
 import com.macedonga.visor.data.phone.PhoneCallControl
 import com.macedonga.visor.data.phone.PhoneCalls
@@ -62,6 +64,8 @@ import com.macedonga.visor.data.phone.PhoneMedia
 import com.macedonga.visor.data.phone.PhoneMessages
 import com.macedonga.visor.data.phone.PhoneSensors
 import com.macedonga.visor.data.phone.PhoneSharing
+import com.macedonga.visor.data.preferences.KeepOnGlasses
+import com.macedonga.visor.data.preferences.PhoneSteady
 import com.macedonga.visor.data.webapps.WebAppBluetooth
 import com.macedonga.visor.data.webapps.WebApps
 import com.macedonga.visor.data.webapps.WebBleScans
@@ -297,8 +301,12 @@ class ServiceBytesTest {
         }
     }
 
-    private fun media(glasses: GlassesConnection, airship: AirshipReceiver) =
-        MediaImport(app, Albums(app), glasses, airship, IdentityStore(folder(), KeystoreSealer()), { _, _ -> error("no other link") })
+    private fun media(glasses: GlassesConnection, airship: AirshipReceiver): MediaImport {
+        val store = IdentityStore(folder(), KeystoreSealer()); val albums = Albums(app); val hosts = SessionHostFactory { _, _ -> error("no other link") }
+        val settings = GlassesSettings(glasses, RlDriveResponder())
+        val seen = LastSeen(app, glasses, settings, LiveStream(app, glasses, StreamReceiver(), store, hosts, LinkMeter(), LiveOutputs(app, albums)))
+        return MediaImport(app, albums, glasses, airship, store, hosts, settings, PhoneSteady(app, settings, seen, glasses), KeepOnGlasses(app))
+    }
 
     // --- sharing, media, icons ---
 

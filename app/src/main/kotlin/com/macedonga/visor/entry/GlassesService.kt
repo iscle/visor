@@ -22,28 +22,25 @@ import com.macedonga.visor.data.band.BandLink
 import com.macedonga.visor.data.developer.DeveloperMode
 import com.macedonga.visor.data.display.CaptionTranscripts
 import com.macedonga.visor.data.features.Features
+import com.macedonga.visor.data.features.keepCameraInLine
 import com.macedonga.visor.data.features.keepFocusOnWear
+import com.macedonga.visor.data.features.keepLandscape
 import com.macedonga.visor.data.gallery.ImportChoice
 import com.macedonga.visor.data.gallery.importOnItsOwn
 import com.macedonga.visor.data.gallery.notePlaces
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.glasses.settings.GlassesSettings
 import com.macedonga.visor.data.glasses.transport.LeKeeper
-import com.macedonga.visor.data.outside.Outside
 import com.macedonga.visor.data.language.keepAssistantConfig
 import com.macedonga.visor.data.link.LinkKind
-import com.macedonga.visor.data.features.keepCameraInLine
-import com.macedonga.visor.data.features.keepLandscape
-import com.macedonga.visor.data.features.steadiedOnGlasses
+import com.macedonga.visor.data.live.LiveStream
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.maps.Navigation
 import com.macedonga.visor.data.media.GlassesConfig
-import com.macedonga.visor.data.live.LiveStream
 import com.macedonga.visor.data.media.MediaImport
 import com.macedonga.visor.data.notifications.PhoneContacts
+import com.macedonga.visor.data.outside.Outside
 import com.macedonga.visor.data.phone.PhoneSharing
-import com.macedonga.visor.data.preferences.KeepOnGlasses
-import com.macedonga.visor.data.preferences.PhoneSteady
 import com.macedonga.visor.data.toolkit.ManifestSync
 import com.macedonga.visor.domain.model.glasses.GlassesLink
 import com.macedonga.visor.domain.model.glasses.GlassesTarget
@@ -112,12 +109,6 @@ class GlassesService : Service() {
 
     @Inject
     lateinit var glassesSettings: GlassesSettings
-
-    @Inject
-    lateinit var steady: PhoneSteady
-
-    @Inject
-    lateinit var keepOnGlasses: KeepOnGlasses
 
     // Injected so the widget and the Quick Settings tile follow the glasses while no screen is open.
     @Inject
@@ -207,9 +198,6 @@ class GlassesService : Service() {
             keepCustomWakePhrase(scope, wakePhrases, connection, assistant)
             keepFocusOnWear(scope, connection, features, hearing, log)
             keepLandscape(scope, connection, glassesSettings, glassesConfig, log)
-            media.steadiedOnGlasses = steadiedOnGlasses(glassesSettings)
-            media.steadyOnPhone = { steady.on.value }
-            media.keepOnGlasses = { keepOnGlasses.on.value }
             notifications = scope.launch {
                 var shown: SessionNotification.Shown? = null
                 combine(connection.state, shade.liveNow(live), outside.glimpse, ::Triple).collect { (state, now, glimpse) ->

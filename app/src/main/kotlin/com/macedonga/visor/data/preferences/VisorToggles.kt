@@ -3,9 +3,11 @@ package com.macedonga.visor.data.preferences
 import android.content.Context
 import com.macedonga.visor.R
 import com.macedonga.visor.data.assistant.AssistantConfigStore
+import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.glasses.settings.GlassesSettings
 import com.macedonga.visor.data.live.LiveSettingsStore
 import com.macedonga.visor.data.notifications.NotifyChoice
+import com.macedonga.visor.data.pairs.LastSeen
 import com.macedonga.visor.domain.model.assistant.AssistantConfig
 import com.macedonga.visor.domain.model.assistant.TtsPath
 import com.macedonga.visor.domain.model.settings.Topic
@@ -26,13 +28,19 @@ import kotlinx.coroutines.flow.stateIn
 
 /** Whether the phone steadies the videos the glasses did not: the user's choice, else on for Gen 2 and while the product is unknown. */
 @Singleton
-class PhoneSteady @Inject constructor(@ApplicationContext context: Context, settings: GlassesSettings) {
+class PhoneSteady @Inject constructor(
+    @ApplicationContext context: Context,
+    settings: GlassesSettings,
+    lastSeen: LastSeen,
+    connection: GlassesConnection,
+) {
     private val prefs = context.getSharedPreferences("steady", Context.MODE_PRIVATE)
     private val choice = MutableStateFlow(if (prefs.contains(KEY)) prefs.getBoolean(KEY, true) else null)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
-    val on: StateFlow<Boolean> = combine(choice, settings.state) { c, s -> resolve(c, s.product) }
-        .stateIn(scope, SharingStarted.Eagerly, resolve(choice.value, settings.state.value.product))
+    // The pair's product as last heard, until the glasses connect and say it themselves.
+    val on: StateFlow<Boolean> = combine(choice, settings.state, lastSeen.seen, connection.pair) { c, s, seen, pair -> resolve(c, s.product ?: seen[pair]?.product) }
+        .stateIn(scope, SharingStarted.Eagerly, resolve(choice.value, settings.state.value.product ?: lastSeen.seen.value[connection.pair.value]?.product))
 
     fun set(on: Boolean) {
         choice.value = on
