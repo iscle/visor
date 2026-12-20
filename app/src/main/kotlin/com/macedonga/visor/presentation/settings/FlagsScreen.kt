@@ -24,21 +24,21 @@ import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.settings.ConfigBusy
 import com.macedonga.visor.domain.model.settings.ConfigNote
 import com.macedonga.visor.presentation.common.VisorIcons
-import com.macedonga.visor.presentation.settings.components.ActionPill
-import com.macedonga.visor.presentation.settings.components.Footnote
-import com.macedonga.visor.presentation.settings.components.RoundIcon
-import com.macedonga.visor.presentation.settings.components.Rows
-import com.macedonga.visor.presentation.settings.components.SIDE
-import com.macedonga.visor.presentation.settings.components.SearchField
-import com.macedonga.visor.presentation.settings.components.SectionLabel
+import com.macedonga.visor.presentation.components.ActionPill
+import com.macedonga.visor.presentation.components.Footnote
+import com.macedonga.visor.presentation.components.RoundIcon
+import com.macedonga.visor.presentation.components.Rows
+import com.macedonga.visor.presentation.components.SIDE
+import com.macedonga.visor.presentation.components.SearchField
+import com.macedonga.visor.presentation.components.SectionLabel
 import com.macedonga.visor.presentation.settings.components.SettingsPage
-import com.macedonga.visor.presentation.settings.components.SheetBody
-import com.macedonga.visor.presentation.settings.components.SheetTitle
-import com.macedonga.visor.presentation.settings.components.Spinner
-import com.macedonga.visor.presentation.settings.components.ToggleRow
-import com.macedonga.visor.presentation.settings.components.ValueRow
-import com.macedonga.visor.presentation.settings.components.VisorSheet
-import com.macedonga.visor.presentation.settings.components.cardItems
+import com.macedonga.visor.presentation.components.SheetBody
+import com.macedonga.visor.presentation.components.SheetTitle
+import com.macedonga.visor.presentation.components.Spinner
+import com.macedonga.visor.presentation.components.ToggleRow
+import com.macedonga.visor.presentation.components.ValueRow
+import com.macedonga.visor.presentation.components.VisorSheet
+import com.macedonga.visor.presentation.components.cardItems
 
 /** Meta's server-side switches (MobileConfig) on the glasses, one by one. */
 @Composable

@@ -14,9 +14,9 @@ import com.macedonga.visor.domain.model.glasses.BondAction
 import com.macedonga.visor.domain.model.glasses.BondReason
 import com.macedonga.visor.domain.model.glasses.BondStatus
 import com.macedonga.visor.domain.model.glasses.BondVerdict
-import com.macedonga.visor.presentation.settings.components.ConfirmSheet
-import com.macedonga.visor.presentation.settings.components.Hairline
-import com.macedonga.visor.presentation.settings.components.ValueRow
+import com.macedonga.visor.presentation.components.ConfirmSheet
+import com.macedonga.visor.presentation.components.Hairline
+import com.macedonga.visor.presentation.components.ValueRow
 import com.macedonga.visor.presentation.settings.components.words
 
 /** Bonding over BR/EDR alone became public in Android 17. */

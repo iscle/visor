@@ -20,7 +20,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.macedonga.visor.R
 import com.macedonga.visor.domain.model.glasses.StartRefusal
-import com.macedonga.visor.presentation.settings.components.Spinner
+import com.macedonga.visor.presentation.components.Spinner
 import com.macedonga.visor.presentation.theme.Visor
 
 /** Room at the end of a page for the bar over it. */

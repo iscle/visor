@@ -68,8 +68,8 @@ import com.macedonga.visor.presentation.gallery.PhotoLight
 import com.macedonga.visor.presentation.gallery.clockTime
 import com.macedonga.visor.presentation.gallery.dayTitle
 import com.macedonga.visor.presentation.home.rememberNow
-import com.macedonga.visor.presentation.settings.components.CARD_RADIUS
-import com.macedonga.visor.presentation.settings.components.SIDE
+import com.macedonga.visor.presentation.components.CARD_RADIUS
+import com.macedonga.visor.presentation.components.SIDE
 import com.macedonga.visor.presentation.theme.Visor
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter

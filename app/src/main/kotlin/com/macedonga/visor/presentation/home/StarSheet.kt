@@ -24,9 +24,9 @@ import androidx.compose.ui.unit.dp
 import com.macedonga.visor.R
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.common.asHeading
-import com.macedonga.visor.presentation.settings.components.SIDE
-import com.macedonga.visor.presentation.settings.components.VisorSheet
-import com.macedonga.visor.presentation.settings.components.WidePill
+import com.macedonga.visor.presentation.components.SIDE
+import com.macedonga.visor.presentation.components.VisorSheet
+import com.macedonga.visor.presentation.components.WidePill
 import com.macedonga.visor.presentation.theme.Visor
 import kotlinx.coroutines.launch
 

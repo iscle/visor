@@ -37,8 +37,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.macedonga.visor.presentation.common.animationsOff
-import com.macedonga.visor.presentation.settings.components.BAR
-import com.macedonga.visor.presentation.settings.components.TopBar
+import com.macedonga.visor.presentation.components.BAR
+import com.macedonga.visor.presentation.components.TopBar
 import com.macedonga.visor.presentation.theme.Visor
 import kotlin.math.exp
 import kotlin.math.max

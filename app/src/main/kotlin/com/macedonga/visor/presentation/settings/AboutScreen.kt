@@ -16,13 +16,13 @@ import com.macedonga.visor.presentation.common.NEW_DISCUSSION_URL
 import com.macedonga.visor.presentation.common.NEW_ISSUE_URL
 import com.macedonga.visor.presentation.common.REPO_URL
 import com.macedonga.visor.presentation.common.openLink
-import com.macedonga.visor.presentation.settings.components.ActionPill
-import com.macedonga.visor.presentation.settings.components.RowFrame
-import com.macedonga.visor.presentation.settings.components.Rows
-import com.macedonga.visor.presentation.settings.components.SectionLabel
+import com.macedonga.visor.presentation.components.ActionPill
+import com.macedonga.visor.presentation.components.RowFrame
+import com.macedonga.visor.presentation.components.Rows
+import com.macedonga.visor.presentation.components.SectionLabel
 import com.macedonga.visor.presentation.settings.components.SettingsPage
-import com.macedonga.visor.presentation.settings.components.ToggleRow
-import com.macedonga.visor.presentation.settings.components.ValueRow
+import com.macedonga.visor.presentation.components.ToggleRow
+import com.macedonga.visor.presentation.components.ValueRow
 
 /** What this is: Visor's version, the glasses' firmware, and the work it stands on. */
 @Composable

@@ -34,7 +34,7 @@ import com.macedonga.visor.domain.model.display.CaptionsPhase
 import com.macedonga.visor.domain.model.display.PrompterPhase
 import com.macedonga.visor.domain.model.media.ScreencastPhase
 import com.macedonga.visor.presentation.common.VisorIcons
-import com.macedonga.visor.presentation.settings.components.CARD_RADIUS
+import com.macedonga.visor.presentation.components.CARD_RADIUS
 import com.macedonga.visor.presentation.theme.Visor
 
 /** What the Display's cards on the home open. */

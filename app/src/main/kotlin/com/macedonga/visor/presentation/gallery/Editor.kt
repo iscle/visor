@@ -75,11 +75,11 @@ import com.macedonga.visor.domain.model.media.Edit
 import com.macedonga.visor.domain.model.media.Kept
 import com.macedonga.visor.domain.model.media.coverScale
 import com.macedonga.visor.presentation.common.rememberHaptics
-import com.macedonga.visor.presentation.settings.components.ActionPill
-import com.macedonga.visor.presentation.settings.components.BAR
-import com.macedonga.visor.presentation.settings.components.ConfirmSheet
-import com.macedonga.visor.presentation.settings.components.Pills
-import com.macedonga.visor.presentation.settings.components.ProgressRing
+import com.macedonga.visor.presentation.components.ActionPill
+import com.macedonga.visor.presentation.components.BAR
+import com.macedonga.visor.presentation.components.ConfirmSheet
+import com.macedonga.visor.presentation.components.Pills
+import com.macedonga.visor.presentation.components.ProgressRing
 import com.macedonga.visor.presentation.theme.Visor
 import java.io.File
 import kotlin.math.abs

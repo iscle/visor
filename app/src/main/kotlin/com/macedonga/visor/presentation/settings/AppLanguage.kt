@@ -13,8 +13,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.macedonga.visor.R
 import com.macedonga.visor.presentation.common.VisorIcons
-import com.macedonga.visor.presentation.settings.components.ChoiceSheet
-import com.macedonga.visor.presentation.settings.components.NavRow
+import com.macedonga.visor.presentation.components.ChoiceSheet
+import com.macedonga.visor.presentation.components.NavRow
 
 /** The languages Visor's screens come in, each named in itself; "" follows the phone. */
 private val APP_LANGUAGES = listOf(

@@ -48,10 +48,10 @@ import com.macedonga.visor.domain.model.assistant.date
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.gallery.clockTime
 import com.macedonga.visor.presentation.gallery.dayTitle
-import com.macedonga.visor.presentation.settings.components.RoundIcon
-import com.macedonga.visor.presentation.settings.components.SIDE
-import com.macedonga.visor.presentation.settings.components.SearchField
-import com.macedonga.visor.presentation.settings.components.VisorSheet
+import com.macedonga.visor.presentation.components.RoundIcon
+import com.macedonga.visor.presentation.components.SIDE
+import com.macedonga.visor.presentation.components.SearchField
+import com.macedonga.visor.presentation.components.VisorSheet
 import com.macedonga.visor.presentation.theme.Visor
 import java.time.LocalDate
 import java.time.YearMonth

@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
+import com.macedonga.visor.presentation.theme.SETTLE_EASE
 import com.macedonga.visor.presentation.theme.Visor
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay

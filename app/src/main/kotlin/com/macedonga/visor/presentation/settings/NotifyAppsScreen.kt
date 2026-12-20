@@ -25,14 +25,14 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.macedonga.visor.R
-import com.macedonga.visor.presentation.settings.components.ActionPill
-import com.macedonga.visor.presentation.settings.components.Rows
-import com.macedonga.visor.presentation.settings.components.SIDE
-import com.macedonga.visor.presentation.settings.components.SectionLabel
+import com.macedonga.visor.presentation.components.ActionPill
+import com.macedonga.visor.presentation.components.Rows
+import com.macedonga.visor.presentation.components.SIDE
+import com.macedonga.visor.presentation.components.SectionLabel
 import com.macedonga.visor.presentation.settings.components.SettingsPage
-import com.macedonga.visor.presentation.settings.components.Spinner
-import com.macedonga.visor.presentation.settings.components.ToggleRow
-import com.macedonga.visor.presentation.settings.components.ValueRow
+import com.macedonga.visor.presentation.components.Spinner
+import com.macedonga.visor.presentation.components.ToggleRow
+import com.macedonga.visor.presentation.components.ValueRow
 import com.macedonga.visor.presentation.theme.Visor
 
 /** Which phone apps reach the glasses: recent senders first, the rest behind "Show every app". */

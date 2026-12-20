@@ -20,13 +20,13 @@ import com.macedonga.visor.domain.model.settings.Standing
 import com.macedonga.visor.domain.model.settings.runFor
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.settings.components.LocalHost
-import com.macedonga.visor.presentation.settings.components.PillsRow
-import com.macedonga.visor.presentation.settings.components.Rows
-import com.macedonga.visor.presentation.settings.components.SectionLabel
+import com.macedonga.visor.presentation.components.PillsRow
+import com.macedonga.visor.presentation.components.Rows
+import com.macedonga.visor.presentation.components.SectionLabel
 import com.macedonga.visor.presentation.settings.components.SettingsPage
-import com.macedonga.visor.presentation.settings.components.SliderRow
-import com.macedonga.visor.presentation.settings.components.ToggleRow
-import com.macedonga.visor.presentation.settings.components.row
+import com.macedonga.visor.presentation.components.SliderRow
+import com.macedonga.visor.presentation.components.ToggleRow
+import com.macedonga.visor.presentation.components.row
 import com.macedonga.visor.presentation.settings.components.words
 import kotlin.math.roundToInt
 

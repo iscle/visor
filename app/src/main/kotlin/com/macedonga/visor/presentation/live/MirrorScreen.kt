@@ -22,8 +22,8 @@ import com.macedonga.visor.R
 import com.macedonga.visor.domain.model.media.ScreencastFault
 import com.macedonga.visor.domain.model.media.ScreencastPhase
 import com.macedonga.visor.domain.model.media.ScreencastState
-import com.macedonga.visor.presentation.settings.components.ActionPill
-import com.macedonga.visor.presentation.settings.components.SIDE
+import com.macedonga.visor.presentation.components.ActionPill
+import com.macedonga.visor.presentation.components.SIDE
 import com.macedonga.visor.presentation.settings.components.SettingsPage
 import com.macedonga.visor.presentation.theme.Visor
 

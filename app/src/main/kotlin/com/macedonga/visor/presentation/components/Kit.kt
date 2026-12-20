@@ -1,4 +1,4 @@
-package com.macedonga.visor.presentation.settings.components
+package com.macedonga.visor.presentation.components
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -25,24 +25,19 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -51,9 +46,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.progressSemantics
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -80,7 +73,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
@@ -105,7 +97,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -124,13 +115,8 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.macedonga.visor.R
-import com.macedonga.visor.domain.model.glasses.LinkState
-import com.macedonga.visor.domain.model.settings.SettingsMap
-import com.macedonga.visor.domain.model.settings.SettingsState
 import com.macedonga.visor.domain.model.settings.changed
 import com.macedonga.visor.domain.model.settings.same
 import com.macedonga.visor.presentation.common.Haptics
@@ -139,54 +125,21 @@ import com.macedonga.visor.presentation.common.asHeading
 import com.macedonga.visor.presentation.common.lineLimit
 import com.macedonga.visor.presentation.common.rememberHaptics
 import com.macedonga.visor.presentation.common.switchRow
-import com.macedonga.visor.presentation.stage.LightPool
-import com.macedonga.visor.presentation.stage.LocalStage
-import com.macedonga.visor.presentation.stage.SETTLE_EASE
-import com.macedonga.visor.presentation.stage.SHEET_RADIUS
-import com.macedonga.visor.presentation.stage.StageHolder
-import com.macedonga.visor.presentation.stage.StageLight
-import com.macedonga.visor.presentation.stage.lookOf
-import com.macedonga.visor.presentation.stage.moodAway
-import com.macedonga.visor.presentation.stage.nod
-import com.macedonga.visor.presentation.stage.shake
+import com.macedonga.visor.presentation.theme.SETTLE_EASE
+import com.macedonga.visor.presentation.theme.SHEET_RADIUS
 import com.macedonga.visor.presentation.theme.Visor
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 
 /** Back, for whichever page is on top. The nav graph provides it. */
 val LocalBack = staticCompositionLocalOf<() -> Unit> { {} }
 
-/** What every settings row reads: the settings, the pair's model, readiness, the page's notice and the details sheet. */
-class PageHost(
-    private val model: SettingsHostViewModel,
-    val haptics: Haptics,
-    val state: SettingsState,
-    val product: Int?,
-    val ready: Boolean,
-    val notice: PageNotice,
-    val engineering: Boolean = false,
-    val openDetails: (String) -> Unit,
-) {
-    val settings: SettingsMap get() = model.map
-
-    /** The value in force for [key]. */
-    fun value(key: String) = model.value(key)
-
-    /** Write [value] as text. False when it cannot be sent. */
-    fun write(key: String, value: String) = model.write(key, value)
-
-    fun isPinned(id: String) = model.isPinned(id)
-
-    fun togglePin(id: String) = model.togglePin(id)
-
-    /** One of Visor's own switches. */
-    fun toggle(id: String) = model.toggle(id)
+/** What a plain row takes from the page it is on; rows work outside one too. */
+interface RowHost {
+    val haptics: Haptics
+    val notice: PageNotice
 }
 
-val LocalHost = staticCompositionLocalOf<PageHost> { error("no settings page above this row") }
-
-/** The same host for the plain rows, which also work outside a settings page without it. */
-internal val LocalRowHost = staticCompositionLocalOf<PageHost?> { null }
+internal val LocalRowHost = staticCompositionLocalOf<RowHost?> { null }
 
 // Rows straight on a sheet line up with its title and answers at SIDE; on a card they keep the card's own inset.
 private val LocalOnSheet = staticCompositionLocalOf { false }
@@ -209,78 +162,6 @@ class PageNotice {
     fun clear() {
         shown = false
     }
-}
-
-/** The frame under every settings screen: rows' host, light, write nods, notice and details; [seeThrough] leaves the canvas out. */
-@Composable
-fun SettingsHost(model: SettingsHostViewModel = hiltViewModel(), seeThrough: Boolean = false, engineering: Boolean = false, content: @Composable BoxScope.() -> Unit) {
-    val colors = Visor.colors
-    val stage = LocalStage.current
-    val haptics = rememberHaptics()
-    val ui by model.state.collectAsStateWithLifecycle()
-    val ready = ui.glasses.link == LinkState.READY
-    // A page opened with the glasses ready reads them.
-    LaunchedEffect(Unit) { if (ready) model.readSettings() }
-    StageLight(lookOf(moodAway(ui.glasses, live = false, last = stage.mood), colors))
-    Nods(model, stage, haptics)
-
-    val notice = remember { PageNotice() }
-    var details by remember { mutableStateOf<String?>(null) }
-    val host = remember(ui.settings, ui.product, ready, engineering) {
-        PageHost(model, haptics, ui.settings, ui.product, ready, notice, engineering) { key ->
-            haptics.tick(0.5f)
-            details = key
-        }
-    }
-    CompositionLocalProvider(LocalHost provides host, LocalRowHost provides host) {
-        Box(if (seeThrough) Modifier.fillMaxSize() else Modifier.fillMaxSize().background(colors.canvas)) {
-            content()
-            val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-            NoticePill(notice, Modifier.align(Alignment.BottomCenter).padding(bottom = bottom + 20.dp))
-        }
-        details?.let { key -> SettingDetails(key, onDismiss = { details = null }) }
-    }
-}
-
-/** A settings page: back and title in a bar that darkens on scroll, then the rows. */
-@Composable
-fun SettingsPage(
-    title: String,
-    light: Float = 0.55f,
-    list: LazyListState = rememberLazyListState(),
-    actions: @Composable RowScope.() -> Unit = {},
-    sheet: @Composable () -> Unit = {},
-    engineering: Boolean = false,
-    content: LazyListScope.() -> Unit,
-) = SettingsHost(engineering = engineering) {
-    val stage = LocalStage.current
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val density = LocalDensity.current
-        val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-        val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-        val fadePx = with(density) { 160.dp.toPx() }
-        val scrolled by remember { derivedStateOf { if (list.firstVisibleItemIndex > 0) 1f else (list.firstVisibleItemScrollOffset / fadePx).coerceIn(0f, 1f) } }
-
-        if (light > 0f) {
-            LightPool(
-                stage.light, Offset(0.5f, 0.1f), Size(0.6f, 0.3f), Size(0.001f, 0.001f),
-                Modifier.fillMaxWidth().height(maxWidth * 0.95f).graphicsLayer { alpha = light * (1f - scrolled * 0.85f) },
-            )
-        }
-
-        LazyColumn(
-            state = list,
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(top = top + BAR, bottom = bottom + 48.dp),
-        ) {
-            item(key = "page-head") { Spacer(Modifier.height(12.dp)) }
-            content()
-        }
-
-        BarShade { scrolled }
-        TopBar(title, actions = actions)
-    }
-    sheet()
 }
 
 /** The shade under a page's top bar once the list leaves the top: solid behind the title, fading only below the bar. */
@@ -320,30 +201,8 @@ fun TopBar(title: String, modifier: Modifier = Modifier, actions: @Composable Ro
     }
 }
 
-/** The pair nods when a write is kept and shakes its head when one is refused. */
 @Composable
-private fun Nods(model: SettingsHostViewModel, stage: StageHolder, haptics: Haptics) {
-    LaunchedEffect(model) {
-        var before = model.settingsState.value
-        model.settingsState.collect { now ->
-            val settled = before.pending.keys - now.pending.keys - before.quiet
-            val refused = now.kept - before.kept - now.quiet
-            if (refused.isNotEmpty()) {
-                stage.light.flicker()
-                haptics.error()
-                launch { stage.pose.shake() }
-            } else if (settled.any { key -> key !in now.kept && same(model.map.catalogue[key]?.kind, now.stored[key] ?: model.map.catalogue[key]?.default, before.pending.getValue(key)) }) {
-                stage.light.pulse(0.55f)
-                haptics.tick(0.35f)
-                launch { stage.pose.nod() }
-            }
-            before = now
-        }
-    }
-}
-
-@Composable
-private fun NoticePill(notice: PageNotice, modifier: Modifier) {
+internal fun NoticePill(notice: PageNotice, modifier: Modifier) {
     LaunchedEffect(notice.at) {
         if (notice.shown) {
             delay(2_400)

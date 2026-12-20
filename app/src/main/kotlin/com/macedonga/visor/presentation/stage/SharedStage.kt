@@ -291,8 +291,6 @@ private fun PairPicture(picture: ImageBitmap, stage: StageHolder, modifier: Modi
     }
 }
 
-/** The app's one settling curve: the pair's handover, screens, pages and pills. */
-internal val SETTLE_EASE = CubicBezierEasing(0.2f, 0f, 0f, 1f)
 internal const val HANDOVER_NS = 640_000_000L
 private const val CURTAIN_MS = 180
 private const val GHOST_ALPHA = 0.28f

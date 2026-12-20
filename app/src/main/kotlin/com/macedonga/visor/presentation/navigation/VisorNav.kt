@@ -30,6 +30,7 @@ import com.macedonga.visor.presentation.assistant.LiveSessionScreen
 import com.macedonga.visor.presentation.assistant.MemoriesScreen
 import com.macedonga.visor.presentation.assistant.MetaAiScreen
 import com.macedonga.visor.presentation.common.rememberHaptics
+import com.macedonga.visor.presentation.components.LocalBack
 import com.macedonga.visor.presentation.device.DeviceScreen
 import com.macedonga.visor.presentation.display.CaptionsScreen
 import com.macedonga.visor.presentation.display.DisplayTool
@@ -66,12 +67,11 @@ import com.macedonga.visor.presentation.settings.SettingsScreen
 import com.macedonga.visor.presentation.settings.TopicScreen
 import com.macedonga.visor.presentation.settings.WakeWordScreen
 import com.macedonga.visor.presentation.settings.WifiNetworksScreen
-import com.macedonga.visor.presentation.settings.components.LocalBack
 import com.macedonga.visor.presentation.stage.LocalStage
 import com.macedonga.visor.presentation.stage.MarkOverlay
-import com.macedonga.visor.presentation.stage.SETTLE_EASE
 import com.macedonga.visor.presentation.stage.SharedStage
 import com.macedonga.visor.presentation.stage.rememberStageHolder
+import com.macedonga.visor.presentation.theme.SETTLE_EASE
 import com.macedonga.visor.presentation.theme.Visor
 import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.Serializable

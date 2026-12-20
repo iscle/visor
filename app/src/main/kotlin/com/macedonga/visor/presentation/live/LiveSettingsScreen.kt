@@ -22,20 +22,20 @@ import com.macedonga.visor.R
 import com.macedonga.visor.domain.model.media.LiveOverlay
 import com.macedonga.visor.domain.model.media.LiveWifi
 import com.macedonga.visor.domain.model.media.StreamQuality
-import com.macedonga.visor.presentation.settings.components.ActionPill
-import com.macedonga.visor.presentation.settings.components.Footnote
-import com.macedonga.visor.presentation.settings.components.Pills
-import com.macedonga.visor.presentation.settings.components.PillsRow
-import com.macedonga.visor.presentation.settings.components.Rows
-import com.macedonga.visor.presentation.settings.components.SIDE
-import com.macedonga.visor.presentation.settings.components.SectionLabel
+import com.macedonga.visor.presentation.components.ActionPill
+import com.macedonga.visor.presentation.components.Footnote
+import com.macedonga.visor.presentation.components.Pills
+import com.macedonga.visor.presentation.components.PillsRow
+import com.macedonga.visor.presentation.components.Rows
+import com.macedonga.visor.presentation.components.SIDE
+import com.macedonga.visor.presentation.components.SectionLabel
 import com.macedonga.visor.presentation.settings.components.SettingsPage
-import com.macedonga.visor.presentation.settings.components.SheetField
-import com.macedonga.visor.presentation.settings.components.SheetTitle
-import com.macedonga.visor.presentation.settings.components.ToggleRow
-import com.macedonga.visor.presentation.settings.components.ValueRow
-import com.macedonga.visor.presentation.settings.components.VisorSheet
-import com.macedonga.visor.presentation.settings.components.row
+import com.macedonga.visor.presentation.components.SheetField
+import com.macedonga.visor.presentation.components.SheetTitle
+import com.macedonga.visor.presentation.components.ToggleRow
+import com.macedonga.visor.presentation.components.ValueRow
+import com.macedonga.visor.presentation.components.VisorSheet
+import com.macedonga.visor.presentation.components.row
 
 /** The Live view's settings. */
 @Composable

@@ -34,11 +34,11 @@ import com.macedonga.visor.domain.model.settings.Topic
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.common.rememberHaptics
 import com.macedonga.visor.presentation.navigation.TopicKey
-import com.macedonga.visor.presentation.settings.components.Footnote
-import com.macedonga.visor.presentation.settings.components.RowFrame
-import com.macedonga.visor.presentation.settings.components.Rows
+import com.macedonga.visor.presentation.components.Footnote
+import com.macedonga.visor.presentation.components.RowFrame
+import com.macedonga.visor.presentation.components.Rows
 import com.macedonga.visor.presentation.settings.components.SettingsPage
-import com.macedonga.visor.presentation.settings.components.ValueRow
+import com.macedonga.visor.presentation.components.ValueRow
 import com.macedonga.visor.presentation.theme.Visor
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope

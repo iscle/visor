@@ -9,12 +9,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.macedonga.visor.R
 import com.macedonga.visor.kit.protocol.Scope
-import com.macedonga.visor.presentation.settings.components.SIDE
-import com.macedonga.visor.presentation.settings.components.SheetAnswers
-import com.macedonga.visor.presentation.settings.components.SheetBody
-import com.macedonga.visor.presentation.settings.components.SheetTitle
-import com.macedonga.visor.presentation.settings.components.VisorSheet
-import com.macedonga.visor.presentation.settings.components.WidePill
+import com.macedonga.visor.presentation.components.SIDE
+import com.macedonga.visor.presentation.components.SheetAnswers
+import com.macedonga.visor.presentation.components.SheetBody
+import com.macedonga.visor.presentation.components.SheetTitle
+import com.macedonga.visor.presentation.components.VisorSheet
+import com.macedonga.visor.presentation.components.WidePill
 import com.macedonga.visor.presentation.theme.Visor
 
 /** What [label] wants and does not hold yet, and the person's answer. */

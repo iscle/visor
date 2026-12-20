@@ -41,6 +41,12 @@ import com.macedonga.visor.domain.model.settings.parseSchema
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.common.asHeading
 import com.macedonga.visor.presentation.common.switchRow
+import com.macedonga.visor.presentation.components.ActionPill
+import com.macedonga.visor.presentation.components.CARD_RADIUS
+import com.macedonga.visor.presentation.components.KeyLine
+import com.macedonga.visor.presentation.components.Pills
+import com.macedonga.visor.presentation.components.RoundIcon
+import com.macedonga.visor.presentation.components.VisorSwitch
 import com.macedonga.visor.presentation.theme.Visor
 
 private const val VARINT = 0

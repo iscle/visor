@@ -28,12 +28,12 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.macedonga.visor.R
 import com.macedonga.visor.presentation.common.VisorIcons
-import com.macedonga.visor.presentation.settings.components.ConfirmSheet
-import com.macedonga.visor.presentation.settings.components.Footnote
-import com.macedonga.visor.presentation.settings.components.MONO
-import com.macedonga.visor.presentation.settings.components.RoundIcon
+import com.macedonga.visor.presentation.components.ConfirmSheet
+import com.macedonga.visor.presentation.components.Footnote
+import com.macedonga.visor.presentation.components.MONO
+import com.macedonga.visor.presentation.components.RoundIcon
 import com.macedonga.visor.presentation.settings.components.SettingsPage
-import com.macedonga.visor.presentation.settings.components.cardItems
+import com.macedonga.visor.presentation.components.cardItems
 import com.macedonga.visor.presentation.theme.Visor
 import java.io.File
 import java.time.LocalDateTime

@@ -82,9 +82,9 @@ import com.macedonga.visor.domain.model.media.coverScale
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.common.asHeading
 import com.macedonga.visor.presentation.common.rememberHaptics
-import com.macedonga.visor.presentation.settings.components.ActionPill
-import com.macedonga.visor.presentation.settings.components.ProgressRing
-import com.macedonga.visor.presentation.settings.components.RoundIcon
+import com.macedonga.visor.presentation.components.ActionPill
+import com.macedonga.visor.presentation.components.ProgressRing
+import com.macedonga.visor.presentation.components.RoundIcon
 import com.macedonga.visor.presentation.theme.Visor
 import com.macedonga.visor.util.contentUri
 import java.io.File

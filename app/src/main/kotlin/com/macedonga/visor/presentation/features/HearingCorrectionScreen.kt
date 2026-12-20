@@ -20,13 +20,13 @@ import com.macedonga.visor.domain.model.settings.runFor
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.navigation.HearingTestKey
 import com.macedonga.visor.presentation.settings.components.LocalHost
-import com.macedonga.visor.presentation.settings.components.Rows
-import com.macedonga.visor.presentation.settings.components.SectionLabel
+import com.macedonga.visor.presentation.components.Rows
+import com.macedonga.visor.presentation.components.SectionLabel
 import com.macedonga.visor.presentation.settings.components.SettingsPage
-import com.macedonga.visor.presentation.settings.components.SliderRow
-import com.macedonga.visor.presentation.settings.components.ToggleRow
-import com.macedonga.visor.presentation.settings.components.ValueRow
-import com.macedonga.visor.presentation.settings.components.row
+import com.macedonga.visor.presentation.components.SliderRow
+import com.macedonga.visor.presentation.components.ToggleRow
+import com.macedonga.visor.presentation.components.ValueRow
+import com.macedonga.visor.presentation.components.row
 import kotlin.math.roundToInt
 
 /** Hearing correction: start and stop, sound once fitted, the hearing test and Meta's lock. */

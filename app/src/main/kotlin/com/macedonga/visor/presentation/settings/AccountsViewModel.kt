@@ -10,7 +10,7 @@ import com.macedonga.visor.domain.repository.account.AccountLinkRepository
 import com.macedonga.visor.domain.repository.account.LinkPromptRepository
 import com.macedonga.visor.domain.repository.glasses.GlassesRepository
 import com.macedonga.visor.domain.repository.log.EventLogRepository
-import com.macedonga.visor.presentation.settings.components.row
+import com.macedonga.visor.presentation.components.row
 import com.macedonga.visor.util.uiState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject

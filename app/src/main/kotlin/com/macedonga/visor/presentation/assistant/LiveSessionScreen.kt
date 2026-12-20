@@ -30,10 +30,10 @@ import com.macedonga.visor.R
 import com.macedonga.visor.domain.model.assistant.date
 import com.macedonga.visor.presentation.gallery.clockTime
 import com.macedonga.visor.presentation.gallery.dayTitle
-import com.macedonga.visor.presentation.settings.components.BAR
-import com.macedonga.visor.presentation.settings.components.BarShade
-import com.macedonga.visor.presentation.settings.components.SIDE
-import com.macedonga.visor.presentation.settings.components.TopBar
+import com.macedonga.visor.presentation.components.BAR
+import com.macedonga.visor.presentation.components.BarShade
+import com.macedonga.visor.presentation.components.SIDE
+import com.macedonga.visor.presentation.components.TopBar
 import com.macedonga.visor.presentation.theme.Visor
 
 /** One Live AI session in full: each thing asked, the frame the camera had then, and the answer. */

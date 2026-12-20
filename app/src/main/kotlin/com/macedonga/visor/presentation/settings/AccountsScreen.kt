@@ -16,11 +16,11 @@ import com.macedonga.visor.domain.model.account.LinkOutcome
 import com.macedonga.visor.domain.model.account.LinkedAccountRef
 import com.macedonga.visor.domain.model.account.LinkedAccountType
 import com.macedonga.visor.domain.model.glasses.LinkState
-import com.macedonga.visor.presentation.settings.components.ActionPill
-import com.macedonga.visor.presentation.settings.components.RowFrame
-import com.macedonga.visor.presentation.settings.components.Rows
+import com.macedonga.visor.presentation.components.ActionPill
+import com.macedonga.visor.presentation.components.RowFrame
+import com.macedonga.visor.presentation.components.Rows
 import com.macedonga.visor.presentation.settings.components.SettingsPage
-import com.macedonga.visor.presentation.settings.components.row
+import com.macedonga.visor.presentation.components.row
 
 enum class AccountRow(val type: LinkedAccountType?, @StringRes val label: Int) {
     META(null, R.string.accounts_meta),

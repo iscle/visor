@@ -7,11 +7,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.macedonga.visor.R
-import com.macedonga.visor.presentation.settings.components.Rows
-import com.macedonga.visor.presentation.settings.components.SectionLabel
+import com.macedonga.visor.presentation.components.Rows
+import com.macedonga.visor.presentation.components.SectionLabel
 import com.macedonga.visor.presentation.settings.components.SettingsPage
-import com.macedonga.visor.presentation.settings.components.ValueRow
-import com.macedonga.visor.presentation.settings.components.row
+import com.macedonga.visor.presentation.components.ValueRow
+import com.macedonga.visor.presentation.components.row
 import com.macedonga.visor.util.temperatureWords
 
 /** The link and the glasses as the firmware reports them, raw: what the Glasses page does not show. */

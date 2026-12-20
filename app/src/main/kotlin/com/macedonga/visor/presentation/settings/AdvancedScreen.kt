@@ -31,12 +31,12 @@ import com.macedonga.visor.presentation.navigation.RequestLogKey
 import com.macedonga.visor.presentation.navigation.SettingsGroupKey
 import com.macedonga.visor.presentation.settings.components.GlassesRow
 import com.macedonga.visor.presentation.settings.components.LocalHost
-import com.macedonga.visor.presentation.settings.components.NavRow
-import com.macedonga.visor.presentation.settings.components.RoundIcon
-import com.macedonga.visor.presentation.settings.components.Rows
-import com.macedonga.visor.presentation.settings.components.SectionLabel
+import com.macedonga.visor.presentation.components.NavRow
+import com.macedonga.visor.presentation.components.RoundIcon
+import com.macedonga.visor.presentation.components.Rows
+import com.macedonga.visor.presentation.components.SectionLabel
 import com.macedonga.visor.presentation.settings.components.SettingsPage
-import com.macedonga.visor.presentation.settings.components.Spinner
+import com.macedonga.visor.presentation.components.Spinner
 
 /** Every setting by firmware group, other models' groups last and dimmed, then the tools. */
 @Composable

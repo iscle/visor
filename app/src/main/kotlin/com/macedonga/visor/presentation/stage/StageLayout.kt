@@ -15,8 +15,6 @@ const val POOL_Y = 0.575f
 val HOME_STRIP = 200.dp
 const val HOME_STRIP_SCALE = 0.75f
 
-/** The rounded top corners of a sheet that slides up under a stage. */
-val SHEET_RADIUS = 28.dp
 
 /** A sheet whose rounded top sits at [top]. */
 fun sheetShape(top: Float, radius: Float) = GenericShape { size, _ ->

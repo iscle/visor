@@ -72,7 +72,7 @@ import com.macedonga.visor.domain.model.media.LivePhase
 import com.macedonga.visor.domain.model.media.LiveProblem
 import com.macedonga.visor.domain.model.media.LiveWifi
 import com.macedonga.visor.presentation.common.rememberHaptics
-import com.macedonga.visor.presentation.settings.components.ConfirmSheet
+import com.macedonga.visor.presentation.components.ConfirmSheet
 import com.macedonga.visor.presentation.settings.openAppPage
 import com.macedonga.visor.presentation.stage.LocalStage
 import com.macedonga.visor.presentation.stage.STAGE_ASPECT

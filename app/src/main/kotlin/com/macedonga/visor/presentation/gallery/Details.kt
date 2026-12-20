@@ -60,7 +60,7 @@ import com.macedonga.visor.domain.model.media.exposureWords
 import com.macedonga.visor.domain.model.media.title
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.common.asHeading
-import com.macedonga.visor.presentation.stage.SHEET_RADIUS
+import com.macedonga.visor.presentation.theme.SHEET_RADIUS
 import com.macedonga.visor.presentation.theme.Visor
 import com.macedonga.visor.util.contentUri
 import com.macedonga.visor.util.sizeWords

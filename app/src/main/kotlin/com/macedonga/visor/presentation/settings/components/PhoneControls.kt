@@ -26,6 +26,8 @@ import androidx.compose.ui.unit.dp
 import com.macedonga.visor.R
 import com.macedonga.visor.domain.model.settings.Control
 import com.macedonga.visor.domain.model.settings.localeValue
+import com.macedonga.visor.presentation.components.ActionPill
+import com.macedonga.visor.presentation.components.TextSheet
 import com.macedonga.visor.presentation.theme.Visor
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers

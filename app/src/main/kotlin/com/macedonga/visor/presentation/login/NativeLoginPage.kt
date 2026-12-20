@@ -84,15 +84,15 @@ import com.macedonga.visor.domain.login.bloks.Page
 import com.macedonga.visor.domain.login.bloks.Paragraph
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.common.asHeading
-import com.macedonga.visor.presentation.settings.components.ActionPill
-import com.macedonga.visor.presentation.settings.components.ProgressRing
-import com.macedonga.visor.presentation.settings.components.RoundIcon
-import com.macedonga.visor.presentation.settings.components.SIDE
-import com.macedonga.visor.presentation.settings.components.SheetAnswers
-import com.macedonga.visor.presentation.settings.components.SheetBody
-import com.macedonga.visor.presentation.settings.components.SheetTitle
-import com.macedonga.visor.presentation.settings.components.VisorSheet
-import com.macedonga.visor.presentation.settings.components.WidePill
+import com.macedonga.visor.presentation.components.ActionPill
+import com.macedonga.visor.presentation.components.ProgressRing
+import com.macedonga.visor.presentation.components.RoundIcon
+import com.macedonga.visor.presentation.components.SIDE
+import com.macedonga.visor.presentation.components.SheetAnswers
+import com.macedonga.visor.presentation.components.SheetBody
+import com.macedonga.visor.presentation.components.SheetTitle
+import com.macedonga.visor.presentation.components.VisorSheet
+import com.macedonga.visor.presentation.components.WidePill
 import com.macedonga.visor.presentation.theme.Visor
 import kotlinx.coroutines.delay
 
