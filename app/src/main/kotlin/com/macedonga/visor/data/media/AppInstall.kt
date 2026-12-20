@@ -1,10 +1,22 @@
 package com.macedonga.visor.data.media
 
+import com.google.protobuf.kotlin.toByteString
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.glasses.connection.SnApp
 import com.macedonga.visor.data.glasses.protocol.SVC_LEASE
 import com.macedonga.visor.data.glasses.session.ServiceData
-import com.macedonga.visor.domain.util.Wire
+import com.macedonga.visor.data.proto.appmanager.InstallAppResponse
+import com.macedonga.visor.data.proto.appmanager.InstallError
+import com.macedonga.visor.data.proto.appmanager.InstallProgress
+import com.macedonga.visor.data.proto.appmanager.LeaseLifecycle
+import com.macedonga.visor.data.proto.appmanager.QueryAppResponse
+import com.macedonga.visor.data.proto.appmanager.StartAppResponse
+import com.macedonga.visor.data.proto.appmanager.StartPolicyKt.storage
+import com.macedonga.visor.data.proto.appmanager.featureLease
+import com.macedonga.visor.data.proto.appmanager.installApp
+import com.macedonga.visor.data.proto.appmanager.queryApp
+import com.macedonga.visor.data.proto.appmanager.requestKey
+import com.macedonga.visor.data.proto.appmanager.startPolicy
 import java.io.File
 import java.security.SecureRandom
 import java.util.UUID
@@ -23,22 +35,20 @@ class AppInstall(private val connection: GlassesConnection, private val airship:
     suspend fun install(apk: File, packageName: String, versionCode: Long, note: (String) -> Unit): String =
         withAppManager(apk.length() / 1_048_576 + 50, note) { send, next ->
         val uuid = ByteArray(16).also { SecureRandom().nextBytes(it) }
-        val key = Wire.message { string(1, UUID.randomUUID().toString()) }
-        val request = Wire.message {
-            bytes(1, key)
-            string(2, packageName)
-            string(3, versionCode.toString())
-            bytes(4, uuid)
-            varintNonZero(5, apk.length())
-            string(8, packageName)
+        val request = installApp {
+            key = requestKey { this.uuid = UUID.randomUUID().toString() }
+            this.packageName = packageName
+            this.versionCode = versionCode.toString()
+            fileUuid = uuid.toByteString()
+            if (apk.length() != 0L) fileSize = apk.length()
+            appName = packageName
         }
-        send(MT_INSTALL, request)
+        send(MT_INSTALL, request.toByteArray())
         note("App install: asked to install $packageName (${sizeWords(apk.length())})")
         val answer = next(ANSWER_MS) ?: return@withAppManager "no answer to the install request"
         note("App install: ${describe(answer)}")
-        val f = Wire.parse(answer.payload)
-        // Field 2 is the file action; 0 (absent on the wire) is SEND.
-        if (answer.messageType != MT_ANSWER || f.varint(2) != 0L || f.varint(4) != 0L) return@withAppManager describe(answer)
+        val go = answer.messageType == MT_ANSWER && InstallAppResponse.parseFrom(answer.payload).let { it.fileAction == ACTION_SEND && it.error == 0 }
+        if (!go) return@withAppManager describe(answer)
 
         val sent = CompletableDeferred<String?>()
         connection.submit { mux -> sent.complete(airship.send(mux, NAMESPACE, "$packageName.apk", apk.readBytes(), uuid = uuid)) }
@@ -50,19 +60,22 @@ class AppInstall(private val connection: GlassesConnection, private val airship:
             val m = next(INSTALL_MS) ?: return@withAppManager "no word from the glasses after the transfer"
             note("App install: ${describe(m)}")
             if (m.messageType == MT_ERROR) return@withAppManager describe(m)
-        } while (m.messageType != MT_PROGRESS || Wire.parse(m.payload).varint(3) != STAGE_COMPLETE)
+        } while (m.messageType != MT_PROGRESS || InstallProgress.parseFrom(m.payload).stage != STAGE_COMPLETE)
         "installed"
     }
 
     /** What the app manager knows about [packageName]: installed, version, sideloaded. */
     suspend fun query(packageName: String, note: (String) -> Unit = {}): String = withAppManager(50, note) { send, next ->
-        val key = Wire.message { string(1, UUID.randomUUID().toString()) }
-        send(MT_QUERY, Wire.message { bytes(1, key); string(2, packageName) })
+        val request = queryApp {
+            key = requestKey { uuid = UUID.randomUUID().toString() }
+            this.packageName = packageName
+        }
+        send(MT_QUERY, request.toByteArray())
         val m = next(ANSWER_MS) ?: return@withAppManager "no answer"
         if (m.messageType != MT_QUERY_ANSWER) return@withAppManager describe(m)
-        val f = Wire.parse(m.payload)
-        "installed=${f.varint(5) != 0L} versionCode=${f.varint(3)} versionName=${f.bytes(4).decodeToString()} sideloaded=${f.varint(8) != 0L} " +
-            "system=${f.varint(7) != 0L} entitled=${f.varint(6) != 0L}"
+        val app = QueryAppResponse.parseFrom(m.payload)
+        "installed=${app.installed} versionCode=${app.versionCode} versionName=${app.versionName} sideloaded=${app.sideloaded} " +
+            "system=${app.system} entitled=${app.entitled}"
     }
 
     /**
@@ -95,23 +108,21 @@ class AppInstall(private val connection: GlassesConnection, private val airship:
             }
         }
         val next: suspend (Long) -> ServiceData? = { ms -> withTimeoutOrNull(ms) { inbox.getValue(SVC).receive() } }
-        val lease = Wire.message { varintNonZero(1, FEATURE_APP_MANAGER) }
+        val lease = featureLease { feature = FEATURE_APP_MANAGER }.toByteArray()
         try {
             connection.submit { it.sendOnService(SVC_LEASE, MT_LEASE, lease) }
             val bound = withTimeoutOrNull(ANSWER_MS) {
                 var m: ServiceData
                 do {
                     m = inbox.getValue(SVC_LEASE).receive()
-                    val state = Wire.parse(m.payload).varint(2)
+                    val state = LeaseLifecycle.parseFrom(m.payload).state
                     note("App install: lease answer type ${m.messageType}, state $state")
                 } while (m.messageType != MT_LEASE_ERROR && !(m.messageType == MT_LIFECYCLE && state == STATE_BOUND))
                 m.messageType != MT_LEASE_ERROR
             }
             if (bound != true) return@coroutineScope "the app manager was not bound (${if (bound == null) "no answer" else "lease refused"})"
 
-            val start = SnApp.app(APP_MANAGER, policy = Wire.message {
-                message(1) { varintNonZero(1, megabytes) }
-            })
+            val start = SnApp.app(APP_MANAGER, policy = startPolicy { storage = storage { this.megabytes = megabytes } }.toByteArray())
             var started: ServiceData? = null
             for (attempt in 1..START_TRIES) {
                 delay(REGISTER_MS)
@@ -130,15 +141,12 @@ class AppInstall(private val connection: GlassesConnection, private val airship:
         }
     }
 
-    private fun describe(m: ServiceData): String {
-        val f = Wire.parse(m.payload)
-        return when (m.messageType) {
-            SnApp.MT_START_APP_RESPONSE -> "app manager start: ${SnApp.words(f.varint(1))}, status ${f.varint(2)}"
-            MT_ANSWER -> "answer: file action ${f.varint(2)}, error ${f.varint(4)} ${f.bytes(5).decodeToString()}".trim()
-            MT_PROGRESS -> "stage ${STAGES.getOrElse(f.varint(3).toInt()) { f.varint(3).toString() }}"
-            MT_ERROR -> "${SnApp.words(f.varint(4))} at stage ${f.varint(3)}: ${f.bytes(5).decodeToString()}"
-            else -> "message ${m.messageType}, ${m.payload.size} bytes"
-        }
+    private fun describe(m: ServiceData): String = when (m.messageType) {
+        SnApp.MT_START_APP_RESPONSE -> StartAppResponse.parseFrom(m.payload).let { "app manager start: ${SnApp.words(it.code.toLong())}, status ${it.status}" }
+        MT_ANSWER -> InstallAppResponse.parseFrom(m.payload).let { "answer: file action ${it.fileAction}, error ${it.error} ${it.message}".trim() }
+        MT_PROGRESS -> InstallProgress.parseFrom(m.payload).let { "stage ${STAGES.getOrElse(it.stage) { n -> n.toString() }}" }
+        MT_ERROR -> InstallError.parseFrom(m.payload).let { "${SnApp.words(it.error.toLong())} at stage ${it.stage}: ${it.message}" }
+        else -> "message ${m.messageType}, ${m.payload.size} bytes"
     }
 
     private companion object {
@@ -146,11 +154,11 @@ class AppInstall(private val connection: GlassesConnection, private val airship:
         const val MT_RELEASE = 2
         const val MT_LIFECYCLE = 3
         const val MT_LEASE_ERROR = 4
-        const val STATE_BOUND = 1L
+        const val STATE_BOUND = 1
         const val REGISTER_MS = 1_500L
         const val START_MS = 4_000L
         const val START_TRIES = 4
-        const val FEATURE_APP_MANAGER = 18L
+        const val FEATURE_APP_MANAGER = 18
         const val SVC = 66
         const val APP_MANAGER = 14L
         const val MT_INSTALL = 2500
@@ -160,7 +168,8 @@ class AppInstall(private val connection: GlassesConnection, private val airship:
         const val MT_QUERY = 2800
         const val MT_QUERY_ANSWER = 2801
         const val NAMESPACE = "appmanager"
-        const val STAGE_COMPLETE = 3L
+        const val ACTION_SEND = 0
+        const val STAGE_COMPLETE = 3
         const val ANSWER_MS = 15_000L
         const val TRANSFER_MS = 10 * 60_000L
         const val INSTALL_MS = 120_000L

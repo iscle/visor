@@ -3,8 +3,10 @@ package com.macedonga.visor.data.internet
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.log.EventLog
+import com.macedonga.visor.data.proto.httprelay.HttpRequest
+import com.macedonga.visor.data.proto.httprelay.httpHeader
+import com.macedonga.visor.data.proto.httprelay.httpResponse
 import com.macedonga.visor.domain.model.log.RequestSource
-import com.macedonga.visor.domain.util.Wire
 import java.io.ByteArrayOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
@@ -20,8 +22,8 @@ import kotlinx.coroutines.launch
 /**
  * svc41111, internet_proxy_remote, HTTP relay: the Display sends an HttpRequest (type 8) on a channel of its own, then a
  * streamed request's body in pieces (9) and its end (10). The phone answers on that channel with an HttpResponse
- * {1 status, 2 message, 3 headers} (11), the body in pieces (12), then the end, HttpResponse {4 error} (13): 4096 when the
- * response came whole, 4097 when it failed. A request that fails before its response gets only the end.
+ * (11), the body in pieces (12), then the end, an HttpResponse with only an error (13). A request that fails before its
+ * response gets only the end.
  */
 @Singleton
 class PhoneHttpRelay @Inject constructor(
@@ -36,7 +38,7 @@ class PhoneHttpRelay @Inject constructor(
         val channel = message.info.channelId
         when (message.info.messageType) {
             MT_REQUEST -> {
-                val request = runCatching { Request.decode(message.payload) }.getOrElse {
+                val request = runCatching { HttpRequest.parseFrom(message.payload) }.getOrElse {
                     scope.launch { failed(channel, connection) }
                     return
                 }
@@ -59,8 +61,9 @@ class PhoneHttpRelay @Inject constructor(
 
     fun clear() = streaming.clear()
 
-    private suspend fun serve(channel: Int, request: Request, body: ByteArray?, mux: DataXConnection) {
-        val id = requests.start(request.url, RequestSource.TUNNEL, request.method)
+    private suspend fun serve(channel: Int, request: HttpRequest, body: ByteArray?, mux: DataXConnection) {
+        val method = request.method.ifEmpty { "GET" }
+        val id = requests.start(request.url, RequestSource.TUNNEL, method)
         val reply = DataXConnection.mirror(channel)
         var conn: HttpURLConnection? = null
         try {
@@ -68,11 +71,11 @@ class PhoneHttpRelay @Inject constructor(
             require(url.protocol == "http" || url.protocol == "https") { "not an http link" }
             conn = url.openConnection() as HttpURLConnection
             conn.apply {
-                requestMethod = request.method
+                requestMethod = method
                 instanceFollowRedirects = !request.disableRedirects
                 connectTimeout = CONNECT_MS
                 readTimeout = READ_MS
-                for ((name, value) in request.headers) setRequestProperty(name, value)
+                for (header in request.headersList) setRequestProperty(header.name, header.value)
                 if (body != null) {
                     doOutput = true
                     outputStream.use { it.write(body) }
@@ -90,7 +93,7 @@ class PhoneHttpRelay @Inject constructor(
                     sent += n
                 }
             }
-            mux.send(reply, Wire.message { varint(4, END_OK) }, messageType = MT_END)
+            mux.send(reply, httpResponse { error = END_OK }.toByteArray(), messageType = MT_END)
             requests.finish(id, "HTTP $code", failed = code >= 400, bytes = sent)
         } catch (e: Exception) {
             requests.finish(id, "failed: ${e.message}", failed = true)
@@ -101,46 +104,22 @@ class PhoneHttpRelay @Inject constructor(
 
     /** The end of a request the phone could not serve, so the Display stops waiting. */
     private suspend fun failed(channel: Int, mux: DataXConnection) {
-        runCatching { mux.send(DataXConnection.mirror(channel), Wire.message {
-            varint(4, END_FAILED)
-        }, messageType = MT_END) }
+        runCatching { mux.send(DataXConnection.mirror(channel), httpResponse { error = END_FAILED }.toByteArray(), messageType = MT_END) }
     }
 
-    private fun response(code: Int, message: String, conn: HttpURLConnection): ByteArray = Wire.message {
-        varint(1, code.toLong())
-        string(2, message)
+    private fun response(code: Int, message: String, conn: HttpURLConnection): ByteArray = httpResponse {
+        status = code
+        this.message = message
         for ((name, values) in conn.headerFields) {
             if (name == null) continue
-            for (value in values) message(3) {
-                string(1, name)
-                string(2, value)
+            for (value in values) headers += httpHeader {
+                this.name = name
+                this.value = value
             }
         }
-    }
+    }.toByteArray()
 
-    private class Request(
-        val url: String,
-        val method: String,
-        val headers: List<Pair<String, String>>,
-        val streamed: Boolean,
-        val disableRedirects: Boolean,
-    ) {
-        companion object {
-            // The request's uuid (field 1) is not needed: each request has its own channel.
-            fun decode(payload: ByteArray): Request {
-                val f = Wire.parse(payload)
-                return Request(
-                    url = f.bytes(2).decodeToString(),
-                    method = f.bytes(7).decodeToString().ifEmpty { "GET" },
-                    headers = f.repeatedBytes(5).map { h -> Wire.parse(h).let { it.bytes(1).decodeToString() to it.bytes(2).decodeToString() } },
-                    streamed = f.varint(6) != 0L,
-                    disableRedirects = f.varint(8) != 0L,
-                )
-            }
-        }
-    }
-
-    private class Streamed(val request: Request, val mux: DataXConnection, val body: ByteArrayOutputStream)
+    private class Streamed(val request: HttpRequest, val mux: DataXConnection, val body: ByteArrayOutputStream)
 
     companion object {
         private const val MT_REQUEST = 8
@@ -150,8 +129,8 @@ class PhoneHttpRelay @Inject constructor(
         private const val MT_BODY = 12
         private const val MT_END = 13
         // HttpResponse.error in the end: the response came whole, or the request failed.
-        private const val END_OK = 4096L
-        private const val END_FAILED = 4097L
+        private const val END_OK = 4096
+        private const val END_FAILED = 4097
         // The chunk size the data fetcher uses by default, which the Display already reads.
         private const val CHUNK = 1024
         private const val CONNECT_MS = 10_000

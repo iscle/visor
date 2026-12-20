@@ -5,6 +5,7 @@ import android.media.AudioFormat
 import android.media.AudioTrack
 import android.media.MediaCodec
 import android.media.MediaFormat
+import com.macedonga.visor.data.proto.mediastreaming.AudioConfig
 import com.macedonga.visor.domain.model.media.AacFormat
 import java.nio.ByteBuffer
 import java.nio.ByteOrder

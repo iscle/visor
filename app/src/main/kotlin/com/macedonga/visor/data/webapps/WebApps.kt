@@ -10,6 +10,11 @@ import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.Responder
 import com.macedonga.visor.data.glasses.settings.GlassesSettings
 import com.macedonga.visor.data.log.EventLog
+import com.macedonga.visor.data.proto.webapps.GetCookies
+import com.macedonga.visor.data.proto.webapps.ManageWebApps
+import com.macedonga.visor.data.proto.webapps.manageWebAppsResponse
+import com.macedonga.visor.data.proto.webapps.setCookies
+import com.macedonga.visor.data.proto.webapps.webappAppInfo
 import com.macedonga.visor.domain.model.apps.AddResult
 import com.macedonga.visor.domain.model.apps.WebApp
 import com.macedonga.visor.domain.model.glasses.LinkState
@@ -19,7 +24,6 @@ import com.macedonga.visor.domain.model.settings.asBool
 import com.macedonga.visor.domain.model.settings.encodeProto
 import com.macedonga.visor.domain.model.settings.parseProto
 import com.macedonga.visor.domain.repository.apps.WebAppRepository
-import com.macedonga.visor.domain.util.Wire
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Provider
@@ -53,10 +57,17 @@ class WebApps @Inject constructor(
             if (message.payload.isEmpty()) return
         }
         val reply = DataXConnection.mirror(message.info.channelId)
-        val f = runCatching { Wire.parse(message.payload) }.getOrNull() ?: return
         when (message.info.messageType) {
-            MT_MANAGE -> connection.send(reply, manage(f), messageType = MT_MANAGE_RESPONSE)
-            MT_GET_COOKIES -> connection.send(reply, cookies(f), messageType = MT_SET_COOKIES)
+            MT_MANAGE -> {
+                val request = runCatching { ManageWebApps.parseFrom(message.payload) }.getOrNull() ?: return
+                connection.send(reply, manage(request), messageType = MT_MANAGE_RESPONSE)
+            }
+            // None: the phone's jar is no web app's business, whatever address it names.
+            MT_GET_COOKIES -> {
+                val request = runCatching { GetCookies.parseFrom(message.payload) }.getOrNull() ?: return
+                val none = setCookies { requestId = request.requestId; url = request.url }
+                connection.send(reply, none.toByteArray(), messageType = MT_SET_COOKIES)
+            }
             WebBleScans.MT_START -> scans.start(connection, message.info.channelId, message.payload)
             WebBleScans.MT_STOP -> scans.stop(message.info.channelId)
             else -> log.add("Web apps: type ${message.info.messageType} not served")
@@ -122,19 +133,23 @@ class WebApps @Inject constructor(
         return sent
     }
 
-    private fun manage(f: Wire.Fields): ByteArray {
-        val id = f.bytes(1)
+    private fun manage(request: ManageWebApps): ByteArray {
         fun answer(error: String? = null, apps: List<WebApp> = emptyList()): ByteArray =
-            Wire.message {
-                bytes(1, id)
-                flag(2, error == null)
-                error?.let { string(3, it) }
-                for (app in apps) bytes(4, info(app))
-            }
-        val key = f.bytes(5).decodeToString()
-        val name = f.bytes(3).decodeToString()
-        return when (f.varint(2)) {
-            ACTION_CREATE -> when (add(name, f.bytes(4).decodeToString())) {
+            manageWebAppsResponse {
+                requestId = request.requestId
+                success = error == null
+                error?.let { this.error = it }
+                for (app in apps) this.apps += webappAppInfo {
+                    partnerKey = app.key
+                    appName = app.name
+                    appUrl = app.url
+                    iconUrl = app.icon
+                }
+            }.toByteArray()
+        val key = request.key
+        val name = request.name
+        return when (request.action) {
+            ACTION_CREATE -> when (add(name, request.url)) {
                 AddResult.ADDED, AddResult.EXISTS -> answer()
                 AddResult.NOT_HTTPS -> answer(context.getString(R.string.webapps_not_https))
                 AddResult.FULL -> answer(context.getString(R.string.webapps_full))
@@ -150,14 +165,6 @@ class WebApps @Inject constructor(
             else -> answer(context.getString(R.string.webapps_err_unknown))
         }
     }
-
-    /** Get cookies: none. The phone's jar is no web app's business, whatever address it names. */
-    private fun cookies(f: Wire.Fields): ByteArray =
-        Wire.message { bytes(1, f.bytes(1)); string(2, f.bytes(2).decodeToString()) }
-
-    /** WebappAppInfo {1 partnerKey, 2 appName, 3 appUrl, 4 iconUrl}. */
-    private fun info(app: WebApp): ByteArray =
-        Wire.message { string(1, app.key); string(2, app.name); string(3, app.url); string(4, app.icon) }
 
     /** PartnerAppSettings {3 displayConfigs: map entry {1 key, 2 DisplayConfig {1 Item {1 title, 2 icon}, 2 url}}}. */
     private fun appsIn(value: String): List<WebApp> =
@@ -198,12 +205,12 @@ class WebApps @Inject constructor(
         private const val MT_MANAGE_RESPONSE = 16
         private const val MT_GET_COOKIES = 11
         private const val MT_SET_COOKIES = 9
-        private const val ACTION_CREATE = 1L
-        private const val ACTION_DELETE = 2L
-        private const val ACTION_LIST = 3L
-        private const val ACTION_UPDATE = 4L
-        private const val ACTION_OPEN = 5L
-        private const val ACTION_DEV_MODE_STATUS = 6L
+        private const val ACTION_CREATE = 1
+        private const val ACTION_DELETE = 2
+        private const val ACTION_LIST = 3
+        private const val ACTION_UPDATE = 4
+        private const val ACTION_OPEN = 5
+        private const val ACTION_DEV_MODE_STATUS = 6
         private const val PREFIX = "dev_mode_web_app_"
         private const val SETTING = "partner_app_settings"
         private const val DEVELOPER_MODE = "developer_mode"

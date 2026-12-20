@@ -1,0 +1,32 @@
+edition = "2023";
+
+// svc41111, internet_proxy_remote, HTTP relay. The bodies go as they are, outside these messages.
+package visor.http_relay;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.httprelay";
+option java_multiple_files = true;
+
+message HttpHeader {
+  string name = 1;
+  string value = 2;
+}
+
+// Type 8. Field 1 is the request's uuid, not needed: each request has its own channel.
+message HttpRequest {
+  string url = 2;
+  repeated HttpHeader headers = 5;
+  // The body follows, in pieces (9) and an end (10).
+  bool streamed = 6;
+  string method = 7;
+  bool disable_redirects = 8;
+}
+
+// Type 11 with the first three, before the body (12); type 13 with the error alone, at the end.
+message HttpResponse {
+  int32 status = 1;
+  string message = 2;
+  repeated HttpHeader headers = 3;
+  // 4096 when the response came whole, 4097 when it failed.
+  int32 error = 4;
+}

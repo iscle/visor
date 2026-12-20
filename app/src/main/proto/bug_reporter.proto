@@ -1,0 +1,28 @@
+edition = "2023";
+
+// svc7006, the glasses' bug reporter. The report comes over airship.
+package visor.bug_reporter;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.bugreporter";
+option java_multiple_files = true;
+
+message BugReportMode {
+  // Left out for 0.
+  int32 mode = 1;
+}
+
+message RequestBugReport {
+  string source = 1;
+  int32 trigger = 2;
+  string description = 3;
+  string bug_report_id = 4;
+  map<string, string> metadata = 5;
+  BugReportMode mode = 6;
+}
+
+message RequestBugReportResponse {
+  // 0 success, 1 failure.
+  int32 status = 1;
+  string error_message = 2;
+}

@@ -1,0 +1,116 @@
+edition = "2023";
+
+// svc51350, media streaming control. Video, audio and photo buffers (types 9 to 12, 34, 35) go as they are.
+package visor.media_streaming;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.mediastreaming";
+option java_multiple_files = true;
+
+message StreamTimers {
+  int32 doff_timer_sec = 1;
+  int32 inactivity_timer_sec = 2;
+}
+
+message OverrideSettings {
+  bool bypass_don_check = 1;
+  int32 media_batching_interval_ms = 2;
+  bool allow_frame_capture = 3;
+  bool allow_ocr_streaming = 4;
+}
+
+// Type 27. Field 1 is connectivity, 2 abr.
+message SessionSettings {
+  StreamTimers timers = 3;
+  int32 application_type = 4;
+  OverrideSettings overrides = 5;
+}
+
+message AudioConfig {
+  // The only codec is AAC.
+  string mime = 1;
+  int32 sample_rate = 2;
+  int32 bitrate = 3;
+  int32 channels = 4;
+  // 0 is AAC-LC.
+  int32 profile = 5;
+}
+
+// Type 3.
+message ConfigureAudioStreamRequest {
+  int32 nonce = 1;
+  AudioConfig config = 2;
+  bool enabled = 3;
+}
+
+message VideoConfig {
+  string mime = 1;
+  int32 width = 2;
+  int32 height = 3;
+  int32 bitrate = 4;
+  int32 frame_rate = 5;
+  int32 i_frame_interval = 6;
+  int32 eis_mode = 7;
+  int32 capture_frame_rate = 8;
+}
+
+// Type 5.
+message ConfigureVideoStreamRequest {
+  int32 nonce = 1;
+  VideoConfig config = 2;
+  bool enabled = 3;
+}
+
+// Type 7. Field 3 is a session id.
+message ControlStreamRequest {
+  int32 nonce = 1;
+  // 1 start, 2 stop.
+  int32 action = 2;
+}
+
+message StreamError {
+  int32 code = 1;
+  string reason = 2;
+}
+
+// Types 4, 6 and 8. No error means success.
+message StreamResponse {
+  int32 nonce = 1;
+  StreamError error = 2;
+}
+
+// Type 13.
+message ControlStreamStopped {
+  int32 nonce = 1;
+  int32 reason = 2;
+}
+
+// Type 1.
+message CodecConfigurationUpdateRequest {
+  int32 nonce = 1;
+  // 1 audio, 2 video.
+  int32 type = 2;
+  bytes config = 3;
+}
+
+// Type 21.
+message SystemHealthEvent {
+  // 1 critical, 2 pre-critical, 3 warning, 4 normal, 5 ideal.
+  int32 status = 1;
+  // 1 connectivity, 2 battery, 3 thermal, 4 peak power.
+  int32 type = 2;
+  sint64 level = 3;
+}
+
+// Type 22: the ceiling the glasses offer right now.
+message SupportedConfiguration {
+  int32 nonce = 1;
+  // 0 low, 1 medium, 2 high.
+  int32 video_quality = 2;
+}
+
+// Type 23. Field 1 is the event.
+message UserEventNotification {
+  // 4 asks for a photo while streaming.
+  int32 user_event_action = 2;
+}

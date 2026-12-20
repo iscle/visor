@@ -3,13 +3,13 @@ package com.macedonga.visor.data.live
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.glasses.session.ServiceData
 import com.macedonga.visor.data.media.GlassesConfig
+import com.macedonga.visor.data.proto.screencast.ScreencastAnswer
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.media.ScreencastFault
 import com.macedonga.visor.domain.model.media.ScreencastFrame
 import com.macedonga.visor.domain.model.media.ScreencastPhase
 import com.macedonga.visor.domain.model.media.ScreencastState
 import com.macedonga.visor.domain.repository.media.ScreencastRepository
-import com.macedonga.visor.domain.util.Wire
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -176,8 +176,8 @@ class Screencast @Inject constructor(private val connection: GlassesConnection, 
     private fun onData(m: ServiceData) {
         when (m.serviceId) {
             SVC_HN_SCREENCAST_MANAGER -> {
-                val reply = runCatching { Wire.parse(m.payload) }.getOrNull() ?: return
-                answer?.complete(Pair(reply.varint(1) != 0L, reply.varint(2).toInt()))
+                val reply = runCatching { ScreencastAnswer.parseFrom(m.payload) }.getOrNull() ?: return
+                answer?.complete(Pair(reply.success, reply.reason))
             }
             SVC_HN_SCREENCAST -> chunk(m.payload)
         }

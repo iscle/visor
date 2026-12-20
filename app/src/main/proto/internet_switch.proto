@@ -1,0 +1,24 @@
+edition = "2023";
+
+// svc41108, internet_switch: how the phone's internet is; and svc76, wearables_ping.
+package visor.internet_switch;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.internetswitch";
+option java_multiple_files = true;
+
+message DnsServers {
+  repeated string addresses = 1;
+}
+
+// svc41108 type 3. Every field always goes.
+message CompanionState {
+  bool connected = 1;
+  bool metered = 2;
+  DnsServers dns = 3;
+}
+
+// svc76 type 2, the answer to a type 1.
+message PingResult {
+  bool has_internet = 1;
+}

@@ -2,15 +2,13 @@ package com.macedonga.visor
 
 import androidx.test.core.app.ApplicationProvider
 import com.macedonga.visor.data.live.QualityPilot
-import com.macedonga.visor.data.live.StreamAnswer
 import com.macedonga.visor.data.live.healthThermalWords
-import com.macedonga.visor.data.live.parseHealthEvent
-import com.macedonga.visor.data.live.parseStreamAnswer
 import com.macedonga.visor.data.live.stopReasonWords
 import com.macedonga.visor.data.live.streamErrorWords
 import com.macedonga.visor.data.media.Assembly
 import com.macedonga.visor.data.media.GalleryIndex
 import com.macedonga.visor.data.media.readSensors
+import com.macedonga.visor.data.proto.mediastreaming.SystemHealthEvent
 import com.macedonga.visor.domain.model.media.CaptureType
 import com.macedonga.visor.domain.model.media.Edit
 import com.macedonga.visor.domain.model.media.Kept
@@ -25,7 +23,6 @@ import com.macedonga.visor.domain.model.media.detectVideoCodec
 import com.macedonga.visor.domain.model.media.hevcParameterSets
 import com.macedonga.visor.domain.model.media.hvcC
 import com.macedonga.visor.domain.model.media.videoSize
-import com.macedonga.visor.domain.util.Wire
 import com.macedonga.visor.presentation.common.copy
 import java.io.File
 import java.nio.ByteBuffer
@@ -147,13 +144,11 @@ class MediaTest {
     }
 
     @Test fun `the stream's answers`() {
-        assertEquals(StreamAnswer(7, 4, "doff"), parseStreamAnswer(Wire.message { varint(1, 7); bytes(2, Wire.message { varint(1, 4); string(2, "doff") }) }))
-        assertEquals(StreamAnswer(7, 0, ""), parseStreamAnswer(Wire.message { varint(1, 7) }))
-        assertEquals(listOf("success", "glasses not worn", "error 9"), listOf(0L, 4L, 9L).map { streamErrorWords(it) })
+        assertEquals(listOf("success", "glasses not worn", "error 9"), listOf(0, 4, 9).map { streamErrorWords(it) })
         assertEquals(listOf("unknown", "doff", "service destroyed", "reason 24"), listOf(0L, 8L, 23L, 24L).map { stopReasonWords(it) })
         // The level is zigzag: 3 is -2, 4 is 2.
-        assertEquals(listOf(-2L, 2L), listOf(3L, 4L).map { parseHealthEvent(Wire.message { varint(3, it) }).level })
-        assertEquals(listOf(null, "CRITICAL", "SEVERE", "MODERATE", "NORMAL", "NORMAL"), (0L..5L).map { healthThermalWords(it) })
+        assertEquals(listOf(-2L, 2L), listOf(3L, 4L).map { SystemHealthEvent.parseFrom(Pb.int(3, it)).level })
+        assertEquals(listOf(null, "CRITICAL", "SEVERE", "MODERATE", "NORMAL", "NORMAL"), (0..5).map { healthThermalWords(it) })
     }
 
     // ---- Photos ----

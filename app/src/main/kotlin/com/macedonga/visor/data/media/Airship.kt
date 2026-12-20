@@ -1,12 +1,18 @@
 package com.macedonga.visor.data.media
 
+import com.google.protobuf.kotlin.toByteString
 import com.macedonga.visor.data.glasses.protocol.SVC_AIRSHIP
 import com.macedonga.visor.data.glasses.protocol.uuidText
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.Responder
+import com.macedonga.visor.data.proto.airship.FileCursor
+import com.macedonga.visor.data.proto.airship.FileOffer
+import com.macedonga.visor.data.proto.airship.FileStopped
+import com.macedonga.visor.data.proto.airship.fileCursor
+import com.macedonga.visor.data.proto.airship.fileDrop
+import com.macedonga.visor.data.proto.airship.fileOffer
 import com.macedonga.visor.domain.model.media.Transfer
-import com.macedonga.visor.domain.util.Wire
 import java.io.File
 import java.io.FileOutputStream
 import java.io.RandomAccessFile
@@ -216,7 +222,12 @@ class AirshipReceiver(private val spool: File) : Responder {
             }
         }
         try {
-            val offer = Wire.message { bytes(1, id); varintNonZero(2, size); string(3, namespace); string(4, baseName) }
+            val offer = fileOffer {
+                this.uuid = id.toByteString()
+                if (size != 0L) this.size = size
+                this.namespace = namespace
+                this.baseName = baseName
+            }.toByteArray()
             connection.send(channel, offer, messageType = MT_OFFER, serviceId = SVC_AIRSHIP)
             var answer = withTimeoutOrNull(ANSWER_MS) { answers.receive() } ?: return "no answer to the offer"
             while (true) {
@@ -226,7 +237,7 @@ class AirshipReceiver(private val spool: File) : Responder {
                     else -> return "unexpected answer type ${answer.type}"
                 }
                 // Resume from where they say they are; a fresh file starts at 0.
-                var at = parsed(answer.payload).varint(1).coerceIn(0, size)
+                var at = cursorIn(answer.payload).offset.coerceIn(0, size)
                 var adler = adlerTo(at)
                 var sinceCheck = 0
                 while (at < size) {
@@ -244,7 +255,7 @@ class AirshipReceiver(private val spool: File) : Responder {
                     // Answers to checks are read as they come; a cursor behind us means rewind.
                     val check = answers.tryReceive().getOrNull() ?: continue
                     if (check.type == MT_DROP) return "dropped mid-transfer"
-                    val theirs = parsed(check.payload).varint(1)
+                    val theirs = cursorIn(check.payload).offset
                     if (check.type == MT_CURSOR && theirs < at) {
                         at = theirs
                         adler = adlerTo(at)
@@ -271,8 +282,7 @@ class AirshipReceiver(private val spool: File) : Responder {
     private fun handle(channel: Int, type: Int, payload: ByteArray): Reply? {
         when (type) {
             MT_OFFER, MT_OFFER_MULTISCOPE -> {
-                val f = parsed(payload)
-                val offer = Offer(f.bytes(1), f.varint(2), f.bytes(3).decodeToString())
+                val offer = parsed(FileOffer.getDefaultInstance()) { FileOffer.parseFrom(payload) }.let { Offer(it.uuid.toByteArray(), it.size, it.namespace) }
                 incoming.remove(channel)?.discard()
                 val taker = if (offer.namespace in ACCEPTED) null else extras.firstOrNull { runCatching { it.wants(offer) }.getOrDefault(false) }
                 // A telemetry offer refused without a note comes back every few minutes: it does not repeat the queue note (#80).
@@ -309,8 +319,8 @@ class AirshipReceiver(private val spool: File) : Responder {
             MT_COMPLETE -> {
                 val t = incoming.remove(channel) ?: return null
                 t.out.close()
-                val f = parsed(payload)
-                val verified = f.varint(1) == t.received && f.varint(2) == t.adler.value
+                val end = cursorIn(payload)
+                val verified = end.offset == t.received && end.adler32 == t.adler.value
                 val whole = Received(t.offer, t.file, verified)
                 if (t.offer.namespace in ACCEPTED) {
                     if (t.offer.namespace == NAMESPACE_MEDIA) extras.forEach { x ->
@@ -338,7 +348,7 @@ class AirshipReceiver(private val spool: File) : Responder {
             }
 
             MT_STOPPED -> {
-                val reason = parsed(payload).varint(2)
+                val reason = parsed(FileStopped.getDefaultInstance()) { FileStopped.parseFrom(payload) }.reason
                 incoming.remove(channel)?.let {
                     it.discard()
                     _notes.trySend(
@@ -367,12 +377,17 @@ class AirshipReceiver(private val spool: File) : Responder {
     }
 }
 
-private fun cursor(offset: Long, adler: Long): ByteArray = Wire.message { varintNonZero(1, offset); varintNonZero(2, adler) }
+private fun cursor(offset: Long, adler: Long): ByteArray = fileCursor {
+    if (offset != 0L) this.offset = offset
+    if (adler != 0L) adler32 = adler
+}.toByteArray()
 
-private fun fileId(uuid: ByteArray): ByteArray = Wire.message { bytes(1, uuid) }
+private fun fileId(uuid: ByteArray): ByteArray = fileDrop { this.uuid = uuid.toByteString() }.toByteArray()
 
 // A malformed payload reads as empty, so the offer or file still gets its drop.
-private fun parsed(payload: ByteArray): Wire.Fields = runCatching { Wire.parse(payload) }.getOrElse { Wire.parse(ByteArray(0)) }
+private inline fun <T> parsed(empty: T, parse: () -> T): T = runCatching(parse).getOrDefault(empty)
+
+private fun cursorIn(payload: ByteArray): FileCursor = parsed(FileCursor.getDefaultInstance()) { FileCursor.parseFrom(payload) }
 
 /** 14.9 MB, 380 KB, 22 B. */
 fun sizeWords(bytes: Long): String = when {

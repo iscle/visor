@@ -6,14 +6,17 @@ import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.util.Base64
+import com.google.protobuf.UnsafeByteOperations
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.Responder
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.log.responderScope
+import com.macedonga.visor.data.proto.datafetcher.ImageScale
+import com.macedonga.visor.data.proto.datafetcher.RequestQuery
+import com.macedonga.visor.data.proto.datafetcher.responseData
 import com.macedonga.visor.domain.util.LooseString
 import com.macedonga.visor.domain.util.VisorJson
-import com.macedonga.visor.domain.util.Wire
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
@@ -40,7 +43,7 @@ import kotlinx.serialization.builtins.serializer
 
 /**
  * svc9000, the data fetcher: the Display's apps (Instagram, messaging, the prompter) ask the phone for a URL and get
- * its bytes back on the same channel, a ResponseData {1 data, 2 compressed, 3 total} per chunk, then an OK status.
+ * its bytes back on the same channel, a ResponseData per chunk, then an OK status.
  * Plain http(s) streams; with an image transformation the whole image is scaled first. An `instagram://` link wraps a
  * web one: `target_url`, with `headers` (base64 JSON) inside it, and `bytes_to_skip`. `sgmessaging://` is message
  * media: `whatsapp` with `encrypted=true` is the encrypted file on a whatsapp.net host, which the Display decrypts;
@@ -64,7 +67,7 @@ class DataFetcher @Inject constructor(
             if (message.payload.isEmpty()) return
         }
         if (message.info.messageType != MT_REQUEST) return
-        val query = runCatching { Query.decode(message.payload) }.getOrNull() ?: return
+        val query = runCatching { RequestQuery.parseFrom(message.payload) }.getOrNull() ?: return
         val reply = DataXConnection.mirror(channel)
         // Off the reader: a download must not hold up everything else on the link.
         val job = scope.launch(start = CoroutineStart.LAZY) {
@@ -78,8 +81,10 @@ class DataFetcher @Inject constructor(
         job.start()
     }
 
-    private suspend fun serve(q: Query, reply: Int, mux: DataXConnection) {
-        val id = requests.start(q.url, q.source, q.options())
+    private suspend fun serve(q: RequestQuery, reply: Int, mux: DataXConnection) {
+        // The first transformation that is a scale.
+        val scale = q.transformationsList.firstOrNull { it.hasImageScale() }?.imageScale
+        val id = requests.start(q.url, q.source, options(q, scale))
         suspend fun refuse(why: String, failed: Boolean = true, code: Int = INTERNAL_ERROR) {
             requests.finish(id, why, failed)
             mux.sendStatus(reply, code)
@@ -127,14 +132,14 @@ class DataFetcher @Inject constructor(
                 log.add("Fetch: ${host(target.url)} answered $code")
                 return refuse("HTTP $code")
             }
-            if (q.scale == null) {
+            if (scale == null) {
                 // From a byte on: a ranged answer says the whole length after its slash; a full one is skipped through.
                 val ranged = code == 206
                 val total = if (ranged) c.getHeaderField("Content-Range")?.substringAfterLast('/')?.toLongOrNull() ?: -1 else c.contentLengthLong
                 sent = stream(c.inputStream, total, chunk, reply, mux, skip = if (ranged) 0 else target.skip)
             } else {
                 var body = c.inputStream.use { it.readBytes() }
-                scaled(body, q.scale)?.let { body = it; resized = true }
+                scaled(body, scale)?.let { body = it; resized = true }
                 val compressed = q.compress
                 if (compressed) body = ByteArrayOutputStream().also { out -> DeflaterOutputStream(out).use { it.write(body) } }.toByteArray()
                 sendAll(mux, reply, body, chunk, compressed)
@@ -200,7 +205,7 @@ class DataFetcher @Inject constructor(
                 val n = it.read(buffer)
                 if (n < 0) break
                 if (n > 0) {
-                    send(mux, reply, buffer.copyOf(n), total, false)
+                    send(mux, reply, buffer, 0, n, total, false)
                     sent += n
                 }
             }
@@ -208,14 +213,19 @@ class DataFetcher @Inject constructor(
         return sent
     }
 
-    private suspend fun send(mux: DataXConnection, reply: Int, data: ByteArray, total: Long, compressed: Boolean) {
-        // An unknown length goes as 0: the field is an int32, and a negative one does not encode here.
-        val body = Wire.message { bytes(1, data); flag(2, compressed); varint(3, total.coerceIn(0, Int.MAX_VALUE.toLong())) }
-        mux.send(reply, body, messageType = MT_REQUEST)
+    /** [size] bytes of [bytes] from [at], as one message. */
+    private suspend fun send(mux: DataXConnection, reply: Int, bytes: ByteArray, at: Int, size: Int, total: Long, compressed: Boolean) {
+        val body = responseData {
+            data = UnsafeByteOperations.unsafeWrap(bytes, at, size)
+            this.compressed = compressed
+            // An unknown length goes as 0.
+            this.total = total.coerceIn(0, Int.MAX_VALUE.toLong()).toInt()
+        }
+        mux.send(reply, body.toByteArray(), messageType = MT_REQUEST)
     }
 
     private suspend fun sendAll(mux: DataXConnection, reply: Int, body: ByteArray, chunk: Int, compressed: Boolean) {
-        for (at in body.indices step chunk) send(mux, reply, body.copyOfRange(at, minOf(body.size, at + chunk)), body.size.toLong(), compressed)
+        for (at in body.indices step chunk) send(mux, reply, body, at, minOf(chunk, body.size - at), body.size.toLong(), compressed)
     }
 
     private fun open(t: Target): HttpURLConnection = (URL(t.url).openConnection() as HttpURLConnection).apply {
@@ -227,7 +237,7 @@ class DataFetcher @Inject constructor(
     }
 
     /** The image fitted to the asked size and format; null to send it as it came, also when that is no bigger. */
-    private fun scaled(image: ByteArray, s: Scale): ByteArray? {
+    private fun scaled(image: ByteArray, s: ImageScale): ByteArray? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(image, 0, image.size, bounds)
         if (bounds.outWidth <= 0 || s.width <= 0 || s.height <= 0) return null
@@ -273,28 +283,12 @@ class DataFetcher @Inject constructor(
         return Target(url, headers, skip)
     }
 
-    private class Scale(val width: Int, val height: Int, val format: Int, val keepAspect: Boolean, val quality: Int)
-
-    /** RequestQuery: 1 url, 2 compress, 3 transformations (1 image scale), 4 chunk size, 6 who asked. */
-    private class Query(val url: String, val compress: Boolean, val scale: Scale?, val chunkSize: Int, val source: Int) {
-        fun options(): String = listOfNotNull(
-            scale?.let { s -> "${s.width}x${s.height} ${listOf("jpeg", "png", "webp").getOrElse(s.format) { "format ${s.format}" }}" },
-            "zlib".takeIf { compress },
-            "chunk $chunkSize".takeIf { chunkSize > 0 },
-        ).joinToString(", ")
-
-        companion object {
-            fun decode(payload: ByteArray): Query {
-                val f = Wire.parse(payload)
-                val scale = f.repeatedBytes(3).firstNotNullOfOrNull { t ->
-                    Wire.parse(t).takeIf { it.has(1) }?.let { Wire.parse(it.bytes(1)) }?.let {
-                        Scale(it.varint(1).toInt(), it.varint(2).toInt(), it.varint(3).toInt(), it.varint(5) != 0L, it.varint(6).toInt())
-                    }
-                }
-                return Query(f.bytes(1).decodeToString(), f.varint(2) != 0L, scale, f.varint(4).toInt(), f.varint(6).toInt())
-            }
-        }
-    }
+    /** What [q] asks for besides the URL, in words. */
+    private fun options(q: RequestQuery, scale: ImageScale?): String = listOfNotNull(
+        scale?.let { s -> "${s.width}x${s.height} ${listOf("jpeg", "png", "webp").getOrElse(s.format) { "format ${s.format}" }}" },
+        "zlib".takeIf { q.compress },
+        "chunk ${q.chunkSize}".takeIf { q.chunkSize > 0 },
+    ).joinToString(", ")
 
     companion object {
         const val SVC = 9000

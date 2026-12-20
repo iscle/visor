@@ -1,0 +1,105 @@
+edition = "2023";
+
+// svc9002, the Display home's panels, of which Visor serves the Briefing.
+package visor.briefing_panel;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.briefing";
+option java_multiple_files = true;
+
+message PanelInfo {
+  // 30 is the Briefing.
+  int32 id = 1;
+  string name = 2;
+  int64 ttl_s = 3;
+  // 2 is Bloks.
+  int32 renderer = 4;
+  // 1 is DataX.
+  int32 data_provider = 5;
+  // 1 is enabled.
+  int32 cache_policy = 6;
+}
+
+// Type 2, the answer to an empty type 1.
+message EnabledPanels {
+  repeated PanelInfo panels = 1;
+}
+
+// Type 4, the answer to a type 3.
+message PrewarmResponse {
+  int32 status = 1;
+}
+
+message PanelConfig {
+  string id = 1;
+  string name = 2;
+  bool enabled = 4;
+  // The PanelInfo id this card belongs to.
+  int32 panel_id = 5;
+  string cached_hash = 6;
+}
+
+message HostInfo {
+  // 2 is a wrist.
+  int32 device = 1;
+  string bloks_version = 4;
+  string design_system = 5;
+  repeated PanelConfig panel_configs = 7;
+  bool persist_configs = 8;
+  string request_id = 9;
+}
+
+// Type 0 from the Display.
+message OpenPanel {
+  HostInfo host_info = 2;
+}
+
+message BloksCard {
+  string id = 1;
+  // A Bloks screen as JSON.
+  string payload = 2;
+  string hash = 3;
+}
+
+// Goes gzipped in PanelData.
+message BloksCards {
+  repeated BloksCard cards = 1;
+  string preview = 2;
+}
+
+message CardInfo {
+  string id = 1;
+  string name = 2;
+  string description = 3;
+  bool enabled = 4;
+  string hash = 6;
+  string icon = 7;
+}
+
+message PanelData {
+  bytes gzipped_cards = 1;
+  repeated CardInfo all_cards = 2;
+  int64 fresh_ttl_s = 3;
+  int64 ttl_s = 4;
+}
+
+message PanelStats {
+  // 1 is Android.
+  int32 os = 1;
+  float fetch_ms = 3;
+}
+
+message PanelError {
+  string message = 1;
+}
+
+// Type 0 from the phone.
+message PanelCommand {
+  // 0 create, 3 error.
+  int32 command = 1;
+  // 5 is a data payload.
+  int32 widget = 2;
+  PanelStats stats = 3;
+  PanelData data = 10;
+  PanelError error = 11;
+}

@@ -21,6 +21,9 @@ import com.macedonga.visor.data.identity.IdentityBundle
 import com.macedonga.visor.data.identity.IdentityStore
 import com.macedonga.visor.data.preferences.KeepOnGlasses
 import com.macedonga.visor.data.preferences.PhoneSteady
+import com.macedonga.visor.data.proto.bugreporter.RequestBugReportResponse
+import com.macedonga.visor.data.proto.bugreporter.bugReportMode
+import com.macedonga.visor.data.proto.bugreporter.requestBugReport
 import com.macedonga.visor.domain.model.glasses.GlassesLink
 import com.macedonga.visor.domain.model.glasses.GlassesTarget
 import com.macedonga.visor.domain.model.glasses.LinkState
@@ -31,7 +34,6 @@ import com.macedonga.visor.domain.model.media.ImportProblem
 import com.macedonga.visor.domain.model.media.Kept
 import com.macedonga.visor.domain.model.media.Transfer
 import com.macedonga.visor.domain.repository.media.MediaImportRepository
-import com.macedonga.visor.domain.util.Wire
 import com.macedonga.visor.util.wifiDirectAllowed
 import com.macedonga.visor.util.wifiIsOn
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -587,28 +589,26 @@ class MediaImport @Inject constructor(
 
     override fun requestBugReport(mode: Int?) {
         val id = UUID.randomUUID().toString()
-        val request = Wire.message {
-            fun entry(key: String, value: String) = message(5) { string(1, key); string(2, value) }
-            string(1, "Meta AI")
-            varint(2, 1)
-            string(3, "")
-            string(4, id)
-            entry("bug_category_label", "visor")
-            entry("is_constellation", "false")
-            entry("bug_report_id", id)
-            if (mode != null) message(6) { varintNonZero(1, mode.toLong()) }
+        val request = requestBugReport {
+            source = "Meta AI"
+            trigger = 1
+            description = ""
+            bugReportId = id
+            metadata["bug_category_label"] = "visor"
+            metadata["is_constellation"] = "false"
+            metadata["bug_report_id"] = id
+            if (mode != null) this.mode = bugReportMode { if (mode != 0) this.mode = mode }
         }
-        connection.submit { it.sendOnService(SVC_BUG_REPORTER, MT_REQUEST_BUG_REPORT, request) }
+        connection.submit { it.sendOnService(SVC_BUG_REPORTER, MT_REQUEST_BUG_REPORT, request.toByteArray()) }
         say("Asked the glasses for a bug report. It comes over airship: minutes over Bluetooth, seconds over Wi-Fi.")
     }
 
     private fun onBugReporter(data: ServiceData) {
-        val f = Wire.parse(data.payload)
         when (data.messageType) {
-            // RequestBugReportResponse: 1 status (0 success, 1 failure), 2 error message.
-            MT_REQUEST_BUG_REPORT_RESPONSE -> say(
-                if (f.varint(1) == 0L) "The glasses are making a bug report" else "The glasses refused the bug report: ${f.bytes(2).decodeToString()}",
-            )
+            MT_REQUEST_BUG_REPORT_RESPONSE -> {
+                val answer = RequestBugReportResponse.parseFrom(data.payload)
+                say(if (answer.status == 0) "The glasses are making a bug report" else "The glasses refused the bug report: ${answer.errorMessage}")
+            }
             else -> say("Bug reporter: type ${data.messageType}, ${data.payload.size} bytes " + data.payload.toHexString(0, minOf(24, data.payload.size)))
         }
     }

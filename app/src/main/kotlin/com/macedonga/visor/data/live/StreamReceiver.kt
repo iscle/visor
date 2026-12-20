@@ -4,6 +4,7 @@ import android.os.SystemClock
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.Responder
+import com.macedonga.visor.data.proto.mediastreaming.CodecConfigurationUpdateRequest
 import com.macedonga.visor.domain.model.media.AacFormat
 import com.macedonga.visor.domain.model.media.StreamStats
 import com.macedonga.visor.domain.model.media.VideoCodec
@@ -11,7 +12,6 @@ import com.macedonga.visor.domain.model.media.VideoFrame
 import com.macedonga.visor.domain.model.media.annexBUnits
 import com.macedonga.visor.domain.model.media.detectVideoCodec
 import com.macedonga.visor.domain.repository.media.LiveFrameRepository
-import com.macedonga.visor.domain.util.Wire
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -128,10 +128,10 @@ class StreamReceiver @Inject constructor() : Responder, LiveFrameRepository {
                 finishFrame()
             }
             StreamType.CODEC_CONFIGURATION_UPDATE_REQUEST -> {
-                val f = Wire.parse(payload)
-                val config = f.bytes(3)
-                val type = f.varint(2)
-                // Field 2 says which; failing that, video parameter sets are Annex-B and an AudioSpecificConfig is not.
+                val update = CodecConfigurationUpdateRequest.parseFrom(payload)
+                val config = update.config.toByteArray()
+                val type = update.type
+                // The type says which; failing that, video parameter sets are Annex-B and an AudioSpecificConfig is not.
                 if (type == CodecType.VIDEO || (type != CodecType.AUDIO && annexBUnits(config).isNotEmpty())) {
                     _codecConfig.value = config
                     noteCodec(config)

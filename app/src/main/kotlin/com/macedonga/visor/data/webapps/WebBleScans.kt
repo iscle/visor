@@ -9,11 +9,17 @@ import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
 import android.content.Context
 import android.os.ParcelUuid
+import com.google.protobuf.kotlin.toByteString
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.kit.KitWebApps
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.log.responderScope
-import com.macedonga.visor.domain.util.Wire
+import com.macedonga.visor.data.proto.webapps.Advertisement
+import com.macedonga.visor.data.proto.webapps.BluetoothDataFilter
+import com.macedonga.visor.data.proto.webapps.ScanFilter as WebScanFilter
+import com.macedonga.visor.data.proto.webapps.StartScan
+import com.macedonga.visor.data.proto.webapps.advertisement
+import com.macedonga.visor.data.proto.webapps.startScanResponse
 import com.macedonga.visor.util.allows
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.util.UUID
@@ -28,9 +34,8 @@ import kotlinx.coroutines.launch
 
 /**
  * BLE scans for the Display's web apps (navigator.bluetooth.requestLEScan, the browser's NativeBluetoothLeScanBridge):
- * one svc55074 channel a scan, START (17) {1 request id, 2 accept all, 3 keep repeated, 4 filters}, answered with
- * START_RESPONSE (20) {1 request id}, then an ADVERTISEMENT (18) for each device that matches, until STOP (19) or the
- * channel closes. The Display lets a page scan only when its origin is in MobileConfig
+ * one svc55074 channel a scan, START (17) answered with START_RESPONSE (20), then an ADVERTISEMENT (18) for each device
+ * that matches, until STOP (19) or the channel closes. The Display lets a page scan only when its origin is in MobileConfig
  * web_on_hn.webapp_ble_scan_allowed_origins, which Visor writes for the web apps the person allows.
  */
 @Singleton
@@ -52,23 +57,21 @@ class WebBleScans @Inject constructor(
     )
 
     fun start(connection: DataXConnection, channel: Int, payload: ByteArray) {
-        val f = Wire.parse(payload)
-        val id = f.bytes(1).decodeToString()
+        val request = runCatching { StartScan.parseFrom(payload) }.getOrNull() ?: return
+        val id = request.requestId
+        val filters = request.filtersList.map { it.toByteArray() }
+        val started = startScanResponse { requestId = id }.toByteArray()
         val reply = DataXConnection.mirror(channel)
         scans.remove(channel)?.stop()
         // A web app speaking to Visor through visor-kit, not a scan.
-        kit.get().frameOf(f.repeatedBytes(4))?.let { frame ->
-            scope.launch { runCatching { connection.send(reply, Wire.message {
-                string(1, id)
-            }, messageType = MT_START_RESPONSE) } }
+        kit.get().frameOf(filters)?.let { frame ->
+            scope.launch { runCatching { connection.send(reply, started, messageType = MT_START_RESPONSE) } }
             kit.get().onScan(connection, channel, id, frame)
             return
         }
-        val scan = Scan(connection, reply, id, f.varint(2) != 0L, f.varint(3) != 0L, f.repeatedBytes(4).mapNotNull(::filter))
+        val scan = Scan(connection, reply, id, request.acceptAll, request.keepRepeated, filters.mapNotNull(::filter))
         scans[channel] = scan
-        scope.launch { runCatching { connection.send(reply, Wire.message {
-            string(1, id)
-        }, messageType = MT_START_RESPONSE) } }
+        scope.launch { runCatching { connection.send(reply, started, messageType = MT_START_RESPONSE) } }
         scan.start()
     }
 
@@ -78,18 +81,17 @@ class WebBleScans @Inject constructor(
     }
 
     private fun filter(bytes: ByteArray): Filter? = runCatching {
-        val f = Wire.parse(bytes)
+        val f = WebScanFilter.parseFrom(bytes)
         Filter(
-            services = f.repeatedBytes(1).map { uuid(it.decodeToString()) },
-            name = f.bytes(2).decodeToString().ifEmpty { null },
-            namePrefix = f.bytes(3).decodeToString().ifEmpty { null },
-            // map<uint32 company, BluetoothDataFilter {1 prefix, 2 mask}> and map<string service, the same>, as entries {1 key, 2 value}.
-            manufacturer = f.repeatedBytes(4).associate { e -> Wire.parse(e).let { it.varint(1).toInt() to data(it.bytes(2)) } },
-            serviceData = f.repeatedBytes(5).associate { e -> Wire.parse(e).let { uuid(it.bytes(1).decodeToString()) to data(it.bytes(2)) } },
+            services = f.servicesList.map(::uuid),
+            name = f.name.ifEmpty { null },
+            namePrefix = f.namePrefix.ifEmpty { null },
+            manufacturer = f.manufacturerDataMap.mapValues { data(it.value) },
+            serviceData = f.serviceDataMap.entries.associate { uuid(it.key) to data(it.value) },
         )
     }.getOrNull()
 
-    private fun data(bytes: ByteArray): Pair<ByteArray, ByteArray> = Wire.parse(bytes).let { it.bytes(1) to it.bytes(2) }
+    private fun data(f: BluetoothDataFilter): Pair<ByteArray, ByteArray> = f.prefix.toByteArray() to f.mask.toByteArray()
 
     // A full UUID, or a 16- or 32-bit one on the Bluetooth base.
     private fun uuid(text: String): UUID {
@@ -107,14 +109,14 @@ class WebBleScans @Inject constructor(
         private val filters: List<Filter>,
     ) : ScanCallback() {
         private val seen = ConcurrentHashMap<String, Long>()
-        private val out = Channel<ByteArray>(capacity = OUT_BUFFER, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+        private val out = Channel<Advertisement>(capacity = OUT_BUFFER, onBufferOverflow = BufferOverflow.DROP_OLDEST)
         private var sender: Job? = null
         private var linkWatch: Job? = null
         private val scanner get() = context.getSystemService(BluetoothManager::class.java)?.adapter?.bluetoothLeScanner
 
         @SuppressLint("MissingPermission")
         fun start() {
-            sender = scope.launch { for (ad in out) runCatching { mux.send(reply, ad, messageType = MT_ADVERTISEMENT) } }
+            sender = scope.launch { for (ad in out) runCatching { mux.send(reply, ad.toByteArray(), messageType = MT_ADVERTISEMENT) } }
             linkWatch = scope.launch {
                 mux.awaitGone()
                 if (scans.values.remove(this@Scan)) stop()
@@ -157,7 +159,7 @@ class WebBleScans @Inject constructor(
             val last = seen[address]
             if (last != null && (!keepRepeated || now - last < REPEAT_MS)) return
             seen[address] = now
-            out.trySend(advertisement(result, now))
+            out.trySend(adOf(result, now))
         }
 
         override fun onScanFailed(errorCode: Int) {
@@ -191,36 +193,24 @@ class WebBleScans @Inject constructor(
         }
 
         @SuppressLint("MissingPermission")
-        private fun advertisement(r: ScanResult, now: Long): ByteArray = Wire.message {
+        private fun adOf(r: ScanResult, now: Long): Advertisement = advertisement {
             val record = r.scanRecord
-            val name = record?.deviceName ?: runCatching { r.device.name }.getOrNull()
-            string(1, id)
-            string(2, r.device.address)
-            if (name != null) string(3, name)
-            // Negative, as on every real device: ten bytes, as protobuf writes a negative int32.
-            varintUnsigned(4, r.rssi.toLong())
-            varint(11, 1)
+            requestId = id
+            address = r.device.address
+            (record?.deviceName ?: runCatching { r.device.name }.getOrNull())?.let { name = it }
+            rssi = r.rssi
+            hasRssi = true
             if (r.txPower != ScanResult.TX_POWER_NOT_PRESENT) {
-                varintUnsigned(5, r.txPower.toLong())
-                varint(6, 1)
+                txPower = r.txPower
+                hasTxPower = true
             }
-            record?.serviceUuids.orEmpty().forEach { string(7, it.uuid.toString()) }
+            record?.serviceUuids.orEmpty().forEach { serviceUuids += it.uuid.toString() }
             val makers = record?.manufacturerSpecificData
             if (makers != null) {
-                for (i in 0 until makers.size()) {
-                    message(8) {
-                        varint(1, makers.keyAt(i).toLong())
-                        bytes(2, makers.valueAt(i))
-                    }
-                }
+                for (i in 0 until makers.size()) manufacturerData[makers.keyAt(i)] = makers.valueAt(i).toByteString()
             }
-            record?.serviceData.orEmpty().forEach { (uuid, data) ->
-                message(9) {
-                    string(1, uuid.uuid.toString())
-                    bytes(2, data)
-                }
-            }
-            varint(10, now)
+            record?.serviceData.orEmpty().forEach { (uuid, data) -> serviceData[uuid.uuid.toString()] = data.toByteString() }
+            timestampMs = now
         }
     }
 
