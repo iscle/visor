@@ -1082,6 +1082,17 @@
     <string name="notes_rename">Cambiar nombre</string>
     <string name="notes_summarize_again">Resumir de nuevo</string>
     <string name="notes_delete">Eliminar</string>
+    <string name="autocapture_title">Captura automática</string>
+    <string name="autocapture_lifestyle">Empezar la captura automática del día a día</string>
+    <string name="autocapture_lifestyle_sub">Las gafas toman fotos y clips cortos de los momentos a tu alrededor.</string>
+    <string name="autocapture_workout">Empezar la captura automática del entreno</string>
+    <string name="autocapture_workout_sub">Pensada para correr o ir en bici.</string>
+    <string name="autocapture_on">Las gafas están capturando por sí solas.</string>
+    <string name="autocapture_paused">La captura automática está en pausa.</string>
+    <string name="autocapture_not_connected">Conecta primero las gafas.</string>
+    <string name="autocapture_no_answer">Las gafas no respondieron.</string>
+    <string name="autocapture_refused">Las gafas dijeron que no: %1$s</string>
+    <string name="autocapture_how">Las capturas van a la galería como cualquier otra. Los entrenos con reloj y las sesiones de Live AI necesitan la app de Meta.</string>
     <string name="reminders_meta_how">Con tu cuenta de Meta, como los guarda la propia app de Meta. Sin ella, los recordatorios se quedan en este teléfono.</string>
     <string name="cf_start">Iniciar</string>
     <string name="cf_hold">Mantener pulsado lo inicia</string>

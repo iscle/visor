@@ -17,6 +17,7 @@ import com.macedonga.visor.data.assistant.SVC_HEARING
 import com.macedonga.visor.data.assistant.SVC_TAR
 import com.macedonga.visor.data.assistant.Timers
 import com.macedonga.visor.data.assistant.VoiceNotes
+import com.macedonga.visor.data.media.AutoCapture
 import com.macedonga.visor.data.assistant.RecognizerEars
 import com.macedonga.visor.data.reminders.Reminders
 import com.macedonga.visor.data.assistant.Voice
@@ -146,6 +147,7 @@ object ConnectionModule {
         hearing: Provider<Hearing>,
         assistant: Provider<Assistant>,
         voiceNotes: Provider<VoiceNotes>,
+        autoCapture: Provider<AutoCapture>,
         lease: Provider<DeviceLease>,
         battery: Provider<Battery>,
         icons: NotifyIcons,
@@ -205,6 +207,7 @@ object ConnectionModule {
             SVC_PEER_BUILD_INFO to peerAppInfo,
             SVC_HEARING to later(hearing),
             VoiceNotes.SVC to later(voiceNotes),
+            AutoCapture.SVC to later(autoCapture),
             ServiceId.CONN_DEVICE_LEASE.value to later(lease),
             Battery.ADAPTIVE_SVC to later { battery.get().adaptive },
         ),

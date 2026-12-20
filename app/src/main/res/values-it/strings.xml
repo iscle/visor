@@ -1124,6 +1124,17 @@
     <string name="notes_rename">Rinomina</string>
     <string name="notes_summarize_again">Riassumi di nuovo</string>
     <string name="notes_delete">Elimina</string>
+    <string name="autocapture_title">Acquisizione automatica</string>
+    <string name="autocapture_lifestyle">Avvia l\'acquisizione automatica di tutti i giorni</string>
+    <string name="autocapture_lifestyle_sub">Gli occhiali scattano foto e brevi clip dei momenti intorno a te.</string>
+    <string name="autocapture_workout">Avvia l\'acquisizione automatica dell\'allenamento</string>
+    <string name="autocapture_workout_sub">Pensata per una corsa o un giro in bici.</string>
+    <string name="autocapture_on">Gli occhiali stanno acquisendo da soli.</string>
+    <string name="autocapture_paused">L\'acquisizione automatica è in pausa.</string>
+    <string name="autocapture_not_connected">Prima connetti gli occhiali.</string>
+    <string name="autocapture_no_answer">Gli occhiali non hanno risposto.</string>
+    <string name="autocapture_refused">Gli occhiali hanno detto di no: %1$s</string>
+    <string name="autocapture_how">Le acquisizioni finiscono nella galleria come le altre. Gli allenamenti con l\'orologio e le sessioni di Live AI richiedono l\'app di Meta.</string>
     <string name="reminders_meta_how">Con il tuo account Meta, come li conserva l\'app di Meta. Senza, i promemoria restano su questo telefono.</string>
     <string name="cf_start">Avvio</string>
     <string name="cf_hold">Tieni premuto per avviarlo</string>

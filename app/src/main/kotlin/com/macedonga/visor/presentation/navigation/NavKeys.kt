@@ -56,6 +56,9 @@ data object RemindersKey : NavKey
 data object VoiceNotesKey : NavKey
 
 @Serializable
+data object AutoCaptureKey : NavKey
+
+@Serializable
 data object ConversationFocusKey : NavKey
 
 @Serializable

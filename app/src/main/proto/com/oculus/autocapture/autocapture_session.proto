@@ -7,6 +7,9 @@ option java_package = "com.macedonga.visor.data.proto.oculus.autocapture";
 option java_multiple_files = true;
 option java_outer_classname = "AutocaptureSessionFile";
 
+// svc1998, which the glasses open with an empty type 4: 4 is FromDevice, 5 FromMWA (the phone), 7 the state the
+// glasses answer a QUERY with. Activity (a watch workout) and Live AI sessions are run by the phone.
+
 message AutoCaptureSessionControlFromDevice {
   enum SessionState {
     AUTO_CAPTURE_SESSION_DEVICE_STATE_UNKNOWN = 0;

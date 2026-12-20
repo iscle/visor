@@ -37,6 +37,7 @@ import com.macedonga.visor.presentation.gallery.rememberPlacesAsk
 import com.macedonga.visor.presentation.navigation.BatteryKey
 import com.macedonga.visor.presentation.navigation.RemindersKey
 import com.macedonga.visor.presentation.navigation.VoiceNotesKey
+import com.macedonga.visor.presentation.navigation.AutoCaptureKey
 import com.macedonga.visor.presentation.navigation.NotifyAppsKey
 import com.macedonga.visor.presentation.settings.components.GlassesRow
 import com.macedonga.visor.presentation.settings.components.SettingsPage
@@ -67,7 +68,12 @@ fun TopicScreen(name: String, open: (NavKey) -> Unit, model: TopicViewModel = hi
                     } else null,
                 )
             }
-            Topic.CAMERA -> item(key = "visor") { Rows({ VisorToggleRow(model.toggle("phone_steady")!!) }) }
+            Topic.CAMERA -> item(key = "visor") {
+                Rows(
+                    { VisorToggleRow(model.toggle("phone_steady")!!) },
+                    { ValueRow(stringResource(R.string.autocapture_title), null, onClick = { open(AutoCaptureKey) }) },
+                )
+            }
             Topic.META_AI -> item(key = "visor") {
                 Rows(
                     { ValueRow(stringResource(R.string.reminders_title), null, onClick = { open(RemindersKey) }) },

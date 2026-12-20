@@ -22,7 +22,7 @@ One module, `app`, split by package. `presentation` and `data` both depend on `d
     `account` is the Meta login built on it, `setup` the first run.
   - `media`: airship (svc20) file receiver, the svc18 capture list, developing photos and videos, and `GlassesConfig`
     (MobileConfig flags read from a bug report, written back as mctables on airship `mobileconfig`).
-    `gallery` is the phone's side of it, `live` the Live view and its outputs.
+    `AutoCapture` starts the glasses' own with svc28 intents and answers svc1998. `gallery` is the phone's side of it, `live` the Live view and its outputs.
   - `reminders`: kept on the phone, rung by AlarmManager, sent with the timers on svc53210 and copied to Meta.
   - `assistant`: plays Meta's server on svc15 (ev57 in, VARM out) with the user's own model. `api` holds the
     providers' JSON, `mcp` the tool servers. Voice notes are svc201 (the glasses' state and end, the audio on svc15

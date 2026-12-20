@@ -1104,6 +1104,17 @@
     <string name="notes_rename">이름 변경</string>
     <string name="notes_summarize_again">다시 요약</string>
     <string name="notes_delete">삭제</string>
+    <string name="autocapture_title">자동 촬영</string>
+    <string name="autocapture_lifestyle">일상 자동 촬영 시작</string>
+    <string name="autocapture_lifestyle_sub">안경이 주변 순간의 사진과 짧은 클립을 촬영합니다.</string>
+    <string name="autocapture_workout">운동 자동 촬영 시작</string>
+    <string name="autocapture_workout_sub">달리기나 자전거 타기에 맞춰져 있습니다.</string>
+    <string name="autocapture_on">안경이 스스로 촬영하고 있습니다.</string>
+    <string name="autocapture_paused">자동 촬영이 일시 정지되었습니다.</string>
+    <string name="autocapture_not_connected">먼저 안경을 연결하세요.</string>
+    <string name="autocapture_no_answer">안경이 응답하지 않았습니다.</string>
+    <string name="autocapture_refused">안경이 거절했습니다: %1$s</string>
+    <string name="autocapture_how">촬영물은 다른 사진처럼 갤러리로 갑니다. 시계를 쓰는 운동과 Live AI 세션은 Meta 앱이 필요합니다.</string>
     <string name="reminders_meta_how">Meta 앱과 같은 방식으로 내 Meta 계정에 보관합니다. 끄면 리마인더는 이 휴대폰에만 남습니다.</string>
     <string name="cf_start">시작</string>
     <string name="cf_hold">길게 탭하여 시작</string>

@@ -65,6 +65,8 @@ import com.macedonga.visor.data.reminders.ReminderBell
 import com.macedonga.visor.data.reminders.ReminderServer
 import com.macedonga.visor.data.reminders.Reminders
 import com.macedonga.visor.data.assistant.VoiceNotes
+import com.macedonga.visor.data.media.AutoCapture
+import com.macedonga.visor.domain.repository.media.AutoCaptureRepository
 import com.macedonga.visor.domain.repository.assistant.VoiceNoteRepository
 import com.macedonga.visor.data.pairs.LastSeen
 import com.macedonga.visor.data.pairs.Looks
@@ -211,6 +213,8 @@ interface RepositoryModule {
     @Binds fun reminders(it: Reminders): ReminderRepository
 
     @Binds fun voiceNotes(it: VoiceNotes): VoiceNoteRepository
+
+    @Binds fun autoCapture(it: AutoCapture): AutoCaptureRepository
 
     @Binds fun reminderServer(it: MetaReminders): ReminderServer
 

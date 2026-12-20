@@ -1085,6 +1085,17 @@
     <string name="notes_rename">Đổi tên</string>
     <string name="notes_summarize_again">Tóm tắt lại</string>
     <string name="notes_delete">Xóa</string>
+    <string name="autocapture_title">Tự động chụp</string>
+    <string name="autocapture_lifestyle">Bắt đầu tự động chụp hằng ngày</string>
+    <string name="autocapture_lifestyle_sub">Kính chụp ảnh và quay đoạn ngắn những khoảnh khắc xung quanh bạn.</string>
+    <string name="autocapture_workout">Bắt đầu tự động chụp khi tập luyện</string>
+    <string name="autocapture_workout_sub">Dành cho chạy bộ hoặc đạp xe.</string>
+    <string name="autocapture_on">Kính đang tự chụp.</string>
+    <string name="autocapture_paused">Tự động chụp đang tạm dừng.</string>
+    <string name="autocapture_not_connected">Hãy kết nối kính trước.</string>
+    <string name="autocapture_no_answer">Kính không phản hồi.</string>
+    <string name="autocapture_refused">Kính đã từ chối: %1$s</string>
+    <string name="autocapture_how">Ảnh chụp vào thư viện như mọi ảnh khác. Buổi tập với đồng hồ và phiên Live AI cần ứng dụng của Meta.</string>
     <string name="reminders_meta_how">Trong tài khoản Meta của bạn, như ứng dụng Meta lưu chúng. Nếu tắt, lời nhắc chỉ ở trên điện thoại này.</string>
     <string name="cf_start">Bắt đầu</string>
     <string name="cf_hold">Chạm và giữ để bắt đầu</string>

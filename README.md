@@ -42,6 +42,7 @@ Visor works with Ray-Ban Meta, Oakley Meta and the other Meta glasses. It speaks
 | **Battery** | A day or a week of battery levels, with the charges, when the glasses will be full, and adaptive charging that finishes overnight by your next alarm. Glasses with Meta's battery history add the time they spent away from the phone. |
 | **Reminders** | Ask the assistant to remind you, or add one in the app. A reminder rings on the phone and on the glasses, and Meta keeps a copy as it does for its own app. |
 | **Voice notes** | Start a note on the glasses or in the app. The phone writes down what you say, your own model gives it a title, a summary and what there is to do, and the glasses can list the notes back. |
+| **Autocapture** | Start, pause and stop the glasses' own autocapture, everyday or for a workout, from the app. Watch workouts and Live AI sessions still need Meta's app. |
 | **Find my glasses** | Where the phone was when the glasses last connected or dropped off, kept on the phone only, and a sound from the glasses on models that have one. |
 | **Outside the app** | A home screen widget, a Quick Settings tile, launcher shortcuts, and a Live Update notification while the Live view runs. |
 | **More than one pair** | Keep several pairs on one phone. Home swipes between them, each with its name, batteries and a Connect button, and ends with a page to set up another. |

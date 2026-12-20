@@ -1131,6 +1131,17 @@
     <string name="notes_rename">Rename</string>
     <string name="notes_summarize_again">Sum up again</string>
     <string name="notes_delete">Delete</string>
+    <string name="autocapture_title">Autocapture</string>
+    <string name="autocapture_lifestyle">Start everyday autocapture</string>
+    <string name="autocapture_lifestyle_sub">The glasses take photos and short clips of the moments around you.</string>
+    <string name="autocapture_workout">Start workout autocapture</string>
+    <string name="autocapture_workout_sub">Tuned for a run or a ride.</string>
+    <string name="autocapture_on">The glasses are capturing by themselves.</string>
+    <string name="autocapture_paused">Autocapture is paused.</string>
+    <string name="autocapture_not_connected">Connect the glasses first.</string>
+    <string name="autocapture_no_answer">The glasses did not answer.</string>
+    <string name="autocapture_refused">The glasses said no: %1$s</string>
+    <string name="autocapture_how">Captures go to the gallery like any other. Workouts with a watch and Live AI sessions need Meta\'s app.</string>
     <string name="reminders_meta_how">With your Meta account, as Meta\'s own app keeps them. Without it, reminders stay on this phone.</string>
     <string name="cf_start">Start</string>
     <string name="cf_hold">Tap and hold starts it</string>

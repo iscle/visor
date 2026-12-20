@@ -1082,6 +1082,17 @@
     <string name="notes_rename">重命名</string>
     <string name="notes_summarize_again">重新总结</string>
     <string name="notes_delete">删除</string>
+    <string name="autocapture_title">自动拍摄</string>
+    <string name="autocapture_lifestyle">开始日常自动拍摄</string>
+    <string name="autocapture_lifestyle_sub">眼镜会拍摄你身边时刻的照片和短片。</string>
+    <string name="autocapture_workout">开始运动自动拍摄</string>
+    <string name="autocapture_workout_sub">适合跑步或骑行。</string>
+    <string name="autocapture_on">眼镜正在自动拍摄。</string>
+    <string name="autocapture_paused">自动拍摄已暂停。</string>
+    <string name="autocapture_not_connected">请先连接眼镜。</string>
+    <string name="autocapture_no_answer">眼镜没有回应。</string>
+    <string name="autocapture_refused">眼镜拒绝了：%1$s</string>
+    <string name="autocapture_how">拍摄内容会和其他照片一样进入图库。搭配手表的运动和 Live AI 会话需要 Meta 应用。</string>
     <string name="reminders_meta_how">保存在你的 Meta 账户中，与 Meta 自己的应用一样。关闭后，提醒只保存在这部手机上。</string>
     <string name="cf_start">开启</string>
     <string name="cf_hold">长按即可开启</string>

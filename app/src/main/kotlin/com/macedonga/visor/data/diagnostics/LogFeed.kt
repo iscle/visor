@@ -8,6 +8,7 @@ import com.macedonga.visor.data.assistant.Hearing
 import com.macedonga.visor.data.assistant.SVC_ASSISTANT
 import com.macedonga.visor.data.assistant.Timers
 import com.macedonga.visor.data.assistant.VoiceNotes
+import com.macedonga.visor.data.media.AutoCapture
 import com.macedonga.visor.data.assistant.mcp.McpHub
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.glasses.connection.GlassesWifi
@@ -47,6 +48,7 @@ class LogFeed @Inject constructor(
     tools: McpHub,
     timers: Timers,
     voiceNotes: VoiceNotes,
+    autoCapture: AutoCapture,
     hearing: Hearing,
     shutter: Shutter,
     phone: PhoneActions,
@@ -87,6 +89,7 @@ class LogFeed @Inject constructor(
             "" to keeper.notes,
             "Timers: " to timers.notes,
             "Voice notes: " to voiceNotes.events,
+            "Autocapture: " to autoCapture.notes,
             "Hearing: " to hearing.notes,
             "Capture: " to shutter.notes,
             "Phone: " to phone.notes,

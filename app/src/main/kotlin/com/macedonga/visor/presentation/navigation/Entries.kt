@@ -17,6 +17,7 @@ import com.macedonga.visor.presentation.features.HearingTestScreen
 import com.macedonga.visor.presentation.findmy.FindMyScreen
 import com.macedonga.visor.presentation.reminders.RemindersScreen
 import com.macedonga.visor.presentation.notes.VoiceNotesScreen
+import com.macedonga.visor.presentation.autocapture.AutoCaptureScreen
 import com.macedonga.visor.presentation.gallery.GalleryScreen
 import com.macedonga.visor.presentation.home.HomeScreen
 import com.macedonga.visor.presentation.language.LanguageScreen
@@ -155,6 +156,7 @@ internal fun EntryProviderScope<NavKey>.settingsEntries(nav: Navigator) {
     entry<FindMyKey> { FindMyScreen() }
     entry<RemindersKey> { RemindersScreen() }
     entry<VoiceNotesKey> { VoiceNotesScreen() }
+    entry<AutoCaptureKey> { AutoCaptureScreen() }
     entry<AdvancedKey> { AdvancedScreen(nav::open) }
     entry<AppsKey> { AppsScreen() }
     entry<FlagsKey> { FlagsScreen() }

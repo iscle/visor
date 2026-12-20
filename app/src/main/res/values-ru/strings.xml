@@ -1168,6 +1168,17 @@
     <string name="notes_rename">Переименовать</string>
     <string name="notes_summarize_again">Пересказать снова</string>
     <string name="notes_delete">Удалить</string>
+    <string name="autocapture_title">Автосъёмка</string>
+    <string name="autocapture_lifestyle">Начать повседневную автосъёмку</string>
+    <string name="autocapture_lifestyle_sub">Очки снимают фото и короткие клипы того, что происходит вокруг.</string>
+    <string name="autocapture_workout">Начать автосъёмку тренировки</string>
+    <string name="autocapture_workout_sub">Для пробежки или велопрогулки.</string>
+    <string name="autocapture_on">Очки снимают сами.</string>
+    <string name="autocapture_paused">Автосъёмка на паузе.</string>
+    <string name="autocapture_not_connected">Сначала подключите очки.</string>
+    <string name="autocapture_no_answer">Очки не ответили.</string>
+    <string name="autocapture_refused">Очки отказали: %1$s</string>
+    <string name="autocapture_how">Снимки попадают в галерею, как и любые другие. Тренировкам с часами и сеансам Live AI нужно приложение Meta.</string>
     <string name="reminders_meta_how">В вашем аккаунте Meta, как их хранит приложение Meta. Без этого напоминания остаются на этом телефоне.</string>
     <string name="cf_start">Запуск</string>
     <string name="cf_hold">Запуск касанием с удержанием</string>

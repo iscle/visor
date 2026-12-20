@@ -67,6 +67,8 @@ import com.macedonga.visor.data.pairs.Battery
 import com.macedonga.visor.data.pairs.FindMy
 import com.macedonga.visor.data.reminders.Reminders
 import com.macedonga.visor.data.assistant.VoiceNotes
+import com.macedonga.visor.data.media.AutoCapture
+import com.macedonga.visor.domain.repository.media.AutoCaptureRepository
 import com.macedonga.visor.data.assistant.Brain
 import com.macedonga.visor.domain.repository.assistant.VoiceNoteRepository
 import com.macedonga.visor.data.pairs.LastSeen
@@ -207,6 +209,8 @@ interface AppReach {
     fun theRemindersRepository(): ReminderRepository
     fun theVoiceNotes(): VoiceNotes
     fun theVoiceNotesRepository(): VoiceNoteRepository
+    fun theAutoCapture(): AutoCapture
+    fun theAutoCaptureRepository(): AutoCaptureRepository
     fun theFeatures(): Features
     fun theFeaturesRepository(): FeatureRepository
     fun theGlassesConfig(): GlassesConfig
