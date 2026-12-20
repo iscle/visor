@@ -148,9 +148,18 @@ class KitWebApps @Inject constructor(
         }
 
         private fun advertisement(frame: ByteArray): ByteArray =
-            Wire.fieldString(1, requestId) + Wire.fieldString(2, ADDRESS) + Wire.fieldString(3, NAME) +
-                Wire.fieldVarint(4, RSSI) + Wire.fieldBytes(8, Wire.fieldVarint(1, COMPANY.toLong()) + Wire.fieldBytes(2, frame)) +
-                Wire.fieldVarint(10, System.currentTimeMillis()) + Wire.fieldVarint(11, 1)
+            Wire.message {
+                string(1, requestId)
+                string(2, ADDRESS)
+                string(3, NAME)
+                varint(4, RSSI)
+                message(8) {
+                    varint(1, COMPANY.toLong())
+                    bytes(2, frame)
+                }
+                varint(10, System.currentTimeMillis())
+                varint(11, 1)
+            }
     }
 
     private fun readGrants(): Map<String, Set<Scope>> {

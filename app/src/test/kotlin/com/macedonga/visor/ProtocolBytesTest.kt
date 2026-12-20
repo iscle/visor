@@ -71,7 +71,7 @@ class ProtocolBytesTest {
         pin("EndLinkSetup ready", EndLinkSetup.encode(EndLinkSetup.READY, stream, link))
         pin("EndLinkSetup main", EndLinkSetup.encode(EndLinkSetup.MAIN, stream, link))
         assertArrayEquals(link, EndLinkSetup.linkUuid(EndLinkSetup.encode(1, stream, link)))
-        assertNull(EndLinkSetup.linkUuid(Wire.fieldBytes(3, run(15))))
+        assertNull(EndLinkSetup.linkUuid(Wire.message { bytes(3, run(15)) }))
         for (bad in listOf(stream.copyOf().also { it[6] = 0x50 }, stream.copyOf().also { it[8] = 0x40 }, run(15), ByteArray(0))) {
             assertThrows(IllegalArgumentException::class.java) { EndLinkSetup.encode(1, bad, link) }
             assertThrows(IllegalArgumentException::class.java) { EndLinkSetup.encode(1, stream, bad) }
@@ -253,7 +253,7 @@ class ProtocolBytesTest {
         pin("SnApp data int", SnApp.data("k", 300)); pin("SnApp data double", SnApp.data("k", -0.5)); pin("SnApp data text", SnApp.data("k", "v"))
         assertThrows("a negative int does not encode", IllegalArgumentException::class.java) { SnApp.data("k", -1) }
         pin("SnApp app bare", SnApp.app(14))
-        pin("SnApp app full", SnApp.app(14, listOf(SnApp.data("a", true), SnApp.data("b", "c")), policy = Wire.fieldVarint(1, 5)))
+        pin("SnApp app full", SnApp.app(14, listOf(SnApp.data("a", true), SnApp.data("b", "c")), policy = Wire.message { varint(1, 5) }))
         pin("SnApp intent bare", SnApp.intent("act"))
         pin("SnApp intent full", SnApp.intent("act", listOf(SnApp.data("a", 1), SnApp.data("b", "c"))))
         pin("Ota start", Ota.start("full", "attempt", 700, false))

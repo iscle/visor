@@ -41,15 +41,13 @@ object Band {
      * RpcRequest {1: seq, 4: StreamControlReq}: the gestures on or off, as the Meta app asks. From protocol 2 a map by stream
      * type (field 36) with priority 90 (35) and the use case "GenericC50" (37); before it the one bool, enableGestures (3).
      */
-    fun gestureStreams(seq: Int, on: Boolean, protocol: Int?): ByteArray {
-        val sendMap = protocol == null || protocol >= 2
-        val sendBool = protocol == null || protocol < 2
-        val bool = if (sendBool) Wire.fieldVarint(3, if (on) 1 else 0) else ByteArray(0)
-        val entries = if (!sendMap) ByteArray(0) else GESTURE_STREAMS.fold(ByteArray(0)) { out, type ->
-            out + Wire.fieldBytes(36, Wire.fieldVarint(1, type.toLong()) + Wire.fieldVarint(2, if (on) 1 else 0))
-        } + Wire.fieldVarint(35, PRIORITY_GENERIC_C50) + Wire.fieldString(37, "GenericC50")
-        return request(seq, 4, bool + entries)
-    }
+    fun gestureStreams(seq: Int, on: Boolean, protocol: Int?): ByteArray = request(seq, 4, Wire.message {
+        if (protocol == null || protocol < 2) flag(3, on)
+        if (protocol == null || protocol >= 2) {
+            for (type in GESTURE_STREAMS) entry(type, on)
+            genericC50()
+        }
+    })
 
     /**
      * The gestures and the wrist's motion in one StreamControlReq, so neither turns the other off. From protocol 2 the
@@ -59,21 +57,28 @@ object Band {
      */
     fun streams(seq: Int, gestures: Boolean, motion: Boolean?, protocol: Int?): ByteArray {
         if (motion == null) return gestureStreams(seq, gestures, protocol)
-        val sendMap = protocol == null || protocol >= 2
-        val sendBool = protocol == null || protocol < 2
-        val bools = if (!sendBool) ByteArray(0) else {
-            Wire.fieldVarint(3, if (gestures) 1 else 0) +
-                MOTION_BOOLS.fold(ByteArray(0)) { out, field -> out + Wire.fieldVarint(field, if (motion) 1 else 0) }
-        }
-        val entries = if (!sendMap) ByteArray(0) else {
-            val gestureEntries = GESTURE_STREAMS.fold(ByteArray(0)) { out, type -> out + entry(type, gestures) }
-            gestureEntries + MOTION_STREAMS.fold(ByteArray(0)) { out, type -> out + entry(type, motion) } +
-                Wire.fieldVarint(35, PRIORITY_GENERIC_C50) + Wire.fieldString(37, "GenericC50")
-        }
-        return request(seq, 4, bools + entries)
+        return request(seq, 4, Wire.message {
+            if (protocol == null || protocol < 2) {
+                flag(3, gestures)
+                for (field in MOTION_BOOLS) flag(field, motion)
+            }
+            if (protocol == null || protocol >= 2) {
+                for (type in GESTURE_STREAMS) entry(type, gestures)
+                for (type in MOTION_STREAMS) entry(type, motion)
+                genericC50()
+            }
+        })
     }
 
-    private fun entry(type: Int, on: Boolean) = Wire.fieldBytes(36, Wire.fieldVarint(1, type.toLong()) + Wire.fieldVarint(2, if (on) 1 else 0))
+    private fun Wire.Writer.entry(type: Int, on: Boolean) = message(36) {
+        varint(1, type.toLong())
+        flag(2, on)
+    }
+
+    private fun Wire.Writer.genericC50() {
+        varint(35, PRIORITY_GENERIC_C50)
+        string(37, "GenericC50")
+    }
 
     fun isMotion(type: Int): Boolean = type in MOTION_STREAMS
 
@@ -107,11 +112,20 @@ object Band {
 
     /** RpcRequest {1: seq, 11: GestureAckReq {1 the gesture's seq, 2 source MWA_ANDROID, 3 topology DIRECT}}, one per gesture. */
     fun gestureAck(seq: Int, gesture: Int): ByteArray =
-        request(seq, 11, Wire.fieldVarint(1, gesture.toLong()) + Wire.fieldVarint(2, SOURCE_MWA_ANDROID) + Wire.fieldVarint(3, TOPOLOGY_DIRECT))
+        request(seq, 11, Wire.message {
+            varint(1, gesture.toLong())
+            varint(2, SOURCE_MWA_ANDROID)
+            varint(3, TOPOLOGY_DIRECT)
+        })
 
     /** RpcRequest {1: seq, 17: HapticsReq {1: VibrateReq {1 duration in ms, 3 amplitude 0-255}}}, as the Display sends it: no frequency (2). */
     fun vibrate(seq: Int, millis: Long, amplitude: Int): ByteArray =
-        request(seq, 17, Wire.fieldBytes(1, Wire.fieldVarint(1, millis) + Wire.fieldVarint(3, amplitude.toLong())))
+        request(seq, 17, Wire.message {
+            message(1) {
+                varint(1, millis)
+                varint(3, amplitude.toLong())
+            }
+        })
 
     // The band's OTA service on RpcRequest 7 (answers in RpcResponse 8). Visor only reads its versions.
     const val OTA_ITEM_FIRMWARE = 0
@@ -150,7 +164,7 @@ object Band {
 
     private fun otaAnswer(payload: ByteArray): Wire.Fields? = Wire.parse(payload).let { if (it.has(8)) Wire.parse(it.bytes(8)) else null }
 
-    private fun ota(seq: Int, field: Int, body: ByteArray): ByteArray = request(seq, 7, Wire.fieldBytes(field, body))
+    private fun ota(seq: Int, field: Int, body: ByteArray): ByteArray = request(seq, 7, Wire.message { bytes(field, body) })
 
     fun isGesture(type: Int): Boolean = type == 13 || type in 60..200
 
@@ -161,7 +175,7 @@ object Band {
 
     /** RpcRequest {1: seq, 5: ConfigReq}: with [leftHanded] it sets the wrist (field 10), empty it reads the config. */
     fun configRequest(seq: Int, leftHanded: Boolean? = null): ByteArray =
-        request(seq, 5, leftHanded?.let { Wire.fieldVarint(10, if (it) 1 else 0) } ?: ByteArray(0))
+        request(seq, 5, leftHanded?.let { Wire.message { flag(10, it) } } ?: ByteArray(0))
 
     fun response(payload: ByteArray): Response {
         val f = Wire.parse(payload)
@@ -185,7 +199,7 @@ object Band {
         return if (d.has(1)) Battery(d.varint(1).toInt(), d.varint(2) != 0L) else null
     }
 
-    private fun request(seq: Int, field: Int, body: ByteArray) = Wire.fieldVarint(1, seq.toLong()) + Wire.fieldBytes(field, body)
+    private fun request(seq: Int, field: Int, body: ByteArray) = Wire.message { varint(1, seq.toLong()); bytes(field, body) }
 
     // Every gesture stream the Meta app turns on: 60-70, 100-109, 150-156 and 200.
     private val GESTURE_STREAMS = (60..70) + (100..109) + (150..156) + 200

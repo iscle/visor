@@ -20,7 +20,9 @@ internal object Ota {
         return SnApp.app(
             APP,
             if (autoTransfer) data + SnApp.data("app_transfer_auto", true) else data,
-            policy = Wire.fieldBytes(1, Wire.fieldVarint(1, megabytes)),
+            policy = Wire.message {
+                message(1) { varint(1, megabytes) }
+            },
         )
     }
 

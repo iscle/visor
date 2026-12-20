@@ -67,16 +67,24 @@ internal object MirandaProbe {
             log.add("Miranda: asked the glasses to start data collection")
             delay(2_500)
             val json = config(1_000_000 / rateHz.coerceAtLeast(1), rateHz, extra)
-            connection.submit { it.sendOnService(SERVICE, CONFIGURE, Wire.fieldString(1, "visor-config") + Wire.fieldString(2, json)) }
+            connection.submit { it.sendOnService(SERVICE, CONFIGURE, Wire.message {
+                string(1, "visor-config")
+                string(2, json)
+            }) }
             log.add("Miranda: configured $json")
             delay(1_500)
             // Recording first: the subscribe wires the running sensors to the stream.
-            connection.submit { it.sendOnService(SERVICE, START_RECORDING, Wire.fieldString(1, "visor-recording")) }
+            connection.submit { it.sendOnService(SERVICE, START_RECORDING, Wire.message { string(1, "visor-recording") }) }
             log.add("Miranda: started recording")
             delay(1_500)
-            val request = Wire.fieldString(1, "visor-motion") +
-                channels.fold(ByteArray(0)) { out, id -> out + Wire.fieldBytes(2, Wire.fieldString(1, id) + Wire.fieldVarint(2, rateHz.toLong())) } +
-                Wire.fieldVarint(3, 100)
+            val request = Wire.message {
+                string(1, "visor-motion")
+                for (id in channels) message(2) {
+                    string(1, id)
+                    varint(2, rateHz.toLong())
+                }
+                varint(3, 100)
+            }
             connection.submit { it.sendOnService(SERVICE, SUBSCRIBE, request) }
             log.add("Miranda: subscribed to ${channels.joinToString()} at $rateHz Hz")
         }
@@ -87,13 +95,18 @@ internal object MirandaProbe {
         if (job == null) return "not running"
         job?.cancel()
         job = null
-        val request = Wire.fieldString(1, "visor-motion-stop") + CANDIDATES.fold(ByteArray(0)) { out, id -> out + Wire.fieldString(2, id) }
+        val request = Wire.message {
+            string(1, "visor-motion-stop")
+            for (id in CANDIDATES) string(2, id)
+        }
         // Unsubscribe, stop recording, delete what the daemon kept on the glasses, then stop the daemon.
         scope.launch {
             connection.submit { it.sendOnService(SERVICE, UNSUBSCRIBE, request) }
-            connection.submit { it.sendOnService(SERVICE, STOP_RECORDING, Wire.fieldString(1, "visor-recording-stop")) }
+            connection.submit { it.sendOnService(SERVICE, STOP_RECORDING, Wire.message {
+                string(1, "visor-recording-stop")
+            }) }
             delay(1_500)
-            connection.submit { it.sendOnService(SERVICE, CLEANUP, Wire.fieldString(1, "visor-cleanup")) }
+            connection.submit { it.sendOnService(SERVICE, CLEANUP, Wire.message { string(1, "visor-cleanup") }) }
             delay(1_000)
             connection.submit { it.sendOnService(SVC_STATUS, SnApp.MT_SNINTENT, SnApp.intent(STOP)) }
         }

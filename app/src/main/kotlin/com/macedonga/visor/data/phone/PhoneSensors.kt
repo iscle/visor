@@ -109,7 +109,7 @@ class PhoneSensors @Inject constructor(
                     delay(FLUSH_MS)
                     val batch = synchronized(pending) { pending.toList().also { pending.clear() } }
                     if (batch.isNotEmpty()) {
-                        val body = batch.fold(ByteArray(0)) { out, reading -> out + Wire.fieldBytes(1, reading) }
+                        val body = Wire.message { for (reading in batch) bytes(1, reading) }
                         runCatching { mux.send(reply, body, messageType = MT_DATA) }
                     }
                 }
@@ -123,7 +123,11 @@ class PhoneSensors @Inject constructor(
             if (hardware == null) {
                 val why = if (type == null) "unknown sensor $sensor" else "this phone has no ${hardwareName(sensor)}"
                 scope.launch {
-                    val body = Wire.fieldVarint(1, sensor.toLong()) + Wire.fieldVarint(2, ERROR_SENSOR_UNAVAILABLE) + Wire.fieldString(3, why)
+                    val body = Wire.message {
+                        varint(1, sensor.toLong())
+                        varint(2, ERROR_SENSOR_UNAVAILABLE)
+                        string(3, why)
+                    }
                     runCatching { mux.send(reply, body, messageType = MT_ERROR) }
                 }
                 log.add("Phone sensors: $why")
@@ -137,14 +141,18 @@ class PhoneSensors @Inject constructor(
                 override fun onSensorChanged(event: SensorEvent) {
                     if (event.timestamp - lastNs < gapNs) return
                     lastNs = event.timestamp
-                    var reading = Wire.fieldVarint(1, sensor.toLong()) + Wire.fieldVarint(2, System.currentTimeMillis())
+                    var reading = Wire.message { varint(1, sensor.toLong()); varint(2, System.currentTimeMillis()) }
                     reading += if (sensor == ORIENTATION) {
                         // [w, x, y, z] from the rotation vector.
                         SensorManager.getQuaternionFromVector(quaternion, event.values)
-                        Wire.fieldFloat(6, quaternion[0]) + Wire.fieldFloat(7, quaternion[1]) +
-                            Wire.fieldFloat(8, quaternion[2]) + Wire.fieldFloat(9, quaternion[3])
+                        Wire.message {
+                            float(6, quaternion[0])
+                            float(7, quaternion[1])
+                            float(8, quaternion[2])
+                            float(9, quaternion[3])
+                        }
                     } else {
-                        Wire.fieldFloat(3, event.values[0]) + Wire.fieldFloat(4, event.values[1]) + Wire.fieldFloat(5, event.values[2])
+                        Wire.message { float(3, event.values[0]); float(4, event.values[1]); float(5, event.values[2]) }
                     }
                     synchronized(pending) {
                         if (pending.size < MAX_PENDING) pending += reading

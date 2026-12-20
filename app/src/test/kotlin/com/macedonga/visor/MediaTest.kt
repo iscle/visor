@@ -142,12 +142,12 @@ class MediaTest {
     }
 
     @Test fun `the stream's answers`() {
-        assertEquals(StreamAnswer(7, 4, "doff"), parseStreamAnswer(Wire.fieldVarint(1, 7) + Wire.fieldBytes(2, Wire.fieldVarint(1, 4) + Wire.fieldString(2, "doff"))))
-        assertEquals(StreamAnswer(7, 0, ""), parseStreamAnswer(Wire.fieldVarint(1, 7)))
+        assertEquals(StreamAnswer(7, 4, "doff"), parseStreamAnswer(Wire.message { varint(1, 7); bytes(2, Wire.message { varint(1, 4); string(2, "doff") }) }))
+        assertEquals(StreamAnswer(7, 0, ""), parseStreamAnswer(Wire.message { varint(1, 7) }))
         assertEquals(listOf("success", "glasses not worn", "error 9"), listOf(0L, 4L, 9L).map { streamErrorWords(it) })
         assertEquals(listOf("unknown", "doff", "service destroyed", "reason 24"), listOf(0L, 8L, 23L, 24L).map { stopReasonWords(it) })
         // The level is zigzag: 3 is -2, 4 is 2.
-        assertEquals(listOf(-2L, 2L), listOf(3L, 4L).map { parseHealthEvent(Wire.fieldVarint(3, it)).level })
+        assertEquals(listOf(-2L, 2L), listOf(3L, 4L).map { parseHealthEvent(Wire.message { varint(3, it) }).level })
         assertEquals(listOf(null, "CRITICAL", "SEVERE", "MODERATE", "NORMAL", "NORMAL"), (0L..5L).map { healthThermalWords(it) })
     }
 

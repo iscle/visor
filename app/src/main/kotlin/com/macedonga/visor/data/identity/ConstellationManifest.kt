@@ -60,34 +60,48 @@ object ConstellationManifest {
         fun wrap(publicKey: ByteArray): ByteArray {
             val key = hkdf(Ecdh.computeSharedSecret(authority, publicKey), sha(salt))
             val iv = ByteArray(16).also(random::nextBytes)
-            return Wire.fieldBytes(1, iv) + Wire.fieldBytes(2, aes(key, iv, contentKey)) +
-                Wire.fieldBytes(3, keyTag(publicKey, salt).copyOf(10))
+            return Wire.message {
+                bytes(1, iv)
+                bytes(2, aes(key, iv, contentKey))
+                bytes(3, keyTag(publicKey, salt).copyOf(10))
+            }
         }
 
         fun sealed(key: ByteArray, list: ByteArray): ByteArray {
             val iv = ByteArray(16).also(random::nextBytes)
-            return Wire.fieldBytes(1, iv) + Wire.fieldBytes(2, aes(key, iv, pad(list)))
+            return Wire.message { bytes(1, iv); bytes(2, aes(key, iv, pad(list))) }
         }
 
-        val deviceList = devices.joinBytes { d ->
-            Wire.fieldBytes(
-                1,
-                Wire.fieldBytes(1, publicKeyMessage(d.publicKey)) + Wire.fieldBytes(2, d.vendorData) +
-                    (if (d.btcAddress.isNotEmpty()) Wire.fieldString(4, d.btcAddress) else ByteArray(0)) +
-                    Wire.fieldString(5, d.bleAddress),
-            )
-        } + Wire.fieldBytes(2, groupId)
-        val appList = apps.joinBytes { a -> Wire.fieldBytes(1, Wire.fieldBytes(1, publicKeyMessage(a.publicKey)) + Wire.fieldString(3, a.bundleId)) }
+        val deviceList = Wire.message {
+            for (d in devices) message(1) {
+                bytes(1, publicKeyMessage(d.publicKey))
+                bytes(2, d.vendorData)
+                if (d.btcAddress.isNotEmpty()) string(4, d.btcAddress)
+                string(5, d.bleAddress)
+            }
+            bytes(2, groupId)
+        }
+        val appList = Wire.message {
+            for (a in apps) message(1) {
+                bytes(1, publicKeyMessage(a.publicKey))
+                string(3, a.bundleId)
+            }
+        }
 
-        val body = Wire.fieldVarint(1, version) + Wire.fieldBytes(2, salt) +
-            (devices.map { it.publicKey } + apps.map { it.publicKey }).joinBytes { Wire.fieldBytes(3, wrap(it)) } +
-            Wire.fieldBytes(4, publicKeyMessage(authorityPublic)) + Wire.fieldBytes(5, sealed(listKey, deviceList)) +
-            (if (apps.isNotEmpty()) Wire.fieldBytes(6, sealed(contentKey, appList)) else ByteArray(0))
-        return Wire.fieldBytes(1, signDigest(authority, sha(body))) + Wire.fieldVarint(2, 0) + Wire.fieldBytes(3, body)
+        val body = Wire.message {
+            varint(1, version)
+            bytes(2, salt)
+            for (d in devices) bytes(3, wrap(d.publicKey))
+            for (a in apps) bytes(3, wrap(a.publicKey))
+            bytes(4, publicKeyMessage(authorityPublic))
+            bytes(5, sealed(listKey, deviceList))
+            if (apps.isNotEmpty()) bytes(6, sealed(contentKey, appList))
+        }
+        return Wire.message { bytes(1, signDigest(authority, sha(body))); varint(2, 0); bytes(3, body) }
     }
 
     /** SetManifestAuthorityKey {1 the authority's 64-byte public key}. Installing it clears the glasses' manifest. */
-    fun authorityKey(publicKey: ByteArray): ByteArray = Wire.fieldBytes(1, publicKey)
+    fun authorityKey(publicKey: ByteArray): ByteArray = Wire.message { bytes(1, publicKey) }
 
     /** The manifest in 1024-byte pieces, each with its message type: data, and the last one complete. */
     fun chunks(manifest: ByteArray): List<Pair<Int, ByteArray>> {
@@ -96,7 +110,7 @@ object ConstellationManifest {
     }
 
     // ConstellationManifest.PublicKey {1 key, 2 curve: secp256r1 is 0}.
-    private fun publicKeyMessage(raw: ByteArray) = Wire.fieldBytes(1, raw) + Wire.fieldVarint(2, 0)
+    private fun publicKeyMessage(raw: ByteArray) = Wire.message { bytes(1, raw); varint(2, 0) }
 
     // AirShield's padding: PKCS#7 lengths with the top two bits of each pad byte set.
     private fun pad(data: ByteArray): ByteArray {
@@ -126,6 +140,4 @@ object ConstellationManifest {
         parts.forEach(::update)
         digest()
     }
-
-    private inline fun <T> List<T>.joinBytes(each: (T) -> ByteArray): ByteArray = fold(ByteArray(0)) { acc, t -> acc + each(t) }
 }

@@ -87,20 +87,22 @@ class GlassesWifi @Inject constructor(private val connection: GlassesConnection)
     }
 
     override suspend fun save(ssid: String, passphrase: String, open: Boolean): Int? = lock.withLock {
-        val network = Wire.fieldString(1, ssid) +
-            (if (open) ByteArray(0) else Wire.fieldString(2, passphrase)) +
-            Wire.fieldVarint(3, if (open) SECURITY_OPEN else SECURITY_WPA_PSK) +
-            Wire.fieldVarint(5, 1) +
-            Wire.fieldVarint(6, RANDOMIZATION_PUBLIC) +
-            Wire.fieldVarint(9, REQUEST_CONNECT)
+        val network = Wire.message {
+            string(1, ssid)
+            if (!open) string(2, passphrase)
+            varint(3, if (open) SECURITY_OPEN else SECURITY_WPA_PSK)
+            varint(5, 1)
+            varint(6, RANDOMIZATION_PUBLIC)
+            varint(9, REQUEST_CONNECT)
+        }
         // The Display's firmware knows only the single SaveNetwork (type 1) and answers the list (18) with 0xD001.
         val answer = ask(MT_SAVE_NETWORK, network, MT_SAVE_NETWORK_RESULT)
-            ?: ask(MT_SAVE_NETWORK_LIST, Wire.fieldBytes(1, network), MT_SAVE_NETWORK_RESULT)
+            ?: ask(MT_SAVE_NETWORK_LIST, Wire.message { bytes(1, network) }, MT_SAVE_NETWORK_RESULT)
         answer?.let { Wire.parse(it).varint(1).toInt().also { status -> note("save: status $status") } }
     }
 
     override suspend fun remove(ssid: String): Int? = lock.withLock {
-        val answer = ask(MT_REMOVE_NETWORK, Wire.fieldString(1, ssid), MT_REMOVE_NETWORK_RESULT)
+        val answer = ask(MT_REMOVE_NETWORK, Wire.message { string(1, ssid) }, MT_REMOVE_NETWORK_RESULT)
         answer?.let { Wire.parse(it).varint(1).toInt().also { status -> note("remove: status $status") } }
     }
 

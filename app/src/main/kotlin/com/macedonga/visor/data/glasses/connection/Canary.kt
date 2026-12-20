@@ -30,6 +30,7 @@ suspend fun askPeerDeviceInfo(connection: DataXConnection) {
 
 /** AppInfo {1 platform Android, 2 appVersion, 3 osVersion, 4 manufacturer, 5 phoneId, 6 model}; empty strings left out. */
 fun encodePeerAppInfo(appVersion: String, osVersion: String, manufacturer: String, phoneId: String, model: String): ByteArray =
-    listOf(appVersion, osVersion, manufacturer, phoneId, model).withIndex().fold(Wire.fieldVarint(1, PLATFORM_ANDROID)) { out, (i, s) ->
-        if (s.isEmpty()) out else out + Wire.fieldString(i + 2, s)
+    Wire.message {
+        varint(1, PLATFORM_ANDROID)
+        listOf(appVersion, osVersion, manufacturer, phoneId, model).forEachIndexed { i, s -> if (s.isNotEmpty()) string(i + 2, s) }
     }

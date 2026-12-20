@@ -86,7 +86,7 @@ class GlassesMotion @Inject constructor(
             }
             speaking = true
         }
-        val reply = ask(PLAY_TTS, Wire.fieldString(1, "visor-say") + Wire.fieldString(2, text.trim()), PLAYED, ANSWER_MS * 4)
+        val reply = ask(PLAY_TTS, Wire.message { string(1, "visor-say"); string(2, text.trim()) }, PLAYED, ANSWER_MS * 4)
             ?: throw KitException(ErrorCode.TIMEOUT, "The glasses did not answer the speech.")
         val played = Wire.parse(reply)
         if (played.varint(2) != 1L) throw KitException(ErrorCode.FAILED, "The glasses did not speak: ${played.bytes(3).decodeToString()}")
@@ -112,7 +112,7 @@ class GlassesMotion @Inject constructor(
 
     // CONFIGURE, sent again while svc1027 is not registered yet; the answer, or null.
     private suspend fun configure(json: String): ByteArray? = (1..CONFIGURE_TRIES).firstNotNullOfOrNull {
-        ask(CONFIGURE, Wire.fieldString(1, "visor-configure") + Wire.fieldString(2, json), CONFIGURED, ANSWER_MS)
+        ask(CONFIGURE, Wire.message { string(1, "visor-configure"); string(2, json) }, CONFIGURED, ANSWER_MS)
     }
 
     /** The glasses' motion at [rateHz] while collected. */
@@ -153,16 +153,21 @@ class GlassesMotion @Inject constructor(
         restartDaemon()
         // A daemon still recording from before the link dropped refuses a new configure, so its recording stops first;
         // with none running, that is a no-op.
-        connection.submit { it.sendOnService(SERVICE, STOP_RECORDING, Wire.fieldString(1, "visor-reset")) }
+        connection.submit { it.sendOnService(SERVICE, STOP_RECORDING, Wire.message { string(1, "visor-reset") }) }
         val periodUs = 1_000_000 / rateHz
         val configured = configure(config(periodUs, rateHz)) ?: error("the glasses' data collection did not answer")
         if (Wire.parse(configured).varint(2) != 1L) error("the glasses refused the motion setup: ${Wire.parse(configured).bytes(3).decodeToString()}")
         speaking = true
-        val recording = ask(START_RECORDING, Wire.fieldString(1, "visor-record"), RECORDING, ANSWER_MS)
+        val recording = ask(START_RECORDING, Wire.message { string(1, "visor-record") }, RECORDING, ANSWER_MS)
         if (recording == null || Wire.parse(recording).varint(2) != 1L) error("the glasses did not start their sensors")
-        val request = Wire.fieldString(1, "visor-subscribe") +
-            CHANNELS.fold(ByteArray(0)) { out, id -> out + Wire.fieldBytes(2, Wire.fieldString(1, id) + Wire.fieldVarint(2, rateHz.toLong())) } +
-            Wire.fieldVarint(3, BATCH_MS)
+        val request = Wire.message {
+            string(1, "visor-subscribe")
+            for (id in CHANNELS) message(2) {
+                string(1, id)
+                varint(2, rateHz.toLong())
+            }
+            varint(3, BATCH_MS)
+        }
         val answer = ask(SUBSCRIBE, request, SUBSCRIBED, ANSWER_MS)?.let(Wire::parse) ?: error("the glasses did not answer the subscribe")
         val channels = answer.repeatedBytes(4).map { it.decodeToString() }
         if (answer.varint(2) != 1L || "accelerometer" !in channels) error("the glasses streamed ${channels.ifEmpty { listOf("nothing") }}: ${answer.bytes(3).decodeToString()}")
@@ -186,11 +191,14 @@ class GlassesMotion @Inject constructor(
 
     private suspend fun stop() = daemon.withLock {
         speaking = false
-        connection.submit { it.sendOnService(SERVICE, UNSUBSCRIBE, Wire.fieldString(1, "visor-unsubscribe") + CHANNELS.fold(ByteArray(0)) { out, id -> out + Wire.fieldString(2, id) }) }
-        connection.submit { it.sendOnService(SERVICE, STOP_RECORDING, Wire.fieldString(1, "visor-stop")) }
+        connection.submit { it.sendOnService(SERVICE, UNSUBSCRIBE, Wire.message {
+            string(1, "visor-unsubscribe")
+            for (id in CHANNELS) string(2, id)
+        }) }
+        connection.submit { it.sendOnService(SERVICE, STOP_RECORDING, Wire.message { string(1, "visor-stop") }) }
         // The stop finishes the recording file; the cleanup then deletes it, so nothing stays on the glasses.
         delay(STOP_MS)
-        connection.submit { it.sendOnService(SERVICE, CLEANUP, Wire.fieldString(1, "visor-cleanup")) }
+        connection.submit { it.sendOnService(SERVICE, CLEANUP, Wire.message { string(1, "visor-cleanup") }) }
         delay(STOP_MS)
         connection.submit { it.sendOnService(SVC_STATUS, SnApp.MT_SNINTENT, SnApp.intent(STOP_DAEMON)) }
         log.add("Motion: stopped the glasses' data collection")

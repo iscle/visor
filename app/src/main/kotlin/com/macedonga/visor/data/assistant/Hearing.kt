@@ -153,8 +153,13 @@ class Hearing @Inject constructor(private val connection: GlassesConnection) : R
         toneAnswer = answer
         sendHearing(
             MT_PLAY_TONE,
-            Wire.fieldVarint(1, ear.side) + Wire.fieldVarint(2, hz.toLong()) + Wire.fieldVarint(3, dbHl.coerceIn(HearingRange.MIN_DBHL, HearingRange.MAX_DBHL).toLong()) +
-                Wire.fieldVarint(4, if (on) 1 else 0) + Wire.fieldVarint(5, Random.nextInt(1, Int.MAX_VALUE).toLong()),
+            Wire.message {
+                varint(1, ear.side)
+                varint(2, hz.toLong())
+                varint(3, dbHl.coerceIn(HearingRange.MIN_DBHL, HearingRange.MAX_DBHL).toLong())
+                flag(4, on)
+                varint(5, Random.nextInt(1, Int.MAX_VALUE).toLong())
+            },
         )
         return withTimeoutOrNull(ANSWER_MS) { answer.await() } ?: false
     }
@@ -162,9 +167,14 @@ class Hearing @Inject constructor(private val connection: GlassesConnection) : R
     override suspend fun fit(left: Thresholds, right: Thresholds): Boolean {
         val answer = CompletableDeferred<Boolean>()
         fitAnswer = answer
-        fun side(t: Thresholds) = listOf(t.at1k, t.at2k, t.at4k).withIndex()
-            .fold(ByteArray(0)) { out, (i, v) -> out + Wire.fieldVarint(i + 1, v.coerceIn(HearingRange.MIN_DBHL, HearingRange.MAX_DBHL).toLong()) }
-        sendHearing(MT_HEARING_INPUTS, Wire.fieldBytes(1, side(left)) + Wire.fieldBytes(2, side(right)) + Wire.fieldString(3, UUID.randomUUID().toString()))
+        fun side(t: Thresholds) = Wire.message {
+            listOf(t.at1k, t.at2k, t.at4k).forEachIndexed { i, v -> varint(i + 1, v.coerceIn(HearingRange.MIN_DBHL, HearingRange.MAX_DBHL).toLong()) }
+        }
+        sendHearing(MT_HEARING_INPUTS, Wire.message {
+            bytes(1, side(left))
+            bytes(2, side(right))
+            string(3, UUID.randomUUID().toString())
+        })
         note("Hearing test sent")
         return withTimeoutOrNull(FIT_MS) { answer.await() } ?: false
     }
@@ -177,21 +187,29 @@ class Hearing @Inject constructor(private val connection: GlassesConnection) : R
         )
         sendHearing(
             MT_PERSONALIZATION,
-            Wire.fieldVarintUnsigned(1, t.volume.toLong()) + Wire.fieldVarintUnsigned(2, t.sharpness.toLong()) +
-                Wire.fieldVarintUnsigned(3, t.balance.toLong()) + Wire.fieldVarint(4, if (t.noisy) ENVIRONMENT_NOISY else ENVIRONMENT_REGULAR),
+            Wire.message {
+                varintUnsigned(1, t.volume.toLong())
+                varintUnsigned(2, t.sharpness.toLong())
+                varintUnsigned(3, t.balance.toLong())
+                varint(4, if (t.noisy) ENVIRONMENT_NOISY else ENVIRONMENT_REGULAR)
+            },
         )
         _state.update { it.copy(correction = t) }
     }
 
-    override fun resume() = sendHearing(MT_RESUME, Wire.fieldString(1, UUID.randomUUID().toString()))
+    override fun resume() = sendHearing(MT_RESUME, Wire.message { string(1, UUID.randomUUID().toString()) })
 
     /** The style and how much louder the voice is (-2 to 2): applied at once while it runs, kept for next time otherwise. */
     fun tune(style: FocusStyle, volume: Int) {
         val v = volume.coerceIn(HearingRange.MIN_VOLUME, HearingRange.MAX_VOLUME)
         sendHearing(
             MT_USER_SETTING,
-            Wire.fieldVarintUnsigned(2, v.toLong()) + Wire.fieldString(10, "1") +
-                Wire.fieldString(11, UUID.randomUUID().toString()) + Wire.fieldVarint(13, style.preset.toLong()),
+            Wire.message {
+                varintUnsigned(2, v.toLong())
+                string(10, "1")
+                string(11, UUID.randomUUID().toString())
+                varint(13, style.preset.toLong())
+            },
         )
         _state.update { it.copy(style = style, volume = v) }
     }

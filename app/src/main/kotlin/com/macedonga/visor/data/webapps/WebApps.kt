@@ -125,10 +125,12 @@ class WebApps @Inject constructor(
     private fun manage(f: Wire.Fields): ByteArray {
         val id = f.bytes(1)
         fun answer(error: String? = null, apps: List<WebApp> = emptyList()): ByteArray =
-            Wire.fieldBytes(1, id) +
-                Wire.fieldVarint(2, if (error == null) 1L else 0L) +
-                (error?.let { Wire.fieldString(3, it) } ?: ByteArray(0)) +
-                apps.fold(ByteArray(0)) { out, app -> out + Wire.fieldBytes(4, info(app)) }
+            Wire.message {
+                bytes(1, id)
+                flag(2, error == null)
+                error?.let { string(3, it) }
+                for (app in apps) bytes(4, info(app))
+            }
         val key = f.bytes(5).decodeToString()
         val name = f.bytes(3).decodeToString()
         return when (f.varint(2)) {
@@ -151,12 +153,11 @@ class WebApps @Inject constructor(
 
     /** Get cookies: none. The phone's jar is no web app's business, whatever address it names. */
     private fun cookies(f: Wire.Fields): ByteArray =
-        Wire.fieldBytes(1, f.bytes(1)) + Wire.fieldString(2, f.bytes(2).decodeToString())
+        Wire.message { bytes(1, f.bytes(1)); string(2, f.bytes(2).decodeToString()) }
 
     /** WebappAppInfo {1 partnerKey, 2 appName, 3 appUrl, 4 iconUrl}. */
     private fun info(app: WebApp): ByteArray =
-        Wire.fieldString(1, app.key) + Wire.fieldString(2, app.name) +
-            Wire.fieldString(3, app.url) + Wire.fieldString(4, app.icon)
+        Wire.message { string(1, app.key); string(2, app.name); string(3, app.url); string(4, app.icon) }
 
     /** PartnerAppSettings {3 displayConfigs: map entry {1 key, 2 DisplayConfig {1 Item {1 title, 2 icon}, 2 url}}}. */
     private fun appsIn(value: String): List<WebApp> =

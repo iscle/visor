@@ -197,7 +197,7 @@ private fun decodeDeviceStateFull(payload: ByteArray, base: DeviceState): Device
 
 /** A CompanionDeviceInit (message type 1000) that subscribes to DEVICE_STATE. */
 private fun subscribePayload(): ByteArray =
-    Wire.fieldBytes(1, Wire.encodeVarint(SUBSCRIPTION_DEVICE_STATE)) + Wire.fieldString(2, UUID.randomUUID().toString())
+    Wire.message { bytes(1, Wire.encodeVarint(SUBSCRIPTION_DEVICE_STATE)); string(2, UUID.randomUUID().toString()) }
 
 /**
  * Subscribe on [channel], or on a new one when null or no longer open for svc28, and return it. Every new channel is a

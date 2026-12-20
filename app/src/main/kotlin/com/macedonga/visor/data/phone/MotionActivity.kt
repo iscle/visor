@@ -15,7 +15,7 @@ object MotionActivity : Responder {
         if (message.info.flags.isClosed) return
         connection.send(
             DataXConnection.mirror(message.info.channelId),
-            Wire.fieldVarint(1, SETTINGS_NOT_ENABLED),
+            Wire.message { varint(1, SETTINGS_NOT_ENABLED) },
             messageType = MT_SERVICE_ERROR,
         )
     }

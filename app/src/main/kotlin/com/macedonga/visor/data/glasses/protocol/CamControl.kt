@@ -25,12 +25,18 @@ object CamControl {
      * CamOverrideRule {1 these glasses, on body; 2 the input device whose key hint is [peerHint]; 3 [scope]}, its rule
      * type TEMPORARY (0) left out. With LOW it is the rule the Meta app sends when a band is moved to a pair of glasses.
      */
-    fun bandRule(peerHint: ByteArray, scope: Int = SCOPE_LOW, onBody: Boolean = true, glassesFamily: Int = FAMILY_SMART_GLASSES): ByteArray {
-        val glasses = family(glassesFamily.toLong()) + (if (onBody) Wire.fieldVarint(6, 1) else ByteArray(0))
-        val band = family(FAMILY_INPUT) + Wire.fieldBytes(8, peerHint)
-        return Wire.fieldBytes(1, glasses) + Wire.fieldBytes(2, band) + Wire.fieldVarint(3, scope.toLong())
+    fun bandRule(peerHint: ByteArray, scope: Int = SCOPE_LOW, onBody: Boolean = true, glassesFamily: Int = FAMILY_SMART_GLASSES): ByteArray = Wire.message {
+        message(1) {
+            family(glassesFamily.toLong())
+            if (onBody) varint(6, 1)
+        }
+        message(2) {
+            family(FAMILY_INPUT)
+            bytes(8, peerHint)
+        }
+        varint(3, scope.toLong())
     }
 
     // DeviceMatch field 1, a packed repeated enum.
-    private fun family(value: Long) = Wire.fieldBytes(1, Wire.encodeVarint(value))
+    private fun Wire.Writer.family(value: Long) = bytes(1, Wire.encodeVarint(value))
 }

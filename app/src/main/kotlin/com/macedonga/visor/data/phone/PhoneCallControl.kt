@@ -70,7 +70,13 @@ class PhoneCallControl @Inject constructor(
         }
         // CallState {1 call id, 2 provider, 3 state}, in GetCallStatesResponse {1}.
         val body = if (entry == null) ByteArray(0) else
-            Wire.fieldBytes(1, Wire.fieldString(1, CELLULAR_CALL_ID) + Wire.fieldVarint(2, GlassesNotification.PROVIDER_NATIVE.toLong()) + Wire.fieldVarint(3, entry))
+            Wire.message {
+                message(1) {
+                    string(1, CELLULAR_CALL_ID)
+                    varint(2, GlassesNotification.PROVIDER_NATIVE.toLong())
+                    varint(3, entry)
+                }
+            }
         send(STATE_URL, reply, mux, MT_CALL_STATE_RESPONSE, body, if (entry == null) "no call" else "call state $entry")
     }
 
@@ -83,8 +89,7 @@ class PhoneCallControl @Inject constructor(
             GlassesNotification.PROVIDER_WHATSAPP -> startWhatsApp(callee)
             else -> RESULT_UNKNOWN to "Calls on this provider are not supported"
         }
-        val body = Wire.fieldBytes(1, request.bytes(7)) + Wire.fieldVarint(2, result) +
-            (error?.let { Wire.fieldString(3, it) } ?: ByteArray(0))
+        val body = Wire.message { bytes(1, request.bytes(7)); varint(2, result); error?.let { string(3, it) } }
         send("calls://outgoing/$provider", reply, mux, MT_OUTGOING_CALL_RESPONSE, body, error ?: "call started", failed = result != RESULT_OK)
     }
 
@@ -172,7 +177,7 @@ class PhoneCallControl @Inject constructor(
                 e.message ?: e.toString()
             }
         }
-        val body = Wire.fieldBytes(1, request.bytes(2)) + Wire.fieldVarint(2, if (error == null) 1L else 0L)
+        val body = Wire.message { bytes(1, request.bytes(2)); flag(2, error == null) }
         send("calls://answer/$provider", reply, mux, MT_ANSWER_INCOMING_CALL_RESPONSE, body, error ?: "call answered", failed = error != null)
     }
 
@@ -181,8 +186,14 @@ class PhoneCallControl @Inject constructor(
         val now = System.currentTimeMillis()
         val network = if (networkUp()) SIGNAL_PASS else SIGNAL_FAIL
         val bluetooth = if (bluetoothOn()) SIGNAL_PASS else SIGNAL_FAIL
-        val body = Wire.fieldBytes(1, request.bytes(1)) + Wire.fieldVarint(2, 1) + Wire.fieldVarint(4, network) +
-            Wire.fieldVarint(5, bluetooth) + Wire.fieldVarint(6, now) + Wire.fieldVarint(7, now)
+        val body = Wire.message {
+            bytes(1, request.bytes(1))
+            varint(2, 1)
+            varint(4, network)
+            varint(5, bluetooth)
+            varint(6, now)
+            varint(7, now)
+        }
         val outcome = "network ${signal(network)}, bluetooth ${signal(bluetooth)}"
         send("calls://health", reply, mux, MT_COMMS_HEALTH_RESPONSE, body, outcome, failed = network == SIGNAL_FAIL || bluetooth == SIGNAL_FAIL)
     }

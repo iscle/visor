@@ -216,8 +216,7 @@ class AirshipReceiver(private val spool: File) : Responder {
             }
         }
         try {
-            val offer = Wire.fieldBytes(1, id) + Wire.fieldVarintNonZero(2, size) + Wire.fieldString(3, namespace) +
-                Wire.fieldString(4, baseName)
+            val offer = Wire.message { bytes(1, id); varintNonZero(2, size); string(3, namespace); string(4, baseName) }
             connection.send(channel, offer, messageType = MT_OFFER, serviceId = SVC_AIRSHIP)
             var answer = withTimeoutOrNull(ANSWER_MS) { answers.receive() } ?: return "no answer to the offer"
             while (true) {
@@ -368,9 +367,9 @@ class AirshipReceiver(private val spool: File) : Responder {
     }
 }
 
-private fun cursor(offset: Long, adler: Long): ByteArray = Wire.fieldVarintNonZero(1, offset) + Wire.fieldVarintNonZero(2, adler)
+private fun cursor(offset: Long, adler: Long): ByteArray = Wire.message { varintNonZero(1, offset); varintNonZero(2, adler) }
 
-private fun fileId(uuid: ByteArray): ByteArray = Wire.fieldBytes(1, uuid)
+private fun fileId(uuid: ByteArray): ByteArray = Wire.message { bytes(1, uuid) }
 
 // A malformed payload reads as empty, so the offer or file still gets its drop.
 private fun parsed(payload: ByteArray): Wire.Fields = runCatching { Wire.parse(payload) }.getOrElse { Wire.parse(ByteArray(0)) }

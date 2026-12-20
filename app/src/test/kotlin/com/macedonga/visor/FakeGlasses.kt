@@ -167,7 +167,7 @@ class FakeGlasses(private val reach: StoreReach, private val build: String = GEN
                 SVC_PEER_BUILD_INFO -> if (m.info.messageType == MT_PEER_GET_INFO) {
                     // Real glasses take seconds to get here; by then the app has turned to the new pair.
                     reach.settings().state.first { it.pair == target.serial }
-                    say(MT_PEER_DEVICE_INFO, Wire.fieldString(1, build) + Wire.fieldString(2, target.serial) + Wire.fieldString(6, CLASSIC))
+                    say(MT_PEER_DEVICE_INFO, Wire.message { string(1, build); string(2, target.serial); string(6, CLASSIC) })
                 }
                 // Said until taken: right after a restart the app's settings may not be listening yet.
                 SVC_RLDRIVE -> while (!reach.settings().state.value.unserved) {
@@ -176,20 +176,20 @@ class FakeGlasses(private val reach: StoreReach, private val build: String = GEN
                 }
                 SVC_BUG_REPORTER -> running.launch { checkNotNull(reach.media().bugReportReader)(report()) }
                 SVC_ATC -> if (m.info.messageType == 0x1010) {
-                    say(0x1011, Wire.fieldVarint(1, 1) + Wire.fieldBytes(2, Wire.fieldString(3, "192.168.49.2")) + Wire.fieldVarint(3, 20203))
+                    say(0x1011, Wire.message { varint(1, 1); bytes(2, Wire.message { string(3, "192.168.49.2") }); varint(3, 20203) })
                 }
                 SVC_ASSISTANT -> {
                     if (m.info.messageType == MT_INIT_MESSAGE) locale?.let { reach.answering().respond(message(back, MT_LOCALE, it.toByteArray()), l.phone) }
                 }
                 // The install: the app starts, asks for the file, and is done once it has it.
                 SVC_OTA -> when (m.info.messageType) {
-                    2000 -> say(2001, Wire.fieldVarint(1, 1))
+                    2000 -> say(2001, Wire.message { varint(1, 1) })
                     1 -> { otaChannel = back; say(4) }
                     8 -> say(9)
                 }
                 NEXUS -> when (m.info.messageType) {
                     ENTER_PAIRING -> { calls = 1; out.send(DataXError(service, back, 0)) }
-                    CHECK_CALLS -> say(CHECK_CALLS + 1, Wire.fieldVarint(1, calls))
+                    CHECK_CALLS -> say(CHECK_CALLS + 1, Wire.message { varint(1, calls) })
                 }
                 SVC_AIRSHIP -> airship(l, back, m)
             }

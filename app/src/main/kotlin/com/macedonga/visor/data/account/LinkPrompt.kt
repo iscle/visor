@@ -47,7 +47,7 @@ class LinkPrompt @Inject constructor(
         val shown = name != null && account != null && show(name, reconnect)
         if (shown) _asked.value = account
         log.add("Accounts: the glasses asked to link ${name ?: "provider $provider"} on the phone" + if (shown) "" else "; not shown")
-        val answer = Wire.fieldBytes(1, request.bytes(2)) + Wire.fieldVarint(2, if (shown) 1L else 0L)
+        val answer = Wire.message { bytes(1, request.bytes(2)); flag(2, shown) }
         connection.send(reply, answer, messageType = MT_RESPONSE)
     }
 

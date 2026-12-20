@@ -47,12 +47,17 @@ class UserLocation @Inject constructor(
         if (manager == null || !allowed) return error(LOCATION_PERMISSIONS_DISABLED)
         if (!manager.isLocationEnabled) return error(GOOGLE_LOCATION_ACCURACY_DISABLED)
         val fix = current(manager) ?: return error(OTHER_ERROR)
-        var coordinate = Wire.fieldDouble(1, fix.latitude) + Wire.fieldDouble(2, fix.longitude)
-        if (fix.hasBearing()) coordinate += Wire.fieldFloat(3, fix.bearing)
-        var body = Wire.fieldBytes(1, coordinate) + Wire.fieldVarint(2, fix.time) + Wire.fieldVarint(3, USER_LOCATION_SUCCESS)
-        if (fix.hasAccuracy()) body += Wire.fieldFloat(4, fix.accuracy)
-        if (fix.hasBearing()) body += Wire.fieldFloat(5, fix.bearing)
-        return body
+        return Wire.message {
+            message(1) {
+                double(1, fix.latitude)
+                double(2, fix.longitude)
+                if (fix.hasBearing()) float(3, fix.bearing)
+            }
+            varint(2, fix.time)
+            varint(3, USER_LOCATION_SUCCESS)
+            if (fix.hasAccuracy()) float(4, fix.accuracy)
+            if (fix.hasBearing()) float(5, fix.bearing)
+        }
     }
 
     // A fix no older than a minute, or a fresh one within a few seconds.
@@ -74,7 +79,7 @@ class UserLocation @Inject constructor(
         }
     }
 
-    private fun error(code: Long) = Wire.fieldVarint(3, code)
+    private fun error(code: Long) = Wire.message { varint(3, code) }
 
     companion object {
         const val SVC = 51

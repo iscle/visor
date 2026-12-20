@@ -46,7 +46,7 @@ private fun hwAppToken(): String = BuildConfig.META_HW_TOKEN.ifEmpty {
 /** An ownership receipt as carried over svc36: {1: signature, 2: JSON body}. */
 class Receipt(val signature: ByteArray, val bodyJson: ByteArray) {
 
-    fun encode(): ByteArray = Wire.fieldBytes(1, signature) + Wire.fieldBytes(2, bodyJson)
+    fun encode(): ByteArray = Wire.message { bytes(1, signature); bytes(2, bodyJson) }
 
     val info: JsonObject
         get() = try {

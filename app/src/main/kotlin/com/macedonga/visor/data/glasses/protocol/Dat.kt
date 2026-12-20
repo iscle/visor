@@ -37,9 +37,15 @@ object Dat {
      * sdk_version}. Developer mode names no toolkit app (6): the glasses run the developer one.
      */
     fun sessionStart(appId: String, sessionId: String, name: String, sdkVersion: String, usesDam: Boolean = true): ByteArray =
-        Wire.fieldString(1, appId) + Wire.fieldString(2, sessionId) + Wire.fieldString(3, name) +
-            Wire.fieldVarint(4, 1) + (if (usesDam) Wire.fieldVarint(5, 1) else ByteArray(0)) +
-            Wire.fieldVarint(7, PLATFORM_ANDROID.toLong()) + Wire.fieldString(8, sdkVersion)
+        Wire.message {
+            string(1, appId)
+            string(2, sessionId)
+            string(3, name)
+            varint(4, 1)
+            if (usesDam) varint(5, 1)
+            varint(7, PLATFORM_ANDROID.toLong())
+            string(8, sdkVersion)
+        }
 
     /** SessionStartResponse {1 status, 2 session_id, 3 dwa_version_name, 4 dwa_version_code, 5 dwa_launch, 6 compatibility}. */
     class SessionStarted(val status: Int, val sessionId: String, val dwaVersion: String, val dwaLaunch: Int, val compatibility: Int)
@@ -52,7 +58,7 @@ object Dat {
     }
 
     /** SessionStopRequest {1 session_id, 2 is_dev_mode}. */
-    fun sessionStop(sessionId: String): ByteArray = Wire.fieldString(1, sessionId) + Wire.fieldVarint(2, 1)
+    fun sessionStop(sessionId: String): ByteArray = Wire.message { string(1, sessionId); varint(2, 1) }
 
     /**
      * A gesture the glasses forward during a session, with or without the toolkit app: svc7009 type 1 from the glasses,
@@ -95,13 +101,17 @@ object Dat {
     private const val FRAGMENT_BYTES = 15_000
 
     /** DwaRequestBody {1 capability_query}. */
-    fun capabilityQuery(): ByteArray = Wire.fieldBytes(1, ByteArray(0))
+    fun capabilityQuery(): ByteArray = Wire.message { bytes(1, ByteArray(0)) }
 
     /** DwaRequestBody {2 add_capability {1 capability}}. */
-    fun addCapability(capability: Int): ByteArray = Wire.fieldBytes(2, Wire.fieldVarint(1, capability.toLong()))
+    fun addCapability(capability: Int): ByteArray = Wire.message {
+        message(2) { varint(1, capability.toLong()) }
+    }
 
     /** DwaRequestBody {3 remove_capability {1 capability}}. */
-    fun removeCapability(capability: Int): ByteArray = Wire.fieldBytes(3, Wire.fieldVarint(1, capability.toLong()))
+    fun removeCapability(capability: Int): ByteArray = Wire.message {
+        message(3) { varint(1, capability.toLong()) }
+    }
 
     /**
      * DwaRequest {1 header {1 protocol_version, 2 message_id, 3 capability, 4 timestamp_ms}, 2 body}, each one
@@ -109,15 +119,20 @@ object Dat {
      * body made by [capabilityQuery], [addCapability] or [removeCapability].
      */
     fun requests(messageId: String, capability: Int, body: ByteArray?, payload: ByteArray?, nowMs: Long): List<ByteArray> {
-        val header = Wire.fieldBytes(
-            1,
-            Wire.fieldVarint(1, PROTOCOL_VERSION) + Wire.fieldString(2, messageId) + Wire.fieldVarint(3, capability.toLong()) +
-                Wire.fieldVarint(4, nowMs),
-        )
-        if (payload == null) return listOf(header + Wire.fieldBytes(2, body ?: ByteArray(0)))
+        val header = Wire.message {
+            message(1) {
+                varint(1, PROTOCOL_VERSION)
+                string(2, messageId)
+                varint(3, capability.toLong())
+                varint(4, nowMs)
+            }
+        }
+        if (payload == null) return listOf(header + Wire.message { bytes(2, body ?: ByteArray(0)) })
         val pieces = payload.toList().chunked(FRAGMENT_BYTES).map { it.toByteArray() }.ifEmpty { listOf(ByteArray(0)) }
-        val fragments = pieces.dropLast(1).map { Wire.fieldBytes(3, Wire.fieldBytes(1, it)) }
-        return fragments + (header + Wire.fieldBytes(2, Wire.fieldBytes(4, pieces.last())))
+        val fragments = pieces.dropLast(1).map { Wire.message {
+            message(3) { bytes(1, it) }
+        } }
+        return fragments + (header + Wire.message { message(2) { bytes(4, pieces.last()) } })
     }
 
     /**
@@ -162,16 +177,20 @@ object Dat {
     }
 
     /** DisplayRequestPayload {3 display_content {4 payload}}: a gzipped Bloks layout for the toolkit app to draw. */
-    fun displayContent(bloks: ByteArray): ByteArray = Wire.fieldBytes(3, Wire.fieldBytes(4, bloks))
+    fun displayContent(bloks: ByteArray): ByteArray = Wire.message {
+        message(3) { bytes(4, bloks) }
+    }
 
     /** DisplayRequestPayload {8 display_clear}. */
-    fun displayClear(): ByteArray = Wire.fieldBytes(8, ByteArray(0))
+    fun displayClear(): ByteArray = Wire.message { bytes(8, ByteArray(0)) }
 
     /** DisplayRequestPayload {4 video_view {1 uri}}: the toolkit app fetches and plays the video, alone on the screen. */
-    fun videoView(url: String): ByteArray = Wire.fieldBytes(4, Wire.fieldString(1, url))
+    fun videoView(url: String): ByteArray = Wire.message {
+        message(4) { string(1, url) }
+    }
 
     /** DisplayRequestPayload {7 video_stop}. */
-    fun videoStop(): ByteArray = Wire.fieldBytes(7, ByteArray(0))
+    fun videoStop(): ByteArray = Wire.message { bytes(7, ByteArray(0)) }
 
     // VideoPlaybackEvent types and errors.
     const val VIDEO_STARTED = 1
@@ -209,7 +228,12 @@ object Dat {
     /** InputRequestPayload {1 input_start {1 packed sources, 2 consume_back}}: with [consumeBack], back is the app's. */
     fun inputStart(sources: List<Int>, consumeBack: Boolean): ByteArray {
         val packed = sources.fold(ByteArray(0)) { out, s -> out + Wire.encodeVarint(s.toLong()) }
-        return Wire.fieldBytes(1, Wire.fieldBytes(1, packed) + Wire.fieldVarint(2, if (consumeBack) 1 else 0))
+        return Wire.message {
+            message(1) {
+                bytes(1, packed)
+                flag(2, consumeBack)
+            }
+        }
     }
 
     /**
@@ -256,10 +280,10 @@ object Dat {
     }
 
     /** SpeechRequestPayload {1 speech_start {}}: the toolkit app hears in the Display's own language. */
-    fun speechStart(): ByteArray = Wire.fieldBytes(1, ByteArray(0))
+    fun speechStart(): ByteArray = Wire.message { bytes(1, ByteArray(0)) }
 
     /** SpeechRequestPayload {2 speech_stop {}}. */
-    fun speechStop(): ByteArray = Wire.fieldBytes(2, ByteArray(0))
+    fun speechStop(): ByteArray = Wire.message { bytes(2, ByteArray(0)) }
 
     /** The language speech_start answered, from SpeechResponsePayload {1 speech_start {1 started, 2 locale}}. */
     fun speechLocale(responsePayload: ByteArray?): String? {
@@ -303,11 +327,13 @@ object Dat {
     fun motionStart(rateHz: Int): ByteArray {
         val rate = MOTION_RATES.indexOf(rateHz) + 1
         require(rate > 0) { "no IMU rate of $rateHz Hz" }
-        return Wire.fieldBytes(1, Wire.fieldVarint(1, rate.toLong()))
+        return Wire.message {
+            message(1) { varint(1, rate.toLong()) }
+        }
     }
 
     /** MotionRequestPayload {2 motion_stop}. */
-    fun motionStop(): ByteArray = Wire.fieldBytes(2, ByteArray(0))
+    fun motionStop(): ByteArray = Wire.message { bytes(2, ByteArray(0)) }
 
     class Vector(val x: Float, val y: Float, val z: Float)
 

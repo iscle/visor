@@ -56,14 +56,14 @@ class BloksRelay @Inject constructor(
         if (r.appId == DatLayout.CARD_CLICK) {
             val clicked = cardClick(r)
             val gz = ByteArrayOutputStream().also { out -> GZIPOutputStream(out).use { it.write(DONE.toByteArray()) } }.toByteArray()
-            mux.send(reply, Wire.fieldBytes(1, gz), messageType = q.answer)
+            mux.send(reply, Wire.message { bytes(1, gz) }, messageType = q.answer)
             requests.finish(id, clicked?.let { "a click on ${it.second} for ${it.first.app}" } ?: "a click on a card no app has", failed = clicked == null)
             return
         }
         val app = card(r)
         if (app != null) {
             val gz = ByteArrayOutputStream().also { out -> GZIPOutputStream(out).use { it.write(detail(r, app).toByteArray()) } }.toByteArray()
-            mux.send(reply, Wire.fieldBytes(1, gz), messageType = q.answer)
+            mux.send(reply, Wire.message { bytes(1, gz) }, messageType = q.answer)
             requests.finish(id, "from ${app.app}", failed = false, bytes = gz.size.toLong())
             return
         }
@@ -74,7 +74,7 @@ class BloksRelay @Inject constructor(
                 runCatching { context.filesDir.resolve("bloks-${r.appId.substringAfterLast('.')}${type(r)?.let { "-$it" }.orEmpty()}.json").writeText(JSONObject().put("params", JSONObject(r.params as Map<*, *>)).put("type", q.answer).put("bundle", bundle).toString()) }
             }
             val gz = ByteArrayOutputStream().also { out -> GZIPOutputStream(out).use { it.write(bundle.toByteArray()) } }.toByteArray()
-            mux.send(reply, Wire.fieldBytes(1, gz), messageType = q.answer)
+            mux.send(reply, Wire.message { bytes(1, gz) }, messageType = q.answer)
             requests.finish(id, "from Meta", failed = false, bytes = gz.size.toLong())
         } catch (error: Exception) {
             requests.finish(id, "failed: ${error.message}", failed = true)

@@ -37,9 +37,11 @@ private fun buildEnableTrust(credentials: BundleCredentials, txChallenge: ByteAr
     require(txChallenge.size == 32) {
         "the channel binding is a SHA-256 digest and must be 32 bytes, got ${txChallenge.size}"
     }
-    return Wire.fieldBytes(1, MessageDigest.getInstance("SHA-256").digest(credentials.appPublicKey)) +
-        Wire.fieldBytes(2, signChallenge(credentials, txChallenge)) +
-        Wire.fieldVarint(3, RESIGN_PROVISIONING_CAPABILITIES.toLong())
+    return Wire.message {
+        bytes(1, MessageDigest.getInstance("SHA-256").digest(credentials.appPublicKey))
+        bytes(2, signChallenge(credentials, txChallenge))
+        varint(3, RESIGN_PROVISIONING_CAPABILITIES.toLong())
+    }
 }
 
 /** The link's channel binding signed as the glasses check it. */

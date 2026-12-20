@@ -82,7 +82,7 @@ class PhoneMedia @Inject constructor(@ApplicationContext private val context: Co
             }
             MT_INFO_REQUEST -> {
                 val (player, name) = player(controller)
-                connection.send(reply, Wire.fieldVarint(1, player) + Wire.fieldString(2, name), messageType = MT_INFO_RESPONSE)
+                connection.send(reply, Wire.message { varint(1, player); string(2, name) }, messageType = MT_INFO_RESPONSE)
             }
             // TryLaunchAppMessage {1 package, 2 payload, 3 metadata}.
             MT_TRY_LAUNCH -> {
@@ -109,7 +109,7 @@ class PhoneMedia @Inject constructor(@ApplicationContext private val context: Co
             MT_SPOTIFY_PLAYLISTS_REQUEST -> connection.send(reply, EMPTY, messageType = MT_SPOTIFY_PLAYLISTS_RESPONSE)
             MT_PLAYLIST_REQUEST -> {
                 val partner = fields(message)?.bytes(1) ?: EMPTY
-                connection.send(reply, Wire.fieldBytes(3, partner), messageType = MT_PLAYLIST_RESPONSE)
+                connection.send(reply, Wire.message { bytes(3, partner) }, messageType = MT_PLAYLIST_RESPONSE)
             }
             else -> if (unserved.add(message.info.messageType)) log.add("Partner ecosystem: request ${message.info.messageType} not served")
         }
@@ -162,8 +162,12 @@ class PhoneMedia @Inject constructor(@ApplicationContext private val context: Co
             sending.withLock {
                 val (mux, reply) = subscriber ?: return@withLock
                 val (player, name) = player(session)
-                val info = Wire.fieldVarint(1, player) + Wire.fieldVarint(2, CONTENT_UNKNOWN) + Wire.fieldVarint(3, liked(session)) +
-                    Wire.fieldString(4, name)
+                val info = Wire.message {
+                    varint(1, player)
+                    varint(2, CONTENT_UNKNOWN)
+                    varint(3, liked(session))
+                    string(4, name)
+                }
                 val art = session?.metadata?.let { art(it) }
                 val newInfo = !info.contentEquals(sentInfo)
                 val newArt = !(art === sentArt || (art != null && sentArt?.let { art.sameAs(it) } == true))
@@ -182,7 +186,9 @@ class PhoneMedia @Inject constructor(@ApplicationContext private val context: Co
         val jpeg = ByteArrayOutputStream().also { fit(art).compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, it) }.toByteArray()
         for (at in jpeg.indices step CHUNK) {
             val end = minOf(at + CHUNK, jpeg.size)
-            mux.send(reply, Wire.fieldBytes(1, jpeg.copyOfRange(at, end)), messageType = if (end == jpeg.size) MT_ART_LAST else MT_ART_PIECE)
+            mux.send(reply, Wire.message {
+                bytes(1, jpeg.copyOfRange(at, end))
+            }, messageType = if (end == jpeg.size) MT_ART_LAST else MT_ART_PIECE)
         }
     }
 

@@ -32,71 +32,75 @@ data class GlassesNotification(
     val uuid: String = UUID.randomUUID().toString(),
 ) {
     /** svc46 type 1: a single ChunkEnvelope holding the NotificationData. */
-    fun envelope(): ByteArray = Wire.fieldString(1, UUID.randomUUID().toString()) +
-        Wire.fieldVarint(2, 0) + Wire.fieldVarint(3, 1) + Wire.fieldBytes(4, data())
+    fun envelope(): ByteArray = Wire.message {
+        string(1, UUID.randomUUID().toString())
+        varint(2, 0)
+        varint(3, 1)
+        bytes(4, data())
+    }
 
-    private fun data(): ByteArray {
-        val out = ByteArrayOutputStream()
-        fun str(field: Int, s: String) {
-            if (s.isNotEmpty()) out.write(Wire.fieldString(field, s))
+    private fun data(): ByteArray = Wire.message {
+        text(1, key)
+        varint(2, type.toLong())
+        text(3, title)
+        text(4, text)
+        text(5, pkg)
+        message(7) {
+            varint(1, postTime / 1000)
+            varint(2, (postTime % 1000) * 1_000_000)
         }
-        str(1, key)
-        out.write(Wire.fieldVarint(2, type.toLong()))
-        str(3, title)
-        str(4, text)
-        str(5, pkg)
-        out.write(Wire.fieldBytes(7, Wire.fieldVarint(1, postTime / 1000) + Wire.fieldVarint(2, (postTime % 1000) * 1_000_000)))
-        actions.forEachIndexed { i, a -> out.write(Wire.fieldBytes(8, Wire.fieldString(1, a) + Wire.fieldVarint(2, i.toLong()))) }
-        icon?.let { out.write(Wire.fieldBytes(9, it)) }
-        out.write(Wire.fieldVarint(10, importance.toLong().coerceAtLeast(0)))
-        str(11, uuid)
+        actions.forEachIndexed { i, a ->
+            message(8) {
+                string(1, a)
+                varint(2, i.toLong())
+            }
+        }
+        icon?.let { bytes(9, it) }
+        varint(10, importance.toLong().coerceAtLeast(0))
+        text(11, uuid)
         when (provider) {
             // Messenger, WhatsApp, Instagram: FoAMessageNotificationExtras. The glasses
             // announce the thread by threadName (14) and say "unknown contact" without it.
-            PROVIDER_MESSENGER, PROVIDER_WHATSAPP, PROVIDER_INSTAGRAM -> {
+            PROVIDER_MESSENGER, PROVIDER_WHATSAPP, PROVIDER_INSTAGRAM -> message(12) {
                 val who = sender.ifEmpty { title }
-                val foa = ByteArrayOutputStream().apply {
-                    if (isGroup && groupName.isNotEmpty()) write(Wire.fieldString(1, groupName))
-                    write(Wire.fieldString(2, threadId.ifEmpty { key }))
-                    // Explicit TEXT, so the Display offers smart replies: an absent type reads as none.
-                    write(Wire.fieldVarint(9, 0))
-                    if (isGroup) write(Wire.fieldVarint(10, 1))
-                    if (provider == PROVIDER_WHATSAPP) write(Wire.fieldVarint(11, 1))
-                    if (senderId.isNotEmpty()) write(Wire.fieldString(12, senderId))
-                    write(Wire.fieldString(13, who))
-                    write(Wire.fieldString(14, if (isGroup) groupName.ifEmpty { title } else who))
-                    write(Wire.fieldString(15, key))
-                    write(Wire.fieldVarint(17, postTime))
-                }.toByteArray()
-                out.write(Wire.fieldBytes(12, foa))
+                if (isGroup && groupName.isNotEmpty()) string(1, groupName)
+                string(2, threadId.ifEmpty { key })
+                // Explicit TEXT, so the Display offers smart replies: an absent type reads as none.
+                varint(9, 0)
+                if (isGroup) varint(10, 1)
+                if (provider == PROVIDER_WHATSAPP) varint(11, 1)
+                if (senderId.isNotEmpty()) string(12, senderId)
+                string(13, who)
+                string(14, if (isGroup) groupName.ifEmpty { title } else who)
+                string(15, key)
+                varint(17, postTime)
             }
             // Native and SMS: NativeMessageNotificationExtras {1 phone number, 7 threadId, 8 threadName, 11 senderID,
             // 12 senderName, 16 shared contact}. The Display's Messages app files it by threadId and senderID.
-            PROVIDER_NATIVE, PROVIDER_SMS -> out.write(
-                Wire.fieldBytes(
-                    13,
-                    (if (senderId.isNotEmpty()) Wire.fieldString(1, senderId) else ByteArray(0)) +
-                        Wire.fieldString(7, threadId.ifEmpty { key }) +
-                        Wire.fieldString(8, if (isGroup) groupName.ifEmpty { title } else sender.ifEmpty { title }) +
-                        (if (senderId.isNotEmpty()) Wire.fieldString(11, senderId) else ByteArray(0)) +
-                        Wire.fieldString(12, sender.ifEmpty { title }) + Wire.fieldVarint(16, 1),
-                ),
-            )
+            PROVIDER_NATIVE, PROVIDER_SMS -> message(13) {
+                if (senderId.isNotEmpty()) string(1, senderId)
+                string(7, threadId.ifEmpty { key })
+                string(8, if (isGroup) groupName.ifEmpty { title } else sender.ifEmpty { title })
+                if (senderId.isNotEmpty()) string(11, senderId)
+                string(12, sender.ifEmpty { title })
+                varint(16, 1)
+            }
         }
-        if (type == TYPE_MIRRORED) {
-            val extra = ByteArrayOutputStream().apply {
-                write(Wire.fieldString(1, appName))
-                write(Wire.fieldVarint(2, flags.toLong() and 0xffffffffL))
-                category?.let { write(Wire.fieldString(3, it)) }
-                write(Wire.fieldString(4, key))
-                channel?.let { write(Wire.fieldString(6, it)) }
-            }.toByteArray()
-            out.write(Wire.fieldBytes(14, extra))
+        if (type == TYPE_MIRRORED) message(14) {
+            string(1, appName)
+            varint(2, flags.toLong() and 0xffffffffL)
+            category?.let { string(3, it) }
+            string(4, key)
+            channel?.let { string(6, it) }
         }
-        out.write(Wire.fieldVarint(16, provider.toLong()))
-        str(20, uuid)
-        out.write(Wire.fieldVarint(22, 0))
-        return out.toByteArray()
+        varint(16, provider.toLong())
+        text(20, uuid)
+        varint(22, 0)
+    }
+
+    // An empty text is left out.
+    private fun Wire.Writer.text(field: Int, value: String) {
+        if (value.isNotEmpty()) string(field, value)
     }
 
     companion object {
@@ -114,6 +118,6 @@ data class GlassesNotification(
 
         /** svc46 type 1022: takes away the notification [key] sent with [provider] and [uuid]. */
         fun removal(key: String, provider: Int, uuid: String): ByteArray =
-            Wire.fieldString(1, key) + Wire.fieldVarint(2, provider.toLong()) + Wire.fieldString(6, uuid)
+            Wire.message { string(1, key); varint(2, provider.toLong()); string(6, uuid) }
     }
 }

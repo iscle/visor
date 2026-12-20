@@ -16,17 +16,14 @@ class RequestEncryption(
     /** Whether field 4 was on the wire. */
     val hasSupportedParameters: Boolean = true,
 ) {
-    fun encode(): ByteArray {
-        var parts = Wire.fieldBytes(1, publicKey)
-        parts += Wire.fieldBytes(2, challenge)
-        parts += Wire.fieldVarint(3, ellipticCurve.toLong())
-        parts += Wire.fieldVarint(4, supportedParameters.toLong())
-        for (hint in keyHint) {
-            parts += Wire.fieldBytes(5, hint)
-        }
-        parts += Wire.fieldVarintNonZero(6, quirks.toLong())
-        parts += Wire.fieldVarint(7, airshieldVersion.toLong())
-        return parts
+    fun encode(): ByteArray = Wire.message {
+        bytes(1, publicKey)
+        bytes(2, challenge)
+        varint(3, ellipticCurve.toLong())
+        varint(4, supportedParameters.toLong())
+        for (hint in keyHint) bytes(5, hint)
+        varintNonZero(6, quirks.toLong())
+        varint(7, airshieldVersion.toLong())
     }
 
     companion object {
@@ -62,17 +59,16 @@ class EnableEncryption(
     val hasParameters: Boolean = true,
 ) {
     /** Fields 1 to 5 always; 6 to 9 only when non-zero. */
-    fun encode(): ByteArray {
-        var parts = Wire.fieldBytes(1, publicKey)
-        parts += Wire.fieldBytes(2, seed)
-        parts += Wire.fieldBytes(3, iv)
-        parts += Wire.fieldVarint(4, base)
-        parts += Wire.fieldVarint(5, parameters.toLong())
-        parts += Wire.fieldVarintNonZero(6, quirks.toLong())
-        parts += Wire.fieldVarintNonZero(7, phasedLinkSetupSupported.toLong())
-        parts += Wire.fieldVarintNonZero(8, supportedLinkSetupServices)
-        parts += Wire.fieldVarintNonZero(9, linkSwitchVersionSupported.toLong())
-        return parts
+    fun encode(): ByteArray = Wire.message {
+        bytes(1, publicKey)
+        bytes(2, seed)
+        bytes(3, iv)
+        varint(4, base)
+        varint(5, parameters.toLong())
+        varintNonZero(6, quirks.toLong())
+        varintNonZero(7, phasedLinkSetupSupported.toLong())
+        varintNonZero(8, supportedLinkSetupServices)
+        varintNonZero(9, linkSwitchVersionSupported.toLong())
     }
 
     companion object {
@@ -108,7 +104,7 @@ object EndLinkSetup {
     fun encode(state: Int, streamUuid: ByteArray, linkUuid: ByteArray): ByteArray {
         // The glasses drop the channel silently on a non-v4 uuid.
         require(LinkUuid.isValid(streamUuid) && LinkUuid.isValid(linkUuid)) { "EndLinkSetup uuids must be RFC 4122 v4" }
-        return Wire.fieldVarint(1, state.toLong()) + Wire.fieldBytes(2, streamUuid) + Wire.fieldBytes(3, linkUuid)
+        return Wire.message { varint(1, state.toLong()); bytes(2, streamUuid); bytes(3, linkUuid) }
     }
 
     /** The link uuid in a peer's EndLinkSetup, which its switch messages name this link by. */
@@ -128,7 +124,7 @@ object LinkSwitch {
     /** GET_MANIFEST_VERSION, which the glasses always answer: a cheap sign of life. */
     const val GET_MANIFEST_VERSION = 4144
 
-    fun encode(target: ByteArray): ByteArray = Wire.fieldBytes(1, target)
+    fun encode(target: ByteArray): ByteArray = Wire.message { bytes(1, target) }
 
     fun target(payload: ByteArray): ByteArray? = runCatching { Wire.parse(payload).bytes(1) }.getOrNull()
 }

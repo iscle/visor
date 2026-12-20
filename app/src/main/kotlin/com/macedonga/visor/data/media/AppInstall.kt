@@ -23,9 +23,15 @@ class AppInstall(private val connection: GlassesConnection, private val airship:
     suspend fun install(apk: File, packageName: String, versionCode: Long, note: (String) -> Unit): String =
         withAppManager(apk.length() / 1_048_576 + 50, note) { send, next ->
         val uuid = ByteArray(16).also { SecureRandom().nextBytes(it) }
-        val key = Wire.fieldString(1, UUID.randomUUID().toString())
-        val request = Wire.fieldBytes(1, key) + Wire.fieldString(2, packageName) + Wire.fieldString(3, versionCode.toString()) + Wire.fieldBytes(4, uuid) +
-            Wire.fieldVarintNonZero(5, apk.length()) + Wire.fieldString(8, packageName)
+        val key = Wire.message { string(1, UUID.randomUUID().toString()) }
+        val request = Wire.message {
+            bytes(1, key)
+            string(2, packageName)
+            string(3, versionCode.toString())
+            bytes(4, uuid)
+            varintNonZero(5, apk.length())
+            string(8, packageName)
+        }
         send(MT_INSTALL, request)
         note("App install: asked to install $packageName (${sizeWords(apk.length())})")
         val answer = next(ANSWER_MS) ?: return@withAppManager "no answer to the install request"
@@ -50,8 +56,8 @@ class AppInstall(private val connection: GlassesConnection, private val airship:
 
     /** What the app manager knows about [packageName]: installed, version, sideloaded. */
     suspend fun query(packageName: String, note: (String) -> Unit = {}): String = withAppManager(50, note) { send, next ->
-        val key = Wire.fieldString(1, UUID.randomUUID().toString())
-        send(MT_QUERY, Wire.fieldBytes(1, key) + Wire.fieldString(2, packageName))
+        val key = Wire.message { string(1, UUID.randomUUID().toString()) }
+        send(MT_QUERY, Wire.message { bytes(1, key); string(2, packageName) })
         val m = next(ANSWER_MS) ?: return@withAppManager "no answer"
         if (m.messageType != MT_QUERY_ANSWER) return@withAppManager describe(m)
         val f = Wire.parse(m.payload)
@@ -89,7 +95,7 @@ class AppInstall(private val connection: GlassesConnection, private val airship:
             }
         }
         val next: suspend (Long) -> ServiceData? = { ms -> withTimeoutOrNull(ms) { inbox.getValue(SVC).receive() } }
-        val lease = Wire.fieldVarintNonZero(1, FEATURE_APP_MANAGER)
+        val lease = Wire.message { varintNonZero(1, FEATURE_APP_MANAGER) }
         try {
             connection.submit { it.sendOnService(SVC_LEASE, MT_LEASE, lease) }
             val bound = withTimeoutOrNull(ANSWER_MS) {
@@ -103,7 +109,9 @@ class AppInstall(private val connection: GlassesConnection, private val airship:
             }
             if (bound != true) return@coroutineScope "the app manager was not bound (${if (bound == null) "no answer" else "lease refused"})"
 
-            val start = SnApp.app(APP_MANAGER, policy = Wire.fieldBytes(1, Wire.fieldVarintNonZero(1, megabytes)))
+            val start = SnApp.app(APP_MANAGER, policy = Wire.message {
+                message(1) { varintNonZero(1, megabytes) }
+            })
             var started: ServiceData? = null
             for (attempt in 1..START_TRIES) {
                 delay(REGISTER_MS)

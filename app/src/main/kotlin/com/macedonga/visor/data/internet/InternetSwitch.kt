@@ -57,7 +57,9 @@ class InternetSwitch @Inject constructor(
     val ping = Responder { message, mux ->
         if (message.info.messageType != MT_PING || message.info.flags.isClosed) return@Responder
         val online = phoneInternet().connected
-        mux.send(DataXConnection.mirror(message.info.channelId), Wire.fieldVarint(1, if (online) 1 else 0), messageType = MT_PING_RESULT)
+        mux.send(DataXConnection.mirror(message.info.channelId), Wire.message {
+            flag(1, online)
+        }, messageType = MT_PING_RESULT)
     }
 
     /** From the first question on, every change of the phone's network goes to the Display while it is connected. */
@@ -96,8 +98,11 @@ class InternetSwitch @Inject constructor(
     }
 
     private fun encode(s: PhoneInternet): ByteArray =
-        Wire.fieldVarint(1, if (s.connected) 1 else 0) + Wire.fieldVarint(2, if (s.metered) 1 else 0) +
-            Wire.fieldBytes(3, s.dns.fold(ByteArray(0)) { acc, a -> acc + Wire.fieldString(1, a) })
+        Wire.message {
+            flag(1, s.connected)
+            flag(2, s.metered)
+            message(3) { for (a in s.dns) string(1, a) }
+        }
 
     companion object {
         const val SVC = 41108

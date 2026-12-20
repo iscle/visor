@@ -407,12 +407,12 @@ class GlassesSettings @Inject constructor(private val connection: GlassesConnect
 fun encodeWrite(info: SettingInfo, value: String): ByteArray? {
     val field = info.field ?: return null
     return when (info.kind) {
-        Kind.BOOL -> Wire.fieldVarint(field, if (asBool(value)) 1 else 0)
+        Kind.BOOL -> Wire.message { flag(field, asBool(value)) }
         // Unsigned, so a negative int goes out as protobuf's ten-byte two's complement.
-        Kind.INT -> value.trim().toLongOrNull()?.let { Wire.fieldVarintUnsigned(field, it) }
-        Kind.STR -> Wire.fieldString(field, value)
+        Kind.INT -> value.trim().toLongOrNull()?.let { Wire.message { varintUnsigned(field, it) } }
+        Kind.STR -> Wire.message { string(field, value) }
         // SettingsSyncData keeps these as double: fixed64, wire type 1.
-        Kind.FLOAT -> value.trim().toDoubleOrNull()?.let { Wire.fieldDouble(field, it) }
+        Kind.FLOAT -> value.trim().toDoubleOrNull()?.let { Wire.message { double(field, it) } }
         else -> null
     }
 }

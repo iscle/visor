@@ -58,13 +58,17 @@ class WebBleScans @Inject constructor(
         scans.remove(channel)?.stop()
         // A web app speaking to Visor through visor-kit, not a scan.
         kit.get().frameOf(f.repeatedBytes(4))?.let { frame ->
-            scope.launch { runCatching { connection.send(reply, Wire.fieldString(1, id), messageType = MT_START_RESPONSE) } }
+            scope.launch { runCatching { connection.send(reply, Wire.message {
+                string(1, id)
+            }, messageType = MT_START_RESPONSE) } }
             kit.get().onScan(connection, channel, id, frame)
             return
         }
         val scan = Scan(connection, reply, id, f.varint(2) != 0L, f.varint(3) != 0L, f.repeatedBytes(4).mapNotNull(::filter))
         scans[channel] = scan
-        scope.launch { runCatching { connection.send(reply, Wire.fieldString(1, id), messageType = MT_START_RESPONSE) } }
+        scope.launch { runCatching { connection.send(reply, Wire.message {
+            string(1, id)
+        }, messageType = MT_START_RESPONSE) } }
         scan.start()
     }
 
@@ -187,24 +191,35 @@ class WebBleScans @Inject constructor(
         }
 
         @SuppressLint("MissingPermission")
-        private fun advertisement(r: ScanResult, now: Long): ByteArray {
+        private fun advertisement(r: ScanResult, now: Long): ByteArray = Wire.message {
             val record = r.scanRecord
             val name = record?.deviceName ?: runCatching { r.device.name }.getOrNull()
-            var b = Wire.fieldString(1, id) + Wire.fieldString(2, r.device.address)
-            if (name != null) b += Wire.fieldString(3, name)
-            b += Wire.fieldVarint(4, r.rssi.toLong()) + Wire.fieldVarint(11, 1)
-            if (r.txPower != ScanResult.TX_POWER_NOT_PRESENT) b += Wire.fieldVarint(5, r.txPower.toLong()) + Wire.fieldVarint(6, 1)
-            record?.serviceUuids.orEmpty().forEach { b += Wire.fieldString(7, it.uuid.toString()) }
+            string(1, id)
+            string(2, r.device.address)
+            if (name != null) string(3, name)
+            varint(4, r.rssi.toLong())
+            varint(11, 1)
+            if (r.txPower != ScanResult.TX_POWER_NOT_PRESENT) {
+                varint(5, r.txPower.toLong())
+                varint(6, 1)
+            }
+            record?.serviceUuids.orEmpty().forEach { string(7, it.uuid.toString()) }
             val makers = record?.manufacturerSpecificData
             if (makers != null) {
                 for (i in 0 until makers.size()) {
-                    b += Wire.fieldBytes(8, Wire.fieldVarint(1, makers.keyAt(i).toLong()) + Wire.fieldBytes(2, makers.valueAt(i)))
+                    message(8) {
+                        varint(1, makers.keyAt(i).toLong())
+                        bytes(2, makers.valueAt(i))
+                    }
                 }
             }
             record?.serviceData.orEmpty().forEach { (uuid, data) ->
-                b += Wire.fieldBytes(9, Wire.fieldString(1, uuid.uuid.toString()) + Wire.fieldBytes(2, data))
+                message(9) {
+                    string(1, uuid.uuid.toString())
+                    bytes(2, data)
+                }
             }
-            return b + Wire.fieldVarint(10, now)
+            varint(10, now)
         }
     }
 

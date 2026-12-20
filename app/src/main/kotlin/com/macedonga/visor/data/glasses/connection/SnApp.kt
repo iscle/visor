@@ -25,21 +25,24 @@ object SnApp {
     fun words(code: Long): String = if (code >= 0 && code < WORDS.size) WORDS[code.toInt()] else "error $code"
 
     /** One SNIntentData: the key in field 1, the value in its type's field (2 bool, 3 int, 4 double, 5 bytes). */
-    fun data(key: String, value: Boolean): ByteArray = keyField(key) + Wire.fieldVarint(2, if (value) 1L else 0L)
+    fun data(key: String, value: Boolean): ByteArray = Wire.message { string(1, key); flag(2, value) }
 
-    fun data(key: String, value: Int): ByteArray = keyField(key) + Wire.fieldVarint(3, value.toLong())
+    fun data(key: String, value: Int): ByteArray = Wire.message { string(1, key); varint(3, value.toLong()) }
 
-    fun data(key: String, value: Double): ByteArray = keyField(key) + Wire.fieldDouble(4, value)
+    fun data(key: String, value: Double): ByteArray = Wire.message { string(1, key); double(4, value) }
 
-    fun data(key: String, value: String): ByteArray = keyField(key) + Wire.fieldString(5, value)
+    fun data(key: String, value: String): ByteArray = Wire.message { string(1, key); string(5, value) }
 
     /** StartApp or StopApp: {1 app, 2 policy, 3 each data}. */
-    fun app(id: Long, data: List<ByteArray> = emptyList(), policy: ByteArray? = null): ByteArray =
-        data.fold(Wire.fieldVarint(1, id) + (policy?.let { Wire.fieldBytes(2, it) } ?: ByteArray(0))) { out, d -> out + Wire.fieldBytes(3, d) }
+    fun app(id: Long, data: List<ByteArray> = emptyList(), policy: ByteArray? = null): ByteArray = Wire.message {
+        varint(1, id)
+        policy?.let { bytes(2, it) }
+        for (d in data) bytes(3, d)
+    }
 
     /** SNIntent: {1 action, 2 each data}. */
-    fun intent(action: String, data: List<ByteArray> = emptyList()): ByteArray =
-        data.fold(Wire.fieldString(1, action)) { out, d -> out + Wire.fieldBytes(2, d) }
-
-    private fun keyField(key: String): ByteArray = Wire.fieldString(1, key)
+    fun intent(action: String, data: List<ByteArray> = emptyList()): ByteArray = Wire.message {
+        string(1, action)
+        for (d in data) bytes(2, d)
+    }
 }

@@ -791,17 +791,17 @@ class SettingsTest {
     @Test fun `the Display's maps settings`() {
         // Not muted (2), in perspective (1), nav2 on.
         assertEquals(Triple(2L, 1L, 1L), mapsNow())
-        fun set(values: ByteArray) = maps(1, Wire.fieldBytes(1, values))
-        assertEquals(1L, set(Wire.fieldVarint(1, 1)).varint(1))
-        set(Wire.fieldVarint(3, 2))
-        set(Wire.fieldBytes(7, Wire.fieldVarint(1, 0)))
+        fun set(values: ByteArray) = maps(1, Wire.message { bytes(1, values) })
+        assertEquals(1L, set(Wire.message { varint(1, 1) }).varint(1))
+        set(Wire.message { varint(3, 2) })
+        set(Wire.message { bytes(7, Wire.message { varint(1, 0) }) })
         assertEquals(Triple(1L, 2L, 0L), mapsNow())
         restart()
         assertEquals(Triple(1L, 2L, 0L), mapsNow())
         // Values it does not have change nothing.
-        set(Wire.fieldVarint(1, 9) + Wire.fieldVarint(3, 9))
+        set(Wire.message { varint(1, 9); varint(3, 9) })
         assertEquals(Triple(1L, 2L, 0L), mapsNow())
-        set(Wire.fieldVarint(1, 2) + Wire.fieldVarint(3, 1) + Wire.fieldBytes(7, Wire.fieldVarint(1, 1)))
+        set(Wire.message { varint(1, 2); varint(3, 1); bytes(7, Wire.message { varint(1, 1) }) })
         restart()
         assertEquals(Triple(2L, 1L, 1L), mapsNow())
     }

@@ -49,19 +49,25 @@ class Panels @Inject constructor(
     override suspend fun respond(message: DataXMessage, connection: DataXConnection) {
         val reply = DataXConnection.mirror(message.info.channelId)
         when (message.info.messageType) {
-            MT_GET_ENABLED -> connection.send(reply, Wire.fieldBytes(1, briefingInfo()), messageType = MT_ENABLED)
+            MT_GET_ENABLED -> connection.send(reply, Wire.message { bytes(1, briefingInfo()) }, messageType = MT_ENABLED)
             MT_OPEN -> {
                 val host = runCatching { Host.decode(Wire.parse(message.payload)) }.getOrNull() ?: return
                 scope.launch { open(host, reply, connection) }
             }
-            MT_PREWARM -> connection.send(reply, Wire.fieldVarint(1, 0), messageType = MT_PREWARMED)
+            MT_PREWARM -> connection.send(reply, Wire.message { varint(1, 0) }, messageType = MT_PREWARMED)
         }
     }
 
     /** PanelInfo: 1 id, 2 name, 3 ttl s, 4 renderer (Bloks), 5 data provider (DataX), 6 cache policy (enabled). */
     private fun briefingInfo(): ByteArray =
-        Wire.fieldVarint(1, BRIEFING.toLong()) + Wire.fieldString(2, "Briefing") + Wire.fieldVarint(3, TTL_S) +
-            Wire.fieldVarint(4, RENDERER_BLOKS) + Wire.fieldVarint(5, PROVIDER_DATAX) + Wire.fieldVarint(6, CACHE_ENABLED)
+        Wire.message {
+            varint(1, BRIEFING.toLong())
+            string(2, "Briefing")
+            varint(3, TTL_S)
+            varint(4, RENDERER_BLOKS)
+            varint(5, PROVIDER_DATAX)
+            varint(6, CACHE_ENABLED)
+        }
 
     private suspend fun open(host: Host, reply: Int, mux: DataXConnection) {
         val id = requests.start("bloks://glanceables", RequestSource.META)
@@ -72,13 +78,17 @@ class Panels @Inject constructor(
             val g = runCatching { metaCards(host) }.getOrElse { if (ours.isEmpty()) throw it else JSONObject() }
             val hashes = mutableMapOf<String, String>()
             val payloads = g.optJSONArray("l1_payload_list") ?: JSONArray()
-            var bloks = ByteArray(0)
+            val bloks = Wire.Writer()
             for (i in 0 until payloads.length()) {
                 val p = payloads.getJSONObject(i)
                 val cardId = p.optString("id")
                 val hash = p.optString("content_hash")
                 hashes[cardId] = hash
-                bloks += Wire.fieldBytes(1, Wire.fieldString(1, cardId) + Wire.fieldString(2, p.optString("payload")) + Wire.fieldString(3, hash))
+                bloks.message(1) {
+                    string(1, cardId)
+                    string(2, p.optString("payload"))
+                    string(3, hash)
+                }
             }
             Template.of(payloads)?.let { template = it }
             val template = template
@@ -86,42 +96,61 @@ class Panels @Inject constructor(
                 val payload = if (card.detail != null && template != null) template.onto(card) else card.payload
                 // The Display keeps a card while its hash stays: the hash of what it gets, click scripts and all.
                 hashes[card.key] = md5(payload)
-                bloks += Wire.fieldBytes(1, Wire.fieldString(1, card.key) + Wire.fieldString(2, payload) + Wire.fieldString(3, hashes.getValue(card.key)))
+                bloks.message(1) {
+                    string(1, card.key)
+                    string(2, payload)
+                    string(3, hashes.getValue(card.key))
+                }
             }
-            bloks += Wire.fieldString(2, g.optString("preview"))
-            val gz = ByteArrayOutputStream().also { out -> GZIPOutputStream(out).use { it.write(bloks) } }.toByteArray()
+            bloks.string(2, g.optString("preview"))
+            val gz = ByteArrayOutputStream().also { out -> GZIPOutputStream(out).use { it.write(bloks.toByteArray()) } }.toByteArray()
 
-            var data = Wire.fieldBytes(1, gz)
+            val data = Wire.Writer()
+            data.bytes(1, gz)
             val cards = g.optJSONArray("all_glanceables") ?: JSONArray()
             for (i in 0 until cards.length()) {
                 val c = cards.getJSONObject(i)
                 val name = c.optString("name")
-                data += Wire.fieldBytes(
-                    2,
-                    Wire.fieldString(1, c.optString("id")) + Wire.fieldString(2, name) +
-                        Wire.fieldString(3, "Shows ${name.lowercase()} information") + Wire.fieldVarint(4, if (c.optBoolean("enabled")) 1 else 0) +
-                        Wire.fieldString(6, hashes[c.optString("id")].orEmpty()) + Wire.fieldString(7, c.optString("icon_uri")),
-                )
+                data.message(2) {
+                    string(1, c.optString("id"))
+                    string(2, name)
+                    string(3, "Shows ${name.lowercase()} information")
+                    flag(4, c.optBoolean("enabled"))
+                    string(6, hashes[c.optString("id")].orEmpty())
+                    string(7, c.optString("icon_uri"))
+                }
             }
             for (card in ours) {
-                data += Wire.fieldBytes(
-                    2,
-                    Wire.fieldString(1, card.key) + Wire.fieldString(2, card.name) + Wire.fieldString(3, "Shows ${card.name}") +
-                        Wire.fieldVarint(4, 1) + Wire.fieldString(6, hashes[card.key].orEmpty()) + Wire.fieldString(7, "drawable://${card.icon}_filled_32"),
-                )
+                data.message(2) {
+                    string(1, card.key)
+                    string(2, card.name)
+                    string(3, "Shows ${card.name}")
+                    varint(4, 1)
+                    string(6, hashes[card.key].orEmpty())
+                    string(7, "drawable://${card.icon}_filled_32")
+                }
             }
             // With apps' cards on it, the Display asks again within seconds, so an app's live card keeps up.
             val fresh = g.optLong("fresh_ttl", FRESH_S).let { if (ours.isEmpty()) it else minOf(it, APPS_FRESH_S) }
-            data += Wire.fieldVarint(3, fresh) + Wire.fieldVarint(4, g.optLong("ttl", TTL_S))
+            data.varint(3, fresh)
+            data.varint(4, g.optLong("ttl", TTL_S))
             val ms = (System.nanoTime() - started) / 1_000_000f
-            val stats = Wire.fieldVarint(1, OS_ANDROID) + Wire.fieldFloat(3, ms)
-            val command = Wire.fieldVarint(1, COMMAND_CREATE) + Wire.fieldVarint(2, WIDGET_DATAPAYLOAD) + Wire.fieldBytes(3, stats) + Wire.fieldBytes(10, data)
+            val stats = Wire.message { varint(1, OS_ANDROID); float(3, ms) }
+            val command = Wire.message {
+                varint(1, COMMAND_CREATE)
+                varint(2, WIDGET_DATAPAYLOAD)
+                bytes(3, stats)
+                bytes(10, data.toByteArray())
+            }
             mux.send(reply, command, messageType = MT_OPEN)
             requests.finish(id, "from Meta, ${payloads.length()} cards, and ${ours.size} of apps", failed = false, bytes = gz.size.toLong())
         } catch (error: Exception) {
             requests.finish(id, "failed: ${error.message}", failed = true)
-            val details = Wire.fieldString(1, error.message ?: "failed")
-            runCatching { mux.send(reply, Wire.fieldVarint(1, COMMAND_ERROR) + Wire.fieldBytes(11, details), messageType = MT_OPEN) }
+            val details = Wire.message { string(1, error.message ?: "failed") }
+            runCatching { mux.send(reply, Wire.message {
+                varint(1, COMMAND_ERROR)
+                bytes(11, details)
+            }, messageType = MT_OPEN) }
         }
     }
 

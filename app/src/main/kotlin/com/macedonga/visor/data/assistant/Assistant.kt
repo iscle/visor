@@ -178,11 +178,15 @@ class Assistant(
     private suspend fun sendNetEvent(l: Link, m0: Int, event: ByteArray, type: Int = MT_NET_EVENT) {
         if (event.size <= SEGMENT_BYTES || l.protocol == 0) return l.mux.send(m0, event, messageType = type)
         val id = UUID.randomUUID().toString().encodeToByteArray()
-        l.mux.send(m0, Wire.fieldVarint(1, MT_NET_EVENT.toLong()) + Wire.fieldVarint(2, event.size.toLong()) + Wire.fieldBytes(3, id), messageType = MT_SEGMENTED_HEADER)
+        l.mux.send(m0, Wire.message {
+            varint(1, MT_NET_EVENT.toLong())
+            varint(2, event.size.toLong())
+            bytes(3, id)
+        }, messageType = MT_SEGMENTED_HEADER)
         var at = 0
         while (at < event.size) {
             val end = minOf(event.size, at + SEGMENT_BYTES)
-            val piece = Wire.fieldBytes(1, event.copyOfRange(at, end)) + Wire.fieldBytes(2, id) + Wire.fieldVarint(3, if (end == event.size) 1 else 0)
+            val piece = Wire.message { bytes(1, event.copyOfRange(at, end)); bytes(2, id); flag(3, end == event.size) }
             l.mux.send(m0, piece, messageType = MT_SEGMENTED_BUFFER)
             at = end
         }
@@ -721,8 +725,12 @@ class Assistant(
         try {
             val client = UUID.randomUUID().toString()
             val session = "${System.currentTimeMillis()}-${UUID.randomUUID()}"
-            fun registration(endpoint: String) = Wire.fieldString(1, session) +
-                Wire.fieldString(2, client) + Wire.fieldString(3, endpoint) + Wire.fieldVarint(4, 2)
+            fun registration(endpoint: String) = Wire.message {
+                string(1, session)
+                string(2, client)
+                string(3, endpoint)
+                varint(4, 2)
+            }
 
             val m0 = mux.openChannel(SVC_ASSISTANT).also { l.m0 = it }
             mux.send(m0, registration("$client-m0"), messageType = MT_INIT_MESSAGE_REQUEST, serviceId = SVC_ASSISTANT)
@@ -732,9 +740,9 @@ class Assistant(
             withTimeoutOrNull(4_000) { l.s0Answered.await() } ?: say("The glasses did not answer the assistant's stream registration")
 
             // In this order, as the app declares them. Without them the glasses take the audio and play nothing.
-            fun id() = Wire.fieldString(1, UUID.randomUUID().toString())
+            fun id() = Wire.message { string(1, UUID.randomUUID().toString()) }
             val resources = listOf(
-                MT_PAIRED_DEVICE_ANDROID to Wire.fieldString(1, "${System.currentTimeMillis()}-${UUID.randomUUID()}"),
+                MT_PAIRED_DEVICE_ANDROID to Wire.message { string(1, "${System.currentTimeMillis()}-${UUID.randomUUID()}") },
                 MT_AIR_RESOURCES_UNAVAILABLE to id(),
                 MT_LIVE_MODE_AIR_RESOURCES_UNAVAILABLE to id(),
                 MT_DEVICE_ACTIVE to ByteArray(0),
@@ -832,7 +840,7 @@ class Assistant(
         val m0 = l.m0 ?: return
         val env = Wire.parse(payload)
         // Unacked, the glasses resend the same envelope for minutes.
-        if (env.has(1)) l.mux.send(m0, Wire.fieldVarint(1, env.varint(1)), messageType = MT_ENVELOPE_ACK)
+        if (env.has(1)) l.mux.send(m0, Wire.message { varint(1, env.varint(1)) }, messageType = MT_ENVELOPE_ACK)
         inner(l, env.varint(2).toInt(), env.bytes(3))
     }
 
@@ -1839,8 +1847,13 @@ class Assistant(
             l.mux.send(m0, netEvent(EV_TTS_START_INFO, e388), messageType = MT_NET_EVENT)
             delay(20)
             val streamId = l.streamIds[sub] ?: l.latestStream
-            val header = (if (streamId.isNotEmpty()) Wire.fieldString(1, streamId) else ByteArray(0)) +
-                Wire.fieldString(2, sub) + Wire.fieldVarint(4, 1) + Wire.fieldVarint(7, 1) + Wire.fieldVarint(19, 1)
+            val header = Wire.message {
+                if (streamId.isNotEmpty()) string(1, streamId)
+                string(2, sub)
+                varint(4, 1)
+                varint(7, 1)
+                varint(19, 1)
+            }
             if (streamId.isEmpty()) say("Live AI: no stream id from the glasses; audio may not play")
             l.mux.send(s0, header, messageType = MT_STREAM_HEADER)
             setPhase(l, AssistantPhase.SPEAKING)
@@ -2122,8 +2135,13 @@ class Assistant(
         // Field 1 is the stream the glasses allocated. Without it they drop the stream silently.
         val streamInteraction = if (interaction in l.partnerTurns) l.sessionOf.getValue(interaction) else interaction
         val streamId = l.streamIds[interaction] ?: l.streamIds[streamInteraction] ?: l.latestStream
-        val header = (if (streamId.isNotEmpty()) Wire.fieldString(1, streamId) else ByteArray(0)) +
-            Wire.fieldString(2, interaction) + Wire.fieldVarint(4, 1) + Wire.fieldVarint(7, 1) + Wire.fieldVarint(19, 1)
+        val header = Wire.message {
+            if (streamId.isNotEmpty()) string(1, streamId)
+            string(2, interaction)
+            varint(4, 1)
+            varint(7, 1)
+            varint(19, 1)
+        }
         if (streamId.isEmpty()) say("No stream id from the glasses for this answer; it may not play")
         mux.send(s0, header, messageType = MT_STREAM_HEADER)
 

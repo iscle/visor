@@ -74,10 +74,12 @@ const val BW_80MHZ = 3
  */
 private suspend fun joinAccessPoint(connection: DataXConnection, ssid: String, passphrase: String, bandwidth: Int = BW_UNSPECIFIED) {
     val raw = UUID.randomUUID().toBytes()
-    val payload = Wire.fieldString(1, ssid) +
-        (if (passphrase.isNotEmpty()) Wire.fieldString(2, passphrase) else ByteArray(0)) +
-        Wire.fieldBytes(3, raw) +
-        Wire.fieldVarintNonZero(4, bandwidth.toLong())
+    val payload = Wire.message {
+        string(1, ssid)
+        if (passphrase.isNotEmpty()) string(2, passphrase)
+        bytes(3, raw)
+        varintNonZero(4, bandwidth.toLong())
+    }
     connection.sendOnService(SVC_ATC, MT_JOIN_ACCESS_POINT, payload)
 }
 
@@ -132,10 +134,15 @@ private val SOFT_AP_STATUS = listOf("UNKNOWN", "SUCCESS", "INTERNAL_ERROR", "STA
  */
 suspend fun createSoftAp(connection: DataXConnection, ssid: String, password: String, country: String) {
     val raw = UUID.randomUUID().toBytes()
-    val credentials = Wire.fieldString(1, ssid) + Wire.fieldString(2, password)
-    val payload = Wire.fieldVarintNonZero(3, BAND_SOFT_AP_2GHZ) + Wire.fieldVarintNonZero(4, SOFT_AP_CHANNEL) +
-        Wire.fieldString(6, country) + Wire.fieldBytes(7, raw) + Wire.fieldBytes(8, credentials) +
-        Wire.fieldVarintNonZero(9, BW_20MHZ.toLong())
+    val credentials = Wire.message { string(1, ssid); string(2, password) }
+    val payload = Wire.message {
+        varintNonZero(3, BAND_SOFT_AP_2GHZ)
+        varintNonZero(4, SOFT_AP_CHANNEL)
+        string(6, country)
+        bytes(7, raw)
+        bytes(8, credentials)
+        varintNonZero(9, BW_20MHZ.toLong())
+    }
     connection.sendOnService(SVC_ATC, MT_CREATE_SOFT_AP, payload)
 }
 

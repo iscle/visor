@@ -27,7 +27,7 @@ class MapsSupport @Inject constructor() : Responder {
 
     companion object {
         const val SVC = 11020
-        private val EMPTY_RESULT = Wire.fieldVarint(1, 0)
+        private val EMPTY_RESULT = Wire.message { varint(1, 0) }
         private const val REQUEST_ROUTE_DETAILS = 4
     }
 }
@@ -63,17 +63,18 @@ class MapsStore @Inject constructor(@ApplicationContext private val context: Con
     // In field order. Routing is always REAL: SIMULATED would replay a fake trip.
     private fun values(all: Boolean): ByteArray {
         val metric = LocaleData.getMeasurementSystem(ULocale.getDefault()) == LocaleData.MeasurementSystem.SI
-        var b = Wire.fieldVarint(MUTED, if (prefs.getBoolean(KEY_MUTED, false)) MUTE_ON else MUTE_OFF) +
-            Wire.fieldVarint(UNITS, if (metric) UNITS_METRIC else UNITS_IMPERIAL) +
-            Wire.fieldVarint(MAP_MODE, prefs.getLong(KEY_MAP_MODE, PERSPECTIVE))
-        if (all) {
-            b += Wire.fieldVarint(HOME_MAP_MODE, PERSPECTIVE) +
-                Wire.fieldVarint(ROUTING_MODE, ROUTING_REAL) +
-                Wire.fieldVarint(TIME_FORMAT, if (DateFormat.is24HourFormat(context)) CLOCK_24H else CLOCK_12H)
+        return Wire.message {
+            varint(MUTED, if (prefs.getBoolean(KEY_MUTED, false)) MUTE_ON else MUTE_OFF)
+            varint(UNITS, if (metric) UNITS_METRIC else UNITS_IMPERIAL)
+            varint(MAP_MODE, prefs.getLong(KEY_MAP_MODE, PERSPECTIVE))
+            if (all) {
+                varint(HOME_MAP_MODE, PERSPECTIVE)
+                varint(ROUTING_MODE, ROUTING_REAL)
+                varint(TIME_FORMAT, if (DateFormat.is24HourFormat(context)) CLOCK_24H else CLOCK_12H)
+            }
+            message(FEATURES) { flag(1, prefs.getBoolean(KEY_NAV2, true)) }
+            if (all) varint(MANEUVER_DISPLAY, ENABLED)
         }
-        b += Wire.fieldBytes(FEATURES, Wire.fieldVarint(1, if (prefs.getBoolean(KEY_NAV2, true)) 1L else 0L))
-        if (all) b += Wire.fieldVarint(MANEUVER_DISPLAY, ENABLED)
-        return b
     }
 
     companion object {

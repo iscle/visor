@@ -24,12 +24,11 @@ class NotifyIcons @Inject constructor(
         if (message.info.messageType != MT_ICON_REQUEST) return
         val pkg = runCatching { String(Wire.parse(message.payload).bytes(1)) }.getOrDefault("")
         val jpeg = withContext(Dispatchers.Default) { render(pkg) }
-        val answer = if (jpeg != null) {
-            Wire.fieldVarint(2, 1) + Wire.fieldBytes(3, jpeg)
-        } else {
-            Wire.fieldVarint(2, 0) + Wire.fieldString(4, "unknown package")
-        }
-        connection.send(DataXConnection.mirror(message.info.channelId), Wire.fieldString(1, pkg) + answer, messageType = MT_ICON_RESPONSE)
+        connection.send(DataXConnection.mirror(message.info.channelId), Wire.message {
+            string(1, pkg)
+            flag(2, jpeg != null)
+            if (jpeg != null) bytes(3, jpeg) else string(4, "unknown package")
+        }, messageType = MT_ICON_RESPONSE)
     }
 
     /** The app's icon as a 78 x 78 JPEG, or null when the package has none. */

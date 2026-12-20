@@ -591,11 +591,17 @@ class MediaImport @Inject constructor(
 
     override fun requestBugReport(mode: Int?) {
         val id = UUID.randomUUID().toString()
-        fun text(field: Int, value: String) = Wire.fieldString(field, value)
-        fun entry(key: String, value: String) = Wire.fieldBytes(5, text(1, key) + text(2, value))
-        val request = text(1, "Meta AI") + Wire.fieldVarintNonZero(2, 1) + text(3, "") + text(4, id) +
-            entry("bug_category_label", "visor") + entry("is_constellation", "false") + entry("bug_report_id", id) +
-            (mode?.let { Wire.fieldBytes(6, Wire.fieldVarintNonZero(1, it.toLong())) } ?: ByteArray(0))
+        val request = Wire.message {
+            fun entry(key: String, value: String) = message(5) { string(1, key); string(2, value) }
+            string(1, "Meta AI")
+            varint(2, 1)
+            string(3, "")
+            string(4, id)
+            entry("bug_category_label", "visor")
+            entry("is_constellation", "false")
+            entry("bug_report_id", id)
+            if (mode != null) message(6) { varintNonZero(1, mode.toLong()) }
+        }
         connection.submit { it.sendOnService(SVC_BUG_REPORTER, MT_REQUEST_BUG_REPORT, request) }
         say("Asked the glasses for a bug report. It comes over airship: minutes over Bluetooth, seconds over Wi-Fi.")
     }

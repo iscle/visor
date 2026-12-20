@@ -40,18 +40,23 @@ class LeaseService @Inject constructor(
                     return
                 }
                 log.add("Lease: the glasses asked for internet ($type); answered: use the glasses' Wi-Fi")
-                connection.send(channel, Wire.fieldBytes(1, id) + refusal(ERROR_USE_DEVICE_WIFI, "ERROR_CODE_USE_DEVICE_WIFI"), messageType = MT_INTERNET_RESPONSE)
+                connection.send(channel, Wire.message {
+                    bytes(1, id)
+                    raw(refusal(ERROR_USE_DEVICE_WIFI, "ERROR_CODE_USE_DEVICE_WIFI"))
+                }, messageType = MT_INTERNET_RESPONSE)
             }
             MT_LINK_REQUEST -> {
                 val wifi = wantsWifi(request)
                 val unavailable = if (wifi == true) wifiLink.get().refusal() else null
                 val (reply, line) = when {
-                    wifi == null -> Wire.fieldBytes(1, id) + refusal(ERROR_BAD_REQUEST, "Invalid Request") to
+                    wifi == null -> Wire.message { bytes(1, id); raw(refusal(ERROR_BAD_REQUEST, "Invalid Request")) } to
                         "Lease: the glasses asked for a link with no requirement; refused"
-                    unavailable != null -> Wire.fieldBytes(1, id) + refusal(ERROR_WIFI_DIRECT_NOT_AVAILABLE, "Wi-Fi is not available for this link.") to
-                        "Lease: the glasses asked for Wi-Fi; refused, $unavailable"
-                    wifi == true -> Wire.fieldBytes(1, id) to "Lease: the glasses asked for Wi-Fi; answered OK"
-                    else -> Wire.fieldBytes(1, id) to "Lease: the glasses asked for a link on Bluetooth; answered OK"
+                    unavailable != null -> Wire.message {
+                        bytes(1, id)
+                        raw(refusal(ERROR_WIFI_DIRECT_NOT_AVAILABLE, "Wi-Fi is not available for this link."))
+                    } to "Lease: the glasses asked for Wi-Fi; refused, $unavailable"
+                    wifi == true -> Wire.message { bytes(1, id) } to "Lease: the glasses asked for Wi-Fi; answered OK"
+                    else -> Wire.message { bytes(1, id) } to "Lease: the glasses asked for a link on Bluetooth; answered OK"
                 }
                 log.add(line)
                 if (wifi == false) held[key] = "link"
@@ -90,7 +95,12 @@ class LeaseService @Inject constructor(
     }
 
     private fun refusal(code: Int, text: String): ByteArray =
-        Wire.fieldBytes(2, Wire.fieldVarint(1, code.toLong()) + Wire.fieldString(2, text))
+        Wire.message {
+            message(2) {
+                varint(1, code.toLong())
+                string(2, text)
+            }
+        }
 
     companion object {
         const val SVC = 41107

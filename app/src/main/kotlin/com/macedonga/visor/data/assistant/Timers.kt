@@ -44,7 +44,7 @@ class Tar(val raw: ByteArray) {
     val repeats: Boolean get() = f.has(TRIGGER_DAYS)
 
     /** The same TAR under [id]: a later field wins in protobuf, so the id is added at the end. */
-    fun withId(id: String): Tar = Tar(raw + Wire.fieldString(1, id))
+    fun withId(id: String): Tar = Tar(raw + Wire.message { string(1, id) })
 
     private companion object {
         const val TRIGGER_DATE = 100
@@ -83,7 +83,7 @@ class Timers(private val file: File) : Responder {
                 val sent = Tar(f.bytes(1))
                 val tar = if (sent.id.isEmpty()) sent.withId(UUID.randomUUID().toString()) else sent
                 keep(kept.filterNot { it.id == tar.id } + tar)
-                connection.send(reply, result() + Wire.fieldBytes(2, tar.raw), messageType = MT_CREATE + 1)
+                connection.send(reply, Wire.message { raw(result()); bytes(2, tar.raw) }, messageType = MT_CREATE + 1)
                 note("Glasses created ${words(tar)}")
                 sync(connection)
             }
@@ -104,7 +104,7 @@ class Timers(private val file: File) : Responder {
             }
             MT_QUERY -> {
                 val found = matching(Wire.parse(f.bytes(1)))
-                connection.send(reply, result() + found.fold(ByteArray(0)) { acc, t -> acc + Wire.fieldBytes(2, t.raw) }, messageType = MT_QUERY + 1)
+                connection.send(reply, Wire.message { raw(result()); for (t in found) bytes(2, t.raw) }, messageType = MT_QUERY + 1)
                 note("Glasses asked for timers: ${found.size} found")
             }
             MT_ALERT -> {
@@ -129,8 +129,10 @@ class Timers(private val file: File) : Responder {
     private suspend fun sync(connection: DataXConnection) {
         val now = System.currentTimeMillis()
         keep(kept.filterNot { t -> t.completed || (t.fireAt != null && !t.repeats && t.fireAt < now - STALE_MS) })
-        val body = kept.fold(ByteArray(0)) { acc, t -> acc + Wire.fieldBytes(1, t.raw) } +
-            Wire.fieldString(2, UUID.randomUUID().toString())
+        val body = Wire.message {
+            for (t in kept) bytes(1, t.raw)
+            string(2, UUID.randomUUID().toString())
+        }
         connection.sendOnService(SVC_TAR, MT_SYNC_TO_GLASSES, body)
     }
 
@@ -143,10 +145,19 @@ class Timers(private val file: File) : Responder {
         return kept.filter { t -> (type == null || t.type == type) && (title.isEmpty() || title in t.title.lowercase()) }
     }
 
-    private fun result(): ByteArray = Wire.fieldBytes(1, Wire.fieldBytes(1, ByteArray(0)))
+    private fun result(): ByteArray = Wire.message {
+        message(1) { bytes(1, ByteArray(0)) }
+    }
 
     private fun failure(code: Long, why: String): ByteArray =
-        Wire.fieldBytes(1, Wire.fieldBytes(2, Wire.fieldVarint(1, code) + Wire.fieldString(2, why)))
+        Wire.message {
+            message(1) {
+                message(2) {
+                    varint(1, code)
+                    string(2, why)
+                }
+            }
+        }
 
     private fun keep(list: List<Tar>) {
         kept = list

@@ -103,14 +103,19 @@ class PhoneMessages @Inject constructor(
         val id = request.bytes(1)
         val kind = request.varint(2)
         if (type != MT_LOAD_THREADS || kind != RPC_MIGRATION_INTENT) {
-            mux.send(reply, Wire.fieldBytes(1, id) + Wire.fieldVarint(3, ERROR_API_ERRORED_OUT), messageType = type)
+            mux.send(reply, Wire.message { bytes(1, id); varint(3, ERROR_API_ERRORED_OUT) }, messageType = type)
             return log.add("Messages: WhatsApp request $kind refused")
         }
         // TetheredMigrationIntentRequest {1 id, 2 serial, 3 protocol, 4 capabilities}.
         val intent = Wire.parse(request.bytes(3))
-        val answer = Wire.fieldBytes(1, intent.bytes(1)) + Wire.fieldBytes(2, intent.bytes(2)) + Wire.fieldBytes(3, epoch) +
-            Wire.fieldVarint(6, MIGRATION_PROTOCOL) + Wire.fieldVarint(7, intent.varint(4) and CAPABILITIES)
-        mux.send(reply, Wire.fieldBytes(1, id) + Wire.fieldVarint(2, 1) + Wire.fieldBytes(4, answer), messageType = type)
+        val answer = Wire.message {
+            bytes(1, intent.bytes(1))
+            bytes(2, intent.bytes(2))
+            bytes(3, epoch)
+            varint(6, MIGRATION_PROTOCOL)
+            varint(7, intent.varint(4) and CAPABILITIES)
+        }
+        mux.send(reply, Wire.message { bytes(1, id); varint(2, 1); bytes(4, answer) }, messageType = type)
         log.add("Messages: WhatsApp transport query answered (no preference)")
     }
 
@@ -123,7 +128,10 @@ class PhoneMessages @Inject constructor(
         try {
             val requestId = request.bytes(2)
             if (!context.allows(Manifest.permission.READ_SMS)) {
-                answer(mux, reply, MT_LOAD_THREADS, Wire.fieldBytes(1, requestId) + refused(), request.varint(5) != 0L)
+                answer(mux, reply, MT_LOAD_THREADS, Wire.message {
+                    bytes(1, requestId)
+                    raw(refused())
+                }, request.varint(5) != 0L)
                 return requests.finish(id, "SMS not allowed", failed = true)
             }
             val count = request.varint(3).toInt().takeIf { it > 0 } ?: DEFAULT_THREADS
@@ -138,19 +146,22 @@ class PhoneMessages @Inject constructor(
             }
             val threads = listed.sortedByDescending { it.date }.take(count)
             val names = HashMap<String, String>()
-            var body = Wire.fieldBytes(1, requestId)
-            for (t in threads) {
-                val name = if (t.group && t.title.isNotBlank()) t.title else (t.numbers.joinToString(", ") { a -> names.getOrPut(a) { nameOf(a) } }.ifEmpty { t.title })
-                // SgThread: 1 id, 2 name, 3 type (1 group), 4 latest message, 5 its time, 6 Participant {1 id}.
-                body += Wire.fieldBytes(
-                    2,
-                    Wire.fieldString(1, t.id) + Wire.fieldString(2, name) +
-                        (if (t.group) Wire.fieldVarint(3, THREAD_GROUP) else ByteArray(0)) +
-                        Wire.fieldString(4, t.snippet) + Wire.fieldVarint(5, t.date) +
-                        t.numbers.fold(ByteArray(0)) { acc, a -> acc + Wire.fieldBytes(6, Wire.fieldString(1, a)) },
-                )
+            val body = Wire.message {
+                bytes(1, requestId)
+                for (t in threads) {
+                    val name = if (t.group && t.title.isNotBlank()) t.title else (t.numbers.joinToString(", ") { a -> names.getOrPut(a) { nameOf(a) } }.ifEmpty { t.title })
+                    // SgThread: 1 id, 2 name, 3 type (1 group), 4 latest message, 5 its time, 6 Participant {1 id}.
+                    message(2) {
+                        string(1, t.id)
+                        string(2, name)
+                        if (t.group) varint(3, THREAD_GROUP)
+                        string(4, t.snippet)
+                        varint(5, t.date)
+                        for (a in t.numbers) message(6) { string(1, a) }
+                    }
+                }
+                varint(3, threads.maxOfOrNull { it.date } ?: 0)
             }
-            body += Wire.fieldVarint(3, threads.maxOfOrNull { it.date } ?: 0)
             answer(mux, reply, MT_LOAD_THREADS, body, request.varint(5) != 0L)
             requests.finish(id, "${threads.size} threads", failed = false, bytes = body.size.toLong())
         } catch (e: Exception) {
@@ -167,7 +178,7 @@ class PhoneMessages @Inject constructor(
         val id = requests.start("sms://thread/$key", RequestSource.SMS)
         try {
             if (!context.allows(Manifest.permission.READ_SMS)) {
-                answer(mux, reply, MT_LOAD_MESSAGES, Wire.fieldBytes(1, requestId) + refused(), chunked)
+                answer(mux, reply, MT_LOAD_MESSAGES, Wire.message { bytes(1, requestId); raw(refused()) }, chunked)
                 return requests.finish(id, "SMS not allowed", failed = true)
             }
             val thread = key.toLongOrNull()
@@ -175,18 +186,21 @@ class PhoneMessages @Inject constructor(
             val count = request.varint(3).toInt().takeIf { it > 0 }?.coerceAtMost(MAX_MESSAGES) ?: DEFAULT_MESSAGES
             // A store thread that came back empty, or a chat the store does not hold, is answered from what its notifications showed.
             val rows = (thread?.let { messagesOf(it, count) }.orEmpty()).ifEmpty { recentMessages(key, thread, numbers, count) }
-            var body = Wire.fieldBytes(1, requestId)
-            for (m in rows.asReversed()) {
+            val body = Wire.message {
+                bytes(1, requestId)
                 // SgMessage: 1 id, 2 text, 3 time, 4 the address (the other side's, in or out), 7 attachment, 19 box, 20 service.
-                body += Wire.fieldBytes(
-                    2,
-                    Wire.fieldString(1, m.id) + Wire.fieldString(2, m.text) +
-                        Wire.fieldVarint(3, m.date) + Wire.fieldString(4, m.address) +
-                        (if (m.attachment) Wire.fieldVarint(7, 1) else ByteArray(0)) +
-                        Wire.fieldString(19, folder(m.box)) + Wire.fieldVarint(20, m.service),
-                )
+                for (m in rows.asReversed()) message(2) {
+                    string(1, m.id)
+                    string(2, m.text)
+                    varint(3, m.date)
+                    string(4, m.address)
+                    if (m.attachment) varint(7, 1)
+                    string(19, folder(m.box))
+                    varint(20, m.service)
+                }
+                varint(5, RESPONSE_FILE_BUS)
+                string(7, thread?.toString() ?: key.ifEmpty { "0" })
             }
-            body += Wire.fieldVarint(5, RESPONSE_FILE_BUS) + Wire.fieldString(7, thread?.toString() ?: key.ifEmpty { "0" })
             answer(mux, reply, MT_LOAD_MESSAGES, body, chunked)
             requests.finish(id, "${rows.size} messages", failed = false, bytes = body.size.toLong())
         } catch (e: Exception) {
@@ -221,8 +235,11 @@ class PhoneMessages @Inject constructor(
             to.size > 1 -> "Group texts are not supported"
             else -> deliver(to.single(), text)
         }
-        val body = Wire.fieldBytes(1, requestId) + Wire.fieldVarint(2, if (error == null) OUT_SUCCESS else OUT_FAILURE) +
-            (error?.let { Wire.fieldString(3, it) } ?: ByteArray(0))
+        val body = Wire.message {
+            bytes(1, requestId)
+            varint(2, if (error == null) OUT_SUCCESS else OUT_FAILURE)
+            error?.let { string(3, it) }
+        }
         // The glasses may have closed the channel by now; the status is then theirs to miss.
         runCatching { mux.send(reply, body, messageType = MT_OUTGOING) }
         requests.finish(id, error ?: "sent", failed = error != null, bytes = text.encodeToByteArray().size.toLong())
@@ -462,11 +479,12 @@ class PhoneMessages @Inject constructor(
 
     /** SgError {1 title, 2 message} in a reply's field 6. */
     private fun refused(): ByteArray =
-        Wire.fieldBytes(
-            6,
-            Wire.fieldString(1, context.getString(R.string.texts_refused_title)) +
-                Wire.fieldString(2, context.getString(R.string.texts_refused)),
-        )
+        Wire.message {
+            message(6) {
+                string(1, context.getString(R.string.texts_refused_title))
+                string(2, context.getString(R.string.texts_refused))
+            }
+        }
 
     companion object {
         const val SVC = 70

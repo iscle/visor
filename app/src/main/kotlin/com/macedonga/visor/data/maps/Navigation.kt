@@ -51,7 +51,9 @@ class Navigation @Inject constructor(
         owner.launch {
             glasses.get().state.map { it.link == LinkState.READY && isDisplayBuild(it.info?.build) }.distinctUntilChanged().collect { ready ->
                 if (ready) {
-                    glasses.get().submit { it.sendOnService(SVC, MT_INIT_REQUEST, Wire.fieldVarint(1, PLATFORM_ANDROID)) }
+                    glasses.get().submit { it.sendOnService(SVC, MT_INIT_REQUEST, Wire.message {
+                        varint(1, PLATFORM_ANDROID)
+                    }) }
                 } else {
                     endSession()
                 }
@@ -106,9 +108,14 @@ class Navigation @Inject constructor(
 
     private suspend fun answerRoute(s: Session, requestId: ByteArray, route: Route?, error: String?, logId: Long, detail: String? = null) {
         val body = if (route != null) {
-            Wire.fieldVarint(1, RESULT_SUCCESS) + Wire.fieldVarint(2, SOURCE_GLASS) + Wire.fieldBytes(3, routeDetails(route)) + Wire.fieldBytes(6, requestId)
+            Wire.message {
+                varint(1, RESULT_SUCCESS)
+                varint(2, SOURCE_GLASS)
+                bytes(3, routeDetails(route))
+                bytes(6, requestId)
+            }
         } else {
-            Wire.fieldVarint(1, RESULT_ERROR) + Wire.fieldVarint(2, SOURCE_MWA) + Wire.fieldString(4, error ?: "") + Wire.fieldBytes(6, requestId)
+            Wire.message { varint(1, RESULT_ERROR); varint(2, SOURCE_MWA); string(4, error ?: ""); bytes(6, requestId) }
         }
         s.mux.send(s.reply, nav(MSG_ROUTE_RESPONSE, CASE_ROUTE_RESPONSE, body), MT_NAV_MESSAGE)
         if (route != null) {
@@ -179,13 +186,18 @@ class Navigation @Inject constructor(
             router.route(here, to)
         } catch (e: Exception) {
             log.add("Navigation: reroute failed: ${e.message}")
-            s.mux.send(s.reply, nav(MSG_REROUTE_UPDATE, CASE_REROUTE, Wire.fieldVarint(1, RESULT_ERROR)), MT_NAV_MESSAGE)
+            s.mux.send(s.reply, nav(MSG_REROUTE_UPDATE, CASE_REROUTE, Wire.message {
+                varint(1, RESULT_ERROR)
+            }), MT_NAV_MESSAGE)
             return
         }
         s.route = fresh
         s.spot = Spot(fresh.line[0], 0, 0.0)
         s.notified = -1
-        s.mux.send(s.reply, nav(MSG_REROUTE_UPDATE, CASE_REROUTE, Wire.fieldVarint(1, RESULT_SUCCESS) + Wire.fieldBytes(2, routeDetails(fresh))), MT_NAV_MESSAGE)
+        s.mux.send(s.reply, nav(MSG_REROUTE_UPDATE, CASE_REROUTE, Wire.message {
+            varint(1, RESULT_SUCCESS)
+            bytes(2, routeDetails(fresh))
+        }), MT_NAV_MESSAGE)
         log.add("Navigation: rerouted, ${fresh.steps.size} maneuvers")
     }
 
@@ -232,37 +244,46 @@ class Navigation @Inject constructor(
         val next = route.steps.getOrNull(maneuver)
         val toNext = max(0.0, (next?.along ?: route.metres) - spot.along)
         val perMetre = route.secondsPerMetre
-        val body = Wire.fieldVarint(1, state) +
-            Wire.fieldBytes(2, Wire.fieldDouble(1, spot.at.lat) + Wire.fieldDouble(2, spot.at.lng)) +
-            Wire.fieldVarint(3, spot.index.toLong()) +
-            Wire.fieldVarint(4, maneuver.toLong()) +
-            Wire.fieldVarint(5, (remaining * perMetre).roundToLong()) +
-            Wire.fieldVarint(6, remaining.roundToLong()) +
-            Wire.fieldVarint(7, (toNext * perMetre).roundToLong()) +
-            Wire.fieldVarint(8, toNext.roundToLong()) +
-            Wire.fieldString(10, next?.text ?: "") +
-            Wire.fieldVarint(13, navigator)
+        val body = Wire.message {
+            varint(1, state)
+            message(2) {
+                double(1, spot.at.lat)
+                double(2, spot.at.lng)
+            }
+            varint(3, spot.index.toLong())
+            varint(4, maneuver.toLong())
+            varint(5, (remaining * perMetre).roundToLong())
+            varint(6, remaining.roundToLong())
+            varint(7, (toNext * perMetre).roundToLong())
+            varint(8, toNext.roundToLong())
+            string(10, next?.text ?: "")
+            varint(13, navigator)
+        }
         s.mux.send(s.reply, nav(MSG_NAV_UPDATE, CASE_NAV_UPDATE, body), MT_NAV_MESSAGE)
     }
 
-    private fun routeDetails(r: Route): ByteArray {
-        var b = Wire.fieldVarint(1, ROUTE_ID) + Wire.fieldVarint(2, r.seconds.roundToLong()) + Wire.fieldVarint(3, r.metres.roundToLong())
-        for (step in r.steps) b += Wire.fieldBytes(4, maneuver(step))
-        return b + Wire.fieldString(5, r.encoded)
+    private fun routeDetails(r: Route): ByteArray = Wire.message {
+        varint(1, ROUTE_ID)
+        varint(2, r.seconds.roundToLong())
+        varint(3, r.metres.roundToLong())
+        for (step in r.steps) bytes(4, maneuver(step))
+        string(5, r.encoded)
     }
 
     private fun maneuver(step: Step): ByteArray =
-        Wire.fieldVarint(1, step.direction.toLong()) +
-            Wire.fieldString(2, step.street) +
-            Wire.fieldVarint(3, step.metres.toLong()) +
-            Wire.fieldVarint(4, step.seconds.toLong()) +
-            Wire.fieldString(5, step.text)
+        Wire.message {
+            varint(1, step.direction.toLong())
+            string(2, step.street)
+            varint(3, step.metres.toLong())
+            varint(4, step.seconds.toLong())
+            string(5, step.text)
+        }
 
     private fun notification(step: Step): ByteArray =
-        Wire.fieldBytes(1, maneuver(step)) + Wire.fieldString(2, "HNNAV-${UUID.randomUUID().toString().take(8)}")
+        Wire.message { bytes(1, maneuver(step)); string(2, "HNNAV-${UUID.randomUUID().toString().take(8)}") }
 
     private fun nav(type: Int, case: Int = 0, body: ByteArray = ByteArray(0)): ByteArray =
-        Wire.fieldVarint(1, type.toLong()) + if (case == 0) ByteArray(0) else Wire.fieldBytes(case, body)
+        Wire.message { varint(1, type.toLong()); if (case != 0) bytes(case, body) }
 
     private class Spot(val at: LatLng, val index: Int, val along: Double)
 

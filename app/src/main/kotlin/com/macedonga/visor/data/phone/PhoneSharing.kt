@@ -81,10 +81,15 @@ class PhoneSharing @Inject constructor(
             MT_MEDIA_OFFER, MT_MEDIA_OFFER_LAST -> {
                 val uuid = f.bytes(1)
                 files.getOrPut(uuidText(uuid)) { CompletableDeferred() }
-                connection.send(reply, Wire.fieldBytes(1, uuid) + Wire.fieldVarint(2, ACCEPT), messageType = MT_MEDIA_OFFER_RESPONSE)
+                connection.send(reply, Wire.message {
+                    bytes(1, uuid)
+                    varint(2, ACCEPT)
+                }, messageType = MT_MEDIA_OFFER_RESPONSE)
             }
             // The phone keeps the link it has: the glasses are told which one that is.
-            MT_LINK_SWITCH -> connection.send(reply, Wire.fieldVarint(1, if (kind.overLe.value) LINK_BLE else LINK_BTC), messageType = MT_LINK_UPDATE)
+            MT_LINK_SWITCH -> connection.send(reply, Wire.message {
+                varint(1, if (kind.overLe.value) LINK_BLE else LINK_BTC)
+            }, messageType = MT_LINK_UPDATE)
             MT_MEDIA_INTENT -> scope.launch { intent(f, reply, connection) }
         }
     }
@@ -111,13 +116,22 @@ class PhoneSharing @Inject constructor(
                     } catch (e: Exception) {
                         SHARE_ERROR_APP to (e.message ?: e.toString())
                     }
-                    val response = (error?.let { Wire.fieldString(1, it) } ?: ByteArray(0)) + Wire.fieldVarint(2, result) +
-                        (if (result == SHARE_SUCCESS) Wire.fieldVarint(3, System.currentTimeMillis()) else ByteArray(0))
-                    mux.send(reply, Wire.fieldBytes(1, uuid) + Wire.fieldBytes(RESPONSE_SHARE, response), messageType = MT_MEDIA_INTENT_RESPONSE)
+                    val response = Wire.message {
+                        error?.let { string(1, it) }
+                        varint(2, result)
+                        if (result == SHARE_SUCCESS) varint(3, System.currentTimeMillis())
+                    }
+                    mux.send(reply, Wire.message {
+                        bytes(1, uuid)
+                        bytes(RESPONSE_SHARE, response)
+                    }, messageType = MT_MEDIA_INTENT_RESPONSE)
                 }
                 // The assistant has the photo from the airship transfer.
                 f.has(INTENT_ASSISTANT_OFFLOAD) ->
-                    mux.send(reply, Wire.fieldBytes(1, uuid) + Wire.fieldBytes(RESPONSE_ASSISTANT_OFFLOAD, Wire.fieldVarint(1, OFFLOAD_SUCCESS)), messageType = MT_MEDIA_INTENT_RESPONSE)
+                    mux.send(reply, Wire.message {
+                        bytes(1, uuid)
+                        message(RESPONSE_ASSISTANT_OFFLOAD) { varint(1, OFFLOAD_SUCCESS) }
+                    }, messageType = MT_MEDIA_INTENT_RESPONSE)
                 else -> log.add("Sharing: intent ${f.fieldNumbers()} not served")
             }
         } finally {

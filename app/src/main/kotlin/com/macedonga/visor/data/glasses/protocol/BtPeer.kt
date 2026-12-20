@@ -72,28 +72,32 @@ object BtPeer {
 
     /** ENABLE_PAIRING_MODE {1 peerIdentityAddr, 2 useForce, 4 peerResolvablePrivateAddr}: both addresses always go, empty or not. */
     fun enablePairingMode(peerIdentity: ByteArray, force: Boolean, peerRpa: ByteArray): ByteArray =
-        Wire.fieldBytes(1, peerIdentity) + (if (force) Wire.fieldVarint(2, 1) else ByteArray(0)) + Wire.fieldBytes(4, peerRpa)
+        Wire.message { bytes(1, peerIdentity); if (force) varint(2, 1); bytes(4, peerRpa) }
 
     /** PAIR {1 pairingMethod JUST_WORKS (left out), 2 bleIdentityAddr, 3 bleAdvAddr, 4 peerKeyHint}. */
     fun pair(identity: ByteArray, advertising: ByteArray, keyHint: ByteArray): ByteArray =
-        Wire.fieldBytes(2, identity) + Wire.fieldBytes(3, advertising) + Wire.fieldBytes(4, keyHint)
+        Wire.message { bytes(2, identity); bytes(3, advertising); bytes(4, keyHint) }
 
     /** CONNECT {1 bleIdentityAddr, 2 peerKeyHint}. */
-    fun connect(identity: ByteArray, keyHint: ByteArray): ByteArray = Wire.fieldBytes(1, identity) + Wire.fieldBytes(2, keyHint)
+    fun connect(identity: ByteArray, keyHint: ByteArray): ByteArray = Wire.message { bytes(1, identity); bytes(2, keyHint) }
 
     /** DISCONNECT {1 bleIdentityAddr, 2 peerKeyHint}: the Display lets go of the peer and says so in CONNECTION_EVENT. */
-    fun disconnect(identity: ByteArray, keyHint: ByteArray): ByteArray = Wire.fieldBytes(1, identity) + Wire.fieldBytes(2, keyHint)
+    fun disconnect(identity: ByteArray, keyHint: ByteArray): ByteArray = Wire.message {
+        bytes(1, identity)
+        bytes(2, keyHint)
+    }
 
     /** SetPreferredLink {1 link, 2 the peer's identity (a BleAddr), 3 its key hint}: how the Display should reach the peer. */
     fun setPreferredLink(link: Int, identity: ByteArray, keyHint: ByteArray): ByteArray =
-        Wire.fieldVarint(1, link.toLong()) + Wire.fieldBytes(2, identity) + Wire.fieldBytes(3, keyHint)
+        Wire.message { varint(1, link.toLong()); bytes(2, identity); bytes(3, keyHint) }
 
     /** TOPOLOGY_EVENT {1 peerIdentityAddr, 2 peerKeyHint, 3 uuid, 4 event, 5 type}; an empty address or hint is left out. */
-    fun topologyEvent(peerIdentity: ByteArray, keyHint: ByteArray, uuid: UUID, event: Int, type: Int): ByteArray {
-        val id = uuid.toBytes()
-        return (if (peerIdentity.isNotEmpty()) Wire.fieldBytes(1, peerIdentity) else ByteArray(0)) +
-            (if (keyHint.isNotEmpty()) Wire.fieldBytes(2, keyHint) else ByteArray(0)) +
-            Wire.fieldBytes(3, id) + Wire.fieldVarint(4, event.toLong()) + Wire.fieldVarint(5, type.toLong())
+    fun topologyEvent(peerIdentity: ByteArray, keyHint: ByteArray, uuid: UUID, event: Int, type: Int): ByteArray = Wire.message {
+        if (peerIdentity.isNotEmpty()) bytes(1, peerIdentity)
+        if (keyHint.isNotEmpty()) bytes(2, keyHint)
+        bytes(3, uuid.toBytes())
+        varint(4, event.toLong())
+        varint(5, type.toLong())
     }
 
     fun pairingInfo(payload: ByteArray): PairingInfo {

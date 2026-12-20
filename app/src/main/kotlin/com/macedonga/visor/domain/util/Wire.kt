@@ -18,52 +18,129 @@ object Wire {
         return encodeVarintUnsigned(value)
     }
 
-    private fun tag(fieldNumber: Int, wireType: Int): ByteArray =
-        encodeVarint(((fieldNumber.toLong() shl 3) or wireType.toLong()))
-
     /**
      * A varint whose [value] is read as UNSIGNED, so a `Long` with the high bit set means 2^63 or
      * more rather than a negative number.
      */
-    fun encodeVarintUnsigned(value: Long): ByteArray {
-        val out = ByteArray(10)
-        var n = 0
+    fun encodeVarintUnsigned(value: Long): ByteArray =
+        ByteArray(varintSize(value)).also { writeVarint(value, it, 0) }
+
+    private const val MAX_VARINT = 10
+
+    private fun varintSize(value: Long): Int = (64 - (value or 1).countLeadingZeroBits() + 6) / 7
+
+    /** Writes [value] into [out] at [at], and returns the offset just past it. */
+    private fun writeVarint(value: Long, out: ByteArray, at: Int): Int {
+        var n = at
         var remaining = value
-        while (true) {
-            val b = (remaining and 0x7F).toInt()
+        while (remaining and 0x7FL.inv() != 0L) {
+            out[n++] = (remaining.toInt() or 0x80).toByte()
             remaining = remaining ushr 7
-            out[n++] = (b or if (remaining != 0L) 0x80 else 0).toByte()
-            if (remaining == 0L) return out.copyOf(n)
         }
+        out[n++] = remaining.toByte()
+        return n
     }
 
-    fun fieldVarint(fieldNumber: Int, value: Long): ByteArray =
-        tag(fieldNumber, 0) + encodeVarint(value)
+    /** The message whose fields [build] writes, in the order it writes them. */
+    inline fun message(build: Writer.() -> Unit): ByteArray = Writer().apply(build).toByteArray()
 
-    /** As [fieldVarint], but [value] is read as unsigned. See [encodeVarintUnsigned]. */
-    fun fieldVarintUnsigned(fieldNumber: Int, value: Long): ByteArray =
-        tag(fieldNumber, 0) + encodeVarintUnsigned(value)
+    /** Writes fields into one growing buffer. */
+    class Writer {
+        private var buffer = ByteArray(64)
+        private var size = 0
 
-    /** As [fieldVarintUnsigned], but nothing for 0, as the firmware writes it. */
-    fun fieldVarintNonZero(fieldNumber: Int, value: Long): ByteArray =
-        if (value == 0L) EMPTY else fieldVarintUnsigned(fieldNumber, value)
+        fun varint(field: Int, value: Long) {
+            require(value >= 0) { "varint must be non-negative, got $value" }
+            varintUnsigned(field, value)
+        }
 
-    fun fieldBytes(fieldNumber: Int, value: ByteArray): ByteArray =
-        tag(fieldNumber, 2) + encodeVarint(value.size.toLong()) + value
+        fun flag(field: Int, value: Boolean) = varintUnsigned(field, if (value) 1 else 0)
 
-    /** A string field, UTF-8. */
-    fun fieldString(fieldNumber: Int, value: String): ByteArray = fieldBytes(fieldNumber, value.encodeToByteArray())
+        /** As [varint], but [value] is read as unsigned. See [encodeVarintUnsigned]. */
+        fun varintUnsigned(field: Int, value: Long) {
+            tag(field, 0)
+            put(value)
+        }
 
-    /** A float as protobuf writes it: fixed32, little-endian. */
-    fun fieldFloat(fieldNumber: Int, value: Float): ByteArray {
-        val bits = value.toRawBits()
-        return tag(fieldNumber, 5) + ByteArray(4) { i -> (bits ushr (8 * i)).toByte() }
-    }
+        /** As [varintUnsigned], but nothing for 0, as the firmware writes it. */
+        fun varintNonZero(field: Int, value: Long) {
+            if (value != 0L) varintUnsigned(field, value)
+        }
 
-    /** A double as protobuf writes it: fixed64, little-endian. */
-    fun fieldDouble(fieldNumber: Int, value: Double): ByteArray {
-        val bits = value.toRawBits()
-        return tag(fieldNumber, 1) + ByteArray(8) { i -> (bits ushr (8 * i)).toByte() }
+        fun bytes(field: Int, value: ByteArray) {
+            tag(field, 2)
+            put(value.size.toLong())
+            raw(value)
+        }
+
+        /** A string field, UTF-8. */
+        fun string(field: Int, value: String) = bytes(field, value.encodeToByteArray())
+
+        /** A float as protobuf writes it: fixed32, little-endian. */
+        fun float(field: Int, value: Float) {
+            tag(field, 5)
+            littleEndian(value.toRawBits().toLong(), 4)
+        }
+
+        /** A double as protobuf writes it: fixed64, little-endian. */
+        fun double(field: Int, value: Double) {
+            tag(field, 1)
+            littleEndian(value.toRawBits(), 8)
+        }
+
+        /** A message inside this one. */
+        inline fun message(field: Int, build: Writer.() -> Unit) {
+            val start = open(field)
+            build()
+            close(start)
+        }
+
+        /** Fields already encoded, as they are. */
+        fun raw(fields: ByteArray) {
+            reserve(fields.size)
+            fields.copyInto(buffer, size)
+            size += fields.size
+        }
+
+        fun toByteArray(): ByteArray = buffer.copyOf(size)
+
+        @PublishedApi
+        internal fun open(field: Int): Int {
+            tag(field, 2)
+            return size
+        }
+
+        // The length goes in front once it is known, and most take one byte.
+        @PublishedApi
+        internal fun close(start: Int) {
+            val length = size - start
+            val width = varintSize(length.toLong())
+            reserve(width)
+            buffer.copyInto(buffer, start + width, start, size)
+            size = start
+            put(length.toLong())
+            size += length
+        }
+
+        private fun tag(field: Int, wireType: Int) {
+            val key = (field.toLong() shl 3) or wireType.toLong()
+            require(key >= 0) { "field number must be non-negative, got $field" }
+            put(key)
+        }
+
+        private fun put(value: Long) {
+            reserve(MAX_VARINT)
+            size = writeVarint(value, buffer, size)
+        }
+
+        private fun littleEndian(bits: Long, bytes: Int) {
+            reserve(bytes)
+            repeat(bytes) { i -> buffer[size++] = (bits ushr (8 * i)).toByte() }
+        }
+
+        private fun reserve(more: Int) {
+            if (size + more > buffer.size) buffer = buffer.copyOf(maxOf(buffer.size * 2, size + more))
+        }
     }
 
     // --- decode ------------------------------------------------------------

@@ -90,7 +90,7 @@ class PhoneHttpRelay @Inject constructor(
                     sent += n
                 }
             }
-            mux.send(reply, Wire.fieldVarint(4, END_OK), messageType = MT_END)
+            mux.send(reply, Wire.message { varint(4, END_OK) }, messageType = MT_END)
             requests.finish(id, "HTTP $code", failed = code >= 400, bytes = sent)
         } catch (e: Exception) {
             requests.finish(id, "failed: ${e.message}", failed = true)
@@ -101,16 +101,21 @@ class PhoneHttpRelay @Inject constructor(
 
     /** The end of a request the phone could not serve, so the Display stops waiting. */
     private suspend fun failed(channel: Int, mux: DataXConnection) {
-        runCatching { mux.send(DataXConnection.mirror(channel), Wire.fieldVarint(4, END_FAILED), messageType = MT_END) }
+        runCatching { mux.send(DataXConnection.mirror(channel), Wire.message {
+            varint(4, END_FAILED)
+        }, messageType = MT_END) }
     }
 
-    private fun response(code: Int, message: String, conn: HttpURLConnection): ByteArray {
-        var out = Wire.fieldVarint(1, code.toLong()) + Wire.fieldString(2, message)
+    private fun response(code: Int, message: String, conn: HttpURLConnection): ByteArray = Wire.message {
+        varint(1, code.toLong())
+        string(2, message)
         for ((name, values) in conn.headerFields) {
             if (name == null) continue
-            for (value in values) out += Wire.fieldBytes(3, Wire.fieldString(1, name) + Wire.fieldString(2, value))
+            for (value in values) message(3) {
+                string(1, name)
+                string(2, value)
+            }
         }
-        return out
     }
 
     private class Request(

@@ -19,7 +19,10 @@ const val MT_DEVICE_INFO_REQUEST: Int = 1
 suspend fun syncClock(connection: DataXConnection) {
     val nowMillis = System.currentTimeMillis()
     val requestId = UUID.randomUUID().toBytes()
-    val timestamp = Wire.fieldVarint(1, Math.floorDiv(nowMillis, 1000L)) + Wire.fieldVarint(2, Math.floorMod(nowMillis, 1000L) * 1_000_000L)
-    val payload = Wire.fieldBytes(1, timestamp) + Wire.fieldString(2, TimeZone.getDefault().id) + Wire.fieldBytes(3, requestId)
+    val timestamp = Wire.message {
+        varint(1, Math.floorDiv(nowMillis, 1000L))
+        varint(2, Math.floorMod(nowMillis, 1000L) * 1_000_000L)
+    }
+    val payload = Wire.message { bytes(1, timestamp); string(2, TimeZone.getDefault().id); bytes(3, requestId) }
     connection.send(connection.openChannel(SVC_DEVICE_INFO), payload, messageType = MT_DEVICE_INFO_REQUEST, serviceId = SVC_DEVICE_INFO)
 }

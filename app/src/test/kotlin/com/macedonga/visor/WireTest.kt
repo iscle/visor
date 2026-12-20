@@ -32,78 +32,78 @@ class WireTest {
         assertHex(ff(9) + "01", Wire.encodeVarintUnsigned(-1))
         assertHex("fe" + ff(8) + "01", Wire.encodeVarintUnsigned(-2))
         assertHex("00", Wire.encodeVarintUnsigned(0))
-        assertHex("08 " + ff(9) + "01", Wire.fieldVarintUnsigned(1, -1))
+        assertHex("08 " + ff(9) + "01", Wire.message { varintUnsigned(1, -1) })
     }
 
     @Test
     fun `a negative value is refused unless it is asked for as unsigned`() {
         assertThrows(IllegalArgumentException::class.java) { Wire.encodeVarint(-1) }
-        assertThrows(IllegalArgumentException::class.java) { Wire.fieldVarint(1, -1) }
-        assertThrows(IllegalArgumentException::class.java) { Wire.fieldVarint(1, Long.MIN_VALUE) }
-        assertThrows(IllegalArgumentException::class.java) { Wire.fieldVarint(-1, 1) }
+        assertThrows(IllegalArgumentException::class.java) { Wire.message { varint(1, -1) } }
+        assertThrows(IllegalArgumentException::class.java) { Wire.message { varint(1, Long.MIN_VALUE) } }
+        assertThrows(IllegalArgumentException::class.java) { Wire.message { varint(-1, 1) } }
     }
 
     @Test
     fun `a varint field is written even when 0, and fieldVarintNonZero leaves 0 out`() {
-        assertHex("08 96 01", Wire.fieldVarint(1, 150))
-        assertHex("08 00", Wire.fieldVarint(1, 0))
-        assertHex("08 00", Wire.fieldVarintUnsigned(1, 0))
-        assertHex("", Wire.fieldVarintNonZero(1, 0))
-        assertHex("08 01", Wire.fieldVarintNonZero(1, 1))
-        assertHex("08 " + ff(9) + "01", Wire.fieldVarintNonZero(1, -1))
+        assertHex("08 96 01", Wire.message { varint(1, 150) })
+        assertHex("08 00", Wire.message { varint(1, 0) })
+        assertHex("08 00", Wire.message { varintUnsigned(1, 0) })
+        assertHex("", Wire.message { varintNonZero(1, 0) })
+        assertHex("08 01", Wire.message { varintNonZero(1, 1) })
+        assertHex("08 " + ff(9) + "01", Wire.message { varintNonZero(1, -1) })
     }
 
     @Test
     fun `the tag is the field number shifted by three, itself a varint`() {
-        assertHex("78 01", Wire.fieldVarint(15, 1))
-        assertHex("80 01 01", Wire.fieldVarint(16, 1))
-        assertHex("f8 7f 01", Wire.fieldVarint(2047, 1))
-        assertHex("80 80 01 01", Wire.fieldVarint(2048, 1))
+        assertHex("78 01", Wire.message { varint(15, 1) })
+        assertHex("80 01 01", Wire.message { varint(16, 1) })
+        assertHex("f8 7f 01", Wire.message { varint(2047, 1) })
+        assertHex("80 80 01 01", Wire.message { varint(2048, 1) })
         // 2^29 - 1, the largest field number there is.
-        assertHex("f8 ff ff ff 0f 01", Wire.fieldVarint(536_870_911, 1))
-        assertHex("fa ff ff ff 0f 01 61", Wire.fieldString(536_870_911, "a"))
-        assertHex("fd ff ff ff 0f 00 00 80 3f", Wire.fieldFloat(536_870_911, 1f))
-        assertHex("f9 ff ff ff 0f 00 00 00 00 00 00 f0 3f", Wire.fieldDouble(536_870_911, 1.0))
+        assertHex("f8 ff ff ff 0f 01", Wire.message { varint(536_870_911, 1) })
+        assertHex("fa ff ff ff 0f 01 61", Wire.message { string(536_870_911, "a") })
+        assertHex("fd ff ff ff 0f 00 00 80 3f", Wire.message { float(536_870_911, 1f) })
+        assertHex("f9 ff ff ff 0f 00 00 00 00 00 00 f0 3f", Wire.message { double(536_870_911, 1.0) })
     }
 
     @Test
     fun `bytes and strings go out with their length, empty ones too`() {
-        assertHex("12 07 74 65 73 74 69 6e 67", Wire.fieldString(2, "testing"))
-        assertHex("12 00", Wire.fieldString(2, ""))
-        assertHex("12 00", Wire.fieldBytes(2, ByteArray(0)))
-        assertHex("1a 03 00 ff 80", Wire.fieldBytes(3, bytes("00 ff 80")))
+        assertHex("12 07 74 65 73 74 69 6e 67", Wire.message { string(2, "testing") })
+        assertHex("12 00", Wire.message { string(2, "") })
+        assertHex("12 00", Wire.message { bytes(2, ByteArray(0)) })
+        assertHex("1a 03 00 ff 80", Wire.message { bytes(3, bytes("00 ff 80")) })
         // The length counts UTF-8 bytes: é two, € three, the emoji (a surrogate pair) four.
-        assertHex("0a 09 c3a9 e282ac f09f9880", Wire.fieldString(1, "\u00e9\u20ac\uD83D\uDE00"))
+        assertHex("0a 09 c3a9 e282ac f09f9880", Wire.message { string(1, "\u00e9\u20ac\uD83D\uDE00") })
     }
 
     @Test
     fun `floats are fixed32 and doubles fixed64, little endian, bits kept`() {
-        assertHex("0d 00 00 c0 3f", Wire.fieldFloat(1, 1.5f))
-        assertHex("0d 00 00 00 00", Wire.fieldFloat(1, 0f))
-        assertHex("0d 00 00 00 80", Wire.fieldFloat(1, -0f))
-        assertHex("0d 00 00 c0 7f", Wire.fieldFloat(1, Float.NaN))
-        assertHex("0d 01 00 c0 7f", Wire.fieldFloat(1, Float.fromBits(0x7fc00001)))
-        assertHex("0d 00 00 80 ff", Wire.fieldFloat(1, Float.NEGATIVE_INFINITY))
-        assertHex("09 00 00 00 00 00 00 f8 3f", Wire.fieldDouble(1, 1.5))
-        assertHex("09 00 00 00 00 00 00 00 00", Wire.fieldDouble(1, 0.0))
-        assertHex("09 00 00 00 00 00 00 00 80", Wire.fieldDouble(1, -0.0))
-        assertHex("09 00 00 00 00 00 00 f8 7f", Wire.fieldDouble(1, Double.NaN))
-        assertHex("09 01 00 00 00 00 00 f8 7f", Wire.fieldDouble(1, Double.fromBits(0x7ff8000000000001L)))
-        assertHex("09 ff ff ff ff ff ff ef 7f", Wire.fieldDouble(1, Double.MAX_VALUE))
+        assertHex("0d 00 00 c0 3f", Wire.message { float(1, 1.5f) })
+        assertHex("0d 00 00 00 00", Wire.message { float(1, 0f) })
+        assertHex("0d 00 00 00 80", Wire.message { float(1, -0f) })
+        assertHex("0d 00 00 c0 7f", Wire.message { float(1, Float.NaN) })
+        assertHex("0d 01 00 c0 7f", Wire.message { float(1, Float.fromBits(0x7fc00001)) })
+        assertHex("0d 00 00 80 ff", Wire.message { float(1, Float.NEGATIVE_INFINITY) })
+        assertHex("09 00 00 00 00 00 00 f8 3f", Wire.message { double(1, 1.5) })
+        assertHex("09 00 00 00 00 00 00 00 00", Wire.message { double(1, 0.0) })
+        assertHex("09 00 00 00 00 00 00 00 80", Wire.message { double(1, -0.0) })
+        assertHex("09 00 00 00 00 00 00 f8 7f", Wire.message { double(1, Double.NaN) })
+        assertHex("09 01 00 00 00 00 00 f8 7f", Wire.message { double(1, Double.fromBits(0x7ff8000000000001L)) })
+        assertHex("09 ff ff ff ff ff ff ef 7f", Wire.message { double(1, Double.MAX_VALUE) })
     }
 
     @Test
     fun `a nested message is bytes whose length grows to two and three bytes`() {
-        assertHex("1a 03 08 96 01", Wire.fieldBytes(3, Wire.fieldVarint(1, 150)))
+        assertHex("1a 03 08 96 01", Wire.message { bytes(3, Wire.message { varint(1, 150) }) })
         // The body is the inner field's tag and length and its filler.
-        fun nested(filler: Int) = Wire.fieldBytes(3, Wire.fieldBytes(1, ByteArray(filler) { 0x55 }))
+        fun nested(filler: Int) = Wire.message { bytes(3, Wire.message { bytes(1, ByteArray(filler) { 0x55 }) }) }
         fun fill(n: Int) = "55".repeat(n)
         assertHex("1a 7f 0a 7d" + fill(125), nested(125))
         assertHex("1a 80 01 0a 7e" + fill(126), nested(126))
         assertHex("1a ff 7f 0a fc 7f" + fill(16380), nested(16380))
         assertHex("1a 80 80 01 0a fd 7f" + fill(16381), nested(16381))
         // Three deep.
-        assertHex("0a 06 12 04 1a 02 08 01", Wire.fieldBytes(1, Wire.fieldBytes(2, Wire.fieldBytes(3, Wire.fieldVarint(1, 1)))))
+        assertHex("0a 06 12 04 1a 02 08 01", Wire.message { bytes(1, Wire.message { bytes(2, Wire.message { bytes(3, Wire.message { varint(1, 1) }) }) }) })
     }
 
     @Test

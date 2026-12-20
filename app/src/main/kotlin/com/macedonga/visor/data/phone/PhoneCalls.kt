@@ -61,10 +61,12 @@ class PhoneCalls @Inject constructor(
                         .put("durationSeconds", c.duration)
                     json.put(JSONObject().put("cType", "CDEntryAdd").put("id", c.date.toString()).put("entry", entry))
                 }
-                val body = Wire.fieldBytes(1, requestId) +
-                    Wire.fieldString(2, if (calls != null) json.toString() else "") +
-                    Wire.fieldVarint(3, if (calls != null) SUCCESS else NO_PERMISSION) +
-                    Wire.fieldVarint(4, OS_ANDROID)
+                val body = Wire.message {
+                    bytes(1, requestId)
+                    string(2, if (calls != null) json.toString() else "")
+                    varint(3, if (calls != null) SUCCESS else NO_PERMISSION)
+                    varint(4, OS_ANDROID)
+                }
                 connection.send(reply, body, messageType = MT_SYNC_RESPONSE)
                 if (calls != null) requests.finish(id, "${calls.size} calls", failed = false, bytes = body.size.toLong())
                 else requests.finish(id, "call history not allowed", failed = true)
@@ -84,16 +86,16 @@ class PhoneCalls @Inject constructor(
                 val native = provider == GlassesNotification.PROVIDER_NATIVE
                 val allowed = context.allows(Manifest.permission.READ_CALL_LOG)
                 val calls = if (native && allowed) recent(count).filter { it.type != CallLog.Calls.VOICEMAIL_TYPE } else emptyList()
-                var body = Wire.fieldBytes(1, request.bytes(2))
-                for (c in calls) {
+                val body = Wire.message {
+                    bytes(1, request.bytes(2))
                     // CallLog: 1 name, 3 time, 5 type (1 incoming, 2 outgoing, 3 missed, 0 other), 7 number, 11 video.
-                    body += Wire.fieldBytes(
-                        2,
-                        (if (!c.name.isNullOrEmpty()) Wire.fieldString(1, c.name) else ByteArray(0)) +
-                            Wire.fieldVarint(3, c.date) + Wire.fieldVarint(5, wireType(c.type)) +
-                            (if (!c.number.isNullOrEmpty()) Wire.fieldString(7, c.number) else ByteArray(0)) +
-                            (if (c.video) Wire.fieldVarint(11, 1) else ByteArray(0)),
-                    )
+                    for (c in calls) message(2) {
+                        if (!c.name.isNullOrEmpty()) string(1, c.name)
+                        varint(3, c.date)
+                        varint(5, wireType(c.type))
+                        if (!c.number.isNullOrEmpty()) string(7, c.number)
+                        if (c.video) varint(11, 1)
+                    }
                 }
                 mux.send(reply, body, messageType = MT_LOAD_CALL_LOG_RESPONSE)
                 val outcome = when {

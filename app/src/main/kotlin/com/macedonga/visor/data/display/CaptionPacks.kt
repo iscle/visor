@@ -161,7 +161,11 @@ class CaptionPacks @Inject constructor(
             val artifact = UUID.randomUUID()
             val raw = artifact.toBytes()
             val session = UUID.randomUUID().toString()
-            val key = Wire.fieldString(1, UUID.randomUUID().toString()) + Wire.fieldString(2, session) + Wire.fieldString(3, artifact.toString())
+            val key = Wire.message {
+                string(1, UUID.randomUUID().toString())
+                string(2, session)
+                string(3, artifact.toString())
+            }
 
             // The OTA app first: its workflow waits for the install request once started.
             val megabytes = (offer.size / 1_000_000 + 1) * 2
@@ -169,10 +173,21 @@ class CaptionPacks @Inject constructor(
             val started = next(SnApp.MT_START_APP_RESPONSE, ANSWER_MS) ?: error("the glasses' OTA service did not answer")
             Ota.checkStarted(started)
 
-            val pack = Wire.fieldVarint(1, APP_RESOURCE) + Wire.fieldBytes(2, raw) + Wire.fieldString(3, offer.version) +
-                Wire.fieldString(4, offer.appId) + Wire.fieldString(6, offer.feature) + Wire.fieldString(7, "$artifact.zip")
-            val request = Wire.fieldBytes(1, key) + Wire.fieldBytes(2, raw) + Wire.fieldVarint(5, zip.length()) +
-                Wire.fieldBytes(8, pack) + Wire.fieldVarint(9, 1)
+            val pack = Wire.message {
+                varint(1, APP_RESOURCE)
+                bytes(2, raw)
+                string(3, offer.version)
+                string(4, offer.appId)
+                string(6, offer.feature)
+                string(7, "$artifact.zip")
+            }
+            val request = Wire.message {
+                bytes(1, key)
+                bytes(2, raw)
+                varint(5, zip.length())
+                bytes(8, pack)
+                varint(9, 1)
+            }
             mux.sendOnService(SVC_OTA, Ota.MT_INSTALL, request)
             // They ask for the file once their receiver is ready for it; earlier it is dropped.
             next(Ota.MT_FILE_STATUS, ANSWER_MS) ?: error("the glasses did not ask for the file")
@@ -185,8 +200,14 @@ class CaptionPacks @Inject constructor(
             _work.value = PackWork.Working(feature, PackStep.INSTALLING)
             next(Ota.MT_INSTALL_COMPLETE, INSTALL_MS) ?: error("the glasses did not finish installing it")
 
-            val change = Wire.fieldBytes(1, Wire.fieldString(2, session)) +
-                Wire.fieldBytes(2, Wire.fieldVarint(1, APP_RESOURCE) + Wire.fieldString(2, offer.feature) + Wire.fieldVarint(3, ENABLE))
+            val change = Wire.message {
+                message(1) { string(2, session) }
+                message(2) {
+                    varint(1, APP_RESOURCE)
+                    string(2, offer.feature)
+                    varint(3, ENABLE)
+                }
+            }
             mux.sendOnService(SVC_OTA, MT_FEATURE_CHANGE, change)
             val changed = next(MT_FEATURE_CHANGE_RESPONSE, ANSWER_MS)
             log.add("Captions: feature change answered " + (changed?.payload?.toHexString() ?: "nothing"))

@@ -56,35 +56,45 @@ fun buildSync(
     terminated: Boolean = false,
     usecaseTag: String = "",
 ): ByteArray {
-    var sync = ByteArray(0)
-    for (type in (types + objects.map { it.type }).distinct()) {
-        val theirs = known[type].orEmpty()
-        val base = theirs[LOCAL_WRITER] ?: 0L
-        val mine = if (round == 0L) emptyList() else objects.filter { it.type == type }
-        // Each object we add is one step of our writer's counter.
-        val own = base + mine.size
-        val writers = theirs + (LOCAL_WRITER to (if (round == 0L) 0L else own))
-        var typeData = ByteArray(0)
-        for ((writer, version) in writers) {
-            typeData += Wire.fieldBytes(11, Wire.fieldString(1, writer) + Wire.fieldVarint(2, version))
+    val sync = Wire.message {
+        for (type in (types + objects.map { it.type }).distinct()) {
+            val theirs = known[type].orEmpty()
+            val base = theirs[LOCAL_WRITER] ?: 0L
+            val mine = if (round == 0L) emptyList() else objects.filter { it.type == type }
+            // Each object we add is one step of our writer's counter.
+            val own = base + mine.size
+            val writers = theirs + (LOCAL_WRITER to (if (round == 0L) 0L else own))
+            message(16) {
+                for ((writer, version) in writers) message(11) {
+                    string(1, writer)
+                    varint(2, version)
+                }
+                string(12, type)
+                mine.forEachIndexed { i, o ->
+                    message(13) {
+                        message(6) {
+                            string(1, o.uri)
+                            string(2, o.type)
+                            bytes(3, o.data)
+                            if (o.deleted) varint(8, 1)
+                        }
+                        message(7) {
+                            string(1, LOCAL_WRITER)
+                            varint(2, base + i + 1)
+                        }
+                    }
+                }
+            }
         }
-        typeData += Wire.fieldString(12, type)
-        mine.forEachIndexed { i, o ->
-            val obj = Wire.fieldString(1, o.uri) + Wire.fieldString(2, o.type) + Wire.fieldBytes(3, o.data) +
-                (if (o.deleted) Wire.fieldVarint(8, 1) else ByteArray(0))
-            val version = Wire.fieldString(1, LOCAL_WRITER) + Wire.fieldVarint(2, base + i + 1)
-            typeData += Wire.fieldBytes(13, Wire.fieldBytes(6, obj) + Wire.fieldBytes(7, version))
-        }
-        sync += Wire.fieldBytes(16, typeData)
+        varint(17, round)
+        string(18, requestId)
+        varint(19, API_VERSION)
+        string(20, namespace)
+        string(21, LOCAL_WRITER)
+        if (terminated) varint(22, 1)
+        if (usecaseTag.isNotEmpty()) string(31, usecaseTag)
     }
-    sync += Wire.fieldVarint(17, round) +
-        Wire.fieldString(18, requestId) +
-        Wire.fieldVarint(19, API_VERSION) +
-        Wire.fieldString(20, namespace) +
-        Wire.fieldString(21, LOCAL_WRITER) +
-        (if (terminated) Wire.fieldVarint(22, 1) else ByteArray(0)) +
-        (if (usecaseTag.isNotEmpty()) Wire.fieldString(31, usecaseTag) else ByteArray(0))
-    return Wire.fieldVarint(1, TYPE_SYNC_MESSAGE) + Wire.fieldBytes(2, sync) + Wire.fieldString(6, namespace)
+    return Wire.message { varint(1, TYPE_SYNC_MESSAGE); bytes(2, sync); string(6, namespace) }
 }
 
 /**
@@ -98,8 +108,14 @@ fun chunks(message: ByteArray, max: Int = 1024): List<ByteArray> {
     val id = java.util.UUID.randomUUID().toString()
     val slices = (data.indices step max).map { data.copyOfRange(it, minOf(it + max, data.size)) }
     return slices.mapIndexed { i, slice ->
-        Wire.fieldVarint(1, TYPE_CHUNKED_SYNC_MESSAGE) + Wire.fieldBytes(2, slice) + Wire.fieldString(5, id) +
-            Wire.fieldBytes(6, outer.bytes(6)) + Wire.fieldVarint(7, slices.size.toLong()) + Wire.fieldVarint(8, i.toLong())
+        Wire.message {
+            varint(1, TYPE_CHUNKED_SYNC_MESSAGE)
+            bytes(2, slice)
+            string(5, id)
+            bytes(6, outer.bytes(6))
+            varint(7, slices.size.toLong())
+            varint(8, i.toLong())
+        }
     }
 }
 
@@ -160,6 +176,6 @@ class RlDriveResponder @Inject constructor() : Responder {
         if (chunks.size < total) return null
         parts.remove(id)
         val data = chunks.toSortedMap().values.fold(ByteArray(0)) { acc, b -> acc + b }
-        return Wire.fieldVarint(1, TYPE_SYNC_MESSAGE) + Wire.fieldBytes(2, data) + Wire.fieldBytes(6, f.bytes(6))
+        return Wire.message { varint(1, TYPE_SYNC_MESSAGE); bytes(2, data); bytes(6, f.bytes(6)) }
     }
 }

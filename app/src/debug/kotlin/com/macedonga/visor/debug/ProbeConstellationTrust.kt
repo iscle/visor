@@ -30,8 +30,12 @@ internal class ProbeConstellationTrust(
     override suspend fun run(connection: DataXConnection, binding: HandshakeBinding): TrustResult {
         val ours = connection.openChannel(SERVICE)
         val keyTag = sha(sha(publicKey), if (tag == 1) sha(salt) else salt).copyOf(8)
-        val message = Wire.fieldBytes(1, keyTag) + Wire.fieldBytes(2, signature(challenge(binding))) +
-            Wire.fieldVarint(3, version) + Wire.fieldString(5, "acdc-android:8.0.0.0.0")
+        val message = Wire.message {
+            bytes(1, keyTag)
+            bytes(2, signature(challenge(binding)))
+            varint(3, version)
+            string(5, "acdc-android:8.0.0.0.0")
+        }
         said("sent tag ${keyTag.toHexString()} tagMode $tag signMode $sign")
         connection.send(ours, message, messageType = 1, serviceId = SERVICE)
         val ourStatus = DataXConnection.mirror(ours)

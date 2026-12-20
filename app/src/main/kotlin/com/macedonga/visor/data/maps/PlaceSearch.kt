@@ -64,7 +64,7 @@ class PlaceSearch @Inject constructor(
                 val query = req.bytes(1).decodeToString().trim()
                 val radius = req.float(2).takeIf { it > 0f }?.toDouble() ?: DEFAULT_RADIUS_M
                 if (req.varint(5) != 0L) {
-                    connection.send(reply, Wire.fieldVarint(1, RESULT_SUCCESS), messageType = MT_SEARCH_RESPONSE)
+                    connection.send(reply, Wire.message { varint(1, RESULT_SUCCESS) }, messageType = MT_SEARCH_RESPONSE)
                     scope.launch { places(query, radius, here()) }
                     return
                 }
@@ -89,9 +89,10 @@ class PlaceSearch @Inject constructor(
         }
         requests.finish(logId, "${found.size} places", failed = false)
         log.add("Place search: \"$query\", ${found.size} places" + if (here == null) ", without the phone's position" else "")
-        var body = Wire.fieldVarint(1, RESULT_SUCCESS)
-        for (p in found) body += Wire.fieldBytes(2, encode(p, here))
-        return body
+        return Wire.message {
+            varint(1, RESULT_SUCCESS)
+            for (p in found) message(2) { place(p, here) }
+        }
     }
 
     /** Shared with the same search near the same spot from the last five minutes, finished or still running. */
@@ -170,25 +171,30 @@ class PlaceSearch @Inject constructor(
     }
 
     /** PlaceSearchResult {1 id, 2 title, 3 Address, 4 GeoCoordinate, 8 category, 13 walking, 14 phone}. */
-    private fun encode(p: Place, here: LatLng?): ByteArray {
-        val address = listOf(1 to p.street, 2 to p.city, 4 to p.country, 5 to p.postcode)
-            .filter { it.second.isNotBlank() }
-            .fold(ByteArray(0)) { b, (field, value) -> b + Wire.fieldString(field, value) }
-        var b = Wire.fieldString(1, p.id) +
-            Wire.fieldString(2, p.name) +
-            Wire.fieldBytes(3, address) +
-            Wire.fieldBytes(4, Wire.fieldDouble(1, p.at.lat) + Wire.fieldDouble(2, p.at.lng))
-        if (p.category.isNotEmpty()) b += Wire.fieldString(8, p.category)
-        if (here != null) {
-            val metres = haversine(here, p.at)
-            b += Wire.fieldBytes(13, Wire.fieldVarint(1, metres.roundToLong()) + Wire.fieldVarint(2, (metres / WALK_MPS).roundToLong()))
+    private fun Wire.Writer.place(p: Place, here: LatLng?) {
+        string(1, p.id)
+        string(2, p.name)
+        message(3) {
+            if (p.street.isNotBlank()) string(1, p.street)
+            if (p.city.isNotBlank()) string(2, p.city)
+            if (p.country.isNotBlank()) string(4, p.country)
+            if (p.postcode.isNotBlank()) string(5, p.postcode)
         }
-        if (p.phone.isNotEmpty()) b += Wire.fieldString(14, p.phone)
-        return b
+        message(4) {
+            double(1, p.at.lat)
+            double(2, p.at.lng)
+        }
+        if (p.category.isNotEmpty()) string(8, p.category)
+        if (here != null) message(13) {
+            val metres = haversine(here, p.at)
+            varint(1, metres.roundToLong())
+            varint(2, (metres / WALK_MPS).roundToLong())
+        }
+        if (p.phone.isNotEmpty()) string(14, p.phone)
     }
 
     private fun error(text: String, code: Long): ByteArray =
-        Wire.fieldVarint(1, RESULT_ERROR) + Wire.fieldString(3, text) + Wire.fieldVarint(4, code)
+        Wire.message { varint(1, RESULT_ERROR); string(3, text); varint(4, code) }
 
     companion object {
         const val SVC = 55072

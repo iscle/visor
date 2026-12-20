@@ -26,10 +26,12 @@ class ConstellationTrustExchange(
     override suspend fun run(connection: DataXConnection, binding: HandshakeBinding): TrustResult {
         require(connection.hasReader) { "the trust exchange bounds its wait, which needs the session's reader" }
         val ours = connection.openChannel(SERVICE)
-        val message = Wire.fieldBytes(1, hintHash(publicKey, keySalt)) +
-            Wire.fieldBytes(2, signDigest(key, binding.txChallenge())) +
-            Wire.fieldVarint(3, manifestVersion) +
-            Wire.fieldString(5, CLIENT_VERSION)
+        val message = Wire.message {
+            bytes(1, hintHash(publicKey, keySalt))
+            bytes(2, signDigest(key, binding.txChallenge()))
+            varint(3, manifestVersion)
+            string(5, CLIENT_VERSION)
+        }
         connection.send(ours, message, messageType = ENABLE_TRUST, serviceId = SERVICE)
         val ourStatus = DataXConnection.mirror(ours)
 

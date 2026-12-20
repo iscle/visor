@@ -236,16 +236,16 @@ class StoredJsonTest {
     @Test fun `timers`() = runBlocking {
         val kept = file("timers.json")
         val glasses = FakeGlasses()
-        val tar = Wire.fieldString(1, "t/1") + Wire.fieldVarint(2, 1) + Wire.fieldString(6, "tè") + Wire.fieldBytes(101, Wire.fieldVarint(1, 60_000) + Wire.fieldVarint(2, 4_102_444_800_000))
-        val ring = Wire.fieldString(1, "al") + Wire.fieldVarint(2, 2) + byteArrayOf(0x3A, 2, -1, -2)
+        val tar = Wire.message { string(1, "t/1"); varint(2, 1); string(6, "tè"); bytes(101, Wire.message { varint(1, 60_000); varint(2, 4_102_444_800_000) }) }
+        val ring = Wire.message { string(1, "al"); varint(2, 2) } + byteArrayOf(0x3A, 2, -1, -2)
         val t = Timers(kept)
-        t.respond(FakeGlasses.message(SVC_TAR, 1, Wire.fieldBytes(1, tar)), glasses.phone)
-        t.respond(FakeGlasses.message(SVC_TAR, 1, Wire.fieldBytes(1, ring)), glasses.phone)
+        t.respond(FakeGlasses.message(SVC_TAR, 1, Wire.message { bytes(1, tar) }), glasses.phone)
+        t.respond(FakeGlasses.message(SVC_TAR, 1, Wire.message { bytes(1, ring) }), glasses.phone)
         Golden.same("""[{"raw":"${Base64.getEncoder().encodeToString(tar)}"},{"raw":"${Base64.getEncoder().encodeToString(ring)}"}]""", kept.readText())
 
         suspend fun asked(timers: Timers): List<ByteArray> {
             val g = FakeGlasses()
-            timers.respond(FakeGlasses.message(SVC_TAR, 7, Wire.fieldBytes(1, ByteArray(0))), g.phone)
+            timers.respond(FakeGlasses.message(SVC_TAR, 7, Wire.message { bytes(1, ByteArray(0)) }), g.phone)
             return fields(g.next().payload).repeatedBytes(2)
         }
         val back = asked(Timers(kept))

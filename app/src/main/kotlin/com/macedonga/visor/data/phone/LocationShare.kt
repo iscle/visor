@@ -110,14 +110,14 @@ class LocationShare @Inject constructor(
         }
 
         private fun fail(status: Long, why: String) {
-            send(Wire.fieldVarint(1, status))
+            send(Wire.message { varint(1, status) })
             requests.finish(logId, why, failed = true)
             finished = true
         }
 
         override fun onLocationChanged(location: Location) {
             fixes++
-            send(Wire.fieldVarint(1, STATUS_OK) + Wire.fieldBytes(2, encode(location, display)))
+            send(Wire.message { varint(1, STATUS_OK); bytes(2, encode(location, display)) })
         }
 
         private fun send(body: ByteArray) {
@@ -126,19 +126,21 @@ class LocationShare @Inject constructor(
     }
 
     /** Location: 1 latitude, 2 longitude, 3 accuracy m, 5 time ms, 8 altitude, 9 its accuracy, 10 bearing, 11 its accuracy, 12 speed, 13 its accuracy. */
-    private fun encode(l: Location, display: Boolean): ByteArray {
-        var b = Wire.fieldDouble(1, l.latitude) + Wire.fieldDouble(2, l.longitude) + Wire.fieldFloat(3, l.accuracy) + Wire.fieldVarint(5, l.time)
-        if (l.hasAltitude()) b += Wire.fieldDouble(8, l.altitude)
-        if (l.hasVerticalAccuracy()) b += Wire.fieldFloat(9, l.verticalAccuracyMeters)
+    private fun encode(l: Location, display: Boolean): ByteArray = Wire.message {
+        double(1, l.latitude)
+        double(2, l.longitude)
+        float(3, l.accuracy)
+        varint(5, l.time)
+        if (l.hasAltitude()) double(8, l.altitude)
+        if (l.hasVerticalAccuracy()) float(9, l.verticalAccuracyMeters)
         // The Display takes an unknown bearing or speed as -1.
         fun motion(field: Int, known: Boolean, value: Float) {
-            if (known) b += Wire.fieldFloat(field, value) else if (display) b += Wire.fieldFloat(field, UNKNOWN)
+            if (known) float(field, value) else if (display) float(field, UNKNOWN)
         }
         motion(10, l.hasBearing(), l.bearing)
         motion(11, l.hasBearingAccuracy(), l.bearingAccuracyDegrees)
         motion(12, l.hasSpeed(), l.speed)
         motion(13, l.hasSpeedAccuracy(), l.speedAccuracyMetersPerSecond)
-        return b
     }
 
     companion object {

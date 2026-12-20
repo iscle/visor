@@ -114,9 +114,8 @@ class ServicesJsonTest {
     // --- svc43, Meta's screens -------------------------------------------------
 
     private fun bloks(app: String, params: Map<String, String>, ratio: Double = 2.0, prebundled: Boolean = false) =
-        Wire.fieldBytes(1, Wire.fieldString(1, "ver/1") + Wire.fieldDouble(2, ratio) + Wire.fieldBytes(3, Wire.fieldString(1, "design") + Wire.fieldString(2, "dark") + Wire.fieldString(2, "a/b"))) +
-            Wire.fieldString(3, app) + params.entries.fold(ByteArray(0)) { b, (k, v) -> b + Wire.fieldBytes(4, Wire.fieldString(1, k) + Wire.fieldString(2, v)) } +
-            Wire.fieldVarint(5, if (prebundled) 1 else 0)
+        Wire.message { bytes(1, Wire.message { string(1, "ver/1"); double(2, ratio); bytes(3, Wire.message { string(1, "design"); string(2, "dark"); string(2, "a/b") }) }); string(3, app) } + params.entries.fold(ByteArray(0)) { b, (k, v) -> b + Wire.message { bytes(4, Wire.message { string(1, k); string(2, v) }) } } +
+            Wire.message { varint(5, if (prebundled) 1 else 0) }
 
     private val inner = """{"data_type":"WEATHER","server_params":{"n":1.0,"u":"a\/b"}}"""
 
@@ -198,12 +197,12 @@ class ServicesJsonTest {
 
     private fun panel(persist: Boolean): ByteArray {
         fun card(id: String, name: String, on: Long, hash: String, panel: Long = 30) =
-            Wire.fieldBytes(7, Wire.fieldString(1, id) + Wire.fieldString(2, name) + Wire.fieldVarint(4, on) + Wire.fieldVarint(5, panel) + Wire.fieldString(6, hash))
-        return Wire.fieldBytes(
+            Wire.message { bytes(7, Wire.message { string(1, id); string(2, name); varint(4, on); varint(5, panel); string(6, hash) }) }
+        return Wire.message { bytes(
             2,
-            Wire.fieldVarint(1, 1) + Wire.fieldString(4, "ver/1") + Wire.fieldString(5, "design") + card("w/1", "Weather", 1, "h1") + card("s", "Stocks", 0, "h2") + card("o", "Other", 1, "h3", 5) +
-                Wire.fieldVarint(8, if (persist) 1 else 0) + Wire.fieldString(9, "req/1"),
-        )
+            Wire.message { varint(1, 1); string(4, "ver/1"); string(5, "design") } + card("w/1", "Weather", 1, "h1") + card("s", "Stocks", 0, "h2") + card("o", "Other", 1, "h3", 5) +
+                Wire.message { varint(8, if (persist) 1 else 0); string(9, "req/1") },
+        ) }
     }
 
     /** The panel as the Display gets it, as JSON. */
@@ -278,7 +277,7 @@ class ServicesJsonTest {
         val encoded = Base64.getEncoder().encodeToString(json.toByteArray())
         val target = Uri.parse("https://cdn.test/a").buildUpon().appendQueryParameter("k", "v").appendQueryParameter("headers", encoded).build()
         val link = Uri.parse("instagram://x").buildUpon().appendQueryParameter("target_url", target.toString()).build()
-        r.dataFetcher().ask(DataFetcher.SVC, 0, Wire.fieldString(1, link.toString()))
+        r.dataFetcher().ask(DataFetcher.SVC, 0, Wire.message { string(1, link.toString()) })
         assertEquals("body", fields(glasses.next().payload).text(1))
         assertEquals(0, glasses.next().payload.size)
         val sent = FakeHttp.requests.single()
@@ -310,11 +309,11 @@ class ServicesJsonTest {
 
     @Test fun `phone calls`() = runBlocking {
         FakeHttp.start { throw java.io.IOException() }
-        r.phoneCalls().ask(PhoneCalls.SVC, 1, Wire.fieldString(1, "r"))
+        r.phoneCalls().ask(PhoneCalls.SVC, 1, Wire.message { string(1, "r") })
         fields(glasses.next().payload).let { assertEquals(listOf("", 1L), listOf(it.text(2), it.varint(3))) }
         allow(Manifest.permission.READ_CALL_LOG)
         Robolectric.setupContentProvider(CallLogProvider::class.java, "call_log")
-        r.phoneCalls().ask(PhoneCalls.SVC, 1, Wire.fieldString(1, "r"))
+        r.phoneCalls().ask(PhoneCalls.SVC, 1, Wire.message { string(1, "r") })
         val f = fields(glasses.next().payload)
         assertEquals(listOf("r", 0L, 1L), listOf(f.text(1), f.varint(3), f.varint(4)))
         // A null name is a null, not a missing key.
@@ -325,7 +324,7 @@ class ServicesJsonTest {
 
     private suspend fun places(answer: FakeHttp.Reply, query: String): Wire.Fields {
         FakeHttp.replies(answer)
-        r.placeSearch().ask(PlaceSearch.SVC, 1, Wire.fieldString(1, query))
+        r.placeSearch().ask(PlaceSearch.SVC, 1, Wire.message { string(1, query) })
         return fields(glasses.next().payload)
     }
 

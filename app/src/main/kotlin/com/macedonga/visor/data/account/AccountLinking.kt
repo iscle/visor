@@ -44,7 +44,7 @@ class AccountLinking @Inject constructor(
     private val lock = Mutex()
 
     override suspend fun metaPresent(): Boolean? {
-        val f = ask(MT_PRESENT_REQUEST, MT_PRESENT_RESPONSE, Wire.fieldString(1, uuid()), ANSWER_MS) ?: return null
+        val f = ask(MT_PRESENT_REQUEST, MT_PRESENT_RESPONSE, Wire.message { string(1, uuid()) }, ANSWER_MS) ?: return null
         return f.varint(2) == 1L
     }
 
@@ -56,18 +56,20 @@ class AccountLinking @Inject constructor(
             log.add("Accounts: ${error.message}")
             return if (error.unreachable) LinkOutcome.UNREACHABLE else LinkOutcome.META_REFUSED
         }
-        val request = Wire.fieldString(1, uuid()) +
-            Wire.fieldString(2, identity.accessToken) +
-            Wire.fieldString(3, identity.appId) +
-            Wire.fieldString(4, identity.userId) +
-            Wire.fieldString(5, identity.analyticsClaim) +
-            Wire.fieldString(6, SOURCE) +
-            Wire.fieldString(7, identity.accountId) +
-            Wire.fieldString(8, identity.profilePictureUrl) +
-            Wire.fieldVarint(9, flag(identity.isEmployee)) +
-            Wire.fieldVarint(10, flag(identity.isTestUser)) +
-            Wire.fieldString(11, identity.name) +
-            Wire.fieldString(12, uuid())
+        val request = Wire.message {
+            string(1, uuid())
+            string(2, identity.accessToken)
+            string(3, identity.appId)
+            string(4, identity.userId)
+            string(5, identity.analyticsClaim)
+            string(6, SOURCE)
+            string(7, identity.accountId)
+            string(8, identity.profilePictureUrl)
+            varint(9, flag(identity.isEmployee))
+            varint(10, flag(identity.isTestUser))
+            string(11, identity.name)
+            string(12, uuid())
+        }
         val f = ask(MT_META_SYNC_REQUEST, MT_META_SYNC_RESPONSE, request, ANSWER_MS)
         if (f == null) {
             log.add("Accounts: the glasses did not answer the Meta account")
@@ -117,15 +119,15 @@ class AccountLinking @Inject constructor(
         }
         val (account, tokens, metadata) = found
         val credentials = metadata?.let {
-            Wire.fieldString(1, tokens.accessToken) +
-                (tokens.firstPartyToken?.let { t -> Wire.fieldString(2, t) } ?: ByteArray(0)) +
-                Wire.fieldString(3, it)
+            Wire.message { string(1, tokens.accessToken); tokens.firstPartyToken?.let { t -> string(2, t) }; string(3, it) }
         }
-        val request = Wire.fieldString(1, uuid()) +
-            Wire.fieldVarint(2, type.wire.toLong()) +
-            Wire.fieldString(4, account.obfuscatedId) +
-            Wire.fieldVarint(5, flag(true)) +
-            (credentials?.let { Wire.fieldBytes(7, it) } ?: ByteArray(0))
+        val request = Wire.message {
+            string(1, uuid())
+            varint(2, type.wire.toLong())
+            string(4, account.obfuscatedId)
+            varint(5, flag(true))
+            credentials?.let { bytes(7, it) }
+        }
         if (credentials == null) log.add("Accounts: sending $name without its ids; the glasses look it up")
         val f = ask(MT_LINKED_SYNC_REQUEST, MT_LINKED_SYNC_RESPONSE, request, LINKED_MS)
         if (f == null) {

@@ -2,6 +2,7 @@ package com.macedonga.visor.data.glasses.protocol
 
 import com.macedonga.visor.domain.util.ProtocolFormatException
 import com.macedonga.visor.domain.util.Wire
+import java.io.ByteArrayOutputStream
 import java.nio.BufferUnderflowException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -343,16 +344,16 @@ object Thrift {
 /** A minimal compact-protocol struct writer. */
 class ThriftWriter {
 
-    private var buf = ByteArray(0)
+    private val out = ByteArrayOutputStream()
     private var last = 0
 
     private fun header(fid: Int, t: Int) {
         val delta = fid - last
         if (delta in 1..15) {
-            buf += ((delta shl 4) or t).toByte()
+            out.write((delta shl 4) or t)
         } else {
-            buf += t.toByte()
-            buf += Thrift.zigzagVarint16(fid)
+            out.write(t)
+            put(Thrift.zigzagVarint16(fid))
         }
         last = fid
     }
@@ -364,13 +365,13 @@ class ThriftWriter {
 
     fun i32(fid: Int, v: Int): ThriftWriter {
         header(fid, Thrift.I32)
-        buf += Thrift.zigzagVarint32(v)
+        put(Thrift.zigzagVarint32(v))
         return this
     }
 
     fun i64(fid: Int, v: Long): ThriftWriter {
         header(fid, Thrift.I64)
-        buf += Thrift.zigzagVarint64(v)
+        put(Thrift.zigzagVarint64(v))
         return this
     }
 
@@ -378,14 +379,14 @@ class ThriftWriter {
 
     fun str(fid: Int, v: ByteArray): ThriftWriter {
         header(fid, Thrift.BIN)
-        buf += Wire.encodeVarintUnsigned(v.size.toLong()) + v
+        binary(v)
         return this
     }
 
     /** Append a nested struct whose body was produced by another writer. */
     fun struct(fid: Int, body: ByteArray): ThriftWriter {
         header(fid, Thrift.STRUCT)
-        buf += body
+        put(body)
         return this
     }
 
@@ -393,14 +394,24 @@ class ThriftWriter {
         header(fid, Thrift.LIST)
         val n = items.size
         if (n < 15) {
-            buf += ((n shl 4) or Thrift.BIN).toByte()
+            out.write((n shl 4) or Thrift.BIN)
         } else {
-            buf += (0xF0 or Thrift.BIN).toByte()
-            buf += Wire.encodeVarintUnsigned(n.toLong())
+            out.write(0xF0 or Thrift.BIN)
+            put(Wire.encodeVarintUnsigned(n.toLong()))
         }
-        items.forEach { buf += Wire.encodeVarintUnsigned(it.size.toLong()) + it }
+        items.forEach(::binary)
         return this
     }
 
-    fun done(): ByteArray = buf + byteArrayOf(0)
+    fun done(): ByteArray {
+        out.write(0)
+        return out.toByteArray()
+    }
+
+    private fun put(bytes: ByteArray) = out.write(bytes, 0, bytes.size)
+
+    private fun binary(v: ByteArray) {
+        put(Wire.encodeVarintUnsigned(v.size.toLong()))
+        put(v)
+    }
 }
