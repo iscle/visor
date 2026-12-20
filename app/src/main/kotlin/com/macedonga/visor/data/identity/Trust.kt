@@ -16,6 +16,7 @@ import java.security.MessageDigest
 import java.security.PrivateKey
 import java.security.Signature
 import kotlinx.coroutines.withTimeoutOrNull
+import org.bouncycastle.crypto.signers.StandardDSAEncoding
 
 /** The secp256r1 group order. */
 private val SECP256R1_ORDER = BigInteger(
@@ -52,17 +53,9 @@ internal fun signDigest(key: PrivateKey, digest: ByteArray): ByteArray {
     val signer = Signature.getInstance("NONEwithECDSA")
     signer.initSign(key)
     signer.update(digest)
-    val (r, s) = decodeDerSignature(signer.sign())
+    val (r, s) = StandardDSAEncoding.INSTANCE.decode(SECP256R1_ORDER, signer.sign())
     val canonical = if (s > HALF_ORDER) SECP256R1_ORDER.subtract(s) else s
     return r.to32() + canonical.to32()
-}
-
-/** A DER ECDSA signature: a SEQUENCE of two INTEGERs, r then s. */
-private fun decodeDerSignature(der: ByteArray): Pair<BigInteger, BigInteger> = try {
-    val sequence = DerReader(DerReader(der).read(DerReader.SEQUENCE))
-    sequence.readInteger() to sequence.readInteger()
-} catch (error: DerException) {
-    throw CredentialsException("the signature is not in the expected format", error)
 }
 
 /** The svc36 exchange, filling `:core:session`'s seam. */

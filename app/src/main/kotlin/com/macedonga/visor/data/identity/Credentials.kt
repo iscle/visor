@@ -6,6 +6,7 @@ import java.security.PrivateKey
 import java.security.interfaces.ECPrivateKey
 import java.security.spec.PKCS8EncodedKeySpec
 import java.util.Base64
+import org.bouncycastle.asn1.sec.ECPrivateKey as Sec1PrivateKey
 import org.bouncycastle.asn1.x9.ECNamedCurveTable
 
 /** The PEM is not a key, or not a key of the right kind. */
@@ -78,14 +79,10 @@ private fun derBody(text: String, header: String, footer: String): ByteArray {
 }
 
 /** The private scalar out of a SEC1 `ECPrivateKey`, RFC 5915 section 3. */
-private fun sec1Scalar(der: ByteArray): ByteArray = try {
-    val sequence = DerReader(DerReader(der).read(DerReader.SEQUENCE))
-    sequence.read(DerReader.INTEGER)          // version, always 1
-    val scalar = sequence.read(DerReader.OCTET_STRING)
-    // RFC 5915 fixes the length at the curve's, but a stripped leading zero has been seen in the
-    // wild from encoders that treat it as an integer, and privateKeyFromScalar requires exactly 32.
-    if (scalar.size > 32) throw CredentialsException("the owner key is not a P-256 key")
-    ByteArray(32 - scalar.size) + scalar
-} catch (error: DerException) {
-    throw CredentialsException("the owner key is not in the expected format", error)
+private fun sec1Scalar(der: ByteArray): ByteArray {
+    // BouncyCastle answers a wrong structure with whichever runtime exception it meets.
+    val scalar = runCatching { Sec1PrivateKey.getInstance(der).key }
+        .getOrElse { throw CredentialsException("the owner key is not in the expected format", it) }
+    if (scalar.bitLength() > 256) throw CredentialsException("the owner key is not a P-256 key")
+    return scalar.to32()
 }

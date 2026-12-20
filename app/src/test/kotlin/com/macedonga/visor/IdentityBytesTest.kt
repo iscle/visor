@@ -13,6 +13,7 @@ import com.macedonga.visor.data.identity.keyHint
 import com.macedonga.visor.data.identity.keyHintMatches
 import com.macedonga.visor.data.identity.path
 import com.macedonga.visor.data.identity.rawPublicKey
+import com.macedonga.visor.data.identity.readPrivateKeyPem
 import com.macedonga.visor.data.identity.to32
 import com.macedonga.visor.data.proto.identity.IdentityResponse
 import com.macedonga.visor.data.proto.identity.OwnershipReceipt
@@ -154,6 +155,24 @@ class IdentityBytesTest {
             assertFalse("a salt and no hash", keyHintMatches(salt, key))
         }
         assertFalse(keyHintMatches(ByteArray(0), key)); assertFalse(keyHintMatches(keyHint(key), key.copyOf(63)))
+    }
+
+    @Test
+    fun `a SEC1 owner key is read, short scalars too, and anything else refused`() {
+        fun der(tag: Int, body: ByteArray) = byteArrayOf(tag.toByte(), body.size.toByte()) + body
+        fun read(der: ByteArray) = readPrivateKeyPem(
+            "-----BEGIN EC PRIVATE KEY-----\n${java.util.Base64.getMimeEncoder().encodeToString(der)}\n-----END EC PRIVATE KEY-----\n".toByteArray(),
+        ) as java.security.interfaces.ECPrivateKey
+        fun sec1(scalar: ByteArray) = der(0x30, der(2, byteArrayOf(1)) + der(4, scalar))
+        for (size in listOf(32, 31, 33)) {
+            val scalar = ByteArray(size) { if (it == 0 && size == 33) 0 else (it + 1).toByte() }
+            assertEquals("$size", java.math.BigInteger(1, scalar), read(sec1(scalar)).s)
+        }
+        val bad = listOf(
+            ByteArray(0), byteArrayOf(0x30), sec1(ByteArray(33) { 1 }), der(0x30, ByteArray(0)), der(0x30, der(2, byteArrayOf(1))),
+            der(0x30, der(2, byteArrayOf(1)) + der(2, byteArrayOf(5))), der(4, byteArrayOf(1)), sec1(ByteArray(32) { 1 }).copyOf(20),
+        )
+        for (b in bad) assertThrows(b.toHexString(), CredentialsException::class.java) { read(b) }
     }
 
     private val bundle = IdentityBundle("PEM".toByteArray(), "AA:BB", "S1", "2026-10-05T01:02:03Z", "change-owner", "active", byteArrayOf(1, 2, 3))
