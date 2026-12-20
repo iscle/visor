@@ -5,6 +5,3 @@ updates:
     directory: /
     schedule:
       interval: weekly
-    # The project takes only releases that are at least two weeks old.
-    cooldown:
-      default-days: 14

@@ -1,5 +1,3 @@
-# Stable releases at least two weeks old; no alphas, betas or release candidates.
-
 [versions]
 androidGradlePlugin = "9.5.3"
 kotlin = "2.5.0"
