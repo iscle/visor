@@ -27,6 +27,8 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation3.runtime.entryProvider
+import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
+import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import com.macedonga.visor.domain.model.setup.Place
 import com.macedonga.visor.presentation.common.openLink
@@ -39,14 +41,18 @@ import com.macedonga.visor.presentation.stage.rememberStageHolder
 import com.macedonga.visor.presentation.theme.Visor
 import com.macedonga.visor.util.associateCompanion
 
-/** The app's graph: the home, and every screen it opens, also from outside: a notification, a shortcut, the tile. */
+/**
+ * The app's graph: the home, and every screen it opens, also from outside: a notification, a shortcut, the tile.
+ * [launch] is the place the app was started at, null when it was not or when the activity comes back with its state.
+ */
 @Composable
-fun VisorNav(markAtLaunch: Boolean, model: NavViewModel = hiltViewModel()) {
-    val nav = rememberNavigator { if (model.firstRun) listOf(HomeKey, OnboardingKey(welcome = true)) else listOf(HomeKey) }
+fun VisorNav(markAtLaunch: Boolean, launch: Place? = null, model: NavViewModel = hiltViewModel()) {
+    // The launch place is in the first back stack, so the first frame is already it.
+    val nav = rememberNavigator { startOf(model.firstRun, launch) }
     val stage = rememberStageHolder(markAtLaunch)
     val haptics = rememberHaptics()
     LaunchedEffect(stage) { if (stage.intro.showing) stage.intro.play { haptics.tick(0.4f) } }
-    OpenPlaces(nav, model)
+    OpenPlaces(nav, model, launch)
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { model.resumed() }
     CompanionAsk(model)
 
@@ -57,6 +63,8 @@ fun VisorNav(markAtLaunch: Boolean, model: NavViewModel = hiltViewModel()) {
             NavDisplay(
                 backStack = nav.backStack,
                 onBack = nav::back,
+                // Each screen's ViewModels are its own, cleared when it leaves the back stack.
+                entryDecorators = listOf(rememberSaveableStateHolderNavEntryDecorator(), rememberViewModelStoreNavEntryDecorator()),
                 transitionSpec = { dissolve() },
                 popTransitionSpec = { dissolveBack() },
                 predictivePopTransitionSpec = { dissolveUnderFinger() },
@@ -74,23 +82,23 @@ fun VisorNav(markAtLaunch: Boolean, model: NavViewModel = hiltViewModel()) {
 }
 
 /**
- * Opens the place of the activity's intents over whatever is showing. Navigation 3 leaves intents to the app: the
- * place goes on the back stack, which is saved state, so the launch intent is taken once and not again after a
- * rotation or the process coming back; later ones come to the listener.
+ * Opens the place of the activity's later intents over whatever is showing: Navigation 3 leaves intents to the app.
+ * The launch place is in the first back stack, but for the update page, which is not a screen.
  */
 @Composable
-private fun OpenPlaces(nav: Navigator, model: NavViewModel) {
+private fun OpenPlaces(nav: Navigator, model: NavViewModel, launch: Place?) {
     val context = LocalContext.current
     val activity = LocalActivity.current as? ComponentActivity ?: return
     val open by rememberUpdatedState { place: Place ->
         // The update notification comes here, not to the browser: a PendingIntent stays explicit.
         keyOf(place)?.let(nav::show) ?: model.updatePage?.let { openLink(context, it) }
     }
-    var launchTaken by rememberSaveable { mutableStateOf(false) }
+    // Saveable: once, not again after the process comes back.
+    var linkOpened by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) {
-        if (!launchTaken) {
-            launchTaken = true
-            placeOf(activity.intent)?.let(open)
+        if (launch != null && keyOf(launch) == null && !linkOpened) {
+            linkOpened = true
+            open(launch)
         }
     }
     DisposableEffect(activity) {

@@ -24,10 +24,11 @@ class WakeWordTest {
     private val closed = mutableListOf<String>()
     private val sent = mutableListOf<String>()
     private val store = object : WakePhraseRepository {
-        val kept = mutableMapOf<String?, String>("A" to "Hey Ada")
+        val phrases = mutableMapOf<String?, String>("A" to "Hey Ada")
         val open = mutableMapOf<String?, Set<String>>()
-        override fun enrolled(pair: String?) = kept[pair]
-        override fun keep(pair: String?, phrase: String) { kept[pair] = phrase }
+        override val kept = MutableStateFlow(0)
+        override fun enrolled(pair: String?) = phrases[pair]
+        override fun keep(pair: String?, phrase: String) { phrases[pair] = phrase; kept.value++ }
         override fun openSessions(pair: String?) = open[pair].orEmpty()
         override fun mark(pair: String?, session: String, open: Boolean) { synchronized(this.open) { this.open[pair] = if (open) openSessions(pair) + session else openSessions(pair) - session } }
     }
@@ -57,10 +58,19 @@ class WakeWordTest {
         pair.value = "B"
         assertNull(m.enrolled.value)
         word.results.tryEmit(WakeWordResult(true, "", "Hey Bob", "", ""))
-        assertEquals(mapOf("A" to "Hey Ada", "B" to "Hey Bob"), store.kept)
+        assertEquals(mapOf("A" to "Hey Ada", "B" to "Hey Bob"), store.phrases)
         assertEquals("Hey Bob", m.enrolled.value); assertEquals("Hey Bob", heard)
         pair.value = "A"
         assertEquals("Hey Ada", m.enrolled.value)
+    }
+
+    @Test fun `a phrase enrolled on its own screen shows on the Meta AI page's row`() {
+        // Each screen has its own ViewModel now: the row's hears of the screen's enrolment through the store.
+        val row = model()
+        val screen = model()
+        word.results.tryEmit(WakeWordResult(true, "", "Hey Cy", "", ""))
+        assertEquals("Hey Cy", screen.enrolled.value)
+        assertEquals("Hey Cy", row.enrolled.value)
     }
 
     @Test fun `a session is closed only on the pair it was opened on`() {
@@ -83,10 +93,10 @@ class WakeWordTest {
         m.record()
         assertEquals(emptyList<String>(), sent)
         assertTrue(m.step.value is WakeStep.Failed)
-        assertEquals(mapOf("A" to "Hey Ada"), store.kept)
+        assertEquals(mapOf("A" to "Hey Ada"), store.phrases)
         m.begin()
         repeat(3) { m.record() }
         assertEquals(listOf("Hey Eve"), sent)
-        assertEquals("Hey Eve", store.kept["B"])
+        assertEquals("Hey Eve", store.phrases["B"])
     }
 }

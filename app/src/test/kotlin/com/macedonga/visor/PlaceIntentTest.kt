@@ -7,6 +7,9 @@ import com.macedonga.visor.domain.model.setup.Place
 import com.macedonga.visor.presentation.navigation.MediaKey
 import com.macedonga.visor.presentation.navigation.RemindersKey
 import com.macedonga.visor.presentation.navigation.keyOf
+import com.macedonga.visor.presentation.navigation.startOf
+import com.macedonga.visor.presentation.navigation.HomeKey
+import com.macedonga.visor.presentation.navigation.OnboardingKey
 import com.macedonga.visor.presentation.navigation.placeOf
 import org.junit.Assert.*
 import org.junit.Test
@@ -24,6 +27,14 @@ class PlaceIntentTest {
         assertNull("no place, the home", placeOf(MainActivity.intent(app)))
         assertNull("one it does not know", placeOf(Intent().putExtra("open", "nowhere")))
         assertNull(placeOf(null))
+        assertNull("from the recent apps: opened long ago", placeOf(MainActivity.intent(app, Place.LIVE).addFlags(Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY)))
+    }
+
+    @Test fun `the app opens on the launch place, over the setup the first time`() {
+        assertEquals(listOf(HomeKey), startOf(false, null))
+        assertEquals(listOf(HomeKey, RemindersKey), startOf(false, Place.REMINDERS))
+        assertEquals(listOf(HomeKey, OnboardingKey(welcome = true), MediaKey), startOf(true, Place.GALLERY))
+        assertEquals("the update page is not a screen", listOf(HomeKey), startOf(false, Place.UPDATE))
     }
 
     @Test fun `every place but the update page is a screen`() {

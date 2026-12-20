@@ -19,10 +19,12 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // Back with its state, the activity's back stack already has the place it was started at.
+        val launch = if (savedInstanceState == null) placeOf(intent) else null
         // The mark opens the app where the system splash leaves it, unless the launch goes straight somewhere else.
-        val mark = savedInstanceState == null && placeOf(intent) == null
+        val mark = savedInstanceState == null && launch == null
         setContent {
-            VisorTheme { VisorNav(mark) }
+            VisorTheme { VisorNav(mark, launch) }
         }
     }
 

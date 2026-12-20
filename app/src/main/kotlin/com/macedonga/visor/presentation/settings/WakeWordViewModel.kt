@@ -56,7 +56,9 @@ class WakeWordViewModel @Inject constructor(
     private data class Session(val pair: String?, val id: String)
 
     init {
+        // Another screen's enrolment counts here too: each screen has its own ViewModel.
         viewModelScope.launch { connection.pair.collect { _enrolled.value = enrolledOn(it) } }
+        viewModelScope.launch { phrases.kept.collect { _enrolled.value = enrolledOn(connection.pair.value) } }
         // A success that comes after the wait gave up still counts, here and on the screen.
         viewModelScope.launch {
             assistant.wakeWord.results.collect { r ->
