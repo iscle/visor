@@ -135,11 +135,11 @@ class PhoneSensors @Inject constructor(
             }
             val gapNs = (1_000_000_000L / hz).toLong()
             val listener = object : SensorEventListener {
-                private var lastNs = Long.MIN_VALUE
+                private var lastNs: Long? = null
                 private val quaternion = FloatArray(4)
 
                 override fun onSensorChanged(event: SensorEvent) {
-                    if (event.timestamp - lastNs < gapNs) return
+                    lastNs?.let { if (event.timestamp - it < gapNs) return }
                     lastNs = event.timestamp
                     var reading = Wire.message { varint(1, sensor.toLong()); varint(2, System.currentTimeMillis()) }
                     reading += if (sensor == ORIENTATION) {

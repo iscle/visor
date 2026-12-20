@@ -17,10 +17,10 @@ import com.macedonga.visor.data.assistant.Timers
 import com.macedonga.visor.data.glasses.connection.BW_40MHZ
 import com.macedonga.visor.data.glasses.connection.BW_UNSPECIFIED
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
-import com.macedonga.visor.data.glasses.connection.SessionHostFactory
 import com.macedonga.visor.data.glasses.connection.GlassesWifi
 import com.macedonga.visor.data.glasses.connection.SVC_ATC
 import com.macedonga.visor.data.glasses.connection.SVC_CLOUD_CONFIG
+import com.macedonga.visor.data.glasses.connection.SessionHostFactory
 import com.macedonga.visor.data.glasses.connection.createSoftAp
 import com.macedonga.visor.data.glasses.connection.joinGlasses
 import com.macedonga.visor.data.glasses.protocol.SVC_AIRSHIP
@@ -73,6 +73,7 @@ import com.macedonga.visor.domain.model.assistant.CorrectionTone
 import com.macedonga.visor.domain.model.assistant.Ear
 import com.macedonga.visor.domain.model.assistant.FocusStyle
 import com.macedonga.visor.domain.model.assistant.Thresholds
+import com.macedonga.visor.domain.util.Wire
 import com.macedonga.visor.kit.protocol.Hello
 import com.macedonga.visor.kit.protocol.KitInternal
 import com.macedonga.visor.kit.protocol.Scope
@@ -410,25 +411,24 @@ class ServiceBytesTest {
         val service = PhoneSensors(app, log)
         for (type in listOf(Sensor.TYPE_ACCELEROMETER, Sensor.TYPE_ROTATION_VECTOR)) shadowOf(sensors).addSensor(ShadowSensor.newInstance(type))
         line.ask(service, PhoneSensors.SVC, 1, start(0))
-        // A time below zero, as the first reading with a real one is dropped: see the next test.
-        reading(Sensor.TYPE_ACCELEROMETER, -1, 1f, -2f, 9.8f)
+        reading(Sensor.TYPE_ACCELEROMETER, 1_000_000_000, 1f, -2f, 9.8f)
         line.pinNext("sensor accelerometer", "1.2" to isNow(1000))
         line.ask(service, PhoneSensors.SVC, 2, start(0))
         line.ask(service, PhoneSensors.SVC, 1, start(5))
-        reading(Sensor.TYPE_ROTATION_VECTOR, -1, .5f, .5f, .5f, .5f)
+        reading(Sensor.TYPE_ROTATION_VECTOR, 1_000_000_000, .5f, .5f, .5f, .5f)
         line.pinNext("sensor orientation", "1.2" to isNow(1000))
     }
 
     @Test
-    fun `BUG - a reading with a real time is never sent`() = lineTest { line ->
+    fun `readings come no faster than asked for`() = lineTest { line ->
         val service = PhoneSensors(app, log)
         shadowOf(sensors).addSensor(ShadowSensor.newInstance(Sensor.TYPE_ACCELEROMETER))
         line.ask(service, PhoneSensors.SVC, 1, start(0))
-        for (second in 1..3L) reading(Sensor.TYPE_ACCELEROMETER, second * 1_000_000_000, second.toFloat(), 0f, 0f)
-        reading(Sensor.TYPE_ACCELEROMETER, -1, 8f, 0f, 0f)
-        // Only the last one comes, of all sent before the next flush.
-        val reading = Pb.read(line.next().payload).getValue(1).single() as ByteArray
-        assertArrayEquals(float(3, 8f).copyOfRange(1, 5), Pb.read(reading).getValue(3).single() as ByteArray)
+        // Ten a second were asked for, so the second one is too soon.
+        for ((ms, x) in listOf(1_000L to 1f, 1_050L to 2f, 1_100L to 3f)) reading(Sensor.TYPE_ACCELEROMETER, ms * 1_000_000, x, 0f, 0f)
+        val sent = ArrayList<Float>()
+        while (sent.size < 2) sent += Wire.parse(line.next().payload).repeatedBytes(1).map { Wire.parse(it).float(3) }
+        assertEquals(listOf(1f, 3f), sent)
     }
 
     // --- timers and maps ---
