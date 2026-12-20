@@ -5,6 +5,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.location.LocationManager
 import android.os.SystemClock
+import com.google.protobuf.UnsafeByteOperations
 import com.macedonga.visor.BuildConfig
 import com.macedonga.visor.data.account.MetaLogin
 import com.macedonga.visor.data.glasses.session.DataXConnection
@@ -14,6 +15,18 @@ import com.macedonga.visor.data.internet.MetaAnswer
 import com.macedonga.visor.data.internet.RequestLog
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.log.responderScope
+import com.macedonga.visor.data.proto.briefing.HostInfo
+import com.macedonga.visor.data.proto.briefing.OpenPanel
+import com.macedonga.visor.data.proto.briefing.bloksCard
+import com.macedonga.visor.data.proto.briefing.bloksCards
+import com.macedonga.visor.data.proto.briefing.cardInfo
+import com.macedonga.visor.data.proto.briefing.enabledPanels
+import com.macedonga.visor.data.proto.briefing.panelCommand
+import com.macedonga.visor.data.proto.briefing.panelData
+import com.macedonga.visor.data.proto.briefing.panelError
+import com.macedonga.visor.data.proto.briefing.panelInfo
+import com.macedonga.visor.data.proto.briefing.panelStats
+import com.macedonga.visor.data.proto.briefing.prewarmResponse
 import com.macedonga.visor.data.toolkit.BloksScreen
 import com.macedonga.visor.data.toolkit.BriefingCards
 import com.macedonga.visor.domain.model.log.RequestSource
@@ -21,9 +34,8 @@ import com.macedonga.visor.domain.util.LooseBoolean
 import com.macedonga.visor.domain.util.LooseList
 import com.macedonga.visor.domain.util.LooseLong
 import com.macedonga.visor.domain.util.LooseString
-import com.macedonga.visor.domain.util.VisorJson
 import com.macedonga.visor.domain.util.PlainDouble
-import com.macedonga.visor.domain.util.Wire
+import com.macedonga.visor.domain.util.VisorJson
 import com.macedonga.visor.util.allows
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.ByteArrayOutputStream
@@ -62,27 +74,16 @@ class Panels @Inject constructor(
     override suspend fun respond(message: DataXMessage, connection: DataXConnection) {
         val reply = DataXConnection.mirror(message.info.channelId)
         when (message.info.messageType) {
-            MT_GET_ENABLED -> connection.send(reply, Wire.message { bytes(1, briefingInfo()) }, messageType = MT_ENABLED)
+            MT_GET_ENABLED -> connection.send(reply, BRIEFING_ENABLED, messageType = MT_ENABLED)
             MT_OPEN -> {
-                val host = runCatching { Host.decode(Wire.parse(message.payload)) }.getOrNull() ?: return
+                val host = runCatching { OpenPanel.parseFrom(message.payload).hostInfo }.getOrNull() ?: return
                 scope.launch { open(host, reply, connection) }
             }
-            MT_PREWARM -> connection.send(reply, Wire.message { varint(1, 0) }, messageType = MT_PREWARMED)
+            MT_PREWARM -> connection.send(reply, prewarmResponse { status = 0 }.toByteArray(), messageType = MT_PREWARMED)
         }
     }
 
-    /** PanelInfo: 1 id, 2 name, 3 ttl s, 4 renderer (Bloks), 5 data provider (DataX), 6 cache policy (enabled). */
-    private fun briefingInfo(): ByteArray =
-        Wire.message {
-            varint(1, BRIEFING.toLong())
-            string(2, "Briefing")
-            varint(3, TTL_S)
-            varint(4, RENDERER_BLOKS)
-            varint(5, PROVIDER_DATAX)
-            varint(6, CACHE_ENABLED)
-        }
-
-    private suspend fun open(host: Host, reply: Int, mux: DataXConnection) {
+    private suspend fun open(host: HostInfo, reply: Int, mux: DataXConnection) {
         val id = requests.start("bloks://glanceables", RequestSource.META)
         val started = System.nanoTime()
         try {
@@ -90,73 +91,73 @@ class Panels @Inject constructor(
             // Meta's cards failing leaves the apps' ones.
             val g = runCatching { metaCards(host) }.getOrElse { if (ours.isEmpty()) throw it else Glanceables() }
             val hashes = mutableMapOf<String, String>()
-            val bloks = Wire.Writer()
-            for (p in g.payloads) {
-                hashes[p.id] = p.hash
-                bloks.message(1) {
-                    string(1, p.id)
-                    string(2, p.payload)
-                    string(3, p.hash)
-                }
-            }
             Template.of(g.payloads)?.let { template = it }
             val template = template
-            for (card in ours) {
-                val payload = if (card.detail != null && template != null) template.onto(card) else card.payload
-                // The Display keeps a card while its hash stays: the hash of what it gets, click scripts and all.
-                hashes[card.key] = md5(payload)
-                bloks.message(1) {
-                    string(1, card.key)
-                    string(2, payload)
-                    string(3, hashes.getValue(card.key))
+            val bloks = bloksCards {
+                for (p in g.payloads) {
+                    hashes[p.id] = p.hash
+                    cards += bloksCard {
+                        this.id = p.id
+                        payload = p.payload
+                        hash = p.hash
+                    }
                 }
-            }
-            bloks.string(2, g.preview)
-            val gz = ByteArrayOutputStream().also { out -> GZIPOutputStream(out).use { it.write(bloks.toByteArray()) } }.toByteArray()
-
-            val data = Wire.Writer()
-            data.bytes(1, gz)
-            for (c in g.cards) {
-                data.message(2) {
-                    string(1, c.id)
-                    string(2, c.name)
-                    string(3, "Shows ${c.name.lowercase()} information")
-                    flag(4, c.enabled)
-                    string(6, hashes[c.id].orEmpty())
-                    string(7, c.icon)
+                for (card in ours) {
+                    val screen = if (card.detail != null && template != null) template.onto(card) else card.payload
+                    // The Display keeps a card while its hash stays: the hash of what it gets, click scripts and all.
+                    val screenHash = md5(screen)
+                    hashes[card.key] = screenHash
+                    cards += bloksCard {
+                        this.id = card.key
+                        payload = screen
+                        hash = screenHash
+                    }
                 }
+                preview = g.preview
             }
-            for (card in ours) {
-                data.message(2) {
-                    string(1, card.key)
-                    string(2, card.name)
-                    string(3, "Shows ${card.name}")
-                    varint(4, 1)
-                    string(6, hashes[card.key].orEmpty())
-                    string(7, "drawable://${card.icon}_filled_32")
+            val gz = ByteArrayOutputStream().also { out -> GZIPOutputStream(out).use(bloks::writeTo) }.toByteArray()
+            val cardsData = panelData {
+                gzippedCards = UnsafeByteOperations.unsafeWrap(gz)
+                for (c in g.cards) {
+                    allCards += cardInfo {
+                        this.id = c.id
+                        name = c.name
+                        description = "Shows ${c.name.lowercase()} information"
+                        enabled = c.enabled
+                        hash = hashes[c.id].orEmpty()
+                        icon = c.icon
+                    }
                 }
+                for (card in ours) {
+                    allCards += cardInfo {
+                        this.id = card.key
+                        name = card.name
+                        description = "Shows ${card.name}"
+                        enabled = true
+                        hash = hashes[card.key].orEmpty()
+                        icon = "drawable://${card.icon}_filled_32"
+                    }
+                }
+                // With apps' cards on it, the Display asks again within seconds, so an app's live card keeps up.
+                freshTtlS = if (ours.isEmpty()) g.fresh else minOf(g.fresh, APPS_FRESH_S)
+                ttlS = g.ttl
             }
-            // With apps' cards on it, the Display asks again within seconds, so an app's live card keeps up.
-            val fresh = g.fresh.let { if (ours.isEmpty()) it else minOf(it, APPS_FRESH_S) }
-            data.varint(3, fresh)
-            data.varint(4, g.ttl)
             val ms = (System.nanoTime() - started) / 1_000_000f
-            val stats = Wire.message { varint(1, OS_ANDROID); float(3, ms) }
-            val command = Wire.message {
-                varint(1, COMMAND_CREATE)
-                varint(2, WIDGET_DATAPAYLOAD)
-                bytes(3, stats)
-                bytes(10, data.toByteArray())
+            val answer = panelCommand {
+                command = COMMAND_CREATE
+                widget = WIDGET_DATAPAYLOAD
+                stats = panelStats { os = OS_ANDROID; fetchMs = ms }
+                data = cardsData
             }
-            mux.send(reply, command, messageType = MT_OPEN)
+            mux.send(reply, answer.toByteArray(), messageType = MT_OPEN)
             requests.finish(id, "from Meta, ${g.payloads.size} cards, and ${ours.size} of apps", failed = false, bytes = gz.size.toLong())
         } catch (error: Exception) {
             requests.finish(id, "failed: ${error.message}", failed = true)
-            val details = Wire.message { string(1, error.message ?: "failed") }
-            runCatching { mux.send(reply, Wire.message {
-                varint(1, COMMAND_ERROR)
-                bytes(11, details)
-            }, messageType = MT_OPEN) }
+            val answer = panelCommand {
+                command = COMMAND_ERROR
+                this.error = panelError { message = error.message ?: "failed" }
+            }
+            runCatching { mux.send(reply, answer.toByteArray(), messageType = MT_OPEN) }
         }
     }
 
@@ -164,8 +165,8 @@ class Panels @Inject constructor(
      * Meta's cards for [host], from Meta or from its last answer to the same question while that is fresh: with apps'
      * cards the Display asks every few seconds, and Meta's change far less often.
      */
-    private fun metaCards(host: Host): Glanceables {
-        val key = listOf(host.versioningId, host.designSystem, host.persist, host.cards.filter { it.enabled }.map { it.id to it.hash }).toString()
+    private fun metaCards(host: HostInfo): Glanceables {
+        val key = listOf(host.bloksVersion, host.designSystem, host.persistConfigs, enabledCards(host).map { it.id to it.cachedHash }).toString()
         meta?.takeIf { it.key == key && SystemClock.elapsedRealtime() < it.until }?.let { return it.glanceables }
         val g = fetch(host)
         meta = Cached(key, g, SystemClock.elapsedRealtime() + g.fresh * 1_000)
@@ -217,13 +218,15 @@ class Panels @Inject constructor(
     @Serializable
     private class Known(val id: String, val name: String, @SerialName("cached_hash") val hash: String)
 
-    private fun fetch(host: Host): Glanceables {
+    private fun enabledCards(host: HostInfo) = host.panelConfigsList.filter { it.panelId == BRIEFING && it.enabled }
+
+    private fun fetch(host: HostInfo): Glanceables {
         val locale = Locale.getDefault().toString()
         val here = here()
         val vars = Variables(
-            host.versioningId, if (host.device == DEVICE_WRIST) "WRIST" else "GREATWHITE", host.designSystem, TimeZone.getDefault().id, host.requestId,
+            host.bloksVersion, if (host.device == DEVICE_WRIST) "WRIST" else "GREATWHITE", host.designSystem, TimeZone.getDefault().id, host.requestId,
             locale, locale, here?.first, here?.second,
-            if (host.persist) host.cards.filter { it.enabled }.map { Known(it.id, it.name, it.hash) } else null,
+            if (host.persistConfigs) enabledCards(host).map { Known(it.id, it.name, it.cachedHash) } else null,
         )
         val answer = login.get().graphql("XFBGlanceablesQuery", GLANCEABLES_DOC, VisorJson.encodeToString(vars))
         val data = MetaAnswer.data(answer)
@@ -274,21 +277,6 @@ class Panels @Inject constructor(
 
     private fun md5(text: String) = MessageDigest.getInstance("MD5").digest(text.encodeToByteArray()).joinToString("") { "%02x".format(it) }
 
-    private class Card(val id: String, val name: String, val enabled: Boolean, val hash: String)
-
-    /** OpenPanel 2 HostInfo: 1 device, 4 Bloks version, 5 design system, 7 panel configs, 8 persist them, 9 request id. */
-    private class Host(val device: Long, val versioningId: String, val designSystem: String, val cards: List<Card>, val persist: Boolean, val requestId: String) {
-        companion object {
-            fun decode(open: Wire.Fields): Host {
-                val h = Wire.parse(open.bytes(2))
-                val cards = h.repeatedBytes(7).map { Wire.parse(it) }.filter { it.varint(5) == BRIEFING.toLong() }.map {
-                    Card(it.bytes(1).decodeToString(), it.bytes(2).decodeToString(), it.varint(4) != 0L, it.bytes(6).decodeToString())
-                }
-                return Host(h.varint(1), h.bytes(4).decodeToString(), h.bytes(5).decodeToString(), cards, h.varint(8) != 0L, h.bytes(9).decodeToString())
-            }
-        }
-    }
-
     companion object {
         const val SVC = 9002
         private const val MT_OPEN = 0
@@ -300,14 +288,25 @@ class Panels @Inject constructor(
         private const val TTL_S = 3600L
         private const val FRESH_S = 300L
         private const val APPS_FRESH_S = 15L
-        private const val RENDERER_BLOKS = 2L
-        private const val PROVIDER_DATAX = 1L
-        private const val CACHE_ENABLED = 1L
-        private const val COMMAND_CREATE = 0L
-        private const val COMMAND_ERROR = 3L
-        private const val WIDGET_DATAPAYLOAD = 5L
-        private const val OS_ANDROID = 1L
-        private const val DEVICE_WRIST = 2L
+        private const val RENDERER_BLOKS = 2
+        private const val PROVIDER_DATAX = 1
+        private const val CACHE_ENABLED = 1
+        private const val COMMAND_CREATE = 0
+        private const val COMMAND_ERROR = 3
+        private const val WIDGET_DATAPAYLOAD = 5
+        private const val OS_ANDROID = 1
+        private const val DEVICE_WRIST = 2
+
+        private val BRIEFING_ENABLED = enabledPanels {
+            panels += panelInfo {
+                id = BRIEFING
+                name = "Briefing"
+                ttlS = TTL_S
+                renderer = RENDERER_BLOKS
+                dataProvider = PROVIDER_DATAX
+                cachePolicy = CACHE_ENABLED
+            }
+        }.toByteArray()
         private const val GLANCEABLES_DOC = "168198258811666417495687582669"
     }
 }

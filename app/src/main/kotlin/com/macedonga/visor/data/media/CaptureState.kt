@@ -3,7 +3,7 @@ package com.macedonga.visor.data.media
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.Responder
-import com.macedonga.visor.domain.util.Wire
+import com.macedonga.visor.data.proto.capturestate.ConcurrentSignal
 import javax.inject.Inject
 import javax.inject.Provider
 import javax.inject.Singleton
@@ -17,9 +17,7 @@ import javax.inject.Singleton
 class CaptureState @Inject constructor(private val media: Provider<MediaImport>) : Responder {
     override suspend fun respond(message: DataXMessage, connection: DataXConnection) {
         if (message.info.flags.isClosed || message.info.messageType != MT_CONCURRENT_SIGNAL) return
-        // ConcurrentSignal field 6 is signal_type; field 5 is the source.
-        val signalType = Wire.parse(message.payload).bytes(6).decodeToString()
-        if (signalType.endsWith("_stopped")) media.get().refresh()
+        if (ConcurrentSignal.parseFrom(message.payload).signalType.endsWith("_stopped")) media.get().refresh()
     }
 
     companion object {

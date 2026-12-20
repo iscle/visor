@@ -1,0 +1,38 @@
+edition = "2023";
+
+// svc9000, the data fetcher: a URL asked for, its bytes back on the same channel, then an OK status. Both are type 0.
+package visor.data_fetcher;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.datafetcher";
+option java_multiple_files = true;
+
+message ImageScale {
+  int32 width = 1;
+  int32 height = 2;
+  // 0 JPEG, 1 PNG, 2 WebP.
+  int32 format = 3;
+  bool keep_aspect = 5;
+  int32 quality = 6;
+}
+
+message Transformation {
+  ImageScale image_scale = 1;
+}
+
+message RequestQuery {
+  string url = 1;
+  bool compress = 2;
+  repeated Transformation transformations = 3;
+  int32 chunk_size = 4;
+  // Who asked.
+  int32 source = 6;
+}
+
+// One per chunk.
+message ResponseData {
+  bytes data = 1;
+  bool compressed = 2;
+  // 0 when it is not known.
+  int32 total = 3;
+}

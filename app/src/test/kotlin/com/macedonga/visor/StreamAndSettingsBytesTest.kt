@@ -10,16 +10,17 @@ import com.macedonga.visor.data.glasses.settings.buildSync
 import com.macedonga.visor.data.glasses.settings.chunks
 import com.macedonga.visor.data.glasses.settings.decodeSync
 import com.macedonga.visor.data.glasses.settings.encodeWrite
-import com.macedonga.visor.data.live.AudioConfig
 import com.macedonga.visor.data.live.StreamAction
-import com.macedonga.visor.data.live.StreamAnswer
-import com.macedonga.visor.data.live.VideoConfig
 import com.macedonga.visor.data.live.configureAudio
 import com.macedonga.visor.data.live.configureVideo
 import com.macedonga.visor.data.live.controlStream
-import com.macedonga.visor.data.live.parseStreamAnswer
+import com.macedonga.visor.data.live.LIVE_AUDIO
+import com.macedonga.visor.data.live.hevcVideo
 import com.macedonga.visor.data.live.requestPhotoCapture
 import com.macedonga.visor.data.live.sessionSettings
+import com.macedonga.visor.data.proto.mediastreaming.StreamResponse
+import com.macedonga.visor.data.proto.mediastreaming.copy
+import com.macedonga.visor.data.proto.mediastreaming.videoConfig
 import com.macedonga.visor.domain.model.settings.Kind
 import com.macedonga.visor.domain.model.settings.SettingInfo
 import com.macedonga.visor.domain.model.settings.encodeProto
@@ -35,16 +36,19 @@ class StreamAndSettingsBytesTest {
     fun `stream requests`() {
         pin("stream settings", sessionSettings(3, 10, 300, bypassDonCheck = true, allowOcr = true))
         pin("stream settings, all off", sessionSettings(0, 0, 0, bypassDonCheck = false))
-        pin("stream audio", configureAudio(1, AudioConfig()))
-        pin("stream audio off", configureAudio(300, AudioConfig(16_000, 32_000, 1), enabled = false))
-        pin("stream video", configureVideo(2, VideoConfig(width = 1080, height = 1920, bitrate = 4_000_000, frameRate = 30, iFrameInterval = 2)))
-        pin("stream video full", configureVideo(2, VideoConfig("video/avc", 1, 2, 3, 4, 5, 6, 7)))
+        pin("stream audio", configureAudio(1, LIVE_AUDIO))
+        pin("stream audio off", configureAudio(300, LIVE_AUDIO.copy { sampleRate = 16_000; bitrate = 32_000; channels = 1 }, enabled = false))
+        pin("stream video", configureVideo(2, hevcVideo(width = 1080, height = 1920, bitrate = 4_000_000, frameRate = 30, iFrameInterval = 2)))
+        val full = videoConfig {
+            mime = "video/avc"; width = 1; height = 2; bitrate = 3; frameRate = 4; iFrameInterval = 5; eisMode = 6; captureFrameRate = 7
+        }
+        pin("stream video full", configureVideo(2, full))
         pin("stream photo", requestPhotoCapture())
         pin("stream start", controlStream(3, StreamAction.START))
         pin("stream stop", controlStream(0, StreamAction.STOP))
-        val refused = parseStreamAnswer(Pb.int(1, 2) + Pb.bytes(2, Pb.int(1, 5) + Pb.text(2, "busy")))
-        assertEquals(StreamAnswer(2, 5, "busy"), refused)
-        assertEquals("no error is success", StreamAnswer(2, 0, ""), parseStreamAnswer(Pb.int(1, 2)))
+        val refused = StreamResponse.parseFrom(Pb.int(1, 2) + Pb.bytes(2, Pb.int(1, 5) + Pb.text(2, "busy")))
+        assertEquals(Triple(2, 5, "busy"), refused.run { Triple(nonce, error.code, error.reason) })
+        assertEquals("no error is success", 0, StreamResponse.parseFrom(Pb.int(1, 2)).error.code)
     }
 
     private val known = mapOf("kv" to linkedMapOf("w1" to 3L, LOCAL_WRITER to 7L), "other" to mapOf("w2" to 300L))

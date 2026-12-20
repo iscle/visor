@@ -1,0 +1,92 @@
+edition = "2023";
+
+// svc55074, the Display's web apps: the list of them, and the BLE scans their pages run.
+package visor.web_apps;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.webapps";
+option java_multiple_files = true;
+
+// Type 15.
+message ManageWebApps {
+  // Echoed as it came.
+  bytes request_id = 1;
+  // 1 create, 2 delete, 3 list, 4 update, 5 open, 6 developer mode status.
+  int32 action = 2;
+  string name = 3;
+  string url = 4;
+  string key = 5;
+}
+
+message WebappAppInfo {
+  string partner_key = 1;
+  string app_name = 2;
+  string app_url = 3;
+  string icon_url = 4;
+}
+
+// Type 16.
+message ManageWebAppsResponse {
+  bytes request_id = 1;
+  bool success = 2;
+  string error = 3;
+  repeated WebappAppInfo apps = 4;
+}
+
+// Type 11.
+message GetCookies {
+  // Echoed as it came.
+  bytes request_id = 1;
+  string url = 2;
+}
+
+// Type 9, with no cookies in it.
+message SetCookies {
+  bytes request_id = 1;
+  string url = 2;
+}
+
+message BluetoothDataFilter {
+  bytes prefix = 1;
+  bytes mask = 2;
+}
+
+// A filter as Web Bluetooth has it.
+message ScanFilter {
+  repeated string services = 1;
+  string name = 2;
+  string name_prefix = 3;
+  // By company.
+  map<uint32, BluetoothDataFilter> manufacturer_data = 4;
+  // By service.
+  map<string, BluetoothDataFilter> service_data = 5;
+}
+
+// Type 17.
+message StartScan {
+  string request_id = 1;
+  bool accept_all = 2;
+  bool keep_repeated = 3;
+  // Each a ScanFilter. Left as bytes so a bad one costs only itself, and visor-kit hides its frames in them.
+  repeated bytes filters = 4;
+}
+
+// Type 20.
+message StartScanResponse {
+  string request_id = 1;
+}
+
+// Type 18.
+message Advertisement {
+  string request_id = 1;
+  string address = 2;
+  string name = 3;
+  int32 rssi = 4;
+  int32 tx_power = 5;
+  bool has_tx_power = 6;
+  repeated string service_uuids = 7;
+  map<uint32, bytes> manufacturer_data = 8;
+  map<string, bytes> service_data = 9;
+  int64 timestamp_ms = 10;
+  bool has_rssi = 11;
+}

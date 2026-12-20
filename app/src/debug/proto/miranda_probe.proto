@@ -1,0 +1,57 @@
+edition = "2023";
+
+// svc1027, the glasses' motion daemon, as the debug probe speaks to it.
+package visor.miranda_probe;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.mirandaprobe";
+option java_multiple_files = true;
+
+// Type 7.
+message Configure {
+  string request_id = 1;
+  string json = 2;
+}
+
+// Types 1 (start recording), 3 (stop recording) and 5 (cleanup).
+message Recording {
+  string request_id = 1;
+}
+
+message ChannelRequest {
+  string channel_id = 1;
+  int32 rate_hz = 2;
+}
+
+// Type 30.
+message Subscribe {
+  string request_id = 1;
+  repeated ChannelRequest channels = 2;
+  int32 batch_ms = 3;
+}
+
+// Type 33.
+message Unsubscribe {
+  string request_id = 1;
+  repeated string channel_ids = 2;
+}
+
+// Types 8 and 31; only 31 names channels.
+message Answer {
+  int32 success = 2;
+  string message = 3;
+  repeated string channels = 4;
+}
+
+message SensorChannelSamples {
+  string channel_id = 1;
+  // Packed, and left so: the probe shows the values as floats and as doubles.
+  bytes timestamps_ms = 2;
+  bytes values = 3;
+  int32 values_per_sample = 4;
+}
+
+// Type 32.
+message SensorDataBatch {
+  repeated SensorChannelSamples channels = 1;
+}

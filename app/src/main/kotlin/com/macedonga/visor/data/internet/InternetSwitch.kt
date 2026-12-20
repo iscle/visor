@@ -10,8 +10,11 @@ import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.Responder
 import com.macedonga.visor.data.log.EventLog
+import com.macedonga.visor.data.proto.internetswitch.CompanionState
+import com.macedonga.visor.data.proto.internetswitch.companionState
+import com.macedonga.visor.data.proto.internetswitch.dnsServers
+import com.macedonga.visor.data.proto.internetswitch.pingResult
 import com.macedonga.visor.domain.model.glasses.LinkState
-import com.macedonga.visor.domain.util.Wire
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
@@ -33,7 +36,7 @@ class InternetSwitch @Inject constructor(
     private val watching = AtomicBoolean(false)
 
     // The last state written and on which link, so an unchanged network is not sent again.
-    @Volatile private var sent: Pair<DataXConnection, ByteArray>? = null
+    @Volatile private var sent: Pair<DataXConnection, CompanionState>? = null
 
     /** False keeps the Display off the phone's internet: it is told the phone is offline. */
     @Volatile var sharing = true
@@ -46,20 +49,18 @@ class InternetSwitch @Inject constructor(
         if (message.info.messageType != MT_LISTEN) return
         val state = phoneInternet()
         log.add("Internet: the Display asked; the phone is ${if (state.connected) "online" else "offline"}" + if (state.metered) ", metered" else "")
-        val bytes = encode(state)
+        val bytes = state.toByteArray()
         mux.send(DataXConnection.mirror(message.info.channelId), bytes, messageType = MT_COMPANION_STATE)
         mux.sendOnService(SVC, MT_COMPANION_STATE, bytes)
-        sent = mux to bytes
+        sent = mux to state
         watchNetwork()
     }
 
-    /** svc76, wearables_ping: a ping (type 1) is answered with PingResult {1 hasInternet} (type 2). */
+    /** svc76, wearables_ping: a ping (type 1) is answered with a PingResult (type 2). */
     val ping = Responder { message, mux ->
         if (message.info.messageType != MT_PING || message.info.flags.isClosed) return@Responder
         val online = phoneInternet().connected
-        mux.send(DataXConnection.mirror(message.info.channelId), Wire.message {
-            flag(1, online)
-        }, messageType = MT_PING_RESULT)
+        mux.send(DataXConnection.mirror(message.info.channelId), pingResult { hasInternet = online }.toByteArray(), messageType = MT_PING_RESULT)
     }
 
     /** From the first question on, every change of the phone's network goes to the Display while it is connected. */
@@ -76,33 +77,28 @@ class InternetSwitch @Inject constructor(
     private fun push() {
         val glasses = connection.get()
         if (glasses.state.value.link != LinkState.READY) return
-        val state = encode(phoneInternet())
+        val state = phoneInternet()
         glasses.submit { mux ->
             val last = sent
-            if (last != null && last.first === mux && last.second.contentEquals(state)) return@submit
-            mux.sendOnService(SVC, MT_COMPANION_STATE, state)
+            if (last != null && last.first === mux && last.second == state) return@submit
+            mux.sendOnService(SVC, MT_COMPANION_STATE, state.toByteArray())
             sent = mux to state
         }
     }
 
-    private data class PhoneInternet(val connected: Boolean, val metered: Boolean, val dns: List<String>)
-
-    private fun phoneInternet(): PhoneInternet {
-        if (!sharing) return PhoneInternet(false, false, emptyList())
-        val cm = context.getSystemService(ConnectivityManager::class.java) ?: return PhoneInternet(false, false, emptyList())
+    private fun phoneInternet(): CompanionState {
+        if (!sharing) return OFFLINE
+        val cm = context.getSystemService(ConnectivityManager::class.java) ?: return OFFLINE
         val network = cm.activeNetwork
         val caps = network?.let { cm.getNetworkCapabilities(it) }
         val online = caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
-        val dns = network?.let { cm.getLinkProperties(it) }?.dnsServers.orEmpty().mapNotNull { it.hostAddress }
-        return PhoneInternet(online, cm.isActiveNetworkMetered, dns)
-    }
-
-    private fun encode(s: PhoneInternet): ByteArray =
-        Wire.message {
-            flag(1, s.connected)
-            flag(2, s.metered)
-            message(3) { for (a in s.dns) string(1, a) }
+        val servers = network?.let { cm.getLinkProperties(it) }?.dnsServers.orEmpty().mapNotNull { it.hostAddress }
+        return companionState {
+            connected = online
+            metered = cm.isActiveNetworkMetered
+            dns = dnsServers { addresses += servers }
         }
+    }
 
     companion object {
         const val SVC = 41108
@@ -111,5 +107,6 @@ class InternetSwitch @Inject constructor(
         const val PING_SVC = 76
         private const val MT_PING = 1
         private const val MT_PING_RESULT = 2
+        private val OFFLINE = companionState { connected = false; metered = false; dns = dnsServers {} }
     }
 }

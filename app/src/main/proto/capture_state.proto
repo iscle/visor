@@ -1,0 +1,14 @@
+edition = "2023";
+
+// svc2000, media_capture_state.
+package visor.capture_state;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.capturestate";
+option java_multiple_files = true;
+
+// Type 1. Field 5 is the source.
+message ConcurrentSignal {
+  // "ready" first, then video, hyperlapse, slow motion or dynamic photo "..._started" and "..._stopped".
+  string signal_type = 6;
+}

@@ -1,0 +1,14 @@
+edition = "2023";
+
+// svc23464, hn_screencast_manager. What the phone sends there, and the frames on svc23463, are not protobuf.
+package visor.screencast;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.screencast";
+option java_multiple_files = true;
+
+message ScreencastAnswer {
+  bool success = 1;
+  // 2 asleep, 3 timed out.
+  int32 reason = 2;
+}
