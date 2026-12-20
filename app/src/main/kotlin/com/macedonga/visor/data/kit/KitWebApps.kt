@@ -7,7 +7,11 @@ import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.webapps.WebAppBluetooth
 import com.macedonga.visor.domain.repository.apps.WebAppGrantRepository
+import com.macedonga.visor.domain.util.LooseBoolean
+import com.macedonga.visor.domain.util.LooseString
+import com.macedonga.visor.domain.util.VisorJson
 import com.macedonga.visor.domain.util.Wire
+import com.macedonga.visor.domain.util.wholeNumbers
 import com.macedonga.visor.kit.protocol.KitInternal
 import com.macedonga.visor.kit.protocol.Scope
 import com.macedonga.visor.kit.server.Caller
@@ -28,7 +32,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import org.json.JSONObject
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.MapSerializer
+import kotlinx.serialization.builtins.nullable
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.json.JsonObject
 
 /**
  * The VDK for the Display's web apps, through the browser's Bluetooth scans (visor-kit's `Visor.connectGlasses`). A
@@ -65,9 +73,7 @@ class KitWebApps @Inject constructor(
 
     override fun setScopes(origin: String, scopes: Set<Scope>) {
         _grants.value = (_grants.value + (origin to scopes)).filterValues { it.isNotEmpty() }
-        val json = JSONObject()
-        _grants.value.forEach { (o, s) -> json.put(o, s.joinToString(",") { it.id }) }
-        prefs.edit().putString(KEY, json.toString()).apply()
+        prefs.edit().putString(KEY, VisorJson.encodeToString(STORED, _grants.value.mapValues { (_, s) -> s.joinToString(",") { it.id } })).apply()
     }
 
     /** The frame a scan start carries for Visor, or null for a real scan. */
@@ -93,18 +99,27 @@ class KitWebApps @Inject constructor(
         val body = pieces.getOrPut(id) { ByteArrayOutputStream() }.apply { write(frame, HEADER, frame.size - HEADER) }
         if (more) return
         pieces.remove(id)
-        val message = runCatching { JSONObject(body.toString(Charsets.UTF_8.name())) }.getOrNull() ?: return
-        val origin = message.optString("origin")
-        val sessionId = message.optString("session")
+        val message = runCatching { VisorJson.decodeFromString<Message>(body.toString(Charsets.UTF_8.name())) }.getOrNull() ?: return
+        val origin = message.origin
         if (!bluetooth.allowed.value.contains(origin)) {
             log.add("VDK: a web app from $origin is not allowed in Settings > Apps")
             return
         }
-        if (message.optBoolean("open")) return open(connection, channel, requestId, origin, sessionId)
-        val rpc = message.optJSONObject("rpc") ?: return
-        val session = sessions[sessionId]?.takeIf { it.origin == origin } ?: return log.add("VDK: a message for a closed web app session")
-        session.rpc.receive(rpc.toString())
+        if (message.open) return open(connection, channel, requestId, origin, message.session)
+        val rpc = message.rpc ?: return
+        val session = sessions[message.session]?.takeIf { it.origin == origin } ?: return log.add("VDK: a message for a closed web app session")
+        // The kit takes an id of 2, not of 2.0.
+        session.rpc.receive(wholeNumbers(rpc).toString())
     }
+
+    /** A page's message: [open] a session, or an [rpc] for it. */
+    @Serializable
+    private class Message(
+        @Serializable(LooseString::class) val origin: String = "",
+        @Serializable(LooseString::class) val session: String = "",
+        @Serializable(LooseBoolean::class) val open: Boolean = false,
+        val rpc: JsonObject? = null,
+    )
 
     /** The scan on [channel] stopped: a session it carried ends. */
     fun onScanEnd(channel: Int) {
@@ -163,8 +178,9 @@ class KitWebApps @Inject constructor(
     }
 
     private fun readGrants(): Map<String, Set<Scope>> {
-        val json = runCatching { JSONObject(prefs.getString(KEY, null) ?: return emptyMap()) }.getOrNull() ?: return emptyMap()
-        return json.keys().asSequence().associateWith { o -> json.getString(o).split(",").filter { it.isNotEmpty() }.map(::Scope).toSet() }
+        val text = prefs.getString(KEY, null) ?: return emptyMap()
+        val stored = runCatching { VisorJson.decodeFromString(STORED, text) }.getOrNull() ?: return emptyMap()
+        return buildMap { for ((o, s) in stored) if (s != null) put(o, s.split(",").filter { it.isNotEmpty() }.map(::Scope).toSet()) }
     }
 
     companion object {
@@ -182,5 +198,8 @@ class KitWebApps @Inject constructor(
         private const val ADVERTISEMENT = 18
         private const val PREFS = "kit_web_apps"
         private const val KEY = "grants"
+
+        /** Each origin's scopes, joined by commas. */
+        private val STORED = MapSerializer(String.serializer(), LooseString.nullable)
     }
 }

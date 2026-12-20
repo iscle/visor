@@ -6,6 +6,10 @@ import android.content.res.Resources
 import android.os.Build
 import android.view.textclassifier.TextClassificationManager
 import android.view.textclassifier.TextLanguage
+import com.macedonga.visor.data.assistant.api.CallToolParams
+import com.macedonga.visor.data.assistant.api.Empty
+import com.macedonga.visor.data.assistant.api.RpcMessage
+import com.macedonga.visor.data.assistant.api.element
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.glasses.connection.SVC_STATUS
 import com.macedonga.visor.data.glasses.connection.SnApp
@@ -35,6 +39,7 @@ import com.macedonga.visor.domain.model.assistant.asAnswer
 import com.macedonga.visor.domain.model.glasses.GlassesLink
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.repository.assistant.AssistantRepository
+import com.macedonga.visor.domain.util.VisorJson
 import com.macedonga.visor.domain.util.Wire
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -76,7 +81,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
-import org.json.JSONObject
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
 
 /** "Hey Meta" answered by this phone: svc15 registration on each link, then every turn answered with the user's model. */
 class Assistant(
@@ -997,7 +1003,7 @@ class Assistant(
     /** A tool call's answer, ev312 {1 jsonContent}: handed to the call waiting for its JSON-RPC id. */
     private fun glassesReply(l: Link, body: ByteArray) {
         val json = runCatching { Thrift.loads(body)[1].asText() }.getOrDefault("")
-        val id = runCatching { JSONObject(json).opt("id")?.toString() }.getOrNull() ?: return say("An unreadable tool answer")
+        val id = runCatching { VisorJson.decodeFromString<RpcMessage>(json).idText }.getOrNull() ?: return say("An unreadable tool answer")
         l.calls[id]?.complete(json)
     }
 
@@ -1337,7 +1343,7 @@ class Assistant(
         fun known() = names.mapNotNull { n -> (l.described[n] ?: l.described[n.substringAfterLast('.')])?.let { n to it } }.toMap()
         if (names.all { n -> l.described.containsKey(n) || l.described.containsKey(n.substringAfterLast('.')) }) return known()
         if (System.currentTimeMillis() < l.describeAgainAt) return known()
-        val json = mcp(l, "tools/list", JSONObject(), DESCRIBE_WAIT_MS)
+        val json = mcp(l, "tools/list", element(Empty()), DESCRIBE_WAIT_MS)
         val found = json?.let(::toolDescriptions).orEmpty()
         if (found.isEmpty()) {
             l.describeAgainAt = System.currentTimeMillis() + DESCRIBE_RETRY_MS
@@ -1388,22 +1394,22 @@ class Assistant(
      * A tool call on the glasses: ev311 {1 jsonContent} with a JSON-RPC id, answered by ev312 with the same id. Only
      * while the turn is open, which is while the model is asked.
      */
-    private suspend fun glassesCall(l: Link, full: String, input: JSONObject): ToolResult {
+    private suspend fun glassesCall(l: Link, full: String, input: JsonObject): ToolResult {
         if (l.m0 == null) return ToolResult("the glasses are not connected", true)
-        val json = mcp(l, "tools/call", JSONObject().put("name", full).put("arguments", input), MCP_WAIT_MS)
+        val json = mcp(l, "tools/call", element(CallToolParams(full, input)), MCP_WAIT_MS)
         say(if (json == null) "The glasses did not answer $full" else "The glasses answered $full")
         return json?.let(::glassesResult) ?: ToolResult("no answer from the glasses", true)
     }
 
     // One JSON-RPC request to the glasses' MCP runtime (ev311), and its answer (ev312) with the same id, or null.
-    private suspend fun mcp(l: Link, method: String, params: JSONObject, waitMs: Long): String? {
+    private suspend fun mcp(l: Link, method: String, params: JsonElement, waitMs: Long): String? {
         val m0 = l.m0 ?: return null
         val id = l.callIds.getAndIncrement().toString()
         val reply = CompletableDeferred<String>()
         l.calls[id] = reply
         try {
-            val request = JSONObject().put("jsonrpc", "2.0").put("id", id.toInt()).put("method", method).put("params", params)
-            sendNetEvent(l, m0, netEvent(EV_MCP_REQUEST, ThriftWriter().str(1, request.toString()).done()))
+            val request = VisorJson.encodeToString(RpcMessage(method, params, id.toLong()))
+            sendNetEvent(l, m0, netEvent(EV_MCP_REQUEST, ThriftWriter().str(1, request).done()))
             return withTimeoutOrNull(waitMs) { reply.await() }
         } finally {
             l.calls.remove(id)

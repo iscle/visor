@@ -3,7 +3,11 @@ package com.macedonga.visor.data.assistant
 import android.content.Context
 import android.net.Uri
 import android.util.Base64
+import com.macedonga.visor.data.assistant.api.ResponsesAnswer
+import com.macedonga.visor.data.assistant.api.ResponsesRequest
+import com.macedonga.visor.data.assistant.api.element
 import com.macedonga.visor.data.assistant.mcp.OAuth
+import com.macedonga.visor.data.assistant.mcp.OAuthError
 import com.macedonga.visor.data.assistant.mcp.awaitLoopback
 import com.macedonga.visor.data.assistant.mcp.loopbackSocket
 import com.macedonga.visor.domain.model.assistant.ChatGptRefusal
@@ -14,7 +18,11 @@ import com.macedonga.visor.domain.model.assistant.ModelsError
 import com.macedonga.visor.domain.model.assistant.OPENAI_API
 import com.macedonga.visor.domain.model.assistant.Refusal
 import com.macedonga.visor.domain.repository.assistant.ChatGptRepository
-import com.macedonga.visor.domain.util.objects
+import com.macedonga.visor.domain.util.BooleanField
+import com.macedonga.visor.domain.util.LongField
+import com.macedonga.visor.domain.util.LooseList
+import com.macedonga.visor.domain.util.LooseString
+import com.macedonga.visor.domain.util.VisorJson
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -44,8 +52,15 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import org.json.JSONArray
-import org.json.JSONObject
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.jsonObject
 
 /**
  * Sign in with ChatGPT: the person's Plus or Pro plan pays for the answers instead of an API key. OpenAI's flow for
@@ -158,20 +173,20 @@ class ChatGptPlan @Inject constructor(@ApplicationContext context: Context, priv
                 "grant_type" to "authorization_code", "client_id" to client, "code" to code, "code_verifier" to verifier,
                 "redirect_uri" to redirect, "resource" to OPENAI_API,
             )
-            val granted = t.optString("scope").ifEmpty { uri.getQueryParameter("scope").orEmpty() }
+            val granted = t.scope.ifEmpty { uri.getQueryParameter("scope").orEmpty() }
             if (USE_SCOPE !in granted.split(' ', '+')) {
                 note("signed in, but the plan was not granted (scope: $granted)")
                 _signIn.value = ChatGptSignIn.Failed(ChatGptRefusal.NOT_ELIGIBLE)
                 return
             }
-            val claims = idClaims(t.optString("id_token"))
+            val claims = idClaims(t.idToken)
             // Straight from the token endpoint over TLS (OIDC Core 3.1.3.7): the claims are checked, not the signature.
-            check(claims.optString("nonce") == nonce) { "the sign-in was not this one" }
-            check(audience(claims).contains(client)) { "the sign-in was for another app" }
-            check(claims.optString("iss").startsWith(ISSUER)) { "the sign-in came from ${claims.optString("iss")}" }
+            check(claims.nonce == nonce) { "the sign-in was not this one" }
+            check(claims.audience.contains(client)) { "the sign-in was for another app" }
+            check(claims.iss.startsWith(ISSUER)) { "the sign-in came from ${claims.iss}" }
             keep(t)
-            val email = claims.optString("email").ifEmpty { claims.optString("name") }.ifEmpty { "ChatGPT" }
-            prefs.edit().putString(EMAIL, email).putString(ID_TOKEN, t.optString("id_token")).apply()
+            val email = claims.email.ifEmpty { claims.name }.ifEmpty { "ChatGPT" }
+            prefs.edit().putString(EMAIL, email).putString(ID_TOKEN, t.idToken).apply()
             note("signed in")
             _limited.value = false
             _notShared.value = false
@@ -209,49 +224,35 @@ class ChatGptPlan @Inject constructor(@ApplicationContext context: Context, priv
     }
 
     /** The ChatGPT plan registration and tokens for an encrypted backup, or null when never set up. */
-    fun exportState(): JSONObject? {
+    fun exportState(): ChatGptState? {
         val client = prefs.getString(CLIENT, null).orEmpty()
         val access = prefs.getString(ACCESS, null).orEmpty()
         val refresh = prefs.getString(REFRESH, null).orEmpty()
         if (client.isEmpty() && access.isEmpty() && refresh.isEmpty()) return null
-        return JSONObject()
-            .put(HOST, prefs.getString(HOST, null).orEmpty())
-            .put(CLIENT, client)
-            .put(ACCESS, access)
-            .put(REFRESH, refresh)
-            .put(EXPIRES, prefs.getLong(EXPIRES, 0L))
-            .put(ID_TOKEN, prefs.getString(ID_TOKEN, null).orEmpty())
-            .put(EMAIL, prefs.getString(EMAIL, null).orEmpty())
-            .put(NOTE, prefs.getBoolean(NOTE, false))
+        return ChatGptState(
+            prefs.getString(HOST, null).orEmpty(), client, access, refresh, prefs.getLong(EXPIRES, 0L),
+            prefs.getString(ID_TOKEN, null).orEmpty(), prefs.getString(EMAIL, null).orEmpty(), prefs.getBoolean(NOTE, false),
+        )
     }
 
     /** Restores ChatGPT plan registration and tokens from an encrypted backup. */
-    fun importState(o: JSONObject) {
+    fun importState(state: ChatGptState) {
         cancel()
         val editor = prefs.edit()
-        fun keepStr(key: String) {
-            val v = o.optString(key)
-            if (v.isNotEmpty()) editor.putString(key, v)
-        }
-        keepStr(HOST)
-        keepStr(CLIENT)
-        keepStr(ACCESS)
-        keepStr(REFRESH)
-        keepStr(ID_TOKEN)
-        keepStr(EMAIL)
-        if (o.has(EXPIRES)) editor.putLong(EXPIRES, o.optLong(EXPIRES, 0L))
-        if (o.has(NOTE)) {
-            val shown = o.optBoolean(NOTE, false)
-            editor.putBoolean(NOTE, shown)
-            _noteShown.value = shown
+        val texts = mapOf(
+            HOST to state.hostId, CLIENT to state.clientId, ACCESS to state.access, REFRESH to state.refresh,
+            ID_TOKEN to state.idToken, EMAIL to state.email,
+        )
+        for ((key, text) in texts) if (text.isNotEmpty()) editor.putString(key, text)
+        state.expiresAt?.let { editor.putLong(EXPIRES, it) }
+        state.noteShown?.let {
+            editor.putBoolean(NOTE, it)
+            _noteShown.value = it
         }
         editor.apply()
         _limited.value = false
         _notShared.value = false
-        val email = o.optString(EMAIL)
-        if (o.optString(ACCESS).isNotEmpty() && email.isNotEmpty()) {
-            store.update { it.copy(chatGpt = email) }
-        }
+        if (state.access.isNotEmpty() && state.email.isNotEmpty()) store.update { it.copy(chatGpt = state.email) }
     }
 
     /** The models the plan offers to this account, in the plan's order. */
@@ -268,9 +269,9 @@ class ChatGptPlan @Inject constructor(@ApplicationContext context: Context, priv
                 throw ModelsError(refused = code == 401 || code == 403, message = problem(code, text))
             }
             // {"models": [{slug, display_name, visibility}]}: the ones to show are "list", in the server's order.
-            val models = JSONObject(text).optJSONArray("models")?.objects().orEmpty()
-                .filter { it.optString("visibility") == "list" && it.optString("slug").isNotBlank() }
-                .map { ModelInfo(it.getString("slug"), it.optString("display_name").ifBlank { it.getString("slug") }, 0) }
+            val models = VisorJson.decodeFromString<PlanModels>(text).models
+                .filter { it.visibility == "list" && it.slug.isNotBlank() }
+                .map { ModelInfo(it.slug, it.displayName.ifBlank { it.slug }, 0) }
             if (models.isEmpty()) note("the model list named no models: ${text.take(300)}")
             models
         } finally {
@@ -282,8 +283,8 @@ class ChatGptPlan @Inject constructor(@ApplicationContext context: Context, priv
      * One Responses API call paid by the plan: streamed, as the plan requires, and read to its last event. The final
      * response object, or an error worded as the other providers' are.
      */
-    internal suspend fun respond(body: JSONObject): JSONObject {
-        val request = JSONObject(body.toString()).put("stream", true).put("store", false)
+    internal suspend fun respond(body: ResponsesRequest): ResponsesAnswer {
+        val request = body.copy(stream = true, store = false)
         var refreshed = false
         while (true) {
             val (code, answer) = stream(request, token())
@@ -318,7 +319,7 @@ class ChatGptPlan @Inject constructor(@ApplicationContext context: Context, priv
                 expired()
             }.also(::keep)
         }
-        return t.getString("access_token")
+        return t.access
     }
 
     private fun expired(): Nothing {
@@ -328,18 +329,18 @@ class ChatGptPlan @Inject constructor(@ApplicationContext context: Context, priv
         error("the ChatGPT sign-in expired; sign in again in Meta AI settings")
     }
 
-    private fun keep(t: JSONObject) {
+    private fun keep(t: PlanTokens) {
         prefs.edit()
-            .putString(ACCESS, t.getString("access_token"))
-            .apply { t.optString("refresh_token").takeIf { it.isNotEmpty() }?.let { putString(REFRESH, it) } }
-            .putLong(EXPIRES, System.currentTimeMillis() + t.optLong("expires_in", 3600) * 1000)
+            .putString(ACCESS, t.access)
+            .apply { if (t.refreshToken.isNotEmpty()) putString(REFRESH, t.refreshToken) }
+            .putLong(EXPIRES, System.currentTimeMillis() + (t.expiresIn ?: 3600) * 1000)
             .commit()
     }
 
     private fun hostId(): String = prefs.getString(HOST, null) ?: ("urn:uuid:" + UUID.randomUUID()).also { prefs.edit().putString(HOST, it).commit() }
 
     /** A form post to the token endpoint. */
-    private suspend fun form(vararg fields: Pair<String, String>): JSONObject = withContext(Dispatchers.IO) {
+    private suspend fun form(vararg fields: Pair<String, String>): PlanTokens = withContext(Dispatchers.IO) {
         val http = URL(TOKEN).openConnection() as HttpURLConnection
         try {
             http.requestMethod = "POST"
@@ -353,21 +354,20 @@ class ChatGptPlan @Inject constructor(@ApplicationContext context: Context, priv
             }
             val code = http.responseCode
             val text = (if (code in 200..299) http.inputStream else http.errorStream)?.use { it.readBytes().decodeToString() }.orEmpty()
-            val json = runCatching { JSONObject(text) }.getOrDefault(JSONObject())
             if (code !in 200..299) {
-                val err = json.optString("error")
-                val words = listOf(err, json.optString("error_description")).filter { it.isNotEmpty() }.joinToString(": ")
-                if (err in REFUSED_GRANTS) throw TokenRefused(words)
+                val refusal = OAuthError.of(text) ?: OAuthError()
+                val words = listOf(refusal.error, refusal.description).filter { it.isNotEmpty() }.joinToString(": ")
+                if (refusal.error in REFUSED_GRANTS) throw TokenRefused(words)
                 error(words.ifEmpty { "the sign-in answered $code" })
             }
-            json
+            VisorJson.decodeFromString<PlanTokens>(text)
         } finally {
             http.disconnect()
         }
     }
 
     /** The streamed call: the HTTP status and the final response; a stream that fails throws its error. */
-    private suspend fun stream(body: JSONObject, token: String): Pair<Int, JSONObject> = suspendCancellableCoroutine { call ->
+    private suspend fun stream(body: ResponsesRequest, token: String): Pair<Int, ResponsesAnswer> = suspendCancellableCoroutine { call ->
         val http = URL("$OPENAI_API/responses").openConnection() as HttpURLConnection
         call.invokeOnCancellation { thread { http.disconnect() } }
         try {
@@ -378,52 +378,45 @@ class ChatGptPlan @Inject constructor(@ApplicationContext context: Context, priv
             http.setRequestProperty("content-type", "application/json")
             http.setRequestProperty("accept", "text/event-stream")
             http.setRequestProperty("Authorization", "Bearer $token")
-            http.outputStream.use { it.write(body.toString().toByteArray()) }
+            http.outputStream.use { it.write(VisorJson.encodeToString(body).toByteArray()) }
             val code = http.responseCode
             if (code == 401) {
-                call.resume(401 to JSONObject())
+                call.resume(401 to ResponsesAnswer())
                 return@suspendCancellableCoroutine
             }
             if (code !in 200..299) {
                 val text = http.errorStream?.use { it.readBytes().decodeToString() }.orEmpty()
-                failed(code, runCatching { JSONObject(text) }.getOrNull())
+                failed(code, runCatching { VisorJson.decodeFromString<PlanFailure>(text) }.getOrNull())
             }
-            var done: JSONObject? = null
-            val items = JSONArray()
+            var done: ResponsesAnswer? = null
+            val items = ArrayList<JsonObject>()
             val deltas = StringBuilder()
             val seen = linkedMapOf<String, Int>()
             http.inputStream.bufferedReader().useLines { lines ->
                 for (line in lines) {
                     if (!line.startsWith("data:")) continue
-                    val event = runCatching { JSONObject(line.removePrefix("data:").trim()) }.getOrNull() ?: continue
-                    val type = event.optString("type")
-                    seen[type] = (seen[type] ?: 0) + 1
-                    when (type) {
-                        "response.output_item.done" -> event.optJSONObject("item")?.let(items::put)
-                        "response.output_text.delta" -> deltas.append(event.optString("delta"))
+                    val event = runCatching { VisorJson.decodeFromString<PlanEvent>(line.removePrefix("data:").trim()) }.getOrNull() ?: continue
+                    seen[event.type] = (seen[event.type] ?: 0) + 1
+                    when (event.type) {
+                        "response.output_item.done" -> event.item?.let(items::add)
+                        "response.output_text.delta" -> deltas.append(event.delta)
                         "response.completed", "response.incomplete" -> {
-                            done = event.getJSONObject("response")
+                            done = VisorJson.decodeFromJsonElement<ResponsesAnswer>(requireNotNull(event.response) { "the answer came without a response" })
                             break
                         }
                         // Mid-stream there is no status: a failure counts as the server's, unless failed() knows better.
-                        "response.failed" -> failed(502, event.optJSONObject("response"))
-                        "error" -> failed(502, event)
+                        "response.failed" -> failed(502, event.response?.let { VisorJson.decodeFromJsonElement<PlanFailure>(it) })
+                        "error" -> failed(502, VisorJson.decodeFromString<PlanFailure>(line.removePrefix("data:").trim()))
                     }
                 }
             }
-            val answer = done ?: error("the answer stopped before it was complete")
+            var answer = done ?: error("the answer stopped before it was complete")
             // OpenAI's own client reads the answer from the stream, not from the last event: the items, else the text.
-            if ((answer.optJSONArray("output")?.length() ?: 0) == 0) {
+            if (answer.output.isEmpty()) {
                 when {
-                    items.length() > 0 -> answer.put("output", items)
-                    deltas.isNotEmpty() -> answer.put(
-                        "output",
-                        JSONArray().put(
-                            JSONObject().put("type", "message").put("role", "assistant")
-                                .put("content", JSONArray().put(JSONObject().put("type", "output_text").put("text", deltas.toString()))),
-                        ),
-                    )
-                    else -> note("an answer came back with no output (${answer.optString("status")}; events ${seen.entries.joinToString { "${it.key} x${it.value}" }})")
+                    items.isNotEmpty() -> answer = answer.copy(output = items)
+                    deltas.isNotEmpty() -> answer = answer.copy(output = listOf(element(OutputMessage(deltas.toString())).jsonObject))
+                    else -> note("an answer came back with no output (${answer.status}; events ${seen.entries.joinToString { "${it.key} x${it.value}" }})")
                 }
             }
             _limited.value = false
@@ -437,10 +430,10 @@ class ChatGptPlan @Inject constructor(@ApplicationContext context: Context, priv
     }
 
     /** An error from the plan, worded as the other providers' are; a reached limit is kept for the settings to show. */
-    private fun failed(status: Int, json: JSONObject?): Nothing {
+    private fun failed(status: Int, body: PlanFailure?): Nothing {
         // A response carries its error; a stream's error event is one.
-        val err = json?.optJSONObject("error") ?: json
-        val code = err?.optString("code").orEmpty()
+        val err = body?.inner ?: body
+        val code = err?.code.orEmpty()
         if (code == LIMIT) {
             if (!_limited.value) note("usage limit reached")
             _limited.value = true
@@ -451,16 +444,15 @@ class ChatGptPlan @Inject constructor(@ApplicationContext context: Context, priv
             _notShared.value = true
             throw ModelRefused(403, "ChatGPT does not share this account's plan with Visor", Refusal.PLAN)
         }
-        val words = err?.optString("message").orEmpty().ifEmpty { json?.optString("detail").orEmpty() }.ifEmpty { code }
+        val words = err?.message.orEmpty().ifEmpty { body?.detail.orEmpty() }.ifEmpty { code }
         // A capability the plan does not offer, such as a tool, is refused as a server refuses a field.
         val shown = if (code == UNSUPPORTED) 400 else status
         error("the model answered $shown: ${words.ifEmpty { "no reason given" }}")
     }
 
     private fun problem(code: Int, text: String): String {
-        val json = runCatching { JSONObject(text) }.getOrNull()
-        return json?.optJSONObject("error")?.optString("message")?.takeIf { it.isNotEmpty() }
-            ?: json?.optString("detail")?.takeIf { it.isNotEmpty() } ?: "HTTP $code"
+        val failure = runCatching { VisorJson.decodeFromString<PlanFailure>(text) }.getOrNull()
+        return failure?.inner?.message.orEmpty().ifEmpty { failure?.detail.orEmpty() }.ifEmpty { "HTTP $code" }
     }
 
     private class TokenRefused(code: String) : IOException(code)
@@ -495,12 +487,91 @@ class ChatGptPlan @Inject constructor(@ApplicationContext context: Context, priv
             if (Uri.decode(pair.substringBefore('=')) == name) Uri.decode(pair.substringAfter('=', "")) else null
         }
 
-        fun idClaims(jwt: String): JSONObject {
+        fun idClaims(jwt: String): IdClaims {
             val payload = jwt.split('.').getOrNull(1) ?: error("no identity came back")
-            return JSONObject(String(Base64.decode(payload, Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP)))
+            return VisorJson.decodeFromString<IdClaims>(String(Base64.decode(payload, Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP)))
         }
+    }
+}
 
-        fun audience(claims: JSONObject): List<String> =
-            claims.optJSONArray("aud")?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: listOf(claims.optString("aud"))
+/** The plan's registration and tokens. Backups hold these names; what one leaves out stays as it is. */
+@Serializable
+data class ChatGptState(
+    @SerialName("host_id") val hostId: String = "",
+    @SerialName("client_id") val clientId: String = "",
+    val access: String = "",
+    val refresh: String = "",
+    @SerialName("expires_at") val expiresAt: LongField = null,
+    @SerialName("id_token") val idToken: String = "",
+    val email: String = "",
+    @SerialName("plan_note_shown") val noteShown: BooleanField = null,
+)
+
+@Serializable
+private class PlanTokens(
+    @SerialName("access_token") val accessToken: String = "",
+    @SerialName("refresh_token") @Serializable(LooseString::class) val refreshToken: String = "",
+    @SerialName("id_token") @Serializable(LooseString::class) val idToken: String = "",
+    @SerialName("expires_in") val expiresIn: LongField = null,
+    @Serializable(LooseString::class) val scope: String = "",
+) {
+    val access: String get() = accessToken.ifEmpty { throw SerializationException("the sign-in gave no token") }
+}
+
+/** What the identity token says. */
+@Serializable
+private class IdClaims(
+    val nonce: String = "",
+    val iss: String = "",
+    val email: String = "",
+    val name: String = "",
+    // One name, or a list of them.
+    private val aud: JsonElement? = null,
+) {
+    val audience: List<String>
+        get() = (aud as? JsonArray ?: listOfNotNull(aud)).mapNotNull { (it as? JsonPrimitive)?.content }
+}
+
+@Serializable
+private class PlanModels(@Serializable(LooseList::class) val models: List<Entry> = emptyList()) {
+    @Serializable
+    class Entry(
+        @Serializable(LooseString::class) val slug: String = "",
+        @SerialName("display_name") @Serializable(LooseString::class) val displayName: String = "",
+        @Serializable(LooseString::class) val visibility: String = "",
+    )
+}
+
+/** One event of a streamed answer. */
+@Serializable
+private class PlanEvent(
+    @Serializable(LooseString::class) val type: String = "",
+    val item: JsonObject? = null,
+    @Serializable(LooseString::class) val delta: String = "",
+    val response: JsonObject? = null,
+)
+
+/** An error as the plan words it: by itself, or in an answer's "error". */
+@Serializable
+private class PlanFailure(
+    private val error: JsonElement? = null,
+    @Serializable(LooseString::class) val code: String = "",
+    @Serializable(LooseString::class) val message: String = "",
+    @Serializable(LooseString::class) val detail: String = "",
+) {
+    val inner: PlanFailure? get() = (error as? JsonObject)?.let { VisorJson.decodeFromJsonElement<PlanFailure>(it) }
+}
+
+/** An answer put together from its deltas, as the service would have sent it. */
+@Serializable
+private class OutputMessage(val content: List<Text>) {
+    val type = "message"
+    val role = "assistant"
+
+    constructor(text: String) : this(listOf(Text(text)))
+
+    @Serializable
+    class Text(val text: String) {
+        val type = "output_text"
     }
 }

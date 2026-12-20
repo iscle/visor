@@ -2,17 +2,16 @@ package com.macedonga.visor.domain.util
 
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonDecoder
-import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import org.json.JSONArray
-import org.json.JSONObject
 
 /**
  * JSON as Visor reads and writes it. Reading forgives what servers, models and older files do: unknown names, comments,
@@ -75,8 +74,15 @@ class LooseList<T>(private val entry: KSerializer<T>) : KSerializer<List<T>> {
     }
 }
 
-/** The array's objects, in order; throws on an element that is not one. */
-fun JSONArray.objects(): List<JSONObject> = (0 until length()).map { getJSONObject(it) }
-
-/** The array's elements as strings, in order. */
-fun JSONArray.strings(): List<String> = (0 until length()).map { getString(it) }
+/** Values by name that lose only the ones that do not read, and are empty when they are no object. */
+class LooseMap<V>(key: KSerializer<String>, private val value: KSerializer<V>) : KSerializer<Map<String, V>> {
+    private val strict = MapSerializer(key, value)
+    override val descriptor = strict.descriptor
+    override fun serialize(encoder: Encoder, value: Map<String, V>) = strict.serialize(encoder, value)
+    override fun deserialize(decoder: Decoder): Map<String, V> {
+        val json = decoder as JsonDecoder
+        return (json.decodeJsonElement() as? JsonObject).orEmpty().mapNotNull { (name, e) ->
+            runCatching { name to json.json.decodeFromJsonElement(value, e) }.getOrNull()
+        }.toMap()
+    }
+}

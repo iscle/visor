@@ -1,7 +1,7 @@
 package com.macedonga.visor.data.assistant
 
 import com.macedonga.visor.domain.model.assistant.ToolResult
-import org.json.JSONObject
+import kotlinx.serialization.json.JsonObject
 
 /** Apps on this phone that answer some of the wearer's questions themselves, through the VDK. */
 interface AppVoices {
@@ -25,4 +25,4 @@ fun interface AppTools {
 }
 
 /** One app's tool as the model sees it, with the call that runs it. [app] names the app. */
-class AppTool(val name: String, val app: String, val help: String, val schema: JSONObject, val run: suspend (JSONObject) -> ToolResult)
+class AppTool(val name: String, val app: String, val help: String, val schema: JsonObject, val run: suspend (JsonObject) -> ToolResult)

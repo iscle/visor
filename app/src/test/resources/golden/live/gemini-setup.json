@@ -2,9 +2,6 @@
     "setup": {
         "model": "models/gemini-3.8-live-extended-thinking",
         "generationConfig": {
-            "responseModalities": [
-                "AUDIO"
-            ],
             "speechConfig": {
                 "voiceConfig": {
                     "prebuiltVoiceConfig": {
@@ -14,7 +11,10 @@
             },
             "thinkingConfig": {
                 "thinkingLevel": "low"
-            }
+            },
+            "responseModalities": [
+                "AUDIO"
+            ]
         },
         "systemInstruction": {
             "parts": [
@@ -22,11 +22,6 @@
                     "text": "Be \"brief\" / kind."
                 }
             ]
-        },
-        "inputAudioTranscription": {},
-        "outputAudioTranscription": {},
-        "contextWindowCompression": {
-            "slidingWindow": {}
         },
         "sessionResumption": {},
         "tools": [
@@ -49,6 +44,11 @@
                     }
                 ]
             }
-        ]
+        ],
+        "inputAudioTranscription": {},
+        "outputAudioTranscription": {},
+        "contextWindowCompression": {
+            "slidingWindow": {}
+        }
     }
 }

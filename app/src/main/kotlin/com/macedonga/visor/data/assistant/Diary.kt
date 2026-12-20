@@ -2,12 +2,11 @@ package com.macedonga.visor.data.assistant
 
 import com.macedonga.visor.domain.model.assistant.DayLines
 import com.macedonga.visor.domain.model.assistant.Memory
-import com.macedonga.visor.domain.model.assistant.ToolAction
 import com.macedonga.visor.domain.model.assistant.TurnRecord
 import com.macedonga.visor.domain.model.assistant.TurnSource
 import com.macedonga.visor.domain.repository.assistant.DiaryRepository
-import com.macedonga.visor.domain.util.objects
-import com.macedonga.visor.domain.util.strings
+import com.macedonga.visor.domain.util.LooseList
+import com.macedonga.visor.domain.util.VisorJson
 import java.io.File
 import java.time.LocalDate
 import java.util.UUID
@@ -21,8 +20,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import org.json.JSONArray
-import org.json.JSONObject
+import kotlinx.serialization.Serializable
 
 /**
  * Everything asked of the assistant, kept on the phone by day until it is deleted: one file per day with its turns
@@ -175,17 +173,14 @@ class Diary(private val dir: File, legacyTurns: File, legacyPhotos: File) : Diar
                 file.delete()
                 continue
             }
-            val json = JSONObject().put("turns", JSONArray().apply { turns.forEach { put(it.toJson()) } })
-            dayLines?.let { json.put("lines", it.text).put("linesAt", it.writtenAt) }
-            runCatching { write(file, json.toString()) }
+            runCatching { write(file, VisorJson.encodeToString(Day(turns, dayLines?.text, dayLines?.writtenAt))) }
         }
     }
 
     private fun saveMemories() {
         scope.launch {
             val list = _memories.value
-            val json = JSONArray().apply { list.forEach { put(JSONObject().put("id", it.id).put("text", it.text).put("at", it.at)) } }
-            runCatching { write(memoryFile, json.toString()) }
+            runCatching { write(memoryFile, VisorJson.encodeToString(list)) }
         }
     }
 
@@ -201,25 +196,24 @@ class Diary(private val dir: File, legacyTurns: File, legacyPhotos: File) : Diar
         val lines = HashMap<LocalDate, DayLines>()
         for (file in days.listFiles().orEmpty().filter { it.name.endsWith(".json") }) {
             val date = runCatching { LocalDate.parse(file.name.removeSuffix(".json")) }.getOrNull() ?: continue
-            val json = runCatching { JSONObject(file.readText()) }.getOrNull() ?: continue
-            json.optJSONArray("turns")?.objects()?.forEach { turnFrom(it)?.let(turns::add) }
-            json.optString("lines").takeIf { it.isNotEmpty() }?.let { lines[date] = DayLines(it, json.optLong("linesAt")) }
+            val day = runCatching { VisorJson.decodeFromString<Day>(file.readText()) }.getOrNull() ?: continue
+            turns += day.turns
+            if (!day.lines.isNullOrEmpty()) lines[date] = DayLines(day.lines, day.linesAt ?: 0)
         }
         _turns.value = turns.sortedBy { it.at }
         _lines.value = lines
         _memories.value = runCatching {
-            val a = JSONArray(memoryFile.readText())
-            a.objects().map { Memory(it.getString("id"), it.getString("text"), it.optLong("at")) }
+            VisorJson.decodeFromString(LooseList(Memory.serializer()), memoryFile.readText())
         }.getOrDefault(emptyList())
     }
 
     /** The old last-30 file and the photos it pointed at in the cache: moved in, each turn its own conversation by time. */
     private fun adopt(legacy: File, legacyPhotos: File) {
-        val old = runCatching { JSONArray(legacy.readText()) }.getOrNull()
+        val old = runCatching { VisorJson.decodeFromString(LooseList(TurnRecord.serializer()), legacy.readText()) }.getOrNull()
         if (old != null) {
             var conversation = ""
             var lastAt = 0L
-            val turns = old.objects().mapNotNull { turnFrom(it) }.sortedBy { it.at }.map { t ->
+            val turns = old.sortedBy { it.at }.map { t ->
                 if (conversation.isEmpty() || t.at - lastAt > LEGACY_WINDOW_MS) conversation = UUID.randomUUID().toString()
                 lastAt = t.at
                 val image = t.image.takeIf { it.isNotEmpty() }?.let { path ->
@@ -231,8 +225,7 @@ class Diary(private val dir: File, legacyTurns: File, legacyPhotos: File) : Diar
                 t.copy(conversation = conversation, image = image)
             }
             for ((date, list) in turns.groupBy { it.date }) {
-                val json = JSONObject().put("turns", JSONArray().apply { list.forEach { put(it.toJson()) } })
-                runCatching { write(File(days, "$date.json"), json.toString()) }
+                runCatching { write(File(days, "$date.json"), VisorJson.encodeToString(Day(list))) }
             }
         }
         legacy.delete()
@@ -245,28 +238,8 @@ class Diary(private val dir: File, legacyTurns: File, legacyPhotos: File) : Diar
     }
 }
 
-private fun TurnRecord.toJson(): JSONObject = JSONObject()
-    .put("id", interactionId).put("at", at).put("question", question).put("answer", answer)
-    .put("problem", problem).put("modelMs", modelMs).put("sentMs", sentMs).put("playedMs", playedMs)
-    .put("image", image).put("audio", audio).put("conversation", conversation).put("source", source.name).put("session", session)
-    .put("remembered", JSONArray(remembered))
-    .put("actions", JSONArray(actions.map {
-        JSONObject().put("server", it.server).put("what", it.what).put("ok", it.ok).put("kind", it.kind).put("subject", it.subject)
-    }))
-
-private fun turnFrom(o: JSONObject): TurnRecord? = runCatching {
-    TurnRecord(
-        interactionId = o.getString("id"), at = o.getLong("at"), question = o.optString("question"), answer = o.optString("answer"),
-        problem = o.optString("problem"), modelMs = o.optLong("modelMs"), sentMs = o.optLong("sentMs"),
-        playedMs = o.optLong("playedMs", -1), image = o.optString("image"), audio = o.optString("audio"),
-        conversation = o.optString("conversation"),
-        source = runCatching { TurnSource.valueOf(o.optString("source")) }.getOrDefault(TurnSource.GLASSES),
-        session = o.optString("session"),
-        remembered = o.optJSONArray("remembered")?.strings().orEmpty(),
-        actions = o.optJSONArray("actions")?.let { a ->
-            (0 until a.length()).mapNotNull { a.optJSONObject(it) }.map {
-                ToolAction(it.optString("server"), it.optString("what"), it.optBoolean("ok", true), it.optString("kind"), it.optString("subject"))
-            }
-        }.orEmpty(),
-    )
-}.getOrNull()
+/** A day's file. */
+@Serializable
+private class Day(
+    @Serializable(LooseList::class) val turns: List<TurnRecord> = emptyList(), val lines: String? = null, val linesAt: Long? = null,
+)

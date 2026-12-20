@@ -13,11 +13,6 @@
                 }
             ]
         },
-        "inputAudioTranscription": {},
-        "outputAudioTranscription": {},
-        "contextWindowCompression": {
-            "slidingWindow": {}
-        },
         "sessionResumption": {
             "handle": "h/1"
         },
@@ -38,6 +33,11 @@
                     }
                 ]
             }
-        ]
+        ],
+        "inputAudioTranscription": {},
+        "outputAudioTranscription": {},
+        "contextWindowCompression": {
+            "slidingWindow": {}
+        }
     }
 }

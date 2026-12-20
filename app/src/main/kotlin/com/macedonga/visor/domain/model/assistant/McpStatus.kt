@@ -1,5 +1,7 @@
 package com.macedonga.visor.domain.model.assistant
 
+import kotlinx.serialization.Serializable
+
 /** What a server is doing, for the settings and for the assistant. */
 data class McpStatus(
     val phase: Phase = Phase.IDLE,
@@ -19,7 +21,8 @@ data class McpStatus(
 }
 
 /** Something the assistant did through a tool, for the diary. [kind] and [subject] name Visor's own tools for the app to word; empty for a server's. */
-data class ToolAction(val server: String, val what: String, val ok: Boolean, val kind: String = "", val subject: String = "")
+@Serializable
+data class ToolAction(val server: String = "", val what: String = "", val ok: Boolean = true, val kind: String = "", val subject: String = "")
 
 /** A sign-in in progress. */
 sealed interface SignIn {

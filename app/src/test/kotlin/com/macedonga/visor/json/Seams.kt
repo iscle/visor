@@ -10,10 +10,14 @@ import com.macedonga.visor.data.assistant.ChatGptPlan
 import com.macedonga.visor.data.assistant.GlassesTool
 import com.macedonga.visor.data.assistant.GlassesToolbox
 import com.macedonga.visor.data.assistant.HandsetTools
+import com.macedonga.visor.data.assistant.LiveSlot
 import com.macedonga.visor.data.assistant.LiveToolOutcome
 import com.macedonga.visor.data.assistant.LiveToolset
 import com.macedonga.visor.data.assistant.PhoneTools
+import com.macedonga.visor.data.assistant.ProviderSlot
 import com.macedonga.visor.data.assistant.ToolDescription
+import com.macedonga.visor.data.assistant.ToolSpec
+import com.macedonga.visor.domain.util.wholeNumbers
 import com.macedonga.visor.data.assistant.glassesToolbox
 import com.macedonga.visor.data.assistant.mcp.Authorizer
 import com.macedonga.visor.data.assistant.mcp.ExposedTool
@@ -31,50 +35,55 @@ import com.macedonga.visor.domain.model.backup.BackupFile
 import com.macedonga.visor.domain.model.settings.Control
 import com.macedonga.visor.domain.model.settings.SettingSpec
 import com.macedonga.visor.domain.model.settings.parseSchema
+import com.macedonga.visor.domain.util.LooseMap
+import com.macedonga.visor.domain.util.VisorJson
 import dagger.hilt.EntryPoints
 import dagger.hilt.android.EntryPointAccessors
 import java.lang.reflect.InvocationTargetException
 import kotlin.coroutines.intrinsics.suspendCoroutineUninterceptedOrReturn
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
-import org.json.JSONArray
-import org.json.JSONObject
 
 /**
  * The one file of these tests that names org.json: where the app's own functions take or give its types, the tests hand
  * over and get back text. When the app's types change, change this file and no test.
  */
 object Seams {
-    fun o(json: String) = JSONObject(json)
-    fun a(json: String) = JSONArray(json)
+    /** A tool's arguments, as Brain hands them on. */
+    private fun given(json: String) = wholeNumbers(k(json)) as JsonObject
+    private fun k(json: String) = VisorJson.parseToJsonElement(json) as JsonObject
 
     fun appTool(name: String, app: String, help: String, schema: String, run: suspend (String) -> ToolResult) =
-        AppTool(name, app, help, o(schema)) { run(it.toString()) }
+        AppTool(name, app, help, k(schema)) { run(it.toString()) }
 
     fun glassesTools(
         advertised: List<String>, descriptions: Map<String, Pair<String, String>>? = null, call: suspend (String, String) -> ToolResult,
     ): GlassesToolbox? = glassesToolbox(
         advertised, { full, input -> call(full, input.toString()) },
-        descriptions?.let { d -> { _ -> d.mapValues { ToolDescription(it.value.first, o(it.value.second)) } } },
+        descriptions?.let { d -> { _ -> d.mapValues { ToolDescription(it.value.first, k(it.value.second)) } } },
     )
 
     /** Live AI's tools; [call] gets the arguments as text. */
     internal fun liveTools(instructions: String, openAi: String, gemini: String, call: suspend (String, String, ByteArray?) -> LiveToolOutcome) =
-        LiveToolset(instructions, a(openAi), a(gemini)) { name, input, frame -> call(name, input.toString(), frame) }
+        LiveToolset(instructions, VisorJson.decodeFromString(openAi), VisorJson.decodeFromString(gemini)) { name, input, frame -> call(name, input.toString(), frame) }
 
-    internal fun openAiTools(t: LiveToolset) = t.openAiTools.toString()
-    internal fun geminiTools(t: LiveToolset) = t.geminiDeclarations.toString()
-    internal suspend fun run(t: LiveToolset, name: String, input: String, frame: ByteArray?) = t.call(name, o(input), frame)
+    internal fun openAiTools(t: LiveToolset) = VisorJson.encodeToString(t.functions)
+    internal fun geminiTools(t: LiveToolset) = VisorJson.encodeToString(t.geminiFunctions)
+    internal suspend fun run(t: LiveToolset, name: String, input: String, frame: ByteArray?) = t.call(name, given(input), frame)
 
-    fun exportSlots(s: AssistantConfigStore) = s.exportSlots().toString()
-    fun importSlots(s: AssistantConfigStore, json: String) = s.importSlots(o(json))
-    fun exportLiveSlots(s: AssistantConfigStore) = s.exportLiveSlots().toString()
-    fun importLiveSlots(s: AssistantConfigStore, json: String) = s.importLiveSlots(o(json))
+    fun exportSlots(s: AssistantConfigStore) = VisorJson.encodeToString(s.exportSlots())
+    fun importSlots(s: AssistantConfigStore, json: String) = s.importSlots(VisorJson.decodeFromString(LooseMap(String.serializer(), ProviderSlot.serializer()), json))
+    fun exportLiveSlots(s: AssistantConfigStore) = VisorJson.encodeToString(s.exportLiveSlots())
+    fun importLiveSlots(s: AssistantConfigStore, json: String) = s.importLiveSlots(VisorJson.decodeFromString(LooseMap(String.serializer(), LiveSlot.serializer()), json))
 
-    fun importPlan(plan: ChatGptPlan, state: String) = plan.importState(o(state))
+    fun importPlan(plan: ChatGptPlan, state: String) = plan.importState(VisorJson.decodeFromString(state))
     /** A connection to [url]; what the server says by itself goes to [heard], as text. */
     internal fun mcp(url: String, scope: CoroutineScope, hint: Transport = Transport.AUTO, heard: MutableList<String> = ArrayList()): McpConnection {
         val http = OkHttpClient()
@@ -82,56 +91,56 @@ object Seams {
             override suspend fun headers() = mapOf("Authorization" to "Bearer mcp-test")
             override suspend fun recover(challenge: String?) = false
         }
-        return McpConnection(url.toHttpUrl(), hint, http, http, auth, scope, "9.9") { heard += it.toString() }
+        return McpConnection(url.toHttpUrl(), hint, http, http, auth, scope, "9.9") { heard += VisorJson.encodeToString(it) }
     }
 
-    internal suspend fun call(c: McpConnection, tool: String, arguments: String) = c.call(tool, o(arguments), 10_000)
+    internal suspend fun call(c: McpConnection, tool: String, arguments: String) = c.call(tool, given(arguments), 10_000)
     fun schema(t: McpTool) = t.schema.toString()
-    suspend fun call(hub: McpHub, t: ExposedTool, arguments: String, photo: ByteArray? = null) = hub.call(t, o(arguments), photo)
-    fun server(s: McpServer) = s.toJson().toString()
-    fun server(json: String) = McpServer.from(o(json))
-    fun grant(json: String) = OAuthGrant.from(o(json))
+    suspend fun call(hub: McpHub, t: ExposedTool, arguments: String, photo: ByteArray? = null) = hub.call(t, given(arguments), photo)
+    fun server(s: McpServer) = VisorJson.encodeToString(s)
+    fun server(json: String) = VisorJson.decodeFromString<McpServer>(json)
+    fun grant(json: String) = VisorJson.decodeFromString<OAuthGrant>(json)
 
     fun backup(b: Backups, keys: Boolean) = b.build(keys).toString()
-    fun restore(b: Backups, json: String, encrypted: Boolean) = b.startRestore(o(json), encrypted)
+    fun restore(b: Backups, json: String, encrypted: Boolean) = b.startRestore(k(json), encrypted)
 
     /** A backup file's JSON, null for no backup of Visor's. */
     suspend fun open(b: Backups, uri: String): Pair<BackupFile, String>? = b.read(uri)?.let { f ->
         f to when (f) { is BackupFile.Plain -> f.data.toString(); is BackupFile.Encrypted -> f.envelope.toString() }
     }
-    suspend fun decrypt(b: Backups, envelope: String, passphrase: String) = b.decrypt(o(envelope), passphrase.toCharArray()).toString()
+    suspend fun decrypt(b: Backups, envelope: String, passphrase: String) = b.decrypt(k(envelope), passphrase.toCharArray()).toString()
 
-    fun importToolkit(t: ToolkitStore, json: String) = t.importState(o(json))
-    fun exportToolkit(t: ToolkitStore) = t.exportState()?.toString()
+    fun importToolkit(t: ToolkitStore, json: String) = t.importState(VisorJson.decodeFromString(json))
+    fun exportToolkit(t: ToolkitStore) = t.exportState()?.let { VisorJson.encodeToString(it) }
 
     /** Help and schema by name, as the glasses described them; null schema text never happens. */
     fun described(json: String): Map<String, Pair<String, String>> = toolDescriptions(json).mapValues { it.value.help to it.value.schema.toString() }
     fun schema(t: GlassesTool) = t.schema.toString()
-    suspend fun call(b: GlassesToolbox, full: String, input: String) = b.call(full, o(input))
+    suspend fun call(b: GlassesToolbox, full: String, input: String) = b.call(full, given(input))
 
     /** A phone's tools as one JSON list, and one of them run. */
     internal fun tools(p: PhoneTools) = listed(p.tools)
     internal fun tools(h: HandsetTools) = listed(h.tools)
-    private fun listed(tools: List<Triple<String, String, JSONObject>>) =
-        JSONArray(tools.map { (name, help, schema) -> JSONObject().put("name", name).put("help", help).put("schema", schema) }).toString()
-    internal suspend fun run(p: PhoneTools, name: String, input: String) = p.run(name, o(input))
-    internal suspend fun run(h: HandsetTools, name: String, input: String) = h.run(name, o(input))
+    private fun listed(tools: List<ToolSpec>) =
+        JsonArray(tools.map { JsonObject(mapOf("name" to JsonPrimitive(it.name), "help" to JsonPrimitive(it.help), "schema" to it.schema)) }).toString()
+    internal suspend fun run(p: PhoneTools, name: String, input: String) = p.run(name, given(input))
+    internal suspend fun run(h: HandsetTools, name: String, input: String) = h.run(name, given(input))
 
     fun schema(t: AppTool) = t.schema.toString()
-    suspend fun run(t: AppTool, input: String) = t.run(o(input))
+    suspend fun run(t: AppTool, input: String) = t.run(given(input))
 
     /** A tool call the assistant makes over the glasses' own link. */
-    suspend fun glassesCall(a: Assistant, link: Any, full: String, input: String) = Private.suspending(a, "glassesCall", link, full, o(input)) as ToolResult
+    suspend fun glassesCall(a: Assistant, link: Any, full: String, input: String) = Private.suspending(a, "glassesCall", link, full, given(input)) as ToolResult
     @Suppress("UNCHECKED_CAST")
     suspend fun describeTools(a: Assistant, link: Any, names: List<String>) =
         (Private.suspending(a, "describeTools", link, names) as Map<String, ToolDescription>).mapValues { it.value.help to it.value.schema.toString() }
 
-    fun spec(json: String) = Private.call(Class.forName("com.macedonga.visor.data.glasses.settings.SettingSpecKt"), "parseSpec", o(json)) as SettingSpec
-    fun protoSchema(json: String) = parseSchema(o(json))
+    fun spec(json: String) = Private.call(Class.forName("com.macedonga.visor.data.glasses.settings.SettingSpecKt"), "parseSpec", VisorJson.parseToJsonElement(json)) as SettingSpec
+    fun protoSchema(json: String) = parseSchema(k(json))
     fun protoSchema(c: Control.Structured) = parseSchema(c.schema)
 
-    suspend fun respond(plan: ChatGptPlan, body: String) = plan.respond(o(body)).toString()
-    fun exportPlan(plan: ChatGptPlan): String? = plan.exportState()?.toString()
+    suspend fun respond(plan: ChatGptPlan, body: String) = VisorJson.encodeToString(plan.respond(VisorJson.decodeFromString(body)))
+    fun exportPlan(plan: ChatGptPlan): String? = plan.exportState()?.let { VisorJson.encodeToString(it) }
 }
 
 /** Everything these tests reach by reflection goes through here. */

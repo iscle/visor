@@ -4,8 +4,15 @@ package com.macedonga.visor.data.kit
 
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.domain.model.apps.NetworkClient
+import com.macedonga.visor.domain.util.VisorJson
+import com.macedonga.visor.domain.util.wholeNumbers
+import com.macedonga.visor.kit.protocol.EndedNotice
+import com.macedonga.visor.kit.protocol.EventNotice
 import com.macedonga.visor.kit.protocol.JsonRpc
 import com.macedonga.visor.kit.protocol.KitInternal
+import com.macedonga.visor.kit.protocol.KitJson
+import com.macedonga.visor.kit.protocol.RpcRequest
+import com.macedonga.visor.kit.protocol.SubscribeRequest
 import com.macedonga.visor.kit.server.Caller
 import com.macedonga.visor.kit.server.Dispatcher
 import com.macedonga.visor.kit.server.JsonRpcSession
@@ -27,7 +34,11 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
-import org.json.JSONObject
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.encodeToJsonElement
 
 /**
  * Posts the events of each network client's webhook topics to its URL, while the network door is open. Each client
@@ -63,27 +74,33 @@ class KitWebhooks @Inject constructor(private val clients: NetworkClients, priva
         val session = JsonRpcSession(
             dispatcher, Caller(NETWORK_UID, client.name, network = true),
             send = { message ->
-                val m = JSONObject(message)
-                val params = m.optJSONObject("params")
-                when (m.optString("method")) {
+                val m = KitJson.decodeFromString<Said>(message)
+                when (m.method) {
                     JsonRpc.EVENT -> {
-                        val topic = topics[params?.optLong("subscription")]
-                        if (topic != null) {
-                            val body = JSONObject().put("client", client.name).put("topic", topic)
-                                .put("event", params?.opt("event")).put("time", System.currentTimeMillis())
-                            bodies.trySend(body.toString())
-                        }
+                        val notice = KitJson.decodeFromJsonElement<EventNotice>(m.params)
+                        val topic = topics[notice.subscription]
+                        if (topic != null) bodies.trySend(VisorJson.encodeToString(Body(client.name, topic, wholeNumbers(notice.event), System.currentTimeMillis())))
                     }
-                    JsonRpc.ENDED -> log.add("Kit: ${client.name}'s webhook lost ${topics[params?.optLong("subscription")]}: ${params?.optJSONObject("failure")?.optString("message")}")
+                    JsonRpc.ENDED -> {
+                        val notice = KitJson.decodeFromJsonElement<EndedNotice>(m.params)
+                        log.add("Kit: ${client.name}'s webhook lost ${topics[notice.subscription]}: ${notice.failure?.message}")
+                    }
                 }
                 true
             },
             close = { bodies.close() },
         )
-        for ((id, topic) in topics) session.receive(JSONObject().put("jsonrpc", "2.0").put("id", id).put("method", JsonRpc.SUBSCRIBE).put("params", JSONObject().put("topic", topic)).toString())
+        for ((id, topic) in topics) session.receive(KitJson.encodeToString(RpcRequest(id = id, method = JsonRpc.SUBSCRIBE, params = KitJson.encodeToJsonElement(SubscribeRequest(topic)))))
         log.add("Kit: ${client.name}'s webhook posts ${client.topics.joinToString()}")
         return session
     }
+
+    /** What Visor says to a client: a notification with its [method] and [params], or an answer, which has neither. */
+    @Serializable
+    private class Said(val method: String? = null, val params: JsonElement = JsonNull)
+
+    @Serializable
+    private class Body(val client: String, val topic: String, val event: JsonElement, val time: Long)
 
     // A failure that may pass (no connection, a 5xx, a 429) is tried again a little later, so a blip in the network
     // does not lose an event. A receiver still failing after the retries is down: it gets one try per event until it

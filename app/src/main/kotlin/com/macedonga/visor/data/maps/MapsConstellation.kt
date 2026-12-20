@@ -14,6 +14,9 @@ import com.macedonga.visor.data.glasses.session.Responder
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.log.responderScope
 import com.macedonga.visor.data.phone.PhonePosition
+import com.macedonga.visor.domain.util.LooseBoolean
+import com.macedonga.visor.domain.util.LooseObject
+import com.macedonga.visor.domain.util.VisorJson
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.nio.ByteBuffer
 import java.util.UUID
@@ -27,7 +30,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import org.json.JSONObject
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 
 /** svc11004, the Display's Maps: location, routes and trips, on one channel; one flushed, never-ended zstd stream per direction. */
 @Singleton
@@ -433,9 +437,17 @@ class MapsConstellation @Inject constructor(
         }
     }
 
+    @Serializable
+    private class Options(@SerialName("channel_options") @Serializable(LooseChannel::class) val channel: ChannelOptions = ChannelOptions())
+
+    @Serializable
+    private class ChannelOptions(@Serializable(LooseBoolean::class) val receiveLocation: Boolean = false)
+
+    private object LooseChannel : LooseObject<ChannelOptions>(ChannelOptions.serializer())
+
     // A missing option is off, as the Display reads it; an unreadable message changes nothing.
     private fun wantsLocation(json: String): Boolean? = runCatching {
-        JSONObject(json).optJSONObject("channel_options")?.optBoolean("receiveLocation") ?: false
+        VisorJson.decodeFromString<Options>(json).channel.receiveLocation
     }.getOrNull()
 
     private fun grown(b: ByteBuffer): ByteBuffer = ByteBuffer.allocate(b.capacity() * 2).put(b.array(), 0, b.position())

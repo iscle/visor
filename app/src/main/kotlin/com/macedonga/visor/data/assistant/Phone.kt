@@ -1,10 +1,14 @@
 package com.macedonga.visor.data.assistant
 
+import com.macedonga.visor.data.assistant.InputSchema.Companion.text
 import com.macedonga.visor.domain.model.assistant.MediaControl
 import com.macedonga.visor.domain.model.assistant.ToolAction
 import com.macedonga.visor.domain.model.assistant.ToolResult
-import org.json.JSONArray
-import org.json.JSONObject
+import com.macedonga.visor.domain.util.LooseString
+import com.macedonga.visor.domain.util.VisorJson
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.decodeFromJsonElement
 
 /**
  * What the phone does for the wearer, as the Meta app does for the glasses: directions in the map app, and the music
@@ -50,37 +54,37 @@ internal class PhoneTools(private val phone: Phone) {
         "says what plays. Use them whenever the wearer asks for these, without asking first; say it was done only when the " +
         "tool says so."
 
-    /** Name, description and input schema of each tool. */
-    val tools: List<Triple<String, String, JSONObject>> = listOf(
-        Triple(
+    val tools: List<ToolSpec> = listOf(
+        ToolSpec(
             "directions", "Open the route to a place in the phone's map app, ready for the wearer to start.",
-            schema(
+            InputSchema.of(
                 "destination" to text("The place as precisely as known: a name with its town, or an address."),
                 "mode" to text("Only when the wearer says how they travel.", "driving", "walking", "bicycling", "transit"),
-                required = "destination",
+                required = listOf("destination"),
             ),
         ),
-        Triple(
+        ToolSpec(
             "play_media", "Play music, a podcast or radio in a phone app. A request to play or turn on music with no title is media_control resume when something is paused, else play_media with an empty query. Never say it plays without calling this tool; say only what its result says.",
-            schema(
+            InputSchema.of(
                 "query" to text("What to play as the wearer asked for it: a song, artist, album, playlist, genre, podcast or station. Empty for anything."),
                 "app" to text("The app the wearer named; empty for the one they use."),
-                required = "query",
+                required = listOf("query"),
             ),
         ),
-        Triple(
+        ToolSpec(
             "media_control", "Pause, resume, skip or stop what plays on the phone. A request to play or turn on music with no title is resume, when music is paused. Never say it is done without calling this tool; say only what its result says.",
-            schema("action" to text("What to do.", *MediaControl.entries.map { it.name.lowercase() }.toTypedArray()), required = "action"),
+            InputSchema.of("action" to text("What to do.", *MediaControl.entries.map { it.name.lowercase() }.toTypedArray()), required = listOf("action")),
         ),
-        Triple("now_playing", "What plays on the phone now.", schema()),
+        ToolSpec("now_playing", "What plays on the phone now.", InputSchema.of()),
     )
 
     /** Runs [name] when it is one of these tools: what the model is told, and the diary's line for it. Null for another tool. */
-    suspend fun run(name: String, input: JSONObject): Pair<ToolResult, ToolAction?>? = when (name) {
+    suspend fun run(name: String, input: JsonObject): Pair<ToolResult, ToolAction?>? = when (name) {
         "directions" -> {
-            val to = input.optString("destination").trim()
+            val asked = VisorJson.decodeFromJsonElement<Directions>(input)
+            val to = asked.destination.trim()
             if (to.isEmpty()) ToolResult("no destination", true) to null
-            else phone.directions(to, input.optString("mode").trim()).let { done ->
+            else phone.directions(to, asked.mode.trim()).let { done ->
                 told(done) {
                     if (it.tapToOpen) "The route to $to waits in a notification on the phone; tapping it opens ${it.app.ifEmpty { "the map app" }}."
                     else "The route to $to is open in ${it.app.ifEmpty { "the map app" }} on the phone; the wearer starts it there."
@@ -88,8 +92,9 @@ internal class PhoneTools(private val phone: Phone) {
             }
         }
         "play_media" -> {
-            val query = input.optString("query").trim()
-            phone.play(query, input.optString("app").trim()).let { done ->
+            val asked = VisorJson.decodeFromJsonElement<Play>(input)
+            val query = asked.query.trim()
+            phone.play(query, asked.app.trim()).let { done ->
                 // Which step gave up, for the answer to say.
                 val why = done.gaveUp.takeIf { it.isNotEmpty() }?.let { ": $it" }.orEmpty()
                 told(done) {
@@ -107,7 +112,8 @@ internal class PhoneTools(private val phone: Phone) {
             }
         }
         "media_control" -> {
-            val control = MediaControl.entries.firstOrNull { it.name.equals(input.optString("action").trim(), ignoreCase = true) }
+            val action = VisorJson.decodeFromJsonElement<Control>(input).action.trim()
+            val control = MediaControl.entries.firstOrNull { it.name.equals(action, ignoreCase = true) }
             if (control == null) ToolResult("unknown action", true) to null
             else phone.control(control).let { done -> told(done) { "Done: ${control.done}." } to done.action(control) }
         }
@@ -123,12 +129,13 @@ internal class PhoneTools(private val phone: Phone) {
         if (done.failure != null) ToolResult("It did not work: ${listOf(done.gaveUp, done.failure).filter { it.isNotEmpty() }.joinToString("; ")}.", true)
         else ToolResult(ok(done), false)
 
-    private companion object {
-        fun text(help: String, vararg options: String): JSONObject = JSONObject().put("type", "string").put("description", help)
-            .apply { if (options.isNotEmpty()) put("enum", JSONArray(options.toList())) }
+    // What the model writes for each tool.
+    @Serializable
+    private class Directions(@Serializable(LooseString::class) val destination: String = "", @Serializable(LooseString::class) val mode: String = "")
 
-        fun schema(vararg fields: Pair<String, JSONObject>, required: String? = null): JSONObject = JSONObject().put("type", "object")
-            .put("properties", JSONObject().apply { fields.forEach { (k, v) -> put(k, v) } })
-            .apply { required?.let { put("required", JSONArray().put(it)) } }
-    }
+    @Serializable
+    private class Play(@Serializable(LooseString::class) val query: String = "", @Serializable(LooseString::class) val app: String = "")
+
+    @Serializable
+    private class Control(@Serializable(LooseString::class) val action: String = "")
 }

@@ -77,7 +77,7 @@ class BackupJsonTest {
         r.pins().set(listOf("g:a", "v:b"))
         r.mcpStore().add(
             McpServer(
-                "srv-1", "Home", "http://127.0.0.1:9/mcp", enabled = false, auth = AuthKind.OAUTH, secret = "s", header = "X-Key", off = setOf("z", "a"), transport = Transport.SSE, clientId = "c", clientSecret = "cs", redirect = "r",
+                "srv-1", "Home", "http://127.0.0.1:9/mcp", enabled = false, auth = AuthKind.OAUTH, secret = "s", header = "X-Key", off = setOf("a", "z"), transport = Transport.SSE, clientId = "c", clientSecret = "cs", redirect = "r",
                 oauth = OAuthGrant("i", "a", "t", "r", "c", "cs", "client_secret_post", "r", "s", "res", true, "at", "rt", 4_102_444_800_000, 3_600_000),
             ),
         )
@@ -242,11 +242,37 @@ class BackupJsonTest {
         assertEquals(listOf("http://127.0.0.1:9/a", "http://127.0.0.1:9/a", false, AuthKind.NONE, setOf("t", "2")), s.run { listOf(name, url, enabled, auth, off) })
     }
 
-    @Test fun `BUG - a null in a backup is restored as the word null`() {
-        restore("""{"visor":1,"assistant":{"model":null,"instructions":null},"integrations":[{"name":null,"url":"http://127.0.0.1:9/a","enabled":false,"header":null}],"pins":[null]}""", false).getOrThrow()
-        assertEquals(listOf("null", "null"), r.assistantConfigStore().config.value.run { listOf(model, instructions) })
-        assertEquals(listOf("null", "null"), r.mcpStore().servers.value.single().run { listOf(name, header) })
-        assertEquals(listOf("null"), r.pins().ids.value)
+    @Test fun `a null in a backup is a missing value`() {
+        r.assistantConfigStore().update { it.copy(model = "kept") }
+        glasses(mapOf("wakeword_enabled" to "true"))
+        val end = restore(
+            """{"visor":1,"assistant":{"model":null,"instructions":null,"glassesVoice":null},"integrations":[{"name":null,"url":"http://127.0.0.1:9/a","enabled":false,"header":null}],
+            "pins":["a",null],"glasses":{"wakeword_enabled":null},"credentials":{"spotify":{"clientId":null},"currentSerial":null}}""", true,
+        ).getOrThrow()
+        assertEquals(0, end.notWritten)
+        assertEquals(listOf("kept", ""), r.assistantConfigStore().config.value.run { listOf(model, instructions) })
+        assertEquals(listOf("http://127.0.0.1:9/a", ""), r.mcpStore().servers.value.single().run { listOf(name, header) })
+        assertEquals(listOf("a"), r.pins().ids.value)
+        assertEquals("", r.spotifySearch().clientId)
+    }
+
+    @Test fun `a part of the wrong kind is passed over, the rest comes back`() {
+        r.pins().set(listOf("kept"))
+        r.notifyApps().restore(setOf("kept"))
+        restore(
+            """{"visor":1,"assistant":[],"live":"x","albums":5,"pins":{},"integrations":{},"notifications":{"muted":"x","onlyLocked":true},"import":"OFF",
+            "credentials":{"identities":{},"toolkit":[],"chatGptPlan":"x","bands":5,"networkClients":[],"metaLogin":7,"developer":[],"spotify":{"clientId":"here"}}}""", true,
+        ).getOrThrow()
+        assertEquals(listOf("kept"), r.pins().ids.value)
+        assertEquals(listOf(setOf("kept"), true), listOf(r.notifyApps().muted.value, r.notifyChoice().onlyLocked.value))
+        assertEquals("here", r.spotifySearch().clientId)
+    }
+
+    @Test fun `a hand-edited file still means what it says`() = runBlocking {
+        val f = File.createTempFile("visor", ".json")
+        f.writeText("\uFEFF// don't\n{visor: 1, /* \" */ 'import': 'OFF', # it's\n \"pins\": ['it\\'s \"a\" // b', \"it's \\\"c\\\" \\\\\"]}\n} bye")
+        val json = Seams.open(r.backups(), "file://${f.path}")!!.second
+        Golden.same("""{"visor":1,"import":"OFF","pins":["it's \"a\" // b","it's \"c\" \\"]}""", json)
     }
 
     @Test fun `damaged keys - an entry that does not read is passed over`() {
@@ -263,9 +289,13 @@ class BackupJsonTest {
         assertEquals("12", r.spotifySearch().clientId)
     }
 
-    @Test fun `damaged keys - a toolkit key or a scope list that does not read ends the restore`() {
-        assertTrue(restore("""{"visor":1,"credentials":{"toolkit":{"app_key":"AAAA"}}}""", true).isFailure)
-        assertTrue(restore("""{"visor":1,"credentials":{"toolkit":{"pairs":{"A":{"version":1}}}}}""", true).isFailure)
+    @Test fun `damaged keys - a toolkit key that does not read costs the toolkit, or its pair, only`() {
+        assertTrue(restore("""{"visor":1,"credentials":{"toolkit":{"app_key":"AAAA"},"spotify":{"clientId":"after"}}}""", true).isSuccess)
+        assertEquals("after", r.spotifySearch().clientId)
+        assertNull(Seams.exportToolkit(r.toolkitStore()))
+        val good = """{"authority":"$pkcs8","authority_pub":"01","version":4,"salt":"02","group":"03"}"""
+        assertTrue(restore("""{"visor":1,"credentials":{"toolkit":{"allowed":true,"pairs":{"A":{"version":1},"B":$good,"C":5,"D":${good.replace(pkcs8, "AAAA")}}}}}""", true).isSuccess)
+        assertEquals(listOf(null, 4L, null, null), listOf("A", "B", "C", "D").map { r.toolkitStore().pair(it)?.version })
         // A key that is null, one that is an object: read as text.
         assertTrue(restore("""{"visor":1,"pins":[{"a":1}]}""", true).isSuccess)
         assertEquals(listOf("{\"a\":1}"), r.pins().ids.value)

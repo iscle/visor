@@ -11,7 +11,7 @@
                         "number",
                         "null"
                     ],
-                    "minimum": 0
+                    "minimum": 0.0
                 },
                 "a": {
                     "const": "x/y"
@@ -34,7 +34,7 @@
                         "number",
                         "null"
                     ],
-                    "minimum": 0
+                    "minimum": 0.0
                 },
                 "a": {
                     "const": "x/y"
@@ -55,7 +55,7 @@
                 "b": {
                     "type": "number",
                     "nullable": true,
-                    "minimum": 0
+                    "minimum": 0.0
                 },
                 "a": {
                     "enum": [

@@ -9,6 +9,7 @@ import com.macedonga.visor.data.band.BandRecord
 import com.macedonga.visor.data.media.Assembly
 import com.macedonga.visor.data.media.GalleryIndex
 import com.macedonga.visor.data.media.PlaceLog
+import com.macedonga.visor.domain.model.apps.KitGrant
 import com.macedonga.visor.domain.model.apps.NetworkClient
 import com.macedonga.visor.domain.model.assistant.DayLines
 import com.macedonga.visor.domain.model.assistant.Memory
@@ -97,18 +98,19 @@ class StoredJsonTest {
 
     @Test fun `diary - older and damaged days`() {
         file("diary/days/2026-03-04.json").writeText(
-            """{"turns":[{"id":"a","at":"5","question":7,"answer":true,"source":"NEW","modelMs":"12","new":[1]},{"id":"b"},{"at":3},{"id":8,"at":2.9,"playedMs":null,
-            "remembered":["x",5,null],"actions":[{"server":"S","what":"w"},"text",null,{"ok":"false"}]},{"id":"c","at":9,"remembered":"x","actions":{}}],"lines":"","linesAt":4}""",
+            """{"turns":[{"id":"a","at":"5","question":7,"answer":true,"source":"NEW","modelMs":"12","new":[1]},{"id":"b"},{"at":3},"x",null,{"id":8,"at":2,"playedMs":null,
+            "remembered":["x",5],"actions":[{"server":"S","what":"w"},{"ok":"false"}]},{"id":"c","at":9,"question":null,"problem":null}],"lines":"","linesAt":4}""",
         )
         file("diary/days/2026-03-05.json").writeText("""{"lines":"Only lines"}""")
         file("diary/days/2026-03-06.json").writeText("""{"turns":[{"id":"cut","at":""")
         file("diary/days/2026-03-07.json").writeText("")
+        file("diary/days/2026-03-08.json").writeText("""{"turns":"x","lines":null}""")
         file("diary/days/notes.json").writeText("""{"turns":[{"id":"n","at":1}]}""")
         file("diary/memories.json").writeText("""[{"id":1,"text":2}]""")
         val d = diary()
         assertEquals(
             listOf(
-                TurnRecord("8", 2, "", remembered = listOf("x", "5", "null"), actions = listOf(ToolAction("S", "w", true), ToolAction("", "", false))),
+                TurnRecord("8", 2, "", remembered = listOf("x", "5"), actions = listOf(ToolAction("S", "w", true), ToolAction("", "", false))),
                 TurnRecord("a", 5, "7", "true", modelMs = 12), TurnRecord("c", 9, ""),
             ),
             d.turns.value,
@@ -116,16 +118,7 @@ class StoredJsonTest {
         assertEquals(mapOf(LocalDate.of(2026, 3, 5) to DayLines("Only lines", 0)), d.lines.value)
         assertEquals(listOf(Memory("1", "2", 0)), d.memories.value)
         file("diary/memories.json").writeText("""[{"id":"ok","text":"t","at":1},{"id":"no text"}]""")
-        assertEquals("one bad memory loses all", emptyList<Memory>(), diary().memories.value)
-    }
-
-    @Test fun `BUG - diary - a null text is the word null, and an element that is no turn ends the app's start`() {
-        file("diary/days/2026-03-04.json").writeText("""{"turns":[{"id":"a","at":1,"question":null,"problem":null}],"lines":null}""")
-        val d = diary()
-        assertEquals(TurnRecord("a", 1, "null", problem = "null"), d.turns.value.single())
-        assertEquals("null", d.lines.value.getValue(day).text)
-        file("diary/days/2026-03-04.json").writeText("""{"turns":["x"]}""")
-        assertTrue(runCatching { diary() }.isFailure)
+        assertEquals("one bad memory is passed over", listOf(Memory("ok", "t", 1)), diary().memories.value)
     }
 
     @Test fun `diary - the old last-30 file moves in`() {
@@ -175,7 +168,7 @@ class StoredJsonTest {
         assertEquals(Kept("old", "u", CaptureType.PHOTO, 7), g.entries.value["old"])
         assertEquals(listOf("5", 1L, 1.5, 2.0, listOf(0f, 0f, 1f, 1f), null), listOf(e.uri, e.takenAt, e.lat, e.lon, e.edit.crop, e.edit.frameUs))
         assertTrue("an edit without an angle", e.edit.angle.isNaN())
-        assertEquals(setOf("a", "5", "null"), g.dismissed.value)
+        assertEquals(setOf("a", "5"), g.dismissed.value)
         file("gallery.json").writeText("{}")
         file("dismissed.json").writeText("")
         assertEquals(0, GalleryIndex(context).run { entries.value.size + dismissed.value.size })
@@ -194,11 +187,11 @@ class StoredJsonTest {
         assertNull(PlaceLog(context).near(5))
     }
 
-    @Test fun `BUG - place log - one bad entry loses every place`() {
-        file("places.json").writeText("[[5,1,2,3],[6,1]]")
-        assertNull(PlaceLog(context).near(5))
-        file("places.json").writeText("[[5,1,2,3],null]")
-        assertNull(PlaceLog(context).near(5))
+    @Test fun `place log - a bad entry loses only itself`() {
+        for (bad in listOf("[6,1]", "null", "[6,1,null,3]", "[\"x\",1,2,3]", "{}")) {
+            file("places.json").writeText("[$bad,[5,1,2,3]]")
+            assertEquals(bad, Place(5, 1.0, 2.0, 3f), PlaceLog(context).near(6))
+        }
     }
 
     private class Saved { val ids = java.util.concurrent.CopyOnWriteArrayList<String>() }
@@ -331,6 +324,16 @@ class StoredJsonTest {
         assertEquals(listOf("1", "2", null), restarted().bands().all.value.single().run { listOf(serial, address, glasses) })
     }
 
+    @Test fun `bands - one that does not read loses only itself, and the file is put aside`() {
+        val before = """[{"serial":"a"},{"serial":"B1","address":"x","glasses":null},5,{"serial":"B2","address":"y","key":"%%%"}]"""
+        file("bands.json").writeText(before)
+        val b = restarted().bands()
+        assertEquals(listOf(BandRecord("B1", "x", null, null)), b.all.value)
+        b.save(BandRecord("B", "a", null, null))
+        assertEquals(before, file("bands.json.bad").readText())
+        assertEquals(listOf("B1", "B"), restarted().bands().all.value.map { it.serial })
+    }
+
     @Test fun `toolkit`() {
         val t = reach().toolkitStore()
         assertNull(Seams.exportToolkit(t))
@@ -356,11 +359,17 @@ class StoredJsonTest {
         assertEquals(listOf(NetworkClient("5", setOf(Scope("a"), Scope("1")), "h")), restarted().networkClients().all.value)
     }
 
-    @Test fun `BUG - network clients, kit grants - a damaged entry ends the app's start`() {
-        prefs("kit_network").edit().putString("clients", """[{"name":"n"}]""").commit()
-        assertTrue(runCatching { restarted().networkClients() }.isFailure)
-        prefs("kit_grants").edit().putString("apps", "{").commit()
-        assertTrue(runCatching { restarted().kitGrants() }.isFailure)
+    @Test fun `network clients, kit grants - a damaged entry is dropped alone`() {
+        prefs("kit_network").edit().putString("clients", """[{"name":"n"},5,{"name":null,"hash":"h","scopes":[]},{"name":"m","hash":null,"scopes":[]},{"name":"ok","hash":"h","scopes":["a",null]}]""").commit()
+        assertEquals(listOf(NetworkClient("ok", setOf(Scope("a")), "h")), restarted().networkClients().all.value)
+        prefs("kit_grants").edit().putString("apps", """{"a":5,"b":{"scopes":["x"]},"c":{"certificate":null,"scopes":["x"]},"d":{"certificate":"1","scopes":["x",null]}}""").commit()
+        assertEquals(mapOf("d" to KitGrant("1", setOf(Scope("x")))), restarted().kitGrants().all.value)
+        for (bad in listOf("", "{", "[]")) {
+            prefs("kit_network").edit().putString("clients", bad).commit()
+            assertEquals(bad, emptyList<NetworkClient>(), restarted().networkClients().all.value)
+            prefs("kit_grants").edit().putString("apps", bad).commit()
+            assertEquals(bad, emptyMap<String, KitGrant>(), restarted().kitGrants().all.value)
+        }
         prefs("kit_web_apps").edit().putString("grants", "{").commit()
         assertEquals("these are guarded", emptyMap<String, Any>(), restarted().kitWebApps().grants.value)
     }
@@ -388,7 +397,7 @@ class StoredJsonTest {
         Golden.same("""{"https://a.test":"camera,media.read"}""", prefs("kit_web_apps").getString("grants", null)!!)
         assertEquals(setOf(Scope("camera"), Scope("media.read")), restarted().kitWebApps().scopesOf("https://a.test"))
         prefs("kit_web_apps").edit().putString("grants", """{"a":"x,,y","n":5,"z":null}""").commit()
-        assertEquals(mapOf("a" to setOf(Scope("x"), Scope("y")), "n" to setOf(Scope("5")), "z" to setOf(Scope("null"))), restarted().kitWebApps().grants.value)
+        assertEquals(mapOf("a" to setOf(Scope("x"), Scope("y")), "n" to setOf(Scope("5"))), restarted().kitWebApps().grants.value)
     }
 
     // --- the pairs -----------------------------------------------------------
@@ -434,7 +443,7 @@ class StoredJsonTest {
         assertEquals(setOf("a", "c", "d"), seen.keys)
         assertEquals(PairSeen(50, at = 7, folded = true, freeMb = 12, temperatureC = 20.5), seen["a"])
         assertEquals(PairSeen(), seen["c"])
-        assertEquals("BUG: a null name is the word null", PairSeen(name = "null"), seen["d"])
+        assertEquals("a null is a missing value", PairSeen(), seen["d"])
     }
 
     @Suppress("UNCHECKED_CAST")
@@ -453,7 +462,7 @@ class StoredJsonTest {
         kept.writeText("""[{"session":"3","lines":[{"id":1,"text":2,"time":"4","source":null}]}]""")
         val odd = restarted().captionTranscripts()
         awaitTrue("the odd turns") { odd.saved.value.isNotEmpty() }
-        assertEquals(listOf(SavedCaptions(3, listOf(CaptionLine("1", "2", "null", true, 4)))), odd.saved.value)
+        assertEquals(listOf(SavedCaptions(3, listOf(CaptionLine("1", "2", null, true, 4)))), odd.saved.value)
         for (bad in listOf("", "{}", "[5]", """[{"session":1}]""", """[{"session":1,"lines":[{"id":"1"}]}]""")) {
             kept.writeText(bad)
             assertEquals(bad, emptyList<SavedCaptions>(), Private.call(odd, "read"))

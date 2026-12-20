@@ -14,8 +14,8 @@
                 "role": "user",
                 "content": [
                     {
-                        "type": "text",
-                        "text": "What is that?"
+                        "text": "What is that?",
+                        "type": "text"
                     }
                 ]
             },
@@ -40,32 +40,32 @@
                 "role": "user",
                 "content": [
                     {
-                        "type": "tool_result",
                         "tool_use_id": "a",
                         "content": [
                             {
-                                "type": "text",
-                                "text": "the glasses photo is attached"
+                                "text": "the glasses photo is attached",
+                                "type": "text"
                             },
                             {
-                                "type": "image",
                                 "source": {
+                                    "data": "/9j/AQID",
                                     "type": "base64",
-                                    "media_type": "image/jpeg",
-                                    "data": "/9j/AQID"
-                                }
+                                    "media_type": "image/jpeg"
+                                },
+                                "type": "image"
                             }
-                        ]
+                        ],
+                        "type": "tool_result"
                     },
                     {
-                        "type": "tool_result",
                         "tool_use_id": "b",
                         "content": "a camera request was already made for this question; use that result",
-                        "is_error": true
+                        "is_error": true,
+                        "type": "tool_result"
                     }
                 ]
             }
         ],
-        "tools": "golden:shared/tools-e2f00fdc"
+        "tools": "golden:shared/tools-7b7bf9c0"
     }
 }

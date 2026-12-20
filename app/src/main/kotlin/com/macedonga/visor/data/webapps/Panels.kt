@@ -10,11 +10,19 @@ import com.macedonga.visor.data.account.MetaLogin
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.Responder
+import com.macedonga.visor.data.internet.MetaAnswer
 import com.macedonga.visor.data.internet.RequestLog
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.log.responderScope
+import com.macedonga.visor.data.toolkit.BloksScreen
 import com.macedonga.visor.data.toolkit.BriefingCards
 import com.macedonga.visor.domain.model.log.RequestSource
+import com.macedonga.visor.domain.util.LooseBoolean
+import com.macedonga.visor.domain.util.LooseList
+import com.macedonga.visor.domain.util.LooseLong
+import com.macedonga.visor.domain.util.LooseString
+import com.macedonga.visor.domain.util.VisorJson
+import com.macedonga.visor.domain.util.PlainDouble
 import com.macedonga.visor.domain.util.Wire
 import com.macedonga.visor.util.allows
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -27,8 +35,13 @@ import javax.inject.Inject
 import javax.inject.Provider
 import javax.inject.Singleton
 import kotlinx.coroutines.launch
-import org.json.JSONArray
-import org.json.JSONObject
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 
 /** svc9002, the Display home's Briefing panel: Meta's XFBGlanceablesQuery cards, then apps' own, gzipped as Bloks. */
 @Singleton
@@ -75,22 +88,18 @@ class Panels @Inject constructor(
         try {
             val ours = apps.all.value
             // Meta's cards failing leaves the apps' ones.
-            val g = runCatching { metaCards(host) }.getOrElse { if (ours.isEmpty()) throw it else JSONObject() }
+            val g = runCatching { metaCards(host) }.getOrElse { if (ours.isEmpty()) throw it else Glanceables() }
             val hashes = mutableMapOf<String, String>()
-            val payloads = g.optJSONArray("l1_payload_list") ?: JSONArray()
             val bloks = Wire.Writer()
-            for (i in 0 until payloads.length()) {
-                val p = payloads.getJSONObject(i)
-                val cardId = p.optString("id")
-                val hash = p.optString("content_hash")
-                hashes[cardId] = hash
+            for (p in g.payloads) {
+                hashes[p.id] = p.hash
                 bloks.message(1) {
-                    string(1, cardId)
-                    string(2, p.optString("payload"))
-                    string(3, hash)
+                    string(1, p.id)
+                    string(2, p.payload)
+                    string(3, p.hash)
                 }
             }
-            Template.of(payloads)?.let { template = it }
+            Template.of(g.payloads)?.let { template = it }
             val template = template
             for (card in ours) {
                 val payload = if (card.detail != null && template != null) template.onto(card) else card.payload
@@ -102,22 +111,19 @@ class Panels @Inject constructor(
                     string(3, hashes.getValue(card.key))
                 }
             }
-            bloks.string(2, g.optString("preview"))
+            bloks.string(2, g.preview)
             val gz = ByteArrayOutputStream().also { out -> GZIPOutputStream(out).use { it.write(bloks.toByteArray()) } }.toByteArray()
 
             val data = Wire.Writer()
             data.bytes(1, gz)
-            val cards = g.optJSONArray("all_glanceables") ?: JSONArray()
-            for (i in 0 until cards.length()) {
-                val c = cards.getJSONObject(i)
-                val name = c.optString("name")
+            for (c in g.cards) {
                 data.message(2) {
-                    string(1, c.optString("id"))
-                    string(2, name)
-                    string(3, "Shows ${name.lowercase()} information")
-                    flag(4, c.optBoolean("enabled"))
-                    string(6, hashes[c.optString("id")].orEmpty())
-                    string(7, c.optString("icon_uri"))
+                    string(1, c.id)
+                    string(2, c.name)
+                    string(3, "Shows ${c.name.lowercase()} information")
+                    flag(4, c.enabled)
+                    string(6, hashes[c.id].orEmpty())
+                    string(7, c.icon)
                 }
             }
             for (card in ours) {
@@ -131,9 +137,9 @@ class Panels @Inject constructor(
                 }
             }
             // With apps' cards on it, the Display asks again within seconds, so an app's live card keeps up.
-            val fresh = g.optLong("fresh_ttl", FRESH_S).let { if (ours.isEmpty()) it else minOf(it, APPS_FRESH_S) }
+            val fresh = g.fresh.let { if (ours.isEmpty()) it else minOf(it, APPS_FRESH_S) }
             data.varint(3, fresh)
-            data.varint(4, g.optLong("ttl", TTL_S))
+            data.varint(4, g.ttl)
             val ms = (System.nanoTime() - started) / 1_000_000f
             val stats = Wire.message { varint(1, OS_ANDROID); float(3, ms) }
             val command = Wire.message {
@@ -143,7 +149,7 @@ class Panels @Inject constructor(
                 bytes(10, data.toByteArray())
             }
             mux.send(reply, command, messageType = MT_OPEN)
-            requests.finish(id, "from Meta, ${payloads.length()} cards, and ${ours.size} of apps", failed = false, bytes = gz.size.toLong())
+            requests.finish(id, "from Meta, ${g.payloads.size} cards, and ${ours.size} of apps", failed = false, bytes = gz.size.toLong())
         } catch (error: Exception) {
             requests.finish(id, "failed: ${error.message}", failed = true)
             val details = Wire.message { string(1, error.message ?: "failed") }
@@ -158,36 +164,72 @@ class Panels @Inject constructor(
      * Meta's cards for [host], from Meta or from its last answer to the same question while that is fresh: with apps'
      * cards the Display asks every few seconds, and Meta's change far less often.
      */
-    private fun metaCards(host: Host): JSONObject {
+    private fun metaCards(host: Host): Glanceables {
         val key = listOf(host.versioningId, host.designSystem, host.persist, host.cards.filter { it.enabled }.map { it.id to it.hash }).toString()
         meta?.takeIf { it.key == key && SystemClock.elapsedRealtime() < it.until }?.let { return it.glanceables }
         val g = fetch(host)
-        meta = Cached(key, g, SystemClock.elapsedRealtime() + g.optLong("fresh_ttl", FRESH_S) * 1_000)
+        meta = Cached(key, g, SystemClock.elapsedRealtime() + g.fresh * 1_000)
         return g
     }
 
-    private class Cached(val key: String, val glanceables: JSONObject, val until: Long)
+    private class Cached(val key: String, val glanceables: Glanceables, val until: Long)
 
-    private fun fetch(host: Host): JSONObject {
-        val vars = JSONObject()
-            .put("bloks_version_id", host.versioningId)
-            .put("device_type", if (host.device == DEVICE_WRIST) "WRIST" else "GREATWHITE")
-            .put("design_system_version", host.designSystem)
-            .put("timezone", TimeZone.getDefault().id)
-            .put("request_id", host.requestId)
-            .put("assistant_locale", Locale.getDefault().toString())
-            .put("display_locale", Locale.getDefault().toString())
-        here()?.let { (lat, lon) -> vars.put("latitude", lat).put("longitude", lon) }
-        if (host.persist) {
-            vars.put("enabled_glanceables", JSONArray(host.cards.filter { it.enabled }.map { JSONObject().put("id", it.id).put("name", it.name).put("cached_hash", it.hash) }))
-        }
-        val answer = login.get().graphql("XFBGlanceablesQuery", GLANCEABLES_DOC, vars.toString())
-        val json = JSONObject(answer)
-        json.optJSONArray("errors")?.let { error(it.optJSONObject(0)?.optString("message") ?: "Meta refused it") }
-        val data = json.optJSONObject("data") ?: error(json.optJSONObject("error")?.optString("message") ?: answer.take(300))
+    /** Meta's cards: their [payloads], and the list of all there are. */
+    @Serializable
+    private class Glanceables(
+        @SerialName("l1_payload_list") @Serializable(LooseList::class) val payloads: List<Payload> = emptyList(),
+        @SerialName("all_glanceables") @Serializable(LooseList::class) val cards: List<Listed> = emptyList(),
+        @Serializable(LooseString::class) val preview: String = "",
+        @SerialName("fresh_ttl") @Serializable(LooseLong::class) val fresh: Long = FRESH_S,
+        @Serializable(LooseLong::class) val ttl: Long = TTL_S,
+    )
+
+    /** [payload] is a [BloksScreen] as text. */
+    @Serializable
+    private class Payload(
+        @Serializable(LooseString::class) val id: String = "",
+        @SerialName("content_hash") @Serializable(LooseString::class) val hash: String = "",
+        @Serializable(LooseString::class) val payload: String = "",
+    )
+
+    @Serializable
+    private class Listed(
+        @Serializable(LooseString::class) val id: String = "",
+        @Serializable(LooseString::class) val name: String = "",
+        @Serializable(LooseBoolean::class) val enabled: Boolean = false,
+        @SerialName("icon_uri") @Serializable(LooseString::class) val icon: String = "",
+    )
+
+    @Serializable
+    private class Variables(
+        @SerialName("bloks_version_id") val versioningId: String,
+        @SerialName("device_type") val device: String,
+        @SerialName("design_system_version") val designSystem: String,
+        val timezone: String,
+        @SerialName("request_id") val requestId: String,
+        @SerialName("assistant_locale") val assistantLocale: String,
+        @SerialName("display_locale") val displayLocale: String,
+        @Serializable(PlainDouble::class) val latitude: Double?,
+        @Serializable(PlainDouble::class) val longitude: Double?,
+        @SerialName("enabled_glanceables") val enabled: List<Known>?,
+    )
+
+    @Serializable
+    private class Known(val id: String, val name: String, @SerialName("cached_hash") val hash: String)
+
+    private fun fetch(host: Host): Glanceables {
+        val locale = Locale.getDefault().toString()
+        val here = here()
+        val vars = Variables(
+            host.versioningId, if (host.device == DEVICE_WRIST) "WRIST" else "GREATWHITE", host.designSystem, TimeZone.getDefault().id, host.requestId,
+            locale, locale, here?.first, here?.second,
+            if (host.persist) host.cards.filter { it.enabled }.map { Known(it.id, it.name, it.hash) } else null,
+        )
+        val answer = login.get().graphql("XFBGlanceablesQuery", GLANCEABLES_DOC, VisorJson.encodeToString(vars))
+        val data = MetaAnswer.data(answer)
         // Debug builds keep the last answer, the model for cards of Visor's own.
         if (BuildConfig.DEBUG) runCatching { context.filesDir.resolve("glanceables.json").writeText(answer) }
-        return data.getJSONObject("xfb_glanceables")
+        return VisorJson.decodeFromJsonElement(data["xfb_glanceables"] ?: error("No value for xfb_glanceables"))
     }
 
     /** The phone's last known place, for the weather; none without the permission. */
@@ -206,27 +248,25 @@ class Panels @Inject constructor(
      * card's name and the hash of its detail. Written for the Display's Bloks version, so they come from Meta's cards
      * of the day. Stocks' carry no location or spoken label.
      */
-    private class Template(val name: String, val hash: String, val extensions: JSONArray) {
+    private class Template(val name: String, val hash: String, val extensions: JsonArray) {
         /** [card]'s payload with these scripts on its root, naming it and its detail instead. */
         fun onto(card: BriefingCards.Card): String {
-            val payload = JSONObject(card.payload)
-            val tree = payload.getJSONObject("layout").getJSONObject("bloks_payload").getJSONObject("tree")
-            val root = tree.getJSONObject(tree.keys().next())
-            val scripts = JSONArray(extensions.toString().replace("\\\"$name\\\"", "\\\"${card.key}\\\"").replace(hash, card.detailHash))
-            root.put(EXTENSIONS, scripts)
-            return payload.toString()
+            val payload = VisorJson.decodeFromString<BloksScreen>(card.payload).layout.payload
+            val (style, root) = checkNotNull(payload.tree).entries.first()
+            val scripts = VisorJson.parseToJsonElement(extensions.toString().replace("\\\"$name\\\"", "\\\"${card.key}\\\"").replace(hash, card.detailHash))
+            val clickable = JsonObject(payload.tree + (style to JsonObject(root.jsonObject + (EXTENSIONS to scripts))))
+            return VisorJson.encodeToString(BloksScreen(payload.copy(tree = clickable)))
         }
 
         companion object {
             private val EXTENSIONS = String(Character.toChars(133))
             private val HASH = Regex("[0-9a-f]{32}")
 
-            fun of(payloads: JSONArray): Template? = (0 until payloads.length()).mapNotNull { i ->
+            fun of(payloads: List<Payload>): Template? = payloads.filter { it.id.isNotEmpty() }.mapNotNull { p ->
                 runCatching {
-                    val p = payloads.getJSONObject(i)
-                    val tree = JSONObject(p.getString("payload")).getJSONObject("layout").getJSONObject("bloks_payload").getJSONObject("tree")
-                    val scripts = tree.getJSONObject(tree.keys().next()).getJSONArray(EXTENSIONS)
-                    Template(p.getString("id"), HASH.find(scripts.toString())!!.value, scripts)
+                    val tree = VisorJson.decodeFromString<BloksScreen>(p.payload).layout.payload.tree!!
+                    val scripts = tree.values.first().jsonObject.getValue(EXTENSIONS).jsonArray
+                    Template(p.id, HASH.find(scripts.toString())!!.value, scripts)
                 }.getOrNull()
             }.sortedBy { it.name != "Stocks" }.firstOrNull()
         }

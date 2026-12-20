@@ -1,7 +1,11 @@
 package com.macedonga.visor.data.assistant
 
 import android.util.Base64
+import com.macedonga.visor.data.assistant.api.TextMessage
+import com.macedonga.visor.data.assistant.api.errorMessage
 import com.macedonga.visor.domain.model.assistant.AssistantConfig
+import com.macedonga.visor.domain.util.LooseString
+import com.macedonga.visor.domain.util.VisorJson
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
@@ -12,8 +16,14 @@ import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
-import org.json.JSONArray
-import org.json.JSONObject
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.decodeFromJsonElement
 
 /** Why a cloud speech service gave no audio, in its own words where it gave any. */
 class SpeechError(message: String) : Exception(message)
@@ -61,40 +71,77 @@ suspend fun speechVoices(config: AssistantConfig): List<String> = withContext(Di
         http.instanceFollowRedirects = false
         if (config.ttsApiKey.isNotBlank()) http.setRequestProperty("Authorization", "Bearer ${config.ttsApiKey.trim()}")
         if (http.responseCode !in 200..299) return@withContext emptyList()
-        val answer = JSONObject(http.inputStream.use { it.readBytes().decodeToString() })
-        val data = answer.optJSONArray("data")
-        val groups = data?.let { d -> (0 until d.length()).mapNotNull { d.optJSONObject(it)?.takeIf { g -> g.has("voices") } } }.orEmpty()
-        val list = answer.optJSONArray("voices")
-            ?: (groups.firstOrNull { it.optString("model") == config.ttsModel.trim() } ?: groups.singleOrNull())?.optJSONArray("voices")
+        val answer = VisorJson.decodeFromString<VoiceList>(http.inputStream.use { it.readBytes().decodeToString() })
+        val data = answer.data as? JsonArray
+        val groups = data.orEmpty().filter { it is JsonObject && "voices" in it }.map { VisorJson.decodeFromJsonElement<VoiceList>(it) }
+        val list = answer.voices as? JsonArray
+            ?: (groups.firstOrNull { it.model == config.ttsModel.trim() } ?: groups.singleOrNull())?.let { it.voices as? JsonArray }
             ?: data?.takeIf { groups.isEmpty() }
             ?: return@withContext emptyList()
-        (0 until list.length()).mapNotNull { i ->
-            when (val v = list.opt(i)) {
-                is String -> v
-                is JSONObject -> v.optString("id").ifBlank { v.optString("voice_id") }.ifBlank { v.optString("name") }
+        list.mapNotNull { v ->
+            when (v) {
+                is JsonPrimitive -> v.content.takeIf { v.isString }
+                is JsonObject -> VisorJson.decodeFromJsonElement<NamedVoice>(v).run { id.ifBlank { voiceId }.ifBlank { name } }
                 else -> null
             }?.takeIf { it.isNotBlank() }
         }.distinct()
     } catch (_: java.io.IOException) {
         emptyList()
-    } catch (_: org.json.JSONException) {
+    } catch (_: SerializationException) {
         emptyList()
     } finally {
         http.disconnect()
     }
 }
 
+/** The services' lists differ: names or objects, in "voices" or "data", or there by model. */
+@Serializable
+private class VoiceList(
+    val voices: JsonElement? = null, val data: JsonElement? = null, @Serializable(LooseString::class) val model: String = "",
+)
+
+@Serializable
+private class NamedVoice(
+    @Serializable(LooseString::class) val id: String = "",
+    @SerialName("voice_id") @Serializable(LooseString::class) val voiceId: String = "",
+    @Serializable(LooseString::class) val name: String = "",
+)
+
+@Serializable
+private class SpeechRequest(
+    val model: String, val input: String, val voice: String, @SerialName("response_format") val format: String,
+)
+
+@Serializable
+private class ChatSpeechRequest(val model: String, val messages: List<TextMessage>, val audio: Audio) {
+    @Serializable
+    class Audio(val format: String, val voice: String?)
+}
+
+@Serializable
+private class ChatSpeechAnswer(val choices: List<Choice>) {
+    @Serializable
+    class Choice(val message: Message)
+
+    @Serializable
+    class Message(val audio: Audio)
+
+    // Base64.
+    @Serializable
+    class Audio(val data: String)
+}
+
 /** Says [line] in the cloud voice on this phone's speaker: no model and no glasses. */
 suspend fun previewSpeech(config: AssistantConfig, line: String) = playAloud(cloudSpeech(config, line))
 
 // WAV, not raw PCM: its header carries the rate, whatever the service samples at.
-private fun body(config: AssistantConfig, text: String, shape: SpeechShape): JSONObject = when (shape) {
-    SpeechShape.AUDIO_SPEECH -> JSONObject().put("model", config.ttsModel).put("input", text)
-        .put("voice", config.ttsVoice.ifBlank { "alloy" }).put("response_format", "wav")
+private fun body(config: AssistantConfig, text: String, shape: SpeechShape): String = when (shape) {
+    SpeechShape.AUDIO_SPEECH ->
+        VisorJson.encodeToString(SpeechRequest(config.ttsModel, text, config.ttsVoice.ifBlank { "alloy" }, "wav"))
     // The text to say goes in the assistant's message; the user's would be a style instruction.
-    SpeechShape.CHAT_AUDIO -> JSONObject().put("model", config.ttsModel)
-        .put("messages", JSONArray().put(JSONObject().put("role", "assistant").put("content", text)))
-        .put("audio", JSONObject().put("format", "wav").apply { if (config.ttsVoice.isNotBlank()) put("voice", config.ttsVoice) })
+    SpeechShape.CHAT_AUDIO -> VisorJson.encodeToString(
+        ChatSpeechRequest(config.ttsModel, listOf(TextMessage("assistant", text)), ChatSpeechRequest.Audio("wav", config.ttsVoice.ifBlank { null })),
+    )
 }
 
 /** Cancelled with its turn: a blocking read ignores cancellation, so the connection is closed under it. */
@@ -110,11 +157,11 @@ private suspend fun request(config: AssistantConfig, base: String, text: String,
             http.readTimeout = 20_000
             http.setRequestProperty("Content-Type", "application/json")
             if (config.ttsApiKey.isNotBlank()) http.setRequestProperty("Authorization", "Bearer ${config.ttsApiKey.trim()}")
-            http.outputStream.use { it.write(body(config, text, shape).toString().toByteArray()) }
+            http.outputStream.use { it.write(body(config, text, shape).toByteArray()) }
             val code = http.responseCode
             if (code !in 200..299) {
                 val words = http.errorStream?.use { it.readBytes().decodeToString() }.orEmpty()
-                val message = runCatching { JSONObject(words).getJSONObject("error").getString("message") }.getOrNull()
+                val message = errorMessage(words)
                 // A 404 with the API's own error is an answer (an unknown model); a bare one is a missing path.
                 if (code == 404 && message == null) throw NotHere()
                 throw SpeechError(message ?: words.take(200).ifBlank { "HTTP $code" })
@@ -124,8 +171,7 @@ private suspend fun request(config: AssistantConfig, base: String, text: String,
                 if (!chat) answer
                 else {
                     val data = runCatching {
-                        JSONObject(answer.decodeToString()).getJSONArray("choices").getJSONObject(0)
-                            .getJSONObject("message").getJSONObject("audio").getString("data")
+                        VisorJson.decodeFromString<ChatSpeechAnswer>(answer.decodeToString()).choices.first().message.audio.data
                     }.getOrElse { throw SpeechError("the service sent no audio in its answer") }
                     Base64.decode(data, Base64.DEFAULT)
                 },

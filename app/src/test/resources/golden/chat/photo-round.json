@@ -15,8 +15,8 @@
                 "content": "What is that?"
             }
         ],
+        "tools": "golden:shared/tools-9a7532fe",
         "max_tokens": 400,
-        "tools": "golden:shared/tools-afedc060",
         "reasoning_effort": "none"
     }
 }

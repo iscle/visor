@@ -46,7 +46,6 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
-import org.json.JSONObject
 
 /**
  * The questions VDK apps answer: each app's phrases while it listens, and the answers it gives. An app that is not
@@ -203,20 +202,19 @@ class KitTools @Inject constructor(private val grants: KitGrants) : AppTools {
         return offers.flatMap { offer ->
             offer.tools.map { spec ->
                 val name = generateSequence(spec.name) { it + "_" }.first(used::add)
-                AppTool(name, offer.label, "[${offer.label}] ${spec.description}", JSONObject(spec.schema.toString())) { input ->
+                AppTool(name, offer.label, "[${offer.label}] ${spec.description}", spec.schema as JsonObject) { input ->
                     call(offer, spec.name, input)
                 }
             }
         }
     }
 
-    private suspend fun call(offer: Offer, tool: String, input: JSONObject): ToolResult {
+    private suspend fun call(offer: Offer, tool: String, input: JsonObject): ToolResult {
         val id = UUID.randomUUID().toString()
         val answer = CompletableDeferred<ToolAnswer>()
         waiting[id] = Waiting(offer.app, answer)
         try {
-            val arguments = KitJson.parseToJsonElement(input.toString())
-            if (offer.calls.trySend(ToolCall(id, tool, arguments)).isFailure) return ToolResult("${offer.label} stopped offering $tool", true)
+            if (offer.calls.trySend(ToolCall(id, tool, input)).isFailure) return ToolResult("${offer.label} stopped offering $tool", true)
             val done = withTimeoutOrNull(TOOL_MS) { answer.await() } ?: return ToolResult("${offer.label} did not answer in time", true)
             return ToolResult(done.text, done.error)
         } finally {

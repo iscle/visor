@@ -28,25 +28,25 @@
                 "role": "user",
                 "content": [
                     {
-                        "type": "input_text",
-                        "text": "How tall is it?"
+                        "text": "How tall is it?",
+                        "type": "input_text"
                     },
                     {
-                        "type": "input_audio",
                         "input_audio": {
                             "data": "UklGRi4uLi5XQVZF",
                             "format": "wav"
-                        }
+                        },
+                        "type": "input_audio"
                     },
                     {
-                        "type": "input_image",
-                        "image_url": "data:image/jpeg;base64,/9j/AQID"
+                        "image_url": "data:image/jpeg;base64,/9j/AQID",
+                        "type": "input_image"
                     }
                 ]
             }
         ],
+        "tools": "golden:shared/tools-6bc5c386",
         "store": false,
-        "tools": "golden:shared/tools-3a8a44a6",
         "max_output_tokens": 4400,
         "reasoning": {
             "effort": "low"

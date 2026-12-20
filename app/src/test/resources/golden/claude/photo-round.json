@@ -14,12 +14,12 @@
                 "role": "user",
                 "content": [
                     {
-                        "type": "text",
-                        "text": "What is that?"
+                        "text": "What is that?",
+                        "type": "text"
                     }
                 ]
             }
         ],
-        "tools": "golden:shared/tools-e2f00fdc"
+        "tools": "golden:shared/tools-7b7bf9c0"
     }
 }

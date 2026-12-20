@@ -18,8 +18,7 @@
                 "name": "remember",
                 "response": {
                     "result": "kept / ok"
-                },
-                "id": "null"
+                }
             }
         ]
     }

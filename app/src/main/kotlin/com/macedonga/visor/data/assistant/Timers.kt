@@ -4,15 +4,14 @@ import android.util.Base64
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.Responder
+import com.macedonga.visor.domain.util.VisorJson
 import com.macedonga.visor.domain.util.Wire
-import com.macedonga.visor.domain.util.objects
 import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
-import org.json.JSONArray
-import org.json.JSONObject
+import kotlinx.serialization.Serializable
 
 /** The phone's timers and alarms service ("tar"), which the glasses open when they are asked for a timer. */
 const val SVC_TAR = 53210
@@ -163,13 +162,16 @@ class Timers(private val file: File) : Responder {
         kept = list
         runCatching {
             file.parentFile?.mkdirs()
-            file.writeText(JSONArray(list.map { JSONObject().put("raw", Base64.encodeToString(it.raw, Base64.NO_WRAP)) }).toString())
+            file.writeText(VisorJson.encodeToString(list.map { StoredTar(Base64.encodeToString(it.raw, Base64.NO_WRAP)) }))
         }
     }
 
     private fun load(): List<Tar> = runCatching {
-        JSONArray(file.readText()).objects().map { Tar(Base64.decode(it.getString("raw"), Base64.NO_WRAP)) }
+        VisorJson.decodeFromString<List<StoredTar>>(file.readText()).map { Tar(Base64.decode(it.raw, Base64.NO_WRAP)) }
     }.getOrDefault(emptyList())
+
+    @Serializable
+    private class StoredTar(val raw: String)
 
     private fun words(t: Tar): String = listOfNotNull(
         t.type.name.lowercase(),

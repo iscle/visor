@@ -1,25 +1,25 @@
 [
     {
-        "jsonrpc": "2.0",
         "id": 1,
         "method": "initialize",
         "params": {
             "protocolVersion": "2025-11-25",
-            "capabilities": {},
             "clientInfo": {
                 "name": "visor",
                 "title": "Visor",
                 "version": "9.9"
-            }
-        }
+            },
+            "capabilities": {}
+        },
+        "jsonrpc": "2.0"
     },
     {
-        "jsonrpc": "2.0",
-        "method": "notifications/initialized"
+        "method": "notifications/initialized",
+        "jsonrpc": "2.0"
     },
     {
-        "jsonrpc": "2.0",
         "id": 2,
-        "method": "tools/list"
+        "method": "tools/list",
+        "jsonrpc": "2.0"
     }
 ]

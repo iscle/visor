@@ -8,6 +8,10 @@ import com.macedonga.visor.domain.model.media.Capture
 import com.macedonga.visor.domain.model.media.CaptureType
 import com.macedonga.visor.domain.model.media.Kept
 import com.macedonga.visor.domain.model.media.Place
+import com.macedonga.visor.domain.util.LooseBoolean
+import com.macedonga.visor.domain.util.LooseInt
+import com.macedonga.visor.domain.util.SureLong
+import com.macedonga.visor.domain.util.VisorJson
 import java.io.File
 import java.io.OutputStream
 import java.nio.file.Files
@@ -20,7 +24,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
-import org.json.JSONObject
+import kotlinx.serialization.Serializable
 
 /**
  * Gathers each capture's files as they land, in any order, and once the photo or video and what goes with it are
@@ -58,8 +62,7 @@ class Assembly(
         val dir = File(staging, capture.handle).apply { mkdirs() }
         Files.move(file.toPath(), File(dir, name).toPath(), StandardCopyOption.REPLACE_EXISTING)
         File(dir, META).writeText(
-            JSONObject().put("type", capture.type.name).put("takenAt", capture.takenAtMillis ?: System.currentTimeMillis())
-                .put("landscape", capture.landscape).put("steadiness", capture.steadiness).toString(),
+            VisorJson.encodeToString(Staged(capture.type, capture.takenAtMillis ?: System.currentTimeMillis(), capture.landscape, capture.steadiness)),
         )
         if (capture.wanted.mapNotNull { partName(capture, it.id) }.any { !File(dir, it).exists() }) return
         queue.trySend { safely(dir) }
@@ -97,11 +100,11 @@ class Assembly(
     }
 
     private fun assemble(dir: File) {
-        val meta = JSONObject(File(dir, META).readText())
+        val meta = VisorJson.decodeFromString<Staged>(File(dir, META).readText())
         val handle = dir.name
-        val type = CaptureType.valueOf(meta.getString("type"))
-        val takenAt = meta.getLong("takenAt")
-        val landscape = meta.optBoolean("landscape")
+        val type = meta.type
+        val takenAt = meta.takenAt
+        val landscape = meta.landscape
         val place = places.near(takenAt)
         val keep = index.originals(handle).apply { mkdirs() }
         val main = File(dir, MAIN)
@@ -109,7 +112,7 @@ class Assembly(
         val kept = when (type) {
             CaptureType.VIDEO -> {
                 val made = File(scratch, "$handle.mp4").apply { parentFile?.mkdirs() }
-                val finished = steadyOrCrop(dir, main, made, handle, landscape, meta.optInt("steadiness"))
+                val finished = steadyOrCrop(dir, main, made, handle, landscape, meta.steadiness)
                 val (uri, where) = try {
                     insert(format, takenAt) { out -> (if (finished != null) made else main).inputStream().use { it.copyTo(out) } }
                 } finally {
@@ -220,6 +223,15 @@ class Assembly(
             throw error
         }
     }
+
+    /** What is known of a capture while its pieces come, beside them in meta.json. */
+    @Serializable
+    private class Staged(
+        val type: CaptureType,
+        @Serializable(SureLong::class) val takenAt: Long,
+        @Serializable(LooseBoolean::class) val landscape: Boolean = false,
+        @Serializable(LooseInt::class) val steadiness: Int = 0,
+    )
 
     companion object {
         const val STILL = "still.heic"

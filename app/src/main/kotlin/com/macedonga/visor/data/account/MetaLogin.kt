@@ -17,6 +17,8 @@ import com.macedonga.visor.domain.login.bloks.BloksSession
 import com.macedonga.visor.domain.model.account.AuthorizeRequest
 import com.macedonga.visor.domain.model.account.LoginStatus
 import com.macedonga.visor.domain.repository.account.LoginRepository
+import com.macedonga.visor.domain.util.IntField
+import com.macedonga.visor.domain.util.VisorJson
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.util.Locale
@@ -30,7 +32,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import org.json.JSONObject
+import kotlinx.serialization.Serializable
 
 /** The Meta login, sealed on disk. */
 @Singleton
@@ -79,10 +81,16 @@ class MetaLogin @Inject constructor(
         return source.withToken { token ->
             post(token, body).also { answer ->
                 // OAuthException 190: the session behind the token has ended.
-                if (runCatching { JSONObject(answer).optJSONObject("error")?.optInt("code") }.getOrNull() == 190) throw SessionEnded()
+                if (runCatching { VisorJson.decodeFromString<Answer>(answer).error?.code }.getOrNull() == 190) throw SessionEnded()
             }
         }
     }
+
+    @Serializable
+    private class Answer(val error: GraphError? = null)
+
+    @Serializable
+    private class GraphError(val code: IntField = null)
 
     private fun post(token: Token, body: ByteArray): String =
         String(UrlConnectionPost.post(GRAPH_URL, mapOf("Authorization" to "OAuth ${token.value}", "Content-Type" to "application/x-www-form-urlencoded"), body).body)

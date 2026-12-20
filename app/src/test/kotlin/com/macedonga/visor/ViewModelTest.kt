@@ -27,7 +27,9 @@ import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
-import org.json.JSONObject
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
@@ -137,16 +139,16 @@ class ViewModelTest {
             assertTrue("the passphrase is wiped", passphrase.none { it.isLetter() })
             val file = m.read(uri) as BackupFile.Encrypted
             assertNotNull(file.savedAt)
-            assertTrue(m.decrypt(file.envelope, "made up words".toCharArray()).has("credentials"))
+            assertTrue(m.decrypt(file.envelope, "made up words".toCharArray()).containsKey("credentials"))
             assertTrue(runCatching { m.decrypt(file.envelope, "other words".toCharArray()) }.exceptionOrNull() is WrongPassphraseException)
         }
     }
 
     @Test fun `a restore that fails says so and can be tried again`() = with<BackupViewModel> { m ->
-        m.startRestore(JSONObject("""{"assistant":{"glassesVoice":"loud"}}"""))
+        m.startRestore(Json.parseToJsonElement("""{"assistant":{"glassesVoice":"loud"}}""").jsonObject)
         until("the failure") { m.state.value.restored != null && m.state.value.restoring == null }
         assertTrue(m.state.value.restored!!.isFailure)
-        m.startRestore(JSONObject("{}"))
+        m.startRestore(JsonObject(emptyMap()))
         // Cleared at once, so the page does not show the old outcome meanwhile.
         until("the second") { m.state.value.restored?.isSuccess == true }
     }

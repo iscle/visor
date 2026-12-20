@@ -3,6 +3,11 @@ package com.macedonga.visor.data.backup
 import com.macedonga.visor.domain.model.backup.InvalidBackupException
 import com.macedonga.visor.domain.model.backup.MIN_PASSPHRASE_LENGTH
 import com.macedonga.visor.domain.model.backup.WrongPassphraseException
+import com.macedonga.visor.domain.util.IntField
+import com.macedonga.visor.domain.util.LooseBoolean
+import com.macedonga.visor.domain.util.LooseString
+import com.macedonga.visor.domain.util.TextField
+import com.macedonga.visor.domain.util.VisorJson
 import java.security.GeneralSecurityException
 import java.security.SecureRandom
 import java.util.Base64
@@ -12,8 +17,14 @@ import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.PBEKeySpec
 import javax.crypto.spec.SecretKeySpec
-import org.json.JSONException
-import org.json.JSONObject
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.encodeToJsonElement
+import kotlinx.serialization.json.jsonObject
 
 /**
  * Passphrase-based encryption for backups that carry keys and credentials.
@@ -34,9 +45,9 @@ internal object BackupCrypto {
 
     private val random = SecureRandom()
 
-    fun isEncrypted(json: JSONObject): Boolean = json.optBoolean("encrypted", false)
+    fun isEncrypted(json: JsonObject): Boolean = VisorJson.decodeFromJsonElement<Envelope>(json).encrypted
 
-    fun encrypt(payload: JSONObject, passphrase: CharArray): JSONObject {
+    fun encrypt(payload: JsonObject, passphrase: CharArray): JsonObject {
         require(passphrase.size >= MIN_PASSPHRASE_LENGTH) { "passphrase too short" }
         val salt = ByteArray(SALT_BYTES).also(random::nextBytes)
         val iv = ByteArray(IV_BYTES).also(random::nextBytes)
@@ -49,39 +60,29 @@ internal object BackupCrypto {
             cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(keyBytes, "AES"), GCMParameterSpec(TAG_BITS, iv))
             cipher.updateAAD(aad(KDF, ITERATIONS, saltB64))
             val ciphertext = cipher.doFinal(plaintext)
-            JSONObject()
-                .put("visor", VERSION)
-                .put("encrypted", true)
-                .put("saved", payload.optString("saved"))
-                .put("kdf", KDF)
-                .put("iterations", ITERATIONS)
-                .put("salt", saltB64)
-                .put("cipher", CIPHER)
-                .put("iv", ivB64)
-                .put("ciphertext", Base64.getEncoder().encodeToString(ciphertext))
+            val saved = (payload["saved"] as? JsonPrimitive)?.contentOrNull.orEmpty()
+            VisorJson.encodeToJsonElement(Envelope(VERSION, true, saved, KDF, ITERATIONS, saltB64, CIPHER, ivB64, Base64.getEncoder().encodeToString(ciphertext))).jsonObject
         } finally {
             keyBytes.fill(0)
             plaintext.fill(0)
         }
     }
 
-    fun decrypt(envelope: JSONObject, passphrase: CharArray): JSONObject {
-        if (!isEncrypted(envelope)) throw InvalidBackupException("backup is not encrypted")
-        val version = envelope.optInt("visor", -1)
+    fun decrypt(envelope: JsonObject, passphrase: CharArray): JsonObject {
+        val file = VisorJson.decodeFromJsonElement<Envelope>(envelope)
+        if (!file.encrypted) throw InvalidBackupException("backup is not encrypted")
+        val version = file.visor ?: -1
         if (version != VERSION) throw InvalidBackupException("unsupported backup version: $version")
-        val kdf = envelope.optString("kdf")
-        val cipherName = envelope.optString("cipher")
-        val iterations = envelope.optInt("iterations", -1)
+        val kdf = file.kdf
+        val cipherName = file.cipher
+        val iterations = file.iterations ?: -1
         if (kdf != KDF) throw InvalidBackupException("unsupported KDF: $kdf")
         if (cipherName != CIPHER) throw InvalidBackupException("unsupported cipher: $cipherName")
         if (iterations !in MIN_ITERATIONS..MAX_ITERATIONS) throw InvalidBackupException("invalid KDF iterations: $iterations")
 
-        val saltB64 = envelope.optString("salt")
-        val ivB64 = envelope.optString("iv")
-        val ctB64 = envelope.optString("ciphertext")
-        val salt = decodeBase64(saltB64, "salt")
-        val iv = decodeBase64(ivB64, "iv")
-        val ciphertext = decodeBase64(ctB64, "ciphertext")
+        val salt = decodeBase64(file.salt, "salt")
+        val iv = decodeBase64(file.iv, "iv")
+        val ciphertext = decodeBase64(file.ciphertext, "ciphertext")
         if (salt.size != SALT_BYTES) throw InvalidBackupException("invalid salt length")
         if (iv.size != IV_BYTES) throw InvalidBackupException("invalid IV length")
         if (ciphertext.size <= TAG_BYTES) throw InvalidBackupException("invalid ciphertext length")
@@ -91,22 +92,35 @@ internal object BackupCrypto {
         return try {
             val cipher = Cipher.getInstance(CIPHER)
             cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(keyBytes, "AES"), GCMParameterSpec(TAG_BITS, iv))
-            cipher.updateAAD(aad(kdf, iterations, saltB64))
+            cipher.updateAAD(aad(kdf, iterations, file.salt))
             plaintext = cipher.doFinal(ciphertext)
-            val parsed = JSONObject(String(plaintext, Charsets.UTF_8))
-            if (!parsed.has("visor")) throw InvalidBackupException("decrypted payload is not a Visor backup")
+            val parsed = VisorJson.decodeFromString<JsonObject>(String(plaintext, Charsets.UTF_8))
+            if ("visor" !in parsed) throw InvalidBackupException("decrypted payload is not a Visor backup")
             parsed
         } catch (error: AEADBadTagException) {
             throw WrongPassphraseException(error)
         } catch (error: GeneralSecurityException) {
             throw WrongPassphraseException(error)
-        } catch (error: JSONException) {
+        } catch (error: SerializationException) {
             throw InvalidBackupException("decrypted payload is not valid JSON", error)
         } finally {
             keyBytes.fill(0)
             plaintext?.fill(0)
         }
     }
+
+    @Serializable
+    private class Envelope(
+        val visor: IntField = null,
+        @Serializable(LooseBoolean::class) val encrypted: Boolean = false,
+        @Serializable(LooseString::class) val saved: String = "",
+        val kdf: TextField = "",
+        val iterations: IntField = null,
+        @Serializable(LooseString::class) val salt: String = "",
+        val cipher: TextField = "",
+        @Serializable(LooseString::class) val iv: String = "",
+        @Serializable(LooseString::class) val ciphertext: String = "",
+    )
 
     private fun deriveKey(passphrase: CharArray, salt: ByteArray, iterations: Int): ByteArray {
         val spec = PBEKeySpec(passphrase, salt, iterations, KEY_BITS)

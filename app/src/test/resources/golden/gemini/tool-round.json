@@ -14,12 +14,12 @@
         },
         "contents": [
             {
-                "role": "user",
                 "parts": [
                     {
                         "text": "Remember"
                     }
-                ]
+                ],
+                "role": "user"
             }
         ],
         "generationConfig": {

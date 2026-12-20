@@ -11,6 +11,8 @@ import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.Responder
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.log.responderScope
+import com.macedonga.visor.domain.util.LooseString
+import com.macedonga.visor.domain.util.VisorJson
 import com.macedonga.visor.domain.util.Wire
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.ByteArrayOutputStream
@@ -32,7 +34,9 @@ import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
-import org.json.JSONObject
+import kotlinx.serialization.builtins.MapSerializer
+import kotlinx.serialization.builtins.nullable
+import kotlinx.serialization.builtins.serializer
 
 /**
  * svc9000, the data fetcher: the Display's apps (Instagram, messaging, the prompter) ask the phone for a URL and get
@@ -256,8 +260,9 @@ class DataFetcher @Inject constructor(
         val innerUri = Uri.parse(inner)
         val headers = innerUri.getQueryParameter("headers")?.let { encoded ->
             runCatching {
-                val json = JSONObject(String(Base64.decode(encoded, Base64.NO_WRAP)))
-                json.keys().asSequence().associateWith { json.getString(it) }
+                val json = String(Base64.decode(encoded, Base64.NO_WRAP))
+                // A null is no header.
+                buildMap { for ((k, v) in VisorJson.decodeFromString(HEADERS, json)) if (v != null) put(k, v) }
             }.getOrNull()
         }.orEmpty()
         val url = if (innerUri.getQueryParameter("headers") == null) inner else {
@@ -305,6 +310,7 @@ class DataFetcher @Inject constructor(
         private const val DEFAULT_QUALITY = 85
         private const val PARALLEL = 4
         private const val TIMEOUT_MS = 20_000
+        private val HEADERS = MapSerializer(String.serializer(), LooseString.nullable)
         private val MESSAGE_AUTHORITIES = setOf("sms", "mms")
     }
 }

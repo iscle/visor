@@ -58,7 +58,7 @@ class ToolsJsonTest {
         assertEquals("directions|Via Roma / 1|walking", asked("directions", """{"destination":" Via Roma \/ 1 ","mode":"walking","x":1}"""))
         assertEquals("directions|5|", asked("directions", """{"destination":5}"""))
         assertEquals("! no destination", asked("directions", "{}"))
-        assertEquals("BUG: a null destination is the word null", "directions|null|null", asked("directions", """{"destination":null,"mode":null}"""))
+        assertEquals("a null destination", "! no destination", asked("directions", """{"destination":null,"mode":null}"""))
         assertEquals("play||", asked("play_media", "{}"))
         assertEquals("play|[\"a\"]|true", asked("play_media", """{"query":["a"],"app":true}"""))
         assertEquals("control|PAUSE", asked("media_control", """{"action":"Pause"}"""))
@@ -95,11 +95,10 @@ class ToolsJsonTest {
         )
         assertEquals(setOf("a.b.c", "c", "t", "bare", "7", "z.c"), d.keys)
         assertEquals(listOf("C / c", "C / c", "Title", "The glasses' tool bare.", "8", "second"), listOf("a.b.c", "c", "t", "bare", "7", "z.c").map { d.getValue(it).first })
-        // A whole number loses its ".0" on the way to the model.
-        Golden.same("""{"type":"object","properties":{"z":{"type":"number","minimum":1},"a":{"type":["string","null"],"default":null}}}""", d.getValue("c").second)
+        Golden.same("""{"type":"object","properties":{"z":{"type":"number","minimum":1.0},"a":{"type":["string","null"],"default":null}}}""", d.getValue("c").second)
         Golden.same("""{"type":"object"}""", d.getValue("t").second)
         for (none in listOf("", "[]", "{}", """{"result":null}""", """{"result":{"tools":{}}}""", """{"error":{"message":"x"}}""")) assertEquals(none, 0, Seams.described(none).size)
-        assertEquals("BUG: a null description is the word null", "null", Seams.described("""{"result":{"tools":[{"name":"n","description":null}]}}""").getValue("n").first)
+        assertEquals("a null description", "The glasses' tool n.", Seams.described("""{"result":{"tools":[{"name":"n","description":null}]}}""").getValue("n").first)
     }
 
     @Test fun `the glasses' answers`() {
@@ -114,7 +113,7 @@ class ToolsJsonTest {
         assertEquals("{\"a\":1}", read("""{"result":{"content":[{"text":{"a":1}}]}}"""))
         assertEquals("! no result from the glasses", read("""{"result":"ok"}"""))
         for (bad in listOf("", "text", "[]")) assertEquals("! unreadable answer from the glasses", read(bad))
-        assertEquals("BUG: the word null", "null", read("""{"result":{"content":[{"text":null}]}}"""))
+        assertEquals("a null text", "done", read("""{"result":{"content":[{"text":null}]}}"""))
     }
 
     // --- VDK apps' -----------------------------------------------------------
@@ -132,7 +131,7 @@ class ToolsJsonTest {
         val tools = await("the offer") { kit.tools().takeIf { it.isNotEmpty() } }
         assertEquals(listOf("play", "stop"), tools.map { it.name })
         assertEquals("[app.one] Plays \"it\" / now", tools[0].help)
-        Golden.same(schema.replace("1.0", "1"), Seams.schema(tools[0]))
+        Golden.same(schema, Seams.schema(tools[0]))
         Golden.same("""{"type":"object"}""", Seams.schema(tools[1]))
         assertEquals(ToolResult("done / 1", false), Seams.run(tools[0], """{"z":1.0,"a":"è \/","n":null,"deep":{"l":[1,"1",true]},"big":4102444800000}"""))
         Golden.same("""{"z":1,"a":"è /","n":null,"deep":{"l":[1,"1",true]},"big":4102444800000}""", calls[0].second)

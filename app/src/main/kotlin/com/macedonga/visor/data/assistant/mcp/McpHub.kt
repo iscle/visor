@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.Uri
+import com.macedonga.visor.data.assistant.api.RpcMessage
 import com.macedonga.visor.domain.model.assistant.AuthKind
 import com.macedonga.visor.domain.model.assistant.McpException
 import com.macedonga.visor.domain.model.assistant.McpServer
@@ -18,6 +19,7 @@ import com.macedonga.visor.domain.model.assistant.ToolAction
 import com.macedonga.visor.domain.model.assistant.ToolResult
 import com.macedonga.visor.domain.model.assistant.Transport
 import com.macedonga.visor.domain.repository.assistant.McpRepository
+import com.macedonga.visor.domain.util.VisorJson
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
@@ -40,12 +42,16 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
-import org.json.JSONObject
 
 /** A tool as the model sees it, under a name unique across servers. */
 data class ExposedTool(val name: String, val server: McpServer, val tool: McpTool)
@@ -242,7 +248,7 @@ class McpHub @Inject constructor(@ApplicationContext private val context: Contex
      * Runs [t] for the model, with [photo] in place of its placeholders. A failure comes back as text the model can
      * say, never as an exception.
      */
-    suspend fun call(t: ExposedTool, arguments: JSONObject, photo: ByteArray? = null): Pair<ToolResult, ToolAction?> {
+    suspend fun call(t: ExposedTool, arguments: JsonObject, photo: ByteArray? = null): Pair<ToolResult, ToolAction?> {
         val started = now()
         val s = store.get(t.server.id)?.takeIf { it.enabled } ?: run {
             note("${t.server.name}: ${t.tool.name} -> not run, the server is off")
@@ -256,7 +262,7 @@ class McpHub @Inject constructor(@ApplicationContext private val context: Contex
             if ((error as? McpException)?.kind != McpException.Kind.TIMEOUT) check(s.id)
             ToolResult("The tool did not run: ${error.message}", true)
         }
-        note("${s.name}: ${t.tool.name} (${arguments.keys().asSequence().joinToString()}) -> ${if (result.isError) "error: " + result.text.take(160) else "ok"}, ${now() - started} ms")
+        note("${s.name}: ${t.tool.name} (${arguments.keys.joinToString()}) -> ${if (result.isError) "error: " + result.text.take(160) else "ok"}, ${now() - started} ms")
         val lookup = t.tool.readOnly || LOOKUP.containsMatchIn(t.tool.name)
         return result to if (lookup) null else ToolAction(s.name, describe(t.tool, arguments), !result.isError)
     }
@@ -451,17 +457,17 @@ class McpHub @Inject constructor(@ApplicationContext private val context: Contex
 
     /** The 401 an unauthenticated initialize gets, with its WWW-Authenticate. */
     private suspend fun challengeOf(url: HttpUrl): String? = runCatching {
-        val hello = rpcMessage("initialize", McpConnection.initializeParams(version), 0)
-        val request = Request.Builder().url(url).post(hello.toString().toRequestBody(JSON))
+        val hello = RpcMessage("initialize", McpConnection.initializeParams(version), 0)
+        val request = Request.Builder().url(url).post(VisorJson.encodeToString(hello).toRequestBody(JSON))
             .header("Accept", "application/json, text/event-stream").build()
         http.newCall(request).fetch { r -> if (r.code == 401) r.header("WWW-Authenticate") else null }
     }.getOrNull()
 
-    private fun notice(id: String, message: JSONObject) {
+    private fun notice(id: String, message: RpcMessage) {
         val name = store.get(id)?.name.orEmpty()
-        when (message.str("method")) {
+        when (message.method) {
             "notifications/tools/list_changed" -> check(id)
-            "notifications/message" -> message.optJSONObject("params")?.let { note("$name says (${it.str("level")}): ${it.opt("data")}") }
+            "notifications/message" -> (message.params as? JsonObject)?.let { note("$name says (${words(it["level"])}): ${words(it["data"])}") }
         }
     }
 
@@ -515,7 +521,7 @@ class McpHub @Inject constructor(@ApplicationContext private val context: Contex
         }
 
         /** "Turn on · Kitchen light": the tool's title, or its name made readable, and what it was given. */
-        fun describe(t: McpTool, arguments: JSONObject): String {
+        fun describe(t: McpTool, arguments: JsonObject): String {
             val title = t.title.ifEmpty {
                 t.name
                     .replace(Regex("([a-z0-9])([A-Z])"), "$1 $2").replace('_', ' ').replace('-', ' ').trim()
@@ -525,8 +531,10 @@ class McpHub @Inject constructor(@ApplicationContext private val context: Contex
             return if (words.isEmpty()) title else "$title · $words"
         }
 
-        fun argumentWords(arguments: JSONObject): String = arguments.keys().asSequence()
-            .mapNotNull { k -> arguments.opt(k)?.takeIf { it is String || it is Number || it is Boolean }?.toString()?.take(40) }
+        private fun words(value: JsonElement?): String = if (value is JsonPrimitive) value.contentOrNull.orEmpty() else value?.toString().orEmpty()
+
+        fun argumentWords(arguments: JsonObject): String = arguments.values.asSequence()
+            .map { value -> words(value as? JsonPrimitive).take(40) }
             .filter { it.isNotBlank() }
             .take(3).joinToString(", ")
     }
@@ -537,15 +545,17 @@ const val PHOTO_BASE64 = "visor:photo"
 const val PHOTO_DATA_URL = "visor:photo-url"
 
 /** [arguments] with every placeholder value, however deep, swapped for [photo]; the placeholders stay in the log. */
-internal fun withPhoto(arguments: JSONObject, photo: ByteArray?): JSONObject {
+internal fun withPhoto(arguments: JsonObject, photo: ByteArray?): JsonObject {
     if (photo == null) return arguments
     val base64 by lazy { android.util.Base64.encodeToString(photo, android.util.Base64.NO_WRAP) }
-    fun swap(value: Any?): Any? = when (value) {
-        PHOTO_BASE64 -> base64
-        PHOTO_DATA_URL -> "data:image/jpeg;base64,$base64"
-        is JSONObject -> JSONObject().also { out -> value.keys().forEach { k -> out.put(k, swap(value.opt(k))) } }
-        is org.json.JSONArray -> org.json.JSONArray().also { out -> for (i in 0 until value.length()) out.put(swap(value.opt(i))) }
-        else -> value
+    fun swap(value: JsonElement): JsonElement = when (value) {
+        is JsonObject -> JsonObject(value.mapValues { swap(it.value) })
+        is JsonArray -> JsonArray(value.map(::swap))
+        is JsonPrimitive -> when (value.content) {
+            PHOTO_BASE64 -> JsonPrimitive(base64)
+            PHOTO_DATA_URL -> JsonPrimitive("data:image/jpeg;base64,$base64")
+            else -> value
+        }
     }
-    return swap(arguments) as JSONObject
+    return swap(arguments) as JsonObject
 }

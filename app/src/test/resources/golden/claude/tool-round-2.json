@@ -14,8 +14,8 @@
                 "role": "user",
                 "content": [
                     {
-                        "type": "text",
-                        "text": "Remember I like tea"
+                        "text": "Remember I like tea",
+                        "type": "text"
                     }
                 ]
             },
@@ -38,7 +38,7 @@
                         "input": {
                             "fact": "You like tea / coffee.",
                             "deep": {
-                                "n": 1,
+                                "n": 1.0,
                                 "i": 1,
                                 "z": null,
                                 "big": 12345678901
@@ -63,25 +63,25 @@
                 "role": "user",
                 "content": [
                     {
-                        "type": "tool_result",
                         "tool_use_id": "tu_1",
-                        "content": "kept"
+                        "content": "kept",
+                        "type": "tool_result"
                     },
                     {
-                        "type": "tool_result",
                         "tool_use_id": "tu_2",
                         "content": "unknown tool",
-                        "is_error": true
+                        "is_error": true,
+                        "type": "tool_result"
                     },
                     {
-                        "type": "tool_result",
                         "tool_use_id": "tu_3",
                         "content": "nothing to remember",
-                        "is_error": true
+                        "is_error": true,
+                        "type": "tool_result"
                     }
                 ]
             }
         ],
-        "tools": "golden:shared/tools-71127bbd"
+        "tools": "golden:shared/tools-2aebec5d"
     }
 }

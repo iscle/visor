@@ -1,34 +1,34 @@
 [
     {
-        "client_name": "Visor",
-        "client_uri": "https://github.com/macedonga/visor",
         "redirect_uris": [
             "com.macedonga.visor:/oauth"
-        ],
-        "grant_types": [
-            "authorization_code",
-            "refresh_token"
-        ],
-        "response_types": [
-            "code"
         ],
         "token_endpoint_auth_method": "none",
         "application_type": "native",
-        "scope": "x y"
-    },
-    {
+        "scope": "x y",
         "client_name": "Visor",
         "client_uri": "https://github.com/macedonga/visor",
-        "redirect_uris": [
-            "com.macedonga.visor:/oauth"
-        ],
         "grant_types": [
             "authorization_code",
             "refresh_token"
         ],
         "response_types": [
             "code"
+        ]
+    },
+    {
+        "redirect_uris": [
+            "com.macedonga.visor:/oauth"
         ],
-        "scope": "x y"
+        "scope": "x y",
+        "client_name": "Visor",
+        "client_uri": "https://github.com/macedonga/visor",
+        "grant_types": [
+            "authorization_code",
+            "refresh_token"
+        ],
+        "response_types": [
+            "code"
+        ]
     }
 ]

@@ -65,12 +65,13 @@ class BrainResponsesTest {
         assertEquals("! the model gave an empty answer", reading("{}"))
         assertEquals("! the model gave an empty answer", reading("""{"output":"text"}"""))
         assertEquals("! the model used its whole answer thinking", reading("""{"status":"incomplete","output":null}"""))
-        for (bad in listOf("""{"output":["x"]}""", """{"output":[null]}""", """{"output":[{"type":"message","content":["x"]}]}""", "[]", "")) assertEquals(bad, "! unreadable", reading(bad))
+        for (empty in listOf("""{"output":["x"]}""", """{"output":[null]}""", """{"output":[{"type":"message","content":["x"]}]}""")) assertEquals(empty, "! the model gave an empty answer", reading(empty))
+        for (bad in listOf("[]", "")) assertEquals(bad, "! unreadable", reading(bad))
     }
 
-    @Test fun `BUG - a null text is spoken as the word null`() {
+    @Test fun `a null text is no answer`() {
         FakeHttp.ok("""{"output":[{"type":"message","content":[{"type":"output_text","text":null}]}]}""")
-        assertEquals("null", rig().ask())
+        assertEquals("! the model gave an empty answer", rig().ask())
     }
 
     private fun stream(answer: String) = "event: response.created\ndata: {\"type\":\"response.created\",\"response\":{}}\n\n" +

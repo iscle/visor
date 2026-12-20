@@ -1,15 +1,22 @@
 package com.macedonga.visor.data.assistant
 
+import com.macedonga.visor.data.assistant.InputSchema.Companion.text
+import com.macedonga.visor.data.assistant.InputSchema.Property
 import com.macedonga.visor.domain.model.assistant.ToolAction
 import com.macedonga.visor.domain.model.assistant.ToolResult
+import com.macedonga.visor.domain.util.IntField
+import com.macedonga.visor.domain.util.LooseBoolean
+import com.macedonga.visor.domain.util.LooseString
+import com.macedonga.visor.domain.util.VisorJson
 import java.text.Normalizer
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import org.json.JSONArray
-import org.json.JSONObject
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.decodeFromJsonElement
 
 /**
  * The phone's own things the model may use for the wearer. Each answer is in words for the model: [HandsetDone.failed]
@@ -59,128 +66,131 @@ internal class HandsetTools(private val handset: Handset, private val messaging:
         "the phone's battery and sound mode, calendar reads the wearer's events, weather gives the weather here or in a " +
         "place the wearer names."
 
-    val tools: List<Triple<String, String, JSONObject>> = listOf(
-        Triple(
+    val tools: List<ToolSpec> = listOf(
+        ToolSpec(
             "call",
             "Call a contact or a number from the wearer's phone. When several contacts or numbers match, the result lists them: " +
                 "ask the wearer which, then call again. Never say a call started unless this tool says so.",
-            schema(
+            InputSchema.of(
                 "who" to text("The contact's name as the wearer said it, or a number the wearer said or a search gave."),
                 "kind" to text("The number's kind, only when the wearer said it.", "mobile", "home", "work", "other"),
                 "app" to text("whatsapp only when the wearer asked for a WhatsApp call.", "phone", "whatsapp"),
                 required = listOf("who"),
             ),
         ),
-        Triple(
+        ToolSpec(
             "send_text",
             "Send a text message (SMS) from the wearer's phone to a contact or a number. Send the wearer's own words. When " +
                 "the recipient or the words are unclear, ask first. Never say it was sent unless this tool says so.",
-            schema(
+            InputSchema.of(
                 "to" to text("The contact's name as the wearer said it, or the number."),
                 "text" to text("The message, as the wearer dictated it."),
                 "kind" to text("The number's kind, only when the wearer said it.", "mobile", "home", "work", "other"),
                 required = listOf("to", "text"),
             ),
         ),
-        Triple(
+        ToolSpec(
             "messages",
             "Read the messages waiting in the phone's notifications (texts, WhatsApp, Telegram and other chats), newest first.",
-            schema("from" to text("A person, group or app to keep only their conversations; empty for all.")),
+            InputSchema.of("from" to text("A person, group or app to keep only their conversations; empty for all.")),
         ),
-        Triple(
+        ToolSpec(
             "reply_message",
             "Reply in a conversation from the phone's notifications, through its own app. Send the wearer's own words; ask " +
                 "first when they are unclear. Never say it was sent unless this tool says so.",
-            schema(
+            InputSchema.of(
                 "to" to text("The conversation's name, as messages lists it or the wearer says it."),
                 "app" to text("The app, only when the wearer named it."),
                 "text" to text("The reply, as the wearer dictated it."),
                 required = listOf("to", "text"),
             ),
         ),
-        Triple(
+        ToolSpec(
             "recent_calls",
             "The calls in the phone's call log, newest first: who called the wearer, whom they called, and the missed ones.",
-            schema(
-                "count" to prop("integer", "How many, 1 to 20; 5 when the wearer did not say."),
-                "missed" to prop("boolean", "True for missed calls only."),
+            InputSchema.of(
+                "count" to Property("integer", "How many, 1 to 20; 5 when the wearer did not say."),
+                "missed" to Property("boolean", "True for missed calls only."),
             ),
         ),
-        Triple(
+        ToolSpec(
             "find_phone",
             "Ring the wearer's phone loudly, even on silent, so they can find it. It stops by itself when the phone's screen turns on.",
-            schema("stop" to prop("boolean", "True to stop the ringing.")),
+            InputSchema.of("stop" to Property("boolean", "True to stop the ringing.")),
         ),
-        Triple(
+        ToolSpec(
             "location",
             "Where the wearer is now, from the phone: the street address and coordinates. Use it for questions about " +
                 "here, such as where am I or what is near.",
-            schema(),
+            InputSchema.of(),
         ),
-        Triple(
+        ToolSpec(
             "phone_status",
             "The phone's own battery and charging, its internet connection, and whether it rings, vibrates or is silent, with Do not disturb.",
-            schema(),
+            InputSchema.of(),
         ),
-        Triple(
+        ToolSpec(
             "calendar",
             "The events on the wearer's calendars, in time order, for today or the days they ask about.",
-            schema(
-                "from" to prop("integer", "The first day, in days from today: 0 today, 1 tomorrow. 0 when the wearer did not say."),
-                "days" to prop("integer", "How many days, 1 to 14. 1 when the wearer did not say."),
+            InputSchema.of(
+                "from" to Property("integer", "The first day, in days from today: 0 today, 1 tomorrow. 0 when the wearer did not say."),
+                "days" to Property("integer", "How many days, 1 to 14. 1 when the wearer did not say."),
             ),
         ),
-        Triple(
+        ToolSpec(
             "weather",
             "The weather now, the next hours and the coming days, where the wearer is or in a place they name. Use it for " +
                 "any question about the weather, rain or temperature, rather than a web search.",
-            schema(
+            InputSchema.of(
                 "place" to text("A town or city the wearer named; empty for where the wearer is."),
-                "days" to prop("integer", "How many days from today, 1 to 7: 1 for today, 2 to include tomorrow. 1 when the wearer did not say."),
+                "days" to Property("integer", "How many days from today, 1 to 7: 1 for today, 2 to include tomorrow. 1 when the wearer did not say."),
             ),
         ),
     )
 
     /** Runs [name] when it is one of these tools: what the model is told, and the diary's line for it. Null for another tool. */
-    suspend fun run(name: String, input: JSONObject): Pair<ToolResult, ToolAction?>? = when (name) {
+    suspend fun run(name: String, input: JsonObject): Pair<ToolResult, ToolAction?>? = when (name) {
         "call" -> {
-            val who = input.optString("who").trim()
+            val asked = VisorJson.decodeFromJsonElement<Call>(input)
+            val who = asked.who.trim()
             if (who.isEmpty()) ToolResult("no one to call", true) to null
-            else acted(handset.call(who, input.optString("kind").trim(), input.optString("app").trim().equals("whatsapp", true)), "Call", "call", who)
+            else acted(handset.call(who, asked.kind.trim(), asked.app.trim().equals("whatsapp", true)), "Call", "call", who)
         }
         "send_text" -> {
-            val to = input.optString("to").trim()
-            val message = input.optString("text").trim()
+            val asked = VisorJson.decodeFromJsonElement<Message>(input)
+            val to = asked.to.trim()
+            val message = asked.text.trim()
             when {
                 to.isEmpty() -> ToolResult("no one to text", true) to null
                 message.isEmpty() -> ToolResult("no message; ask the wearer what to say", true) to null
-                else -> acted(handset.text(to, input.optString("kind").trim(), message), "Text", "send_text", to)
+                else -> acted(handset.text(to, asked.kind.trim(), message), "Text", "send_text", to)
             }
         }
-        "messages" -> messages(input.optString("from").trim()) to null
+        "messages" -> messages(VisorJson.decodeFromJsonElement<From>(input).from.trim()) to null
         "location" -> handset.location().let { ToolResult(it.text, it.failed) to null }
         "phone_status" -> handset.status().let { ToolResult(it.text, it.failed) to null }
-        "calendar" -> handset.calendar(input.optInt("from", 0).coerceIn(-7, 365), input.optInt("days", 1).coerceIn(1, 14)).let {
+        "calendar" -> VisorJson.decodeFromJsonElement<Days>(input).let { handset.calendar((it.from ?: 0).coerceIn(-7, 365), (it.days ?: 1).coerceIn(1, 14)) }.let {
             ToolResult(it.text, it.failed) to null
         }
-        "weather" -> handset.weather(input.optString("place").trim(), input.optInt("days", 1).coerceIn(1, 7)).let {
+        "weather" -> VisorJson.decodeFromJsonElement<Weather>(input).let { handset.weather(it.place.trim(), (it.days ?: 1).coerceIn(1, 7)) }.let {
             ToolResult(it.text, it.failed) to null
         }
         "find_phone" -> {
-            val stop = input.optBoolean("stop")
+            val stop = VisorJson.decodeFromJsonElement<Find>(input).stop
             val done = handset.findPhone(stop)
             ToolResult(done.text, done.failed) to if (stop) null else ToolAction("", "Ring the phone", !done.failed, kind = "find_phone")
         }
-        "recent_calls" -> handset.recentCalls(input.optInt("count", 5).coerceIn(1, 20), input.optBoolean("missed")).let {
+        "recent_calls" -> VisorJson.decodeFromJsonElement<Calls>(input).let { handset.recentCalls((it.count ?: 5).coerceIn(1, 20), it.missed) }.let {
             ToolResult(it.text, it.failed) to null
         }
         "reply_message" -> {
-            val to = input.optString("to").trim()
-            val message = input.optString("text").trim()
+            val asked = VisorJson.decodeFromJsonElement<Message>(input)
+            val to = asked.to.trim()
+            val message = asked.text.trim()
             when {
                 to.isEmpty() -> ToolResult("no conversation named", true) to null
                 message.isEmpty() -> ToolResult("no reply; ask the wearer what to say", true) to null
-                else -> reply(to, input.optString("app").trim(), message)
+                else -> reply(to, asked.app.trim(), message)
             }
         }
         else -> null
@@ -242,14 +252,36 @@ internal class HandsetTools(private val handset: Handset, private val messaging:
             val pattern = if (at.toLocalDate() == LocalDate.now()) "HH:mm" else "EEE d MMM HH:mm"
             return at.format(DateTimeFormatter.ofPattern(pattern, Locale.ENGLISH))
         }
-
-        fun prop(type: String, help: String): JSONObject = JSONObject().put("type", type).put("description", help)
-
-        fun text(help: String, vararg options: String): JSONObject = JSONObject().put("type", "string").put("description", help)
-            .apply { if (options.isNotEmpty()) put("enum", JSONArray(options.toList())) }
-
-        fun schema(vararg fields: Pair<String, JSONObject>, required: List<String> = emptyList()): JSONObject = JSONObject().put("type", "object")
-            .put("properties", JSONObject().apply { fields.forEach { (k, v) -> put(k, v) } })
-            .put("required", JSONArray(required))
     }
+
+    // What the model writes for each tool.
+    @Serializable
+    private class Call(
+        @Serializable(LooseString::class) val who: String = "",
+        @Serializable(LooseString::class) val kind: String = "",
+        @Serializable(LooseString::class) val app: String = "",
+    )
+
+    @Serializable
+    private class Message(
+        @Serializable(LooseString::class) val to: String = "",
+        @Serializable(LooseString::class) val text: String = "",
+        @Serializable(LooseString::class) val kind: String = "",
+        @Serializable(LooseString::class) val app: String = "",
+    )
+
+    @Serializable
+    private class From(@Serializable(LooseString::class) val from: String = "")
+
+    @Serializable
+    private class Calls(val count: IntField = null, @Serializable(LooseBoolean::class) val missed: Boolean = false)
+
+    @Serializable
+    private class Find(@Serializable(LooseBoolean::class) val stop: Boolean = false)
+
+    @Serializable
+    private class Days(val from: IntField = null, val days: IntField = null)
+
+    @Serializable
+    private class Weather(@Serializable(LooseString::class) val place: String = "", val days: IntField = null)
 }

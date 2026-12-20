@@ -1,9 +1,8 @@
 package com.macedonga.visor.domain.model.assistant
 
-import com.macedonga.visor.domain.util.strings
 import java.util.UUID
-import org.json.JSONArray
-import org.json.JSONObject
+import kotlinx.serialization.Required
+import kotlinx.serialization.Serializable
 
 /** Where a sign-in sends the browser back. */
 object OAuthRedirects {
@@ -25,10 +24,11 @@ enum class Transport { AUTO, STREAMABLE, SSE }
  * An OAuth client and what it holds: the server's endpoints, the client this app registered (or was given), and the
  * tokens. Tokens are refreshed in place.
  */
+@Serializable
 data class OAuthGrant(
-    val issuer: String,
-    val authorizationEndpoint: String,
-    val tokenEndpoint: String,
+    val issuer: String = "",
+    val authorizationEndpoint: String = "",
+    val tokenEndpoint: String = "",
     val registrationEndpoint: String = "",
     val clientId: String = "",
     val clientSecret: String = "",
@@ -47,29 +47,14 @@ data class OAuthGrant(
     val lifeMs: Long = 0,
 ) {
     val signedIn: Boolean get() = accessToken.isNotEmpty()
-
-    fun toJson(): JSONObject = JSONObject()
-        .put("issuer", issuer).put("authorizationEndpoint", authorizationEndpoint).put("tokenEndpoint", tokenEndpoint)
-        .put("registrationEndpoint", registrationEndpoint).put("clientId", clientId).put("clientSecret", clientSecret)
-        .put("tokenAuth", tokenAuth).put("redirectUri", redirectUri).put("scope", scope).put("resource", resource)
-        .put("manualClient", manualClient).put("accessToken", accessToken).put("refreshToken", refreshToken).put("expiresAt", expiresAt).put("lifeMs", lifeMs)
-
-    companion object {
-        fun from(o: JSONObject) = OAuthGrant(
-            issuer = o.optString("issuer"), authorizationEndpoint = o.optString("authorizationEndpoint"),
-            tokenEndpoint = o.optString("tokenEndpoint"), registrationEndpoint = o.optString("registrationEndpoint"),
-            clientId = o.optString("clientId"), clientSecret = o.optString("clientSecret"), tokenAuth = o.optString("tokenAuth", "none"),
-            redirectUri = o.optString("redirectUri"), scope = o.optString("scope"), resource = o.optString("resource"),
-            manualClient = o.optBoolean("manualClient"), accessToken = o.optString("accessToken"),
-            refreshToken = o.optString("refreshToken"), expiresAt = o.optLong("expiresAt"), lifeMs = o.optLong("lifeMs"),
-        )
-    }
 }
 
-/** A Model Context Protocol server whose tools the assistant can use. */
+/** A Model Context Protocol server whose tools the assistant can use. Stored and backed up by these names. */
+@Serializable
 data class McpServer(
-    val id: String = UUID.randomUUID().toString(),
-    val name: String,
+    // A stored server without one is damaged.
+    @Required val id: String = UUID.randomUUID().toString(),
+    val name: String = "",
     val url: String,
     val enabled: Boolean = true,
     val auth: AuthKind = AuthKind.NONE,
@@ -89,22 +74,4 @@ data class McpServer(
 ) {
     /** What a connection depends on: when it changes, an open session is let go. Tokens refresh without counting. */
     val connectionKey: String get() = listOf(url, auth, secret, header, oauth?.clientId, oauth?.signedIn).joinToString("|")
-
-    fun toJson(): JSONObject = JSONObject()
-        .put("id", id).put("name", name).put("url", url).put("enabled", enabled).put("auth", auth.name)
-        .put("secret", secret).put("header", header).put("off", JSONArray(off.sorted())).put("transport", transport.name)
-        .put("clientId", clientId).put("clientSecret", clientSecret).put("redirect", redirect)
-        .apply { oauth?.let { put("oauth", it.toJson()) } }
-
-    companion object {
-        fun from(o: JSONObject) = McpServer(
-            id = o.getString("id"), name = o.optString("name"), url = o.getString("url"), enabled = o.optBoolean("enabled", true),
-            auth = runCatching { AuthKind.valueOf(o.optString("auth")) }.getOrDefault(AuthKind.NONE),
-            secret = o.optString("secret"), header = o.optString("header"),
-            off = o.optJSONArray("off")?.strings()?.toSet().orEmpty(),
-            transport = runCatching { Transport.valueOf(o.optString("transport")) }.getOrDefault(Transport.AUTO),
-            clientId = o.optString("clientId"), clientSecret = o.optString("clientSecret"), redirect = o.optString("redirect"),
-            oauth = o.optJSONObject("oauth")?.let(OAuthGrant::from),
-        )
-    }
 }

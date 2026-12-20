@@ -6,11 +6,13 @@ import com.macedonga.visor.data.account.MetaLogin
 import com.macedonga.visor.data.assistant.AssistantConfigStore
 import com.macedonga.visor.data.assistant.ChatGptPlan
 import com.macedonga.visor.data.assistant.mcp.McpStore
+import com.macedonga.visor.data.band.BandRecord
 import com.macedonga.visor.data.band.Bands
 import com.macedonga.visor.data.developer.DeveloperMode
 import com.macedonga.visor.data.gallery.ImportChoice
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.glasses.settings.GlassesSettings
+import com.macedonga.visor.data.identity.IdentityBundle
 import com.macedonga.visor.data.identity.IdentityStore
 import com.macedonga.visor.data.identity.readPrivateKeyPem
 import com.macedonga.visor.data.kit.NetworkClients
@@ -28,16 +30,13 @@ import com.macedonga.visor.data.update.Updates
 import com.macedonga.visor.domain.model.apps.NetworkClient
 import com.macedonga.visor.domain.model.assistant.AuthKind
 import com.macedonga.visor.domain.model.assistant.McpServer
-import com.macedonga.visor.domain.model.assistant.OAuthGrant
 import com.macedonga.visor.domain.model.assistant.Provider
 import com.macedonga.visor.domain.model.assistant.Transport
 import com.macedonga.visor.domain.model.assistant.TtsPath
 import com.macedonga.visor.domain.model.backup.BackupFile
 import com.macedonga.visor.domain.model.backup.RestoredBackup
-import com.macedonga.visor.data.band.BandRecord
 import com.macedonga.visor.domain.model.glasses.GlassesLink
 import com.macedonga.visor.domain.model.glasses.GlassesTarget
-import com.macedonga.visor.data.identity.IdentityBundle
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.media.AutoImport
 import com.macedonga.visor.domain.model.media.BroadcastCodec
@@ -48,7 +47,8 @@ import com.macedonga.visor.domain.model.settings.VOICE_KEY
 import com.macedonga.visor.domain.model.settings.same
 import com.macedonga.visor.domain.repository.backup.BackupRepository
 import com.macedonga.visor.domain.repository.glasses.ConnectionControl
-import com.macedonga.visor.domain.util.strings
+import com.macedonga.visor.domain.util.LooseBoolean
+import com.macedonga.visor.domain.util.VisorJson
 import com.macedonga.visor.kit.protocol.Scope
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.time.Instant
@@ -66,8 +66,12 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.json.JSONArray
-import org.json.JSONObject
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.encodeToJsonElement
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
 /** Every setting in one file and back. Keys and credentials stay out unless explicitly encrypted with a passphrase. */
 @Singleton
@@ -111,161 +115,113 @@ class Backups @Inject constructor(
 
     override val restored: StateFlow<Result<RestoredBackup>?> = _restored.asStateFlow()
 
-    fun build(includeKeys: Boolean = false): JSONObject {
+    fun build(includeKeys: Boolean = false): JsonObject {
         val state = settings.state.value
-        val glasses = JSONObject()
+        val glasses = LinkedHashMap<String, String>()
         for ((key, value) in state.stored) {
             val info = settings.catalogue[key] ?: continue
-            if (info.writable && state.changed(key, info)) glasses.put(key, value)
+            if (info.writable && state.changed(key, info)) glasses[key] = value
         }
         val a = assistant.config.value
         val l = live.settings.value
-        val assistantJson = JSONObject()
-            .put("enabled", a.enabled).put("provider", a.provider.name).put("model", a.model).put("linesModel", a.linesModel)
-            .put("baseUrl", a.baseUrl).put("webSearch", a.webSearch).put("audioInput", a.audioInput).put("vision", a.vision)
-            .put("alwaysPhoto", a.alwaysPhoto).put("voicePhotos", a.voicePhotos).put("glassesVoice", a.tts == TtsPath.GLASSES)
-            .put("quietAfterActions", a.quietAfterActions).put("speechLanguage", a.speechLanguage)
-            .put("instructions", a.instructions).put("memoryMinutes", a.memoryMinutes)
-            .put("answerWaitSeconds", a.answerWaitSeconds)
-            // The speech service's and Live AI's keys stay out unless explicitly encrypted, like the model's.
-            .put("tts", a.tts.name).put("ttsBaseUrl", a.ttsBaseUrl).put("ttsModel", a.ttsModel).put("ttsVoice", a.ttsVoice)
-            .put("liveProvider", a.liveProvider?.name.orEmpty()).put("liveBaseUrl", a.liveBaseUrl)
-            .put("liveModel", a.liveModel).put("liveVoice", a.liveVoice)
-            .put("phraseBaseUrl", a.phraseBaseUrl).put("phraseModel", a.phraseModel)
-        if (includeKeys) {
-            assistantJson
-                .put("apiKey", a.apiKey)
-                .put("ttsApiKey", a.ttsApiKey)
-                .put("phraseApiKey", a.phraseApiKey)
-                .put("chatGpt", a.chatGpt)
-                .put("slots", assistant.exportSlots())
-                .put("liveApiKey", a.liveApiKey)
-                .put("liveSlots", assistant.exportLiveSlots())
-        }
-
-        val liveJson = JSONObject()
-            .put("manual", l.manual).put("quality", l.quality.name).put("bitrate", l.bitrate).put("frameRate", l.frameRate)
-            .put("overlays", JSONArray(l.overlays.map { it.name })).put("replaySeconds", l.replaySeconds)
-            .put("listen", l.listen).put("rtmpUrl", l.rtmpUrl).put("rtmpCodec", l.rtmpCodec.name)
-            // The Wi-Fi password stays out unless explicitly encrypted, like the stream key.
-            .put("wifi", l.wifi.name).put("glassesHost", l.glassesHost).put("wifiSsid", l.wifiSsid).put("wifiOpen", l.wifiOpen)
-        if (includeKeys) {
-            liveJson
-                .put("rtmpKey", l.rtmpKey)
-                .put("wifiPassword", l.wifiPassword)
-        }
-
-        val integrationsJson = JSONArray(
-            mcp.servers.value.map {
-                if (includeKeys) {
-                    it.toJson()
-                } else {
-                    // The servers without their keys and sign-ins, which stay on this phone.
-                    JSONObject().put("name", it.name).put("url", it.url).put("enabled", it.enabled).put("auth", it.auth.name)
-                        .put("header", it.header).put("off", JSONArray(it.off.sorted())).put("clientId", it.clientId).put("redirect", it.redirect)
-                }
-            },
+        // The speech service's and Live AI's keys stay out unless explicitly encrypted, like the model's.
+        val assistantJson = AssistantJson(
+            enabled = a.enabled, provider = a.provider.name, model = a.model, linesModel = a.linesModel,
+            baseUrl = a.baseUrl, webSearch = a.webSearch, audioInput = a.audioInput, vision = a.vision,
+            alwaysPhoto = a.alwaysPhoto, voicePhotos = a.voicePhotos, glassesVoice = JsonPrimitive(a.tts == TtsPath.GLASSES),
+            quietAfterActions = a.quietAfterActions, speechLanguage = a.speechLanguage,
+            instructions = a.instructions, memoryMinutes = a.memoryMinutes, answerWaitSeconds = a.answerWaitSeconds,
+            tts = a.tts.name, ttsBaseUrl = a.ttsBaseUrl, ttsModel = a.ttsModel, ttsVoice = a.ttsVoice,
+            liveProvider = a.liveProvider?.name.orEmpty(), liveBaseUrl = a.liveBaseUrl, liveModel = a.liveModel, liveVoice = a.liveVoice,
+            phraseBaseUrl = a.phraseBaseUrl, phraseModel = a.phraseModel,
+            apiKey = a.apiKey.takeIf { includeKeys },
+            ttsApiKey = a.ttsApiKey.takeIf { includeKeys },
+            phraseApiKey = a.phraseApiKey.takeIf { includeKeys },
+            chatGpt = a.chatGpt.takeIf { includeKeys },
+            slots = if (includeKeys) assistant.exportSlots() else null,
+            liveApiKey = a.liveApiKey.takeIf { includeKeys },
+            liveSlots = if (includeKeys) assistant.exportLiveSlots() else null,
         )
 
-        val root = JSONObject()
-            .put("visor", 1)
-            .put("saved", Instant.now().toString())
-            .put("serial", connection.state.value.target?.serial ?: connection.state.value.info?.serial ?: "")
-            .put("read", state.readAt?.let { Instant.ofEpochMilli(it).toString() } ?: "")
-            // Unread this run, the glasses' values are not known: their part stays out.
-            .putOpt("glasses", glasses.takeIf { state.readAt != null })
-            .put("updates", updates.enabled.value)
-            .put("assistant", assistantJson)
-            .put("notifications", JSONObject().put("enabled", notify.enabled.value).put("onlyLocked", notify.onlyLocked.value).put("muted", JSONArray(apps.muted.value.sorted())))
-            .put("import", import.mode.value.name)
-            .put("albums", JSONObject().put("photos", albums.photos.value).put("videos", albums.videos.value).put("together", albums.together.value))
-            .put("live", liveJson)
-            .put("pins", JSONArray(pins.ids.value))
-            .put("integrations", integrationsJson)
+        // The Wi-Fi password stays out unless explicitly encrypted, like the stream key.
+        val liveJson = LiveJson(
+            manual = l.manual, quality = l.quality.name, bitrate = l.bitrate, frameRate = l.frameRate,
+            overlays = l.overlays.map { it.name }, replaySeconds = l.replaySeconds, listen = l.listen,
+            rtmpUrl = l.rtmpUrl, rtmpCodec = l.rtmpCodec.name,
+            wifi = l.wifi.name, glassesHost = l.glassesHost, wifiSsid = l.wifiSsid, wifiOpen = l.wifiOpen,
+            rtmpKey = l.rtmpKey.takeIf { includeKeys }, wifiPassword = l.wifiPassword.takeIf { includeKeys },
+        )
 
-        if (includeKeys) root.put("credentials", buildCredentials())
-        return root
+        // The servers without their keys and sign-ins, which stay on this phone, unless explicitly encrypted.
+        val integrationsJson = mcp.servers.value.map { s ->
+            IntegrationJson(
+                id = s.id.takeIf { includeKeys }, name = s.name, url = s.url, enabled = s.enabled, auth = s.auth.name,
+                secret = s.secret.takeIf { includeKeys }, header = s.header, off = s.off.sorted(), transport = s.transport.name.takeIf { includeKeys },
+                clientId = s.clientId, clientSecret = s.clientSecret.takeIf { includeKeys }, redirect = s.redirect,
+                oauth = s.oauth.takeIf { includeKeys },
+            )
+        }
+
+        val backup = BackupJson(
+            visor = 1,
+            saved = Instant.now().toString(),
+            serial = connection.state.value.target?.serial ?: connection.state.value.info?.serial ?: "",
+            read = state.readAt?.let { Instant.ofEpochMilli(it).toString() } ?: "",
+            // Unread this run, the glasses' values are not known: their part stays out.
+            glasses = glasses.takeIf { state.readAt != null },
+            updates = updates.enabled.value,
+            assistant = assistantJson,
+            notifications = NotificationsJson(notify.enabled.value, notify.onlyLocked.value, apps.muted.value.sorted()),
+            import = import.mode.value.name,
+            albums = AlbumsJson(albums.photos.value, albums.videos.value, albums.together.value),
+            live = liveJson,
+            pins = pins.ids.value,
+            integrations = integrationsJson,
+            credentials = if (includeKeys) buildCredentials() else null,
+        )
+        return VisorJson.encodeToJsonElement(backup).jsonObject
     }
 
-    private fun buildCredentials(): JSONObject {
+    private fun buildCredentials(): CredentialsJson {
         val b64 = Base64.getEncoder()
-        val creds = JSONObject()
-
-        val identityList = JSONArray()
-        for (bundle in identities.all()) {
-            identityList.put(
-                JSONObject()
-                    .put("private_key_pem", b64.encodeToString(bundle.privateKeyPem))
-                    .put("glasses_address", bundle.glassesAddress)
-                    .put("serial", bundle.serial)
-                    .put("created_at", bundle.createdAt)
-                    .put("provenance", bundle.provenance)
-                    .put("state", bundle.state)
-                    .apply { bundle.devicePublicKey?.let { put("device_public_key", b64.encodeToString(it)) } },
-            )
-        }
-        creds.put("identities", identityList)
-        identities.currentSerial()?.let { creds.put("currentSerial", it) }
-
-        metaLogin.exportLogin()?.let { (frla, deviceId) ->
-            creds.put("metaLogin", JSONObject().put("frla", frla).put("deviceId", deviceId))
-        }
-
-        val bandList = JSONArray()
-        for (band in bands.all.value) {
-            bandList.put(
-                JSONObject()
-                    .put("serial", band.serial)
-                    .put("address", band.address)
-                    .put("glasses", band.glasses ?: "")
-                    .put("public_key", band.publicKey?.let { b64.encodeToString(it) } ?: "")
-                    .put("key", band.key?.let { b64.encodeToString(it) } ?: ""),
-            )
-        }
-        if (bandList.length() > 0) creds.put("bands", bandList)
-
-        toolkit.exportState()?.let { creds.put("toolkit", it) }
-        chatGpt.exportState()?.let { creds.put("chatGptPlan", it) }
-
-        if (spotify.clientId.isNotEmpty() || spotify.clientSecret.isNotEmpty()) {
-            creds.put("spotify", JSONObject().put("clientId", spotify.clientId).put("clientSecret", spotify.clientSecret))
-        }
-
-        creds.put(
-            "developer",
-            JSONObject()
-                .put("on", developer.on.value)
-                .put("token", developer.token.value)
-                .put("tokenRequired", developer.tokenRequired.value),
-        )
-
         val clients = networkClients.all.value
-        if (networkClients.on.value || networkClients.lan.value || clients.isNotEmpty()) {
-            val clientList = JSONArray()
-            for (c in clients) {
-                clientList.put(
-                    JSONObject()
-                        .put("name", c.name)
-                        .put("hash", c.tokenHash)
-                        .put("scopes", JSONArray(c.scopes.map { it.id }))
-                        .put("webhook", c.webhook ?: "")
-                        .put("topics", JSONArray(c.topics)),
+        return CredentialsJson(
+            identities = identities.all().map { bundle ->
+                IdentityJson(
+                    privateKeyPem = b64.encodeToString(bundle.privateKeyPem),
+                    glassesAddress = bundle.glassesAddress,
+                    serial = bundle.serial,
+                    createdAt = bundle.createdAt,
+                    provenance = bundle.provenance,
+                    state = bundle.state,
+                    devicePublicKey = bundle.devicePublicKey?.let { b64.encodeToString(it) },
                 )
-            }
-            creds.put(
-                "networkClients",
-                JSONObject()
-                    .put("on", networkClients.on.value)
-                    .put("lan", networkClients.lan.value)
-                    .put("clients", clientList),
-            )
-        }
-
-        return creds
+            },
+            currentSerial = identities.currentSerial(),
+            metaLogin = metaLogin.exportLogin()?.let { (frla, deviceId) -> MetaLoginJson(frla, deviceId) },
+            bands = bands.all.value.map { band ->
+                BandKeyJson(
+                    serial = band.serial,
+                    address = band.address,
+                    glasses = band.glasses.orEmpty(),
+                    publicKey = band.publicKey?.let { b64.encodeToString(it) }.orEmpty(),
+                    key = band.key?.let { b64.encodeToString(it) }.orEmpty(),
+                )
+            }.takeIf { it.isNotEmpty() },
+            toolkit = toolkit.exportState(),
+            chatGptPlan = chatGpt.exportState(),
+            spotify = SpotifyJson(spotify.clientId, spotify.clientSecret).takeIf { spotify.clientId.isNotEmpty() || spotify.clientSecret.isNotEmpty() },
+            developer = DeveloperJson(developer.on.value, developer.token.value, developer.tokenRequired.value),
+            networkClients = NetworkClientsJson(
+                on = networkClients.on.value,
+                lan = networkClients.lan.value,
+                clients = clients.map { c -> NetworkClientJson(c.name, c.tokenHash, c.scopes.map { it.id }, c.webhook.orEmpty(), c.topics) },
+            ).takeIf { networkClients.on.value || networkClients.lan.value || clients.isNotEmpty() },
+        )
     }
 
     override suspend fun save(uri: String) = withContext(Dispatchers.IO) {
-        (context.contentResolver.openOutputStream(Uri.parse(uri), "wt") ?: error("no stream")).use { it.write(build(includeKeys = false).toString(2).toByteArray()) }
+        (context.contentResolver.openOutputStream(Uri.parse(uri), "wt") ?: error("no stream")).use { it.write(PRETTY.encodeToString(build(includeKeys = false)).toByteArray()) }
         val now = System.currentTimeMillis()
         prefs.edit().putLong(LAST, now).apply()
         _last.value = now
@@ -277,7 +233,7 @@ class Backups @Inject constructor(
             val envelope = withContext(Dispatchers.Default) { BackupCrypto.encrypt(payload, passphrase) }
             withContext(Dispatchers.IO) {
                 (context.contentResolver.openOutputStream(Uri.parse(uri), "wt") ?: error("no stream")).use {
-                    it.write(envelope.toString(2).toByteArray(Charsets.UTF_8))
+                    it.write(PRETTY.encodeToString(envelope).toByteArray())
                 }
                 val now = System.currentTimeMillis()
                 prefs.edit().putLong(LAST, now).apply()
@@ -290,17 +246,18 @@ class Backups @Inject constructor(
     }
 
     override suspend fun read(uri: String): BackupFile? = withContext(Dispatchers.IO) {
-        val json = JSONObject((context.contentResolver.openInputStream(Uri.parse(uri)) ?: error("no stream")).use { it.readBytes().decodeToString() })
-        if (!json.has("visor")) return@withContext null
+        val text = (context.contentResolver.openInputStream(Uri.parse(uri)) ?: error("no stream")).use { it.readBytes().decodeToString() }
+        val json = VisorJson.decodeFromString<JsonObject>(tidy(text))
+        if ("visor" !in json) return@withContext null
         if (BackupCrypto.isEncrypted(json)) {
-            val savedAt = runCatching { Instant.parse(json.optString("saved")).toEpochMilli() }.getOrNull()
+            val savedAt = runCatching { Instant.parse(json.getValue("saved").jsonPrimitive.content).toEpochMilli() }.getOrNull()
             BackupFile.Encrypted(json, savedAt)
         } else {
             BackupFile.Plain(json)
         }
     }
 
-    override suspend fun decrypt(envelope: JSONObject, passphrase: CharArray): JSONObject = withContext(Dispatchers.Default) {
+    override suspend fun decrypt(envelope: JsonObject, passphrase: CharArray): JsonObject = withContext(Dispatchers.Default) {
         try {
             BackupCrypto.decrypt(envelope, passphrase)
         } finally {
@@ -308,7 +265,7 @@ class Backups @Inject constructor(
         }
     }
 
-    override fun startRestore(backup: JSONObject, encrypted: Boolean) {
+    override fun startRestore(backup: JsonObject, encrypted: Boolean) {
         if (!_restoring.compareAndSet(null, 0 to 0)) return
         _restored.value = null
         scope.launch {
@@ -325,142 +282,137 @@ class Backups @Inject constructor(
     }
 
     /** Puts Visor's part back at once, and the glasses' part one write at a time; the glasses' part needs them connected. */
-    private suspend fun restore(backup: JSONObject, encrypted: Boolean): RestoredBackup {
-        backup.optJSONObject("assistant")?.let { o ->
+    private suspend fun restore(backup: JsonObject, encrypted: Boolean): RestoredBackup {
+        val file = BackupJson.from(backup)
+        file.assistant?.let { o ->
             assistant.update {
                 it.copy(
-                    enabled = o.optBoolean("enabled", it.enabled),
-                    provider = runCatching { Provider.valueOf(o.getString("provider")) }.getOrDefault(it.provider),
-                    apiKey = if (encrypted && o.has("apiKey")) o.optString("apiKey", it.apiKey) else it.apiKey,
-                    model = o.optString("model", it.model),
-                    linesModel = o.optString("linesModel", it.linesModel),
-                    baseUrl = o.optString("baseUrl", it.baseUrl),
-                    webSearch = o.optBoolean("webSearch", it.webSearch),
-                    audioInput = o.optBoolean("audioInput", it.audioInput),
-                    vision = o.optBoolean("vision", it.vision),
-                    alwaysPhoto = o.optBoolean("alwaysPhoto", it.alwaysPhoto),
-                    voicePhotos = o.optBoolean("voicePhotos", it.voicePhotos),
+                    enabled = o.enabled ?: it.enabled,
+                    provider = Provider.entries.firstOrNull { p -> p.name == o.provider } ?: it.provider,
+                    apiKey = o.apiKey?.takeIf { encrypted } ?: it.apiKey,
+                    model = o.model ?: it.model,
+                    linesModel = o.linesModel ?: it.linesModel,
+                    baseUrl = o.baseUrl ?: it.baseUrl,
+                    webSearch = o.webSearch ?: it.webSearch,
+                    audioInput = o.audioInput ?: it.audioInput,
+                    vision = o.vision ?: it.vision,
+                    alwaysPhoto = o.alwaysPhoto ?: it.alwaysPhoto,
+                    voicePhotos = o.voicePhotos ?: it.voicePhotos,
                     // Older backups carry only the glassesVoice boolean.
-                    tts = TtsPath.entries.firstOrNull { p -> p.name == o.optString("tts") }
-                        ?: if (!o.has("glassesVoice")) it.tts else if (o.getBoolean("glassesVoice")) TtsPath.GLASSES else TtsPath.PHONE,
-                    ttsBaseUrl = o.optString("ttsBaseUrl", it.ttsBaseUrl),
-                    ttsApiKey = if (encrypted && o.has("ttsApiKey")) o.optString("ttsApiKey", it.ttsApiKey) else it.ttsApiKey,
-                    ttsModel = o.optString("ttsModel", it.ttsModel),
-                    ttsVoice = o.optString("ttsVoice", it.ttsVoice),
-                    phraseBaseUrl = o.optString("phraseBaseUrl", it.phraseBaseUrl),
-                    phraseApiKey = if (encrypted && o.has("phraseApiKey")) o.optString("phraseApiKey", it.phraseApiKey) else it.phraseApiKey,
-                    phraseModel = o.optString("phraseModel", it.phraseModel),
-                    quietAfterActions = o.optBoolean("quietAfterActions", it.quietAfterActions),
-                    speechLanguage = o.optString("speechLanguage", it.speechLanguage),
-                    instructions = o.optString("instructions", it.instructions),
-                    memoryMinutes = o.optInt("memoryMinutes", it.memoryMinutes),
-                    answerWaitSeconds = o.optInt("answerWaitSeconds", it.answerWaitSeconds),
-                    chatGpt = if (encrypted && o.has("chatGpt")) o.optString("chatGpt", it.chatGpt) else it.chatGpt,
-                    liveProvider = if (o.has("liveProvider")) {
-                        o.optString("liveProvider").takeIf { s -> s.isNotEmpty() }
-                            ?.let { s -> runCatching { Provider.valueOf(s) }.getOrNull() }
-                            ?.takeIf { p -> p.live }
-                    } else it.liveProvider,
-                    liveApiKey = if (encrypted && o.has("liveApiKey")) o.optString("liveApiKey", it.liveApiKey) else it.liveApiKey,
-                    liveBaseUrl = o.optString("liveBaseUrl", it.liveBaseUrl),
-                    liveModel = o.optString("liveModel", it.liveModel),
-                    liveVoice = o.optString("liveVoice", it.liveVoice),
+                    tts = TtsPath.entries.firstOrNull { p -> p.name == o.tts }
+                        ?: o.glassesVoice?.let { v -> if (checkNotNull(LooseBoolean.read(v.content)) { "glassesVoice is $v" }) TtsPath.GLASSES else TtsPath.PHONE }
+                        ?: it.tts,
+                    ttsBaseUrl = o.ttsBaseUrl ?: it.ttsBaseUrl,
+                    ttsApiKey = o.ttsApiKey?.takeIf { encrypted } ?: it.ttsApiKey,
+                    ttsModel = o.ttsModel ?: it.ttsModel,
+                    ttsVoice = o.ttsVoice ?: it.ttsVoice,
+                    phraseBaseUrl = o.phraseBaseUrl ?: it.phraseBaseUrl,
+                    phraseApiKey = o.phraseApiKey?.takeIf { encrypted } ?: it.phraseApiKey,
+                    phraseModel = o.phraseModel ?: it.phraseModel,
+                    quietAfterActions = o.quietAfterActions ?: it.quietAfterActions,
+                    speechLanguage = o.speechLanguage ?: it.speechLanguage,
+                    instructions = o.instructions ?: it.instructions,
+                    memoryMinutes = o.memoryMinutes ?: it.memoryMinutes,
+                    answerWaitSeconds = o.answerWaitSeconds ?: it.answerWaitSeconds,
+                    chatGpt = o.chatGpt?.takeIf { encrypted } ?: it.chatGpt,
+                    liveProvider = if (o.liveProvider != null) Provider.entries.firstOrNull { p -> p.name == o.liveProvider && p.live } else it.liveProvider,
+                    liveApiKey = o.liveApiKey?.takeIf { encrypted } ?: it.liveApiKey,
+                    liveBaseUrl = o.liveBaseUrl ?: it.liveBaseUrl,
+                    liveModel = o.liveModel ?: it.liveModel,
+                    liveVoice = o.liveVoice ?: it.liveVoice,
                 )
             }
             if (encrypted) {
-                o.optJSONObject("slots")?.let(assistant::importSlots)
-                o.optJSONObject("liveSlots")?.let(assistant::importLiveSlots)
+                o.slots?.let(assistant::importSlots)
+                o.liveSlots?.let(assistant::importLiveSlots)
             }
         }
-        backup.optJSONArray("integrations")?.let { a ->
-            for (i in 0 until a.length()) {
-                val o = a.optJSONObject(i) ?: continue
-                val url = o.optString("url").takeIf { it.isNotBlank() } ?: continue
-                val existing = mcp.servers.value.firstOrNull { it.url == url }
-                if (existing != null && !encrypted) continue
-                val name = o.optString("name").ifBlank { url }
-                val enabled = o.optBoolean("enabled", true)
-                val auth = runCatching { AuthKind.valueOf(o.optString("auth")) }.getOrDefault(AuthKind.NONE)
-                val header = o.optString("header")
-                val off = o.optJSONArray("off")?.strings()?.toSet().orEmpty()
-                val clientId = o.optString("clientId")
-                val redirect = o.optString("redirect")
-                if (!encrypted) {
-                    mcp.add(McpServer(name = name, url = url, enabled = enabled, auth = auth, header = header, off = off, clientId = clientId, redirect = redirect))
-                } else {
-                    val secret = o.optString("secret")
-                    val transport = runCatching { Transport.valueOf(o.optString("transport")) }.getOrDefault(Transport.AUTO)
-                    val clientSecret = o.optString("clientSecret")
-                    val oauth = o.optJSONObject("oauth")?.let(OAuthGrant::from)
-                    if (existing != null) {
-                        mcp.update(existing.id) { cur ->
-                            cur.copy(
-                                name = name, enabled = enabled, auth = auth, secret = secret, header = header, off = off,
-                                transport = transport, clientId = clientId, clientSecret = clientSecret, redirect = redirect,
-                                oauth = if (auth == AuthKind.OAUTH) (oauth ?: cur.oauth) else oauth,
-                            )
-                        }
-                    } else {
-                        mcp.add(
-                            McpServer(
-                                id = o.optString("id").ifBlank { UUID.randomUUID().toString() },
-                                name = name, url = url, enabled = enabled, auth = auth, secret = secret, header = header, off = off,
-                                transport = transport, clientId = clientId, clientSecret = clientSecret, redirect = redirect, oauth = oauth,
-                            ),
+        for (o in file.integrations.orEmpty()) {
+            val url = o.url?.takeIf { it.isNotBlank() } ?: continue
+            val existing = mcp.servers.value.firstOrNull { it.url == url }
+            if (existing != null && !encrypted) continue
+            val name = o.name.orEmpty().ifBlank { url }
+            val enabled = o.enabled ?: true
+            val auth = AuthKind.entries.firstOrNull { it.name == o.auth } ?: AuthKind.NONE
+            val header = o.header.orEmpty()
+            val off = o.off.orEmpty().toSet()
+            val clientId = o.clientId.orEmpty()
+            val redirect = o.redirect.orEmpty()
+            if (!encrypted) {
+                mcp.add(McpServer(name = name, url = url, enabled = enabled, auth = auth, header = header, off = off, clientId = clientId, redirect = redirect))
+            } else {
+                val secret = o.secret.orEmpty()
+                val transport = Transport.entries.firstOrNull { it.name == o.transport } ?: Transport.AUTO
+                val clientSecret = o.clientSecret.orEmpty()
+                val oauth = o.oauth
+                if (existing != null) {
+                    mcp.update(existing.id) { cur ->
+                        cur.copy(
+                            name = name, enabled = enabled, auth = auth, secret = secret, header = header, off = off,
+                            transport = transport, clientId = clientId, clientSecret = clientSecret, redirect = redirect,
+                            oauth = if (auth == AuthKind.OAUTH) (oauth ?: cur.oauth) else oauth,
                         )
                     }
+                } else {
+                    mcp.add(
+                        McpServer(
+                            id = o.id.orEmpty().ifBlank { UUID.randomUUID().toString() },
+                            name = name, url = url, enabled = enabled, auth = auth, secret = secret, header = header, off = off,
+                            transport = transport, clientId = clientId, clientSecret = clientSecret, redirect = redirect, oauth = oauth,
+                        ),
+                    )
                 }
             }
         }
-        backup.optJSONObject("notifications")?.let { o ->
-            notify.set(o.optBoolean("enabled", true))
-            notify.setOnlyLocked(o.optBoolean("onlyLocked", false))
-            o.optJSONArray("muted")?.let { a -> apps.restore(a.strings().toSet()) }
+        file.notifications?.let { o ->
+            notify.set(o.enabled ?: true)
+            notify.setOnlyLocked(o.onlyLocked ?: false)
+            o.muted?.let { apps.restore(it.toSet()) }
         }
-        backup.optString("import").takeIf { it.isNotEmpty() }?.let { m -> runCatching { AutoImport.valueOf(m) }.getOrNull()?.let(import::set) }
-        backup.optJSONObject("albums")?.let { o ->
-            o.optString("photos").takeIf { it.isNotEmpty() }?.let(albums::setPhotos)
-            o.optString("videos").takeIf { it.isNotEmpty() }?.let(albums::setVideos)
-            if (o.has("together")) albums.setTogether(o.optBoolean("together"))
+        AutoImport.entries.firstOrNull { it.name == file.import }?.let(import::set)
+        file.albums?.let { o ->
+            o.photos?.takeIf { it.isNotEmpty() }?.let(albums::setPhotos)
+            o.videos?.takeIf { it.isNotEmpty() }?.let(albums::setVideos)
+            o.together?.let(albums::setTogether)
         }
-        backup.optJSONObject("live")?.let { o ->
+        file.live?.let { o ->
             live.update {
                 it.copy(
-                    manual = o.optBoolean("manual", it.manual),
-                    quality = runCatching { StreamQuality.valueOf(o.getString("quality")) }.getOrDefault(it.quality),
-                    bitrate = o.optInt("bitrate", it.bitrate),
-                    frameRate = o.optInt("frameRate", it.frameRate),
-                    overlays = o.optJSONArray("overlays")?.let { a -> (0 until a.length()).mapNotNull { i -> runCatching { LiveOverlay.valueOf(a.getString(i)) }.getOrNull() }.toSet() } ?: it.overlays,
-                    replaySeconds = o.optInt("replaySeconds", it.replaySeconds),
-                    listen = o.optBoolean("listen", it.listen),
-                    rtmpUrl = o.optString("rtmpUrl", it.rtmpUrl),
-                    rtmpKey = if (encrypted && o.has("rtmpKey")) o.optString("rtmpKey", it.rtmpKey) else it.rtmpKey,
-                    rtmpCodec = runCatching { BroadcastCodec.valueOf(o.getString("rtmpCodec")) }.getOrDefault(it.rtmpCodec),
+                    manual = o.manual ?: it.manual,
+                    quality = StreamQuality.entries.firstOrNull { q -> q.name == o.quality } ?: it.quality,
+                    bitrate = o.bitrate ?: it.bitrate,
+                    frameRate = o.frameRate ?: it.frameRate,
+                    overlays = o.overlays?.let { names -> names.mapNotNull { n -> LiveOverlay.entries.firstOrNull { v -> v.name == n } }.toSet() } ?: it.overlays,
+                    replaySeconds = o.replaySeconds ?: it.replaySeconds,
+                    listen = o.listen ?: it.listen,
+                    rtmpUrl = o.rtmpUrl ?: it.rtmpUrl,
+                    rtmpKey = o.rtmpKey?.takeIf { encrypted } ?: it.rtmpKey,
+                    rtmpCodec = BroadcastCodec.entries.firstOrNull { c -> c.name == o.rtmpCodec } ?: it.rtmpCodec,
                     // Older backups carry only the glassesHost boolean.
-                    wifi = LiveWifi.entries.firstOrNull { w -> w.name == o.optString("wifi") }
-                        ?: if (!o.has("glassesHost")) it.wifi else if (o.optBoolean("glassesHost")) LiveWifi.GLASSES else LiveWifi.DIRECT,
-                    wifiSsid = o.optString("wifiSsid", it.wifiSsid),
-                    wifiPassword = if (encrypted && o.has("wifiPassword")) o.optString("wifiPassword", it.wifiPassword) else it.wifiPassword,
-                    wifiOpen = o.optBoolean("wifiOpen", it.wifiOpen),
+                    wifi = LiveWifi.entries.firstOrNull { w -> w.name == o.wifi }
+                        ?: o.glassesHost?.let { host -> if (host) LiveWifi.GLASSES else LiveWifi.DIRECT } ?: it.wifi,
+                    wifiSsid = o.wifiSsid ?: it.wifiSsid,
+                    wifiPassword = o.wifiPassword?.takeIf { encrypted } ?: it.wifiPassword,
+                    wifiOpen = o.wifiOpen ?: it.wifiOpen,
                 )
             }
         }
-        backup.optJSONArray("pins")?.let { a -> pins.set(a.strings()) }
-        if (backup.has("updates") && backup.optBoolean("updates") != updates.enabled.value) updates.setEnabled(backup.optBoolean("updates"))
+        file.pins?.let(pins::set)
+        file.updates?.let { if (it != updates.enabled.value) updates.setEnabled(it) }
 
         // Only decrypted backups may restore keys and accounts; plaintext files never overwrite credentials.
         val (identitiesRestored, activeIdentityChanged) = if (encrypted) {
-            restoreCredentials(backup.optJSONObject("credentials"))
+            restoreCredentials(file.credentials)
         } else {
             0 to false
         }
 
-        val glasses = backup.optJSONObject("glasses")
+        val glasses = file.glasses
         var notWritten = 0
         var voiceChecked = true
         if (glasses != null) {
             // The voice last: a phone that cannot speak it, or glasses that keep theirs, stop the restore with a reason.
-            val keys = glasses.keys().asSequence().filter { settings.catalogue[it]?.writable == true }.sortedBy { it == VOICE_KEY }.toList()
+            val keys = glasses.keys.filter { glasses[it] != null && settings.catalogue[it]?.writable == true }.sortedBy { it == VOICE_KEY }
             for ((i, key) in keys.withIndex()) {
                 _restoring.value = i to keys.size
                 // Away, nothing more reaches the glasses.
@@ -468,7 +420,7 @@ class Backups @Inject constructor(
                     notWritten += keys.size - i
                     break
                 }
-                val want = glasses.getString(key)
+                val want = glasses.getValue(key) ?: continue
                 if (same(settings.catalogue[key]?.kind, settings.value(key), want)) continue
                 if (key == VOICE_KEY) {
                     voiceChecked = languages.checkPhone(want)
@@ -493,7 +445,7 @@ class Backups @Inject constructor(
     }
 
     /** Restores keystore-sealed identities, logins, bands, toolkit keys and app tokens; returns (identities restored, active key changed). */
-    private suspend fun restoreCredentials(creds: JSONObject?): Pair<Int, Boolean> = withContext(Dispatchers.IO) {
+    private suspend fun restoreCredentials(creds: CredentialsJson?): Pair<Int, Boolean> = withContext(Dispatchers.IO) {
         if (creds == null) return@withContext 0 to false
         val b64 = Base64.getDecoder()
 
@@ -501,89 +453,77 @@ class Backups @Inject constructor(
         val beforeBundle = beforeSerial?.let { s -> runCatching { identities.load(s) }.getOrNull() }
 
         val parsedBundles = mutableListOf<IdentityBundle>()
-        creds.optJSONArray("identities")?.let { list ->
-            for (i in 0 until list.length()) {
-                val o = list.optJSONObject(i) ?: continue
-                val serial = o.optString("serial").takeIf { it.isNotBlank() } ?: continue
-                val address = o.optString("glasses_address").takeIf { it.isNotBlank() } ?: continue
-                val pemB64 = o.optString("private_key_pem").takeIf { it.isNotBlank() } ?: continue
-                // A damaged entry is skipped, not the whole restore: Visor's own settings are already back by now.
-                val pem = runCatching { b64.decode(pemB64).also(::readPrivateKeyPem) }
-                    .onFailure { log.add("Backup: skipped the key for $serial, it does not read: ${it.message}") }
-                    .getOrNull() ?: continue
-                val deviceKey = o.optString("device_public_key").takeIf { it.isNotBlank() }?.let { runCatching { b64.decode(it) }.getOrNull() }
-                parsedBundles += IdentityBundle(
-                    privateKeyPem = pem,
-                    glassesAddress = address,
-                    serial = serial,
-                    createdAt = o.optString("created_at"),
-                    provenance = o.optString("provenance"),
-                    state = o.optString("state"),
-                    devicePublicKey = deviceKey,
-                )
-            }
+        for (o in creds.identities.orEmpty()) {
+            val serial = o.serial?.takeIf { it.isNotBlank() } ?: continue
+            val address = o.glassesAddress?.takeIf { it.isNotBlank() } ?: continue
+            val pemB64 = o.privateKeyPem?.takeIf { it.isNotBlank() } ?: continue
+            // A damaged entry is skipped, not the whole restore: Visor's own settings are already back by now.
+            val pem = runCatching { b64.decode(pemB64).also(::readPrivateKeyPem) }
+                .onFailure { log.add("Backup: skipped the key for $serial, it does not read: ${it.message}") }
+                .getOrNull() ?: continue
+            val deviceKey = o.devicePublicKey?.takeIf { it.isNotBlank() }?.let { runCatching { b64.decode(it) }.getOrNull() }
+            parsedBundles += IdentityBundle(
+                privateKeyPem = pem,
+                glassesAddress = address,
+                serial = serial,
+                createdAt = o.createdAt.orEmpty(),
+                provenance = o.provenance.orEmpty(),
+                state = o.state.orEmpty(),
+                devicePublicKey = deviceKey,
+            )
         }
-        val currentSerial = creds.optString("currentSerial").takeIf { it.isNotBlank() }
         if (parsedBundles.isNotEmpty()) {
-            identities.importAll(parsedBundles, currentSerial)
+            identities.importAll(parsedBundles, creds.currentSerial?.takeIf { it.isNotBlank() })
             pairs.refresh()
         }
         val afterBundle = runCatching { identities.chosen() }.getOrNull()
         val activeChanged = parsedBundles.isNotEmpty() && (beforeBundle == null || beforeBundle != afterBundle)
 
-        creds.optJSONObject("metaLogin")?.let { m ->
-            val frla = m.optString("frla")
-            if (frla.isNotBlank()) metaLogin.restoreLogin(frla, m.optString("deviceId").takeIf { it.isNotBlank() })
+        creds.metaLogin?.let { m ->
+            if (!m.frla.isNullOrBlank()) metaLogin.restoreLogin(m.frla, m.deviceId?.takeIf { it.isNotBlank() })
         }
 
-        creds.optJSONArray("bands")?.let { list ->
-            for (i in 0 until list.length()) {
-                val o = list.optJSONObject(i) ?: continue
-                val serial = o.optString("serial").takeIf { it.isNotBlank() } ?: continue
-                val address = o.optString("address").takeIf { it.isNotBlank() } ?: continue
-                // Skipped when damaged, as a pair is: what comes after it in the backup still comes back.
-                val band = runCatching {
-                    BandRecord(
-                        serial = serial,
-                        address = address,
-                        publicKey = o.optString("public_key").takeIf { it.isNotBlank() }?.let { b64.decode(it) },
-                        glasses = o.optString("glasses").takeIf { it.isNotBlank() },
-                        key = o.optString("key").takeIf { it.isNotBlank() }?.let { b64.decode(it) },
-                    )
-                }.onFailure { log.add("Backup: skipped the band $serial, its key does not read: ${it.message}") }
-                    .getOrNull() ?: continue
-                bands.save(band)
+        for (o in creds.bands.orEmpty()) {
+            val serial = o.serial?.takeIf { it.isNotBlank() } ?: continue
+            val address = o.address?.takeIf { it.isNotBlank() } ?: continue
+            // Skipped when damaged, as a pair is: what comes after it in the backup still comes back.
+            val band = runCatching {
+                BandRecord(
+                    serial = serial,
+                    address = address,
+                    publicKey = o.publicKey?.takeIf { it.isNotBlank() }?.let { b64.decode(it) },
+                    glasses = o.glasses?.takeIf { it.isNotBlank() },
+                    key = o.key?.takeIf { it.isNotBlank() }?.let { b64.decode(it) },
+                )
+            }.onFailure { log.add("Backup: skipped the band $serial, its key does not read: ${it.message}") }
+                .getOrNull() ?: continue
+            bands.save(band)
+        }
+
+        creds.toolkit?.let { t ->
+            // Without it the toolkit is set up again; what comes after it still comes back.
+            runCatching { toolkit.importState(t) }.onFailure { log.add("Backup: skipped the toolkit, its key does not read: ${it.message}") }
+        }
+        creds.chatGptPlan?.let(chatGpt::importState)
+
+        creds.spotify?.let { s ->
+            s.clientId?.let { spotify.clientId = it }
+            s.clientSecret?.let { spotify.clientSecret = it }
+        }
+
+        creds.developer?.let { d ->
+            d.token?.takeIf { it.isNotBlank() }?.let(developer::restoreToken)
+            d.tokenRequired?.let(developer::requireToken)
+            d.on?.let(developer::set)
+        }
+
+        creds.networkClients?.let { n ->
+            val clients = n.clients.orEmpty().mapNotNull { c ->
+                val name = c.name?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                val hash = c.hash?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                NetworkClient(name, c.scopes.orEmpty().mapTo(LinkedHashSet(), ::Scope), hash, c.webhook?.ifEmpty { null }, c.topics.orEmpty())
             }
-        }
-
-        creds.optJSONObject("toolkit")?.let { toolkit.importState(it) }
-        creds.optJSONObject("chatGptPlan")?.let { chatGpt.importState(it) }
-
-        creds.optJSONObject("spotify")?.let { s ->
-            if (s.has("clientId")) spotify.clientId = s.optString("clientId")
-            if (s.has("clientSecret")) spotify.clientSecret = s.optString("clientSecret")
-        }
-
-        creds.optJSONObject("developer")?.let { d ->
-            val token = d.optString("token")
-            if (token.isNotBlank()) developer.restoreToken(token)
-            if (d.has("tokenRequired")) developer.requireToken(d.optBoolean("tokenRequired"))
-            if (d.has("on")) developer.set(d.optBoolean("on"))
-        }
-
-        creds.optJSONObject("networkClients")?.let { n ->
-            val clients = mutableListOf<NetworkClient>()
-            n.optJSONArray("clients")?.let { list ->
-                for (i in 0 until list.length()) {
-                    val c = list.optJSONObject(i) ?: continue
-                    val name = c.optString("name").takeIf { it.isNotBlank() } ?: continue
-                    val hash = c.optString("hash").takeIf { it.isNotBlank() } ?: continue
-                    val scopes = c.optJSONArray("scopes")?.strings()?.mapTo(LinkedHashSet(), ::Scope).orEmpty()
-                    val topics = c.optJSONArray("topics")?.strings().orEmpty()
-                    clients += NetworkClient(name, scopes, hash, c.optString("webhook").ifEmpty { null }, topics)
-                }
-            }
-            networkClients.restore(n.optBoolean("on"), n.optBoolean("lan"), clients)
+            networkClients.restore(n.on ?: false, n.lan ?: false, clients)
         }
 
         log.add("Backup: restored credentials (${parsedBundles.size} pairs)")
@@ -593,5 +533,57 @@ class Backups @Inject constructor(
     private companion object {
         const val LAST = "last"
         const val WRITE_GAP_MS = 250L
+
+        /** For a file people open. */
+        val PRETTY = Json(VisorJson) {
+            prettyPrint = true
+            prettyPrintIndent = "  "
+        }
+
+        /**
+         * [text] up to the end of its object, in JSON that [VisorJson] takes. People edit these files, and older versions also
+         * took a byte order mark, 'single' quotes and anything after the end.
+         */
+        fun tidy(text: String): String {
+            val out = StringBuilder(text.length)
+            var quote: Char? = null
+            var depth = 0
+            var i = if (text.startsWith('\uFEFF')) 1 else 0
+            while (i < text.length) {
+                val c = text[i]
+                val comment = if (quote != null) null else COMMENTS.firstOrNull { (start, _) -> text.startsWith(start, i) }
+                when {
+                    comment != null -> {
+                        val end = text.indexOf(comment.second, i + comment.first.length)
+                        i = if (end < 0) text.length else end + comment.second.length
+                        continue
+                    }
+                    quote != null && c == '\\' && i + 1 < text.length -> {
+                        i++
+                        if (text[i] != '\'') out.append(c)
+                        out.append(text[i])
+                    }
+                    c == quote -> {
+                        quote = null
+                        out.append('"')
+                    }
+                    quote != null -> if (c == '"') out.append("\\\"") else out.append(c)
+                    c == '"' || c == '\'' -> {
+                        quote = c
+                        out.append('"')
+                    }
+                    else -> {
+                        out.append(c)
+                        if (c == '{' || c == '[') depth++
+                        if ((c == '}' || c == ']') && --depth == 0) break
+                    }
+                }
+                i++
+            }
+            return out.toString()
+        }
+
+        /** How a comment starts, and what ends it. */
+        val COMMENTS = listOf("//" to "\n", "#" to "\n", "/*" to "*/")
     }
 }

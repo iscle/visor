@@ -14,39 +14,38 @@
         },
         "contents": [
             {
-                "role": "user",
                 "parts": [
                     {
                         "text": "What is this?"
                     }
-                ]
+                ],
+                "role": "user"
             },
             {
-                "role": "model",
                 "parts": [
                     {
                         "text": "A tower."
                     }
-                ]
+                ],
+                "role": "model"
             },
             {
-                "role": "user",
                 "parts": [
                     {
                         "text": "(spoken question)"
                     }
-                ]
+                ],
+                "role": "user"
             },
             {
-                "role": "model",
                 "parts": [
                     {
                         "text": "I turned it \"on\" / off. [Visor: Home · Light · Kitchen, done; Phone · Call · Anna, failed]"
                     }
-                ]
+                ],
+                "role": "model"
             },
             {
-                "role": "user",
                 "parts": [
                     {
                         "inlineData": {
@@ -63,7 +62,8 @@
                     {
                         "text": "How tall is it?"
                     }
-                ]
+                ],
+                "role": "user"
             }
         ],
         "generationConfig": {

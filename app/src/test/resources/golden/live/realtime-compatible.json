@@ -1,11 +1,11 @@
 {
     "type": "session.update",
     "session": {
+        "instructions": "Be \"brief\" / kind.",
         "type": "realtime",
         "output_modalities": [
             "audio"
         ],
-        "instructions": "Be \"brief\" / kind.",
         "audio": {
             "input": {
                 "format": {
@@ -26,7 +26,6 @@
         },
         "tools": [
             {
-                "type": "function",
                 "name": "remember",
                 "description": "Keep.",
                 "parameters": {
@@ -36,7 +35,8 @@
                             "type": "string"
                         }
                     }
-                }
+                },
+                "type": "function"
             }
         ],
         "tool_choice": "auto"

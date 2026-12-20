@@ -1,14 +1,11 @@
 [
     {
-        "type": "web_search_20250305",
-        "name": "web_search",
-        "max_uses": 2
+        "type": "web_search"
     },
     {
         "name": "remember",
         "description": "Keep a lasting fact about the wearer for later conversations.",
-        "input_schema": {
-            "type": "object",
+        "parameters": {
             "properties": {
                 "fact": {
                     "type": "string",
@@ -17,14 +14,15 @@
             },
             "required": [
                 "fact"
-            ]
-        }
+            ],
+            "type": "object"
+        },
+        "type": "function"
     },
     {
         "name": "forget",
         "description": "Drop a fact you remember that is wrong or outdated, or that the wearer asks you to forget.",
-        "input_schema": {
-            "type": "object",
+        "parameters": {
             "properties": {
                 "id": {
                     "type": "string",
@@ -33,14 +31,15 @@
             },
             "required": [
                 "id"
-            ]
-        }
+            ],
+            "type": "object"
+        },
+        "type": "function"
     },
     {
         "name": "directions",
         "description": "Open the route to a place in the phone's map app, ready for the wearer to start.",
-        "input_schema": {
-            "type": "object",
+        "parameters": {
             "properties": {
                 "destination": {
                     "type": "string",
@@ -59,14 +58,15 @@
             },
             "required": [
                 "destination"
-            ]
-        }
+            ],
+            "type": "object"
+        },
+        "type": "function"
     },
     {
         "name": "play_media",
         "description": "Play music, a podcast or radio in a phone app. A request to play or turn on music with no title is media_control resume when something is paused, else play_media with an empty query. Never say it plays without calling this tool; say only what its result says.",
-        "input_schema": {
-            "type": "object",
+        "parameters": {
             "properties": {
                 "query": {
                     "type": "string",
@@ -79,14 +79,15 @@
             },
             "required": [
                 "query"
-            ]
-        }
+            ],
+            "type": "object"
+        },
+        "type": "function"
     },
     {
         "name": "media_control",
         "description": "Pause, resume, skip or stop what plays on the phone. A request to play or turn on music with no title is resume, when music is paused. Never say it is done without calling this tool; say only what its result says.",
-        "input_schema": {
-            "type": "object",
+        "parameters": {
             "properties": {
                 "action": {
                     "type": "string",
@@ -103,22 +104,24 @@
             },
             "required": [
                 "action"
-            ]
-        }
+            ],
+            "type": "object"
+        },
+        "type": "function"
     },
     {
         "name": "now_playing",
         "description": "What plays on the phone now.",
-        "input_schema": {
-            "type": "object",
-            "properties": {}
-        }
+        "parameters": {
+            "properties": {},
+            "type": "object"
+        },
+        "type": "function"
     },
     {
         "name": "call",
         "description": "Call a contact or a number from the wearer's phone. When several contacts or numbers match, the result lists them: ask the wearer which, then call again. Never say a call started unless this tool says so.",
-        "input_schema": {
-            "type": "object",
+        "parameters": {
             "properties": {
                 "who": {
                     "type": "string",
@@ -145,14 +148,15 @@
             },
             "required": [
                 "who"
-            ]
-        }
+            ],
+            "type": "object"
+        },
+        "type": "function"
     },
     {
         "name": "send_text",
         "description": "Send a text message (SMS) from the wearer's phone to a contact or a number. Send the wearer's own words. When the recipient or the words are unclear, ask first. Never say it was sent unless this tool says so.",
-        "input_schema": {
-            "type": "object",
+        "parameters": {
             "properties": {
                 "to": {
                     "type": "string",
@@ -176,28 +180,29 @@
             "required": [
                 "to",
                 "text"
-            ]
-        }
+            ],
+            "type": "object"
+        },
+        "type": "function"
     },
     {
         "name": "messages",
         "description": "Read the messages waiting in the phone's notifications (texts, WhatsApp, Telegram and other chats), newest first.",
-        "input_schema": {
-            "type": "object",
+        "parameters": {
             "properties": {
                 "from": {
                     "type": "string",
                     "description": "A person, group or app to keep only their conversations; empty for all."
                 }
             },
-            "required": []
-        }
+            "type": "object"
+        },
+        "type": "function"
     },
     {
         "name": "reply_message",
         "description": "Reply in a conversation from the phone's notifications, through its own app. Send the wearer's own words; ask first when they are unclear. Never say it was sent unless this tool says so.",
-        "input_schema": {
-            "type": "object",
+        "parameters": {
             "properties": {
                 "to": {
                     "type": "string",
@@ -215,14 +220,15 @@
             "required": [
                 "to",
                 "text"
-            ]
-        }
+            ],
+            "type": "object"
+        },
+        "type": "function"
     },
     {
         "name": "recent_calls",
         "description": "The calls in the phone's call log, newest first: who called the wearer, whom they called, and the missed ones.",
-        "input_schema": {
-            "type": "object",
+        "parameters": {
             "properties": {
                 "count": {
                     "type": "integer",
@@ -233,46 +239,46 @@
                     "description": "True for missed calls only."
                 }
             },
-            "required": []
-        }
+            "type": "object"
+        },
+        "type": "function"
     },
     {
         "name": "find_phone",
         "description": "Ring the wearer's phone loudly, even on silent, so they can find it. It stops by itself when the phone's screen turns on.",
-        "input_schema": {
-            "type": "object",
+        "parameters": {
             "properties": {
                 "stop": {
                     "type": "boolean",
                     "description": "True to stop the ringing."
                 }
             },
-            "required": []
-        }
+            "type": "object"
+        },
+        "type": "function"
     },
     {
         "name": "location",
         "description": "Where the wearer is now, from the phone: the street address and coordinates. Use it for questions about here, such as where am I or what is near.",
-        "input_schema": {
-            "type": "object",
+        "parameters": {
             "properties": {},
-            "required": []
-        }
+            "type": "object"
+        },
+        "type": "function"
     },
     {
         "name": "phone_status",
         "description": "The phone's own battery and charging, its internet connection, and whether it rings, vibrates or is silent, with Do not disturb.",
-        "input_schema": {
-            "type": "object",
+        "parameters": {
             "properties": {},
-            "required": []
-        }
+            "type": "object"
+        },
+        "type": "function"
     },
     {
         "name": "calendar",
         "description": "The events on the wearer's calendars, in time order, for today or the days they ask about.",
-        "input_schema": {
-            "type": "object",
+        "parameters": {
             "properties": {
                 "from": {
                     "type": "integer",
@@ -283,14 +289,14 @@
                     "description": "How many days, 1 to 14. 1 when the wearer did not say."
                 }
             },
-            "required": []
-        }
+            "type": "object"
+        },
+        "type": "function"
     },
     {
         "name": "weather",
         "description": "The weather now, the next hours and the coming days, where the wearer is or in a place they name. Use it for any question about the weather, rain or temperature, rather than a web search.",
-        "input_schema": {
-            "type": "object",
+        "parameters": {
             "properties": {
                 "place": {
                     "type": "string",
@@ -301,7 +307,8 @@
                     "description": "How many days from today, 1 to 7: 1 for today, 2 to include tomorrow. 1 when the wearer did not say."
                 }
             },
-            "required": []
-        }
+            "type": "object"
+        },
+        "type": "function"
     }
 ]

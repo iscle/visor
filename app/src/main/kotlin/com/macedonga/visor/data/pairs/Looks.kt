@@ -11,6 +11,8 @@ import com.macedonga.visor.domain.model.glasses.GlassesLook
 import com.macedonga.visor.domain.model.glasses.LENS_NAMES
 import com.macedonga.visor.domain.model.glasses.LookProblem
 import com.macedonga.visor.domain.repository.glasses.LookRepository
+import com.macedonga.visor.domain.util.TextField
+import com.macedonga.visor.domain.util.VisorJson
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.net.HttpURLConnection
 import java.net.URL
@@ -29,7 +31,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import org.json.JSONObject
+import kotlinx.serialization.Serializable
 
 /** Each pair's look from Meta's records, asked for once and kept; a failure is tried again, no record a day later. */
 @Singleton
@@ -191,15 +193,23 @@ class Looks @Inject constructor(
         )
     }
 
-    private fun encode(l: GlassesLook) = JSONObject()
-        .put("style", l.style).put("styleName", l.styleName).put("color", l.color).put("colorName", l.colorName)
-        .put("lens", l.lens).put("lensName", l.lensName).put("size", l.size).toString()
+    private fun encode(l: GlassesLook) = VisorJson.encodeToString(LookJson(l.style, l.styleName, l.color, l.colorName, l.lens, l.lensName, l.size))
 
     private fun decode(text: String): GlassesLook? = runCatching {
-        val o = JSONObject(text)
-        fun s(k: String) = o.optString(k).takeIf { it.isNotEmpty() && o.has(k) && !o.isNull(k) }
-        GlassesLook(s("style"), s("styleName"), s("color"), s("colorName"), s("lens"), s("lensName"), s("size"))
+        fun said(s: String?) = s?.takeIf { it.isNotEmpty() }
+        VisorJson.decodeFromString<LookJson>(text).run { GlassesLook(said(style), said(styleName), said(color), said(colorName), said(lens), said(lensName), said(size)) }
     }.getOrNull()
+
+    @Serializable
+    private class LookJson(
+        val style: TextField = null,
+        val styleName: TextField = null,
+        val color: TextField = null,
+        val colorName: TextField = null,
+        val lens: TextField = null,
+        val lensName: TextField = null,
+        val size: TextField = null,
+    )
 
     companion object {
         private const val LOOK = "look_"

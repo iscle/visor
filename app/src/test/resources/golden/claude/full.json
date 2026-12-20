@@ -30,20 +30,20 @@
                 "role": "user",
                 "content": [
                     {
-                        "type": "image",
                         "source": {
+                            "data": "/9j/AQID",
                             "type": "base64",
-                            "media_type": "image/jpeg",
-                            "data": "/9j/AQID"
-                        }
+                            "media_type": "image/jpeg"
+                        },
+                        "type": "image"
                     },
                     {
-                        "type": "text",
-                        "text": "How tall is it?"
+                        "text": "How tall is it?",
+                        "type": "text"
                     }
                 ]
             }
         ],
-        "tools": "golden:shared/tools-c932a5f3"
+        "tools": "golden:shared/tools-b9d0278e"
     }
 }

@@ -7,6 +7,7 @@ import com.macedonga.visor.domain.model.glasses.GlassesState
 import com.macedonga.visor.domain.model.settings.ConfigState
 import com.macedonga.visor.domain.repository.glasses.GlassesRepository
 import com.macedonga.visor.domain.repository.settings.GlassesConfigRepository
+import com.macedonga.visor.domain.util.VisorJson
 import com.macedonga.visor.util.uiState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -16,7 +17,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import org.json.JSONObject
+import kotlinx.serialization.Serializable
 
 /** What the flags screen shows. */
 data class FlagsUiState(
@@ -43,12 +44,8 @@ class FlagsViewModel @Inject constructor(
         viewModelScope.launch(Dispatchers.IO) { _notes.value = runCatching { parseNotes() }.getOrDefault(emptyMap()) }
     }
 
-    private fun parseNotes(): Map<String, FlagNote> {
-        val json = JSONObject(context.assets.open("mobileconfig_notes.json").bufferedReader().use { it.readText() })
-        return json.keys().asSequence().associateWith { k ->
-            json.getJSONObject(k).let { FlagNote(it.getString("product"), it.getString("does"), it.optString("change").ifEmpty { null }) }
-        }
-    }
+    private fun parseNotes(): Map<String, FlagNote> =
+        VisorJson.decodeFromString(context.assets.open("mobileconfig_notes.json").bufferedReader().use { it.readText() })
 
     fun read(asked: Boolean = false) = config.read(asked)
 
@@ -57,4 +54,5 @@ class FlagsViewModel @Inject constructor(
     fun restore() = config.restore()
 }
 
-class FlagNote(val product: String, val does: String, val change: String?)
+@Serializable
+class FlagNote(val product: String, val does: String, val change: String? = null)

@@ -8,8 +8,12 @@ import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.log.responderScope
 import com.macedonga.visor.data.phone.PhonePosition
 import com.macedonga.visor.domain.model.log.RequestSource
+import com.macedonga.visor.domain.util.LooseList
+import com.macedonga.visor.domain.util.LooseLong
+import com.macedonga.visor.domain.util.LooseObject
+import com.macedonga.visor.domain.util.LooseString
+import com.macedonga.visor.domain.util.VisorJson
 import com.macedonga.visor.domain.util.Wire
-import com.macedonga.visor.domain.util.objects
 import java.io.IOException
 import java.net.URLEncoder
 import java.util.Locale
@@ -23,8 +27,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import org.json.JSONArray
-import org.json.JSONObject
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.jsonArray
 
 /** svc55072, place search: Nominatim places around the phone, nearest first; a prewarm gets none at once and fills the cache. */
 @Singleton
@@ -143,30 +148,65 @@ class PlaceSearch @Inject constructor(
             .append("&q=").append(URLEncoder.encode(query, "UTF-8"))
         if (viewbox != null) url.append("&viewbox=").append(viewbox).append(if (bounded) "&bounded=1" else "")
         try {
-            val results = JSONArray(httpGet(url.toString(), TIMEOUT_MS))
-            results.objects().mapNotNull { place(it) }
+            val results = VisorJson.parseToJsonElement(httpGet(url.toString(), TIMEOUT_MS)).jsonArray
+            VisorJson.decodeFromJsonElement(LooseList(Found.serializer()), results).mapNotNull { place(it) }
         } finally {
             lastAsked = System.currentTimeMillis()
         }
     }
 
-    private fun place(o: JSONObject): Place? {
-        val a = o.optJSONObject("address") ?: JSONObject()
-        val extra = o.optJSONObject("extratags") ?: JSONObject()
-        val street = listOf(a.optString("road"), a.optString("house_number")).filter { it.isNotBlank() }.joinToString(" ")
-        val name = o.optString("name").ifBlank { street }.ifBlank { o.optString("display_name").substringBefore(',') }.ifBlank { return null }
-        val lat = o.optString("lat").toDoubleOrNull() ?: return null
-        val lng = o.optString("lon").toDoubleOrNull() ?: return null
+    /** A place as Nominatim gives it. */
+    @Serializable
+    private class Found(
+        @SerialName("osm_type") @Serializable(LooseString::class) val osmType: String = "",
+        @SerialName("osm_id") @Serializable(LooseLong::class) val osmId: Long = 0,
+        @Serializable(LooseString::class) val name: String = "",
+        @SerialName("display_name") @Serializable(LooseString::class) val displayName: String = "",
+        @Serializable(LooseString::class) val lat: String = "",
+        @Serializable(LooseString::class) val lon: String = "",
+        @Serializable(LooseString::class) val category: String = "",
+        @Serializable(LooseString::class) val type: String = "",
+        @Serializable(LooseAddress::class) val address: Address = Address(),
+        @SerialName("extratags") @Serializable(LooseExtra::class) val extra: Extra = Extra(),
+    )
+
+    @Serializable
+    private class Address(
+        @Serializable(LooseString::class) val road: String = "",
+        @SerialName("house_number") @Serializable(LooseString::class) val houseNumber: String = "",
+        @Serializable(LooseString::class) val city: String = "",
+        @Serializable(LooseString::class) val town: String = "",
+        @Serializable(LooseString::class) val village: String = "",
+        @Serializable(LooseString::class) val suburb: String = "",
+        @Serializable(LooseString::class) val postcode: String = "",
+        @Serializable(LooseString::class) val country: String = "",
+    )
+
+    @Serializable
+    private class Extra(
+        @Serializable(LooseString::class) val phone: String = "",
+        @SerialName("contact:phone") @Serializable(LooseString::class) val contactPhone: String = "",
+    )
+
+    private object LooseAddress : LooseObject<Address>(Address.serializer())
+    private object LooseExtra : LooseObject<Extra>(Extra.serializer())
+
+    private fun place(o: Found): Place? {
+        val a = o.address
+        val street = listOf(a.road, a.houseNumber).filter { it.isNotBlank() }.joinToString(" ")
+        val name = o.name.ifBlank { street }.ifBlank { o.displayName.substringBefore(',') }.ifBlank { return null }
+        val lat = o.lat.toDoubleOrNull() ?: return null
+        val lng = o.lon.toDoubleOrNull() ?: return null
         return Place(
-            id = "osm:${o.optString("osm_type")}/${o.optLong("osm_id")}",
+            id = "osm:${o.osmType}/${o.osmId}",
             name = name,
             at = LatLng(lat, lng),
             street = street,
-            city = CITY_KEYS.firstNotNullOfOrNull { k -> a.optString(k).takeIf { it.isNotBlank() } }.orEmpty(),
-            postcode = a.optString("postcode"),
-            country = a.optString("country"),
-            category = o.optString("type").takeIf { o.optString("category") in KIND_KEYS }?.let(::label).orEmpty(),
-            phone = extra.optString("phone").ifBlank { extra.optString("contact:phone") },
+            city = listOf(a.city, a.town, a.village, a.suburb).firstOrNull { it.isNotBlank() }.orEmpty(),
+            postcode = a.postcode,
+            country = a.country,
+            category = o.type.takeIf { o.category in KIND_KEYS }?.let(::label).orEmpty(),
+            phone = o.extra.phone.ifBlank { o.extra.contactPhone },
         )
     }
 
@@ -222,7 +262,6 @@ class PlaceSearch @Inject constructor(
 
         // The kinds of place whose type is worth showing as the place's category.
         private val KIND_KEYS = setOf("amenity", "shop", "tourism", "leisure", "historic")
-        private val CITY_KEYS = listOf("city", "town", "village", "suburb")
 
         private fun label(value: String): String = value.replace('_', ' ').replaceFirstChar { it.uppercase() }
     }

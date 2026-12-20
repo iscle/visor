@@ -3,7 +3,6 @@
         "name": "remember",
         "description": "Keep a lasting fact about the wearer for later conversations.",
         "input_schema": {
-            "type": "object",
             "properties": {
                 "fact": {
                     "type": "string",
@@ -12,14 +11,14 @@
             },
             "required": [
                 "fact"
-            ]
+            ],
+            "type": "object"
         }
     },
     {
         "name": "forget",
         "description": "Drop a fact you remember that is wrong or outdated, or that the wearer asks you to forget.",
         "input_schema": {
-            "type": "object",
             "properties": {
                 "id": {
                     "type": "string",
@@ -28,22 +27,62 @@
             },
             "required": [
                 "id"
-            ]
+            ],
+            "type": "object"
         }
     },
     {
         "name": "end_conversation",
         "description": "After each answer the glasses keep listening for another question. Call this when the wearer is done: they say no, that's all, thanks, stop or goodbye, or they turn down what you offered. The glasses then stop listening after this answer. Still answer, in a few words.",
         "input_schema": {
-            "type": "object",
-            "properties": {}
+            "properties": {},
+            "type": "object"
+        }
+    },
+    {
+        "name": "look_at_view",
+        "description": "Look at what the wearer sees through the glasses. Use it when their question needs the current view, such as identifying something, reading text or describing their surroundings. Do not use it for general knowledge or a request just to take a photo. The result includes the image; answer from it. For a photo to keep, use take_photo instead. At most one camera request per question.",
+        "input_schema": {
+            "properties": {},
+            "type": "object"
+        }
+    },
+    {
+        "name": "take_photo",
+        "description": "Take a normal photo to keep on the glasses, without analyzing the scene. No image is returned. Report failure rather than substituting look_at_view. At most one camera request per question.",
+        "input_schema": {
+            "properties": {},
+            "type": "object"
+        }
+    },
+    {
+        "name": "record_video",
+        "description": "Start recording a normal video on the glasses. Use for requests to record or film a video. The video stays on the glasses, not in image analysis. At most one camera request per question.",
+        "input_schema": {
+            "properties": {},
+            "type": "object"
+        }
+    },
+    {
+        "name": "record_hyperlapse",
+        "description": "Start recording a hyperlapse on the glasses, only when the wearer asks for hyperlapse. The video stays on the glasses. At most one camera request per question.",
+        "input_schema": {
+            "properties": {},
+            "type": "object"
+        }
+    },
+    {
+        "name": "stop_recording",
+        "description": "Stop recording video or hyperlapse on the glasses. This does not stop music or end the conversation. It is available even when camera use is off. At most one camera request per question.",
+        "input_schema": {
+            "properties": {},
+            "type": "object"
         }
     },
     {
         "name": "directions",
         "description": "Open the route to a place in the phone's map app, ready for the wearer to start.",
         "input_schema": {
-            "type": "object",
             "properties": {
                 "destination": {
                     "type": "string",
@@ -62,14 +101,14 @@
             },
             "required": [
                 "destination"
-            ]
+            ],
+            "type": "object"
         }
     },
     {
         "name": "play_media",
         "description": "Play music, a podcast or radio in a phone app. A request to play or turn on music with no title is media_control resume when something is paused, else play_media with an empty query. Never say it plays without calling this tool; say only what its result says.",
         "input_schema": {
-            "type": "object",
             "properties": {
                 "query": {
                     "type": "string",
@@ -82,14 +121,14 @@
             },
             "required": [
                 "query"
-            ]
+            ],
+            "type": "object"
         }
     },
     {
         "name": "media_control",
         "description": "Pause, resume, skip or stop what plays on the phone. A request to play or turn on music with no title is resume, when music is paused. Never say it is done without calling this tool; say only what its result says.",
         "input_schema": {
-            "type": "object",
             "properties": {
                 "action": {
                     "type": "string",
@@ -106,22 +145,22 @@
             },
             "required": [
                 "action"
-            ]
+            ],
+            "type": "object"
         }
     },
     {
         "name": "now_playing",
         "description": "What plays on the phone now.",
         "input_schema": {
-            "type": "object",
-            "properties": {}
+            "properties": {},
+            "type": "object"
         }
     },
     {
         "name": "call",
         "description": "Call a contact or a number from the wearer's phone. When several contacts or numbers match, the result lists them: ask the wearer which, then call again. Never say a call started unless this tool says so.",
         "input_schema": {
-            "type": "object",
             "properties": {
                 "who": {
                     "type": "string",
@@ -148,14 +187,14 @@
             },
             "required": [
                 "who"
-            ]
+            ],
+            "type": "object"
         }
     },
     {
         "name": "send_text",
         "description": "Send a text message (SMS) from the wearer's phone to a contact or a number. Send the wearer's own words. When the recipient or the words are unclear, ask first. Never say it was sent unless this tool says so.",
         "input_schema": {
-            "type": "object",
             "properties": {
                 "to": {
                     "type": "string",
@@ -179,28 +218,27 @@
             "required": [
                 "to",
                 "text"
-            ]
+            ],
+            "type": "object"
         }
     },
     {
         "name": "messages",
         "description": "Read the messages waiting in the phone's notifications (texts, WhatsApp, Telegram and other chats), newest first.",
         "input_schema": {
-            "type": "object",
             "properties": {
                 "from": {
                     "type": "string",
                     "description": "A person, group or app to keep only their conversations; empty for all."
                 }
             },
-            "required": []
+            "type": "object"
         }
     },
     {
         "name": "reply_message",
         "description": "Reply in a conversation from the phone's notifications, through its own app. Send the wearer's own words; ask first when they are unclear. Never say it was sent unless this tool says so.",
         "input_schema": {
-            "type": "object",
             "properties": {
                 "to": {
                     "type": "string",
@@ -218,14 +256,14 @@
             "required": [
                 "to",
                 "text"
-            ]
+            ],
+            "type": "object"
         }
     },
     {
         "name": "recent_calls",
         "description": "The calls in the phone's call log, newest first: who called the wearer, whom they called, and the missed ones.",
         "input_schema": {
-            "type": "object",
             "properties": {
                 "count": {
                     "type": "integer",
@@ -236,46 +274,42 @@
                     "description": "True for missed calls only."
                 }
             },
-            "required": []
+            "type": "object"
         }
     },
     {
         "name": "find_phone",
         "description": "Ring the wearer's phone loudly, even on silent, so they can find it. It stops by itself when the phone's screen turns on.",
         "input_schema": {
-            "type": "object",
             "properties": {
                 "stop": {
                     "type": "boolean",
                     "description": "True to stop the ringing."
                 }
             },
-            "required": []
+            "type": "object"
         }
     },
     {
         "name": "location",
         "description": "Where the wearer is now, from the phone: the street address and coordinates. Use it for questions about here, such as where am I or what is near.",
         "input_schema": {
-            "type": "object",
             "properties": {},
-            "required": []
+            "type": "object"
         }
     },
     {
         "name": "phone_status",
         "description": "The phone's own battery and charging, its internet connection, and whether it rings, vibrates or is silent, with Do not disturb.",
         "input_schema": {
-            "type": "object",
             "properties": {},
-            "required": []
+            "type": "object"
         }
     },
     {
         "name": "calendar",
         "description": "The events on the wearer's calendars, in time order, for today or the days they ask about.",
         "input_schema": {
-            "type": "object",
             "properties": {
                 "from": {
                     "type": "integer",
@@ -286,14 +320,13 @@
                     "description": "How many days, 1 to 14. 1 when the wearer did not say."
                 }
             },
-            "required": []
+            "type": "object"
         }
     },
     {
         "name": "weather",
         "description": "The weather now, the next hours and the coming days, where the wearer is or in a place they name. Use it for any question about the weather, rain or temperature, rather than a web search.",
         "input_schema": {
-            "type": "object",
             "properties": {
                 "place": {
                     "type": "string",
@@ -304,7 +337,7 @@
                     "description": "How many days from today, 1 to 7: 1 for today, 2 to include tomorrow. 1 when the wearer did not say."
                 }
             },
-            "required": []
+            "type": "object"
         }
     }
 ]

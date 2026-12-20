@@ -14,8 +14,8 @@
                 "role": "user",
                 "content": [
                     {
-                        "type": "text",
-                        "text": "10:00 q / a"
+                        "text": "10:00 q / a",
+                        "type": "text"
                     }
                 ]
             }

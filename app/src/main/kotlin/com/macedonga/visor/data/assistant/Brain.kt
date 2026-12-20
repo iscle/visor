@@ -1,6 +1,47 @@
 package com.macedonga.visor.data.assistant
 
 import android.util.Base64
+import com.macedonga.visor.data.assistant.api.ChatAnswer
+import com.macedonga.visor.data.assistant.api.ChatImage
+import com.macedonga.visor.data.assistant.api.ChatRequest
+import com.macedonga.visor.data.assistant.api.ChatSaid
+import com.macedonga.visor.data.assistant.api.ChatTool
+import com.macedonga.visor.data.assistant.api.ChatToolResult
+import com.macedonga.visor.data.assistant.api.ClaudeAnswer
+import com.macedonga.visor.data.assistant.api.ClaudeBlock
+import com.macedonga.visor.data.assistant.api.ClaudeImage
+import com.macedonga.visor.data.assistant.api.ClaudeRequest
+import com.macedonga.visor.data.assistant.api.ClaudeSearch
+import com.macedonga.visor.data.assistant.api.ClaudeTool
+import com.macedonga.visor.data.assistant.api.ClaudeToolResult
+import com.macedonga.visor.data.assistant.api.Empty
+import com.macedonga.visor.data.assistant.api.FunctionOutput
+import com.macedonga.visor.data.assistant.api.FunctionTool
+import com.macedonga.visor.data.assistant.api.GeminiAnswer
+import com.macedonga.visor.data.assistant.api.GeminiData
+import com.macedonga.visor.data.assistant.api.GeminiFunction
+import com.macedonga.visor.data.assistant.api.GeminiPart
+import com.macedonga.visor.data.assistant.api.GeminiRequest
+import com.macedonga.visor.data.assistant.api.GeminiResult
+import com.macedonga.visor.data.assistant.api.GeminiSaid
+import com.macedonga.visor.data.assistant.api.GeminiThinking
+import com.macedonga.visor.data.assistant.api.GeminiTool
+import com.macedonga.visor.data.assistant.api.GeminiTurn
+import com.macedonga.visor.data.assistant.api.InputAudio
+import com.macedonga.visor.data.assistant.api.InputImage
+import com.macedonga.visor.data.assistant.api.InputText
+import com.macedonga.visor.data.assistant.api.PartsMessage
+import com.macedonga.visor.data.assistant.api.ResponseItem
+import com.macedonga.visor.data.assistant.api.ResponsesAnswer
+import com.macedonga.visor.data.assistant.api.ResponsesRequest
+import com.macedonga.visor.data.assistant.api.TextMessage
+import com.macedonga.visor.data.assistant.api.TextPart
+import com.macedonga.visor.data.assistant.api.ToolNamespace
+import com.macedonga.visor.data.assistant.api.Typed
+import com.macedonga.visor.data.assistant.api.argumentsOf
+import com.macedonga.visor.data.assistant.api.element
+import com.macedonga.visor.data.assistant.api.errorMessage
+import com.macedonga.visor.domain.util.wholeNumbers
 import com.macedonga.visor.data.assistant.mcp.ExposedTool
 import com.macedonga.visor.data.assistant.mcp.McpHub
 import com.macedonga.visor.data.assistant.mcp.PHOTO_BASE64
@@ -15,7 +56,8 @@ import com.macedonga.visor.domain.model.assistant.Provider
 import com.macedonga.visor.domain.model.assistant.ToolAction
 import com.macedonga.visor.domain.model.assistant.ToolResult
 import com.macedonga.visor.domain.model.assistant.WebSearch
-import com.macedonga.visor.domain.util.objects
+import com.macedonga.visor.domain.util.LooseString
+import com.macedonga.visor.domain.util.VisorJson
 import java.net.HttpURLConnection
 import java.net.URL
 import java.text.Normalizer
@@ -29,8 +71,13 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
-import org.json.JSONArray
-import org.json.JSONObject
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.decodeFromJsonElement
 
 /** One question, its answer and what the tools did for it: the conversation behind the next question. */
 data class Exchange(val question: String, val answer: String, val actions: List<ToolAction> = emptyList()) {
@@ -42,13 +89,9 @@ data class Exchange(val question: String, val answer: String, val actions: List<
         answer + " [Visor: " + actions.joinToString("; ") { "${it.server.ifEmpty { "Phone" }} · ${it.what}, " + if (it.ok) "done" else "failed" } + "]"
 }
 
-/** [past] as the conversation so far: each question and its answer. */
-private fun JSONArray.putPast(past: List<Exchange>): JSONArray = apply {
-    for (e in past) {
-        put(JSONObject().put("role", "user").put("content", e.asked()))
-        put(JSONObject().put("role", "assistant").put("content", e.told()))
-    }
-}
+/** The conversation so far: each question and its answer. */
+private fun messagesOf(past: List<Exchange>): MutableList<JsonElement> =
+    past.flatMapTo(ArrayList()) { listOf(element(TextMessage("user", it.asked())), element(TextMessage("assistant", it.told()))) }
 
 /**
  * An answer, what the model chose to remember while giving it, and what it did with the person's tools. [ends]: the
@@ -66,9 +109,9 @@ internal class LiveToolOutcome(
 
 internal class LiveToolset(
     val instructions: String,
-    val openAiTools: JSONArray,
-    val geminiDeclarations: JSONArray,
-    val call: suspend (name: String, input: JSONObject, latestFrame: ByteArray?) -> LiveToolOutcome,
+    val functions: List<FunctionTool>,
+    val geminiFunctions: List<GeminiFunction>,
+    val call: suspend (name: String, input: JsonObject, latestFrame: ByteArray?) -> LiveToolOutcome,
 )
 
 /**
@@ -95,7 +138,14 @@ private class Turn(
  * What an OpenAI-compatible server and model take: reasoning_effort none, max_completion_tokens for max_tokens. [thinks]:
  * the model thinks anyway, and its answer needs room for that.
  */
-data class Fields(val reasoningOff: Boolean, val completionTokens: Boolean, val thinks: Boolean = false)
+@Serializable
+data class Fields(
+    @SerialName("reasoning_off") val reasoningOff: Boolean, @SerialName("completion_tokens") val completionTokens: Boolean, val thinks: Boolean = false,
+)
+
+/** What the model writes to remember a fact, or to forget one. */
+@Serializable
+private class Fact(@Serializable(LooseString::class) val fact: String = "", @Serializable(LooseString::class) val id: String = "")
 
 /** Who the answer is for: spoken by the glasses, or read on the phone. */
 enum class Audience { GLASSES, PHONE }
@@ -150,7 +200,7 @@ class Brain(
         } else null
         if (keyword != null) {
             val turn = Turn(Toolbox(emptyList(), ""), cameraAction = cameraAction)
-            val result = runTool(keyword.tool, JSONObject(), turn)
+            val result = runTool(keyword.tool, JsonObject(emptyMap()), turn)
             val text = when {
                 !result.isError -> ""
                 result.text == VOICE_PHOTOS_OFF && locale.language == "vi" -> "Hãy bật Voice photos trong cài đặt Meta AI để chụp ảnh."
@@ -262,16 +312,9 @@ class Brain(
             (if ((hasCamera || capturePhoto != null) && box.tools.isNotEmpty()) PHOTO_PROMPT else "") +
             (if (note.isNotBlank()) " $note" else "") +
             if (c.instructions.isNotBlank()) " " + c.instructions else ""
-        val openAi = JSONArray()
-        val gemini = JSONArray()
-        for ((name, help, schema) in allSpecs) {
-            openAi.put(
-                JSONObject().put("type", "function").put("name", name).put("description", help)
-                    .put("parameters", JSONObject(schema.toString()).apply { remove("\$schema") }),
-            )
-            gemini.put(JSONObject().put("name", name).put("description", help).apply { geminiSchema(schema)?.let { put("parameters", it) } })
-        }
-        LiveToolset(system, openAi, gemini) { rawName, input, latestFrame ->
+        val functions = allSpecs.map(::functionTool)
+        val geminiFunctions = allSpecs.map(::geminiFunction)
+        LiveToolset(system, functions, geminiFunctions) { rawName, input, latestFrame ->
             withContext(Dispatchers.IO) {
                 val name = rawName.removePrefix("$NAMESPACE.").removePrefix("${NAMESPACE}__")
                 val turn = Turn(box, photo = latestFrame, glasses = described, capturePhoto = capturePhoto, cameraAction = cameraAction, apps = apps)
@@ -320,8 +363,9 @@ class Brain(
     }
 
     /** A tool run for the model: remember or forget, or one of the person's servers'. What it is told back. */
-    private suspend fun runTool(name: String, input: JSONObject, turn: Turn): ToolResult {
+    private suspend fun runTool(name: String, arguments: JsonObject, turn: Turn): ToolResult {
         turn.toolsRan = true
+        val input = wholeNumbers(arguments) as JsonObject
         val cameraAction = CameraAction.entries.firstOrNull { it.tool == name }
         if (name == PHOTO_TOOL || cameraAction != null) {
             val result = if (turn.cameraRequested) ToolResult("a camera request was already made for this question; use that result", true) else {
@@ -351,14 +395,14 @@ class Brain(
             return ToolResult("the glasses stop listening after your answer", false)
         }
         if (name == "remember") {
-            val fact = input.optString("fact").trim()
+            val fact = VisorJson.decodeFromJsonElement<Fact>(input).fact.trim()
             if (fact.isEmpty()) return ToolResult("nothing to remember", true)
             diary.remember(fact)
             turn.remembered += fact
             return ToolResult("kept", false)
         }
         if (name == "forget") {
-            return if (diary.forget(input.optString("id")) != null) ToolResult("forgotten", false) else ToolResult("no such fact", true)
+            return if (diary.forget(VisorJson.decodeFromJsonElement<Fact>(input).id) != null) ToolResult("forgotten", false) else ToolResult("no such fact", true)
         }
         (phoneTools.run(name, input) ?: handsetTools.run(name, input))?.let { (result, action) ->
             action?.let(turn.actions::add)
@@ -385,22 +429,22 @@ class Brain(
     private fun cameraTools(c: AssistantConfig) = CameraAction.entries.filter { c.vision || it == CameraAction.STOP_RECORDING }
 
     /** Every tool [turn] offers the model, as name, help and input schema, in the order it sees them. */
-    private fun specs(c: AssistantConfig, turn: Turn): List<Triple<String, String, JSONObject>> = buildList {
-        add(Triple("remember", REMEMBER_HELP, schema("fact", FACT_HELP)))
-        add(Triple("forget", FORGET_HELP, schema("id", "The fact's id.")))
-        if (turn.canEnd) add(Triple(END_TOOL, END_HELP, NO_INPUT))
-        if (turn.capturePhoto != null) add(Triple(PHOTO_TOOL, PHOTO_HELP, NO_INPUT))
-        if (turn.cameraAction != null) cameraTools(c).forEach { add(Triple(it.tool, it.help, NO_INPUT)) }
+    private fun specs(c: AssistantConfig, turn: Turn): List<ToolSpec> = buildList {
+        add(ToolSpec("remember", REMEMBER_HELP, schema("fact", FACT_HELP)))
+        add(ToolSpec("forget", FORGET_HELP, schema("id", "The fact's id.")))
+        if (turn.canEnd) add(ToolSpec(END_TOOL, END_HELP, NO_INPUT))
+        if (turn.capturePhoto != null) add(ToolSpec(PHOTO_TOOL, PHOTO_HELP, NO_INPUT))
+        if (turn.cameraAction != null) cameraTools(c).forEach { add(ToolSpec(it.tool, it.help, NO_INPUT)) }
         addAll(phoneTools.tools)
         addAll(handsetTools.tools)
-        turn.box.tools.forEach { add(Triple(it.name, it.help(), it.tool.schema)) }
-        turn.glasses?.tools?.forEach { add(Triple(it.short, it.help, it.schema)) }
+        turn.box.tools.forEach { add(ToolSpec(it.name, it.help(), it.tool.schema)) }
+        turn.glasses?.tools?.forEach { add(ToolSpec(it.short, it.help, it.schema)) }
         // Apps' tools come last; one named like a tool above gets a "_" more, as two apps' tools do.
-        val taken = mapTo(HashSet()) { it.first }
+        val taken = mapTo(HashSet()) { it.name }
         turn.apps.forEach { app ->
             val name = generateSequence(app.name) { it + "_" }.first(taken::add)
             turn.appNames[name] = app
-            add(Triple(name, app.help, app.schema))
+            add(ToolSpec(name, app.help, app.schema))
         }
     }
 
@@ -408,109 +452,84 @@ class Brain(
         c: AssistantConfig, model: String, system: String, past: List<Exchange>, question: String, image: ByteArray?,
         tokens: Int, webSearch: Boolean, turn: Turn?,
     ): String {
-        val messages = JSONArray().putPast(past)
-        val content = JSONArray()
-        if (image != null) content.put(claudeImage(image))
-        content.put(JSONObject().put("type", "text").put("text", question))
-        messages.put(JSONObject().put("role", "user").put("content", content))
-        val tools = JSONArray()
-        if (webSearch) tools.put(JSONObject().put("type", "web_search_20250305").put("name", "web_search").put("max_uses", 2))
-        turn?.let { specs(c, it) }.orEmpty().forEach { (name, help, input) ->
-            tools.put(JSONObject().put("name", name).put("description", help).put("input_schema", input))
+        val messages = messagesOf(past)
+        messages += element(PartsMessage("user", listOfNotNull(image?.let { element(ClaudeImage(base64(it))) }, element(TextPart(question)))))
+        val tools = buildList {
+            if (webSearch) add(element(ClaudeSearch(maxUses = 2)))
+            turn?.let { specs(c, it) }.orEmpty().mapTo(this) { element(ClaudeTool(it.name, it.help, it.schema)) }
         }
         var said = ""
         repeat(MAX_TOOL_ROUNDS) {
             // Current models think before they answer, and the thinking counts toward max_tokens.
-            val body = JSONObject().put("model", model).put("max_tokens", tokens + THINKING_TOKENS).put("system", system).put("messages", messages)
-            if (tools.length() > 0) body.put("tools", tools)
-            val answer = post("$ANTHROPIC_API/messages", anthropicHeaders(c.apiKey), body)
-            val blocks = answer.getJSONArray("content")
-            val list = blocks.objects()
+            val body = ClaudeRequest(model, tokens + THINKING_TOKENS, system, messages, tools.ifEmpty { null })
+            val answer = VisorJson.decodeFromString<ClaudeAnswer>(post("$ANTHROPIC_API/messages", anthropicHeaders(c.apiKey), VisorJson.encodeToString(body)))
+            val blocks = answer.content.map { VisorJson.decodeFromJsonElement<ClaudeBlock>(it) }
             // With web search the answer is split into several text blocks around the citations.
-            val text = list.filter { it.optString("type") == "text" }.joinToString("") { it.getString("text") }
+            val text = blocks.filter { it.type == "text" }.joinToString("") { it.text }
             if (text.isNotBlank()) said = text
-            val uses = list.filter { it.optString("type") == "tool_use" }
-            check(said.isNotBlank() || answer.optString("stop_reason") != "max_tokens") { "the model used its whole answer thinking" }
-            if (answer.optString("stop_reason") != "tool_use" || uses.isEmpty() || turn == null) return said
-            messages.put(JSONObject().put("role", "assistant").put("content", blocks))
-            val results = JSONArray()
-            for (use in uses) {
-                val name = use.getString("name")
-                val out = runTool(name, use.optJSONObject("input") ?: JSONObject(), turn)
-                val result: Any = if (name == PHOTO_TOOL && !out.isError) JSONArray()
-                    .put(JSONObject().put("type", "text").put("text", out.text))
-                    .put(claudeImage(checkNotNull(turn.photo))) else out.text
-                results.put(
-                    JSONObject().put("type", "tool_result").put("tool_use_id", use.getString("id")).put("content", result)
-                        .apply { if (out.isError) put("is_error", true) },
-                )
+            val uses = blocks.filter { it.type == "tool_use" }
+            check(said.isNotBlank() || answer.stopReason != "max_tokens") { "the model used its whole answer thinking" }
+            if (answer.stopReason != "tool_use" || uses.isEmpty() || turn == null) return said
+            messages += element(PartsMessage("assistant", answer.content))
+            val results = uses.map { use ->
+                val out = runTool(use.name, use.input as? JsonObject ?: JsonObject(emptyMap()), turn)
+                val result = if (use.name == PHOTO_TOOL && !out.isError) {
+                    JsonArray(listOf(element(TextPart(out.text)), element(ClaudeImage(base64(checkNotNull(turn.photo))))))
+                } else JsonPrimitive(out.text)
+                element(ClaudeToolResult(use.id, result, if (out.isError) true else null))
             }
-            messages.put(JSONObject().put("role", "user").put("content", results))
+            messages += element(PartsMessage("user", results))
         }
         return said
     }
 
     private suspend fun openAi(
         c: AssistantConfig, model: String, system: String, past: List<Exchange>, question: String, image: ByteArray?,
-        audio: ByteArray?, tokens: Int, turn: Turn?, searchTool: JSONObject? = null,
+        audio: ByteArray?, tokens: Int, turn: Turn?, searchTool: String? = null,
     ): String {
-        val messages = JSONArray().put(JSONObject().put("role", "system").put("content", system)).putPast(past)
-        val user: Any = if (image == null && audio == null) question else JSONArray()
-            .put(JSONObject().put("type", "text").put("text", question))
-            .apply {
-                if (audio != null) put(openAiAudio(audio))
-                if (image != null) put(openAiImage(image))
-            }
-        messages.put(JSONObject().put("role", "user").put("content", user))
+        val messages = messagesOf(past).apply { add(0, element(TextMessage("system", system))) }
+        messages += if (image == null && audio == null) element(TextMessage("user", question)) else element(
+            PartsMessage("user", listOfNotNull(element(TextPart(question)), audio?.let { element(InputAudio(base64(it))) }, image?.let { element(ChatImage(dataUrl(it))) })),
+        )
         val headers = if (c.apiKey.isBlank()) emptyMap() else mapOf("Authorization" to "Bearer ${c.apiKey}")
         val url = c.api.trimEnd('/') + "/chat/completions"
-        var tools: JSONArray? = JSONArray().apply {
-            searchTool?.let(::put)
-            // Some servers behind this API refuse a schema that names its own dialect.
-            turn?.let { specs(c, it) }.orEmpty().forEach { (name, help, input) ->
-                put(function(name, help, JSONObject(input.toString()).apply { remove("\$schema") }))
-            }
-        }.takeIf { it.length() > 0 }
+        var tools: List<JsonElement>? = buildList {
+            searchTool?.let { add(element(Typed(it))) }
+            turn?.let { specs(c, it) }.orEmpty().mapTo(this) { element(ChatTool(ChatTool.Function(it.name, it.help, withoutDialect(it.schema)))) }
+        }.ifEmpty { null }
         var said = ""
         repeat(MAX_TOOL_ROUNDS) {
-            val body = JSONObject().put("model", model).put("messages", messages).put("max_tokens", tokens)
-            tools?.let { body.put("tools", it) }
             val answer = try {
-                send(url, headers, body)
+                send(url, headers, ChatRequest(model, messages, tools, tokens))
             } catch (error: IllegalStateException) {
                 // A server without tools refuses the field; then the conversation goes on without memory. The person's
                 // own tools are never dropped unseen: their refusal is the answer's error.
                 // With search on, a refusal may be the search's own: answer() asks again without it.
                 if (searchTool != null || tools == null || turn?.box?.tools.orEmpty().isNotEmpty() || !TOOLS_REFUSED.containsMatchIn(error.message.orEmpty())) throw error
                 tools = null
-                if (turn?.capturePhoto != null) messages.put(JSONObject().put("role", "system").put("content", NO_PHOTO))
-                if (turn?.cameraAction != null) messages.put(JSONObject().put("role", "system").put("content",
+                if (turn?.capturePhoto != null) messages += element(TextMessage("system", NO_PHOTO))
+                if (turn?.cameraAction != null) messages += element(TextMessage("system",
                     "Camera commands are unavailable for this answer. If the wearer asked for a camera action, explain " +
                         "that this model cannot use camera tools. Otherwise answer normally. Do not claim a camera action succeeded."))
-                send(url, headers, body.apply { remove("tools") })
+                send(url, headers, ChatRequest(model, messages, null, tokens))
             }
-            val choice = answer.getJSONArray("choices").getJSONObject(0)
-            val message = choice.getJSONObject("message")
-            val text = (message.optString("content").takeUnless { message.isNull("content") }.orEmpty()
-                .ifBlank { message.optJSONObject("audio")?.optString("transcript").orEmpty() }).replace(THINKING, "")
-            check(text.isNotBlank() || choice.optString("finish_reason") != "length") { "the model used its whole answer thinking" }
+            val choice = answer.choices.first()
+            val message = requireNotNull(choice.message) { "the model answered without a message" }
+            val reply = VisorJson.decodeFromJsonElement<ChatSaid>(message)
+            val text = reply.content.ifBlank { reply.audio?.transcript.orEmpty() }.replace(THINKING, "")
+            check(text.isNotBlank() || choice.finishReason != "length") { "the model used its whole answer thinking" }
             if (text.isNotBlank()) said = text
-            val calls = message.optJSONArray("tool_calls")
-            if (calls == null || calls.length() == 0 || turn == null) return said
+            if (reply.toolCalls.isNullOrEmpty() || turn == null) return said
             check(tools != null) { "the model requested a tool after tools were disabled" }
-            messages.put(message)
+            messages += message
             var photo: ByteArray? = null
-            for (call in calls.objects()) {
-                val fn = call.getJSONObject("function")
-                val input = runCatching { JSONObject(fn.optString("arguments")) }.getOrDefault(JSONObject())
-                val out = runTool(fn.getString("name"), input, turn)
-                messages.put(JSONObject().put("role", "tool").put("tool_call_id", call.getString("id")).put("content", out.text))
-                if (fn.getString("name") == PHOTO_TOOL && !out.isError) photo = turn.photo
+            for (call in reply.toolCalls) {
+                val out = runTool(call.function.name, argumentsOf(call.function.arguments), turn)
+                messages += element(ChatToolResult(call.id, out.text))
+                if (call.function.name == PHOTO_TOOL && !out.isError) photo = turn.photo
             }
             photo?.let {
-                messages.put(JSONObject().put("role", "user").put("content", JSONArray()
-                    .put(JSONObject().put("type", "text").put("text", "The current view from the glasses."))
-                    .put(openAiImage(it))))
+                messages += element(PartsMessage("user", listOf(element(TextPart("The current view from the glasses.")), element(ChatImage(dataUrl(it))))))
             }
         }
         return said
@@ -524,28 +543,18 @@ class Brain(
         c: AssistantConfig, model: String, system: String, past: List<Exchange>, question: String, image: ByteArray?,
         audio: ByteArray?, tokens: Int, search: Boolean, turn: Turn?,
     ): String {
-        val input = JSONArray()
-        for (e in past) {
-            input.put(JSONObject().put("role", "user").put("content", e.asked()))
-            input.put(JSONObject().put("role", "assistant").put("content", e.told()))
-        }
-        input.put(JSONObject().put("role", "user").put("content", inputContent(question, image, audio)))
-        val functions = turn?.let { specs(c, it) }.orEmpty().map { (name, help, schema) ->
-            JSONObject().put("type", "function").put("name", name).put("description", help)
-                .put("parameters", JSONObject(schema.toString()).apply { remove("\$schema") })
-        }
+        val input = messagesOf(past)
+        input += element(PartsMessage("user", inputContent(question, image, audio)))
+        val functions = turn?.let { specs(c, it) }.orEmpty().map(::functionTool)
         // The plan takes functions grouped in a namespace; should it refuse that, they go as a plain list.
         val plan = c.provider == Provider.CHATGPT
-        fun tools() = JSONArray().apply {
-            if (search) put(JSONObject().put("type", "web_search"))
-            if (functions.isEmpty()) return@apply
-            if (plan && PLAN_FLAT !in refused) {
-                put(JSONObject().put("type", "namespace").put("name", NAMESPACE).put("description", "Visor's tools on the glasses and the phone.")
-                    .put("tools", JSONArray(functions)))
-            } else functions.forEach(::put)
+        fun tools() = buildList {
+            if (search) add(element(Typed("web_search")))
+            if (functions.isEmpty()) return@buildList
+            if (plan && PLAN_FLAT !in refused) add(element(ToolNamespace(NAMESPACE, "Visor's tools on the glasses and the phone.", functions)))
+            else functions.mapTo(this) { element(it) }
         }
-        fun body() = JSONObject().put("model", model).put("instructions", system).put("input", input).put("store", false)
-            .apply { tools().takeIf { it.length() > 0 }?.let { put("tools", it) } }
+        fun body() = ResponsesRequest(model, system, input, tools().ifEmpty { null })
         var said = ""
         repeat(MAX_TOOL_ROUNDS) {
             val answer = try {
@@ -555,26 +564,23 @@ class Brain(
                 refused += PLAN_FLAT
                 respond(c, body(), tokens)
             }
-            val items = answer.optJSONArray("output")?.objects().orEmpty()
-            val text = items.filter { it.optString("type") == "message" }
-                .flatMap { it.optJSONArray("content")?.objects().orEmpty() }
-                .filter { it.optString("type") == "output_text" }
-                .joinToString("") { it.optString("text") }.replace(THINKING, "")
+            val items = answer.output.map { VisorJson.decodeFromJsonElement<ResponseItem>(it) }
+            val text = items.filter { it.type == "message" }.flatMap { it.content }.filter { it.type == "output_text" }
+                .joinToString("") { it.text }.replace(THINKING, "")
             if (text.isNotBlank()) said = text
-            val calls = items.filter { it.optString("type") == "function_call" }
-            check(said.isNotBlank() || calls.isNotEmpty() || answer.optString("status") != "incomplete") { "the model used its whole answer thinking" }
+            val calls = items.filter { it.type == "function_call" }
+            check(said.isNotBlank() || calls.isNotEmpty() || answer.status != "incomplete") { "the model used its whole answer thinking" }
             if (calls.isEmpty() || turn == null) return said
-            items.forEach(input::put)
+            input += answer.output
             var photo: ByteArray? = null
             for (call in calls) {
                 // A function from the namespace may come back named with it.
-                val name = call.getString("name").removePrefix("$NAMESPACE.").removePrefix("${NAMESPACE}__")
-                val args = runCatching { JSONObject(call.optString("arguments")) }.getOrDefault(JSONObject())
-                val out = runTool(name, args, turn)
-                input.put(JSONObject().put("type", "function_call_output").put("call_id", call.getString("call_id")).put("output", out.text))
+                val name = call.name.removePrefix("$NAMESPACE.").removePrefix("${NAMESPACE}__")
+                val out = runTool(name, argumentsOf(call.arguments), turn)
+                input += element(FunctionOutput(call.callId, out.text))
                 if (name == PHOTO_TOOL && !out.isError) photo = turn.photo
             }
-            photo?.let { input.put(JSONObject().put("role", "user").put("content", inputContent("The current view from the glasses.", it))) }
+            photo?.let { input += element(PartsMessage("user", inputContent("The current view from the glasses.", it))) }
         }
         return said
     }
@@ -584,34 +590,29 @@ class Brain(
      * its encrypted reasoning comes back for the next round; a model that does not reason refuses both, and is then
      * asked without them.
      */
-    private suspend fun respond(c: AssistantConfig, body: JSONObject, tokens: Int): JSONObject {
+    private suspend fun respond(c: AssistantConfig, body: ResponsesRequest, tokens: Int): ResponsesAnswer {
         val plan = c.provider == Provider.CHATGPT
         val url = c.api.trimEnd('/') + "/responses"
-        val key = (if (plan) "plan " else "$url ") + body.optString("model")
+        val key = (if (plan) "plan " else "$url ") + body.model
+        val call: suspend (ResponsesRequest) -> ResponsesAnswer = if (plan) chatGpt::respond else { b ->
+            VisorJson.decodeFromString(post(url, bearerHeaders(c.apiKey), VisorJson.encodeToString(b)))
+        }
         // The plan takes no length limit; it sets its own.
-        if (!plan) body.put("max_output_tokens", tokens + THINKING_TOKENS)
-        val call: suspend (JSONObject) -> JSONObject = if (plan) chatGpt::respond else { b -> post(url, bearerHeaders(c.apiKey), b) }
-        if (key in refused) return call(body)
+        val plain = if (plan) body else body.copy(maxOutputTokens = tokens + THINKING_TOKENS)
+        if (key in refused) return call(plain)
         return try {
-            call(reasoned(JSONObject(body.toString())))
+            call(plain.copy(reasoning = ResponsesRequest.Reasoning("low"), include = listOf("reasoning.encrypted_content")))
         } catch (error: IllegalStateException) {
             if (!REASONING_REFUSED.containsMatchIn(error.message.orEmpty())) throw error
             refused += key
-            call(body)
+            call(plain)
         }
     }
 
-    private fun reasoned(body: JSONObject) = body
-        .put("reasoning", JSONObject().put("effort", "low"))
-        .put("include", JSONArray().put("reasoning.encrypted_content"))
-
     /** Responses API content: the text, and the glasses' audio and photo when there are any. */
-    private fun inputContent(text: String, image: ByteArray?, audio: ByteArray? = null): JSONArray = JSONArray()
-        .put(JSONObject().put("type", "input_text").put("text", text))
-        .apply {
-            if (audio != null) put(openAiAudio(audio))
-            if (image != null) put(JSONObject().put("type", "input_image").put("image_url", "data:image/jpeg;base64," + Base64.encodeToString(image, Base64.NO_WRAP)))
-        }
+    private fun inputContent(text: String, image: ByteArray?, audio: ByteArray? = null): List<JsonElement> = listOfNotNull(
+        element(InputText(text)), audio?.let { element(InputAudio(base64(it))) }, image?.let { element(InputImage(dataUrl(it))) },
+    )
 
     /**
      * Gemini's own API, the one with Google Search and native audio. Search and Visor's tools go together from Gemini 3,
@@ -625,81 +626,55 @@ class Brain(
         val id = model.removePrefix("models/")
         val url = "$GEMINI_API/models/$id:generateContent"
         val headers = mapOf("x-goog-api-key" to c.apiKey)
-        val contents = JSONArray()
-        for (e in past) {
-            contents.put(geminiTurn("user", JSONArray().put(JSONObject().put("text", e.asked()))))
-            contents.put(geminiTurn("model", JSONArray().put(JSONObject().put("text", e.told()))))
+        val contents = past.flatMapTo(ArrayList<JsonElement>()) {
+            listOf(element(GeminiTurn(listOf(GeminiPart(it.asked())), "user")), element(GeminiTurn(listOf(GeminiPart(it.told())), "model")))
         }
-        val first = JSONArray()
-        if (image != null) first.put(geminiImage(image))
-        if (audio != null) first.put(geminiAudio(audio))
-        contents.put(geminiTurn("user", first.put(JSONObject().put("text", question))))
-        val functions = JSONArray()
-        turn?.let { specs(c, it) }.orEmpty().forEach { (name, help, schema) ->
-            functions.put(JSONObject().put("name", name).put("description", help).apply { geminiSchema(schema)?.let { put("parameters", it) } })
-        }
-        val tools = JSONArray().apply {
-            if (search) put(JSONObject().put("googleSearch", JSONObject()))
-            if (functions.length() > 0) put(JSONObject().put("functionDeclarations", functions))
-        }
+        contents += element(GeminiTurn(listOfNotNull(image?.let(::geminiImage), audio?.let { GeminiPart(inlineData = GeminiData("audio/wav", base64(it))) }, GeminiPart(question)), "user"))
+        val functions = turn?.let { specs(c, it) }.orEmpty().map(::geminiFunction)
+        val tools = listOfNotNull(
+            if (search) GeminiTool(googleSearch = Empty()) else null,
+            if (functions.isEmpty()) null else GeminiTool(functionDeclarations = functions),
+        )
         // Gemini 2 thinks as it sees fit; from Gemini 3 a level keeps a spoken answer quick.
         val thinkingKey = "gemini $id"
         val levels = !id.startsWith("gemini-2") && thinkingKey !in refused
         var said = ""
         repeat(MAX_TOOL_ROUNDS) {
-            val body = JSONObject()
-                .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", system))))
-                .put("contents", contents)
-                .put("generationConfig", JSONObject().put("maxOutputTokens", tokens + THINKING_TOKENS))
-            if (tools.length() > 0) body.put("tools", tools)
-            if (functions.length() > 0) {
-                body.put("toolConfig", JSONObject().apply {
-                    if (search) put("includeServerSideToolInvocations", true)
-                    put("functionCallingConfig", JSONObject().put("mode", "VALIDATED"))
-                })
-            }
-            val answer = if (!levels || thinkingKey in refused) post(url, headers, body) else try {
-                post(url, headers, JSONObject(body.toString()).apply {
-                    getJSONObject("generationConfig").put("thinkingConfig", JSONObject().put("thinkingLevel", "low"))
-                })
+            val body = GeminiRequest(
+                GeminiTurn(listOf(GeminiPart(system))), contents, GeminiRequest.Config(tokens + THINKING_TOKENS), tools.ifEmpty { null },
+                if (functions.isEmpty()) null else GeminiRequest.ToolConfig(includeServerSideToolInvocations = if (search) true else null),
+            )
+            suspend fun ask(b: GeminiRequest) = VisorJson.decodeFromString<GeminiAnswer>(post(url, headers, VisorJson.encodeToString(b)))
+            val answer = if (!levels || thinkingKey in refused) ask(body) else try {
+                ask(body.copy(generationConfig = body.generationConfig.copy(thinkingConfig = GeminiThinking("low"))))
             } catch (error: IllegalStateException) {
                 if (!REASONING_REFUSED.containsMatchIn(error.message.orEmpty())) throw error
                 refused += thinkingKey
-                post(url, headers, body)
+                ask(body)
             }
-            val candidate = answer.optJSONArray("candidates")?.optJSONObject(0)
-                ?: error("the model gave no answer" + (answer.optJSONObject("promptFeedback")?.optString("blockReason")?.let { " ($it)" } ?: ""))
-            val content = candidate.optJSONObject("content") ?: JSONObject().put("role", "model").put("parts", JSONArray())
-            val parts = content.optJSONArray("parts")?.objects().orEmpty()
-            val text = parts.filter { it.has("text") && !it.optBoolean("thought") }.joinToString("") { it.getString("text") }
+            val candidate = answer.candidates.firstOrNull()
+                ?: error("the model gave no answer" + (answer.promptFeedback?.let { " (${it.blockReason})" } ?: ""))
+            val parts = candidate.content?.let { VisorJson.decodeFromJsonElement<GeminiSaid>(it) }?.parts.orEmpty()
+            val text = parts.filter { !it.thought }.joinToString("") { it.text }
             if (text.isNotBlank()) said = text
-            val calls = parts.mapNotNull { it.optJSONObject("functionCall") }
-            check(said.isNotBlank() || calls.isNotEmpty() || candidate.optString("finishReason") != "MAX_TOKENS") { "the model used its whole answer thinking" }
+            val calls = parts.mapNotNull { it.functionCall }
+            check(said.isNotBlank() || calls.isNotEmpty() || candidate.finishReason != "MAX_TOKENS") { "the model used its whole answer thinking" }
             if (calls.isEmpty() || turn == null) return said
-            contents.put(content)
-            val results = JSONArray()
+            contents += checkNotNull(candidate.content)
+            val results = ArrayList<GeminiPart>()
             var photo: ByteArray? = null
             for (call in calls) {
-                val name = call.getString("name")
-                val out = runTool(name, call.optJSONObject("args") ?: JSONObject(), turn)
-                val response = JSONObject().put("name", name).put("response", JSONObject().put(if (out.isError) "error" else "result", out.text))
-                call.optString("id").takeIf { it.isNotEmpty() }?.let { response.put("id", it) }
-                results.put(JSONObject().put("functionResponse", response))
-                if (name == PHOTO_TOOL && !out.isError) photo = turn.photo
+                val out = runTool(call.name, call.arguments, turn)
+                results += GeminiPart(functionResponse = GeminiResult(call, out))
+                if (call.name == PHOTO_TOOL && !out.isError) photo = turn.photo
             }
-            photo?.let { results.put(geminiImage(it)) }
-            contents.put(geminiTurn("user", results))
+            photo?.let { results += geminiImage(it) }
+            contents += element(GeminiTurn(results, "user"))
         }
         return said
     }
 
-    private fun geminiTurn(role: String, parts: JSONArray) = JSONObject().put("role", role).put("parts", parts)
-
-    private fun geminiImage(image: ByteArray) = JSONObject().put("inlineData",
-        JSONObject().put("mimeType", "image/jpeg").put("data", Base64.encodeToString(image, Base64.NO_WRAP)))
-
-    private fun geminiAudio(wav: ByteArray) = JSONObject().put("inlineData",
-        JSONObject().put("mimeType", "audio/wav").put("data", Base64.encodeToString(wav, Base64.NO_WRAP)))
+    private fun geminiImage(image: ByteArray) = GeminiPart(inlineData = GeminiData("image/jpeg", base64(image)))
 
     /** What a server refused (a model's reasoning setting, the plan's namespaces), left out until Visor restarts. */
     private val refused = java.util.Collections.synchronizedSet(HashSet<String>())
@@ -710,14 +685,14 @@ class Brain(
      * models, and servers relaying them (Azure, a proxy), want max_completion_tokens. The first answer finds out which,
      * and that is kept for the address and model.
      */
-    private suspend fun send(url: String, headers: Map<String, String>, body: JSONObject): JSONObject {
-        val key = url + " " + body.optString("model")
+    private suspend fun send(url: String, headers: Map<String, String>, body: ChatRequest): ChatAnswer {
+        val key = url + " " + body.model
         val known = store.fields(key)
         // Every OpenAI model takes max_completion_tokens.
         var f = known ?: Fields(reasoningOff = true, completionTokens = "api.openai.com" in url)
         while (true) {
             try {
-                val answer = post(url, headers, shaped(body, f))
+                val answer = VisorJson.decodeFromString<ChatAnswer>(post(url, headers, VisorJson.encodeToString(shaped(body, f))))
                 // A model that cannot stop thinking (Gemini's Pro models) spends a spoken answer's tokens on it.
                 if (known == null && !f.reasoningOff && !f.thinks && thoughtOnly(answer)) {
                     f = f.copy(thinks = true)
@@ -736,21 +711,23 @@ class Brain(
         }
     }
 
-    private fun thoughtOnly(answer: JSONObject): Boolean {
-        val choice = answer.optJSONArray("choices")?.optJSONObject(0) ?: return false
-        val message = choice.optJSONObject("message") ?: return false
-        val text = message.optString("content").takeUnless { message.isNull("content") }.orEmpty().replace(THINKING, "")
-        return choice.optString("finish_reason") == "length" && text.isBlank() && message.optJSONArray("tool_calls") == null
+    private fun thoughtOnly(answer: ChatAnswer): Boolean {
+        val choice = answer.choices.firstOrNull() ?: return false
+        val said = VisorJson.decodeFromJsonElement<ChatSaid>(choice.message ?: return false)
+        return choice.finishReason == "length" && said.content.replace(THINKING, "").isBlank() && said.toolCalls == null
     }
 
-    private fun shaped(body: JSONObject, f: Fields) = JSONObject(body.toString()).apply {
-        if (f.reasoningOff) put("reasoning_effort", "none")
-        if (f.thinks) put("max_tokens", getInt("max_tokens") + THINKING_TOKENS)
-        if (f.completionTokens) put("max_completion_tokens", remove("max_tokens"))
+    private fun shaped(body: ChatRequest, f: Fields): ChatRequest {
+        val room = if (f.thinks) (body.maxTokens ?: 0) + THINKING_TOKENS else body.maxTokens
+        return body.copy(
+            maxTokens = if (f.completionTokens) null else room,
+            maxCompletionTokens = if (f.completionTokens) room else null,
+            reasoningEffort = if (f.reasoningOff) "none" else null,
+        )
     }
 
-    /** Cancelled with its turn: a blocking read ignores cancellation, so the connection is closed under it. */
-    private suspend fun post(url: String, headers: Map<String, String>, body: JSONObject): JSONObject = suspendCancellableCoroutine { call ->
+    /** The answer's text. Cancelled with its turn: a blocking read ignores cancellation, so the connection is closed under it. */
+    private suspend fun post(url: String, headers: Map<String, String>, body: String): String = suspendCancellableCoroutine { call ->
         val http = URL(url).openConnection() as HttpURLConnection
         // disconnect can wait on the read it ends, so not on the cancelling thread.
         call.invokeOnCancellation { thread { http.disconnect() } }
@@ -762,14 +739,13 @@ class Brain(
             http.doOutput = true
             http.setRequestProperty("content-type", "application/json")
             headers.forEach(http::setRequestProperty)
-            http.outputStream.use { it.write(body.toString().toByteArray()) }
+            http.outputStream.use { it.write(body.toByteArray()) }
             val code = http.responseCode
             val text = (if (code in 200..299) http.inputStream else http.errorStream)?.use { it.readBytes().decodeToString() }.orEmpty()
             if (code !in 200..299) {
-                val message = runCatching { JSONObject(text).getJSONObject("error").getString("message") }.getOrDefault(text.take(200))
-                throw ModelRefused(code, message, refusalOf(code, text))
+                throw ModelRefused(code, errorMessage(text) ?: text.take(200), refusalOf(code, text))
             }
-            call.resume(JSONObject(text))
+            call.resume(text)
         } catch (error: Exception) {
             call.resumeWithException(error)
         } finally {
@@ -777,17 +753,16 @@ class Brain(
         }
     }
 
-    private fun claudeImage(image: ByteArray): JSONObject = JSONObject().put("type", "image").put("source",
-        JSONObject().put("type", "base64").put("media_type", "image/jpeg").put("data", Base64.encodeToString(image, Base64.NO_WRAP)),
-    )
+    private fun base64(bytes: ByteArray): String = Base64.encodeToString(bytes, Base64.NO_WRAP)
 
-    private fun openAiImage(image: ByteArray): JSONObject = JSONObject().put("type", "image_url").put("image_url",
-        JSONObject().put("url", "data:image/jpeg;base64," + Base64.encodeToString(image, Base64.NO_WRAP)),
-    )
+    private fun dataUrl(jpeg: ByteArray) = "data:image/jpeg;base64," + base64(jpeg)
 
-    private fun openAiAudio(wav: ByteArray): JSONObject = JSONObject().put("type", "input_audio").put("input_audio",
-        JSONObject().put("data", Base64.encodeToString(wav, Base64.NO_WRAP)).put("format", "wav"),
-    )
+    private fun functionTool(t: ToolSpec) = FunctionTool(t.name, t.help, withoutDialect(t.schema))
+
+    private fun geminiFunction(t: ToolSpec) = GeminiFunction(t.name, t.help, geminiSchema(t.schema))
+
+    // Some servers refuse a schema that names its own dialect.
+    private fun withoutDialect(schema: JsonObject) = JsonObject(schema - "\$schema")
 
     private companion object {
         const val AUDIO_PROMPT = " The wearer's spoken question is attached as audio from the glasses' microphone. It may " +
@@ -826,9 +801,9 @@ class Brain(
         const val GEMINI_API = "https://generativelanguage.googleapis.com/v1beta"
 
         /** The search tool a server runs inside a Chat Completions request. */
-        fun chatSearch(provider: Provider): JSONObject? = when (provider.search) {
-            WebSearch.OPENROUTER -> JSONObject().put("type", "openrouter:web_search")
-            WebSearch.GROQ -> JSONObject().put("type", "browser_search")
+        fun chatSearch(provider: Provider): String? = when (provider.search) {
+            WebSearch.OPENROUTER -> "openrouter:web_search"
+            WebSearch.GROQ -> "browser_search"
             else -> null
         }
 
@@ -850,41 +825,41 @@ class Brain(
          * A tool's JSON Schema in the OpenAPI subset Gemini reads: unknown keywords go, a ["x", "null"] type becomes
          * nullable x, a const an enum. Null for a tool without inputs, which Gemini wants with no parameters at all.
          */
-        fun geminiSchema(schema: JSONObject, top: Boolean = true): JSONObject? {
-            val out = JSONObject()
-            val type = schema.opt("type")
-            if (type is JSONArray) {
-                val kinds = (0 until type.length()).map { type.optString(it) }
-                kinds.firstOrNull { it != "null" }?.let { out.put("type", it) }
-                if ("null" in kinds) out.put("nullable", true)
-            } else if (type is String) out.put("type", type)
-            if (schema.has("const")) out.put("enum", JSONArray().put(schema.get("const").toString()))
-            for (key in schema.keys()) {
+        fun geminiSchema(schema: JsonObject, top: Boolean = true): JsonObject? {
+            val out = LinkedHashMap<String, JsonElement>()
+            val type = schema["type"]
+            if (type is JsonArray) {
+                val kinds = type.map(::textOf)
+                kinds.firstOrNull { it != "null" }?.let { out["type"] = JsonPrimitive(it) }
+                if ("null" in kinds) out["nullable"] = JsonPrimitive(true)
+            } else if (type is JsonPrimitive && type.isString) out["type"] = type
+            schema["const"]?.let { out["enum"] = JsonArray(listOf(JsonPrimitive(textOf(it)))) }
+            for ((key, value) in schema) {
                 if (key !in GEMINI_KEYS || key == "type") continue
-                val value = schema.get(key)
                 when (key) {
-                    "properties" -> {
-                        val props = JSONObject()
-                        (value as? JSONObject)?.let { p -> p.keys().forEach { name -> p.optJSONObject(name)?.let { geminiSchema(it, false) }?.let { props.put(name, it) } } }
-                        if (props.length() > 0) out.put("properties", props)
-                    }
-                    "items" -> (value as? JSONObject)?.let { geminiSchema(it, false) }?.let { out.put("items", it) }
-                    "anyOf" -> (value as? JSONArray)?.let { a -> JSONArray().apply { a.objects().forEach { geminiSchema(it, false)?.let(::put) } } }
-                        ?.takeIf { it.length() > 0 }?.let { out.put("anyOf", it) }
+                    "properties" -> (value as? JsonObject).orEmpty()
+                        .mapNotNull { (name, p) -> (p as? JsonObject)?.let { geminiSchema(it, false) }?.let { name to it } }
+                        .takeIf { it.isNotEmpty() }?.let { out["properties"] = JsonObject(it.toMap()) }
+                    "items" -> (value as? JsonObject)?.let { geminiSchema(it, false) }?.let { out["items"] = it }
+                    "anyOf" -> (value as? JsonArray).orEmpty().mapNotNull { one -> (one as? JsonObject)?.let { geminiSchema(it, false) } }
+                        .takeIf { it.isNotEmpty() }?.let { out["anyOf"] = JsonArray(it) }
                     // Gemini's enums are strings.
-                    "enum" -> (value as? JSONArray)?.let { a -> out.put("enum", JSONArray().apply { (0 until a.length()).forEach { put(a.get(it).toString()) } }) }
-                    else -> out.put(key, value)
+                    "enum" -> (value as? JsonArray)?.let { a -> out["enum"] = JsonArray(a.map { JsonPrimitive(textOf(it)) }) }
+                    else -> out[key] = value
                 }
             }
-            val props = out.optJSONObject("properties")
-            out.optJSONArray("required")?.let { r ->
-                val kept = JSONArray().apply { (0 until r.length()).map { r.optString(it) }.filter { props?.has(it) == true }.forEach(::put) }
-                if (kept.length() > 0) out.put("required", kept) else out.remove("required")
+            val props = out["properties"] as? JsonObject
+            (out["required"] as? JsonArray)?.let { r ->
+                val kept = r.filter { props != null && textOf(it) in props }
+                if (kept.isNotEmpty()) out["required"] = JsonArray(kept) else out.remove("required")
             }
             if (top && props == null) return null
-            if (out.optString("type") == "object" && props == null) out.remove("required")
-            return out
+            if (props == null && out["type"] == JsonPrimitive("object")) out.remove("required")
+            return JsonObject(out)
         }
+
+        private fun textOf(value: JsonElement) = if (value is JsonPrimitive) value.content else value.toString()
+
         const val MAX_EXCHANGES = 12
         // A tool often looks something up, acts, then answers: room for a few of those.
         const val MAX_TOOL_ROUNDS = 6
@@ -916,16 +891,11 @@ class Brain(
         const val END_HELP = "After each answer the glasses keep listening for another question. Call this when the wearer is " +
             "done: they say no, that's all, thanks, stop or goodbye, or they turn down what you offered. The glasses then " +
             "stop listening after this answer. Still answer, in a few words."
-        val NO_INPUT: JSONObject get() = JSONObject().put("type", "object").put("properties", JSONObject())
+        val NO_INPUT = InputSchema.of()
         const val END_PROMPT = " After each answer the glasses keep listening. When the wearer thanks you, says goodbye, " +
             "says they need nothing more or turns down what you offered, call end_conversation and answer in a few words."
 
-        fun schema(field: String, help: String): JSONObject = JSONObject().put("type", "object")
-            .put("properties", JSONObject().put(field, JSONObject().put("type", "string").put("description", help)))
-            .put("required", JSONArray().put(field))
-
-        fun function(name: String, help: String, parameters: JSONObject): JSONObject = JSONObject().put("type", "function")
-            .put("function", JSONObject().put("name", name).put("description", help).put("parameters", parameters))
+        fun schema(field: String, help: String) = InputSchema.of(field to InputSchema.text(help), required = listOf(field))
     }
 }
 

@@ -4,16 +4,15 @@
         "model": "gpt-live-1.1",
         "instructions": "You are the voice of Visor in a pair of Meta smart glasses. Speak naturally and concisely in Italian, matching the language the wearer speaks. No lists, markdown, emoji or URLs. Rely on your responses backend whenever tools, memories, web search or the camera view are needed.",
         "audio": {
+            "output": {
+                "voice": "marin"
+            },
             "format": {
                 "type": "audio/pcm",
                 "rate": 24000
-            },
-            "output": {
-                "voice": "marin"
             }
         },
         "delegation": {
-            "type": "responses",
             "responses": {
                 "model": "gpt-6",
                 "instructions": "Be \"brief\" / kind.",
@@ -22,7 +21,6 @@
                         "type": "web_search"
                     },
                     {
-                        "type": "function",
                         "name": "remember",
                         "description": "Keep.",
                         "parameters": {
@@ -32,11 +30,13 @@
                                     "type": "string"
                                 }
                             }
-                        }
+                        },
+                        "type": "function"
                     }
                 ],
                 "tool_choice": "auto"
-            }
+            },
+            "type": "responses"
         }
     }
 }

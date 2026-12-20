@@ -8,6 +8,9 @@ import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.domain.model.apps.NetworkClient
 import com.macedonga.visor.domain.repository.apps.KitNetworkRepository
 import com.macedonga.visor.domain.repository.apps.NetworkClientRepository
+import com.macedonga.visor.domain.util.LooseList
+import com.macedonga.visor.domain.util.LooseString
+import com.macedonga.visor.domain.util.VisorJson
 import com.macedonga.visor.kit.protocol.KitInternal
 import com.macedonga.visor.kit.protocol.Scope
 import com.macedonga.visor.kit.server.Caller
@@ -50,8 +53,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import org.json.JSONArray
-import org.json.JSONObject
+import kotlinx.serialization.Serializable
 
 /** The network door's switches and clients. A client's token is shown once, when it is made, and kept only as a hash. */
 @Singleton
@@ -120,34 +122,36 @@ class NetworkClients @Inject constructor(@ApplicationContext context: Context) :
         MessageDigest.getInstance("SHA-256").digest(token.toByteArray()).joinToString("") { "%02x".format(it) }
 
     private fun read(): List<NetworkClient> {
-        val list = JSONArray(prefs.getString(CLIENTS, null) ?: return emptyList())
-        return (0 until list.length()).map { i ->
-            val c = list.getJSONObject(i)
-            val scopes = c.getJSONArray("scopes")
-            val topics = c.optJSONArray("topics") ?: JSONArray()
+        val text = prefs.getString(CLIENTS, null) ?: return emptyList()
+        // A client that does not read gets in no more, and leaves the others.
+        return runCatching { VisorJson.decodeFromString(STORED, text) }.getOrDefault(emptyList()).filter { it.name.isNotEmpty() && it.hash.isNotEmpty() }.map { c ->
             NetworkClient(
-                c.getString("name"), (0 until scopes.length()).mapTo(LinkedHashSet()) { Scope(scopes.getString(it)) }, c.getString("hash"),
-                c.optString("webhook").ifEmpty { null }, (0 until topics.length()).map(topics::getString),
+                c.name, c.scopes.filter { it.isNotEmpty() }.mapTo(LinkedHashSet(), ::Scope), c.hash, c.webhook.ifEmpty { null }, c.topics.filter { it.isNotEmpty() },
             )
         }
     }
 
     private fun write() {
-        val list = JSONArray()
-        for (c in _all.value) {
-            list.put(
-                JSONObject().put("name", c.name).put("hash", c.tokenHash).put("scopes", JSONArray(c.scopes.map { it.id }))
-                    .put("webhook", c.webhook ?: "").put("topics", JSONArray(c.topics)),
-            )
-        }
-        prefs.edit().putString(CLIENTS, list.toString()).apply()
+        val list = _all.value.map { c -> Stored(c.name, c.tokenHash, c.scopes.map { it.id }, c.webhook.orEmpty(), c.topics) }
+        prefs.edit().putString(CLIENTS, VisorJson.encodeToString(STORED, list)).apply()
     }
+
+    /** A client as it is kept; [webhook] is empty for none. */
+    @Serializable
+    private class Stored(
+        @Serializable(LooseString::class) val name: String,
+        @Serializable(LooseString::class) val hash: String,
+        @Serializable(LooseList::class) val scopes: List<@Serializable(LooseString::class) String>,
+        @Serializable(LooseString::class) val webhook: String = "",
+        @Serializable(LooseList::class) val topics: List<@Serializable(LooseString::class) String> = emptyList(),
+    )
 
     private companion object {
         const val ON = "on"
         const val LAN = "lan"
         const val CLIENTS = "clients"
         const val TOKEN_BYTES = 24
+        val STORED = LooseList(Stored.serializer())
     }
 }
 

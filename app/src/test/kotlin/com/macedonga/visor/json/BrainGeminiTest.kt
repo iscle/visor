@@ -75,13 +75,13 @@ class BrainGeminiTest {
         assertEquals("! the model gave no answer", reading("{}"))
         assertEquals("! the model gave an empty answer", reading("""{"candidates":[{"finishReason":"STOP"}]}"""))
         assertEquals("! the model used its whole answer thinking", reading("""{"candidates":[{"content":{"role":"model"},"finishReason":"MAX_TOKENS"}]}"""))
-        assertEquals("! unreadable", reading("""{"candidates":[{"content":{"parts":["x"]}}]}"""))
+        assertEquals("! the model gave an empty answer", reading("""{"candidates":[{"content":{"parts":["x"]}}]}"""))
         assertEquals("! unreadable", reading("""[{"candidates":[]}]"""))
     }
 
-    @Test fun `BUG - a null text is spoken as the word null`() {
+    @Test fun `a null text is no answer`() {
         FakeHttp.ok("""{"candidates":[{"content":{"parts":[{"text":null}]}}]}""")
-        assertEquals("null", rig().ask())
+        assertEquals("! the model gave an empty answer", rig().ask())
     }
 
     @Test fun `any tool's schema in the subset Gemini reads`() {

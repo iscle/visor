@@ -14,12 +14,12 @@
         },
         "contents": [
             {
-                "role": "user",
                 "parts": [
                     {
                         "text": "Remember"
                     }
-                ]
+                ],
+                "role": "user"
             },
             {
                 "role": "model",
@@ -59,14 +59,13 @@
                             "id": "",
                             "name": "nope",
                             "args": {
-                                "n": 1
+                                "n": 1.0
                             }
                         }
                     }
                 ]
             },
             {
-                "role": "user",
                 "parts": [
                     {
                         "functionResponse": {
@@ -99,7 +98,8 @@
                             "data": "/9j/AQID"
                         }
                     }
-                ]
+                ],
+                "role": "user"
             }
         ],
         "generationConfig": {

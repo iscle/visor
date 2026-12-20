@@ -16,6 +16,7 @@ import android.speech.RecognitionSupport
 import android.speech.SpeechRecognizer
 import androidx.core.net.toUri
 import com.macedonga.visor.data.assistant.Fields
+import com.macedonga.visor.data.assistant.api.ResponsesRequest
 import com.macedonga.visor.data.preferences.Pins
 import com.macedonga.visor.data.webapps.WebAppBluetooth
 import com.macedonga.visor.domain.model.apps.NetworkClient
@@ -36,6 +37,7 @@ import com.macedonga.visor.domain.model.media.LiveOverlay
 import com.macedonga.visor.domain.model.media.LiveSettings
 import com.macedonga.visor.domain.model.media.LiveWifi
 import com.macedonga.visor.domain.model.media.StreamQuality
+import com.macedonga.visor.domain.util.VisorJson
 import com.macedonga.visor.domain.util.Wire
 import com.macedonga.visor.kit.protocol.Scope
 import java.io.ByteArrayOutputStream
@@ -368,16 +370,16 @@ class SettingsTest {
 
     @Test fun `providers' slots go out and come back, unknown ones left out`() {
         s.assistantConfig().update { it.copy(apiKey = "now") }
-        s.assistantConfig().importSlots(JSONObject("""{"GROQ":{"key":"q","model":"qm","lines":"ql"},"NOBODY":{"key":"x"}}"""))
-        s.assistantConfig().importLiveSlots(JSONObject("""{"GROK":{"key":"g","model":"gm","voice":"gv","url":"u"},"CLAUDE":{"key":"x"}}"""))
+        s.assistantConfig().importSlots(VisorJson.decodeFromString("""{"GROQ":{"key":"q","model":"qm","lines":"ql"},"NOBODY":{"key":"x"}}"""))
+        s.assistantConfig().importLiveSlots(VisorJson.decodeFromString("""{"GROK":{"key":"g","model":"gm","voice":"gv","url":"u"},"CLAUDE":{"key":"x"}}"""))
         restart()
         val main = s.assistantConfig().exportSlots()
-        assertEquals(setOf("CLAUDE", "GROQ"), main.keys().asSequence().toSet())
-        assertEquals("now", main.getJSONObject("CLAUDE").getString("key"))
-        assertEquals("ql", main.getJSONObject("GROQ").getString("lines"))
+        assertEquals(setOf("CLAUDE", "GROQ"), main.keys)
+        assertEquals("now", main.getValue("CLAUDE").key)
+        assertEquals("ql", main.getValue("GROQ").lines)
         val live = s.assistantConfig().exportLiveSlots()
-        assertEquals(setOf("GROK"), live.keys().asSequence().toSet())
-        assertEquals("gv", live.getJSONObject("GROK").getString("voice"))
+        assertEquals(setOf("GROK"), live.keys)
+        assertEquals("gv", live.getValue("GROK").voice)
     }
 
     @Test fun `a model that cannot search or hear is tried again once that is turned on again`() {
@@ -461,12 +463,17 @@ class SettingsTest {
         """{"host_id":"urn:uuid:h","client_id":"app","access":"acc","refresh":"ref","expires_at":4102444800000,"id_token":"idt","email":"a@b.c","plan_note_shown":true}""",
     )
 
-    private fun planNow(): Map<String, Any>? = s.chatGpt().exportState()?.let { o -> o.keys().asSequence().associateWith { k -> o.get(k) } }
+    /** As a backup holds it. */
+    private fun planNow(): Map<String, Any>? = s.chatGpt().exportState()?.let { state ->
+        JSONObject(VisorJson.encodeToString(state)).let { o -> o.keys().asSequence().associateWith { k -> o.get(k) } }
+    }
+
+    private fun importPlan(json: JSONObject) = s.chatGpt().importState(VisorJson.decodeFromString(json.toString()))
 
     @Test fun `the ChatGPT sign-in is kept`() {
         assertNull(s.chatGpt().exportState())
         assertFalse(s.chatGpt().noteShown.value)
-        s.chatGpt().importState(plan)
+        importPlan(plan)
         val want = plan.keys().asSequence().associateWith { plan.get(it) }
         assertEquals(want, planNow())
         assertEquals("a@b.c", config().chatGpt)
@@ -475,7 +482,7 @@ class SettingsTest {
         assertTrue(s.chatGpt().noteShown.value)
         assertEquals("a@b.c", config().chatGpt)
         // What a backup leaves empty stays.
-        s.chatGpt().importState(JSONObject("""{"access":"","email":"","refresh":"new"}"""))
+        importPlan(JSONObject("""{"access":"","email":"","refresh":"new"}"""))
         restart()
         assertEquals(want + ("refresh" to "new"), planNow())
     }
@@ -525,7 +532,7 @@ class SettingsTest {
     }
 
     @Test fun `signing out of ChatGPT keeps the app's registration and forgets the session`() {
-        s.chatGpt().importState(plan)
+        importPlan(plan)
         s.chatGpt().signOut()
         val want = mapOf(
             "host_id" to "urn:uuid:h", "client_id" to "app", "access" to "", "refresh" to "", "expires_at" to 0L, "id_token" to "",
@@ -546,11 +553,11 @@ class SettingsTest {
     }
 
     @Test fun `a renewed ChatGPT session is the one kept`() {
-        s.chatGpt().importState(JSONObject(plan.toString()).put("expires_at", 1L))
+        importPlan(JSONObject(plan.toString()).put("expires_at", 1L))
         web.page("oauth/token") { FakeWeb.Page("""{"access_token":"acc2","refresh_token":"ref2","expires_in":3600}""") }
         val before = System.currentTimeMillis()
         // The answer itself is offline; the session is renewed before it is asked for.
-        runCatching { runBlocking { s.chatGpt().respond(JSONObject()) } }
+        runCatching { runBlocking { s.chatGpt().respond(ResponsesRequest("m", "", emptyList())) } }
         restart()
         val now = planNow()!!
         assertEquals("acc2" to "ref2", now["access"] to now["refresh"])
@@ -559,9 +566,9 @@ class SettingsTest {
     }
 
     @Test fun `a ChatGPT session that cannot be renewed ends, and its tokens go`() {
-        s.chatGpt().importState(JSONObject(plan.toString()).put("expires_at", 1L))
+        importPlan(JSONObject(plan.toString()).put("expires_at", 1L))
         web.page("oauth/token") { FakeWeb.Page("""{"error":"invalid_grant"}""", 400) }
-        assertTrue(runCatching { runBlocking { s.chatGpt().respond(JSONObject()) } }.isFailure)
+        assertTrue(runCatching { runBlocking { s.chatGpt().respond(ResponsesRequest("m", "", emptyList())) } }.isFailure)
         assertEquals("", config().chatGpt)
         restart()
         val now = planNow()!!

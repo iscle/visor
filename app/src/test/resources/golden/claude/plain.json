@@ -14,12 +14,12 @@
                 "role": "user",
                 "content": [
                     {
-                        "type": "text",
-                        "text": "How tall is \"it\"? È alto/basso \n 🗼"
+                        "text": "How tall is \"it\"? È alto/basso \n 🗼",
+                        "type": "text"
                     }
                 ]
             }
         ],
-        "tools": "golden:shared/tools-71127bbd"
+        "tools": "golden:shared/tools-2aebec5d"
     }
 }

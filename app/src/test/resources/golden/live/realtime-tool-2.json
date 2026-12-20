@@ -1,8 +1,8 @@
 {
     "type": "conversation.item.create",
     "item": {
-        "type": "function_call_output",
         "call_id": "c2",
-        "output": "kept / ok"
+        "output": "kept / ok",
+        "type": "function_call_output"
     }
 }

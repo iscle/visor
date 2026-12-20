@@ -3,7 +3,6 @@
         "name": "directions",
         "help": "Open the route to a place in the phone's map app, ready for the wearer to start.",
         "schema": {
-            "type": "object",
             "properties": {
                 "destination": {
                     "type": "string",
@@ -22,14 +21,14 @@
             },
             "required": [
                 "destination"
-            ]
+            ],
+            "type": "object"
         }
     },
     {
         "name": "play_media",
         "help": "Play music, a podcast or radio in a phone app. A request to play or turn on music with no title is media_control resume when something is paused, else play_media with an empty query. Never say it plays without calling this tool; say only what its result says.",
         "schema": {
-            "type": "object",
             "properties": {
                 "query": {
                     "type": "string",
@@ -42,14 +41,14 @@
             },
             "required": [
                 "query"
-            ]
+            ],
+            "type": "object"
         }
     },
     {
         "name": "media_control",
         "help": "Pause, resume, skip or stop what plays on the phone. A request to play or turn on music with no title is resume, when music is paused. Never say it is done without calling this tool; say only what its result says.",
         "schema": {
-            "type": "object",
             "properties": {
                 "action": {
                     "type": "string",
@@ -66,15 +65,16 @@
             },
             "required": [
                 "action"
-            ]
+            ],
+            "type": "object"
         }
     },
     {
         "name": "now_playing",
         "help": "What plays on the phone now.",
         "schema": {
-            "type": "object",
-            "properties": {}
+            "properties": {},
+            "type": "object"
         }
     }
 ]

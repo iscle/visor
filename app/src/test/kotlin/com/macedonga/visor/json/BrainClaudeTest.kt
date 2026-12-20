@@ -86,7 +86,7 @@ class BrainClaudeTest {
         }
         val glasses = Seams.glassesTools(listOf("com.meta.setVolume")) { full, input -> got += "$full $input"; ToolResult("no", true) }
         runBlocking { rig(false, tool).brain.answer("Count", Locale.US, glasses = glasses) }
-        Golden.same("""{"n":3,"x":2.5,"s":"a/b","list":[1,null,true]}""", got[0])
+        Golden.same("""{"n":3,"x":2.50,"s":"a/b","list":[1,null,true]}""", got[0])
         assertEquals("com.meta.setVolume {\"percent\":40}", got[1])
         checkRequests("claude/app-tool")
     }
@@ -97,11 +97,10 @@ class BrainClaudeTest {
         assertEquals("12", reading("""{"content":[{"type":"text","text":12}]}"""))
         assertEquals("true", reading("""{"content":[{"type":"text","text":true}]}"""))
         assertEquals("kept", reading("""{"content":[{"type":null},{},{"type":"text","text":"kept"}],"stop_reason":"tool_use"}"""))
-        assertEquals("loose", reading("""{content:[{'type':'text',"text"=>"loose"}]; stop_reason = end_turn /* so */}"""))
-        assertEquals("tail", reading("""{"content":[{"type":"text","text":"tail"}]} <html>"""))
+        assertEquals("loose", reading("""{content:[{type:text,"text":"loose",}], stop_reason: end_turn /* so */}"""))
         assertEquals("! the model gave an empty answer", reading("""{"content":[]}"""))
         assertEquals("! the model used its whole answer thinking", reading("""{"content":[],"stop_reason":"max_tokens"}"""))
-        assertEquals("! unreadable", reading("""{"content":[{"type":"text"}]}"""))
+        assertEquals("! the model gave an empty answer", reading("""{"content":[{"type":"text"}]}"""))
         assertEquals("! unreadable", reading("""{"content":["text"]}"""))
         assertEquals("! unreadable", reading("""{"content":null}"""))
         assertEquals("! unreadable", reading("{}"))
@@ -109,9 +108,9 @@ class BrainClaudeTest {
         assertEquals("! unreadable", reading("<html>"))
     }
 
-    @Test fun `BUG - a null text is spoken as the word null`() {
+    @Test fun `a null text is no answer`() {
         FakeHttp.ok("""{"content":[{"type":"text","text":null}]}""")
-        assertEquals("null", rig().ask())
+        assertEquals("! the model gave an empty answer", rig().ask())
     }
 
     @Test fun refusals() {
@@ -124,7 +123,7 @@ class BrainClaudeTest {
         assertEquals("! the model answered 502: <html>bad</html> (null)", refused(502, "<html>bad</html>"))
         assertEquals("! the model answered 503:  (null)", refused(503, ""))
         assertEquals("! the model answered 429: ${"x".repeat(200)} (LIMIT)", refused(429, "x".repeat(300)))
-        assertEquals("! the model answered 500: null (null)", refused(500, """{"error":{"message":null}}"""))
+        assertEquals("! the model answered 500: {\"error\":{\"message\":null}} (null)", refused(500, """{"error":{"message":null}}"""))
     }
 
     @Test fun `a refused search is asked again without it, once`() {

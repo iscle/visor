@@ -13,6 +13,9 @@ import com.macedonga.visor.domain.model.setup.Place
 import com.macedonga.visor.domain.model.update.Release
 import com.macedonga.visor.domain.model.update.newerThan
 import com.macedonga.visor.domain.repository.update.UpdateRepository
+import com.macedonga.visor.domain.util.LooseList
+import com.macedonga.visor.domain.util.LooseString
+import com.macedonga.visor.domain.util.VisorJson
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.net.HttpURLConnection
 import java.net.URL
@@ -27,7 +30,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import org.json.JSONObject
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 
 /** Asks GitHub for the latest release twice a day while Visor runs, and tells once about each newer one. */
 @Singleton
@@ -77,6 +81,19 @@ class Updates @Inject constructor(@ApplicationContext private val context: Conte
         return Release(version, prefs.getString(KEY_URL, null) ?: return null)
     }
 
+    @Serializable
+    private class Latest(
+        @SerialName("tag_name") @Serializable(LooseString::class) val tag: String? = null,
+        @SerialName("html_url") @Serializable(LooseString::class) val page: String? = null,
+        @Serializable(LooseList::class) val assets: List<Asset> = emptyList(),
+    )
+
+    @Serializable
+    private class Asset(
+        @Serializable(LooseString::class) val name: String = "",
+        @SerialName("browser_download_url") @Serializable(LooseString::class) val url: String = "",
+    )
+
     private fun latest(): Release? {
         val http = URL(LATEST).openConnection() as HttpURLConnection
         try {
@@ -85,10 +102,9 @@ class Updates @Inject constructor(@ApplicationContext private val context: Conte
             http.setRequestProperty("Accept", "application/vnd.github+json")
             http.setRequestProperty("User-Agent", "Visor")
             if (http.responseCode != 200) return null
-            val json = JSONObject(http.inputStream.use { it.readBytes().decodeToString() })
-            val assets = json.optJSONArray("assets")
-            val apk = assets?.let { a -> (0 until a.length()).map(a::getJSONObject).firstOrNull { it.optString("name").endsWith(".apk") } }
-            return Release(json.getString("tag_name").removePrefix("v"), apk?.optString("browser_download_url") ?: json.getString("html_url"))
+            val latest = VisorJson.decodeFromString<Latest>(http.inputStream.use { it.readBytes().decodeToString() })
+            val apk = latest.assets.firstOrNull { it.name.endsWith(".apk") }
+            return Release(checkNotNull(latest.tag).removePrefix("v"), apk?.url ?: checkNotNull(latest.page))
         } finally {
             http.disconnect()
         }

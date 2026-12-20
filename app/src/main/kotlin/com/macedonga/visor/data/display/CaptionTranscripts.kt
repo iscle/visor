@@ -4,7 +4,10 @@ import android.content.Context
 import com.macedonga.visor.domain.model.display.CaptionLine
 import com.macedonga.visor.domain.model.display.SavedCaptions
 import com.macedonga.visor.domain.repository.display.TranscriptRepository
-import com.macedonga.visor.domain.util.objects
+import com.macedonga.visor.domain.util.LooseList
+import com.macedonga.visor.domain.util.LooseLong
+import com.macedonga.visor.domain.util.LooseString
+import com.macedonga.visor.domain.util.VisorJson
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import javax.inject.Inject
@@ -20,8 +23,7 @@ import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import org.json.JSONArray
-import org.json.JSONObject
+import kotlinx.serialization.Serializable
 
 /** The last sessions' turns, kept in the app's files so a transcript can still be shared after the app restarts. */
 @Singleton
@@ -46,34 +48,32 @@ class CaptionTranscripts @Inject constructor(@ApplicationContext context: Contex
     }
 
     private fun read(): List<SavedCaptions> = runCatching {
-        val sessions = JSONArray(file.readText())
-        sessions.objects().map { s ->
-            SavedCaptions(
-                s.getLong("session"),
-                s.getJSONArray("lines").objects().map { t ->
-                    CaptionLine(t.getString("id"), t.getString("text"), if (t.has("source")) t.getString("source") else null, true, t.getLong("time"))
-                },
-            )
-        }
+        VisorJson.decodeFromString(STORED, file.readText()).filter { it.lines.isNotEmpty() }
+            .map { s -> SavedCaptions(s.session, s.lines.map { CaptionLine(it.id, it.text, it.source, true, it.time) }) }
     }.getOrDefault(emptyList())
 
     private fun write(sessions: List<SavedCaptions>) {
-        val all = JSONArray()
-        sessions.forEach { s ->
-            val turns = JSONArray()
-            s.lines.forEach { l ->
-                turns.put(JSONObject().put("id", l.id).put("text", l.text).put("time", l.time).apply { l.source?.let { put("source", it) } })
-            }
-            all.put(JSONObject().put("session", s.session).put("lines", turns))
-        }
+        val all = sessions.map { s -> Session(s.session, s.lines.map { Line(it.id, it.text, it.time, it.source) }) }
         runCatching {
             val part = File(file.path + ".part")
-            part.writeText(all.toString())
+            part.writeText(VisorJson.encodeToString(STORED, all))
             part.renameTo(file)
         }
     }
 
+    @Serializable
+    private class Session(@Serializable(LooseLong::class) val session: Long, @Serializable(LooseList::class) val lines: List<Line>)
+
+    @Serializable
+    private class Line(
+        @Serializable(LooseString::class) val id: String,
+        @Serializable(LooseString::class) val text: String,
+        @Serializable(LooseLong::class) val time: Long,
+        @Serializable(LooseString::class) val source: String? = null,
+    )
+
     private companion object {
+        val STORED = LooseList(Session.serializer())
         const val SESSIONS = 2
         const val WRITE_EVERY_MS = 3_000L
     }

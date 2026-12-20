@@ -4,6 +4,9 @@ import android.content.Context
 import android.content.pm.PackageManager
 import com.macedonga.visor.domain.model.apps.KitGrant
 import com.macedonga.visor.domain.repository.apps.KitGrantRepository
+import com.macedonga.visor.domain.util.LooseList
+import com.macedonga.visor.domain.util.LooseString
+import com.macedonga.visor.domain.util.VisorJson
 import com.macedonga.visor.kit.protocol.Scope
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.security.MessageDigest
@@ -13,8 +16,9 @@ import javax.inject.Singleton
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import org.json.JSONArray
-import org.json.JSONObject
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.decodeFromJsonElement
 
 /**
  * The scopes each app holds through the VDK, by package. A grant belongs to the signing certificate the app had when
@@ -79,25 +83,30 @@ class KitGrants @Inject constructor(@ApplicationContext private val context: Con
 
     private fun read(): Map<String, KitGrant> {
         val text = prefs.getString(KEY, null) ?: return emptyMap()
-        val apps = JSONObject(text)
-        return apps.keys().asSequence().associateWith { app ->
-            val grant = apps.getJSONObject(app)
-            val scopes = grant.getJSONArray(SCOPES)
-            KitGrant(grant.getString(CERTIFICATE), (0 until scopes.length()).mapTo(LinkedHashSet()) { Scope(scopes.getString(it)) })
+        val apps = runCatching { VisorJson.decodeFromString<JsonObject>(text) }.getOrNull() ?: return emptyMap()
+        // An entry that does not read grants nothing, and leaves the others.
+        return buildMap {
+            for ((app, json) in apps) {
+                val grant = runCatching { VisorJson.decodeFromJsonElement<Stored>(json) }.getOrNull() ?: continue
+                if (grant.certificate.isEmpty()) continue
+                put(app, KitGrant(grant.certificate, grant.scopes.filter { it.isNotEmpty() }.mapTo(LinkedHashSet(), ::Scope)))
+            }
         }
     }
 
     private fun write() {
-        val apps = JSONObject()
-        for ((app, grant) in _all.value) {
-            apps.put(app, JSONObject().put(CERTIFICATE, grant.certificate).put(SCOPES, JSONArray(grant.scopes.map { it.id })))
-        }
-        prefs.edit().putString(KEY, apps.toString()).apply()
+        val apps = _all.value.mapValues { (_, grant) -> Stored(grant.certificate, grant.scopes.map { it.id }) }
+        prefs.edit().putString(KEY, VisorJson.encodeToString(apps)).apply()
     }
+
+    /** One app's grant, kept by its package. */
+    @Serializable
+    private class Stored(
+        @Serializable(LooseString::class) val certificate: String,
+        @Serializable(LooseList::class) val scopes: List<@Serializable(LooseString::class) String>,
+    )
 
     private companion object {
         const val KEY = "apps"
-        const val CERTIFICATE = "certificate"
-        const val SCOPES = "scopes"
     }
 }

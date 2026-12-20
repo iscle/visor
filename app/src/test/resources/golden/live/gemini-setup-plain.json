@@ -13,11 +13,6 @@
                 }
             ]
         },
-        "inputAudioTranscription": {},
-        "outputAudioTranscription": {},
-        "contextWindowCompression": {
-            "slidingWindow": {}
-        },
         "sessionResumption": {},
         "tools": [
             {
@@ -36,6 +31,11 @@
                     }
                 ]
             }
-        ]
+        ],
+        "inputAudioTranscription": {},
+        "outputAudioTranscription": {},
+        "contextWindowCompression": {
+            "slidingWindow": {}
+        }
     }
 }

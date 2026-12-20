@@ -14,12 +14,12 @@
                 "role": "user",
                 "content": [
                     {
-                        "type": "text",
-                        "text": "Remember I like tea"
+                        "text": "Remember I like tea",
+                        "type": "text"
                     }
                 ]
             }
         ],
-        "tools": "golden:shared/tools-71127bbd"
+        "tools": "golden:shared/tools-2aebec5d"
     }
 }

@@ -43,7 +43,10 @@ import com.macedonga.visor.domain.model.settings.Control
 import com.macedonga.visor.domain.model.settings.Kind
 import com.macedonga.visor.domain.model.settings.SettingSpec
 import com.macedonga.visor.domain.model.settings.SettingsMap
-import com.macedonga.visor.domain.util.objects
+import com.macedonga.visor.domain.util.LongField
+import com.macedonga.visor.domain.util.LooseBoolean
+import com.macedonga.visor.domain.util.LooseLong
+import com.macedonga.visor.domain.util.VisorJson
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.common.asHeading
 import com.macedonga.visor.presentation.components.ActionPill
@@ -59,8 +62,13 @@ import com.macedonga.visor.presentation.theme.Visor
 import java.time.DayOfWeek
 import java.time.format.TextStyle
 import java.util.Locale
-import org.json.JSONArray
-import org.json.JSONObject
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.JsonTransformingSerializer
 
 /** A number packing several values: a switch per flag, choices for the wider fields. */
 @Composable
@@ -104,20 +112,15 @@ private data class Window(val day: String, val start: String, val end: String, v
 private data class Calendar(val version: Long, val default: Int, val profiles: List<Profile>, val schedule: List<Window>) {
     fun nameOf(i: Int): String = profiles.getOrNull(i)?.name?.trim().orEmpty()
 
-    fun toJson(): String = JSONObject().apply {
-        put("version", version)
-        put("default", nameOf(default))
-        put("profiles", JSONObject().apply {
-            for (p in profiles) {
-                put(p.name.trim(), JSONObject().put("settings", JSONArray().apply {
-                    for (s in p.settings) put(JSONObject().put("name", s.name).put("type", s.type).put("arg", if (s.type == "bool") s.arg != 0L else s.arg))
-                }))
-            }
-        })
-        put("schedule", JSONArray().apply {
-            for (w in schedule) put(JSONObject().put("day", w.day).put("start", w.start).put("end", w.end).put("profile", nameOf(w.profile)))
-        })
-    }.toString()
+    fun toJson(): String = VisorJson.encodeToString(
+        CalendarJson(
+            version, nameOf(default),
+            profiles.associate { p ->
+                p.name.trim() to ProfileJson(p.settings.map { SettingJson(it.name, it.type, if (it.type == "bool") JsonPrimitive(it.arg != 0L) else JsonPrimitive(it.arg)) })
+            },
+            schedule.map { WindowJson(it.day, it.start, it.end, nameOf(it.profile)) },
+        ),
+    )
 
     fun editProfile(i: Int, edit: (Profile) -> Profile) = copy(profiles = profiles.mapIndexed { j, q -> if (j == i) edit(q) else q })
 
@@ -138,27 +141,46 @@ private data class Calendar(val version: Long, val default: Int, val profiles: L
 private fun parseCalendar(text: String?): Calendar? {
     if (text.isNullOrBlank()) return Calendar(1, -1, emptyList(), emptyList())
     return try {
-        val o = JSONObject(text)
-        val profiles = o.optJSONObject("profiles") ?: JSONObject()
-        val schedule = o.optJSONArray("schedule") ?: JSONArray()
-        val names = profiles.keys().asSequence().toList()
+        val o = VisorJson.decodeFromString<CalendarJson>(text)
+        val names = o.profiles.keys.toList()
         Calendar(
-            version = o.optLong("version", 1),
-            default = names.indexOf(o.optString("default")),
-            profiles = names.map { name ->
-                val list = profiles.getJSONObject(name).optJSONArray("settings") ?: JSONArray()
-                Profile(name, list.objects().map {
-                    val type = it.optString("type", "bool")
-                    ProfileSetting(it.getString("name"), type, if (type == "bool") (if (it.optBoolean("arg")) 1 else 0) else it.optLong("arg"))
+            version = o.version ?: 1,
+            default = names.indexOf(o.default),
+            profiles = o.profiles.map { (name, profile) ->
+                Profile(name, profile.settings.map { s ->
+                    val arg = s.arg?.content.orEmpty()
+                    ProfileSetting(s.name, s.type, if (s.type == "bool") (if (LooseBoolean.read(arg) == true) 1 else 0) else LooseLong.read(arg) ?: 0)
                 })
             },
-            schedule = schedule.objects().map {
-                Window(it.optString("day", "mon"), it.optString("start", "09:00"), it.optString("end", "17:00"), names.indexOf(it.optString("profile")))
-            },
+            schedule = o.schedule.map { Window(it.day, it.start, it.end, names.indexOf(it.profile)) },
         )
     } catch (_: Exception) {
         null
     }
+}
+
+/** The calendar as the glasses have it, its names in this order. */
+@Serializable
+private class CalendarJson(
+    val version: LongField = null,
+    val default: String = "",
+    val profiles: Map<String, ProfileJson> = emptyMap(),
+    @Serializable(ListOrNone::class) val schedule: List<WindowJson> = emptyList(),
+)
+
+@Serializable
+private class ProfileJson(@Serializable(ListOrNone::class) val settings: List<SettingJson> = emptyList())
+
+/** [arg] is true or false for a "bool", else a number. */
+@Serializable
+private class SettingJson(val name: String, val type: String = "bool", val arg: JsonPrimitive? = null)
+
+@Serializable
+private class WindowJson(val day: String = "mon", val start: String = "09:00", val end: String = "17:00", val profile: String = "")
+
+/** Empty when it is no list. An entry that does not read still fails the whole, so that saving never drops what was not understood. */
+private class ListOrNone<T>(entry: KSerializer<T>) : JsonTransformingSerializer<List<T>>(ListSerializer(entry)) {
+    override fun transformDeserialize(element: JsonElement) = element as? JsonArray ?: JsonArray(emptyList())
 }
 
 /** The continuous AI camera calendar: named profiles that set switches and numbers, and weekly windows. */

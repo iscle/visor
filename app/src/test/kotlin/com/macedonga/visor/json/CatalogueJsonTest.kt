@@ -80,18 +80,12 @@ class CatalogueJsonTest {
         Golden.check("catalogue/settings", JsonArray(specs.values.map(::spec)))
     }
 
-    /** The catalogue as a phone in [language] reads it: the language is settled once, when the class loads, so it loads again here. */
+    /** The catalogue as a phone in [language] reads it. */
     private fun catalogue(language: String): List<SettingSpec> {
-        val name = "com.macedonga.visor.data.glasses.settings.SettingSpecKt"
-        val app = Class.forName(name).classLoader!!
-        val own = object : ClassLoader(app) {
-            val type: Class<*> = app.getResourceAsStream(name.replace('.', '/') + ".class")!!.readBytes().let { defineClass(name, it, 0, it.size) }
-        }
         val before = Locale.getDefault()
         Locale.setDefault(Locale.forLanguageTag(language))
         try {
-            @Suppress("UNCHECKED_CAST")
-            return (Private.call(own.type, "loadSpecs") as Map<String, SettingSpec>).values.toList()
+            return loadSpecs().values.toList()
         } finally {
             Locale.setDefault(before)
         }
@@ -123,9 +117,9 @@ class CatalogueJsonTest {
         fun read(json: String) = spec(Seams.spec(json)).toString()
         fun of(control: String) = Seams.spec("""{"key":"k","label":"L","group":"G","control":$control}""").control
         Golden.same("""{"key":"k","label":"L \/ l","group":"G","control":{"is":"toggle"},"confidence":"low"}""", read("""{"key":"k","label":"L \/ l","group":"G","control":{"type":"toggle"},"new":[]}"""))
-        // The phone's language first (English here), and an empty text is none.
+        // The phone's language first (English here), and an empty text or a null is none.
         Golden.same(
-            """{"key":"5","label":"Mine","note":"null","group":"G","control":{"is":"toggle"},"invert":true,"confidence":"high","products":[1,2],"notProducts":[3]}""",
+            """{"key":"5","label":"Mine","group":"G","control":{"is":"toggle"},"invert":true,"confidence":"high","products":[1,2],"notProducts":[3]}""",
             read("""{"key":5,"label":"L","label_en":"Mine","label_xx":"No","note":null,"note_en":"","group":"G","control":{"type":"toggle"},"invert":"true","confidence":"high","products":[1,"2",2],"not_products":[3]}"""),
         )
         assertEquals(Control.ReadOnly, of("""{"type":"something new"}"""))
@@ -170,7 +164,7 @@ class CatalogueJsonTest {
         // What is missing gets its default, and a profile nobody knows is none.
         Golden.same(
             """{"version":2,"default":"","profiles":{"p":{"settings":[{"name":"a","type":"bool","arg":true},{"name":"b","type":"bool","arg":false},{"name":"c","type":"int","arg":7},{"name":"d","type":"int","arg":0},{"name":"5","type":"int","arg":1}]},"q":{"settings":[]}},
-            "schedule":[{"day":"mon","start":"09:00","end":"17:00","profile":""},{"day":"1","start":"null","end":"17:00","profile":"p"}]}""",
+            "schedule":[{"day":"mon","start":"09:00","end":"17:00","profile":""},{"day":"1","start":"09:00","end":"17:00","profile":"p"}]}""",
             again("""{"version":"2","default":"gone","new":1,"profiles":{"p":{"settings":[{"name":"a","arg":"true"},{"name":"b","arg":1},{"name":"c","type":"int","arg":"7"},{"name":"d","type":"int","arg":true},{"name":5,"type":"int","arg":1.9}]},"q":{}},
             "schedule":[{},{"day":1,"start":null,"profile":"p"}]}"""),
         )

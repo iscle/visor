@@ -2,6 +2,9 @@ package com.macedonga.visor.data.phone
 
 import androidx.annotation.StringRes
 import com.macedonga.visor.R
+import com.macedonga.visor.domain.util.LooseList
+import com.macedonga.visor.domain.util.LooseString
+import com.macedonga.visor.domain.util.VisorJson
 import com.macedonga.visor.kit.protocol.LayoutIconName
 import java.net.HttpURLConnection
 import java.net.URL
@@ -9,8 +12,8 @@ import java.net.URLEncoder
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.Locale
-import org.json.JSONArray
-import org.json.JSONObject
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 
 /** The weather from Open-Meteo (open-meteo.com): free, with no key and no account. Blocking: call it off the main thread. */
 internal object OpenMeteo {
@@ -22,17 +25,64 @@ internal object OpenMeteo {
         val humidity: Int, val hours: List<Hour>, val days: List<Day>,
     )
 
+    @Serializable
+    private class Places(@Serializable(LooseList::class) val results: List<Found> = emptyList())
+
+    @Serializable
+    private class Found(
+        @Serializable(LooseString::class) val name: String = "",
+        @Serializable(LooseString::class) val country: String = "",
+        val latitude: Double? = null,
+        val longitude: Double? = null,
+    )
+
+    // Every number is read as a double, codes too: a null fails the forecast rather than count as a 0.
+    @Serializable
+    private class Answer(val current: Current, val hourly: Hourly, val daily: Daily)
+
+    @Serializable
+    private class Current(
+        val time: String,
+        @SerialName("temperature_2m") val celsius: Double,
+        @SerialName("apparent_temperature") val feels: Double,
+        @SerialName("relative_humidity_2m") val humidity: Double,
+        @SerialName("weather_code") val code: Double,
+        @SerialName("is_day") val day: Double,
+        @SerialName("wind_speed_10m") val wind: Double,
+    )
+
+    @Serializable
+    private class Hourly(
+        val time: List<String>,
+        @SerialName("temperature_2m") val celsius: List<Double> = emptyList(),
+        @SerialName("weather_code") val code: List<Double> = emptyList(),
+        @SerialName("is_day") val day: List<Double> = emptyList(),
+    )
+
+    @Serializable
+    private class Daily(
+        val time: List<String>,
+        @SerialName("weather_code") val code: List<Double> = emptyList(),
+        @SerialName("temperature_2m_max") val high: List<Double> = emptyList(),
+        @SerialName("temperature_2m_min") val low: List<Double> = emptyList(),
+        @SerialName("precipitation_probability_max") val rain: List<Double?>? = null,
+    )
+
+    /** What Open-Meteo says went wrong: `{"error": true, "reason": "..."}`. */
+    @Serializable
+    private class Refusal(@Serializable(LooseString::class) val reason: String = "")
+
     /** The town or city [name] the wearer said, named in [language], or null when Open-Meteo knows none. */
     fun place(name: String, language: String): Place? {
-        val json = get("https://geocoding-api.open-meteo.com/v1/search?count=1&format=json&language=$language&name=" + URLEncoder.encode(name, "UTF-8"))
-        val found = json.optJSONArray("results")?.optJSONObject(0) ?: return null
-        val label = listOf(found.optString("name"), found.optString("country")).filter { it.isNotBlank() }.distinct().joinToString(", ")
-        return Place(label.ifEmpty { name }, found.getDouble("latitude"), found.getDouble("longitude"))
+        val answer = get("https://geocoding-api.open-meteo.com/v1/search?count=1&format=json&language=$language&name=" + URLEncoder.encode(name, "UTF-8"))
+        val found = VisorJson.decodeFromString<Places>(answer).results.firstOrNull() ?: return null
+        val label = listOf(found.name, found.country).filter { it.isNotBlank() }.distinct().joinToString(", ")
+        return Place(label.ifEmpty { name }, checkNotNull(found.latitude) { "no latitude" }, checkNotNull(found.longitude) { "no longitude" })
     }
 
     /** Now, the next [HOURS] hours and [days] days from today at [place], in its own time zone. */
     fun forecast(place: Place, days: Int): Forecast {
-        val json = get(
+        val text = get(
             "https://api.open-meteo.com/v1/forecast?latitude=%.2f&longitude=%.2f&timezone=auto&forecast_days=%d&forecast_hours=%d".format(
                 Locale.ROOT, place.latitude, place.longitude, days, HOURS + 1,
             ) +
@@ -40,45 +90,29 @@ internal object OpenMeteo {
                 "&hourly=temperature_2m,weather_code,is_day" +
                 "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max",
         )
-        val now = json.getJSONObject("current")
-        val at = LocalDateTime.parse(now.getString("time"))
-        val hourly = json.getJSONObject("hourly")
-        val hours = hourly.getJSONArray("time").let { times ->
-            (0 until times.length()).map { i ->
-                Hour(
-                    LocalDateTime.parse(times.getString(i)), hourly.getJSONArray("temperature_2m").getDouble(i),
-                    Sky.of(hourly.getJSONArray("weather_code").getInt(i)), hourly.getJSONArray("is_day").getInt(i) == 1,
-                )
-            }
+        val answer = VisorJson.decodeFromString<Answer>(text)
+        val now = answer.current
+        val at = LocalDateTime.parse(now.time)
+        val hours = answer.hourly.run {
+            time.mapIndexed { i, t -> Hour(LocalDateTime.parse(t), celsius[i], Sky.of(code[i].toInt()), day[i].toInt() == 1) }
         }.filter { it.time.isAfter(at) }.take(HOURS)
-        val daily = json.getJSONObject("daily")
-        val dayList = daily.getJSONArray("time").let { dates ->
-            (0 until dates.length()).map { i ->
-                Day(
-                    LocalDate.parse(dates.getString(i)), daily.getJSONArray("temperature_2m_max").getDouble(i),
-                    daily.getJSONArray("temperature_2m_min").getDouble(i), Sky.of(daily.getJSONArray("weather_code").getInt(i)),
-                    daily.optJSONArray("precipitation_probability_max")?.intOrNull(i),
-                )
-            }
+        val dayList = answer.daily.run {
+            time.mapIndexed { i, t -> Day(LocalDate.parse(t), high[i], low[i], Sky.of(code[i].toInt()), rain?.getOrNull(i)?.toInt()) }
         }
         return Forecast(
-            place.name, now.getDouble("temperature_2m"), now.getDouble("apparent_temperature"), Sky.of(now.getInt("weather_code")),
-            now.getInt("is_day") == 1, now.getDouble("wind_speed_10m"), now.getInt("relative_humidity_2m"), hours, dayList,
+            place.name, now.celsius, now.feels, Sky.of(now.code.toInt()), now.day.toInt() == 1, now.wind, now.humidity.toInt(), hours, dayList,
         )
     }
 
-    private fun JSONArray.intOrNull(i: Int): Int? = if (isNull(i)) null else optInt(i)
-
-    private fun get(url: String): JSONObject {
+    private fun get(url: String): String {
         val http = URL(url).openConnection() as HttpURLConnection
         try {
             http.connectTimeout = TIMEOUT_MS
             http.readTimeout = TIMEOUT_MS
             val code = http.responseCode
             val body = (if (code in 200..299) http.inputStream else http.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
-            // Open-Meteo says what went wrong as {"error": true, "reason": "..."}.
-            if (code !in 200..299) error(runCatching { JSONObject(body).optString("reason") }.getOrNull()?.ifBlank { null } ?: "HTTP $code")
-            return JSONObject(body)
+            if (code !in 200..299) error(runCatching { VisorJson.decodeFromString<Refusal>(body).reason }.getOrNull()?.ifBlank { null } ?: "HTTP $code")
+            return body
         } finally {
             http.disconnect()
         }

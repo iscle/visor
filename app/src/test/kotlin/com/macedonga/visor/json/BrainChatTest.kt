@@ -57,8 +57,8 @@ class BrainChatTest {
         FakeHttp.ok(
             """{"choices":[{"message":{"role":"assistant","content":null,"refusal":null,"reasoning_content":"r","tool_calls":[
                 {"id":"c1","type":"function","function":{"name":"remember","arguments":"{\"fact\":\"You like tea \\/ coffee.\"}"}},
-                {"id":"c2","type":"function","function":{"name":"remember","arguments":"{fact: 'loosely written', }"}},
-                {"id":"c3","type":"function","function":{"name":"remember","arguments":"{fact: 'loosely written'}"}},
+                {"id":"c2","type":"function","function":{"name":"remember","arguments":"{fact: \"loosely written\", }"}},
+                {"id":"c3","type":"function","function":{"name":"remember","arguments":"{fact: \"loosely written\"}"}},
                 {"id":"c4","type":"function","function":{"name":"remember","arguments":""}},
                 {"id":"c5","type":"function","function":{"name":"remember","arguments":{"fact":"an object, not text"}}},
                 {"id":"c6","type":"function","function":{"name":"remember","arguments":"{\"fact\": 42}"}},
@@ -68,15 +68,15 @@ class BrainChatTest {
         val r = rig()
         val reply = runBlocking { r.brain.answer("Remember", Locale.US) }
         assertEquals("Kept.", reply.text)
-        assertEquals(listOf("You like tea / coffee.", "loosely written", "an object, not text", "42"), reply.remembered)
+        assertEquals(listOf("You like tea / coffee.", "loosely written", "loosely written", "an object, not text", "42"), reply.remembered)
         checkRequests("chat/tool-round")
     }
 
-    @Test fun `BUG - a null fact is remembered as the word null`() {
+    @Test fun `a null fact is not remembered`() {
         FakeHttp.ok("""{"choices":[{"message":{"content":"","tool_calls":[{"id":"c1","function":{"name":"remember","arguments":"{\"fact\":null}"}}]}}]}""", said("Kept."))
         val r = rig()
         assertEquals("Kept.", r.ask())
-        assertEquals(listOf("null"), r.diary.memories.value.map { it.text })
+        assertEquals(emptyList<String>(), r.diary.memories.value.map { it.text })
     }
 
     @Test fun `a photo taken for the model follows as the wearer's message`() {

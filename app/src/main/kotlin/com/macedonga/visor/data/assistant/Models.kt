@@ -1,18 +1,23 @@
 package com.macedonga.visor.data.assistant
 
+import com.macedonga.visor.data.assistant.api.errorMessage
 import com.macedonga.visor.domain.model.assistant.ANTHROPIC_API
 import com.macedonga.visor.domain.model.assistant.AssistantConfig
 import com.macedonga.visor.domain.model.assistant.ModelInfo
 import com.macedonga.visor.domain.model.assistant.ModelsError
 import com.macedonga.visor.domain.model.assistant.Provider
-import com.macedonga.visor.domain.util.objects
+import com.macedonga.visor.domain.util.LooseBoolean
+import com.macedonga.visor.domain.util.LooseList
+import com.macedonga.visor.domain.util.LooseLong
+import com.macedonga.visor.domain.util.LooseString
+import com.macedonga.visor.domain.util.VisorJson
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.json.JSONArray
-import org.json.JSONObject
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 
 internal fun anthropicHeaders(key: String) = mapOf("x-api-key" to key, "anthropic-version" to "2023-06-01")
 
@@ -30,26 +35,38 @@ suspend fun listModels(config: AssistantConfig, plan: ChatGptPlan? = null): List
             val all = mutableListOf<ModelInfo>()
             var after: String? = null
             do {
-                val page = get("$ANTHROPIC_API/models?limit=1000" + (after?.let { "&after_id=" + URLEncoder.encode(it, "UTF-8") } ?: ""), headers)
-                val data = page.optJSONArray("data") ?: JSONArray()
-                for (m in data.objects()) {
-                    all += ModelInfo(m.getString("id"), m.optString("display_name").ifEmpty { m.getString("id") }, created(m.optString("created_at")))
-                }
-                after = if (page.optBoolean("has_more")) page.optString("last_id").ifEmpty { null } else null
+                val page = VisorJson.decodeFromString<ModelPage>(get("$ANTHROPIC_API/models?limit=1000" + (after?.let { "&after_id=" + URLEncoder.encode(it, "UTF-8") } ?: ""), headers))
+                page.data.mapTo(all) { ModelInfo(it.id, it.displayName.ifEmpty { it.id }, created(it.createdAt)) }
+                after = if (page.hasMore) page.lastId.ifEmpty { null } else null
             } while (after != null)
             all
         }
         else -> {
-            val page = get(config.api.trimEnd('/') + "/models", bearerHeaders(config.apiKey))
-            val data = page.optJSONArray("data") ?: JSONArray()
-            data.objects().map { m -> ModelInfo(m.getString("id"), m.getString("id"), m.optLong("created")) }
+            val page = VisorJson.decodeFromString<ModelPage>(get(config.api.trimEnd('/') + "/models", bearerHeaders(config.apiKey)))
+            page.data.map { ModelInfo(it.id, it.id, it.created) }
         }
     }.sortedByDescending { it.created }
 }
 
+/** A list of models: Anthropic's, in pages, or an OpenAI-compatible server's. */
+@Serializable
+private class ModelPage(
+    @Serializable(LooseList::class) val data: List<Entry> = emptyList(),
+    @SerialName("has_more") @Serializable(LooseBoolean::class) val hasMore: Boolean = false,
+    @SerialName("last_id") @Serializable(LooseString::class) val lastId: String = "",
+) {
+    @Serializable
+    class Entry(
+        val id: String,
+        @SerialName("display_name") @Serializable(LooseString::class) val displayName: String = "",
+        @SerialName("created_at") @Serializable(LooseString::class) val createdAt: String = "",
+        @Serializable(LooseLong::class) val created: Long = 0,
+    )
+}
+
 private fun created(iso: String): Long = runCatching { java.time.Instant.parse(iso).epochSecond }.getOrDefault(0L)
 
-private fun get(url: String, headers: Map<String, String>): JSONObject {
+private fun get(url: String, headers: Map<String, String>): String {
     val http = URL(url).openConnection() as HttpURLConnection
     try {
         http.connectTimeout = 5_000
@@ -58,10 +75,10 @@ private fun get(url: String, headers: Map<String, String>): JSONObject {
         val code = http.responseCode
         val text = (if (code in 200..299) http.inputStream else http.errorStream)?.use { it.readBytes().decodeToString() }.orEmpty()
         if (code !in 200..299) {
-            val message = runCatching { JSONObject(text).getJSONObject("error").getString("message") }.getOrDefault(text.take(200))
+            val message = errorMessage(text) ?: text.take(200)
             throw ModelsError(refused = code == 401 || code == 403, message = message.ifEmpty { "HTTP $code" }, why = refusalOf(code, text))
         }
-        return JSONObject(text)
+        return text
     } finally {
         http.disconnect()
     }

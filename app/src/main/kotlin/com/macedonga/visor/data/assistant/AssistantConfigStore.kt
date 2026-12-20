@@ -5,6 +5,8 @@ import com.macedonga.visor.domain.model.assistant.AssistantConfig
 import com.macedonga.visor.domain.model.assistant.Provider
 import com.macedonga.visor.domain.model.assistant.TtsPath
 import com.macedonga.visor.domain.repository.assistant.AssistantConfigRepository
+import com.macedonga.visor.domain.util.LooseMap
+import com.macedonga.visor.domain.util.VisorJson
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -12,7 +14,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import org.json.JSONObject
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.serializer
 
 @Singleton
 class AssistantConfigStore @Inject constructor(@ApplicationContext context: Context) : AssistantConfigRepository {
@@ -37,14 +40,11 @@ class AssistantConfigStore @Inject constructor(@ApplicationContext context: Cont
 
     /** The [Fields] found for an address and model, kept until either changes. */
     fun fields(key: String): Fields? = runCatching {
-        JSONObject(prefs.getString(FIELDS, null) ?: return null).optJSONObject(key)
-            ?.let { Fields(it.getBoolean("reasoning_off"), it.getBoolean("completion_tokens"), it.optBoolean("thinks")) }
+        VisorJson.decodeFromString<Map<String, Fields>>(prefs.getString(FIELDS, null) ?: return null)[key]
     }.getOrNull()
 
     fun keep(key: String, fields: Fields) {
-        val all = runCatching { JSONObject(prefs.getString(FIELDS, null) ?: "{}") }.getOrDefault(JSONObject())
-        all.put(key, JSONObject().put("reasoning_off", fields.reasoningOff).put("completion_tokens", fields.completionTokens).put("thinks", fields.thinks))
-        prefs.edit().putString(FIELDS, all.toString()).apply()
+        prefs.edit().putString(FIELDS, VisorJson.encodeToString(kept<Fields>(FIELDS) + (key to fields))).apply()
     }
 
     private val _noSearch = MutableStateFlow(prefs.getStringSet(NO_SEARCH, null).orEmpty().toSet())
@@ -74,19 +74,18 @@ class AssistantConfigStore @Inject constructor(@ApplicationContext context: Cont
     override fun switchProvider(to: Provider) {
         val c = _config.value
         if (c.provider == to) return
-        val slots = runCatching { JSONObject(prefs.getString(SLOTS, null) ?: "{}") }.getOrDefault(JSONObject())
-        slots.put(c.provider.name, JSONObject().put("key", c.apiKey).put("model", c.model).put("lines", c.linesModel))
-        prefs.edit().putString(SLOTS, slots.toString()).apply()
-        val slot = slots.optJSONObject(to.name)
+        val slots = exportSlots()
+        prefs.edit().putString(SLOTS, VisorJson.encodeToString(slots)).apply()
+        val slot = slots[to.name]
         // If Live AI was sharing the old provider's key, keep that key on Live AI now that the main provider moved.
         val carriedLiveKey = if (c.liveProvider == c.provider && c.liveApiKey.isBlank()) c.apiKey else c.liveApiKey
         val carriedLiveUrl = if (c.liveProvider == Provider.OPENAI_COMPATIBLE && c.provider == Provider.OPENAI_COMPATIBLE) c.baseUrl else c.liveBaseUrl
         update {
             it.copy(
                 provider = to,
-                apiKey = slot?.optString("key").orEmpty(),
-                model = slot?.optString("model").orEmpty(),
-                linesModel = slot?.optString("lines").orEmpty(),
+                apiKey = slot?.key.orEmpty(),
+                model = slot?.model.orEmpty(),
+                linesModel = slot?.lines.orEmpty(),
                 liveApiKey = carriedLiveKey,
                 liveBaseUrl = carriedLiveUrl,
             )
@@ -96,86 +95,51 @@ class AssistantConfigStore @Inject constructor(@ApplicationContext context: Cont
     override fun switchLiveProvider(to: Provider?) {
         val c = _config.value
         if (c.liveProvider == to) return
-        val liveSlots = runCatching { JSONObject(prefs.getString(LIVE_SLOTS, null) ?: "{}") }.getOrDefault(JSONObject())
-        c.liveProvider?.let { prev ->
-            liveSlots.put(
-                prev.name,
-                JSONObject().put("key", c.effectiveLiveKey).put("model", c.liveModel).put("voice", c.liveVoice).put("url", c.effectiveLiveApi),
-            )
-            prefs.edit().putString(LIVE_SLOTS, liveSlots.toString()).apply()
-        }
+        val liveSlots = exportLiveSlots()
+        if (c.liveProvider != null) prefs.edit().putString(LIVE_SLOTS, VisorJson.encodeToString(liveSlots)).apply()
         if (to == null) {
             update { it.copy(liveProvider = null) }
             return
         }
-        val slot = liveSlots.optJSONObject(to.name)
-        val mainSlots = runCatching { JSONObject(prefs.getString(SLOTS, null) ?: "{}") }.getOrDefault(JSONObject())
-        val key = slot?.optString("key").orEmpty().ifBlank { mainSlots.optJSONObject(to.name)?.optString("key").orEmpty() }
+        val slot = liveSlots[to.name]
+        val key = slot?.key.orEmpty().ifBlank { kept<ProviderSlot>(SLOTS)[to.name]?.key.orEmpty() }
         update {
             it.copy(
                 liveProvider = to,
                 liveApiKey = key,
-                liveModel = slot?.optString("model").orEmpty(),
-                liveVoice = slot?.optString("voice").orEmpty(),
-                liveBaseUrl = if (to == Provider.OPENAI_COMPATIBLE) slot?.optString("url")?.takeIf { u -> u.isNotBlank() } ?: it.liveBaseUrl else it.liveBaseUrl,
+                liveModel = slot?.model.orEmpty(),
+                liveVoice = slot?.voice.orEmpty(),
+                liveBaseUrl = if (to == Provider.OPENAI_COMPATIBLE) slot?.url?.takeIf { u -> u.isNotBlank() } ?: it.liveBaseUrl else it.liveBaseUrl,
             )
         }
     }
 
-    /** Every provider's saved key and models, including the active one, for an encrypted backup. */
-    fun exportSlots(): JSONObject {
-        val slots = runCatching { JSONObject(prefs.getString(SLOTS, null) ?: "{}") }.getOrDefault(JSONObject())
+    private inline fun <reified T> kept(key: String): Map<String, T> =
+        runCatching { VisorJson.decodeFromString(LooseMap(serializer(), serializer<T>()), prefs.getString(key, null) ?: "{}") }.getOrDefault(emptyMap())
+
+    /** Every provider's saved key and models by its name, including the active one, for an encrypted backup. */
+    fun exportSlots(): Map<String, ProviderSlot> {
         val c = _config.value
-        slots.put(c.provider.name, JSONObject().put("key", c.apiKey).put("model", c.model).put("lines", c.linesModel))
-        return slots
+        return kept<ProviderSlot>(SLOTS) + (c.provider.name to ProviderSlot(c.apiKey, c.model, c.linesModel))
     }
 
     /** Merges saved provider slots from an encrypted backup. */
-    fun importSlots(incoming: JSONObject) {
-        val slots = runCatching { JSONObject(prefs.getString(SLOTS, null) ?: "{}") }.getOrDefault(JSONObject())
-        for (name in incoming.keys()) {
-            val o = incoming.optJSONObject(name) ?: continue
-            if (Provider.entries.none { it.name == name }) continue
-            slots.put(
-                name,
-                JSONObject()
-                    .put("key", o.optString("key"))
-                    .put("model", o.optString("model"))
-                    .put("lines", o.optString("lines")),
-            )
-        }
-        prefs.edit().putString(SLOTS, slots.toString()).apply()
+    fun importSlots(incoming: Map<String, ProviderSlot>) {
+        val known = incoming.filterKeys { name -> Provider.entries.any { it.name == name } }
+        prefs.edit().putString(SLOTS, VisorJson.encodeToString(kept<ProviderSlot>(SLOTS) + known)).apply()
     }
 
-    /** Every Live AI provider's saved key, model, voice and URL, including the active one, for an encrypted backup. */
-    fun exportLiveSlots(): JSONObject {
-        val slots = runCatching { JSONObject(prefs.getString(LIVE_SLOTS, null) ?: "{}") }.getOrDefault(JSONObject())
+    /** Every Live AI provider's saved key, model, voice and URL by its name, including the active one, for an encrypted backup. */
+    fun exportLiveSlots(): Map<String, LiveSlot> {
         val c = _config.value
-        c.liveProvider?.let { p ->
-            slots.put(
-                p.name,
-                JSONObject().put("key", c.effectiveLiveKey).put("model", c.liveModel).put("voice", c.liveVoice).put("url", c.effectiveLiveApi),
-            )
-        }
-        return slots
+        val active = c.liveProvider?.let { mapOf(it.name to LiveSlot(c.effectiveLiveKey, c.liveModel, c.liveVoice, c.effectiveLiveApi)) }
+        return kept<LiveSlot>(LIVE_SLOTS) + active.orEmpty()
     }
 
     /** Merges saved Live AI provider slots from an encrypted backup. */
-    fun importLiveSlots(incoming: JSONObject) {
-        val slots = runCatching { JSONObject(prefs.getString(LIVE_SLOTS, null) ?: "{}") }.getOrDefault(JSONObject())
-        for (name in incoming.keys()) {
-            val o = incoming.optJSONObject(name) ?: continue
-            if (Provider.entries.none { it.name == name && it.live }) continue
-            slots.put(
-                name,
-                JSONObject()
-                    .put("key", o.optString("key"))
-                    .put("model", o.optString("model"))
-                    .put("voice", o.optString("voice"))
-                    .put("url", o.optString("url")),
-            )
-        }
-        prefs.edit().putString(LIVE_SLOTS, slots.toString()).apply()
+    fun importLiveSlots(incoming: Map<String, LiveSlot>) {
+        val known = incoming.filterKeys { name -> Provider.entries.any { it.name == name && it.live } }
+        prefs.edit().putString(LIVE_SLOTS, VisorJson.encodeToString(kept<LiveSlot>(LIVE_SLOTS) + known)).apply()
     }
 
     override fun update(change: (AssistantConfig) -> AssistantConfig) {
@@ -281,3 +245,11 @@ class AssistantConfigStore @Inject constructor(@ApplicationContext context: Cont
         fun modelKey(c: AssistantConfig) = "${c.provider.name} ${c.answerModel}"
     }
 }
+
+/** What is kept of a provider while another is chosen. Backups hold these names. */
+@Serializable
+data class ProviderSlot(val key: String = "", val model: String = "", val lines: String = "")
+
+/** The same for Live AI. */
+@Serializable
+data class LiveSlot(val key: String = "", val model: String = "", val voice: String = "", val url: String = "")

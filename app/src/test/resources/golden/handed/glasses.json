@@ -5,7 +5,6 @@
         "help": "Set the glasses' volume, 0 to 100.",
         "generic": false,
         "schema": {
-            "type": "object",
             "properties": {
                 "percent": {
                     "type": "integer"
@@ -13,7 +12,8 @@
             },
             "required": [
                 "percent"
-            ]
+            ],
+            "type": "object"
         }
     },
     {
@@ -22,9 +22,8 @@
         "help": "Read the glasses' volume, 0 to 100.",
         "generic": false,
         "schema": {
-            "type": "object",
             "properties": {},
-            "required": []
+            "type": "object"
         }
     },
     {
@@ -33,7 +32,6 @@
         "help": "Set the display brightness, 0 to 100.",
         "generic": false,
         "schema": {
-            "type": "object",
             "properties": {
                 "percent": {
                     "type": "integer"
@@ -41,7 +39,8 @@
             },
             "required": [
                 "percent"
-            ]
+            ],
+            "type": "object"
         }
     },
     {
@@ -50,9 +49,8 @@
         "help": "Read the display brightness, 0 to 100.",
         "generic": false,
         "schema": {
-            "type": "object",
             "properties": {},
-            "required": []
+            "type": "object"
         }
     },
     {
@@ -61,7 +59,6 @@
         "help": "Turn do not disturb on or off.",
         "generic": false,
         "schema": {
-            "type": "object",
             "properties": {
                 "enabled": {
                     "type": "boolean"
@@ -69,7 +66,8 @@
             },
             "required": [
                 "enabled"
-            ]
+            ],
+            "type": "object"
         }
     },
     {
@@ -78,9 +76,8 @@
         "help": "Say whether do not disturb is on.",
         "generic": false,
         "schema": {
-            "type": "object",
             "properties": {},
-            "required": []
+            "type": "object"
         }
     },
     {
@@ -89,9 +86,8 @@
         "help": "Read the glasses' battery level.",
         "generic": false,
         "schema": {
-            "type": "object",
             "properties": {},
-            "required": []
+            "type": "object"
         }
     },
     {
@@ -100,9 +96,8 @@
         "help": "Read what is playing.",
         "generic": false,
         "schema": {
-            "type": "object",
             "properties": {},
-            "required": []
+            "type": "object"
         }
     },
     {
@@ -111,9 +106,8 @@
         "help": "Pause the music.",
         "generic": false,
         "schema": {
-            "type": "object",
             "properties": {},
-            "required": []
+            "type": "object"
         }
     },
     {
@@ -122,9 +116,8 @@
         "help": "Resume the music.",
         "generic": false,
         "schema": {
-            "type": "object",
             "properties": {},
-            "required": []
+            "type": "object"
         }
     },
     {
@@ -133,9 +126,8 @@
         "help": "Stop the music.",
         "generic": false,
         "schema": {
-            "type": "object",
             "properties": {},
-            "required": []
+            "type": "object"
         }
     },
     {
@@ -144,9 +136,8 @@
         "help": "Skip to the next track.",
         "generic": false,
         "schema": {
-            "type": "object",
             "properties": {},
-            "required": []
+            "type": "object"
         }
     },
     {
@@ -155,9 +146,8 @@
         "help": "Go back to the previous track.",
         "generic": false,
         "schema": {
-            "type": "object",
             "properties": {},
-            "required": []
+            "type": "object"
         }
     },
     {
@@ -166,7 +156,6 @@
         "help": "Turn shuffle on or off.",
         "generic": false,
         "schema": {
-            "type": "object",
             "properties": {
                 "enabled": {
                     "type": "boolean"
@@ -174,7 +163,8 @@
             },
             "required": [
                 "enabled"
-            ]
+            ],
+            "type": "object"
         }
     },
     {
@@ -183,7 +173,6 @@
         "help": "Set repeat to off, all or one.",
         "generic": false,
         "schema": {
-            "type": "object",
             "properties": {
                 "mode": {
                     "type": "string",
@@ -196,7 +185,8 @@
             },
             "required": [
                 "mode"
-            ]
+            ],
+            "type": "object"
         }
     },
     {
@@ -205,9 +195,8 @@
         "help": "Like the track playing.",
         "generic": false,
         "schema": {
-            "type": "object",
             "properties": {},
-            "required": []
+            "type": "object"
         }
     },
     {
@@ -216,7 +205,6 @@
         "help": "Open an app on the glasses by its Android package name.",
         "generic": false,
         "schema": {
-            "type": "object",
             "properties": {
                 "packageName": {
                     "type": "string"
@@ -224,7 +212,8 @@
             },
             "required": [
                 "packageName"
-            ]
+            ],
+            "type": "object"
         }
     },
     {
@@ -233,7 +222,6 @@
         "help": "Open a web address in the glasses' browser.",
         "generic": false,
         "schema": {
-            "type": "object",
             "properties": {
                 "url": {
                     "type": "string"
@@ -241,7 +229,8 @@
             },
             "required": [
                 "url"
-            ]
+            ],
+            "type": "object"
         }
     },
     {
@@ -250,7 +239,6 @@
         "help": "Show a place on the glasses' map.",
         "generic": false,
         "schema": {
-            "type": "object",
             "properties": {
                 "query": {
                     "type": "string"
@@ -258,7 +246,8 @@
             },
             "required": [
                 "query"
-            ]
+            ],
+            "type": "object"
         }
     },
     {
@@ -267,7 +256,6 @@
         "help": "Search for places near the wearer.",
         "generic": false,
         "schema": {
-            "type": "object",
             "properties": {
                 "query": {
                     "type": "string"
@@ -279,7 +267,8 @@
             "required": [
                 "query",
                 "maxResults"
-            ]
+            ],
+            "type": "object"
         }
     },
     {
@@ -288,7 +277,6 @@
         "help": "Start directions to a place, by coordinates.",
         "generic": false,
         "schema": {
-            "type": "object",
             "properties": {
                 "latitude": {
                     "type": "number"
@@ -314,7 +302,8 @@
                 "longitude",
                 "destinationName",
                 "travelMode"
-            ]
+            ],
+            "type": "object"
         }
     },
     {
@@ -323,9 +312,8 @@
         "help": "Stop the navigation.",
         "generic": false,
         "schema": {
-            "type": "object",
             "properties": {},
-            "required": []
+            "type": "object"
         }
     },
     {
@@ -334,9 +322,8 @@
         "help": "Say whether navigation is running.",
         "generic": false,
         "schema": {
-            "type": "object",
             "properties": {},
-            "required": []
+            "type": "object"
         }
     },
     {
@@ -345,9 +332,8 @@
         "help": "Read the next turn of the route.",
         "generic": false,
         "schema": {
-            "type": "object",
             "properties": {},
-            "required": []
+            "type": "object"
         }
     },
     {
@@ -356,7 +342,6 @@
         "help": "Take a photo with the glasses' camera and return where it is.",
         "generic": false,
         "schema": {
-            "type": "object",
             "properties": {
                 "width": {
                     "type": "integer"
@@ -368,7 +353,7 @@
                     "type": "boolean"
                 }
             },
-            "required": []
+            "type": "object"
         }
     },
     {
@@ -386,9 +371,8 @@
         "help": "Read the glasses' volume, 0 to 100.",
         "generic": false,
         "schema": {
-            "type": "object",
             "properties": {},
-            "required": []
+            "type": "object"
         }
     }
 ]

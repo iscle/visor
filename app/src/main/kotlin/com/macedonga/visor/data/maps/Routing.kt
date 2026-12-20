@@ -2,6 +2,8 @@ package com.macedonga.visor.data.maps
 
 import android.content.Context
 import com.macedonga.visor.R
+import com.macedonga.visor.domain.util.LooseString
+import com.macedonga.visor.domain.util.VisorJson
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -17,7 +19,7 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.json.JSONObject
+import kotlinx.serialization.Serializable
 
 data class LatLng(val lat: Double, val lng: Double)
 
@@ -123,31 +125,45 @@ class OsrmRouter @Inject constructor(@ApplicationContext private val context: Co
         ),
     )
 
+    @Serializable
+    private class Answer(@Serializable(LooseString::class) val code: String = "no route", val routes: List<Found> = emptyList())
+
+    @Serializable
+    private class Found(val geometry: String, val distance: Double, val duration: Double, val legs: List<Leg>)
+
+    @Serializable
+    private class Leg(val steps: List<LegStep>)
+
+    @Serializable
+    private class LegStep(@Serializable(LooseString::class) val name: String = "", val distance: Double, val duration: Double, val maneuver: Maneuver)
+
+    /** [location] is longitude, then latitude. */
+    @Serializable
+    private class Maneuver(
+        @Serializable(LooseString::class) val type: String = "",
+        @Serializable(LooseString::class) val modifier: String = "",
+        val location: List<Double>? = null,
+    )
+
     private fun parse(body: String): Route {
-        val json = JSONObject(body)
-        if (json.optString("code") != "Ok") throw IOException(json.optString("code", "no route"))
-        val r = json.getJSONArray("routes").getJSONObject(0)
-        val steps = r.getJSONArray("legs").getJSONObject(0).getJSONArray("steps")
-        val encoded = r.getString("geometry")
-        val line = decodePolyline(encoded)
+        val answer = VisorJson.decodeFromString<Answer>(body)
+        if (answer.code != "Ok") throw IOException(answer.code)
+        val r = answer.routes.firstOrNull() ?: throw IOException("no route")
+        val line = decodePolyline(r.geometry)
         val out = ArrayList<Step>()
         var along = 0.0
         var legMetres = 0.0
         var legSeconds = 0.0
         var index = 0
-        for (i in 0 until steps.length()) {
-            val s = steps.getJSONObject(i)
-            val m = s.getJSONObject("maneuver")
-            val name = s.optString("name")
-            val dir = direction(m.optString("type"), m.optString("modifier"))
-            val at = m.optJSONArray("location")
-            if (at != null) index = nearest(line, LatLng(at.getDouble(1), at.getDouble(0)), index, legMetres)
-            out += Step(dir, name, legMetres.roundToInt(), legSeconds.roundToInt(), along, words(dir, name), words(dir, ""), index)
-            legMetres = s.getDouble("distance")
-            legSeconds = s.getDouble("duration")
+        for (s in r.legs.first().steps) {
+            val dir = direction(s.maneuver.type, s.maneuver.modifier)
+            s.maneuver.location?.let { (lng, lat) -> index = nearest(line, LatLng(lat, lng), index, legMetres) }
+            out += Step(dir, s.name, legMetres.roundToInt(), legSeconds.roundToInt(), along, words(dir, s.name), words(dir, ""), index)
+            legMetres = s.distance
+            legSeconds = s.duration
             along += legMetres
         }
-        return Route(encoded, line, out, r.getDouble("distance"), r.getDouble("duration"))
+        return Route(r.geometry, line, out, r.distance, r.duration)
     }
 
     // The point of [line] nearest [p], from [from] over about [metres] of line, so a route that comes back is not matched early.

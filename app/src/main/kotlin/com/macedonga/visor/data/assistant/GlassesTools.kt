@@ -1,8 +1,12 @@
 package com.macedonga.visor.data.assistant
 
+import com.macedonga.visor.data.assistant.api.CallToolResult
+import com.macedonga.visor.data.assistant.api.ListToolsResult
+import com.macedonga.visor.data.assistant.api.RpcMessage
 import com.macedonga.visor.domain.model.assistant.ToolResult
-import org.json.JSONArray
-import org.json.JSONObject
+import com.macedonga.visor.domain.util.VisorJson
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.decodeFromJsonElement
 
 /*
  * The Display's own tools, offered to the model for one turn. Meta's server names them on ev57 field 54; a call goes
@@ -13,15 +17,15 @@ import org.json.JSONObject
  * One of the glasses' tools as the model sees it: the short name it calls, the glasses' full name, help and schema.
  * [generic] when Visor knows nothing of it, such as a web app's WebMCP tool.
  */
-class GlassesTool(val short: String, val full: String, val help: String, val schema: JSONObject, val generic: Boolean = false)
+class GlassesTool(val short: String, val full: String, val help: String, val schema: JsonObject, val generic: Boolean = false)
 
 /** A tool's help and input schema as the glasses describe it, on MCP tools/list. */
-class ToolDescription(val help: String, val schema: JSONObject)
+class ToolDescription(val help: String, val schema: JsonObject)
 
 /** The glasses' tools for one turn, and the call that runs one of them. */
 class GlassesToolbox(
     val tools: List<GlassesTool>,
-    val call: suspend (full: String, input: JSONObject) -> ToolResult,
+    val call: suspend (full: String, input: JsonObject) -> ToolResult,
     private val describe: (suspend (List<String>) -> Map<String, ToolDescription>)? = null,
 ) {
     /**
@@ -85,7 +89,7 @@ private val KNOWN: Map<String, Known> = mapOf(
  */
 internal fun glassesToolbox(
     advertised: List<String>,
-    call: suspend (String, JSONObject) -> ToolResult,
+    call: suspend (String, JsonObject) -> ToolResult,
     describe: (suspend (List<String>) -> Map<String, ToolDescription>)? = null,
 ): GlassesToolbox? {
     if (advertised.isEmpty()) return null
@@ -96,7 +100,7 @@ internal fun glassesToolbox(
         val short = if (tools.any { it.short == base }) "${base}_${tools.size}" else base
         val known = KNOWN[method]
         tools += if (known == null) {
-            GlassesTool(short, full, "The glasses' own tool $method. Pass the arguments it takes.", JSONObject().put("type", "object"), generic = true)
+            GlassesTool(short, full, "The glasses' own tool $method. Pass the arguments it takes.", InputSchema.ANY, generic = true)
         } else {
             GlassesTool(short, full, known.help, schema(known))
         }
@@ -109,36 +113,29 @@ internal fun glassesToolbox(
  * too, as field 54 may name it in full.
  */
 internal fun toolDescriptions(json: String): Map<String, ToolDescription> {
-    val tools = runCatching { JSONObject(json).optJSONObject("result")?.optJSONArray("tools") }.getOrNull() ?: return emptyMap()
     val out = HashMap<String, ToolDescription>()
-    for (i in 0 until tools.length()) {
-        val t = tools.optJSONObject(i) ?: continue
-        val name = t.optString("name").ifEmpty { continue }
-        val help = t.optString("description").ifEmpty { t.optString("title") }.ifEmpty { "The glasses' tool $name." }
-        val schema = t.optJSONObject("inputSchema") ?: JSONObject().put("type", "object")
-        val d = ToolDescription(help, schema)
-        out[name] = d
-        out.putIfAbsent(name.substringAfterLast('.'), d)
+    val result = runCatching { VisorJson.decodeFromString<RpcMessage>(json).result as JsonObject }.getOrNull() ?: return emptyMap()
+    for (t in VisorJson.decodeFromJsonElement<ListToolsResult>(result).tools) {
+        if (t.name.isEmpty()) continue
+        val d = ToolDescription(t.description.ifEmpty { t.title }.ifEmpty { "The glasses' tool ${t.name}." }, t.schema)
+        out[t.name] = d
+        out.putIfAbsent(t.name.substringAfterLast('.'), d)
     }
     return out
 }
 
-private fun schema(known: Known): JSONObject {
-    val props = JSONObject()
-    for ((name, spec) in known.props) {
-        val type = spec.substringBefore(':')
+private fun schema(known: Known): JsonObject = InputSchema.of(
+    *known.props.map { (name, spec) ->
         val values = spec.substringAfter(':', "").takeIf { it.isNotEmpty() }?.split('|')
-        props.put(name, JSONObject().put("type", type).apply { if (values != null) put("enum", JSONArray(values)) })
-    }
-    return JSONObject().put("type", "object").put("properties", props).put("required", JSONArray(known.required))
-}
+        name to InputSchema.Property(spec.substringBefore(':'), enum = values)
+    }.toTypedArray(),
+    required = known.required,
+)
 
 /** A tools/call answer (ev312): a JSON-RPC error, or a result whose text the model reads. */
 internal fun glassesResult(json: String): ToolResult {
-    val reply = runCatching { JSONObject(json) }.getOrNull() ?: return ToolResult("unreadable answer from the glasses", true)
-    reply.optJSONObject("error")?.let { return ToolResult(it.optString("message").ifEmpty { "failed" }, true) }
-    val result = reply.optJSONObject("result") ?: return ToolResult("no result from the glasses", true)
-    val content = result.optJSONArray("content") ?: JSONArray()
-    val text = (0 until content.length()).mapNotNull { content.optJSONObject(it)?.optString("text")?.takeIf { s -> s.isNotEmpty() } }
-    return ToolResult(text.joinToString("\n").ifEmpty { "done" }, result.optBoolean("isError"))
+    val reply = runCatching { VisorJson.decodeFromString<RpcMessage>(json) }.getOrNull() ?: return ToolResult("unreadable answer from the glasses", true)
+    reply.error?.let { return ToolResult(it.message.ifEmpty { "failed" }, true) }
+    val result = (reply.result as? JsonObject)?.let { VisorJson.decodeFromJsonElement<CallToolResult>(it) } ?: return ToolResult("no result from the glasses", true)
+    return ToolResult(result.content.map { it.text }.filter { it.isNotEmpty() }.joinToString("\n").ifEmpty { "done" }, result.isError)
 }

@@ -4,7 +4,9 @@ import android.util.Base64
 import com.macedonga.visor.domain.model.assistant.McpException
 import com.macedonga.visor.domain.model.assistant.OAuthGrant
 import com.macedonga.visor.domain.model.assistant.OAuthRedirects
-import com.macedonga.visor.domain.util.strings
+import com.macedonga.visor.domain.util.LooseLong
+import com.macedonga.visor.domain.util.LooseString
+import com.macedonga.visor.domain.util.VisorJson
 import java.io.IOException
 import java.net.InetAddress
 import java.net.ServerSocket
@@ -16,14 +18,14 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 import okhttp3.FormBody
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
-import org.json.JSONArray
-import org.json.JSONObject
 
 /** Where a server sends people to sign in, read from its own metadata. */
 internal data class AuthServer(
@@ -34,6 +36,62 @@ internal data class AuthServer(
     val scope: String,
     val resource: String,
 )
+
+// Every list and name below is the standard's: a server may leave any of them out.
+
+@Serializable
+private class ResourceMetadata(
+    @SerialName("authorization_servers") val authorizationServers: List<String>? = null,
+    @SerialName("scopes_supported") val scopesSupported: List<String>? = null,
+    val resource: String = "",
+)
+
+@Serializable
+private class ServerMetadata(
+    val issuer: String = "",
+    @SerialName("authorization_endpoint") val authorizationEndpoint: String = "",
+    @SerialName("token_endpoint") val tokenEndpoint: String = "",
+    @SerialName("registration_endpoint") val registrationEndpoint: String = "",
+)
+
+@Serializable
+private class Registration(
+    @SerialName("redirect_uris") val redirectUris: List<String>,
+    @SerialName("token_endpoint_auth_method") val authMethod: String?,
+    @SerialName("application_type") val applicationType: String?,
+    val scope: String?,
+) {
+    @SerialName("client_name") val clientName = "Visor"
+    @SerialName("client_uri") val clientUri = "https://github.com/macedonga/visor"
+    @SerialName("grant_types") val grantTypes = listOf("authorization_code", "refresh_token")
+    @SerialName("response_types") val responseTypes = listOf("code")
+}
+
+@Serializable
+private class Registered(
+    @SerialName("client_id") val clientId: String = "",
+    @SerialName("client_secret") val clientSecret: String = "",
+    @SerialName("token_endpoint_auth_method") val authMethod: String = "",
+)
+
+@Serializable
+private class Tokens(
+    @SerialName("access_token") val accessToken: String = "",
+    @SerialName("refresh_token") val refreshToken: String = "",
+    @SerialName("expires_in") @Serializable(LooseLong::class) val expiresIn: Long = 0,
+)
+
+/** How OAuth words a refusal (RFC 6749, 5.2). */
+@Serializable
+internal class OAuthError(
+    @Serializable(LooseString::class) val error: String = "",
+    @SerialName("error_description") @Serializable(LooseString::class) val description: String = "",
+) {
+    companion object {
+        /** The refusal in [body], null when it is no JSON. */
+        fun of(body: String): OAuthError? = runCatching { VisorJson.decodeFromString<OAuthError>(body) }.getOrNull()
+    }
+}
 
 /** The authorization server would not register this redirect. */
 internal class RedirectRefused(message: String) : IOException(message)
@@ -48,59 +106,50 @@ internal class OAuth(private val http: OkHttpClient) {
     suspend fun discover(server: HttpUrl, challenge: String?): AuthServer? {
         val asked = challengeParams(challenge)
         val resourceDoc = (listOfNotNull(asked["resource_metadata"]) + wellKnown(server, "oauth-protected-resource"))
-            .firstNotNullOfOrNull { getJson(it)?.takeIf { j -> j.has("authorization_servers") } }
-        val issuer = resourceDoc?.optJSONArray("authorization_servers")?.optString(0)?.takeIf { it.startsWith("http") }
+            .firstNotNullOfOrNull { fetched<ResourceMetadata>(it)?.takeIf { d -> d.authorizationServers != null } }
+        val issuer = resourceDoc?.authorizationServers?.firstOrNull()?.takeIf { it.startsWith("http") }
             ?: origin(server)
         val meta = issuerDocuments(issuer).firstNotNullOfOrNull { url ->
-            getJson(url)?.takeIf { it.str("authorization_endpoint").isNotEmpty() && it.str("token_endpoint").isNotEmpty() }
+            fetched<ServerMetadata>(url)?.takeIf { it.authorizationEndpoint.isNotEmpty() && it.tokenEndpoint.isNotEmpty() }
         } ?: return null
-        val scopes = resourceDoc?.optJSONArray("scopes_supported")?.strings()?.joinToString(" ")
         return AuthServer(
-            issuer = meta.str("issuer").ifEmpty { issuer },
-            authorizationEndpoint = meta.str("authorization_endpoint"),
-            tokenEndpoint = meta.str("token_endpoint"),
-            registrationEndpoint = meta.str("registration_endpoint"),
-            scope = asked["scope"] ?: scopes.orEmpty(),
-            resource = resourceDoc?.str("resource")?.takeIf { it.isNotEmpty() } ?: canonical(server),
+            issuer = meta.issuer.ifEmpty { issuer },
+            authorizationEndpoint = meta.authorizationEndpoint,
+            tokenEndpoint = meta.tokenEndpoint,
+            registrationEndpoint = meta.registrationEndpoint,
+            scope = asked["scope"] ?: resourceDoc?.scopesSupported.orEmpty().joinToString(" "),
+            resource = resourceDoc?.resource?.takeIf { it.isNotEmpty() } ?: canonical(server),
         )
     }
 
     /** Registers this app as a public client for [redirect]. */
     suspend fun register(a: AuthServer, redirect: String): OAuthGrant {
-        fun body(strict: Boolean) = JSONObject()
-            .put("client_name", "Visor")
-            .put("client_uri", "https://github.com/macedonga/visor")
-            .put("redirect_uris", JSONArray().put(redirect))
-            .put("grant_types", JSONArray().put("authorization_code").put("refresh_token"))
-            .put("response_types", JSONArray().put("code"))
-            .apply {
-                if (strict) put("token_endpoint_auth_method", "none").put("application_type", "native")
-                if (a.scope.isNotBlank()) put("scope", a.scope)
-            }
-        var answer: JSONObject? = null
+        fun body(strict: Boolean) = VisorJson.encodeToString(
+            Registration(listOf(redirect), if (strict) "none" else null, if (strict) "native" else null, a.scope.ifBlank { null }),
+        )
+        var answer: Registered? = null
         for (strict in listOf(true, false)) {
-            val request = Request.Builder().url(a.registrationEndpoint).post(body(strict).toString().toRequestBody(JSON))
+            val request = Request.Builder().url(a.registrationEndpoint).post(body(strict).toRequestBody(JSON))
                 .header("Accept", "application/json").build()
             val (code, text) = http.newCall(request).fetch { it.code to it.body.string() }
-            val o = runCatching { JSONObject(text) }.getOrNull()
-            if (code in 200..299 && o != null && o.str("client_id").isNotEmpty()) {
-                answer = o
-                break
+            if (code in 200..299) {
+                answer = runCatching { VisorJson.decodeFromString<Registered>(text) }.getOrNull()?.takeIf { it.clientId.isNotEmpty() }
+                if (answer != null) break
             }
-            val error = o?.str("error").orEmpty()
-            if (error == "invalid_redirect_uri") throw RedirectRefused(o?.str("error_description").orEmpty().ifEmpty { "redirect refused" })
-            if (!strict) throw McpException(McpException.Kind.UNAUTHORIZED, "the server would not register Visor: " + (o?.str("error_description")?.ifEmpty { null } ?: error.ifEmpty { "HTTP $code" }))
+            val refusal = OAuthError.of(text) ?: OAuthError()
+            if (refusal.error == "invalid_redirect_uri") throw RedirectRefused(refusal.description.ifEmpty { "redirect refused" })
+            if (!strict) throw McpException(McpException.Kind.UNAUTHORIZED, "the server would not register Visor: " + refusal.description.ifEmpty { refusal.error }.ifEmpty { "HTTP $code" })
         }
-        val o = answer!!
-        val secret = o.str("client_secret")
+        val client = answer!!
+        val secret = client.clientSecret
         return OAuthGrant(
             issuer = a.issuer,
             authorizationEndpoint = a.authorizationEndpoint,
             tokenEndpoint = a.tokenEndpoint,
             registrationEndpoint = a.registrationEndpoint,
-            clientId = o.str("client_id"),
+            clientId = client.clientId,
             clientSecret = secret,
-            tokenAuth = o.str("token_endpoint_auth_method").ifEmpty { if (secret.isEmpty()) "none" else "client_secret_basic" },
+            tokenAuth = client.authMethod.ifEmpty { if (secret.isEmpty()) "none" else "client_secret_basic" },
             redirectUri = redirect,
             scope = a.scope,
             resource = a.resource,
@@ -142,26 +191,25 @@ internal class OAuth(private val http: OkHttpClient) {
             else -> form.add("client_id", g.clientId)
         }
         val (code, text) = http.newCall(request.post(form.build()).build()).fetch { it.code to it.body.string() }
-        val o = runCatching { JSONObject(text) }.getOrNull()
-        val access = o?.str("access_token").orEmpty()
-        if (code !in 200..299 || o == null || access.isEmpty()) {
-            val why = o?.str("error_description")?.ifEmpty { null } ?: o?.str("error")?.ifEmpty { null } ?: "HTTP $code"
+        val tokens = if (code in 200..299) runCatching { VisorJson.decodeFromString<Tokens>(text) }.getOrNull()?.takeIf { it.accessToken.isNotEmpty() } else null
+        if (tokens == null) {
+            val why = OAuthError.of(text)?.let { it.description.ifEmpty { it.error } }.orEmpty().ifEmpty { "HTTP $code" }
             throw McpException(McpException.Kind.UNAUTHORIZED, "sign-in refused: $why")
         }
-        val life = o.optLong("expires_in", 0)
+        val life = tokens.expiresIn
         return g.copy(
-            accessToken = access,
+            accessToken = tokens.accessToken,
             // A server that does not rotate refresh tokens leaves the old one good.
-            refreshToken = o.str("refresh_token").ifEmpty { g.refreshToken },
+            refreshToken = tokens.refreshToken.ifEmpty { g.refreshToken },
             expiresAt = if (life > 0) System.currentTimeMillis() + life * 1000 else 0,
             lifeMs = life * 1000,
         )
     }
 
-    private suspend fun getJson(url: String): JSONObject? = runCatching {
+    private suspend inline fun <reified T> fetched(url: String): T? = runCatching {
         val request = Request.Builder().url(url).header("Accept", "application/json")
             .header("MCP-Protocol-Version", McpConnection.LATEST).build()
-        http.newCall(request).fetch { r -> if (r.isSuccessful) JSONObject(r.body.string()) else null }
+        http.newCall(request).fetch { r -> if (r.isSuccessful) r.body.string() else null }?.let { VisorJson.decodeFromString<T>(it) }
     }.getOrNull()
 
     companion object {

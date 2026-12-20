@@ -1,11 +1,22 @@
 package com.macedonga.visor.data.assistant.mcp
 
-import com.macedonga.visor.domain.model.assistant.IconRef
+import com.macedonga.visor.data.assistant.api.CallToolParams
+import com.macedonga.visor.data.assistant.api.CallToolResult
+import com.macedonga.visor.data.assistant.api.CancelledParams
+import com.macedonga.visor.data.assistant.api.Empty
+import com.macedonga.visor.data.assistant.api.InitializeParams
+import com.macedonga.visor.data.assistant.api.InitializeResult
+import com.macedonga.visor.data.assistant.api.ListToolsParams
+import com.macedonga.visor.data.assistant.api.ListToolsResult
+import com.macedonga.visor.data.assistant.api.RpcError
+import com.macedonga.visor.data.assistant.api.RpcMessage
+import com.macedonga.visor.data.assistant.api.element
 import com.macedonga.visor.domain.model.assistant.McpException
 import com.macedonga.visor.domain.model.assistant.McpTool
 import com.macedonga.visor.domain.model.assistant.ServerInfo
 import com.macedonga.visor.domain.model.assistant.ToolResult
 import com.macedonga.visor.domain.model.assistant.Transport
+import com.macedonga.visor.domain.util.VisorJson
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.TimeoutCancellationException
@@ -13,10 +24,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.decodeFromJsonElement
 import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
-import org.json.JSONArray
-import org.json.JSONObject
 
 /** The credentials for each request, and what to do when the server refuses them. */
 internal interface Authorizer {
@@ -25,9 +37,6 @@ internal interface Authorizer {
     /** After a 401: true when there are new credentials worth one more try. */
     suspend fun recover(challenge: String?): Boolean
 }
-
-/** A JSON value or "" for a missing key or a JSON null, which org.json would turn into "null". */
-internal fun JSONObject.str(key: String): String = if (isNull(key)) "" else optString(key)
 
 /**
  * One server's session: the transport (found by trying), the initialize handshake, and requests that survive a
@@ -41,7 +50,7 @@ internal class McpConnection(
     private val auth: Authorizer,
     private val scope: CoroutineScope,
     private val version: String,
-    private val onNotice: (JSONObject) -> Unit,
+    private val onNotice: (RpcMessage) -> Unit,
 ) {
     private val ids = AtomicLong()
     private val lock = Mutex()
@@ -60,7 +69,7 @@ internal class McpConnection(
     var lastUsed = now()
         private set
 
-    suspend fun request(method: String, params: JSONObject?, timeoutMs: Long): JSONObject {
+    suspend fun request(method: String, params: JsonElement?, timeoutMs: Long): JsonObject {
         lastUsed = now()
         var retried = false
         while (true) {
@@ -91,23 +100,22 @@ internal class McpConnection(
         val out = ArrayList<McpTool>()
         var cursor: String? = null
         repeat(MAX_PAGES) {
-            val result = request("tools/list", cursor?.let { JSONObject().put("cursor", it) }, LIST_MS)
-            val list = result.optJSONArray("tools") ?: JSONArray()
-            for (i in 0 until list.length()) list.optJSONObject(i)?.let(::toolOf)?.let(out::add)
-            cursor = result.str("nextCursor").ifEmpty { return out }
+            val page = VisorJson.decodeFromJsonElement<ListToolsResult>(request("tools/list", cursor?.let { element(ListToolsParams(it)) }, LIST_MS))
+            page.tools.mapNotNullTo(out, ::toolOf)
+            cursor = page.nextCursor.ifEmpty { return out }
         }
         return out
     }
 
-    suspend fun call(name: String, arguments: JSONObject, timeoutMs: Long): ToolResult {
+    suspend fun call(name: String, arguments: JsonObject, timeoutMs: Long): ToolResult {
         val result = try {
-            request("tools/call", JSONObject().put("name", name).put("arguments", arguments), timeoutMs)
+            VisorJson.decodeFromJsonElement<CallToolResult>(request("tools/call", element(CallToolParams(name, arguments)), timeoutMs))
         } catch (error: McpException) {
             // Bad arguments or an unknown tool: the model can read that and try again.
             if (error.kind == McpException.Kind.ERROR) return ToolResult("Error: ${error.message}", true)
             throw error
         }
-        return ToolResult(render(result), result.optBoolean("isError"))
+        return ToolResult(render(result), result.isError)
     }
 
     fun close() {
@@ -155,81 +163,63 @@ internal class McpConnection(
     }
 
     private suspend fun initialize(t: RpcTransport) {
-        val result = exchange(t, "initialize", initializeParams(version), INIT_MS)
-        val protocol = result.str("protocolVersion").ifEmpty { LATEST }
+        val result = VisorJson.decodeFromJsonElement<InitializeResult>(exchange(t, "initialize", initializeParams(version), INIT_MS))
+        val protocol = result.protocolVersion.ifEmpty { LATEST }
         t.protocolVersion = protocol
-        t.send(rpcMessage("notifications/initialized"))
-        val server = result.optJSONObject("serverInfo") ?: JSONObject()
+        t.send(RpcMessage("notifications/initialized"))
+        val server = result.serverInfo
         info = ServerInfo(
-            name = server.str("title").ifEmpty { server.str("name") },
-            version = server.str("version"),
+            name = server.title.ifEmpty { server.name },
+            version = server.version,
             protocol = protocol,
-            instructions = result.str("instructions"),
+            instructions = result.instructions,
             transport = t.kind,
-            icons = server.optJSONArray("icons")?.let { a ->
-                (0 until a.length()).mapNotNull { a.optJSONObject(it) }.map { IconRef(it.str("src"), it.str("mimeType"), it.str("sizes"), it.str("theme")) }
-            }.orEmpty().filter { it.src.isNotEmpty() },
-            website = server.str("websiteUrl"),
+            icons = server.icons.filter { it.src.isNotEmpty() },
+            website = server.websiteUrl,
         )
     }
 
-    private suspend fun exchange(t: RpcTransport, method: String, params: JSONObject?, timeoutMs: Long): JSONObject {
+    private suspend fun exchange(t: RpcTransport, method: String, params: JsonElement?, timeoutMs: Long): JsonObject {
         val id = ids.incrementAndGet()
         val response = try {
-            withTimeout(timeoutMs) { t.request(id, rpcMessage(method, params, id)) }
+            withTimeout(timeoutMs) { t.request(id, RpcMessage(method, params, id)) }
         } catch (late: TimeoutCancellationException) {
             // Tell the server to stop working on it; nothing waits for that.
-            scope.launch { runCatching { t.send(rpcMessage("notifications/cancelled", JSONObject().put("requestId", id).put("reason", "timed out"))) } }
+            scope.launch { runCatching { t.send(RpcMessage("notifications/cancelled", element(CancelledParams(id, "timed out")))) } }
             throw McpException(McpException.Kind.TIMEOUT, "no answer to $method in ${timeoutMs / 1000} s")
         }
-        response.optJSONObject("error")?.let { e ->
-            throw McpException(McpException.Kind.ERROR, e.str("message").ifEmpty { "error ${e.optInt("code")}" })
-        }
-        return response.optJSONObject("result") ?: JSONObject()
+        response.error?.let { throw McpException(McpException.Kind.ERROR, it.message.ifEmpty { "error ${it.code}" }) }
+        return response.result as? JsonObject ?: JsonObject(emptyMap())
     }
 
     /** The server's own requests: a ping is answered, anything else this client never offered is refused. */
-    private suspend fun inbound(message: JSONObject): JSONObject? {
-        if (!message.has("id")) {
+    private suspend fun inbound(message: RpcMessage): RpcMessage? {
+        if (message.id == null) {
             onNotice(message)
             return null
         }
-        val reply = JSONObject().put("jsonrpc", "2.0").put("id", message.get("id"))
-        return if (message.str("method") == "ping") {
-            reply.put("result", JSONObject())
-        } else {
-            reply.put("error", JSONObject().put("code", -32601).put("message", "Visor does not offer ${message.str("method")}"))
-        }
+        return if (message.method == "ping") RpcMessage(message.id, result = element(Empty()))
+        else RpcMessage(message.id, error = RpcError(-32601, "Visor does not offer ${message.method.orEmpty()}"))
     }
 
-    private fun toolOf(o: JSONObject): McpTool? {
-        val name = o.str("name").ifEmpty { return null }
-        val annotations = o.optJSONObject("annotations") ?: JSONObject()
-        val schema = o.optJSONObject("inputSchema") ?: JSONObject().put("type", "object")
-        if (!schema.has("properties")) schema.put("properties", JSONObject())
-        return McpTool(
-            name = name,
-            title = o.str("title").ifEmpty { annotations.str("title") },
-            description = o.str("description"),
-            schema = schema,
-            readOnly = annotations.optBoolean("readOnlyHint", false),
-        )
+    private fun toolOf(t: ListToolsResult.Tool): McpTool? {
+        if (t.name.isEmpty()) return null
+        val schema = if ("properties" in t.schema) t.schema else JsonObject(t.schema + ("properties" to JsonObject(emptyMap())))
+        return McpTool(t.name, t.title.ifEmpty { t.annotations.title }, t.description, schema, t.annotations.readOnlyHint)
     }
 
     /** A tool's content as text: what the model can use of it, cut to a size a turn can carry. */
-    private fun render(result: JSONObject): String {
+    private fun render(result: CallToolResult): String {
         val parts = ArrayList<String>()
-        val content = result.optJSONArray("content") ?: JSONArray()
-        for (i in 0 until content.length()) {
-            val c = content.optJSONObject(i) ?: continue
-            when (c.str("type")) {
-                "text" -> parts += c.str("text")
-                "image", "audio" -> parts += "[${c.str("type")}, ${c.str("mimeType")}]"
-                "resource" -> c.optJSONObject("resource")?.let { r -> parts += r.str("text").ifEmpty { "[resource ${r.str("uri")}]" } }
-                "resource_link" -> parts += "${c.str("name")} ${c.str("uri")}".trim()
+        for (c in result.content) {
+            when (c.type) {
+                "text" -> parts += c.text
+                "image", "audio" -> parts += "[${c.type}, ${c.mimeType}]"
+                "resource" -> c.resource?.let { r -> parts += r.text.ifEmpty { "[resource ${r.uri}]" } }
+                "resource_link" -> parts += "${c.name} ${c.uri}".trim()
             }
         }
-        if (parts.isEmpty()) result.optJSONObject("structuredContent")?.let { parts += it.toString() }
+        if (parts.isEmpty()) (result.structuredContent as? JsonObject)?.let { parts += it.toString() }
         val text = parts.joinToString("\n").ifEmpty { "Done." }
         return if (text.length > MAX_RESULT) text.take(MAX_RESULT) + "\n[cut: ${text.length - MAX_RESULT} more characters]" else text
     }
@@ -247,9 +237,7 @@ internal class McpConnection(
 
         fun now() = System.currentTimeMillis()
 
-        fun initializeParams(version: String): JSONObject = JSONObject()
-            .put("protocolVersion", LATEST)
-            .put("capabilities", JSONObject())
-            .put("clientInfo", JSONObject().put("name", "visor").put("title", "Visor").put("version", version))
+        fun initializeParams(version: String): JsonElement =
+            element(InitializeParams(LATEST, InitializeParams.Client(name = "visor", title = "Visor", version = version)))
     }
 }

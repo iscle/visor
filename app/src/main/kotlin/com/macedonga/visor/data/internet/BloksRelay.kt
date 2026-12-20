@@ -8,9 +8,16 @@ import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.Responder
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.log.responderScope
+import com.macedonga.visor.data.toolkit.BloksPayload
+import com.macedonga.visor.data.toolkit.BloksScreen
 import com.macedonga.visor.data.toolkit.BriefingCards
 import com.macedonga.visor.data.toolkit.DatLayout
 import com.macedonga.visor.domain.model.log.RequestSource
+import com.macedonga.visor.domain.util.LooseList
+import com.macedonga.visor.domain.util.LooseObject
+import com.macedonga.visor.domain.util.LooseString
+import com.macedonga.visor.domain.util.VisorJson
+import com.macedonga.visor.domain.util.PlainDouble
 import com.macedonga.visor.domain.util.Wire
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.ByteArrayOutputStream
@@ -19,8 +26,12 @@ import javax.inject.Inject
 import javax.inject.Provider
 import javax.inject.Singleton
 import kotlinx.coroutines.launch
-import org.json.JSONArray
-import org.json.JSONObject
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
 
 /**
  * svc43, smartglasses_graphql_query: the Display's System UI, Utilities and AI History draw some screens from Meta's
@@ -71,7 +82,7 @@ class BloksRelay @Inject constructor(
             val bundle = fetch(r, q)
             // Debug builds keep the Briefing's detail screens, the model for apps' own.
             if (BuildConfig.DEBUG && r.appId.contains("Glanceables")) {
-                runCatching { context.filesDir.resolve("bloks-${r.appId.substringAfterLast('.')}${type(r)?.let { "-$it" }.orEmpty()}.json").writeText(JSONObject().put("params", JSONObject(r.params as Map<*, *>)).put("type", q.answer).put("bundle", bundle).toString()) }
+                runCatching { context.filesDir.resolve("bloks-${r.appId.substringAfterLast('.')}${type(r)?.let { "-$it" }.orEmpty()}.json").writeText(VisorJson.encodeToString(Kept(r.params, q.answer, bundle))) }
             }
             val gz = ByteArrayOutputStream().also { out -> GZIPOutputStream(out).use { it.write(bundle.toByteArray()) } }.toByteArray()
             mux.send(reply, Wire.message { bytes(1, gz) }, messageType = q.answer)
@@ -83,8 +94,7 @@ class BloksRelay @Inject constructor(
     }
 
     // The card a Briefing request is for, named by the data type its click preloaded.
-    private fun type(r: Request): String? =
-        r.params["params"]?.let { runCatching { JSONObject(it).optString("data_type") }.getOrNull() }?.takeIf { it.isNotEmpty() }
+    private fun type(r: Request): String? = r.briefing?.type?.takeIf { it.isNotEmpty() }
 
     // An app's Briefing card whose detail the Briefing asks for.
     private fun card(r: Request): BriefingCards.Card? {
@@ -92,42 +102,83 @@ class BloksRelay @Inject constructor(
         return type(r)?.let(cards::byKey)?.takeIf { it.detail != null }
     }
 
-    // A click in the detail of an app's card: {params: {server_params: {card, id}}}, passed on to the app.
+    // A click in the detail of an app's card, passed on to the app.
     private fun cardClick(r: Request): Pair<BriefingCards.Card, String>? {
-        val params = r.params["params"]?.let { runCatching { JSONObject(it) }.getOrNull() } ?: return null
-        val server = params.optJSONObject("server_params") ?: return null
-        val key = server.optString("card")
-        val element = server.optString("id").ifEmpty { return null }
-        if (!cards.click(key, element)) return null
-        return cards.byKey(key)?.let { it to element }
+        val clicked = r.briefing?.clicked ?: return null
+        if (clicked.id.isEmpty() || !cards.click(clicked.card, clicked.id)) return null
+        return cards.byKey(clicked.card)?.let { it to clicked.id }
     }
 
     // The detail as Meta's server answers it: one component, its tree the app's.
     private fun detail(r: Request, card: BriefingCards.Card): String {
-        val tree = JSONObject().put("data", JSONArray()).put("tree", JSONObject(card.detail!!))
-        val component = JSONObject().put("id", "component").put("payload", JSONObject().put("layout", JSONObject().put("bloks_payload", tree)))
-        val consumed = JSONObject()
-        r.params["params"]?.let { runCatching { JSONObject(it) }.getOrNull() }?.keys()?.forEach { consumed.put(it, it) }
-        val answer = JSONObject().put("payload", JSONObject().put("components", JSONArray().put(component)).toString())
-            .put("consumed_params", consumed).put("app_id", r.appId)
-        return JSONObject().put("component_query_responses", JSONArray().put(answer)).toString()
+        val screen = BloksScreen(BloksPayload(data = JsonArray(emptyList()), tree = VisorJson.parseToJsonElement(card.detail!!).jsonObject))
+        val consumed = r.params["params"]?.let { runCatching { VisorJson.parseToJsonElement(it).jsonObject.keys }.getOrNull() }.orEmpty()
+        val answer = Answer(VisorJson.encodeToString(Components(listOf(Component("component", screen)))), consumed.associateWith { it }, r.appId)
+        return VisorJson.encodeToString(Answers(listOf(answer)))
     }
 
+    @Serializable
+    private class Answers(@SerialName("component_query_responses") val answers: List<Answer>)
+
+    /** [payload] is [Components] as text. */
+    @Serializable
+    private class Answer(val payload: String, @SerialName("consumed_params") val consumed: Map<String, String>, @SerialName("app_id") val appId: String)
+
+    @Serializable
+    private class Components(val components: List<Component>)
+
+    @Serializable
+    private class Component(val id: String, val payload: BloksScreen)
+
+    /** A screen of Meta's, as debug builds keep it. */
+    @Serializable
+    private class Kept(val params: Map<String, String>, val type: Int, val bundle: String)
+
+    @Serializable
+    private class Variables(val params: Params, @SerialName("bk_context") val context: BloksContext)
+
+    /** [params] is the Display's own params, a JSON object as text. */
+    @Serializable
+    private class Params(
+        @SerialName("app_id") val appId: String,
+        val params: String,
+        @SerialName("bloks_versioning_id") val versioningId: String,
+        @SerialName("is_prebundled") val prebundled: Boolean?,
+    )
+
+    @Serializable
+    private class BloksContext(
+        @SerialName("pixel_ratio") @Serializable(PlainDouble::class) val pixelRatio: Double,
+        @SerialName("bloks_version") val version: String,
+        @SerialName("theme_params") val themes: List<Theme>,
+    )
+
+    @Serializable
+    private class Theme(@SerialName("design_system_name") val designSystem: String, val value: List<String>)
+
     private fun fetch(r: Request, q: Query): String {
-        val params = JSONObject().put("app_id", r.appId).put("params", JSONObject(r.params as Map<*, *>).toString())
-            .put("bloks_versioning_id", r.versioningId)
-        if (r.prebundled) params.put("is_prebundled", true)
-        val context = JSONObject().put("pixel_ratio", r.pixelRatio).put("bloks_version", r.versioningId)
-            .put("theme_params", JSONArray().put(JSONObject().put("design_system_name", r.designSystem).put("value", JSONArray(r.themeValues))))
-        val variables = JSONObject().put("params", params).put("bk_context", context)
-        val answer = login.get().graphql(q.name, q.doc, variables.toString())
-        val json = JSONObject(answer)
-        json.optJSONArray("errors")?.let { error(it.optJSONObject(0)?.optString("message") ?: "Meta refused it") }
+        val variables = Variables(
+            Params(r.appId, VisorJson.encodeToString(r.params), r.versioningId, true.takeIf { r.prebundled }),
+            BloksContext(r.pixelRatio, r.versioningId, listOf(Theme(r.designSystem, r.themeValues))),
+        )
+        val data = MetaAnswer.data(login.get().graphql(q.name, q.doc, VisorJson.encodeToString(variables)))
         // data.<the query's field>.<the bundle>: the first string under the first object, whatever Meta names them.
-        val data = json.optJSONObject("data") ?: error(json.optJSONObject("error")?.optString("message") ?: answer.take(300))
-        val root = data.keys().asSequence().mapNotNull { data.optJSONObject(it) }.firstOrNull() ?: error("no answer in the reply")
-        return root.keys().asSequence().mapNotNull { k -> root.opt(k) as? String }.firstOrNull { it.startsWith("{") } ?: error("no bundle in the reply")
+        val root = data.values.firstNotNullOfOrNull { it as? JsonObject } ?: error("no answer in the reply")
+        return root.values.firstNotNullOfOrNull { v -> (v as? JsonPrimitive)?.takeIf { it.isString && it.content.startsWith("{") } }?.content
+            ?: error("no bundle in the reply")
     }
+
+    /** The Briefing's params: the [type] its card was preloaded with, or what was [clicked] in an app's card. */
+    @Serializable
+    private class BriefingParams(
+        @SerialName("data_type") @Serializable(LooseString::class) val type: String = "",
+        @SerialName("server_params") @Serializable(LooseClicked::class) val clicked: Clicked = Clicked(),
+    )
+
+    @Serializable
+    private class Clicked(@Serializable(LooseString::class) val card: String = "", @Serializable(LooseString::class) val id: String = "")
+
+    private object LooseClicked : LooseObject<Clicked>(Clicked.serializer())
 
     private class Query(val name: String, val doc: String, val answer: Int)
 
@@ -141,6 +192,9 @@ class BloksRelay @Inject constructor(
         val themeValues: List<String>,
         val prebundled: Boolean,
     ) {
+        /** What the Briefing asks with, if it is the Briefing. */
+        val briefing: BriefingParams? = params["params"]?.let { runCatching { VisorJson.decodeFromString<BriefingParams>(it) }.getOrNull() }
+
         companion object {
             fun decode(payload: ByteArray): Request {
                 val f = Wire.parse(payload)
@@ -168,9 +222,30 @@ class BloksRelay @Inject constructor(
 
         // The answer to a card click: an action that does nothing more, so the Briefing runs the click's own callback.
         // Not seen on the glasses yet: if the Display cannot read it, the click still reached the app.
-        private val DONE = JSONObject().put(
-            "layout",
-            JSONObject().put("bloks_payload", JSONObject().put("data", JSONArray()).put("ft", JSONObject()).put("action", "\t(${TAKE_LAST.toString(36)} 1)")),
-        ).toString()
+        private val DONE = VisorJson.encodeToString(
+            BloksScreen(BloksPayload(data = JsonArray(emptyList()), ft = JsonObject(emptyMap()), action = "\t(${TAKE_LAST.toString(36)} 1)")),
+        )
+    }
+}
+
+/** What Meta's GraphQL answers a query with: its data, or why not. */
+@Serializable
+internal class MetaAnswer(
+    private val data: JsonObject? = null,
+    @Serializable(LooseList::class) private val errors: List<Problem>? = null,
+    @Serializable(LooseProblem::class) private val error: Problem? = null,
+) {
+    @Serializable
+    class Problem(@Serializable(LooseString::class) val message: String? = null)
+
+    private object LooseProblem : LooseObject<Problem>(Problem.serializer())
+
+    companion object {
+        /** The data of [answer]; throws with Meta's own words where it refused. */
+        fun data(answer: String): JsonObject {
+            val json = VisorJson.decodeFromString<MetaAnswer>(answer)
+            json.errors?.let { error(it.firstOrNull()?.message ?: "Meta refused it") }
+            return json.data ?: error(json.error?.message ?: answer.take(300))
+        }
     }
 }

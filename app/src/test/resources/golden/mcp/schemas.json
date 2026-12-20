@@ -4,7 +4,7 @@
         "properties": {
             "z": {
                 "type": "integer",
-                "default": 1
+                "default": 1.0
             },
             "a": {}
         },

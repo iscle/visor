@@ -3,15 +3,18 @@ package com.macedonga.visor.domain.model.assistant
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 
 /** Where a question came from: "Hey Meta" and its follow-ups, the app's composer, or a Live AI session. */
 enum class TurnSource { GLASSES, PHONE, LIVE_AI }
 
-/** One "Hey Meta" turn, for the screen. */
+/** One "Hey Meta" turn, for the screen and for the diary's files: a field renamed is lost from those. */
+@Serializable
 data class TurnRecord(
-    val interactionId: String,
+    @SerialName("id") val interactionId: String,
     val at: Long,
-    val question: String,
+    val question: String = "",
     val answer: String = "",
     val problem: String = "",
     val modelMs: Long = 0,
@@ -43,4 +46,5 @@ data class TurnRecord(
 data class DayLines(val text: String, val writtenAt: Long)
 
 /** Something lasting the assistant keeps about the wearer. */
-data class Memory(val id: String, val text: String, val at: Long)
+@Serializable
+data class Memory(val id: String, val text: String, val at: Long = 0)

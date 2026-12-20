@@ -3,7 +3,7 @@ package com.macedonga.visor.domain.repository.backup
 import com.macedonga.visor.domain.model.backup.BackupFile
 import com.macedonga.visor.domain.model.backup.RestoredBackup
 import kotlinx.coroutines.flow.StateFlow
-import org.json.JSONObject
+import kotlinx.serialization.json.JsonObject
 
 /** Every setting in one file and back. */
 interface BackupRepository {
@@ -22,8 +22,8 @@ interface BackupRepository {
     suspend fun read(uri: String): BackupFile?
 
     /** Decrypts an encrypted backup envelope with [passphrase]. Clears [passphrase] before returning. */
-    suspend fun decrypt(envelope: JSONObject, passphrase: CharArray): JSONObject
+    suspend fun decrypt(envelope: JsonObject, passphrase: CharArray): JsonObject
 
     /** Restores [backup] in Visor's own scope, so leaving the page does not stop it; one restore at a time. */
-    fun startRestore(backup: JSONObject, encrypted: Boolean = false)
+    fun startRestore(backup: JsonObject, encrypted: Boolean = false)
 }

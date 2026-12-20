@@ -25,7 +25,6 @@
                 "type": "web_search"
             },
             {
-                "type": "function",
                 "name": "remember",
                 "description": "Keep.",
                 "parameters": {
@@ -35,7 +34,8 @@
                             "type": "string"
                         }
                     }
-                }
+                },
+                "type": "function"
             }
         ]
     }

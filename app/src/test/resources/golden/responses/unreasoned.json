@@ -12,14 +12,14 @@
                 "role": "user",
                 "content": [
                     {
-                        "type": "input_text",
-                        "text": "How tall is it?"
+                        "text": "How tall is it?",
+                        "type": "input_text"
                     }
                 ]
             }
         ],
+        "tools": "golden:shared/tools-6bc5c386",
         "store": false,
-        "tools": "golden:shared/tools-3a8a44a6",
         "max_output_tokens": 4400
     }
 }

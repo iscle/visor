@@ -110,12 +110,12 @@
                 "role": "user",
                 "content": [
                     {
-                        "type": "text",
-                        "text": "Hi"
+                        "text": "Hi",
+                        "type": "text"
                     }
                 ]
             }
         ],
-        "tools": "golden:shared/tools-9a20246b"
+        "tools": "golden:shared/tools-bd05e40f"
     }
 }

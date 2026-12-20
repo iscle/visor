@@ -1,10 +1,37 @@
 package com.macedonga.visor.data.assistant
 
+import com.macedonga.visor.data.assistant.api.AudioAppend
+import com.macedonga.visor.data.assistant.api.AudioSetup
+import com.macedonga.visor.data.assistant.api.AudioSide
+import com.macedonga.visor.data.assistant.api.Empty
+import com.macedonga.visor.data.assistant.api.FunctionOutput
+import com.macedonga.visor.data.assistant.api.GeminiData
+import com.macedonga.visor.data.assistant.api.GeminiLiveEvent
+import com.macedonga.visor.data.assistant.api.GeminiLiveMessage
+import com.macedonga.visor.data.assistant.api.GeminiPart
+import com.macedonga.visor.data.assistant.api.GeminiResult
+import com.macedonga.visor.data.assistant.api.GeminiThinking
+import com.macedonga.visor.data.assistant.api.GeminiTool
+import com.macedonga.visor.data.assistant.api.GeminiTurn
+import com.macedonga.visor.data.assistant.api.GptLiveSession
+import com.macedonga.visor.data.assistant.api.InputImage
+import com.macedonga.visor.data.assistant.api.InputText
+import com.macedonga.visor.data.assistant.api.ItemCreate
+import com.macedonga.visor.data.assistant.api.MessageItem
+import com.macedonga.visor.data.assistant.api.PcmFormat
+import com.macedonga.visor.data.assistant.api.RealtimeEvent
+import com.macedonga.visor.data.assistant.api.RealtimeSession
+import com.macedonga.visor.data.assistant.api.ResponseItem
+import com.macedonga.visor.data.assistant.api.Typed
+import com.macedonga.visor.data.assistant.api.SessionMessage
+import com.macedonga.visor.data.assistant.api.argumentsOf
+import com.macedonga.visor.data.assistant.api.element
+import com.macedonga.visor.data.assistant.api.liveError
 import com.macedonga.visor.domain.model.assistant.AssistantConfig
 import com.macedonga.visor.domain.model.assistant.Provider
 import com.macedonga.visor.domain.model.assistant.ToolAction
 import com.macedonga.visor.domain.model.assistant.isLiveModelId
-import com.macedonga.visor.domain.util.objects
+import com.macedonga.visor.domain.util.VisorJson
 import java.net.URLEncoder
 import java.util.Base64
 import java.util.Collections
@@ -23,14 +50,14 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 import okio.ByteString
-import org.json.JSONArray
-import org.json.JSONObject
 
 /** Playout and diary sink for a [LiveModelSession]. */
 internal interface LivePlayout {
@@ -195,7 +222,7 @@ internal class LiveModelSession(
         ws = null
         if (socket != null) {
             if (protocol == LiveProtocol.OPENAI_GPT_LIVE) {
-                runCatching { socket.send(JSONObject().put("type", "session.close").toString()) }
+                runCatching { socket.send(VisorJson.encodeToString(Typed("session.close"))) }
             }
             runCatching { socket.close(1000, null) }
         }
@@ -301,14 +328,12 @@ internal class LiveModelSession(
         if (!ready || closed.get() || pcmBytes.isEmpty()) return
         val b64 = Base64.getEncoder().encodeToString(pcmBytes)
         val msg = when (protocol) {
-            LiveProtocol.GEMINI -> JSONObject().put(
-                "realtimeInput",
-                JSONObject().put("audio", JSONObject().put("mimeType", "audio/pcm;rate=16000").put("data", b64)),
-            )
-            LiveProtocol.OPENAI_GPT_LIVE -> JSONObject().put("type", "session.input_audio.append").put("audio", b64)
-            LiveProtocol.OPENAI_REALTIME -> JSONObject().put("type", "input_audio_buffer.append").put("audio", b64)
+            LiveProtocol.GEMINI ->
+                VisorJson.encodeToString(GeminiLiveMessage(realtimeInput = GeminiLiveMessage.Input(audio = GeminiData("audio/pcm;rate=16000", b64))))
+            LiveProtocol.OPENAI_GPT_LIVE -> VisorJson.encodeToString(AudioAppend("session.input_audio.append", b64))
+            LiveProtocol.OPENAI_REALTIME -> VisorJson.encodeToString(AudioAppend("input_audio_buffer.append", b64))
         }
-        socket.send(msg.toString())
+        socket.send(msg)
     }
 
     private suspend fun refreshFrames() {
@@ -319,11 +344,8 @@ internal class LiveModelSession(
                 val socket = ws
                 if (protocol == LiveProtocol.GEMINI && ready && socket != null) {
                     val b64 = Base64.getEncoder().encodeToString(jpeg)
-                    val msg = JSONObject().put(
-                        "realtimeInput",
-                        JSONObject().put("video", JSONObject().put("mimeType", "image/jpeg").put("data", b64)),
-                    )
-                    socket.send(msg.toString())
+                    val input = GeminiLiveMessage.Input(video = GeminiData("image/jpeg", b64))
+                    socket.send(VisorJson.encodeToString(GeminiLiveMessage(realtimeInput = input)))
                 }
             }
             delay(GEMINI_VIDEO_INTERVAL_MS)
@@ -334,183 +356,136 @@ internal class LiveModelSession(
 
     private fun sendGeminiSetup(socket: WebSocket) {
         val modelId = "models/" + model.removePrefix("models/")
-        val genConfig = JSONObject().put("responseModalities", JSONArray().put("AUDIO"))
-        if (voice.isNotBlank()) {
-            genConfig.put(
-                "speechConfig",
-                JSONObject().put("voiceConfig", JSONObject().put("prebuiltVoiceConfig", JSONObject().put("voiceName", voice))),
-            )
-        }
-        // Only thinking variants accept thinkingConfig; plain gemini-3.8-live rejects it.
-        if ("thinking" in modelId.lowercase()) {
-            genConfig.put("thinkingConfig", JSONObject().put("thinkingLevel", "low"))
-        }
-        val tools = JSONArray()
-        if (webSearch) tools.put(JSONObject().put("googleSearch", JSONObject()))
-        if (toolset.geminiDeclarations.length() > 0) {
-            tools.put(JSONObject().put("functionDeclarations", toolset.geminiDeclarations))
-        }
-        val setup = JSONObject()
-            .put("model", modelId)
-            .put("generationConfig", genConfig)
-            .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", toolset.instructions))))
-            .put("inputAudioTranscription", JSONObject())
-            .put("outputAudioTranscription", JSONObject())
-            .put("contextWindowCompression", JSONObject().put("slidingWindow", JSONObject()))
-            .put("sessionResumption", JSONObject().apply { resumptionHandle?.let { put("handle", it) } })
-        if (tools.length() > 0) setup.put("tools", tools)
-        socket.send(JSONObject().put("setup", setup).toString())
+        val tools = listOfNotNull(
+            if (webSearch) GeminiTool(googleSearch = Empty()) else null,
+            toolset.geminiFunctions.ifEmpty { null }?.let { GeminiTool(functionDeclarations = it) },
+        )
+        val setup = GeminiLiveMessage.Setup(
+            model = modelId,
+            generationConfig = GeminiLiveMessage.Config(
+                speechConfig = voice.ifBlank { null }?.let { GeminiLiveMessage.Speech(it) },
+                // Only thinking variants accept thinkingConfig; plain gemini-3.8-live rejects it.
+                thinkingConfig = if ("thinking" in modelId.lowercase()) GeminiThinking("low") else null,
+            ),
+            systemInstruction = GeminiTurn(listOf(GeminiPart(text = toolset.instructions))),
+            sessionResumption = GeminiLiveMessage.Resumption(resumptionHandle),
+            tools = tools.ifEmpty { null },
+        )
+        socket.send(VisorJson.encodeToString(GeminiLiveMessage(setup = setup)))
     }
 
     private fun sendGptLiveStart(socket: WebSocket) {
         val voicePrompt = "You are the voice of Visor in a pair of Meta smart glasses. Speak naturally and concisely in " +
             "${locale.getDisplayLanguage(Locale.ENGLISH)}, matching the language the wearer speaks. No lists, markdown, emoji or URLs. " +
             "Rely on your responses backend whenever tools, memories, web search or the camera view are needed."
-        val audio = JSONObject().put("format", JSONObject().put("type", "audio/pcm").put("rate", 24_000))
-        if (voice.isNotBlank()) audio.put("output", JSONObject().put("voice", voice))
+        val audio = AudioSetup(format = PcmFormat(), output = voice.ifBlank { null }?.let { AudioSide(voice = it) })
         val delegationModel = config.model.takeIf { config.provider == Provider.OPENAI && it.isNotBlank() && !isLiveModelId(it) }
             ?: DEFAULT_GPT_LIVE_BACKEND
-        val responsesTools = JSONArray()
-        if (webSearch) responsesTools.put(JSONObject().put("type", "web_search"))
-        for (i in 0 until toolset.openAiTools.length()) responsesTools.put(toolset.openAiTools.get(i))
-        val responses = JSONObject()
-            .put("model", delegationModel)
-            .put("instructions", toolset.instructions)
-        if (responsesTools.length() > 0) responses.put("tools", responsesTools).put("tool_choice", "auto")
-        val session = JSONObject()
-            .put("model", model)
-            .put("instructions", voicePrompt)
-            .put("audio", audio)
-            .put("delegation", JSONObject().put("type", "responses").put("responses", responses))
-        socket.send(JSONObject().put("type", "session.start").put("session", session).toString())
+        val tools = serverTools() + toolset.functions.map { element(it) }
+        val backend = GptLiveSession.Backend(
+            delegationModel, toolset.instructions, tools.ifEmpty { null }, if (tools.isEmpty()) null else "auto",
+        )
+        val session = GptLiveSession(model, voicePrompt, audio, GptLiveSession.Delegation(backend))
+        socket.send(VisorJson.encodeToString(SessionMessage("session.start", session)))
     }
 
+    /** The search the service runs itself, when it is on. */
+    private fun serverTools(): List<JsonElement> = if (webSearch) listOf(element(Typed("web_search"))) else emptyList()
+
     private fun sendRealtimeUpdate(socket: WebSocket, legacy: Boolean) {
+        val functions = toolset.functions.map { element(it) }.ifEmpty { null }
+        val toolChoice = if (functions == null) null else "auto"
         val session = when {
-            provider == Provider.GROK -> {
-                val tools = JSONArray()
-                if (webSearch) tools.put(JSONObject().put("type", "web_search"))
-                for (i in 0 until toolset.openAiTools.length()) tools.put(toolset.openAiTools.get(i))
-                JSONObject()
-                    .put("instructions", toolset.instructions)
-                    .put("turn_detection", JSONObject().put("type", "server_vad"))
-                    .put(
-                        "audio",
-                        JSONObject()
-                            .put("input", JSONObject().put("format", JSONObject().put("type", "audio/pcm").put("rate", 24_000)))
-                            .put("output", JSONObject().put("format", JSONObject().put("type", "audio/pcm").put("rate", 24_000))),
-                    )
-                    .apply {
-                        if (voice.isNotBlank()) put("voice", voice)
-                        if (tools.length() > 0) put("tools", tools)
-                    }
-            }
-            legacy -> {
-                JSONObject()
-                    .put("modalities", JSONArray().put("text").put("audio"))
-                    .put("instructions", toolset.instructions)
-                    .put("input_audio_format", "pcm16")
-                    .put("output_audio_format", "pcm16")
-                    .put("turn_detection", JSONObject().put("type", "server_vad"))
-                    .apply {
-                        if (voice.isNotBlank()) put("voice", voice)
-                        if (toolset.openAiTools.length() > 0) put("tools", toolset.openAiTools).put("tool_choice", "auto")
-                    }
-            }
-            else -> {
-                val inputAudio = JSONObject()
-                    .put("format", JSONObject().put("type", "audio/pcm").put("rate", 24_000))
-                    .put("turn_detection", JSONObject().put("type", "semantic_vad"))
-                if (provider == Provider.OPENAI) {
-                    inputAudio.put("transcription", JSONObject().put("model", "gpt-4o-mini-transcribe"))
-                }
-                val outputAudio = JSONObject().put("format", JSONObject().put("type", "audio/pcm").put("rate", 24_000))
-                if (voice.isNotBlank()) outputAudio.put("voice", voice)
-                JSONObject()
-                    .put("type", "realtime")
-                    .put("output_modalities", JSONArray().put("audio"))
-                    .put("instructions", toolset.instructions)
-                    .put("audio", JSONObject().put("input", inputAudio).put("output", outputAudio))
-                    .apply {
-                        if (toolset.openAiTools.length() > 0) put("tools", toolset.openAiTools).put("tool_choice", "auto")
-                    }
-            }
+            provider == Provider.GROK -> RealtimeSession(
+                instructions = toolset.instructions,
+                turnDetection = Typed("server_vad"),
+                audio = AudioSetup(input = AudioSide(PcmFormat()), output = AudioSide(PcmFormat())),
+                voice = voice.ifBlank { null },
+                tools = (serverTools() + functions.orEmpty()).ifEmpty { null },
+            )
+            legacy -> RealtimeSession(
+                instructions = toolset.instructions,
+                modalities = listOf("text", "audio"),
+                inputAudioFormat = "pcm16",
+                outputAudioFormat = "pcm16",
+                turnDetection = Typed("server_vad"),
+                voice = voice.ifBlank { null },
+                tools = functions,
+                toolChoice = toolChoice,
+            )
+            else -> RealtimeSession(
+                instructions = toolset.instructions,
+                type = "realtime",
+                outputModalities = listOf("audio"),
+                audio = AudioSetup(
+                    input = AudioSide(
+                        PcmFormat(),
+                        turnDetection = Typed("semantic_vad"),
+                        transcription = if (provider == Provider.OPENAI) AudioSide.Transcription("gpt-4o-mini-transcribe") else null,
+                    ),
+                    output = AudioSide(PcmFormat(), voice.ifBlank { null }),
+                ),
+                tools = functions,
+                toolChoice = toolChoice,
+            )
         }
-        socket.send(JSONObject().put("type", "session.update").put("session", session).toString())
+        socket.send(VisorJson.encodeToString(SessionMessage("session.update", session)))
     }
 
     // --- Incoming events -----------------------------------------------------
 
     private fun handleMessage(socket: WebSocket, raw: String, markUpdateSent: () -> Unit) {
         if (closed.get() || raw.isBlank()) return
-        val json = runCatching { JSONObject(raw) }.getOrNull() ?: return
         when (protocol) {
-            LiveProtocol.GEMINI -> handleGemini(socket, json)
-            LiveProtocol.OPENAI_GPT_LIVE -> handleGptLive(socket, json)
-            LiveProtocol.OPENAI_REALTIME -> handleRealtime(socket, json, markUpdateSent)
+            LiveProtocol.GEMINI -> handleGemini(socket, runCatching { VisorJson.decodeFromString<GeminiLiveEvent>(raw) }.getOrNull() ?: return)
+            else -> {
+                val event = runCatching { VisorJson.decodeFromString<RealtimeEvent>(raw) }.getOrNull() ?: return
+                if (protocol == LiveProtocol.OPENAI_GPT_LIVE) handleGptLive(socket, event, raw) else handleRealtime(socket, event, raw, markUpdateSent)
+            }
         }
     }
 
-    private fun handleGemini(socket: WebSocket, json: JSONObject) {
-        if (json.has("setupComplete")) {
+    private fun handleGemini(socket: WebSocket, event: GeminiLiveEvent) {
+        if (event.setupComplete != null) {
             markReady()
             return
         }
-        json.optJSONObject("error")?.let { err ->
-            val msg = err.optString("message").ifEmpty { err.toString() }
+        if (event.error is JsonObject) {
+            val msg = liveError(event.error, event.error.toString())
             if (!readyDeferred.isCompleted) readyDeferred.completeExceptionally(IllegalStateException(msg))
             else playout.note("Live AI: Gemini error: $msg")
             return
         }
-        json.optJSONObject("sessionResumptionUpdate")?.let { upd ->
-            upd.optString("newHandle").takeIf { it.isNotEmpty() }?.let { resumptionHandle = it }
+        event.sessionResumptionUpdate?.newHandle?.takeIf { it.isNotEmpty() }?.let { resumptionHandle = it }
+        if (event.goAway != null && resumptionHandle != null) {
+            playout.note("Live AI: server requested reconnect; resuming session")
+            runCatching { socket.close(1000, null) }
+            connect(resuming = true)
+            return
         }
-        json.optJSONObject("goAway")?.let {
-            if (resumptionHandle != null) {
-                playout.note("Live AI: server requested reconnect; resuming session")
-                runCatching { socket.close(1000, null) }
-                connect(resuming = true)
-                return
-            }
-        }
-        json.optJSONObject("serverContent")?.let { sc ->
-            if (sc.optBoolean("interrupted")) {
+        event.serverContent?.let { sc ->
+            if (sc.interrupted) {
                 interruptTurn()
             }
-            sc.optJSONObject("inputTranscription")?.optString("text")?.takeIf { it.isNotEmpty() }?.let { delta ->
+            sc.inputTranscription?.text?.takeIf { it.isNotEmpty() }?.let { delta ->
                 appendUserTranscript(delta, replace = false)
             }
-            sc.optJSONObject("outputTranscription")?.optString("text")?.takeIf { it.isNotEmpty() }?.let { delta ->
+            sc.outputTranscription?.text?.takeIf { it.isNotEmpty() }?.let { delta ->
                 appendAssistantTranscript(delta, replace = false)
             }
-            sc.optJSONObject("modelTurn")?.optJSONArray("parts")?.objects()?.forEach { part ->
-                val inline = part.optJSONObject("inlineData") ?: return@forEach
-                if (inline.optString("mimeType").startsWith("audio/pcm")) {
-                    val b64 = inline.optString("data")
-                    if (b64.isNotEmpty()) emitPcmBytes(Base64.getDecoder().decode(b64), 24_000)
-                }
+            for (inline in sc.modelTurn?.parts.orEmpty().mapNotNull { it.inlineData }) {
+                if (inline.mimeType.startsWith("audio/pcm") && inline.data.isNotEmpty()) emitPcmBytes(Base64.getDecoder().decode(inline.data), 24_000)
             }
-            if (sc.optBoolean("turnComplete")) {
+            if (sc.turnComplete) {
                 finishModelTurn()
             }
         }
-        json.optJSONObject("toolCall")?.optJSONArray("functionCalls")?.objects()?.takeIf { it.isNotEmpty() }?.let { calls ->
+        event.toolCall?.functionCalls?.takeIf { it.isNotEmpty() }?.let { calls ->
             activeToolCalls.incrementAndGet()
             scope.launch {
                 try {
-                    val responses = JSONArray()
-                    for (call in calls) {
-                        val name = call.optString("name")
-                        val id = call.optString("id")
-                        val args = call.optJSONObject("args") ?: JSONObject()
-                        val outcome = runToolAndRecord(name, args)
-                        val res = JSONObject()
-                            .put("name", name)
-                            .put("response", JSONObject().put(if (outcome.result.isError) "error" else "result", outcome.result.text))
-                        if (id.isNotEmpty()) res.put("id", id)
-                        responses.put(res)
-                    }
-                    ws?.send(JSONObject().put("toolResponse", JSONObject().put("functionResponses", responses)).toString())
+                    val results = calls.map { GeminiResult(it, runToolAndRecord(it.name, it.arguments).result) }
+                    ws?.send(VisorJson.encodeToString(GeminiLiveMessage(toolResponse = GeminiLiveMessage.ToolResponse(results))))
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -522,11 +497,11 @@ internal class LiveModelSession(
         }
     }
 
-    private fun handleGptLive(socket: WebSocket, json: JSONObject) {
-        when (json.optString("type")) {
+    private fun handleGptLive(socket: WebSocket, event: RealtimeEvent, raw: String) {
+        when (event.type) {
             "session.started" -> markReady()
             "session.input_transcript.delta" -> {
-                val delta = json.optString("delta")
+                val delta = event.delta
                 if (delta.isNotEmpty()) {
                     val wasNew = isFreshUserTurn()
                     if (wasNew && playout.isSpeaking) interruptTurn()
@@ -535,22 +510,22 @@ internal class LiveModelSession(
                 }
             }
             "session.output_transcript.delta" -> {
-                val delta = json.optString("delta")
+                val delta = event.delta
                 if (delta.isNotEmpty()) appendAssistantTranscript(delta, replace = false)
             }
             "session.output_audio.delta" -> {
-                val b64 = json.optString("audio").ifEmpty { json.optString("delta") }
+                val b64 = event.audio.ifEmpty { event.delta }
                 if (b64.isNotEmpty()) {
                     emitPcmBytes(Base64.getDecoder().decode(b64), 24_000)
                     scheduleGptLiveTurnEnd()
                 }
             }
             "response.event" -> {
-                val ev = json.optJSONObject("event") ?: return
-                when (ev.optString("type")) {
-                    "response.output_item.done" -> collectFunctionCall(ev.optJSONObject("item"))
+                val inner = event.event ?: return
+                when (inner.type) {
+                    "response.output_item.done" -> inner.item?.let(::collectFunctionCall)
                     "response.done" -> {
-                        ev.optJSONObject("response")?.optJSONArray("output")?.objects()?.forEach(::collectFunctionCall)
+                        inner.response?.output?.forEach(::collectFunctionCall)
                         val calls = drainPendingCalls()
                         if (calls.isNotEmpty()) {
                             runOpenAiToolCalls(socket, calls, itemCreateType = "response.item.create")
@@ -559,15 +534,15 @@ internal class LiveModelSession(
                 }
             }
             "error" -> {
-                val msg = json.optJSONObject("error")?.optString("message").orEmpty().ifEmpty { json.toString() }
+                val msg = liveError(event.error, raw)
                 if (!readyDeferred.isCompleted) readyDeferred.completeExceptionally(IllegalStateException(msg))
                 else playout.note("Live AI: $msg")
             }
         }
     }
 
-    private fun handleRealtime(socket: WebSocket, json: JSONObject, markUpdateSent: () -> Unit) {
-        when (json.optString("type")) {
+    private fun handleRealtime(socket: WebSocket, event: RealtimeEvent, raw: String, markUpdateSent: () -> Unit) {
+        when (event.type) {
             "session.created" -> {
                 markUpdateSent()
                 sendRealtimeUpdate(socket, legacy = false)
@@ -581,45 +556,45 @@ internal class LiveModelSession(
             "input_audio_buffer.speech_started" -> {
                 val wasSpeaking = playout.isSpeaking
                 interruptTurn()
-                if (wasSpeaking) socket.send(JSONObject().put("type", "response.cancel").toString())
+                if (wasSpeaking) socket.send(VisorJson.encodeToString(Typed("response.cancel")))
                 startNewUserTurn()
                 if (vision) sendVisionFrame(socket, "conversation.item.create")
             }
             "conversation.item.input_audio_transcription.delta" -> {
-                val delta = json.optString("delta")
-                if (delta.isNotEmpty()) appendUserTranscript(delta, replace = false, itemId = json.optString("item_id"))
+                val delta = event.delta
+                if (delta.isNotEmpty()) appendUserTranscript(delta, replace = false, itemId = event.itemId)
             }
             "conversation.item.input_audio_transcription.completed" -> {
-                val text = json.optString("transcript").trim()
-                if (text.isNotEmpty()) appendUserTranscript(text, replace = true, itemId = json.optString("item_id"))
+                val text = event.transcript.trim()
+                if (text.isNotEmpty()) appendUserTranscript(text, replace = true, itemId = event.itemId)
             }
             "response.output_audio_transcript.delta", "response.audio_transcript.delta" -> {
-                val delta = json.optString("delta")
+                val delta = event.delta
                 if (delta.isNotEmpty()) appendAssistantTranscript(delta, replace = false)
             }
             "response.output_audio_transcript.done", "response.audio_transcript.done" -> {
-                val text = json.optString("transcript").trim()
+                val text = event.transcript.trim()
                 if (text.isNotEmpty()) appendAssistantTranscript(text, replace = true)
             }
             "response.output_audio.delta", "response.audio.delta" -> {
-                val b64 = json.optString("delta")
+                val b64 = event.delta
                 if (b64.isNotEmpty()) emitPcmBytes(Base64.getDecoder().decode(b64), 24_000)
             }
             "response.output_audio.done", "response.audio.done" -> {
                 synchronized(stateLock) { currentTurn?.id }?.let(playout::finishAudio)
             }
-            "response.output_item.done" -> collectFunctionCall(json.optJSONObject("item"))
+            "response.output_item.done" -> event.item?.let(::collectFunctionCall)
             "response.function_call_arguments.done" -> {
-                val callId = json.optString("call_id")
-                val name = json.optString("name")
+                val callId = event.callId
+                val name = event.name
                 if (callId.isNotEmpty() && name.isNotEmpty()) {
                     synchronized(stateLock) {
-                        if (callId !in handledCallIds) pendingCalls[callId] = CallSpec(callId, name, json.optString("arguments"))
+                        if (callId !in handledCallIds) pendingCalls[callId] = CallSpec(callId, name, event.arguments)
                     }
                 }
             }
             "response.done" -> {
-                json.optJSONObject("response")?.optJSONArray("output")?.objects()?.forEach(::collectFunctionCall)
+                event.response?.output?.forEach(::collectFunctionCall)
                 val calls = drainPendingCalls()
                 if (calls.isNotEmpty()) {
                     runOpenAiToolCalls(socket, calls, itemCreateType = "conversation.item.create")
@@ -628,7 +603,7 @@ internal class LiveModelSession(
                 }
             }
             "error" -> {
-                val msg = json.optJSONObject("error")?.optString("message").orEmpty().ifEmpty { json.toString() }
+                val msg = liveError(event.error, raw)
                 if (!ready && !legacyRealtimeRetried && provider != Provider.GROK &&
                     ("session.type" in msg || "output_modalities" in msg || "unknown_parameter" in msg.lowercase())
                 ) {
@@ -646,14 +621,13 @@ internal class LiveModelSession(
 
     // --- Turn, vision & tool helpers -----------------------------------------
 
-    private fun collectFunctionCall(item: JSONObject?) {
-        if (item == null || item.optString("type") != "function_call") return
-        val callId = item.optString("call_id").ifEmpty { item.optString("id") }
-        val name = item.optString("name")
-        if (callId.isEmpty() || name.isEmpty()) return
+    private fun collectFunctionCall(item: ResponseItem) {
+        if (item.type != "function_call") return
+        val callId = item.callId.ifEmpty { item.id }
+        if (callId.isEmpty() || item.name.isEmpty()) return
         synchronized(stateLock) {
             if (callId !in handledCallIds) {
-                pendingCalls[callId] = CallSpec(callId, name, item.optString("arguments"))
+                pendingCalls[callId] = CallSpec(callId, item.name, item.arguments)
             }
         }
     }
@@ -672,20 +646,15 @@ internal class LiveModelSession(
             try {
                 var attachedPhoto: ByteArray? = null
                 for (call in calls) {
-                    val args = runCatching { JSONObject(call.arguments) }.getOrDefault(JSONObject())
-                    val outcome = runToolAndRecord(call.name, args)
-                    val outItem = JSONObject()
-                        .put("type", "function_call_output")
-                        .put("call_id", call.id)
-                        .put("output", outcome.result.text)
-                    socket.send(JSONObject().put("type", itemCreateType).put("item", outItem).toString())
+                    val outcome = runToolAndRecord(call.name, argumentsOf(call.arguments))
+                    socket.send(VisorJson.encodeToString(ItemCreate(itemCreateType, element(FunctionOutput(call.id, outcome.result.text)))))
                     if (outcome.photo != null) attachedPhoto = outcome.photo
                 }
                 if (attachedPhoto != null && vision) {
                     sendImageItem(socket, itemCreateType, attachedPhoto)
                 }
                 playout.awaitAudioIdle()
-                socket.send(JSONObject().put("type", "response.create").toString())
+                socket.send(VisorJson.encodeToString(Typed("response.create")))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -696,7 +665,7 @@ internal class LiveModelSession(
         }
     }
 
-    private suspend fun runToolAndRecord(name: String, args: JSONObject): LiveToolOutcome {
+    private suspend fun runToolAndRecord(name: String, args: JsonObject): LiveToolOutcome {
         val latest = if (vision) runCatching { frameProvider() }.getOrNull()?.also { latestFrame = it } ?: latestFrame else null
         val outcome = toolset.call(name, args, latest)
         synchronized(stateLock) {
@@ -726,11 +695,8 @@ internal class LiveModelSession(
 
     private fun sendImageItem(socket: WebSocket, itemCreateType: String, jpeg: ByteArray) {
         val dataUrl = "data:image/jpeg;base64," + Base64.getEncoder().encodeToString(jpeg)
-        val content = JSONArray()
-            .put(JSONObject().put("type", "input_text").put("text", "Current view from the wearer's glasses."))
-            .put(JSONObject().put("type", "input_image").put("image_url", dataUrl))
-        val item = JSONObject().put("type", "message").put("role", "user").put("content", content)
-        socket.send(JSONObject().put("type", itemCreateType).put("item", item).toString())
+        val item = MessageItem(listOf(element(InputText("Current view from the wearer's glasses.")), element(InputImage(dataUrl))))
+        socket.send(VisorJson.encodeToString(ItemCreate(itemCreateType, element(item))))
     }
 
     private fun scheduleGptLiveTurnEnd() {

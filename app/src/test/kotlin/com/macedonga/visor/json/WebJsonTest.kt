@@ -45,7 +45,7 @@ class WebJsonTest {
         FakeHttp.ok("""{"results":[{"name":"N","longitude":2}]}""", "[]", "")
         repeat(3) { assertTrue(runCatching { OpenMeteo.place("x", "en") }.isFailure) }
         FakeHttp.ok("""{"results":[{"name":null,"country":"C","latitude":1,"longitude":2}]}""")
-        assertEquals("BUG: a null name is the word null", "null, C", OpenMeteo.place("x", "en")!!.name)
+        assertEquals("a null name is none", "C", OpenMeteo.place("x", "en")!!.name)
     }
 
     private val place = OpenMeteo.Place("P", 45.456, -9.0)
@@ -82,7 +82,7 @@ class WebJsonTest {
         assertEquals("HTTP 400", refused("{}"))
         assertEquals("HTTP 400", refused("<html>"))
         assertEquals("HTTP 400", refused(""))
-        assertEquals("BUG: the word null", "null", refused("""{"reason":null}"""))
+        assertEquals("a null is no reason", "HTTP 400", refused("""{"reason":null}"""))
         assertEquals("5", refused("""{"reason":5}"""))
     }
 
@@ -106,7 +106,7 @@ class WebJsonTest {
         assertEquals("https://routing.openstreetmap.de/routed-car/route/v1/driving/-120.2,38.5;-126.453,43.252?steps=true&overview=full&geometries=polyline", FakeHttp.requests.single().url)
         assertEquals(listOf(line, 3, 1000.0, 600.5), listOf(r.encoded, r.line.size, r.metres, r.seconds))
         assertEquals(
-            listOf(listOf(0, "Via Roma / 1", 0, 0, 0.0, 0), listOf(3, "", 300000, 240, 300000.0, 1), listOf(14, "null", 700000, 360, 1000000.0, 1)),
+            listOf(listOf(0, "Via Roma / 1", 0, 0, 0.0, 0), listOf(3, "", 300000, 240, 300000.0, 1), listOf(14, "", 700000, 360, 1000000.0, 1)),
             r.steps.map { listOf(it.direction, it.street, it.metres, it.seconds, it.along, it.index) },
         )
     }
@@ -145,8 +145,9 @@ class WebJsonTest {
         assertNull(s.trackFor("x") { notes += it })
         assertEquals(listOf("Spotify has no track for \"x\""), notes)
         assertNull(ask(ok("""{"access_token":"t","expires_in":"1"}"""), ok("""{"tracks":{"items":[null]}}""")))
-        FakeHttp.replies(token, ok("""{"tracks":{"items":[{"uri":5,"name":null}]}}"""))
-        assertEquals("the short token was asked again; values as text", "5" to "null", s.trackFor("x") {}?.let { it.uri to it.name })
+        FakeHttp.replies(token, ok("""{"tracks":{"items":[{"uri":5,"name":7}]}}"""))
+        assertEquals("the short token was asked again; values as text", "5" to "7", s.trackFor("x") {}?.let { it.uri to it.name })
+        assertNull("a null name is none", ask(token, ok("""{"tracks":{"items":[{"uri":"u","name":null}]}}""")))
         assertNull(ask(token, ok("""{"tracks":null}""")))
         assertEquals(1, notes.size)
         assertNull(ask(ok("{}")))
@@ -171,8 +172,8 @@ class WebJsonTest {
         for (none in listOf("[]", "null", "{}", "[{}]")) assertEquals(none, Release("4.1", "u"), of("""{"tag_name":"4.1","html_url":"u","assets":$none}"""))
         assertEquals(Release("4.1", "u"), of("""{"tag_name":4.1,"html_url":"u"}"""))
         assertEquals("an apk without its address", Release("4.1", ""), of("""{"tag_name":"4.1","html_url":"u","assets":[{"name":"a.apk"}]}"""))
-        assertEquals("BUG: a null tag is a version named null", Release("null", "u"), of("""{"tag_name":null,"html_url":"u"}"""))
-        for (bad in listOf("{}", "", "[]", """{"tag_name":"v1"}""", """{"tag_name":"v1","html_url":"u","assets":["x"]}""")) assertTrue(bad, runCatching { of(bad) }.isFailure)
+        assertEquals("one bad asset", Release("1", "a"), of("""{"tag_name":"v1","html_url":"u","assets":["x",{"name":"a.apk","browser_download_url":"a"}]}"""))
+        for (bad in listOf("{}", "", "[]", """{"tag_name":"v1"}""", """{"tag_name":null,"html_url":"u"}""")) assertTrue(bad, runCatching { of(bad) }.isFailure)
         assertNull(latest(FakeHttp.Reply(403, """{"message":"rate limit"}""")))
     }
 }

@@ -15,8 +15,8 @@
                 "content": "Remember"
             }
         ],
+        "tools": "golden:shared/tools-384dd3e5",
         "max_tokens": 400,
-        "tools": "golden:shared/tools-d214bf48",
         "reasoning_effort": "none"
     }
 }

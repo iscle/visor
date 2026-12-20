@@ -11,7 +11,7 @@ import com.macedonga.visor.util.uiState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.StateFlow
-import org.json.JSONObject
+import kotlinx.serialization.json.JsonObject
 
 /** What the backup screen shows. */
 data class BackupUiState(
@@ -34,7 +34,7 @@ class BackupViewModel @Inject constructor(private val backups: BackupRepository,
 
     suspend fun read(uri: String) = backups.read(uri)
 
-    suspend fun decrypt(envelope: JSONObject, passphrase: CharArray) = backups.decrypt(envelope, passphrase)
+    suspend fun decrypt(envelope: JsonObject, passphrase: CharArray) = backups.decrypt(envelope, passphrase)
 
-    fun startRestore(backup: JSONObject, encrypted: Boolean = false) = backups.startRestore(backup, encrypted)
+    fun startRestore(backup: JsonObject, encrypted: Boolean = false) = backups.startRestore(backup, encrypted)
 }

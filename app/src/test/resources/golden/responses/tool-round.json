@@ -12,14 +12,14 @@
                 "role": "user",
                 "content": [
                     {
-                        "type": "input_text",
-                        "text": "Remember"
+                        "text": "Remember",
+                        "type": "input_text"
                     }
                 ]
             }
         ],
+        "tools": "golden:shared/tools-f7e1ccd7",
         "store": false,
-        "tools": "golden:shared/tools-76537216",
         "max_output_tokens": 4400,
         "reasoning": {
             "effort": "low"

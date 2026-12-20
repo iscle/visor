@@ -5,6 +5,7 @@ import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.media.GlassesConfig
 import com.macedonga.visor.domain.model.settings.ConfigBusy
 import com.macedonga.visor.domain.repository.apps.WebAppBluetoothRepository
+import com.macedonga.visor.domain.util.VisorJson
 import com.macedonga.visor.util.webOriginOf
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
@@ -15,7 +16,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
-import org.json.JSONArray
 
 /**
  * Which web apps may scan for Bluetooth devices near the wearer. The Display's browser lets a page scan only when its
@@ -41,7 +41,7 @@ class WebAppBluetooth @Inject constructor(
         val next = if (on) _allowed.value + origin else _allowed.value - origin
         if (!config.readOnce(READ_MS) {}) return "the glasses' configuration could not be read"
         if (PARAM !in config.state.value.params) return "these glasses' software does not let web apps scan"
-        val why = config.send(mapOf(PARAM to JSONArray(next.sorted()).toString()))
+        val why = config.send(mapOf(PARAM to VisorJson.encodeToString(next.sorted())))
         if (why == null) {
             prefs.edit().putStringSet(KEY, next).apply()
             _allowed.value = next

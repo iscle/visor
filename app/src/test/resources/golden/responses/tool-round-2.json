@@ -12,8 +12,8 @@
                 "role": "user",
                 "content": [
                     {
-                        "type": "input_text",
-                        "text": "Remember"
+                        "text": "Remember",
+                        "type": "input_text"
                     }
                 ]
             },
@@ -37,31 +37,31 @@
                 "arguments": null
             },
             {
-                "type": "function_call_output",
                 "call_id": "call_1",
-                "output": "kept"
+                "output": "kept",
+                "type": "function_call_output"
             },
             {
-                "type": "function_call_output",
                 "call_id": "call_2",
-                "output": "the glasses photo is attached"
+                "output": "the glasses photo is attached",
+                "type": "function_call_output"
             },
             {
                 "role": "user",
                 "content": [
                     {
-                        "type": "input_text",
-                        "text": "The current view from the glasses."
+                        "text": "The current view from the glasses.",
+                        "type": "input_text"
                     },
                     {
-                        "type": "input_image",
-                        "image_url": "data:image/jpeg;base64,/9j/AQID"
+                        "image_url": "data:image/jpeg;base64,/9j/AQID",
+                        "type": "input_image"
                     }
                 ]
             }
         ],
+        "tools": "golden:shared/tools-f7e1ccd7",
         "store": false,
-        "tools": "golden:shared/tools-76537216",
         "max_output_tokens": 4400,
         "reasoning": {
             "effort": "low"

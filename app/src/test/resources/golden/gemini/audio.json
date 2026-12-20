@@ -14,7 +14,6 @@
         },
         "contents": [
             {
-                "role": "user",
                 "parts": [
                     {
                         "inlineData": {
@@ -25,7 +24,8 @@
                     {
                         "text": "Answer what the wearer says in this audio."
                     }
-                ]
+                ],
+                "role": "user"
             }
         ],
         "generationConfig": {

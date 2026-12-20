@@ -31,27 +31,27 @@
                 "role": "user",
                 "content": [
                     {
-                        "type": "text",
-                        "text": "How tall is it?"
+                        "text": "How tall is it?",
+                        "type": "text"
                     },
                     {
-                        "type": "input_audio",
                         "input_audio": {
                             "data": "UklGRi4uLi5XQVZF",
                             "format": "wav"
-                        }
+                        },
+                        "type": "input_audio"
                     },
                     {
-                        "type": "image_url",
                         "image_url": {
                             "url": "data:image/jpeg;base64,/9j/AQID"
-                        }
+                        },
+                        "type": "image_url"
                     }
                 ]
             }
         ],
-        "tools": "golden:shared/tools-d214bf48",
-        "reasoning_effort": "none",
-        "max_completion_tokens": 400
+        "tools": "golden:shared/tools-384dd3e5",
+        "max_completion_tokens": 400,
+        "reasoning_effort": "none"
     }
 }

@@ -35,7 +35,6 @@ import com.macedonga.visor.presentation.components.ConfirmSheet
 import com.macedonga.visor.presentation.components.Footnote
 import com.macedonga.visor.presentation.components.Rows
 import com.macedonga.visor.presentation.components.SIDE
-import com.macedonga.visor.presentation.settings.components.SettingsPage
 import com.macedonga.visor.presentation.components.SheetAnswers
 import com.macedonga.visor.presentation.components.SheetBody
 import com.macedonga.visor.presentation.components.SheetField
@@ -44,15 +43,18 @@ import com.macedonga.visor.presentation.components.ToggleRow
 import com.macedonga.visor.presentation.components.ValueRow
 import com.macedonga.visor.presentation.components.VisorSheet
 import com.macedonga.visor.presentation.components.WidePill
+import com.macedonga.visor.presentation.settings.components.SettingsPage
 import com.macedonga.visor.presentation.theme.Visor
 import java.time.Instant
 import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
-import org.json.JSONObject
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
 /** A backup waiting for the person's confirmation before restore starts. */
-private data class PendingRestore(val data: JSONObject, val encrypted: Boolean)
+private data class PendingRestore(val data: JsonObject, val encrypted: Boolean)
 
 /** Save every setting to a file, or put a saved file back. */
 @Composable
@@ -239,9 +241,9 @@ fun BackupScreen(
 
     pending?.let { item ->
         val backup = item.data
-        val count = backup.optJSONObject("glasses")?.length() ?: 0
-        val pairsCount = if (item.encrypted) backup.optJSONObject("credentials")?.optJSONArray("identities")?.length() ?: 0 else 0
-        val savedAt = runCatching { Instant.parse(backup.optString("saved")).toEpochMilli() }.getOrNull()
+        val count = (backup["glasses"] as? JsonObject)?.size ?: 0
+        val pairsCount = if (item.encrypted) ((backup["credentials"] as? JsonObject)?.get("identities") as? JsonArray)?.size ?: 0 else 0
+        val savedAt = runCatching { Instant.parse(backup.getValue("saved").jsonPrimitive.content).toEpochMilli() }.getOrNull()
         val text = if (!item.encrypted) {
             when {
                 count == 0 -> null
@@ -349,8 +351,8 @@ private fun PassphraseCreateSheet(onConfirm: (CharArray) -> Unit, onDismiss: () 
 @Composable
 private fun PassphraseUnlockSheet(
     savedAt: Long?,
-    onUnlock: suspend (CharArray) -> JSONObject,
-    onUnlocked: (JSONObject) -> Unit,
+    onUnlock: suspend (CharArray) -> JsonObject,
+    onUnlocked: (JsonObject) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val resources = LocalResources.current

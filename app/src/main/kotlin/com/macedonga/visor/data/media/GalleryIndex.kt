@@ -5,14 +5,19 @@ import com.macedonga.visor.domain.model.media.CaptureType
 import com.macedonga.visor.domain.model.media.Edit
 import com.macedonga.visor.domain.model.media.Kept
 import com.macedonga.visor.domain.repository.media.GalleryIndexRepository
-import com.macedonga.visor.domain.util.strings
+import com.macedonga.visor.domain.util.DoubleField
+import com.macedonga.visor.domain.util.LongField
+import com.macedonga.visor.domain.util.LooseList
+import com.macedonga.visor.domain.util.SureDouble
+import com.macedonga.visor.domain.util.SureLong
+import com.macedonga.visor.domain.util.VisorJson
 import java.io.File
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import org.json.JSONArray
-import org.json.JSONObject
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.serializer
 
 /** Every [Kept], in files/gallery.json, and each one's originals (HEIC, sensor logs) under files/captures. */
 class GalleryIndex(context: Context) : GalleryIndexRepository {
@@ -29,11 +34,11 @@ class GalleryIndex(context: Context) : GalleryIndexRepository {
     @Synchronized
     override fun dismiss(handle: String) {
         _dismissed.update { it + handle }
-        dismissedFile.replaceWith(JSONArray(_dismissed.value.toList()).toString())
+        dismissedFile.replaceWith(VisorJson.encodeToString(DISMISSED, _dismissed.value.toList()))
     }
 
     private fun readDismissed(): Set<String> =
-        runCatching { JSONArray(dismissedFile.readText()).strings().toSet() }.getOrDefault(emptySet())
+        runCatching { VisorJson.decodeFromString(DISMISSED, dismissedFile.readText()).toSet() }.getOrDefault(emptySet())
 
     override val entries: StateFlow<Map<String, Kept>> = _entries.asStateFlow()
 
@@ -44,16 +49,16 @@ class GalleryIndex(context: Context) : GalleryIndexRepository {
     @Synchronized
     private fun write(change: (Map<String, Kept>) -> Map<String, Kept>) {
         _entries.update(change)
-        val array = JSONArray()
-        for (k in _entries.value.values) array.put(k.toJson())
-        file.replaceWith(array.toString())
+        file.replaceWith(VisorJson.encodeToString(KEPT, _entries.value.values.map(::KeptJson)))
     }
 
     private fun read(): Map<String, Kept> = runCatching {
-        val array = JSONArray(file.readText())
-        (0 until array.length()).mapNotNull { runCatching { array.getJSONObject(it).toKept() }.getOrNull() }.associateBy { it.handle }
+        VisorJson.decodeFromString(KEPT, file.readText()).mapNotNull { runCatching { it.kept() }.getOrNull() }.associateBy { it.handle }
     }.getOrDefault(emptyMap())
 }
+
+private val KEPT = LooseList(KeptJson.serializer())
+private val DISMISSED = LooseList(String.serializer())
 
 /** Writes [text] beside this file, then renames it over, so a crash never leaves half a file. */
 private fun File.replaceWith(text: String) {
@@ -62,40 +67,31 @@ private fun File.replaceWith(text: String) {
     tmp.renameTo(this)
 }
 
-private fun Kept.toJson() = JSONObject().apply {
-    put("handle", handle)
-    put("uri", uri)
-    put("type", type.name)
-    put("takenAt", takenAt)
-    put("clipBytes", clipBytes)
-    put("keyFrameUs", keyFrameUs)
-    put("shutterNs", shutterNs)
-    lat?.let { put("lat", it) }
-    lon?.let { put("lon", it) }
-    if (!edit.isOriginal) {
-        put("edit", JSONObject().apply {
-            edit.frameUs?.let { put("frameUs", it) }
-            put("angle", edit.angle.toDouble())
-            put("crop", JSONArray(edit.crop.map { it.toDouble() }))
-        })
-    }
+@Serializable
+private class KeptJson(
+    val handle: String,
+    val uri: String,
+    val type: CaptureType,
+    @Serializable(SureLong::class) val takenAt: Long,
+    val clipBytes: LongField = null,
+    val keyFrameUs: LongField = null,
+    val shutterNs: LongField = null,
+    @Serializable(SureDouble::class) val lat: Double? = null,
+    @Serializable(SureDouble::class) val lon: Double? = null,
+    val edit: EditJson? = null,
+) {
+    constructor(k: Kept) : this(k.handle, k.uri, k.type, k.takenAt, k.clipBytes, k.keyFrameUs, k.shutterNs, k.lat, k.lon, if (k.edit.isOriginal) null else EditJson(k.edit))
+
+    fun kept() = Kept(handle, uri, type, takenAt, clipBytes ?: 0, keyFrameUs ?: -1, shutterNs ?: 0, lat, lon, edit?.edit() ?: Edit())
 }
 
-private fun JSONObject.toKept() = Kept(
-    handle = getString("handle"),
-    uri = getString("uri"),
-    type = CaptureType.valueOf(getString("type")),
-    takenAt = getLong("takenAt"),
-    clipBytes = optLong("clipBytes"),
-    keyFrameUs = optLong("keyFrameUs", -1),
-    shutterNs = optLong("shutterNs"),
-    lat = if (has("lat")) getDouble("lat") else null,
-    lon = if (has("lon")) getDouble("lon") else null,
-    edit = optJSONObject("edit")?.let { e ->
-        Edit(
-            frameUs = if (e.has("frameUs")) e.getLong("frameUs") else null,
-            angle = e.optDouble("angle").toFloat(),
-            crop = e.getJSONArray("crop").let { a -> List(4) { a.getDouble(it).toFloat() } },
-        )
-    } ?: Edit(),
-)
+@Serializable
+private class EditJson(
+    @Serializable(SureLong::class) val frameUs: Long? = null,
+    val angle: DoubleField = null,
+    val crop: List<@Serializable(SureDouble::class) Double>,
+) {
+    constructor(e: Edit) : this(e.frameUs, e.angle.toDouble(), e.crop.map { it.toDouble() })
+
+    fun edit() = Edit(frameUs, angle?.toFloat() ?: Float.NaN, List(4) { crop[it].toFloat() })
+}

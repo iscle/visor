@@ -27,28 +27,28 @@
                 ]
             },
             {
-                "role": "tool",
                 "tool_call_id": "c1",
-                "content": "the glasses photo is attached"
+                "content": "the glasses photo is attached",
+                "role": "tool"
             },
             {
                 "role": "user",
                 "content": [
                     {
-                        "type": "text",
-                        "text": "The current view from the glasses."
+                        "text": "The current view from the glasses.",
+                        "type": "text"
                     },
                     {
-                        "type": "image_url",
                         "image_url": {
                             "url": "data:image/jpeg;base64,/9j/AQID"
-                        }
+                        },
+                        "type": "image_url"
                     }
                 ]
             }
         ],
+        "tools": "golden:shared/tools-9a7532fe",
         "max_tokens": 400,
-        "tools": "golden:shared/tools-afedc060",
         "reasoning_effort": "none"
     }
 }

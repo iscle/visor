@@ -62,11 +62,11 @@ class ModelServicesTest {
             outcome { listModels(AssistantConfig(provider = Provider.OPENAI_COMPATIBLE, baseUrl = "http://lm.test/v1")).map { "${it.id} ${it.created}" } }
         }
         assertEquals("[c 30, d 20, b 1, a 0]", models(200, """{"object":"list","data":[{"id":"a"},{"id":"b","created":1.9},{"id":"c","created":"30"},{"id":"d","created":20,"x":null}]}"""))
-        assertEquals("[null 0, 5 0]", models(200, """{"data":[{"id":null},{"id":5,"created":null}]}"""))
+        assertEquals("[5 0]", models(200, """{"data":[{"id":null},{"id":5,"created":null}]}"""))
         assertEquals("[]", models(200, "{}"))
         assertEquals("[]", models(200, """{"data":null}"""))
-        assertEquals("! unreadable", models(200, """{"data":["a"]}"""))
-        assertEquals("! unreadable", models(200, """{"data":[{"name":"a"}]}"""))
+        assertEquals("[]", models(200, """{"data":["a"]}"""))
+        assertEquals("[]", models(200, """{"data":[{"name":"a"}]}"""))
         assertEquals("! unreadable", models(200, "[]"))
         assertEquals("! Incorrect API key (true, KEY)", models(401, """{"error":{"message":"Incorrect API key"}}"""))
         assertEquals("! HTTP 500 (false, null)", models(500, ""))
@@ -99,7 +99,7 @@ class ModelServicesTest {
         var n = 0
         fun speech(code: Int, body: String) = run { FakeHttp.replies(FakeHttp.Reply(code, body)); outcome { cloudSpeech(tts("tts-c${n++}.test"), "Ciao") } }
         assertEquals("! no such model", speech(404, """{"error":{"message":"no such model"}}"""))
-        assertEquals("! null", speech(400, """{"error":{"message":null}}"""))
+        assertEquals("! {\"error\":{\"message\":null}}", speech(400, """{"error":{"message":null}}"""))
         assertEquals("! {\"error\":\"flat\"}", speech(400, """{"error":"flat"}"""))
         assertEquals("! HTTP 500", speech(500, ""))
         FakeHttp.replies(FakeHttp.Reply(404, ""), FakeHttp.Reply(200, """{"choices":[{"message":{"content":"text"}}]}"""))
@@ -118,9 +118,9 @@ class ModelServicesTest {
         assertEquals("[]", voices("""{"voices":["a"]}""", 404))
     }
 
-    @Test fun `BUG - a null id lists a voice named null`() {
+    @Test fun `a voice with a null id goes by its name`() {
         FakeHttp.ok("""{"voices":[{"id":null,"name":"Real"}]}""")
-        assertEquals("[null]", outcome { speechVoices(tts("tts-f.test")) })
+        assertEquals("[Real]", outcome { speechVoices(tts("tts-f.test")) })
     }
 
     // --- The ChatGPT plan ----------------------------------------------------
@@ -140,9 +140,9 @@ class ModelServicesTest {
         Golden.same(state.replace("rt\\/test", "rt-2").replace("rt/test", "rt-2").replace("4102444800000", "12"), Seams.exportPlan(plan)!!)
     }
 
-    @Test fun `BUG - a null in the plan's kept sign-in becomes the word null`() {
+    @Test fun `a null in the plan's kept sign-in changes nothing`() {
         Seams.importPlan(plan, """{"access":null,"email":null}""")
-        assertEquals("null", store.config.value.chatGpt)
+        assertEquals("", store.config.value.chatGpt)
     }
 
     @Test fun `the plan's models`() {
@@ -150,7 +150,7 @@ class ModelServicesTest {
         fun models(body: String, code: Int = 200) = run { FakeHttp.replies(FakeHttp.Reply(code, body)); outcome { plan.models().map { "${it.id}=${it.name}" } } }
         assertEquals("[b=B, a=a]", models("""{"models":[{"slug":"b","display_name":"B","visibility":"list"},{"slug":"a","visibility":"list"},{"slug":"h","visibility":"hide"},{"slug":" ","visibility":"list"},{"visibility":"list"}]}"""))
         assertEquals("[]", models("{}"))
-        assertEquals("! unreadable", models("""{"models":["a"]}"""))
+        assertEquals("[]", models("""{"models":["a"]}"""))
         assertEquals("! not shared (true, null)", models("""{"error":{"message":"not shared"}}""", 403))
         assertEquals("! busy (false, null)", models("""{"detail":"busy"}""", 503))
         assertEquals("! HTTP 500 (false, null)", models("[]", 500))
@@ -159,22 +159,22 @@ class ModelServicesTest {
     private fun ask(stream: String, code: Int = 200): String {
         Seams.importPlan(plan, state)
         FakeHttp.replies(FakeHttp.Reply(code, stream))
-        return outcome { Golden.parse(Seams.respond(plan, """{"model":"m","store":true}""")) }
+        return outcome { Golden.parse(Seams.respond(plan, QUESTION)) }
     }
 
     @Test fun `the plan's stream - the last event, else the items, else the text`() {
         fun events(vararg e: String) = e.joinToString("") { "data: $it\n\n" }
-        assertEquals("""{"output":[{"type":"message"}],"id":"r"}""", ask(events("""{"type":"response.completed","response":{"output":[{"type":"message"}],"id":"r"}}""")))
-        Golden.same("""{"model":"m","store":false,"stream":true}""", FakeHttp.requests[0].body)
+        assertEquals("""{"output":[{"type":"message"}],"status":""}""", ask(events("""{"type":"response.completed","response":{"output":[{"type":"message"}],"id":"r"}}""")))
+        Golden.same("""{"model":"m","instructions":"i","input":[],"store":false,"stream":true}""", FakeHttp.requests[0].body)
         assertEquals(
-            """{"status":"completed","output":[{"type":"reasoning"},{"type":"message","n":1}]}""",
+            """{"output":[{"type":"reasoning"},{"type":"message","n":1}],"status":"completed"}""",
             ask(events("""{"type":"response.output_item.done","item":{"type":"reasoning"}}""", "not json", "{", """{"type":"response.output_item.done","item":{"type":"message","n":1}}""", """{"type":"response.completed","response":{"status":"completed","output":[]}}""")),
         )
         assertEquals(
-            """{"status":"incomplete","output":[{"type":"message","role":"assistant","content":[{"type":"output_text","text":"a/b7"}]}]}""",
+            """{"output":[{"content":[{"text":"a/b7","type":"output_text"}],"type":"message","role":"assistant"}],"status":"incomplete"}""",
             ask(events("""{"type":"response.output_text.delta","delta":"a\/b"}""", """{"type":"response.output_text.delta","delta":7}""", """{"type":"response.incomplete","response":{"status":"incomplete"}}""")),
         )
-        assertEquals("""{"output":null}""", ask(events("""{"type":"response.completed","response":{"output":null}}""")))
+        assertEquals("""{"output":[],"status":""}""", ask(events("""{"type":"response.completed","response":{"output":null}}""")))
         assertEquals("! the answer stopped before it was complete", ask(events("""{"type":"response.created"}""")))
         assertEquals("! unreadable", ask(events("""{"type":"response.completed"}""")))
     }
@@ -196,7 +196,7 @@ class ModelServicesTest {
             FakeHttp.Reply(401, "{}"), FakeHttp.Reply(200, """{"access_token":"at-2","refresh_token":"rt-2","expires_in":"3600"}"""),
             FakeHttp.Reply(200, "data: {\"type\":\"response.completed\",\"response\":{\"output\":[{}]}}\n\n"),
         )
-        runBlocking { Seams.respond(plan, "{}") }
+        runBlocking { Seams.respond(plan, QUESTION) }
         assertEquals("grant_type=refresh_token&client_id=client-test&refresh_token=rt%2Ftest&resource=https%3A%2F%2Fapi.openai.com%2Fv1", FakeHttp.requests[1].body)
         assertEquals("Bearer at-2", FakeHttp.requests[2].header("Authorization"))
         Golden.same(state.replace("at-test", "at-2").replace("rt/test", "rt-2").replace("4102444800000", "\"<expires_at, a number>\""), Seams.exportPlan(plan)!!) { Golden.hide(it, "expires_at", Golden.MILLIS) }
@@ -206,7 +206,7 @@ class ModelServicesTest {
         fun renew(code: Int, body: String) = run {
             Seams.importPlan(plan, state)
             FakeHttp.replies(FakeHttp.Reply(401, ""), FakeHttp.Reply(code, body))
-            outcome { Seams.respond(plan, "{}") } to store.config.value.chatGpt
+            outcome { Seams.respond(plan, QUESTION) } to store.config.value.chatGpt
         }
         assertEquals("! busy: later" to "a@b.test", renew(503, """{"error":"busy","error_description":"later"}"""))
         assertEquals("! the sign-in answered 500" to "a@b.test", renew(500, "<html>"))
@@ -264,15 +264,18 @@ class ModelServicesTest {
         prefs.edit().putString("provider_slots", """{"GROQ":{"key":"gsk"},"GROK":{"key":5,"model":null},"GEMINI":"x"}""").commit()
         s.switchProvider(Provider.GROQ)
         assertEquals(listOf("gsk", "", ""), s.config.value.run { listOf(apiKey, model, linesModel) })
-        // BUG: a null is read as the word.
         s.switchProvider(Provider.GROK)
-        assertEquals(listOf("5", "null", ""), s.config.value.run { listOf(apiKey, model, linesModel) })
+        assertEquals(listOf("5", "", ""), s.config.value.run { listOf(apiKey, model, linesModel) })
         s.switchProvider(Provider.GEMINI)
         assertEquals("", s.config.value.apiKey)
         prefs.edit().putString("provider_slots", "{broken").putString("live_provider_slots", "[]").commit()
         Seams.importSlots(s, """{"CLAUDE":{"key":"a","extra":1},"NOBODY":{"key":"b"},"GROQ":"x","OPENAI":{"key":null,"model":7}}""")
-        Golden.same("""{"CLAUDE":{"key":"a","model":"","lines":""},"OPENAI":{"key":"null","model":"7","lines":""}}""", prefs.getString("provider_slots", null)!!)
+        Golden.same("""{"CLAUDE":{"key":"a","model":"","lines":""},"OPENAI":{"key":"","model":"7","lines":""}}""", prefs.getString("provider_slots", null)!!)
         Seams.importLiveSlots(s, """{"OPENAI":{"key":"a","url":"u"},"CLAUDE":{"key":"not live"}}""")
         Golden.same("""{"OPENAI":{"key":"a","model":"","voice":"","url":"u"}}""", prefs.getString("live_provider_slots", null)!!)
+    }
+
+    private companion object {
+        const val QUESTION = """{"model":"m","instructions":"i","input":[]}"""
     }
 }

@@ -47,8 +47,6 @@ import com.macedonga.visor.domain.model.settings.languageOfVoice
 import com.macedonga.visor.domain.model.settings.matches
 import com.macedonga.visor.domain.model.settings.ownName
 import com.macedonga.visor.domain.model.setup.ProvisionStep
-import com.macedonga.visor.domain.util.objects
-import com.macedonga.visor.domain.util.strings
 import com.macedonga.visor.presentation.assistant.awaiting
 import com.macedonga.visor.presentation.common.copy
 import com.macedonga.visor.presentation.gallery.GalleryItem
@@ -67,7 +65,6 @@ import java.util.Locale
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import org.json.JSONArray
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -227,12 +224,6 @@ class ModelTest {
         assertEquals(listOf(3, 1, 1), moments(shots).map { it.size })
         assertEquals(listOf(3, 1), moments(shots, max = 2).map { it.size })
         assertEquals(0, moments(emptyList()).size)
-    }
-
-    @Test fun `a json array as a list`() {
-        assertEquals(listOf("a", "1"), JSONArray("""["a",1]""").strings())
-        assertEquals(listOf(1, 2), JSONArray("""[{"n":1},{"n":2}]""").objects().map { it.getInt("n") })
-        assertTrue(runCatching { JSONArray("""[{"n":1},2]""").objects() }.isFailure)
     }
 
     @Test fun `home network addresses and web origins`() {

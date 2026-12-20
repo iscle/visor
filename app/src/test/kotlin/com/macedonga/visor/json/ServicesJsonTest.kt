@@ -67,7 +67,6 @@ import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -187,10 +186,12 @@ class ServicesJsonTest {
         val file = File(context.filesDir, "briefing_cards.json")
         file.writeText("""[{"app":"a","id":1,"name":"n","icon":"i","payload":"{}","new":1}]""")
         assertEquals(listOf("a", "1", null), restarted().briefingCards().all.value.single().run { listOf(app, id, detail) })
-        for (bad in listOf("", "{}", """[{"app":"a"}]""", """[{"app":"a","id":"1","name":"n","icon":"i","payload":"{}"},5]""")) {
+        for (bad in listOf("", "{}", """[{"app":"a"}]""")) {
             file.writeText(bad)
             assertEquals(bad, 0, restarted().briefingCards().all.value.size)
         }
+        file.writeText("""[{"app":"a","id":"1","name":"n","icon":"i","payload":"{}"},5]""")
+        assertEquals("only the bad one is lost", 1, restarted().briefingCards().all.value.size)
     }
 
     // --- svc9002, the Briefing panel -------------------------------------------
@@ -240,7 +241,7 @@ class ServicesJsonTest {
         val bloks = fields(gunzip(fields(plain.bytes(10)).bytes(1))).repeatedBytes(1).map { fields(it) }
         assertEquals(listOf("Weather" to "h9", "7" to ""), bloks.map { it.text(1) to it.text(3) })
         assertEquals("", bloks[1].text(2))
-        assertEquals("null", fields(gunzip(fields(plain.bytes(10)).bytes(1))).text(2))
+        assertEquals("a null preview is none", "", fields(gunzip(fields(plain.bytes(10)).bytes(1))).text(2))
 
         val card = r.briefingCards().run { set("app.one", "c", "Mine", "heart", Layout { text("Hi") }, Layout { text("In") }); all.value.single() }
         meta(cards().replace(""",{"id":7}""", ""))
@@ -288,7 +289,7 @@ class ServicesJsonTest {
     @Test fun `data fetcher - the headers in an instagram link`() {
         val none = headersOf("{}")
         assertEquals(mapOf("X-A" to "a/b", "N" to "5", "D" to "1.5", "B" to "true"), headersOf("""{"X-A":"a\/b","N":5,"D":1.5,"B":true}""") - none.keys)
-        assertEquals("null as a word", mapOf("X" to "null"), headersOf("""{"X":null}""") - none.keys)
+        assertEquals("a null is no header", mapOf("Y" to "1"), headersOf("""{"X":null,"Y":1}""") - none.keys)
         for (bad in listOf("", "[]", "x", "{\"a\":")) assertEquals(bad, none, headersOf(bad))
     }
 
@@ -350,8 +351,8 @@ class ServicesJsonTest {
         assertTrue(FakeHttp.requests.single().url, FakeHttp.requests.single().url.startsWith("https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&extratags=1&limit=10&accept-language="))
     }
 
-    @Test fun `places - BUG - a null name is a place named null`() = runBlocking {
-        assertEquals("null", fields(places(FakeHttp.Reply(200, """[{"name":null,"display_name":"Real, name","lat":"1","lon":"2"}]"""), "x").bytes(2)).text(2))
+    @Test fun `places - a null name is no name`() = runBlocking {
+        assertEquals("Real", fields(places(FakeHttp.Reply(200, """[{"name":null,"display_name":"Real, name","lat":"1","lon":"2"}]"""), "x").bytes(2)).text(2))
     }
 
     @Test fun `places - an answer that is no list`() = runBlocking {
@@ -359,8 +360,9 @@ class ServicesJsonTest {
         assertEquals(listOf(1L, 0L), listOf(f.varint(1), f.varint(4)))
     }
 
-    @Test fun `places - an element that is no place ends the search`() = runBlocking {
-        assertEquals(1L, places(FakeHttp.Reply(200, "[5]"), "x").varint(1))
+    @Test fun `places - an element that is no place is left out`() = runBlocking {
+        val f = places(FakeHttp.Reply(200, """[5,{"name":"P","lat":"1","lon":"2","address":[],"extratags":null}]"""), "x")
+        assertEquals(listOf(0L, listOf("P")), listOf(f.varint(1), f.repeatedBytes(2).map { fields(it).text(2) }))
     }
 
     // --- svc11004, Maps -------------------------------------------------------------

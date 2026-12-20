@@ -29,12 +29,12 @@ import com.macedonga.visor.data.band.Bands
 import com.macedonga.visor.data.band.DeviceLease
 import com.macedonga.visor.data.developer.DeveloperMode
 import com.macedonga.visor.data.display.CaptionPacks
-import com.macedonga.visor.data.gallery.PhoneLibrary
 import com.macedonga.visor.data.display.Captions
+import com.macedonga.visor.data.display.Teleprompter
+import com.macedonga.visor.data.gallery.PhoneLibrary
 import com.macedonga.visor.data.glasses.connection.DISPLAY_STATUS_TYPES
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.glasses.connection.SVC_STATUS
-import com.macedonga.visor.data.display.Teleprompter
 import com.macedonga.visor.data.glasses.protocol.Dat
 import com.macedonga.visor.data.glasses.settings.GlassesContact
 import com.macedonga.visor.data.glasses.settings.GlassesSettings
@@ -51,18 +51,18 @@ import com.macedonga.visor.data.language.LanguageInstaller
 import com.macedonga.visor.data.language.restartGlassesAssistant
 import com.macedonga.visor.data.link.ClassicBond
 import com.macedonga.visor.data.link.WifiLink
+import com.macedonga.visor.data.live.GlassesApp
+import com.macedonga.visor.data.live.LiveSettingsStore
+import com.macedonga.visor.data.live.LiveStream
+import com.macedonga.visor.data.live.Screencast
+import com.macedonga.visor.data.live.SessionApp
+import com.macedonga.visor.data.live.StreamReceiver
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.media.AirshipReceiver
 import com.macedonga.visor.data.media.Albums
 import com.macedonga.visor.data.media.AppInstall
-import com.macedonga.visor.data.live.GlassesApp
 import com.macedonga.visor.data.media.GlassesConfig
-import com.macedonga.visor.data.live.LiveSettingsStore
-import com.macedonga.visor.data.live.LiveStream
 import com.macedonga.visor.data.media.MediaImport
-import com.macedonga.visor.data.live.Screencast
-import com.macedonga.visor.data.live.SessionApp
-import com.macedonga.visor.data.live.StreamReceiver
 import com.macedonga.visor.data.media.requestAsset
 import com.macedonga.visor.data.notifications.GlassesNotification
 import com.macedonga.visor.data.notifications.PhoneContacts
@@ -94,6 +94,7 @@ import com.macedonga.visor.domain.model.glasses.isDisplayBuild
 import com.macedonga.visor.domain.model.media.RecordStart
 import com.macedonga.visor.domain.model.media.ScreencastPhase
 import com.macedonga.visor.domain.model.media.StreamQuality
+import com.macedonga.visor.domain.util.VisorJson
 import com.macedonga.visor.entry.GlassesService
 import com.macedonga.visor.kit.protocol.BriefingCard
 import com.macedonga.visor.kit.protocol.Layout
@@ -123,8 +124,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
-import org.json.JSONArray
-import org.json.JSONObject
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
 
 /**
  * Debug builds only: the app over adb, with the phone locked. The answer is the broadcast's result
@@ -626,15 +630,14 @@ class DebugReceiver : BroadcastReceiver() {
                 } else if (!intent.getBooleanExtra("shape", false)) text.take(4000) else {
                     // Every path with its type, a string's length and start: the structure without the bulk.
                     val out = StringBuilder()
-                    fun walk(path: String, v: Any?) {
+                    fun walk(path: String, v: JsonElement) {
                         when (v) {
-                            is JSONObject -> v.keys().forEach { walk("$path.$it", v.opt(it)) }
-                            is JSONArray -> { out.append("$path [${v.length()}]\n"); if (v.length() > 0) walk("$path[0]", v.opt(0)) }
-                            is String -> out.append("$path str(${v.length}) ${v.take(60).replace('\n', ' ')}\n")
-                            else -> out.append("$path = $v\n")
+                            is JsonObject -> v.forEach { (k, value) -> walk("$path.$k", value) }
+                            is JsonArray -> { out.append("$path [${v.size}]\n"); v.firstOrNull()?.let { walk("$path[0]", it) } }
+                            is JsonPrimitive -> if (v.isString) out.append("$path str(${v.content.length}) ${v.content.take(60).replace('\n', ' ')}\n") else out.append("$path = $v\n")
                         }
                     }
-                    walk("", JSONObject(text))
+                    walk("", VisorJson.parseToJsonElement(text))
                     out.toString().take(4000)
                 }
             }
@@ -825,7 +828,7 @@ class DebugReceiver : BroadcastReceiver() {
             "MCP_CALL" -> answerLater {
                 val box = mcp.toolbox()
                 val tool = box.find(intent.getStringExtra("tool").orEmpty()) ?: return@answerLater "no such tool; have ${box.tools.joinToString { it.name }}"
-                val (result, action) = mcp.call(tool, JSONObject(intent.getStringExtra("args") ?: "{}"))
+                val (result, action) = mcp.call(tool, VisorJson.parseToJsonElement(intent.getStringExtra("args") ?: "{}").jsonObject)
                 "error=${result.isError} action=$action\n${result.text}"
             }
             "MCP_SIGNIN" -> answerLater {

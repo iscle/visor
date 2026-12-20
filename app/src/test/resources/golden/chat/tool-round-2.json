@@ -33,7 +33,7 @@
                         "type": "function",
                         "function": {
                             "name": "remember",
-                            "arguments": "{fact: 'loosely written', }"
+                            "arguments": "{fact: \"loosely written\", }"
                         }
                     },
                     {
@@ -41,7 +41,7 @@
                         "type": "function",
                         "function": {
                             "name": "remember",
-                            "arguments": "{fact: 'loosely written'}"
+                            "arguments": "{fact: \"loosely written\"}"
                         }
                     },
                     {
@@ -80,43 +80,43 @@
                 ]
             },
             {
-                "role": "tool",
                 "tool_call_id": "c1",
-                "content": "kept"
+                "content": "kept",
+                "role": "tool"
             },
             {
-                "role": "tool",
                 "tool_call_id": "c2",
-                "content": "nothing to remember"
+                "content": "kept",
+                "role": "tool"
             },
             {
-                "role": "tool",
                 "tool_call_id": "c3",
-                "content": "kept"
+                "content": "kept",
+                "role": "tool"
             },
             {
-                "role": "tool",
                 "tool_call_id": "c4",
-                "content": "nothing to remember"
+                "content": "nothing to remember",
+                "role": "tool"
             },
             {
-                "role": "tool",
                 "tool_call_id": "c5",
-                "content": "kept"
+                "content": "kept",
+                "role": "tool"
             },
             {
-                "role": "tool",
                 "tool_call_id": "c6",
-                "content": "kept"
+                "content": "kept",
+                "role": "tool"
             },
             {
-                "role": "tool",
                 "tool_call_id": "7",
-                "content": "nothing to remember"
+                "content": "nothing to remember",
+                "role": "tool"
             }
         ],
+        "tools": "golden:shared/tools-384dd3e5",
         "max_tokens": 400,
-        "tools": "golden:shared/tools-d214bf48",
         "reasoning_effort": "none"
     }
 }

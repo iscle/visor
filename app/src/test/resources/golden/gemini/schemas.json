@@ -29,7 +29,7 @@
                 },
                 "c3": {
                     "enum": [
-                        "{\"k\":\"a\\/b\"}"
+                        "{\"k\":\"a/b\"}"
                     ]
                 },
                 "c4": {
@@ -56,7 +56,7 @@
                             "z": {
                                 "type": "integer",
                                 "minimum": 0,
-                                "maximum": 1
+                                "maximum": 1.0
                             }
                         },
                         "required": [

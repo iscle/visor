@@ -1,7 +1,11 @@
 package com.macedonga.visor.data.assistant.mcp
 
+import com.macedonga.visor.data.assistant.api.RpcMessage
+import com.macedonga.visor.data.assistant.api.errorMessage
 import com.macedonga.visor.domain.model.assistant.McpException
 import com.macedonga.visor.domain.model.assistant.Transport
+import com.macedonga.visor.domain.util.LooseList
+import com.macedonga.visor.domain.util.VisorJson
 import java.io.IOException
 import java.io.InterruptedIOException
 import java.net.ConnectException
@@ -29,8 +33,6 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import okio.BufferedSource
-import org.json.JSONArray
-import org.json.JSONObject
 
 internal val JSON = "application/json".toMediaType()
 
@@ -65,8 +67,7 @@ internal fun IOException.asMcp(): McpException = when {
 internal fun Response.requireSuccess(session: Boolean) {
     if (isSuccessful) return
     val body = runCatching { peekBody(4096).string() }.getOrDefault("")
-    val said = runCatching { JSONObject(body).let { it.optJSONObject("error")?.optString("message") ?: it.optString("error_description").ifEmpty { it.optString("error") } } }
-        .getOrNull()?.takeIf { it.isNotBlank() } ?: body.take(160).takeIf { it.isNotBlank() && !it.trimStart().startsWith("<") }
+    val said = (errorMessage(body) ?: OAuthError.of(body)?.let { it.description.ifEmpty { it.error } })?.takeIf { it.isNotBlank() } ?: body.take(160).takeIf { it.isNotBlank() && !it.trimStart().startsWith("<") }
     val detail = "HTTP $code" + (said?.let { ": $it" } ?: "")
     throw when (code) {
         401 -> McpException(McpException.Kind.UNAUTHORIZED, detail, challenge = header("WWW-Authenticate"))
@@ -103,15 +104,9 @@ internal fun readEvents(source: BufferedSource, onEvent: (event: String, data: S
 }
 
 /** One JSON-RPC message or a batch of them, as a list; anything else is no messages. */
-internal fun messages(text: String): List<JSONObject> = runCatching {
-    val t = text.trim()
-    if (t.startsWith("[")) JSONArray(t).let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) } } else listOf(JSONObject(t))
+internal fun messages(text: String): List<RpcMessage> = runCatching {
+    if (text.trimStart().startsWith("[")) VisorJson.decodeFromString(LooseList(RpcMessage.serializer()), text) else listOf(VisorJson.decodeFromString<RpcMessage>(text))
 }.getOrDefault(emptyList())
-
-internal fun JSONObject.isResponseTo(id: Long): Boolean = !has("method") && opt("id")?.toString() == id.toString()
-
-internal fun rpcMessage(method: String, params: JSONObject? = null, id: Long? = null): JSONObject = JSONObject().put("jsonrpc", "2.0")
-    .apply { if (id != null) put("id", id) }.put("method", method).apply { if (params != null) put("params", params) }
 
 /** How the messages go back and forth. Server requests and notifications go to the session's handler. */
 internal interface RpcTransport {
@@ -120,16 +115,16 @@ internal interface RpcTransport {
     var protocolVersion: String?
 
     /** Sends request [id] and returns the server's response to it, result or error. */
-    suspend fun request(id: Long, message: JSONObject): JSONObject
+    suspend fun request(id: Long, message: RpcMessage): RpcMessage
 
     /** Sends a notification, or the response to a server's request. */
-    suspend fun send(message: JSONObject)
+    suspend fun send(message: RpcMessage)
 
     fun close()
 }
 
 /** What answers a server's own requests and takes its notifications: a response to send, or null. */
-internal typealias Inbound = suspend (JSONObject) -> JSONObject?
+internal typealias Inbound = suspend (RpcMessage) -> RpcMessage?
 
 /**
  * The Streamable HTTP transport: each message is a POST, answered with JSON or with an event stream that carries the
@@ -158,8 +153,8 @@ internal class StreamableHttp(
 
     override val alive: Boolean get() = !closed
 
-    private suspend fun post(message: JSONObject): Request = Request.Builder().url(url)
-        .post(message.toString().toRequestBody(JSON))
+    private suspend fun post(message: RpcMessage): Request = Request.Builder().url(url)
+        .post(VisorJson.encodeToString(message).toRequestBody(JSON))
         .header("Accept", "application/json, text/event-stream")
         .apply {
             session?.let { header("Mcp-Session-Id", it) }
@@ -168,9 +163,9 @@ internal class StreamableHttp(
         }
         .build()
 
-    override suspend fun request(id: Long, message: JSONObject): JSONObject = coroutineScope {
+    override suspend fun request(id: Long, message: RpcMessage): RpcMessage = coroutineScope {
         // The server's own messages on the way are answered while the stream is still being read.
-        val aside = Channel<JSONObject>(Channel.UNLIMITED)
+        val aside = Channel<RpcMessage>(Channel.UNLIMITED)
         val handler = launch { for (m in aside) inbound(m)?.let { runCatching { send(it) } } }
         try {
             val sent = session != null
@@ -178,7 +173,7 @@ internal class StreamableHttp(
                 response.requireSuccess(sent)
                 response.header("Mcp-Session-Id")?.let { session = it }
                 val type = response.body.contentType()?.let { "${it.type}/${it.subtype}" }.orEmpty()
-                var reply: JSONObject? = null
+                var reply: RpcMessage? = null
                 when (type) {
                     "text/event-stream" -> readEvents(response.body.source()) { _, data ->
                         for (m in messages(data)) if (m.isResponseTo(id)) reply = m else aside.trySend(m)
@@ -195,7 +190,7 @@ internal class StreamableHttp(
         }
     }
 
-    override suspend fun send(message: JSONObject) {
+    override suspend fun send(message: RpcMessage) {
         val sent = session != null
         http.newCall(post(message)).fetch { it.requireSuccess(sent) }
     }
@@ -241,8 +236,8 @@ internal class LegacySse(
 
     private val job = Job(parent.coroutineContext[Job])
     private val scope = CoroutineScope(parent.coroutineContext + job + Dispatchers.IO)
-    private val pending = ConcurrentHashMap<String, CompletableDeferred<JSONObject>>()
-    private val aside = Channel<JSONObject>(Channel.UNLIMITED)
+    private val pending = ConcurrentHashMap<String, CompletableDeferred<RpcMessage>>()
+    private val aside = Channel<RpcMessage>(Channel.UNLIMITED)
     private var endpoint: HttpUrl? = null
     private var call: Call? = null
 
@@ -266,7 +261,7 @@ internal class LegacySse(
                             url.resolve(data.trim())?.let(ready::complete)
                         } else {
                             for (m in messages(data)) {
-                                if (m.has("method")) aside.trySend(m) else m.opt("id")?.toString()?.let { pending.remove(it) }?.complete(m)
+                                if (m.method != null) aside.trySend(m) else m.idText?.let { pending.remove(it) }?.complete(m)
                             }
                         }
                         !closed
@@ -285,15 +280,15 @@ internal class LegacySse(
             ?: throw McpException(McpException.Kind.NOT_MCP, "the event stream never said where to send messages").also { close() }
     }
 
-    private suspend fun postTo(message: JSONObject) {
+    private suspend fun postTo(message: RpcMessage) {
         val to = endpoint ?: throw McpException(McpException.Kind.PROTOCOL, "not open")
-        val request = Request.Builder().url(to).post(message.toString().toRequestBody(JSON))
+        val request = Request.Builder().url(to).post(VisorJson.encodeToString(message).toRequestBody(JSON))
             .apply { headers().forEach { (k, v) -> header(k, v) } }.build()
         http.newCall(request).fetch { it.requireSuccess(false) }
     }
 
-    override suspend fun request(id: Long, message: JSONObject): JSONObject {
-        val answer = CompletableDeferred<JSONObject>()
+    override suspend fun request(id: Long, message: RpcMessage): RpcMessage {
+        val answer = CompletableDeferred<RpcMessage>()
         pending[id.toString()] = answer
         try {
             postTo(message)
@@ -303,7 +298,7 @@ internal class LegacySse(
         }
     }
 
-    override suspend fun send(message: JSONObject) = postTo(message)
+    override suspend fun send(message: RpcMessage) = postTo(message)
 
     override fun close() {
         closed = true

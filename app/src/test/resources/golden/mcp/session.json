@@ -4,18 +4,18 @@
         "version": null,
         "auth": "Bearer mcp-test",
         "body": {
-            "jsonrpc": "2.0",
             "id": 1,
             "method": "initialize",
             "params": {
                 "protocolVersion": "2025-11-25",
-                "capabilities": {},
                 "clientInfo": {
                     "name": "visor",
                     "title": "Visor",
                     "version": "9.9"
-                }
-            }
+                },
+                "capabilities": {}
+            },
+            "jsonrpc": "2.0"
         }
     },
     {
@@ -23,8 +23,8 @@
         "version": "2025-06-18",
         "auth": "Bearer mcp-test",
         "body": {
-            "jsonrpc": "2.0",
-            "method": "notifications/initialized"
+            "method": "notifications/initialized",
+            "jsonrpc": "2.0"
         }
     },
     {
@@ -32,9 +32,9 @@
         "version": "2025-06-18",
         "auth": "Bearer mcp-test",
         "body": {
-            "jsonrpc": "2.0",
             "id": 2,
-            "method": "tools/list"
+            "method": "tools/list",
+            "jsonrpc": "2.0"
         }
     },
     {
@@ -42,12 +42,12 @@
         "version": "2025-06-18",
         "auth": "Bearer mcp-test",
         "body": {
-            "jsonrpc": "2.0",
             "id": 3,
             "method": "tools/list",
             "params": {
                 "cursor": "p/2"
-            }
+            },
+            "jsonrpc": "2.0"
         }
     },
     {
@@ -55,7 +55,6 @@
         "version": "2025-06-18",
         "auth": "Bearer mcp-test",
         "body": {
-            "jsonrpc": "2.0",
             "id": 4,
             "method": "tools/call",
             "params": {
@@ -65,7 +64,8 @@
                     "url": "a/b",
                     "n": null
                 }
-            }
+            },
+            "jsonrpc": "2.0"
         }
     }
 ]

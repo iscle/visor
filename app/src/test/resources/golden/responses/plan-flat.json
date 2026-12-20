@@ -13,20 +13,20 @@
                 "role": "user",
                 "content": [
                     {
-                        "type": "input_text",
-                        "text": "How tall is it?"
+                        "text": "How tall is it?",
+                        "type": "input_text"
                     }
                 ]
             }
         ],
+        "tools": "golden:shared/tools-dc17bce7",
         "store": false,
-        "tools": "golden:shared/tools-9ec5e89e",
+        "stream": true,
         "reasoning": {
             "effort": "low"
         },
         "include": [
             "reasoning.encrypted_content"
-        ],
-        "stream": true
+        ]
     }
 }

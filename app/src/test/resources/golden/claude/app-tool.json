@@ -14,12 +14,12 @@
                 "role": "user",
                 "content": [
                     {
-                        "type": "text",
-                        "text": "Count"
+                        "text": "Count",
+                        "type": "text"
                     }
                 ]
             }
         ],
-        "tools": "golden:shared/tools-1c4bb216"
+        "tools": "golden:shared/tools-e1281a1f"
     }
 }

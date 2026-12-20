@@ -19,6 +19,12 @@ import com.macedonga.visor.domain.model.glasses.PairSeen
 import com.macedonga.visor.domain.model.glasses.productId
 import com.macedonga.visor.domain.model.media.LivePhase
 import com.macedonga.visor.domain.repository.glasses.LastSeenRepository
+import com.macedonga.visor.domain.util.BooleanField
+import com.macedonga.visor.domain.util.DoubleField
+import com.macedonga.visor.domain.util.IntField
+import com.macedonga.visor.domain.util.LongField
+import com.macedonga.visor.domain.util.TextField
+import com.macedonga.visor.domain.util.VisorJson
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -35,7 +41,8 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import org.json.JSONObject
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 
 /** How each pair was when last heard from, kept across launches; one per process, written by the service, read by every screen. */
 @Singleton
@@ -173,38 +180,46 @@ class LastSeen @Inject constructor(
         return old
     }
 
-    private fun encode(s: PairSeen): String = JSONObject().apply {
-        s.glasses?.let { put("glasses", it) }
-        s.case?.let { put("case", it) }
-        if (s.caseCharging) put("case_charging", true)
-        put("at", s.at)
-        put("folded", s.folded)
-        put("in_case", s.inCase)
-        s.freeMb?.let { put("free_mb", it) }
-        s.volume?.let { put("volume", it) }
-        s.temperatureC?.let { put("temperature", it) }
-        s.name?.let { put("name", it) }
-        if (s.nameToSend) put("name_to_send", true)
-        s.product?.let { put("product", it) }
-    }.toString()
+    private fun encode(s: PairSeen): String = VisorJson.encodeToString(
+        SeenJson(
+            s.glasses, s.case, s.caseCharging.takeIf { it }, s.at, s.folded, s.inCase, s.freeMb, s.volume, s.temperatureC, s.name, s.nameToSend.takeIf { it }, s.product,
+        ),
+    )
 
     private fun decode(text: String): PairSeen? = runCatching {
-        val o = JSONObject(text)
+        val o = VisorJson.decodeFromString<SeenJson>(text)
         PairSeen(
-            glasses = o.optInt("glasses", -1).takeIf { it >= 0 },
-            case = o.optInt("case", -1).takeIf { it >= 0 },
-            caseCharging = o.optBoolean("case_charging"),
-            at = o.optLong("at", 0),
-            folded = o.optBoolean("folded"),
-            inCase = o.optBoolean("in_case"),
-            freeMb = o.optLong("free_mb", -1).takeIf { it >= 0 },
-            volume = o.optInt("volume", -1).takeIf { it in 0..100 },
-            temperatureC = o.optDouble("temperature").takeIf { !it.isNaN() },
-            name = o.optString("name").takeIf { it.isNotEmpty() },
-            nameToSend = o.optBoolean("name_to_send"),
-            product = o.optInt("product", -1).takeIf { it >= 0 },
+            glasses = o.glasses?.takeIf { it >= 0 },
+            case = o.case?.takeIf { it >= 0 },
+            caseCharging = o.caseCharging == true,
+            at = o.at ?: 0,
+            folded = o.folded == true,
+            inCase = o.inCase == true,
+            freeMb = o.freeMb?.takeIf { it >= 0 },
+            volume = o.volume?.takeIf { it in 0..100 },
+            temperatureC = o.temperature?.takeIf { !it.isNaN() },
+            name = o.name?.takeIf { it.isNotEmpty() },
+            nameToSend = o.nameToSend == true,
+            product = o.product?.takeIf { it >= 0 },
         )
     }.getOrNull()
+
+    /** A pair's line in the preferences; what is not known, or false where that is the rule, is left out. */
+    @Serializable
+    private class SeenJson(
+        val glasses: IntField = null,
+        val case: IntField = null,
+        @SerialName("case_charging") val caseCharging: BooleanField = null,
+        val at: LongField = null,
+        val folded: BooleanField = null,
+        @SerialName("in_case") val inCase: BooleanField = null,
+        @SerialName("free_mb") val freeMb: LongField = null,
+        val volume: IntField = null,
+        val temperature: DoubleField = null,
+        val name: TextField = null,
+        @SerialName("name_to_send") val nameToSend: BooleanField = null,
+        val product: IntField = null,
+    )
 
     companion object {
         const val LEFTOVER_NAME = "VisorTest"

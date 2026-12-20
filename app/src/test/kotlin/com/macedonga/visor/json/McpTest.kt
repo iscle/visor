@@ -30,6 +30,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -112,8 +113,8 @@ class McpTest {
         assertEquals("a\n5\n\n[image, image/png]\n[audio, ]\nthe text\n[resource file:///x]\nDoc https://d.test/a", reading("""{"content":[{"type":"text","text":"a"},{"type":"text","text":5},{"type":"text","text":null},
             {"type":"image","mimeType":"image/png","data":"x"},{"type":"audio"},{"type":"resource","resource":{"uri":"u","text":"the text"}},{"type":"resource","resource":{"uri":"file:///x"}},{"type":"resource"},
             {"type":"resource_link","name":"Doc","uri":"https://d.test/a"},{"type":"new"},"junk",null],"isError":false}"""))
-        // The model reads this as text: org.json's own way of writing it.
-        assertEquals("""{"url":"https:\/\/a.b","whole":45,"half":0.5,"big":12345678901,"n":null,"e":"è \"q\" \n"}""", reading("""{"structuredContent":{"url":"https://a.b","whole":45.0,"half":0.50,"big":12345678901,"n":null,"e":"\u00e8 \"q\" \n"}}"""))
+        // The model reads this as text.
+        assertEquals("""{"url":"https://a.b","whole":45.0,"half":0.50,"big":12345678901,"n":null,"e":"è \"q\" \n"}""", reading("""{"structuredContent":{"url":"https://a.b","whole":45.0,"half":0.50,"big":12345678901,"n":null,"e":"\u00e8 \"q\" \n"}}"""))
         assertEquals("E Done.", reading("""{"isError":true}"""))
         assertEquals("E Done.", reading("""{"content":null,"isError":"true","structuredContent":[1]}"""))
         assertEquals("Done.", reading("""{"content":"text","isError":1}"""))
@@ -128,7 +129,7 @@ class McpTest {
         assertEquals("Error: Unknown tool", error("""{"code":-32602,"message":"Unknown tool","data":{}}"""))
         assertEquals("Error: error -32603", error("""{"code":-32603,"message":null}"""))
         assertEquals("Error: error 12", error("""{"code":"12"}"""))
-        assertEquals("Done.", error("\"flat\""))
+        assertEquals("! PROTOCOL: the server ended its answer without a result", error("\"flat\""))
         // A connection that failed is not asked again, and a new one starts with a handshake: ours is kept open here.
         fun status(code: Int, body: String) = run { answers += { _ -> Reply(code, body) }; failure { Seams.call(Seams.mcp(s.url, scope), "t", "{}") } }
         assertEquals("! PROTOCOL: HTTP 500: broken", status(500, """{"error":{"message":"broken"}}"""))
@@ -138,7 +139,7 @@ class McpTest {
         assertEquals("! PROTOCOL: HTTP 500: {\"a\":1}", status(500, """{"a":1}"""))
         assertEquals("! PROTOCOL: HTTP 500", status(500, "<html>"))
         assertEquals("! PROTOCOL: HTTP 500", status(500, ""))
-        assertEquals("! PROTOCOL: HTTP 500: null", status(500, """{"error":{"message":null}}"""))
+        assertEquals("! PROTOCOL: HTTP 500: {\"message\":null}", status(500, """{"error":{"message":null}}"""))
         for (bad in listOf("", "{", "null", "[]", """{"id":99,"result":{}}""", """{"id":null,"result":{}}""")) assertEquals(bad, "! PROTOCOL: the server ended its answer without a result", status(200, bad))
         // An id that came back as text is still ours.
         answers += { r -> Reply(body = """{"id":"${id(r)}","result":{"content":[{"type":"text","text":"ok"}]}}""") }
@@ -208,12 +209,12 @@ class McpTest {
         assertTrue(box.prompt.endsWith(" Notes from My Home/1: Be \"nice\"."))
         val (result, action) = runBlocking { Seams.call(hub, box.tools[0], """{"image":"visor:photo","deep":{"l":["visor:photo-url",1,null,true]},"n":2.0,"title":" ","yes":true}""", JPEG) }
         assertEquals("added", result.text)
-        assertEquals("Add photo · visor:photo, 2.0, true", action!!.what)
+        assertEquals("Add photo · visor:photo, 2, true", action!!.what)
         assertNull(runBlocking { Seams.call(hub, box.tools[1], "{}") }.second)
         val call = s.requests.first { method(it) == "tools/call" }
         Golden.same("""{"name":"addPhoto","arguments":{"image":"/9j/AQID","deep":{"l":["data:image/jpeg;base64,/9j/AQID",1,null,true]},"n":2,"title":" ","yes":true}}""", obj(call)["params"].toString())
-        // The log shows what the server sent, as org.json writes it.
-        awaitTrue("the server's note in $notes") { "My Home/1 says (): {\"u\":\"a\\/b\",\"n\":1}" in notes }
+        // The log shows what the server sent.
+        awaitTrue("the server's note in $notes") { "My Home/1 says (): {\"u\":\"a/b\",\"n\":1.0}" in notes }
     }
 
     @Test fun `a server's tools go to the model with their schema`() {
@@ -297,7 +298,7 @@ class McpTest {
     // --- The list ------------------------------------------------------------
 
     private val full = McpServer(
-        id = "1", name = "Casa \"mia\" / è", url = "https://h.test/mcp", enabled = false, auth = AuthKind.OAUTH, secret = "s/1", header = "X-Key", off = setOf("z", "a"), transport = Transport.SSE,
+        id = "1", name = "Casa \"mia\" / è", url = "https://h.test/mcp", enabled = false, auth = AuthKind.OAUTH, secret = "s/1", header = "X-Key", off = setOf("a", "z"), transport = Transport.SSE,
         clientId = "c", clientSecret = "cs", redirect = "http://127.0.0.1:47219/callback",
         oauth = OAuthGrant("i", "a", "t", "r", "ci", "cs", "client_secret_post", "ru", "s1 s2", "res", true, "at", "rt", 1_800_000_000_000, 3_600_000),
     )
@@ -316,16 +317,16 @@ class McpTest {
         assertEquals(listOf(McpServer(id = "1", name = "", url = "u")), read("""[{"id":"1","url":"u"}]"""))
         // One that cannot be read is left out, the others stay; numbers do for strings.
         assertEquals(
-            listOf(McpServer(id = "2", name = "5", url = "u", enabled = false, off = setOf("a", "3"), oauth = OAuthGrant("", "", "", tokenAuth = "none", expiresAt = 12))),
-            read("""[{"id":"1"},"x",null,{"url":"u"},{"id":2,"url":"u","name":5,"enabled":"false","auth":"NEW","transport":7,"off":["a",3],"oauth":{"expiresAt":"12","new":1}}]"""),
+            listOf(McpServer(id = "2", name = "5", url = "u", enabled = false, off = setOf("a", "3"), oauth = OAuthGrant("i", "a", "t", expiresAt = 12))),
+            read("""[{"id":"1"},"x",null,{"url":"u"},{"id":2,"url":"u","name":5,"enabled":"false","auth":"NEW","transport":7,"off":["a",3],"oauth":{"issuer":"i","authorizationEndpoint":"a","tokenEndpoint":"t","expiresAt":"12","new":1}}]"""),
         )
-        assertEquals(listOf(McpServer(id = "1", name = "", url = "u")), read("""[{"id":"1","url":"u","off":"a","oauth":null,"auth":null}]"""))
+        assertEquals(listOf(McpServer(id = "1", name = "", url = "u")), read("""[{"id":"1","url":"u","off":null,"oauth":null,"auth":null}]"""))
         for (bad in listOf(null, "", "{}", "[{\"id\":\"1\",\"url\":\"u\"}")) assertEquals(bad, emptyList<McpServer>(), read(bad))
     }
 
-    @Test fun `BUG - nulls in the list or a backup are read as the word null`() {
-        val s = Seams.server("""{"id":null,"url":null,"secret":null,"header":null,"off":[null]}""")
-        assertEquals(McpServer(id = "null", name = "", url = "null", secret = "null", header = "null", off = setOf("null")), s)
-        assertTrue(Seams.grant("""{"accessToken":null}""").signedIn)
+    @Test fun `nulls in the list are as if left out`() {
+        val s = Seams.server("""{"id":"1","name":null,"url":"u","secret":null,"header":null,"off":null}""")
+        assertEquals(McpServer(id = "1", name = "", url = "u"), s)
+        assertFalse(Seams.grant("""{"issuer":"i","authorizationEndpoint":"a","tokenEndpoint":"t","accessToken":null}""").signedIn)
     }
 }

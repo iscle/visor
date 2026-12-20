@@ -5,6 +5,10 @@ import android.net.Uri
 import android.util.Base64
 import com.macedonga.visor.domain.model.account.SpotifyTrack
 import com.macedonga.visor.domain.repository.account.SpotifyRepository
+import com.macedonga.visor.domain.util.LooseList
+import com.macedonga.visor.domain.util.LooseLong
+import com.macedonga.visor.domain.util.LooseString
+import com.macedonga.visor.domain.util.VisorJson
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.net.HttpURLConnection
 import java.net.URL
@@ -12,7 +16,8 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.json.JSONObject
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 
 /** Finds a track through Spotify's Web API with the wearer's own app's Client ID and secret; no user login. */
 @Singleton
@@ -41,30 +46,45 @@ class SpotifySearch @Inject constructor(@ApplicationContext context: Context) : 
     /** The first track for [query], or null; why not goes to [note]. */
     suspend fun trackFor(query: String, note: (String) -> Unit): SpotifyTrack? = withContext(Dispatchers.IO) {
         runCatching {
-            val items = request("GET", "$SEARCH?q=${Uri.encode(query)}&type=track&limit=1", "Bearer ${bearer()}")
-                .getJSONObject("tracks").getJSONArray("items")
-            val track = items.optJSONObject(0)
+            val answer = request("GET", "$SEARCH?q=${Uri.encode(query)}&type=track&limit=1", "Bearer ${bearer()}")
+            val track = VisorJson.decodeFromString<Found>(answer).tracks.items.firstOrNull()
             if (track == null) {
                 note("Spotify has no track for \"$query\"")
                 null
             } else {
-                SpotifyTrack(track.getString("uri"), track.getString("name"))
+                SpotifyTrack(checkNotNull(track.uri) { "a track without its uri" }, checkNotNull(track.name) { "a track without its name" })
             }
         }.onFailure { note("Spotify search failed: ${it.message}") }.getOrNull()
     }
+
+    @Serializable
+    private class Found(val tracks: Tracks)
+
+    @Serializable
+    private class Tracks(@Serializable(LooseList::class) val items: List<Track> = emptyList())
+
+    @Serializable
+    private class Track(@Serializable(LooseString::class) val uri: String? = null, @Serializable(LooseString::class) val name: String? = null)
+
+    /** [seconds] is how long the token lasts, as text: one that does not read is an hour, as none is. */
+    @Serializable
+    private class Login(
+        @SerialName("access_token") @Serializable(LooseString::class) val token: String? = null,
+        @SerialName("expires_in") @Serializable(LooseString::class) val seconds: String = "",
+    )
 
     /** A token for the credentials, kept until it nearly expires. */
     private fun bearer(): String {
         token?.let { if (System.currentTimeMillis() < tokenUntil) return it }
         val basic = Base64.encodeToString("$clientId:$clientSecret".toByteArray(), Base64.NO_WRAP)
-        val answer = request("POST", TOKEN, "Basic $basic", "grant_type=client_credentials")
-        val fresh = answer.getString("access_token")
-        tokenUntil = System.currentTimeMillis() + answer.optLong("expires_in", 3600) * 1000 - EXPIRY_MARGIN_MS
+        val login = VisorJson.decodeFromString<Login>(request("POST", TOKEN, "Basic $basic", "grant_type=client_credentials"))
+        val fresh = checkNotNull(login.token) { "No value for access_token" }
+        tokenUntil = System.currentTimeMillis() + (LooseLong.read(login.seconds) ?: 3600) * 1000 - EXPIRY_MARGIN_MS
         token = fresh
         return fresh
     }
 
-    private fun request(method: String, url: String, auth: String, form: String? = null): JSONObject {
+    private fun request(method: String, url: String, auth: String, form: String? = null): String {
         val http = URL(url).openConnection() as HttpURLConnection
         try {
             http.requestMethod = method
@@ -79,7 +99,7 @@ class SpotifySearch @Inject constructor(@ApplicationContext context: Context) : 
             val code = http.responseCode
             val text = (if (code in 200..299) http.inputStream else http.errorStream)?.use { it.readBytes().decodeToString() }.orEmpty()
             if (code !in 200..299) error("answered $code: ${text.take(200)}")
-            return JSONObject(text)
+            return text
         } finally {
             http.disconnect()
         }

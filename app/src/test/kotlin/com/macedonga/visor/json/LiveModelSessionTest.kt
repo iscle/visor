@@ -113,7 +113,7 @@ class LiveModelSessionTest {
         frame = JPEG
         val ws = gemini { copy(liveVoice = "") }
         ws.sent("gemini-setup-plain")
-        ws.say("""{"setupComplete":null}""")
+        ws.say(complete)
         ready()
         ws.sent("gemini-video")
     }
@@ -164,7 +164,7 @@ class LiveModelSessionTest {
         ws.say("""{"type":"error","error":{"message":"slow down"}}""")
         sink.has("note Live AI: slow down")
         ws.say("""{"type":"error","code":"a/b"}""")
-        sink.has("""note Live AI: {"type":"error","code":"a\/b"}""")
+        sink.has("""note Live AI: {"type":"error","code":"a/b"}""")
         session.close()
         // Frames may still come first.
         Golden.same("""{"type":"session.close"}""", generateSequence { ws.next() }.first { "close" in it })
@@ -202,7 +202,7 @@ class LiveModelSessionTest {
         ws.say("""{"type":"response.audio.delta","delta":"AQACAA=="}""")
         sink.has("audio [1, 2] 24000")
         sink.has("turn What is it? | A cat. | 6 | [] | []")
-        ws.say("""{"type":"response.function_call_arguments.done","call_id":"c1","name":"remember","arguments":"{fact:'loose'}"}""")
+        ws.say("""{"type":"response.function_call_arguments.done","call_id":"c1","name":"remember","arguments":"{fact:\"loose\",}"}""")
         ws.say("""{"type":"response.output_item.done","item":{"type":"function_call","call_id":"c2","name":"remember","arguments":"not json"}}""")
         ws.say("""{"type":"response.done","response":{"output":[{"type":"function_call","id":"c3","name":"remember"}]}}""")
         for (i in 1..4) ws.sent("realtime-tool-$i")

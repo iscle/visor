@@ -24,6 +24,7 @@ import com.macedonga.visor.domain.util.Wire
 import com.macedonga.visor.presentation.settings.components.boolWire
 import dagger.hilt.android.EntryPointAccessors
 import java.util.Locale
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -116,7 +117,7 @@ class CatalogueTest {
         assertEquals(Triple("Messenger: on", 8, 1), apps[1].run { Triple(label, shift, width) })
         val providers = specs.getValue("default_providers").control as Control.Structured
         assertEquals("protobuf-base64", providers.format)
-        assertEquals("Providers", providers.schema.getString("root"))
+        assertEquals("Providers", providers.schema.getValue("root").jsonPrimitive.content)
         // The first option of these is one the Meta app does not show.
         assertTrue((specs.getValue("assignable_action_button_long_press_mapping").control as Control.Choice).options.first().hidden)
     }

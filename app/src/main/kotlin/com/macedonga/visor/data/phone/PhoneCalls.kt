@@ -11,14 +11,15 @@ import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.log.responderScope
 import com.macedonga.visor.data.notifications.GlassesNotification
 import com.macedonga.visor.domain.model.log.RequestSource
+import com.macedonga.visor.domain.util.VisorJson
 import com.macedonga.visor.domain.util.Wire
 import com.macedonga.visor.util.allows
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.launch
-import org.json.JSONArray
-import org.json.JSONObject
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 
 /**
  * The phone's recent calls, asked for twice by the Display:
@@ -42,6 +43,14 @@ class PhoneCalls @Inject constructor(
 
     private data class Call(val id: Long, val name: String?, val number: String?, val type: Int, val date: Long, val duration: Long, val video: Boolean)
 
+    @Serializable
+    private class Added(val cType: String = "CDEntryAdd", val id: String, val entry: Entry)
+
+    @Serializable
+    private class Entry(
+        val id: Long, val cachedName: String?, val phoneNumber: String?, val type: String, val dateEpochMilliseconds: Long, val durationSeconds: Long,
+    )
+
     override suspend fun respond(message: DataXMessage, connection: DataXConnection) {
         if (message.info.messageType != MT_SYNC_REQUEST || message.info.flags.isClosed) return
         val requestId = runCatching { Wire.parse(message.payload).bytes(1) }.getOrDefault(ByteArray(0))
@@ -50,20 +59,10 @@ class PhoneCalls @Inject constructor(
             val id = requests.start("calls://sync", RequestSource.CALLS)
             try {
                 val calls = if (context.allows(Manifest.permission.READ_CALL_LOG)) recent(MAX_CALLS) else null
-                val json = JSONArray()
-                calls?.forEach { c ->
-                    val entry = JSONObject()
-                        .put("id", c.id)
-                        .put("cachedName", c.name ?: JSONObject.NULL)
-                        .put("phoneNumber", c.number ?: JSONObject.NULL)
-                        .put("type", typeName(c.type))
-                        .put("dateEpochMilliseconds", c.date)
-                        .put("durationSeconds", c.duration)
-                    json.put(JSONObject().put("cType", "CDEntryAdd").put("id", c.date.toString()).put("entry", entry))
-                }
+                val log = calls?.map { Added(id = it.date.toString(), entry = Entry(it.id, it.name, it.number, typeName(it.type), it.date, it.duration)) }
                 val body = Wire.message {
                     bytes(1, requestId)
-                    string(2, if (calls != null) json.toString() else "")
+                    string(2, if (log != null) NULLS_TOLD.encodeToString(log) else "")
                     varint(3, if (calls != null) SUCCESS else NO_PERMISSION)
                     varint(4, OS_ANDROID)
                 }
@@ -149,6 +148,9 @@ class PhoneCalls @Inject constructor(
 
     companion object {
         const val SVC = 11006
+
+        // A call without a name or number says so with a null, not by leaving the key out.
+        private val NULLS_TOLD = Json(VisorJson) { explicitNulls = true }
         private const val MT_SYNC_REQUEST = 1
         private const val MT_SYNC_RESPONSE = 2
         private const val MT_LOAD_CALL_LOG_RESPONSE = 12

@@ -7,6 +7,10 @@ import com.macedonga.visor.domain.model.settings.ConfigNote
 import com.macedonga.visor.domain.model.settings.ConfigState
 import com.macedonga.visor.domain.model.settings.McParam
 import com.macedonga.visor.domain.repository.settings.GlassesConfigRepository
+import com.macedonga.visor.domain.util.LooseInt
+import com.macedonga.visor.domain.util.LooseString
+import com.macedonga.visor.domain.util.PlainDouble
+import com.macedonga.visor.domain.util.VisorJson
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -40,8 +44,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
-import org.json.JSONArray
-import org.json.JSONObject
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 
 /**
  * The glasses' MobileConfig: read from a lite bug report, written as a pair of mctables zipped onto airship
@@ -226,7 +235,7 @@ class GlassesConfig @Inject constructor(
     private fun load() {
         val map = File(dir, MAP).takeIf { it.isFile } ?: return
         val params = parseMap(map.readBytes(), File(dir, NAMES).readText())
-        sessionId = File(dir, SESSION).takeIf { it.isFile }?.let { JSONObject(it.readText()).optString("session_id") }.orEmpty()
+        sessionId = File(dir, SESSION).takeIf { it.isFile }?.let { VisorJson.decodeFromString<SessionInfo>(it.readText()).sessionId }.orEmpty()
         val values = File(dir, VALUES).takeIf { it.isFile }?.let { parseValues(it.readText()) }.orEmpty()
         val baseline = File(dir, BASELINE).takeIf { it.isFile }?.let { parseValues(it.readText()) }
         val reported = File(dir, REPORTED).takeIf { it.isFile }
@@ -245,9 +254,8 @@ class GlassesConfig @Inject constructor(
         counts = IntArray(4) { b.getShort(4 + 2 * (3 + it)).toInt() and 0xffff }
         schemaHash = String(map, 30, 32, Charsets.US_ASCII)
         val names = HashMap<Long, String>()
-        val list = JSONArray(namesJson)
-        for (i in 0 until list.length()) {
-            val p = list.getString(i).split(':')
+        for (line in VisorJson.decodeFromString<List<String>>(namesJson)) {
+            val p = line.split(':')
             val config = p[0].toLong()
             for (k in 2 until p.size - 1 step 2) names[(config shl 12) or p[k].toLong()] = "${p[1]}.${p[k + 1]}"
         }
@@ -303,7 +311,7 @@ class GlassesConfig @Inject constructor(
         // The name must be 88 characters, so it needs a session uuid; a pair Meta never synced has none to report.
         if (sessionId.length != 36) {
             sessionId = UUID.randomUUID().toString()
-            File(dir, SESSION).writeText(JSONObject().put("session_id", sessionId).toString())
+            File(dir, SESSION).writeText(VisorJson.encodeToString(SessionInfo(sessionId)))
         }
         val name = "${stamp()}_${sessionId}_mobileconfig_params_values.zip"
         val zip = ByteArrayOutputStream().also { bytes ->
@@ -323,21 +331,34 @@ class GlassesConfig @Inject constructor(
 
     private fun parseValues(json: String): Map<String, Any> {
         val out = HashMap<String, Any>()
-        val list = JSONArray(json)
-        for (i in 0 until list.length()) {
-            val e = list.getJSONObject(i)
-            if (e.optInt("value_source", -1) != 0) continue
-            for (k in e.keys()) {
-                if (k == "value_source") continue
-                val v = e.get(k)
-                if (v != JSONObject.NULL) out[k] = if (v is Int) v.toLong() else v
-            }
+        // Each entry is named after its param.
+        for (e in VisorJson.decodeFromString<List<JsonObject>>(json)) {
+            if ((e["value_source"] as? JsonPrimitive)?.let { LooseInt.read(it.content) } != 0) continue
+            for ((k, v) in e) if (k != "value_source" && v !is JsonNull) out[k] = value(v)
         }
         return out
     }
 
+    /** A whole number as a Long, any other as a Double: 1.0 is no Long, so that a double param stays one. */
+    private fun value(v: JsonElement): Any = when {
+        v !is JsonPrimitive -> v
+        v.isString -> v.content
+        else -> v.booleanOrNull ?: v.content.toLongOrNull() ?: v.content.toDoubleOrNull() ?: v.content
+    }
+
     private fun valuesJson(values: Map<String, Any>): String =
-        JSONArray(values.map { (k, v) -> JSONObject().put(k, v).put("value_source", 0) }).toString()
+        VisorJson.encodeToString(values.map { (k, v) -> mapOf(k to element(v), "value_source" to JsonPrimitive(0)) })
+
+    private fun element(v: Any): JsonElement = when (v) {
+        is JsonElement -> v
+        is Boolean -> JsonPrimitive(v)
+        is Double -> VisorJson.encodeToJsonElement(PlainDouble, v)
+        is Number -> JsonPrimitive(v)
+        else -> JsonPrimitive(v.toString())
+    }
+
+    @Serializable
+    private class SessionInfo(@SerialName("session_id") @Serializable(LooseString::class) val sessionId: String = "")
 
     private companion object {
         const val NAMESPACE = "mobileconfig"
