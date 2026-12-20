@@ -30,7 +30,6 @@ import com.macedonga.visor.presentation.common.copy
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
 import org.json.JSONArray
 import org.junit.Assert.*
@@ -120,14 +119,22 @@ class MediaTest {
         assertEquals(null, p.refused(232_004))
     }
 
-    /** At the lowest bitrate, forty calm seconds raise it whatever the heat says, and the next steps take it down again. */
-    @Test fun `BUG - while recording, heat that lasts still lets the bitrate back up`() {
+    @Test fun `while recording, heat that lasts keeps the bitrate down`() {
         val good = StreamStats(fps = 30, delayMs = 100)
         val p = QualityPilot().apply { reset(0) }
         val low = listOf(5_000L, 10_000, 15_000).map { p.step(it, good, "SEVERE", null, holdSize = true)!!.bitrate }
         assertEquals(listOf(2_800_000, 2_000_000, 1_400_000), low)
-        assertEquals(2_000_000, p.step(56_000, good, "SEVERE", null, holdSize = true)!!.bitrate)
-        assertEquals(1_400_000, p.step(61_000, good, "SEVERE", null, holdSize = true)!!.bitrate)
+        assertEquals(null, p.step(56_000, good, "SEVERE", null, holdSize = true))
+        // The calm is counted from when it cooled.
+        assertEquals(null, p.step(57_000, good, "NORMAL", null, holdSize = true))
+        assertEquals(2_000_000, p.step(96_001, good, "NORMAL", null, holdSize = true)!!.bitrate)
+    }
+
+    @Test fun `while recording, mild heat takes the bitrate no lower than it must`() {
+        val good = StreamStats(fps = 30, delayMs = 100)
+        val p = QualityPilot().apply { reset(0) }
+        val seen = (1..30).mapNotNull { p.step(it * 5_000L, good, "MODERATE", null, holdSize = true)?.bitrate }
+        assertEquals(listOf(2_800_000, 2_000_000), seen)
     }
 
     @Test fun `while recording, once cool the bitrate comes all the way back`() {
