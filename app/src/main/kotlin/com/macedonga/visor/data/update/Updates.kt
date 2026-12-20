@@ -22,8 +22,6 @@ import com.macedonga.visor.domain.util.LooseList
 import com.macedonga.visor.domain.util.LooseString
 import com.macedonga.visor.domain.util.VisorJson
 import dagger.hilt.android.qualifiers.ApplicationContext
-import javax.inject.Inject
-import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -36,17 +34,29 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import okhttp3.OkHttpClient
+import javax.inject.Inject
+import javax.inject.Singleton
 
 /** Asks GitHub for the latest release twice a day while Visor runs, and tells once about each newer one. */
 @Singleton
-class Updates @Inject constructor(@ApplicationContext private val context: Context, stores: Stores, private val http: OkHttpClient) : UpdateRepository {
+class Updates @Inject constructor(
+    @ApplicationContext private val context: Context,
+    stores: Stores,
+    private val http: OkHttpClient
+) : UpdateRepository {
     private val saved = stores.part(Shelf.SETTINGS, "updates", Checked())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var loop: Job? = null
 
     override val enabled: StateFlow<Boolean> = saved.field { it.enabled }
 
-    private val _newer = MutableStateFlow(if (BuildConfig.TAGGED && enabled.value) saved.value.latest?.takeIf { newerThan(it.version, BuildConfig.VERSION_NAME) } else null)
+    private val _newer =
+        MutableStateFlow(if (BuildConfig.TAGGED && enabled.value) saved.value.latest?.takeIf {
+            newerThan(
+                it.version,
+                BuildConfig.VERSION_NAME
+            )
+        } else null)
     override val newer: StateFlow<Release?> = _newer.asStateFlow()
 
     fun start() {
@@ -86,7 +96,12 @@ class Updates @Inject constructor(@ApplicationContext private val context: Conte
 
     /** [latest] as it was [at] the last check, and [told], the version already notified about. */
     @Serializable
-    private data class Checked(val enabled: Boolean = true, val at: Long = 0, val latest: Release? = null, val told: String? = null)
+    private data class Checked(
+        val enabled: Boolean = true,
+        val at: Long = 0,
+        val latest: Release? = null,
+        val told: String? = null
+    )
 
     @Serializable
     private class Latest(
@@ -102,21 +117,38 @@ class Updates @Inject constructor(@ApplicationContext private val context: Conte
     )
 
     private fun latest(): Release? {
-        val request = httpRequest(LATEST, mapOf("Accept" to "application/vnd.github+json", "User-Agent" to "Visor"))
+        val request = httpRequest(
+            LATEST,
+            mapOf("Accept" to "application/vnd.github+json", "User-Agent" to "Visor")
+        )
         val latest = http.within(10_000, 10_000).newCall(request).execute().use {
             if (it.code != 200) return null
             VisorJson.decodeFromString<Latest>(it.text())
         }
         val apk = latest.assets.firstOrNull { it.name.endsWith(".apk") }
-        return Release(checkNotNull(latest.tag).removePrefix("v"), apk?.url ?: checkNotNull(latest.page))
+        return Release(
+            checkNotNull(latest.tag).removePrefix("v"),
+            apk?.url ?: checkNotNull(latest.page)
+        )
     }
 
     private fun notifyRelease(release: Release) {
         val manager = context.getSystemService(NotificationManager::class.java)
-        manager.createNotificationChannel(NotificationChannel(CHANNEL, context.getString(R.string.update_channel), NotificationManager.IMPORTANCE_LOW))
+        manager.createNotificationChannel(
+            NotificationChannel(
+                CHANNEL,
+                context.getString(R.string.update_channel),
+                NotificationManager.IMPORTANCE_LOW
+            )
+        )
         val open = MainActivity.intent(context, Place.UPDATE)
             .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
-        val download = PendingIntent.getActivity(context, 2, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val download = PendingIntent.getActivity(
+            context,
+            2,
+            open,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
         val notification = Notification.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_visor)
             .setContentTitle(context.getString(R.string.update_ready, release.version))

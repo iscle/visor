@@ -21,10 +21,19 @@ fun companionAssociated(context: Context): Boolean = runCatching {
  * Asks Android to make the glasses at [address] Visor's companion device, or whichever device the person picks when the
  * address is not known. Android's own dialog comes through [ask].
  */
-fun associateCompanion(context: Context, address: String?, ask: (IntentSender) -> Unit, failed: () -> Unit) {
+fun associateCompanion(
+    context: Context,
+    address: String?,
+    ask: (IntentSender) -> Unit,
+    failed: () -> Unit
+) {
     val cdm = context.getSystemService(CompanionDeviceManager::class.java) ?: return failed()
     val request = AssociationRequest.Builder()
-        .apply { if (address != null) addDeviceFilter(BluetoothDeviceFilter.Builder().setAddress(address).build()) }
+        .apply {
+            if (address != null) addDeviceFilter(
+                BluetoothDeviceFilter.Builder().setAddress(address).build()
+            )
+        }
         .setSingleDevice(address != null)
         .build()
     val callback = object : CompanionDeviceManager.Callback() {
@@ -37,6 +46,10 @@ fun associateCompanion(context: Context, address: String?, ask: (IntentSender) -
         override fun onFailure(error: CharSequence?) = failed()
     }
     @Suppress("DEPRECATION")
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) cdm.associate(request, context.mainExecutor, callback)
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) cdm.associate(
+        request,
+        context.mainExecutor,
+        callback
+    )
     else cdm.associate(request, callback, null)
 }

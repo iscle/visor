@@ -1,13 +1,13 @@
 package com.macedonga.visor.data.identity
 
-import java.time.Instant
-import java.time.ZoneOffset
-import java.time.format.DateTimeFormatter
-import java.util.Base64
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
+import java.time.Instant
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import java.util.Base64
 
 /** UTC now, as yyyy-MM-ddTHH:mm:ssZ. */
 fun nowIso(): String = ISO_SECONDS_Z.format(Instant.now().atOffset(ZoneOffset.UTC))
@@ -44,7 +44,9 @@ internal class BundleJson(
             createdAt = bundle.createdAt,
             provenance = bundle.provenance,
             state = bundle.state,
-            devicePublicKey = bundle.devicePublicKey?.let { Base64.getEncoder().encodeToString(it) },
+            devicePublicKey = bundle.devicePublicKey?.let {
+                Base64.getEncoder().encodeToString(it)
+            },
         )
     }
 }
@@ -53,7 +55,11 @@ internal val BundleFormat = Json { ignoreUnknownKeys = true }
 
 /** The store's contents: a JSON array of bundles. */
 internal fun bundlesToJson(bundles: List<IdentityBundle>): String =
-    BundleFormat.encodeToString(ListSerializer(BundleJson.serializer()), bundles.map(BundleJson::of))
+    BundleFormat.encodeToString(
+        ListSerializer(BundleJson.serializer()),
+        bundles.map(BundleJson::of)
+    )
 
 internal fun bundlesFromJson(text: String): List<IdentityBundle> =
-    BundleFormat.decodeFromString(ListSerializer(BundleJson.serializer()), text).map { it.toBundle() }
+    BundleFormat.decodeFromString(ListSerializer(BundleJson.serializer()), text)
+        .map { it.toBundle() }

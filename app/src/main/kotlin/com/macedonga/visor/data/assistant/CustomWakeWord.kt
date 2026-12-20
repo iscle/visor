@@ -4,10 +4,6 @@ import android.media.MediaCodec
 import com.macedonga.visor.data.glasses.protocol.ThriftWriter
 import com.macedonga.visor.domain.model.assistant.WakeWordResult
 import com.macedonga.visor.domain.repository.assistant.WakeWordRepository
-import java.io.ByteArrayOutputStream
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
-import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -17,6 +13,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withTimeoutOrNull
+import java.io.ByteArrayOutputStream
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.util.UUID
 
 /**
  * The glasses' own custom wake word enrolment, as the Meta app runs it when it enrols on the device: the phone opens a
@@ -46,11 +46,17 @@ class CustomWakeWord internal constructor(
     override suspend fun begin(phrase: String): String? {
         starved = false
         val session = UUID.randomUUID().toString()
-        return session.takeIf { send(EV_SESSION_BEGIN, ThriftWriter().str(1, it).str(2, phrase).done()) }
+        return session.takeIf {
+            send(
+                EV_SESSION_BEGIN,
+                ThriftWriter().str(1, it).str(2, phrase).done()
+            )
+        }
     }
 
     /** Ask the glasses to start or stop recording one sample. */
-    private suspend fun capture(start: Boolean, request: String): Boolean = send(EV_CAPTURE_CONTROL, ThriftWriter().bool(1, start).str(2, request).done())
+    private suspend fun capture(start: Boolean, request: String): Boolean =
+        send(EV_CAPTURE_CONTROL, ThriftWriter().bool(1, start).str(2, request).done())
 
     @Volatile
     private var take: Take? = null
@@ -78,7 +84,9 @@ class CustomWakeWord internal constructor(
     /** One sample from the glasses' own stream on the assistant's channel (header 6106, data 6100, end 6101). */
     private suspend fun ownTake(ms: Long): ByteArray? {
         val request = UUID.randomUUID().toString()
-        val t = Take(_level, runCatching { opusDecoder() }.getOrElse { note("no Opus decoder: ${it.message}"); return null })
+        val t = Take(
+            _level,
+            runCatching { opusDecoder() }.getOrElse { note("no Opus decoder: ${it.message}"); return null })
         take = t
         val started = System.currentTimeMillis()
         var elapsed = 0L
@@ -93,7 +101,8 @@ class CustomWakeWord internal constructor(
             _level.value = 0f
             t.close()
         }
-        note("recorded ${t.pcm.size() / BYTES_PER_MS} ms in ${t.packets} packets" + (t.header?.let { ", header $it" } ?: ""))
+        note("recorded ${t.pcm.size() / BYTES_PER_MS} ms in ${t.packets} packets" + (t.header?.let { ", header $it" }
+            ?: ""))
         // Under half its time in audio is a starved stream, as the Meta app counts it.
         if (!starved && t.pcm.size() / BYTES_PER_MS < elapsed / 2) {
             starved = true
@@ -145,14 +154,22 @@ class CustomWakeWord internal constructor(
         val id = UUID.randomUUID().toString()
         val waiting = CompletableDeferred<WakeWordResult>()
         answer = waiting
-        if (!send(EV_BATCH_ENROLLMENT, ThriftWriter().str(1, phrase).listOfBinaries(2, clips).str(3, id).done())) return null
+        if (!send(
+                EV_BATCH_ENROLLMENT,
+                ThriftWriter().str(1, phrase).listOfBinaries(2, clips).str(3, id).done()
+            )
+        ) return null
         note("sent \"$phrase\" with ${clips.size} recordings (${clips.sumOf { it.size }} bytes)")
         return withTimeoutOrNull(ENROLL_MS) { waiting.await() }
     }
 
     /** Delete the enrolled phrase, as the Meta app does: an empty utterance under a new id. The glasses answer with a result. */
     suspend fun clear(): Boolean =
-        send(EV_UTTERANCE, ThriftWriter().i32(1, 0).i32(2, 1).str(3, "").str(4, ByteArray(0)).str(5, UUID.randomUUID().toString()).done())
+        send(
+            EV_UTTERANCE,
+            ThriftWriter().i32(1, 0).i32(2, 1).str(3, "").str(4, ByteArray(0))
+                .str(5, UUID.randomUUID().toString()).done()
+        )
 
     override suspend fun end(session: String): Boolean =
         send(EV_SESSION_END, ThriftWriter().str(1, session).i32(2, 0).done())
@@ -181,6 +198,7 @@ class CustomWakeWord internal constructor(
         internal const val EV_RESULT = 368
         private const val END_MS = 2_000L
         internal const val BYTES_PER_MS = 32
+
         // A voice near the glasses peaks around a third of full scale.
         private const val LOUD = 12_000f
         private const val EV_UTTERANCE = 365
@@ -188,6 +206,7 @@ class CustomWakeWord internal constructor(
         private const val EV_SESSION_BEGIN = 390
         private const val EV_SESSION_END = 391
         private const val EV_CAPTURE_CONTROL = 394
+
         // The Meta app waits 60 s; these glasses answered after 61.
         private const val ENROLL_MS = 180_000L
     }
@@ -209,6 +228,7 @@ internal fun packetsOf(chunk: ByteArray): List<ByteArray> {
         }
         return out.takeIf { b.remaining() == 0 && it.isNotEmpty() }
     }
+
     fun records(): List<ByteArray>? {
         val b = ByteBuffer.wrap(chunk)
         val out = mutableListOf<ByteArray>()
@@ -221,7 +241,8 @@ internal fun packetsOf(chunk: ByteArray): List<ByteArray> {
         }
         return out.takeIf { b.remaining() == 0 && it.isNotEmpty() }
     }
-    return lengthPrefixed(ByteOrder.LITTLE_ENDIAN) ?: lengthPrefixed(ByteOrder.BIG_ENDIAN) ?: records() ?: listOf(chunk)
+    return lengthPrefixed(ByteOrder.LITTLE_ENDIAN) ?: lengthPrefixed(ByteOrder.BIG_ENDIAN)
+    ?: records() ?: listOf(chunk)
 }
 
 /** [pcm] (16 kHz 16-bit LE) cut to where the voice is, with a little room each side; null when it never rises. */

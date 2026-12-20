@@ -54,7 +54,12 @@ class LiveDecoder(
             start(config, frame.codec)
         }
         if (frame.data.size > MAX_INPUT) return false
-        return queue(c, frame.data, frame.ptsUs, 0).also { if (it && !show) hidden.add(frame.ptsUs) }
+        return queue(
+            c,
+            frame.data,
+            frame.ptsUs,
+            0
+        ).also { if (it && !show) hidden.add(frame.ptsUs) }
     }
 
     /** New parameter sets mid-stream, as the glasses send them when their encoder is reconfigured. */
@@ -72,6 +77,7 @@ class LiveDecoder(
                 c.queueInputBuffer(index, 0, 0, ptsUs, 0)
                 false
             }
+
             else -> {
                 buffer.clear()
                 buffer.put(data)
@@ -105,15 +111,30 @@ class LiveDecoder(
 
                 // Shown now, not at the presentation time: that is on the glasses' clock, and a
                 // Surface holds a frame stamped up to a second ahead until then.
-                override fun onOutputBufferAvailable(codec: MediaCodec, index: Int, info: MediaCodec.BufferInfo) {
+                override fun onOutputBufferAvailable(
+                    codec: MediaCodec,
+                    index: Int,
+                    info: MediaCodec.BufferInfo
+                ) {
                     val show = !hidden.remove(info.presentationTimeUs)
-                    runCatching { if (show) codec.releaseOutputBuffer(index, System.nanoTime()) else codec.releaseOutputBuffer(index, false) }
+                    runCatching {
+                        if (show) codec.releaseOutputBuffer(
+                            index,
+                            System.nanoTime()
+                        ) else codec.releaseOutputBuffer(index, false)
+                    }
                     if (show) shown++
                 }
 
                 override fun onOutputFormatChanged(codec: MediaCodec, format: MediaFormat) {
-                    val w = if (format.containsKey("crop-right")) format.getInteger("crop-right") - format.getInteger("crop-left") + 1 else format.getInteger(MediaFormat.KEY_WIDTH)
-                    val h = if (format.containsKey("crop-bottom")) format.getInteger("crop-bottom") - format.getInteger("crop-top") + 1 else format.getInteger(MediaFormat.KEY_HEIGHT)
+                    val w =
+                        if (format.containsKey("crop-right")) format.getInteger("crop-right") - format.getInteger(
+                            "crop-left"
+                        ) + 1 else format.getInteger(MediaFormat.KEY_WIDTH)
+                    val h =
+                        if (format.containsKey("crop-bottom")) format.getInteger("crop-bottom") - format.getInteger(
+                            "crop-top"
+                        ) + 1 else format.getInteger(MediaFormat.KEY_HEIGHT)
                     onSize(w, h)
                 }
 

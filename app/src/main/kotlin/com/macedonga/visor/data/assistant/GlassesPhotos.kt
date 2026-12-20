@@ -5,12 +5,12 @@ import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.Responder
 import com.macedonga.visor.data.proto.glassesphoto.PhotoStart
-import java.io.ByteArrayOutputStream
-import javax.inject.Inject
-import javax.inject.Singleton
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import java.io.ByteArrayOutputStream
+import javax.inject.Inject
+import javax.inject.Singleton
 
 const val SVC_GLASSES_PHOTO = 53
 
@@ -30,9 +30,12 @@ class GlassesPhotos @Inject constructor() : Responder {
     override suspend fun respond(message: DataXMessage, connection: DataXConnection) {
         when (message.info.messageType) {
             1 -> {
-                id = runCatching { PhotoStart.parseFrom(message.payload).id.toByteArray() }.getOrNull()?.takeIf { it.size == 16 }?.let(::uuidText).orEmpty()
+                id =
+                    runCatching { PhotoStart.parseFrom(message.payload).id.toByteArray() }.getOrNull()
+                        ?.takeIf { it.size == 16 }?.let(::uuidText).orEmpty()
                 parts.reset()
             }
+
             2 -> parts.write(message.payload)
             3 -> {
                 val bytes = parts.toByteArray()

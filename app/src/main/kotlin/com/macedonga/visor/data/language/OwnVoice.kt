@@ -39,7 +39,13 @@ fun keepAssistantConfig(
     scope.launch {
         combine(
             connection.state.map { it.link == LinkState.READY }.distinctUntilChanged(),
-            store.config.map { Triple(it.enabled, it.tts == TtsPath.GLASSES, it.answerWaitSeconds.toLong()) }.distinctUntilChanged(),
+            store.config.map {
+                Triple(
+                    it.enabled,
+                    it.tts == TtsPath.GLASSES,
+                    it.answerWaitSeconds.toLong()
+                )
+            }.distinctUntilChanged(),
             // A phone language has no glasses voice to keep. Settings come in on connect, well inside the settle below.
             settings.state.map { isPhoneVoice(settings.value(VOICE_KEY)) }.distinctUntilChanged(),
         ) { ready, wanted, partner ->
@@ -52,8 +58,14 @@ fun keepAssistantConfig(
             if (!config.readOnce(READ_MS) { log.add("Assistant: reading the glasses' configuration once") }) return@collectLatest
             val state = config.state.first { it.busy == null }
             val changes = buildMap<String, Any> {
-                if (enabled && PROCESSING_TIMEOUT in state.params && (state.values[PROCESSING_TIMEOUT] as? Number)?.toLong() != wait) put(PROCESSING_TIMEOUT, wait)
-                if (own && SESSION_PATH_FLAG in state.params && state.values[SESSION_PATH_FLAG] == true) put(SESSION_PATH_FLAG, false)
+                if (enabled && PROCESSING_TIMEOUT in state.params && (state.values[PROCESSING_TIMEOUT] as? Number)?.toLong() != wait) put(
+                    PROCESSING_TIMEOUT,
+                    wait
+                )
+                if (own && SESSION_PATH_FLAG in state.params && state.values[SESSION_PATH_FLAG] == true) put(
+                    SESSION_PATH_FLAG,
+                    false
+                )
             }
             if (changes.isEmpty()) return@collectLatest
             if (PROCESSING_TIMEOUT in changes) log.add("Assistant: letting the glasses wait $wait s for an answer, not ${state.values[PROCESSING_TIMEOUT]}")
@@ -77,7 +89,8 @@ suspend fun restartGlassesAssistant(settings: GlassesSettings): Boolean {
     // The value to put back must be the glasses' own, so read them first if this run has not.
     if (CAPTION_VOICE !in settings.state.value.stored) {
         settings.read()
-        withTimeoutOrNull(SETTINGS_MS) { settings.state.first { CAPTION_VOICE in it.stored } } ?: return false
+        withTimeoutOrNull(SETTINGS_MS) { settings.state.first { CAPTION_VOICE in it.stored } }
+            ?: return false
     }
     val was = settings.state.value.stored[CAPTION_VOICE].orEmpty()
     val other = if (was == "en_US.mai_03") "en_US.mai_01" else "en_US.mai_03"

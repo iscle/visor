@@ -1,7 +1,5 @@
 package com.macedonga.visor.data.media
 
-import kotlinx.coroutines.withContext
-import com.macedonga.visor.domain.model.settings.FlagNote
 import android.content.Context
 import com.google.flatbuffers.FlatBufferBuilder
 import com.macedonga.visor.data.flat.MobileConfigTable
@@ -9,6 +7,7 @@ import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.domain.model.settings.ConfigBusy
 import com.macedonga.visor.domain.model.settings.ConfigNote
 import com.macedonga.visor.domain.model.settings.ConfigState
+import com.macedonga.visor.domain.model.settings.FlagNote
 import com.macedonga.visor.domain.model.settings.McParam
 import com.macedonga.visor.domain.repository.settings.GlassesConfigRepository
 import com.macedonga.visor.domain.util.LooseInt
@@ -16,20 +15,6 @@ import com.macedonga.visor.domain.util.LooseString
 import com.macedonga.visor.domain.util.PlainDouble
 import com.macedonga.visor.domain.util.VisorJson
 import dagger.hilt.android.qualifiers.ApplicationContext
-import java.io.ByteArrayOutputStream
-import java.io.File
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
-import java.util.TimeZone
-import java.util.UUID
-import java.util.zip.ZipEntry
-import java.util.zip.ZipFile
-import java.util.zip.ZipOutputStream
-import javax.inject.Inject
-import javax.inject.Singleton
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -48,6 +33,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -56,6 +42,20 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
+import java.util.UUID
+import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
+import javax.inject.Inject
+import javax.inject.Singleton
 
 /**
  * The glasses' MobileConfig: read from a lite bug report, written as a pair of mctables zipped onto airship
@@ -79,7 +79,11 @@ class GlassesConfig @Inject constructor(
     override val state: StateFlow<ConfigState> = _state.asStateFlow()
 
     override suspend fun notes(): Map<String, FlagNote> = withContext(Dispatchers.IO) {
-        runCatching { VisorJson.decodeFromString<Map<String, FlagNote>>(context.assets.open("mobileconfig_notes.json").bufferedReader().use { it.readText() }) }
+        runCatching {
+            VisorJson.decodeFromString<Map<String, FlagNote>>(
+                context.assets.open("mobileconfig_notes.json").bufferedReader()
+                    .use { it.readText() })
+        }
             .getOrDefault(emptyMap())
     }
 
@@ -136,7 +140,12 @@ class GlassesConfig @Inject constructor(
     suspend fun readOnce(timeoutMs: Long, onRead: () -> Unit): Boolean {
         if (_state.value.params.isNotEmpty()) return true
         if (_state.value.unserved) return false
-        withTimeoutOrNull(BRING_OVER_MS) { combine(media.importing, media.fresh) { importing, fresh -> !importing && fresh.isEmpty() }.first { it } }
+        withTimeoutOrNull(BRING_OVER_MS) {
+            combine(
+                media.importing,
+                media.fresh
+            ) { importing, fresh -> !importing && fresh.isEmpty() }.first { it }
+        }
         media.importing.first { !it }
         onRead()
         read()
@@ -144,26 +153,38 @@ class GlassesConfig @Inject constructor(
     }
 
     @Synchronized
-    private fun readAsync(asked: Boolean = false): Deferred<Boolean> = reading?.takeIf { it.isActive } ?: scope.async {
-        // AirShield 16 firmware ignores the lite mode and sends the full report, about 5 MB and many minutes over
-        // Bluetooth (#122): read there only when the wearer asks.
-        val fullOnly = connection.link?.peerAirshieldVersion == FULL_REPORTS_ONLY
-        if (fullOnly && !asked) {
-            _state.update { if (it.params.isEmpty()) it.copy(unserved = true) else it }
-            return@async false
-        }
-        if (_state.value.unserved && !fullOnly) {
-            if (asked) _state.update { it.copy(note = ConfigNote(ConfigNote.Kind.NOT_READ)) }
-            return@async false
-        }
-        val done = CompletableDeferred<Boolean>().also { waiting = it }
-        _state.update { it.copy(busy = if (fullOnly) ConfigBusy.READING_FULL else ConfigBusy.READING, note = null) }
-        media.requestBugReport(if (fullOnly) null else LITE_REPORT)
-        val got = withTimeoutOrNull(if (fullOnly) FULL_READ_TIMEOUT_MS else READ_TIMEOUT_MS) { done.await() } == true
-        waiting = null
-        _state.update { it.copy(busy = null, note = if (got) it.note else ConfigNote(ConfigNote.Kind.NOT_READ)) }
-        got
-    }.also { reading = it }
+    private fun readAsync(asked: Boolean = false): Deferred<Boolean> =
+        reading?.takeIf { it.isActive } ?: scope.async {
+            // AirShield 16 firmware ignores the lite mode and sends the full report, about 5 MB and many minutes over
+            // Bluetooth (#122): read there only when the wearer asks.
+            val fullOnly = connection.link?.peerAirshieldVersion == FULL_REPORTS_ONLY
+            if (fullOnly && !asked) {
+                _state.update { if (it.params.isEmpty()) it.copy(unserved = true) else it }
+                return@async false
+            }
+            if (_state.value.unserved && !fullOnly) {
+                if (asked) _state.update { it.copy(note = ConfigNote(ConfigNote.Kind.NOT_READ)) }
+                return@async false
+            }
+            val done = CompletableDeferred<Boolean>().also { waiting = it }
+            _state.update {
+                it.copy(
+                    busy = if (fullOnly) ConfigBusy.READING_FULL else ConfigBusy.READING,
+                    note = null
+                )
+            }
+            media.requestBugReport(if (fullOnly) null else LITE_REPORT)
+            val got =
+                withTimeoutOrNull(if (fullOnly) FULL_READ_TIMEOUT_MS else READ_TIMEOUT_MS) { done.await() } == true
+            waiting = null
+            _state.update {
+                it.copy(
+                    busy = null,
+                    note = if (got) it.note else ConfigNote(ConfigNote.Kind.NOT_READ)
+                )
+            }
+            got
+        }.also { reading = it }
 
     override fun apply(changes: Map<String, Any>) {
         scope.launch { send(changes) }
@@ -172,7 +193,8 @@ class GlassesConfig @Inject constructor(
     /** [apply], waited for: null once the glasses have the table, else why it did not go. */
     suspend fun send(changes: Map<String, Any>): String? = write(changes, ConfigNote.Kind.SENT)
 
-    override fun preview(changes: Map<String, Any>): Pair<String, ByteArray> = tables(state.value.values + changes)
+    override fun preview(changes: Map<String, Any>): Pair<String, ByteArray> =
+        tables(state.value.values + changes)
 
     override fun restore() {
         val base = state.value.baseline ?: return
@@ -191,16 +213,29 @@ class GlassesConfig @Inject constructor(
                 val (name, zip) = tables(values)
                 val sent = CompletableDeferred<String?>()
                 connection.submit { mux -> sent.complete(airship.send(mux, NAMESPACE, name, zip)) }
-                withTimeoutOrNull(SEND_TIMEOUT_MS) { sent.await() } ?: if (sent.isCompleted) null else "no link or no answer"
+                withTimeoutOrNull(SEND_TIMEOUT_MS) { sent.await() }
+                    ?: if (sent.isCompleted) null else "no link or no answer"
             }.getOrElse { it.message ?: it.toString() }
             if (why == null) {
                 if (s.baseline == null) {
                     File(dir, BASELINE).writeText(valuesJson(s.values))
                 }
                 File(dir, VALUES).writeText(valuesJson(values))
-                _state.update { it.copy(values = values, baseline = it.baseline ?: s.values, busy = null, note = ConfigNote(done)) }
+                _state.update {
+                    it.copy(
+                        values = values,
+                        baseline = it.baseline ?: s.values,
+                        busy = null,
+                        note = ConfigNote(done)
+                    )
+                }
             } else {
-                _state.update { it.copy(busy = null, note = ConfigNote(ConfigNote.Kind.NOT_SENT, why)) }
+                _state.update {
+                    it.copy(
+                        busy = null,
+                        note = ConfigNote(ConfigNote.Kind.NOT_SENT, why)
+                    )
+                }
             }
             why
         }
@@ -211,11 +246,13 @@ class GlassesConfig @Inject constructor(
         var found = false
         try {
             val lost = ZipFile(zip).use { z ->
-                fun bytes(path: String) = z.getEntry(path)?.let { e -> z.getInputStream(e).use { it.readBytes() } }
+                fun bytes(path: String) =
+                    z.getEntry(path)?.let { e -> z.getInputStream(e).use { it.readBytes() } }
                 // Newer firmware (AirShield 16) keeps the schema flat, in the same format (#178).
-                val merged = bytes("mobileconfig/maps/current/merged_params_map_v4_u0.txt")?.let { m ->
-                    bytes("mobileconfig/maps/current/merged_params_names_v4_u0.txt")?.let { m to it }
-                }
+                val merged =
+                    bytes("mobileconfig/maps/current/merged_params_map_v4_u0.txt")?.let { m ->
+                        bytes("mobileconfig/maps/current/merged_params_names_v4_u0.txt")?.let { m to it }
+                    }
                 val (map, names) = merged ?: bytes("mobileconfig/params_map_v4_u0.txt")?.let { m ->
                     bytes("mobileconfig/params_names_v4_u0.txt")?.let { m to it }
                 } ?: return
@@ -227,7 +264,11 @@ class GlassesConfig @Inject constructor(
                 File(dir, MAP).writeBytes(map)
                 File(dir, NAMES).writeBytes(names)
                 bytes("mobileconfig/session_info.json")?.let { File(dir, SESSION).writeBytes(it) }
-                bytes("mobileconfig/current_timestamp.txt")?.let { File(dir, TIMESTAMP).writeText(String(it).trim()) }
+                bytes("mobileconfig/current_timestamp.txt")?.let {
+                    File(dir, TIMESTAMP).writeText(
+                        String(it).trim()
+                    )
+                }
                 boot = bytes("settingsservice/boot_session_id")?.let { String(it).trim() } ?: boot
                 values == null
             }
@@ -236,7 +277,12 @@ class GlassesConfig @Inject constructor(
             found = true
             // A reset leaves the glasses on built-in defaults, without what Meta's servers had set (dynamic photos among
             // it); the last values Visor saw go back.
-            if (lost && state.value.values.isNotEmpty()) scope.launch { write(emptyMap(), ConfigNote.Kind.RESENT) }
+            if (lost && state.value.values.isNotEmpty()) scope.launch {
+                write(
+                    emptyMap(),
+                    ConfigNote.Kind.RESENT
+                )
+            }
         } finally {
             waiting?.complete(found)
         }
@@ -245,16 +291,22 @@ class GlassesConfig @Inject constructor(
     private fun load() {
         val map = File(dir, MAP).takeIf { it.isFile } ?: return
         val params = parseMap(map.readBytes(), File(dir, NAMES).readText())
-        sessionId = File(dir, SESSION).takeIf { it.isFile }?.let { VisorJson.decodeFromString<SessionInfo>(it.readText()).sessionId }.orEmpty()
-        val values = File(dir, VALUES).takeIf { it.isFile }?.let { parseValues(it.readText()) }.orEmpty()
+        sessionId = File(dir, SESSION).takeIf { it.isFile }
+            ?.let { VisorJson.decodeFromString<SessionInfo>(it.readText()).sessionId }.orEmpty()
+        val values =
+            File(dir, VALUES).takeIf { it.isFile }?.let { parseValues(it.readText()) }.orEmpty()
         val baseline = File(dir, BASELINE).takeIf { it.isFile }?.let { parseValues(it.readText()) }
         val reported = File(dir, REPORTED).takeIf { it.isFile }
         _state.update {
             it.copy(
-                values = values, params = params, baseline = baseline, readAt = it.readAt ?: map.lastModified(),
+                values = values,
+                params = params,
+                baseline = baseline,
+                readAt = it.readAt ?: map.lastModified(),
                 // Without reported.json, the saved values are the last report's.
                 reported = reported?.let { f -> parseValues(f.readText()) } ?: values,
-                reportedAt = reported?.lastModified() ?: File(dir, VALUES).takeIf { f -> f.isFile }?.lastModified(),
+                reportedAt = reported?.lastModified() ?: File(dir, VALUES).takeIf { f -> f.isFile }
+                    ?.lastModified(),
             )
         }
     }
@@ -267,7 +319,8 @@ class GlassesConfig @Inject constructor(
         for (line in VisorJson.decodeFromString<List<String>>(namesJson)) {
             val p = line.split(':')
             val config = p[0].toLong()
-            for (k in 2 until p.size - 1 step 2) names[(config shl 12) or p[k].toLong()] = "${p[1]}.${p[k + 1]}"
+            for (k in 2 until p.size - 1 step 2) names[(config shl 12) or p[k].toLong()] =
+                "${p[1]}.${p[k + 1]}"
         }
         val out = HashMap<String, McParam>()
         var at = 62
@@ -275,7 +328,12 @@ class GlassesConfig @Inject constructor(
             val x = b.getLong(at)
             at += 8
             val name = names[((x ushr 44) shl 12) or ((x ushr 32) and 0xfff)] ?: continue
-            out[name] = McParam(name, ((x ushr 11) and 7).toInt(), ((x ushr 16) and 0xffff).toInt(), x and 0x400L != 0L)
+            out[name] = McParam(
+                name,
+                ((x ushr 11) and 7).toInt(),
+                ((x ushr 16) and 0xffff).toInt(),
+                x and 0x400L != 0L
+            )
         }
         return out
     }
@@ -288,10 +346,15 @@ class GlassesConfig @Inject constructor(
     private fun stamp(): String {
         val now = System.currentTimeMillis()
         val local = TimeZone.getDefault()
-        val fmt = SimpleDateFormat(STAMP, Locale.US).apply { timeZone = if (local.getOffset(now) > 0) local else TimeZone.getTimeZone("UTC") }
+        val fmt = SimpleDateFormat(STAMP, Locale.US).apply {
+            timeZone = if (local.getOffset(now) > 0) local else TimeZone.getTimeZone("UTC")
+        }
         var at = now
-        File(dir, TIMESTAMP).takeIf { it.isFile }?.readText()?.trim()?.let { runCatching { fmt.parse(it) }.getOrNull() }?.let { at = maxOf(at, it.time + STALE_MARGIN_MS) }
-        File(dir, LAST_STAMP).takeIf { it.isFile }?.readText()?.trim()?.toLongOrNull()?.let { at = maxOf(at, it + 1_000) }
+        File(dir, TIMESTAMP).takeIf { it.isFile }?.readText()?.trim()
+            ?.let { runCatching { fmt.parse(it) }.getOrNull() }
+            ?.let { at = maxOf(at, it.time + STALE_MARGIN_MS) }
+        File(dir, LAST_STAMP).takeIf { it.isFile }?.readText()?.trim()?.toLongOrNull()
+            ?.let { at = maxOf(at, it + 1_000) }
         File(dir, LAST_STAMP).writeText(at.toString())
         return fmt.format(Date(at))
     }
@@ -299,7 +362,8 @@ class GlassesConfig @Inject constructor(
     /** Both tables for [values] and the zip the glasses take them in. */
     private fun tables(values: Map<String, Any>): Pair<String, ByteArray> {
         // Per table (sessionless, sessioned): bools, int64s, doubles, strings by slot.
-        val t = mapOf(true to List(4) { HashMap<Int, Any>() }, false to List(4) { HashMap<Int, Any>() })
+        val t =
+            mapOf(true to List(4) { HashMap<Int, Any>() }, false to List(4) { HashMap<Int, Any>() })
         for ((name, v) in values) {
             val p = state.value.params[name] ?: continue
             val kind = when (p.type) {
@@ -328,10 +392,24 @@ class GlassesConfig @Inject constructor(
             ZipOutputStream(bytes).use { z ->
                 z.putNextEntry(ZipEntry("sessionless.data/")); z.closeEntry()
                 z.putNextEntry(ZipEntry("params.data/")); z.closeEntry()
-                for ((sessionless, path) in listOf(true to "sessionless.data/0.mctable", false to "params.data/0.mctable")) {
+                for ((sessionless, path) in listOf(
+                    true to "sessionless.data/0.mctable",
+                    false to "params.data/0.mctable"
+                )) {
                     val (bools, ints, doubles, strings) = t.getValue(sessionless)
                     z.putNextEntry(ZipEntry(path))
-                    z.write(McTable.container(McTable.build(schemaHash, counts, bools, ints, doubles, strings)))
+                    z.write(
+                        McTable.container(
+                            McTable.build(
+                                schemaHash,
+                                counts,
+                                bools,
+                                ints,
+                                doubles,
+                                strings
+                            )
+                        )
+                    )
                     z.closeEntry()
                 }
             }
@@ -353,11 +431,17 @@ class GlassesConfig @Inject constructor(
     private fun value(v: JsonElement): Any = when {
         v !is JsonPrimitive -> v
         v.isString -> v.content
-        else -> v.booleanOrNull ?: v.content.toLongOrNull() ?: v.content.toDoubleOrNull() ?: v.content
+        else -> v.booleanOrNull ?: v.content.toLongOrNull() ?: v.content.toDoubleOrNull()
+        ?: v.content
     }
 
     private fun valuesJson(values: Map<String, Any>): String =
-        VisorJson.encodeToString(values.map { (k, v) -> mapOf(k to element(v), "value_source" to JsonPrimitive(0)) })
+        VisorJson.encodeToString(values.map { (k, v) ->
+            mapOf(
+                k to element(v),
+                "value_source" to JsonPrimitive(0)
+            )
+        })
 
     private fun element(v: Any): JsonElement = when (v) {
         is JsonElement -> v
@@ -386,16 +470,23 @@ class GlassesConfig @Inject constructor(
         const val STAMP = "MMM-dd-yyyy-HH-mm-ss"
         const val STALE_MARGIN_MS = 15 * 60_000L
         const val READ_TIMEOUT_MS = 10 * 60_000L
+
         // A full report took 8 to 9 minutes over Bluetooth on one AirShield 16 pair (#180).
         const val FULL_READ_TIMEOUT_MS = 20 * 60_000L
+
         // Auto-import looks every 15 s, so an import on its way starts well inside this.
         const val BRING_OVER_MS = 2 * 60_000L
+
         // BugReportParams.mode 1: the lite report, without dumpstate.
         const val LITE_REPORT = 1
         const val FULL_REPORTS_ONLY = 16
         const val SEND_TIMEOUT_MS = 60_000L
+
         // One sessionless, one sessioned.
-        val FILLERS = mapOf("smartglasses_test_config.test_1" to true, "smartglasses_test_config_sessioned.gw_test_1" to false)
+        val FILLERS = mapOf(
+            "smartglasses_test_config.test_1" to true,
+            "smartglasses_test_config_sessioned.gw_test_1" to false
+        )
     }
 }
 
@@ -407,23 +498,39 @@ internal object McTable {
 
     fun container(body: ByteArray): ByteArray =
         byteArrayOf(0x3c, 0xf1.toByte(), 1, 8) +
-            ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putInt(body.size + 10).array() + body + byteArrayOf(0x3c, 0xf1.toByte())
+                ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putInt(body.size + 10)
+                    .array() + body + byteArrayOf(0x3c, 0xf1.toByte())
 
-    fun build(hash: String, counts: IntArray, bools: Map<Int, Any>, ints: Map<Int, Any>, doubles: Map<Int, Any>, strings: Map<Int, Any>): ByteArray {
+    fun build(
+        hash: String,
+        counts: IntArray,
+        bools: Map<Int, Any>,
+        ints: Map<Int, Any>,
+        doubles: Map<Int, Any>,
+        strings: Map<Int, Any>
+    ): ByteArray {
         val (nb, ni, nd, ns) = counts.toList()
         val b = FlatBufferBuilder(1 shl 16)
         // The zeros too: the glasses' readers get every field.
         b.forceDefaults(true)
-        fun metas(count: Int, values: Map<Int, Any>) = IntArray(count) { if (it in values) 0 else NULL_META }
+        fun metas(count: Int, values: Map<Int, Any>) =
+            IntArray(count) { if (it in values) 0 else NULL_META }
+
         val none = IntArray(0)
         val empty = b.createString("")
 
         val schemaHash = b.createString(hash)
-        val boolValues = MobileConfigTable.createBoolValuesVector(b, ByteArray(nb) { if (bools[it] == true) TRUE else 0 })
+        val boolValues = MobileConfigTable.createBoolValuesVector(
+            b,
+            ByteArray(nb) { if (bools[it] == true) TRUE else 0 })
         val boolMetas = MobileConfigTable.createBoolMetasVector(b, metas(nb, bools))
-        val intValues = MobileConfigTable.createIntValuesVector(b, LongArray(ni) { (ints[it] as? Number)?.toLong() ?: 0 })
+        val intValues = MobileConfigTable.createIntValuesVector(
+            b,
+            LongArray(ni) { (ints[it] as? Number)?.toLong() ?: 0 })
         val intMetas = MobileConfigTable.createIntMetasVector(b, metas(ni, ints))
-        val doubleValues = MobileConfigTable.createDoubleValuesVector(b, DoubleArray(nd) { (doubles[it] as? Number)?.toDouble() ?: 0.0 })
+        val doubleValues = MobileConfigTable.createDoubleValuesVector(
+            b,
+            DoubleArray(nd) { (doubles[it] as? Number)?.toDouble() ?: 0.0 })
         val doubleMetas = MobileConfigTable.createDoubleMetasVector(b, metas(nd, doubles))
         val texts = IntArray(ns) { (strings[it] as? String)?.let(b::createString) ?: empty }
         val stringValues = MobileConfigTable.createStringValuesVector(b, texts)
@@ -460,7 +567,10 @@ internal object McTable {
         MobileConfigTable.addUnknown26(b, nothing)
         MobileConfigTable.addUnknown27(b, 0)
         MobileConfigTable.addUnknown28(b, empty)
-        MobileConfigTable.finishMobileConfigTableBuffer(b, MobileConfigTable.endMobileConfigTable(b))
+        MobileConfigTable.finishMobileConfigTableBuffer(
+            b,
+            MobileConfigTable.endMobileConfigTable(b)
+        )
         return b.sizedByteArray()
     }
 }

@@ -179,94 +179,177 @@ import dagger.hilt.components.SingletonComponent
 @Module
 @InstallIn(SingletonComponent::class)
 interface RepositoryModule {
-    @Binds fun accountLinking(it: AccountLinking): AccountLinkRepository
-    @Binds fun albums(it: Albums): AlbumRepository
-    @Binds fun appCatalogue(it: AppCatalogue): AppCatalogueRepository
-    @Binds fun assistant(it: Assistant): AssistantRepository
-    @Binds fun assistantConfigStore(it: AssistantConfigStore): AssistantConfigRepository
-    @Binds fun backups(it: Backups): BackupRepository
-    @Binds fun bandLink(it: BandLink): BandRepository
-    @Binds fun bandPair(it: BandPair): BandPairingRepository
-    @Binds fun bandPeers(it: BandPeers): PairedBandsRepository
-    @Binds fun bandSetup(it: BandSetup): BandSetupRepository
-    @Binds fun bands(it: Bands): BandRecordRepository
-    @Binds fun captionPacks(it: CaptionPacks): CaptionPackRepository
-    @Binds fun captionTranscripts(it: CaptionTranscripts): TranscriptRepository
-    @Binds fun captions(it: Captions): CaptionsRepository
-    @Binds fun captionsChoices(it: CaptionsChoices): CaptionsChoiceRepository
-    @Binds fun chatGptPlan(it: ChatGptPlan): ChatGptRepository
-    @Binds fun classicBond(it: ClassicBond): ClassicBondRepository
-    @Binds fun developerMode(it: DeveloperMode): DeveloperRepository
-    @Binds fun diary(it: Diary): DiaryRepository
-    @Binds fun eventLog(it: EventLog): EventLogRepository
-    @Binds fun features(it: Features): FeatureRepository
-    @Binds fun companions(it: Companions): CompanionRepository
-    @Binds fun firstRun(it: FirstRun): FirstRunRepository
-    @Binds fun glassesConfig(it: GlassesConfig): GlassesConfigRepository
-    @Binds fun glassesConnection(it: GlassesConnection): GlassesRepository
-    @Binds fun glassesSettings(it: GlassesSettings): SettingsRepository
-    @Binds fun glassesWifi(it: GlassesWifi): WifiNetworkRepository
-    @Binds fun hearing(it: Hearing): HearingRepository
-    @Binds fun identityStore(it: IdentityStore): IdentityRepository
-    @Binds fun importChoice(it: ImportChoice): ImportChoiceRepository
-    @Binds fun installedApps(it: InstalledApps): InstalledAppRepository<ImageBitmap>
-    @Binds fun kitGrants(it: KitGrants): KitGrantRepository
-    @Binds fun kitNetwork(it: KitNetwork): KitNetworkRepository
-    @Binds fun kitWebApps(it: KitWebApps): WebAppGrantRepository
-    @Binds fun languageInstaller(it: LanguageInstaller): LanguageRepository
-    @Binds fun battery(it: Battery): BatteryRepository
-    @Binds fun findMy(it: FindMy): FindMyRepository
+    @Binds
+    fun accountLinking(it: AccountLinking): AccountLinkRepository
+    @Binds
+    fun albums(it: Albums): AlbumRepository
+    @Binds
+    fun appCatalogue(it: AppCatalogue): AppCatalogueRepository
+    @Binds
+    fun assistant(it: Assistant): AssistantRepository
+    @Binds
+    fun assistantConfigStore(it: AssistantConfigStore): AssistantConfigRepository
+    @Binds
+    fun backups(it: Backups): BackupRepository
+    @Binds
+    fun bandLink(it: BandLink): BandRepository
+    @Binds
+    fun bandPair(it: BandPair): BandPairingRepository
+    @Binds
+    fun bandPeers(it: BandPeers): PairedBandsRepository
+    @Binds
+    fun bandSetup(it: BandSetup): BandSetupRepository
+    @Binds
+    fun bands(it: Bands): BandRecordRepository
+    @Binds
+    fun captionPacks(it: CaptionPacks): CaptionPackRepository
+    @Binds
+    fun captionTranscripts(it: CaptionTranscripts): TranscriptRepository
+    @Binds
+    fun captions(it: Captions): CaptionsRepository
+    @Binds
+    fun captionsChoices(it: CaptionsChoices): CaptionsChoiceRepository
+    @Binds
+    fun chatGptPlan(it: ChatGptPlan): ChatGptRepository
+    @Binds
+    fun classicBond(it: ClassicBond): ClassicBondRepository
+    @Binds
+    fun developerMode(it: DeveloperMode): DeveloperRepository
+    @Binds
+    fun diary(it: Diary): DiaryRepository
+    @Binds
+    fun eventLog(it: EventLog): EventLogRepository
+    @Binds
+    fun features(it: Features): FeatureRepository
+    @Binds
+    fun companions(it: Companions): CompanionRepository
+    @Binds
+    fun firstRun(it: FirstRun): FirstRunRepository
+    @Binds
+    fun glassesConfig(it: GlassesConfig): GlassesConfigRepository
+    @Binds
+    fun glassesConnection(it: GlassesConnection): GlassesRepository
+    @Binds
+    fun glassesSettings(it: GlassesSettings): SettingsRepository
+    @Binds
+    fun glassesWifi(it: GlassesWifi): WifiNetworkRepository
+    @Binds
+    fun hearing(it: Hearing): HearingRepository
+    @Binds
+    fun identityStore(it: IdentityStore): IdentityRepository
+    @Binds
+    fun importChoice(it: ImportChoice): ImportChoiceRepository
+    @Binds
+    fun installedApps(it: InstalledApps): InstalledAppRepository<ImageBitmap>
+    @Binds
+    fun kitGrants(it: KitGrants): KitGrantRepository
+    @Binds
+    fun kitNetwork(it: KitNetwork): KitNetworkRepository
+    @Binds
+    fun kitWebApps(it: KitWebApps): WebAppGrantRepository
+    @Binds
+    fun languageInstaller(it: LanguageInstaller): LanguageRepository
+    @Binds
+    fun battery(it: Battery): BatteryRepository
+    @Binds
+    fun findMy(it: FindMy): FindMyRepository
 
-    @Binds fun reminders(it: Reminders): ReminderRepository
+    @Binds
+    fun reminders(it: Reminders): ReminderRepository
 
-    @Binds fun voiceNotes(it: VoiceNotes): VoiceNoteRepository
+    @Binds
+    fun voiceNotes(it: VoiceNotes): VoiceNoteRepository
 
-    @Binds fun autoCapture(it: AutoCapture): AutoCaptureRepository
+    @Binds
+    fun autoCapture(it: AutoCapture): AutoCaptureRepository
 
-    @Binds fun reminderServer(it: MetaReminders): ReminderServer
+    @Binds
+    fun reminderServer(it: MetaReminders): ReminderServer
 
-    @Binds fun reminderBell(it: ReminderAlarms): ReminderBell
-    @Binds fun lastSeen(it: LastSeen): LastSeenRepository
-    @Binds fun leKeeper(it: LeKeeper): NearbyRepository
-    @Binds fun linkKind(it: LinkKind): LinkKindRepository
-    @Binds fun linkPrompt(it: LinkPrompt): LinkPromptRepository
-    @Binds fun liveOutputs(it: LiveOutputs): LiveOutputRepository
-    @Binds fun liveSettingsStore(it: LiveSettingsStore): LiveSettingsRepository
-    @Binds fun liveStream(it: LiveStream): LiveRepository
-    @Binds fun logExport(it: LogExport): LogExportRepository
-    @Binds fun looks(it: Looks): LookRepository<ImageBitmap>
-    @Binds fun mcpHub(it: McpHub): McpRepository
-    @Binds fun mcpStore(it: McpStore): McpServerRepository
-    @Binds fun mediaImport(it: MediaImport): MediaImportRepository
-    @Binds fun metaLogin(it: MetaLogin): LoginRepository
-    @Binds fun modelServices(it: ModelServices): ModelServiceRepository
-    @Binds fun nearbyGlasses(it: NearbyGlasses): GlassesScanRepository
-    @Binds fun networkClients(it: NetworkClients): NetworkClientRepository
-    @Binds fun notifyApps(it: NotifyApps): NotifyAppRepository
-    @Binds fun notifyChoice(it: NotifyChoice): NotifyChoiceRepository
-    @Binds fun owner(it: Owner): OwnerRepository
-    @Binds fun pairs(it: Pairs): PairRepository
-    @Binds fun phoneLibrary(it: PhoneLibrary): PhoneLibraryRepository
-    @Binds fun pins(it: Pins): PinRepository
-    @Binds fun prompterScript(it: PrompterScript): PrompterScriptRepository
-    @Binds fun provisioner(it: Provisioner): ProvisioningRepository
-    @Binds fun recentShots(it: RecentShots): PhoneShotRepository
-    @Binds fun requestLog(it: RequestLog): RequestLogRepository
-    @Binds fun screencast(it: Screencast): ScreencastRepository
-    @Binds fun sensorLogs(it: SensorLogs): SensorRepository
-    @Binds fun serviceControl(it: ServiceControl): ConnectionControl
-    @Binds fun spotifySearch(it: SpotifySearch): SpotifyRepository
-    @Binds fun starAsk(it: StarAsk): StarAskRepository
-    @Binds fun streamReceiver(it: StreamReceiver): LiveFrameRepository
-    @Binds fun teleprompter(it: Teleprompter): TeleprompterRepository
-    @Binds fun thisPhone(it: ThisPhone): ThisPhoneRepository
-    @Binds fun updates(it: Updates): UpdateRepository
-    @Binds fun visorToggles(it: VisorToggles): ToggleRepository
-    @Binds fun wakePhrases(it: WakePhrases): WakePhraseRepository
-    @Binds fun webAppBluetooth(it: WebAppBluetooth): WebAppBluetoothRepository
-    @Binds fun webAppTools(it: WebAppTools): WebAppToolRepository
-    @Binds fun widgetAndTile(it: WidgetAndTile): OutsideSurfaces
-    @Binds fun webApps(it: WebApps): WebAppRepository
+    @Binds
+    fun reminderBell(it: ReminderAlarms): ReminderBell
+    @Binds
+    fun lastSeen(it: LastSeen): LastSeenRepository
+    @Binds
+    fun leKeeper(it: LeKeeper): NearbyRepository
+    @Binds
+    fun linkKind(it: LinkKind): LinkKindRepository
+    @Binds
+    fun linkPrompt(it: LinkPrompt): LinkPromptRepository
+    @Binds
+    fun liveOutputs(it: LiveOutputs): LiveOutputRepository
+    @Binds
+    fun liveSettingsStore(it: LiveSettingsStore): LiveSettingsRepository
+    @Binds
+    fun liveStream(it: LiveStream): LiveRepository
+    @Binds
+    fun logExport(it: LogExport): LogExportRepository
+    @Binds
+    fun looks(it: Looks): LookRepository<ImageBitmap>
+    @Binds
+    fun mcpHub(it: McpHub): McpRepository
+    @Binds
+    fun mcpStore(it: McpStore): McpServerRepository
+    @Binds
+    fun mediaImport(it: MediaImport): MediaImportRepository
+    @Binds
+    fun metaLogin(it: MetaLogin): LoginRepository
+    @Binds
+    fun modelServices(it: ModelServices): ModelServiceRepository
+    @Binds
+    fun nearbyGlasses(it: NearbyGlasses): GlassesScanRepository
+    @Binds
+    fun networkClients(it: NetworkClients): NetworkClientRepository
+    @Binds
+    fun notifyApps(it: NotifyApps): NotifyAppRepository
+    @Binds
+    fun notifyChoice(it: NotifyChoice): NotifyChoiceRepository
+    @Binds
+    fun owner(it: Owner): OwnerRepository
+    @Binds
+    fun pairs(it: Pairs): PairRepository
+    @Binds
+    fun phoneLibrary(it: PhoneLibrary): PhoneLibraryRepository
+    @Binds
+    fun pins(it: Pins): PinRepository
+    @Binds
+    fun prompterScript(it: PrompterScript): PrompterScriptRepository
+    @Binds
+    fun provisioner(it: Provisioner): ProvisioningRepository
+    @Binds
+    fun recentShots(it: RecentShots): PhoneShotRepository
+    @Binds
+    fun requestLog(it: RequestLog): RequestLogRepository
+    @Binds
+    fun screencast(it: Screencast): ScreencastRepository
+    @Binds
+    fun sensorLogs(it: SensorLogs): SensorRepository
+    @Binds
+    fun serviceControl(it: ServiceControl): ConnectionControl
+    @Binds
+    fun spotifySearch(it: SpotifySearch): SpotifyRepository
+    @Binds
+    fun starAsk(it: StarAsk): StarAskRepository
+    @Binds
+    fun streamReceiver(it: StreamReceiver): LiveFrameRepository
+    @Binds
+    fun teleprompter(it: Teleprompter): TeleprompterRepository
+    @Binds
+    fun thisPhone(it: ThisPhone): ThisPhoneRepository
+    @Binds
+    fun updates(it: Updates): UpdateRepository
+    @Binds
+    fun visorToggles(it: VisorToggles): ToggleRepository
+    @Binds
+    fun wakePhrases(it: WakePhrases): WakePhraseRepository
+    @Binds
+    fun webAppBluetooth(it: WebAppBluetooth): WebAppBluetoothRepository
+    @Binds
+    fun webAppTools(it: WebAppTools): WebAppToolRepository
+    @Binds
+    fun widgetAndTile(it: WidgetAndTile): OutsideSurfaces
+    @Binds
+    fun webApps(it: WebApps): WebAppRepository
 
     companion object {
         @Provides

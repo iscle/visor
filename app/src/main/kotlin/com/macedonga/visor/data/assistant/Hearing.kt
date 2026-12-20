@@ -29,10 +29,6 @@ import com.macedonga.visor.domain.model.assistant.HearingRun
 import com.macedonga.visor.domain.model.assistant.HearingState
 import com.macedonga.visor.domain.model.assistant.Thresholds
 import com.macedonga.visor.domain.repository.assistant.HearingRepository
-import java.util.UUID
-import javax.inject.Inject
-import javax.inject.Singleton
-import kotlin.random.Random
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -43,6 +39,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withTimeoutOrNull
+import java.util.UUID
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlin.random.Random
 
 /** The glasses' hearing service: conversation focus and hearing correction report their state here and take their sound. */
 const val SVC_HEARING = 31337
@@ -56,7 +56,8 @@ const val SVC_HEARING = 31337
  * FitComplete 6).
  */
 @Singleton
-class Hearing @Inject constructor(private val connection: GlassesConnection) : Responder, HearingRepository {
+class Hearing @Inject constructor(private val connection: GlassesConnection) : Responder,
+    HearingRepository {
     private val _state = MutableStateFlow(HearingState())
     override val state: StateFlow<HearingState> = _state.asStateFlow()
 
@@ -85,39 +86,60 @@ class Hearing @Inject constructor(private val connection: GlassesConnection) : R
                     it.copy(
                         run = HearingRun.of(app.valueValue.toLong()),
                         cause = HearingCause.of(app.causeValue.toLong()),
-                        style = (if (setting.hasEnhancementPreset()) FocusStyle.entries.firstOrNull { st -> st.preset == setting.enhancementPresetValue } else null) ?: it.style,
+                        style = (if (setting.hasEnhancementPreset()) FocusStyle.entries.firstOrNull { st -> st.preset == setting.enhancementPresetValue } else null)
+                            ?: it.style,
                         volume = if (setting.hasVolumeOffset()) setting.volumeOffset else it.volume,
                         refusal = if (app.valueValue == RUNNING) null else it.refusal,
                         mode = if (app.hasMode()) HearingMode.of(app.modeValue.toLong()) else it.mode,
                         fitted = if (app.hasHearingProfileStatus()) app.hearingProfileStatus.setupComplete else it.fitted,
-                        correction = if (app.hasPersonalization()) CorrectionTone(tone.volumeOffset, tone.sharpnessOffset, tone.balanceOffset, tone.environment == Environment.ENVIRONMENT_NOISY) else it.correction,
+                        correction = if (app.hasPersonalization()) CorrectionTone(
+                            tone.volumeOffset,
+                            tone.sharpnessOffset,
+                            tone.balanceOffset,
+                            tone.environment == Environment.ENVIRONMENT_NOISY
+                        ) else it.correction,
                         at = System.currentTimeMillis(),
                     )
                 }
                 val s = _state.value
                 note(
                     "${s.mode.name.lowercase()}: ${s.run.name.lowercase()}" + (if (app.hasCause()) " (${s.cause.name.lowercase()})" else "") +
-                        (s.fitted?.let { if (it) ", fitted" else ", not fitted" } ?: ""),
+                            (s.fitted?.let { if (it) ", fitted" else ", not fitted" } ?: ""),
                 )
             }
+
             MT_ACTIVATION_FAILURE -> {
-                val failure = runCatching { ActivationFailure.parseFrom(message.payload) }.getOrNull() ?: return
+                val failure =
+                    runCatching { ActivationFailure.parseFrom(message.payload) }.getOrNull()
+                        ?: return
                 val why = HearingRefusal.of(failure.reasonValue.toLong())
-                _state.update { it.copy(refusal = why, run = HearingRun.OFF, at = System.currentTimeMillis()) }
+                _state.update {
+                    it.copy(
+                        refusal = why,
+                        run = HearingRun.OFF,
+                        at = System.currentTimeMillis()
+                    )
+                }
                 note("Start refused: ${why.name.lowercase()}")
             }
+
             MT_USER_SETTING_FAILURE -> note("Conversation focus did not take the style or volume")
             MT_PLAY_TONE_RESPONSE -> {
-                val response = runCatching { PlayToneResponse.parseFrom(message.payload) }.getOrNull() ?: return
+                val response =
+                    runCatching { PlayToneResponse.parseFrom(message.payload) }.getOrNull()
+                        ?: return
                 val ok = response.success
                 toneAnswer?.complete(ok)
                 if (!ok) note("Tone not played (code ${response.responseCodeValue})")
             }
+
             MT_FIT_COMPLETE -> {
-                val ok = (runCatching { FitComplete.parseFrom(message.payload) }.getOrNull() ?: return).success
+                val ok = (runCatching { FitComplete.parseFrom(message.payload) }.getOrNull()
+                    ?: return).success
                 fitAnswer?.complete(ok)
                 note(if (ok) "Hearing correction profile made" else "Hearing correction profile failed")
             }
+
             MT_PERSONALIZATION_FAILURE -> note("Hearing correction did not take the sound")
             // Four a second while the hearing app runs.
             MT_NOISE_LEVEL -> Unit
@@ -126,31 +148,47 @@ class Hearing @Inject constructor(private val connection: GlassesConnection) : R
     }
 
     override suspend fun closed(channelId: Int, connection: DataXConnection) {
-        if (channel?.let { it.first === connection && it.second == channelId } == true) channel = null
+        if (channel?.let { it.first === connection && it.second == channelId } == true) channel =
+            null
     }
 
     override fun start(style: FocusStyle?) = startApp(HearingMode.FOCUS, style?.preset)
 
-    override fun startCorrection(test: Boolean) = startApp(if (test) HearingMode.CORRECTION_SETUP else HearingMode.CORRECTION, null)
+    override fun startCorrection(test: Boolean) =
+        startApp(if (test) HearingMode.CORRECTION_SETUP else HearingMode.CORRECTION, null)
 
     private fun startApp(mode: HearingMode, preset: Int?) {
         val data = listOfNotNull(
-            SnApp.data("requestedMode", mode.number.toInt()), SnApp.data("hearingTrigger", TRIGGER_PHONE),
+            SnApp.data("requestedMode", mode.number.toInt()),
+            SnApp.data("hearingTrigger", TRIGGER_PHONE),
             SnApp.data("hearingSessionId", UUID.randomUUID().toString()),
             preset?.let { SnApp.data("enhancementPreset", it) },
         )
         _state.update { it.copy(refusal = null) }
-        connection.submit { it.sendOnService(SVC_STATUS, SnApp.MT_START_APP, SnApp.app(APP_HEARING, data)) }
+        connection.submit {
+            it.sendOnService(
+                SVC_STATUS,
+                SnApp.MT_START_APP,
+                SnApp.app(APP_HEARING, data)
+            )
+        }
         note("Starting ${mode.name.lowercase()}")
     }
 
     override fun stop() {
-        connection.submit { it.sendOnService(SVC_STATUS, SnApp.MT_STOP_APP, SnApp.stop(APP_HEARING)) }
+        connection.submit {
+            it.sendOnService(
+                SVC_STATUS,
+                SnApp.MT_STOP_APP,
+                SnApp.stop(APP_HEARING)
+            )
+        }
         note("Stopping the hearing app")
     }
 
     override suspend fun awaitRunning(mode: HearingMode, ms: Long): Boolean {
-        val s = withTimeoutOrNull(ms) { state.first { (it.mode == mode && it.run == HearingRun.ON) || it.refusal != null } }
+        val s =
+            withTimeoutOrNull(ms) { state.first { (it.mode == mode && it.run == HearingRun.ON) || it.refusal != null } }
         return s != null && s.refusal == null
     }
 
@@ -203,13 +241,17 @@ class Hearing @Inject constructor(private val connection: GlassesConnection) : R
                 volumeOffset = t.volume
                 sharpnessOffset = t.sharpness
                 balanceOffset = t.balance
-                environment = if (t.noisy) Environment.ENVIRONMENT_NOISY else Environment.ENVIRONMENT_REGULAR
+                environment =
+                    if (t.noisy) Environment.ENVIRONMENT_NOISY else Environment.ENVIRONMENT_REGULAR
             }.toByteArray(),
         )
         _state.update { it.copy(correction = t) }
     }
 
-    override fun resume() = sendHearing(MT_RESUME, resumeHearing { requestId = UUID.randomUUID().toString() }.toByteArray())
+    override fun resume() = sendHearing(
+        MT_RESUME,
+        resumeHearing { requestId = UUID.randomUUID().toString() }.toByteArray()
+    )
 
     /** The style and how much louder the voice is (-2 to 2): applied at once while it runs, kept for next time otherwise. */
     fun tune(style: FocusStyle, volume: Int) {

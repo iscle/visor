@@ -30,8 +30,6 @@ import com.macedonga.visor.domain.repository.media.PhoneShotRepository
 import com.macedonga.visor.domain.repository.update.StarAskRepository
 import com.macedonga.visor.util.uiState
 import dagger.hilt.android.lifecycle.HiltViewModel
-import java.io.File
-import javax.inject.Inject
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -46,9 +44,16 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import java.io.File
+import javax.inject.Inject
 
 /** An import as the home shows it: what was waiting when it began, how far it is, and the wait for Bluetooth after. */
-data class ImportView(val set: List<Capture> = emptyList(), val progress: Float = 0f, val finished: Boolean = false, val settling: Boolean = false)
+data class ImportView(
+    val set: List<Capture> = emptyList(),
+    val progress: Float = 0f,
+    val finished: Boolean = false,
+    val settling: Boolean = false
+)
 
 /** What the home screen shows. */
 data class HomeUiState(
@@ -83,7 +88,12 @@ data class HomeUiState(
 )
 
 /** Home's rule: in view, allowed and paired, the glasses are reached, unless the person let go of them by hand. */
-internal fun dueToConnect(allowed: Boolean?, paired: Boolean?, running: Boolean, stoppedByUser: Boolean) =
+internal fun dueToConnect(
+    allowed: Boolean?,
+    paired: Boolean?,
+    running: Boolean,
+    stoppedByUser: Boolean
+) =
     allowed == true && paired == true && !running && !stoppedByUser
 
 @HiltViewModel
@@ -122,6 +132,7 @@ class HomeViewModel @Inject constructor(
 
     /** The LE link is up: the glasses are right here, whatever RFCOMM says. */
     val nearby = keeper.connected
+
     /** Null until the store has been read. */
     val paired: StateFlow<Boolean?> = pairs.stored.map { it?.isNotEmpty() }
         .stateIn(viewModelScope, SharingStarted.Eagerly, pairs.stored.value?.isNotEmpty())
@@ -191,19 +202,30 @@ class HomeViewModel @Inject constructor(
             stoppedByUser = control.stoppedByUser.value,
         )
     }
+
     init {
         // Reach the glasses as soon as there are glasses to reach.
         viewModelScope.launch {
-            combine(inView, paired, connection.running, control.stoppedByUser, ::dueToConnect).collect { if (it) control.start() }
+            combine(
+                inView,
+                paired,
+                connection.running,
+                control.stoppedByUser,
+                ::dueToConnect
+            ).collect { if (it) control.start() }
         }
         // The glasses push their battery only when the percentage moves, so the home in view asks for it every minute.
         viewModelScope.launch {
-            combine(inView, connection.state) { shown, s -> shown != null && s.link == LinkState.READY }.distinctUntilChanged().collectLatest { asking ->
-                while (asking) {
-                    connection.refreshDeviceState()
-                    delay(REFRESH_MS)
+            combine(
+                inView,
+                connection.state
+            ) { shown, s -> shown != null && s.link == LinkState.READY }.distinctUntilChanged()
+                .collectLatest { asking ->
+                    while (asking) {
+                        connection.refreshDeviceState()
+                        delay(REFRESH_MS)
+                    }
                 }
-            }
         }
         // Whatever is saved shows up here as soon as it lands.
         viewModelScope.launch { media.saved.collect { _shots.value = recent.newest() } }
@@ -218,7 +240,8 @@ class HomeViewModel @Inject constructor(
                     // Done captures plus the share of the one in flight, never going back.
                     combine(media.fresh, media.transfers) { fresh, transfers ->
                         val size = transfers.sumOf { it.size }
-                        val file = if (size > 0) transfers.sumOf { it.received }.toFloat() / size else 0f
+                        val file =
+                            if (size > 0) transfers.sumOf { it.received }.toFloat() / size else 0f
                         (((total - fresh.size).coerceIn(0, total) + file) / total).coerceIn(0f, 1f)
                     }.first { p ->
                         _importView.update { it.copy(progress = maxOf(it.progress, p)) }

@@ -8,12 +8,12 @@ import com.macedonga.visor.domain.model.settings.ConfigBusy
 import com.macedonga.visor.domain.repository.apps.WebAppBluetoothRepository
 import com.macedonga.visor.domain.util.VisorJson
 import com.macedonga.visor.util.webOriginOf
-import javax.inject.Inject
-import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import javax.inject.Inject
+import javax.inject.Singleton
 
 /**
  * Which web apps may scan for Bluetooth devices near the wearer. The Display's browser lets a page scan only when its

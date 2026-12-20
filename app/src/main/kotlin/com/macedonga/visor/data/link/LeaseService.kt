@@ -8,7 +8,6 @@ import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.proto.meta.lease.InternetLeaseRequest
 import com.macedonga.visor.data.proto.meta.lease.InternetLeaseResponse
 import com.macedonga.visor.data.proto.meta.lease.InternetLeaseResponseKt
-import com.macedonga.visor.data.proto.meta.lease.InternetLeaseResponseKt.errorResponse
 import com.macedonga.visor.data.proto.meta.lease.LeaseExpirationRequest
 import com.macedonga.visor.data.proto.meta.lease.LinkLeaseRequest
 import com.macedonga.visor.data.proto.meta.lease.LinkLeaseResponse
@@ -51,6 +50,7 @@ class LeaseService @Inject constructor(
                 val reply = refused(request.id, ERROR_USE_DEVICE_WIFI, "ERROR_CODE_USE_DEVICE_WIFI")
                 connection.send(channel, reply.toByteArray(), messageType = MT_INTERNET_RESPONSE)
             }
+
             MT_LINK_REQUEST -> {
                 val request = LinkLeaseRequest.parseFrom(message.payload)
                 val id = request.id
@@ -58,11 +58,22 @@ class LeaseService @Inject constructor(
                 val unavailable = if (wifi == true) wifiLink.get().refusal() else null
                 val (reply, line) = when {
                     wifi == null -> refusedLink(id, ERROR_BAD_REQUEST, "Invalid Request") to
-                        "Lease: the glasses asked for a link with no requirement; refused"
-                    unavailable != null -> refusedLink(id, ERROR_WIFI_DIRECT_NOT_AVAILABLE, "Wi-Fi is not available for this link.") to
-                        "Lease: the glasses asked for Wi-Fi; refused, $unavailable"
-                    wifi == true -> linkLeaseResponse { this.id = id } to "Lease: the glasses asked for Wi-Fi; answered OK"
-                    else -> linkLeaseResponse { this.id = id } to "Lease: the glasses asked for a link on Bluetooth; answered OK"
+                            "Lease: the glasses asked for a link with no requirement; refused"
+
+                    unavailable != null -> refusedLink(
+                        id,
+                        ERROR_WIFI_DIRECT_NOT_AVAILABLE,
+                        "Wi-Fi is not available for this link."
+                    ) to
+                            "Lease: the glasses asked for Wi-Fi; refused, $unavailable"
+
+                    wifi == true -> linkLeaseResponse {
+                        this.id = id
+                    } to "Lease: the glasses asked for Wi-Fi; answered OK"
+
+                    else -> linkLeaseResponse {
+                        this.id = id
+                    } to "Lease: the glasses asked for a link on Bluetooth; answered OK"
                 }
                 log.add(line)
                 if (wifi == false) held[keyOf(id)] = "link"
@@ -73,11 +84,13 @@ class LeaseService @Inject constructor(
                     wifiLink.get().hold(keyOf(id))
                 }
             }
+
             MT_LEASE_EXPIRATION -> {
                 val key = keyOf(LeaseExpirationRequest.parseFrom(message.payload).id)
                 held.remove(key)?.let { log.add("Lease: a $it lease ended") }
                 wifiLink.get().release(key)
             }
+
             else -> log.add("Lease: message type ${message.info.messageType} is not handled")
         }
     }
@@ -97,20 +110,23 @@ class LeaseService @Inject constructor(
             LinkLeaseRequest.Bandwidth.BANDWIDTH_HIGH -> true
             else -> null
         }
+
         request.hasThroughput4() -> request.throughput4.toUInt() >= 1000u
         request.hasThroughput5() -> request.throughput5.toUInt() >= 600u
         else -> null
     }
 
-    private fun refused(id: ByteString, code: Int, text: String): InternetLeaseResponse = internetLeaseResponse {
-        this.id = id
-        error = InternetLeaseResponseKt.errorResponse { errorCode = code; errorMessage = text }
-    }
+    private fun refused(id: ByteString, code: Int, text: String): InternetLeaseResponse =
+        internetLeaseResponse {
+            this.id = id
+            error = InternetLeaseResponseKt.errorResponse { errorCode = code; errorMessage = text }
+        }
 
-    private fun refusedLink(id: ByteString, code: Int, text: String): LinkLeaseResponse = linkLeaseResponse {
-        this.id = id
-        error = LinkLeaseResponseKt.errorResponse { errorCode = code; errorMessage = text }
-    }
+    private fun refusedLink(id: ByteString, code: Int, text: String): LinkLeaseResponse =
+        linkLeaseResponse {
+            this.id = id
+            error = LinkLeaseResponseKt.errorResponse { errorCode = code; errorMessage = text }
+        }
 
     companion object {
         const val SVC = 41107

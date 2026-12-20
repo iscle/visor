@@ -16,8 +16,8 @@ import com.macedonga.visor.domain.repository.glasses.GlassesRepository
 import com.macedonga.visor.domain.repository.media.ScreencastRepository
 import com.macedonga.visor.util.uiState
 import dagger.hilt.android.lifecycle.HiltViewModel
-import javax.inject.Inject
 import kotlinx.coroutines.flow.StateFlow
+import javax.inject.Inject
 
 /** What the shelf of Display tools shows. */
 data class DisplayShelfUiState(
@@ -37,9 +37,15 @@ class DisplayShelfViewModel @Inject constructor(
     private val captionsChoices: CaptionsChoiceRepository,
     private val screencast: ScreencastRepository,
 ) : ViewModel() {
-    val state: StateFlow<DisplayShelfUiState> = uiState(script.text, prompterRepository.state, bandRepository.state, connection.state) {
-        DisplayShelfUiState(script.text.value, prompterRepository.state.value, bandRepository.state.value, connection.state.value)
-    }
+    val state: StateFlow<DisplayShelfUiState> =
+        uiState(script.text, prompterRepository.state, bandRepository.state, connection.state) {
+            DisplayShelfUiState(
+                script.text.value,
+                prompterRepository.state.value,
+                bandRepository.state.value,
+                connection.state.value
+            )
+        }
 
     val captions: StateFlow<CaptionsState> = captionsRepository.state
     val choice: StateFlow<CaptionsChoice> = captionsChoices.choice

@@ -71,25 +71,27 @@ data class GlassesNotification(
             if (n.uuid.isNotEmpty()) pushId = n.uuid
             when (n.provider) {
                 // The glasses announce the thread by its name and say "unknown contact" without it.
-                PROVIDER_MESSENGER, PROVIDER_WHATSAPP, PROVIDER_INSTAGRAM -> foaMessage = foAMessageNotificationExtras {
-                    val who = n.sender.ifEmpty { n.title }
-                    if (n.isGroup && n.groupName.isNotEmpty()) groupChatName = n.groupName
-                    threadId = n.threadId.ifEmpty { n.key }
-                    // Explicit TEXT, so the Display offers smart replies: an absent type reads as none.
-                    messageTypeValue = 0
-                    if (n.isGroup) isGroupThread = true
-                    if (n.provider == PROVIDER_WHATSAPP) isE2EEThread = true
-                    if (n.senderId.isNotEmpty()) senderID = n.senderId
-                    senderName = who
-                    threadName = if (n.isGroup) n.groupName.ifEmpty { n.title } else who
-                    messageId = n.key
-                    msgTimestamp = n.postTime
-                }
+                PROVIDER_MESSENGER, PROVIDER_WHATSAPP, PROVIDER_INSTAGRAM -> foaMessage =
+                    foAMessageNotificationExtras {
+                        val who = n.sender.ifEmpty { n.title }
+                        if (n.isGroup && n.groupName.isNotEmpty()) groupChatName = n.groupName
+                        threadId = n.threadId.ifEmpty { n.key }
+                        // Explicit TEXT, so the Display offers smart replies: an absent type reads as none.
+                        messageTypeValue = 0
+                        if (n.isGroup) isGroupThread = true
+                        if (n.provider == PROVIDER_WHATSAPP) isE2EEThread = true
+                        if (n.senderId.isNotEmpty()) senderID = n.senderId
+                        senderName = who
+                        threadName = if (n.isGroup) n.groupName.ifEmpty { n.title } else who
+                        messageId = n.key
+                        msgTimestamp = n.postTime
+                    }
                 // The Display's Messages app files it by threadId and senderId.
                 PROVIDER_NATIVE, PROVIDER_SMS -> nativeMessage = nativeMessageNotificationExtras {
                     if (n.senderId.isNotEmpty()) senderPhoneNumber = n.senderId
                     threadId = n.threadId.ifEmpty { n.key }
-                    threadName = if (n.isGroup) n.groupName.ifEmpty { n.title } else n.sender.ifEmpty { n.title }
+                    threadName =
+                        if (n.isGroup) n.groupName.ifEmpty { n.title } else n.sender.ifEmpty { n.title }
                     if (n.senderId.isNotEmpty()) senderID = n.senderId
                     senderName = n.sender.ifEmpty { n.title }
                     isSharedContact = true
@@ -122,10 +124,11 @@ data class GlassesNotification(
         const val PROVIDER_MIRRORED = 8
 
         /** svc46 type 1022: takes away the notification [key] sent with [provider] and [uuid]. */
-        fun removal(key: String, provider: Int, uuid: String): ByteArray = removeNotificationRequest {
-            this.identifier = key
-            this.notificationProviderValue = provider
-            this.uuid = uuid
-        }.toByteArray()
+        fun removal(key: String, provider: Int, uuid: String): ByteArray =
+            removeNotificationRequest {
+                this.identifier = key
+                this.notificationProviderValue = provider
+                this.uuid = uuid
+            }.toByteArray()
     }
 }

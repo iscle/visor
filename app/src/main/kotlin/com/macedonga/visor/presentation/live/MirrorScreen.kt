@@ -37,13 +37,25 @@ fun MirrorScreen(model: MirrorViewModel = hiltViewModel()) {
     SettingsPage(title = stringResource(R.string.mirror_title)) {
         item(key = "picture") {
             AndroidView(
-                modifier = Modifier.fillMaxWidth().aspectRatio(1f).background(Color.Black),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(1f)
+                    .background(Color.Black),
                 factory = { context ->
                     SurfaceView(context).apply {
                         holder.addCallback(object : SurfaceHolder.Callback {
-                            override fun surfaceCreated(holder: SurfaceHolder) = model.attach(holder.surface)
-                            override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) = Unit
-                            override fun surfaceDestroyed(holder: SurfaceHolder) = model.attach(null)
+                            override fun surfaceCreated(holder: SurfaceHolder) =
+                                model.attach(holder.surface)
+
+                            override fun surfaceChanged(
+                                holder: SurfaceHolder,
+                                format: Int,
+                                width: Int,
+                                height: Int
+                            ) = Unit
+
+                            override fun surfaceDestroyed(holder: SurfaceHolder) =
+                                model.attach(null)
                         })
                     }
                 },
@@ -51,7 +63,11 @@ fun MirrorScreen(model: MirrorViewModel = hiltViewModel()) {
         }
         item(key = "controls") {
             Box(Modifier.padding(horizontal = SIDE, vertical = 12.dp)) {
-                if (active) ActionPill(stringResource(R.string.mirror_stop), { model.stop() }, quiet = true)
+                if (active) ActionPill(
+                    stringResource(R.string.mirror_stop),
+                    { model.stop() },
+                    quiet = true
+                )
                 else ActionPill(stringResource(R.string.mirror_start), { model.start() })
             }
         }

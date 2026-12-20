@@ -16,8 +16,6 @@ import com.macedonga.visor.domain.model.glasses.PairSeen
 import com.macedonga.visor.domain.repository.glasses.ConnectionControl
 import com.macedonga.visor.domain.repository.glasses.PairRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
-import javax.inject.Inject
-import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -33,6 +31,8 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import javax.inject.Inject
+import javax.inject.Singleton
 
 /** The pairs set up on this phone, in setup order; one is connected, and one shown but not connected gets a quick look. */
 @Singleton
@@ -52,8 +52,9 @@ class Pairs @Inject constructor(
 
     override val stored: StateFlow<List<KnownPair>?> = _stored.asStateFlow()
     private val demoPair = MutableStateFlow<KnownPair?>(null)
-    override val all: StateFlow<List<KnownPair>> = combine(_stored, demoPair) { pairs, extra -> pairs.orEmpty() + listOfNotNull(extra) }
-        .stateIn(scope, SharingStarted.Eagerly, emptyList())
+    override val all: StateFlow<List<KnownPair>> =
+        combine(_stored, demoPair) { pairs, extra -> pairs.orEmpty() + listOfNotNull(extra) }
+            .stateIn(scope, SharingStarted.Eagerly, emptyList())
 
     private val _peeking = MutableStateFlow<String?>(null)
 
@@ -64,8 +65,10 @@ class Pairs @Inject constructor(
 
     override fun refresh() {
         scope.launch {
-            val bundles = withContext(Dispatchers.IO) { runCatching { store.all() }.getOrDefault(emptyList()) }
-            _stored.value = bundles.sortedBy { it.createdAt }.map { KnownPair(it.serial, it.glassesAddress) }
+            val bundles =
+                withContext(Dispatchers.IO) { runCatching { store.all() }.getOrDefault(emptyList()) }
+            _stored.value =
+                bundles.sortedBy { it.createdAt }.map { KnownPair(it.serial, it.glassesAddress) }
             bundles.forEach { looks.want(it.serial) }
             // Meta's picture of each pair: pairs not connected and frames without a 3D model show it.
             looks.wantPictures(bundles.map { it.serial })
@@ -89,7 +92,11 @@ class Pairs @Inject constructor(
         peek?.cancel()
         peek = scope.launch {
             val keeper = LeKeeper(context)
-            val look = GlassesConnection(store, RealSessionHostFactory(AndroidTransportFactory(context, keeper = keeper)), chooses = false)
+            val look = GlassesConnection(
+                store,
+                RealSessionHostFactory(AndroidTransportFactory(context, keeper = keeper)),
+                chooses = false
+            )
             _peeking.value = serial
             log.add("Pairs: looking at ${pair.serial}")
             try {
@@ -97,7 +104,8 @@ class Pairs @Inject constructor(
                 // Asleep, they answer on LE only: wait for it a moment before the session picks its link.
                 withTimeoutOrNull(LE_WAIT_MS) { keeper.connected.first { it } }
                 look.start(this, GlassesTarget(GlassesLink.Bluetooth(pair.address), pair.serial))
-                val seen = withTimeoutOrNull(PEEK_MS) { look.state.first { it.device?.battery != null } }
+                val seen =
+                    withTimeoutOrNull(PEEK_MS) { look.state.first { it.device?.battery != null } }
                 // The case comes in its own update, when there is one.
                 if (seen != null) withTimeoutOrNull(CASE_MS) { look.state.first { it.device?.case != null } }
                 look.state.value.let(lastSeen::record)

@@ -1,6 +1,5 @@
 package com.macedonga.visor.presentation.login
 
-import com.macedonga.visor.domain.repository.settings.ThisPhoneRepository
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -9,14 +8,18 @@ import com.macedonga.visor.domain.login.bloks.BloksHost
 import com.macedonga.visor.domain.login.bloks.BloksSession
 import com.macedonga.visor.domain.model.account.AuthorizeRequest
 import com.macedonga.visor.domain.repository.account.LoginRepository
+import com.macedonga.visor.domain.repository.settings.ThisPhoneRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
-import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import javax.inject.Inject
 
 @HiltViewModel
-class NativeLoginViewModel @Inject constructor(val login: LoginRepository, private val phone: ThisPhoneRepository) : ViewModel() {
+class NativeLoginViewModel @Inject constructor(
+    val login: LoginRepository,
+    private val phone: ThisPhoneRepository
+) : ViewModel() {
     private var session: BloksSession? = null
     private var startedFor: AuthorizeRequest? = null
     private val _state = MutableStateFlow<BloksSession.State?>(null)

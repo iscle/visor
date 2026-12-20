@@ -4,10 +4,10 @@ import com.macedonga.visor.data.storage.Shelf
 import com.macedonga.visor.data.storage.Stores
 import com.macedonga.visor.domain.model.display.PrompterLook
 import com.macedonga.visor.domain.repository.display.PrompterScriptRepository
-import javax.inject.Inject
-import javax.inject.Singleton
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.Serializable
+import javax.inject.Inject
+import javax.inject.Singleton
 
 /** The one script and how it shows, kept on the phone. */
 @Singleton

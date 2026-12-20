@@ -111,10 +111,6 @@ import com.macedonga.visor.kit.protocol.progress
 import com.macedonga.visor.kit.protocol.stat
 import com.macedonga.visor.presentation.stage.StageDebug
 import dagger.hilt.android.AndroidEntryPoint
-import java.io.File
-import java.util.Collections
-import java.util.Locale
-import javax.inject.Inject
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -129,6 +125,10 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
+import java.io.File
+import java.util.Collections
+import java.util.Locale
+import javax.inject.Inject
 
 /**
  * Debug builds only: the app over adb, with the phone locked. The answer is the broadcast's result
@@ -139,48 +139,90 @@ import kotlinx.serialization.json.jsonObject
 @AndroidEntryPoint
 class DebugReceiver : BroadcastReceiver() {
 
-    @Inject lateinit var connection: GlassesConnection
-    @Inject lateinit var provisioner: Provisioner
-    @Inject lateinit var identities: IdentityStore
-    @Inject lateinit var live: LiveStream
-    @Inject lateinit var stream: StreamReceiver
-    @Inject lateinit var media: MediaImport
-    @Inject lateinit var settings: GlassesSettings
-    @Inject lateinit var assistant: Assistant
-    @Inject lateinit var log: EventLog
-    @Inject lateinit var airship: AirshipReceiver
-    @Inject lateinit var contacts: PhoneContacts
-    @Inject lateinit var config: GlassesConfig
-    @Inject lateinit var liveSettings: LiveSettingsStore
-    @Inject lateinit var mcp: McpHub
-    @Inject lateinit var pairs: Pairs
-    @Inject lateinit var looks: Looks
-    @Inject lateinit var phone: PhoneActions
-    @Inject lateinit var line: PhoneLine
-    @Inject lateinit var prompter: Teleprompter
-    @Inject lateinit var captions: Captions
-    @Inject lateinit var languages: LanguageInstaller
-    @Inject lateinit var captionPacks: CaptionPacks
-    @Inject lateinit var screencast: Screencast
-    @Inject lateinit var requests: RequestLog
-    @Inject lateinit var login: MetaLogin
-    @Inject lateinit var internet: InternetSwitch
-    @Inject lateinit var developer: DeveloperMode
-    @Inject lateinit var texts: PhoneMessages
-    @Inject lateinit var wifiLink: WifiLink
-    @Inject lateinit var hearing: Hearing
-    @Inject lateinit var bandPair: BandPair
-    @Inject lateinit var bandLink: BandLink
-    @Inject lateinit var bandPeers: BandPeers
-    @Inject lateinit var bands: Bands
-    @Inject lateinit var deviceLease: DeviceLease
-    @Inject lateinit var classicBond: ClassicBond
-    @Inject lateinit var albums: Albums
-    @Inject lateinit var library: PhoneLibrary
-    @Inject lateinit var toolkit: ToolkitStore
-    @Inject lateinit var networkClients: NetworkClients
-    @Inject lateinit var glassesMotion: GlassesMotion
-    @Inject lateinit var briefing: BriefingCards
+    @Inject
+    lateinit var connection: GlassesConnection
+    @Inject
+    lateinit var provisioner: Provisioner
+    @Inject
+    lateinit var identities: IdentityStore
+    @Inject
+    lateinit var live: LiveStream
+    @Inject
+    lateinit var stream: StreamReceiver
+    @Inject
+    lateinit var media: MediaImport
+    @Inject
+    lateinit var settings: GlassesSettings
+    @Inject
+    lateinit var assistant: Assistant
+    @Inject
+    lateinit var log: EventLog
+    @Inject
+    lateinit var airship: AirshipReceiver
+    @Inject
+    lateinit var contacts: PhoneContacts
+    @Inject
+    lateinit var config: GlassesConfig
+    @Inject
+    lateinit var liveSettings: LiveSettingsStore
+    @Inject
+    lateinit var mcp: McpHub
+    @Inject
+    lateinit var pairs: Pairs
+    @Inject
+    lateinit var looks: Looks
+    @Inject
+    lateinit var phone: PhoneActions
+    @Inject
+    lateinit var line: PhoneLine
+    @Inject
+    lateinit var prompter: Teleprompter
+    @Inject
+    lateinit var captions: Captions
+    @Inject
+    lateinit var languages: LanguageInstaller
+    @Inject
+    lateinit var captionPacks: CaptionPacks
+    @Inject
+    lateinit var screencast: Screencast
+    @Inject
+    lateinit var requests: RequestLog
+    @Inject
+    lateinit var login: MetaLogin
+    @Inject
+    lateinit var internet: InternetSwitch
+    @Inject
+    lateinit var developer: DeveloperMode
+    @Inject
+    lateinit var texts: PhoneMessages
+    @Inject
+    lateinit var wifiLink: WifiLink
+    @Inject
+    lateinit var hearing: Hearing
+    @Inject
+    lateinit var bandPair: BandPair
+    @Inject
+    lateinit var bandLink: BandLink
+    @Inject
+    lateinit var bandPeers: BandPeers
+    @Inject
+    lateinit var bands: Bands
+    @Inject
+    lateinit var deviceLease: DeviceLease
+    @Inject
+    lateinit var classicBond: ClassicBond
+    @Inject
+    lateinit var albums: Albums
+    @Inject
+    lateinit var library: PhoneLibrary
+    @Inject
+    lateinit var toolkit: ToolkitStore
+    @Inject
+    lateinit var networkClients: NetworkClients
+    @Inject
+    lateinit var glassesMotion: GlassesMotion
+    @Inject
+    lateinit var briefing: BriefingCards
 
     override fun onReceive(context: Context, intent: Intent) {
         val action = intent.action?.substringAfterLast('.').orEmpty()
@@ -201,27 +243,51 @@ class DebugReceiver : BroadcastReceiver() {
             // A second pair on the home, a black Skyler, never connected; --ez on false takes it away.
             "DEMO_PAIR" -> resultData = demoPair(intent.getBooleanExtra("on", true))
             // Changes the owner of the connected pair again, reusing the owner key, as setup does; the steps go to the log.
-            "PROVISION" -> resultData = (connection.state.value.target?.link as? GlassesLink.Bluetooth)?.address
-                ?.let { provisioner.start(it); "started on $it; follow LOG" } ?: "no pair over Bluetooth"
+            "PROVISION" -> resultData =
+                (connection.state.value.target?.link as? GlassesLink.Bluetooth)?.address
+                    ?.let { provisioner.start(it); "started on $it; follow LOG" }
+                    ?: "no pair over Bluetooth"
+
             "PROVISION_STATUS" -> resultData = provisioner.status.value.toString()
             // Visor's own app link to the Display (AppLinkProbe): --es pem <base64 PEM of the app key> --ei version N
             // --es salt <hex>; then APP_MOTION [--ei rate], APP_LAYOUT, APP_STOP. Steps go to LOG as "AppLink:".
             // Without a pem: Visor's toolkit key and the manifest it installed on this pair.
             "APP_LINK" -> resultData = if (!intent.hasExtra("pem")) {
-                val address = (connection.state.value.target?.link as? GlassesLink.Bluetooth)?.address
+                val address =
+                    (connection.state.value.target?.link as? GlassesLink.Bluetooth)?.address
                 val pair = connection.state.value.info?.serial?.let(toolkit::pair)
                 if (address == null || pair == null) "no pair over Bluetooth, or no toolkit setup on it" else {
                     val (key, public) = toolkit.appKey()
-                    AppLinkProbe.start(context, address, key, public, pair.version, pair.salt, 0, 0, intent.getBooleanExtra("dam", true), log)
+                    AppLinkProbe.start(
+                        context,
+                        address,
+                        key,
+                        public,
+                        pair.version,
+                        pair.salt,
+                        0,
+                        0,
+                        intent.getBooleanExtra("dam", true),
+                        log
+                    )
                 }
             } else (connection.state.value.target?.link as? GlassesLink.Bluetooth)?.address?.let { address ->
                 AppLinkProbe.start(
-                    context, address, Base64.decode(intent.getStringExtra("pem").orEmpty(), Base64.DEFAULT),
-                    intent.getIntExtra("version", 0).toLong(), intent.getStringExtra("salt").orEmpty().hexToByteArray(),
-                    intent.getIntExtra("tag", 0), intent.getIntExtra("sign", 0), intent.getBooleanExtra("dam", true), log,
+                    context,
+                    address,
+                    Base64.decode(intent.getStringExtra("pem").orEmpty(), Base64.DEFAULT),
+                    intent.getIntExtra("version", 0).toLong(),
+                    intent.getStringExtra("salt").orEmpty().hexToByteArray(),
+                    intent.getIntExtra("tag", 0),
+                    intent.getIntExtra("sign", 0),
+                    intent.getBooleanExtra("dam", true),
+                    log,
                 )
             } ?: "no pair over Bluetooth"
-            "APP_MOTION" -> resultData = AppLinkProbe.capability(Dat.IMU, Dat.motionStart(intent.getIntExtra("rate", 10)))
+
+            "APP_MOTION" -> resultData =
+                AppLinkProbe.capability(Dat.IMU, Dat.motionStart(intent.getIntExtra("rate", 10)))
+
             "APP_LAYOUT" -> resultData = AppLinkProbe.capability(
                 Dat.DISPLAY,
                 Dat.displayContent(
@@ -236,38 +302,59 @@ class DebugReceiver : BroadcastReceiver() {
                                 text("Visor") { style = LayoutStyle.HEADING }
                             }
                             text("This layout came from Visor, through Meta's toolkit app.")
-                            buttons { button("ok", "OK") { icon = LayoutIconName.CHECKMARK; primary = true } }
+                            buttons {
+                                button("ok", "OK") {
+                                    icon = LayoutIconName.CHECKMARK; primary = true
+                                }
+                            }
                         },
                     ),
                 ),
             )
+
             "APP_STOP" -> resultData = AppLinkProbe.stop()
             // The glasses' motion from their data collection daemon (svc1027), no toolkit app: --ei rate, --es channels a,b.
             "MIRANDA" -> resultData = MirandaProbe.start(
                 connection, intent.getIntExtra("rate", 10),
-                intent.getStringExtra("channels")?.split(',')?.filter { it.isNotBlank() } ?: MirandaProbe.CANDIDATES, log,
+                intent.getStringExtra("channels")?.split(',')?.filter { it.isNotBlank() }
+                    ?: MirandaProbe.CANDIDATES, log,
                 intent.getStringExtra("sensors").orEmpty(),
             )
+
             "MIRANDA_STOP" -> resultData = MirandaProbe.stop(connection, log)
             // The glasses say --es text in their own voice, through the data collection daemon's speech.
-            "SAY" -> answerLater { runCatching { glassesMotion.say(intent.getStringExtra("text") ?: "Hello from Visor."); "said" }.getOrElse { "failed: ${it.message}" } }
+            "SAY" -> answerLater {
+                runCatching {
+                    glassesMotion.say(
+                        intent.getStringExtra("text") ?: "Hello from Visor."
+                    ); "said"
+                }.getOrElse { "failed: ${it.message}" }
+            }
             // Grants a phone app the glasses' permissions over RLDrive, as the Meta app does: --es pkg (Visor by default)
             // --es perms DEV_MODE,IMU (short names); then lists what the namespace holds.
             "GRANT" -> answerLater {
                 val app = intent.getStringExtra("pkg") ?: context.packageName
-                val grants = intent.getStringExtra("perms").orEmpty().split(',').filter { it.isNotBlank() }
-                    .map { permissionObject(app, "android.permission.${it.trim()}", "ALWAYS") }
-                settings.readNamespace(PERMISSIONS_NAMESPACE, grants)?.joinToString("\n") { "${it.uri} ${it.type} ${it.data}" } ?: "the glasses did not answer"
+                val grants =
+                    intent.getStringExtra("perms").orEmpty().split(',').filter { it.isNotBlank() }
+                        .map { permissionObject(app, "android.permission.${it.trim()}", "ALWAYS") }
+                settings.readNamespace(PERMISSIONS_NAMESPACE, grants)
+                    ?.joinToString("\n") { "${it.uri} ${it.type} ${it.data}" }
+                    ?: "the glasses did not answer"
             }
             // Each pair's receipt key, the key its constellation manifest names it by: public, so it may be printed.
-            "DEVICE_KEYS" -> resultData = identities.all().joinToString("\n") { "${it.serial} ${it.devicePublicKey?.toHexString() ?: "none"}" }
-            "CONNECT" -> resultData = runCatching { GlassesService.start(context); "connecting" }.getOrElse { "could not start the service: $it" }
+            "DEVICE_KEYS" -> resultData = identities.all()
+                .joinToString("\n") { "${it.serial} ${it.devicePublicKey?.toHexString() ?: "none"}" }
+
+            "CONNECT" -> resultData =
+                runCatching { GlassesService.start(context); "connecting" }.getOrElse { "could not start the service: $it" }
+
             "DISCONNECT" -> {
                 GlassesService.disconnect(context)
                 resultData = "disconnecting"
             }
             // --ei n
-            "LOG" -> resultData = log.lines.value.takeLast(intent.getIntExtra("n", 40)).joinToString("\n")
+            "LOG" -> resultData =
+                log.lines.value.takeLast(intent.getIntExtra("n", 40)).joinToString("\n")
             // --ez wifi --ei band 2|5|0 --es quality --ei bitrate --ei fps --es ssid --es password --ez open --ez glasses_host; --ez auto true for the Live view's own start.
             "LIVE_START" -> if (intent.getBooleanExtra("auto", false)) {
                 live.start(liveSettings.settings.value)
@@ -275,8 +362,16 @@ class DebugReceiver : BroadcastReceiver() {
             } else {
                 val ssid = intent.getStringExtra("ssid").orEmpty()
                 val mode = when {
-                    ssid.isNotEmpty() || intent.getBooleanExtra("lan", false) -> com.macedonga.visor.domain.model.media.LiveWifi.NETWORK
-                    intent.getBooleanExtra("glasses_host", false) -> com.macedonga.visor.domain.model.media.LiveWifi.GLASSES
+                    ssid.isNotEmpty() || intent.getBooleanExtra(
+                        "lan",
+                        false
+                    ) -> com.macedonga.visor.domain.model.media.LiveWifi.NETWORK
+
+                    intent.getBooleanExtra(
+                        "glasses_host",
+                        false
+                    ) -> com.macedonga.visor.domain.model.media.LiveWifi.GLASSES
+
                     else -> com.macedonga.visor.domain.model.media.LiveWifi.DIRECT
                 }
                 live.start(
@@ -294,14 +389,18 @@ class DebugReceiver : BroadcastReceiver() {
                 )
                 resultData = "starting"
             }
+
             "DEVICE_REFRESH" -> {
                 connection.refreshDeviceState()
-                resultData = "subscribed again; battery temperature was ${connection.state.value.device?.battery?.temperatureC}"
+                resultData =
+                    "subscribed again; battery temperature was ${connection.state.value.device?.battery?.temperatureC}"
             }
+
             "LIVE_STOP" -> {
                 live.stop()
                 resultData = "stopping"
             }
+
             "LIVE_REC" -> answerLater {
                 if (live.outputs.recording.value != null) "saved ${live.outputs.stopRecording()}"
                 else when (live.outputs.startRecording()) {
@@ -310,22 +409,42 @@ class DebugReceiver : BroadcastReceiver() {
                     RecordStart.FAILED -> "the phone would not create the file"
                 }
             }
+
             "LIVE_REPLAY" -> answerLater { "replay ${live.outputs.replay.heldUs / 1000} ms: ${live.outputs.saveReplay()}" }
             "LIVE_FRAME" -> answerLater { "frame: ${live.outputs.saveFrame()}" }
             // --es file <pushed mp4> --es handle <capture> [--ez landscape] [--ei strength]: the phone's stabilization run again,
             // into steady_out.mp4 beside the pushed file.
             "STEADY" -> answerLater {
-                val input = pushed(context, intent.getStringExtra("file")) ?: return@answerLater "no such pushed file"
+                val input = pushed(context, intent.getStringExtra("file"))
+                    ?: return@answerLater "no such pushed file"
                 val out = File(input.parentFile, "steady_out.mp4")
-                media.finishAgain(input, intent.getStringExtra("handle").orEmpty(), out, intent.getBooleanExtra("landscape", false), intent.getIntExtra("strength", 0))
+                media.finishAgain(
+                    input,
+                    intent.getStringExtra("handle").orEmpty(),
+                    out,
+                    intent.getBooleanExtra("landscape", false),
+                    intent.getIntExtra("strength", 0)
+                )
             }
+
             "BUGREPORT" -> {
-                media.requestBugReport(if (intent.hasExtra("mode")) intent.getIntExtra("mode", 0) else null)
+                media.requestBugReport(
+                    if (intent.hasExtra("mode")) intent.getIntExtra(
+                        "mode",
+                        0
+                    ) else null
+                )
                 resultData = "asked; the zip goes to Download/Visor"
             }
+
             "DRIVE_SET" -> {
                 val key = intent.getStringExtra("key").orEmpty()
-                resultData = if (settings.writeDrive(key, intent.getStringExtra("value").orEmpty(), intent.getStringExtra("ns"))) {
+                resultData = if (settings.writeDrive(
+                        key,
+                        intent.getStringExtra("value").orEmpty(),
+                        intent.getStringExtra("ns")
+                    )
+                ) {
                     "pushed over RLDrive; SETTINGS --es key $key to check"
                 } else {
                     "refused: unknown namespace or not connected"
@@ -345,7 +464,8 @@ class DebugReceiver : BroadcastReceiver() {
                     type = intent.getIntExtra("type", 1),
                     provider = intent.getIntExtra("provider", 3),
                     sender = intent.getStringExtra("sender").orEmpty(),
-                    senderId = intent.getStringExtra("sid") ?: texts.addressesOf(thread).firstOrNull().orEmpty(),
+                    senderId = intent.getStringExtra("sid") ?: texts.addressesOf(thread)
+                        .firstOrNull().orEmpty(),
                     threadId = thread,
                 )
                 connection.submit { it.sendOnService(GlassesNotification.SVC, 1, n.envelope()) }
@@ -357,25 +477,38 @@ class DebugReceiver : BroadcastReceiver() {
                 val c = GlassesContact(
                     id = intent.getStringExtra("id").orEmpty(),
                     name = intent.getStringExtra("name").orEmpty(),
-                    numbers = if (number.isEmpty()) emptyList() else listOf(GlassesContact.Number(2, "39", "", number)),
+                    numbers = if (number.isEmpty()) emptyList() else listOf(
+                        GlassesContact.Number(
+                            2,
+                            "39",
+                            "",
+                            number
+                        )
+                    ),
                 )
                 val ns = contactsNamespace(intent.getStringExtra("ns") ?: "native")
-                val after = settings.readNamespace(ns, listOf(contactObject(c))) ?: return@answerLater "no answer from the glasses; ${c.name} may not be in $ns"
+                val after = settings.readNamespace(ns, listOf(contactObject(c)))
+                    ?: return@answerLater "no answer from the glasses; ${c.name} may not be in $ns"
                 "pushed ${c.name} to $ns; the glasses had ${after.size} objects before"
             }
+
             "CONTACTS_SYNC" -> answerLater { contacts.sync() }
             // The home's light without the glasses: --es mood SEARCHING|...|auto, --es variant shiny_green|...|auto.
             "STAGE" -> {
                 intent.getStringExtra("mood")?.let { m ->
                     StageDebug.mood.value = Mood.entries.firstOrNull { it.name == m.uppercase() }
                 }
-                intent.getStringExtra("variant")?.let { v -> StageDebug.variant.value = v.takeIf { it != "auto" } }
-                resultData = "mood=${StageDebug.mood.value ?: "auto"} variant=${StageDebug.variant.value ?: "auto"}"
+                intent.getStringExtra("variant")
+                    ?.let { v -> StageDebug.variant.value = v.takeIf { it != "auto" } }
+                resultData =
+                    "mood=${StageDebug.mood.value ?: "auto"} variant=${StageDebug.variant.value ?: "auto"}"
             }
             // The setup held for a look: --es page WELCOME|ACCESS|LOGIN|PAIRING|LINKING, --ef t seconds into the pairing story (-1 runs it).
             "ONBOARD" -> {
-                intent.getStringExtra("page")?.let { StageDebug.onboardingPage.value = it.uppercase() }
-                if (intent.hasExtra("t")) StageDebug.demoAt.value = intent.getFloatExtra("t", -1f).takeIf { it >= 0f }
+                intent.getStringExtra("page")
+                    ?.let { StageDebug.onboardingPage.value = it.uppercase() }
+                if (intent.hasExtra("t")) StageDebug.demoAt.value =
+                    intent.getFloatExtra("t", -1f).takeIf { it >= 0f }
                 resultData = "page=${StageDebug.onboardingPage.value} t=${StageDebug.demoAt.value}"
             }
             // The on-device recogniser's languages for --es lang (default en-US); ASR_DOWNLOAD asks for that one.
@@ -386,7 +519,10 @@ class DebugReceiver : BroadcastReceiver() {
                 }
                 val lang = intent.getStringExtra("lang") ?: "en-US"
                 val ask = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-                    .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                    .putExtra(
+                        RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+                        RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
+                    )
                     .putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang)
                 val pending = goAsync()
                 Handler(Looper.getMainLooper()).post {
@@ -398,20 +534,28 @@ class DebugReceiver : BroadcastReceiver() {
                         r.destroy()
                         return@post
                     }
-                    r.checkRecognitionSupport(ask, context.mainExecutor, object : RecognitionSupportCallback {
-                        override fun onSupportResult(s: RecognitionSupport) {
-                            pending.resultData = "installed=${s.installedOnDeviceLanguages} pending=${s.pendingOnDeviceLanguages} " +
-                                "supported=${s.supportedOnDeviceLanguages.take(30)} online=${s.onlineLanguages.take(10)}"
-                            pending.finish()
-                            r.destroy()
-                        }
+                    r.checkRecognitionSupport(
+                        ask,
+                        context.mainExecutor,
+                        object : RecognitionSupportCallback {
+                            override fun onSupportResult(s: RecognitionSupport) {
+                                pending.resultData =
+                                    "installed=${s.installedOnDeviceLanguages} pending=${s.pendingOnDeviceLanguages} " +
+                                            "supported=${s.supportedOnDeviceLanguages.take(30)} online=${
+                                                s.onlineLanguages.take(
+                                                    10
+                                                )
+                                            }"
+                                pending.finish()
+                                r.destroy()
+                            }
 
-                        override fun onError(error: Int) {
-                            pending.resultData = "error $error"
-                            pending.finish()
-                            r.destroy()
-                        }
-                    })
+                            override fun onError(error: Int) {
+                                pending.resultData = "error $error"
+                                pending.finish()
+                                r.destroy()
+                            }
+                        })
                 }
             }
             // Delete the enrolled custom wake word from the glasses.
@@ -424,7 +568,11 @@ class DebugReceiver : BroadcastReceiver() {
                         val on = hearing.awaitRunning(HearingMode.CORRECTION, 10_000)
                         "running=$on ${hearing.state.value}"
                     }
-                    "stop" -> { hearing.stop(); hearing.awaitStopped(); "${hearing.state.value}" }
+
+                    "stop" -> {
+                        hearing.stop(); hearing.awaitStopped(); "${hearing.state.value}"
+                    }
+
                     else -> "${hearing.state.value}"
                 }
             }
@@ -435,6 +583,7 @@ class DebugReceiver : BroadcastReceiver() {
                 developer.set(intent.getBooleanExtra("on", true))
                 resultData = "developer mode ${developer.on.value}"
             }
+
             "MC_READ" -> {
                 config.read()
                 resultData = "asking the glasses for a bug report"
@@ -444,16 +593,21 @@ class DebugReceiver : BroadcastReceiver() {
                 val key = intent.getStringExtra("key").orEmpty()
                 val s = config.state.value
                 resultData = "params=${s.params.size} readAt=${s.readAt}\n" +
-                    s.params.keys.filter { key in it }.joinToString("\n") { "$it=${s.values[it]} slot=${s.params[it]?.slot} sessionless=${s.params[it]?.sessionless}" }
+                        s.params.keys.filter { key in it }
+                            .joinToString("\n") { "$it=${s.values[it]} slot=${s.params[it]?.slot} sessionless=${s.params[it]?.sessionless}" }
             }
+
             "MC_BUILD", "MC_APPLY" -> {
                 // --es on "a.b,c.d" sets them true, --es off "e.f" false, --es set "g.h=60,i.j=1.5" numbers.
-                val on = intent.getStringExtra("on").orEmpty().split(',').filter { it.isNotBlank() }.associateWith { true as Any } +
-                    intent.getStringExtra("off").orEmpty().split(',').filter { it.isNotBlank() }.associateWith { false as Any } +
-                    intent.getStringExtra("set").orEmpty().split(',').filter { '=' in it }.associate { pair ->
-                        val (k, v) = pair.split('=', limit = 2)
-                        k.trim() to (v.trim().toLongOrNull() ?: v.trim().toDouble())
-                    }
+                val on = intent.getStringExtra("on").orEmpty().split(',').filter { it.isNotBlank() }
+                    .associateWith { true as Any } +
+                        intent.getStringExtra("off").orEmpty().split(',').filter { it.isNotBlank() }
+                            .associateWith { false as Any } +
+                        intent.getStringExtra("set").orEmpty().split(',').filter { '=' in it }
+                            .associate { pair ->
+                                val (k, v) = pair.split('=', limit = 2)
+                                k.trim() to (v.trim().toLongOrNull() ?: v.trim().toDouble())
+                            }
                 if (action == "MC_APPLY") {
                     config.apply(on)
                     resultData = "sending; ${config.state.value.note}"
@@ -465,22 +619,30 @@ class DebugReceiver : BroadcastReceiver() {
             }
             // Every object in one RLDrive namespace: --es ns contacts_native
             "DRIVE_READ" -> answerLater {
-                val objects = settings.readNamespace(intent.getStringExtra("ns").orEmpty()) ?: return@answerLater "no answer from the glasses"
-                "${objects.size} objects\n" + objects.take(intent.getIntExtra("n", 5)).joinToString("\n") { o ->
-                    "${o.type} ${o.uri} deleted=${o.deleted} raw=" + o.raw.toHexString()
-                }
+                val objects = settings.readNamespace(intent.getStringExtra("ns").orEmpty())
+                    ?: return@answerLater "no answer from the glasses"
+                "${objects.size} objects\n" + objects.take(intent.getIntExtra("n", 5))
+                    .joinToString("\n") { o ->
+                        "${o.type} ${o.uri} deleted=${o.deleted} raw=" + o.raw.toHexString()
+                    }
             }
+
             "READ_SETTINGS" -> {
                 settings.read()
                 resultData = "reading"
             }
             // --es key
-            "SETTINGS" -> resultData = intent.getStringExtra("key")?.let { "$it=${settings.value(it)}" }
-                ?: settings.state.value.stored.entries.joinToString("\n") { "${it.key}=${it.value}" }
+            "SETTINGS" -> resultData =
+                intent.getStringExtra("key")?.let { "$it=${settings.value(it)}" }
+                    ?: settings.state.value.stored.entries.joinToString("\n") { "${it.key}=${it.value}" }
             // --es key --es value
             "SET" -> {
                 val key = intent.getStringExtra("key").orEmpty()
-                resultData = if (settings.write(key, intent.getStringExtra("value").orEmpty())) "written; READ_SETTINGS to check" else "refused: unknown key or value"
+                resultData = if (settings.write(
+                        key,
+                        intent.getStringExtra("value").orEmpty()
+                    )
+                ) "written; READ_SETTINGS to check" else "refused: unknown key or value"
             }
             // The albums, and how many of Visor's own files each top folder holds.
             "ALBUMS" -> resultData = buildString {
@@ -491,8 +653,15 @@ class DebugReceiver : BroadcastReceiver() {
                     "videos" to MediaStore.Video.Media.getContentUri(store),
                 )) {
                     val counts = sortedMapOf<String, Int>()
-                    context.contentResolver.query(uri, arrayOf(MediaStore.MediaColumns.RELATIVE_PATH), null, null, null)?.use { c ->
-                        while (c.moveToNext()) c.getString(0).orEmpty().let { counts[it] = (counts[it] ?: 0) + 1 }
+                    context.contentResolver.query(
+                        uri,
+                        arrayOf(MediaStore.MediaColumns.RELATIVE_PATH),
+                        null,
+                        null,
+                        null
+                    )?.use { c ->
+                        while (c.moveToNext()) c.getString(0).orEmpty()
+                            .let { counts[it] = (counts[it] ?: 0) + 1 }
                     }
                     counts.forEach { (path, n) -> appendLine("$kind $path $n") }
                 }
@@ -501,9 +670,15 @@ class DebugReceiver : BroadcastReceiver() {
             "ALBUM_SET" -> {
                 intent.getStringExtra("photos")?.let(albums::setPhotos)
                 intent.getStringExtra("videos")?.let(albums::setVideos)
-                if (intent.hasExtra("together")) albums.setTogether(intent.getBooleanExtra("together", false))
+                if (intent.hasExtra("together")) albums.setTogether(
+                    intent.getBooleanExtra(
+                        "together",
+                        false
+                    )
+                )
                 resultData = "set; ALBUMS to watch the move"
             }
+
             "RAW" -> resultData = intent.getStringExtra("key")?.let { key ->
                 settings.rawObject(key)?.let { (ns, b) -> "$ns ${b.toHexString()}" } ?: "not read"
             }
@@ -511,24 +686,46 @@ class DebugReceiver : BroadcastReceiver() {
             "APP_INSTALL" -> {
                 val file = pushed(context, intent.getStringExtra("file"))
                 val pkg = intent.getStringExtra("pkg").orEmpty()
-                resultData = if (file == null || pkg.isEmpty()) "need --es file (in ${context.getExternalFilesDir(null)}) and --es pkg" else "installing; LOG for the result"
+                resultData = if (file == null || pkg.isEmpty()) "need --es file (in ${
+                    context.getExternalFilesDir(null)
+                }) and --es pkg" else "installing; LOG for the result"
                 if (file != null && pkg.isNotEmpty()) scope.launch {
                     val done = runCatching {
-                        AppInstall(connection, airship).install(file, pkg, intent.getLongExtra("version", 1)) { log.add(it) }
+                        AppInstall(connection, airship).install(
+                            file,
+                            pkg,
+                            intent.getLongExtra("version", 1)
+                        ) { log.add(it) }
                     }.getOrElse { it.toString() }
                     log.add("App install: $done")
                 }
             }
             // What the glasses' app manager says about a package: --es pkg.
-            "APP_QUERY" -> answerLater { AppInstall(connection, airship).query(intent.getStringExtra("pkg").orEmpty()) { log.add(it) } }
+            "APP_QUERY" -> answerLater {
+                AppInstall(
+                    connection,
+                    airship
+                ).query(intent.getStringExtra("pkg").orEmpty()) { log.add(it) }
+            }
             // A file adb pushed into this app's external files dir, offered to the glasses over airship: --es file --es ns.
             "PUSH_FILE" -> {
                 val file = pushed(context, intent.getStringExtra("file"))
                 val namespace = intent.getStringExtra("ns").orEmpty()
-                resultData = if (file == null) "no file ${intent.getStringExtra("file")} in ${context.getExternalFilesDir(null)}" else "sending ${file.length()} bytes; LOG for the result"
+                resultData = if (file == null) "no file ${intent.getStringExtra("file")} in ${
+                    context.getExternalFilesDir(null)
+                }" else "sending ${file.length()} bytes; LOG for the result"
                 if (file != null) scope.launch {
                     val done = CompletableDeferred<String?>()
-                    connection.submit { mux -> done.complete(airship.send(mux, namespace, file.name, file.readBytes())) }
+                    connection.submit { mux ->
+                        done.complete(
+                            airship.send(
+                                mux,
+                                namespace,
+                                file.name,
+                                file.readBytes()
+                            )
+                        )
+                    }
                     val why = withTimeoutOrNull(60_000) { done.await() }
                     log.add("Push file: " + if (done.isCompleted && why == null) "sent ${file.length()} bytes as ${file.name} in $namespace" else "failed: ${why ?: "no link or no answer"}")
                 }
@@ -539,15 +736,29 @@ class DebugReceiver : BroadcastReceiver() {
                 val namespace = intent.getStringExtra("ns").orEmpty()
                 val name = intent.getStringExtra("name") ?: file?.name.orEmpty()
                 // Minutes long, so it runs on its own and reports to LOG, not to the broadcast.
-                resultData = if (file == null) "no file ${intent.getStringExtra("file")} in ${context.getExternalFilesDir(null)}" else "sending ${file.length()} bytes; LOG for the result"
+                resultData = if (file == null) "no file ${intent.getStringExtra("file")} in ${
+                    context.getExternalFilesDir(null)
+                }" else "sending ${file.length()} bytes; LOG for the result"
                 if (file != null) scope.launch {
                     val started = System.currentTimeMillis()
-                    val why = runCatching { live.overWifi { mux -> airship.send(mux, namespace, name, file) } }.getOrElse { it.toString() }
+                    val why = runCatching {
+                        live.overWifi { mux ->
+                            airship.send(
+                                mux,
+                                namespace,
+                                name,
+                                file
+                            )
+                        }
+                    }.getOrElse { it.toString() }
                     log.add("Push Wi-Fi: " + if (why == null) "sent $name in $namespace in ${(System.currentTimeMillis() - started) / 1000} s" else "failed: $why")
                 }
             }
+
             "MEDIA" -> resultData = media.captures.value.joinToString("\n") { c ->
-                "${c.handle} kind=${c.kindCode} ${c.takenAtMillis}${if (c.landscape) " landscape" else ""} " + c.assets.joinToString(" ") { "${it.id}:0x${it.typeCode.toString(16)}:${it.size}" }
+                "${c.handle} kind=${c.kindCode} ${c.takenAtMillis}${if (c.landscape) " landscape" else ""} " + c.assets.joinToString(
+                    " "
+                ) { "${it.id}:0x${it.typeCode.toString(16)}:${it.size}" }
             }.ifEmpty { "no captures listed; open Media once or wait for the list" }
             // --es handle a,b: by handle prefix.
             "IMPORT" -> {
@@ -556,11 +767,14 @@ class DebugReceiver : BroadcastReceiver() {
                     media.importAllNew()
                     resultData = "importing what is new"
                 } else {
-                    val chosen = media.captures.value.filter { c -> handles.any { c.handle.startsWith(it) } }
+                    val chosen =
+                        media.captures.value.filter { c -> handles.any { c.handle.startsWith(it) } }
                     media.import(chosen)
-                    resultData = "importing " + chosen.joinToString { "${it.handle.take(8)} ${it.type}" }
+                    resultData =
+                        "importing " + chosen.joinToString { "${it.handle.take(8)} ${it.type}" }
                 }
             }
+
             "ASSET" -> {
                 val handle = intent.getStringExtra("handle").orEmpty()
                 val asset = intent.getStringExtra("asset").orEmpty()
@@ -572,11 +786,15 @@ class DebugReceiver : BroadcastReceiver() {
                     resultData = "asked for $id"
                 }
             }
+
             "PROMPTER" -> answerLater {
                 if (intent.getBooleanExtra("close", false)) prompter.close()
                 else prompter.show(
                     intent.getStringExtra("text") ?: "Testing the teleprompter from Visor.",
-                    PrompterLook(paged = intent.getBooleanExtra("paged", false), followVoice = intent.getBooleanExtra("voice", false)),
+                    PrompterLook(
+                        paged = intent.getBooleanExtra("paged", false),
+                        followVoice = intent.getBooleanExtra("voice", false)
+                    ),
                 )
                 delay(300)
                 withTimeoutOrNull(8_000) {
@@ -586,9 +804,14 @@ class DebugReceiver : BroadcastReceiver() {
             }
             // --es features a,b: what Meta has for these constellation features on this pair.
             "PACKS" -> answerLater {
-                val features = intent.getStringExtra("features").orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }
+                val features =
+                    intent.getStringExtra("features").orEmpty().split(',').map { it.trim() }
+                        .filter { it.isNotEmpty() }
                 runCatching { languages.offersFor(features) }.fold(
-                    { offers -> offers.joinToString("\n") { "${it.feature} ${it.resource} ${it.version} ${it.type} app ${it.appId} ${it.size} ${it.url}" }.ifEmpty { "none" } },
+                    { offers ->
+                        offers.joinToString("\n") { "${it.feature} ${it.resource} ${it.version} ${it.type} app ${it.appId} ${it.size} ${it.url}" }
+                            .ifEmpty { "none" }
+                    },
                     { "failed: ${it.message}" },
                 )
             }
@@ -596,18 +819,26 @@ class DebugReceiver : BroadcastReceiver() {
             "SEND" -> answerLater {
                 val svc = intent.getIntExtra("svc", 0)
                 // A svc28 type the Display does not know kills its system process; a model not known yet may be one.
-                val display = connection.state.value.info.let { it == null || isDisplayBuild(it.build) }
+                val display =
+                    connection.state.value.info.let { it == null || isDisplayBuild(it.build) }
                 val type = intent.getIntExtra("type", 0)
                 if (svc == SVC_STATUS && display && type !in DISPLAY_STATUS_TYPES) {
                     return@answerLater "refused: the Display has no svc28 type $type"
                 }
-                val body = intent.getStringExtra("hex").orEmpty().chunked(2).filter { it.length == 2 }.map { it.toInt(16).toByte() }.toByteArray()
+                val body =
+                    intent.getStringExtra("hex").orEmpty().chunked(2).filter { it.length == 2 }
+                        .map { it.toInt(16).toByte() }.toByteArray()
                 val heard = Collections.synchronizedList(mutableListOf<String>())
                 // Subscribed before the send, so a fast reply is not missed.
                 val watch = scope.launch(start = CoroutineStart.UNDISPATCHED) {
                     launch(start = CoroutineStart.UNDISPATCHED) { connection.serviceData.collect { if (it.serviceId == svc) heard += "type ${it.messageType}: " + it.payload.toHexString() } }
                     launch(start = CoroutineStart.UNDISPATCHED) {
-                        connection.errors.collect { if (it.serviceId == svc) heard += "status 0x%04x".format(Locale.ROOT, it.errorId) }
+                        connection.errors.collect {
+                            if (it.serviceId == svc) heard += "status 0x%04x".format(
+                                Locale.ROOT,
+                                it.errorId
+                            )
+                        }
                     }
                 }
                 connection.submit { it.sendOnService(svc, type, body) }
@@ -621,9 +852,11 @@ class DebugReceiver : BroadcastReceiver() {
                 val text = login.graphql(
                     intent.getStringExtra("name").orEmpty(),
                     intent.getStringExtra("doc").orEmpty(),
-                    intent.getStringExtra("vars64")?.let { String(Base64.decode(it, 0)) } ?: intent.getStringExtra("vars") ?: "{}",
+                    intent.getStringExtra("vars64")?.let { String(Base64.decode(it, 0)) }
+                        ?: intent.getStringExtra("vars") ?: "{}",
                 )
-                val save = intent.getStringExtra("save")?.takeIf { it.matches(Regex("[A-Za-z0-9_.-]+")) }
+                val save =
+                    intent.getStringExtra("save")?.takeIf { it.matches(Regex("[A-Za-z0-9_.-]+")) }
                 if (save != null) {
                     File(context.filesDir, "debug").apply { mkdirs() }.resolve(save).writeText(text)
                     "saved ${text.length} characters to files/debug/$save"
@@ -633,8 +866,18 @@ class DebugReceiver : BroadcastReceiver() {
                     fun walk(path: String, v: JsonElement) {
                         when (v) {
                             is JsonObject -> v.forEach { (k, value) -> walk("$path.$k", value) }
-                            is JsonArray -> { out.append("$path [${v.size}]\n"); v.firstOrNull()?.let { walk("$path[0]", it) } }
-                            is JsonPrimitive -> if (v.isString) out.append("$path str(${v.content.length}) ${v.content.take(60).replace('\n', ' ')}\n") else out.append("$path = $v\n")
+                            is JsonArray -> {
+                                out.append("$path [${v.size}]\n"); v.firstOrNull()
+                                    ?.let { walk("$path[0]", it) }
+                            }
+
+                            is JsonPrimitive -> if (v.isString) out.append(
+                                "$path str(${v.content.length}) ${
+                                    v.content.take(
+                                        60
+                                    ).replace('\n', ' ')
+                                }\n"
+                            ) else out.append("$path = $v\n")
                         }
                     }
                     walk("", VisorJson.parseToJsonElement(text))
@@ -647,12 +890,24 @@ class DebugReceiver : BroadcastReceiver() {
                 resultData = "sharing=${internet.sharing}"
             }
             // The request log's newest entries, links cut at their query.
-            "REQUESTS" -> resultData = requests.items.value.takeLast(intent.getIntExtra("n", 30)).joinToString("\n") {
-                "${it.source} ${it.outcome ?: "running"} ${it.bytes}B ${it.millis}ms [${it.options}] ${it.url.substringBefore('?').take(160)}"
-            }.ifEmpty { "none" }
+            "REQUESTS" -> resultData =
+                requests.items.value.takeLast(intent.getIntExtra("n", 30)).joinToString("\n") {
+                    "${it.source} ${it.outcome ?: "running"} ${it.bytes}B ${it.millis}ms [${it.options}] ${
+                        it.url.substringBefore(
+                            '?'
+                        ).take(160)
+                    }"
+                }.ifEmpty { "none" }
             // --es key <MobileConfig param> --ez value true|false: one bool written to the glasses.
             "MC_SET" -> answerLater {
-                config.send(mapOf(intent.getStringExtra("key").orEmpty() to intent.getBooleanExtra("value", false))) ?: "sent"
+                config.send(
+                    mapOf(
+                        intent.getStringExtra("key").orEmpty() to intent.getBooleanExtra(
+                            "value",
+                            false
+                        )
+                    )
+                ) ?: "sent"
             }
             // --ez stop true to stop; the answer is the state once it settles.
             "MIRROR" -> answerLater {
@@ -666,6 +921,7 @@ class DebugReceiver : BroadcastReceiver() {
                 captionPacks.install(intent.getStringExtra("feature") ?: "live_captions_en")
                 resultData = "installing; LOG for the result"
             }
+
             "CAPTIONS" -> answerLater {
                 val self = intent.getStringExtra("lang") ?: "en"
                 when {
@@ -680,7 +936,15 @@ class DebugReceiver : BroadcastReceiver() {
                 withTimeoutOrNull(8_000) {
                     captions.state.first { it.phase == CaptionsPhase.LIVE || it.phase == CaptionsPhase.IDLE }
                 }
-                captions.state.value.let { s -> "${s.phase} ${s.mode} refusal=${s.refusal}\n" + s.lines.joinToString("\n") { "${if (it.done) "" else "… "}${it.text}${it.source?.let { src -> " ($src)" }.orEmpty()}" } }
+                captions.state.value.let { s ->
+                    "${s.phase} ${s.mode} refusal=${s.refusal}\n" + s.lines.joinToString(
+                        "\n"
+                    ) {
+                        "${if (it.done) "" else "… "}${it.text}${
+                            it.source?.let { src -> " ($src)" }.orEmpty()
+                        }"
+                    }
+                }
             }
             // The Neural Band paired with the Display over svc41109, set up here first when it has no record. It outlasts a
             // broadcast, so it answers at once; BAND_PAIR_STATUS says how it ended.
@@ -688,13 +952,22 @@ class DebugReceiver : BroadcastReceiver() {
                 bandPair.start()
                 resultData = "started; BAND_PAIR_STATUS for how it ended, LOG for the steps"
             }
+
             "BAND_PAIR_STATUS" -> resultData = bandPair.status.value.toString()
             // Whether the Display takes the band back on its own: it lets go, gets the band rule (--ez rule false skips it), and
             // is watched for --ei s seconds (120); the band is handed back when it was not taken. Steps in LOG.
             "BAND_CAM_TEST" -> {
                 scope.launch {
                     runCatching {
-                        BandCamProbe.run(connection, bands, bandPeers, deviceLease, log, intent.getIntExtra("s", 120) * 1000L, intent.getBooleanExtra("rule", true))
+                        BandCamProbe.run(
+                            connection,
+                            bands,
+                            bandPeers,
+                            deviceLease,
+                            log,
+                            intent.getIntExtra("s", 120) * 1000L,
+                            intent.getBooleanExtra("rule", true)
+                        )
                     }.onFailure { log.add("CAM probe: failed: ${it.message}") }
                 }
                 resultData = "started; LOG for the steps"
@@ -703,7 +976,15 @@ class DebugReceiver : BroadcastReceiver() {
             // --ei s seconds a watch (30). Steps and every svc41109 message in LOG.
             "BAND_TOPOLOGY_TEST" -> {
                 scope.launch {
-                    runCatching { BandCamProbe.topology(connection, bands, bandPeers, log, intent.getIntExtra("s", 30) * 1000L) }
+                    runCatching {
+                        BandCamProbe.topology(
+                            connection,
+                            bands,
+                            bandPeers,
+                            log,
+                            intent.getIntExtra("s", 30) * 1000L
+                        )
+                    }
                         .onFailure { log.add("Topology probe: failed: ${it.message}") }
                 }
                 resultData = "started; LOG for the steps"
@@ -712,14 +993,34 @@ class DebugReceiver : BroadcastReceiver() {
             // --ei s seconds a watch (30). Steps and the Display's svc151 and svc41109 messages in LOG.
             "BAND_RULE_TEST" -> {
                 scope.launch {
-                    runCatching { BandCamProbe.rule(connection, bands, bandPeers, log, intent.getIntExtra("scope", 1), intent.getIntExtra("s", 30) * 1000L, intent.getBooleanExtra("body", true), intent.getIntExtra("family", 1), intent.getBooleanExtra("disconnect", false)) }
+                    runCatching {
+                        BandCamProbe.rule(
+                            connection,
+                            bands,
+                            bandPeers,
+                            log,
+                            intent.getIntExtra("scope", 1),
+                            intent.getIntExtra("s", 30) * 1000L,
+                            intent.getBooleanExtra("body", true),
+                            intent.getIntExtra("family", 1),
+                            intent.getBooleanExtra("disconnect", false)
+                        )
+                    }
                         .onFailure { log.add("Rule probe: failed: ${it.message}") }
                 }
                 resultData = "started; LOG for the steps"
             }
             // Whether the band takes the phone while the Display holds it (BandLink's pairing hold, no DISCONNECT). LOG.
             "BAND_DIRECT_TEST" -> {
-                scope.launch { runCatching { BandCamProbe.direct(bandLink, bandPeers, log) }.onFailure { log.add("Direct probe: failed: ${it.message}") } }
+                scope.launch {
+                    runCatching {
+                        BandCamProbe.direct(
+                            bandLink,
+                            bandPeers,
+                            log
+                        )
+                    }.onFailure { log.add("Direct probe: failed: ${it.message}") }
+                }
                 resultData = "started; LOG for the steps"
             }
             // Buzzes the band: a borrow from the Display, the buzz, the hand-back. It outlasts a broadcast; LOG has the steps.
@@ -730,7 +1031,11 @@ class DebugReceiver : BroadcastReceiver() {
             // The bands the Display lists on svc41109, each with whether it is connected, and the band its lease names.
             "BAND_PEERS" -> answerLater {
                 val info = bandPeers.refresh()
-                "lease=${deviceLease.holder.value} listed=" + (info?.pairedPeersList?.joinToString { "${it.peerIdentityAddr.toByteArray().toHexString()} connected=${it.isConnected}" } ?: "no answer")
+                "lease=${deviceLease.holder.value} listed=" + (info?.pairedPeersList?.joinToString {
+                    "${
+                        it.peerIdentityAddr.toByteArray().toHexString()
+                    } connected=${it.isConnected}"
+                } ?: "no answer")
             }
             // Shares the band with the Display through the phone's relay (--ez on false stops); LOG has the relay's steps.
             "BAND_SHARE" -> {
@@ -738,16 +1043,22 @@ class DebugReceiver : BroadcastReceiver() {
                 resultData = "shared=${bandLink.shared.value} band=${bandLink.state.value.link}"
             }
             // The strongest BLE advertisers heard in --ei ms (10 s by default), each with its manufacturer data by company id.
-            "BLE_SCAN" -> answerLater { bleScan(context, intent.getIntExtra("ms", 10_000).toLong()) }
+            "BLE_SCAN" -> answerLater {
+                bleScan(
+                    context,
+                    intent.getIntExtra("ms", 10_000).toLong()
+                )
+            }
             // A Display's classic bond for calls: CLASSIC_PROBE only reads. CLASSIC_REBOND and CLASSIC_UNDO unpair the glasses
             // and pair them again, so they need --ez confirm true; they answer at once and log each step (LOG).
             "CLASSIC_PROBE" -> answerLater { classicBond.perform(BondAction.PROBE).toString() }
-            "CLASSIC_REBOND", "CLASSIC_UNDO" -> resultData = if (!intent.getBooleanExtra("confirm", false)) {
-                "this unpairs the glasses and pairs them again: add --ez confirm true"
-            } else {
-                classicBond.start(if (action == "CLASSIC_REBOND") BondAction.REBOND else BondAction.UNDO)
-                "started; LOG for the steps"
-            }
+            "CLASSIC_REBOND", "CLASSIC_UNDO" -> resultData =
+                if (!intent.getBooleanExtra("confirm", false)) {
+                    "this unpairs the glasses and pairs them again: add --ez confirm true"
+                } else {
+                    classicBond.start(if (action == "CLASSIC_REBOND") BondAction.REBOND else BondAction.UNDO)
+                    "started; LOG for the steps"
+                }
             // The assistant's phone tools, without the model: --es do call|text|calls|ring|unring|location|status|calendar|weather|chats,
             // with --es who --es kind --ez whatsapp, --es text, --ei count --ez missed, --ei from --ei days, --es place. chats gives only
             // each conversation's app, size and reply; --ez full true adds the words.
@@ -755,39 +1066,82 @@ class DebugReceiver : BroadcastReceiver() {
                 val who = intent.getStringExtra("who").orEmpty()
                 val kind = intent.getStringExtra("kind").orEmpty()
                 when (intent.getStringExtra("do")) {
-                    "call" -> line.call(who, kind, intent.getBooleanExtra("whatsapp", false)).toString()
-                    "text" -> line.text(who, kind, intent.getStringExtra("text").orEmpty()).toString()
-                    "calls" -> line.recentCalls(intent.getIntExtra("count", 5), intent.getBooleanExtra("missed", false)).toString()
+                    "call" -> line.call(who, kind, intent.getBooleanExtra("whatsapp", false))
+                        .toString()
+
+                    "text" -> line.text(who, kind, intent.getStringExtra("text").orEmpty())
+                        .toString()
+
+                    "calls" -> line.recentCalls(
+                        intent.getIntExtra("count", 5),
+                        intent.getBooleanExtra("missed", false)
+                    ).toString()
+
                     "ring" -> line.findPhone(false).toString()
                     "unring" -> line.findPhone(true).toString()
                     "location" -> line.location().toString()
-                    "calendar" -> line.calendar(intent.getIntExtra("from", 0), intent.getIntExtra("days", 1)).toString()
-                    "weather" -> line.weather(intent.getStringExtra("place").orEmpty(), intent.getIntExtra("days", 1)).toString()
+                    "calendar" -> line.calendar(
+                        intent.getIntExtra("from", 0),
+                        intent.getIntExtra("days", 1)
+                    ).toString()
+
+                    "weather" -> line.weather(
+                        intent.getStringExtra("place").orEmpty(),
+                        intent.getIntExtra("days", 1)
+                    ).toString()
+
                     "chats" -> assistant.messaging?.chats()?.let { chats ->
                         if (intent.getBooleanExtra("full", false)) chats.joinToString("\n")
-                        else chats.joinToString("\n") { "${it.conversation.app} lines=${it.lines.size} group=${it.group} reply=${it.canReply}" }.ifEmpty { "none" }
+                        else chats.joinToString("\n") { "${it.conversation.app} lines=${it.lines.size} group=${it.group} reply=${it.canReply}" }
+                            .ifEmpty { "none" }
                     } ?: "no notification listener"
+
                     "reply" -> assistant.messaging?.let { m ->
-                        val chat = m.chats().firstOrNull { it.conversation.sender.contains(who, ignoreCase = true) } ?: return@let "no chat with $who"
-                        m.reply(chat.conversation, intent.getStringExtra("text").orEmpty()) ?: "replied"
+                        val chat = m.chats()
+                            .firstOrNull { it.conversation.sender.contains(who, ignoreCase = true) }
+                            ?: return@let "no chat with $who"
+                        m.reply(chat.conversation, intent.getStringExtra("text").orEmpty())
+                            ?: "replied"
                     } ?: "no notification listener"
+
                     else -> line.status().toString()
                 }
             }
             // --es do directions --es to --es mode | play --es q --es app | media --es c pause|resume|next|... | now.
             "PHONE" -> answerLater {
                 when (intent.getStringExtra("do")) {
-                    "directions" -> phone.directions(intent.getStringExtra("to").orEmpty(), intent.getStringExtra("mode").orEmpty()).toString()
-                    "play" -> phone.play(intent.getStringExtra("q").orEmpty(), intent.getStringExtra("app").orEmpty()).toString()
-                    "media" -> phone.control(MediaControl.valueOf(intent.getStringExtra("c").orEmpty().uppercase())).toString()
+                    "directions" -> phone.directions(
+                        intent.getStringExtra("to").orEmpty(),
+                        intent.getStringExtra("mode").orEmpty()
+                    ).toString()
+
+                    "play" -> phone.play(
+                        intent.getStringExtra("q").orEmpty(),
+                        intent.getStringExtra("app").orEmpty()
+                    ).toString()
+
+                    "media" -> phone.control(
+                        MediaControl.valueOf(
+                            intent.getStringExtra("c").orEmpty().uppercase()
+                        )
+                    ).toString()
+
                     else -> phone.nowPlaying().toString()
                 }
             }
             // --es q
-            "ASK" -> answerLater { withTimeoutOrNull(25_000) { assistant.ask(intent.getStringExtra("q") ?: "Say hello.") } ?: "no answer in 25 s" }
+            "ASK" -> answerLater {
+                withTimeoutOrNull(25_000) {
+                    assistant.ask(
+                        intent.getStringExtra("q") ?: "Say hello."
+                    )
+                } ?: "no answer in 25 s"
+            }
             // --es q: a question typed for the Display, as the Meta AI page asks it; the answer is its turn's, the log says who gave it.
             "ASK_DISPLAY" -> answerLater {
-                val id = assistant.askOnDisplay(intent.getStringExtra("q") ?: "What is the tallest mountain?")
+                val id = assistant.askOnDisplay(
+                    intent.getStringExtra("q") ?: "What is the tallest mountain?"
+                )
                     ?: return@answerLater "not sent: not a Display, or its assistant is not registered"
                 withTimeoutOrNull(25_000) {
                     var turn = assistant.diary.turn(id)
@@ -801,8 +1155,14 @@ class DebugReceiver : BroadcastReceiver() {
             // MCP_PROBE, MCP_ADD: --es url --es name --es auth NONE|TOKEN|HEADER --es secret --es header.
             "MCP_PROBE" -> answerLater {
                 val auth = AuthKind.valueOf(intent.getStringExtra("auth") ?: "NONE")
-                mcp.probe(intent.getStringExtra("url").orEmpty(), auth, intent.getStringExtra("secret").orEmpty(), intent.getStringExtra("header").orEmpty()).toString()
+                mcp.probe(
+                    intent.getStringExtra("url").orEmpty(),
+                    auth,
+                    intent.getStringExtra("secret").orEmpty(),
+                    intent.getStringExtra("header").orEmpty()
+                ).toString()
             }
+
             "MCP_ADD" -> {
                 val server = McpServer(
                     name = intent.getStringExtra("name") ?: "Test",
@@ -814,10 +1174,15 @@ class DebugReceiver : BroadcastReceiver() {
                 mcp.store.add(server)
                 resultData = server.id
             }
+
             "MCP_STATUS" -> resultData = mcp.store.servers.value.joinToString("\n") { s ->
                 val st = mcp.status.value[s.id]
                 "${s.id} ${s.name} ${s.url} auth=${s.auth} enabled=${s.enabled} transport=${s.transport} phase=${st?.phase} busy=${st?.busy} " +
-                    "icon=${st?.icon?.size} error=${st?.error} info=${st?.info} tools=${st?.tools?.joinToString(",") { it.name }}"
+                        "icon=${st?.icon?.size} error=${st?.error} info=${st?.info} tools=${
+                            st?.tools?.joinToString(
+                                ","
+                            ) { it.name }
+                        }"
             }
             // What the model would get.
             "MCP_TOOLS" -> answerLater {
@@ -827,10 +1192,15 @@ class DebugReceiver : BroadcastReceiver() {
             // --es tool exposed-name --es args json
             "MCP_CALL" -> answerLater {
                 val box = mcp.toolbox()
-                val tool = box.find(intent.getStringExtra("tool").orEmpty()) ?: return@answerLater "no such tool; have ${box.tools.joinToString { it.name }}"
-                val (result, action) = mcp.call(tool, VisorJson.parseToJsonElement(intent.getStringExtra("args") ?: "{}").jsonObject)
+                val tool = box.find(intent.getStringExtra("tool").orEmpty())
+                    ?: return@answerLater "no such tool; have ${box.tools.joinToString { it.name }}"
+                val (result, action) = mcp.call(
+                    tool,
+                    VisorJson.parseToJsonElement(intent.getStringExtra("args") ?: "{}").jsonObject
+                )
                 "error=${result.isError} action=$action\n${result.text}"
             }
+
             "MCP_SIGNIN" -> answerLater {
                 val id = intent.getStringExtra("id").orEmpty()
                 mcp.signIn(id)
@@ -838,6 +1208,7 @@ class DebugReceiver : BroadcastReceiver() {
                     mcp.signIn.first { it.id == id && (it is SignIn.InBrowser || it is SignIn.Failed) }
                 }.toString()
             }
+
             "MCP_COMPLETE" -> answerLater {
                 val taken = mcp.complete(intent.getStringExtra("uri").orEmpty())
                 if (!taken) return@answerLater "not a sign-in's redirect"
@@ -847,7 +1218,8 @@ class DebugReceiver : BroadcastReceiver() {
             }
             // A lease that needs Wi-Fi, held and let go as the Display's would be.
             "WIFI_LINK" -> resultData = if (intent.getBooleanExtra("on", true)) {
-                wifiLink.refusal()?.let { "refused: $it" } ?: run { wifiLink.hold("debug"); "moving" }
+                wifiLink.refusal()?.let { "refused: $it" }
+                    ?: run { wifiLink.hold("debug"); "moving" }
             } else {
                 wifiLink.release("debug")
                 "released"
@@ -857,7 +1229,8 @@ class DebugReceiver : BroadcastReceiver() {
             // --es webhook URL, --es topics a,b. Answers its token. NET_CLIENT_REMOVE --es name takes it away.
             "NET_CLIENT" -> resultData = networkClients.add(
                 intent.getStringExtra("name") ?: "debug",
-                intent.getStringExtra("scopes").orEmpty().split(',').filter { it.isNotBlank() }.map(::Scope).toSet(),
+                intent.getStringExtra("scopes").orEmpty().split(',').filter { it.isNotBlank() }
+                    .map(::Scope).toSet(),
                 intent.getStringExtra("webhook"),
                 intent.getStringExtra("topics").orEmpty().split(',').filter { it.isNotBlank() },
             )
@@ -883,24 +1256,44 @@ class DebugReceiver : BroadcastReceiver() {
                         more.split('|').forEach { text(it) { style = LayoutStyle.META } }
                     }
                 }
-                briefing.set("com.macedonga.visor.debug", intent.getStringExtra("id") ?: "test", intent.getStringExtra("name") ?: "Visor test", "bell", layout, detail)
+                briefing.set(
+                    "com.macedonga.visor.debug",
+                    intent.getStringExtra("id") ?: "test",
+                    intent.getStringExtra("name") ?: "Visor test",
+                    "bell",
+                    layout,
+                    detail
+                )
                 resultData = "set; the Briefing shows it when it asks again"
             }
             // A card that shows every card feature: CARD_SHOWCASE.
             "CARD_SHOWCASE" -> {
                 val card = showcase()
-                briefing.set("com.macedonga.visor.debug", card.id, card.name, card.icon.id, card.layout, card.detail)
+                briefing.set(
+                    "com.macedonga.visor.debug",
+                    card.id,
+                    card.name,
+                    card.icon.id,
+                    card.layout,
+                    card.detail
+                )
                 resultData = "set; the Briefing shows it when it asks again"
             }
-            "CARD_REMOVE" -> resultData = briefing.remove("com.macedonga.visor.debug", intent.getStringExtra("id") ?: "test").toString()
+
+            "CARD_REMOVE" -> resultData =
+                briefing.remove("com.macedonga.visor.debug", intent.getStringExtra("id") ?: "test")
+                    .toString()
+
             "NET_CLIENT_REMOVE" -> {
                 networkClients.remove(intent.getStringExtra("name") ?: "debug")
                 resultData = "removed"
             }
+
             "MCP_REMOVE" -> {
                 mcp.store.remove(intent.getStringExtra("id").orEmpty())
                 resultData = "removed"
             }
+
             else -> resultData = "unknown action $action"
         }
     }
@@ -911,9 +1304,15 @@ class DebugReceiver : BroadcastReceiver() {
             looks.demo(DEMO_SERIAL, null, null)
             return "demo pair gone"
         }
-        val look = GlassesLook("skyler", "Skyler", "shiny_black", "Shiny Black", "clear", "Clear", null)
+        val look =
+            GlassesLook("skyler", "Skyler", "shiny_black", "Shiny Black", "clear", "Clear", null)
         looks.demo(DEMO_SERIAL, look, DEMO_PICTURE)
-        val seen = PairSeen(glasses = 64, case = 88, at = System.currentTimeMillis() - 2 * 3_600_000L, folded = true)
+        val seen = PairSeen(
+            glasses = 64,
+            case = 88,
+            at = System.currentTimeMillis() - 2 * 3_600_000L,
+            folded = true
+        )
         pairs.demo(KnownPair(DEMO_SERIAL, "00:00:00:00:00:00"), seen)
         return "demo pair on: swipe the home's stage"
     }
@@ -925,12 +1324,14 @@ class DebugReceiver : BroadcastReceiver() {
         return listOf(
             "link=${s.link}" + if (s.reason.isNotBlank()) " (${s.reason})" else "",
             "glasses=${s.target?.serial ?: "none"} build=${s.info?.build ?: "?"}",
-            "battery=" + (b?.let { "${it.percent}%" + (if (it.charging) " charging" else "") + " ${it.temperatureC} C" } ?: "?"),
+            "battery=" + (b?.let { "${it.percent}%" + (if (it.charging) " charging" else "") + " ${it.temperatureC} C" }
+                ?: "?"),
             "thermal=${s.device?.thermal}",
-            "case=" + (s.device?.case?.let { "${it.level}/${it.scale}" + (if (it.charging) " charging" else "") + (if (it.present) " present" else "") } ?: "?"),
+            "case=" + (s.device?.case?.let { "${it.level}/${it.scale}" + (if (it.charging) " charging" else "") + (if (it.present) " present" else "") }
+                ?: "?"),
             "assistant=${assistant.phase.value}",
             "live=${if (live.running.value) "running" else "stopped"} phase=${live.status.value.phase} frames=${stats.frames} fps=${stats.fps} kbit/s=${stats.bytesPerSecond * 8 / 1000}" +
-                " rung=${live.rung.value} thermal=${live.device.value?.thermal?.health} rec=${live.outputs.recording.value != null} air=${live.outputs.broadcast.state.value.phase}",
+                    " rung=${live.rung.value} thermal=${live.device.value?.thermal?.health} rec=${live.outputs.recording.value != null} air=${live.outputs.broadcast.state.value.phase}",
             "settings read=${settings.state.value.readAt != null} stored=${settings.state.value.stored.size}",
         ).joinToString("\n")
     }
@@ -938,26 +1339,37 @@ class DebugReceiver : BroadcastReceiver() {
     /** For an answer that takes seconds: the broadcast stays open until it is ready. */
     @SuppressLint("MissingPermission")
     private suspend fun bleScan(context: Context, ms: Long): String {
-        val scanner = context.getSystemService(BluetoothManager::class.java)?.adapter?.takeIf { it.isEnabled }?.bluetoothLeScanner
-            ?: return "Bluetooth is off"
+        val scanner =
+            context.getSystemService(BluetoothManager::class.java)?.adapter?.takeIf { it.isEnabled }?.bluetoothLeScanner
+                ?: return "Bluetooth is off"
         val heard = java.util.concurrent.ConcurrentHashMap<String, Pair<Int, String>>()
         val callback = object : ScanCallback() {
             override fun onScanResult(callbackType: Int, result: ScanResult) {
                 val record = result.scanRecord
                 val makers = record?.manufacturerSpecificData?.let { m ->
-                    (0 until m.size()).joinToString(" ") { i -> "%04x:".format(m.keyAt(i)) + m.valueAt(i).joinToString("") { "%02x".format(it) } }
+                    (0 until m.size()).joinToString(" ") { i ->
+                        "%04x:".format(m.keyAt(i)) + m.valueAt(
+                            i
+                        ).joinToString("") { "%02x".format(it) }
+                    }
                 }.orEmpty()
                 val name = record?.deviceName ?: runCatching { result.device.name }.getOrNull()
-                heard[result.device.address] = result.rssi to "${result.device.address} rssi=${result.rssi} name=$name maker=[$makers] services=${record?.serviceUuids.orEmpty()}"
+                heard[result.device.address] =
+                    result.rssi to "${result.device.address} rssi=${result.rssi} name=$name maker=[$makers] services=${record?.serviceUuids.orEmpty()}"
             }
         }
-        scanner.startScan(null, ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build(), callback)
+        scanner.startScan(
+            null,
+            ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build(),
+            callback
+        )
         try {
             delay(ms)
         } finally {
             runCatching { scanner.stopScan(callback) }
         }
-        return heard.values.sortedByDescending { it.first }.take(SCAN_SHOWN).joinToString("\n") { it.second }.ifEmpty { "nothing heard" }
+        return heard.values.sortedByDescending { it.first }.take(SCAN_SHOWN)
+            .joinToString("\n") { it.second }.ifEmpty { "nothing heard" }
     }
 
     private fun answerLater(work: suspend () -> String) {
@@ -981,9 +1393,11 @@ class DebugReceiver : BroadcastReceiver() {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         const val DEMO_SERIAL = "DEMO00SKYLER00"
         const val SCAN_SHOWN = 25
+
         // Meta's own picture of a black Skyler, as its asset service hands it out.
-        const val DEMO_PICTURE = "https://scontent.xx.fbcdn.net/mci_ab/uap/asset_manager/name_revision/?ab_b=e&ab_page=AssetManagerNameAndRevision" +
-            "&ab_entry=RBM2-Skyler-ShinyBlack-Clear-Concord&set=mwa_device_image_assets&revision=1837680503843762&density=3&mode=dark"
+        const val DEMO_PICTURE =
+            "https://scontent.xx.fbcdn.net/mci_ab/uap/asset_manager/name_revision/?ab_b=e&ab_page=AssetManagerNameAndRevision" +
+                    "&ab_entry=RBM2-Skyler-ShinyBlack-Clear-Concord&set=mwa_device_image_assets&revision=1837680503843762&density=3&mode=dark"
     }
 
     // The card an app would write with the VDK's builder and blocks.
@@ -991,7 +1405,9 @@ class DebugReceiver : BroadcastReceiver() {
         header(LayoutIconName.CLOUD, "Lake weather")
         stat("18°", "Low 9°")
         change("2° warmer than yesterday", rising = true)
-        text("Partly cloudy over the lake, clearing tonight with a light breeze from the north") { style = LayoutStyle.META; maxLines = 1 }
+        text("Partly cloudy over the lake, clearing tonight with a light breeze from the north") {
+            style = LayoutStyle.META; maxLines = 1
+        }
         icon(LayoutIconName.WEATHER_PARTLY_CLOUDY) { size = 96; pinTop = 0; pinEnd = 0 }
         pages {
             page {
@@ -1006,7 +1422,9 @@ class DebugReceiver : BroadcastReceiver() {
                     }
                     icon(LayoutIconName.WEATHER_PARTLY_CLOUDY) { size = 112 }
                 }
-                image("https://picsum.photos/id/1036/560/240") { height = 140; corners = LayoutCorners.MEDIUM }
+                image("https://picsum.photos/id/1036/560/240") {
+                    height = 140; corners = LayoutCorners.MEDIUM
+                }
             }
             page {
                 gap = 16
@@ -1014,8 +1432,10 @@ class DebugReceiver : BroadcastReceiver() {
                 row {
                     align = LayoutAlign.SPACE_BETWEEN
                     listOf(
-                        Triple("Now", LayoutIconName.WEATHER_PARTLY_CLOUDY, 18), Triple("15", LayoutIconName.WEATHER_SUNNY, 19),
-                        Triple("16", LayoutIconName.WEATHER_SUNNY, 18), Triple("17", LayoutIconName.WEATHER_CLOUDY, 16),
+                        Triple("Now", LayoutIconName.WEATHER_PARTLY_CLOUDY, 18),
+                        Triple("15", LayoutIconName.WEATHER_SUNNY, 19),
+                        Triple("16", LayoutIconName.WEATHER_SUNNY, 18),
+                        Triple("17", LayoutIconName.WEATHER_CLOUDY, 16),
                         Triple("18", LayoutIconName.WEATHER_NIGHT_CLEAR, 14),
                     ).forEach { (hour, glyph, temp) ->
                         column {
@@ -1026,12 +1446,19 @@ class DebugReceiver : BroadcastReceiver() {
                         }
                     }
                 }
-                chart(listOf(18.0, 19.0, 18.0, 16.0, 14.0, 13.0, 12.0, 12.0, 11.0, 10.0)) { height = 90 }
+                chart(listOf(18.0, 19.0, 18.0, 16.0, 14.0, 13.0, 12.0, 12.0, 11.0, 10.0)) {
+                    height = 90
+                }
             }
             page {
                 gap = 14
                 header("This week")
-                listOf(Triple("Mon", 9, 21), Triple("Tue", 11, 23), Triple("Wed", 8, 17), Triple("Thu", 6, 14)).forEach { (day, low, high) ->
+                listOf(
+                    Triple("Mon", 9, 21),
+                    Triple("Tue", 11, 23),
+                    Triple("Wed", 8, 17),
+                    Triple("Thu", 6, 14)
+                ).forEach { (day, low, high) ->
                     row {
                         gap = 12
                         crossAlign = LayoutAlign.CENTER
@@ -1050,7 +1477,9 @@ class DebugReceiver : BroadcastReceiver() {
                         text("$high°")
                     }
                 }
-                chart(listOf(2.0, 0.0, 5.0, 8.0, 1.0, 0.0, 3.0)) { style = LayoutStyle.BARS; height = 60 }
+                chart(listOf(2.0, 0.0, 5.0, 8.0, 1.0, 0.0, 3.0)) {
+                    style = LayoutStyle.BARS; height = 60
+                }
             }
             page {
                 gap = 12
@@ -1061,7 +1490,11 @@ class DebugReceiver : BroadcastReceiver() {
                 field("Market cap", "$1.6T")
                 field("52W high", "$31,400.80")
                 progress(0.72)
-                buttons { button("refresh", "Refresh") { icon = LayoutIconName.TWO_ARROWS_CLOCKWISE; toast = "Refreshed" } }
+                buttons {
+                    button("refresh", "Refresh") {
+                        icon = LayoutIconName.TWO_ARROWS_CLOCKWISE; toast = "Refreshed"
+                    }
+                }
             }
         }
     }

@@ -4,8 +4,6 @@ import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.identity.ConstellationManifest
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.domain.model.glasses.LinkState
-import javax.inject.Inject
-import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -17,6 +15,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import javax.inject.Inject
+import javax.inject.Singleton
 
 /**
  * Keeps the glasses on the manifest Visor signed, as the Meta app's ManifestManager does on every connection: the
@@ -33,7 +33,8 @@ class ManifestSync @Inject constructor(
 
     init {
         scope.launch {
-            connection.state.map { if (it.link == LinkState.READY) it.info?.serial else null }.distinctUntilChanged().collect { serial ->
+            connection.state.map { if (it.link == LinkState.READY) it.info?.serial else null }
+                .distinctUntilChanged().collect { serial ->
                 if (serial != null) runCatching { check(serial) }.onFailure { log.add("Manifest: the check failed: ${it.message}") }
             }
         }
@@ -51,8 +52,22 @@ class ManifestSync @Inject constructor(
 
     /** Installs [manifest] under [authority] on the glasses (svc10), and reads back what they then hold. */
     suspend fun install(authority: ByteArray, manifest: ByteArray): ConstellationManifest.Version? {
-        connection.submit { it.sendOnService(ConstellationManifest.SERVICE, ConstellationManifest.SET_AUTHORITY_KEY, ConstellationManifest.authorityKey(authority)) }
-        ConstellationManifest.chunks(manifest).forEach { (type, chunk) -> connection.submit { it.sendOnService(ConstellationManifest.SERVICE, type, chunk) } }
+        connection.submit {
+            it.sendOnService(
+                ConstellationManifest.SERVICE,
+                ConstellationManifest.SET_AUTHORITY_KEY,
+                ConstellationManifest.authorityKey(authority)
+            )
+        }
+        ConstellationManifest.chunks(manifest).forEach { (type, chunk) ->
+            connection.submit {
+                it.sendOnService(
+                    ConstellationManifest.SERVICE,
+                    type,
+                    chunk
+                )
+            }
+        }
         return version()
     }
 
@@ -63,7 +78,13 @@ class ManifestSync @Inject constructor(
                 connection.serviceData.first { it.serviceId == ConstellationManifest.SERVICE && it.messageType == ConstellationManifest.VERSION_INFO }
             }
         }
-        connection.submit { it.sendOnService(ConstellationManifest.SERVICE, ConstellationManifest.GET_VERSION, ByteArray(0)) }
+        connection.submit {
+            it.sendOnService(
+                ConstellationManifest.SERVICE,
+                ConstellationManifest.GET_VERSION,
+                ByteArray(0)
+            )
+        }
         reply.await()?.let { ConstellationManifest.version(it.payload) }
     }
 }

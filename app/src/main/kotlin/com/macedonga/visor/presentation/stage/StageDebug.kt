@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 object StageDebug {
     val mood = MutableStateFlow<Mood?>(null)
     val variant = MutableStateFlow<String?>(null)
+
     /** The setup held on a page, and its pairing story held at a second. */
     val onboardingPage = MutableStateFlow<String?>(null)
     val demoAt = MutableStateFlow<Float?>(null)

@@ -7,11 +7,11 @@ import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.TrustExchange
 import com.macedonga.visor.data.glasses.session.TrustResult
 import com.macedonga.visor.data.proto.meta.constellationauth.enableTrust
+import kotlinx.coroutines.withTimeoutOrNull
 import java.math.BigInteger
 import java.security.MessageDigest
 import java.security.PrivateKey
 import java.security.Signature
-import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Debug only: [com.macedonga.visor.data.identity.ConstellationTrustExchange] with its key tag and signing input picked
@@ -50,12 +50,15 @@ internal class ProbeConstellationTrust(
                     val received = connection.receive()
                     val info = received.info
                     when {
-                        info.flags.hasError && info.channelId == ourStatus -> if (info.errorId == 0) txOk = true else refusal = info.errorId
+                        info.flags.hasError && info.channelId == ourStatus -> if (info.errorId == 0) txOk =
+                            true else refusal = info.errorId
+
                         DataXConnection.hasOriginatorBit(info.channelId) && info.serviceId == SERVICE && info.messageType == 1 -> {
                             said("their EnableTrust ${received.payload.toHexString()}")
                             connection.sendStatus(DataXConnection.mirror(info.channelId), 0)
                             rxOk = true
                         }
+
                         else -> deferred += received
                     }
                 }
@@ -68,8 +71,13 @@ internal class ProbeConstellationTrust(
 
     private fun challenge(binding: HandshakeBinding): ByteArray {
         if (sign != 2) return binding.txChallenge()
-        fun field(name: String) = HandshakeBinding::class.java.getDeclaredField(name).apply { isAccessible = true }.get(binding) as ByteArray
-        return sha(sha(field("mySeed"), field("myPub")), sha(field("glChallenge"), field("glReqPub")))
+        fun field(name: String) =
+            HandshakeBinding::class.java.getDeclaredField(name).apply { isAccessible = true }
+                .get(binding) as ByteArray
+        return sha(
+            sha(field("mySeed"), field("myPub")),
+            sha(field("glChallenge"), field("glReqPub"))
+        )
     }
 
     private fun signature(challenge: ByteArray): ByteArray {
@@ -86,7 +94,8 @@ internal class ProbeConstellationTrust(
         return fixed(r) + fixed(s)
     }
 
-    private fun fixed(n: BigInteger): ByteArray = n.toByteArray().let { b -> ByteArray(32 - minOf(32, b.size)) + b.takeLast(32).toByteArray() }
+    private fun fixed(n: BigInteger): ByteArray = n.toByteArray()
+        .let { b -> ByteArray(32 - minOf(32, b.size)) + b.takeLast(32).toByteArray() }
 
     private fun sha(vararg parts: ByteArray): ByteArray = MessageDigest.getInstance("SHA-256").run {
         parts.forEach(::update)
@@ -95,6 +104,7 @@ internal class ProbeConstellationTrust(
 
     private companion object {
         const val SERVICE = 79
-        val ORDER = BigInteger("FFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551", 16)
+        val ORDER =
+            BigInteger("FFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551", 16)
     }
 }

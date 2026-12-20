@@ -7,9 +7,6 @@ import com.macedonga.visor.domain.model.assistant.TurnSource
 import com.macedonga.visor.domain.repository.assistant.DiaryRepository
 import com.macedonga.visor.domain.util.LooseList
 import com.macedonga.visor.domain.util.VisorJson
-import java.io.File
-import java.time.LocalDate
-import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -21,6 +18,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
+import java.io.File
+import java.time.LocalDate
+import java.util.UUID
 
 /**
  * Everything asked of the assistant, kept on the phone by day until it is deleted: one file per day with its turns
@@ -32,6 +32,7 @@ class Diary(private val dir: File) : DiaryRepository {
     val audio = File(dir, "audio")
     private val days = File(dir, "days")
     private val memoryFile = File(dir, "memories.json")
+
     // One writer at a time: saves share the .tmp file and must land in order.
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
 
@@ -63,7 +64,13 @@ class Diary(private val dir: File) : DiaryRepository {
 
     fun update(id: String, change: (TurnRecord) -> TurnRecord) {
         var date: LocalDate? = null
-        _turns.update { list -> list.map { if (it.interactionId == id) change(it).also { t -> date = t.date } else it } }
+        _turns.update { list ->
+            list.map {
+                if (it.interactionId == id) change(it).also { t ->
+                    date = t.date
+                } else it
+            }
+        }
         date?.let(::touch)
     }
 
@@ -98,7 +105,8 @@ class Diary(private val dir: File) : DiaryRepository {
     override fun forgetPhotos(turns: List<TurnRecord>) {
         val kept = _turns.value.flatMap { listOf(it.image, it.audio) }.toSet()
         scope.launch {
-            turns.flatMap { listOf(it.image, it.audio) }.filter { it.isNotEmpty() && it !in kept }.forEach { File(it).delete() }
+            turns.flatMap { listOf(it.image, it.audio) }.filter { it.isNotEmpty() && it !in kept }
+                .forEach { File(it).delete() }
         }
     }
 
@@ -106,18 +114,23 @@ class Diary(private val dir: File) : DiaryRepository {
      * The conversation a question asked [at] belongs to: the last one, while it is within [windowMs] of its last
      * question (what the model still remembers), otherwise a new one.
      */
-    fun conversationAt(at: Long, windowMs: Long): String = openConversation(at, windowMs) ?: UUID.randomUUID().toString()
+    fun conversationAt(at: Long, windowMs: Long): String =
+        openConversation(at, windowMs) ?: UUID.randomUUID().toString()
 
     /** The last conversation, while [at] is within [windowMs] of its last question; null otherwise. */
     fun openConversation(at: Long, windowMs: Long): String? {
-        val last = _turns.value.lastOrNull { it.source != TurnSource.LIVE_AI && it.conversation.isNotEmpty() } ?: return null
+        val last =
+            _turns.value.lastOrNull { it.source != TurnSource.LIVE_AI && it.conversation.isNotEmpty() }
+                ?: return null
         return last.conversation.takeIf { at - last.at in 0..windowMs }
     }
 
     /** The answered turns of [conversation] before [before] (all of them if null), oldest first. */
     fun past(conversation: String, before: String? = null): List<TurnRecord> {
         val all = _turns.value.filter { it.conversation == conversation }
-        val upTo = before?.let { id -> all.indexOfFirst { it.interactionId == id }.takeIf { it >= 0 } } ?: all.size
+        val upTo =
+            before?.let { id -> all.indexOfFirst { it.interactionId == id }.takeIf { it >= 0 } }
+                ?: all.size
         return all.take(upTo).filter { it.answer.isNotBlank() && it.problem.isEmpty() }
     }
 
@@ -131,7 +144,11 @@ class Diary(private val dir: File) : DiaryRepository {
     // --- memories ------------------------------------------------------------
 
     override fun remember(text: String): Memory {
-        val memory = Memory("m" + UUID.randomUUID().toString().take(6), text.trim(), System.currentTimeMillis())
+        val memory = Memory(
+            "m" + UUID.randomUUID().toString().take(6),
+            text.trim(),
+            System.currentTimeMillis()
+        )
         _memories.update { it + memory }
         saveMemories()
         return memory
@@ -172,7 +189,12 @@ class Diary(private val dir: File) : DiaryRepository {
                 file.delete()
                 continue
             }
-            runCatching { write(file, VisorJson.encodeToString(Day(turns, dayLines?.text, dayLines?.writtenAt))) }
+            runCatching {
+                write(
+                    file,
+                    VisorJson.encodeToString(Day(turns, dayLines?.text, dayLines?.writtenAt))
+                )
+            }
         }
     }
 
@@ -194,8 +216,10 @@ class Diary(private val dir: File) : DiaryRepository {
         val turns = ArrayList<TurnRecord>()
         val lines = HashMap<LocalDate, DayLines>()
         for (file in days.listFiles().orEmpty().filter { it.name.endsWith(".json") }) {
-            val date = runCatching { LocalDate.parse(file.name.removeSuffix(".json")) }.getOrNull() ?: continue
-            val day = runCatching { VisorJson.decodeFromString<Day>(file.readText()) }.getOrNull() ?: continue
+            val date = runCatching { LocalDate.parse(file.name.removeSuffix(".json")) }.getOrNull()
+                ?: continue
+            val day = runCatching { VisorJson.decodeFromString<Day>(file.readText()) }.getOrNull()
+                ?: continue
             turns += day.turns
             if (!day.lines.isNullOrEmpty()) lines[date] = DayLines(day.lines, day.linesAt ?: 0)
         }
@@ -214,5 +238,7 @@ class Diary(private val dir: File) : DiaryRepository {
 /** A day's file. */
 @Serializable
 private class Day(
-    @Serializable(LooseList::class) val turns: List<TurnRecord> = emptyList(), val lines: String? = null, val linesAt: Long? = null,
+    @Serializable(LooseList::class) val turns: List<TurnRecord> = emptyList(),
+    val lines: String? = null,
+    val linesAt: Long? = null,
 )

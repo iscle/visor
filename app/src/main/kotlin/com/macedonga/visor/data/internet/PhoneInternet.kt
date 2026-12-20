@@ -5,6 +5,21 @@ import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.Responder
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.domain.model.log.RequestSource
+import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runInterruptible
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.InputStream
 import java.io.OutputStream
 import java.net.DatagramPacket
@@ -20,22 +35,6 @@ import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.random.Random
-import kotlinx.coroutines.CoroutineExceptionHandler
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.runInterruptible
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.sync.withPermit
-import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * svc41111, internet_proxy_remote: the Display's apps reach the internet through the phone. The Display's tunnel sends
@@ -51,11 +50,16 @@ class PhoneInternet @Inject constructor(
     private val relay: PhoneHttpRelay,
 ) : Responder {
     // A connection that fails ends alone; nothing in here may take the app down.
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO + CoroutineExceptionHandler { _, e -> log.add("Internet: a connection failed: $e") })
+    private val scope =
+        CoroutineScope(SupervisorJob() + Dispatchers.IO + CoroutineExceptionHandler { _, e ->
+            log.add("Internet: a connection failed: $e")
+        })
     private val sessions = ConcurrentHashMap<Int, Session>()
+
     // Tunnel frames waiting for the link. Control frames of the session share its one send lock, so they wait
     // behind at most this many of these.
     private val tunnelSlots = Semaphore(TUNNEL_FRAMES)
+
     // The connection the tunnels run on; a new one ends the old tunnels.
     private var owner: DataXConnection? = null
 
@@ -76,7 +80,14 @@ class PhoneInternet @Inject constructor(
                 sessions[channel] = Session(connection, DataXConnection.mirror(channel))
                 log.add("Internet: the Display's apps are using the phone's internet")
             }
-            MT_FRAME -> sessions.getOrPut(channel) { Session(connection, DataXConnection.mirror(channel)) }.inbound(message.payload)
+
+            MT_FRAME -> sessions.getOrPut(channel) {
+                Session(
+                    connection,
+                    DataXConnection.mirror(channel)
+                )
+            }.inbound(message.payload)
+
             else -> relay.handle(message, connection)
         }
     }
@@ -97,23 +108,41 @@ class PhoneInternet @Inject constructor(
             val head = ByteBuffer.wrap(frame).order(ByteOrder.LITTLE_ENDIAN)
             if (head.getShort(0).toInt() and 0xFFFF != ICEE_MAGIC) return
             val length = head.getShort(2).toInt() and 0xFFFF
-            val packet = IpPacket.parse(frame.copyOfRange(ICEE_HEADER, (ICEE_HEADER + length).coerceAtMost(frame.size))) ?: return
+            val packet = IpPacket.parse(
+                frame.copyOfRange(
+                    ICEE_HEADER,
+                    (ICEE_HEADER + length).coerceAtMost(frame.size)
+                )
+            ) ?: return
             when (packet.protocol) {
                 IpPacket.TCP -> {
                     val seg = TcpSegment.parse(packet.transport) ?: return
                     val key = key(packet, seg.srcPort, seg.dstPort)
-                    val flow = tcp[key] ?: if (seg.syn && !seg.hasAck) TcpFlow(this, packet, seg).also { tcp[key] = it } else {
+                    val flow = tcp[key] ?: if (seg.syn && !seg.hasAck) TcpFlow(
+                        this,
+                        packet,
+                        seg
+                    ).also { tcp[key] = it } else {
                         // A segment for a connection the phone does not know: tell the Display it is gone.
                         if (!seg.rst) resetFor(packet, seg)
                         return
                     }
                     flow.inbox.trySend(seg)
                 }
+
                 IpPacket.UDP -> {
                     val d = UdpDatagram.parse(packet.transport) ?: return
                     val key = key(packet, d.srcPort, d.dstPort)
                     // A flow the phone cannot reach (IPv6 on a phone without it) is dropped; the Display falls back.
-                    val flow = udp[key] ?: runCatching { UdpFlow(this, packet, d.srcPort, d.dstPort, key) }.getOrNull()?.also { udp[key] = it } ?: return
+                    val flow = udp[key] ?: runCatching {
+                        UdpFlow(
+                            this,
+                            packet,
+                            d.srcPort,
+                            d.dstPort,
+                            key
+                        )
+                    }.getOrNull()?.also { udp[key] = it } ?: return
                     flow.send(d.data)
                 }
             }
@@ -125,18 +154,34 @@ class PhoneInternet @Inject constructor(
         }
 
         /** An IP packet to the Display, framed for its tunnel. */
-        suspend fun deliver(version: Int, src: ByteArray, dst: ByteArray, protocol: Int, transport: ByteArray) {
+        suspend fun deliver(
+            version: Int,
+            src: ByteArray,
+            dst: ByteArray,
+            protocol: Int,
+            transport: ByteArray
+        ) {
             val ip = IpPacket.build(version, src, dst, protocol, transport, ids.incrementAndGet())
             val frame = ByteBuffer.allocate(ICEE_HEADER + ip.size).order(ByteOrder.LITTLE_ENDIAN)
                 .putShort(ICEE_MAGIC.toShort()).putShort(ip.size.toShort())
-                .order(ByteOrder.BIG_ENDIAN).putShort(if (version == 4) ETHER_IPV4 else ETHER_IPV6).putShort(0)
+                .order(ByteOrder.BIG_ENDIAN).putShort(if (version == 4) ETHER_IPV4 else ETHER_IPV6)
+                .putShort(0)
                 .put(ip).array()
             tunnelSlots.withPermit { mux.send(reply, frame, messageType = MT_FRAME) }
         }
 
         private fun resetFor(p: IpPacket, seg: TcpSegment) {
-            val ack = (seg.seq + seg.data.size + (if (seg.syn) 1 else 0) + (if (seg.fin) 1 else 0)) and MASK
-            val rst = TcpSegment.build(seg.dstPort, seg.srcPort, if (seg.hasAck) seg.ack else 0, ack, TcpSegment.RST or TcpSegment.ACK, 0, ByteArray(0))
+            val ack =
+                (seg.seq + seg.data.size + (if (seg.syn) 1 else 0) + (if (seg.fin) 1 else 0)) and MASK
+            val rst = TcpSegment.build(
+                seg.dstPort,
+                seg.srcPort,
+                if (seg.hasAck) seg.ack else 0,
+                ack,
+                TcpSegment.RST or TcpSegment.ACK,
+                0,
+                ByteArray(0)
+            )
             scope.launch { runCatching { deliver(p.version, p.dst, p.src, IpPacket.TCP, rst) } }
         }
 
@@ -161,7 +206,8 @@ class PhoneInternet @Inject constructor(
         private val mss = if (version == 4) MSS_V4 else MSS_V6
         private val lock = Mutex()
         private val progress = MutableStateFlow(0L)
-        private val logId = requests.start("tcp://${p.dstAddress.hostAddress}:$remotePort", RequestSource.TUNNEL)
+        private val logId =
+            requests.start("tcp://${p.dstAddress.hostAddress}:$remotePort", RequestSource.TUNNEL)
 
         private var socket: Socket? = null
         private var output: OutputStream? = null
@@ -175,14 +221,25 @@ class PhoneInternet @Inject constructor(
         private var peerFin = false
         private var finSent = false
         private var named = false
-        @Volatile private var finished = false
+        @Volatile
+        private var finished = false
         private val bytes = AtomicLong()
-        @Volatile private var pumpJob: Job? = null
+        @Volatile
+        private var pumpJob: Job? = null
         private val job: Job = scope.launch { run() }
 
         private suspend fun run() {
             val connected = runCatching {
-                runInterruptible { Socket().apply { connect(InetSocketAddress(remoteAddress, remotePort), CONNECT_MS); tcpNoDelay = true } }
+                runInterruptible {
+                    Socket().apply {
+                        connect(
+                            InetSocketAddress(
+                                remoteAddress,
+                                remotePort
+                            ), CONNECT_MS
+                        ); tcpNoDelay = true
+                    }
+                }
             }.getOrElse {
                 send(TcpSegment.RST or TcpSegment.ACK, 0, ByteArray(0))
                 return finish("unreachable", failed = true)
@@ -191,7 +248,8 @@ class PhoneInternet @Inject constructor(
             output = connected.getOutputStream()
             lock.withLock { synAck() }
             while (true) {
-                val next = withTimeoutOrNull(IDLE_MS) { inbox.receiveCatching() } ?: return finish("idle")
+                val next =
+                    withTimeoutOrNull(IDLE_MS) { inbox.receiveCatching() } ?: return finish("idle")
                 // Closed: the tunnel or the link went, and close() has already let go of everything.
                 val seg = next.getOrNull() ?: return
                 if (seg.rst) return finish("reset by the Display")
@@ -238,7 +296,8 @@ class PhoneInternet @Inject constructor(
                     named = true
                     tlsServerName(seg.data)?.let { requests.rename(logId, "tls://$it:$remotePort") }
                 }
-                val ok = runCatching { runInterruptible { output?.write(seg.data); output?.flush() } }.isSuccess
+                val ok =
+                    runCatching { runInterruptible { output?.write(seg.data); output?.flush() } }.isSuccess
                 if (!ok) {
                     lock.withLock { send(TcpSegment.RST or TcpSegment.ACK, sndNxt, ByteArray(0)) }
                     finish("the server went away", failed = true)
@@ -290,7 +349,13 @@ class PhoneInternet @Inject constructor(
 
         private suspend fun waitForWindow(n: Int) {
             while (true) {
-                val (inFlight, window, last) = lock.withLock { Triple(pending.size, peerWindow, progress.value) }
+                val (inFlight, window, last) = lock.withLock {
+                    Triple(
+                        pending.size,
+                        peerWindow,
+                        progress.value
+                    )
+                }
                 if (inFlight + n <= window.coerceAtLeast(mss) && (n > 0 || inFlight == 0)) return
                 if (withTimeoutOrNull(RETRANSMIT_MS) { progress.first { it != last } } == null) retransmit()
                 if (!job.isActive) return
@@ -304,7 +369,16 @@ class PhoneInternet @Inject constructor(
         }
 
         private suspend fun send(flags: Int, seq: Long, data: ByteArray, mssOption: Int = 0) {
-            val t = TcpSegment.build(remotePort, displayPort, seq, rcvNxt, flags, WINDOW, data, mssOption)
+            val t = TcpSegment.build(
+                remotePort,
+                displayPort,
+                seq,
+                rcvNxt,
+                flags,
+                WINDOW,
+                data,
+                mssOption
+            )
             runCatching { s.deliver(version, remote, display, IpPacket.TCP, t) }
         }
 
@@ -315,7 +389,12 @@ class PhoneInternet @Inject constructor(
         }
 
         fun close() {
-            if (!finished) requests.finish(logId, "the tunnel ended", failed = false, bytes = bytes.get())
+            if (!finished) requests.finish(
+                logId,
+                "the tunnel ended",
+                failed = false,
+                bytes = bytes.get()
+            )
             finished = true
             s.forget(key)
             runCatching { socket?.close() }
@@ -326,7 +405,13 @@ class PhoneInternet @Inject constructor(
     }
 
     /** One UDP flow from the Display: a datagram socket, kept while it is used. */
-    private inner class UdpFlow(private val s: Session, p: IpPacket, private val displayPort: Int, private val remotePort: Int, private val key: String) {
+    private inner class UdpFlow(
+        private val s: Session,
+        p: IpPacket,
+        private val displayPort: Int,
+        private val remotePort: Int,
+        private val key: String
+    ) {
         private val version = p.version
         private val display = p.src
         private val remote = p.dst
@@ -339,8 +424,10 @@ class PhoneInternet @Inject constructor(
                 throw e
             }
         }
-        private val logId = requests.start("udp://${p.dstAddress.hostAddress}:$remotePort", RequestSource.TUNNEL)
-        @Volatile private var lastUsed = System.currentTimeMillis()
+        private val logId =
+            requests.start("udp://${p.dstAddress.hostAddress}:$remotePort", RequestSource.TUNNEL)
+        @Volatile
+        private var lastUsed = System.currentTimeMillis()
         private val bytes = AtomicLong()
         private val job = scope.launch { receive() }
 
@@ -377,7 +464,8 @@ class PhoneInternet @Inject constructor(
         }
     }
 
-    private fun key(p: IpPacket, srcPort: Int, dstPort: Int) = "${p.protocol}/${p.srcAddress.hostAddress}:$srcPort>${p.dstAddress.hostAddress}:$dstPort"
+    private fun key(p: IpPacket, srcPort: Int, dstPort: Int) =
+        "${p.protocol}/${p.srcAddress.hostAddress}:$srcPort>${p.dstAddress.hostAddress}:$dstPort"
 
     /** a - b in sequence space, as a signed 32-bit distance. */
     private fun diff(a: Long, b: Long): Long {
@@ -394,6 +482,7 @@ class PhoneInternet @Inject constructor(
         private const val ETHER_IPV4: Short = 0x0800
         private const val ETHER_IPV6: Short = 0x86DD.toShort()
         private const val MASK = 0xFFFFFFFFL
+
         // The Display's tunnel has an MTU of 1400.
         private const val MSS_V4 = 1360
         private const val MSS_V6 = 1340

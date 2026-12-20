@@ -3,9 +3,6 @@ package com.macedonga.visor.data.assistant
 import android.content.Context
 import com.macedonga.visor.data.glasses.protocol.ThriftWriter
 import com.macedonga.visor.domain.model.assistant.LiveAiPhase
-import java.util.Locale
-import java.util.UUID
-import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -15,6 +12,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import java.util.Locale
+import java.util.UUID
+import java.util.concurrent.atomic.AtomicInteger
 
 /** What Live AI needs from the assistant around it. */
 internal interface LiveAiHost {
@@ -65,16 +65,20 @@ internal class LiveAi(
     val phase: StateFlow<LiveAiPhase> = _phase.asStateFlow()
 
     /** The session id from ev289, and the Live AI interaction from START_INTERACTION. */
-    @Volatile var sessionId = ""
+    @Volatile
+    var sessionId = ""
         private set
-    @Volatile var interaction = ""
+    @Volatile
+    var interaction = ""
         private set
 
     private var ears: GlassesEars? = null
     private var micDecoder: MicOpusDecoder? = null
-    @Volatile private var liveSession: LiveModelSession? = null
+    @Volatile
+    private var liveSession: LiveModelSession? = null
     private var liveStartJob: Job? = null
-    @Volatile private var startingLive = false
+    @Volatile
+    private var startingLive = false
     private val earlyPcm = ArrayDeque<ShortArray>()
 
     private var keepalive: Job? = null
@@ -96,7 +100,13 @@ internal class LiveAi(
     /** START_INTERACTION for Live AI: acknowledge it the way the server does, then listen. */
     suspend fun onStartInteraction(fields: Map<Int, Any?>, locale: Locale) {
         val id = fields[1].asText()
-        host.note("Live AI: start interaction $id, use case ${fields[5]}, method ${fields[3]} (${deep(fields)})")
+        host.note(
+            "Live AI: start interaction $id, use case ${fields[5]}, method ${fields[3]} (${
+                deep(
+                    fields
+                )
+            })"
+        )
         if (id.isEmpty()) return
         interaction = id
         heardAudio = false
@@ -128,7 +138,10 @@ internal class LiveAi(
                 } catch (e: kotlinx.coroutines.CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    if (active && interaction == id) fallbackToEars(locale, "could not start live model (${e.message})")
+                    if (active && interaction == id) fallbackToEars(
+                        locale,
+                        "could not start live model (${e.message})"
+                    )
                     return@launch
                 }
                 if (!active || interaction != id) {
@@ -154,7 +167,13 @@ internal class LiveAi(
     }
 
     private fun startEars(locale: Locale): GlassesEars =
-        GlassesEars(context, locale, onUtterance = ::heard, onProblem = { host.note("Live AI: $it") }, keepAudio = host.wantAudio()).also {
+        GlassesEars(
+            context,
+            locale,
+            onUtterance = ::heard,
+            onProblem = { host.note("Live AI: $it") },
+            keepAudio = host.wantAudio()
+        ).also {
             ears = it
             it.start()
         }
@@ -194,7 +213,14 @@ internal class LiveAi(
     /** A chunk of the microphone. The first one is the audio payload the server acknowledges as received. */
     fun onMic(chunk: ByteArray) {
         if (!active) return
-        if (micChunks++ < 3) host.note("Live AI: microphone chunk ${chunk.size} bytes ${chunk.toHexString(0, minOf(24, chunk.size))}")
+        if (micChunks++ < 3) host.note(
+            "Live AI: microphone chunk ${chunk.size} bytes ${
+                chunk.toHexString(
+                    0,
+                    minOf(24, chunk.size)
+                )
+            }"
+        )
         if (!heardAudio && interaction.isNotEmpty()) {
             heardAudio = true
             scope.launch { firstPayload(PAYLOAD_AUDIO) }
@@ -229,15 +255,20 @@ internal class LiveAi(
 
     private suspend fun firstPayload(type: Int) {
         val id = interaction
-        host.event(EV_LIVE_AI_CLIENT_RECEIVED_FIRST_FRAME, ThriftWriter().str(1, id).i32(2, type).i32(3, 0).done())
+        host.event(
+            EV_LIVE_AI_CLIENT_RECEIVED_FIRST_FRAME,
+            ThriftWriter().str(1, id).i32(2, type).i32(3, 0).done()
+        )
         delay(20)
         val now = System.currentTimeMillis()
         host.event(
             EV_LIVE_AI_STREAM_INITIATION_ACK,
-            ThriftWriter().i32(1, type).i64(2, now).i64(3, now).str(4, id).str(5, "$SERVER_HOST:tsp_lla/assistant/sgserver").done(),
+            ThriftWriter().i32(1, type).i64(2, now).i64(3, now).str(4, id)
+                .str(5, "$SERVER_HOST:tsp_lla/assistant/sgserver").done(),
         )
         host.note("Live AI: acknowledged the first ${if (type == PAYLOAD_AUDIO) "audio" else "video"}")
-        if (type == PAYLOAD_AUDIO && active && interaction == id) _phase.value = LiveAiPhase.LISTENING
+        if (type == PAYLOAD_AUDIO && active && interaction == id) _phase.value =
+            LiveAiPhase.LISTENING
     }
 
     /** An utterance the ears finished: a sub-interaction opens with its speech, then the answer follows. */
@@ -249,7 +280,11 @@ internal class LiveAi(
         val id = interaction
         scope.launch {
             host.event(EV_START_OF_USER_SPEECH, ThriftWriter().str(1, sub).i64(2, startMs).done())
-            host.event(EV_FINAL_TRANSCRIPTION, ThriftWriter().str(1, text).i32(2, 0).str(4, "").bool(7, false).str(8, sub).i64(13, endMs).done())
+            host.event(
+                EV_FINAL_TRANSCRIPTION,
+                ThriftWriter().str(1, text).i32(2, 0).str(4, "").bool(7, false).str(8, sub)
+                    .i64(13, endMs).done()
+            )
             // Ended while those went out: the session stays off.
             if (!active || interaction != id) return@launch
             _phase.value = LiveAiPhase.THINKING
@@ -265,14 +300,19 @@ internal class LiveAi(
     private suspend fun keepAlive() {
         while (scope.isActive && active) {
             delay(KEEPALIVE_MS)
-            host.event(EV_FRAME_KEEP_ALIVE, ThriftWriter().i64(1, System.currentTimeMillis()).i32(2, nonce.getAndIncrement()).done())
+            host.event(
+                EV_FRAME_KEEP_ALIVE,
+                ThriftWriter().i64(1, System.currentTimeMillis()).i32(2, nonce.getAndIncrement())
+                    .done()
+            )
             keepAirSession("LiveAiSession", interaction)
         }
     }
 
     /** KeepWearableAirSessionAlive; a Display also gets the interaction it belongs to. */
     private suspend fun keepAirSession(reason: String, id: String) {
-        val keep = ThriftWriter().str(1, reason).i32(2, AIR_SESSION_MS).i32(3, nonce.getAndIncrement())
+        val keep =
+            ThriftWriter().str(1, reason).i32(2, AIR_SESSION_MS).i32(3, nonce.getAndIncrement())
         if (display()) keep.str(4, id)
         host.event(EV_KEEP_AIR_SESSION_ALIVE, keep.done())
     }

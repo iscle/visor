@@ -30,10 +30,6 @@ import com.macedonga.visor.domain.model.settings.languageOfVoice
 import com.macedonga.visor.domain.repository.settings.LanguageRepository
 import com.macedonga.visor.util.sizeWords
 import dagger.hilt.android.qualifiers.ApplicationContext
-import java.io.File
-import java.io.IOException
-import javax.inject.Inject
-import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -50,6 +46,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.builtins.SetSerializer
 import kotlinx.serialization.builtins.serializer
+import java.io.File
+import java.io.IOException
+import javax.inject.Inject
+import javax.inject.Singleton
 
 /**
  * Language packs for the glasses: Meta's zip for a language, fetched with the user's login, sent to the glasses
@@ -68,6 +68,7 @@ class LanguageInstaller @Inject constructor(
     private val log: EventLog,
 ) : LanguageRepository {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
     // Installed on the glasses: each pair has its own.
     @Volatile
     private var wearing = connection.pair.value
@@ -101,7 +102,12 @@ class LanguageInstaller @Inject constructor(
 
     init {
         // The voice in use says its language is there.
-        scope.launch { settings.state.collect { languageOfVoice(settings.value(VOICE_KEY))?.takeUnless { it.partner }?.let { markInstalled(it.locale) } } }
+        scope.launch {
+            settings.state.collect {
+                languageOfVoice(settings.value(VOICE_KEY))?.takeUnless { it.partner }
+                    ?.let { markInstalled(it.locale) }
+            }
+        }
     }
 
     override fun refreshOffers() {
@@ -120,23 +126,50 @@ class LanguageInstaller @Inject constructor(
         if (job?.isActive == true) return
         launchWork(language) {
             step(language, LanguageWork.Step.ASKING)
-            val offer = ask(listOf(pack)).firstOrNull() ?: throw LanguageError("Meta has no pack of this language for these glasses", R.string.language_err_no_pack)
+            val offer = ask(listOf(pack)).firstOrNull() ?: throw LanguageError(
+                "Meta has no pack of this language for these glasses",
+                R.string.language_err_no_pack
+            )
             dir.mkdirs()
             // Named by version: a zip left by a failed send is not sent for a newer one, and older ones go.
             val zip = File(dir, "${offer.resource}-${offer.version}.zip")
-            dir.listFiles { f -> (f.name.startsWith(offer.resource + "-") || f.name.startsWith(offer.resource + ".zip")) && !f.name.startsWith(zip.name) }
+            dir.listFiles { f ->
+                (f.name.startsWith(offer.resource + "-") || f.name.startsWith(offer.resource + ".zip")) && !f.name.startsWith(
+                    zip.name
+                )
+            }
                 ?.forEach { it.delete() }
             if (!zip.exists()) {
                 log.add("Language: downloading ${offer.resource} ${offer.version}, ${sizeWords(offer.size)}")
-                downloadPack(offer, zip, SPARE_BYTES) { done -> _work.value = LanguageWork.Working(language, LanguageWork.Step.DOWNLOADING, done, offer.size) }
+                downloadPack(offer, zip, SPARE_BYTES) { done ->
+                    _work.value = LanguageWork.Working(
+                        language,
+                        LanguageWork.Step.DOWNLOADING,
+                        done,
+                        offer.size
+                    )
+                }
             }
-            if (connection.state.value.link != LinkState.READY) throw LanguageError("the glasses are not connected", R.string.language_err_offline)
+            if (connection.state.value.link != LinkState.READY) throw LanguageError(
+                "the glasses are not connected",
+                R.string.language_err_offline
+            )
             step(language, LanguageWork.Step.SENDING, 0, zip.length())
             log.add("Language: sending ${zip.name} to the glasses over Wi-Fi")
             // The name as the Meta app sends it: it-language_resource becomes it_language_resource.zip.
             val why = live.overWifi { mux ->
-                airship.send(mux, NAMESPACE, offer.resource.replace('-', '_') + ".zip", zip) { done ->
-                    _work.value = LanguageWork.Working(language, LanguageWork.Step.SENDING, done, zip.length())
+                airship.send(
+                    mux,
+                    NAMESPACE,
+                    offer.resource.replace('-', '_') + ".zip",
+                    zip
+                ) { done ->
+                    _work.value = LanguageWork.Working(
+                        language,
+                        LanguageWork.Step.SENDING,
+                        done,
+                        zip.length()
+                    )
                 }
             }
             if (why != null) throw LanguageError(why, R.string.language_err_wifi)
@@ -163,12 +196,30 @@ class LanguageInstaller @Inject constructor(
                 val offline = error is IOException || (error as? TokenError)?.unreachable == true
                 val known: LanguageError? = when {
                     error is LanguageError -> error
-                    error is NoSpace -> LanguageError(error.message.orEmpty(), R.string.language_err_space, sizeWords(context, error.bytes))
-                    step == LanguageWork.Step.SENDING -> LanguageError(error.message.orEmpty(), R.string.language_err_wifi)
-                    offline && (step == LanguageWork.Step.ASKING || step == LanguageWork.Step.DOWNLOADING) -> LanguageError(error.message.orEmpty(), R.string.language_err_network)
+                    error is NoSpace -> LanguageError(
+                        error.message.orEmpty(),
+                        R.string.language_err_space,
+                        sizeWords(context, error.bytes)
+                    )
+
+                    step == LanguageWork.Step.SENDING -> LanguageError(
+                        error.message.orEmpty(),
+                        R.string.language_err_wifi
+                    )
+
+                    offline && (step == LanguageWork.Step.ASKING || step == LanguageWork.Step.DOWNLOADING) -> LanguageError(
+                        error.message.orEmpty(),
+                        R.string.language_err_network
+                    )
+
                     else -> null
                 }
-                _work.value = LanguageWork.Failed(language, known?.words, known?.args?.toList().orEmpty(), error.message.orEmpty())
+                _work.value = LanguageWork.Failed(
+                    language,
+                    known?.words,
+                    known?.args?.toList().orEmpty(),
+                    error.message.orEmpty()
+                )
             }
         }
     }
@@ -190,7 +241,10 @@ class LanguageInstaller @Inject constructor(
             return
         }
         launchWork(language) {
-            if (connection.state.value.link != LinkState.READY) throw LanguageError("the glasses are not connected", R.string.language_err_offline)
+            if (connection.state.value.link != LinkState.READY) throw LanguageError(
+                "the glasses are not connected",
+                R.string.language_err_offline
+            )
             val locale = language.javaLocale
             step(language, LanguageWork.Step.CHECKING_PHONE)
             val recognitionChecked = checkPhone(voice.id)
@@ -211,19 +265,28 @@ class LanguageInstaller @Inject constructor(
             voice.checkLanguage(locale)
             recognitionChecked
         } catch (e: PhoneSpeechException) {
-            throw LanguageError(e.message.orEmpty(), when (e.problem) {
-                PhoneSpeech.OLD_ANDROID -> R.string.language_err_old_android
-                PhoneSpeech.NO_RECOGNITION -> R.string.language_err_no_recognition
-                PhoneSpeech.NO_RECOGNITION_FOR_LANGUAGE -> R.string.language_err_no_recognition_for
-                PhoneSpeech.NO_VOICE -> R.string.language_err_no_voice
-            })
+            throw LanguageError(
+                e.message.orEmpty(), when (e.problem) {
+                    PhoneSpeech.OLD_ANDROID -> R.string.language_err_old_android
+                    PhoneSpeech.NO_RECOGNITION -> R.string.language_err_no_recognition
+                    PhoneSpeech.NO_RECOGNITION_FOR_LANGUAGE -> R.string.language_err_no_recognition_for
+                    PhoneSpeech.NO_VOICE -> R.string.language_err_no_voice
+                }
+            )
         } finally {
             voice.close()
         }
     }
 
     internal suspend fun switchVoice(voiceId: String) {
-        if (!settings.write(VOICE_KEY, voiceId)) throw LanguageError("the voice could not be sent to the glasses", R.string.language_err_send)
+        if (!settings.write(
+                VOICE_KEY,
+                voiceId
+            )
+        ) throw LanguageError(
+            "the voice could not be sent to the glasses",
+            R.string.language_err_send
+        )
         val defaultVoice = settings.catalogue[VOICE_KEY]?.default
         val confirmed = withTimeoutOrNull(20_000) {
             settings.state.first { state ->
@@ -231,12 +294,23 @@ class LanguageInstaller @Inject constructor(
             }
         }
         if (confirmed == null) {
-            throw if (VOICE_KEY in settings.state.value.kept) LanguageError("the glasses kept their previous voice", R.string.language_err_kept)
-            else LanguageError("the glasses did not confirm the voice", R.string.language_err_unconfirmed)
+            throw if (VOICE_KEY in settings.state.value.kept) LanguageError(
+                "the glasses kept their previous voice",
+                R.string.language_err_kept
+            )
+            else LanguageError(
+                "the glasses did not confirm the voice",
+                R.string.language_err_unconfirmed
+            )
         }
     }
 
-    private fun step(language: GlassesLanguage, step: LanguageWork.Step, done: Long = 0, total: Long = 0) {
+    private fun step(
+        language: GlassesLanguage,
+        step: LanguageWork.Step,
+        done: Long = 0,
+        total: Long = 0
+    ) {
         _work.value = LanguageWork.Working(language, step, done, total)
     }
 
@@ -246,13 +320,24 @@ class LanguageInstaller @Inject constructor(
         saved.update(wearing) { _installed.value - "en_US" }
     }
 
-    private fun ask(packs: List<String>): List<PackOffer> = offersFor(packs.map { LANGUAGE_FEATURE + it })
+    private fun ask(packs: List<String>): List<PackOffer> =
+        offersFor(packs.map { LANGUAGE_FEATURE + it })
 
     /** What Meta has for these glasses under the constellation [features], named in full. */
     fun offersFor(features: List<String>): List<PackOffer> {
-        val info = connection.state.value.info ?: error("connect the glasses once, so they say which they are")
-        val build = parseBuild(info.build)?.takeIf { it.firmware.isNotEmpty() } ?: error("the glasses' build is unknown")
-        return login.source.withToken { token -> fetchPackOffers(token, info.serial, build.firmware, features, build.otaType) }
+        val info = connection.state.value.info
+            ?: error("connect the glasses once, so they say which they are")
+        val build = parseBuild(info.build)?.takeIf { it.firmware.isNotEmpty() }
+            ?: error("the glasses' build is unknown")
+        return login.source.withToken { token ->
+            fetchPackOffers(
+                token,
+                info.serial,
+                build.firmware,
+                features,
+                build.otaType
+            )
+        }
     }
 
     private companion object {

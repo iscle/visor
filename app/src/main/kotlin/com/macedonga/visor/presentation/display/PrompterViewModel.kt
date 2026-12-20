@@ -9,8 +9,8 @@ import com.macedonga.visor.domain.repository.display.TeleprompterRepository
 import com.macedonga.visor.domain.repository.glasses.GlassesRepository
 import com.macedonga.visor.util.uiState
 import dagger.hilt.android.lifecycle.HiltViewModel
-import javax.inject.Inject
 import kotlinx.coroutines.flow.StateFlow
+import javax.inject.Inject
 
 /** What the prompter screen shows. */
 data class PrompterUiState(
@@ -25,9 +25,14 @@ class PrompterViewModel @Inject constructor(
     private val prompterRepository: TeleprompterRepository,
     private val connection: GlassesRepository,
 ) : ViewModel() {
-    val state: StateFlow<PrompterUiState> = uiState(script.look, prompterRepository.state, connection.state) {
-        PrompterUiState(script.look.value, prompterRepository.state.value, connection.state.value)
-    }
+    val state: StateFlow<PrompterUiState> =
+        uiState(script.look, prompterRepository.state, connection.state) {
+            PrompterUiState(
+                script.look.value,
+                prompterRepository.state.value,
+                connection.state.value
+            )
+        }
 
     val text: StateFlow<String> = script.text
 

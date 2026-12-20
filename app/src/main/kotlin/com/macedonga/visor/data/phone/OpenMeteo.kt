@@ -10,12 +10,12 @@ import com.macedonga.visor.domain.util.LooseList
 import com.macedonga.visor.domain.util.LooseString
 import com.macedonga.visor.domain.util.VisorJson
 import com.macedonga.visor.kit.protocol.LayoutIconName
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 import java.net.URLEncoder
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.Locale
-import kotlinx.serialization.SerialName
-import kotlinx.serialization.Serializable
 
 /** The weather from Open-Meteo (open-meteo.com): free, with no key and no account. Blocking: call it off the main thread. */
 internal object OpenMeteo {
@@ -23,8 +23,15 @@ internal object OpenMeteo {
     class Hour(val time: LocalDateTime, val celsius: Double, val sky: Sky, val day: Boolean)
     class Day(val date: LocalDate, val high: Double, val low: Double, val sky: Sky, val rain: Int?)
     class Forecast(
-        val place: String, val celsius: Double, val feels: Double, val sky: Sky, val day: Boolean, val windKmh: Double,
-        val humidity: Int, val hours: List<Hour>, val days: List<Day>,
+        val place: String,
+        val celsius: Double,
+        val feels: Double,
+        val sky: Sky,
+        val day: Boolean,
+        val windKmh: Double,
+        val humidity: Int,
+        val hours: List<Hour>,
+        val days: List<Day>,
     )
 
     @Serializable
@@ -76,10 +83,19 @@ internal object OpenMeteo {
 
     /** The town or city [name] the wearer said, named in [language], or null when Open-Meteo knows none. */
     fun place(name: String, language: String): Place? {
-        val answer = get("https://geocoding-api.open-meteo.com/v1/search?count=1&format=json&language=$language&name=" + URLEncoder.encode(name, "UTF-8"))
+        val answer = get(
+            "https://geocoding-api.open-meteo.com/v1/search?count=1&format=json&language=$language&name=" + URLEncoder.encode(
+                name,
+                "UTF-8"
+            )
+        )
         val found = VisorJson.decodeFromString<Places>(answer).results.firstOrNull() ?: return null
-        val label = listOf(found.name, found.country).filter { it.isNotBlank() }.distinct().joinToString(", ")
-        return Place(label.ifEmpty { name }, checkNotNull(found.latitude) { "no latitude" }, checkNotNull(found.longitude) { "no longitude" })
+        val label = listOf(found.name, found.country).filter { it.isNotBlank() }.distinct()
+            .joinToString(", ")
+        return Place(
+            label.ifEmpty { name },
+            checkNotNull(found.latitude) { "no latitude" },
+            checkNotNull(found.longitude) { "no longitude" })
     }
 
     /** Now, the next [HOURS] hours and [days] days from today at [place], in its own time zone. */
@@ -88,27 +104,53 @@ internal object OpenMeteo {
             "https://api.open-meteo.com/v1/forecast?latitude=%.2f&longitude=%.2f&timezone=auto&forecast_days=%d&forecast_hours=%d".format(
                 Locale.ROOT, place.latitude, place.longitude, days, HOURS + 1,
             ) +
-                "&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,is_day,wind_speed_10m" +
-                "&hourly=temperature_2m,weather_code,is_day" +
-                "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max",
+                    "&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,is_day,wind_speed_10m" +
+                    "&hourly=temperature_2m,weather_code,is_day" +
+                    "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max",
         )
         val answer = VisorJson.decodeFromString<Answer>(text)
         val now = answer.current
         val at = LocalDateTime.parse(now.time)
         val hours = answer.hourly.run {
-            time.mapIndexed { i, t -> Hour(LocalDateTime.parse(t), celsius[i], Sky.of(code[i].toInt()), day[i].toInt() == 1) }
+            time.mapIndexed { i, t ->
+                Hour(
+                    LocalDateTime.parse(t),
+                    celsius[i],
+                    Sky.of(code[i].toInt()),
+                    day[i].toInt() == 1
+                )
+            }
         }.filter { it.time.isAfter(at) }.take(HOURS)
         val dayList = answer.daily.run {
-            time.mapIndexed { i, t -> Day(LocalDate.parse(t), high[i], low[i], Sky.of(code[i].toInt()), rain?.getOrNull(i)?.toInt()) }
+            time.mapIndexed { i, t ->
+                Day(
+                    LocalDate.parse(t),
+                    high[i],
+                    low[i],
+                    Sky.of(code[i].toInt()),
+                    rain?.getOrNull(i)?.toInt()
+                )
+            }
         }
         return Forecast(
-            place.name, now.celsius, now.feels, Sky.of(now.code.toInt()), now.day.toInt() == 1, now.wind, now.humidity.toInt(), hours, dayList,
+            place.name,
+            now.celsius,
+            now.feels,
+            Sky.of(now.code.toInt()),
+            now.day.toInt() == 1,
+            now.wind,
+            now.humidity.toInt(),
+            hours,
+            dayList,
         )
     }
 
     private fun get(url: String): String {
-        val (code, body) = Http.client.within(TIMEOUT_MS, TIMEOUT_MS).newCall(httpRequest(url)).execute().use { it.code to it.text() }
-        if (code !in 200..299) error(runCatching { VisorJson.decodeFromString<Refusal>(body).reason }.getOrNull()?.ifBlank { null } ?: "HTTP $code")
+        val (code, body) = Http.client.within(TIMEOUT_MS, TIMEOUT_MS).newCall(httpRequest(url))
+            .execute().use { it.code to it.text() }
+        if (code !in 200..299) error(
+            runCatching { VisorJson.decodeFromString<Refusal>(body).reason }.getOrNull()
+                ?.ifBlank { null } ?: "HTTP $code")
         return body
     }
 
@@ -117,15 +159,50 @@ internal object OpenMeteo {
 }
 
 /** The sky as the Display draws it, from a WMO weather code. [words] is for the model, [label] for the wearer. */
-internal enum class Sky(val words: String, @StringRes val label: Int, private val dayIcon: LayoutIconName, private val nightIcon: LayoutIconName) {
-    CLEAR("clear", R.string.sky_clear, LayoutIconName.WEATHER_SUNNY, LayoutIconName.WEATHER_NIGHT_CLEAR),
-    PARTLY_CLOUDY("partly cloudy", R.string.sky_partly_cloudy, LayoutIconName.WEATHER_PARTLY_CLOUDY, LayoutIconName.WEATHER_NIGHT_PARTLY_CLOUDY),
-    CLOUDY("cloudy", R.string.sky_cloudy, LayoutIconName.WEATHER_CLOUDY, LayoutIconName.WEATHER_NIGHT_CLOUDY),
+internal enum class Sky(
+    val words: String,
+    @StringRes val label: Int,
+    private val dayIcon: LayoutIconName,
+    private val nightIcon: LayoutIconName
+) {
+    CLEAR(
+        "clear",
+        R.string.sky_clear,
+        LayoutIconName.WEATHER_SUNNY,
+        LayoutIconName.WEATHER_NIGHT_CLEAR
+    ),
+    PARTLY_CLOUDY(
+        "partly cloudy",
+        R.string.sky_partly_cloudy,
+        LayoutIconName.WEATHER_PARTLY_CLOUDY,
+        LayoutIconName.WEATHER_NIGHT_PARTLY_CLOUDY
+    ),
+    CLOUDY(
+        "cloudy",
+        R.string.sky_cloudy,
+        LayoutIconName.WEATHER_CLOUDY,
+        LayoutIconName.WEATHER_NIGHT_CLOUDY
+    ),
     FOG("fog", R.string.sky_fog, LayoutIconName.WEATHER_FOGGY, LayoutIconName.WEATHER_NIGHT_FOGGY),
-    DRIZZLE("drizzle", R.string.sky_drizzle, LayoutIconName.WEATHER_RAINY, LayoutIconName.WEATHER_NIGHT_RAINY),
-    RAIN("rain", R.string.sky_rain, LayoutIconName.WEATHER_RAINY, LayoutIconName.WEATHER_NIGHT_RAINY),
+    DRIZZLE(
+        "drizzle",
+        R.string.sky_drizzle,
+        LayoutIconName.WEATHER_RAINY,
+        LayoutIconName.WEATHER_NIGHT_RAINY
+    ),
+    RAIN(
+        "rain",
+        R.string.sky_rain,
+        LayoutIconName.WEATHER_RAINY,
+        LayoutIconName.WEATHER_NIGHT_RAINY
+    ),
     SNOW("snow", R.string.sky_snow, LayoutIconName.WEATHER_SNOW, LayoutIconName.WEATHER_NIGHT_SNOW),
-    THUNDERSTORM("thunderstorms", R.string.sky_thunderstorm, LayoutIconName.WEATHER_THUNDERSTORM, LayoutIconName.WEATHER_NIGHT_THUNDERSTORM);
+    THUNDERSTORM(
+        "thunderstorms",
+        R.string.sky_thunderstorm,
+        LayoutIconName.WEATHER_THUNDERSTORM,
+        LayoutIconName.WEATHER_NIGHT_THUNDERSTORM
+    );
 
     fun icon(day: Boolean): LayoutIconName = if (day) dayIcon else nightIcon
 

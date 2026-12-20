@@ -10,8 +10,6 @@ import com.macedonga.visor.data.storage.Stores
 import com.macedonga.visor.domain.model.media.DEFAULT_ALBUM
 import com.macedonga.visor.domain.repository.media.AlbumRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
-import javax.inject.Inject
-import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -25,6 +23,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
+import javax.inject.Inject
+import javax.inject.Singleton
 
 /**
  * The albums imports go in: a folder under Pictures/ for photos and one under Movies/ for videos, or with [together]
@@ -32,9 +32,11 @@ import kotlinx.serialization.Serializable
  * The gallery shows a folder as an album. A change moves everything Visor saved, so the app never loses sight of it.
  */
 @Singleton
-class Albums @Inject constructor(@ApplicationContext private val context: Context, stores: Stores) : AlbumRepository {
+class Albums @Inject constructor(@ApplicationContext private val context: Context, stores: Stores) :
+    AlbumRepository {
     private val saved = stores.part(Shelf.SETTINGS, "albums", Layout())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
     // Moves run one after another in the order asked: each starts from where the last one left the files.
     private val moves = Channel<Move>(Channel.UNLIMITED)
 
@@ -91,12 +93,23 @@ class Albums @Inject constructor(@ApplicationContext private val context: Contex
     fun follow(uri: Uri, path: String, video: Boolean) {
         val now = path(video)
         if (now == path) return
-        runCatching { context.contentResolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.RELATIVE_PATH, now) }, null, null) }
+        runCatching {
+            context.contentResolver.update(
+                uri,
+                ContentValues().apply { put(MediaStore.MediaColumns.RELATIVE_PATH, now) },
+                null,
+                null
+            )
+        }
             .onFailure { note("Could not move a new file from $path to $now: ${it.message}") }
     }
 
     @Serializable
-    private data class Layout(val photos: String = DEFAULT_ALBUM, val videos: String = DEFAULT_ALBUM, val together: Boolean = false) {
+    private data class Layout(
+        val photos: String = DEFAULT_ALBUM,
+        val videos: String = DEFAULT_ALBUM,
+        val together: Boolean = false
+    ) {
         val photosPath get() = if (together) "$DCIM/$photos" else "$PICTURES/$photos"
         val videosPath get() = if (together) "$DCIM/$photos" else "$MOVIES/$videos"
     }
@@ -113,7 +126,13 @@ class Albums @Inject constructor(@ApplicationContext private val context: Contex
             // The videos' own name changes while they share the photos' album: nothing moves.
             if (before.photosPath == after.photosPath && before.videosPath == after.videosPath) return
             _moving.update { it + 1 }
-            moves.trySend(Move(setOf(before.photosPath, before.videosPath), after.photosPath, after.videosPath))
+            moves.trySend(
+                Move(
+                    setOf(before.photosPath, before.videosPath),
+                    after.photosPath,
+                    after.videosPath
+                )
+            )
         }
     }
 
@@ -132,8 +151,20 @@ class Albums @Inject constructor(@ApplicationContext private val context: Contex
                 }
             }.onFailure { note("Could not list $from: ${it.message}") }
             for ((id, path) in rows) {
-                val values = ContentValues().apply { put(MediaStore.MediaColumns.RELATIVE_PATH, to + path.substring(from.length)) }
-                val ok = runCatching { resolver.update(ContentUris.withAppendedId(collection, id), values, null, null) > 0 }.getOrDefault(false)
+                val values = ContentValues().apply {
+                    put(
+                        MediaStore.MediaColumns.RELATIVE_PATH,
+                        to + path.substring(from.length)
+                    )
+                }
+                val ok = runCatching {
+                    resolver.update(
+                        ContentUris.withAppendedId(collection, id),
+                        values,
+                        null,
+                        null
+                    ) > 0
+                }.getOrDefault(false)
                 if (ok) moved++ else failed++
             }
         }
@@ -158,7 +189,8 @@ class Albums @Inject constructor(@ApplicationContext private val context: Contex
             MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY) to false,
             MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY) to true,
         )
-        private val COLUMNS = arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.RELATIVE_PATH)
+        private val COLUMNS =
+            arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.RELATIVE_PATH)
 
         // MediaStore turns these into '_' in a folder name; doing it first keeps the name the one it stores.
         private val NOT_IN_NAMES = Regex("[\\u0000-\\u001f\\u007f\"*:<>?|]")

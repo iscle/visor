@@ -19,6 +19,13 @@ const val HOME_STRIP_SCALE = 0.75f
 /** A sheet whose rounded top sits at [top]. */
 fun sheetShape(top: Float, radius: Float) = GenericShape { size, _ ->
     addRoundRect(
-        RoundRect(0f, top, size.width, size.height + radius, topLeftCornerRadius = CornerRadius(radius), topRightCornerRadius = CornerRadius(radius)),
+        RoundRect(
+            0f,
+            top,
+            size.width,
+            size.height + radius,
+            topLeftCornerRadius = CornerRadius(radius),
+            topRightCornerRadius = CornerRadius(radius)
+        ),
     )
 }

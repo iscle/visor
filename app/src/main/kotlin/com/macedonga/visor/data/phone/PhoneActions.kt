@@ -33,10 +33,6 @@ import com.macedonga.visor.data.storage.Stores
 import com.macedonga.visor.domain.model.assistant.MediaControl
 import com.macedonga.visor.entry.MirrorListener
 import dagger.hilt.android.qualifiers.ApplicationContext
-import java.text.Normalizer
-import javax.inject.Inject
-import javax.inject.Singleton
-import kotlin.coroutines.resume
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.delay
@@ -46,6 +42,10 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import java.text.Normalizer
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlin.coroutines.resume
 
 /**
  * The phone's side of directions and music by voice. The map app gets a directions link; the music app is asked through
@@ -54,59 +54,92 @@ import kotlinx.coroutines.withTimeoutOrNull
  * notification.
  */
 @Singleton
-class PhoneActions @Inject constructor(@ApplicationContext private val context: Context, private val spotify: SpotifySearch, stores: Stores) : Phone {
+class PhoneActions @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val spotify: SpotifySearch,
+    stores: Stores
+) : Phone {
     private val pm = context.packageManager
     private val listener = ComponentName(context, MirrorListener::class.java)
+
     // The app music last played in, or none.
     private val lastPlayer = stores.part(Shelf.SETTINGS, "last_player", "")
     private val main = Handler(Looper.getMainLooper())
 
-    private val _notes = MutableSharedFlow<String>(extraBufferCapacity = 32, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+    private val _notes = MutableSharedFlow<String>(
+        extraBufferCapacity = 32,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST
+    )
     val notes: SharedFlow<String> = _notes.asSharedFlow()
 
     override suspend fun directions(destination: String, mode: String): PhoneDone {
-        val link = Uri.parse(DIRECTIONS).buildUpon().appendQueryParameter("api", "1").appendQueryParameter("destination", destination)
+        val link = Uri.parse(DIRECTIONS).buildUpon().appendQueryParameter("api", "1")
+            .appendQueryParameter("destination", destination)
             .apply { if (mode in MODES) appendQueryParameter("travelmode", mode) }.build()
         val route = Intent(Intent.ACTION_VIEW, link)
         // A map app that opens the link shows the route; without one, the place in whichever map app the phone has.
-        val maps = pm.queryIntentActivities(Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=x")), PackageManager.MATCH_DEFAULT_ONLY)
+        val maps = pm.queryIntentActivities(
+            Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=x")),
+            PackageManager.MATCH_DEFAULT_ONLY
+        )
             .map { it.activityInfo.packageName }.toSet()
-        val intent = if (maps.isEmpty() || handler(route) in maps) route else Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(destination)))
+        val intent = if (maps.isEmpty() || handler(route) in maps) route else Intent(
+            Intent.ACTION_VIEW,
+            Uri.parse("geo:0,0?q=" + Uri.encode(destination))
+        )
         val app = handler(intent)?.let(::label).orEmpty()
         note("Directions to \"$destination\"${if (mode.isNotEmpty()) " by $mode" else ""} in ${app.ifEmpty { "the app the phone picks" }}")
-        return open(intent, DIRECTIONS_ID, context.getString(R.string.phone_directions, destination), app)
+        return open(
+            intent,
+            DIRECTIONS_ID,
+            context.getString(R.string.phone_directions, destination),
+            app
+        )
     }
 
     override suspend fun play(query: String, app: String): PhoneDone {
         val sessions = sessions()
         val pkg = (if (app.isNotEmpty()) named(app, sessions) else chosen(sessions))
-            ?: return PhoneDone("", if (app.isNotEmpty()) "there is no app called $app on the phone" else "no app was named and none played lately; ask which one")
+            ?: return PhoneDone(
+                "",
+                if (app.isNotEmpty()) "there is no app called $app on the phone" else "no app was named and none played lately; ask which one"
+            )
         val label = label(pkg)
         note("Playing \"$query\" in $label")
         // Spotify takes no search from another app, but opens a track by its uri.
-        if (pkg == SPOTIFY && query.isNotEmpty() && spotify.ready) spotify.trackFor(query, ::note)?.let { track ->
-            val done = open(Intent(Intent.ACTION_VIEW, Uri.parse(track.uri)).setPackage(pkg), PLAY_ID, context.getString(R.string.phone_play, query), label)
-            if (!done.opened) return done
-            lastPlayer.update { pkg }
-            note("Playing ${track.name} in $label")
-            return PhoneDone(label, playing = track.name)
-        }
+        if (pkg == SPOTIFY && query.isNotEmpty() && spotify.ready) spotify.trackFor(query, ::note)
+            ?.let { track ->
+                val done = open(
+                    Intent(Intent.ACTION_VIEW, Uri.parse(track.uri)).setPackage(pkg),
+                    PLAY_ID,
+                    context.getString(R.string.phone_play, query),
+                    label
+                )
+                if (!done.opened) return done
+                lastPlayer.update { pkg }
+                note("Playing ${track.name} in $label")
+                return PhoneDone(label, playing = track.name)
+            }
         // The step that did not play it, for the answer.
         var gaveUp = ""
         // Its session when it has one; then its media browser service, which an app may refuse to an app it does not know.
-        sessions?.firstOrNull { it.packageName == pkg }?.takeIf { it.takes(PlaybackState.ACTION_PLAY_FROM_SEARCH) }?.let { c ->
+        sessions?.firstOrNull { it.packageName == pkg }
+            ?.takeIf { it.takes(PlaybackState.ACTION_PLAY_FROM_SEARCH) }?.let { c ->
             if (playIn(c, query)) return played(pkg, label, c)
             gaveUp = "$label's session took the search and played nothing"
             note("$label's session did not play it")
         }
         val browsed = browse(pkg)
-        if (browsed == null && browserService(pkg) != null) gaveUp = "$label's media browser did not let Visor in"
+        if (browsed == null && browserService(pkg) != null) gaveUp =
+            "$label's media browser did not let Visor in"
         browsed?.let { (browser, c) ->
             try {
                 // A session may accept a search and play nothing; its browser's search, played by id, still works.
-                if (query.isNotEmpty()) gaveUp = playFound(label, browser, c, query) ?: return played(pkg, label, c)
+                if (query.isNotEmpty()) gaveUp =
+                    playFound(label, browser, c, query) ?: return played(pkg, label, c)
                 if (playIn(c, query)) return played(pkg, label, c)
-                if (gaveUp.isEmpty()) gaveUp = "$label's media browser took the search and played nothing"
+                if (gaveUp.isEmpty()) gaveUp =
+                    "$label's media browser took the search and played nothing"
                 note("$label's media browser did not play it")
             } finally {
                 main.post { browser.disconnect() }
@@ -115,11 +148,23 @@ class PhoneActions @Inject constructor(@ApplicationContext private val context: 
         // Then the app itself, opened on the search.
         val search = Intent(MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH).setPackage(pkg)
             .putExtra(SearchManager.QUERY, query)
-            .putExtra(MediaStore.EXTRA_MEDIA_FOCUS, if (query.isEmpty()) "vnd.android.cursor.item/*" else "vnd.android.cursor.item/audio")
+            .putExtra(
+                MediaStore.EXTRA_MEDIA_FOCUS,
+                if (query.isEmpty()) "vnd.android.cursor.item/*" else "vnd.android.cursor.item/audio"
+            )
         if (query.isNotEmpty()) search.putExtra(MediaStore.EXTRA_MEDIA_TITLE, query)
-        if (pm.resolveActivity(search, 0) == null) return PhoneDone(label, "$label does not take searches from other apps", gaveUp = gaveUp)
+        if (pm.resolveActivity(search, 0) == null) return PhoneDone(
+            label,
+            "$label does not take searches from other apps",
+            gaveUp = gaveUp
+        )
         lastPlayer.update { pkg }
-        return open(search, PLAY_ID, context.getString(R.string.phone_play, query.ifEmpty { label }), label).copy(gaveUp = gaveUp)
+        return open(
+            search,
+            PLAY_ID,
+            context.getString(R.string.phone_play, query.ifEmpty { label }),
+            label
+        ).copy(gaveUp = gaveUp)
     }
 
     override suspend fun control(control: MediaControl): PhoneDone {
@@ -127,7 +172,10 @@ class PhoneActions @Inject constructor(@ApplicationContext private val context: 
         val c = sessions?.let { s -> s.firstOrNull { it.playing() } ?: s.firstOrNull() }
         if (c == null) {
             // Without a session to see, the phone still sends media keys to the app that played last.
-            val key = KEYS[control] ?: return PhoneDone("", if (sessions == null) "Visor has no notification access" else "nothing is playing")
+            val key = KEYS[control] ?: return PhoneDone(
+                "",
+                if (sessions == null) "Visor has no notification access" else "nothing is playing"
+            )
             val audio = context.getSystemService(AudioManager::class.java)
             audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, key))
             audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, key))
@@ -145,7 +193,11 @@ class PhoneActions @Inject constructor(@ApplicationContext private val context: 
         }
         note("${control.what} in ${c.packageName}")
         // An app may take play and stay paused (one that plays only on screen): then it did not work.
-        if (control == MediaControl.RESUME && withTimeoutOrNull(RESUME_WAIT_MS) { while (!c.playing()) delay(POLL_MS) } == null) {
+        if (control == MediaControl.RESUME && withTimeoutOrNull(RESUME_WAIT_MS) {
+                while (!c.playing()) delay(
+                    POLL_MS
+                )
+            } == null) {
             note("${c.packageName} took play and stayed ${c.playbackState?.state}")
             return PhoneDone(label(c.packageName), "${label(c.packageName)} did not start playing")
         }
@@ -153,13 +205,18 @@ class PhoneActions @Inject constructor(@ApplicationContext private val context: 
     }
 
     override fun nowPlaying(): NowPlaying {
-        val sessions = sessions() ?: return NowPlaying(unknown = "Visor has no notification access, so it cannot see what plays")
-        val c = sessions.firstOrNull { it.playing() } ?: sessions.firstOrNull() ?: return NowPlaying(unknown = "nothing is playing")
+        val sessions = sessions()
+            ?: return NowPlaying(unknown = "Visor has no notification access, so it cannot see what plays")
+        val c =
+            sessions.firstOrNull { it.playing() } ?: sessions.firstOrNull() ?: return NowPlaying(
+                unknown = "nothing is playing"
+            )
         val m = c.metadata
         return NowPlaying(
             label(c.packageName),
             m?.getString(MediaMetadata.METADATA_KEY_TITLE).orEmpty(),
-            (m?.getString(MediaMetadata.METADATA_KEY_ARTIST) ?: m?.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST)).orEmpty(),
+            (m?.getString(MediaMetadata.METADATA_KEY_ARTIST)
+                ?: m?.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST)).orEmpty(),
             c.playing(),
         )
     }
@@ -167,7 +224,8 @@ class PhoneActions @Inject constructor(@ApplicationContext private val context: 
     private fun played(pkg: String, label: String, c: MediaController): PhoneDone {
         lastPlayer.update { pkg }
         val d = c.metadata?.description
-        val what = listOfNotNull(d?.title, d?.subtitle).filter { it.isNotBlank() }.joinToString(" · ")
+        val what =
+            listOfNotNull(d?.title, d?.subtitle).filter { it.isNotBlank() }.joinToString(" · ")
         note("$label plays ${what.ifEmpty { "something" }}")
         return PhoneDone(label, playing = what)
     }
@@ -193,13 +251,27 @@ class PhoneActions @Inject constructor(@ApplicationContext private val context: 
      * null once it plays, else the step that did not work. Only the compat browser asks a service to search, and the
      * music apps' services are compat ones.
      */
-    private suspend fun playFound(label: String, browser: MediaBrowserCompat, c: MediaController, query: String): String? {
+    private suspend fun playFound(
+        label: String,
+        browser: MediaBrowserCompat,
+        c: MediaController,
+        query: String
+    ): String? {
         val id = withContext(Dispatchers.Main) {
             withTimeoutOrNull(BROWSE_MS) {
                 suspendCancellableCoroutine<String?> { call ->
                     browser.search(query, null, object : MediaBrowserCompat.SearchCallback() {
-                        override fun onSearchResult(query: String, extras: Bundle?, items: List<MediaBrowserCompat.MediaItem>) {
-                            if (call.isActive) call.resume(chooseMediaSearchMatch(query, items)?.mediaId)
+                        override fun onSearchResult(
+                            query: String,
+                            extras: Bundle?,
+                            items: List<MediaBrowserCompat.MediaItem>
+                        ) {
+                            if (call.isActive) call.resume(
+                                chooseMediaSearchMatch(
+                                    query,
+                                    items
+                                )?.mediaId
+                            )
                         }
 
                         override fun onError(query: String, extras: Bundle?) {
@@ -210,11 +282,14 @@ class PhoneActions @Inject constructor(@ApplicationContext private val context: 
             }
         } ?: return "$label's media browser found nothing to play for \"$query\"".also(::note)
         val plays = startsNew(c) { c.transportControls.playFromMediaId(id, Bundle()) }
-        return if (plays) null else "$label took the song its search found and did not start it".also(::note)
+        return if (plays) null else "$label took the song its search found and did not start it".also(
+            ::note
+        )
     }
 
     private fun browserService(pkg: String): ComponentName? =
-        pm.queryIntentServices(Intent(MediaBrowserService.SERVICE_INTERFACE).setPackage(pkg), 0).firstOrNull()?.serviceInfo
+        pm.queryIntentServices(Intent(MediaBrowserService.SERVICE_INTERFACE).setPackage(pkg), 0)
+            .firstOrNull()?.serviceInfo
             ?.let { ComponentName(it.packageName, it.name) }
 
     /** [pkg]'s media browser service, connected, and a controller for its session; null when there is none or it refuses. */
@@ -225,15 +300,25 @@ class PhoneActions @Inject constructor(@ApplicationContext private val context: 
             withTimeoutOrNull(BROWSE_MS) {
                 suspendCancellableCoroutine<Pair<MediaBrowserCompat, MediaController>?> { call ->
                     lateinit var browser: MediaBrowserCompat
-                    browser = MediaBrowserCompat(context, service, object : MediaBrowserCompat.ConnectionCallback() {
-                        override fun onConnected() {
-                            if (call.isActive) call.resume(browser to MediaController(context, browser.sessionToken.token as MediaSession.Token)) else browser.disconnect()
-                        }
+                    browser = MediaBrowserCompat(
+                        context,
+                        service,
+                        object : MediaBrowserCompat.ConnectionCallback() {
+                            override fun onConnected() {
+                                if (call.isActive) call.resume(
+                                    browser to MediaController(
+                                        context,
+                                        browser.sessionToken.token as MediaSession.Token
+                                    )
+                                ) else browser.disconnect()
+                            }
 
-                        override fun onConnectionFailed() {
-                            if (call.isActive) call.resume(null)
-                        }
-                    }, null)
+                            override fun onConnectionFailed() {
+                                if (call.isActive) call.resume(null)
+                            }
+                        },
+                        null
+                    )
                     call.invokeOnCancellation { main.post { browser.disconnect() } }
                     browser.connect()
                 }
@@ -254,7 +339,11 @@ class PhoneActions @Inject constructor(@ApplicationContext private val context: 
         val want = simple(name)
         val apps = mediaApps(sessions).associateWith { simple(label(it)) }
         return apps.entries.firstOrNull { it.value == want }?.key
-            ?: apps.entries.filter { it.value.isNotEmpty() && (want.contains(it.value) || it.value.contains(want)) }.maxByOrNull { it.value.length }?.key
+            ?: apps.entries.filter {
+                it.value.isNotEmpty() && (want.contains(it.value) || it.value.contains(
+                    want
+                ))
+            }.maxByOrNull { it.value.length }?.key
     }
 
     /** With no app named: the one playing or played last, else the only one there is. */
@@ -268,25 +357,47 @@ class PhoneActions @Inject constructor(@ApplicationContext private val context: 
 
     /** Apps with a launcher that browse media, play from a search, or have a session now. */
     private fun mediaApps(sessions: List<MediaController>?): Set<String> =
-        (pm.queryIntentServices(Intent(MediaBrowserService.SERVICE_INTERFACE), 0).map { it.serviceInfo.packageName } +
-            pm.queryIntentActivities(Intent(MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH), 0).map { it.activityInfo.packageName } +
-            sessions.orEmpty().map { it.packageName })
-            .filter { it != context.packageName && pm.getLaunchIntentForPackage(it) != null }.toSet()
+        (pm.queryIntentServices(Intent(MediaBrowserService.SERVICE_INTERFACE), 0)
+            .map { it.serviceInfo.packageName } +
+                pm.queryIntentActivities(Intent(MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH), 0)
+                    .map { it.activityInfo.packageName } +
+                sessions.orEmpty().map { it.packageName })
+            .filter { it != context.packageName && pm.getLaunchIntentForPackage(it) != null }
+            .toSet()
 
     /** Starts [implicit] when Visor may, and puts it in a notification when it may not or the phone is locked. */
     private fun open(implicit: Intent, id: Int, title: String, named: String): PhoneDone {
         // Explicit, so it opens the app it names and nothing else; with no default, the first that takes it.
         val pkg = implicit.`package` ?: handler(implicit)
-            ?: pm.queryIntentActivities(implicit, PackageManager.MATCH_DEFAULT_ONLY).firstOrNull()?.activityInfo?.packageName
-            ?: return PhoneDone(named, "no app on the phone opens it")
+        ?: pm.queryIntentActivities(implicit, PackageManager.MATCH_DEFAULT_ONLY)
+            .firstOrNull()?.activityInfo?.packageName
+        ?: return PhoneDone(named, "no app on the phone opens it")
         val intent = Intent(implicit).setPackage(pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         val app = named.ifEmpty { label(pkg) }
-        val started = mayOpenApps(context) && runCatching { context.startActivity(intent) }.isSuccess
-        if (started && !context.getSystemService(KeyguardManager::class.java).isKeyguardLocked) return PhoneDone(app, opened = true)
+        val started =
+            mayOpenApps(context) && runCatching { context.startActivity(intent) }.isSuccess
+        if (started && !context.getSystemService(KeyguardManager::class.java).isKeyguardLocked) return PhoneDone(
+            app,
+            opened = true
+        )
         val manager = context.getSystemService(NotificationManager::class.java)
-        if (!manager.areNotificationsEnabled()) return PhoneDone(app, "Visor may not post notifications, and it cannot open $app from the background")
-        manager.createNotificationChannel(NotificationChannel(CHANNEL, context.getString(R.string.meta_ai_title), NotificationManager.IMPORTANCE_HIGH))
-        val tap = PendingIntent.getActivity(context, id, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        if (!manager.areNotificationsEnabled()) return PhoneDone(
+            app,
+            "Visor may not post notifications, and it cannot open $app from the background"
+        )
+        manager.createNotificationChannel(
+            NotificationChannel(
+                CHANNEL,
+                context.getString(R.string.meta_ai_title),
+                NotificationManager.IMPORTANCE_HIGH
+            )
+        )
+        val tap = PendingIntent.getActivity(
+            context,
+            id,
+            intent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
         manager.notify(
             id,
             Notification.Builder(context, CHANNEL)
@@ -303,17 +414,24 @@ class PhoneActions @Inject constructor(@ApplicationContext private val context: 
 
     /** The app [intent] opens; null when the phone would ask which one. */
     private fun handler(intent: Intent): String? =
-        pm.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName?.takeIf { it != "android" }
+        pm.resolveActivity(
+            intent,
+            PackageManager.MATCH_DEFAULT_ONLY
+        )?.activityInfo?.packageName?.takeIf { it != "android" }
 
-    private fun label(pkg: String): String = runCatching { pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString() }.getOrDefault(pkg)
+    private fun label(pkg: String): String = runCatching {
+        pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
+    }.getOrDefault(pkg)
 
     private fun MediaController.playing() = playbackState?.state == PlaybackState.STATE_PLAYING
 
     /** What the session holds now, to tell a new item from the old one. */
-    private fun MediaController.item(): String? = metadata?.description?.let { it.mediaId ?: it.title?.toString() }
+    private fun MediaController.item(): String? =
+        metadata?.description?.let { it.mediaId ?: it.title?.toString() }
 
     /** Whether the session takes [action]; one that has not said what it takes is tried anyway. */
-    private fun MediaController.takes(action: Long): Boolean = playbackState?.actions?.let { it == 0L || it and action != 0L } ?: true
+    private fun MediaController.takes(action: Long): Boolean =
+        playbackState?.actions?.let { it == 0L || it and action != 0L } ?: true
 
     private fun note(text: String) {
         _notes.tryEmit(text)
@@ -343,12 +461,16 @@ class PhoneActions @Inject constructor(@ApplicationContext private val context: 
 }
 
 /** The playable result that best matches [query], else the first playable one. */
-private fun chooseMediaSearchMatch(query: String, items: List<MediaBrowserCompat.MediaItem>): MediaBrowserCompat.MediaItem? {
+private fun chooseMediaSearchMatch(
+    query: String,
+    items: List<MediaBrowserCompat.MediaItem>
+): MediaBrowserCompat.MediaItem? {
     val playable = items.filter { it.isPlayable }
     val normalizedQuery = normalizeSearchText(query)
     if (normalizedQuery.isEmpty()) return playable.firstOrNull()
     // On a tie the service's own order wins: maxByOrNull keeps the first.
-    val best = playable.map { it to scoreMediaSearchMatch(normalizedQuery, it) }.maxByOrNull { it.second }
+    val best =
+        playable.map { it to scoreMediaSearchMatch(normalizedQuery, it) }.maxByOrNull { it.second }
     return best?.takeIf { it.second > 0 }?.first ?: playable.firstOrNull()
 }
 
@@ -385,7 +507,8 @@ private fun scoreMediaSearchMatch(query: String, item: MediaBrowserCompat.MediaI
 
 // Accents go and every script stays, so "Perché" matches "Perche" and a title in Cyrillic or Japanese still compares.
 private fun normalizeSearchText(value: String): String =
-    Normalizer.normalize(value.lowercase(), Normalizer.Form.NFD).replace(MARKS, "").replace(NON_WORD, " ").trim()
+    Normalizer.normalize(value.lowercase(), Normalizer.Form.NFD).replace(MARKS, "")
+        .replace(NON_WORD, " ").trim()
 
 private val MARKS = Regex("\\p{Mn}+")
 private val NON_WORD = Regex("[^\\p{L}\\p{N}]+")

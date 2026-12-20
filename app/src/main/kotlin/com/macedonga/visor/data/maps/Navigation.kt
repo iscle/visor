@@ -28,13 +28,6 @@ import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.glasses.isDisplayBuild
 import com.macedonga.visor.domain.model.log.RequestSource
 import dagger.hilt.android.qualifiers.ApplicationContext
-import java.util.UUID
-import java.util.concurrent.atomic.AtomicBoolean
-import javax.inject.Inject
-import javax.inject.Provider
-import javax.inject.Singleton
-import kotlin.math.max
-import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -42,6 +35,13 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import java.util.UUID
+import java.util.concurrent.atomic.AtomicBoolean
+import javax.inject.Inject
+import javax.inject.Provider
+import javax.inject.Singleton
+import kotlin.math.max
+import kotlin.math.roundToInt
 
 /** svc42, the Display's turn-by-turn: a route from [OsrmRouter], then a NAV_UPDATE each second and a notice per maneuver. */
 @Singleton
@@ -62,9 +62,18 @@ class Navigation @Inject constructor(
     /** Opens the channel once a Display is linked, and drops the session when the link goes. */
     fun start(owner: CoroutineScope) {
         owner.launch {
-            glasses.get().state.map { it.link == LinkState.READY && isDisplayBuild(it.info?.build) }.distinctUntilChanged().collect { ready ->
+            glasses.get().state.map { it.link == LinkState.READY && isDisplayBuild(it.info?.build) }
+                .distinctUntilChanged().collect { ready ->
                 if (ready) {
-                    glasses.get().submit { it.sendOnService(SVC, MT_INIT_REQUEST, navInitChannelRequest { platform = NavInitChannelRequest.Platform.Android }.toByteArray()) }
+                    glasses.get().submit {
+                        it.sendOnService(
+                            SVC,
+                            MT_INIT_REQUEST,
+                            navInitChannelRequest {
+                                platform = NavInitChannelRequest.Platform.Android
+                            }.toByteArray()
+                        )
+                    }
                 } else {
                     endSession()
                 }
@@ -78,7 +87,10 @@ class Navigation @Inject constructor(
         val s = session?.takeIf { it.mux === connection } ?: run {
             endSession()
             // The bit flipped: set on Visor's own channel, cleared on one the glasses opened.
-            Session(connection, message.info.channelId xor DataXConnection.ORIGINATOR_BIT).also { session = it }
+            Session(
+                connection,
+                message.info.channelId xor DataXConnection.ORIGINATOR_BIT
+            ).also { session = it }
         }
         when (f.msgType) {
             MSG_ROUTE_REQUEST -> scope.launch { routeRequest(f.routeRequest, s) }
@@ -91,7 +103,10 @@ class Navigation @Inject constructor(
 
     override suspend fun closed(channelId: Int, connection: DataXConnection) {
         val s = session ?: return
-        if (s.mux === connection && DataXConnection.mirror(s.reply) == DataXConnection.mirror(channelId)) endSession()
+        if (s.mux === connection && DataXConnection.mirror(s.reply) == DataXConnection.mirror(
+                channelId
+            )
+        ) endSession()
     }
 
     private suspend fun routeRequest(req: RouteRequest, s: Session) {
@@ -101,13 +116,32 @@ class Navigation @Inject constructor(
         val title = place.title.ifBlank { "place" }
         val to = if (geo.hasLat()) LatLng(geo.lat, geo.lng) else null
         val logId = requests.start("route://$title", RequestSource.MAPS, "walking")
-        if (s.guiding.get()) return answerRoute(s, requestId, null, "Error: Navigation in progress.", logId)
+        if (s.guiding.get()) return answerRoute(
+            s,
+            requestId,
+            null,
+            "Error: Navigation in progress.",
+            logId
+        )
         val from = position.current()
-        if (to == null || from == null) return answerRoute(s, requestId, null, context.getString(R.string.nav_err_no_position), logId)
+        if (to == null || from == null) return answerRoute(
+            s,
+            requestId,
+            null,
+            context.getString(R.string.nav_err_no_position),
+            logId
+        )
         val route = try {
             router.route(from, to)
         } catch (e: Exception) {
-            return answerRoute(s, requestId, null, context.getString(R.string.nav_err_no_route), logId, e.message)
+            return answerRoute(
+                s,
+                requestId,
+                null,
+                context.getString(R.string.nav_err_no_route),
+                logId,
+                e.message
+            )
         }
         s.route = route
         s.destination = to
@@ -116,13 +150,21 @@ class Navigation @Inject constructor(
         answerRoute(s, requestId, route, null, logId)
     }
 
-    private suspend fun answerRoute(s: Session, requestId: String, route: Route?, error: String?, logId: Long, detail: String? = null) {
+    private suspend fun answerRoute(
+        s: Session,
+        requestId: String,
+        route: Route?,
+        error: String?,
+        logId: Long,
+        detail: String? = null
+    ) {
         say(s, navMessage {
             msgType = MSG_ROUTE_RESPONSE
             routeResponse = routeResponse {
                 resultValue = if (route != null) RESULT_SUCCESS else RESULT_ERROR
                 sourceValue = if (route != null) SOURCE_GLASS else SOURCE_MWA
-                if (route != null) this.routeDetails = routeDetails(route) else this.routeError = error ?: ""
+                if (route != null) this.routeDetails = routeDetails(route) else this.routeError =
+                    error ?: ""
                 this.requestId = requestId
             }
         })
@@ -178,7 +220,13 @@ class Navigation @Inject constructor(
         }
         val steps = route.steps
         val next = route.nextStep(snap.along)
-        sendUpdate(s, route, STATE_IN_PROGRESS, if (offRoute) NAVIGATOR_OFF_ROUTE else NAVIGATOR_ON_ROUTE, next)
+        sendUpdate(
+            s,
+            route,
+            STATE_IN_PROGRESS,
+            if (offRoute) NAVIGATOR_OFF_ROUTE else NAVIGATOR_ON_ROUTE,
+            next
+        )
         if (next != s.notified) {
             s.notified = next
             say(s, navMessage {
@@ -200,7 +248,12 @@ class Navigation @Inject constructor(
             router.route(here, to)
         } catch (e: Exception) {
             log.add("Navigation: reroute failed: ${e.message}")
-            say(s, navMessage { msgType = MSG_REROUTE_UPDATE; rerouteUpdate = rerouteUpdate { result = RESULT_ERROR } })
+            say(
+                s,
+                navMessage {
+                    msgType = MSG_REROUTE_UPDATE; rerouteUpdate =
+                    rerouteUpdate { result = RESULT_ERROR }
+                })
             return
         }
         s.route = fresh
@@ -208,7 +261,8 @@ class Navigation @Inject constructor(
         s.notified = -1
         say(s, navMessage {
             msgType = MSG_REROUTE_UPDATE
-            rerouteUpdate = rerouteUpdate { result = RESULT_SUCCESS; routeDetails = routeDetails(fresh) }
+            rerouteUpdate =
+                rerouteUpdate { result = RESULT_SUCCESS; routeDetails = routeDetails(fresh) }
         })
         log.add("Navigation: rerouted, ${fresh.steps.size} maneuvers")
     }
@@ -250,7 +304,13 @@ class Navigation @Inject constructor(
     }
 
     /** NAV_UPDATE for the spot, with the next maneuver's distance and time, as the glasses' guidance needs them. */
-    private suspend fun sendUpdate(s: Session, route: Route, state: Int, navigator: Int, maneuver: Int) {
+    private suspend fun sendUpdate(
+        s: Session,
+        route: Route,
+        state: Int,
+        navigator: Int,
+        maneuver: Int
+    ) {
         val spot = s.spot
         val remaining = max(0.0, route.metres - spot.along)
         val next = route.steps.getOrNull(maneuver)
@@ -289,20 +349,28 @@ class Navigation @Inject constructor(
         instruction = step.text
     }
 
-    private suspend fun say(s: Session, message: NavMessage) = s.mux.send(s.reply, message.toByteArray(), MT_NAV_MESSAGE)
+    private suspend fun say(s: Session, message: NavMessage) =
+        s.mux.send(s.reply, message.toByteArray(), MT_NAV_MESSAGE)
 
     private class Spot(val at: LatLng, val index: Int, val along: Double)
 
     /** The channel's state: where replies go, the route and the guidance running on it. */
     private class Session(val mux: DataXConnection, val reply: Int) {
-        @Volatile var route: Route? = null
-        @Volatile var destination: LatLng? = null
-        @Volatile var title = ""
+        @Volatile
+        var route: Route? = null
+        @Volatile
+        var destination: LatLng? = null
+        @Volatile
+        var title = ""
         val guiding = AtomicBoolean(false)
-        @Volatile var logId = 0L
-        @Volatile var spot = Spot(LatLng(0.0, 0.0), 0, 0.0)
-        @Volatile var notified = -1
-        @Volatile var offTicks = 0
+        @Volatile
+        var logId = 0L
+        @Volatile
+        var spot = Spot(LatLng(0.0, 0.0), 0, 0.0)
+        @Volatile
+        var notified = -1
+        @Volatile
+        var offTicks = 0
         var ticker: Job? = null
         var keepAlive: Job? = null
     }

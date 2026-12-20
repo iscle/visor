@@ -11,12 +11,6 @@ import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import com.macedonga.visor.domain.model.assistant.PhoneSpeech
 import com.macedonga.visor.domain.model.assistant.PhoneSpeechException
-import java.io.File
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
-import java.util.Locale
-import java.util.UUID
-import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -25,6 +19,12 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
+import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.util.Locale
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 
 /** One Opus packet and how long it plays. */
 class OpusPacket(val data: ByteArray, val durationUs: Long)
@@ -58,12 +58,20 @@ class Voice(private val context: Context) {
 
     private suspend fun synthesize(text: String, locale: Locale, out: File) {
         val engine = ready()
-        if (engine.isLanguageAvailable(locale) >= TextToSpeech.LANG_AVAILABLE) engine.language = locale
+        if (engine.isLanguageAvailable(locale) >= TextToSpeech.LANG_AVAILABLE) engine.language =
+            locale
         val id = UUID.randomUUID().toString()
         val done = CompletableDeferred<Boolean>().also { pending[id] = it }
         out.delete()
         val ok = try {
-            check(engine.synthesizeToFile(text, Bundle(), out, id) == TextToSpeech.SUCCESS) { "the phone's text to speech refused the sentence" }
+            check(
+                engine.synthesizeToFile(
+                    text,
+                    Bundle(),
+                    out,
+                    id
+                ) == TextToSpeech.SUCCESS
+            ) { "the phone's text to speech refused the sentence" }
             withTimeout(15_000) { done.await() }
         } finally {
             pending.remove(id)
@@ -72,9 +80,13 @@ class Voice(private val context: Context) {
     }
 
     private fun selectLanguage(engine: TextToSpeech, locale: Locale) {
-        val required = if (locale.language == "zh") TextToSpeech.LANG_COUNTRY_AVAILABLE else TextToSpeech.LANG_AVAILABLE
+        val required =
+            if (locale.language == "zh") TextToSpeech.LANG_COUNTRY_AVAILABLE else TextToSpeech.LANG_AVAILABLE
         if (engine.isLanguageAvailable(locale) < required || engine.setLanguage(locale) < required) {
-            throw PhoneSpeechException(PhoneSpeech.NO_VOICE, "the phone has no text-to-speech voice for ${locale.toLanguageTag()}")
+            throw PhoneSpeechException(
+                PhoneSpeech.NO_VOICE,
+                "the phone has no text-to-speech voice for ${locale.toLanguageTag()}"
+            )
         }
     }
 
@@ -133,9 +145,10 @@ class Voice(private val context: Context) {
 
     /** The platform Opus encoder, codec config left out. It drains every ready packet each pass and waits only once all input is in. */
     private fun encodeOpus(pcm: ShortArray): List<OpusPacket> {
-        val format = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_OPUS, 48_000, 1).apply {
-            setInteger(MediaFormat.KEY_BIT_RATE, 32_000)
-        }
+        val format =
+            MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_OPUS, 48_000, 1).apply {
+                setInteger(MediaFormat.KEY_BIT_RATE, 32_000)
+            }
         val codec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_OPUS)
         val packets = ArrayList<OpusPacket>()
         try {
@@ -156,7 +169,13 @@ class Voice(private val context: Context) {
                         val take = minOf(buffer.capacity(), raw.size - fed) and 1.inv()
                         val pts = fed / 2 * 1_000_000L / 48_000
                         if (take <= 0) {
-                            codec.queueInputBuffer(index, 0, 0, pts, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                            codec.queueInputBuffer(
+                                index,
+                                0,
+                                0,
+                                pts,
+                                MediaCodec.BUFFER_FLAG_END_OF_STREAM
+                            )
                             inputDone = true
                         } else {
                             buffer.clear()
@@ -216,7 +235,13 @@ class SpeechPcm(val samples: ShortArray, val rate: Int)
 /** 16-bit PCM WAV, mixed down to mono. Some engines and services leave the data size unset, so it runs to the end. */
 internal fun parseWav(bytes: ByteArray): SpeechPcm {
     val b = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
-    check(bytes.size > 12 && String(bytes, 0, 4) == "RIFF" && String(bytes, 8, 4) == "WAVE") { "not a WAV file" }
+    check(
+        bytes.size > 12 && String(bytes, 0, 4) == "RIFF" && String(
+            bytes,
+            8,
+            4
+        ) == "WAVE"
+    ) { "not a WAV file" }
     var at = 12
     var rate = 0
     var channels = 1
@@ -251,9 +276,13 @@ internal fun parseWav(bytes: ByteArray): SpeechPcm {
 suspend fun playAloud(pcm: SpeechPcm) {
     check(pcm.samples.isNotEmpty()) { "the speech is empty" }
     val track = AudioTrack.Builder()
-        .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+        .setAudioAttributes(
+            AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()
+        )
         .setAudioFormat(
-            AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(pcm.rate)
+            AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                .setSampleRate(pcm.rate)
                 .setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build(),
         )
         .setTransferMode(AudioTrack.MODE_STATIC)
@@ -289,6 +318,7 @@ internal class PcmResampler(private val from: Int, private val to: Int) {
     private val toL = to.toLong()
     private var hasPrev = false
     private var prev: Short = 0
+
     // Phase in 1/to units of an input sample; always >= -toL after a non-empty chunk.
     private var num = 0L
 
@@ -381,7 +411,13 @@ internal class StreamingOpusEncoder(fromRate: Int) {
         return packets
     }
 
-    private fun feed(bytes: ByteArray, offset: Int, length: Int, eos: Boolean, packets: MutableList<OpusPacket>) {
+    private fun feed(
+        bytes: ByteArray,
+        offset: Int,
+        length: Int,
+        eos: Boolean,
+        packets: MutableList<OpusPacket>
+    ) {
         var tries = 0
         while (tries++ < 40) {
             val index = codec.dequeueInputBuffer(5_000)
@@ -392,7 +428,13 @@ internal class StreamingOpusEncoder(fromRate: Int) {
                 if (take > 0) buffer.put(bytes, offset, take)
                 val pts = fedBytes / 2 * 1_000_000L / RATE
                 fedBytes += take
-                codec.queueInputBuffer(index, 0, take, pts, if (eos) MediaCodec.BUFFER_FLAG_END_OF_STREAM else 0)
+                codec.queueInputBuffer(
+                    index,
+                    0,
+                    take,
+                    pts,
+                    if (eos) MediaCodec.BUFFER_FLAG_END_OF_STREAM else 0
+                )
                 drain(packets, 0)
                 return
             }
@@ -428,6 +470,7 @@ internal class StreamingOpusEncoder(fromRate: Int) {
 
     private companion object {
         const val RATE = 48_000
+
         // 20 ms of 16-bit mono PCM at 48 kHz.
         const val FRAME_BYTES = 960 * 2
     }

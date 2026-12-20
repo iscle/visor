@@ -33,14 +33,6 @@ import com.macedonga.visor.domain.model.assistant.Provider
 import com.macedonga.visor.domain.model.assistant.ToolAction
 import com.macedonga.visor.domain.model.assistant.isLiveModelId
 import com.macedonga.visor.domain.util.VisorJson
-import java.net.URLEncoder
-import java.util.Base64
-import java.util.Collections
-import java.util.Locale
-import java.util.UUID
-import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicBoolean
-import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -59,6 +51,14 @@ import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 import okio.ByteString
+import java.net.URLEncoder
+import java.util.Base64
+import java.util.Collections
+import java.util.Locale
+import java.util.UUID
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 
 /** Playout and diary sink for a [LiveModelSession]. */
 internal interface LivePlayout {
@@ -125,9 +125,11 @@ internal class LiveModelSession(
     private val api = config.effectiveLiveApi
     private val protocol = liveProtocolFor(provider, model)
     private val vision = config.vision && provider != Provider.GROK
-    private val webSearch = config.webSearch && (provider == Provider.GEMINI || provider == Provider.OPENAI || provider == Provider.GROK)
+    private val webSearch =
+        config.webSearch && (provider == Provider.GEMINI || provider == Provider.OPENAI || provider == Provider.GROK)
 
-    private val scope = CoroutineScope(SupervisorJob(parentScope.coroutineContext[Job]) + parentScope.coroutineContext)
+    private val scope =
+        CoroutineScope(SupervisorJob(parentScope.coroutineContext[Job]) + parentScope.coroutineContext)
     private val client = httpClient
     private val inputRate = if (protocol == LiveProtocol.GEMINI) 16_000 else 24_000
     private val micResampler = PcmResampler(16_000, inputRate)
@@ -142,21 +144,25 @@ internal class LiveModelSession(
     @Volatile
     private var ws: WebSocket? = null
     private var readyDeferred = CompletableDeferred<Unit>()
+
     @Volatile
     private var ready = false
     private val closed = AtomicBoolean(false)
     private var videoJob: Job? = null
     private var idleTurnJob: Job? = null
+
     @Volatile
     private var lastAudioDeltaMs = 0L
     private val activeToolCalls = AtomicInteger(0)
 
     @Volatile
     private var resumptionHandle: String? = null
+
     @Volatile
     private var latestFrame: ByteArray? = null
     private var legacyRealtimeRetried = false
     private var carryByte = -1
+
     @Volatile
     private var lastVisionSentMs = 0L
 
@@ -180,7 +186,8 @@ internal class LiveModelSession(
     private val stateLock = Any()
     private var currentTurn: TurnState? = null
     private val pendingCalls = LinkedHashMap<String, CallSpec>()
-    private val handledCallIds: MutableSet<String> = Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap())
+    private val handledCallIds: MutableSet<String> =
+        Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap())
 
     /** Opens the WebSocket and waits for the session handshake (`setupComplete`, `session.started`, or `session.updated`). */
     suspend fun start() {
@@ -242,12 +249,18 @@ internal class LiveModelSession(
         val url = wsUrlOverride ?: when (protocol) {
             LiveProtocol.GEMINI -> GEMINI_WS_URL
             LiveProtocol.OPENAI_GPT_LIVE -> "${toWsBase(api)}/live/sessions"
-            LiveProtocol.OPENAI_REALTIME -> "${toWsBase(api)}/realtime?model=" + URLEncoder.encode(model, "UTF-8")
+            LiveProtocol.OPENAI_REALTIME -> "${toWsBase(api)}/realtime?model=" + URLEncoder.encode(
+                model,
+                "UTF-8"
+            )
         }
         val req = Request.Builder().url(url).apply {
             when (protocol) {
                 LiveProtocol.GEMINI -> if (key.isNotBlank()) header("x-goog-api-key", key)
-                LiveProtocol.OPENAI_GPT_LIVE, LiveProtocol.OPENAI_REALTIME -> if (key.isNotBlank()) header("Authorization", "Bearer $key")
+                LiveProtocol.OPENAI_GPT_LIVE, LiveProtocol.OPENAI_REALTIME -> if (key.isNotBlank()) header(
+                    "Authorization",
+                    "Bearer $key"
+                )
             }
         }.build()
         playout.note("Live AI: connecting to ${provider.title.ifEmpty { "server" }} ($model)")
@@ -275,10 +288,12 @@ internal class LiveModelSession(
             }
         }
 
-        override fun onMessage(webSocket: WebSocket, text: String) = handleMessage(webSocket, text) { updateSent = true }
+        override fun onMessage(webSocket: WebSocket, text: String) =
+            handleMessage(webSocket, text) { updateSent = true }
 
         // Gemini BidiGenerateContent delivers UTF-8 JSON inside binary WebSocket frames.
-        override fun onMessage(webSocket: WebSocket, bytes: ByteString) = handleMessage(webSocket, bytes.utf8()) { updateSent = true }
+        override fun onMessage(webSocket: WebSocket, bytes: ByteString) =
+            handleMessage(webSocket, bytes.utf8()) { updateSent = true }
 
         override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
             runCatching { webSocket.close(code, null) }
@@ -302,7 +317,8 @@ internal class LiveModelSession(
 
         override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
             if (closed.get() || ws !== webSocket) return
-            val detail = response?.let { "HTTP ${it.code}" } ?: (t.message ?: t.javaClass.simpleName)
+            val detail =
+                response?.let { "HTTP ${it.code}" } ?: (t.message ?: t.javaClass.simpleName)
             if (!readyDeferred.isCompleted) {
                 readyDeferred.completeExceptionally(IllegalStateException(detail, t))
                 return
@@ -332,9 +348,27 @@ internal class LiveModelSession(
         val b64 = Base64.getEncoder().encodeToString(pcmBytes)
         val msg = when (protocol) {
             LiveProtocol.GEMINI ->
-                VisorJson.encodeToString(GeminiLiveMessage(realtimeInput = GeminiLiveMessage.Input(audio = GeminiData("audio/pcm;rate=16000", b64))))
-            LiveProtocol.OPENAI_GPT_LIVE -> VisorJson.encodeToString(AudioAppend("session.input_audio.append", b64))
-            LiveProtocol.OPENAI_REALTIME -> VisorJson.encodeToString(AudioAppend("input_audio_buffer.append", b64))
+                VisorJson.encodeToString(
+                    GeminiLiveMessage(
+                        realtimeInput = GeminiLiveMessage.Input(
+                            audio = GeminiData("audio/pcm;rate=16000", b64)
+                        )
+                    )
+                )
+
+            LiveProtocol.OPENAI_GPT_LIVE -> VisorJson.encodeToString(
+                AudioAppend(
+                    "session.input_audio.append",
+                    b64
+                )
+            )
+
+            LiveProtocol.OPENAI_REALTIME -> VisorJson.encodeToString(
+                AudioAppend(
+                    "input_audio_buffer.append",
+                    b64
+                )
+            )
         }
         socket.send(msg)
     }
@@ -378,22 +412,31 @@ internal class LiveModelSession(
     }
 
     private fun sendGptLiveStart(socket: WebSocket) {
-        val voicePrompt = "You are the voice of Visor in a pair of Meta smart glasses. Speak naturally and concisely in " +
-            "${locale.getDisplayLanguage(Locale.ENGLISH)}, matching the language the wearer speaks. No lists, markdown, emoji or URLs. " +
-            "Rely on your responses backend whenever tools, memories, web search or the camera view are needed."
-        val audio = AudioSetup(format = PcmFormat(), output = voice.ifBlank { null }?.let { AudioSide(voice = it) })
-        val delegationModel = config.model.takeIf { config.provider == Provider.OPENAI && it.isNotBlank() && !isLiveModelId(it) }
+        val voicePrompt =
+            "You are the voice of Visor in a pair of Meta smart glasses. Speak naturally and concisely in " +
+                    "${locale.getDisplayLanguage(Locale.ENGLISH)}, matching the language the wearer speaks. No lists, markdown, emoji or URLs. " +
+                    "Rely on your responses backend whenever tools, memories, web search or the camera view are needed."
+        val audio = AudioSetup(
+            format = PcmFormat(),
+            output = voice.ifBlank { null }?.let { AudioSide(voice = it) })
+        val delegationModel = config.model.takeIf {
+            config.provider == Provider.OPENAI && it.isNotBlank() && !isLiveModelId(it)
+        }
             ?: DEFAULT_GPT_LIVE_BACKEND
         val tools = serverTools() + toolset.functions.map { element(it) }
         val backend = GptLiveSession.Backend(
-            delegationModel, toolset.instructions, tools.ifEmpty { null }, if (tools.isEmpty()) null else "auto",
+            delegationModel,
+            toolset.instructions,
+            tools.ifEmpty { null },
+            if (tools.isEmpty()) null else "auto",
         )
         val session = GptLiveSession(model, voicePrompt, audio, GptLiveSession.Delegation(backend))
         socket.send(VisorJson.encodeToString(SessionMessage("session.start", session)))
     }
 
     /** The search the service runs itself, when it is on. */
-    private fun serverTools(): List<JsonElement> = if (webSearch) listOf(element(Typed("web_search"))) else emptyList()
+    private fun serverTools(): List<JsonElement> =
+        if (webSearch) listOf(element(Typed("web_search"))) else emptyList()
 
     private fun sendRealtimeUpdate(socket: WebSocket, legacy: Boolean) {
         val functions = toolset.functions.map { element(it) }.ifEmpty { null }
@@ -406,6 +449,7 @@ internal class LiveModelSession(
                 voice = voice.ifBlank { null },
                 tools = (serverTools() + functions.orEmpty()).ifEmpty { null },
             )
+
             legacy -> RealtimeSession(
                 instructions = toolset.instructions,
                 modalities = listOf("text", "audio"),
@@ -416,6 +460,7 @@ internal class LiveModelSession(
                 tools = functions,
                 toolChoice = toolChoice,
             )
+
             else -> RealtimeSession(
                 instructions = toolset.instructions,
                 type = "realtime",
@@ -440,10 +485,21 @@ internal class LiveModelSession(
     private fun handleMessage(socket: WebSocket, raw: String, markUpdateSent: () -> Unit) {
         if (closed.get() || raw.isBlank()) return
         when (protocol) {
-            LiveProtocol.GEMINI -> handleGemini(socket, runCatching { VisorJson.decodeFromString<GeminiLiveEvent>(raw) }.getOrNull() ?: return)
+            LiveProtocol.GEMINI -> handleGemini(
+                socket,
+                runCatching { VisorJson.decodeFromString<GeminiLiveEvent>(raw) }.getOrNull()
+                    ?: return
+            )
+
             else -> {
-                val event = runCatching { VisorJson.decodeFromString<RealtimeEvent>(raw) }.getOrNull() ?: return
-                if (protocol == LiveProtocol.OPENAI_GPT_LIVE) handleGptLive(socket, event, raw) else handleRealtime(socket, event, raw, markUpdateSent)
+                val event =
+                    runCatching { VisorJson.decodeFromString<RealtimeEvent>(raw) }.getOrNull()
+                        ?: return
+                if (protocol == LiveProtocol.OPENAI_GPT_LIVE) handleGptLive(
+                    socket,
+                    event,
+                    raw
+                ) else handleRealtime(socket, event, raw, markUpdateSent)
             }
         }
     }
@@ -455,11 +511,14 @@ internal class LiveModelSession(
         }
         if (event.error is JsonObject) {
             val msg = liveError(event.error, event.error.toString())
-            if (!readyDeferred.isCompleted) readyDeferred.completeExceptionally(IllegalStateException(msg))
+            if (!readyDeferred.isCompleted) readyDeferred.completeExceptionally(
+                IllegalStateException(msg)
+            )
             else playout.note("Live AI: Gemini error: $msg")
             return
         }
-        event.sessionResumptionUpdate?.newHandle?.takeIf { it.isNotEmpty() }?.let { resumptionHandle = it }
+        event.sessionResumptionUpdate?.newHandle?.takeIf { it.isNotEmpty() }
+            ?.let { resumptionHandle = it }
         if (event.goAway != null && resumptionHandle != null) {
             playout.note("Live AI: server requested reconnect; resuming session")
             runCatching { socket.close(1000, null) }
@@ -477,7 +536,10 @@ internal class LiveModelSession(
                 appendAssistantTranscript(delta, replace = false)
             }
             for (inline in sc.modelTurn?.parts.orEmpty().mapNotNull { it.inlineData }) {
-                if (inline.mimeType.startsWith("audio/pcm") && inline.data.isNotEmpty()) emitPcmBytes(Base64.getDecoder().decode(inline.data), 24_000)
+                if (inline.mimeType.startsWith("audio/pcm") && inline.data.isNotEmpty()) emitPcmBytes(
+                    Base64.getDecoder().decode(inline.data),
+                    24_000
+                )
             }
             if (sc.turnComplete) {
                 finishModelTurn()
@@ -487,8 +549,21 @@ internal class LiveModelSession(
             activeToolCalls.incrementAndGet()
             scope.launch {
                 try {
-                    val results = calls.map { GeminiResult(it, runToolAndRecord(it.name, it.arguments).result) }
-                    ws?.send(VisorJson.encodeToString(GeminiLiveMessage(toolResponse = GeminiLiveMessage.ToolResponse(results))))
+                    val results = calls.map {
+                        GeminiResult(
+                            it,
+                            runToolAndRecord(it.name, it.arguments).result
+                        )
+                    }
+                    ws?.send(
+                        VisorJson.encodeToString(
+                            GeminiLiveMessage(
+                                toolResponse = GeminiLiveMessage.ToolResponse(
+                                    results
+                                )
+                            )
+                        )
+                    )
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -512,10 +587,12 @@ internal class LiveModelSession(
                     if (wasNew && vision) sendVisionFrame(socket, "response.item.create")
                 }
             }
+
             "session.output_transcript.delta" -> {
                 val delta = event.delta
                 if (delta.isNotEmpty()) appendAssistantTranscript(delta, replace = false)
             }
+
             "session.output_audio.delta" -> {
                 val b64 = event.audio.ifEmpty { event.delta }
                 if (b64.isNotEmpty()) {
@@ -523,6 +600,7 @@ internal class LiveModelSession(
                     scheduleGptLiveTurnEnd()
                 }
             }
+
             "response.event" -> {
                 val inner = event.event ?: return
                 when (inner.type) {
@@ -531,20 +609,32 @@ internal class LiveModelSession(
                         inner.response?.output?.forEach(::collectFunctionCall)
                         val calls = drainPendingCalls()
                         if (calls.isNotEmpty()) {
-                            runOpenAiToolCalls(socket, calls, itemCreateType = "response.item.create")
+                            runOpenAiToolCalls(
+                                socket,
+                                calls,
+                                itemCreateType = "response.item.create"
+                            )
                         }
                     }
                 }
             }
+
             "error" -> {
                 val msg = liveError(event.error, raw)
-                if (!readyDeferred.isCompleted) readyDeferred.completeExceptionally(IllegalStateException(msg))
+                if (!readyDeferred.isCompleted) readyDeferred.completeExceptionally(
+                    IllegalStateException(msg)
+                )
                 else playout.note("Live AI: $msg")
             }
         }
     }
 
-    private fun handleRealtime(socket: WebSocket, event: RealtimeEvent, raw: String, markUpdateSent: () -> Unit) {
+    private fun handleRealtime(
+        socket: WebSocket,
+        event: RealtimeEvent,
+        raw: String,
+        markUpdateSent: () -> Unit
+    ) {
         when (event.type) {
             "session.created" -> {
                 markUpdateSent()
@@ -555,6 +645,7 @@ internal class LiveModelSession(
                     if (!closed.get() && ws === socket && !readyDeferred.isCompleted) markReady()
                 }
             }
+
             "session.updated" -> markReady()
             "input_audio_buffer.speech_started" -> {
                 val wasSpeaking = playout.isSpeaking
@@ -563,39 +654,56 @@ internal class LiveModelSession(
                 startNewUserTurn()
                 if (vision) sendVisionFrame(socket, "conversation.item.create")
             }
+
             "conversation.item.input_audio_transcription.delta" -> {
                 val delta = event.delta
-                if (delta.isNotEmpty()) appendUserTranscript(delta, replace = false, itemId = event.itemId)
+                if (delta.isNotEmpty()) appendUserTranscript(
+                    delta,
+                    replace = false,
+                    itemId = event.itemId
+                )
             }
+
             "conversation.item.input_audio_transcription.completed" -> {
                 val text = event.transcript.trim()
-                if (text.isNotEmpty()) appendUserTranscript(text, replace = true, itemId = event.itemId)
+                if (text.isNotEmpty()) appendUserTranscript(
+                    text,
+                    replace = true,
+                    itemId = event.itemId
+                )
             }
+
             "response.output_audio_transcript.delta", "response.audio_transcript.delta" -> {
                 val delta = event.delta
                 if (delta.isNotEmpty()) appendAssistantTranscript(delta, replace = false)
             }
+
             "response.output_audio_transcript.done", "response.audio_transcript.done" -> {
                 val text = event.transcript.trim()
                 if (text.isNotEmpty()) appendAssistantTranscript(text, replace = true)
             }
+
             "response.output_audio.delta", "response.audio.delta" -> {
                 val b64 = event.delta
                 if (b64.isNotEmpty()) emitPcmBytes(Base64.getDecoder().decode(b64), 24_000)
             }
+
             "response.output_audio.done", "response.audio.done" -> {
                 synchronized(stateLock) { currentTurn?.id }?.let(playout::finishAudio)
             }
+
             "response.output_item.done" -> event.item?.let(::collectFunctionCall)
             "response.function_call_arguments.done" -> {
                 val callId = event.callId
                 val name = event.name
                 if (callId.isNotEmpty() && name.isNotEmpty()) {
                     synchronized(stateLock) {
-                        if (callId !in handledCallIds) pendingCalls[callId] = CallSpec(callId, name, event.arguments)
+                        if (callId !in handledCallIds) pendingCalls[callId] =
+                            CallSpec(callId, name, event.arguments)
                     }
                 }
             }
+
             "response.done" -> {
                 event.response?.output?.forEach(::collectFunctionCall)
                 val calls = drainPendingCalls()
@@ -605,6 +713,7 @@ internal class LiveModelSession(
                     finishModelTurn()
                 }
             }
+
             "error" -> {
                 val msg = liveError(event.error, raw)
                 if (!ready && !legacyRealtimeRetried && provider != Provider.GROK &&
@@ -614,7 +723,9 @@ internal class LiveModelSession(
                     sendRealtimeUpdate(socket, legacy = true)
                     return
                 }
-                if (!readyDeferred.isCompleted) readyDeferred.completeExceptionally(IllegalStateException(msg))
+                if (!readyDeferred.isCompleted) readyDeferred.completeExceptionally(
+                    IllegalStateException(msg)
+                )
                 else if ("cancellation failed" !in msg.lowercase() && "no active response" !in msg.lowercase()) {
                     playout.note("Live AI: $msg")
                 }
@@ -643,14 +754,25 @@ internal class LiveModelSession(
         list
     }
 
-    private fun runOpenAiToolCalls(socket: WebSocket, calls: List<CallSpec>, itemCreateType: String) {
+    private fun runOpenAiToolCalls(
+        socket: WebSocket,
+        calls: List<CallSpec>,
+        itemCreateType: String
+    ) {
         activeToolCalls.incrementAndGet()
         scope.launch {
             try {
                 var attachedPhoto: ByteArray? = null
                 for (call in calls) {
                     val outcome = runToolAndRecord(call.name, argumentsOf(call.arguments))
-                    socket.send(VisorJson.encodeToString(ItemCreate(itemCreateType, element(FunctionOutput(call.id, outcome.result.text)))))
+                    socket.send(
+                        VisorJson.encodeToString(
+                            ItemCreate(
+                                itemCreateType,
+                                element(FunctionOutput(call.id, outcome.result.text))
+                            )
+                        )
+                    )
                     if (outcome.photo != null) attachedPhoto = outcome.photo
                 }
                 if (attachedPhoto != null && vision) {
@@ -669,7 +791,9 @@ internal class LiveModelSession(
     }
 
     private suspend fun runToolAndRecord(name: String, args: JsonObject): LiveToolOutcome {
-        val latest = if (vision) runCatching { frameProvider() }.getOrNull()?.also { latestFrame = it } ?: latestFrame else null
+        val latest =
+            if (vision) runCatching { frameProvider() }.getOrNull()?.also { latestFrame = it }
+                ?: latestFrame else null
         val outcome = toolset.call(name, args, latest)
         synchronized(stateLock) {
             val turn = ensureTurnLocked()
@@ -686,7 +810,8 @@ internal class LiveModelSession(
         if (now - lastVisionSentMs < MIN_VISION_GAP_MS) return
         lastVisionSentMs = now
         scope.launch {
-            val jpeg = runCatching { frameProvider() }.getOrNull()?.also { latestFrame = it } ?: latestFrame ?: return@launch
+            val jpeg = runCatching { frameProvider() }.getOrNull()?.also { latestFrame = it }
+                ?: latestFrame ?: return@launch
             synchronized(stateLock) {
                 val turn = ensureTurnLocked()
                 if (turn.photo == null) turn.photo = jpeg
@@ -698,7 +823,12 @@ internal class LiveModelSession(
 
     private fun sendImageItem(socket: WebSocket, itemCreateType: String, jpeg: ByteArray) {
         val dataUrl = "data:image/jpeg;base64," + Base64.getEncoder().encodeToString(jpeg)
-        val item = MessageItem(listOf(element(InputText("Current view from the wearer's glasses.")), element(InputImage(dataUrl))))
+        val item = MessageItem(
+            listOf(
+                element(InputText("Current view from the wearer's glasses.")),
+                element(InputImage(dataUrl))
+            )
+        )
         socket.send(VisorJson.encodeToString(ItemCreate(itemCreateType, element(item))))
     }
 
@@ -730,41 +860,50 @@ internal class LiveModelSession(
         }
     }
 
-    private fun appendUserTranscript(text: String, replace: Boolean, itemId: String = "") = synchronized(stateLock) {
-        val cur = currentTurn
-        val turn = when {
-            cur == null -> TurnState(photo = if (vision) latestFrame else null).also { currentTurn = it }
-            // An async completed transcript arriving right after a fast answer fills that turn's question.
-            replace && cur.question.isEmpty() -> cur
-            cur.done -> TurnState(photo = if (vision) latestFrame else null).also { currentTurn = it }
-            else -> cur
-        }
-        if (itemId.isNotEmpty() && itemId != turn.lastItemId) {
-            if (turn.question.isNotEmpty() && !turn.question.endsWith(' ')) turn.question.append(' ')
-            turn.lastItemId = itemId
-            turn.itemStart = turn.question.length
-        }
-        if (replace) {
-            turn.question.setLength(turn.itemStart)
-            turn.question.append(text)
-        } else {
-            turn.question.append(text)
-        }
-        syncTurnLocked(turn)
-    }
+    private fun appendUserTranscript(text: String, replace: Boolean, itemId: String = "") =
+        synchronized(stateLock) {
+            val cur = currentTurn
+            val turn = when {
+                cur == null -> TurnState(photo = if (vision) latestFrame else null).also {
+                    currentTurn = it
+                }
+                // An async completed transcript arriving right after a fast answer fills that turn's question.
+                replace && cur.question.isEmpty() -> cur
+                cur.done -> TurnState(photo = if (vision) latestFrame else null).also {
+                    currentTurn = it
+                }
 
-    private fun appendAssistantTranscript(text: String, replace: Boolean) = synchronized(stateLock) {
-        val cur = currentTurn
-        val turn = if (cur == null || cur.done) {
-            TurnState(photo = if (vision) latestFrame else null).also { currentTurn = it }
-        } else cur
-        if (replace) {
-            if (turn.answer.isEmpty()) turn.answer.append(text)
-        } else {
-            turn.answer.append(text)
+                else -> cur
+            }
+            if (itemId.isNotEmpty() && itemId != turn.lastItemId) {
+                if (turn.question.isNotEmpty() && !turn.question.endsWith(' ')) turn.question.append(
+                    ' '
+                )
+                turn.lastItemId = itemId
+                turn.itemStart = turn.question.length
+            }
+            if (replace) {
+                turn.question.setLength(turn.itemStart)
+                turn.question.append(text)
+            } else {
+                turn.question.append(text)
+            }
+            syncTurnLocked(turn)
         }
-        syncTurnLocked(turn)
-    }
+
+    private fun appendAssistantTranscript(text: String, replace: Boolean) =
+        synchronized(stateLock) {
+            val cur = currentTurn
+            val turn = if (cur == null || cur.done) {
+                TurnState(photo = if (vision) latestFrame else null).also { currentTurn = it }
+            } else cur
+            if (replace) {
+                if (turn.answer.isEmpty()) turn.answer.append(text)
+            } else {
+                turn.answer.append(text)
+            }
+            syncTurnLocked(turn)
+        }
 
     private fun emitPcmBytes(raw: ByteArray, rate: Int) {
         if (raw.isEmpty() || closed.get()) return
@@ -847,6 +986,7 @@ internal class LiveModelSession(
         const val GEMINI_VIDEO_INTERVAL_MS = 1_000L
         const val GPT_LIVE_AUDIO_IDLE_MS = 650L
         const val MIN_VISION_GAP_MS = 2_500L
+
         // ~8 seconds of 24 kHz 16-bit mono PCM held while the WebSocket shakes hands.
         const val MAX_EARLY_BYTES = 24_000 * 2 * 8
 

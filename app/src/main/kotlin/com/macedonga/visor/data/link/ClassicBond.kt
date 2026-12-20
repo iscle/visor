@@ -31,8 +31,6 @@ import com.macedonga.visor.domain.model.glasses.isDisplayBuild
 import com.macedonga.visor.domain.model.setup.BondFailed
 import com.macedonga.visor.domain.repository.glasses.ClassicBondRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
-import javax.inject.Inject
-import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -53,6 +51,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import javax.inject.Inject
+import javax.inject.Singleton
 
 /** A Display's classic bond for calls (Android 17+): PROBE reads, REBOND swaps the LE bond for BR/EDR in its pairing window, UNDO goes back. */
 @Singleton
@@ -86,7 +86,10 @@ class ClassicBond @Inject constructor(
     // The LE address each pair had before its classic bond, by serial: what an undo bonds again.
     private val leAddresses = stores.part(Shelf.PAIRS, "classic_bond", emptyMap<String, String>())
 
-    override val undoable: StateFlow<Boolean> = combine(_status, connection.state.map { it.target }.distinctUntilChanged()) { _, target -> canUndo(target) }
+    override val undoable: StateFlow<Boolean> = combine(
+        _status,
+        connection.state.map { it.target }.distinctUntilChanged()
+    ) { _, target -> canUndo(target) }
         .flowOn(Dispatchers.IO)
         .stateIn(scope, SharingStarted.WhileSubscribed(5_000), false)
 
@@ -136,7 +139,9 @@ class ClassicBond @Inject constructor(
         // On a Wi-Fi link the session's target has no Bluetooth address; the pair's own is in its bundle.
         val address = (target?.link as? GlassesLink.Bluetooth)?.address
             ?: target?.serial?.let { s -> runCatching { store.load(s)?.glassesAddress }.getOrNull() }
-        if (state.link != LinkState.READY || target == null || address == null) throw Stop(BondReason.NOT_CONNECTED)
+        if (state.link != LinkState.READY || target == null || address == null) throw Stop(
+            BondReason.NOT_CONNECTED
+        )
         if (!isDisplayBuild(state.info?.build)) throw Stop(BondReason.UNSUPPORTED)
         val classic = state.info?.btcAddress.orEmpty().uppercase()
         if (!BluetoothAdapter.checkBluetoothAddress(classic)) throw Stop(BondReason.NO_ADDRESS)
@@ -147,16 +152,29 @@ class ClassicBond @Inject constructor(
     /** The bonds as the phone holds them and the Display's HFP state; changes nothing. */
     @RequiresApi(37)
     private suspend fun verdict(g: Glasses): BondVerdict {
-        note("classic address ${g.classic}, pair address ${g.address}, companion association ${companionId(context, g.address) ?: "none"}")
+        note(
+            "classic address ${g.classic}, pair address ${g.address}, companion association ${
+                companionId(
+                    context,
+                    g.address
+                ) ?: "none"
+            }"
+        )
         note("bonded: ${bonded()}")
         note(nearby.describe(g.address))
         if (!g.classic.equals(g.address, ignoreCase = true)) note(nearby.describe(g.classic))
         val reply = nexus.request(Nexus.CHECK_CONNECTED_TELEPHONY)
         val calls = Nexus.telephony(reply)
-        note("telephony check: ${reply ?: "no answer in 5 s"}" + (calls?.let { ", status $it" } ?: ""))
+        note("telephony check: ${reply ?: "no answer in 5 s"}" + (calls?.let { ", status $it" }
+            ?: ""))
         val listed = nearby.bondedTypes().map { it.first }
         val classicListed = listed.any { it.equals(g.classic, ignoreCase = true) }
-        val leListed = !g.address.equals(g.classic, ignoreCase = true) && listed.any { it.equals(g.address, ignoreCase = true) }
+        val leListed = !g.address.equals(g.classic, ignoreCase = true) && listed.any {
+            it.equals(
+                g.address,
+                ignoreCase = true
+            )
+        }
         return when {
             classicListed && !leListed -> BondVerdict.CLASSIC_PRESENT
             calls == null -> BondVerdict.UNREACHABLE
@@ -208,7 +226,8 @@ class ClassicBond @Inject constructor(
     private suspend fun undo(): BondStatus {
         val g = glasses()
         free()
-        val le = leAddresses.value[g.serial]?.takeIf { !it.equals(g.address, ignoreCase = true) } ?: throw Stop(BondReason.FAILED, "no LE address kept")
+        val le = leAddresses.value[g.serial]?.takeIf { !it.equals(g.address, ignoreCase = true) }
+            ?: throw Stop(BondReason.FAILED, "no LE address kept")
         val id = companionId(context, g.address) ?: throw Stop(BondReason.NO_COMPANION, g.address)
         note("back to the LE bond on $le")
         val opened = openWindow()
@@ -246,7 +265,12 @@ class ClassicBond @Inject constructor(
     }
 
     /** A failure inside the pairing window: the pair brought back on [address] while let go, the window closed while unpaired. */
-    private suspend fun recover(error: Exception, g: Glasses, address: String, paired: Boolean): Nothing {
+    private suspend fun recover(
+        error: Exception,
+        g: Glasses,
+        address: String,
+        paired: Boolean
+    ): Nothing {
         if (error is Stop || error is CancellationException) throw error
         note("failed in the pairing window: $error")
         if (guard != null) comeBack(g.serial, address)
@@ -257,8 +281,11 @@ class ClassicBond @Inject constructor(
     /** Nothing else may have the glasses or the phone's audio while the bond goes. */
     private fun free() {
         val mode = context.getSystemService(AudioManager::class.java)?.mode
-        val call = mode == AudioManager.MODE_IN_CALL || mode == AudioManager.MODE_IN_COMMUNICATION || mode == AudioManager.MODE_CALL_SCREENING
-        if (call || live.usingWifi || media.importing.value || connection.onWifi) throw Stop(BondReason.BUSY)
+        val call =
+            mode == AudioManager.MODE_IN_CALL || mode == AudioManager.MODE_IN_COMMUNICATION || mode == AudioManager.MODE_CALL_SCREENING
+        if (call || live.usingWifi || media.importing.value || connection.onWifi) throw Stop(
+            BondReason.BUSY
+        )
     }
 
     /** ENTER_PAIRING_MODE: the Display takes a new bond from any phone for 120 s. Returns when the window opened. */
@@ -267,7 +294,10 @@ class ClassicBond @Inject constructor(
         note("pairing mode: ${answer ?: "no answer"}")
         if (Nexus.ok(answer)) return SystemClock.elapsedRealtime()
         if (answer == null) closeWindow()
-        throw Stop(if (answer == null) BondReason.UNREACHABLE else BondReason.REFUSED, answer?.toString().orEmpty())
+        throw Stop(
+            if (answer == null) BondReason.UNREACHABLE else BondReason.REFUSED,
+            answer?.toString().orEmpty()
+        )
     }
 
     private suspend fun closeWindow() {
@@ -301,7 +331,9 @@ class ClassicBond @Inject constructor(
         note("removing the bond through companion association $id")
         val removed = removeCompanionBond(context, id) { note("removeBond failed: $it") }
         val gone = removed && withTimeoutOrNull(UNPAIR_MS) {
-            while (nearby.bondedTypes().any { (a, _) -> addresses.any { it.equals(a, ignoreCase = true) } }) delay(POLL_MS)
+            while (nearby.bondedTypes()
+                    .any { (a, _) -> addresses.any { it.equals(a, ignoreCase = true) } }
+            ) delay(POLL_MS)
             true
         } == true
         note(if (gone) "bond removed; bonded: ${bonded()}" else if (removed) "the phone still lists the bond" else "the phone did not remove the bond")
@@ -314,7 +346,10 @@ class ClassicBond @Inject constructor(
     /** Visor's own LE bond, a scan first so the phone knows [address] as an LE one, as at setup; the address it is kept under. */
     private suspend fun bondLe(address: String): String? {
         val heard = try {
-            withTimeoutOrNull(SCAN_MS) { nearby.scan().first { list -> list.any { it.address.equals(address, ignoreCase = true) } } } != null
+            withTimeoutOrNull(SCAN_MS) {
+                nearby.scan()
+                    .first { list -> list.any { it.address.equals(address, ignoreCase = true) } }
+            } != null
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
@@ -323,7 +358,8 @@ class ClassicBond @Inject constructor(
         }
         note(if (heard) "heard $address" else "did not hear $address; bonding anyway")
         return try {
-            nearby.bond(address, newLink = true).also { note("bonded over LE as $it; bonded: ${bonded()}") }
+            nearby.bond(address, newLink = true)
+                .also { note("bonded over LE as $it; bonded: ${bonded()}") }
         } catch (failed: BondFailed) {
             note("LE bond failed: ${failed.why}")
             null
@@ -334,13 +370,20 @@ class ClassicBond @Inject constructor(
     private suspend fun comeBack(serial: String, address: String): Boolean {
         keepLetGo(false)
         withContext(Dispatchers.IO) {
-            val moved = store.update(serial) { if (it.glassesAddress.equals(address, ignoreCase = true)) it else it.copy(glassesAddress = address) }
+            val moved = store.update(serial) {
+                if (it.glassesAddress.equals(
+                        address,
+                        ignoreCase = true
+                    )
+                ) it else it.copy(glassesAddress = address)
+            }
             if (moved) note("pair address now $address")
         }
         pairs.refresh()
         keeper.hold(address)
         connection.restart(scope, GlassesTarget(GlassesLink.Bluetooth(address), serial))
-        val up = withTimeoutOrNull(SESSION_MS) { connection.state.first { it.link == LinkState.READY } } != null
+        val up =
+            withTimeoutOrNull(SESSION_MS) { connection.state.first { it.link == LinkState.READY } } != null
         note(if (up) "connected again on $address" else "no session on $address yet")
         return up
     }
@@ -350,14 +393,22 @@ class ClassicBond @Inject constructor(
         var status = Nexus.telephony(nexus.request(Nexus.CHECK_CONNECTED_TELEPHONY))
         note("telephony: ${status ?: "no answer"}")
         if (status == Nexus.CONNECTED) return true
-        if (status == Nexus.DISCONNECTED) note("connect telephony: ${nexus.request(Nexus.CONNECT_TELEPHONY, millis = TELEPHONY_MS) ?: "no answer"}")
+        if (status == Nexus.DISCONNECTED) note(
+            "connect telephony: ${
+                nexus.request(
+                    Nexus.CONNECT_TELEPHONY,
+                    millis = TELEPHONY_MS
+                ) ?: "no answer"
+            }"
+        )
         delay(TELEPHONY_MS)
         status = Nexus.telephony(nexus.request(Nexus.CHECK_CONNECTED_TELEPHONY))
         note("telephony: ${status ?: "no answer"}")
         return status == Nexus.CONNECTED
     }
 
-    private fun bonded(): String = nearby.bondedTypes().joinToString { "${it.first} type ${it.second}" }.ifEmpty { "none" }
+    private fun bonded(): String =
+        nearby.bondedTypes().joinToString { "${it.first} type ${it.second}" }.ifEmpty { "none" }
 
     private fun note(text: String) = log.add("Classic bond: $text")
 

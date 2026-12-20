@@ -7,8 +7,8 @@ import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.TrustExchange
 import com.macedonga.visor.data.glasses.session.TrustResult
 import com.macedonga.visor.data.proto.meta.constellationauth.enableTrust
-import java.security.PrivateKey
 import kotlinx.coroutines.withTimeoutOrNull
+import java.security.PrivateKey
 
 /**
  * The svc79 exchange an app's own link runs instead of svc36, as Meta's toolkit does: the app proves a key that the
@@ -45,11 +45,14 @@ class ConstellationTrustExchange(
                     val received = connection.receive()
                     val info = received.info
                     when {
-                        info.flags.hasError && info.channelId == ourStatus -> if (info.errorId == OK) txOk = true else refusal = info.errorId
+                        info.flags.hasError && info.channelId == ourStatus -> if (info.errorId == OK) txOk =
+                            true else refusal = info.errorId
+
                         DataXConnection.hasOriginatorBit(info.channelId) && info.serviceId == SERVICE && info.messageType == ENABLE_TRUST -> {
                             connection.sendStatus(DataXConnection.mirror(info.channelId), OK)
                             rxOk = true
                         }
+
                         else -> deferred += received
                     }
                 }

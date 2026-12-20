@@ -3,4 +3,5 @@ package com.macedonga.visor.util
 import android.content.Context
 import android.content.pm.PackageManager
 
-fun Context.allows(permission: String) = checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
+fun Context.allows(permission: String) =
+    checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED

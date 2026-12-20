@@ -11,7 +11,12 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /** Tells the assistant the phrase enrolled on the connected pair, so the phone hears it as a wake word too. */
-fun keepCustomWakePhrase(scope: CoroutineScope, phrases: WakePhrases, connection: GlassesConnection, assistant: Assistant) {
+fun keepCustomWakePhrase(
+    scope: CoroutineScope,
+    phrases: WakePhrases,
+    connection: GlassesConnection,
+    assistant: Assistant
+) {
     scope.launch {
         connection.pair.collect { serial ->
             assistant.customWakePhrase = phrases.enrolled(serial)
@@ -23,10 +28,18 @@ fun keepCustomWakePhrase(scope: CoroutineScope, phrases: WakePhrases, connection
 fun keepMuseWithWakeWord(scope: CoroutineScope, settings: GlassesSettings, log: EventLog) {
     scope.launch {
         settings.state.map { it.readAt }.distinctUntilChanged().collect { readAt ->
-            if (readAt == null || settings.value(CWW_KEY)?.let { asBool(it) } != true) return@collect
+            if (readAt == null || settings.value(CWW_KEY)
+                    ?.let { asBool(it) } != true
+            ) return@collect
             val state = settings.state.value
-            if (MUSE_KEY in state.pending || MUSE_KEY in state.kept || settings.value(MUSE_KEY)?.let { asBool(it) } == true) return@collect
-            if (settings.writeQuietly(MUSE_KEY, "true")) log.add("Custom wake word: turning on the glasses' Muse switch, which newer firmware wants for it. With it on, notifications are read out late")
+            if (MUSE_KEY in state.pending || MUSE_KEY in state.kept || settings.value(MUSE_KEY)
+                    ?.let { asBool(it) } == true
+            ) return@collect
+            if (settings.writeQuietly(
+                    MUSE_KEY,
+                    "true"
+                )
+            ) log.add("Custom wake word: turning on the glasses' Muse switch, which newer firmware wants for it. With it on, notifications are read out late")
         }
     }
 }

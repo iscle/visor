@@ -29,11 +29,6 @@ import com.macedonga.visor.domain.util.LongField
 import com.macedonga.visor.domain.util.LooseList
 import com.macedonga.visor.domain.util.LooseString
 import com.macedonga.visor.domain.util.VisorJson
-import java.io.IOException
-import java.net.URLEncoder
-import java.util.UUID
-import javax.inject.Inject
-import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -62,6 +57,11 @@ import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.jsonObject
 import okhttp3.OkHttpClient
 import okhttp3.Response
+import java.io.IOException
+import java.net.URLEncoder
+import java.util.UUID
+import javax.inject.Inject
+import javax.inject.Singleton
 
 /**
  * Sign in with ChatGPT: the person's Plus or Pro plan pays for the answers instead of an API key. OpenAI's flow for
@@ -69,7 +69,11 @@ import okhttp3.Response
  * Responses API with the access token, streamed and stored nowhere.
  */
 @Singleton
-class ChatGptPlan @Inject constructor(stores: Stores, private val store: AssistantConfigStore, private val http: OkHttpClient) : ChatGptRepository {
+class ChatGptPlan @Inject constructor(
+    stores: Stores,
+    private val store: AssistantConfigStore,
+    private val http: OkHttpClient
+) : ChatGptRepository {
 
     private val saved = stores.part(Shelf.SECRETS, "chatgpt_plan", Account())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -77,6 +81,7 @@ class ChatGptPlan @Inject constructor(stores: Stores, private val store: Assista
     private var flow: Job? = null
 
     private val _notes = MutableSharedFlow<String>(extraBufferCapacity = 32)
+
     /** What the sign-in and the plan did, for the event log. */
     val notes: SharedFlow<String> = _notes.asSharedFlow()
 
@@ -158,7 +163,13 @@ class ChatGptPlan @Inject constructor(stores: Stores, private val store: Assista
                     _signIn.value = ChatGptSignIn.Failed(ChatGptRefusal.DECLINED)
                     return
                 }
-                else -> error(listOfNotNull(error, param(uri, "error_description")).joinToString(": "))
+
+                else -> error(
+                    listOfNotNull(
+                        error,
+                        param(uri, "error_description")
+                    ).joinToString(": ")
+                )
             }
             val issued = param(uri, "client_id")
             note("the browser came back" + (issued?.let { ", app id $it" } ?: ", no app id"))
@@ -167,8 +178,12 @@ class ChatGptPlan @Inject constructor(stores: Stores, private val store: Assista
             saved.update { it.copy(client = client) }
             val code = param(uri, "code") ?: error("no code came back")
             val t = form(
-                "grant_type" to "authorization_code", "client_id" to client, "code" to code, "code_verifier" to verifier,
-                "redirect_uri" to redirect, "resource" to OPENAI_API,
+                "grant_type" to "authorization_code",
+                "client_id" to client,
+                "code" to code,
+                "code_verifier" to verifier,
+                "redirect_uri" to redirect,
+                "resource" to OPENAI_API,
             )
             val granted = t.scope.ifEmpty { uri.getQueryParameter("scope").orEmpty() }
             if (USE_SCOPE !in granted.split(' ', '+')) {
@@ -200,7 +215,8 @@ class ChatGptPlan @Inject constructor(stores: Stores, private val store: Assista
     }
 
     // The page the screen opened; one not opened yet, such as the second pass's, is still to be shown.
-    @Volatile private var shown = ""
+    @Volatile
+    private var shown = ""
 
     override fun pageOpened(url: String) {
         shown = url
@@ -225,7 +241,14 @@ class ChatGptPlan @Inject constructor(stores: Stores, private val store: Assista
         val a = saved.value
         if (a.client == null && a.access == null && a.refresh == null) return null
         return ChatGptState(
-            a.hostId.orEmpty(), a.client.orEmpty(), a.access.orEmpty(), a.refresh.orEmpty(), a.expiresAt, a.idToken.orEmpty(), a.email.orEmpty(), a.noteShown,
+            a.hostId.orEmpty(),
+            a.client.orEmpty(),
+            a.access.orEmpty(),
+            a.refresh.orEmpty(),
+            a.expiresAt,
+            a.idToken.orEmpty(),
+            a.email.orEmpty(),
+            a.noteShown,
         )
     }
 
@@ -251,7 +274,8 @@ class ChatGptPlan @Inject constructor(stores: Stores, private val store: Assista
 
     /** The models the plan offers to this account, in the plan's order. */
     suspend fun models(): List<ModelInfo> {
-        val request = httpRequest("$OPENAI_API/models", mapOf("Authorization" to "Bearer ${token()}"))
+        val request =
+            httpRequest("$OPENAI_API/models", mapOf("Authorization" to "Bearer ${token()}"))
         val (code, text) = http.within(5_000, 15_000).newCall(request).read { it.code to it.text() }
         if (code !in 200..299) {
             note("the model list answered $code: ${text.take(200)}")
@@ -299,7 +323,12 @@ class ChatGptPlan @Inject constructor(stores: Stores, private val store: Assista
         // or the next renewal reuses the old token and is refused (#103).
         val t = withContext(NonCancellable) {
             try {
-                form("grant_type" to "refresh_token", "client_id" to client, "refresh_token" to refresh, "resource" to OPENAI_API)
+                form(
+                    "grant_type" to "refresh_token",
+                    "client_id" to client,
+                    "refresh_token" to refresh,
+                    "resource" to OPENAI_API
+                )
             } catch (e: TokenRefused) {
                 note("the session could not be renewed (${e.message}); signed out")
                 expired()
@@ -316,7 +345,11 @@ class ChatGptPlan @Inject constructor(stores: Stores, private val store: Assista
     }
 
     private suspend fun keep(t: PlanTokens) = commit {
-        it.copy(access = t.access, refresh = t.refreshToken.ifEmpty { it.refresh }, expiresAt = System.currentTimeMillis() + (t.expiresIn ?: 3600) * 1000)
+        it.copy(
+            access = t.access,
+            refresh = t.refreshToken.ifEmpty { it.refresh },
+            expiresAt = System.currentTimeMillis() + (t.expiresIn ?: 3600) * 1000
+        )
     }
 
     private suspend fun hostId(): String {
@@ -349,13 +382,20 @@ class ChatGptPlan @Inject constructor(stores: Stores, private val store: Assista
     /** A form post to the token endpoint. */
     private suspend fun form(vararg fields: Pair<String, String>): PlanTokens {
         val request = httpRequest(
-            TOKEN, mapOf("content-type" to "application/x-www-form-urlencoded", "accept" to "application/json"),
-            fields.joinToString("&") { (k, v) -> k + "=" + URLEncoder.encode(v, "UTF-8") }.toByteArray(),
+            TOKEN,
+            mapOf(
+                "content-type" to "application/x-www-form-urlencoded",
+                "accept" to "application/json"
+            ),
+            fields.joinToString("&") { (k, v) -> k + "=" + URLEncoder.encode(v, "UTF-8") }
+                .toByteArray(),
         )
-        val (code, text) = http.within(10_000, 20_000).newCall(request).read { it.code to it.text() }
+        val (code, text) = http.within(10_000, 20_000).newCall(request)
+            .read { it.code to it.text() }
         if (code !in 200..299) {
             val refusal = OAuthError.of(text) ?: OAuthError()
-            val words = listOf(refusal.error, refusal.description).filter { it.isNotEmpty() }.joinToString(": ")
+            val words = listOf(refusal.error, refusal.description).filter { it.isNotEmpty() }
+                .joinToString(": ")
             if (refusal.error in REFUSED_GRANTS) throw TokenRefused(words)
             error(words.ifEmpty { "the sign-in answered $code" })
         }
@@ -365,13 +405,21 @@ class ChatGptPlan @Inject constructor(stores: Stores, private val store: Assista
     /** The streamed call: the HTTP status and the final response; a stream that fails throws its error. */
     private suspend fun stream(body: ResponsesRequest, token: String): Pair<Int, ResponsesAnswer> {
         val request = httpRequest(
-            "$OPENAI_API/responses", mapOf("content-type" to "application/json", "accept" to "text/event-stream", "Authorization" to "Bearer $token"),
+            "$OPENAI_API/responses",
+            mapOf(
+                "content-type" to "application/json",
+                "accept" to "text/event-stream",
+                "Authorization" to "Bearer $token"
+            ),
             VisorJson.encodeToString(body).toByteArray(),
         )
         return http.within(5_000, 45_000).newCall(request).read { response ->
             val code = response.code
             if (code == 401) return@read 401 to ResponsesAnswer()
-            if (code !in 200..299) failed(code, runCatching { VisorJson.decodeFromString<PlanFailure>(response.text()) }.getOrNull())
+            if (code !in 200..299) failed(
+                code,
+                runCatching { VisorJson.decodeFromString<PlanFailure>(response.text()) }.getOrNull()
+            )
             code to answer(response)
         }
     }
@@ -383,15 +431,20 @@ class ChatGptPlan @Inject constructor(stores: Stores, private val store: Assista
         val deltas = StringBuilder()
         val seen = linkedMapOf<String, Int>()
         response.readEvents { _, data ->
-            val event = runCatching { VisorJson.decodeFromString<PlanEvent>(data) }.getOrNull() ?: return@readEvents true
+            val event = runCatching { VisorJson.decodeFromString<PlanEvent>(data) }.getOrNull()
+                ?: return@readEvents true
             seen[event.type] = (seen[event.type] ?: 0) + 1
             when (event.type) {
                 "response.output_item.done" -> event.item?.let(items::add)
                 "response.output_text.delta" -> deltas.append(event.delta)
                 "response.completed", "response.incomplete" ->
-                    done = VisorJson.decodeFromJsonElement<ResponsesAnswer>(requireNotNull(event.response) { "the answer came without a response" })
+                    done =
+                        VisorJson.decodeFromJsonElement<ResponsesAnswer>(requireNotNull(event.response) { "the answer came without a response" })
                 // Mid-stream there is no status: a failure counts as the server's, unless failed() knows better.
-                "response.failed" -> failed(502, event.response?.let { VisorJson.decodeFromJsonElement<PlanFailure>(it) })
+                "response.failed" -> failed(
+                    502,
+                    event.response?.let { VisorJson.decodeFromJsonElement<PlanFailure>(it) })
+
                 "error" -> failed(502, VisorJson.decodeFromString<PlanFailure>(data))
             }
             done == null
@@ -401,7 +454,9 @@ class ChatGptPlan @Inject constructor(stores: Stores, private val store: Assista
         if (answer.output.isEmpty()) {
             when {
                 items.isNotEmpty() -> answer = answer.copy(output = items)
-                deltas.isNotEmpty() -> answer = answer.copy(output = listOf(element(OutputMessage(deltas.toString())).jsonObject))
+                deltas.isNotEmpty() -> answer =
+                    answer.copy(output = listOf(element(OutputMessage(deltas.toString())).jsonObject))
+
                 else -> note("an answer came back with no output (${answer.status}; events ${seen.entries.joinToString { "${it.key} x${it.value}" }})")
             }
         }
@@ -423,7 +478,11 @@ class ChatGptPlan @Inject constructor(stores: Stores, private val store: Assista
         if (code == NOT_ELIGIBLE) {
             if (!_notShared.value) note("ChatGPT does not share the plan with Visor; its usage setting for Visor decides")
             _notShared.value = true
-            throw ModelRefused(403, "ChatGPT does not share this account's plan with Visor", Refusal.PLAN)
+            throw ModelRefused(
+                403,
+                "ChatGPT does not share this account's plan with Visor",
+                Refusal.PLAN
+            )
         }
         val words = err?.message.orEmpty().ifEmpty { body?.detail.orEmpty() }.ifEmpty { code }
         // A capability the plan does not offer, such as a tool, is refused as a server refuses a field.
@@ -433,7 +492,8 @@ class ChatGptPlan @Inject constructor(stores: Stores, private val store: Assista
 
     private fun problem(code: Int, text: String): String {
         val failure = runCatching { VisorJson.decodeFromString<PlanFailure>(text) }.getOrNull()
-        return failure?.inner?.message.orEmpty().ifEmpty { failure?.detail.orEmpty() }.ifEmpty { "HTTP $code" }
+        return failure?.inner?.message.orEmpty().ifEmpty { failure?.detail.orEmpty() }
+            .ifEmpty { "HTTP $code" }
     }
 
     private class TokenRefused(code: String) : IOException(code)
@@ -452,17 +512,35 @@ class ChatGptPlan @Inject constructor(stores: Stores, private val store: Assista
         const val LIMIT = "subscription_sharing_usage_limit_exceeded"
         const val NOT_ELIGIBLE = "subscription_sharing_user_not_eligible"
         const val UNSUPPORTED = "subscription_sharing_unsupported_capability"
-        val REFUSED_GRANTS = setOf("invalid_grant", "refresh_token_reused", "refresh_token_expired", "refresh_token_invalidated")
+        val REFUSED_GRANTS = setOf(
+            "invalid_grant",
+            "refresh_token_reused",
+            "refresh_token_expired",
+            "refresh_token_invalidated"
+        )
 
 
         /** A callback parameter as it came: only %-escapes decoded, so nothing in a code can turn into a space. */
-        fun param(uri: Uri, name: String): String? = uri.encodedQuery?.split('&')?.firstNotNullOfOrNull { pair ->
-            if (Uri.decode(pair.substringBefore('=')) == name) Uri.decode(pair.substringAfter('=', "")) else null
-        }
+        fun param(uri: Uri, name: String): String? =
+            uri.encodedQuery?.split('&')?.firstNotNullOfOrNull { pair ->
+                if (Uri.decode(pair.substringBefore('=')) == name) Uri.decode(
+                    pair.substringAfter(
+                        '=',
+                        ""
+                    )
+                ) else null
+            }
 
         fun idClaims(jwt: String): IdClaims {
             val payload = jwt.split('.').getOrNull(1) ?: error("no identity came back")
-            return VisorJson.decodeFromString<IdClaims>(String(Base64.decode(payload, Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP)))
+            return VisorJson.decodeFromString<IdClaims>(
+                String(
+                    Base64.decode(
+                        payload,
+                        Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP
+                    )
+                )
+            )
         }
     }
 }
@@ -502,7 +580,8 @@ private class IdClaims(
     private val aud: JsonElement? = null,
 ) {
     val audience: List<String>
-        get() = (aud as? JsonArray ?: listOfNotNull(aud)).mapNotNull { (it as? JsonPrimitive)?.content }
+        get() = (aud as? JsonArray
+            ?: listOfNotNull(aud)).mapNotNull { (it as? JsonPrimitive)?.content }
 }
 
 @Serializable
@@ -532,7 +611,12 @@ private class PlanFailure(
     @Serializable(LooseString::class) val message: String = "",
     @Serializable(LooseString::class) val detail: String = "",
 ) {
-    val inner: PlanFailure? get() = (error as? JsonObject)?.let { VisorJson.decodeFromJsonElement<PlanFailure>(it) }
+    val inner: PlanFailure?
+        get() = (error as? JsonObject)?.let {
+            VisorJson.decodeFromJsonElement<PlanFailure>(
+                it
+            )
+        }
 }
 
 /** An answer put together from its deltas, as the service would have sent it. */

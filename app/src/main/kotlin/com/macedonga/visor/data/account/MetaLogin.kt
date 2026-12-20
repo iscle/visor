@@ -22,11 +22,6 @@ import com.macedonga.visor.domain.repository.account.LoginRepository
 import com.macedonga.visor.domain.util.IntField
 import com.macedonga.visor.domain.util.VisorJson
 import dagger.hilt.android.qualifiers.ApplicationContext
-import java.io.File
-import java.util.Locale
-import java.util.UUID
-import javax.inject.Inject
-import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -35,6 +30,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
+import java.io.File
+import java.util.Locale
+import java.util.UUID
+import javax.inject.Inject
+import javax.inject.Singleton
 
 /** The Meta login, sealed on disk. */
 @Singleton
@@ -64,7 +64,8 @@ class MetaLogin @Inject constructor(
 
     override fun refresh() {
         scope.launch {
-            if (_status.value !is LoginStatus.Working) _status.value = if (source.hasCachedLogin) LoginStatus.LoggedIn else LoginStatus.LoggedOut
+            if (_status.value !is LoginStatus.Working) _status.value =
+                if (source.hasCachedLogin) LoginStatus.LoggedIn else LoginStatus.LoggedOut
         }
     }
 
@@ -73,14 +74,20 @@ class MetaLogin @Inject constructor(
         log.add("Login: opening Meta's login page")
     }
 
-    override fun trace(): String? = traceFile(context).takeIf { it.exists() && it.length() > 0 }?.readText()
+    override fun trace(): String? =
+        traceFile(context).takeIf { it.exists() && it.length() > 0 }?.readText()
 
     /** One query on Meta's ar GraphQL as the user, its answer as text. A token Meta has dropped is replaced, once. */
     fun graphql(name: String, doc: String, variables: String): String {
         val body = pyUrlencode(
             linkedMapOf(
-                "fb_api_req_friendly_name" to name, "client_doc_id" to doc, "variables" to variables,
-                "method" to "post", "locale" to "en_US", "pretty" to "false", "format" to "json",
+                "fb_api_req_friendly_name" to name,
+                "client_doc_id" to doc,
+                "variables" to variables,
+                "method" to "post",
+                "locale" to "en_US",
+                "pretty" to "false",
+                "format" to "json",
             ),
         ).toByteArray()
         return source.withToken { token ->
@@ -98,7 +105,16 @@ class MetaLogin @Inject constructor(
     private class GraphError(val code: IntField = null)
 
     private fun post(token: Token, body: ByteArray): String =
-        String(OkHttpPost.post(GRAPH_URL, mapOf("Authorization" to "OAuth ${token.value}", "Content-Type" to "application/x-www-form-urlencoded"), body).body)
+        String(
+            OkHttpPost.post(
+                GRAPH_URL,
+                mapOf(
+                    "Authorization" to "OAuth ${token.value}",
+                    "Content-Type" to "application/x-www-form-urlencoded"
+                ),
+                body
+            ).body
+        )
 
     override fun nativeSession(darkMode: Boolean, host: BloksHost): BloksSession {
         // Debug builds keep every answer, so a screen that misbehaves on a phone can be read afterwards.
@@ -109,7 +125,15 @@ class MetaLogin @Inject constructor(
         var answers = 0
         val http = HttpPost { url, headers, body ->
             OkHttpPost.post(url, headers, body).also { reply ->
-                dump?.let { File(it, "%02d-%s.json".format(++answers, headers["X-FB-Friendly-Name"].orEmpty().substringAfterLast('.'))).writeBytes(reply.body) }
+                dump?.let {
+                    File(
+                        it,
+                        "%02d-%s.json".format(
+                            ++answers,
+                            headers["X-FB-Friendly-Name"].orEmpty().substringAfterLast('.')
+                        )
+                    ).writeBytes(reply.body)
+                }
             }
         }
         val client = BloksClient(
@@ -132,7 +156,14 @@ class MetaLogin @Inject constructor(
             trace = { line ->
                 // A login is a few thousand lines; past a few megabytes something is looping and the rest says nothing new.
                 if (trace.length() < TRACE_LIMIT) {
-                    runCatching { trace.appendText("%7.3f  %s\n".format((System.currentTimeMillis() - started) / 1000.0, line)) }
+                    runCatching {
+                        trace.appendText(
+                            "%7.3f  %s\n".format(
+                                (System.currentTimeMillis() - started) / 1000.0,
+                                line
+                            )
+                        )
+                    }
                 }
             },
             host = host,
@@ -146,12 +177,23 @@ class MetaLogin @Inject constructor(
                 log.add("Login: closed before the end")
                 refresh()
             }
+
             is BloksSession.Outcome.Failed -> {
                 log.add("Login failed: ${outcome.reason}")
                 _status.value = LoginStatus.Failed
             }
-            is BloksSession.Outcome.Code -> complete("Login: Meta handed a code; exchanging it") { source.finishCode(outcome.code) }
-            is BloksSession.Outcome.Token -> complete("Login: Meta handed the account token") { source.finishToken(outcome.accessToken) }
+
+            is BloksSession.Outcome.Code -> complete("Login: Meta handed a code; exchanging it") {
+                source.finishCode(
+                    outcome.code
+                )
+            }
+
+            is BloksSession.Outcome.Token -> complete("Login: Meta handed the account token") {
+                source.finishToken(
+                    outcome.accessToken
+                )
+            }
         }
     }
 
@@ -181,7 +223,11 @@ class MetaLogin @Inject constructor(
     /** One id per install, as the Meta app keeps its `device_id`: the login's server state is tied to it. */
     val deviceId: String
         get() {
-            if (savedDeviceId.value.isEmpty()) savedDeviceId.update { it.ifEmpty { UUID.randomUUID().toString() } }
+            if (savedDeviceId.value.isEmpty()) savedDeviceId.update {
+                it.ifEmpty {
+                    UUID.randomUUID().toString()
+                }
+            }
             return savedDeviceId.value
         }
 

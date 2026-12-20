@@ -28,7 +28,9 @@ import kotlin.math.sqrt
  * reports the HEIF rotation over the Exif one, so the Exif block is read here and the image turned by it.
  */
 fun decodeStill(file: File): Bitmap {
-    val bitmap = ImageDecoder.decodeBitmap(ImageDecoder.createSource(file)) { decoder, _, _ -> decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE }
+    val bitmap = ImageDecoder.decodeBitmap(ImageDecoder.createSource(file)) { decoder, _, _ ->
+        decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+    }
     val degrees = when (exifOrientation(file)) {
         ExifInterface.ORIENTATION_ROTATE_90 -> 90
         ExifInterface.ORIENTATION_ROTATE_180 -> 180
@@ -37,7 +39,15 @@ fun decodeStill(file: File): Bitmap {
     }
     // A decoder that already applied the quarter turn returns it portrait.
     if (degrees == 0 || (degrees != 180 && bitmap.height > bitmap.width)) return bitmap
-    val turned = Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, Matrix().apply { postRotate(degrees.toFloat()) }, true)
+    val turned = Bitmap.createBitmap(
+        bitmap,
+        0,
+        0,
+        bitmap.width,
+        bitmap.height,
+        Matrix().apply { postRotate(degrees.toFloat()) },
+        true
+    )
     if (turned !== bitmap) bitmap.recycle()
     return turned
 }
@@ -51,13 +61,17 @@ internal fun landscapeCrop(bitmap: Bitmap): Bitmap {
 
 /** The Orientation tag of the first Exif block in [file], whatever holds it (HEIF item, JPEG APP1), or 1. */
 private fun exifOrientation(file: File): Int {
-    val data = file.inputStream().use { it.readNBytes(minOf(file.length(), EXIF_SEARCH_BYTES).toInt()) }
-    val at = indexOf(data, EXIF_HEADER).takeIf { it >= 0 } ?: return ExifInterface.ORIENTATION_NORMAL
+    val data =
+        file.inputStream().use { it.readNBytes(minOf(file.length(), EXIF_SEARCH_BYTES).toInt()) }
+    val at =
+        indexOf(data, EXIF_HEADER).takeIf { it >= 0 } ?: return ExifInterface.ORIENTATION_NORMAL
     val tiff = at + EXIF_HEADER.size
     if (tiff + 8 > data.size) return ExifInterface.ORIENTATION_NORMAL
     val little = data[tiff] == 'I'.code.toByte()
-    fun u16(o: Int) = if (little) (data[o].toInt() and 0xFF) or ((data[o + 1].toInt() and 0xFF) shl 8)
-    else ((data[o].toInt() and 0xFF) shl 8) or (data[o + 1].toInt() and 0xFF)
+    fun u16(o: Int) =
+        if (little) (data[o].toInt() and 0xFF) or ((data[o + 1].toInt() and 0xFF) shl 8)
+        else ((data[o].toInt() and 0xFF) shl 8) or (data[o + 1].toInt() and 0xFF)
+
     fun u32(o: Int) = if (little) u16(o) or (u16(o + 2) shl 16) else (u16(o) shl 16) or u16(o + 2)
     val ifd = tiff + u32(tiff + 4)
     if (ifd < tiff || ifd + 2 > data.size) return ExifInterface.ORIENTATION_NORMAL
@@ -93,7 +107,8 @@ fun matchFrame(clip: File, still: Bitmap): Pair<Int, Long>? {
         retriever.setDataSource(clip.path)
         // The still is one of the clip's first frames: decode only those, in one pass.
         val count = minOf(times.size, MATCH_FRAMES)
-        val params = MediaMetadataRetriever.BitmapParams().apply { preferredConfig = Bitmap.Config.RGB_565 }
+        val params =
+            MediaMetadataRetriever.BitmapParams().apply { preferredConfig = Bitmap.Config.RGB_565 }
         val frames = retriever.getFramesAtIndex(0, count, params)
         var best = -1
         var bestError = Double.MAX_VALUE
@@ -119,14 +134,16 @@ fun matchFrame(clip: File, still: Bitmap): Pair<Int, Long>? {
 fun frameTimesUs(clip: File): List<Long> = frameTimesUs { setDataSource(clip.path) }
 
 /** The same for a clip that sits [length] bytes long at [offset] in [fd], as the MP4 at the end of a Motion Photo. */
-fun frameTimesUs(fd: FileDescriptor, offset: Long, length: Long): List<Long> = frameTimesUs { setDataSource(fd, offset, length) }
+fun frameTimesUs(fd: FileDescriptor, offset: Long, length: Long): List<Long> =
+    frameTimesUs { setDataSource(fd, offset, length) }
 
 private fun frameTimesUs(open: MediaExtractor.() -> Unit): List<Long> {
     val extractor = MediaExtractor()
     return try {
         extractor.open()
         val track = (0 until extractor.trackCount).firstOrNull {
-            extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("video/") == true
+            extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME)
+                ?.startsWith("video/") == true
         } ?: return emptyList()
         extractor.selectTrack(track)
         val out = ArrayList<Long>()
@@ -154,7 +171,8 @@ private fun grey(bitmap: Bitmap): DoubleArray {
     val px = IntArray(GREY_W * GREY_H)
     small.getPixels(px, 0, GREY_W, 0, 0, GREY_W, GREY_H)
     if (small !== bitmap) small.recycle()
-    val g = DoubleArray(px.size) { 0.299 * (px[it] shr 16 and 0xFF) + 0.587 * (px[it] shr 8 and 0xFF) + 0.114 * (px[it] and 0xFF) }
+    val g =
+        DoubleArray(px.size) { 0.299 * (px[it] shr 16 and 0xFF) + 0.587 * (px[it] shr 8 and 0xFF) + 0.114 * (px[it] and 0xFF) }
     val mean = g.average()
     val spread = sqrt(g.sumOf { (it - mean) * (it - mean) } / g.size).coerceAtLeast(1e-6)
     for (k in g.indices) g[k] = (g[k] - mean) / spread
@@ -167,7 +185,8 @@ fun clipFrame(fd: FileDescriptor, offset: Long, length: Long, us: Long): Bitmap?
     return try {
         retriever.setDataSource(fd, offset, length)
         retriever.getFrameAtTime(us, MediaMetadataRetriever.OPTION_CLOSEST)?.let { f ->
-            if (f.config == Bitmap.Config.ARGB_8888) f else f.copy(Bitmap.Config.ARGB_8888, false).also { f.recycle() }
+            if (f.config == Bitmap.Config.ARGB_8888) f else f.copy(Bitmap.Config.ARGB_8888, false)
+                .also { f.recycle() }
         }
     } finally {
         retriever.release()
@@ -180,7 +199,11 @@ fun develop(source: Bitmap, edit: Edit): Bitmap {
     val w = source.width.toFloat()
     val h = source.height.toFloat()
     val (l, t, r, b) = edit.crop
-    val out = Bitmap.createBitmap(((r - l) * w).roundToInt().coerceAtLeast(1), ((b - t) * h).roundToInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+    val out = Bitmap.createBitmap(
+        ((r - l) * w).roundToInt().coerceAtLeast(1),
+        ((b - t) * h).roundToInt().coerceAtLeast(1),
+        Bitmap.Config.ARGB_8888
+    )
     val scale = coverScale(w, h, edit.angle)
     val matrix = Matrix().apply {
         postRotate(edit.angle, w / 2, h / 2)
@@ -195,22 +218,40 @@ fun develop(source: Bitmap, edit: Edit): Bitmap {
  * [bitmap] as a JPEG carrying the camera's Exif from [exifFrom] (the glasses' HEIC), upright, with the time it
  * was taken and, when known, where.
  */
-fun jpegWithExif(bitmap: Bitmap, exifFrom: File?, takenAt: Long, place: Place?, scratch: File): ByteArray {
+fun jpegWithExif(
+    bitmap: Bitmap,
+    exifFrom: File?,
+    takenAt: Long,
+    place: Place?,
+    scratch: File
+): ByteArray {
     scratch.parentFile?.mkdirs()
     try {
         scratch.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, it) }
         val exif = ExifInterface(scratch.path)
         val source = exifFrom?.let { runCatching { ExifInterface(it.path) }.getOrNull() }
-        if (source != null) for (tag in COPIED) source.getAttribute(tag)?.let { exif.setAttribute(tag, it) }
+        if (source != null) for (tag in COPIED) source.getAttribute(tag)
+            ?.let { exif.setAttribute(tag, it) }
         // The glasses write UTC with no offset, which galleries read as local time or not at all: the capture's own
         // timestamp goes in instead, as local time with its offset.
         val local = Instant.ofEpochMilli(takenAt).atZone(ZoneId.systemDefault())
         val stamp = EXIF_TIME.format(local)
         val offset = local.offset.id.let { if (it == "Z") "+00:00" else it }
-        for (tag in listOf(ExifInterface.TAG_DATETIME_ORIGINAL, ExifInterface.TAG_DATETIME, ExifInterface.TAG_DATETIME_DIGITIZED)) exif.setAttribute(tag, stamp)
-        for (tag in listOf(ExifInterface.TAG_OFFSET_TIME_ORIGINAL, ExifInterface.TAG_OFFSET_TIME, ExifInterface.TAG_OFFSET_TIME_DIGITIZED)) exif.setAttribute(tag, offset)
+        for (tag in listOf(
+            ExifInterface.TAG_DATETIME_ORIGINAL,
+            ExifInterface.TAG_DATETIME,
+            ExifInterface.TAG_DATETIME_DIGITIZED
+        )) exif.setAttribute(tag, stamp)
+        for (tag in listOf(
+            ExifInterface.TAG_OFFSET_TIME_ORIGINAL,
+            ExifInterface.TAG_OFFSET_TIME,
+            ExifInterface.TAG_OFFSET_TIME_DIGITIZED
+        )) exif.setAttribute(tag, offset)
         exif.setAttribute(ExifInterface.TAG_SUBSEC_TIME_ORIGINAL, "%03d".format(takenAt % 1000))
-        exif.setAttribute(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL.toString())
+        exif.setAttribute(
+            ExifInterface.TAG_ORIENTATION,
+            ExifInterface.ORIENTATION_NORMAL.toString()
+        )
         exif.setAttribute(ExifInterface.TAG_PIXEL_X_DIMENSION, bitmap.width.toString())
         exif.setAttribute(ExifInterface.TAG_PIXEL_Y_DIMENSION, bitmap.height.toString())
         exif.setAttribute(ExifInterface.TAG_SOFTWARE, "Visor")
@@ -298,11 +339,22 @@ private val EXIF_TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy:MM:
 
 /** The camera's own words about the shot, carried from the HEIC to the JPEG. */
 private val COPIED = listOf(
-    ExifInterface.TAG_MAKE, ExifInterface.TAG_MODEL, ExifInterface.TAG_EXPOSURE_TIME, ExifInterface.TAG_F_NUMBER,
-    ExifInterface.TAG_ISO_SPEED_RATINGS, ExifInterface.TAG_FOCAL_LENGTH, ExifInterface.TAG_FOCAL_LENGTH_IN_35MM_FILM,
-    ExifInterface.TAG_EXPOSURE_PROGRAM, ExifInterface.TAG_EXPOSURE_BIAS_VALUE, ExifInterface.TAG_METERING_MODE,
-    ExifInterface.TAG_WHITE_BALANCE, ExifInterface.TAG_FLASH, ExifInterface.TAG_APERTURE_VALUE,
-    ExifInterface.TAG_SHUTTER_SPEED_VALUE, ExifInterface.TAG_BRIGHTNESS_VALUE,
+    ExifInterface.TAG_MAKE,
+    ExifInterface.TAG_MODEL,
+    ExifInterface.TAG_EXPOSURE_TIME,
+    ExifInterface.TAG_F_NUMBER,
+    ExifInterface.TAG_ISO_SPEED_RATINGS,
+    ExifInterface.TAG_FOCAL_LENGTH,
+    ExifInterface.TAG_FOCAL_LENGTH_IN_35MM_FILM,
+    ExifInterface.TAG_EXPOSURE_PROGRAM,
+    ExifInterface.TAG_EXPOSURE_BIAS_VALUE,
+    ExifInterface.TAG_METERING_MODE,
+    ExifInterface.TAG_WHITE_BALANCE,
+    ExifInterface.TAG_FLASH,
+    ExifInterface.TAG_APERTURE_VALUE,
+    ExifInterface.TAG_SHUTTER_SPEED_VALUE,
+    ExifInterface.TAG_BRIGHTNESS_VALUE,
     // android.media.ExifInterface has no constants for these.
-    "LensMake", "LensModel",
+    "LensMake",
+    "LensModel",
 )

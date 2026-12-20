@@ -37,13 +37,13 @@ import com.macedonga.visor.data.proto.meta.smartglasses.partnerecosystem.mediaPl
 import com.macedonga.visor.data.proto.meta.smartglasses.partnerecosystem.playlistInfoResponse
 import com.macedonga.visor.entry.MirrorListener
 import dagger.hilt.android.qualifiers.ApplicationContext
-import java.io.ByteArrayOutputStream
-import javax.inject.Inject
-import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.io.ByteArrayOutputStream
+import javax.inject.Inject
+import javax.inject.Singleton
 
 /**
  * svc9012, partner_ecosystem, for what the phone plays. The Display subscribes (type 5) on connect and takes, on that
@@ -56,22 +56,30 @@ import kotlinx.coroutines.sync.withLock
  * only. Other requests are logged once and not answered.
  */
 @Singleton
-class PhoneMedia @Inject constructor(@ApplicationContext private val context: Context, private val log: EventLog) : Responder {
+class PhoneMedia @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val log: EventLog
+) : Responder {
     private val scope = responderScope(log, "Media", Dispatchers.Main)
     private val sending = Mutex()
     private val main = Handler(Looper.getMainLooper())
     private val unserved = mutableSetOf<Int>()
 
-    @Volatile private var subscriber: Pair<DataXConnection, Int>? = null
+    @Volatile
+    private var subscriber: Pair<DataXConnection, Int>? = null
     private var sessions: MediaSessionManager? = null
-    @Volatile private var controller: MediaController? = null
+    @Volatile
+    private var controller: MediaController? = null
     private var sentInfo: MediaPlayerInfo? = null
     private var sentArt: Bitmap? = null
 
-    private val onSessions = MediaSessionManager.OnActiveSessionsChangedListener { follow(it.orEmpty()) }
+    private val onSessions =
+        MediaSessionManager.OnActiveSessionsChangedListener { follow(it.orEmpty()) }
     private val onChange = object : MediaController.Callback() {
         override fun onMetadataChanged(metadata: MediaMetadata?) = push()
-        override fun onPlaybackStateChanged(state: PlaybackState?) = sessions?.let { follow(active(it)) } ?: Unit
+        override fun onPlaybackStateChanged(state: PlaybackState?) =
+            sessions?.let { follow(active(it)) } ?: Unit
+
         override fun onSessionDestroyed() = sessions?.let { follow(active(it)) } ?: Unit
     }
 
@@ -88,6 +96,7 @@ class PhoneMedia @Inject constructor(@ApplicationContext private val context: Co
                 watch()
                 push()
             }
+
             MT_INFO_REQUEST -> {
                 val (player, name) = player(controller)
                 val response = mediaPlayerInfoResponse {
@@ -96,39 +105,74 @@ class PhoneMedia @Inject constructor(@ApplicationContext private val context: Co
                 }
                 connection.send(reply, response.toByteArray(), messageType = MT_INFO_RESPONSE)
             }
+
             MT_TRY_LAUNCH -> {
-                val request = runCatching { TryLaunchAppMessage.parseFrom(message.payload) }.getOrNull()
-                scope.launch { tryLaunch(request?.packageName.orEmpty(), request?.payload.orEmpty()) }
+                val request =
+                    runCatching { TryLaunchAppMessage.parseFrom(message.payload) }.getOrNull()
+                scope.launch {
+                    tryLaunch(
+                        request?.packageName.orEmpty(),
+                        request?.payload.orEmpty()
+                    )
+                }
             }
             // Empty from the music screen's connect button, an app to launch from the native handler.
             MT_CONNECT_AUDIO_APP -> {
-                val pkg = runCatching { AIActionsLaunchApp.parseFrom(message.payload).androidPackageName }.getOrDefault("")
+                val pkg =
+                    runCatching { AIActionsLaunchApp.parseFrom(message.payload).androidPackageName }.getOrDefault(
+                        ""
+                    )
                 if (pkg.isEmpty()) log.add("Partner ecosystem: the glasses asked to connect a music app")
                 else scope.launch { tryLaunch(pkg, "") }
             }
+
             MT_LIKE -> {
                 val like = likes(message.payload)
                 scope.launch { setLiked(like) }
             }
+
             MT_NOTIFICATION_ACCESS -> scope.launch {
                 val page = listenerPage()
                 val settings = page.resolveActivity(context.packageManager)
                 // The notification's tap names the settings activity, so no other app can be handed it.
-                if (settings == null || (!startFromHere(page) && !askAccess(Intent(page).setComponent(settings)))) {
+                if (settings == null || (!startFromHere(page) && !askAccess(
+                        Intent(page).setComponent(
+                            settings
+                        )
+                    ))
+                ) {
                     log.add("Notification access: Visor may not open settings from the background")
                 }
             }
-            MT_SPOTIFY_PLAYLISTS_REQUEST -> connection.send(reply, EMPTY, messageType = MT_SPOTIFY_PLAYLISTS_RESPONSE)
+
+            MT_SPOTIFY_PLAYLISTS_REQUEST -> connection.send(
+                reply,
+                EMPTY,
+                messageType = MT_SPOTIFY_PLAYLISTS_RESPONSE
+            )
+
             MT_PLAYLIST_REQUEST -> {
-                val asked = runCatching { PlaylistInfoRequest.parseFrom(message.payload) }.getOrDefault(PlaylistInfoRequest.getDefaultInstance())
-                connection.send(reply, playlistInfoResponse { partnerId = asked.partnerId }.toByteArray(), messageType = MT_PLAYLIST_RESPONSE)
+                val asked =
+                    runCatching { PlaylistInfoRequest.parseFrom(message.payload) }.getOrDefault(
+                        PlaylistInfoRequest.getDefaultInstance()
+                    )
+                connection.send(
+                    reply,
+                    playlistInfoResponse { partnerId = asked.partnerId }.toByteArray(),
+                    messageType = MT_PLAYLIST_RESPONSE
+                )
             }
+
             else -> if (unserved.add(message.info.messageType)) log.add("Partner ecosystem: request ${message.info.messageType} not served")
         }
     }
 
     override suspend fun closed(channelId: Int, connection: DataXConnection) {
-        if (subscriber?.let { it.first === connection && it.second == DataXConnection.mirror(channelId) } == true) subscriber = null
+        if (subscriber?.let {
+                it.first === connection && it.second == DataXConnection.mirror(
+                    channelId
+                )
+            } == true) subscriber = null
     }
 
     /** From the first subscription on, follows the playing session; without notification access there is none. */
@@ -147,8 +191,13 @@ class PhoneMedia @Inject constructor(@ApplicationContext private val context: Co
     // Visor's own page among the notification listeners, else the list on phones without it.
     private fun listenerPage(): Intent {
         val detail = Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
-            .putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, listener().flattenToString())
-        return if (detail.resolveActivity(context.packageManager) != null) detail else Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+            .putExtra(
+                Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME,
+                listener().flattenToString()
+            )
+        return if (detail.resolveActivity(context.packageManager) != null) detail else Intent(
+            Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS
+        )
     }
 
     private fun active(manager: MediaSessionManager): List<MediaController> =
@@ -156,7 +205,9 @@ class PhoneMedia @Inject constructor(@ApplicationContext private val context: Co
 
     // The playing session, or else the first one Android lists.
     private fun follow(controllers: List<MediaController>) {
-        val next = controllers.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING } ?: controllers.firstOrNull()
+        val next =
+            controllers.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING }
+                ?: controllers.firstOrNull()
         if (next?.sessionToken != controller?.sessionToken) {
             controller?.unregisterCallback(onChange)
             controller = next
@@ -180,7 +231,8 @@ class PhoneMedia @Inject constructor(@ApplicationContext private val context: Co
                 }
                 val art = session?.metadata?.let { art(it) }
                 val newInfo = info != sentInfo
-                val newArt = !(art === sentArt || (art != null && sentArt?.let { art.sameAs(it) } == true))
+                val newArt =
+                    !(art === sentArt || (art != null && sentArt?.let { art.sameAs(it) } == true))
                 runCatching {
                     if (newInfo) mux.send(reply, info.toByteArray(), messageType = MT_PLAYER_INFO)
                     if (newArt) sendArt(mux, reply, art)
@@ -193,11 +245,21 @@ class PhoneMedia @Inject constructor(@ApplicationContext private val context: Co
 
     private suspend fun sendArt(mux: DataXConnection, reply: Int, art: Bitmap?) {
         if (art == null) return mux.send(reply, EMPTY, messageType = MT_ART_LAST)
-        val jpeg = ByteArrayOutputStream().also { fit(art).compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, it) }.toByteArray()
+        val jpeg = ByteArrayOutputStream().also {
+            fit(art).compress(
+                Bitmap.CompressFormat.JPEG,
+                JPEG_QUALITY,
+                it
+            )
+        }.toByteArray()
         for (at in jpeg.indices step CHUNK) {
             val end = minOf(at + CHUNK, jpeg.size)
             val piece = mediaCoverArtChunk { chunk = ByteString.copyFrom(jpeg, at, end - at) }
-            mux.send(reply, piece.toByteArray(), messageType = if (end == jpeg.size) MT_ART_LAST else MT_ART_PIECE)
+            mux.send(
+                reply,
+                piece.toByteArray(),
+                messageType = if (end == jpeg.size) MT_ART_LAST else MT_ART_PIECE
+            )
         }
     }
 
@@ -205,16 +267,32 @@ class PhoneMedia @Inject constructor(@ApplicationContext private val context: Co
     private fun fit(art: Bitmap): Bitmap {
         if (art.width <= MAX_SIDE && art.height <= MAX_SIDE) return art
         val scale = MAX_SIDE.toFloat() / maxOf(art.width, art.height)
-        return Bitmap.createScaledBitmap(art, (art.width * scale).toInt().coerceAtLeast(1), (art.height * scale).toInt().coerceAtLeast(1), true)
+        return Bitmap.createScaledBitmap(
+            art,
+            (art.width * scale).toInt().coerceAtLeast(1),
+            (art.height * scale).toInt().coerceAtLeast(1),
+            true
+        )
     }
 
     private fun art(metadata: MediaMetadata): Bitmap? {
-        for (key in listOf(MediaMetadata.METADATA_KEY_ALBUM_ART, MediaMetadata.METADATA_KEY_ART, MediaMetadata.METADATA_KEY_DISPLAY_ICON)) {
+        for (key in listOf(
+            MediaMetadata.METADATA_KEY_ALBUM_ART,
+            MediaMetadata.METADATA_KEY_ART,
+            MediaMetadata.METADATA_KEY_DISPLAY_ICON
+        )) {
             metadata.getBitmap(key)?.let { return it }
         }
-        for (key in listOf(MediaMetadata.METADATA_KEY_ALBUM_ART_URI, MediaMetadata.METADATA_KEY_ART_URI, MediaMetadata.METADATA_KEY_DISPLAY_ICON_URI)) {
+        for (key in listOf(
+            MediaMetadata.METADATA_KEY_ALBUM_ART_URI,
+            MediaMetadata.METADATA_KEY_ART_URI,
+            MediaMetadata.METADATA_KEY_DISPLAY_ICON_URI
+        )) {
             val uri = metadata.getString(key)?.takeIf { it.isNotBlank() } ?: continue
-            runCatching { context.contentResolver.openInputStream(Uri.parse(uri))?.use { BitmapFactory.decodeStream(it) } }.getOrNull()?.let { return it }
+            runCatching {
+                context.contentResolver.openInputStream(Uri.parse(uri))
+                    ?.use { BitmapFactory.decodeStream(it) }
+            }.getOrNull()?.let { return it }
         }
         return null
     }
@@ -233,7 +311,8 @@ class PhoneMedia @Inject constructor(@ApplicationContext private val context: Co
             if (SPOTIFY_LIKED in actions) return LIKED_YES
             if (SPOTIFY_NOT_LIKED in actions) return LIKED_NO
         }
-        val rating = session?.metadata?.getRating(MediaMetadata.METADATA_KEY_USER_RATING) ?: return LIKED_UNKNOWN
+        val rating = session?.metadata?.getRating(MediaMetadata.METADATA_KEY_USER_RATING)
+            ?: return LIKED_UNKNOWN
         if (!rating.isRated) return LIKED_UNKNOWN
         return when (rating.ratingStyle) {
             Rating.RATING_HEART -> if (rating.hasHeart()) LIKED_YES else LIKED_NO
@@ -246,15 +325,33 @@ class PhoneMedia @Inject constructor(@ApplicationContext private val context: Co
     private fun setLiked(wanted: Boolean) {
         val session = controller ?: return
         val actions = session.playbackState?.customActions.orEmpty()
-        val action = actions.firstOrNull { it.action == SPOTIFY_LIKED || it.action == SPOTIFY_NOT_LIKED } ?: actions.firstOrNull { a ->
-            val words = a.action + " " + a.name
-            LIKE_WORDS.any { words.contains(it, ignoreCase = true) } && !NOT_LIKE.containsMatchIn(words)
-        }
+        val action =
+            actions.firstOrNull { it.action == SPOTIFY_LIKED || it.action == SPOTIFY_NOT_LIKED }
+                ?: actions.firstOrNull { a ->
+                    val words = a.action + " " + a.name
+                    LIKE_WORDS.any {
+                        words.contains(
+                            it,
+                            ignoreCase = true
+                        )
+                    } && !NOT_LIKE.containsMatchIn(words)
+                }
         when {
-            session.ratingType == Rating.RATING_HEART -> session.transportControls.setRating(Rating.newHeartRating(wanted))
-            session.ratingType == Rating.RATING_THUMB_UP_DOWN -> session.transportControls.setRating(Rating.newThumbRating(wanted))
+            session.ratingType == Rating.RATING_HEART -> session.transportControls.setRating(
+                Rating.newHeartRating(
+                    wanted
+                )
+            )
+
+            session.ratingType == Rating.RATING_THUMB_UP_DOWN -> session.transportControls.setRating(
+                Rating.newThumbRating(wanted)
+            )
+
             action == null -> log.add("Like: ${session.packageName} has no like control")
-            liked(session) != (if (wanted) LIKED_YES else LIKED_NO) -> session.transportControls.sendCustomAction(action.action, null)
+            liked(session) != (if (wanted) LIKED_YES else LIKED_NO) -> session.transportControls.sendCustomAction(
+                action.action,
+                null
+            )
         }
         push()
     }
@@ -263,7 +360,8 @@ class PhoneMedia @Inject constructor(@ApplicationContext private val context: Co
     private fun tryLaunch(pkg: String, payload: String) {
         if (pkg.isEmpty() || pkg == BE_MY_EYES) return
         if (!launch(pkg)) return log.add("Partner app $pkg: not started from the background")
-        if (payload == TAP_AND_HOLD) sessions?.let { active(it) }?.firstOrNull { it.packageName == pkg }?.transportControls?.play()
+        if (payload == TAP_AND_HOLD) sessions?.let { active(it) }
+            ?.firstOrNull { it.packageName == pkg }?.transportControls?.play()
     }
 
     // Starts the partner app as the Meta app would: only from the foreground or as a companion, else it stays put.
@@ -276,7 +374,13 @@ class PhoneMedia @Inject constructor(@ApplicationContext private val context: Co
     private fun askAccess(settings: Intent): Boolean {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return false
         if (!manager.areNotificationsEnabled()) return false
-        manager.createNotificationChannel(NotificationChannel(CHANNEL, context.getString(R.string.access_listener_channel), NotificationManager.IMPORTANCE_DEFAULT))
+        manager.createNotificationChannel(
+            NotificationChannel(
+                CHANNEL,
+                context.getString(R.string.access_listener_channel),
+                NotificationManager.IMPORTANCE_DEFAULT
+            )
+        )
         val open = PendingIntent.getActivity(
             context, ACCESS_ID,
             settings.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
@@ -296,7 +400,8 @@ class PhoneMedia @Inject constructor(@ApplicationContext private val context: Co
 
     companion object {
         /** Whether a like request likes the track, rather than taking a like back. */
-        internal fun likes(payload: ByteArray): Boolean = runCatching { LikeCurrentTrackRequest.parseFrom(payload).like }.getOrDefault(false)
+        internal fun likes(payload: ByteArray): Boolean =
+            runCatching { LikeCurrentTrackRequest.parseFrom(payload).like }.getOrDefault(false)
 
         const val SVC = 9012
         private const val MT_TRY_LAUNCH = 1
@@ -325,17 +430,23 @@ class PhoneMedia @Inject constructor(@ApplicationContext private val context: Co
         private const val SPOTIFY = "com.spotify.music"
         private const val SPOTIFY_LIKED = "CHECK_FILL"
         private const val SPOTIFY_NOT_LIKED = "ADD_TO"
+
         // The Meta app does not launch it either.
         private const val BE_MY_EYES = "com.bemyeyes.bemyeyes"
         private const val TAP_AND_HOLD = "EXECUTE_TAP_AND_HOLD"
         private const val CHANNEL = "glasses_requests"
         private const val ACCESS_ID = 9012
         private val LIKE_WORDS = listOf("like", "thumbs", "heart", "favorite", "favourite")
+
         // Thumbs down and dislike sit beside the like action in many players.
         private val NOT_LIKE = Regex("dislike|unlike|down|remove", RegexOption.IGNORE_CASE)
         private val PLAYERS = mapOf(
-            SPOTIFY to 1, "com.apple.android.music" to 2, "com.amazon.mp3" to 3,
-            "com.audible.application" to 4, "com.clearchannel.iheartradio.controller" to 5, "com.calm.android" to 6,
+            SPOTIFY to 1,
+            "com.apple.android.music" to 2,
+            "com.amazon.mp3" to 3,
+            "com.audible.application" to 4,
+            "com.clearchannel.iheartradio.controller" to 5,
+            "com.calm.android" to 6,
         )
     }
 }

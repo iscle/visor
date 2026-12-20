@@ -28,8 +28,6 @@ import com.macedonga.visor.kit.protocol.MotionSample
 import com.macedonga.visor.kit.protocol.MotionSource
 import com.macedonga.visor.kit.protocol.Quaternion
 import com.macedonga.visor.kit.protocol.Vector3
-import javax.inject.Inject
-import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -49,6 +47,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import javax.inject.Inject
+import javax.inject.Singleton
 
 /**
  * The glasses' motion from their data collection daemon, svc1027 (miranda), with no toolkit app and nothing on the
@@ -79,7 +79,11 @@ class GlassesMotion @Inject constructor(
     private var idle: Job? = null
 
     init {
-        scope.launch { connection.state.collect { if (it.link != LinkState.READY) speaking = false } }
+        scope.launch {
+            connection.state.collect {
+                if (it.link != LinkState.READY) speaking = false
+            }
+        }
     }
 
     /**
@@ -87,25 +91,43 @@ class GlassesMotion @Inject constructor(
      * alone and stops after [SPEECH_IDLE_MS] without another line.
      */
     suspend fun say(text: String) = daemon.withLock {
-        if (connection.state.value.link != LinkState.READY) throw KitException(ErrorCode.NOT_CONNECTED, "The glasses are not connected.")
+        if (connection.state.value.link != LinkState.READY) throw KitException(
+            ErrorCode.NOT_CONNECTED,
+            "The glasses are not connected."
+        )
         idle?.cancel()
         if (!speaking) {
             restartDaemon()
-            val answer = configure(SPEECH_CONFIG) ?: throw KitException(ErrorCode.TIMEOUT, "The glasses' data collection did not answer.")
-            if (!answer.success) throw KitException(ErrorCode.FAILED, "The glasses refused the speech setup: ${answer.responseMessage}")
+            val answer = configure(SPEECH_CONFIG) ?: throw KitException(
+                ErrorCode.TIMEOUT,
+                "The glasses' data collection did not answer."
+            )
+            if (!answer.success) throw KitException(
+                ErrorCode.FAILED,
+                "The glasses refused the speech setup: ${answer.responseMessage}"
+            )
             speaking = true
         }
         val line = playTtsRequest { requestId = "visor-say"; this.text = text.trim() }
         val reply = ask(PLAY_TTS, line.toByteArray(), PLAYED, ANSWER_MS * 4)
             ?: throw KitException(ErrorCode.TIMEOUT, "The glasses did not answer the speech.")
         val played = PlayTtsResponse.parseFrom(reply)
-        if (!played.success) throw KitException(ErrorCode.FAILED, "The glasses did not speak: ${played.responseMessage}")
+        if (!played.success) throw KitException(
+            ErrorCode.FAILED,
+            "The glasses did not speak: ${played.responseMessage}"
+        )
         idle = scope.launch {
             delay(SPEECH_IDLE_MS)
             daemon.withLock {
                 if (users == 0 && speaking) {
                     speaking = false
-                    connection.submit { it.sendOnService(SVC_STATUS, SnApp.MT_SNINTENT, SnApp.intent(STOP_DAEMON)) }
+                    connection.submit {
+                        it.sendOnService(
+                            SVC_STATUS,
+                            SnApp.MT_SNINTENT,
+                            SnApp.intent(STOP_DAEMON)
+                        )
+                    }
                 }
             }
         }
@@ -116,16 +138,28 @@ class GlassesMotion @Inject constructor(
     private suspend fun restartDaemon() {
         intent(STOP_DAEMON)
         delay(RESTART_MS)
-        if (!intent(START_DAEMON)) throw KitException(ErrorCode.TIMEOUT, "The glasses did not start their data collection.")
+        if (!intent(START_DAEMON)) throw KitException(
+            ErrorCode.TIMEOUT,
+            "The glasses did not start their data collection."
+        )
         delay(DAEMON_MS)
     }
 
     // CONFIGURE, sent again while svc1027 is not registered yet; the answer, or null.
-    private suspend fun configure(json: String): ConfigureResponse? = (1..CONFIGURE_TRIES).firstNotNullOfOrNull {
-        ask(CONFIGURE, configureRequest { requestId = "visor-configure"; this.configString = json }.toByteArray(), CONFIGURED, ANSWER_MS)
-    }?.let(ConfigureResponse::parseFrom)
+    private suspend fun configure(json: String): ConfigureResponse? =
+        (1..CONFIGURE_TRIES).firstNotNullOfOrNull {
+            ask(
+                CONFIGURE,
+                configureRequest {
+                    requestId = "visor-configure"; this.configString = json
+                }.toByteArray(),
+                CONFIGURED,
+                ANSWER_MS
+            )
+        }?.let(ConfigureResponse::parseFrom)
 
-    private fun stopRecording(id: String): ByteArray = stopRecordingRequest { requestId = id }.toByteArray()
+    private fun stopRecording(id: String): ByteArray =
+        stopRecordingRequest { requestId = id }.toByteArray()
 
     /** The glasses' motion at [rateHz] while collected. */
     fun samples(rateHz: Int): Flow<MotionSample> = flow {
@@ -149,15 +183,22 @@ class GlassesMotion @Inject constructor(
 
     // Each time the glasses' link is up: start, configure, record, subscribe, then read batches until it drops.
     private suspend fun run(rateHz: Int) {
-        connection.state.map { it.link == LinkState.READY }.distinctUntilChanged().collectLatest { ready ->
-            if (!ready) return@collectLatest
-            val subscribed = runCatching { open(rateHz) }.onFailure { log.add("Motion: ${it.message}") }.getOrDefault(false)
-            if (!subscribed) return@collectLatest
-            log.add("Motion: streaming at $rateHz Hz from the glasses' sensors")
-            connection.serviceData.collect { event ->
-                if (event.serviceId == SERVICE && event.messageType == BATCH) runCatching { batch(event.payload) }
+        connection.state.map { it.link == LinkState.READY }.distinctUntilChanged()
+            .collectLatest { ready ->
+                if (!ready) return@collectLatest
+                val subscribed =
+                    runCatching { open(rateHz) }.onFailure { log.add("Motion: ${it.message}") }
+                        .getOrDefault(false)
+                if (!subscribed) return@collectLatest
+                log.add("Motion: streaming at $rateHz Hz from the glasses' sensors")
+                connection.serviceData.collect { event ->
+                    if (event.serviceId == SERVICE && event.messageType == BATCH) runCatching {
+                        batch(
+                            event.payload
+                        )
+                    }
+                }
             }
-        }
     }
 
     private suspend fun open(rateHz: Int): Boolean = daemon.withLock {
@@ -165,56 +206,104 @@ class GlassesMotion @Inject constructor(
         restartDaemon()
         // A daemon still recording from before the link dropped refuses a new configure, so its recording stops first;
         // with none running, that is a no-op.
-        connection.submit { it.sendOnService(SERVICE, STOP_RECORDING, stopRecording("visor-reset")) }
+        connection.submit {
+            it.sendOnService(
+                SERVICE,
+                STOP_RECORDING,
+                stopRecording("visor-reset")
+            )
+        }
         val periodUs = 1_000_000 / rateHz
-        val configured = configure(config(periodUs, rateHz)) ?: error("the glasses' data collection did not answer")
+        val configured = configure(config(periodUs, rateHz))
+            ?: error("the glasses' data collection did not answer")
         if (!configured.success) error("the glasses refused the motion setup: ${configured.responseMessage}")
         speaking = true
-        val recording = ask(START_RECORDING, startRecordingRequest { requestId = "visor-record" }.toByteArray(), RECORDING, ANSWER_MS)
+        val recording = ask(
+            START_RECORDING,
+            startRecordingRequest { requestId = "visor-record" }.toByteArray(),
+            RECORDING,
+            ANSWER_MS
+        )
         if (recording == null || !StartRecordingResponse.parseFrom(recording).success) error("the glasses did not start their sensors")
         val request = subscribeStreamRequest {
             requestId = "visor-subscribe"
-            for (id in CHANNELS) channels += streamChannelConfig { channelId = id; this.targetRateHz = rateHz }
+            for (id in CHANNELS) channels += streamChannelConfig {
+                channelId = id; this.targetRateHz = rateHz
+            }
             batchIntervalMs = BATCH_MS
         }
-        val answer = ask(SUBSCRIBE, request.toByteArray(), SUBSCRIBED, ANSWER_MS)?.let(SubscribeStreamResponse::parseFrom) ?: error("the glasses did not answer the subscribe")
+        val answer = ask(SUBSCRIBE, request.toByteArray(), SUBSCRIBED, ANSWER_MS)?.let(
+            SubscribeStreamResponse::parseFrom
+        ) ?: error("the glasses did not answer the subscribe")
         val channels: List<String> = answer.subscribedChannelsList
-        if (!answer.success || "accelerometer" !in channels) error("the glasses streamed ${channels.ifEmpty { listOf("nothing") }}: ${answer.responseMessage}")
+        if (!answer.success || "accelerometer" !in channels) error(
+            "the glasses streamed ${
+                channels.ifEmpty {
+                    listOf(
+                        "nothing"
+                    )
+                }
+            }: ${answer.responseMessage}"
+        )
         true
     }
 
     // A svc28 SNIntent, true once the glasses answer it.
     private suspend fun intent(action: String): Boolean = withTimeoutOrNull(ANSWER_MS * 2) {
         connection.serviceData
-            .onSubscription { connection.submit { it.sendOnService(SVC_STATUS, SnApp.MT_SNINTENT, SnApp.intent(action)) } }
+            .onSubscription {
+                connection.submit {
+                    it.sendOnService(
+                        SVC_STATUS,
+                        SnApp.MT_SNINTENT,
+                        SnApp.intent(action)
+                    )
+                }
+            }
             .first { it.serviceId == SVC_STATUS && it.messageType == SnApp.MT_SNINTENT + 1 }
     } != null
 
     // Sends [type] and waits for [reply] on svc1027.
-    private suspend fun ask(type: Int, payload: ByteArray, reply: Int, waitMs: Long): ByteArray? = withTimeoutOrNull(waitMs) {
-        connection.serviceData
-            .onSubscription { connection.submit { it.sendOnService(SERVICE, type, payload) } }
-            .first { it.serviceId == SERVICE && it.messageType == reply }
-            .payload
-    }
+    private suspend fun ask(type: Int, payload: ByteArray, reply: Int, waitMs: Long): ByteArray? =
+        withTimeoutOrNull(waitMs) {
+            connection.serviceData
+                .onSubscription { connection.submit { it.sendOnService(SERVICE, type, payload) } }
+                .first { it.serviceId == SERVICE && it.messageType == reply }
+                .payload
+        }
 
     private suspend fun stop() = daemon.withLock {
         speaking = false
-        val unsubscribe = unsubscribeStreamRequest { requestId = "visor-unsubscribe"; channelIds += CHANNELS }
+        val unsubscribe =
+            unsubscribeStreamRequest { requestId = "visor-unsubscribe"; channelIds += CHANNELS }
         connection.submit { it.sendOnService(SERVICE, UNSUBSCRIBE, unsubscribe.toByteArray()) }
         connection.submit { it.sendOnService(SERVICE, STOP_RECORDING, stopRecording("visor-stop")) }
         // The stop finishes the recording file; the cleanup then deletes it, so nothing stays on the glasses.
         delay(STOP_MS)
-        connection.submit { it.sendOnService(SERVICE, CLEANUP, cleanUpRequest { requestId = "visor-cleanup" }.toByteArray()) }
+        connection.submit {
+            it.sendOnService(
+                SERVICE,
+                CLEANUP,
+                cleanUpRequest { requestId = "visor-cleanup" }.toByteArray()
+            )
+        }
         delay(STOP_MS)
-        connection.submit { it.sendOnService(SVC_STATUS, SnApp.MT_SNINTENT, SnApp.intent(STOP_DAEMON)) }
+        connection.submit {
+            it.sendOnService(
+                SVC_STATUS,
+                SnApp.MT_SNINTENT,
+                SnApp.intent(STOP_DAEMON)
+            )
+        }
         log.add("Motion: stopped the glasses' data collection")
     }
 
     // The accelerometer and gyroscope share their timestamps; each sample carries the latest magnetometer reading.
     private fun batch(payload: ByteArray) {
         val channels = SensorDataBatch.parseFrom(payload).channelsList.associateBy { it.channelId }
-        channels["magnetometer"]?.let { m -> if (m.timestampsMsCount > 0) magnetometer = vector(m, m.timestampsMsCount - 1) }
+        channels["magnetometer"]?.let { m ->
+            if (m.timestampsMsCount > 0) magnetometer = vector(m, m.timestampsMsCount - 1)
+        }
         val accel = channels["accelerometer"] ?: return
         val gyro = channels["gyroscope"]
         for (i in 0 until accel.timestampsMsCount) {
@@ -227,7 +316,12 @@ class GlassesMotion @Inject constructor(
                     accelerometer = a,
                     gyroscope = g,
                     magnetometer = magnetometer,
-                    orientation = if (a != null && g != null) fusion.update(time, a, g, magnetometer) else null,
+                    orientation = if (a != null && g != null) fusion.update(
+                        time,
+                        a,
+                        g,
+                        magnetometer
+                    ) else null,
                     source = MotionSource.GLASSES,
                 ),
             )
@@ -270,7 +364,13 @@ class GlassesMotion @Inject constructor(
                 val ax = a.x / an
                 val ay = a.y / an
                 val az = a.z / an
-                val step = if (m != null && norm(m.x.toDouble(), m.y.toDouble(), m.z.toDouble()) > 0) marg(ax, ay, az, m) else imu(ax, ay, az)
+                val step =
+                    if (m != null && norm(m.x.toDouble(), m.y.toDouble(), m.z.toDouble()) > 0) marg(
+                        ax,
+                        ay,
+                        az,
+                        m
+                    ) else imu(ax, ay, az)
                 dw -= beta * step[0]
                 dx -= beta * step[1]
                 dy -= beta * step[2]
@@ -309,10 +409,13 @@ class GlassesMotion @Inject constructor(
             val my = m.y / mn
             val mz = m.z / mn
             // The magnetic field in the earth frame, kept horizontal toward north and vertical.
-            val hx = 2 * mx * (0.5 - y * y - z * z) + 2 * my * (x * y - w * z) + 2 * mz * (x * z + w * y)
-            val hy = 2 * mx * (x * y + w * z) + 2 * my * (0.5 - x * x - z * z) + 2 * mz * (y * z - w * x)
+            val hx =
+                2 * mx * (0.5 - y * y - z * z) + 2 * my * (x * y - w * z) + 2 * mz * (x * z + w * y)
+            val hy =
+                2 * mx * (x * y + w * z) + 2 * my * (0.5 - x * x - z * z) + 2 * mz * (y * z - w * x)
             val bx = Math.sqrt(hx * hx + hy * hy)
-            val bz = 2 * mx * (x * z - w * y) + 2 * my * (y * z + w * x) + 2 * mz * (0.5 - x * x - y * y)
+            val bz =
+                2 * mx * (x * z - w * y) + 2 * my * (y * z + w * x) + 2 * mz * (0.5 - x * x - y * y)
             val f1 = 2 * (x * z - w * y) - ax
             val f2 = 2 * (w * x + y * z) - ay
             val f3 = 2 * (0.5 - x * x - y * y) - az
@@ -339,17 +442,23 @@ class GlassesMotion @Inject constructor(
             const val BETA = 0.1
             const val WARMUP_BETA = 2.5
             const val WARMUP_STEPS = 60
+
             // A gap longer than this (a pause, a new stream) is not integrated.
             const val MAX_STEP_MS = 500L
         }
     }
 
-    @Volatile private var magnetometer: Vector3? = null
+    @Volatile
+    private var magnetometer: Vector3? = null
 
     private fun vector(c: SensorChannelSamples, i: Int): Vector3? {
         val per = c.valuesPerSample
         if (per < 3 || (i + 1) * per > c.valuesCount) return null
-        return Vector3(c.getValues(i * per).toFloat(), c.getValues(i * per + 1).toFloat(), c.getValues(i * per + 2).toFloat())
+        return Vector3(
+            c.getValues(i * per).toFloat(),
+            c.getValues(i * per + 1).toFloat(),
+            c.getValues(i * per + 2).toFloat()
+        )
     }
 
     private companion object {
@@ -381,11 +490,12 @@ class GlassesMotion @Inject constructor(
         // under config. Motion only, through Android's sensor API, which reads whether or not the glasses are worn.
         fun config(periodUs: Int, rateHz: Int) =
             "{\"session_info\":{\"session_id\":\"visor-motion\"},\"config\":{\"sensors\":{" +
-                "\"accelerometer\":{\"enabled\":true,\"period_us\":$periodUs,\"use_sensor_manager\":true}," +
-                "\"gyroscope\":{\"enabled\":true,\"period_us\":$periodUs,\"use_sensor_manager\":true}," +
-                "\"magnetometer\":{\"enabled\":true,\"sampling_rate_hz\":$rateHz},\"tts\":{\"enabled\":true}}}}"
+                    "\"accelerometer\":{\"enabled\":true,\"period_us\":$periodUs,\"use_sensor_manager\":true}," +
+                    "\"gyroscope\":{\"enabled\":true,\"period_us\":$periodUs,\"use_sensor_manager\":true}," +
+                    "\"magnetometer\":{\"enabled\":true,\"sampling_rate_hz\":$rateHz},\"tts\":{\"enabled\":true}}}}"
 
         // Speech alone: the daemon's TtsSensorProvider plays text through the glasses' earcon service.
-        const val SPEECH_CONFIG = "{\"session_info\":{\"session_id\":\"visor-speech\"},\"config\":{\"sensors\":{\"tts\":{\"enabled\":true}}}}"
+        const val SPEECH_CONFIG =
+            "{\"session_info\":{\"session_id\":\"visor-speech\"},\"config\":{\"sensors\":{\"tts\":{\"enabled\":true}}}}"
     }
 }

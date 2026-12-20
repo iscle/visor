@@ -22,14 +22,6 @@ import com.macedonga.visor.data.proto.meta.wearable.companion.datafetcher.respon
 import com.macedonga.visor.domain.util.LooseString
 import com.macedonga.visor.domain.util.VisorJson
 import dagger.hilt.android.qualifiers.ApplicationContext
-import java.io.ByteArrayOutputStream
-import java.io.InputStream
-import java.util.concurrent.ConcurrentHashMap
-import java.util.zip.DeflaterOutputStream
-import javax.inject.Inject
-import javax.inject.Singleton
-import kotlin.math.max
-import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
@@ -44,6 +36,14 @@ import kotlinx.serialization.builtins.nullable
 import kotlinx.serialization.builtins.serializer
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
+import java.util.concurrent.ConcurrentHashMap
+import java.util.zip.DeflaterOutputStream
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlin.math.max
+import kotlin.math.roundToInt
 
 /**
  * svc9000, the data fetcher: the Display's apps (Instagram, messaging, the prompter) ask the phone for a URL and get
@@ -94,40 +94,64 @@ class DataFetcher @Inject constructor(
             requests.finish(id, why, failed)
             mux.sendStatus(reply, code)
         }
+
         var sent = 0L
         var resized = false
         val scheme = q.url.substringBefore(':').lowercase()
         val target = when (scheme) {
             "http", "https" -> Target(q.url, emptyMap(), 0)
             // Instagram's bare check, every few seconds; the Meta app turns it down the same way.
-            "instagram" -> instagramTarget(q.url) ?: return refuse("no target_url, turned down", failed = false)
+            "instagram" -> instagramTarget(q.url) ?: return refuse(
+                "no target_url, turned down",
+                failed = false
+            )
+
             "sgmessaging" -> {
                 val link = Uri.parse(q.url)
                 val inner = link.getQueryParameter("uri")
                 when (link.authority) {
                     "whatsapp" -> {
                         val host = inner?.let { runCatching { Uri.parse(it) }.getOrNull() }
-                        if (link.getQueryParameter("encrypted") != "true" || host?.scheme != "https" || host.host?.endsWith(".whatsapp.net") != true) {
+                        if (link.getQueryParameter("encrypted") != "true" || host?.scheme != "https" || host.host?.endsWith(
+                                ".whatsapp.net"
+                            ) != true
+                        ) {
                             return refuse("not served: needs WhatsApp's own login")
                         }
                         Target(inner, emptyMap(), 0)
                     }
+
                     "phone" -> {
                         if (inner == null) return refuse("no uri in the link")
                         val uri = Uri.parse(inner)
                         // Only the phone's own messages: never another provider or a file:// path into Visor's files.
-                        if (uri.scheme != "content" || uri.authority !in MESSAGE_AUTHORITIES) return refuse("not a message file")
+                        if (uri.scheme != "content" || uri.authority !in MESSAGE_AUTHORITIES) return refuse(
+                            "not a message file"
+                        )
                         requests.rename(id, inner)
-                        return servePhone(uri, link.getQueryParameter("mimeType").orEmpty(), id, reply, mux)
+                        return servePhone(
+                            uri,
+                            link.getQueryParameter("mimeType").orEmpty(),
+                            id,
+                            reply,
+                            mux
+                        )
                     }
+
                     else -> return refuse("not served: needs ${link.authority}'s own login")
                 }
             }
+
             else -> return refuse("not served: $scheme links", code = UNKNOWN_TYPE)
         }
         if (target.url != q.url) requests.rename(id, target.url)
         val chunk = (if (q.chunkSize > 0) q.chunkSize else DEFAULT_CHUNK).coerceAtMost(MAX_CHUNK)
-        val request = runCatching { httpRequest(target.url, target.headers + if (target.skip > 0) mapOf("Range" to "bytes=${target.skip}-") else emptyMap()) }.getOrElse {
+        val request = runCatching {
+            httpRequest(
+                target.url,
+                target.headers + if (target.skip > 0) mapOf("Range" to "bytes=${target.skip}-") else emptyMap()
+            )
+        }.getOrElse {
             log.add("Fetch: ${host(target.url)} failed: ${it.message}")
             return refuse("failed: ${it.message}")
         }
@@ -141,18 +165,36 @@ class DataFetcher @Inject constructor(
                 if (scale == null) {
                     // From a byte on: a ranged answer says the whole length after its slash; a full one is skipped through.
                     val ranged = code == 206
-                    val total = if (ranged) response.header("Content-Range")?.substringAfterLast('/')?.toLongOrNull() ?: -1 else response.body.contentLength()
-                    sent = stream(response.body.byteStream(), total, chunk, reply, mux, skip = if (ranged) 0 else target.skip)
+                    val total =
+                        if (ranged) response.header("Content-Range")?.substringAfterLast('/')
+                            ?.toLongOrNull() ?: -1 else response.body.contentLength()
+                    sent = stream(
+                        response.body.byteStream(),
+                        total,
+                        chunk,
+                        reply,
+                        mux,
+                        skip = if (ranged) 0 else target.skip
+                    )
                 } else {
                     var body = response.body.bytes()
                     scaled(body, scale)?.let { body = it; resized = true }
                     val compressed = q.useCompression
-                    if (compressed) body = ByteArrayOutputStream().also { out -> DeflaterOutputStream(out).use { it.write(body) } }.toByteArray()
+                    if (compressed) body = ByteArrayOutputStream().also { out ->
+                        DeflaterOutputStream(out).use {
+                            it.write(body)
+                        }
+                    }.toByteArray()
                     sendAll(mux, reply, body, chunk, compressed)
                     sent = body.size.toLong()
                 }
                 mux.sendStatus(reply, OK)
-                requests.finish(id, "HTTP $code" + (if (resized) ", scaled" else "") + (if (scheme == "instagram") ", for instagram://" else ""), failed = false, bytes = sent)
+                requests.finish(
+                    id,
+                    "HTTP $code" + (if (resized) ", scaled" else "") + (if (scheme == "instagram") ", for instagram://" else ""),
+                    failed = false,
+                    bytes = sent
+                )
             }
         } catch (error: CancellationException) {
             requests.finish(id, "cancelled", failed = false, bytes = sent)
@@ -165,7 +207,13 @@ class DataFetcher @Inject constructor(
     }
 
     /** A file of the phone's own messages: a video as its first frame, anything else as it is. */
-    private suspend fun servePhone(uri: Uri, mime: String, id: Long, reply: Int, mux: DataXConnection) {
+    private suspend fun servePhone(
+        uri: Uri,
+        mime: String,
+        id: Long,
+        reply: Int,
+        mux: DataXConnection
+    ) {
         try {
             val sent = if (mime.startsWith("video/")) {
                 val frame = MediaMetadataRetriever().run {
@@ -176,15 +224,27 @@ class DataFetcher @Inject constructor(
                         release()
                     }
                 } ?: error("no frame in the video")
-                val jpeg = ByteArrayOutputStream().also { frame.compress(Bitmap.CompressFormat.JPEG, DEFAULT_QUALITY, it) }.toByteArray()
+                val jpeg = ByteArrayOutputStream().also {
+                    frame.compress(
+                        Bitmap.CompressFormat.JPEG,
+                        DEFAULT_QUALITY,
+                        it
+                    )
+                }.toByteArray()
                 sendAll(mux, reply, jpeg, DEFAULT_CHUNK, false)
                 jpeg.size.toLong()
             } else {
-                val input = context.contentResolver.openInputStream(uri) ?: error("it could not be opened")
+                val input =
+                    context.contentResolver.openInputStream(uri) ?: error("it could not be opened")
                 stream(input, -1, DEFAULT_CHUNK, reply, mux)
             }
             mux.sendStatus(reply, OK)
-            requests.finish(id, if (mime.startsWith("video/")) "first frame" else "read", failed = false, bytes = sent)
+            requests.finish(
+                id,
+                if (mime.startsWith("video/")) "first frame" else "read",
+                failed = false,
+                bytes = sent
+            )
         } catch (error: CancellationException) {
             requests.finish(id, "cancelled", failed = false)
             throw error
@@ -195,7 +255,14 @@ class DataFetcher @Inject constructor(
     }
 
     /** The body as it comes after its first [skip] bytes, a chunk per message; how much went. */
-    private suspend fun stream(input: InputStream, total: Long, chunk: Int, reply: Int, mux: DataXConnection, skip: Long = 0): Long {
+    private suspend fun stream(
+        input: InputStream,
+        total: Long,
+        chunk: Int,
+        reply: Int,
+        mux: DataXConnection,
+        skip: Long = 0
+    ): Long {
         var sent = 0L
         input.use {
             var left = skip
@@ -219,7 +286,15 @@ class DataFetcher @Inject constructor(
     }
 
     /** [size] bytes of [bytes] from [at], as one message. */
-    private suspend fun send(mux: DataXConnection, reply: Int, bytes: ByteArray, at: Int, size: Int, total: Long, compressed: Boolean) {
+    private suspend fun send(
+        mux: DataXConnection,
+        reply: Int,
+        bytes: ByteArray,
+        at: Int,
+        size: Int,
+        total: Long,
+        compressed: Boolean
+    ) {
         val body = responseData {
             data = UnsafeByteOperations.unsafeWrap(bytes, at, size)
             this.isCompressed = compressed
@@ -229,8 +304,22 @@ class DataFetcher @Inject constructor(
         mux.send(reply, body.toByteArray(), messageType = MT_REQUEST)
     }
 
-    private suspend fun sendAll(mux: DataXConnection, reply: Int, body: ByteArray, chunk: Int, compressed: Boolean) {
-        for (at in body.indices step chunk) send(mux, reply, body, at, minOf(chunk, body.size - at), body.size.toLong(), compressed)
+    private suspend fun sendAll(
+        mux: DataXConnection,
+        reply: Int,
+        body: ByteArray,
+        chunk: Int,
+        compressed: Boolean
+    ) {
+        for (at in body.indices step chunk) send(
+            mux,
+            reply,
+            body,
+            at,
+            minOf(chunk, body.size - at),
+            body.size.toLong(),
+            compressed
+        )
     }
 
     /** The image fitted to the asked size and format; null to send it as it came, also when that is no bigger. */
@@ -240,20 +329,36 @@ class DataFetcher @Inject constructor(
         if (bounds.outWidth <= 0 || s.targetWidth <= 0 || s.targetHeight <= 0) return null
         var sample = 1
         while (bounds.outWidth / (sample * 2) >= s.targetWidth && bounds.outHeight / (sample * 2) >= s.targetHeight) sample *= 2
-        val decoded = BitmapFactory.decodeByteArray(image, 0, image.size, BitmapFactory.Options().apply { inSampleSize = sample }) ?: return null
+        val decoded = BitmapFactory.decodeByteArray(
+            image,
+            0,
+            image.size,
+            BitmapFactory.Options().apply { inSampleSize = sample }) ?: return null
         val (w, h) = if (s.maintainAspectRatio) {
-            val k = minOf(s.targetWidth.toFloat() / decoded.width, s.targetHeight.toFloat() / decoded.height, 1f)
+            val k = minOf(
+                s.targetWidth.toFloat() / decoded.width,
+                s.targetHeight.toFloat() / decoded.height,
+                1f
+            )
             max(1, (decoded.width * k).roundToInt()) to max(1, (decoded.height * k).roundToInt())
         } else s.targetWidth to s.targetHeight
-        val fitted = if (w == decoded.width && h == decoded.height) decoded else Bitmap.createScaledBitmap(decoded, w, h, true)
+        val fitted =
+            if (w == decoded.width && h == decoded.height) decoded else Bitmap.createScaledBitmap(
+                decoded,
+                w,
+                h,
+                true
+            )
         val format = when (s.imageFormat) {
             ImageFormat.PNG -> Bitmap.CompressFormat.PNG
             ImageFormat.WEBP -> Bitmap.CompressFormat.WEBP_LOSSY
             else -> Bitmap.CompressFormat.JPEG
         }
         // From 0 to 1, with 0 for unset.
-        val quality = if (s.compressionQuality > 0f) (s.compressionQuality * 100).roundToInt().coerceIn(1, 100) else DEFAULT_QUALITY
-        val out = ByteArrayOutputStream().also { fitted.compress(format, quality, it) }.toByteArray()
+        val quality = if (s.compressionQuality > 0f) (s.compressionQuality * 100).roundToInt()
+            .coerceIn(1, 100) else DEFAULT_QUALITY
+        val out =
+            ByteArrayOutputStream().also { fitted.compress(format, quality, it) }.toByteArray()
         return out.takeIf { it.size < image.size }
     }
 
@@ -271,12 +376,19 @@ class DataFetcher @Inject constructor(
             runCatching {
                 val json = String(Base64.decode(encoded, Base64.NO_WRAP))
                 // A null is no header.
-                buildMap { for ((k, v) in VisorJson.decodeFromString(HEADERS, json)) if (v != null) put(k, v) }
+                buildMap {
+                    for ((k, v) in VisorJson.decodeFromString(
+                        HEADERS,
+                        json
+                    )) if (v != null) put(k, v)
+                }
             }.getOrNull()
         }.orEmpty()
         val url = if (innerUri.getQueryParameter("headers") == null) inner else {
             val rebuilt = innerUri.buildUpon().clearQuery()
-            for (name in innerUri.queryParameterNames) if (name != "headers") innerUri.getQueryParameter(name)?.let { rebuilt.appendQueryParameter(name, it) }
+            for (name in innerUri.queryParameterNames) if (name != "headers") innerUri.getQueryParameter(
+                name
+            )?.let { rebuilt.appendQueryParameter(name, it) }
             rebuilt.build().toString()
         }
         return Target(url, headers, skip)
@@ -284,7 +396,15 @@ class DataFetcher @Inject constructor(
 
     /** What [q] asks for besides the URL, in words. */
     private fun options(q: RequestQuery, scale: ImageScaleTransformation?): String = listOfNotNull(
-        scale?.let { s -> "${s.targetWidth}x${s.targetHeight} ${listOf("jpeg", "png", "webp").getOrElse(s.imageFormatValue) { "format ${s.imageFormatValue}" }}" },
+        scale?.let { s ->
+            "${s.targetWidth}x${s.targetHeight} ${
+                listOf(
+                    "jpeg",
+                    "png",
+                    "webp"
+                ).getOrElse(s.imageFormatValue) { "format ${s.imageFormatValue}" }
+            }"
+        },
         "zlib".takeIf { q.useCompression },
         "chunk ${q.chunkSize}".takeIf { q.chunkSize > 0 },
     ).joinToString(", ")
@@ -296,6 +416,7 @@ class DataFetcher @Inject constructor(
         private const val INTERNAL_ERROR = 0xC004
         private const val UNKNOWN_TYPE = 0xD001
         private const val DEFAULT_CHUNK = 1024
+
         // A DataX message holds at most 16383 bytes, header included.
         private const val MAX_CHUNK = 16_000
         private const val DEFAULT_QUALITY = 85

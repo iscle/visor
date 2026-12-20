@@ -91,12 +91,18 @@ fun MarkOverlay(stage: StageHolder) {
         val going = SETTLE_EASE.transform(intro.gone.value)
         drawRect(canvas, alpha = 1f - intro.gone.value)
         // Where the system splash draws it, then up to the middle of the pair as it lets go.
-        val centre = Offset(size.width / 2, lerp(size.height / 2, stage.onWindow(0.5f, 0.5f, size.width).y, going))
+        val centre = Offset(
+            size.width / 2,
+            lerp(size.height / 2, stage.onWindow(0.5f, 0.5f, size.width).y, going)
+        )
         val k = MARK_BOX.toPx() / 256f * (1f - 0.18f * going)
         val path = Path().apply {
             for (b in BEAMS) {
                 moveTo(centre.x + (b[0] - 128f) * k, centre.y + (b[1] - 128f) * k)
-                for (i in 2 until b.size step 2) lineTo(centre.x + (b[i] - 128f) * k, centre.y + (b[i + 1] - 128f) * k)
+                for (i in 2 until b.size step 2) lineTo(
+                    centre.x + (b[i] - 128f) * k,
+                    centre.y + (b[i + 1] - 128f) * k
+                )
                 close()
             }
         }
@@ -105,7 +111,11 @@ fun MarkOverlay(stage: StageHolder) {
         val top = centre.y + (TOP - 128f) * k
         val tip = centre.y + (TIP - 128f) * k
         clipRect(bottom = top + (tip - top) * intro.lit.value) {
-            drawPath(path, Brush.verticalGradient(listOf(Color.White, warm), startY = top, endY = tip), alpha = alpha)
+            drawPath(
+                path,
+                Brush.verticalGradient(listOf(Color.White, warm), startY = top, endY = tip),
+                alpha = alpha
+            )
         }
     }
 }
@@ -121,6 +131,7 @@ private const val TIP = 214f
 /** The splash draws the 108 dp icon grid at 288 dp, so the mark's 60 dp middle is 160 dp on screen. */
 private val MARK_BOX = 160.dp
 private val BEAM = CubicBezierEasing(0.45f, 0f, 0.25f, 1f)
+
 /** 1.75 s in all, most of it the beams lighting. */
 private const val DARK_MS = 100L
 private const val LIGHT_MS = 850

@@ -53,11 +53,6 @@ import com.macedonga.visor.domain.util.LooseBoolean
 import com.macedonga.visor.domain.util.VisorJson
 import com.macedonga.visor.kit.protocol.Scope
 import dagger.hilt.android.qualifiers.ApplicationContext
-import java.time.Instant
-import java.util.Base64
-import java.util.UUID
-import javax.inject.Inject
-import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -74,6 +69,11 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import java.time.Instant
+import java.util.Base64
+import java.util.UUID
+import javax.inject.Inject
+import javax.inject.Singleton
 
 /** Every setting in one file and back. Keys and credentials stay out unless explicitly encrypted with a passphrase. */
 @Singleton
@@ -128,14 +128,32 @@ class Backups @Inject constructor(
         val l = live.settings.value
         // The speech service's and Live AI's keys stay out unless explicitly encrypted, like the model's.
         val assistantJson = AssistantJson(
-            enabled = a.enabled, provider = a.provider.name, model = a.model, linesModel = a.linesModel,
-            baseUrl = a.baseUrl, webSearch = a.webSearch, audioInput = a.audioInput, vision = a.vision,
-            alwaysPhoto = a.alwaysPhoto, voicePhotos = a.voicePhotos, glassesVoice = JsonPrimitive(a.tts == TtsPath.GLASSES),
-            quietAfterActions = a.quietAfterActions, speechLanguage = a.speechLanguage,
-            instructions = a.instructions, memoryMinutes = a.memoryMinutes, answerWaitSeconds = a.answerWaitSeconds,
-            tts = a.tts.name, ttsBaseUrl = a.ttsBaseUrl, ttsModel = a.ttsModel, ttsVoice = a.ttsVoice,
-            liveProvider = a.liveProvider?.name.orEmpty(), liveBaseUrl = a.liveBaseUrl, liveModel = a.liveModel, liveVoice = a.liveVoice,
-            phraseBaseUrl = a.phraseBaseUrl, phraseModel = a.phraseModel,
+            enabled = a.enabled,
+            provider = a.provider.name,
+            model = a.model,
+            linesModel = a.linesModel,
+            baseUrl = a.baseUrl,
+            webSearch = a.webSearch,
+            audioInput = a.audioInput,
+            vision = a.vision,
+            alwaysPhoto = a.alwaysPhoto,
+            voicePhotos = a.voicePhotos,
+            glassesVoice = JsonPrimitive(a.tts == TtsPath.GLASSES),
+            quietAfterActions = a.quietAfterActions,
+            speechLanguage = a.speechLanguage,
+            instructions = a.instructions,
+            memoryMinutes = a.memoryMinutes,
+            answerWaitSeconds = a.answerWaitSeconds,
+            tts = a.tts.name,
+            ttsBaseUrl = a.ttsBaseUrl,
+            ttsModel = a.ttsModel,
+            ttsVoice = a.ttsVoice,
+            liveProvider = a.liveProvider?.name.orEmpty(),
+            liveBaseUrl = a.liveBaseUrl,
+            liveModel = a.liveModel,
+            liveVoice = a.liveVoice,
+            phraseBaseUrl = a.phraseBaseUrl,
+            phraseModel = a.phraseModel,
             apiKey = a.apiKey.takeIf { includeKeys },
             ttsApiKey = a.ttsApiKey.takeIf { includeKeys },
             phraseApiKey = a.phraseApiKey.takeIf { includeKeys },
@@ -147,19 +165,38 @@ class Backups @Inject constructor(
 
         // The Wi-Fi password stays out unless explicitly encrypted, like the stream key.
         val liveJson = LiveJson(
-            manual = l.manual, quality = l.quality.name, bitrate = l.bitrate, frameRate = l.frameRate,
-            overlays = l.overlays.map { it.name }, replaySeconds = l.replaySeconds, listen = l.listen,
-            rtmpUrl = l.rtmpUrl, rtmpCodec = l.rtmpCodec.name,
-            wifi = l.wifi.name, glassesHost = l.glassesHost, wifiSsid = l.wifiSsid, wifiOpen = l.wifiOpen,
-            rtmpKey = l.rtmpKey.takeIf { includeKeys }, wifiPassword = l.wifiPassword.takeIf { includeKeys },
+            manual = l.manual,
+            quality = l.quality.name,
+            bitrate = l.bitrate,
+            frameRate = l.frameRate,
+            overlays = l.overlays.map { it.name },
+            replaySeconds = l.replaySeconds,
+            listen = l.listen,
+            rtmpUrl = l.rtmpUrl,
+            rtmpCodec = l.rtmpCodec.name,
+            wifi = l.wifi.name,
+            glassesHost = l.glassesHost,
+            wifiSsid = l.wifiSsid,
+            wifiOpen = l.wifiOpen,
+            rtmpKey = l.rtmpKey.takeIf { includeKeys },
+            wifiPassword = l.wifiPassword.takeIf { includeKeys },
         )
 
         // The servers without their keys and sign-ins, which stay on this phone, unless explicitly encrypted.
         val integrationsJson = mcp.servers.value.map { s ->
             IntegrationJson(
-                id = s.id.takeIf { includeKeys }, name = s.name, url = s.url, enabled = s.enabled, auth = s.auth.name,
-                secret = s.secret.takeIf { includeKeys }, header = s.header, off = s.off.sorted(), transport = s.transport.name.takeIf { includeKeys },
-                clientId = s.clientId, clientSecret = s.clientSecret.takeIf { includeKeys }, redirect = s.redirect,
+                id = s.id.takeIf { includeKeys },
+                name = s.name,
+                url = s.url,
+                enabled = s.enabled,
+                auth = s.auth.name,
+                secret = s.secret.takeIf { includeKeys },
+                header = s.header,
+                off = s.off.sorted(),
+                transport = s.transport.name.takeIf { includeKeys },
+                clientId = s.clientId,
+                clientSecret = s.clientSecret.takeIf { includeKeys },
+                redirect = s.redirect,
                 oauth = s.oauth.takeIf { includeKeys },
             )
         }
@@ -167,13 +204,18 @@ class Backups @Inject constructor(
         val backup = BackupJson(
             visor = 1,
             saved = Instant.now().toString(),
-            serial = connection.state.value.target?.serial ?: connection.state.value.info?.serial ?: "",
+            serial = connection.state.value.target?.serial ?: connection.state.value.info?.serial
+            ?: "",
             read = state.readAt?.let { Instant.ofEpochMilli(it).toString() } ?: "",
             // Unread this run, the glasses' values are not known: their part stays out.
             glasses = glasses.takeIf { state.readAt != null },
             updates = updates.enabled.value,
             assistant = assistantJson,
-            notifications = NotificationsJson(notify.enabled.value, notify.onlyLocked.value, apps.muted.value.sorted()),
+            notifications = NotificationsJson(
+                notify.enabled.value,
+                notify.onlyLocked.value,
+                apps.muted.value.sorted()
+            ),
             import = import.mode.value.name,
             albums = AlbumsJson(albums.photos.value, albums.videos.value, albums.together.value),
             live = liveJson,
@@ -200,7 +242,8 @@ class Backups @Inject constructor(
                 )
             },
             currentSerial = identities.currentSerial(),
-            metaLogin = metaLogin.exportLogin()?.let { (frla, deviceId) -> MetaLoginJson(frla, deviceId) },
+            metaLogin = metaLogin.exportLogin()
+                ?.let { (frla, deviceId) -> MetaLoginJson(frla, deviceId) },
             bands = bands.all.value.map { band ->
                 BandKeyJson(
                     serial = band.serial,
@@ -212,18 +255,37 @@ class Backups @Inject constructor(
             }.takeIf { it.isNotEmpty() },
             toolkit = toolkit.exportState(),
             chatGptPlan = chatGpt.exportState(),
-            spotify = SpotifyJson(spotify.clientId, spotify.clientSecret).takeIf { spotify.clientId.isNotEmpty() || spotify.clientSecret.isNotEmpty() },
-            developer = DeveloperJson(developer.on.value, developer.token.value, developer.tokenRequired.value),
+            spotify = SpotifyJson(
+                spotify.clientId,
+                spotify.clientSecret
+            ).takeIf { spotify.clientId.isNotEmpty() || spotify.clientSecret.isNotEmpty() },
+            developer = DeveloperJson(
+                developer.on.value,
+                developer.token.value,
+                developer.tokenRequired.value
+            ),
             networkClients = NetworkClientsJson(
                 on = networkClients.on.value,
                 lan = networkClients.lan.value,
-                clients = clients.map { c -> NetworkClientJson(c.name, c.tokenHash, c.scopes.map { it.id }, c.webhook.orEmpty(), c.topics) },
+                clients = clients.map { c ->
+                    NetworkClientJson(
+                        c.name,
+                        c.tokenHash,
+                        c.scopes.map { it.id },
+                        c.webhook.orEmpty(),
+                        c.topics
+                    )
+                },
             ).takeIf { networkClients.on.value || networkClients.lan.value || clients.isNotEmpty() },
         )
     }
 
     override suspend fun save(uri: String) = withContext(Dispatchers.IO) {
-        (context.contentResolver.openOutputStream(Uri.parse(uri), "wt") ?: error("no stream")).use { it.write(PRETTY.encodeToString(build(includeKeys = false)).toByteArray()) }
+        (context.contentResolver.openOutputStream(Uri.parse(uri), "wt") ?: error("no stream")).use {
+            it.write(
+                PRETTY.encodeToString(build(includeKeys = false)).toByteArray()
+            )
+        }
         val now = System.currentTimeMillis()
         savedAt.update { now }
     }
@@ -231,9 +293,11 @@ class Backups @Inject constructor(
     override suspend fun saveEncrypted(uri: String, passphrase: CharArray) {
         try {
             val payload = withContext(Dispatchers.IO) { build(includeKeys = true) }
-            val envelope = withContext(Dispatchers.Default) { BackupCrypto.encrypt(payload, passphrase) }
+            val envelope =
+                withContext(Dispatchers.Default) { BackupCrypto.encrypt(payload, passphrase) }
             withContext(Dispatchers.IO) {
-                (context.contentResolver.openOutputStream(Uri.parse(uri), "wt") ?: error("no stream")).use {
+                (context.contentResolver.openOutputStream(Uri.parse(uri), "wt")
+                    ?: error("no stream")).use {
                     it.write(PRETTY.encodeToString(envelope).toByteArray())
                 }
                 val now = System.currentTimeMillis()
@@ -246,24 +310,28 @@ class Backups @Inject constructor(
     }
 
     override suspend fun read(uri: String): BackupFile? = withContext(Dispatchers.IO) {
-        val text = (context.contentResolver.openInputStream(Uri.parse(uri)) ?: error("no stream")).use { it.readBytes().decodeToString() }
+        val text = (context.contentResolver.openInputStream(Uri.parse(uri))
+            ?: error("no stream")).use { it.readBytes().decodeToString() }
         val json = VisorJson.decodeFromString<JsonObject>(tidy(text))
         if ("visor" !in json) return@withContext null
         if (BackupCrypto.isEncrypted(json)) {
-            val savedAt = runCatching { Instant.parse(json.getValue("saved").jsonPrimitive.content).toEpochMilli() }.getOrNull()
+            val savedAt = runCatching {
+                Instant.parse(json.getValue("saved").jsonPrimitive.content).toEpochMilli()
+            }.getOrNull()
             BackupFile.Encrypted(json, savedAt)
         } else {
             BackupFile.Plain(json)
         }
     }
 
-    override suspend fun decrypt(envelope: JsonObject, passphrase: CharArray): JsonObject = withContext(Dispatchers.Default) {
-        try {
-            BackupCrypto.decrypt(envelope, passphrase)
-        } finally {
-            passphrase.fill('\u0000')
+    override suspend fun decrypt(envelope: JsonObject, passphrase: CharArray): JsonObject =
+        withContext(Dispatchers.Default) {
+            try {
+                BackupCrypto.decrypt(envelope, passphrase)
+            } finally {
+                passphrase.fill('\u0000')
+            }
         }
-    }
 
     override fun startRestore(backup: JsonObject, encrypted: Boolean) {
         if (!_restoring.compareAndSet(null, 0 to 0)) return
@@ -288,7 +356,8 @@ class Backups @Inject constructor(
             assistant.update {
                 it.copy(
                     enabled = o.enabled ?: it.enabled,
-                    provider = Provider.entries.firstOrNull { p -> p.name == o.provider } ?: it.provider,
+                    provider = Provider.entries.firstOrNull { p -> p.name == o.provider }
+                        ?: it.provider,
                     apiKey = o.apiKey?.takeIf { encrypted } ?: it.apiKey,
                     model = o.model ?: it.model,
                     linesModel = o.linesModel ?: it.linesModel,
@@ -339,17 +408,37 @@ class Backups @Inject constructor(
             val clientId = o.clientId.orEmpty()
             val redirect = o.redirect.orEmpty()
             if (!encrypted) {
-                mcp.add(McpServer(name = name, url = url, enabled = enabled, auth = auth, header = header, off = off, clientId = clientId, redirect = redirect))
+                mcp.add(
+                    McpServer(
+                        name = name,
+                        url = url,
+                        enabled = enabled,
+                        auth = auth,
+                        header = header,
+                        off = off,
+                        clientId = clientId,
+                        redirect = redirect
+                    )
+                )
             } else {
                 val secret = o.secret.orEmpty()
-                val transport = Transport.entries.firstOrNull { it.name == o.transport } ?: Transport.AUTO
+                val transport =
+                    Transport.entries.firstOrNull { it.name == o.transport } ?: Transport.AUTO
                 val clientSecret = o.clientSecret.orEmpty()
                 val oauth = o.oauth
                 if (existing != null) {
                     mcp.update(existing.id) { cur ->
                         cur.copy(
-                            name = name, enabled = enabled, auth = auth, secret = secret, header = header, off = off,
-                            transport = transport, clientId = clientId, clientSecret = clientSecret, redirect = redirect,
+                            name = name,
+                            enabled = enabled,
+                            auth = auth,
+                            secret = secret,
+                            header = header,
+                            off = off,
+                            transport = transport,
+                            clientId = clientId,
+                            clientSecret = clientSecret,
+                            redirect = redirect,
                             oauth = if (auth == AuthKind.OAUTH) (oauth ?: cur.oauth) else oauth,
                         )
                     }
@@ -357,8 +446,18 @@ class Backups @Inject constructor(
                     mcp.add(
                         McpServer(
                             id = o.id.orEmpty().ifBlank { UUID.randomUUID().toString() },
-                            name = name, url = url, enabled = enabled, auth = auth, secret = secret, header = header, off = off,
-                            transport = transport, clientId = clientId, clientSecret = clientSecret, redirect = redirect, oauth = oauth,
+                            name = name,
+                            url = url,
+                            enabled = enabled,
+                            auth = auth,
+                            secret = secret,
+                            header = header,
+                            off = off,
+                            transport = transport,
+                            clientId = clientId,
+                            clientSecret = clientSecret,
+                            redirect = redirect,
+                            oauth = oauth,
                         ),
                     )
                 }
@@ -379,18 +478,24 @@ class Backups @Inject constructor(
             live.update {
                 it.copy(
                     manual = o.manual ?: it.manual,
-                    quality = StreamQuality.entries.firstOrNull { q -> q.name == o.quality } ?: it.quality,
+                    quality = StreamQuality.entries.firstOrNull { q -> q.name == o.quality }
+                        ?: it.quality,
                     bitrate = o.bitrate ?: it.bitrate,
                     frameRate = o.frameRate ?: it.frameRate,
-                    overlays = o.overlays?.let { names -> names.mapNotNull { n -> LiveOverlay.entries.firstOrNull { v -> v.name == n } }.toSet() } ?: it.overlays,
+                    overlays = o.overlays?.let { names ->
+                        names.mapNotNull { n -> LiveOverlay.entries.firstOrNull { v -> v.name == n } }
+                            .toSet()
+                    } ?: it.overlays,
                     replaySeconds = o.replaySeconds ?: it.replaySeconds,
                     listen = o.listen ?: it.listen,
                     rtmpUrl = o.rtmpUrl ?: it.rtmpUrl,
                     rtmpKey = o.rtmpKey?.takeIf { encrypted } ?: it.rtmpKey,
-                    rtmpCodec = BroadcastCodec.entries.firstOrNull { c -> c.name == o.rtmpCodec } ?: it.rtmpCodec,
+                    rtmpCodec = BroadcastCodec.entries.firstOrNull { c -> c.name == o.rtmpCodec }
+                        ?: it.rtmpCodec,
                     // Older backups carry only the glassesHost boolean.
                     wifi = LiveWifi.entries.firstOrNull { w -> w.name == o.wifi }
-                        ?: o.glassesHost?.let { host -> if (host) LiveWifi.GLASSES else LiveWifi.DIRECT } ?: it.wifi,
+                        ?: o.glassesHost?.let { host -> if (host) LiveWifi.GLASSES else LiveWifi.DIRECT }
+                        ?: it.wifi,
                     wifiSsid = o.wifiSsid ?: it.wifiSsid,
                     wifiPassword = o.wifiPassword?.takeIf { encrypted } ?: it.wifiPassword,
                     wifiOpen = o.wifiOpen ?: it.wifiOpen,
@@ -412,7 +517,9 @@ class Backups @Inject constructor(
         var voiceChecked = true
         if (glasses != null) {
             // The voice last: a phone that cannot speak it, or glasses that keep theirs, stop the restore with a reason.
-            val keys = glasses.keys.filter { glasses[it] != null && settings.catalogue[it]?.writable == true }.sortedBy { it == VOICE_KEY }
+            val keys =
+                glasses.keys.filter { glasses[it] != null && settings.catalogue[it]?.writable == true }
+                    .sortedBy { it == VOICE_KEY }
             for ((i, key) in keys.withIndex()) {
                 _restoring.value = i to keys.size
                 // Away, nothing more reaches the glasses.
@@ -435,102 +542,126 @@ class Backups @Inject constructor(
 
         // Start or reload the glasses session after restoring identities so the new keys take effect without dropping an unchanged live link mid-write.
         if (identitiesRestored > 0) {
-            val chosen = withContext(Dispatchers.IO) { runCatching { identities.chosen() }.getOrNull() }
+            val chosen =
+                withContext(Dispatchers.IO) { runCatching { identities.chosen() }.getOrNull() }
             if (chosen != null && (!connection.running.value || connection.state.value.link != LinkState.READY || activeIdentityChanged)) {
-                control.reload(GlassesTarget(GlassesLink.Bluetooth(chosen.glassesAddress), chosen.serial))
+                control.reload(
+                    GlassesTarget(
+                        GlassesLink.Bluetooth(chosen.glassesAddress),
+                        chosen.serial
+                    )
+                )
             }
         }
 
         // Restored is only what will still be there after a restart.
         stores.flush()
-        return RestoredBackup(notWritten, voiceChecked, credentialsRestored = encrypted, identitiesRestored = identitiesRestored)
+        return RestoredBackup(
+            notWritten,
+            voiceChecked,
+            credentialsRestored = encrypted,
+            identitiesRestored = identitiesRestored
+        )
     }
 
     /** Restores keystore-sealed identities, logins, bands, toolkit keys and app tokens; returns (identities restored, active key changed). */
-    private suspend fun restoreCredentials(creds: CredentialsJson?): Pair<Int, Boolean> = withContext(Dispatchers.IO) {
-        if (creds == null) return@withContext 0 to false
-        val b64 = Base64.getDecoder()
+    private suspend fun restoreCredentials(creds: CredentialsJson?): Pair<Int, Boolean> =
+        withContext(Dispatchers.IO) {
+            if (creds == null) return@withContext 0 to false
+            val b64 = Base64.getDecoder()
 
-        val beforeSerial = connection.state.value.target?.serial ?: runCatching { identities.currentSerial() }.getOrNull()
-        val beforeBundle = beforeSerial?.let { s -> runCatching { identities.load(s) }.getOrNull() }
+            val beforeSerial = connection.state.value.target?.serial
+                ?: runCatching { identities.currentSerial() }.getOrNull()
+            val beforeBundle =
+                beforeSerial?.let { s -> runCatching { identities.load(s) }.getOrNull() }
 
-        val parsedBundles = mutableListOf<IdentityBundle>()
-        for (o in creds.identities.orEmpty()) {
-            val serial = o.serial?.takeIf { it.isNotBlank() } ?: continue
-            val address = o.glassesAddress?.takeIf { it.isNotBlank() } ?: continue
-            val pemB64 = o.privateKeyPem?.takeIf { it.isNotBlank() } ?: continue
-            // A damaged entry is skipped, not the whole restore: Visor's own settings are already back by now.
-            val pem = runCatching { b64.decode(pemB64).also(::readPrivateKeyPem) }
-                .onFailure { log.add("Backup: skipped the key for $serial, it does not read: ${it.message}") }
-                .getOrNull() ?: continue
-            val deviceKey = o.devicePublicKey?.takeIf { it.isNotBlank() }?.let { runCatching { b64.decode(it) }.getOrNull() }
-            parsedBundles += IdentityBundle(
-                privateKeyPem = pem,
-                glassesAddress = address,
-                serial = serial,
-                createdAt = o.createdAt.orEmpty(),
-                provenance = o.provenance.orEmpty(),
-                state = o.state.orEmpty(),
-                devicePublicKey = deviceKey,
-            )
-        }
-        if (parsedBundles.isNotEmpty()) {
-            identities.importAll(parsedBundles, creds.currentSerial?.takeIf { it.isNotBlank() })
-            pairs.refresh()
-        }
-        val afterBundle = runCatching { identities.chosen() }.getOrNull()
-        val activeChanged = parsedBundles.isNotEmpty() && (beforeBundle == null || beforeBundle != afterBundle)
-
-        creds.metaLogin?.let { m ->
-            if (!m.frla.isNullOrBlank()) metaLogin.restoreLogin(m.frla, m.deviceId?.takeIf { it.isNotBlank() })
-        }
-
-        for (o in creds.bands.orEmpty()) {
-            val serial = o.serial?.takeIf { it.isNotBlank() } ?: continue
-            val address = o.address?.takeIf { it.isNotBlank() } ?: continue
-            // Skipped when damaged, as a pair is: what comes after it in the backup still comes back.
-            val band = runCatching {
-                BandRecord(
+            val parsedBundles = mutableListOf<IdentityBundle>()
+            for (o in creds.identities.orEmpty()) {
+                val serial = o.serial?.takeIf { it.isNotBlank() } ?: continue
+                val address = o.glassesAddress?.takeIf { it.isNotBlank() } ?: continue
+                val pemB64 = o.privateKeyPem?.takeIf { it.isNotBlank() } ?: continue
+                // A damaged entry is skipped, not the whole restore: Visor's own settings are already back by now.
+                val pem = runCatching { b64.decode(pemB64).also(::readPrivateKeyPem) }
+                    .onFailure { log.add("Backup: skipped the key for $serial, it does not read: ${it.message}") }
+                    .getOrNull() ?: continue
+                val deviceKey = o.devicePublicKey?.takeIf { it.isNotBlank() }
+                    ?.let { runCatching { b64.decode(it) }.getOrNull() }
+                parsedBundles += IdentityBundle(
+                    privateKeyPem = pem,
+                    glassesAddress = address,
                     serial = serial,
-                    address = address,
-                    publicKey = o.publicKey?.takeIf { it.isNotBlank() }?.let { b64.decode(it) },
-                    glasses = o.glasses?.takeIf { it.isNotBlank() },
-                    key = o.key?.takeIf { it.isNotBlank() }?.let { b64.decode(it) },
+                    createdAt = o.createdAt.orEmpty(),
+                    provenance = o.provenance.orEmpty(),
+                    state = o.state.orEmpty(),
+                    devicePublicKey = deviceKey,
                 )
-            }.onFailure { log.add("Backup: skipped the band $serial, its key does not read: ${it.message}") }
-                .getOrNull() ?: continue
-            bands.save(band)
-        }
-
-        creds.toolkit?.let { t ->
-            // Without it the toolkit is set up again; what comes after it still comes back.
-            runCatching { toolkit.importState(t) }.onFailure { log.add("Backup: skipped the toolkit, its key does not read: ${it.message}") }
-        }
-        creds.chatGptPlan?.let(chatGpt::importState)
-
-        creds.spotify?.let { s ->
-            s.clientId?.let { spotify.clientId = it }
-            s.clientSecret?.let { spotify.clientSecret = it }
-        }
-
-        creds.developer?.let { d ->
-            d.token?.takeIf { it.isNotBlank() }?.let(developer::restoreToken)
-            d.tokenRequired?.let(developer::requireToken)
-            d.on?.let(developer::set)
-        }
-
-        creds.networkClients?.let { n ->
-            val clients = n.clients.orEmpty().mapNotNull { c ->
-                val name = c.name?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
-                val hash = c.hash?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
-                NetworkClient(name, c.scopes.orEmpty().mapTo(LinkedHashSet(), ::Scope), hash, c.webhook?.ifEmpty { null }, c.topics.orEmpty())
             }
-            networkClients.restore(n.on ?: false, n.lan ?: false, clients)
-        }
+            if (parsedBundles.isNotEmpty()) {
+                identities.importAll(parsedBundles, creds.currentSerial?.takeIf { it.isNotBlank() })
+                pairs.refresh()
+            }
+            val afterBundle = runCatching { identities.chosen() }.getOrNull()
+            val activeChanged =
+                parsedBundles.isNotEmpty() && (beforeBundle == null || beforeBundle != afterBundle)
 
-        log.add("Backup: restored credentials (${parsedBundles.size} pairs)")
-        parsedBundles.size to activeChanged
-    }
+            creds.metaLogin?.let { m ->
+                if (!m.frla.isNullOrBlank()) metaLogin.restoreLogin(
+                    m.frla,
+                    m.deviceId?.takeIf { it.isNotBlank() })
+            }
+
+            for (o in creds.bands.orEmpty()) {
+                val serial = o.serial?.takeIf { it.isNotBlank() } ?: continue
+                val address = o.address?.takeIf { it.isNotBlank() } ?: continue
+                // Skipped when damaged, as a pair is: what comes after it in the backup still comes back.
+                val band = runCatching {
+                    BandRecord(
+                        serial = serial,
+                        address = address,
+                        publicKey = o.publicKey?.takeIf { it.isNotBlank() }?.let { b64.decode(it) },
+                        glasses = o.glasses?.takeIf { it.isNotBlank() },
+                        key = o.key?.takeIf { it.isNotBlank() }?.let { b64.decode(it) },
+                    )
+                }.onFailure { log.add("Backup: skipped the band $serial, its key does not read: ${it.message}") }
+                    .getOrNull() ?: continue
+                bands.save(band)
+            }
+
+            creds.toolkit?.let { t ->
+                // Without it the toolkit is set up again; what comes after it still comes back.
+                runCatching { toolkit.importState(t) }.onFailure { log.add("Backup: skipped the toolkit, its key does not read: ${it.message}") }
+            }
+            creds.chatGptPlan?.let(chatGpt::importState)
+
+            creds.spotify?.let { s ->
+                s.clientId?.let { spotify.clientId = it }
+                s.clientSecret?.let { spotify.clientSecret = it }
+            }
+
+            creds.developer?.let { d ->
+                d.token?.takeIf { it.isNotBlank() }?.let(developer::restoreToken)
+                d.tokenRequired?.let(developer::requireToken)
+                d.on?.let(developer::set)
+            }
+
+            creds.networkClients?.let { n ->
+                val clients = n.clients.orEmpty().mapNotNull { c ->
+                    val name = c.name?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                    val hash = c.hash?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                    NetworkClient(
+                        name,
+                        c.scopes.orEmpty().mapTo(LinkedHashSet(), ::Scope),
+                        hash,
+                        c.webhook?.ifEmpty { null },
+                        c.topics.orEmpty()
+                    )
+                }
+                networkClients.restore(n.on ?: false, n.lan ?: false, clients)
+            }
+
+            log.add("Backup: restored credentials (${parsedBundles.size} pairs)")
+            parsedBundles.size to activeChanged
+        }
 
     private companion object {
         const val WRITE_GAP_MS = 250L
@@ -552,27 +683,36 @@ class Backups @Inject constructor(
             var i = if (text.startsWith('\uFEFF')) 1 else 0
             while (i < text.length) {
                 val c = text[i]
-                val comment = if (quote != null) null else COMMENTS.firstOrNull { (start, _) -> text.startsWith(start, i) }
+                val comment = if (quote != null) null else COMMENTS.firstOrNull { (start, _) ->
+                    text.startsWith(
+                        start,
+                        i
+                    )
+                }
                 when {
                     comment != null -> {
                         val end = text.indexOf(comment.second, i + comment.first.length)
                         i = if (end < 0) text.length else end + comment.second.length
                         continue
                     }
+
                     quote != null && c == '\\' && i + 1 < text.length -> {
                         i++
                         if (text[i] != '\'') out.append(c)
                         out.append(text[i])
                     }
+
                     c == quote -> {
                         quote = null
                         out.append('"')
                     }
+
                     quote != null -> if (c == '"') out.append("\\\"") else out.append(c)
                     c == '"' || c == '\'' -> {
                         quote = c
                         out.append('"')
                     }
+
                     else -> {
                         out.append(c)
                         if (c == '{' || c == '[') depth++

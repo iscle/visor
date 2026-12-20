@@ -12,16 +12,21 @@ import com.macedonga.visor.domain.model.glasses.CAMERA_PHOTO_STARTED
 import com.macedonga.visor.domain.model.glasses.CAMERA_VIDEO_STARTED
 import com.macedonga.visor.domain.model.media.Place
 import com.macedonga.visor.util.allows
-import kotlin.coroutines.resume
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.coroutines.resume
 
 /** Logs the phone's position each time the glasses start a capture. */
-fun notePlaces(context: Context, scope: CoroutineScope, connection: GlassesConnection, log: PlaceLog) {
+fun notePlaces(
+    context: Context,
+    scope: CoroutineScope,
+    connection: GlassesConnection,
+    log: PlaceLog
+) {
     scope.launch {
         connection.state.map { it.device?.camera }.distinctUntilChanged().collect { camera ->
             if (camera != CAMERA_PHOTO_STARTED && camera != CAMERA_VIDEO_STARTED) return@collect
@@ -48,7 +53,11 @@ private suspend fun here(context: Context): Location? {
             val cancel = CancellationSignal()
             done.invokeOnCancellation { cancel.cancel() }
             runCatching {
-                manager.getCurrentLocation(provider, cancel, context.mainExecutor) { location -> if (done.isActive) done.resume(location) }
+                manager.getCurrentLocation(
+                    provider,
+                    cancel,
+                    context.mainExecutor
+                ) { location -> if (done.isActive) done.resume(location) }
             }.onFailure { if (done.isActive) done.resume(null) }
         }
     } ?: last

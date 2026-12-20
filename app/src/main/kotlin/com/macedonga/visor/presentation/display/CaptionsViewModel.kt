@@ -17,11 +17,11 @@ import com.macedonga.visor.domain.repository.display.TranscriptRepository
 import com.macedonga.visor.domain.repository.glasses.GlassesRepository
 import com.macedonga.visor.util.uiState
 import dagger.hilt.android.lifecycle.HiltViewModel
-import javax.inject.Inject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import javax.inject.Inject
 
 /** What the captions screen shows. */
 data class CaptionsUiState(

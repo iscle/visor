@@ -17,20 +17,29 @@ import com.macedonga.visor.domain.model.glasses.HINGE_CLOSED
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.glasses.Mood
 import com.macedonga.visor.domain.model.glasses.moodOf
-import kotlin.math.PI
-import kotlin.math.sin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.math.PI
+import kotlin.math.sin
 
 /** Folded unless connected with the hinge open; while Bluetooth is paused the last reading holds. */
 fun closedOf(state: GlassesState, mood: Mood, lastFolded: Boolean): Boolean = when (mood) {
-    Mood.CONNECTED, Mood.RECORDING, Mood.LOW_BATTERY, Mood.IMPORTING -> state.device?.hinge?.let { it == HINGE_CLOSED } ?: lastFolded
+    Mood.CONNECTED, Mood.RECORDING, Mood.LOW_BATTERY, Mood.IMPORTING -> state.device?.hinge?.let { it == HINGE_CLOSED }
+        ?: lastFolded
+
     else -> true
 }
 
 /** The LED and the touches that follow from the glasses' state, wherever the pair stands. */
 @Composable
-fun Choreography(state: GlassesState, mood: Mood, light: LightFrame, pose: GlassesPose, onConnected: () -> Unit, onShutter: () -> Unit) {
+fun Choreography(
+    state: GlassesState,
+    mood: Mood,
+    light: LightFrame,
+    pose: GlassesPose,
+    onConnected: () -> Unit,
+    onShutter: () -> Unit
+) {
     var lastMood by remember { mutableStateOf(mood) }
     LaunchedEffect(mood) {
         if (mood == Mood.CONNECTED && lastMood == Mood.SEARCHING) onConnected()
@@ -80,7 +89,12 @@ internal fun Hinge(closed: Boolean, pose: GlassesPose, arrival: suspend () -> Un
             second.animateTo(target, HINGE)
         }
         // The framing moves like a camera operator: eases in, follows, settles after the temples.
-        launch { framing.animateTo(target, tween(FRAMING_MS, easing = CubicBezierEasing(0.65f, 0f, 0.35f, 1f))) }
+        launch {
+            framing.animateTo(
+                target,
+                tween(FRAMING_MS, easing = CubicBezierEasing(0.65f, 0f, 0.35f, 1f))
+            )
+        }
     }
     LaunchedEffect(Unit) {
         snapshotFlow { Triple(left.value, right.value, framing.value) }.collect { (l, r, f) ->
@@ -95,7 +109,15 @@ internal fun Hinge(closed: Boolean, pose: GlassesPose, arrival: suspend () -> Un
 fun moodAway(state: GlassesState, live: Boolean, last: Mood): Mood = when {
     state.target == null -> Mood.ABSENT
     state.link == LinkState.READY -> moodOf(state, live)
-    last in setOf(Mood.CONNECTED, Mood.CHARGING, Mood.LOW_BATTERY, Mood.RECORDING, Mood.IMPORTING, Mood.GOING_LIVE) -> Mood.SEARCHING
+    last in setOf(
+        Mood.CONNECTED,
+        Mood.CHARGING,
+        Mood.LOW_BATTERY,
+        Mood.RECORDING,
+        Mood.IMPORTING,
+        Mood.GOING_LIVE
+    ) -> Mood.SEARCHING
+
     else -> last
 }
 
@@ -103,7 +125,10 @@ fun moodAway(state: GlassesState, live: Boolean, last: Mood): Mood = when {
 suspend fun GlassesPose.nod() {
     val a = Animatable(0f)
     try {
-        a.animateTo(NOD_DEGREES, tween(140, easing = CubicBezierEasing(0.3f, 0f, 0.2f, 1f))) { pitchDegrees = value }
+        a.animateTo(
+            NOD_DEGREES,
+            tween(140, easing = CubicBezierEasing(0.3f, 0f, 0.2f, 1f))
+        ) { pitchDegrees = value }
         a.animateTo(0f, spring(dampingRatio = 0.45f, stiffness = 260f)) { pitchDegrees = value }
     } finally {
         pitchDegrees = 0f
@@ -114,7 +139,12 @@ suspend fun GlassesPose.nod() {
 suspend fun GlassesPose.shake() {
     val a = Animatable(0f)
     try {
-        for (to in listOf(SHAKE_DEGREES, -SHAKE_DEGREES, SHAKE_DEGREES * 0.6f, -SHAKE_DEGREES * 0.35f)) {
+        for (to in listOf(
+            SHAKE_DEGREES,
+            -SHAKE_DEGREES,
+            SHAKE_DEGREES * 0.6f,
+            -SHAKE_DEGREES * 0.35f
+        )) {
             a.animateTo(to, tween(90)) { gestureYaw = value }
         }
         a.animateTo(0f, spring(dampingRatio = 0.6f, stiffness = 400f)) { gestureYaw = value }
@@ -145,6 +175,7 @@ private fun againstStops(v: Float) = when {
 private val HINGE = spring<Float>(dampingRatio = 0.7f, stiffness = 150f)
 private const val STAGGER_MS = 140L
 private const val FRAMING_MS = 1050
+
 /** Coming home, the pair has faded in before it unfolds. */
 private const val ARRIVAL_MS = 520L
 private const val NOD_DEGREES = 7f

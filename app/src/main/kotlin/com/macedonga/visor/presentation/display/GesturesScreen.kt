@@ -33,12 +33,12 @@ import com.macedonga.visor.domain.model.band.BandGesture
 import com.macedonga.visor.domain.model.settings.Topic
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.common.rememberHaptics
-import com.macedonga.visor.presentation.navigation.TopicKey
 import com.macedonga.visor.presentation.components.Footnote
 import com.macedonga.visor.presentation.components.RowFrame
 import com.macedonga.visor.presentation.components.Rows
-import com.macedonga.visor.presentation.settings.components.SettingsPage
 import com.macedonga.visor.presentation.components.ValueRow
+import com.macedonga.visor.presentation.navigation.TopicKey
+import com.macedonga.visor.presentation.settings.components.SettingsPage
 import com.macedonga.visor.presentation.theme.Visor
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
@@ -57,46 +57,49 @@ enum class Lesson(val title: Int, val how: Int) {
 
     companion object {
         /** Band events to lessons; a single tap waits DOUBLE_WINDOW_MS for a double. */
-        suspend fun judge(gestures: Flow<BandGesture>, onLesson: suspend (Lesson) -> Unit) = coroutineScope {
-            var pending: Job? = null
-            var quietUntil = 0L
-            gestures.collect { g ->
-                val now = SystemClock.uptimeMillis()
-                when {
-                    g.derived == DERIVED_SINGLE_TAP -> {
-                        pending?.cancel()
-                        if (now < quietUntil) return@collect
-                        val lesson = when (g.finger) {
-                            FINGER_INDEX -> SELECT
-                            FINGER_MIDDLE -> BACK
-                            else -> null
-                        } ?: return@collect
-                        pending = launch {
-                            delay(DOUBLE_WINDOW_MS)
-                            onLesson(lesson)
+        suspend fun judge(gestures: Flow<BandGesture>, onLesson: suspend (Lesson) -> Unit) =
+            coroutineScope {
+                var pending: Job? = null
+                var quietUntil = 0L
+                gestures.collect { g ->
+                    val now = SystemClock.uptimeMillis()
+                    when {
+                        g.derived == DERIVED_SINGLE_TAP -> {
+                            pending?.cancel()
+                            if (now < quietUntil) return@collect
+                            val lesson = when (g.finger) {
+                                FINGER_INDEX -> SELECT
+                                FINGER_MIDDLE -> BACK
+                                else -> null
+                            } ?: return@collect
+                            pending = launch {
+                                delay(DOUBLE_WINDOW_MS)
+                                onLesson(lesson)
+                            }
                         }
-                    }
-                    g.derived == DERIVED_DOUBLE_TAP -> {
-                        pending?.cancel()
-                        when (g.finger) {
-                            FINGER_MIDDLE -> onLesson(WAKE)
-                            FINGER_THUMB, FINGER_INDEX -> onLesson(ASSISTANT)
+
+                        g.derived == DERIVED_DOUBLE_TAP -> {
+                            pending?.cancel()
+                            when (g.finger) {
+                                FINGER_MIDDLE -> onLesson(WAKE)
+                                FINGER_THUMB, FINGER_INDEX -> onLesson(ASSISTANT)
+                            }
                         }
-                    }
-                    // A hold, and a swipe, can come as more than one event: the first counts.
-                    now < quietUntil -> Unit
-                    g.derived == DERIVED_HOLD && g.finger == FINGER_MIDDLE -> {
-                        pending?.cancel()
-                        quietUntil = now + QUIET_MS
-                        onLesson(APPS)
-                    }
-                    g.action in ACTION_UP..ACTION_RIGHT || g.derived in DERIVED_UP..DERIVED_RIGHT -> {
-                        quietUntil = now + QUIET_MS
-                        onLesson(SCROLL)
+                        // A hold, and a swipe, can come as more than one event: the first counts.
+                        now < quietUntil -> Unit
+                        g.derived == DERIVED_HOLD && g.finger == FINGER_MIDDLE -> {
+                            pending?.cancel()
+                            quietUntil = now + QUIET_MS
+                            onLesson(APPS)
+                        }
+
+                        g.action in ACTION_UP..ACTION_RIGHT || g.derived in DERIVED_UP..DERIVED_RIGHT -> {
+                            quietUntil = now + QUIET_MS
+                            onLesson(SCROLL)
+                        }
                     }
                 }
             }
-        }
 
         private const val FINGER_THUMB = 1
         private const val FINGER_INDEX = 2
@@ -108,6 +111,7 @@ enum class Lesson(val title: Int, val how: Int) {
         private const val DERIVED_HOLD = 3
         private const val DERIVED_UP = 5
         private const val DERIVED_RIGHT = 8
+
         // Longer than the gap between a double tap's two taps.
         private const val DOUBLE_WINDOW_MS = 420L
         private const val QUIET_MS = 600L
@@ -142,7 +146,12 @@ fun GesturesScreen(open: (NavKey) -> Unit, model: GesturesViewModel = hiltViewMo
         }
         if (!setUp) {
             item(key = "band") {
-                Rows({ ValueRow(stringResource(R.string.onboard_band_pair), null, onClick = { open(TopicKey(Topic.BAND.name)) }) })
+                Rows({
+                    ValueRow(
+                        stringResource(R.string.onboard_band_pair),
+                        null,
+                        onClick = { open(TopicKey(Topic.BAND.name)) })
+                })
                 Spacer(Modifier.height(16.dp))
             }
         }
@@ -151,7 +160,12 @@ fun GesturesScreen(open: (NavKey) -> Unit, model: GesturesViewModel = hiltViewMo
             Rows(
                 *Lesson.entries.map { lesson ->
                     @Composable {
-                        RowFrame(stringResource(lesson.title), onClick = null, sub = stringResource(lesson.how), dim = idle) { Progress(counts[lesson.ordinal]) }
+                        RowFrame(
+                            stringResource(lesson.title),
+                            onClick = null,
+                            sub = stringResource(lesson.how),
+                            dim = idle
+                        ) { Progress(counts[lesson.ordinal]) }
                     }
                 }.toTypedArray(),
             )
@@ -163,13 +177,31 @@ fun GesturesScreen(open: (NavKey) -> Unit, model: GesturesViewModel = hiltViewMo
 @Composable
 private fun Progress(count: Int) {
     if (count >= GOAL) {
-        Icon(VisorIcons.Check, stringResource(R.string.done), Modifier.padding(start = 12.dp).size(20.dp), tint = Color.White)
+        Icon(
+            VisorIcons.Check,
+            stringResource(R.string.done),
+            Modifier
+                .padding(start = 12.dp)
+                .size(20.dp),
+            tint = Color.White
+        )
         return
     }
     val heard = stringResource(R.string.lesson_progress, count, GOAL)
-    Row(Modifier.padding(start = 12.dp).clearAndSetSemantics { contentDescription = heard }, horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        Modifier
+            .padding(start = 12.dp)
+            .clearAndSetSemantics { contentDescription = heard },
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
         repeat(GOAL) { i ->
-            Box(Modifier.size(7.dp).clip(CircleShape).background(if (i < count) Color.White else Visor.colors.control))
+            Box(
+                Modifier
+                    .size(7.dp)
+                    .clip(CircleShape)
+                    .background(if (i < count) Color.White else Visor.colors.control)
+            )
         }
     }
 }

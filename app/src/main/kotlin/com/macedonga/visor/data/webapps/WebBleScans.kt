@@ -16,7 +16,6 @@ import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.log.responderScope
 import com.macedonga.visor.data.proto.meta.smartglass.smartglassbrowser.BluetoothDataFilter
 import com.macedonga.visor.data.proto.meta.smartglass.smartglassbrowser.WebappBleAdvertisement
-import com.macedonga.visor.data.proto.meta.smartglass.smartglassbrowser.WebappBleScanFilter as WebScanFilter
 import com.macedonga.visor.data.proto.meta.smartglass.smartglassbrowser.WebappBleScanStartRequest
 import com.macedonga.visor.data.proto.meta.smartglass.smartglassbrowser.webappBleAdvertisement
 import com.macedonga.visor.data.proto.meta.smartglass.smartglassbrowser.webappBleManufacturerData
@@ -24,15 +23,16 @@ import com.macedonga.visor.data.proto.meta.smartglass.smartglassbrowser.webappBl
 import com.macedonga.visor.data.proto.meta.smartglass.smartglassbrowser.webappBleServiceData
 import com.macedonga.visor.util.allows
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.launch
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Provider
 import javax.inject.Singleton
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.channels.BufferOverflow
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.launch
+import com.macedonga.visor.data.proto.meta.smartglass.smartglassbrowser.WebappBleScanFilter as WebScanFilter
 
 /**
  * BLE scans for the Display's web apps (navigator.bluetooth.requestLEScan, the browser's NativeBluetoothLeScanBridge):
@@ -59,7 +59,8 @@ class WebBleScans @Inject constructor(
     )
 
     fun start(connection: DataXConnection, channel: Int, payload: ByteArray) {
-        val request = runCatching { WebappBleScanStartRequest.parseFrom(payload) }.getOrNull() ?: return
+        val request =
+            runCatching { WebappBleScanStartRequest.parseFrom(payload) }.getOrNull() ?: return
         val id = request.requestId
         val filters = request.filtersList.map { it.toByteArray() }
         val started = webappBleScanStartResponse { requestId = id }.toByteArray()
@@ -67,13 +68,36 @@ class WebBleScans @Inject constructor(
         scans.remove(channel)?.stop()
         // A web app speaking to Visor through visor-kit, not a scan.
         kit.get().frameOf(filters)?.let { frame ->
-            scope.launch { runCatching { connection.send(reply, started, messageType = MT_START_RESPONSE) } }
+            scope.launch {
+                runCatching {
+                    connection.send(
+                        reply,
+                        started,
+                        messageType = MT_START_RESPONSE
+                    )
+                }
+            }
             kit.get().onScan(connection, channel, id, frame)
             return
         }
-        val scan = Scan(connection, reply, id, request.acceptAllAdvertisements, request.keepRepeatedDevices, filters.mapNotNull(::filter))
+        val scan = Scan(
+            connection,
+            reply,
+            id,
+            request.acceptAllAdvertisements,
+            request.keepRepeatedDevices,
+            filters.mapNotNull(::filter)
+        )
         scans[channel] = scan
-        scope.launch { runCatching { connection.send(reply, started, messageType = MT_START_RESPONSE) } }
+        scope.launch {
+            runCatching {
+                connection.send(
+                    reply,
+                    started,
+                    messageType = MT_START_RESPONSE
+                )
+            }
+        }
         scan.start()
     }
 
@@ -93,12 +117,20 @@ class WebBleScans @Inject constructor(
         )
     }.getOrNull()
 
-    private fun data(f: BluetoothDataFilter): Pair<ByteArray, ByteArray> = f.dataPrefix.toByteArray() to f.mask.toByteArray()
+    private fun data(f: BluetoothDataFilter): Pair<ByteArray, ByteArray> =
+        f.dataPrefix.toByteArray() to f.mask.toByteArray()
 
     // A full UUID, or a 16- or 32-bit one on the Bluetooth base.
     private fun uuid(text: String): UUID {
         val t = text.trim().lowercase()
-        if (t.length <= 8 && t.all { it.isDigit() || it in 'a'..'f' }) return UUID.fromString("${t.padStart(8, '0')}-0000-1000-8000-00805f9b34fb")
+        if (t.length <= 8 && t.all { it.isDigit() || it in 'a'..'f' }) return UUID.fromString(
+            "${
+                t.padStart(
+                    8,
+                    '0'
+                )
+            }-0000-1000-8000-00805f9b34fb"
+        )
         return UUID.fromString(t)
     }
 
@@ -111,21 +143,35 @@ class WebBleScans @Inject constructor(
         private val filters: List<Filter>,
     ) : ScanCallback() {
         private val seen = ConcurrentHashMap<String, Long>()
-        private val out = Channel<WebappBleAdvertisement>(capacity = OUT_BUFFER, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+        private val out = Channel<WebappBleAdvertisement>(
+            capacity = OUT_BUFFER,
+            onBufferOverflow = BufferOverflow.DROP_OLDEST
+        )
         private var sender: Job? = null
         private var linkWatch: Job? = null
         private val scanner get() = context.getSystemService(BluetoothManager::class.java)?.adapter?.bluetoothLeScanner
 
         @SuppressLint("MissingPermission")
         fun start() {
-            sender = scope.launch { for (ad in out) runCatching { mux.send(reply, ad.toByteArray(), messageType = MT_ADVERTISEMENT) } }
+            sender = scope.launch {
+                for (ad in out) runCatching {
+                    mux.send(
+                        reply,
+                        ad.toByteArray(),
+                        messageType = MT_ADVERTISEMENT
+                    )
+                }
+            }
             linkWatch = scope.launch {
                 mux.awaitGone()
                 if (scans.values.remove(this@Scan)) stop()
             }
             if (!context.allows(Manifest.permission.BLUETOOTH_SCAN)) return log.add("Web app scans: no Bluetooth scan permission")
-            val settings = ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build()
-            runCatching { scanner?.startScan(hardwareFilters(), settings, this) ?: error("Bluetooth is off") }
+            val settings =
+                ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build()
+            runCatching {
+                scanner?.startScan(hardwareFilters(), settings, this) ?: error("Bluetooth is off")
+            }
                 .onSuccess { log.add("Web app scans: scanning for a web app (${if (acceptAll) "every device" else "${filters.size} filters"})") }
                 .onFailure { log.add("Web app scans: could not scan: ${it.message}") }
         }
@@ -138,13 +184,21 @@ class WebBleScans @Inject constructor(
                 ScanFilter.Builder().apply {
                     f.services.firstOrNull()?.let { setServiceUuid(ParcelUuid(it)) }
                     f.name?.let { setDeviceName(it) }
-                    f.manufacturer.entries.firstOrNull()?.let { (company, d) -> setManufacturerData(company, d.first, mask(d)) }
-                    f.serviceData.entries.firstOrNull()?.let { (service, d) -> setServiceData(ParcelUuid(service), d.first, mask(d)) }
+                    f.manufacturer.entries.firstOrNull()
+                        ?.let { (company, d) -> setManufacturerData(company, d.first, mask(d)) }
+                    f.serviceData.entries.firstOrNull()?.let { (service, d) ->
+                        setServiceData(
+                            ParcelUuid(service),
+                            d.first,
+                            mask(d)
+                        )
+                    }
                 }.build()
             }
         }
 
-        private fun mask(d: Pair<ByteArray, ByteArray>) = d.second.takeIf { it.size == d.first.size } ?: ByteArray(d.first.size) { -1 }
+        private fun mask(d: Pair<ByteArray, ByteArray>) =
+            d.second.takeIf { it.size == d.first.size } ?: ByteArray(d.first.size) { -1 }
 
         @SuppressLint("MissingPermission")
         fun stop() {
@@ -177,10 +231,18 @@ class WebBleScans @Inject constructor(
             val uuids = record.serviceUuids.orEmpty().map { it.uuid }
             if (!uuids.containsAll(f.services)) return false
             for ((company, d) in f.manufacturer) {
-                if (!prefixed(record.getManufacturerSpecificData(company) ?: return false, d)) return false
+                if (!prefixed(
+                        record.getManufacturerSpecificData(company) ?: return false,
+                        d
+                    )
+                ) return false
             }
             for ((service, d) in f.serviceData) {
-                if (!prefixed(record.getServiceData(ParcelUuid(service)) ?: return false, d)) return false
+                if (!prefixed(
+                        record.getServiceData(ParcelUuid(service)) ?: return false,
+                        d
+                    )
+                ) return false
             }
             return true
         }
@@ -195,27 +257,32 @@ class WebBleScans @Inject constructor(
         }
 
         @SuppressLint("MissingPermission")
-        private fun adOf(r: ScanResult, now: Long): WebappBleAdvertisement = webappBleAdvertisement {
-            val record = r.scanRecord
-            requestId = id
-            deviceAddress = r.device.address
-            (record?.deviceName ?: runCatching { r.device.name }.getOrNull())?.let { name = it }
-            rssi = r.rssi
-            hasRssi = true
-            if (r.txPower != ScanResult.TX_POWER_NOT_PRESENT) {
-                txPower = r.txPower
-                hasTxPower = true
+        private fun adOf(r: ScanResult, now: Long): WebappBleAdvertisement =
+            webappBleAdvertisement {
+                val record = r.scanRecord
+                requestId = id
+                deviceAddress = r.device.address
+                (record?.deviceName ?: runCatching { r.device.name }.getOrNull())?.let { name = it }
+                rssi = r.rssi
+                hasRssi = true
+                if (r.txPower != ScanResult.TX_POWER_NOT_PRESENT) {
+                    txPower = r.txPower
+                    hasTxPower = true
+                }
+                record?.serviceUuids.orEmpty().forEach { uuids += it.uuid.toString() }
+                val makers = record?.manufacturerSpecificData
+                if (makers != null) {
+                    for (i in 0 until makers.size()) manufacturerData += webappBleManufacturerData {
+                        companyId = makers.keyAt(i); data = makers.valueAt(i).toByteString()
+                    }
+                }
+                record?.serviceData.orEmpty().forEach { (uuid, bytes) ->
+                    serviceData += webappBleServiceData {
+                        service = uuid.uuid.toString(); data = bytes.toByteString()
+                    }
+                }
+                timestampMs = now
             }
-            record?.serviceUuids.orEmpty().forEach { uuids += it.uuid.toString() }
-            val makers = record?.manufacturerSpecificData
-            if (makers != null) {
-                for (i in 0 until makers.size()) manufacturerData += webappBleManufacturerData { companyId = makers.keyAt(i); data = makers.valueAt(i).toByteString() }
-            }
-            record?.serviceData.orEmpty().forEach { (uuid, bytes) ->
-                serviceData += webappBleServiceData { service = uuid.uuid.toString(); data = bytes.toByteString() }
-            }
-            timestampMs = now
-        }
     }
 
     companion object {
@@ -223,6 +290,7 @@ class WebBleScans @Inject constructor(
         const val MT_ADVERTISEMENT = 18
         const val MT_STOP = 19
         const val MT_START_RESPONSE = 20
+
         // A device heard again goes to the page at most this often.
         private const val REPEAT_MS = 250L
         private const val OUT_BUFFER = 64

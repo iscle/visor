@@ -122,7 +122,9 @@ fun NativeLoginPage(onDone: () -> Unit, model: NativeLoginViewModel = hiltViewMo
             .imePadding()
             .padding(horizontal = 24.dp),
     ) {
-        Row(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+        Row(Modifier
+            .fillMaxWidth()
+            .padding(top = 8.dp)) {
             RoundIcon(VisorIcons.ChevronLeft, stringResource(R.string.settings_back), back)
         }
         if (s == null || screen.items.isEmpty()) {
@@ -137,7 +139,12 @@ fun NativeLoginPage(onDone: () -> Unit, model: NativeLoginViewModel = hiltViewMo
             }
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 if (stuck) {
-                    Text(stringResource(R.string.native_login_stuck), style = Visor.type.body, color = Visor.colors.textSecondary, textAlign = TextAlign.Center)
+                    Text(
+                        stringResource(R.string.native_login_stuck),
+                        style = Visor.type.body,
+                        color = Visor.colors.textSecondary,
+                        textAlign = TextAlign.Center
+                    )
                 } else {
                     ProgressRing(null, Modifier.size(28.dp), color = Visor.colors.textSecondary)
                 }
@@ -148,9 +155,20 @@ fun NativeLoginPage(onDone: () -> Unit, model: NativeLoginViewModel = hiltViewMo
     }
     s?.dialog?.let { d ->
         VisorSheet({ session.dismissDialog() }) {
-            val message = if (d.failed) stringResource(R.string.native_login_request_failed) else d.message
-            SheetBody { (d.title ?: message)?.let { SheetTitle(it, message.takeIf { d.title != null }) } }
-            FlowRow(Modifier.padding(horizontal = SIDE), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            val message =
+                if (d.failed) stringResource(R.string.native_login_request_failed) else d.message
+            SheetBody {
+                (d.title ?: message)?.let {
+                    SheetTitle(
+                        it,
+                        message.takeIf { d.title != null })
+                }
+            }
+            FlowRow(
+                Modifier.padding(horizontal = SIDE),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 // Meta lists the main answer last; it goes first and white, as in every other sheet.
                 d.buttons.asReversed().forEachIndexed { i, (label, handler) ->
                     ActionPill(label ?: stringResource(android.R.string.ok), {
@@ -169,27 +187,64 @@ private fun Content(screen: Page, s: BloksSession.State, session: BloksSession) 
     val others = screen.items.filterIsInstance<Button>().filter { it !== primary }
     val fields = screen.items.filterIsInstance<Field>()
     Column(Modifier.fillMaxSize()) {
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = 24.dp)) {
+        Column(Modifier
+            .weight(1f)
+            .verticalScroll(rememberScrollState())
+            .padding(top = 24.dp)) {
             screen.items.forEach { item ->
                 when (item) {
-                    is Heading -> Text(item.text, style = Visor.type.title, color = Visor.colors.textPrimary, modifier = Modifier.asHeading().padding(bottom = 12.dp))
+                    is Heading -> Text(
+                        item.text,
+                        style = Visor.type.title,
+                        color = Visor.colors.textPrimary,
+                        modifier = Modifier
+                            .asHeading()
+                            .padding(bottom = 12.dp)
+                    )
+
                     is Paragraph -> ParagraphText(item, session)
-                    is Field -> FieldWell(item, session, index = fields.indexOf(item), depth = s.depth, last = item === fields.last()) {
+                    is Field -> FieldWell(
+                        item,
+                        session,
+                        index = fields.indexOf(item),
+                        depth = s.depth,
+                        last = item === fields.last()
+                    ) {
                         primary?.takeIf { it.enabled }?.let { session.run(it.event) }
                     }
+
                     is Button -> {}
                 }
             }
             // The screen's other ways on (another code, a password instead): quiet pills under what it asks.
             if (others.isNotEmpty()) {
-                FlowRow(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    others.forEach { action -> ActionPill(action.label, { session.run(action.event) }, quiet = true, enabled = action.enabled && !s.busy) }
+                FlowRow(
+                    Modifier.padding(top = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    others.forEach { action ->
+                        ActionPill(
+                            action.label,
+                            { session.run(action.event) },
+                            quiet = true,
+                            enabled = action.enabled && !s.busy
+                        )
+                    }
                 }
             }
         }
         Toast(s)
         if (primary != null) {
-            WidePill(primary.label, { session.run(primary.event) }, Modifier.padding(top = 8.dp).fillMaxWidth(), enabled = primary.enabled && !s.busy, busy = s.busy)
+            WidePill(
+                primary.label,
+                { session.run(primary.event) },
+                Modifier
+                    .padding(top = 8.dp)
+                    .fillMaxWidth(),
+                enabled = primary.enabled && !s.busy,
+                busy = s.busy
+            )
         }
         Spacer(Modifier.height(16.dp))
     }
@@ -202,7 +257,12 @@ private fun ParagraphText(item: Paragraph, session: BloksSession) {
             val click = span.onClick
             if (click != null) {
                 withLink(LinkAnnotation.Clickable("bloks") { session.run(click) }) {
-                    withStyle(SpanStyle(color = Visor.colors.textPrimary, textDecoration = TextDecoration.Underline)) { append(span.text) }
+                    withStyle(
+                        SpanStyle(
+                            color = Visor.colors.textPrimary,
+                            textDecoration = TextDecoration.Underline
+                        )
+                    ) { append(span.text) }
                 }
             } else {
                 append(span.text)
@@ -222,8 +282,12 @@ private fun ParagraphText(item: Paragraph, session: BloksSession) {
 private fun WindowFlags(secure: Boolean, keepOn: Boolean) {
     val window = (LocalActivity.current as? ComponentActivity)?.window ?: return
     DisposableEffect(secure, keepOn) {
-        if (secure) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE) else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        if (keepOn) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        if (secure) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE) else window.clearFlags(
+            WindowManager.LayoutParams.FLAG_SECURE
+        )
+        if (keepOn) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.clearFlags(
+            WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+        )
         onDispose {
             window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
             window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -236,14 +300,27 @@ private fun WindowFlags(secure: Boolean, keepOn: Boolean) {
 @Composable
 private fun DateAsked(ask: NativeLoginViewModel.DateAsk?, answered: () -> Unit) {
     val current = ask ?: return
-    val picker = rememberDatePickerState(initialSelectedDateMillis = current.initialSeconds?.times(1000))
+    val picker =
+        rememberDatePickerState(initialSelectedDateMillis = current.initialSeconds?.times(1000))
     val answer = { seconds: Long? ->
         answered()
         current.done(seconds)
     }
     VisorSheet({ answer(null) }) {
-        SheetBody { DatePicker(picker, title = null, headline = null, showModeToggle = false, colors = DatePickerDefaults.colors(containerColor = Visor.colors.surface)) }
-        SheetAnswers(stringResource(R.string.settings_save), { answer(picker.selectedDateMillis?.div(1000)) }, stringResource(R.string.cancel), { answer(null) })
+        SheetBody {
+            DatePicker(
+                picker,
+                title = null,
+                headline = null,
+                showModeToggle = false,
+                colors = DatePickerDefaults.colors(containerColor = Visor.colors.surface)
+            )
+        }
+        SheetAnswers(
+            stringResource(R.string.settings_save),
+            { answer(picker.selectedDateMillis?.div(1000)) },
+            stringResource(R.string.cancel),
+            { answer(null) })
     }
 }
 
@@ -257,7 +334,12 @@ private fun ColumnScope.Toast(s: BloksSession.State) {
         delay(s.toastMillis.coerceIn(1500L, 8000L))
         shown = null
     }
-    AnimatedVisibility(shown != null, Modifier.align(Alignment.CenterHorizontally), enter = fadeIn(), exit = fadeOut()) {
+    AnimatedVisibility(
+        shown != null,
+        Modifier.align(Alignment.CenterHorizontally),
+        enter = fadeIn(),
+        exit = fadeOut()
+    ) {
         Text(
             shown.orEmpty(),
             style = Visor.type.label,
@@ -274,21 +356,40 @@ private fun ColumnScope.Toast(s: BloksSession.State) {
 
 /** A field in the setup's look: a rounded well, its name inside while empty, the text in white as it is typed. */
 @Composable
-private fun FieldWell(item: Field, session: BloksSession, index: Int, depth: Int, last: Boolean, onGo: () -> Unit) {
+private fun FieldWell(
+    item: Field,
+    session: BloksSession,
+    index: Int,
+    depth: Int,
+    last: Boolean,
+    onGo: () -> Unit
+) {
     val input = item.input
     val focus = LocalFocusManager.current
     // Go on the last field or one with its own submit; Next moves on to the field below.
     val go = last || input.onSubmit != null
     // Meta redraws the screen on every keystroke and may hand a new node each time: the field is its place on the
     // screen, and it keeps its own text and cursor.
-    var value by remember(depth, index) { mutableStateOf(TextFieldValue(input.text, TextRange(input.text.length))) }
+    var value by remember(depth, index) {
+        mutableStateOf(
+            TextFieldValue(
+                input.text,
+                TextRange(input.text.length)
+            )
+        )
+    }
     val text = value.text
     val requester = remember(depth, index) { FocusRequester() }
     if (index == 0) LaunchedEffect(depth) { runCatching { requester.requestFocus() } }
     val code = input.keyboard == "passcode"
     val label = item.label.ifEmpty { if (code) stringResource(R.string.login_code) else input.hint }
     val style = if (code) {
-        Visor.type.readoutSmall.copy(color = Visor.colors.textPrimary, fontSize = 28.sp, letterSpacing = 10.sp, textAlign = TextAlign.Center)
+        Visor.type.readoutSmall.copy(
+            color = Visor.colors.textPrimary,
+            fontSize = 28.sp,
+            letterSpacing = 10.sp,
+            textAlign = TextAlign.Center
+        )
     } else {
         Visor.type.body.copy(color = Visor.colors.textPrimary)
     }
@@ -306,7 +407,10 @@ private fun FieldWell(item: Field, session: BloksSession, index: Int, depth: Int
             value = value,
             onValueChange = { next ->
                 val clipped = if (input.maxLength > 0 && next.text.length > input.maxLength) {
-                    next.copy(text = next.text.take(input.maxLength), selection = TextRange(input.maxLength))
+                    next.copy(
+                        text = next.text.take(input.maxLength),
+                        selection = TextRange(input.maxLength)
+                    )
                 } else {
                     next
                 }
@@ -333,11 +437,19 @@ private fun FieldWell(item: Field, session: BloksSession, index: Int, depth: Int
                 },
                 imeAction = if (go) ImeAction.Go else ImeAction.Next,
             ),
-            keyboardActions = KeyboardActions(onAny = { if (go) input.onSubmit?.let(session::run) ?: onGo() else focus.moveFocus(FocusDirection.Down) }),
+            keyboardActions = KeyboardActions(onAny = {
+                if (go) input.onSubmit?.let(session::run) ?: onGo() else focus.moveFocus(
+                    FocusDirection.Down
+                )
+            }),
             modifier = Modifier
                 .fillMaxWidth()
                 .focusRequester(requester)
-                .onFocusChanged { f -> (if (f.isFocused) input.onFocus else input.onBlur)?.let(session::run) },
+                .onFocusChanged { f ->
+                    (if (f.isFocused) input.onFocus else input.onBlur)?.let(
+                        session::run
+                    )
+                },
         )
     }
 }

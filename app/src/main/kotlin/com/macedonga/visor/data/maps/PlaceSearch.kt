@@ -20,13 +20,6 @@ import com.macedonga.visor.domain.util.LooseLong
 import com.macedonga.visor.domain.util.LooseObject
 import com.macedonga.visor.domain.util.LooseString
 import com.macedonga.visor.domain.util.VisorJson
-import java.io.IOException
-import java.net.URLEncoder
-import java.util.Locale
-import javax.inject.Inject
-import javax.inject.Singleton
-import kotlin.math.cos
-import kotlin.math.roundToInt
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
@@ -36,6 +29,13 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.jsonArray
+import java.io.IOException
+import java.net.URLEncoder
+import java.util.Locale
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlin.math.cos
+import kotlin.math.roundToInt
 
 /** svc55072, place search: Nominatim places around the phone, nearest first; a prewarm gets none at once and fills the cache. */
 @Singleton
@@ -45,11 +45,13 @@ class PlaceSearch @Inject constructor(
     private val log: EventLog,
 ) : Responder {
     private val scope = responderScope(log, "Place search")
+
     // Nominatim allows one request a second, and the glasses send their prewarms together.
     private val nominatim = Mutex()
     private var lastAsked = 0L
     private val cache = object : LinkedHashMap<String, Cached>(16, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Cached>) = size > CACHE_SIZE
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Cached>) =
+            size > CACHE_SIZE
     }
 
     private class Cached(val at: Long, val places: Deferred<List<Place>>)
@@ -71,17 +73,33 @@ class PlaceSearch @Inject constructor(
         val reply = DataXConnection.mirror(message.info.channelId)
         when (message.info.messageType) {
             MT_SEARCH, MT_SEARCH_REQUEST -> {
-                val req = runCatching { PlaceSearchRequest.parseFrom(message.payload) }.getOrNull() ?: return
+                val req = runCatching { PlaceSearchRequest.parseFrom(message.payload) }.getOrNull()
+                    ?: return
                 val query = req.query.trim()
                 val radius = req.radiusInMeters.takeIf { it > 0f }?.toDouble() ?: DEFAULT_RADIUS_M
                 if (req.prewarm) {
-                    connection.send(reply, placeSearchResponse { resultValue = RESULT_SUCCESS }.toByteArray(), messageType = MT_SEARCH_RESPONSE)
+                    connection.send(
+                        reply,
+                        placeSearchResponse { resultValue = RESULT_SUCCESS }.toByteArray(),
+                        messageType = MT_SEARCH_RESPONSE
+                    )
                     scope.launch { places(query, radius, here()) }
                     return
                 }
-                scope.launch { connection.send(reply, answer(query, radius), messageType = MT_SEARCH_RESPONSE) }
+                scope.launch {
+                    connection.send(
+                        reply,
+                        answer(query, radius),
+                        messageType = MT_SEARCH_RESPONSE
+                    )
+                }
             }
-            MT_MEDIA_REQUEST -> connection.send(reply, ByteArray(0), messageType = MT_MEDIA_RESPONSE)
+
+            MT_MEDIA_REQUEST -> connection.send(
+                reply,
+                ByteArray(0),
+                messageType = MT_MEDIA_RESPONSE
+            )
         }
     }
 
@@ -109,13 +127,31 @@ class PlaceSearch @Inject constructor(
     /** Shared with the same search near the same spot from the last five minutes, finished or still running. */
     private suspend fun places(query: String, radius: Double, here: LatLng?): List<Place> {
         if (query.isEmpty()) return emptyList()
-        val key = query.lowercase(Locale.ROOT) + "@" + (here?.let { "%.3f,%.3f".format(Locale.ROOT, it.lat, it.lng) } ?: "")
+        val key = query.lowercase(Locale.ROOT) + "@" + (here?.let {
+            "%.3f,%.3f".format(
+                Locale.ROOT,
+                it.lat,
+                it.lng
+            )
+        } ?: "")
         val now = System.currentTimeMillis()
         val work = synchronized(cache) {
-            cache[key]?.takeIf { now - it.at < CACHE_MS }?.places ?: scope.async { searchNear(query, radius, here) }.also { d ->
+            cache[key]?.takeIf { now - it.at < CACHE_MS }?.places ?: scope.async {
+                searchNear(
+                    query,
+                    radius,
+                    here
+                )
+            }.also { d ->
                 cache[key] = Cached(now, d)
                 // A failed search is not kept.
-                d.invokeOnCompletion { e -> if (e != null) synchronized(cache) { if (cache[key]?.places === d) cache.remove(key) } }
+                d.invokeOnCompletion { e ->
+                    if (e != null) synchronized(cache) {
+                        if (cache[key]?.places === d) cache.remove(
+                            key
+                        )
+                    }
+                }
             }
         }
         return work.await()
@@ -142,24 +178,33 @@ class PlaceSearch @Inject constructor(
         val r = radius.coerceIn(MIN_RADIUS_M, MAX_RADIUS_M)
         val dLat = r / METRES_PER_DEGREE
         val dLng = r / (METRES_PER_DEGREE * cos(Math.toRadians(here.lat)).coerceAtLeast(MIN_COS))
-        return listOf(here.lng - dLng, here.lat + dLat, here.lng + dLng, here.lat - dLat).joinToString(",") { "%.5f".format(Locale.ROOT, it) }
+        return listOf(
+            here.lng - dLng,
+            here.lat + dLat,
+            here.lng + dLng,
+            here.lat - dLat
+        ).joinToString(",") { "%.5f".format(Locale.ROOT, it) }
     }
 
-    private suspend fun search(query: String, viewbox: String?, bounded: Boolean): List<Place> = nominatim.withLock {
-        val wait = lastAsked + SPACING_MS - System.currentTimeMillis()
-        if (wait > 0) delay(wait)
-        val url = StringBuilder(NOMINATIM)
-            .append("?format=jsonv2&addressdetails=1&extratags=1&limit=").append(MAX_RESULTS)
-            .append("&accept-language=").append(Locale.getDefault().toLanguageTag())
-            .append("&q=").append(URLEncoder.encode(query, "UTF-8"))
-        if (viewbox != null) url.append("&viewbox=").append(viewbox).append(if (bounded) "&bounded=1" else "")
-        try {
-            val results = VisorJson.parseToJsonElement(httpGet(url.toString(), TIMEOUT_MS)).jsonArray
-            VisorJson.decodeFromJsonElement(LooseList(Found.serializer()), results).mapNotNull { place(it) }
-        } finally {
-            lastAsked = System.currentTimeMillis()
+    private suspend fun search(query: String, viewbox: String?, bounded: Boolean): List<Place> =
+        nominatim.withLock {
+            val wait = lastAsked + SPACING_MS - System.currentTimeMillis()
+            if (wait > 0) delay(wait)
+            val url = StringBuilder(NOMINATIM)
+                .append("?format=jsonv2&addressdetails=1&extratags=1&limit=").append(MAX_RESULTS)
+                .append("&accept-language=").append(Locale.getDefault().toLanguageTag())
+                .append("&q=").append(URLEncoder.encode(query, "UTF-8"))
+            if (viewbox != null) url.append("&viewbox=").append(viewbox)
+                .append(if (bounded) "&bounded=1" else "")
+            try {
+                val results =
+                    VisorJson.parseToJsonElement(httpGet(url.toString(), TIMEOUT_MS)).jsonArray
+                VisorJson.decodeFromJsonElement(LooseList(Found.serializer()), results)
+                    .mapNotNull { place(it) }
+            } finally {
+                lastAsked = System.currentTimeMillis()
+            }
         }
-    }
 
     /** A place as Nominatim gives it. */
     @Serializable
@@ -200,7 +245,8 @@ class PlaceSearch @Inject constructor(
     private fun place(o: Found): Place? {
         val a = o.address
         val street = listOf(a.road, a.houseNumber).filter { it.isNotBlank() }.joinToString(" ")
-        val name = o.name.ifBlank { street }.ifBlank { o.displayName.substringBefore(',') }.ifBlank { return null }
+        val name = o.name.ifBlank { street }.ifBlank { o.displayName.substringBefore(',') }
+            .ifBlank { return null }
         val lat = o.lat.toDoubleOrNull() ?: return null
         val lng = o.lon.toDoubleOrNull() ?: return null
         return Place(
@@ -208,7 +254,8 @@ class PlaceSearch @Inject constructor(
             name = name,
             at = LatLng(lat, lng),
             street = street,
-            city = listOf(a.city, a.town, a.village, a.suburb).firstOrNull { it.isNotBlank() }.orEmpty(),
+            city = listOf(a.city, a.town, a.village, a.suburb).firstOrNull { it.isNotBlank() }
+                .orEmpty(),
             postcode = a.postcode,
             country = a.country,
             category = o.type.takeIf { o.category in KIND_KEYS }?.let(::label).orEmpty(),
@@ -239,7 +286,9 @@ class PlaceSearch @Inject constructor(
     }
 
     private fun error(text: String, code: Int): ByteArray =
-        placeSearchResponse { resultValue = RESULT_ERROR; error = text; errorCodeValue = code }.toByteArray()
+        placeSearchResponse {
+            resultValue = RESULT_ERROR; error = text; errorCodeValue = code
+        }.toByteArray()
 
     companion object {
         const val SVC = 55072
@@ -268,6 +317,7 @@ class PlaceSearch @Inject constructor(
         // The kinds of place whose type is worth showing as the place's category.
         private val KIND_KEYS = setOf("amenity", "shop", "tourism", "leisure", "historic")
 
-        private fun label(value: String): String = value.replace('_', ' ').replaceFirstChar { it.uppercase() }
+        private fun label(value: String): String =
+            value.replace('_', ' ').replaceFirstChar { it.uppercase() }
     }
 }

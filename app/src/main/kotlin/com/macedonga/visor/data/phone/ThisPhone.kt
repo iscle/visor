@@ -20,7 +20,8 @@ import javax.inject.Singleton
 
 /** [ThisPhoneRepository] on Android: the context stays here, out of the ViewModels. */
 @Singleton
-class ThisPhone @Inject constructor(@ApplicationContext private val context: Context) : ThisPhoneRepository {
+class ThisPhone @Inject constructor(@ApplicationContext private val context: Context) :
+    ThisPhoneRepository {
     override fun wifiSsid(): String? = phoneWifiSsid(context)
 
     override fun nearbyAllowed(): Boolean =
@@ -36,7 +37,9 @@ class ThisPhone @Inject constructor(@ApplicationContext private val context: Con
 
     override fun click() {
         runCatching {
-            context.getSystemService(VibratorManager::class.java)?.defaultVibrator?.vibrate(VibrationEffect.createPredefined(VibrationEffect.EFFECT_CLICK))
+            context.getSystemService(VibratorManager::class.java)?.defaultVibrator?.vibrate(
+                VibrationEffect.createPredefined(VibrationEffect.EFFECT_CLICK)
+            )
         }
     }
 
@@ -45,7 +48,14 @@ class ThisPhone @Inject constructor(@ApplicationContext private val context: Con
     }
 
     override fun dial(number: String) {
-        runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$number")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        runCatching {
+            context.startActivity(
+                Intent(
+                    Intent.ACTION_DIAL,
+                    Uri.parse("tel:$number")
+                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        }
     }
 
     override fun copy(text: String) = copy(context, text)
@@ -53,7 +63,12 @@ class ThisPhone @Inject constructor(@ApplicationContext private val context: Con
     override val fontScale: Float get() = context.resources.configuration.fontScale
     override val densityDpi: Int get() = context.resources.displayMetrics.densityDpi
     override val screenReader: Boolean
-        get() = context.getSystemService(AccessibilityManager::class.java)?.let { it.isEnabled && it.isTouchExplorationEnabled } == true
+        get() = context.getSystemService(AccessibilityManager::class.java)
+            ?.let { it.isEnabled && it.isTouchExplorationEnabled } == true
     override val reduceMotion: Boolean
-        get() = Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+        get() = Settings.Global.getFloat(
+            context.contentResolver,
+            Settings.Global.ANIMATOR_DURATION_SCALE,
+            1f
+        ) == 0f
 }

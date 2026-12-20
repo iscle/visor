@@ -40,31 +40,47 @@ data class PhoneDone(
     val gaveUp: String = "",
 ) {
     /** The line in the diary for [control] done in this app. */
-    fun action(control: MediaControl) = ToolAction(app, control.what, failure == null, kind = control.name.lowercase())
+    fun action(control: MediaControl) =
+        ToolAction(app, control.what, failure == null, kind = control.name.lowercase())
 }
 
 /** What plays on the phone, or [unknown] with the reason nothing is known. */
-data class NowPlaying(val app: String = "", val title: String = "", val artist: String = "", val playing: Boolean = false, val unknown: String? = null)
+data class NowPlaying(
+    val app: String = "",
+    val title: String = "",
+    val artist: String = "",
+    val playing: Boolean = false,
+    val unknown: String? = null
+)
 
 /** [Phone] as tools for the model. */
 internal class PhoneTools(private val phone: Phone) {
 
-    val prompt = " You can also act on the wearer's phone: directions opens the route to a place in the map app, play_media " +
-        "plays music, podcasts or radio in a phone app, media_control pauses, resumes or skips what plays, now_playing " +
-        "says what plays. Use them whenever the wearer asks for these, without asking first; say it was done only when the " +
-        "tool says so."
+    val prompt =
+        " You can also act on the wearer's phone: directions opens the route to a place in the map app, play_media " +
+                "plays music, podcasts or radio in a phone app, media_control pauses, resumes or skips what plays, now_playing " +
+                "says what plays. Use them whenever the wearer asks for these, without asking first; say it was done only when the " +
+                "tool says so."
 
     val tools: List<ToolSpec> = listOf(
         ToolSpec(
-            "directions", "Open the route to a place in the phone's map app, ready for the wearer to start.",
+            "directions",
+            "Open the route to a place in the phone's map app, ready for the wearer to start.",
             InputSchema.of(
                 "destination" to text("The place as precisely as known: a name with its town, or an address."),
-                "mode" to text("Only when the wearer says how they travel.", "driving", "walking", "bicycling", "transit"),
+                "mode" to text(
+                    "Only when the wearer says how they travel.",
+                    "driving",
+                    "walking",
+                    "bicycling",
+                    "transit"
+                ),
                 required = listOf("destination"),
             ),
         ),
         ToolSpec(
-            "play_media", "Play music, a podcast or radio in a phone app. A request to play or turn on music with no title is media_control resume when something is paused, else play_media with an empty query. Never say it plays without calling this tool; say only what its result says.",
+            "play_media",
+            "Play music, a podcast or radio in a phone app. A request to play or turn on music with no title is media_control resume when something is paused, else play_media with an empty query. Never say it plays without calling this tool; say only what its result says.",
             InputSchema.of(
                 "query" to text("What to play as the wearer asked for it: a song, artist, album, playlist, genre, podcast or station. Empty for anything."),
                 "app" to text("The app the wearer named; empty for the one they use."),
@@ -72,8 +88,14 @@ internal class PhoneTools(private val phone: Phone) {
             ),
         ),
         ToolSpec(
-            "media_control", "Pause, resume, skip or stop what plays on the phone. A request to play or turn on music with no title is resume, when music is paused. Never say it is done without calling this tool; say only what its result says.",
-            InputSchema.of("action" to text("What to do.", *MediaControl.entries.map { it.name.lowercase() }.toTypedArray()), required = listOf("action")),
+            "media_control",
+            "Pause, resume, skip or stop what plays on the phone. A request to play or turn on music with no title is resume, when music is paused. Never say it is done without calling this tool; say only what its result says.",
+            InputSchema.of(
+                "action" to text(
+                    "What to do.",
+                    *MediaControl.entries.map { it.name.lowercase() }.toTypedArray()
+                ), required = listOf("action")
+            ),
         ),
         ToolSpec("now_playing", "What plays on the phone now.", InputSchema.of()),
     )
@@ -88,9 +110,16 @@ internal class PhoneTools(private val phone: Phone) {
                 told(done) {
                     if (it.tapToOpen) "The route to $to waits in a notification on the phone; tapping it opens ${it.app.ifEmpty { "the map app" }}."
                     else "The route to $to is open in ${it.app.ifEmpty { "the map app" }} on the phone; the wearer starts it there."
-                } to ToolAction(done.app, "Directions · $to", done.failure == null && !done.tapToOpen, kind = "directions", subject = to)
+                } to ToolAction(
+                    done.app,
+                    "Directions · $to",
+                    done.failure == null && !done.tapToOpen,
+                    kind = "directions",
+                    subject = to
+                )
             }
         }
+
         "play_media" -> {
             val asked = VisorJson.decodeFromJsonElement<Play>(input)
             val query = asked.query.trim()
@@ -106,35 +135,57 @@ internal class PhoneTools(private val phone: Phone) {
                         else -> "Playing in ${it.app}."
                     }
                 } to ToolAction(
-                    done.app, if (query.isEmpty()) "Play" else "Play · $query", done.failure == null && !done.opened && !done.tapToOpen,
-                    kind = "play_media", subject = query,
+                    done.app,
+                    if (query.isEmpty()) "Play" else "Play · $query",
+                    done.failure == null && !done.opened && !done.tapToOpen,
+                    kind = "play_media",
+                    subject = query,
                 )
             }
         }
+
         "media_control" -> {
             val action = VisorJson.decodeFromJsonElement<Control>(input).action.trim()
-            val control = MediaControl.entries.firstOrNull { it.name.equals(action, ignoreCase = true) }
+            val control =
+                MediaControl.entries.firstOrNull { it.name.equals(action, ignoreCase = true) }
             if (control == null) ToolResult("unknown action", true) to null
-            else phone.control(control).let { done -> told(done) { "Done: ${control.done}." } to done.action(control) }
+            else phone.control(control)
+                .let { done -> told(done) { "Done: ${control.done}." } to done.action(control) }
         }
+
         "now_playing" -> phone.nowPlaying().let { now ->
-            val text = now.unknown ?: (if (now.playing) "Playing" else "Paused") + " in ${now.app}: " +
+            val text =
+                now.unknown ?: (if (now.playing) "Playing" else "Paused") + " in ${now.app}: " +
                 now.title.ifEmpty { "an untitled item" } + if (now.artist.isNotEmpty()) " by ${now.artist}" else ""
             ToolResult(text, false) to null
         }
+
         else -> null
     }
 
     private fun told(done: PhoneDone, ok: (PhoneDone) -> String) =
-        if (done.failure != null) ToolResult("It did not work: ${listOf(done.gaveUp, done.failure).filter { it.isNotEmpty() }.joinToString("; ")}.", true)
+        if (done.failure != null) ToolResult(
+            "It did not work: ${
+                listOf(
+                    done.gaveUp,
+                    done.failure
+                ).filter { it.isNotEmpty() }.joinToString("; ")
+            }.", true
+        )
         else ToolResult(ok(done), false)
 
     // What the model writes for each tool.
     @Serializable
-    private class Directions(@Serializable(LooseString::class) val destination: String = "", @Serializable(LooseString::class) val mode: String = "")
+    private class Directions(
+        @Serializable(LooseString::class) val destination: String = "",
+        @Serializable(LooseString::class) val mode: String = ""
+    )
 
     @Serializable
-    private class Play(@Serializable(LooseString::class) val query: String = "", @Serializable(LooseString::class) val app: String = "")
+    private class Play(
+        @Serializable(LooseString::class) val query: String = "",
+        @Serializable(LooseString::class) val app: String = ""
+    )
 
     @Serializable
     private class Control(@Serializable(LooseString::class) val action: String = "")

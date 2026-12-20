@@ -6,11 +6,11 @@ import com.macedonga.visor.data.glasses.session.Responder
 import com.macedonga.visor.data.identity.keyHintMatches
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.proto.meta.conndevicelease.NotifyLease
-import javax.inject.Inject
-import javax.inject.Singleton
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import javax.inject.Inject
+import javax.inject.Singleton
 
 /** svc150, conn_device_lease: OK when the Display names a band set up here by its key hint, BadRequest otherwise. */
 @Singleton
@@ -36,7 +36,16 @@ class DeviceLease @Inject constructor(
             return
         }
         val lease = runCatching { NotifyLease.parseFrom(message.payload) }.getOrNull()
-        val band = lease?.let { l -> bands.all.value.firstOrNull { b -> b.publicKey?.let { keyHintMatches(l.peerKeyHint.toByteArray(), it) } == true } }
+        val band = lease?.let { l ->
+            bands.all.value.firstOrNull { b ->
+                b.publicKey?.let {
+                    keyHintMatches(
+                        l.peerKeyHint.toByteArray(),
+                        it
+                    )
+                } == true
+            }
+        }
         if (lease == null || band == null) {
             val hint = lease?.peerKeyHint?.toByteArray()?.toHexString()
             log.add("Band lease: no band here for hint $hint (${bands.all.value.size} known)")

@@ -18,10 +18,6 @@ import com.macedonga.visor.domain.model.glasses.LookProblem
 import com.macedonga.visor.domain.repository.glasses.LookRepository
 import com.macedonga.visor.domain.util.LooseMap
 import dagger.hilt.android.qualifiers.ApplicationContext
-import java.io.IOException
-import java.util.Locale
-import javax.inject.Inject
-import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -36,6 +32,10 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
 import okhttp3.OkHttpClient
+import java.io.IOException
+import java.util.Locale
+import javax.inject.Inject
+import javax.inject.Singleton
 
 /** Each pair's look from Meta's records, asked for once and kept; a failure is tried again, no record a day later. */
 @Singleton
@@ -59,13 +59,18 @@ class Looks @Inject constructor(
     override val asking: StateFlow<Boolean> = _asking.asStateFlow()
     override val problem: StateFlow<LookProblem?> = _problem.asStateFlow()
 
-    private val _all = MutableStateFlow(saved.value.looks.mapValues { (serial, look) -> applied(serial, look) })
+    private val _all =
+        MutableStateFlow(saved.value.looks.mapValues { (serial, look) -> applied(serial, look) })
 
     override val all: StateFlow<Map<String, GlassesLook>> = _all.asStateFlow()
 
     init {
         scope.launch {
-            combine(connection.pair, connection.state.map { it.info?.serial }.distinctUntilChanged(), login.status) { pair, told, _ -> pair ?: told }
+            combine(
+                connection.pair,
+                connection.state.map { it.info?.serial }.distinctUntilChanged(),
+                login.status
+            ) { pair, told, _ -> pair ?: told }
                 .collect { serial -> if (serial != null) ensure(serial, force = false) }
         }
     }
@@ -104,23 +109,34 @@ class Looks @Inject constructor(
             picturing.withLock {
                 val missing = serials.filter { it !in _pictures.value && it !in askedPictures }
                 if (missing.isEmpty() || !login.source.hasCachedLogin) return@withLock
-                val where = runCatching { login.source.withToken { fetchPairPictures(it, missing) } }
-                    .onFailure { log.add("Pictures: ${it.message}") }.getOrNull() ?: return@withLock
+                val where =
+                    runCatching { login.source.withToken { fetchPairPictures(it, missing) } }
+                        .onFailure { log.add("Pictures: ${it.message}") }.getOrNull()
+                        ?: return@withLock
                 askedPictures += missing
                 for ((serial, picture) in where) {
                     // The app is dark: the picture made for a dark background.
-                    val bitmap = runCatching { download(picture.dark ?: picture.light) }.onFailure { log.add("Pictures: $serial: ${it.message}") }.getOrNull()
+                    val bitmap = runCatching { download(picture.dark ?: picture.light) }.onFailure {
+                        log.add("Pictures: $serial: ${it.message}")
+                    }.getOrNull()
                     if (bitmap != null) _pictures.value = _pictures.value + (serial to bitmap)
                 }
             }
         }
     }
 
-    private suspend fun download(url: String): ImageBitmap = http.within(20_000, 20_000).newCall(httpRequest(url)).read {
-        if (it.code >= 400) throw IOException("HTTP ${it.code}")
-        val bytes = it.body.bytes()
-        checkNotNull(BitmapFactory.decodeByteArray(bytes, 0, bytes.size)) { "not an image" }.asImageBitmap()
-    }
+    private suspend fun download(url: String): ImageBitmap =
+        http.within(20_000, 20_000).newCall(httpRequest(url)).read {
+            if (it.code >= 400) throw IOException("HTTP ${it.code}")
+            val bytes = it.body.bytes()
+            checkNotNull(
+                BitmapFactory.decodeByteArray(
+                    bytes,
+                    0,
+                    bytes.size
+                )
+            ) { "not an image" }.asImageBitmap()
+        }
 
     /** Debug builds: a demo pair's look and Meta's picture at [picture], in memory only; a null look takes them away. */
     fun demo(serial: String, look: GlassesLook?, picture: String?) {
@@ -132,7 +148,9 @@ class Looks @Inject constructor(
         _all.value = _all.value + (serial to look)
         picture ?: return
         scope.launch {
-            runCatching { download(picture) }.onSuccess { _pictures.value = _pictures.value + (serial to it) }
+            runCatching { download(picture) }.onSuccess {
+                _pictures.value = _pictures.value + (serial to it)
+            }
                 .onFailure { log.add("Pictures: demo: ${it.message}") }
         }
     }
@@ -165,9 +183,12 @@ class Looks @Inject constructor(
     private suspend fun fetch(serial: String, force: Boolean): Pair<GlassesLook?, LookProblem?> {
         if (!login.source.hasCachedLogin) return null to LookProblem.LOGGED_OUT
         val now = System.currentTimeMillis()
-        if (!force && now - (saved.value.noRecord[serial] ?: 0) < RETRY_MS) return null to LookProblem.NO_RECORD
+        if (!force && now - (saved.value.noRecord[serial]
+                ?: 0) < RETRY_MS
+        ) return null to LookProblem.NO_RECORD
         // Only language and country: Android adds the regional preferences to the default locale's name.
-        val locale = Locale.getDefault().let { if (it.country.isEmpty()) "en_US" else "${it.language}_${it.country}" }
+        val locale = Locale.getDefault()
+            .let { if (it.country.isEmpty()) "en_US" else "${it.language}_${it.country}" }
         return runCatching { login.source.withToken { fetchGlassesLook(it, serial, locale) } }.fold(
             onSuccess = { look ->
                 if (look == null) {

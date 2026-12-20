@@ -13,13 +13,6 @@ import com.macedonga.visor.data.proto.oculus.airship.cursor
 import com.macedonga.visor.data.proto.oculus.airship.fileID
 import com.macedonga.visor.data.proto.oculus.airship.fileOffer
 import com.macedonga.visor.domain.model.media.Transfer
-import java.io.File
-import java.io.FileOutputStream
-import java.io.RandomAccessFile
-import java.security.SecureRandom
-import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.CopyOnWriteArrayList
-import java.util.zip.Adler32
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,6 +22,13 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
+import java.io.File
+import java.io.FileOutputStream
+import java.io.RandomAccessFile
+import java.security.SecureRandom
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.zip.Adler32
 
 /** Photos and videos. The glasses also offer `parfait` metadata and `telemetry` logs. */
 const val NAMESPACE_MEDIA = "namespace_media"
@@ -161,7 +161,8 @@ class AirshipReceiver(private val spool: File) : Responder {
             it.trySend(Reply(message.info.messageType, message.payload))
             return
         }
-        val reply = lock.withLock { handle(channel, message.info.messageType, message.payload) } ?: return
+        val reply =
+            lock.withLock { handle(channel, message.info.messageType, message.payload) } ?: return
         connection.send(DataXConnection.mirror(channel), reply.payload, messageType = reply.type)
     }
 
@@ -181,7 +182,14 @@ class AirshipReceiver(private val spool: File) : Responder {
         data: ByteArray,
         chunk: Int = 1024,
         uuid: ByteArray? = null,
-    ): String? = send(connection, namespace, baseName, data.size.toLong(), chunk, uuid = uuid) { at, n -> data.copyOfRange(at.toInt(), at.toInt() + n) }
+    ): String? = send(
+        connection,
+        namespace,
+        baseName,
+        data.size.toLong(),
+        chunk,
+        uuid = uuid
+    ) { at, n -> data.copyOfRange(at.toInt(), at.toInt() + n) }
 
     /** A file too large to hold in memory, read as it goes; [onProgress] hears the bytes the glasses have so far. */
     suspend fun send(
@@ -194,7 +202,15 @@ class AirshipReceiver(private val spool: File) : Responder {
         onProgress: (Long) -> Unit = {},
     ): String? =
         RandomAccessFile(file, "r").use { raf ->
-            send(connection, namespace, baseName, file.length(), chunk, onProgress, uuid) { at, n -> ByteArray(n).also { raf.seek(at); raf.readFully(it) } }
+            send(
+                connection,
+                namespace,
+                baseName,
+                file.length(),
+                chunk,
+                onProgress,
+                uuid
+            ) { at, n -> ByteArray(n).also { raf.seek(at); raf.readFully(it) } }
         }
 
     private suspend fun send(
@@ -229,7 +245,8 @@ class AirshipReceiver(private val spool: File) : Responder {
                 this.name = baseName
             }.toByteArray()
             connection.send(channel, offer, messageType = MT_OFFER, serviceId = SVC_AIRSHIP)
-            var answer = withTimeoutOrNull(ANSWER_MS) { answers.receive() } ?: return "no answer to the offer"
+            var answer = withTimeoutOrNull(ANSWER_MS) { answers.receive() }
+                ?: return "no answer to the offer"
             while (true) {
                 when (answer.type) {
                     MT_DROP -> return "refused"
@@ -262,7 +279,8 @@ class AirshipReceiver(private val spool: File) : Responder {
                     }
                 }
                 connection.send(channel, cursor(size, adler.value), messageType = MT_COMPLETE)
-                val end = withTimeoutOrNull(ANSWER_MS) { answers.receive() } ?: return "no answer to the complete"
+                val end = withTimeoutOrNull(ANSWER_MS) { answers.receive() }
+                    ?: return "no answer to the complete"
                 if (end.type == MT_DROP) return null
                 // A cursor instead of the drop: they want part of it again.
                 answer = end
@@ -282,11 +300,23 @@ class AirshipReceiver(private val spool: File) : Responder {
     private fun handle(channel: Int, type: Int, payload: ByteArray): Reply? {
         when (type) {
             MT_OFFER, MT_OFFER_MULTISCOPE -> {
-                val offer = parsed(FileOffer.getDefaultInstance()) { FileOffer.parseFrom(payload) }.let { Offer(it.uuid.toByteArray(), it.size, it.namespace) }
+                val offer =
+                    parsed(FileOffer.getDefaultInstance()) { FileOffer.parseFrom(payload) }.let {
+                        Offer(
+                            it.uuid.toByteArray(),
+                            it.size,
+                            it.namespace
+                        )
+                    }
                 incoming.remove(channel)?.discard()
-                val taker = if (offer.namespace in ACCEPTED) null else extras.firstOrNull { runCatching { it.wants(offer) }.getOrDefault(false) }
+                val taker = if (offer.namespace in ACCEPTED) null else extras.firstOrNull {
+                    runCatching {
+                        it.wants(offer)
+                    }.getOrDefault(false)
+                }
                 // A telemetry offer refused without a note comes back every few minutes: it does not repeat the queue note (#80).
-                if (offer.namespace in ACCEPTED || taker != null || offer.namespace !in QUIET) saidEmpty = false
+                if (offer.namespace in ACCEPTED || taker != null || offer.namespace !in QUIET) saidEmpty =
+                    false
                 // Refusing still needs the drop, or the glasses' queue stalls behind this offer.
                 if (offer.namespace !in ACCEPTED && taker == null) {
                     if (offer.namespace !in QUIET) _notes.trySend("Refused ${sizeWords(offer.size)} in namespace \"${offer.namespace}\"")
@@ -314,7 +344,12 @@ class AirshipReceiver(private val spool: File) : Responder {
 
             MT_RESET -> incoming[channel]?.restart()
 
-            MT_CHECK -> incoming[channel]?.let { return Reply(MT_CURSOR, cursor(it.received, it.adler.value)) }
+            MT_CHECK -> incoming[channel]?.let {
+                return Reply(
+                    MT_CURSOR,
+                    cursor(it.received, it.adler.value)
+                )
+            }
 
             MT_COMPLETE -> {
                 val t = incoming.remove(channel) ?: return null
@@ -329,7 +364,9 @@ class AirshipReceiver(private val spool: File) : Responder {
                     _received.trySend(whole)
                 } else {
                     t.taker?.let { first ->
-                        val takers = listOf(first) + extras.filter { it !== first && runCatching { it.wants(t.offer) }.getOrDefault(false) }
+                        val takers = listOf(first) + extras.filter {
+                            it !== first && runCatching { it.wants(t.offer) }.getOrDefault(false)
+                        }
                         takers.forEach { taker ->
                             runCatching { taker.take(whole) }.onFailure { _notes.trySend("A file taker failed: ${it.message ?: it}") }
                         }
@@ -348,12 +385,13 @@ class AirshipReceiver(private val spool: File) : Responder {
             }
 
             MT_STOPPED -> {
-                val reason = parsed(FileStop.getDefaultInstance()) { FileStop.parseFrom(payload) }.reason
+                val reason =
+                    parsed(FileStop.getDefaultInstance()) { FileStop.parseFrom(payload) }.reason
                 incoming.remove(channel)?.let {
                     it.discard()
                     _notes.trySend(
                         "The glasses paused a file of ${sizeWords(it.offer.size)} (reason $reason). " +
-                            "Over Bluetooth they usually send it again in about five minutes.",
+                                "Over Bluetooth they usually send it again in about five minutes.",
                     )
                     publish()
                 }
@@ -371,7 +409,8 @@ class AirshipReceiver(private val spool: File) : Responder {
     private fun publish() {
         _transfers.value = incoming.values.map {
             val seconds = (System.nanoTime() - it.startedAt) / 1e9
-            val rate = if (it.startedAt == 0L || seconds <= 0) 0 else (it.received / seconds).toLong()
+            val rate =
+                if (it.startedAt == 0L || seconds <= 0) 0 else (it.received / seconds).toLong()
             Transfer(it.offer.uuid, it.received, it.offer.size, rate)
         }
     }
@@ -382,12 +421,14 @@ private fun cursor(offset: Long, adler: Long): ByteArray = cursor {
     if (adler != 0L) adler32 = adler
 }.toByteArray()
 
-private fun fileId(uuid: ByteArray): ByteArray = fileID { this.uuid = uuid.toByteString() }.toByteArray()
+private fun fileId(uuid: ByteArray): ByteArray =
+    fileID { this.uuid = uuid.toByteString() }.toByteArray()
 
 // A malformed payload reads as empty, so the offer or file still gets its drop.
 private inline fun <T> parsed(empty: T, parse: () -> T): T = runCatching(parse).getOrDefault(empty)
 
-private fun cursorIn(payload: ByteArray): Cursor = parsed(Cursor.getDefaultInstance()) { Cursor.parseFrom(payload) }
+private fun cursorIn(payload: ByteArray): Cursor =
+    parsed(Cursor.getDefaultInstance()) { Cursor.parseFrom(payload) }
 
 /** 14.9 MB, 380 KB, 22 B. */
 fun sizeWords(bytes: Long): String = when {

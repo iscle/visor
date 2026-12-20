@@ -22,12 +22,12 @@ import com.macedonga.visor.domain.model.glasses.isDisplayBuild
 import com.macedonga.visor.domain.model.log.RequestSource
 import com.macedonga.visor.util.allows
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Provider
 import javax.inject.Singleton
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
 
 /** svc41102, locationservice: the phone's fixes (type 4) from the glasses' request (3) until stop (5), a close or the link's end. */
 @Singleton
@@ -51,11 +51,15 @@ class LocationShare @Inject constructor(
                 val display = isDisplayBuild(glasses.get().state.value.info?.build)
                 // The Display asks again on the same channel when only the accuracy changes; the new request replaces the old.
                 if (!display && listening.containsKey(channel)) return
-                val precise = runCatching { LocationRequest.parseFrom(message.payload).locationAccuracy }.getOrDefault(ACCURACY_BEST) == ACCURACY_BEST
+                val precise =
+                    runCatching { LocationRequest.parseFrom(message.payload).locationAccuracy }.getOrDefault(
+                        ACCURACY_BEST
+                    ) == ACCURACY_BEST
                 val next = Subscription(connection, channel, precise, display)
                 listening.put(channel, next)?.stop()
                 next.start()
             }
+
             MT_STOP -> listening.remove(channel)?.stop()
             MT_REGISTER_PROVIDER, MT_KEEPALIVE -> Unit
         }
@@ -73,7 +77,10 @@ class LocationShare @Inject constructor(
     ) : LocationListener {
         private val reply = DataXConnection.mirror(channel)
         private val manager = context.getSystemService(LocationManager::class.java)
-        private val logId = requests.start("location://${if (precise) "precise" else "approximate"}", RequestSource.LOCATION)
+        private val logId = requests.start(
+            "location://${if (precise) "precise" else "approximate"}",
+            RequestSource.LOCATION
+        )
         private var fixes = 0L
         private var linkWatch: Job? = null
 
@@ -87,20 +94,36 @@ class LocationShare @Inject constructor(
                 mux.awaitGone()
                 if (listening.remove(channel, this@Subscription)) stop()
             }
-            val permission = if (precise) Manifest.permission.ACCESS_FINE_LOCATION else Manifest.permission.ACCESS_COARSE_LOCATION
+            val permission =
+                if (precise) Manifest.permission.ACCESS_FINE_LOCATION else Manifest.permission.ACCESS_COARSE_LOCATION
             if (manager == null || !context.allows(permission)) {
                 fail(STATUS_NO_PERMISSION, "no location permission")
                 return
             }
-            val provider = listOf(LocationManager.FUSED_PROVIDER, LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER, LocationManager.PASSIVE_PROVIDER)
-                .firstOrNull { p -> (p != LocationManager.GPS_PROVIDER || precise) && manager.allProviders.contains(p) && manager.isProviderEnabled(p) }
+            val provider = listOf(
+                LocationManager.FUSED_PROVIDER,
+                LocationManager.GPS_PROVIDER,
+                LocationManager.NETWORK_PROVIDER,
+                LocationManager.PASSIVE_PROVIDER
+            )
+                .firstOrNull { p ->
+                    (p != LocationManager.GPS_PROVIDER || precise) && manager.allProviders.contains(
+                        p
+                    ) && manager.isProviderEnabled(p)
+                }
             if (provider == null) {
                 fail(STATUS_OTHER_ERROR, "no location provider enabled")
                 return
             }
             try {
                 manager.getLastKnownLocation(provider)?.let { onLocationChanged(it) }
-                manager.requestLocationUpdates(provider, INTERVAL_MS, 0f, this, Looper.getMainLooper())
+                manager.requestLocationUpdates(
+                    provider,
+                    INTERVAL_MS,
+                    0f,
+                    this,
+                    Looper.getMainLooper()
+                )
             } catch (error: RuntimeException) {
                 fail(STATUS_OTHER_ERROR, "location updates refused: ${error.message}")
             }
@@ -129,7 +152,15 @@ class LocationShare @Inject constructor(
         }
 
         private fun send(result: LocationResult) {
-            scope.launch { runCatching { mux.send(reply, result.toByteArray(), messageType = MT_RESULT) } }
+            scope.launch {
+                runCatching {
+                    mux.send(
+                        reply,
+                        result.toByteArray(),
+                        messageType = MT_RESULT
+                    )
+                }
+            }
         }
     }
 
@@ -141,11 +172,17 @@ class LocationShare @Inject constructor(
         if (l.hasAltitude()) altitude = l.altitude
         if (l.hasVerticalAccuracy()) verticalAccuracyMeters = l.verticalAccuracyMeters
         // The Display takes an unknown bearing or speed as -1.
-        fun motion(known: Boolean, value: Float): Float? = if (known) value else if (display) UNKNOWN else null
+        fun motion(known: Boolean, value: Float): Float? =
+            if (known) value else if (display) UNKNOWN else null
         motion(l.hasBearing(), l.bearing)?.let { bearingDegrees = it }
-        motion(l.hasBearingAccuracy(), l.bearingAccuracyDegrees)?.let { bearingAccuracyDegrees = it }
+        motion(l.hasBearingAccuracy(), l.bearingAccuracyDegrees)?.let {
+            bearingAccuracyDegrees = it
+        }
         motion(l.hasSpeed(), l.speed)?.let { speedMetersPerSecond = it }
-        motion(l.hasSpeedAccuracy(), l.speedAccuracyMetersPerSecond)?.let { speedAccuracyMetersPerSecond = it }
+        motion(
+            l.hasSpeedAccuracy(),
+            l.speedAccuracyMetersPerSecond
+        )?.let { speedAccuracyMetersPerSecond = it }
     }
 
     companion object {
@@ -159,6 +196,7 @@ class LocationShare @Inject constructor(
         private const val ACCURACY_BEST = 0
         private const val STATUS_OK = 0
         private const val STATUS_NO_PERMISSION = 1
+
         // LocationResult ERROR_OTHER: no provider can answer.
         private const val STATUS_OTHER_ERROR = 2
         private const val INTERVAL_MS = 2_000L

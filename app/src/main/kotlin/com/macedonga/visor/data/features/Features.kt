@@ -21,8 +21,6 @@ import com.macedonga.visor.domain.model.settings.Standing
 import com.macedonga.visor.domain.model.settings.matches
 import com.macedonga.visor.domain.model.settings.same
 import com.macedonga.visor.domain.repository.settings.FeatureRepository
-import javax.inject.Inject
-import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -40,6 +38,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
+import javax.inject.Inject
+import javax.inject.Singleton
 
 /** Turns hidden features on and off; MobileConfig flips go out as one table and count once the glasses report them. */
 @Singleton
@@ -51,6 +51,7 @@ class Features @Inject constructor(
     stores: Stores,
 ) : FeatureRepository {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
     @Volatile
     private var wearing = connection.pair.value
     private val saved = PerPair(stores, "features", Marked(), Marked.serializer())
@@ -100,9 +101,10 @@ class Features @Inject constructor(
         }
         // Back after a restart is pending: a quick read says whether the glasses booted again, and that clears it.
         scope.launch {
-            connection.state.map { it.link == LinkState.READY }.distinctUntilChanged().collect { up ->
-                if (up && restart.value.isNotEmpty() && mine.restartBoot != null) config.read()
-            }
+            connection.state.map { it.link == LinkState.READY }.distinctUntilChanged()
+                .collect { up ->
+                    if (up && restart.value.isNotEmpty() && mine.restartBoot != null) config.read()
+                }
         }
         scope.launch {
             config.state.map { it.boot }.distinctUntilChanged().collect { boot ->
@@ -111,11 +113,22 @@ class Features @Inject constructor(
             }
         }
         scope.launch {
-            val marks = combine(checking, refused, restart, problem) { c, f, r, p -> Marks(c, f, r, p) }
-            val device = connection.state.map { parseBuild(it.info?.build)?.device }.distinctUntilChanged()
+            val marks =
+                combine(checking, refused, restart, problem) { c, f, r, p -> Marks(c, f, r, p) }
+            val device =
+                connection.state.map { parseBuild(it.info?.build)?.device }.distinctUntilChanged()
             combine(config.state, settings.state, queued, marks, device) { c, s, q, m, d ->
                 FeaturesState(
-                    standings = Feature.entries.associateWith { standing(it.gatesFor(d), c, s, q, m, it in m.refused) },
+                    standings = Feature.entries.associateWith {
+                        standing(
+                            it.gatesFor(d),
+                            c,
+                            s,
+                            q,
+                            m,
+                            it in m.refused
+                        )
+                    },
                     wanted = Feature.entries.associateWith { wants(it.gatesFor(d), c, s, q) },
                     busy = c.busy != null || m.checking,
                     configRead = c.params.isNotEmpty(),
@@ -128,7 +141,12 @@ class Features @Inject constructor(
         }
     }
 
-    private class Marks(val checking: Boolean, val refused: Set<Feature>, val restart: Set<Feature>, val problem: FeatureProblem?)
+    private class Marks(
+        val checking: Boolean,
+        val refused: Set<Feature>,
+        val restart: Set<Feature>,
+        val problem: FeatureProblem?
+    )
 
     override val ready: Boolean get() = connection.state.value.link == LinkState.READY
 
@@ -142,9 +160,17 @@ class Features @Inject constructor(
             if (!on && neededElsewhere(feature, gate)) continue
             when (gate) {
                 is Gate.Setting -> {
-                    val want = if (on) gate.on else gate.off ?: settings.catalogue[gate.key]?.default ?: continue
-                    if (!same(settings.catalogue[gate.key]?.kind, settings.value(gate.key), want)) settings.write(gate.key, want)
+                    val want =
+                        if (on) gate.on else gate.off ?: settings.catalogue[gate.key]?.default
+                        ?: continue
+                    if (!same(
+                            settings.catalogue[gate.key]?.kind,
+                            settings.value(gate.key),
+                            want
+                        )
+                    ) settings.write(gate.key, want)
                 }
+
                 is Gate.Config -> {
                     if (gate.floor && (!on || gate.holds(config.state.value.values[gate.name]))) continue
                     val want = if (on) gate.on else offValue(gate) ?: continue
@@ -186,7 +212,11 @@ class Features @Inject constructor(
     }
 
     override fun holdStartsFocus(s: SettingsState): Boolean =
-        same(settings.catalogue[HOLD_KEY]?.kind, s.pending[HOLD_KEY] ?: s.stored[HOLD_KEY] ?: settings.catalogue[HOLD_KEY]?.default, HOLD_FOCUS)
+        same(
+            settings.catalogue[HOLD_KEY]?.kind,
+            s.pending[HOLD_KEY] ?: s.stored[HOLD_KEY] ?: settings.catalogue[HOLD_KEY]?.default,
+            HOLD_FOCUS
+        )
 
     override fun setHoldStartsFocus(on: Boolean): Boolean {
         val now = settings.value(HOLD_KEY)
@@ -194,7 +224,9 @@ class Features @Inject constructor(
             if (now != null && now != HOLD_FOCUS) keep { it.copy(holdBefore = now) }
             return settings.write(HOLD_KEY, HOLD_FOCUS)
         }
-        return settings.write(HOLD_KEY, mine.holdBefore?.takeIf { it != HOLD_FOCUS } ?: HOLD_ASSISTANT)
+        return settings.write(
+            HOLD_KEY,
+            mine.holdBefore?.takeIf { it != HOLD_FOCUS } ?: HOLD_ASSISTANT)
     }
 
     override fun check() {
@@ -214,7 +246,14 @@ class Features @Inject constructor(
         val c = config.state.value
         val batch = queued.value
         // Already what the glasses hold and what Visor last sent: nothing to write.
-        val changes = batch.filterNot { (k, v) -> c.reported[k]?.let { matches(it, v) } == true && c.values[k]?.let { matches(it, v) } == true }
+        val changes = batch.filterNot { (k, v) ->
+            c.reported[k]?.let {
+                matches(
+                    it,
+                    v
+                )
+            } == true && c.values[k]?.let { matches(it, v) } == true
+        }
         val features = synchronized(turning) { turning.toMap().also { turning.clear() } }
         // A key flipped again meanwhile stays for the next table.
         if (changes.isEmpty()) {
@@ -230,12 +269,18 @@ class Features @Inject constructor(
         }
         if (!verify() || wearing != pair) return
         val after = config.state.value
-        val missed = changes.filterNot { (k, v) -> after.reported[k]?.let { matches(it, v) } == true }.keys
-        val failed = features.keys.filter { f -> f.gates.any { it is Gate.Config && it.name in missed } }
+        val missed =
+            changes.filterNot { (k, v) -> after.reported[k]?.let { matches(it, v) } == true }.keys
+        val failed =
+            features.keys.filter { f -> f.gates.any { it is Gate.Config && it.name in missed } }
         if (failed.isNotEmpty()) refused.update { it + failed }
         // A switch the glasses keep per session only takes effect once they start again.
         val waiting = features.filter { (f, on) ->
-            on && f !in failed && f.gates.any { it is Gate.Config && it.name in changes && it.needsRestart(after.params) }
+            on && f !in failed && f.gates.any {
+                it is Gate.Config && it.name in changes && it.needsRestart(
+                    after.params
+                )
+            }
         }.keys
         restart.update { it + waiting }
         if (waiting.isNotEmpty()) after.boot?.let { boot -> keep { it.copy(restartBoot = boot) } }
@@ -246,7 +291,9 @@ class Features @Inject constructor(
         val pair = wearing
         checking.value = true
         return try {
-            config.readNow().also { if (wearing == pair) problem.value = if (it) null else FeatureProblem.NOT_READ }
+            config.readNow().also {
+                if (wearing == pair) problem.value = if (it) null else FeatureProblem.NOT_READ
+            }
         } finally {
             checking.value = false
         }
@@ -258,24 +305,47 @@ class Features @Inject constructor(
 
     /** What a switch goes back to: Meta's own value from before Visor's first write, else the opposite. */
     private fun offValue(gate: Gate.Config): Any? {
-        config.state.value.baseline?.get(gate.name)?.takeIf { !matches(it, gate.on) }?.let { return it }
+        config.state.value.baseline?.get(gate.name)?.takeIf { !matches(it, gate.on) }
+            ?.let { return it }
         return (gate.on as? Boolean)?.not()
     }
 
-    private fun standing(gates: List<Gate>, c: ConfigState, s: SettingsState, q: Map<String, Any>, m: Marks, refused: Boolean): Standing {
+    private fun standing(
+        gates: List<Gate>,
+        c: ConfigState,
+        s: SettingsState,
+        q: Map<String, Any>,
+        m: Marks,
+        refused: Boolean
+    ): Standing {
         val configs = gates.filterIsInstance<Gate.Config>()
         val sets = gates.filterIsInstance<Gate.Setting>()
         if (configs.isNotEmpty() && c.params.isEmpty()) return if (c.unserved) Standing.UNAVAILABLE else Standing.UNKNOWN
         if (configs.any { it.name in q } || sets.any { it.key in s.pending }) return Standing.SENDING
         if (refused || sets.any { it.key in s.kept }) return Standing.REFUSED
         // Sent and not yet in a report: the glasses' configuration has to be read to know.
-        if (configs.any { g -> c.values[g.name]?.let { v -> c.reported[g.name]?.let { matches(it, v) } != true } == true }) {
+        if (configs.any { g ->
+                c.values[g.name]?.let { v ->
+                    c.reported[g.name]?.let {
+                        matches(
+                            it,
+                            v
+                        )
+                    } != true
+                } == true
+            }) {
             return if (m.checking) Standing.CHECKING else Standing.UNCONFIRMED
         }
         // A floor never turns a feature off, so with every other switch off the feature is off.
         val switches = configs.filterNot { it.floor }
         val on = switches.count { g -> g.holds(c.reported[g.name]) } +
-            sets.count { g -> same(settings.catalogue[g.key]?.kind, s.stored[g.key] ?: settings.catalogue[g.key]?.default, g.on) }
+                sets.count { g ->
+                    same(
+                        settings.catalogue[g.key]?.kind,
+                        s.stored[g.key] ?: settings.catalogue[g.key]?.default,
+                        g.on
+                    )
+                }
         val floored = configs.all { !it.floor || it.holds(c.reported[it.name]) }
         return when {
             on == 0 -> Standing.OFF
@@ -284,22 +354,37 @@ class Features @Inject constructor(
         }
     }
 
-    private fun wants(gates: List<Gate>, c: ConfigState, s: SettingsState, q: Map<String, Any>): Boolean =
+    private fun wants(
+        gates: List<Gate>,
+        c: ConfigState,
+        s: SettingsState,
+        q: Map<String, Any>
+    ): Boolean =
         gates.all { g ->
             when (g) {
                 is Gate.Config -> g.holds(q[g.name] ?: c.values[g.name])
-                is Gate.Setting -> same(settings.catalogue[g.key]?.kind, s.pending[g.key] ?: s.stored[g.key] ?: settings.catalogue[g.key]?.default, g.on)
+                is Gate.Setting -> same(
+                    settings.catalogue[g.key]?.kind,
+                    s.pending[g.key] ?: s.stored[g.key] ?: settings.catalogue[g.key]?.default,
+                    g.on
+                )
             }
         }
 
     private fun named(ids: Set<String>): Set<Feature> = ids.mapNotNull { Feature.byId(it) }.toSet()
 
-    private fun loadRestart(): Set<Feature> = named(mine.restart).filter { f -> f.gates.any { it is Gate.Config && !it.live } }.toSet()
+    private fun loadRestart(): Set<Feature> =
+        named(mine.restart).filter { f -> f.gates.any { it is Gate.Config && !it.live } }.toSet()
 
     private fun loadFocus(): Pair<FocusStyle, Int> =
         mine.let { it.focusStyle to it.focusVolume }
 
-    private fun save() = keep { m -> m.copy(restart = restart.value.map { it.id }.toSet(), refused = refused.value.map { it.id }.toSet()) }
+    private fun save() = keep { m ->
+        m.copy(
+            restart = restart.value.map { it.id }.toSet(),
+            refused = refused.value.map { it.id }.toSet()
+        )
+    }
 
     private fun keep(change: (Marked) -> Marked) = saved.update(wearing, change)
 

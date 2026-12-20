@@ -11,8 +11,6 @@ import com.macedonga.visor.data.http.within
 import com.macedonga.visor.domain.model.assistant.AssistantConfig
 import com.macedonga.visor.domain.util.LooseString
 import com.macedonga.visor.domain.util.VisorJson
-import java.net.URLEncoder
-import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
@@ -23,6 +21,8 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.decodeFromJsonElement
+import java.net.URLEncoder
+import java.util.concurrent.ConcurrentHashMap
 
 /** Why a cloud speech service gave no audio, in its own words where it gave any. */
 class SpeechError(message: String) : Exception(message)
@@ -37,21 +37,22 @@ private enum class SpeechShape { AUDIO_SPEECH, CHAT_AUDIO }
 private val shapes = ConcurrentHashMap<String, SpeechShape>()
 
 /** [text] spoken by the cloud speech service. The first call to an address finds out which shape it answers. */
-suspend fun cloudSpeech(config: AssistantConfig, text: String): SpeechPcm = withContext(Dispatchers.IO) {
-    val base = config.ttsBaseUrl.trim().trimEnd('/')
-    if (base.isEmpty()) throw SpeechError("no speech service is set")
-    if (config.ttsModel.isBlank()) throw SpeechError("no speech model is chosen")
-    val known = shapes[base]
-    for (shape in known?.let(::listOf) ?: SpeechShape.entries) {
-        try {
-            val wav = request(config, base, text, shape)
-            shapes[base] = shape
-            return@withContext parseWav(wav)
-        } catch (_: NotHere) {
+suspend fun cloudSpeech(config: AssistantConfig, text: String): SpeechPcm =
+    withContext(Dispatchers.IO) {
+        val base = config.ttsBaseUrl.trim().trimEnd('/')
+        if (base.isEmpty()) throw SpeechError("no speech service is set")
+        if (config.ttsModel.isBlank()) throw SpeechError("no speech model is chosen")
+        val known = shapes[base]
+        for (shape in known?.let(::listOf) ?: SpeechShape.entries) {
+            try {
+                val wav = request(config, base, text, shape)
+                shapes[base] = shape
+                return@withContext parseWav(wav)
+            } catch (_: NotHere) {
+            }
         }
+        throw SpeechError(if (known != null) "the service answered 404" else "the service has neither audio/speech nor audio in chat completions")
     }
-    throw SpeechError(if (known != null) "the service answered 404" else "the service has neither audio/speech nor audio in chat completions")
-}
 
 /**
  * The voices the speech service lists for its model on GET audio/voices, an extension some services have (#154):
@@ -61,23 +62,33 @@ suspend fun cloudSpeech(config: AssistantConfig, text: String): SpeechPcm = with
 suspend fun speechVoices(config: AssistantConfig): List<String> = withContext(Dispatchers.IO) {
     val base = config.ttsBaseUrl.trim().trimEnd('/')
     if (base.isEmpty()) return@withContext emptyList()
-    val model = config.ttsModel.takeIf { it.isNotBlank() }?.let { "?model=" + URLEncoder.encode(it, "UTF-8") }.orEmpty()
+    val model = config.ttsModel.takeIf { it.isNotBlank() }
+        ?.let { "?model=" + URLEncoder.encode(it, "UTF-8") }.orEmpty()
     // The key goes to the service the wearer typed, never where a redirect points.
     val http = Http.client.within(8_000, 10_000).newBuilder().followRedirects(false).build()
     try {
-        val (code, text) = http.newCall(httpRequest("$base/audio/voices$model", bearerHeaders(config.ttsApiKey.trim()))).read { it.code to it.text() }
+        val (code, text) = http.newCall(
+            httpRequest(
+                "$base/audio/voices$model",
+                bearerHeaders(config.ttsApiKey.trim())
+            )
+        ).read { it.code to it.text() }
         if (code !in 200..299) return@withContext emptyList()
         val answer = VisorJson.decodeFromString<VoiceList>(text)
         val data = answer.data as? JsonArray
-        val groups = data.orEmpty().filter { it is JsonObject && "voices" in it }.map { VisorJson.decodeFromJsonElement<VoiceList>(it) }
+        val groups = data.orEmpty().filter { it is JsonObject && "voices" in it }
+            .map { VisorJson.decodeFromJsonElement<VoiceList>(it) }
         val list = answer.voices as? JsonArray
-            ?: (groups.firstOrNull { it.model == config.ttsModel.trim() } ?: groups.singleOrNull())?.let { it.voices as? JsonArray }
+            ?: (groups.firstOrNull { it.model == config.ttsModel.trim() }
+                ?: groups.singleOrNull())?.let { it.voices as? JsonArray }
             ?: data?.takeIf { groups.isEmpty() }
             ?: return@withContext emptyList()
         list.mapNotNull { v ->
             when (v) {
                 is JsonPrimitive -> v.content.takeIf { v.isString }
-                is JsonObject -> VisorJson.decodeFromJsonElement<NamedVoice>(v).run { id.ifBlank { voiceId }.ifBlank { name } }
+                is JsonObject -> VisorJson.decodeFromJsonElement<NamedVoice>(v)
+                    .run { id.ifBlank { voiceId }.ifBlank { name } }
+
                 else -> null
             }?.takeIf { it.isNotBlank() }
         }.distinct()
@@ -91,7 +102,9 @@ suspend fun speechVoices(config: AssistantConfig): List<String> = withContext(Di
 /** The services' lists differ: names or objects, in "voices" or "data", or there by model. */
 @Serializable
 private class VoiceList(
-    val voices: JsonElement? = null, val data: JsonElement? = null, @Serializable(LooseString::class) val model: String = "",
+    val voices: JsonElement? = null,
+    val data: JsonElement? = null,
+    @Serializable(LooseString::class) val model: String = "",
 )
 
 @Serializable
@@ -103,11 +116,18 @@ private class NamedVoice(
 
 @Serializable
 private class SpeechRequest(
-    val model: String, val input: String, val voice: String, @SerialName("response_format") val format: String,
+    val model: String,
+    val input: String,
+    val voice: String,
+    @SerialName("response_format") val format: String,
 )
 
 @Serializable
-private class ChatSpeechRequest(val model: String, val messages: List<TextMessage>, val audio: Audio) {
+private class ChatSpeechRequest(
+    val model: String,
+    val messages: List<TextMessage>,
+    val audio: Audio
+) {
     @Serializable
     class Audio(val format: String, val voice: String?)
 }
@@ -126,19 +146,36 @@ private class ChatSpeechAnswer(val choices: List<Choice>) {
 }
 
 /** Says [line] in the cloud voice on this phone's speaker: no model and no glasses. */
-suspend fun previewSpeech(config: AssistantConfig, line: String) = playAloud(cloudSpeech(config, line))
+suspend fun previewSpeech(config: AssistantConfig, line: String) =
+    playAloud(cloudSpeech(config, line))
 
 // WAV, not raw PCM: its header carries the rate, whatever the service samples at.
 private fun body(config: AssistantConfig, text: String, shape: SpeechShape): String = when (shape) {
     SpeechShape.AUDIO_SPEECH ->
-        VisorJson.encodeToString(SpeechRequest(config.ttsModel, text, config.ttsVoice.ifBlank { "alloy" }, "wav"))
+        VisorJson.encodeToString(
+            SpeechRequest(
+                config.ttsModel,
+                text,
+                config.ttsVoice.ifBlank { "alloy" },
+                "wav"
+            )
+        )
     // The text to say goes in the assistant's message; the user's would be a style instruction.
     SpeechShape.CHAT_AUDIO -> VisorJson.encodeToString(
-        ChatSpeechRequest(config.ttsModel, listOf(TextMessage("assistant", text)), ChatSpeechRequest.Audio("wav", config.ttsVoice.ifBlank { null })),
+        ChatSpeechRequest(
+            config.ttsModel,
+            listOf(TextMessage("assistant", text)),
+            ChatSpeechRequest.Audio("wav", config.ttsVoice.ifBlank { null })
+        ),
     )
 }
 
-private suspend fun request(config: AssistantConfig, base: String, text: String, shape: SpeechShape): ByteArray {
+private suspend fun request(
+    config: AssistantConfig,
+    base: String,
+    text: String,
+    shape: SpeechShape
+): ByteArray {
     val chat = shape == SpeechShape.CHAT_AUDIO
     val request = httpRequest(
         if (chat) "$base/chat/completions" else "$base/audio/speech",

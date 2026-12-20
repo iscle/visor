@@ -38,14 +38,6 @@ import com.macedonga.visor.domain.util.PlainDouble
 import com.macedonga.visor.domain.util.VisorJson
 import com.macedonga.visor.util.allows
 import dagger.hilt.android.qualifiers.ApplicationContext
-import java.io.ByteArrayOutputStream
-import java.security.MessageDigest
-import java.util.Locale
-import java.util.TimeZone
-import java.util.zip.GZIPOutputStream
-import javax.inject.Inject
-import javax.inject.Provider
-import javax.inject.Singleton
 import kotlinx.coroutines.launch
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -54,6 +46,14 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
+import java.io.ByteArrayOutputStream
+import java.security.MessageDigest
+import java.util.Locale
+import java.util.TimeZone
+import java.util.zip.GZIPOutputStream
+import javax.inject.Inject
+import javax.inject.Provider
+import javax.inject.Singleton
 
 /** svc9002, the Display home's Briefing panel: Meta's XFBGlanceablesQuery cards, then apps' own, gzipped as Bloks. */
 @Singleton
@@ -67,19 +67,27 @@ class Panels @Inject constructor(
     private val scope = responderScope(log, "Panels")
 
     // The last click scripts Meta's cards carried, for when Meta's fetch fails.
-    @Volatile private var template: Template? = null
+    @Volatile
+    private var template: Template? = null
 
-    @Volatile private var meta: Cached? = null
+    @Volatile
+    private var meta: Cached? = null
 
     override suspend fun respond(message: DataXMessage, connection: DataXConnection) {
         val reply = DataXConnection.mirror(message.info.channelId)
         when (message.info.messageType) {
             MT_GET_ENABLED -> connection.send(reply, BRIEFING_ENABLED, messageType = MT_ENABLED)
             MT_OPEN -> {
-                val host = runCatching { OpenPanel.parseFrom(message.payload).hostInfo }.getOrNull() ?: return
+                val host = runCatching { OpenPanel.parseFrom(message.payload).hostInfo }.getOrNull()
+                    ?: return
                 scope.launch { open(host, reply, connection) }
             }
-            MT_PREWARM -> connection.send(reply, cachePrewarmResponse { reloadNeeded = false }.toByteArray(), messageType = MT_PREWARMED)
+
+            MT_PREWARM -> connection.send(
+                reply,
+                cachePrewarmResponse { reloadNeeded = false }.toByteArray(),
+                messageType = MT_PREWARMED
+            )
         }
     }
 
@@ -89,7 +97,8 @@ class Panels @Inject constructor(
         try {
             val ours = apps.all.value
             // Meta's cards failing leaves the apps' ones.
-            val g = runCatching { metaCards(host) }.getOrElse { if (ours.isEmpty()) throw it else Glanceables() }
+            val g =
+                runCatching { metaCards(host) }.getOrElse { if (ours.isEmpty()) throw it else Glanceables() }
             val hashes = mutableMapOf<String, String>()
             Template.of(g.payloads)?.let { template = it }
             val template = template
@@ -103,7 +112,8 @@ class Panels @Inject constructor(
                     }
                 }
                 for (card in ours) {
-                    val screen = if (card.detail != null && template != null) template.onto(card) else card.payload
+                    val screen =
+                        if (card.detail != null && template != null) template.onto(card) else card.payload
                     // The Display keeps a card while its hash stays: the hash of what it gets, click scripts and all.
                     val screenHash = md5(screen)
                     hashes[card.key] = screenHash
@@ -115,7 +125,9 @@ class Panels @Inject constructor(
                 }
                 l0Payload = g.preview
             }
-            val gz = ByteArrayOutputStream().also { out -> GZIPOutputStream(out).use(bloks::writeTo) }.toByteArray()
+            val gz =
+                ByteArrayOutputStream().also { out -> GZIPOutputStream(out).use(bloks::writeTo) }
+                    .toByteArray()
             val cardsData = dataPayload {
                 payload = UnsafeByteOperations.unsafeWrap(gz)
                 for (c in g.cards) {
@@ -139,7 +151,8 @@ class Panels @Inject constructor(
                     }
                 }
                 // With apps' cards on it, the Display asks again within seconds, so an app's live card keeps up.
-                freshTtlSeconds = (if (ours.isEmpty()) g.fresh else minOf(g.fresh, APPS_FRESH_S)).toInt()
+                freshTtlSeconds =
+                    (if (ours.isEmpty()) g.fresh else minOf(g.fresh, APPS_FRESH_S)).toInt()
                 staleTtlSeconds = g.ttl.toInt()
             }
             val ms = (System.nanoTime() - started) / 1_000_000f
@@ -150,7 +163,12 @@ class Panels @Inject constructor(
                 data = cardsData
             }
             mux.send(reply, answer.toByteArray(), messageType = MT_OPEN)
-            requests.finish(id, "from Meta, ${g.payloads.size} cards, and ${ours.size} of apps", failed = false, bytes = gz.size.toLong())
+            requests.finish(
+                id,
+                "from Meta, ${g.payloads.size} cards, and ${ours.size} of apps",
+                failed = false,
+                bytes = gz.size.toLong()
+            )
         } catch (error: Exception) {
             requests.finish(id, "failed: ${error.message}", failed = true)
             val answer = uICommand {
@@ -166,8 +184,13 @@ class Panels @Inject constructor(
      * cards the Display asks every few seconds, and Meta's change far less often.
      */
     private fun metaCards(host: HostInfo): Glanceables {
-        val key = listOf(host.bloksVersioningId, host.designSystemVersion, host.persistPanelPreferences, enabledCards(host).map { it.id to it.hash }).toString()
-        meta?.takeIf { it.key == key && SystemClock.elapsedRealtime() < it.until }?.let { return it.glanceables }
+        val key = listOf(
+            host.bloksVersioningId,
+            host.designSystemVersion,
+            host.persistPanelPreferences,
+            enabledCards(host).map { it.id to it.hash }).toString()
+        meta?.takeIf { it.key == key && SystemClock.elapsedRealtime() < it.until }
+            ?.let { return it.glanceables }
         val g = fetch(host)
         meta = Cached(key, g, SystemClock.elapsedRealtime() + g.fresh * 1_000)
         return g
@@ -216,23 +239,46 @@ class Panels @Inject constructor(
     )
 
     @Serializable
-    private class Known(val id: String, val name: String, @SerialName("cached_hash") val hash: String)
+    private class Known(
+        val id: String,
+        val name: String,
+        @SerialName("cached_hash") val hash: String
+    )
 
-    private fun enabledCards(host: HostInfo) = host.panelConfigList.filter { it.panelId == BRIEFING && it.enabled }
+    private fun enabledCards(host: HostInfo) =
+        host.panelConfigList.filter { it.panelId == BRIEFING && it.enabled }
 
     private fun fetch(host: HostInfo): Glanceables {
         val locale = Locale.getDefault().toString()
         val here = here()
         val vars = Variables(
-            host.bloksVersioningId, if (host.deviceID == DEVICE_WRIST) "WRIST" else "GREATWHITE", host.designSystemVersion, TimeZone.getDefault().id, host.xqplInstanceKey,
-            locale, locale, here?.first, here?.second,
-            if (host.persistPanelPreferences) enabledCards(host).map { Known(it.id, it.name, it.hash) } else null,
+            host.bloksVersioningId,
+            if (host.deviceID == DEVICE_WRIST) "WRIST" else "GREATWHITE",
+            host.designSystemVersion,
+            TimeZone.getDefault().id,
+            host.xqplInstanceKey,
+            locale,
+            locale,
+            here?.first,
+            here?.second,
+            if (host.persistPanelPreferences) enabledCards(host).map {
+                Known(
+                    it.id,
+                    it.name,
+                    it.hash
+                )
+            } else null,
         )
-        val answer = login.get().graphql("XFBGlanceablesQuery", GLANCEABLES_DOC, VisorJson.encodeToString(vars))
+        val answer = login.get()
+            .graphql("XFBGlanceablesQuery", GLANCEABLES_DOC, VisorJson.encodeToString(vars))
         val data = MetaAnswer.data(answer)
         // Debug builds keep the last answer, the model for cards of Visor's own.
-        if (BuildConfig.DEBUG) runCatching { context.filesDir.resolve("glanceables.json").writeText(answer) }
-        return VisorJson.decodeFromJsonElement(data["xfb_glanceables"] ?: error("No value for xfb_glanceables"))
+        if (BuildConfig.DEBUG) runCatching {
+            context.filesDir.resolve("glanceables.json").writeText(answer)
+        }
+        return VisorJson.decodeFromJsonElement(
+            data["xfb_glanceables"] ?: error("No value for xfb_glanceables")
+        )
     }
 
     /** The phone's last known place, for the weather; none without the permission. */
@@ -241,7 +287,9 @@ class Panels @Inject constructor(
         if (!context.allows(Manifest.permission.ACCESS_COARSE_LOCATION)) return null
         val lm = context.getSystemService(LocationManager::class.java) ?: return null
         // The newest fix of any enabled provider: fused alone often has none of its own.
-        val best = lm.getProviders(true).mapNotNull { runCatching { lm.getLastKnownLocation(it) }.getOrNull() }.maxByOrNull { it.time } ?: return null
+        val best = lm.getProviders(true)
+            .mapNotNull { runCatching { lm.getLastKnownLocation(it) }.getOrNull() }
+            .maxByOrNull { it.time } ?: return null
         // Two decimals, as the Display itself sends them: a kilometre is plenty for the weather.
         return Math.round(best.latitude * 100) / 100.0 to Math.round(best.longitude * 100) / 100.0
     }
@@ -256,8 +304,12 @@ class Panels @Inject constructor(
         fun onto(card: BriefingCards.Card): String {
             val payload = VisorJson.decodeFromString<BloksScreen>(card.payload).layout.payload
             val (style, root) = checkNotNull(payload.tree).entries.first()
-            val scripts = VisorJson.parseToJsonElement(extensions.toString().replace("\\\"$name\\\"", "\\\"${card.key}\\\"").replace(hash, card.detailHash))
-            val clickable = JsonObject(payload.tree + (style to JsonObject(root.jsonObject + (EXTENSIONS to scripts))))
+            val scripts = VisorJson.parseToJsonElement(
+                extensions.toString().replace("\\\"$name\\\"", "\\\"${card.key}\\\"")
+                    .replace(hash, card.detailHash)
+            )
+            val clickable =
+                JsonObject(payload.tree + (style to JsonObject(root.jsonObject + (EXTENSIONS to scripts))))
             return VisorJson.encodeToString(BloksScreen(payload.copy(tree = clickable)))
         }
 
@@ -265,17 +317,21 @@ class Panels @Inject constructor(
             private val EXTENSIONS = String(Character.toChars(133))
             private val HASH = Regex("[0-9a-f]{32}")
 
-            fun of(payloads: List<Payload>): Template? = payloads.filter { it.id.isNotEmpty() }.mapNotNull { p ->
-                runCatching {
-                    val tree = VisorJson.decodeFromString<BloksScreen>(p.payload).layout.payload.tree!!
-                    val scripts = tree.values.first().jsonObject.getValue(EXTENSIONS).jsonArray
-                    Template(p.id, HASH.find(scripts.toString())!!.value, scripts)
-                }.getOrNull()
-            }.sortedBy { it.name != "Stocks" }.firstOrNull()
+            fun of(payloads: List<Payload>): Template? =
+                payloads.filter { it.id.isNotEmpty() }.mapNotNull { p ->
+                    runCatching {
+                        val tree =
+                            VisorJson.decodeFromString<BloksScreen>(p.payload).layout.payload.tree!!
+                        val scripts = tree.values.first().jsonObject.getValue(EXTENSIONS).jsonArray
+                        Template(p.id, HASH.find(scripts.toString())!!.value, scripts)
+                    }.getOrNull()
+                }.sortedBy { it.name != "Stocks" }.firstOrNull()
         }
     }
 
-    private fun md5(text: String) = MessageDigest.getInstance("MD5").digest(text.encodeToByteArray()).joinToString("") { "%02x".format(it) }
+    private fun md5(text: String) =
+        MessageDigest.getInstance("MD5").digest(text.encodeToByteArray())
+            .joinToString("") { "%02x".format(it) }
 
     companion object {
         const val SVC = 9002

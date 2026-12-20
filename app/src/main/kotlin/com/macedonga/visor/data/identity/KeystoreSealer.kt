@@ -35,7 +35,9 @@ class KeystoreSealer(private val alias: String = DEFAULT_ALIAS) : Sealer {
      * @throws SealingException if the keystore would not open it this time.
      */
     override fun unseal(blob: ByteArray): ByteArray {
-        if (blob.size < MAGIC.size || MAGIC.indices.any { blob[it] != MAGIC[it] }) throw DamagedException("not a sealed blob")
+        if (blob.size < MAGIC.size || MAGIC.indices.any { blob[it] != MAGIC[it] }) throw DamagedException(
+            "not a sealed blob"
+        )
         if (blob.size < MAGIC.size + IV_BYTES + TAG_BITS / 8) throw DamagedException("the store is damaged")
         return try {
             val cipher = Cipher.getInstance(TRANSFORMATION)
@@ -61,7 +63,8 @@ class KeystoreSealer(private val alias: String = DEFAULT_ALIAS) : Sealer {
     }
 
     /** Null only when there is none: getEntry() says null for a keystore that fails too. */
-    private fun key(): SecretKey? = KeyStore.getInstance(PROVIDER).apply { load(null) }.getKey(alias, null) as SecretKey?
+    private fun key(): SecretKey? =
+        KeyStore.getInstance(PROVIDER).apply { load(null) }.getKey(alias, null) as SecretKey?
 
     private fun generate(): SecretKey {
         val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, PROVIDER)

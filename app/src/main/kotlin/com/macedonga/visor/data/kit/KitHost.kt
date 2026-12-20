@@ -14,14 +14,14 @@ import com.macedonga.visor.kit.server.Gate
 import com.macedonga.visor.kit.server.KitServer
 import com.macedonga.visor.kit.server.McpAdapter
 import com.macedonga.visor.kit.server.ShellServer
-import java.io.IOException
-import javax.inject.Inject
-import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
+import java.io.IOException
+import javax.inject.Inject
+import javax.inject.Singleton
 
 /**
  * Visor's side of the VDK: apps bind [KitService] for [server], and what they may do is only what the person granted
@@ -53,9 +53,11 @@ class KitHost @Inject constructor(
             else -> grants.scopesOf(caller.packageName)
         }
 
-        override fun grants(): Map<String, Set<Scope>> = grants.all.value.keys.associateWith(grants::scopesOf)
+        override fun grants(): Map<String, Set<Scope>> =
+            grants.all.value.keys.associateWith(grants::scopesOf)
 
-        override fun setGranted(packageName: String, scopes: Set<Scope>): Boolean = grants.set(packageName, scopes)
+        override fun setGranted(packageName: String, scopes: Set<Scope>): Boolean =
+            grants.set(packageName, scopes)
 
         override fun greeted(caller: Caller, hello: Hello) {
             log.add("VDK: ${caller.packageName} connected with VDK ${hello.kit}, protocol ${hello.protocol}")
@@ -80,7 +82,11 @@ class KitHost @Inject constructor(
         }
         scope.launch {
             // Streams of a scope the person took back end now.
-            combine(grants.all, clients.all, webApps.grants) { _, _, _ -> }.collect { dispatcher.recheck() }
+            combine(
+                grants.all,
+                clients.all,
+                webApps.grants
+            ) { _, _, _ -> }.collect { dispatcher.recheck() }
         }
         scope.launch(Dispatchers.IO) {
             combine(clients.on, clients.lan) { on, lan -> on to lan }.collect { (on, lan) ->

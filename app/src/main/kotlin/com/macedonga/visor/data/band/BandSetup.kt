@@ -23,8 +23,6 @@ import com.macedonga.visor.domain.model.setup.BondFailed
 import com.macedonga.visor.domain.model.setup.WrongOwnerError
 import com.macedonga.visor.domain.repository.band.BandSetupRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
-import javax.inject.Inject
-import javax.inject.Singleton
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -35,6 +33,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import javax.inject.Inject
+import javax.inject.Singleton
 
 /** Change owner on the Neural Band, as on the glasses: same svc36 steps, same owner key, over its own PSM. */
 @Singleton
@@ -70,7 +70,12 @@ class BandSetup @Inject constructor(
                     ?: return@launch fail(if (bonded.isEmpty()) BandSetupReason.NOT_PAIRED else BandSetupReason.NO_ANSWER)
                 log.add("Band setup: changing owner on $address")
                 val result = provision(
-                    transport = BluetoothLeTransport(context, address, defaultPsm = Band.PSM, randomAddress = true),
+                    transport = BluetoothLeTransport(
+                        context,
+                        address,
+                        defaultPsm = Band.PSM,
+                        randomAddress = true
+                    ),
                     // No existing key: the band gets one of its own.
                     source = login.source,
                 ) { step ->
@@ -78,9 +83,19 @@ class BandSetup @Inject constructor(
                     log.add("Band setup: ${step.words()}")
                 }
                 // The key Meta's final receipt names is the one the Display's lease hints use; the certificate's is a fallback.
-                val publicKey = result.deviceEcPublicKey ?: result.deviceCert?.let(::devicePublicKey)
-                bands.save(BandRecord(result.serial, address, publicKey, glasses, key = result.keyPem))
-                val from = if (result.deviceEcPublicKey != null) "receipt" else if (publicKey != null) "certificate" else "none"
+                val publicKey =
+                    result.deviceEcPublicKey ?: result.deviceCert?.let(::devicePublicKey)
+                bands.save(
+                    BandRecord(
+                        result.serial,
+                        address,
+                        publicKey,
+                        glasses,
+                        key = result.keyPem
+                    )
+                )
+                val from =
+                    if (result.deviceEcPublicKey != null) "receipt" else if (publicKey != null) "certificate" else "none"
                 log.add("Band setup: owner changed. Serial ${result.serial}, device key from $from")
                 _status.value = BandSetupStatus.Done(result.serial)
             } catch (failed: BondFailed) {
@@ -95,7 +110,10 @@ class BandSetup @Inject constructor(
                 )
             } catch (error: Exception) {
                 val wrong = error is WrongOwnerError
-                fail(if (wrong) BandSetupReason.WRONG_OWNER else BandSetupReason.FAILED, error.message ?: error.javaClass.simpleName)
+                fail(
+                    if (wrong) BandSetupReason.WRONG_OWNER else BandSetupReason.FAILED,
+                    error.message ?: error.javaClass.simpleName
+                )
             } finally {
                 link.hold()
             }
@@ -117,7 +135,9 @@ class BandSetup @Inject constructor(
     /** A GATT connection that comes up within a few seconds: this bond is the band's current one. */
     @SuppressLint("MissingPermission")
     private suspend fun reachable(address: String): Boolean {
-        val device = context.getSystemService(BluetoothManager::class.java)?.adapter?.getRemoteDevice(address) ?: return false
+        val device =
+            context.getSystemService(BluetoothManager::class.java)?.adapter?.getRemoteDevice(address)
+                ?: return false
         val up = CompletableDeferred<Boolean>()
         val gatt = device.connectGatt(
             context, false,

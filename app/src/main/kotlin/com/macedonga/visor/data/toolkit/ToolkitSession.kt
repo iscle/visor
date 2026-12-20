@@ -39,11 +39,6 @@ import com.macedonga.visor.kit.protocol.LayoutType
 import com.macedonga.visor.kit.protocol.LayoutVideoEvent
 import com.macedonga.visor.kit.protocol.LayoutVideoState
 import dagger.hilt.android.qualifiers.ApplicationContext
-import java.util.UUID
-import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.atomic.AtomicInteger
-import javax.inject.Inject
-import javax.inject.Singleton
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -64,6 +59,11 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
+import javax.inject.Inject
+import javax.inject.Singleton
 
 /**
  * The toolkit session apps share: an app link of Visor's own to the active pair (its app key proved on svc79), a
@@ -82,6 +82,7 @@ class ToolkitSession @Inject constructor(
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val opening = Mutex()
+
     // One navigation change at a time, so a release in flight cannot undo a start that came after it.
     private val steering = Mutex()
     private var live: Live? = null
@@ -91,12 +92,14 @@ class ToolkitSession @Inject constructor(
 
     // The session the shown layout holds open; a layout holds one use of it, whoever shows it.
     private var layoutSession: Live? = null
-    private val states = MutableSharedFlow<Pair<String, LayoutState>>(replay = 0, extraBufferCapacity = 16)
+    private val states =
+        MutableSharedFlow<Pair<String, LayoutState>>(replay = 0, extraBufferCapacity = 16)
     private val clicks = MutableSharedFlow<Pair<String, LayoutClick>>(extraBufferCapacity = 64)
     private val videos = MutableSharedFlow<Pair<String, LayoutVideoEvent>>(extraBufferCapacity = 16)
 
     // Whether the shown layout is a video, which the toolkit app plays alone on the screen.
-    @Volatile private var showingVideo = false
+    @Volatile
+    private var showingVideo = false
 
     private val inputs = MutableSharedFlow<SessionInput>(extraBufferCapacity = 64)
     private var inputUsers = 0
@@ -152,7 +155,10 @@ class ToolkitSession @Inject constructor(
         if (now == keep) return@withLock
         runCatching {
             if (Dat.INPUT !in session.capabilities) session.add(Dat.INPUT)
-            session.request(Dat.INPUT, Dat.inputStart(listOf(Dat.NAV_TOUCHPAD, Dat.NAV_BAND, Dat.NAV_BAND_DRAG), keep))
+            session.request(
+                Dat.INPUT,
+                Dat.inputStart(listOf(Dat.NAV_TOUCHPAD, Dat.NAV_BAND, Dat.NAV_BAND_DRAG), keep)
+            )
             session.navigation = keep
         }.onFailure { log.add("Toolkit: no navigation from the toolkit app: ${it.message}") }
     }
@@ -170,23 +176,43 @@ class ToolkitSession @Inject constructor(
             if (Dat.SPEECH !in session.capabilities) session.add(Dat.SPEECH)
             if (owner.value == null) {
                 if (Dat.DISPLAY !in session.capabilities) session.add(Dat.DISPLAY)
-                session.request(Dat.DISPLAY, Dat.displayContent(DatLayout.payload(listeningScreen(label))))
+                session.request(
+                    Dat.DISPLAY,
+                    Dat.displayContent(DatLayout.payload(listeningScreen(label)))
+                )
                 listening = true
             }
-            launch { speeches.filter { it.first === session }.collect { send(SpeechHeard.Event(it.second)) } }
+            launch {
+                speeches.filter { it.first === session }
+                    .collect { send(SpeechHeard.Event(it.second)) }
+            }
             // One recognition serves every app that listens: the first starts it, the last stops it.
             val first = opening.withLock { session.listeners++ == 0 }
-            if (first) session.locale = Dat.speechLocale(session.request(Dat.SPEECH, Dat.speechStart()))
+            if (first) session.locale =
+                Dat.speechLocale(session.request(Dat.SPEECH, Dat.speechStart()))
             send(SpeechHeard.Language(session.locale))
-            log.add("Toolkit: $label hears the Display's speech${session.locale?.let { " in $it" }.orEmpty()}")
+            log.add(
+                "Toolkit: $label hears the Display's speech${
+                    session.locale?.let { " in $it" }.orEmpty()
+                }"
+            )
             val why = session.ended.await()
-            throw KitException(ErrorCode.CLOSED, "The toolkit session ended: $why.", reason = "back")
+            throw KitException(
+                ErrorCode.CLOSED,
+                "The toolkit session ended: $why.",
+                reason = "back"
+            )
         } finally {
             withContext(NonCancellable) {
                 val last = opening.withLock { session.listeners > 0 && --session.listeners == 0 }
                 if (!session.ended.isCompleted) {
                     if (last) runCatching { session.request(Dat.SPEECH, Dat.speechStop()) }
-                    if (listening && last && owner.value == null) runCatching { session.request(Dat.DISPLAY, Dat.displayClear()) }
+                    if (listening && last && owner.value == null) runCatching {
+                        session.request(
+                            Dat.DISPLAY,
+                            Dat.displayClear()
+                        )
+                    }
                 }
                 release(session)
             }
@@ -234,7 +260,11 @@ class ToolkitSession @Inject constructor(
     // are worn: while an app listens, a session is opened again.
     private suspend fun keep(app: String) {
         while (true) {
-            val session = runCatching { opening.withLock { live?.takeIf { !it.ended.isCompleted } ?: openSession(app, dam = false) } }
+            val session = runCatching {
+                opening.withLock {
+                    live?.takeIf { !it.ended.isCompleted } ?: openSession(app, dam = false)
+                }
+            }
                 .onFailure { log.add("Toolkit: no session for gestures yet: ${it.message}") }
                 .getOrNull()
             session?.ended?.await()
@@ -249,26 +279,48 @@ class ToolkitSession @Inject constructor(
     suspend fun show(app: String, layout: Layout) {
         val video = layout.root.all().firstOrNull { it.type == LayoutType.VIDEO }?.let { node ->
             node.url?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
-                ?: throw KitException(ErrorCode.INVALID_PARAMS, "A video needs an https:// URL.", reason = "invalid_url")
+                ?: throw KitException(
+                    ErrorCode.INVALID_PARAMS,
+                    "A video needs an https:// URL.",
+                    reason = "invalid_url"
+                )
         }
         val session = acquire(app)
         try {
             if (Dat.DISPLAY !in session.capabilities) session.add(Dat.DISPLAY)
             if (showingVideo && video == null) session.request(Dat.DISPLAY, Dat.videoStop())
-            session.request(Dat.DISPLAY, if (video != null) Dat.videoView(video) else Dat.displayContent(DatLayout.payload(layout)))
+            session.request(
+                Dat.DISPLAY,
+                if (video != null) Dat.videoView(video) else Dat.displayContent(
+                    DatLayout.payload(layout)
+                )
+            )
         } catch (e: KitException) {
             release(session)
             throw e
         }
         showingVideo = video != null
-        if (video != null) videos.tryEmit(app to LayoutVideoEvent(LayoutVideoState.STARTING, time = now()))
+        if (video != null) videos.tryEmit(
+            app to LayoutVideoEvent(
+                LayoutVideoState.STARTING,
+                time = now()
+            )
+        )
         val before = owner.value
         layoutSession?.let(::release)
         layoutSession = session
         owner.value = app
         navigate(session)
         if (before != app) {
-            before?.let { states.tryEmit(it to LayoutState(showing = false, reason = LayoutEnd.REPLACED, time = now())) }
+            before?.let {
+                states.tryEmit(
+                    it to LayoutState(
+                        showing = false,
+                        reason = LayoutEnd.REPLACED,
+                        time = now()
+                    )
+                )
+            }
             states.tryEmit(app to LayoutState(showing = true, time = now()))
         }
     }
@@ -291,10 +343,12 @@ class ToolkitSession @Inject constructor(
     fun clicks(app: String): Flow<LayoutClick> = clicks.filter { it.first == app }.map { it.second }
 
     /** The video in [app]'s layout as it starts, ends or fails. */
-    fun video(app: String): Flow<LayoutVideoEvent> = videos.filter { it.first == app }.map { it.second }
+    fun video(app: String): Flow<LayoutVideoEvent> =
+        videos.filter { it.first == app }.map { it.second }
 
     fun state(app: String): Flow<LayoutState> =
-        states.filter { it.first == app }.map { it.second }.onStart { emit(LayoutState(showing = owner.value == app, time = now())) }
+        states.filter { it.first == app }.map { it.second }
+            .onStart { emit(LayoutState(showing = owner.value == app, time = now())) }
 
     private suspend fun acquire(app: String): Live = opening.withLock {
         closing?.cancel()
@@ -338,7 +392,15 @@ class ToolkitSession @Inject constructor(
         if (!session.ended.complete(why)) return
         log.add("Toolkit: session ended ($why)")
         if (layoutSession === session) {
-            owner.value?.let { states.tryEmit(it to LayoutState(showing = false, reason = LayoutEnd.BACK, time = now())) }
+            owner.value?.let {
+                states.tryEmit(
+                    it to LayoutState(
+                        showing = false,
+                        reason = LayoutEnd.BACK,
+                        time = now()
+                    )
+                )
+            }
             owner.value = null
             layoutSession = null
         }
@@ -377,7 +439,11 @@ class ToolkitSession @Inject constructor(
             val result = withTimeoutOrNull(START_MS) { started.await() }
             if (result?.statusValue != Dat.START_OK) {
                 stop()
-                throw KitException(ErrorCode.FAILED, "The glasses did not start the toolkit session (status ${result?.statusValue}).", reason = "session_failed")
+                throw KitException(
+                    ErrorCode.FAILED,
+                    "The glasses did not start the toolkit session (status ${result?.statusValue}).",
+                    reason = "session_failed"
+                )
             }
             log.add(if (dam) "Toolkit: session open, toolkit app ${result.dwaVersionName}" else "Toolkit: session open without the toolkit app")
         }
@@ -394,7 +460,11 @@ class ToolkitSession @Inject constructor(
                 last = outcome.exceptionOrNull()
                 delay(ADD_RETRY_MS)
             }
-            throw KitException(ErrorCode.FAILED, "The toolkit app did not take the capability: ${last?.message}", reason = "toolkit_app")
+            throw KitException(
+                ErrorCode.FAILED,
+                "The toolkit app did not take the capability: ${last?.message}",
+                reason = "toolkit_app"
+            )
         }
 
         /** Removes [capability] once nothing uses it. */
@@ -410,16 +480,26 @@ class ToolkitSession @Inject constructor(
             ask { id -> listOf(Dat.request(id, capability, body, System.currentTimeMillis())) }
 
         private suspend fun ask(frames: (String) -> List<ByteArray>): DwaApiResponse {
-            if (ended.isCompleted) throw KitException(ErrorCode.CLOSED, "The toolkit session ended.", reason = "back")
+            if (ended.isCompleted) throw KitException(
+                ErrorCode.CLOSED,
+                "The toolkit session ended.",
+                reason = "back"
+            )
             val id = "v${ids.incrementAndGet()}"
             val answer = CompletableDeferred<DwaApiResponse>().also { answers[id] = it }
             frames(id).forEach(::send)
             val response = withTimeoutOrNull(ANSWER_MS) { answer.await() }
             answers.remove(id)
             when {
-                response == null -> throw KitException(ErrorCode.TIMEOUT, "The toolkit app did not answer.")
+                response == null -> throw KitException(
+                    ErrorCode.TIMEOUT,
+                    "The toolkit app did not answer."
+                )
+
                 response.status != Dat.STATUS_OK -> throw KitException(
-                    ErrorCode.FAILED, "The toolkit app refused: ${refusal(response)}", reason = "toolkit_app",
+                    ErrorCode.FAILED,
+                    "The toolkit app refused: ${refusal(response)}",
+                    reason = "toolkit_app",
                 )
             }
             return response
@@ -436,18 +516,43 @@ class ToolkitSession @Inject constructor(
             SessionCommand { s ->
                 val connection = s.connection ?: return@SessionCommand
                 val open = channel
-                if (open != null) return@SessionCommand connection.send(open, frame, messageType = Dat.REQUEST)
+                if (open != null) return@SessionCommand connection.send(
+                    open,
+                    frame,
+                    messageType = Dat.REQUEST
+                )
                 val opened = connection.openChannel(Dat.DWA_SERVICE).also { channel = it }
-                connection.send(opened, frame, messageType = Dat.REQUEST, serviceId = Dat.DWA_SERVICE)
+                connection.send(
+                    opened,
+                    frame,
+                    messageType = Dat.REQUEST,
+                    serviceId = Dat.DWA_SERVICE
+                )
             },
         )
 
         private fun heard(event: Any) {
             when (event) {
                 is LinkStateChanged -> when (event.state) {
-                    LinkState.READY -> log.add("Toolkit: app link ready, trust ${link.trustResult}").also { send7009(Dat.SESSION_START_REQUEST, Dat.sessionStart(context.packageName, sessionId, "Visor", SDK_VERSION, usesDam = dam)) }
+                    LinkState.READY -> log.add("Toolkit: app link ready, trust ${link.trustResult}")
+                        .also {
+                            send7009(
+                                Dat.SESSION_START_REQUEST,
+                                Dat.sessionStart(
+                                    context.packageName,
+                                    sessionId,
+                                    "Visor",
+                                    SDK_VERSION,
+                                    usesDam = dam
+                                )
+                            )
+                        }
                     // Before the session starts, a lost link reconnects on its own: [start] waits for it.
-                    LinkState.LOST, LinkState.DISCONNECTED -> if (started.isCompleted) ended(this, "link ${event.state.name.lowercase()}")
+                    LinkState.LOST, LinkState.DISCONNECTED -> if (started.isCompleted) ended(
+                        this,
+                        "link ${event.state.name.lowercase()}"
+                    )
+
                     else -> Unit
                 }
                 // The toolkit app was not up yet: the next request opens a new channel.
@@ -462,12 +567,24 @@ class ToolkitSession @Inject constructor(
         private fun heard(event: ServiceData) {
             when (event.serviceId) {
                 Dat.SESSION_SERVICE -> when (event.messageType) {
-                    Dat.SESSION_START_RESPONSE -> started.complete(SessionStartResponse.parseFrom(event.payload))
-                    Dat.SESSION_STOP -> ended(this, if (dam) "the wearer left the toolkit app" else "the glasses ended it")
+                    Dat.SESSION_START_RESPONSE -> started.complete(
+                        SessionStartResponse.parseFrom(
+                            event.payload
+                        )
+                    )
+
+                    Dat.SESSION_STOP -> ended(
+                        this,
+                        if (dam) "the wearer left the toolkit app" else "the glasses ended it"
+                    )
+
                     Dat.SESSION_INPUT -> input(SessionInput.parseFrom(event.payload))
                 }
+
                 Dat.DWA_SERVICE -> when (event.messageType) {
-                    Dat.RESPONSE -> DwaApiResponse.parseFrom(event.payload).let { answers[it.requestMessageId]?.complete(it) }
+                    Dat.RESPONSE -> DwaApiResponse.parseFrom(event.payload)
+                        .let { answers[it.requestMessageId]?.complete(it) }
+
                     Dat.EVENT -> event(DwaEvent.parseFrom(event.payload))
                 }
             }
@@ -477,26 +594,52 @@ class ToolkitSession @Inject constructor(
             if (!e.hasCapabilityEventPayload()) return
             val payload = e.capabilityEventPayload
             when (e.capability) {
-                Dat.INPUT -> InputEventPayload.parseFrom(payload).inputData.eventsList.forEach { navigations.tryEmit(it) }
+                Dat.INPUT -> InputEventPayload.parseFrom(payload).inputData.eventsList.forEach {
+                    navigations.tryEmit(
+                        it
+                    )
+                }
+
                 Dat.SPEECH -> Dat.speech(payload)?.let { heard ->
                     // The toolkit app hears one utterance a start, as DAT's: while apps listen, Visor starts the next.
                     if (heard.done && listeners > 0) {
                         scope.launch {
                             delay(SPEECH_RESTART_MS)
-                            if (listeners > 0 && !ended.isCompleted) runCatching { request(Dat.SPEECH, Dat.speechStart()) }
+                            if (listeners > 0 && !ended.isCompleted) runCatching {
+                                request(
+                                    Dat.SPEECH,
+                                    Dat.speechStart()
+                                )
+                            }
                         }
                     }
                     speeches.tryEmit(this to heard)
                 }
+
                 Dat.DISPLAY -> {
                     val app = owner.value ?: return
                     val shown = DisplayEventPayload.parseFrom(payload)
-                    if (shown.displayEvent.hasClick()) clicks.tryEmit(app to LayoutClick(shown.displayEvent.click.identifier, now()))
-                    if (shown.hasVideoEvent()) videoEvent(shown.videoEvent)?.let { videos.tryEmit(app to it) }
+                    if (shown.displayEvent.hasClick()) clicks.tryEmit(
+                        app to LayoutClick(
+                            shown.displayEvent.click.identifier,
+                            now()
+                        )
+                    )
+                    if (shown.hasVideoEvent()) videoEvent(shown.videoEvent)?.let {
+                        videos.tryEmit(
+                            app to it
+                        )
+                    }
                     if (shown.displayEvent.hasBack() && layoutSession === this) {
                         owner.value = null
                         layoutSession = null
-                        states.tryEmit(app to LayoutState(showing = false, reason = LayoutEnd.BACK, time = now()))
+                        states.tryEmit(
+                            app to LayoutState(
+                                showing = false,
+                                reason = LayoutEnd.BACK,
+                                time = now()
+                            )
+                        )
                         release(this)
                     }
                 }
@@ -504,7 +647,13 @@ class ToolkitSession @Inject constructor(
         }
 
         private fun send7009(type: Int, payload: ByteArray) =
-            link.submit(SessionCommand { s -> s.connection?.sendOnService(Dat.SESSION_SERVICE, type, payload) })
+            link.submit(SessionCommand { s ->
+                s.connection?.sendOnService(
+                    Dat.SESSION_SERVICE,
+                    type,
+                    payload
+                )
+            })
 
         fun stop() {
             ended.complete("closed")
@@ -522,7 +671,8 @@ class ToolkitSession @Inject constructor(
     }
 
     // One gesture comes as several key codes (the finger's or the touchpad's, and the generic one) within milliseconds.
-    @Volatile private var lastInput: SessionInput? = null
+    @Volatile
+    private var lastInput: SessionInput? = null
 
     private fun input(input: SessionInput) {
         val repeat = lastInput?.let {
@@ -538,7 +688,12 @@ class ToolkitSession @Inject constructor(
     private fun videoEvent(event: VideoPlaybackEvent): LayoutVideoEvent? = when (event.type) {
         Dat.VIDEO_STARTED -> LayoutVideoEvent(LayoutVideoState.PLAYING, time = now())
         Dat.VIDEO_ENDED, Dat.VIDEO_STOPPED -> LayoutVideoEvent(LayoutVideoState.ENDED, time = now())
-        Dat.VIDEO_ERROR -> LayoutVideoEvent(LayoutVideoState.FAILED, VIDEO_ERRORS[event.error] ?: "playback_failed", now())
+        Dat.VIDEO_ERROR -> LayoutVideoEvent(
+            LayoutVideoState.FAILED,
+            VIDEO_ERRORS[event.error] ?: "playback_failed",
+            now()
+        )
+
         else -> null
     }
 
@@ -557,6 +712,11 @@ class ToolkitSession @Inject constructor(
         const val SPEECH_RESTART_MS = 300L
 
         // By VideoPlaybackEvent's error.
-        val VIDEO_ERRORS = mapOf(1 to "invalid_url", 2 to "playback_failed", 3 to "playback_failed", 4 to "invalid_dimensions")
+        val VIDEO_ERRORS = mapOf(
+            1 to "invalid_url",
+            2 to "playback_failed",
+            3 to "playback_failed",
+            4 to "invalid_dimensions"
+        )
     }
 }

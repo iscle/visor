@@ -34,28 +34,49 @@ internal fun graphPost(
     fields["format"] = "json"
     val body = pyUrlencode(fields).toByteArray(Charsets.US_ASCII)
     val reply = try {
-        OkHttpPost.post(url, mapOf("Authorization" to authorization, "Content-Type" to "application/x-www-form-urlencoded"), body)
+        OkHttpPost.post(
+            url,
+            mapOf(
+                "Authorization" to authorization,
+                "Content-Type" to "application/x-www-form-urlencoded"
+            ),
+            body
+        )
     } catch (error: Exception) {
         throw TokenError("Meta could not be reached: ${error.message}", unreachable = true)
     }
-    val json = runCatching { Json.parseToJsonElement(String(reply.body, Charsets.UTF_8)).jsonObject }
-        .getOrElse { throw TokenError("Meta answered ${reply.status} with no JSON") }
+    val json =
+        runCatching { Json.parseToJsonElement(String(reply.body, Charsets.UTF_8)).jsonObject }
+            .getOrElse { throw TokenError("Meta answered ${reply.status} with no JSON") }
     checkSession(json)
     json["errors"]?.let { throw TokenError("Meta refused: ${it.toString().take(200)}") }
     return reply.status to json
 }
 
 /** [graphPost] on Meta's AR endpoint with the user's AR token. */
-internal fun graphPost(token: Token, friendlyName: String, docId: String, variables: JsonObject, locale: String? = "en_US"): Pair<Int, JsonObject> =
+internal fun graphPost(
+    token: Token,
+    friendlyName: String,
+    docId: String,
+    variables: JsonObject,
+    locale: String? = "en_US"
+): Pair<Int, JsonObject> =
     graphPost("OAuth ${token.value}", friendlyName, docId, variables.toString(), locale = locale)
 
 /**
  * One FetchConstellation query as the Meta app sends it, with [info] as its `constellation_updates_request_info`.
  * Returns the HTTP status and the answer's JSON.
  */
-internal fun constellationPost(token: Token, friendlyName: String, docId: String, info: JsonObject): Pair<Int, JsonObject> {
+internal fun constellationPost(
+    token: Token,
+    friendlyName: String,
+    docId: String,
+    info: JsonObject
+): Pair<Int, JsonObject> {
     val variables = buildJsonObject {
-        put("fetch_request", buildJsonObject { put("constellation_updates_request_info", JsonArray(listOf(info))) })
+        put(
+            "fetch_request",
+            buildJsonObject { put("constellation_updates_request_info", JsonArray(listOf(info))) })
     }
     return graphPost(token, friendlyName, docId, variables)
 }
@@ -68,7 +89,8 @@ internal fun JsonObject.nonBlank(key: String): String? = text(key)?.takeIf { it.
 
 internal fun JsonObject.obj(key: String): JsonObject? = this[key] as? JsonObject
 
-internal fun JsonObject.path(vararg keys: String): JsonObject? = keys.fold(this as JsonObject?) { o, k -> o?.obj(k) }
+internal fun JsonObject.path(vararg keys: String): JsonObject? =
+    keys.fold(this as JsonObject?) { o, k -> o?.obj(k) }
 
 /** A number Meta sends as a number or as its text. */
 internal fun JsonObject.number(key: String): Long? =

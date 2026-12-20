@@ -25,10 +25,15 @@ const val MT_CAPTURE_GONE = 0x82
 const val LINK_BLUETOOTH = 1
 
 /** Ask for the capture list. Each capture comes back on its own as [MT_CAPTURE]. */
-suspend fun enumerateCaptures(connection: DataXConnection) = request(connection, MT_ENUMERATE, ByteArray(0))
+suspend fun enumerateCaptures(connection: DataXConnection) =
+    request(connection, MT_ENUMERATE, ByteArray(0))
 
 /** Put a whole capture back on the airship queue for [linkType]: payload `<handle>:<linkType>`. */
-suspend fun requestCapture(connection: DataXConnection, handle: String, linkType: Int = LINK_BLUETOOTH) =
+suspend fun requestCapture(
+    connection: DataXConnection,
+    handle: String,
+    linkType: Int = LINK_BLUETOOTH
+) =
     request(connection, MT_LINK_CHANGE, "$handle:$linkType".toByteArray())
 
 /** Queue one asset of a capture: payload `<handle>:<assetId>`. Used for previews, which ride on Bluetooth. */
@@ -39,14 +44,16 @@ suspend fun requestAsset(connection: DataXConnection, handle: String, assetId: S
  * Delete a capture from the glasses, as the Meta app does once it has one: payload `<handle>`. They answer
  * [MT_DELETE_OK] with the handle, or [MT_DELETE_FAIL] with `<handle>:<reason>`.
  */
-suspend fun deleteCapture(connection: DataXConnection, handle: String) = request(connection, MT_DELETE, handle.toByteArray())
+suspend fun deleteCapture(connection: DataXConnection, handle: String) =
+    request(connection, MT_DELETE, handle.toByteArray())
 
 private suspend fun request(connection: DataXConnection, type: Int, payload: ByteArray) =
     connection.sendOnService(SVC_MEDIA, type, payload)
 
 /** One [MT_CAPTURE] flatbuffer. A part that cannot be read costs only itself, as long as there is a handle. */
 fun parseCapture(payload: ByteArray): Capture? {
-    val info = readable { CaptureMessage.getRootAsCaptureMessage(ByteBuffer.wrap(payload)).info() } ?: return null
+    val info = readable { CaptureMessage.getRootAsCaptureMessage(ByteBuffer.wrap(payload)).info() }
+        ?: return null
     val handle = readable { info.handle() }?.takeIf { it.isNotEmpty() } ?: return null
     val count = readable { info.assetsLength() }?.takeIf { it in 0..MAX_ASSETS } ?: 0
     val assets = (0 until count).mapNotNull { i ->

@@ -13,7 +13,11 @@ import android.os.Build
  * 17 local network access too, without which the glasses' socket silently never answers.
  */
 val wifiDirectPermissions: Array<String> = when {
-    Build.VERSION.SDK_INT >= 37 -> arrayOf(Manifest.permission.NEARBY_WIFI_DEVICES, Manifest.permission.ACCESS_LOCAL_NETWORK)
+    Build.VERSION.SDK_INT >= 37 -> arrayOf(
+        Manifest.permission.NEARBY_WIFI_DEVICES,
+        Manifest.permission.ACCESS_LOCAL_NETWORK
+    )
+
     Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> arrayOf(Manifest.permission.NEARBY_WIFI_DEVICES)
     else -> arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
 }
@@ -30,7 +34,8 @@ val localNetworkPermissions: Array<String> = when {
 fun localNetworkAllowed(context: Context): Boolean =
     localNetworkPermissions.all { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
 
-fun wifiIsOn(context: Context): Boolean = context.getSystemService(WifiManager::class.java)?.isWifiEnabled == true
+fun wifiIsOn(context: Context): Boolean =
+    context.getSystemService(WifiManager::class.java)?.isWifiEnabled == true
 
 /** The SSID of the Wi-Fi network the phone is on, when Android gives it. */
 @Suppress("DEPRECATION")
@@ -44,5 +49,7 @@ fun lanReachable(context: Context): Boolean {
     if (wifiIsOn(context)) return true
     val cm = context.getSystemService(ConnectivityManager::class.java) ?: return false
     val caps = cm.activeNetwork?.let(cm::getNetworkCapabilities) ?: return false
-    return caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) || caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+    return caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) || caps.hasTransport(
+        NetworkCapabilities.TRANSPORT_VPN
+    )
 }

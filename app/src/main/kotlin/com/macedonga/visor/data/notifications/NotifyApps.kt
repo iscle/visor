@@ -3,10 +3,10 @@ package com.macedonga.visor.data.notifications
 import com.macedonga.visor.data.storage.Shelf
 import com.macedonga.visor.data.storage.Stores
 import com.macedonga.visor.domain.repository.settings.NotifyAppRepository
-import javax.inject.Inject
-import javax.inject.Singleton
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.Serializable
+import javax.inject.Inject
+import javax.inject.Singleton
 
 /**
  * Which apps' notifications reach the glasses: every app does unless it is muted here, so a new app is heard from
@@ -34,7 +34,10 @@ class NotifyApps @Inject constructor(stores: Stores) : NotifyAppRepository {
 
     /** Packages, and when each was last [seen]. */
     @Serializable
-    private data class Apps(val muted: Set<String> = emptySet(), val seen: Map<String, Long> = emptyMap())
+    private data class Apps(
+        val muted: Set<String> = emptySet(),
+        val seen: Map<String, Long> = emptyMap()
+    )
 
     private companion object {
         const val MINUTE = 60_000L

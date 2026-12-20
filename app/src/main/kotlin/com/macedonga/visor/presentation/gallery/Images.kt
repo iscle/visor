@@ -23,9 +23,9 @@ import coil3.request.ImageRequest
 import coil3.request.allowPartialImage
 import coil3.size.Precision
 import coil3.size.Scale
-import coil3.size.Size as CoilSize
 import com.macedonga.visor.util.contentUri
 import java.io.File
+import coil3.size.Size as CoilSize
 
 /** The app's image loader, and what it is asked for: thumbnails and screen-sized pictures. */
 object Images {
@@ -34,7 +34,11 @@ object Images {
 
     private val thumbnails = Fetcher.Factory<Thumbnail> { data, options, _ ->
         Fetcher {
-            val bitmap = options.context.contentResolver.loadThumbnail(data.uri, Size(data.px, data.px), null)
+            val bitmap = options.context.contentResolver.loadThumbnail(
+                data.uri,
+                Size(data.px, data.px),
+                null
+            )
             // Not "sampled", though it is small: there is no larger one to ask the system for.
             ImageFetchResult(bitmap.asImage(), isSampled = false, DataSource.DISK)
         }
@@ -50,7 +54,8 @@ object Images {
 
     /** The item's thumbnail: the phone copy's, else the glasses' preview, if it is here. */
     fun thumb(context: Context, item: GalleryItem, previews: Map<String, File>): ImageRequest? {
-        val data = item.phone?.let { Thumbnail(it.contentUri, THUMB_PX) } ?: item.capture?.preview?.let { previews[it.id] } ?: return null
+        val data = item.phone?.let { Thumbnail(it.contentUri, THUMB_PX) }
+            ?: item.capture?.preview?.let { previews[it.id] } ?: return null
         return request(context, data, thumbKey(item)).size(CoilSize.ORIGINAL).build()
     }
 
@@ -62,7 +67,8 @@ object Images {
     }
 
     /** A gallery thumbnail by its uri, [px] square, video posters included. */
-    fun thumb(context: Context, uri: Uri, px: Int): ImageRequest = request(context, Thumbnail(uri, px), "t:$uri:${px}px").size(px).build()
+    fun thumb(context: Context, uri: Uri, px: Int): ImageRequest =
+        request(context, Thumbnail(uri, px), "t:$uri:${px}px").size(px).build()
 
     /** A preview file scaled to fit within [px] on its long side. */
     fun preview(context: Context, file: File, px: Int): ImageRequest =
@@ -70,29 +76,34 @@ object Images {
 
     /** Never enlarged; what is on screen stays until the new picture is decoded. */
     @OptIn(ExperimentalCoilApi::class)
-    fun request(context: Context, data: Any, key: String): ImageRequest.Builder = ImageRequest.Builder(context)
-        .data(data)
-        .memoryCacheKey(key)
-        .scale(Scale.FIT)
-        .precision(Precision.INEXACT)
-        .useExistingImageAsPlaceholder(true)
+    fun request(context: Context, data: Any, key: String): ImageRequest.Builder =
+        ImageRequest.Builder(context)
+            .data(data)
+            .memoryCacheKey(key)
+            .scale(Scale.FIT)
+            .precision(Precision.INEXACT)
+            .useExistingImageAsPlaceholder(true)
 
     /** Drops the item's thumbnails and every size of its picture. */
     fun forget(loader: ImageLoader, item: GalleryItem) {
         val uri = item.phone?.uri ?: return
         val cache = loader.memoryCache ?: return
-        for (key in cache.keys) if (key.key.startsWith("t:$uri:") || key.key.startsWith("p:$uri:")) cache.remove(key)
+        for (key in cache.keys) if (key.key.startsWith("t:$uri:") || key.key.startsWith("p:$uri:")) cache.remove(
+            key
+        )
     }
 
     /** A phone copy's keys carry its size, so an edited photo is decoded again. */
-    private fun thumbKey(item: GalleryItem) = "t:" + (item.phone?.let { "${it.uri}:${it.size}" } ?: item.key)
+    private fun thumbKey(item: GalleryItem) =
+        "t:" + (item.phone?.let { "${it.uri}:${it.size}" } ?: item.key)
 
     private const val CACHE_BYTES = 96L * 1024 * 1024
     const val THUMB_PX = 320
 }
 
 /** The picture of [request] if it is in memory. */
-fun ImageLoader.cached(request: ImageRequest): Bitmap? = request.memoryCacheKey?.let { memoryCache?.get(MemoryCache.Key(it)) }?.image?.bitmap()
+fun ImageLoader.cached(request: ImageRequest): Bitmap? =
+    request.memoryCacheKey?.let { memoryCache?.get(MemoryCache.Key(it)) }?.image?.bitmap()
 
 /** The picture of [request], or null when there is none. */
 suspend fun ImageLoader.load(request: ImageRequest): Bitmap? = execute(request).image?.bitmap()
@@ -107,8 +118,11 @@ private fun Image.bitmap() = (this as? BitmapImage)?.bitmap
 fun rememberBitmap(vararg requests: ImageRequest?): State<Bitmap?> {
     val loader = LocalContext.current.imageLoader
     val wanted = requests.filterNotNull()
-    return produceState(wanted.asReversed().firstNotNullOfOrNull(loader::cached), wanted.map { it.memoryCacheKey }) {
-        for (request in wanted) if (value == null || request === wanted.last()) loader.load(request)?.let { value = it }
+    return produceState(
+        wanted.asReversed().firstNotNullOfOrNull(loader::cached),
+        wanted.map { it.memoryCacheKey }) {
+        for (request in wanted) if (value == null || request === wanted.last()) loader.load(request)
+            ?.let { value = it }
     }
 }
 
@@ -122,5 +136,7 @@ fun rememberThumb(item: GalleryItem?, previews: Map<String, File>): State<Bitmap
 @Composable
 fun rememberPicture(item: GalleryItem?, previews: Map<String, File>, maxSide: Int): State<Bitmap?> {
     val context = LocalContext.current
-    return rememberBitmap(item?.let { Images.thumb(context, it, previews) }, item?.let { Images.picture(context, it, maxSide) })
+    return rememberBitmap(
+        item?.let { Images.thumb(context, it, previews) },
+        item?.let { Images.picture(context, it, maxSide) })
 }

@@ -3,13 +3,13 @@ package com.macedonga.visor.data.assistant
 import com.macedonga.visor.data.storage.PerPair
 import com.macedonga.visor.data.storage.Stores
 import com.macedonga.visor.domain.repository.assistant.WakePhraseRepository
-import javax.inject.Inject
-import javax.inject.Singleton
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.serialization.Serializable
+import javax.inject.Inject
+import javax.inject.Singleton
 
 /** Enrolled on the glasses: each pair has its own phrase. */
 @Singleton

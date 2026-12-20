@@ -10,6 +10,7 @@ import com.macedonga.visor.data.http.within
 import com.macedonga.visor.domain.util.LooseString
 import com.macedonga.visor.domain.util.VisorJson
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.serialization.Serializable
 import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -20,7 +21,6 @@ import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 import kotlin.math.sin
 import kotlin.math.sqrt
-import kotlinx.serialization.Serializable
 
 data class LatLng(val lat: Double, val lng: Double)
 
@@ -64,7 +64,13 @@ class Snap(val at: LatLng, val index: Int, val along: Double, val off: Double) {
 }
 
 /** A route from OSRM. [encoded] is the polyline as OSRM gives it (precision 5), passed on unchanged. */
-class Route(val encoded: String, val line: List<LatLng>, val steps: List<Step>, val metres: Double, val seconds: Double) {
+class Route(
+    val encoded: String,
+    val line: List<LatLng>,
+    val steps: List<Step>,
+    val metres: Double,
+    val seconds: Double
+) {
     /** Metres from the start to each point of [line], scaled to the route total OSRM gives. */
     private val along = DoubleArray(line.size).also { a ->
         for (i in 1 until line.size) a[i] = a[i - 1] + haversine(line[i - 1], line[i])
@@ -79,7 +85,8 @@ class Route(val encoded: String, val line: List<LatLng>, val steps: List<Step>, 
     fun arrived(at: Double): Boolean = metres - at < ARRIVE_M
 
     /** The maneuver ahead of [at] metres along, else the last. */
-    fun nextStep(at: Double): Int = steps.indexOfFirst { at < it.along + PASSED_M }.takeIf { it >= 0 } ?: steps.lastIndex
+    fun nextStep(at: Double): Int =
+        steps.indexOfFirst { at < it.along + PASSED_M }.takeIf { it >= 0 } ?: steps.lastIndex
 
     /** The point of the line nearest [p], on a flat map around [p], which is exact enough at route scale. */
     fun snap(p: LatLng): Snap {
@@ -121,22 +128,35 @@ class OsrmRouter @Inject constructor(@ApplicationContext private val context: Co
     suspend fun route(from: LatLng, to: LatLng, mode: Mode = Mode.WALK): Route = parse(
         httpGet(
             "https://routing.openstreetmap.de/routed-${mode.path}/route/v1/${mode.profile}/" +
-                "${from.lng},${from.lat};${to.lng},${to.lat}?steps=true&overview=full&geometries=polyline",
+                    "${from.lng},${from.lat};${to.lng},${to.lat}?steps=true&overview=full&geometries=polyline",
             TIMEOUT_MS,
         ),
     )
 
     @Serializable
-    private class Answer(@Serializable(LooseString::class) val code: String = "no route", val routes: List<Found> = emptyList())
+    private class Answer(
+        @Serializable(LooseString::class) val code: String = "no route",
+        val routes: List<Found> = emptyList()
+    )
 
     @Serializable
-    private class Found(val geometry: String, val distance: Double, val duration: Double, val legs: List<Leg>)
+    private class Found(
+        val geometry: String,
+        val distance: Double,
+        val duration: Double,
+        val legs: List<Leg>
+    )
 
     @Serializable
     private class Leg(val steps: List<LegStep>)
 
     @Serializable
-    private class LegStep(@Serializable(LooseString::class) val name: String = "", val distance: Double, val duration: Double, val maneuver: Maneuver)
+    private class LegStep(
+        @Serializable(LooseString::class) val name: String = "",
+        val distance: Double,
+        val duration: Double,
+        val maneuver: Maneuver
+    )
 
     /** [location] is longitude, then latitude. */
     @Serializable
@@ -158,8 +178,19 @@ class OsrmRouter @Inject constructor(@ApplicationContext private val context: Co
         var index = 0
         for (s in r.legs.first().steps) {
             val dir = direction(s.maneuver.type, s.maneuver.modifier)
-            s.maneuver.location?.let { (lng, lat) -> index = nearest(line, LatLng(lat, lng), index, legMetres) }
-            out += Step(dir, s.name, legMetres.roundToInt(), legSeconds.roundToInt(), along, words(dir, s.name), words(dir, ""), index)
+            s.maneuver.location?.let { (lng, lat) ->
+                index = nearest(line, LatLng(lat, lng), index, legMetres)
+            }
+            out += Step(
+                dir,
+                s.name,
+                legMetres.roundToInt(),
+                legSeconds.roundToInt(),
+                along,
+                words(dir, s.name),
+                words(dir, ""),
+                index
+            )
             legMetres = s.distance
             legSeconds = s.duration
             along += legMetres
@@ -204,17 +235,20 @@ class OsrmRouter @Inject constructor(@ApplicationContext private val context: Co
                 rightish -> Dir.ARRIVE_RIGHT
                 else -> Dir.ARRIVE
             }
+
             "fork", "end of road" -> when {
                 leftish -> Dir.LEFT_FORK
                 rightish -> Dir.RIGHT_FORK
                 else -> if (type == "fork") Dir.MIDDLE_FORK else side
             }
+
             "merge", "roundabout", "rotary", "roundabout turn", "exit roundabout", "exit rotary" -> Dir.MIDDLE_FORK
             "on ramp", "off ramp" -> when {
                 leftish -> Dir.LEFT_FORK
                 rightish -> Dir.RIGHT_FORK
                 else -> Dir.CONTINUE
             }
+
             else -> side
         }
     }
@@ -297,7 +331,10 @@ fun encodePolyline(points: List<LatLng>, precision: Double): String {
 fun haversine(a: LatLng, b: LatLng): Double {
     val dLat = Math.toRadians(b.lat - a.lat)
     val dLng = Math.toRadians(b.lng - a.lng)
-    val h = sin(dLat / 2) * sin(dLat / 2) + cos(Math.toRadians(a.lat)) * cos(Math.toRadians(b.lat)) * sin(dLng / 2) * sin(dLng / 2)
+    val h =
+        sin(dLat / 2) * sin(dLat / 2) + cos(Math.toRadians(a.lat)) * cos(Math.toRadians(b.lat)) * sin(
+            dLng / 2
+        ) * sin(dLng / 2)
     return 2 * EARTH_RADIUS_M * asin(sqrt(h))
 }
 
@@ -306,7 +343,8 @@ private const val USER_AGENT = "Visor (https://github.com/macedonga/visor)"
 
 /** The body of a 200 answer to a GET of [url]; throws on any other. */
 internal suspend fun httpGet(url: String, timeoutMs: Int): String =
-    Http.client.within(timeoutMs.toLong(), timeoutMs.toLong()).newCall(httpRequest(url, mapOf("User-Agent" to USER_AGENT))).read {
+    Http.client.within(timeoutMs.toLong(), timeoutMs.toLong())
+        .newCall(httpRequest(url, mapOf("User-Agent" to USER_AGENT))).read {
         if (it.code != 200) throw IOException("${it.request.url.host} answered ${it.code}")
         it.text()
     }

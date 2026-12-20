@@ -4,7 +4,6 @@ package com.macedonga.visor.data.kit
 
 import com.macedonga.visor.data.assistant.Diary
 import com.macedonga.visor.domain.model.assistant.TurnRecord
-import com.macedonga.visor.domain.model.assistant.TurnSource as DiarySource
 import com.macedonga.visor.kit.KitException
 import com.macedonga.visor.kit.protocol.AssistantTurn
 import com.macedonga.visor.kit.protocol.ErrorCode
@@ -12,17 +11,21 @@ import com.macedonga.visor.kit.protocol.HistoryQuery
 import com.macedonga.visor.kit.protocol.KitInternal
 import com.macedonga.visor.kit.protocol.ToolUse
 import com.macedonga.visor.kit.protocol.TurnSource
-import javax.inject.Inject
-import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
+import javax.inject.Inject
+import javax.inject.Singleton
+import com.macedonga.visor.domain.model.assistant.TurnSource as DiarySource
 
 /** The assistant's turns for VDK apps, from the diary Visor keeps on the phone. */
 @Singleton
 class KitConversations @Inject constructor(private val diary: Diary) {
     fun history(query: HistoryQuery): List<AssistantTurn> {
         if (query.limit !in 1..HistoryQuery.MAX_LIMIT) {
-            throw KitException(ErrorCode.INVALID_PARAMS, "The limit must be 1 to ${HistoryQuery.MAX_LIMIT}.")
+            throw KitException(
+                ErrorCode.INVALID_PARAMS,
+                "The limit must be 1 to ${HistoryQuery.MAX_LIMIT}."
+            )
         }
         val since = query.since
         return diary.turns.value.asReversed().asSequence()
@@ -40,7 +43,9 @@ class KitConversations @Inject constructor(private val diary: Diary) {
             before?.let { old ->
                 for (turn in list) {
                     val outcome = now.getValue(turn.interactionId)
-                    if ((outcome.first.isNotEmpty() || outcome.second.isNotEmpty()) && old[turn.interactionId] != outcome) emit(kitTurn(turn))
+                    if ((outcome.first.isNotEmpty() || outcome.second.isNotEmpty()) && old[turn.interactionId] != outcome) emit(
+                        kitTurn(turn)
+                    )
                 }
             }
             before = now

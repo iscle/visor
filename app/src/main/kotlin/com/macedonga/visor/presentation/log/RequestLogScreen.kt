@@ -1,6 +1,5 @@
 package com.macedonga.visor.presentation.log
 
-import com.macedonga.visor.util.copy
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,12 +23,13 @@ import com.macedonga.visor.domain.model.log.RequestSource
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.components.ConfirmSheet
 import com.macedonga.visor.presentation.components.Footnote
-import com.macedonga.visor.presentation.settings.components.LocalHost
 import com.macedonga.visor.presentation.components.MONO
 import com.macedonga.visor.presentation.components.RoundIcon
-import com.macedonga.visor.presentation.settings.components.SettingsPage
 import com.macedonga.visor.presentation.components.cardItems
+import com.macedonga.visor.presentation.settings.components.LocalHost
+import com.macedonga.visor.presentation.settings.components.SettingsPage
 import com.macedonga.visor.presentation.theme.Visor
+import com.macedonga.visor.util.copy
 import com.macedonga.visor.util.sizeWords
 import java.time.Instant
 import java.time.ZoneId
@@ -44,11 +44,18 @@ fun RequestLogScreen(model: RequestLogViewModel = hiltViewModel()) {
     SettingsPage(
         stringResource(R.string.requests_title),
         light = 0.3f,
-        actions = { RoundIcon(VisorIcons.Trash, stringResource(R.string.event_log_clear), { clearing = true }) },
+        actions = {
+            RoundIcon(
+                VisorIcons.Trash,
+                stringResource(R.string.event_log_clear),
+                { clearing = true })
+        },
         sheet = {
             if (clearing) {
                 ConfirmSheet(
-                    stringResource(R.string.event_log_clear_title), null, stringResource(R.string.event_log_clear),
+                    stringResource(R.string.event_log_clear_title),
+                    null,
+                    stringResource(R.string.event_log_clear),
                     onConfirm = { model.clear() },
                     onDismiss = { clearing = false },
                 )
@@ -67,12 +74,21 @@ private fun RequestRow(r: GlassesRequest) {
     val host = LocalHost.current
     val copied = stringResource(R.string.requests_copied)
     Column(
-        Modifier.fillMaxWidth().clickable {
-            copy(context, r.url, "url")
-            host.notice.show(copied)
-        }.padding(horizontal = 16.dp, vertical = 10.dp),
+        Modifier
+            .fillMaxWidth()
+            .clickable {
+                copy(context, r.url, "url")
+                host.notice.show(copied)
+            }
+            .padding(horizontal = 16.dp, vertical = 10.dp),
     ) {
-        Text(place(r.url), style = Visor.type.label, color = colors.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(
+            place(r.url),
+            style = Visor.type.label,
+            color = colors.textPrimary,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
         val outcome = r.outcome ?: stringResource(R.string.requests_running)
         val parts = listOfNotNull(
             TIME.format(Instant.ofEpochMilli(r.at).atZone(ZoneId.systemDefault())),
@@ -91,7 +107,12 @@ private fun RequestRow(r: GlassesRequest) {
             },
             r.options.ifEmpty { null },
         )
-        Text(parts.joinToString(" · "), style = MONO, color = if (r.failed) colors.signal else colors.textTertiary, modifier = Modifier.padding(top = 2.dp))
+        Text(
+            parts.joinToString(" · "),
+            style = MONO,
+            color = if (r.failed) colors.signal else colors.textTertiary,
+            modifier = Modifier.padding(top = 2.dp)
+        )
     }
 }
 

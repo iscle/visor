@@ -29,11 +29,6 @@ import com.macedonga.visor.kit.KitException
 import com.macedonga.visor.kit.protocol.ErrorCode
 import com.macedonga.visor.kit.protocol.KitInternal
 import dagger.hilt.android.qualifiers.ApplicationContext
-import java.io.File
-import java.security.MessageDigest
-import java.security.PrivateKey
-import javax.inject.Inject
-import javax.inject.Singleton
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -44,9 +39,20 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.OkHttpClient
+import java.io.File
+import java.security.MessageDigest
+import java.security.PrivateKey
+import javax.inject.Inject
+import javax.inject.Singleton
 
 /** A pair set up for the toolkit: what an app link to it needs. */
-class ToolkitReady(val address: String, val appKey: PrivateKey, val appPublicKey: ByteArray, val version: Long, val salt: ByteArray)
+class ToolkitReady(
+    val address: String,
+    val appKey: PrivateKey,
+    val appPublicKey: ByteArray,
+    val version: Long,
+    val salt: ByteArray
+)
 
 /**
  * Sets the active pair up for Meta's device access toolkit, once, as the Meta app sets one up for a DAT app: the
@@ -81,7 +87,12 @@ class Toolkit @Inject constructor(
         }
         val (appKey, appPublic) = store.appKey()
         val current = store.pair(info.serial)
-        if (current != null && current.granted && current.format == MANIFEST_FORMAT && manifests.devices(info.serial, address, info.build).map { it.publicKey.toHexString() }.toSet() == current.devices) {
+        if (current != null && current.granted && current.format == MANIFEST_FORMAT && manifests.devices(
+                info.serial,
+                address,
+                info.build
+            ).map { it.publicKey.toHexString() }.toSet() == current.devices
+        ) {
             return ToolkitReady(address, appKey, appPublic, current.version, current.salt)
         }
         // Asked once; after that the setup only shows how far it has come.
@@ -89,7 +100,11 @@ class Toolkit @Inject constructor(
             step(ToolkitStep.KEY)
             open()
         } else if (!ask(app)) {
-            throw KitException(ErrorCode.REFUSED, "The person did not allow Visor to set the glasses up for apps.", reason = "setup_declined")
+            throw KitException(
+                ErrorCode.REFUSED,
+                "The person did not allow Visor to set the glasses up for apps.",
+                reason = "setup_declined"
+            )
         }
         store.allowed = true
         try {
@@ -113,7 +128,8 @@ class Toolkit @Inject constructor(
 
     /** Forgets the outcome shown, once its screen is gone. */
     fun dismiss() {
-        if (_progress.value is ToolkitProgress.Ready || _progress.value is ToolkitProgress.Failed) _progress.value = ToolkitProgress.Idle
+        if (_progress.value is ToolkitProgress.Ready || _progress.value is ToolkitProgress.Failed) _progress.value =
+            ToolkitProgress.Idle
     }
 
     private suspend fun ask(app: String): Boolean {
@@ -127,10 +143,20 @@ class Toolkit @Inject constructor(
 
     // Visor's companion device association lets it open its screen from the background.
     private fun open() {
-        context.startActivity(Intent(context, ToolkitActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        context.startActivity(
+            Intent(
+                context,
+                ToolkitActivity::class.java
+            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
     }
 
-    private suspend fun run(serial: String, address: String, build: String, release: String): ToolkitPair {
+    private suspend fun run(
+        serial: String,
+        address: String,
+        build: String,
+        release: String
+    ): ToolkitPair {
         step(ToolkitStep.KEY)
         manifests.receiptKey(address, serial)
 
@@ -141,8 +167,12 @@ class Toolkit @Inject constructor(
         val pair = manifests.install(serial, address, build)
 
         step(ToolkitStep.PERMISSIONS)
-        val grants = GRANTS.map { permissionObject(context.packageName, "android.permission.$it", "ALWAYS") }
-        settings.readNamespace(PERMISSIONS_NAMESPACE, grants) ?: throw KitException(ErrorCode.FAILED, "The glasses did not take the toolkit's permissions.")
+        val grants =
+            GRANTS.map { permissionObject(context.packageName, "android.permission.$it", "ALWAYS") }
+        settings.readNamespace(PERMISSIONS_NAMESPACE, grants) ?: throw KitException(
+            ErrorCode.FAILED,
+            "The glasses did not take the toolkit's permissions."
+        )
         return pair.copy(granted = true).also { store.save(serial, it) }
     }
 
@@ -150,52 +180,82 @@ class Toolkit @Inject constructor(
         val install = AppInstall(connection, airship)
         if ("installed=true" in install.query(TOOLKIT_APP)) return
         // The store lists the toolkit app only once the account holds it; the Meta app grants it on its first install.
-        var held = withContext(Dispatchers.IO) { fetchEntitlements(login.source.get(), serial, release) }
+        var held =
+            withContext(Dispatchers.IO) { fetchEntitlements(login.source.get(), serial, release) }
         if (held.none { it.packageName == TOOLKIT_APP }) {
-            val granted = withContext(Dispatchers.IO) { runCatching { grantEntitlement(login.source.get(), TOOLKIT_APP_ID) } }
+            val granted = withContext(Dispatchers.IO) {
+                runCatching {
+                    grantEntitlement(
+                        login.source.get(),
+                        TOOLKIT_APP_ID
+                    )
+                }
+            }
             log.add("Toolkit: asked Meta for the toolkit app: ${granted.getOrElse { "failed, ${it.message}" } ?: "no package named"}")
-            held = withContext(Dispatchers.IO) { fetchEntitlements(login.source.get(), serial, release) }
+            held = withContext(Dispatchers.IO) {
+                fetchEntitlements(
+                    login.source.get(),
+                    serial,
+                    release
+                )
+            }
         }
         val offer = held.firstOrNull { it.packageName == TOOLKIT_APP }
         if (offer == null) {
             log.add("Toolkit: the store lists ${held.size} apps for these glasses on release \"$release\": ${held.joinToString { "${it.name} (${it.packageName})" }}")
-            throw KitException(ErrorCode.UNSUPPORTED, "Meta's store has no toolkit app for these glasses on this account.", reason = "no_toolkit_app")
+            throw KitException(
+                ErrorCode.UNSUPPORTED,
+                "Meta's store has no toolkit app for these glasses on this account.",
+                reason = "no_toolkit_app"
+            )
         }
         val apk = File(context.cacheDir, "toolkit/${offer.packageName}-${offer.versionCode}.apk")
         download(offer.downloadUrl, offer.sha256, apk)
         step(ToolkitStep.APP, null)
-        val result = install.install(apk, offer.packageName, offer.versionCode) { log.add("Toolkit: $it") }
+        val result =
+            install.install(apk, offer.packageName, offer.versionCode) { log.add("Toolkit: $it") }
         apk.delete()
-        if ("installed=true" !in install.query(TOOLKIT_APP)) throw KitException(ErrorCode.FAILED, "The glasses did not install the toolkit app: $result")
+        if ("installed=true" !in install.query(TOOLKIT_APP)) throw KitException(
+            ErrorCode.FAILED,
+            "The glasses did not install the toolkit app: $result"
+        )
     }
 
-    private suspend fun download(url: String, sha256: String, file: File) = withContext(Dispatchers.IO) {
-        file.parentFile?.mkdirs()
-        val request = httpRequest(url, mapOf("Authorization" to "OAuth ${login.source.get().value}"))
-        http.within(30_000, 60_000).newCall(request).read { c ->
-            if (c.code != 200) throw KitException(ErrorCode.FAILED, "Meta's store answered ${c.code} for the toolkit app.")
-            val total = c.body.contentLength().takeIf { it > 0 }
-            val digest = MessageDigest.getInstance("SHA-256")
-            var have = 0L
-            file.outputStream().use { out ->
-                c.body.byteStream().use { input ->
-                    val buffer = ByteArray(64 * 1024)
-                    while (true) {
-                        val n = input.read(buffer)
-                        if (n < 0) break
-                        out.write(buffer, 0, n)
-                        digest.update(buffer, 0, n)
-                        have += n
-                        if (total != null) step(ToolkitStep.APP, have.toFloat() / total)
+    private suspend fun download(url: String, sha256: String, file: File) =
+        withContext(Dispatchers.IO) {
+            file.parentFile?.mkdirs()
+            val request =
+                httpRequest(url, mapOf("Authorization" to "OAuth ${login.source.get().value}"))
+            http.within(30_000, 60_000).newCall(request).read { c ->
+                if (c.code != 200) throw KitException(
+                    ErrorCode.FAILED,
+                    "Meta's store answered ${c.code} for the toolkit app."
+                )
+                val total = c.body.contentLength().takeIf { it > 0 }
+                val digest = MessageDigest.getInstance("SHA-256")
+                var have = 0L
+                file.outputStream().use { out ->
+                    c.body.byteStream().use { input ->
+                        val buffer = ByteArray(64 * 1024)
+                        while (true) {
+                            val n = input.read(buffer)
+                            if (n < 0) break
+                            out.write(buffer, 0, n)
+                            digest.update(buffer, 0, n)
+                            have += n
+                            if (total != null) step(ToolkitStep.APP, have.toFloat() / total)
+                        }
                     }
                 }
-            }
-            if (sha256.isNotEmpty() && digest.digest().toHexString() != sha256.lowercase()) {
-                file.delete()
-                throw KitException(ErrorCode.FAILED, "The toolkit app's download did not match Meta's checksum.")
+                if (sha256.isNotEmpty() && digest.digest().toHexString() != sha256.lowercase()) {
+                    file.delete()
+                    throw KitException(
+                        ErrorCode.FAILED,
+                        "The toolkit app's download did not match Meta's checksum."
+                    )
+                }
             }
         }
-    }
 
     /** svc10's answer to GET_VERSION, or null when the glasses say nothing within five seconds. */
     private fun step(step: ToolkitStep, fraction: Float? = null) {
@@ -211,10 +271,19 @@ class Toolkit @Inject constructor(
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
         if (running == null) return manager.cancel(NOTIFICATION_ID)
         if (manager.getNotificationChannel(CHANNEL) == null) {
-            manager.createNotificationChannel(NotificationChannel(CHANNEL, context.getString(R.string.toolkit_channel), NotificationManager.IMPORTANCE_LOW))
+            manager.createNotificationChannel(
+                NotificationChannel(
+                    CHANNEL,
+                    context.getString(R.string.toolkit_channel),
+                    NotificationManager.IMPORTANCE_LOW
+                )
+            )
         }
         val open = PendingIntent.getActivity(
-            context, 0, Intent(context, ToolkitActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE,
+            context,
+            0,
+            Intent(context, ToolkitActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            PendingIntent.FLAG_IMMUTABLE,
         )
         val percent = running.fraction?.let { (it * 100).toInt() }
         manager.notify(
@@ -232,6 +301,7 @@ class Toolkit @Inject constructor(
 
     companion object {
         const val TOOLKIT_APP = "com.meta.wearable.dat.developer"
+
         // Its store item, the same for every model ("DevMode DWA").
         private const val TOOLKIT_APP_ID = "959779766592476"
         private const val CHANNEL = "toolkit"

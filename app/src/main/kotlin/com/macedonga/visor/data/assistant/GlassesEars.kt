@@ -53,16 +53,19 @@ class GlassesEars(
     private var decoder: MicOpusDecoder? = null
 
     private class Piece(val atMs: Long, val samples: ShortArray)
+
     private val recorded = ArrayDeque<Piece>()
     private var recordedSamples = 0
     private var takenUntilMs = Long.MIN_VALUE
 
     @Volatile
     private var accepting = false
+
     @Volatile
     private var recognizing = false
     private var usingOnDevice = false
     private var reconnected = false
+
     @Volatile
     private var closed = false
 
@@ -71,8 +74,10 @@ class GlassesEars(
     @Volatile
     private var headsetMs = 0L
     private val clockMs: Long get() = (decoder?.clockMs ?: 0L) + headsetMs
+
     @Volatile
     private var speechFrom = 0L
+
     // When the recogniser last heard speech end, 0 while it is speech or before any.
     @Volatile
     private var quietSince = 0L
@@ -84,8 +89,8 @@ class GlassesEars(
     fun start() {
         if (accepting || closed) return
         val canRecognize = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            SpeechRecognizer.isRecognitionAvailable(context) &&
-            context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                SpeechRecognizer.isRecognitionAvailable(context) &&
+                context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED
         if (!canRecognize && !keepAudio) {
             when {
                 Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU -> onProblem("hearing the glasses needs Android 13 or newer")
@@ -159,7 +164,8 @@ class GlassesEars(
                 fromMs != null -> maxOf(takenUntilMs, end - MAX_UTTERANCE_MS)
                 else -> takenUntilMs
             }
-            val pieces = recorded.filter { it.atMs + it.samples.size * 1000L / RATE > start && it.atMs <= end }
+            val pieces =
+                recorded.filter { it.atMs + it.samples.size * 1000L / RATE > start && it.atMs <= end }
             val total = pieces.sumOf { it.samples.size }
             if (total < minMs * RATE / 1000) return null
             val all = ShortArray(total).also { out ->
@@ -171,7 +177,10 @@ class GlassesEars(
             }
             val firstLoud = all.indexOfFirst { kotlin.math.abs(it.toInt()) >= SILENCE_FLOOR }
             if (firstLoud < 0) return null
-            val trimFrom = if (fromMs == null) (firstLoud - (PRE_ROLL_MS * RATE / 1000).toInt()).coerceAtLeast(0) else 0
+            val trimFrom =
+                if (fromMs == null) (firstLoud - (PRE_ROLL_MS * RATE / 1000).toInt()).coerceAtLeast(
+                    0
+                ) else 0
             val trimmed = if (trimFrom > 0) all.copyOfRange(trimFrom, all.size) else all
             if (trimmed.size < minMs * RATE / 1000) return null
             takenUntilMs = maxOf(takenUntilMs, end)
@@ -197,14 +206,17 @@ class GlassesEars(
         tag = SpeechModels.pick(locale)
         val (read, write) = ParcelFileDescriptor.createPipe().also { pipe = it }
         // On the phone if it holds the language, else the phone's usual recogniser.
-        val onDevice = tag !in notOnDevice && SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
+        val onDevice =
+            tag !in notOnDevice && SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
         val r = recognizer ?: (
-            if (onDevice) SpeechRecognizer.createOnDeviceSpeechRecognizer(context) else SpeechRecognizer.createSpeechRecognizer(context)
-            ).also {
-            recognizer = it
-            usingOnDevice = onDevice
-            it.setRecognitionListener(Listener())
-        }
+                if (onDevice) SpeechRecognizer.createOnDeviceSpeechRecognizer(context) else SpeechRecognizer.createSpeechRecognizer(
+                    context
+                )
+                ).also {
+                recognizer = it
+                usingOnDevice = onDevice
+                it.setRecognitionListener(Listener())
+            }
         val intent = recognizeIntent(tag).apply {
             putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE, read)
             putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_ENCODING, AudioFormat.ENCODING_PCM_16BIT)
@@ -314,15 +326,19 @@ class GlassesEars(
             speechFrom = clockMs
             quietSince = 0L
         }
+
         override fun onRmsChanged(rmsdB: Float) = Unit
         override fun onBufferReceived(buffer: ByteArray?) = Unit
         override fun onEndOfSpeech() {
             quietSince = SystemClock.elapsedRealtime()
         }
+
         override fun onPartialResults(partialResults: Bundle?) {
-            val text = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.trim()
+            val text = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                ?.firstOrNull()?.trim()
             if (!text.isNullOrEmpty()) onPartial?.invoke(text)
         }
+
         override fun onEvent(eventType: Int, params: Bundle?) = Unit
 
         override fun onError(error: Int) {
@@ -351,11 +367,13 @@ class GlassesEars(
                 main.post { relisten(fresh = true) }
                 return
             }
-            onProblem(when (error) {
-                SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED -> "the phone has no speech recognition for $tag; stopped listening"
-                SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE -> "speech recognition for $tag is unavailable; download its speech model or check the network"
-                else -> "speech recognition error $error for $tag; stopped listening"
-            })
+            onProblem(
+                when (error) {
+                    SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED -> "the phone has no speech recognition for $tag; stopped listening"
+                    SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE -> "speech recognition for $tag is unavailable; download its speech model or check the network"
+                    else -> "speech recognition error $error for $tag; stopped listening"
+                }
+            )
             main.post { giveUp() }
         }
 
@@ -372,10 +390,12 @@ class GlassesEars(
     }
 
     private fun heard(bundle: Bundle?) {
-        val text = bundle?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.trim()
+        val text =
+            bundle?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.trim()
         if (!text.isNullOrEmpty()) {
             // Recognisers that do not score send no array, or 0 for every result.
-            bundle.getFloatArray(SpeechRecognizer.CONFIDENCE_SCORES)?.firstOrNull()?.takeIf { it > 0f }?.let(onConfidence)
+            bundle.getFloatArray(SpeechRecognizer.CONFIDENCE_SCORES)?.firstOrNull()
+                ?.takeIf { it > 0f }?.let(onConfidence)
             onUtterance(text, speechFrom.takeIf { it > 0 } ?: clockMs, clockMs)
         }
         speechFrom = 0
@@ -391,6 +411,7 @@ class GlassesEars(
         const val MAX_RECORDED_SAMPLES = 30 * RATE
         const val SILENCE_FLOOR = 150
         val END = ShortArray(0)
+
         /** Languages the on-device recogniser turned out not to hold, for the life of the process. */
         val notOnDevice: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
     }
@@ -401,7 +422,8 @@ internal fun wav16k(samples: ShortArray): ByteArray {
     val dataBytes = samples.size * 2
     val b = ByteBuffer.allocate(44 + dataBytes).order(ByteOrder.LITTLE_ENDIAN)
     b.put("RIFF".toByteArray()).putInt(36 + dataBytes).put("WAVE".toByteArray())
-    b.put("fmt ".toByteArray()).putInt(16).putShort(1).putShort(1).putInt(16_000).putInt(32_000).putShort(2).putShort(16)
+    b.put("fmt ".toByteArray()).putInt(16).putShort(1).putShort(1).putInt(16_000).putInt(32_000)
+        .putShort(2).putShort(16)
     b.put("data".toByteArray()).putInt(dataBytes)
     for (s in samples) b.putShort(s)
     return b.array()
@@ -419,6 +441,7 @@ internal class MicOpusDecoder(private val onProblem: (String) -> Unit) {
     private var odd: ByteArray? = null
     private var formatSaid = false
     private var dropped = 0
+
     @Volatile
     private var closed = false
 
@@ -464,7 +487,11 @@ internal class MicOpusDecoder(private val onProblem: (String) -> Unit) {
     }
 
     private fun grouped(
-        b: ByteBuffer, at: Int, len: Int, ms: Long, onSamples: (samples: ShortArray, clockMs: Long) -> Unit,
+        b: ByteBuffer,
+        at: Int,
+        len: Int,
+        ms: Long,
+        onSamples: (samples: ShortArray, clockMs: Long) -> Unit,
     ): Boolean {
         val end = at + 4 + len
         if (len < GROUP_HEAD + 5 || end > b.limit()) return false
@@ -486,7 +513,10 @@ internal class MicOpusDecoder(private val onProblem: (String) -> Unit) {
     }
 
     @Synchronized
-    fun decodePackets(packets: List<ByteArray>, onSamples: (samples: ShortArray, clockMs: Long) -> Unit) {
+    fun decodePackets(
+        packets: List<ByteArray>,
+        onSamples: (samples: ShortArray, clockMs: Long) -> Unit
+    ) {
         if (closed) return
         for (packet in packets) {
             decodePacket(packet, clockMs, onSamples)
@@ -494,7 +524,11 @@ internal class MicOpusDecoder(private val onProblem: (String) -> Unit) {
         }
     }
 
-    private fun decodePacket(packet: ByteArray, ms: Long, onSamples: (samples: ShortArray, clockMs: Long) -> Unit) {
+    private fun decodePacket(
+        packet: ByteArray,
+        ms: Long,
+        onSamples: (samples: ShortArray, clockMs: Long) -> Unit
+    ) {
         var t = ms
         runCatching {
             codec.decode16k(packet, ms * 1000, info, onDropped = { dropped++ }).forEach {
@@ -518,7 +552,13 @@ internal class MicOpusDecoder(private val onProblem: (String) -> Unit) {
         var t = clockMs
         runCatching {
             val i = codec.dequeueInputBuffer(2_000)
-            if (i >= 0) codec.queueInputBuffer(i, 0, 0, clockMs * 1000, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+            if (i >= 0) codec.queueInputBuffer(
+                i,
+                0,
+                0,
+                clockMs * 1000,
+                MediaCodec.BUFFER_FLAG_END_OF_STREAM
+            )
             while (true) {
                 val o = codec.dequeueOutputBuffer(info, 1_000)
                 if (o == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) continue
@@ -538,7 +578,12 @@ internal class MicOpusDecoder(private val onProblem: (String) -> Unit) {
         dropped = 0
         odd?.let { c ->
             odd = null
-            onProblem("a microphone chunk of ${c.size} bytes did not parse: " + c.toHexString(0, minOf(64, c.size)))
+            onProblem(
+                "a microphone chunk of ${c.size} bytes did not parse: " + c.toHexString(
+                    0,
+                    minOf(64, c.size)
+                )
+            )
         }
     }
 
@@ -568,7 +613,12 @@ internal fun recognizeIntent(tag: String): Intent = Intent(RecognizerIntent.ACTI
     .putExtra(RecognizerIntent.EXTRA_LANGUAGE, tag)
 
 /** One Opus packet through [opusDecoder], out as 16 kHz mono. A packet with no free input buffer is dropped: [onDropped]. */
-internal fun MediaCodec.decode16k(packet: ByteArray, ptsUs: Long, info: MediaCodec.BufferInfo, onDropped: () -> Unit = {}): List<ShortArray> {
+internal fun MediaCodec.decode16k(
+    packet: ByteArray,
+    ptsUs: Long,
+    info: MediaCodec.BufferInfo,
+    onDropped: () -> Unit = {}
+): List<ShortArray> {
     val i = dequeueInputBuffer(5_000)
     if (i >= 0) {
         getInputBuffer(i)!!.apply { clear(); put(packet) }
@@ -598,7 +648,10 @@ internal fun MediaCodec.pcm16k(o: Int, info: MediaCodec.BufferInfo): ShortArray?
     val format = getOutputFormat(o)
     val rate = format.getInteger(MediaFormat.KEY_SAMPLE_RATE, 48_000)
     val channels = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT, 1).coerceAtLeast(1)
-    val float = format.getInteger(MediaFormat.KEY_PCM_ENCODING, AudioFormat.ENCODING_PCM_16BIT) == AudioFormat.ENCODING_PCM_FLOAT
+    val float = format.getInteger(
+        MediaFormat.KEY_PCM_ENCODING,
+        AudioFormat.ENCODING_PCM_16BIT
+    ) == AudioFormat.ENCODING_PCM_FLOAT
     val b = out.duplicate().order(ByteOrder.nativeOrder())
     val width = if (float) 4 else 2
     val frames = info.size / width / channels
@@ -620,12 +673,18 @@ internal fun MediaCodec.pcm16k(o: Int, info: MediaCodec.BufferInfo): ShortArray?
 
 /** A decoder output format in words, for the log. */
 internal fun pcmWords(f: MediaFormat): String {
-    val encoding = when (f.getInteger(MediaFormat.KEY_PCM_ENCODING, AudioFormat.ENCODING_PCM_16BIT)) {
-        AudioFormat.ENCODING_PCM_FLOAT -> "float"
-        AudioFormat.ENCODING_PCM_16BIT -> "16-bit"
-        else -> "encoding ${f.getInteger(MediaFormat.KEY_PCM_ENCODING)}"
-    }
-    return "${f.getInteger(MediaFormat.KEY_SAMPLE_RATE, 0)} Hz, ${f.getInteger(MediaFormat.KEY_CHANNEL_COUNT, 0)} ch, $encoding"
+    val encoding =
+        when (f.getInteger(MediaFormat.KEY_PCM_ENCODING, AudioFormat.ENCODING_PCM_16BIT)) {
+            AudioFormat.ENCODING_PCM_FLOAT -> "float"
+            AudioFormat.ENCODING_PCM_16BIT -> "16-bit"
+            else -> "encoding ${f.getInteger(MediaFormat.KEY_PCM_ENCODING)}"
+        }
+    return "${
+        f.getInteger(
+            MediaFormat.KEY_SAMPLE_RATE,
+            0
+        )
+    } Hz, ${f.getInteger(MediaFormat.KEY_CHANNEL_COUNT, 0)} ch, $encoding"
 }
 
 /** SILK wideband in an Opus decoder: an OpusHead for one channel at 16 kHz, no pre-skip, the usual pre-roll. */
@@ -635,8 +694,13 @@ internal fun opusDecoder(): MediaCodec {
     head.flip()
     val format = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_OPUS, 48_000, 1).apply {
         setByteBuffer("csd-0", head)
-        setByteBuffer("csd-1", ByteBuffer.allocate(8).order(ByteOrder.nativeOrder()).putLong(0).apply { flip() })
-        setByteBuffer("csd-2", ByteBuffer.allocate(8).order(ByteOrder.nativeOrder()).putLong(80_000_000).apply { flip() })
+        setByteBuffer(
+            "csd-1",
+            ByteBuffer.allocate(8).order(ByteOrder.nativeOrder()).putLong(0).apply { flip() })
+        setByteBuffer(
+            "csd-2",
+            ByteBuffer.allocate(8).order(ByteOrder.nativeOrder()).putLong(80_000_000)
+                .apply { flip() })
         setInteger(MediaFormat.KEY_PCM_ENCODING, AudioFormat.ENCODING_PCM_16BIT)
     }
     return MediaCodec.createDecoderByType(MediaFormat.MIMETYPE_AUDIO_OPUS).apply {

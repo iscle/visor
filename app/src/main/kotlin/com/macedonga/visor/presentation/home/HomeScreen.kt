@@ -47,8 +47,8 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -64,9 +64,9 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.compose.LifecycleResumeEffect
-import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.macedonga.visor.R
 import com.macedonga.visor.domain.model.glasses.GlassesFacts
@@ -82,6 +82,7 @@ import com.macedonga.visor.domain.model.glasses.productId
 import com.macedonga.visor.domain.model.glasses.restingMood
 import com.macedonga.visor.domain.model.media.moments
 import com.macedonga.visor.presentation.common.REPO_URL
+import com.macedonga.visor.presentation.common.openAppPage
 import com.macedonga.visor.presentation.common.openLink
 import com.macedonga.visor.presentation.common.rememberHaptics
 import com.macedonga.visor.presentation.common.rememberTrailingFold
@@ -91,7 +92,6 @@ import com.macedonga.visor.presentation.display.DisplayShelf
 import com.macedonga.visor.presentation.display.DisplayTool
 import com.macedonga.visor.presentation.gallery.rememberImportGate
 import com.macedonga.visor.presentation.settings.Need
-import com.macedonga.visor.presentation.common.openAppPage
 import com.macedonga.visor.presentation.stage.Choreography
 import com.macedonga.visor.presentation.stage.HOME_STRIP
 import com.macedonga.visor.presentation.stage.HOME_STRIP_SCALE
@@ -115,8 +115,6 @@ import com.macedonga.visor.presentation.theme.Visor
 import com.macedonga.visor.util.allows
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** How long after an import or a Live the glasses count as here while Bluetooth comes back. */
@@ -126,8 +124,10 @@ internal const val SETTLE_MS = 25_000L
 class HomeReturn {
     /** The home has played its entrance in this process; coming back to it plays nothing. */
     var entered = false
+
     /** The Live view left the pair where the open home has it: the home comes back scrolled to the top. */
     var toTop = false
+
     /** A Live stream has just closed: the home counts the glasses as here while Bluetooth comes back. */
     var fromLive = false
 }
@@ -148,18 +148,22 @@ fun HomeScreen(
     val context = LocalContext.current
     val ui by model.state.collectAsStateWithLifecycle()
     // Every pair set up here; the stage shows one at a time and a drag goes to the next.
-    val ours = ui.band.takeIf { b -> b.battery != null && ui.bands.any { it.serial == b.serial && it.glasses == ui.currentPair } }
+    val ours =
+        ui.band.takeIf { b -> b.battery != null && ui.bands.any { it.serial == b.serial && it.glasses == ui.currentPair } }
     // The page shown: a pair's serial, null for the pair Visor is for, or ADD_PAGE after the last pair.
     var page by remember { mutableStateOf<String?>(null) }
     val adding = page == ADD_PAGE && ui.pairs.isNotEmpty()
-    val shownIndex = if (adding) ui.pairs.size else ui.pairs.indexOfFirst { it.serial == (page ?: ui.currentPair) }
+    val shownIndex = if (adding) ui.pairs.size else ui.pairs.indexOfFirst {
+        it.serial == (page ?: ui.currentPair)
+    }
     val shown = ui.pairs.getOrNull(shownIndex)
     // A pair that is not the one Visor is for: it shows as last heard from, and can be connected.
     val other = shown != null && ui.currentPair != null && shown.serial != ui.currentPair
     // Away from the pair Visor is for, its Live, Meta AI and settings are not this page's.
     val elsewhere = other || adding
     val shownSeen = shown?.let { ui.seen[it.serial] }
-    val lastFacts = (if (elsewhere) shownSeen else ui.currentPair?.let(ui.seen::get))?.facts ?: GlassesFacts()
+    val lastFacts =
+        (if (elsewhere) shownSeen else ui.currentPair?.let(ui.seen::get))?.facts ?: GlassesFacts()
     var renaming by remember { mutableStateOf<String?>(null) }
     val forced by StageDebug.mood.collectAsStateWithLifecycle()
     val variant by StageDebug.variant.collectAsStateWithLifecycle()
@@ -175,11 +179,15 @@ fun HomeScreen(
     val activity = LocalActivity.current
     // Refused for good, Android asks no more: the next tap on Allow opens Visor's own page, not this answer.
     var refused by rememberSaveable { mutableStateOf(false) }
-    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
-        allowed = context.allows(Manifest.permission.BLUETOOTH_CONNECT)
-        val connect = Manifest.permission.BLUETOOTH_CONNECT
-        refused = !allowed && result[connect] == false && activity?.shouldShowRequestPermissionRationale(connect) == false
-    }
+    val ask =
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
+            allowed = context.allows(Manifest.permission.BLUETOOTH_CONNECT)
+            val connect = Manifest.permission.BLUETOOTH_CONNECT
+            refused =
+                !allowed && result[connect] == false && activity?.shouldShowRequestPermissionRationale(
+                    connect
+                ) == false
+        }
     // The model connects and keeps the battery fresh while the home is in view; it only hears what the screen knows.
     LifecycleResumeEffect(allowed) {
         model.shown(allowed)
@@ -234,12 +242,17 @@ fun HomeScreen(
             shownSeen?.folded == true -> Mood.ASLEEP
             else -> Mood.FAR
         }
+
         transferring -> Mood.IMPORTING
         ui.live && ui.glasses.link != LinkState.READY -> Mood.RECORDING
         (ui.importing || ui.importView.settling || liveSettling) && ui.glasses.link != LinkState.READY -> Mood.CONNECTED
         disconnected -> restingMood(ui.lastPosture, ui.nearby)
         // Once a try goes unanswered, the home keeps one word, from how the glasses were when they went quiet.
-        ui.glasses.link != LinkState.READY && ui.glasses.target != null && unanswered -> restingMood(ui.lastPosture, ui.nearby)
+        ui.glasses.link != LinkState.READY && ui.glasses.target != null && unanswered -> restingMood(
+            ui.lastPosture,
+            ui.nearby
+        )
+
         else -> moodOf(ui.glasses, ui.live)
     }
     val colors = Visor.colors
@@ -274,7 +287,14 @@ fun HomeScreen(
         stage.mood = mood
         stage.lastFolded = ui.lastPosture.folded
     }
-    Choreography(if (elsewhere) GlassesState() else ui.glasses, mood, stage.light, stage.pose, haptics::connected, haptics::shutter)
+    Choreography(
+        if (elsewhere) GlassesState() else ui.glasses,
+        mood,
+        stage.light,
+        stage.pose,
+        haptics::connected,
+        haptics::shutter
+    )
 
     val list = rememberLazyListState()
     LaunchedEffect(Unit) {
@@ -313,7 +333,8 @@ fun HomeScreen(
         val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         val sheetTop = remember {
             derivedStateOf {
-                list.layoutInfo.visibleItemsInfo.firstOrNull { it.key == "stage" }?.let { (it.offset + it.size).toFloat() } ?: Float.NEGATIVE_INFINITY
+                list.layoutInfo.visibleItemsInfo.firstOrNull { it.key == "stage" }
+                    ?.let { (it.offset + it.size).toFloat() } ?: Float.NEGATIVE_INFINITY
             }
         }
         LazyColumn(
@@ -332,19 +353,35 @@ fun HomeScreen(
             contentPadding = PaddingValues(bottom = bottom + 24.dp),
         ) {
             // The open stage's room as the first item, so the feed moves only with the finger, never with the fold.
-            item(key = "stage") { Spacer(Modifier.fillMaxWidth().height(stageHeight)) }
+            item(key = "stage") { Spacer(Modifier
+                .fillMaxWidth()
+                .height(stageHeight)) }
             // At rest the moments and the four numbers fill the screen under the stage; the rest of the feed waits below.
             val memories = moments(ui.shots)
             // The waiting captures are the connected pair's: not on another pair's page.
-            val waitingPage: (@Composable (Modifier) -> Unit)? = if (!elsewhere && (wantsWaiting || leaving)) {
-                { m ->
-                    val waiting = if (ui.importing || leaving) ui.importView.set else fresh
-                    WaitingCard(waiting, ui.previews, transferring || leaving, if (leaving) 1f else ui.importView.progress, onImport, m, ui.problem, ui.overBluetooth, ready)
-                }
-            } else null
+            val waitingPage: (@Composable (Modifier) -> Unit)? =
+                if (!elsewhere && (wantsWaiting || leaving)) {
+                    { m ->
+                        val waiting = if (ui.importing || leaving) ui.importView.set else fresh
+                        WaitingCard(
+                            waiting,
+                            ui.previews,
+                            transferring || leaving,
+                            if (leaving) 1f else ui.importView.progress,
+                            onImport,
+                            m,
+                            ui.problem,
+                            ui.overBluetooth,
+                            ready
+                        )
+                    }
+                } else null
             item(key = "hero") {
                 val here = (ready && ui.glasses.device != null) || ui.importing
-                val lastCapture = if (elsewhere) null else listOfNotNull(ui.shots.firstOrNull()?.takenAt, ui.captures.mapNotNull { it.takenAtMillis }.maxOrNull()).maxOrNull()
+                val lastCapture = if (elsewhere) null else listOfNotNull(
+                    ui.shots.firstOrNull()?.takenAt,
+                    ui.captures.mapNotNull { it.takenAtMillis }.maxOrNull()
+                ).maxOrNull()
                 val pages = memories.isNotEmpty() || waitingPage != null
                 // With no moments yet, the first waiting page grows the block to the screen; the last one going shrinks it back.
                 Column(
@@ -356,32 +393,83 @@ fun HomeScreen(
                     AnimatedVisibility(
                         visible = pages,
                         modifier = Modifier.weight(1f, fill = false),
-                        enter = fadeIn(tween(420, delayMillis = 120)) + expandVertically(spring(dampingRatio = 0.9f, stiffness = 220f)),
-                        exit = fadeOut(tween(200)) + shrinkVertically(spring(dampingRatio = 0.9f, stiffness = 220f)),
+                        enter = fadeIn(tween(420, delayMillis = 120)) + expandVertically(
+                            spring(
+                                dampingRatio = 0.9f,
+                                stiffness = 220f
+                            )
+                        ),
+                        exit = fadeOut(tween(200)) + shrinkVertically(
+                            spring(
+                                dampingRatio = 0.9f,
+                                stiffness = 220f
+                            )
+                        ),
                     ) {
                         Memories(
-                            memories, onMedia, Modifier.fillMaxSize().padding(top = GAP).appear(entrance, 1), waitingPage,
-                            waitingCount = if (elsewhere) 0 else fresh.size, leaving = leaving && !elsewhere, onLeft = { leaving = false },
+                            memories,
+                            onMedia,
+                            Modifier
+                                .fillMaxSize()
+                                .padding(top = GAP)
+                                .appear(entrance, 1),
+                            waitingPage,
+                            waitingCount = if (elsewhere) 0 else fresh.size,
+                            leaving = leaving && !elsewhere,
+                            onLeft = { leaving = false },
                         )
                     }
                     // Nothing to describe with no pair set up, or on the page for adding one.
                     AnimatedVisibility(
                         visible = ui.paired != false && !adding,
-                        enter = fadeIn(tween(220)) + expandVertically(spring(dampingRatio = 0.9f, stiffness = 220f)),
-                        exit = fadeOut(tween(160)) + shrinkVertically(spring(dampingRatio = 0.9f, stiffness = 220f)),
+                        enter = fadeIn(tween(220)) + expandVertically(
+                            spring(
+                                dampingRatio = 0.9f,
+                                stiffness = 220f
+                            )
+                        ),
+                        exit = fadeOut(tween(160)) + shrinkVertically(
+                            spring(
+                                dampingRatio = 0.9f,
+                                stiffness = 220f
+                            )
+                        ),
                     ) {
-                        Facts(lastFacts, live = here && !elsewhere, lastCapture = lastCapture, modifier = Modifier.padding(top = GAP).appear(entrance, 2))
+                        Facts(
+                            lastFacts,
+                            live = here && !elsewhere,
+                            lastCapture = lastCapture,
+                            modifier = Modifier
+                                .padding(top = GAP)
+                                .appear(entrance, 2)
+                        )
                     }
                     Spacer(Modifier.height(FOOT))
                 }
             }
             // The Display's tools, for a Display: known by its build while connected, by what it last said while away.
             if (!elsewhere && (isDisplayBuild(ui.glasses.info?.build) || isDisplayProduct(ui.selectedProduct))) {
-                item(key = "display") { DisplayShelf(onDisplayTool, Modifier.padding(top = 4.dp, bottom = 8.dp).appear(entrance, 4)) }
+                item(key = "display") {
+                    DisplayShelf(
+                        onDisplayTool,
+                        Modifier
+                            .padding(top = 4.dp, bottom = 8.dp)
+                            .appear(entrance, 4)
+                    )
+                }
             }
             item(key = "places") {
-                val camera = elsewhere || hasCamera(productId(ui.glasses.info?.build) ?: ui.selectedProduct)
-                Places(onMedia, onLive, onMetaAi, onSettings, Modifier.appear(entrance, 5), forThisPair = !elsewhere, camera = camera)
+                val camera =
+                    elsewhere || hasCamera(productId(ui.glasses.info?.build) ?: ui.selectedProduct)
+                Places(
+                    onMedia,
+                    onLive,
+                    onMetaAi,
+                    onSettings,
+                    Modifier.appear(entrance, 5),
+                    forThisPair = !elsewhere,
+                    camera = camera
+                )
             }
         }
 
@@ -391,7 +479,8 @@ fun HomeScreen(
                 .fillMaxWidth()
                 .layout { measurable, constraints ->
                     val h = (fullPx - fold * (fullPx - stripPx)).toInt()
-                    val placeable = measurable.measure(constraints.copy(minHeight = h, maxHeight = h))
+                    val placeable =
+                        measurable.measure(constraints.copy(minHeight = h, maxHeight = h))
                     layout(placeable.width, h) { placeable.place(0, 0) }
                 }
                 .scrollable(list, Orientation.Vertical, reverseDirection = true)
@@ -403,26 +492,55 @@ fun HomeScreen(
                     ) else null,
                 ) { haptics.tick(0.35f) },
         ) {
-            val fade = Modifier.graphicsLayer { alpha = (1f - (fold * 2.5f).coerceIn(0f, 1f)) * stage.shown(spot) }
-            Column(Modifier.align(Alignment.TopStart).statusBarsPadding().padding(horizontal = 24.dp, vertical = 12.dp).then(fade).appear(entrance, 0)) {
+            val fade = Modifier.graphicsLayer {
+                alpha = (1f - (fold * 2.5f).coerceIn(0f, 1f)) * stage.shown(spot)
+            }
+            Column(
+                Modifier
+                    .align(Alignment.TopStart)
+                    .statusBarsPadding()
+                    .padding(horizontal = 24.dp, vertical = 12.dp)
+                    .then(fade)
+                    .appear(entrance, 0)
+            ) {
                 Greeting(ui.firstName)
                 // Which pair this is; a tap names it.
                 if (shown != null) {
-                    PairName(pairName(shownSeen, ui.looks[shown.serial]), { renaming = shown.serial }, Modifier.padding(top = 2.dp))
+                    PairName(
+                        pairName(shownSeen, ui.looks[shown.serial]),
+                        { renaming = shown.serial },
+                        Modifier.padding(top = 2.dp)
+                    )
                 }
             }
             Column(
-                Modifier.align(Alignment.BottomCenter).padding(bottom = if (ui.pairs.isNotEmpty()) 0.dp else 26.dp).then(fade).appear(entrance, 0),
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = if (ui.pairs.isNotEmpty()) 0.dp else 26.dp)
+                    .then(fade)
+                    .appear(entrance, 0),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 // Paging, the old page's capsule gives way to the new one from the side the swipe came from.
                 AnimatedContent(
                     targetState = if (adding) ADD_PAGE else shown?.serial,
                     transitionSpec = {
-                        val order = { key: String? -> if (key == ADD_PAGE) ui.pairs.size else ui.pairs.indexOfFirst { it.serial == key } }
+                        val order =
+                            { key: String? -> if (key == ADD_PAGE) ui.pairs.size else ui.pairs.indexOfFirst { it.serial == key } }
                         val step = if (order(targetState) >= order(initialState)) 1 else -1
-                        (fadeIn(tween(260, delayMillis = 60)) + slideInHorizontally(tween(340, easing = SETTLE_EASE)) { step * it / 4 })
-                            .togetherWith(fadeOut(tween(140)) + slideOutHorizontally(tween(220, easing = SETTLE_EASE)) { -step * it / 4 })
+                        (fadeIn(tween(260, delayMillis = 60)) + slideInHorizontally(
+                            tween(
+                                340,
+                                easing = SETTLE_EASE
+                            )
+                        ) { step * it / 4 })
+                            .togetherWith(
+                                fadeOut(tween(140)) + slideOutHorizontally(
+                                    tween(
+                                        220,
+                                        easing = SETTLE_EASE
+                                    )
+                                ) { -step * it / 4 })
                             .using(SizeTransform(clip = false))
                     },
                     contentAlignment = Alignment.BottomCenter,
@@ -430,29 +548,47 @@ fun HomeScreen(
                 ) { key ->
                     val pair = ui.pairs.firstOrNull { it.serial == key }
                     when {
-                        key == ADD_PAGE && ui.pairs.isNotEmpty() -> ActionPill(stringResource(R.string.glasses_set_up_new), onSetUp)
+                        key == ADD_PAGE && ui.pairs.isNotEmpty() -> ActionPill(
+                            stringResource(R.string.glasses_set_up_new),
+                            onSetUp
+                        )
+
                         pair != null && ui.currentPair != null && pair.serial != ui.currentPair -> OtherPairPill(
-                            if (pair.serial == shown?.serial) mood else Mood.FAR, ui.seen[pair.serial], peeking = ui.peeking == pair.serial,
+                            if (pair.serial == shown?.serial) mood else Mood.FAR,
+                            ui.seen[pair.serial],
+                            peeking = ui.peeking == pair.serial,
                             onConnect = if (ui.live || ui.importing) null else ({
                                 haptics.toggle()
                                 model.connect(pair.serial)
                             }),
                         )
+
                         disconnected -> ActionPill(stringResource(R.string.glasses_connect), {
                             haptics.toggle()
                             model.connect()
                         })
+
                         else -> StatusPill(
                             ui.glasses, mood, ui.lastBattery, paired = ui.paired, allowed = allowed,
-                            onAllow = { if (refused) openAppPage(context) else ask.launch(Need.NEARBY.ask(context)) }, onSetUp = onSetUp, onChangeOwner = onChangeOwner,
+                            onAllow = {
+                                if (refused) openAppPage(context) else ask.launch(
+                                    Need.NEARBY.ask(
+                                        context
+                                    )
+                                )
+                            }, onSetUp = onSetUp, onChangeOwner = onChangeOwner,
                             band = ui.glasses.device?.bandBattery ?: ours?.battery,
-                            bandCharging = ui.glasses.device?.bandCharging ?: (ours?.charging == true),
+                            bandCharging = ui.glasses.device?.bandCharging
+                                ?: (ours?.charging == true),
                         )
                     }
                 }
                 if (ui.pairs.isNotEmpty()) {
                     val names = ui.pairs.map { pairName(ui.seen[it.serial], ui.looks[it.serial]) }
-                    PairPager(names, shownIndex, onGo = { i -> page = ui.pairs.getOrNull(i)?.serial ?: ADD_PAGE })
+                    PairPager(
+                        names,
+                        shownIndex,
+                        onGo = { i -> page = ui.pairs.getOrNull(i)?.serial ?: ADD_PAGE })
                 }
             }
             renaming?.let { serial ->
@@ -497,12 +633,13 @@ private fun HideGestureHandle() {
     val density = LocalDensity.current
     // A bar at the bottom that takes no taps is the gesture handle; the 3-button bar takes them.
     val gestures = WindowInsets.navigationBarsIgnoringVisibility.getBottom(density) > 0 &&
-        WindowInsets.tappableElementIgnoringVisibility.getBottom(density) == 0
+            WindowInsets.tappableElementIgnoringVisibility.getBottom(density) == 0
     LifecycleResumeEffect(view, gestures) {
         val window = (view.context as? Activity)?.window
         val bars = window?.let { WindowCompat.getInsetsController(it, view) }
         if (gestures) {
-            bars?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            bars?.systemBarsBehavior =
+                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             bars?.hide(WindowInsetsCompat.Type.navigationBars())
         }
         onPauseOrDispose { bars?.show(WindowInsetsCompat.Type.navigationBars()) }
@@ -511,13 +648,16 @@ private fun HideGestureHandle() {
 
 private const val STAGE_FADE_FROM_MS = 60f
 private const val STAGE_FADE_MS = 900f
+
 /** Space between blocks on the sheet. */
 private val GAP = 16.dp
+
 /** The air under the four numbers when they close the screen. */
 private val FOOT = 20.dp
 
 /** The home's page after the last pair, for setting up another. */
 private const val ADD_PAGE = "+"
+
 // The ghost on the add page sways more than a pair at rest.
 private const val GHOST_LIVELINESS = 1f
 private const val STAR_DELAY_MS = 4_000L

@@ -11,12 +11,12 @@ import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.TrustExchange
 import com.macedonga.visor.data.glasses.session.TrustResult
 import com.macedonga.visor.data.proto.meta.identity.enableTrust
+import kotlinx.coroutines.withTimeoutOrNull
+import org.bouncycastle.crypto.signers.StandardDSAEncoding
 import java.math.BigInteger
 import java.security.MessageDigest
 import java.security.PrivateKey
 import java.security.Signature
-import kotlinx.coroutines.withTimeoutOrNull
-import org.bouncycastle.crypto.signers.StandardDSAEncoding
 
 /** The secp256r1 group order. */
 private val SECP256R1_ORDER = BigInteger(
@@ -39,14 +39,16 @@ private fun buildEnableTrust(credentials: BundleCredentials, txChallenge: ByteAr
         "the channel binding is a SHA-256 digest and must be 32 bytes, got ${txChallenge.size}"
     }
     return enableTrust {
-        identifier = MessageDigest.getInstance("SHA-256").digest(credentials.appPublicKey).toByteString()
+        identifier =
+            MessageDigest.getInstance("SHA-256").digest(credentials.appPublicKey).toByteString()
         signature = signChallenge(credentials, txChallenge).toByteString()
         provisioningCapabilities = RESIGN_PROVISIONING_CAPABILITIES
     }.toByteArray()
 }
 
 /** The link's channel binding signed as the glasses check it. */
-internal fun signChallenge(credentials: BundleCredentials, challenge: ByteArray): ByteArray = signDigest(credentials.appEcKey, challenge)
+internal fun signChallenge(credentials: BundleCredentials, challenge: ByteArray): ByteArray =
+    signDigest(credentials.appEcKey, challenge)
 
 /** A SHA-256 [digest] signed as the glasses check signatures: NONEwithECDSA, r then low s, 64 bytes. */
 internal fun signDigest(key: PrivateKey, digest: ByteArray): ByteArray {
@@ -67,7 +69,7 @@ class IdentityTrustExchange(private val credentials: BundleCredentials) : TrustE
     ): TrustResult {
         require(connection.hasReader) {
             "the trust exchange bounds its wait, and a bounded wait needs the session's " +
-                "reader. Without one, giving up would abandon a read that carries on."
+                    "reader. Without one, giving up would abandon a read that carries on."
         }
 
         val ourChannel = connection.openChannel(ServiceId.IDENTITY.value)
@@ -100,8 +102,8 @@ class IdentityTrustExchange(private val credentials: BundleCredentials) : TrustE
                         }
 
                         DataXConnection.hasOriginatorBit(info.channelId) &&
-                            info.serviceId == ServiceId.IDENTITY.value &&
-                            info.messageType in TRUST_PUSH_TYPES -> {
+                                info.serviceId == ServiceId.IDENTITY.value &&
+                                info.messageType in TRUST_PUSH_TYPES -> {
                             connection.sendStatus(
                                 DataXConnection.mirror(info.channelId),
                                 IdentityStatus.SUCCESS.value,

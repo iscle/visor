@@ -53,12 +53,49 @@ class PhoneCallControl @Inject constructor(
         val reply = DataXConnection.mirror(message.info.channelId)
         when (message.info.messageType) {
             MT_CALL_STATE_REQUEST -> callState(reply, connection)
-            MT_OUTGOING_CALL_REQUEST -> outgoing(runCatching { OutgoingCallRequest.parseFrom(message.payload) }.getOrNull() ?: return, reply, connection)
-            MT_ANSWER_INCOMING_CALL_REQUEST -> answer(runCatching { AnswerIncomingCallRequest.parseFrom(message.payload) }.getOrNull() ?: return, reply, connection)
-            MT_COMMS_HEALTH_REQUEST -> commsHealth(runCatching { CommsHealthRequest.parseFrom(message.payload) }.getOrNull() ?: return, reply, connection)
-            MT_CALL_ENGINE_SUBSCRIPTION -> send("calls://engine/subscribe", reply, connection, MT_CALL_ENGINE_SUBSCRIPTION_ACK, ByteArray(0), "call engine subscription acknowledged")
-            MT_OUTGOING_ERROR_LISTENER -> send("calls://errors/subscribe", reply, connection, MT_OUTGOING_ERROR_LISTENER_ACK, ByteArray(0), "call error listener acknowledged")
-            MT_CALLING_SVC_SUBSCRIBE -> send("calls://svc/subscribe", reply, connection, MT_CALLING_SVC_ACK, ByteArray(0), "calling service state acknowledged")
+            MT_OUTGOING_CALL_REQUEST -> outgoing(
+                runCatching { OutgoingCallRequest.parseFrom(message.payload) }.getOrNull()
+                    ?: return, reply, connection
+            )
+
+            MT_ANSWER_INCOMING_CALL_REQUEST -> answer(runCatching {
+                AnswerIncomingCallRequest.parseFrom(
+                    message.payload
+                )
+            }.getOrNull() ?: return, reply, connection)
+
+            MT_COMMS_HEALTH_REQUEST -> commsHealth(runCatching {
+                CommsHealthRequest.parseFrom(
+                    message.payload
+                )
+            }.getOrNull() ?: return, reply, connection)
+
+            MT_CALL_ENGINE_SUBSCRIPTION -> send(
+                "calls://engine/subscribe",
+                reply,
+                connection,
+                MT_CALL_ENGINE_SUBSCRIPTION_ACK,
+                ByteArray(0),
+                "call engine subscription acknowledged"
+            )
+
+            MT_OUTGOING_ERROR_LISTENER -> send(
+                "calls://errors/subscribe",
+                reply,
+                connection,
+                MT_OUTGOING_ERROR_LISTENER_ACK,
+                ByteArray(0),
+                "call error listener acknowledged"
+            )
+
+            MT_CALLING_SVC_SUBSCRIBE -> send(
+                "calls://svc/subscribe",
+                reply,
+                connection,
+                MT_CALLING_SVC_ACK,
+                ByteArray(0),
+                "calling service state acknowledged"
+            )
         }
     }
 
@@ -66,9 +103,18 @@ class PhoneCallControl @Inject constructor(
     @Suppress("DEPRECATION")
     private suspend fun callState(reply: Int, mux: DataXConnection) {
         if (!context.allows(Manifest.permission.READ_PHONE_STATE)) {
-            return send(STATE_URL, reply, mux, MT_CALL_STATE_RESPONSE, ByteArray(0), "phone state not allowed", failed = true)
+            return send(
+                STATE_URL,
+                reply,
+                mux,
+                MT_CALL_STATE_RESPONSE,
+                ByteArray(0),
+                "phone state not allowed",
+                failed = true
+            )
         }
-        val state = runCatching { context.getSystemService(TelephonyManager::class.java)?.callState }.getOrNull()
+        val state =
+            runCatching { context.getSystemService(TelephonyManager::class.java)?.callState }.getOrNull()
         val entry = when (state) {
             TelephonyManager.CALL_STATE_RINGING -> CallState.State.RINGING_INBOUND
             TelephonyManager.CALL_STATE_OFFHOOK -> CallState.State.ACTIVE
@@ -81,7 +127,14 @@ class PhoneCallControl @Inject constructor(
                 this.state = entry
             }
         }
-        send(STATE_URL, reply, mux, MT_CALL_STATE_RESPONSE, body.toByteArray(), if (entry == null) "no call" else "call state $entry")
+        send(
+            STATE_URL,
+            reply,
+            mux,
+            MT_CALL_STATE_RESPONSE,
+            body.toByteArray(),
+            if (entry == null) "no call" else "call state $entry"
+        )
     }
 
     private suspend fun outgoing(request: OutgoingCallRequest, reply: Int, mux: DataXConnection) {
@@ -96,7 +149,15 @@ class PhoneCallControl @Inject constructor(
             this.resultValue = result
             error?.let { errorDetail = it }
         }.toByteArray()
-        send("calls://outgoing/$provider", reply, mux, MT_OUTGOING_CALL_RESPONSE, body, error ?: "call started", failed = result != RESULT_OK)
+        send(
+            "calls://outgoing/$provider",
+            reply,
+            mux,
+            MT_OUTGOING_CALL_RESPONSE,
+            body,
+            error ?: "call started",
+            failed = result != RESULT_OK
+        )
     }
 
     /** A cellular call to [number], as the glasses' own requests place it: null when it started, else why not. */
@@ -112,7 +173,14 @@ class PhoneCallControl @Inject constructor(
         if (number.isBlank()) return RESULT_UNKNOWN to "No number to call"
         return try {
             val telecom = requireNotNull(context.getSystemService(TelecomManager::class.java))
-            val extras = Bundle().apply { simFor(telecom)?.let { putParcelable(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, it) } }
+            val extras = Bundle().apply {
+                simFor(telecom)?.let {
+                    putParcelable(
+                        TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE,
+                        it
+                    )
+                }
+            }
             telecom.placeCall(Uri.fromParts("tel", number, null), extras)
             RESULT_OK to null
         } catch (e: Exception) {
@@ -130,8 +198,11 @@ class PhoneCallControl @Inject constructor(
         if (telecom.getDefaultOutgoingPhoneAccount(PhoneAccount.SCHEME_TEL) != null) return null
         val sims = telecom.callCapablePhoneAccounts.takeIf { it.size > 1 } ?: return null
         val last = context.contentResolver.query(
-            CallLog.Calls.CONTENT_URI, arrayOf(CallLog.Calls.PHONE_ACCOUNT_COMPONENT_NAME, CallLog.Calls.PHONE_ACCOUNT_ID),
-            "${CallLog.Calls.TYPE} = ${CallLog.Calls.OUTGOING_TYPE}", null, "${CallLog.Calls.DATE} DESC",
+            CallLog.Calls.CONTENT_URI,
+            arrayOf(CallLog.Calls.PHONE_ACCOUNT_COMPONENT_NAME, CallLog.Calls.PHONE_ACCOUNT_ID),
+            "${CallLog.Calls.TYPE} = ${CallLog.Calls.OUTGOING_TYPE}",
+            null,
+            "${CallLog.Calls.DATE} DESC",
         )?.use { if (it.moveToFirst()) it.getString(0) to it.getString(1) else null } ?: return null
         sims.firstOrNull { it.componentName.flattenToString() == last.first && it.id == last.second }
     }.getOrNull()
@@ -141,7 +212,10 @@ class PhoneCallControl @Inject constructor(
         if (!context.allows(Manifest.permission.READ_CONTACTS)) return ERROR_PERMISSION to "Contacts permission is not allowed in Visor"
         if (!mayOpenApps(context)) return RESULT_UNKNOWN to "Visor cannot open WhatsApp from the background"
         val row = whatsAppRow(number) ?: return RESULT_UNKNOWN to "No WhatsApp call for this number"
-        val intent = Intent(Intent.ACTION_VIEW, ContentUris.withAppendedId(ContactsContract.Data.CONTENT_URI, row)).setPackage(WHATSAPP_PACKAGE)
+        val intent = Intent(
+            Intent.ACTION_VIEW,
+            ContentUris.withAppendedId(ContactsContract.Data.CONTENT_URI, row)
+        ).setPackage(WHATSAPP_PACKAGE)
         return try {
             context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             RESULT_OK to null
@@ -154,7 +228,10 @@ class PhoneCallControl @Inject constructor(
     private fun whatsAppRow(number: String): Long? {
         if (number.isBlank()) return null
         val contact = context.contentResolver.query(
-            Uri.withAppendedPath(ContactsContract.PhoneLookup.CONTENT_FILTER_URI, Uri.encode(number)),
+            Uri.withAppendedPath(
+                ContactsContract.PhoneLookup.CONTENT_FILTER_URI,
+                Uri.encode(number)
+            ),
             arrayOf(ContactsContract.PhoneLookup._ID), null, null, null,
         )?.use { if (it.moveToFirst()) it.getLong(0) else null } ?: return null
         return context.contentResolver.query(
@@ -169,12 +246,17 @@ class PhoneCallControl @Inject constructor(
     /** The ringing cellular call is taken. */
     @Suppress("DEPRECATION")
     @SuppressLint("MissingPermission") // checked with allows(), and a refusal is caught
-    private suspend fun answer(request: AnswerIncomingCallRequest, reply: Int, mux: DataXConnection) {
+    private suspend fun answer(
+        request: AnswerIncomingCallRequest,
+        reply: Int,
+        mux: DataXConnection
+    ) {
         val provider = request.provider
         val error = when {
             provider != CommunicateProvider.NATIVE -> "Answering on this provider is not supported"
             !context.allows(Manifest.permission.ANSWER_PHONE_CALLS) || !context.allows(Manifest.permission.READ_PHONE_STATE) ->
                 "Call permission is not allowed in Visor"
+
             !ringing() -> "No ringing call"
             else -> try {
                 requireNotNull(context.getSystemService(TelecomManager::class.java)).acceptRingingCall()
@@ -187,7 +269,15 @@ class PhoneCallControl @Inject constructor(
             requestId = request.requestId
             success = error == null
         }.toByteArray()
-        send("calls://answer/$provider", reply, mux, MT_ANSWER_INCOMING_CALL_RESPONSE, body, error ?: "call answered", failed = error != null)
+        send(
+            "calls://answer/$provider",
+            reply,
+            mux,
+            MT_ANSWER_INCOMING_CALL_RESPONSE,
+            body,
+            error ?: "call answered",
+            failed = error != null
+        )
     }
 
     private suspend fun commsHealth(request: CommsHealthRequest, reply: Int, mux: DataXConnection) {
@@ -203,7 +293,15 @@ class PhoneCallControl @Inject constructor(
             updatedAtMs = now
         }.toByteArray()
         val outcome = "network ${signal(network)}, bluetooth ${signal(bluetooth)}"
-        send("calls://health", reply, mux, MT_COMMS_HEALTH_RESPONSE, body, outcome, failed = network == SIGNAL_FAIL || bluetooth == SIGNAL_FAIL)
+        send(
+            "calls://health",
+            reply,
+            mux,
+            MT_COMMS_HEALTH_RESPONSE,
+            body,
+            outcome,
+            failed = network == SIGNAL_FAIL || bluetooth == SIGNAL_FAIL
+        )
     }
 
     @Suppress("DEPRECATION")
@@ -217,14 +315,25 @@ class PhoneCallControl @Inject constructor(
         return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
     }
 
-    private fun bluetoothOn(): Boolean = context.getSystemService(BluetoothManager::class.java)?.adapter?.isEnabled == true
+    private fun bluetoothOn(): Boolean =
+        context.getSystemService(BluetoothManager::class.java)?.adapter?.isEnabled == true
 
-    private suspend fun send(url: String, reply: Int, mux: DataXConnection, type: Int, body: ByteArray, outcome: String, failed: Boolean = false) {
+    private suspend fun send(
+        url: String,
+        reply: Int,
+        mux: DataXConnection,
+        type: Int,
+        body: ByteArray,
+        outcome: String,
+        failed: Boolean = false
+    ) {
         val id = requests.start(url, RequestSource.CALLS)
         // The glasses may have closed the channel by now; the answer is theirs to miss.
         runCatching { mux.send(reply, body, messageType = type) }
         requests.finish(id, outcome, failed, bytes = body.size.toLong())
-        if (failed || type == MT_OUTGOING_CALL_RESPONSE || type == MT_ANSWER_INCOMING_CALL_RESPONSE) log.add("Calls: $outcome")
+        if (failed || type == MT_OUTGOING_CALL_RESPONSE || type == MT_ANSWER_INCOMING_CALL_RESPONSE) log.add(
+            "Calls: $outcome"
+        )
     }
 
     private fun signal(value: Int) = if (value == SIGNAL_PASS) "pass" else "fail"
@@ -232,8 +341,13 @@ class PhoneCallControl @Inject constructor(
     companion object {
         /** The types this class answers. PhoneMessages hands them here before its own checks. */
         val TYPES = setOf(
-            MT_CALL_STATE_REQUEST, MT_OUTGOING_CALL_REQUEST, MT_CALL_ENGINE_SUBSCRIPTION, MT_OUTGOING_ERROR_LISTENER,
-            MT_CALLING_SVC_SUBSCRIBE, MT_ANSWER_INCOMING_CALL_REQUEST, MT_COMMS_HEALTH_REQUEST,
+            MT_CALL_STATE_REQUEST,
+            MT_OUTGOING_CALL_REQUEST,
+            MT_CALL_ENGINE_SUBSCRIPTION,
+            MT_OUTGOING_ERROR_LISTENER,
+            MT_CALLING_SVC_SUBSCRIBE,
+            MT_ANSWER_INCOMING_CALL_REQUEST,
+            MT_COMMS_HEALTH_REQUEST,
         )
         private const val MT_CALL_STATE_REQUEST = 3
         private const val MT_OUTGOING_CALL_REQUEST = 4

@@ -18,11 +18,6 @@ import com.macedonga.visor.domain.util.LooseBoolean
 import com.macedonga.visor.domain.util.LooseObject
 import com.macedonga.visor.domain.util.VisorJson
 import dagger.hilt.android.qualifiers.ApplicationContext
-import java.nio.ByteBuffer
-import java.util.UUID
-import javax.inject.Inject
-import javax.inject.Singleton
-import kotlin.math.max
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -32,6 +27,11 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import java.nio.ByteBuffer
+import java.util.UUID
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlin.math.max
 
 /** svc11004, the Display's Maps: location, routes and trips, on one channel; one flushed, never-ended zstd stream per direction. */
 @Singleton
@@ -52,7 +52,8 @@ class MapsConstellation @Inject constructor(
 
     // Routes sent lately, so a trip starts on the one the Display names, on this channel or an earlier one.
     private val routes = object : LinkedHashMap<String, Hosted>() {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Hosted>?) = size > KEPT_ROUTES
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Hosted>?) =
+            size > KEPT_ROUTES
     }
 
     @Volatile
@@ -93,10 +94,16 @@ class MapsConstellation @Inject constructor(
         lastRoute = h
     }
 
-    private fun recall(id: String?): Hosted? = id?.let { synchronized(routes) { routes[it] } } ?: lastRoute
+    private fun recall(id: String?): Hosted? =
+        id?.let { synchronized(routes) { routes[it] } } ?: lastRoute
 
     /** An OSRM route from [from] to [to] and the record the Display reads, with the request's own [options]. */
-    private suspend fun plan(from: LatLng, to: LatLng, travelMode: Int, options: ByteArray): Hosted {
+    private suspend fun plan(
+        from: LatLng,
+        to: LatLng,
+        travelMode: Int,
+        options: ByteArray
+    ): Hosted {
         val mode = when (travelMode) {
             Constellation.DRIVING -> Mode.CAR
             Constellation.BICYCLING -> Mode.BIKE
@@ -136,7 +143,13 @@ class MapsConstellation @Inject constructor(
     }
 
     /** A route as the Display has it: OSRM's [route] and its [record], where it ends and how it is travelled. */
-    private class Hosted(val route: Route, val record: Constellation.Route, val to: LatLng, val mode: Mode, val travelMode: Int)
+    private class Hosted(
+        val route: Route,
+        val record: Constellation.Route,
+        val to: LatLng,
+        val mode: Mode,
+        val travelMode: Int
+    )
 
     /** A trip: its type 5 Timestamp, which all its messages carry, and the route it follows. */
     private class Trip(val stamp: Stamp, @Volatile var hosted: Hosted) {
@@ -161,13 +174,16 @@ class MapsConstellation @Inject constructor(
         @Volatile
         private var trip: Trip? = null
         private var following = false
-        private val follower: (Location) -> Unit = { fix -> scope.launch { lock.withLock { if (sharing) sendLocation(fix) } } }
-        private val guide: (Location) -> Unit = { fix -> scope.launch { lock.withLock { progress(fix) } } }
+        private val follower: (Location) -> Unit =
+            { fix -> scope.launch { lock.withLock { if (sharing) sendLocation(fix) } } }
+        private val guide: (Location) -> Unit =
+            { fix -> scope.launch { lock.withLock { progress(fix) } } }
 
         val guiding: Boolean get() = trip?.arrived == false
 
         // A link that drops sends no close. Started once assigned, as end() cancels it.
-        private val linkWatch: Job = scope.launch(start = CoroutineStart.LAZY) { mux.awaitGone(); lock.withLock { end() } }
+        private val linkWatch: Job =
+            scope.launch(start = CoroutineStart.LAZY) { mux.awaitGone(); lock.withLock { end() } }
 
         init {
             linkWatch.start()
@@ -230,7 +246,8 @@ class MapsConstellation @Inject constructor(
             val req = runCatching { Constellation.routeRequest(plain) }.getOrNull()
             if (req == null) {
                 log.add("Maps: a route request Visor could not read")
-                runCatching { Constellation.stampOf(plain) }.getOrNull()?.let { routeResult(it, null) }
+                runCatching { Constellation.stampOf(plain) }.getOrNull()
+                    ?.let { routeResult(it, null) }
                 return
             }
             val options = req.options ?: return
@@ -250,7 +267,13 @@ class MapsConstellation @Inject constructor(
                 log.add("Maps: route, ${h.route.steps.size} maneuvers, ${h.route.km} km")
             }
             send(Constellation.TYPE_ROUTE_RESULT) { clock, stamp ->
-                Constellation.routeResult(clock, stamp, request, h?.record, if (h == null) context.getString(R.string.nav_err_no_route) else null)
+                Constellation.routeResult(
+                    clock,
+                    stamp,
+                    request,
+                    h?.record,
+                    if (h == null) context.getString(R.string.nav_err_no_route) else null
+                )
             }
         }
 
@@ -269,20 +292,42 @@ class MapsConstellation @Inject constructor(
             endTrip()
             val t = Trip(req.stamp, h)
             trip = t
-            send(Constellation.TYPE_ACTIVE_ROUTE) { clock, stamp -> Constellation.activeRoute(clock, stamp, t.stamp, h.record) }
+            send(Constellation.TYPE_ACTIVE_ROUTE) { clock, stamp ->
+                Constellation.activeRoute(
+                    clock,
+                    stamp,
+                    t.stamp,
+                    h.record
+                )
+            }
             state(t, Constellation.STARTED)
             state(t, Constellation.ON_ROUTE)
             following = true
             position.follow(guide)
             log.add("Maps: trip started, ${h.route.steps.size} maneuvers")
-            position.fix()?.takeIf { System.currentTimeMillis() - it.time < FRESH_FIX_MS }?.let { progress(it) }
+            position.fix()?.takeIf { System.currentTimeMillis() - it.time < FRESH_FIX_MS }
+                ?.let { progress(it) }
         }
 
         private suspend fun stopTrip(stamp: Stamp) {
             if (trip != null) log.add("Maps: trip ended")
             endTrip()
-            send(Constellation.TYPE_NAVIGATOR_STATE) { clock, s -> Constellation.navigatorState(clock, s, stamp, Constellation.STOPPED) }
-            send(Constellation.TYPE_ACTIVE_ROUTE) { clock, s -> Constellation.activeRoute(clock, s, stamp, null) }
+            send(Constellation.TYPE_NAVIGATOR_STATE) { clock, s ->
+                Constellation.navigatorState(
+                    clock,
+                    s,
+                    stamp,
+                    Constellation.STOPPED
+                )
+            }
+            send(Constellation.TYPE_ACTIVE_ROUTE) { clock, s ->
+                Constellation.activeRoute(
+                    clock,
+                    s,
+                    stamp,
+                    null
+                )
+            }
         }
 
         private fun endTrip() {
@@ -327,12 +372,25 @@ class MapsConstellation @Inject constructor(
                 snapped = Constellation.Fix(snap.at.lat, snap.at.lng, null, fix.time * 1_000_000L),
                 snappedIndex = snap.index,
             )
-            send(Constellation.TYPE_ROUTE_PROGRESS) { clock, stamp -> Constellation.routeProgress(clock, stamp, t.stamp, p) }
+            send(Constellation.TYPE_ROUTE_PROGRESS) { clock, stamp ->
+                Constellation.routeProgress(
+                    clock,
+                    stamp,
+                    t.stamp,
+                    p
+                )
+            }
             if (next != t.notified && step.along - snap.along <= approach(t.hosted.mode)) {
                 t.notified = next
                 val m = t.hosted.record.maneuvers[next]
                 send(Constellation.TYPE_NOTIFICATION) { clock, stamp ->
-                    Constellation.maneuverNotice(clock, stamp, t.stamp, m, UUID.randomUUID().toString())
+                    Constellation.maneuverNotice(
+                        clock,
+                        stamp,
+                        t.stamp,
+                        m,
+                        UUID.randomUUID().toString()
+                    )
                 }
             }
             if (arrived) {
@@ -366,7 +424,14 @@ class MapsConstellation @Inject constructor(
                     t.hosted = h
                     // The new route's start is where the wearer already is.
                     t.notified = 0
-                    send(Constellation.TYPE_ACTIVE_ROUTE) { clock, stamp -> Constellation.activeRoute(clock, stamp, t.stamp, h.record) }
+                    send(Constellation.TYPE_ACTIVE_ROUTE) { clock, stamp ->
+                        Constellation.activeRoute(
+                            clock,
+                            stamp,
+                            t.stamp,
+                            h.record
+                        )
+                    }
                     state(t, Constellation.ON_ROUTE)
                     log.add("Maps: rerouted, ${h.route.steps.size} maneuvers")
                 }
@@ -374,7 +439,14 @@ class MapsConstellation @Inject constructor(
         }
 
         private suspend fun state(t: Trip, state: Int) {
-            send(Constellation.TYPE_NAVIGATOR_STATE) { clock, stamp -> Constellation.navigatorState(clock, stamp, t.stamp, state) }
+            send(Constellation.TYPE_NAVIGATOR_STATE) { clock, stamp ->
+                Constellation.navigatorState(
+                    clock,
+                    stamp,
+                    t.stamp,
+                    state
+                )
+            }
         }
 
         private suspend fun sendLocation(fix: Location) {
@@ -390,7 +462,13 @@ class MapsConstellation @Inject constructor(
                 courseAccuracy = if (fix.hasBearingAccuracy()) fix.bearingAccuracyDegrees.toDouble() else null,
                 speedAccuracy = if (fix.hasSpeedAccuracy()) fix.speedAccuracyMetersPerSecond.toDouble() else null,
             )
-            send(Constellation.TYPE_LOCATION) { clock, stamp -> Constellation.location(clock, stamp, f) }
+            send(Constellation.TYPE_LOCATION) { clock, stamp ->
+                Constellation.location(
+                    clock,
+                    stamp,
+                    f
+                )
+            }
         }
 
         // Each message gets the clock and a new Timestamp.
@@ -406,10 +484,18 @@ class MapsConstellation @Inject constructor(
                 var at = 0
                 // A body over 4096 bytes goes in pieces; only the last carries the type.
                 while (body.size - at > PIECE) {
-                    mux.send(DataXConnection.mirror(id), body.copyOfRange(at, at + PIECE), messageType = Constellation.TYPE_PIECE)
+                    mux.send(
+                        DataXConnection.mirror(id),
+                        body.copyOfRange(at, at + PIECE),
+                        messageType = Constellation.TYPE_PIECE
+                    )
                     at += PIECE
                 }
-                mux.send(DataXConnection.mirror(id), body.copyOfRange(at, body.size), messageType = type)
+                mux.send(
+                    DataXConnection.mirror(id),
+                    body.copyOfRange(at, body.size),
+                    messageType = type
+                )
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -431,7 +517,8 @@ class MapsConstellation @Inject constructor(
             var dst = ByteBuffer.allocate(body.size * 4 + SLACK)
             while (true) {
                 unpacker.decompressByteBufferStream(dst, src)
-                if (!src.hasRemaining() && dst.hasRemaining()) return dst.array().copyOf(dst.position())
+                if (!src.hasRemaining() && dst.hasRemaining()) return dst.array()
+                    .copyOf(dst.position())
                 if (!dst.hasRemaining()) dst = grown(dst)
             }
         }
@@ -450,13 +537,23 @@ class MapsConstellation @Inject constructor(
         VisorJson.decodeFromString<Options>(json).channel.receiveLocation
     }.getOrNull()
 
-    private fun grown(b: ByteBuffer): ByteBuffer = ByteBuffer.allocate(b.capacity() * 2).put(b.array(), 0, b.position())
+    private fun grown(b: ByteBuffer): ByteBuffer =
+        ByteBuffer.allocate(b.capacity() * 2).put(b.array(), 0, b.position())
 
     // [travelled] of [length] metres, with the time left at the route's pace.
-    private fun metrics(travelled: Double, length: Double, perMetre: Double): Constellation.Metrics {
+    private fun metrics(
+        travelled: Double,
+        length: Double,
+        perMetre: Double
+    ): Constellation.Metrics {
         val done = travelled.coerceIn(0.0, max(length, 0.0))
         val left = max(0.0, length - done)
-        return Constellation.Metrics(if (length > 0) done / length else 1.0, done, left, left * perMetre)
+        return Constellation.Metrics(
+            if (length > 0) done / length else 1.0,
+            done,
+            left,
+            left * perMetre
+        )
     }
 
     // How far ahead a maneuver is told (not taken from the Display).

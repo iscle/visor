@@ -20,8 +20,6 @@ import com.macedonga.visor.domain.model.setup.Place
 import com.macedonga.visor.domain.repository.media.ImportChoiceRepository
 import com.macedonga.visor.util.wifiDirectAllowed
 import com.macedonga.visor.util.wifiIsOn
-import javax.inject.Inject
-import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.delay
@@ -30,6 +28,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import javax.inject.Inject
+import javax.inject.Singleton
 
 /** The person's choice, kept on the phone. Charging is the default: the glasses are idle and on power then. */
 @Singleton
@@ -41,7 +41,13 @@ class ImportChoice @Inject constructor(stores: Stores) : ImportChoiceRepository 
 }
 
 /** Imports what is new on the glasses as [ImportChoice] says, then posts how many came. */
-fun importOnItsOwn(context: Context, scope: CoroutineScope, connection: GlassesConnection, media: MediaImport, choice: ImportChoice) {
+fun importOnItsOwn(
+    context: Context,
+    scope: CoroutineScope,
+    connection: GlassesConnection,
+    media: MediaImport,
+    choice: ImportChoice
+) {
     scope.launch {
         var lastTry = 0L
         var failed = false
@@ -52,18 +58,22 @@ fun importOnItsOwn(context: Context, scope: CoroutineScope, connection: GlassesC
             val device = state.device
             val fresh = media.fresh.value
             val wanted = mode != AutoImport.OFF &&
-                state.link == LinkState.READY &&
-                (mode == AutoImport.ALWAYS || device?.battery?.charging == true) &&
-                device?.streamingActive != true &&
-                !media.importing.value && media.inFlight.value.isEmpty() &&
-                fresh.isNotEmpty() &&
-                wifiIsOn(context) && wifiDirectAllowed(context)
+                    state.link == LinkState.READY &&
+                    (mode == AutoImport.ALWAYS || device?.battery?.charging == true) &&
+                    device?.streamingActive != true &&
+                    !media.importing.value && media.inFlight.value.isEmpty() &&
+                    fresh.isNotEmpty() &&
+                    wifiIsOn(context) && wifiDirectAllowed(context)
             val now = System.currentTimeMillis()
             if (!wanted || now - lastTry < if (failed) RETRY_MS else SPACING_MS) continue
             lastTry = now
             val before = media.saved.value
             val last = MutableStateFlow<String?>(null)
-            val watch = launch(start = CoroutineStart.UNDISPATCHED) { media.imported.collect { last.value = it } }
+            val watch = launch(start = CoroutineStart.UNDISPATCHED) {
+                media.imported.collect {
+                    last.value = it
+                }
+            }
             media.importAllNew()
             // Done once nothing is moving or waiting to be put together, or after a generous while.
             if (withTimeoutOrNull(START_TIMEOUT_MS) { media.importing.first { it } } != null) {
@@ -75,7 +85,10 @@ fun importOnItsOwn(context: Context, scope: CoroutineScope, connection: GlassesC
             watch.cancel()
             val came = media.saved.value - before
             failed = came <= 0
-            if (came > 0) notifyImported(context, came, last.value?.let { media.index.entries.value[it]?.uri })
+            if (came > 0) notifyImported(
+                context,
+                came,
+                last.value?.let { media.index.entries.value[it]?.uri })
         }
     }
 }
@@ -83,7 +96,11 @@ fun importOnItsOwn(context: Context, scope: CoroutineScope, connection: GlassesC
 private fun notifyImported(context: Context, count: Int, uri: String?) {
     val manager = context.getSystemService(NotificationManager::class.java)
     manager.createNotificationChannel(
-        NotificationChannel(CHANNEL, context.getString(R.string.import_channel), NotificationManager.IMPORTANCE_LOW),
+        NotificationChannel(
+            CHANNEL,
+            context.getString(R.string.import_channel),
+            NotificationManager.IMPORTANCE_LOW
+        ),
     )
     val open = PendingIntent.getActivity(
         context, 1,
@@ -93,7 +110,15 @@ private fun notifyImported(context: Context, count: Int, uri: String?) {
     val notification = Notification.Builder(context, CHANNEL)
         .setSmallIcon(R.drawable.ic_stat_visor)
         .setContentTitle(context.resources.getQuantityString(R.plurals.import_done, count, count))
-        .setLargeIcon(uri?.let { runCatching { context.contentResolver.loadThumbnail(Uri.parse(it), Size(256, 256), null) }.getOrNull() })
+        .setLargeIcon(uri?.let {
+            runCatching {
+                context.contentResolver.loadThumbnail(
+                    Uri.parse(it),
+                    Size(256, 256),
+                    null
+                )
+            }.getOrNull()
+        })
         .setContentIntent(open)
         .setAutoCancel(true)
         .build()

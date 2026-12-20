@@ -9,7 +9,13 @@ interface AppVoices {
     fun claim(question: String): AppClaim?
 
     /** The app's answer to [question], or null when it gives none within [budgetMs]. */
-    suspend fun answer(claim: AppClaim, id: String, question: String, intent: String, budgetMs: Long): AppAnswer?
+    suspend fun answer(
+        claim: AppClaim,
+        id: String,
+        question: String,
+        intent: String,
+        budgetMs: Long
+    ): AppAnswer?
 }
 
 /** An app's hold on one question. [app] names the app, to show and to say; [key] is the app's own handle. */
@@ -25,4 +31,10 @@ fun interface AppTools {
 }
 
 /** One app's tool as the model sees it, with the call that runs it. [app] names the app. */
-class AppTool(val name: String, val app: String, val help: String, val schema: JsonObject, val run: suspend (JsonObject) -> ToolResult)
+class AppTool(
+    val name: String,
+    val app: String,
+    val help: String,
+    val schema: JsonObject,
+    val run: suspend (JsonObject) -> ToolResult
+)

@@ -42,10 +42,18 @@ enum class DisplayTool { TELEPROMPTER, CAPTIONS, GESTURES, MIRROR }
 
 /** The Display's tools on the home: a card each, with what it holds now. */
 @Composable
-fun DisplayShelf(onOpen: (DisplayTool) -> Unit, modifier: Modifier = Modifier, model: DisplayShelfViewModel = hiltViewModel()) {
+fun DisplayShelf(
+    onOpen: (DisplayTool) -> Unit,
+    modifier: Modifier = Modifier,
+    model: DisplayShelfViewModel = hiltViewModel()
+) {
     val ui by model.state.collectAsStateWithLifecycle()
     val bandBattery = ui.glasses.device?.bandBattery ?: ui.band.battery
-    LazyRow(modifier, contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    LazyRow(
+        modifier,
+        contentPadding = PaddingValues(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
         item(key = "prompter") {
             val words = remember(ui.text) { wordCount(ui.text) }
             ToolCard(
@@ -65,7 +73,9 @@ fun DisplayShelf(onOpen: (DisplayTool) -> Unit, modifier: Modifier = Modifier, m
             ToolCard(
                 VisorIcons.Captions,
                 stringResource(R.string.captions_title),
-                if (captions.phase == CaptionsPhase.LIVE) stringResource(R.string.captions_live) else captionsSummary(choice),
+                if (captions.phase == CaptionsPhase.LIVE) stringResource(R.string.captions_live) else captionsSummary(
+                    choice
+                ),
                 onClick = { onOpen(DisplayTool.CAPTIONS) },
             )
         }
@@ -73,7 +83,8 @@ fun DisplayShelf(onOpen: (DisplayTool) -> Unit, modifier: Modifier = Modifier, m
             ToolCard(
                 VisorIcons.Band,
                 stringResource(R.string.gestures_title),
-                bandBattery?.let { stringResource(R.string.gestures_card_battery, it) } ?: stringResource(R.string.gestures_card),
+                bandBattery?.let { stringResource(R.string.gestures_card_battery, it) }
+                    ?: stringResource(R.string.gestures_card),
                 onClick = { onOpen(DisplayTool.GESTURES) },
             )
         }
@@ -82,7 +93,9 @@ fun DisplayShelf(onOpen: (DisplayTool) -> Unit, modifier: Modifier = Modifier, m
             ToolCard(
                 VisorIcons.Mirror,
                 stringResource(R.string.mirror_title),
-                if (mirror.phase == ScreencastPhase.LIVE) stringResource(R.string.mirror_live) else stringResource(R.string.sum_off),
+                if (mirror.phase == ScreencastPhase.LIVE) stringResource(R.string.mirror_live) else stringResource(
+                    R.string.sum_off
+                ),
                 onClick = { onOpen(DisplayTool.MIRROR) },
             )
         }
@@ -106,10 +119,20 @@ private fun ToolCard(icon: ImageVector, title: String, status: String, onClick: 
             style = Visor.type.heading.copy(color = Visor.colors.textPrimary),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            autoSize = TextAutoSize.StepBased(minFontSize = 15.sp, maxFontSize = Visor.type.heading.fontSize, stepSize = 1.sp),
+            autoSize = TextAutoSize.StepBased(
+                minFontSize = 15.sp,
+                maxFontSize = Visor.type.heading.fontSize,
+                stepSize = 1.sp
+            ),
         )
         Spacer(Modifier.height(2.dp))
-        Text(status, style = Visor.type.label, color = Visor.colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(
+            status,
+            style = Visor.type.label,
+            color = Visor.colors.textSecondary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 

@@ -112,7 +112,6 @@ import com.macedonga.visor.presentation.common.animationsOff
 import com.macedonga.visor.presentation.common.asHeading
 import com.macedonga.visor.presentation.common.rememberHaptics
 import com.macedonga.visor.presentation.common.switchRow
-import com.macedonga.visor.presentation.gallery.duration
 import com.macedonga.visor.presentation.components.ActionPill
 import com.macedonga.visor.presentation.components.Card
 import com.macedonga.visor.presentation.components.ChoiceMark
@@ -126,14 +125,15 @@ import com.macedonga.visor.presentation.components.SheetField
 import com.macedonga.visor.presentation.components.SheetTitle
 import com.macedonga.visor.presentation.components.Spinner
 import com.macedonga.visor.presentation.components.VisorSheet
+import com.macedonga.visor.presentation.gallery.duration
 import com.macedonga.visor.presentation.stage.StageLight
 import com.macedonga.visor.presentation.stage.lookOf
 import com.macedonga.visor.presentation.stage.turnsThePair
 import com.macedonga.visor.presentation.theme.Visor
+import kotlinx.coroutines.delay
 import java.net.URI
 import kotlin.math.exp
 import kotlin.math.roundToInt
-import kotlinx.coroutines.delay
 
 private val TABULAR_LABEL @Composable get() = Visor.type.label.copy(fontFeatureSettings = "tnum")
 
@@ -141,7 +141,15 @@ private val TABULAR_LABEL @Composable get() = Visor.type.label.copy(fontFeatureS
 
 /** The video laid out once at [cover], moved to [placed] by a layer transform and clipped to [visible]. */
 @Composable
-internal fun LiveFrame(video: LiveVideo, cover: Rect, placed: Rect, visible: Rect, radius: Float, bloomCenter: Offset, bloomRadius: Float) {
+internal fun LiveFrame(
+    video: LiveVideo,
+    cover: Rect,
+    placed: Rect,
+    visible: Rect,
+    radius: Float,
+    bloomCenter: Offset,
+    bloomRadius: Float
+) {
     Box(
         Modifier
             .fillMaxSize()
@@ -154,8 +162,16 @@ internal fun LiveFrame(video: LiveVideo, cover: Rect, placed: Rect, visible: Rec
             video,
             Modifier
                 .layout { measurable, constraints ->
-                    val p = measurable.measure(Constraints.fixed(cover.width.roundToInt(), cover.height.roundToInt()))
-                    layout(constraints.maxWidth, constraints.maxHeight) { p.place(cover.left.roundToInt(), cover.top.roundToInt()) }
+                    val p = measurable.measure(
+                        Constraints.fixed(
+                            cover.width.roundToInt(),
+                            cover.height.roundToInt()
+                        )
+                    )
+                    layout(
+                        constraints.maxWidth,
+                        constraints.maxHeight
+                    ) { p.place(cover.left.roundToInt(), cover.top.roundToInt()) }
                 }
                 .graphicsLayer {
                     transformOrigin = TransformOrigin(0f, 0f)
@@ -169,8 +185,13 @@ internal fun LiveFrame(video: LiveVideo, cover: Rect, placed: Rect, visible: Rec
     }
 }
 
-private class FrameShape(val rect: Rect, val radius: Float, val center: Offset, val circle: Float) : Shape {
-    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+private class FrameShape(val rect: Rect, val radius: Float, val center: Offset, val circle: Float) :
+    Shape {
+    override fun createOutline(
+        size: Size,
+        layoutDirection: LayoutDirection,
+        density: Density
+    ): Outline {
         val frame = Path().apply { addRoundRect(RoundRect(rect, CornerRadius(radius))) }
         if (circle < 0f) return Outline.Generic(frame)
         val disc = Path().apply { addOval(Rect(center, circle.coerceAtLeast(0.5f))) }
@@ -225,7 +246,12 @@ internal fun LiveGlow(sample: ImageBitmap?, window: Rect, step: Float) {
         }
     }
     val breath = rememberInfiniteTransition(label = "glow")
-    val swell by breath.animateFloat(1f, 1.06f, infiniteRepeatable(tween(4_500), RepeatMode.Reverse), label = "swell")
+    val swell by breath.animateFloat(
+        1f,
+        1.06f,
+        infiniteRepeatable(tween(4_500), RepeatMode.Reverse),
+        label = "swell"
+    )
     if (!primed || step <= 0f) return
     Canvas(
         Modifier
@@ -233,7 +259,8 @@ internal fun LiveGlow(sample: ImageBitmap?, window: Rect, step: Float) {
             .graphicsLayer {
                 compositingStrategy = CompositingStrategy.Offscreen
                 alpha = step * 0.85f
-                renderEffect = BlurEffect(size.minDimension * 0.14f, size.minDimension * 0.14f, TileMode.Clamp)
+                renderEffect =
+                    BlurEffect(size.minDimension * 0.14f, size.minDimension * 0.14f, TileMode.Clamp)
             },
     ) {
         frame
@@ -241,14 +268,21 @@ internal fun LiveGlow(sample: ImageBitmap?, window: Rect, step: Float) {
         val h = window.height * 1.35f * swell
         drawImage(
             image,
-            dstOffset = IntOffset((window.center.x - w / 2).toInt(), (window.center.y - h / 2).toInt()),
+            dstOffset = IntOffset(
+                (window.center.x - w / 2).toInt(),
+                (window.center.y - h / 2).toInt()
+            ),
             dstSize = IntSize(w.toInt(), h.toInt()),
             filterQuality = FilterQuality.Low,
         )
         drawRect(
             Brush.radialGradient(
-                0f to Color.Black, 0.45f to Color.Black.copy(alpha = 0.75f), 0.8f to Color.Black.copy(alpha = 0.2f), 1f to Color.Transparent,
-                center = window.center, radius = maxOf(size.width, size.height) * 0.7f,
+                0f to Color.Black,
+                0.45f to Color.Black.copy(alpha = 0.75f),
+                0.8f to Color.Black.copy(alpha = 0.2f),
+                1f to Color.Transparent,
+                center = window.center,
+                radius = maxOf(size.width, size.height) * 0.7f,
             ),
             blendMode = BlendMode.DstIn,
         )
@@ -280,9 +314,16 @@ internal fun Arrival(
     val colors = Visor.colors
     val haptics = rememberHaptics()
     val failed = status.phase == LivePhase.FAILED || !allowed
-    StageLight(lookOf(if (leaving) Mood.CONNECTED else if (failed) Mood.FAR else Mood.GOING_LIVE, colors))
+    StageLight(
+        lookOf(
+            if (leaving) Mood.CONNECTED else if (failed) Mood.FAR else Mood.GOING_LIVE,
+            colors
+        )
+    )
     val density = LocalDensity.current
-    Box(Modifier.fillMaxSize().graphicsLayer { alpha = (1f - bloom * 1.5f).coerceIn(0f, 1f) }) {
+    Box(Modifier
+        .fillMaxSize()
+        .graphicsLayer { alpha = (1f - bloom * 1.5f).coerceIn(0f, 1f) }) {
         // Where the pair stands: a drag turns it.
         Box(
             Modifier
@@ -299,19 +340,38 @@ internal fun Arrival(
         ) {
             if (!leaving) {
                 if (failed) {
-                    Text(stringResource(R.string.live_failed), style = Visor.type.heading, color = colors.textPrimary, modifier = Modifier.asHeading())
+                    Text(
+                        stringResource(R.string.live_failed),
+                        style = Visor.type.heading,
+                        color = colors.textPrimary,
+                        modifier = Modifier.asHeading()
+                    )
                     val problem = if (!allowed) {
                         if (wifi == LiveWifi.DIRECT) LiveProblem.WIFI_DIRECT_DENIED else LiveProblem.LOCAL_NETWORK_DENIED
                     } else status.problem
                     Text(
                         stringResource(problemWords(problem)),
-                        style = Visor.type.label, color = colors.textSecondary, textAlign = TextAlign.Center,
+                        style = Visor.type.label,
+                        color = colors.textSecondary,
+                        textAlign = TextAlign.Center,
                         modifier = Modifier.padding(top = 6.dp, bottom = 20.dp),
                     )
                     when (problem) {
-                        LiveProblem.WIFI_DIRECT_DENIED, LiveProblem.LOCAL_NETWORK_DENIED -> ActionPill(stringResource(R.string.allow), onAllow)
-                        LiveProblem.WIFI_OFF -> ActionPill(stringResource(R.string.live_wifi_on), onWifi)
-                        LiveProblem.NO_NETWORK -> ActionPill(stringResource(R.string.settings_title), onSettings)
+                        LiveProblem.WIFI_DIRECT_DENIED, LiveProblem.LOCAL_NETWORK_DENIED -> ActionPill(
+                            stringResource(R.string.allow),
+                            onAllow
+                        )
+
+                        LiveProblem.WIFI_OFF -> ActionPill(
+                            stringResource(R.string.live_wifi_on),
+                            onWifi
+                        )
+
+                        LiveProblem.NO_NETWORK -> ActionPill(
+                            stringResource(R.string.settings_title),
+                            onSettings
+                        )
+
                         else -> ActionPill(stringResource(R.string.try_again), onRetry)
                     }
                 } else {
@@ -321,11 +381,24 @@ internal fun Arrival(
         }
         if (!leaving) {
             Row(
-                Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing).padding(8.dp),
+                Modifier
+                    .fillMaxWidth()
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
+                    .padding(8.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                RoundIcon(VisorIcons.Close, stringResource(R.string.live_close), onClose, size = 48.dp)
-                if (failed) RoundIcon(VisorIcons.Settings, stringResource(R.string.settings_title), onSettings, size = 48.dp)
+                RoundIcon(
+                    VisorIcons.Close,
+                    stringResource(R.string.live_close),
+                    onClose,
+                    size = 48.dp
+                )
+                if (failed) RoundIcon(
+                    VisorIcons.Settings,
+                    stringResource(R.string.settings_title),
+                    onSettings,
+                    size = 48.dp
+                )
             }
         }
     }
@@ -342,11 +415,23 @@ private fun Steps(phase: LivePhase) {
         else -> 3
     }
     val breath = rememberInfiniteTransition(label = "steps")
-    val pulse by breath.animateFloat(0.45f, 1f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "pulse")
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-        val names = listOf(R.string.live_step_wifi, R.string.live_step_glasses, R.string.live_step_camera)
+    val pulse by breath.animateFloat(
+        0.45f,
+        1f,
+        infiniteRepeatable(tween(900), RepeatMode.Reverse),
+        label = "pulse"
+    )
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        val names =
+            listOf(R.string.live_step_wifi, R.string.live_step_glasses, R.string.live_step_camera)
         names.forEachIndexed { i, name ->
-            if (i > 0) Box(Modifier.size(3.dp).clip(CircleShape).background(colors.textTertiary))
+            if (i > 0) Box(Modifier
+                .size(3.dp)
+                .clip(CircleShape)
+                .background(colors.textTertiary))
             val color by animateColorAsState(
                 when {
                     i < at -> colors.textSecondary
@@ -394,22 +479,58 @@ internal fun LiveOverlays(live: LiveReadings, visible: Rect, step: Float, bloom:
             .graphicsLayer { alpha = shown * (1f - step * 2.2f).coerceIn(0f, 1f) },
     ) {
         // A dark breath behind the words at the top and, with the heat on, the bottom.
-        Box(Modifier.fillMaxWidth().height(140.dp).background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.42f), Color.Transparent))))
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(140.dp)
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            Color.Black.copy(alpha = 0.42f),
+                            Color.Transparent
+                        )
+                    )
+                )
+        )
         if (LiveOverlay.HEAT in settings.overlays) {
-            Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(140.dp).background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.42f)))))
+            Box(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .height(140.dp)
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(
+                                Color.Transparent,
+                                Color.Black.copy(alpha = 0.42f)
+                            )
+                        )
+                    )
+            )
         }
-        Column(Modifier.windowInsetsPadding(WindowInsets.safeDrawing).padding(16.dp)) {
+        Column(Modifier
+            .windowInsetsPadding(WindowInsets.safeDrawing)
+            .padding(16.dp)) {
             StatusChip(live)
             if (status.phase == LivePhase.RESTARTING) Reconnecting(Modifier.padding(top = 8.dp))
         }
         Column(
-            Modifier.align(Alignment.TopEnd).windowInsetsPadding(WindowInsets.safeDrawing).padding(16.dp),
+            Modifier
+                .align(Alignment.TopEnd)
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .padding(16.dp),
             horizontalAlignment = Alignment.End,
         ) {
             if (LiveOverlay.READOUTS in settings.overlays) Readouts(live, stacked = true)
         }
         if (LiveOverlay.HEAT in settings.overlays) {
-            Heat(live, Modifier.align(Alignment.BottomStart).windowInsetsPadding(WindowInsets.safeDrawing).padding(16.dp))
+            Heat(
+                live,
+                Modifier
+                    .align(Alignment.BottomStart)
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
+                    .padding(16.dp)
+            )
         }
     }
 }
@@ -421,7 +542,8 @@ internal fun Captions(live: LiveReadings, visible: Rect, alpha: Float) {
     val turns by live.turns.collectAsStateWithLifecycle()
     val phase by live.assistantPhase.collectAsStateWithLifecycle()
     val since by live.since.collectAsStateWithLifecycle()
-    val turn = turns.lastOrNull { it.source != TurnSource.PHONE }?.takeIf { since > 0 && it.at >= since }
+    val turn =
+        turns.lastOrNull { it.source != TurnSource.PHONE }?.takeIf { since > 0 && it.at >= since }
     val busy = phase == AssistantPhase.THINKING || phase == AssistantPhase.SPEAKING
     var showing by remember { mutableStateOf(false) }
     LaunchedEffect(turn?.interactionId, turn?.answer, busy) {
@@ -436,9 +558,19 @@ internal fun Captions(live: LiveReadings, visible: Rect, alpha: Float) {
         visible = showing && turn != null,
         modifier = Modifier
             .fillMaxWidth()
-            .offset { IntOffset(0, (visible.bottom - with(density) { 180.dp.toPx() }).roundToInt()) }
+            .offset {
+                IntOffset(
+                    0,
+                    (visible.bottom - with(density) { 180.dp.toPx() }).roundToInt()
+                )
+            }
             .graphicsLayer { this.alpha = alpha },
-        enter = fadeIn(tween(240)) + slideInVertically(spring(dampingRatio = 0.85f, stiffness = 380f)) { it / 4 },
+        enter = fadeIn(tween(240)) + slideInVertically(
+            spring(
+                dampingRatio = 0.85f,
+                stiffness = 380f
+            )
+        ) { it / 4 },
         exit = fadeOut(tween(400)),
     ) {
         val t = turn ?: return@AnimatedVisibility
@@ -446,18 +578,46 @@ internal fun Captions(live: LiveReadings, visible: Rect, alpha: Float) {
             Modifier
                 .fillMaxWidth()
                 .height(180.dp)
-                .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.55f))))
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            Color.Transparent,
+                            Color.Black.copy(alpha = 0.55f)
+                        )
+                    )
+                )
                 .padding(horizontal = 24.dp, vertical = 20.dp),
             verticalArrangement = Arrangement.Bottom,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text(t.question, style = Visor.type.label, color = colors.textPrimary.copy(alpha = 0.7f), textAlign = TextAlign.Center, maxLines = 2)
+            Text(
+                t.question,
+                style = Visor.type.label,
+                color = colors.textPrimary.copy(alpha = 0.7f),
+                textAlign = TextAlign.Center,
+                maxLines = 2
+            )
             Spacer(Modifier.height(6.dp))
-            val pulse = rememberInfiniteTransition(label = "thinking").animateFloat(0.4f, 1f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "thinking")
+            val pulse = rememberInfiniteTransition(label = "thinking").animateFloat(
+                0.4f,
+                1f,
+                infiniteRepeatable(tween(700), RepeatMode.Reverse),
+                label = "thinking"
+            )
             if (t.answer.isEmpty()) {
-                Text(stringResource(R.string.live_ai_thinking), style = Visor.type.body, color = colors.textPrimary, modifier = Modifier.graphicsLayer { this.alpha = pulse.value })
+                Text(
+                    stringResource(R.string.live_ai_thinking),
+                    style = Visor.type.body,
+                    color = colors.textPrimary,
+                    modifier = Modifier.graphicsLayer { this.alpha = pulse.value })
             } else {
-                Text(t.answer, style = Visor.type.heading, color = colors.textPrimary, textAlign = TextAlign.Center, maxLines = 4)
+                Text(
+                    t.answer,
+                    style = Visor.type.heading,
+                    color = colors.textPrimary,
+                    textAlign = TextAlign.Center,
+                    maxLines = 4
+                )
             }
         }
     }
@@ -468,7 +628,9 @@ private const val CAPTION_HOLD_MS = 6_000L
 /** Thirds over the visible picture, hairline. */
 @Composable
 private fun Grid(visible: Rect, alpha: Float) {
-    Canvas(Modifier.fillMaxSize().graphicsLayer { this.alpha = alpha }) {
+    Canvas(Modifier
+        .fillMaxSize()
+        .graphicsLayer { this.alpha = alpha }) {
         val c = Color.White.copy(alpha = 0.28f)
         val stroke = 1.dp.toPx()
         for (k in 1..2) {
@@ -500,12 +662,26 @@ internal fun StatusChip(live: LiveReadings, modifier: Modifier = Modifier) {
         else -> stringResource(R.string.live_badge) to since
     }
     val blink = rememberInfiniteTransition(label = "led")
-    val led by blink.animateFloat(1f, 0.25f, infiniteRepeatable(tween(500), RepeatMode.Reverse), label = "led")
+    val led by blink.animateFloat(
+        1f,
+        0.25f,
+        infiniteRepeatable(tween(500), RepeatMode.Reverse),
+        label = "led"
+    )
     Row(
-        modifier.clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = 0.38f)).padding(start = 10.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
+        modifier
+            .clip(RoundedCornerShape(50))
+            .background(Color.Black.copy(alpha = 0.38f))
+            .padding(start = 10.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(8.dp).graphicsLayer { alpha = led }.clip(CircleShape).background(colors.signal))
+        Box(
+            Modifier
+                .size(8.dp)
+                .graphicsLayer { alpha = led }
+                .clip(CircleShape)
+                .background(colors.signal)
+        )
         Spacer(Modifier.width(8.dp))
         Text(word, style = Visor.type.label, color = colors.textPrimary)
         if (from > 0) {
@@ -520,7 +696,10 @@ private fun Reconnecting(modifier: Modifier = Modifier) {
     Text(
         stringResource(R.string.live_reconnecting),
         style = Visor.type.label, color = Visor.colors.textPrimary,
-        modifier = modifier.clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = 0.38f)).padding(horizontal = 12.dp, vertical = 6.dp),
+        modifier = modifier
+            .clip(RoundedCornerShape(50))
+            .background(Color.Black.copy(alpha = 0.38f))
+            .padding(horizontal = 12.dp, vertical = 6.dp),
     )
 }
 
@@ -532,12 +711,28 @@ internal fun Readouts(live: LiveReadings, stacked: Boolean) {
     val decoded by live.decodedSize.collectAsStateWithLifecycle()
     val auto by live.auto.collectAsStateWithLifecycle()
     val rung by live.rung.collectAsStateWithLifecycle()
-    val size = decoded?.let { "${minOf(it.width, it.height)}p" } ?: rung?.quality?.let { "${minOf(it.width, it.height)}p" } ?: "–"
+    val size = decoded?.let { "${minOf(it.width, it.height)}p" } ?: rung?.quality?.let {
+        "${
+            minOf(
+                it.width,
+                it.height
+            )
+        }p"
+    } ?: "–"
     val mbit = "%.1f Mbit/s".format(stats.bytesPerSecond * 8 / 1_000_000f)
-    val parts = listOf(size, "${stats.fps} fps", mbit, stringResource(if (auto) R.string.live_auto else R.string.live_manual))
+    val parts = listOf(
+        size,
+        "${stats.fps} fps",
+        mbit,
+        stringResource(if (auto) R.string.live_auto else R.string.live_manual)
+    )
     if (stacked) {
         Column(horizontalAlignment = Alignment.End) {
-            for (p in parts) Text(p, style = TABULAR_LABEL, color = colors.textPrimary.copy(alpha = 0.85f))
+            for (p in parts) Text(
+                p,
+                style = TABULAR_LABEL,
+                color = colors.textPrimary.copy(alpha = 0.85f)
+            )
         }
     } else {
         Text(parts.joinToString("  ·  "), style = TABULAR_LABEL, color = colors.textSecondary)
@@ -554,14 +749,32 @@ internal fun Heat(live: LiveReadings, modifier: Modifier = Modifier) {
     val percent = device?.battery?.percent ?: stream.battery?.toLong()
     val hot = health == "SEVERE" || health == "CRITICAL" || health == "SHUTDOWN"
     val words = thermalWords(health)
-    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(
+        modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
         if (words != null) {
-            Icon(VisorIcons.Heat, stringResource(R.string.fact_temperature), Modifier.size(16.dp), tint = if (hot) colors.signal else colors.textPrimary)
-            Text(stringResource(words), style = Visor.type.label, color = if (hot) colors.signal else colors.textPrimary)
+            Icon(
+                VisorIcons.Heat,
+                stringResource(R.string.fact_temperature),
+                Modifier.size(16.dp),
+                tint = if (hot) colors.signal else colors.textPrimary
+            )
+            Text(
+                stringResource(words),
+                style = Visor.type.label,
+                color = if (hot) colors.signal else colors.textPrimary
+            )
         }
         if (percent != null) {
             if (words != null) Spacer(Modifier.width(6.dp))
-            Icon(VisorIcons.Battery, stringResource(R.string.live_battery), Modifier.size(16.dp), tint = if (percent <= 10) colors.signal else colors.textPrimary)
+            Icon(
+                VisorIcons.Battery,
+                stringResource(R.string.live_battery),
+                Modifier.size(16.dp),
+                tint = if (percent <= 10) colors.signal else colors.textPrimary
+            )
             Text("$percent%", style = TABULAR_LABEL, color = colors.textPrimary)
         }
     }
@@ -612,12 +825,18 @@ internal fun LiveWatchers(live: LiveReadings, actions: LiveActions) {
         if (broadcast.phase == heard) return@LaunchedEffect
         heard = broadcast.phase
         when (broadcast.phase) {
-            BroadcastPhase.RECONNECTING -> actions.say(R.string.live_broadcast_retrying, warning = true, icon = VisorIcons.Live)
+            BroadcastPhase.RECONNECTING -> actions.say(
+                R.string.live_broadcast_retrying,
+                warning = true,
+                icon = VisorIcons.Live
+            )
+
             BroadcastPhase.FAILED -> {
                 actions.note("Broadcast stopped: ${broadcast.problem}")
                 actions.say(R.string.live_broadcast_failed, warning = true, icon = VisorIcons.Live)
                 haptics.error()
             }
+
             BroadcastPhase.LIVE -> haptics.done()
             else -> Unit
         }
@@ -627,24 +846,46 @@ internal fun LiveWatchers(live: LiveReadings, actions: LiveActions) {
 /** In picture in picture: only that something is being kept. */
 @Composable
 internal fun BoxScope.PipBadge(recording: Boolean) {
-    Box(Modifier.align(Alignment.TopStart).padding(8.dp).size(10.dp).clip(CircleShape).background(if (recording) Visor.colors.signal else Color.White))
+    Box(
+        Modifier
+            .align(Alignment.TopStart)
+            .padding(8.dp)
+            .size(10.dp)
+            .clip(CircleShape)
+            .background(if (recording) Visor.colors.signal else Color.White)
+    )
 }
 
 /** One line at the top for a few seconds: what was saved, with a way to the gallery, or a warning. */
 @Composable
-internal fun BoxScope.NoticeIsland(notice: Notice?, useGlassesHost: () -> Unit, onOpen: () -> Unit) {
+internal fun BoxScope.NoticeIsland(
+    notice: Notice?,
+    useGlassesHost: () -> Unit,
+    onOpen: () -> Unit
+) {
     val colors = Visor.colors
     var last by remember { mutableStateOf(notice) }
     if (notice != null) last = notice
     AnimatedVisibility(
         visible = notice != null,
-        modifier = Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.safeDrawing).padding(top = 56.dp, start = 24.dp, end = 24.dp),
-        enter = fadeIn(tween(220)) + slideInVertically(spring(dampingRatio = 0.8f, stiffness = 400f)) { -it / 2 },
+        modifier = Modifier
+            .align(Alignment.TopCenter)
+            .windowInsetsPadding(WindowInsets.safeDrawing)
+            .padding(top = 56.dp, start = 24.dp, end = 24.dp),
+        enter = fadeIn(tween(220)) + slideInVertically(
+            spring(
+                dampingRatio = 0.8f,
+                stiffness = 400f
+            )
+        ) { -it / 2 },
         exit = fadeOut(tween(220)) + slideOutVertically(tween(220)) { -it / 3 },
     ) {
         val n = last ?: return@AnimatedVisibility
         Row(
-            Modifier.clip(RoundedCornerShape(22.dp)).background(colors.raised.copy(alpha = 0.94f)).padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+            Modifier
+                .clip(RoundedCornerShape(22.dp))
+                .background(colors.raised.copy(alpha = 0.94f))
+                .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             n.icon?.let {
@@ -654,7 +895,10 @@ internal fun BoxScope.NoticeIsland(notice: Notice?, useGlassesHost: () -> Unit, 
             Text(
                 if (n.arg != null) stringResource(n.text, n.arg) else stringResource(n.text),
                 style = Visor.type.label, color = colors.textPrimary,
-                modifier = Modifier.padding(vertical = 6.dp).weight(1f, fill = false).semantics { liveRegion = LiveRegionMode.Polite },
+                modifier = Modifier
+                    .padding(vertical = 6.dp)
+                    .weight(1f, fill = false)
+                    .semantics { liveRegion = LiveRegionMode.Polite },
             )
             if (n.uri != null) {
                 Spacer(Modifier.width(10.dp))
@@ -698,10 +942,15 @@ internal fun SteppedChrome(
         }
     }
     val rise = with(density) { 24.dp.toPx() } * (1f - step)
-    Box(Modifier.fillMaxSize().graphicsLayer { alpha = step; translationY = rise }) {
+    Box(Modifier
+        .fillMaxSize()
+        .graphicsLayer { alpha = step; translationY = rise }) {
         // Placed by the bars' room whether they show or not, as the window is, so nothing moves when they come back.
         Row(
-            Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility).padding(horizontal = 8.dp, vertical = 6.dp),
+            Modifier
+                .fillMaxWidth()
+                .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)
+                .padding(horizontal = 8.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             RoundIcon(VisorIcons.Close, stringResource(R.string.live_close), onClose, size = 48.dp)
@@ -709,7 +958,14 @@ internal fun SteppedChrome(
             RoundIcon(VisorIcons.Settings, stringResource(R.string.live_more), onMore, size = 48.dp)
         }
         Column(
-            Modifier.fillMaxWidth().offset { IntOffset(0, (window.bottom + with(density) { 14.dp.toPx() }).roundToInt()) },
+            Modifier
+                .fillMaxWidth()
+                .offset {
+                    IntOffset(
+                        0,
+                        (window.bottom + with(density) { 14.dp.toPx() }).roundToInt()
+                    )
+                },
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
@@ -717,20 +973,43 @@ internal fun SteppedChrome(
             if (LiveOverlay.HEAT in settings.overlays) Heat(live)
         }
         Column(
-            Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility).padding(bottom = 22.dp),
+            Modifier
+                .align(Alignment.BottomCenter)
+                .windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility)
+                .padding(bottom = 22.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Toggle(VisorIcons.Live, stringResource(R.string.live_broadcast), broadcast.airing, Modifier.semantics { selected = broadcast.airing }) { haptics.toggle(); onBroadcast() }
-                Toggle(if (settings.listen) VisorIcons.Speaker else VisorIcons.SpeakerOff, stringResource(R.string.live_listen), settings.listen, Modifier.switchRow(settings.listen)) {
+                Toggle(
+                    VisorIcons.Live,
+                    stringResource(R.string.live_broadcast),
+                    broadcast.airing,
+                    Modifier.semantics {
+                        selected = broadcast.airing
+                    }) { haptics.toggle(); onBroadcast() }
+                Toggle(
+                    if (settings.listen) VisorIcons.Speaker else VisorIcons.SpeakerOff,
+                    stringResource(R.string.live_listen),
+                    settings.listen,
+                    Modifier.switchRow(settings.listen)
+                ) {
                     haptics.toggle()
                     actions.update { it.copy(listen = !it.listen) }
                 }
             }
             Spacer(Modifier.height(22.dp))
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(34.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(34.dp)
+            ) {
                 Captioned(duration(held * 1000)) {
-                    RoundIcon(VisorIcons.Replay, stringResource(R.string.live_replay), { haptics.done(); actions.saveReplay() }, size = 56.dp, background = colors.raised.copy(alpha = 0.85f))
+                    RoundIcon(
+                        VisorIcons.Replay,
+                        stringResource(R.string.live_replay),
+                        { haptics.done(); actions.saveReplay() },
+                        size = 56.dp,
+                        background = colors.raised.copy(alpha = 0.85f)
+                    )
                 }
                 RecordButton(recording != null) {
                     haptics.shutter()
@@ -757,7 +1036,12 @@ internal fun SteppedChrome(
                             ),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(VisorIcons.Camera, stringResource(R.string.live_photo), Modifier.size(22.dp), tint = colors.textPrimary)
+                        Icon(
+                            VisorIcons.Camera,
+                            stringResource(R.string.live_photo),
+                            Modifier.size(22.dp),
+                            tint = colors.textPrimary
+                        )
                     }
                 }
             }
@@ -769,32 +1053,77 @@ internal fun SteppedChrome(
 private fun Captioned(caption: String, content: @Composable () -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         content()
-        Text(caption, style = TABULAR_LABEL, color = Visor.colors.textSecondary, modifier = Modifier.padding(top = 6.dp))
+        Text(
+            caption,
+            style = TABULAR_LABEL,
+            color = Visor.colors.textSecondary,
+            modifier = Modifier.padding(top = 6.dp)
+        )
     }
 }
 
 /** A white ring; inside it a white disc, or while recording a small square. */
 @Composable
 private fun RecordButton(recording: Boolean, onClick: () -> Unit) {
-    val inner by animateDpAsState(if (recording) 26.dp else 58.dp, spring(dampingRatio = 0.7f, stiffness = 500f), label = "rec")
-    val corner by animateDpAsState(if (recording) 7.dp else 29.dp, spring(dampingRatio = 0.7f, stiffness = 500f), label = "corner")
-    val label = stringResource(if (recording) R.string.live_stop_recording else R.string.live_record)
+    val inner by animateDpAsState(
+        if (recording) 26.dp else 58.dp,
+        spring(dampingRatio = 0.7f, stiffness = 500f),
+        label = "rec"
+    )
+    val corner by animateDpAsState(
+        if (recording) 7.dp else 29.dp,
+        spring(dampingRatio = 0.7f, stiffness = 500f),
+        label = "corner"
+    )
+    val label =
+        stringResource(if (recording) R.string.live_stop_recording else R.string.live_record)
     Box(
-        Modifier.size(76.dp).clip(CircleShape).border(3.dp, Color.White, CircleShape).clickable(onClick = onClick).semantics { contentDescription = label },
+        Modifier
+            .size(76.dp)
+            .clip(CircleShape)
+            .border(3.dp, Color.White, CircleShape)
+            .clickable(onClick = onClick)
+            .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
-        Box(Modifier.size(inner).clip(RoundedCornerShape(corner)).background(Color.White))
+        Box(Modifier
+            .size(inner)
+            .clip(RoundedCornerShape(corner))
+            .background(Color.White))
     }
 }
 
 @Composable
-private fun Toggle(icon: ImageVector, text: String, on: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun Toggle(
+    icon: ImageVector,
+    text: String,
+    on: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
     val colors = Visor.colors
-    val back by animateColorAsState(if (on) Color.White else colors.raised.copy(alpha = 0.85f), tween(180), label = "back")
-    val front by animateColorAsState(if (on) Color.Black else colors.textPrimary, tween(180), label = "front")
+    val back by animateColorAsState(
+        if (on) Color.White else colors.raised.copy(alpha = 0.85f),
+        tween(180),
+        label = "back"
+    )
+    val front by animateColorAsState(
+        if (on) Color.Black else colors.textPrimary,
+        tween(180),
+        label = "front"
+    )
     Row(
-        Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(50)).background(back)
-            .clickable(interactionSource = null, indication = ripple(color = if (on) Color.Black else colors.textPrimary), onClick = onClick).then(modifier).padding(start = 12.dp, end = 16.dp, top = 9.dp, bottom = 9.dp),
+        Modifier
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(50))
+            .background(back)
+            .clickable(
+                interactionSource = null,
+                indication = ripple(color = if (on) Color.Black else colors.textPrimary),
+                onClick = onClick
+            )
+            .then(modifier)
+            .padding(start = 12.dp, end = 16.dp, top = 9.dp, bottom = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(icon, null, Modifier.size(18.dp), tint = front)
@@ -807,7 +1136,12 @@ private fun Toggle(icon: ImageVector, text: String, on: Boolean, modifier: Modif
 
 /** What sits on the picture, each on or off, and the way to the rest of the settings. */
 @Composable
-internal fun LiveSheet(live: LiveReadings, setOverlay: (LiveOverlay, Boolean) -> Unit, onSettings: () -> Unit, onDismiss: () -> Unit) {
+internal fun LiveSheet(
+    live: LiveReadings,
+    setOverlay: (LiveOverlay, Boolean) -> Unit,
+    onSettings: () -> Unit,
+    onDismiss: () -> Unit
+) {
     val settings by live.settings.collectAsStateWithLifecycle()
     val auto by live.auto.collectAsStateWithLifecycle()
     val rung by live.rung.collectAsStateWithLifecycle()
@@ -817,9 +1151,16 @@ internal fun LiveSheet(live: LiveReadings, setOverlay: (LiveOverlay, Boolean) ->
             LiveOverlayRows(settings.overlays, setOverlay)
             Spacer(Modifier.height(12.dp))
             Card {
-                val detail = (if (auto) stringResource(R.string.live_auto) else stringResource(R.string.live_manual)) +
-                    (rung?.let { " · ${it.quality.label}" } ?: "")
-                NavRow(null, stringResource(R.string.settings_title), detail, onClick = onSettings, onCard = true)
+                val detail =
+                    (if (auto) stringResource(R.string.live_auto) else stringResource(R.string.live_manual)) +
+                            (rung?.let { " · ${it.quality.label}" } ?: "")
+                NavRow(
+                    null,
+                    stringResource(R.string.settings_title),
+                    detail,
+                    onClick = onSettings,
+                    onCard = true
+                )
             }
         }
     }
@@ -837,14 +1178,23 @@ internal fun BroadcastSheet(live: LiveReadings, actions: LiveActions, onDismiss:
     VisorSheet(onDismiss) {
         if (state.airing) {
             val host = runCatching { URI(settings.rtmpUrl).host }.getOrNull() ?: settings.rtmpUrl
-            SheetTitle(stringResource(R.string.live_broadcast), stringResource(R.string.live_broadcast_to, host))
+            SheetTitle(
+                stringResource(R.string.live_broadcast),
+                stringResource(R.string.live_broadcast_to, host)
+            )
             if (state.phase == BroadcastPhase.LIVE) {
                 Text(
                     "%.1f Mbit/s".format(state.kbps / 1000f),
-                    style = Visor.type.readoutSmall, color = colors.textPrimary, modifier = Modifier.padding(horizontal = SIDE).padding(bottom = 22.dp),
+                    style = Visor.type.readoutSmall,
+                    color = colors.textPrimary,
+                    modifier = Modifier
+                        .padding(horizontal = SIDE)
+                        .padding(bottom = 22.dp),
                 )
             } else {
-                Spinner(Modifier.padding(horizontal = SIDE).padding(top = 18.dp, bottom = 22.dp))
+                Spinner(Modifier
+                    .padding(horizontal = SIDE)
+                    .padding(top = 18.dp, bottom = 22.dp))
             }
             ActionPill(stringResource(R.string.live_broadcast_end), {
                 actions.stopBroadcast()
@@ -853,12 +1203,30 @@ internal fun BroadcastSheet(live: LiveReadings, actions: LiveActions, onDismiss:
         } else {
             SheetTitle(stringResource(R.string.live_broadcast))
             SheetBody {
-                SheetField(url, { url = it }, hint = stringResource(R.string.live_broadcast_server), keyboard = KeyboardType.Uri)
+                SheetField(
+                    url,
+                    { url = it },
+                    hint = stringResource(R.string.live_broadcast_server),
+                    keyboard = KeyboardType.Uri
+                )
                 Spacer(Modifier.height(10.dp))
-                SheetField(key, { key = it }, hint = stringResource(R.string.live_broadcast_key), secret = true)
+                SheetField(
+                    key,
+                    { key = it },
+                    hint = stringResource(R.string.live_broadcast_key),
+                    secret = true
+                )
                 Spacer(Modifier.height(12.dp))
-                Rows(listOf(BroadcastCodec.H264 to R.string.live_broadcast_h264, BroadcastCodec.HEVC to R.string.live_broadcast_hevc)) { (choice, name) ->
-                    RowFrame(stringResource(name), onClick = { codec = choice }, modifier = Modifier.semantics { selected = codec == choice }) {
+                Rows(
+                    listOf(
+                        BroadcastCodec.H264 to R.string.live_broadcast_h264,
+                        BroadcastCodec.HEVC to R.string.live_broadcast_hevc
+                    )
+                ) { (choice, name) ->
+                    RowFrame(
+                        stringResource(name),
+                        onClick = { codec = choice },
+                        modifier = Modifier.semantics { selected = codec == choice }) {
                         ChoiceMark(codec == choice, Modifier.padding(start = 12.dp))
                     }
                 }
@@ -866,10 +1234,18 @@ internal fun BroadcastSheet(live: LiveReadings, actions: LiveActions, onDismiss:
             Spacer(Modifier.height(18.dp))
             // A server with a host and an application, like rtmp://host/live2.
             val address = runCatching { URI(url.trim()) }.getOrNull()
-            val ready = address != null && address.scheme?.lowercase().let { it == "rtmp" || it == "rtmps" } &&
-                address.host != null && address.path?.trim('/')?.isNotEmpty() == true && key.isNotBlank()
+            val ready = address != null && address.scheme?.lowercase()
+                .let { it == "rtmp" || it == "rtmps" } &&
+                    address.host != null && address.path?.trim('/')
+                ?.isNotEmpty() == true && key.isNotBlank()
             ActionPill(stringResource(R.string.live_broadcast_go), {
-                actions.update { it.copy(rtmpUrl = url.trim(), rtmpKey = key.trim(), rtmpCodec = codec) }
+                actions.update {
+                    it.copy(
+                        rtmpUrl = url.trim(),
+                        rtmpKey = key.trim(),
+                        rtmpCodec = codec
+                    )
+                }
                 actions.startBroadcast()
                 onDismiss()
             }, modifier = Modifier.padding(horizontal = SIDE), enabled = ready)

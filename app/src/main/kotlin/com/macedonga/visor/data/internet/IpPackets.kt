@@ -28,28 +28,53 @@ class IpPacket(
                     if (ihl < 20 || total < ihl) return null
                     // Fragments are not expected inside a 1400-byte tunnel; they are dropped.
                     if (u16(b, 6) and 0x3FFF != 0) return null
-                    IpPacket(4, b.copyOfRange(12, 16), b.copyOfRange(16, 20), b[9].toInt() and 0xFF, b.copyOfRange(ihl, total))
+                    IpPacket(
+                        4,
+                        b.copyOfRange(12, 16),
+                        b.copyOfRange(16, 20),
+                        b[9].toInt() and 0xFF,
+                        b.copyOfRange(ihl, total)
+                    )
                 }
+
                 6 -> {
                     if (b.size < 40) return null
                     val length = u16(b, 4)
                     // Extension headers are not followed; such packets are dropped.
-                    IpPacket(6, b.copyOfRange(8, 24), b.copyOfRange(24, 40), b[6].toInt() and 0xFF, b.copyOfRange(40, (40 + length).coerceAtMost(b.size)))
+                    IpPacket(
+                        6,
+                        b.copyOfRange(8, 24),
+                        b.copyOfRange(24, 40),
+                        b[6].toInt() and 0xFF,
+                        b.copyOfRange(40, (40 + length).coerceAtMost(b.size))
+                    )
                 }
+
                 else -> null
             }
         }
 
         /** An IP packet around [transport], its checksums filled in. */
-        fun build(version: Int, src: ByteArray, dst: ByteArray, protocol: Int, transport: ByteArray, id: Int): ByteArray {
+        fun build(
+            version: Int,
+            src: ByteArray,
+            dst: ByteArray,
+            protocol: Int,
+            transport: ByteArray,
+            id: Int
+        ): ByteArray {
             // A UDP checksum of 0 means none; it goes as 0xFFFF.
-            val sum = checksum(pseudoHeader(version, src, dst, protocol, transport.size), transport).let { if (protocol == UDP && it == 0) 0xFFFF else it }
+            val sum = checksum(
+                pseudoHeader(version, src, dst, protocol, transport.size),
+                transport
+            ).let { if (protocol == UDP && it == 0) 0xFFFF else it }
             val at = if (protocol == TCP) 16 else 6
             transport[at] = (sum ushr 8).toByte()
             transport[at + 1] = sum.toByte()
             return if (version == 4) {
                 val h = ByteBuffer.allocate(20)
-                h.put(0x45).put(0).putShort((20 + transport.size).toShort()).putShort(id.toShort()).putShort(0x4000)
+                h.put(0x45).put(0).putShort((20 + transport.size).toShort()).putShort(id.toShort())
+                    .putShort(0x4000)
                 h.put(64).put(protocol.toByte()).putShort(0).put(src).put(dst)
                 val header = h.array()
                 val hs = checksum(ByteArray(0), header)
@@ -58,16 +83,25 @@ class IpPacket(
                 header + transport
             } else {
                 val h = ByteBuffer.allocate(40)
-                h.putInt(0x60000000).putShort(transport.size.toShort()).put(protocol.toByte()).put(64).put(src).put(dst)
+                h.putInt(0x60000000).putShort(transport.size.toShort()).put(protocol.toByte())
+                    .put(64).put(src).put(dst)
                 h.array() + transport
             }
         }
 
-        private fun pseudoHeader(version: Int, src: ByteArray, dst: ByteArray, protocol: Int, length: Int): ByteArray =
+        private fun pseudoHeader(
+            version: Int,
+            src: ByteArray,
+            dst: ByteArray,
+            protocol: Int,
+            length: Int
+        ): ByteArray =
             if (version == 4) {
-                ByteBuffer.allocate(12).put(src).put(dst).put(0).put(protocol.toByte()).putShort(length.toShort()).array()
+                ByteBuffer.allocate(12).put(src).put(dst).put(0).put(protocol.toByte())
+                    .putShort(length.toShort()).array()
             } else {
-                ByteBuffer.allocate(40).put(src).put(dst).putInt(length).put(0).put(0).put(0).put(protocol.toByte()).array()
+                ByteBuffer.allocate(40).put(src).put(dst).putInt(length).put(0).put(0).put(0)
+                    .put(protocol.toByte()).array()
             }
 
         /** The Internet checksum over [a] then [b], the checksum field in [b] taken as zero beforehand. */
@@ -87,7 +121,8 @@ class IpPacket(
             return (sum.inv() and 0xFFFF).toInt()
         }
 
-        fun u16(b: ByteArray, at: Int) = ((b[at].toInt() and 0xFF) shl 8) or (b[at + 1].toInt() and 0xFF)
+        fun u16(b: ByteArray, at: Int) =
+            ((b[at].toInt() and 0xFF) shl 8) or (b[at + 1].toInt() and 0xFF)
 
         fun u32(b: ByteArray, at: Int): Long =
             ((b[at].toLong() and 0xFF) shl 24) or ((b[at + 1].toLong() and 0xFF) shl 16) or ((b[at + 2].toLong() and 0xFF) shl 8) or (b[at + 3].toLong() and 0xFF)
@@ -127,11 +162,22 @@ class TcpSegment(
         }
 
         /** A segment, its checksum left for [IpPacket.build]; [mss] adds the option, for a SYN. */
-        fun build(srcPort: Int, dstPort: Int, seq: Long, ack: Long, flags: Int, window: Int, data: ByteArray, mss: Int = 0): ByteArray {
+        fun build(
+            srcPort: Int,
+            dstPort: Int,
+            seq: Long,
+            ack: Long,
+            flags: Int,
+            window: Int,
+            data: ByteArray,
+            mss: Int = 0
+        ): ByteArray {
             val header = if (mss > 0) 24 else 20
             val b = ByteBuffer.allocate(header + data.size)
-            b.putShort(srcPort.toShort()).putShort(dstPort.toShort()).putInt(seq.toInt()).putInt(ack.toInt())
-            b.put(((header / 4) shl 4).toByte()).put(flags.toByte()).putShort(window.toShort()).putShort(0).putShort(0)
+            b.putShort(srcPort.toShort()).putShort(dstPort.toShort()).putInt(seq.toInt())
+                .putInt(ack.toInt())
+            b.put(((header / 4) shl 4).toByte()).put(flags.toByte()).putShort(window.toShort())
+                .putShort(0).putShort(0)
             if (mss > 0) b.put(2).put(4).putShort(mss.toShort())
             b.put(data)
             return b.array()
@@ -149,7 +195,8 @@ class UdpDatagram(val srcPort: Int, val dstPort: Int, val data: ByteArray) {
         }
 
         fun build(srcPort: Int, dstPort: Int, data: ByteArray): ByteArray =
-            ByteBuffer.allocate(8 + data.size).putShort(srcPort.toShort()).putShort(dstPort.toShort())
+            ByteBuffer.allocate(8 + data.size).putShort(srcPort.toShort())
+                .putShort(dstPort.toShort())
                 .putShort((8 + data.size).toShort()).putShort(0).put(data).array()
     }
 }

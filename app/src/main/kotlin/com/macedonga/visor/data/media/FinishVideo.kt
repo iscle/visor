@@ -67,7 +67,11 @@ internal fun finishVideo(
         fun int(key: Int) = retriever.extractMetadata(key)?.toIntOrNull() ?: 0
         // The glasses write portrait frames with no rotation; one that has it is not theirs to change.
         if (int(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION) != 0) return null
-        Triple(int(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH), int(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT), int(MediaMetadataRetriever.METADATA_KEY_BITRATE))
+        Triple(
+            int(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH),
+            int(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT),
+            int(MediaMetadataRetriever.METADATA_KEY_BITRATE)
+        )
     } finally {
         retriever.release()
     }
@@ -77,7 +81,18 @@ internal fun finishVideo(
     val ptsUs = frameTimesUs(input).toLongArray()
     val hyperlapse = isHyperlapse(ptsUs)
     if (!cut && !steady && !hyperlapse) return null
-    val warps = (cut || steady).let { if (it) Steady.plan(width, height, ptsUs, readImu(imu), readFrames(frames), steadiness, steady, cut) else null }
+    val warps = (cut || steady).let {
+        if (it) Steady.plan(
+            width,
+            height,
+            ptsUs,
+            readImu(imu),
+            readFrames(frames),
+            steadiness,
+            steady,
+            cut
+        ) else null
+    }
     if ((cut || steady) && warps == null && !hyperlapse) return null
     val videoEffects = buildList {
         warps?.let { add(WarpEffect(it)) }
@@ -91,7 +106,11 @@ internal fun finishVideo(
     val outHeight = warps?.outHeight ?: height
     val share = outWidth.toDouble() * outHeight / (width.toDouble() * height)
     val encoders = DefaultEncoderFactory.Builder(context)
-        .apply { if (bitrate > 0) setRequestedVideoEncoderSettings(VideoEncoderSettings.Builder().setBitrate((bitrate * share).toInt()).build()) }
+        .apply {
+            if (bitrate > 0) setRequestedVideoEncoderSettings(
+                VideoEncoderSettings.Builder().setBitrate((bitrate * share).toInt()).build()
+            )
+        }
         .build()
     val thread = HandlerThread("finish-video").apply { start() }
     val done = CountDownLatch(1)
@@ -106,9 +125,14 @@ internal fun finishVideo(
                 .setVideoMimeType(MimeTypes.VIDEO_H265)
                 .setEncoderFactory(encoders)
                 .addListener(object : Transformer.Listener {
-                    override fun onCompleted(composition: Composition, exportResult: ExportResult) = done.countDown()
+                    override fun onCompleted(composition: Composition, exportResult: ExportResult) =
+                        done.countDown()
 
-                    override fun onError(composition: Composition, exportResult: ExportResult, exportException: ExportException) {
+                    override fun onError(
+                        composition: Composition,
+                        exportResult: ExportResult,
+                        exportException: ExportException
+                    ) {
                         failure = exportException
                         done.countDown()
                     }
@@ -146,20 +170,32 @@ private class WarpEffect(private val warps: Warps) : GlEffect {
 }
 
 @OptIn(UnstableApi::class)
-private class WarpProgram(private val warps: Warps, useHdr: Boolean) : BaseGlShaderProgram(useHdr, 1) {
+private class WarpProgram(private val warps: Warps, useHdr: Boolean) :
+    BaseGlShaderProgram(useHdr, 1) {
     private val program = GlProgram(VERTEX, FRAGMENT).apply {
-        setBufferAttribute("aFramePosition", GlUtil.getNormalizedCoordinateBounds(), GlUtil.HOMOGENEOUS_COORDINATE_VECTOR_SIZE)
+        setBufferAttribute(
+            "aFramePosition",
+            GlUtil.getNormalizedCoordinateBounds(),
+            GlUtil.HOMOGENEOUS_COORDINATE_VECTOR_SIZE
+        )
     }
 
-    override fun configure(inputWidth: Int, inputHeight: Int) = Size(warps.outWidth, warps.outHeight)
+    override fun configure(inputWidth: Int, inputHeight: Int) =
+        Size(warps.outWidth, warps.outHeight)
 
     override fun drawFrame(inputTexId: Int, presentationTimeUs: Long) {
         try {
             program.use()
             program.setSamplerTexIdUniform("uTexSampler", inputTexId, 0)
             program.setFloatsUniform("uWarp", warps.at(presentationTimeUs))
-            program.setFloatsUniform("uOutSize", floatArrayOf(warps.outWidth.toFloat(), warps.outHeight.toFloat()))
-            program.setFloatsUniform("uInSize", floatArrayOf(warps.inWidth.toFloat(), warps.inHeight.toFloat()))
+            program.setFloatsUniform(
+                "uOutSize",
+                floatArrayOf(warps.outWidth.toFloat(), warps.outHeight.toFloat())
+            )
+            program.setFloatsUniform(
+                "uInSize",
+                floatArrayOf(warps.inWidth.toFloat(), warps.inHeight.toFloat())
+            )
             program.bindAttributesAndUniforms()
             GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
             GlUtil.checkGlError()

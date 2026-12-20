@@ -35,19 +35,40 @@ fun lookOf(mood: Mood, c: VisorColors): LightLook = when (mood) {
         lerp(c.lightWarm, HUE_SEARCHING, 0.14f), lerp(c.lightWarm, HUE_SEARCHING, 0.22f),
         level = 0.5f, spread = 0.86f, breathSeconds = 4f, breathDepth = 0.55f, warp = 0.24f,
     )
-    Mood.CONNECTED -> LightLook(c.lightNeutral, c.lightWarm, level = 1f, spread = 1f, breathSeconds = 9f, breathDepth = 0.06f)
+
+    Mood.CONNECTED -> LightLook(
+        c.lightNeutral,
+        c.lightWarm,
+        level = 1f,
+        spread = 1f,
+        breathSeconds = 9f,
+        breathDepth = 0.06f
+    )
     // Charging, above all in the case, the light leans clearly green, bright enough that the pair reads.
     Mood.CHARGING, Mood.IN_CASE -> LightLook(
         lerp(c.lightWarm, HUE_CHARGING, 0.35f), lerp(c.lightWarm, HUE_CHARGING, 0.55f),
         level = 0.86f, spread = 0.86f, breathSeconds = 6f, breathDepth = 0.2f, warp = 0.14f,
     )
+
     Mood.RECORDING -> LightLook(
         lerp(c.lightNeutral, c.signal, 0.1f), lerp(c.lightNeutral, c.signal, 0.32f),
         level = 0.95f, spread = 1.04f, breathSeconds = 2f, breathDepth = 0.08f, warp = 0.2f,
     )
-    Mood.LOW_BATTERY -> LightLook(lerp(c.lightNeutral, HUE_LOW, 0.18f), lerp(c.lightNeutral, HUE_LOW, 0.3f), level = 0.8f, spread = 0.95f)
+
+    Mood.LOW_BATTERY -> LightLook(
+        lerp(c.lightNeutral, HUE_LOW, 0.18f),
+        lerp(c.lightNeutral, HUE_LOW, 0.3f),
+        level = 0.8f,
+        spread = 0.95f
+    )
     // Folded and asleep: as dim as away, a little warmer, nearly still.
-    Mood.ASLEEP -> LightLook(lerp(c.lightCold, c.lightWarm, 0.3f), c.lightCold, level = 0.14f, spread = 0.75f, warp = 0.1f)
+    Mood.ASLEEP -> LightLook(
+        lerp(c.lightCold, c.lightWarm, 0.3f),
+        c.lightCold,
+        level = 0.14f,
+        spread = 0.75f,
+        warp = 0.1f
+    )
     // The camera coming on over Wi-Fi: the light turns towards the signal colour and breathes until the first frame.
     Mood.GOING_LIVE -> LightLook(
         lerp(c.lightNeutral, c.signal, 0.3f), lerp(c.lightNeutral, c.signal, 0.62f),
@@ -62,7 +83,15 @@ fun lookOf(mood: Mood, c: VisorColors): LightLook = when (mood) {
 
 /** The add page: a cool light, breathing slowly under the ghost of a pair. */
 fun ghostLook(c: VisorColors): LightLook =
-    LightLook(c.lightCold, c.lightCold, level = 0.32f, spread = 0.8f, breathSeconds = 5f, breathDepth = 0.35f, warp = 0.16f)
+    LightLook(
+        c.lightCold,
+        c.lightCold,
+        level = 0.32f,
+        spread = 0.8f,
+        breathSeconds = 5f,
+        breathDepth = 0.35f,
+        warp = 0.16f
+    )
 
 private val HUE_SEARCHING = Color(0xFF8FB0FF)
 private val HUE_CHARGING = Color(0xFF9DF0B4)
@@ -78,8 +107,10 @@ class LightFrame {
     var rim = FloatArray(3)
     var time = 0f
     var flash = 0f
+
     /** A word spoken: a short swell of the level, without the flash's white. */
     var swell = 0f
+
     /** The phone's "Remove animations": each mood comes at once and holds, without breath, drift or flashes. */
     var still = false
     val tick = mutableLongStateOf(0L)

@@ -4,9 +4,9 @@ import com.macedonga.visor.data.storage.Shelf
 import com.macedonga.visor.data.storage.Stores
 import com.macedonga.visor.domain.model.display.CaptionsChoice
 import com.macedonga.visor.domain.repository.display.CaptionsChoiceRepository
+import kotlinx.coroutines.flow.StateFlow
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlinx.coroutines.flow.StateFlow
 
 @Singleton
 class CaptionsChoices @Inject constructor(stores: Stores) : CaptionsChoiceRepository {

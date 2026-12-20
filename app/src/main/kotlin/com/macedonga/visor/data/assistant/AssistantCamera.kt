@@ -4,17 +4,17 @@ import com.macedonga.visor.data.developer.ROBUSTA
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.glasses.connection.Shutter
 import com.macedonga.visor.data.glasses.connection.VideoKind
-import com.macedonga.visor.data.media.GlassesConfig
 import com.macedonga.visor.data.live.LiveStream
+import com.macedonga.visor.data.media.GlassesConfig
 import com.macedonga.visor.domain.model.assistant.CameraAction
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.media.LivePhase
-import javax.inject.Inject
-import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import javax.inject.Inject
+import javax.inject.Singleton
 
 /** The glasses' camera for the assistant: the Live AI stream, and the photos and videos asked by voice. */
 @Singleton
@@ -33,7 +33,8 @@ class AssistantCamera @Inject constructor(
         if (live.forLiveAi) live.stop()
     }
 
-    override val frames: Flow<Boolean> = live.status.map { it.phase == LivePhase.RUNNING }.distinctUntilChanged()
+    override val frames: Flow<Boolean> =
+        live.status.map { it.phase == LivePhase.RUNNING }.distinctUntilChanged()
 
     suspend fun act(action: CameraAction): Boolean = when (action) {
         CameraAction.TAKE_PHOTO -> {
@@ -42,10 +43,12 @@ class AssistantCamera @Inject constructor(
             check(glassesConfig.state.value.values[ROBUSTA] == true) { "the glasses are not set up for voice photos yet; try again in a minute" }
             shutter.photo()
         }
+
         CameraAction.RECORD_VIDEO, CameraAction.RECORD_HYPERLAPSE -> {
             check(!shutter.recording.first()) { "a video is already recording; stop it before starting another" }
             shutter.video(if (action == CameraAction.RECORD_HYPERLAPSE) VideoKind.HYPERLAPSE else VideoKind.VIDEO)
         }
+
         CameraAction.STOP_RECORDING -> {
             // Away, or before the glasses said what the camera does, stop() would answer "stopped" unasked.
             val state = connection.state.value

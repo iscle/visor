@@ -14,11 +14,11 @@ import com.macedonga.visor.data.proto.meta.wearable.companion.navigation.geoCoor
 import com.macedonga.visor.data.proto.meta.wearable.companion.navigation.userLocationResponse
 import com.macedonga.visor.util.allows
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.resume
-import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * svc51: where the phone is, once. The Display's browser asks it (USER_LOCATION_REQUEST, type 30, empty) before a web
@@ -43,7 +43,8 @@ class UserLocation @Inject constructor(
 
     private suspend fun answer(): ByteArray {
         val manager = context.getSystemService(LocationManager::class.java)
-        val allowed = context.allows(Manifest.permission.ACCESS_FINE_LOCATION) || context.allows(Manifest.permission.ACCESS_COARSE_LOCATION)
+        val allowed =
+            context.allows(Manifest.permission.ACCESS_FINE_LOCATION) || context.allows(Manifest.permission.ACCESS_COARSE_LOCATION)
         if (manager == null || !allowed) return error(LOCATION_PERMISSIONS_DISABLED)
         if (!manager.isLocationEnabled) return error(GOOGLE_LOCATION_ACCURACY_DISABLED)
         val fix = current(manager) ?: return error(OTHER_ERROR)
@@ -63,24 +64,33 @@ class UserLocation @Inject constructor(
     /** Where the phone is: null without the permission, with location off, or when no fix comes. */
     suspend fun fix(): Location? {
         val manager = context.getSystemService(LocationManager::class.java) ?: return null
-        val allowed = context.allows(Manifest.permission.ACCESS_FINE_LOCATION) || context.allows(Manifest.permission.ACCESS_COARSE_LOCATION)
+        val allowed =
+            context.allows(Manifest.permission.ACCESS_FINE_LOCATION) || context.allows(Manifest.permission.ACCESS_COARSE_LOCATION)
         return if (allowed && manager.isLocationEnabled) current(manager) else null
     }
 
     // A fix no older than a minute, or a fresh one within a few seconds.
     @SuppressLint("MissingPermission")
     private suspend fun current(manager: LocationManager): Location? {
-        val providers = PROVIDERS.filter { manager.allProviders.contains(it) && manager.isProviderEnabled(it) }
-        val recent = providers.mapNotNull { runCatching { manager.getLastKnownLocation(it) }.getOrNull() }
-            .filter { System.currentTimeMillis() - it.time < FRESH_MS }
-            .minByOrNull { if (it.hasAccuracy()) it.accuracy else Float.MAX_VALUE }
+        val providers =
+            PROVIDERS.filter { manager.allProviders.contains(it) && manager.isProviderEnabled(it) }
+        val recent =
+            providers.mapNotNull { runCatching { manager.getLastKnownLocation(it) }.getOrNull() }
+                .filter { System.currentTimeMillis() - it.time < FRESH_MS }
+                .minByOrNull { if (it.hasAccuracy()) it.accuracy else Float.MAX_VALUE }
         if (recent != null) return recent
         val provider = providers.firstOrNull() ?: return null
         return withTimeoutOrNull(WAIT_MS) {
             suspendCancellableCoroutine { done ->
                 val signal = CancellationSignal()
                 done.invokeOnCancellation { signal.cancel() }
-                runCatching { manager.getCurrentLocation(provider, signal, context.mainExecutor) { done.resume(it) } }
+                runCatching {
+                    manager.getCurrentLocation(
+                        provider,
+                        signal,
+                        context.mainExecutor
+                    ) { done.resume(it) }
+                }
                     .onFailure { done.resume(null) }
             }
         }
@@ -98,6 +108,11 @@ class UserLocation @Inject constructor(
         private const val OTHER_ERROR = 3
         private const val FRESH_MS = 60_000L
         private const val WAIT_MS = 5_000L
-        private val PROVIDERS = listOf(LocationManager.FUSED_PROVIDER, LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER, LocationManager.PASSIVE_PROVIDER)
+        private val PROVIDERS = listOf(
+            LocationManager.FUSED_PROVIDER,
+            LocationManager.GPS_PROVIDER,
+            LocationManager.NETWORK_PROVIDER,
+            LocationManager.PASSIVE_PROVIDER
+        )
     }
 }

@@ -37,13 +37,6 @@ import com.macedonga.visor.domain.repository.media.MediaImportRepository
 import com.macedonga.visor.util.wifiDirectAllowed
 import com.macedonga.visor.util.wifiIsOn
 import dagger.hilt.android.qualifiers.ApplicationContext
-import java.io.File
-import java.time.ZonedDateTime
-import java.time.format.DateTimeFormatter
-import java.util.Collections
-import java.util.UUID
-import javax.inject.Inject
-import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -75,6 +68,13 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import java.io.File
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+import java.util.Collections
+import java.util.UUID
+import javax.inject.Inject
+import javax.inject.Singleton
 
 // svc7006 wearables_bug_reporter.
 private const val SVC_BUG_REPORTER = 7006
@@ -131,6 +131,7 @@ class MediaImport @Inject constructor(
     // The import running, and when it last said or received anything.
     @Volatile
     private var running: Job? = null
+
     @Volatile
     private var lastProgress = 0L
 
@@ -138,30 +139,36 @@ class MediaImport @Inject constructor(
 
     override val index = GalleryIndex(context)
 
-    override val fresh: StateFlow<List<Capture>> = combine(captures, index.entries, index.dismissed) { list, kept, dismissed ->
-        list.filter { isFresh(it, kept, dismissed) }
-    }.stateIn(scope, SharingStarted.Eagerly, emptyList())
+    override val fresh: StateFlow<List<Capture>> =
+        combine(captures, index.entries, index.dismissed) { list, kept, dismissed ->
+            list.filter { isFresh(it, kept, dismissed) }
+        }.stateIn(scope, SharingStarted.Eagerly, emptyList())
 
     // Per capture in flight: its best fraction so far, and the assets seen on the wire (gone from the transfers, one has arrived).
     private val best = HashMap<String, Float>()
     private val seen = HashMap<String, MutableSet<String>>()
 
-    override val progress: StateFlow<Map<String, Float?>> = combine(inFlight, receiver.transfers, captures) { flying, transfers, list ->
-        best.keys.retainAll(flying)
-        seen.keys.retainAll(flying)
-        val byHandle = list.associateBy { it.handle }
-        flying.associateWith { handle ->
-            val capture = byHandle[handle] ?: return@associateWith null
-            val total = capture.wanted.sumOf { it.size }.coerceAtLeast(1)
-            val ids = capture.wanted.map { it.id }.toSet()
-            val moving = transfers.filter { it.uuid in ids }
-            val mine = seen.getOrPut(handle) { HashSet() }.apply { addAll(moving.map { it.uuid }) }
-            if (mine.isEmpty()) return@associateWith null
-            val done = capture.wanted.filter { a -> a.id in mine && moving.none { it.uuid == a.id } }.sumOf { it.size }
-            val fraction = ((done + moving.sumOf { it.received }).toFloat() / total).coerceIn(0f, 1f)
-            maxOf(fraction, best[handle] ?: 0f).also { best[handle] = it }
-        }
-    }.stateIn(scope, SharingStarted.Eagerly, emptyMap())
+    override val progress: StateFlow<Map<String, Float?>> =
+        combine(inFlight, receiver.transfers, captures) { flying, transfers, list ->
+            best.keys.retainAll(flying)
+            seen.keys.retainAll(flying)
+            val byHandle = list.associateBy { it.handle }
+            flying.associateWith { handle ->
+                val capture = byHandle[handle] ?: return@associateWith null
+                val total = capture.wanted.sumOf { it.size }.coerceAtLeast(1)
+                val ids = capture.wanted.map { it.id }.toSet()
+                val moving = transfers.filter { it.uuid in ids }
+                val mine =
+                    seen.getOrPut(handle) { HashSet() }.apply { addAll(moving.map { it.uuid }) }
+                if (mine.isEmpty()) return@associateWith null
+                val done =
+                    capture.wanted.filter { a -> a.id in mine && moving.none { it.uuid == a.id } }
+                        .sumOf { it.size }
+                val fraction =
+                    ((done + moving.sumOf { it.received }).toFloat() / total).coerceIn(0f, 1f)
+                maxOf(fraction, best[handle] ?: 0f).also { best[handle] = it }
+            }
+        }.stateIn(scope, SharingStarted.Eagerly, emptyMap())
 
     // Deletes asked for on this Bluetooth session, so a second listing does not ask again.
     private val deleteAsked = Collections.synchronizedSet(HashSet<String>())
@@ -185,7 +192,9 @@ class MediaImport @Inject constructor(
             _imported.tryEmit(handle)
             _inFlight.update { it - handle }
             // A problem about captures that have now arrived is no longer one.
-            _problem.update { p -> p?.copy(handles = p.handles - handle)?.takeIf { it.handles.isNotEmpty() } }
+            _problem.update { p ->
+                p?.copy(handles = p.handles - handle)?.takeIf { it.handles.isNotEmpty() }
+            }
             deleteFromGlasses(handle)
         },
         onFailed = { handle, _ -> report(handle, ImportProblem.Kind.NOT_SAVED) },
@@ -196,7 +205,12 @@ class MediaImport @Inject constructor(
     /** [handle] is no longer coming: it joins the problem on show, or starts one of [kind]. */
     private fun report(handle: String, kind: ImportProblem.Kind) {
         _inFlight.update { it - handle }
-        _problem.update { p -> p?.copy(handles = p.handles + handle) ?: ImportProblem(kind, setOf(handle)) }
+        _problem.update { p ->
+            p?.copy(handles = p.handles + handle) ?: ImportProblem(
+                kind,
+                setOf(handle)
+            )
+        }
     }
 
     private val _previews = MutableStateFlow(
@@ -258,6 +272,7 @@ class MediaImport @Inject constructor(
                         deleteAsked.clear()
                         refresh()
                     }
+
                     LinkState.LOST, LinkState.DISCONNECTED -> if (!onWifi) receiver.abandon()
                     else -> Unit
                 }
@@ -305,7 +320,11 @@ class MediaImport @Inject constructor(
         import(fresh)
     }
 
-    private fun isFresh(c: Capture, kept: Map<String, Kept> = index.entries.value, dismissed: Set<String> = index.dismissed.value) =
+    private fun isFresh(
+        c: Capture,
+        kept: Map<String, Kept> = index.entries.value,
+        dismissed: Set<String> = index.dismissed.value
+    ) =
         c.isNew && c.isMedia && c.handle !in kept && c.handle !in dismissed
 
     /**
@@ -342,7 +361,11 @@ class MediaImport @Inject constructor(
             _inFlight.update { it + captures.map { c -> c.handle } }
             val busy = running?.isActive == true
             // A silent import gives way after STUCK_MILLIS; one waiting on Bluetooth never does.
-            if (busy && (_overBluetooth.value || now() - maxOf(lastProgress, receiver.lastActivity) < STUCK_MILLIS)) {
+            if (busy && (_overBluetooth.value || now() - maxOf(
+                    lastProgress,
+                    receiver.lastActivity
+                ) < STUCK_MILLIS)
+            ) {
                 queued += captures.map { it.handle }
                 return
             }
@@ -370,15 +393,24 @@ class MediaImport @Inject constructor(
                     say("Turn on Wi-Fi first: media comes over Wi-Fi Direct")
                     _problem.value = ImportProblem(ImportProblem.Kind.WIFI_OFF, handles = handles)
                 }
+
                 !wifiDirectAllowed(context) -> {
                     say("Allow Wi-Fi Direct first")
-                    _problem.value = ImportProblem(ImportProblem.Kind.NOT_ALLOWED, handles = handles)
+                    _problem.value =
+                        ImportProblem(ImportProblem.Kind.NOT_ALLOWED, handles = handles)
                 }
+
                 else -> if (!overWifi(captures)) {
-                    val missing = handles.filterTo(HashSet()) { it in _inFlight.value && !assembly.hasMain(it) }
+                    val missing =
+                        handles.filterTo(HashSet()) { it in _inFlight.value && !assembly.hasMain(it) }
                     if (missing.isNotEmpty()) {
                         say("${missing.size} did not come: the glasses went quiet")
-                        _problem.update { p -> ImportProblem(ImportProblem.Kind.CUT_OFF, handles = missing + p?.handles.orEmpty()) }
+                        _problem.update { p ->
+                            ImportProblem(
+                                ImportProblem.Kind.CUT_OFF,
+                                handles = missing + p?.handles.orEmpty()
+                            )
+                        }
                     }
                 }
             }
@@ -406,14 +438,21 @@ class MediaImport @Inject constructor(
                 assembly.saveStragglers(olderThanMs = STRAGGLER_MILLIS / 2)
             }
             // A capture with pieces here stays in flight until put together; the rest are no longer coming.
-            _inFlight.update { it - captures.map { c -> c.handle }.filterNot(assembly::hasMain).toSet() }
+            _inFlight.update {
+                it - captures.map { c -> c.handle }.filterNot(assembly::hasMain).toSet()
+            }
             // Only the import still in charge clears the flag and runs the queue.
             val next = synchronized(this) {
                 if (running !== self) return@synchronized emptySet<String>()
                 running = null
                 _importing.value = false
                 val queuedNow = queued.toSet().also { queued.clear() }
-                if (queuedNow.isEmpty()) _inFlight.update { it.filterTo(HashSet(), assembly::hasMain) }
+                if (queuedNow.isEmpty()) _inFlight.update {
+                    it.filterTo(
+                        HashSet(),
+                        assembly::hasMain
+                    )
+                }
                 queuedNow
             }
             if (next.isNotEmpty()) {
@@ -435,7 +474,8 @@ class MediaImport @Inject constructor(
     /** True when everything asked for came. */
     private suspend fun overWifi(captures: List<Capture>): Boolean {
         val target = connection.state.value.target ?: throw WifiUnavailable("no glasses connected")
-        val bundle = store.load(target.serial) ?: throw WifiUnavailable("these glasses have no key on this phone")
+        val bundle = store.load(target.serial)
+            ?: throw WifiUnavailable("these glasses have no key on this phone")
         val group = PhoneGroup(context, lastFrequency, ::say)
         try {
             say("Starting Wi-Fi Direct")
@@ -444,16 +484,38 @@ class MediaImport @Inject constructor(
             onWifi = true
             say("Asking the glasses to join ${group.ssid}")
             // Ask before the join: on Wi-Fi the glasses stop reading Bluetooth.
-            val result = joinGlasses(connection, group.ssid, group.passphrase, timeoutMs = JOIN_TIMEOUT_MILLIS) { link ->
+            val result = joinGlasses(
+                connection,
+                group.ssid,
+                group.passphrase,
+                timeoutMs = JOIN_TIMEOUT_MILLIS
+            ) { link ->
                 for (capture in captures) {
                     // The capture request skips a delivered asset, so that one is asked for by itself.
-                    for (asset in capture.wanted) if (asset.delivered) requestAsset(link, capture.handle, asset.id)
+                    for (asset in capture.wanted) if (asset.delivered) requestAsset(
+                        link,
+                        capture.handle,
+                        asset.id
+                    )
                     requestCapture(link, capture.handle, LINK_WIFI)
                 }
-            } ?: throw WifiUnavailable("the glasses did not answer the Wi-Fi join", ImportProblem.Kind.GLASSES_DID_NOT_JOIN)
-            if (!result.ok) throw WifiUnavailable("the glasses could not join Wi-Fi Direct (${result.statusName})", ImportProblem.Kind.GLASSES_DID_NOT_JOIN)
+            } ?: throw WifiUnavailable(
+                "the glasses did not answer the Wi-Fi join",
+                ImportProblem.Kind.GLASSES_DID_NOT_JOIN
+            )
+            if (!result.ok) throw WifiUnavailable(
+                "the glasses could not join Wi-Fi Direct (${result.statusName})",
+                ImportProblem.Kind.GLASSES_DID_NOT_JOIN
+            )
             say("The glasses joined at ${result.address}")
-            return receive(GlassesTarget(GlassesLink.Wifi(checkNotNull(result.address), result.port), target.serial), bundle)
+            return receive(
+                GlassesTarget(
+                    GlassesLink.Wifi(
+                        checkNotNull(result.address),
+                        result.port
+                    ), target.serial
+                ), bundle
+            )
         } finally {
             awaited = emptySet()
             // Even when cancelled: a group left up or a session left paused would block the next import.
@@ -469,50 +531,57 @@ class MediaImport @Inject constructor(
     }
 
     /** One session over Wi-Fi, held until airship has been quiet for a while. True when everything asked for came. */
-    private suspend fun receive(target: GlassesTarget, bundle: IdentityBundle): Boolean = coroutineScope {
-        val host = hosts.create(target, bundle)
-        val ready = CompletableDeferred<Boolean>()
-        var lost = false
-        // Connect first and let go of Bluetooth after: the window to connect is short.
-        host.start(this)
-        val watcher = launch {
-            host.events.collect { event ->
-                when (event) {
-                    is LinkStateChanged -> when (event.state) {
-                        LinkState.READY -> ready.complete(true)
-                        LinkState.LOST, LinkState.DISCONNECTED -> if (ready.isCompleted) lost = true
+    private suspend fun receive(target: GlassesTarget, bundle: IdentityBundle): Boolean =
+        coroutineScope {
+            val host = hosts.create(target, bundle)
+            val ready = CompletableDeferred<Boolean>()
+            var lost = false
+            // Connect first and let go of Bluetooth after: the window to connect is short.
+            host.start(this)
+            val watcher = launch {
+                host.events.collect { event ->
+                    when (event) {
+                        is LinkStateChanged -> when (event.state) {
+                            LinkState.READY -> ready.complete(true)
+                            LinkState.LOST, LinkState.DISCONNECTED -> if (ready.isCompleted) lost =
+                                true
+
+                            else -> Unit
+                        }
+
+                        is ProtocolError -> _notes.tryEmit("Wi-Fi: ${event.detail}")
                         else -> Unit
                     }
-                    is ProtocolError -> _notes.tryEmit("Wi-Fi: ${event.detail}")
-                    else -> Unit
                 }
             }
-        }
-        try {
-            connection.pause("Paused while media comes over Wi-Fi")
-            receiver.abandon()
-            if (withTimeoutOrNull(SESSION_TIMEOUT_MILLIS) { ready.await() } != true) {
-                throw WifiUnavailable("the glasses did not open a session over Wi-Fi", ImportProblem.Kind.NO_WIFI_SESSION)
+            try {
+                connection.pause("Paused while media comes over Wi-Fi")
+                receiver.abandon()
+                if (withTimeoutOrNull(SESSION_TIMEOUT_MILLIS) { ready.await() } != true) {
+                    throw WifiUnavailable(
+                        "the glasses did not open a session over Wi-Fi",
+                        ImportProblem.Kind.NO_WIFI_SESSION
+                    )
+                }
+                say("Connected over Wi-Fi")
+                val readyAt = now()
+                val expecting = awaited.isNotEmpty()
+                while (!lost) {
+                    delay(250)
+                    val idle = receiver.transfers.value.isEmpty()
+                    // Done once every named file is saved or the glasses report an empty queue.
+                    if (idle && expecting && awaited.isEmpty()) break
+                    if (idle && !expecting && receiver.queueEmptyAt > readyAt) break
+                    val quiet = now() - maxOf(receiver.lastActivity, readyAt)
+                    if (quiet > IDLE_MILLIS || now() - readyAt > MAX_MILLIS) break
+                }
+                say(if (lost) "The Wi-Fi link dropped" else "Done over Wi-Fi")
+                !expecting || awaited.isEmpty()
+            } finally {
+                host.stop()
+                watcher.cancel()
             }
-            say("Connected over Wi-Fi")
-            val readyAt = now()
-            val expecting = awaited.isNotEmpty()
-            while (!lost) {
-                delay(250)
-                val idle = receiver.transfers.value.isEmpty()
-                // Done once every named file is saved or the glasses report an empty queue.
-                if (idle && expecting && awaited.isEmpty()) break
-                if (idle && !expecting && receiver.queueEmptyAt > readyAt) break
-                val quiet = now() - maxOf(receiver.lastActivity, readyAt)
-                if (quiet > IDLE_MILLIS || now() - readyAt > MAX_MILLIS) break
-            }
-            say(if (lost) "The Wi-Fi link dropped" else "Done over Wi-Fi")
-            !expecting || awaited.isEmpty()
-        } finally {
-            host.stop()
-            watcher.cancel()
         }
-    }
 
     /**
      * The rare case: ask for [captures] over Bluetooth and stay on it until they are saved: the glasses stop a big
@@ -520,10 +589,17 @@ class MediaImport @Inject constructor(
      * case, out of reach) end the wait. True when everything came.
      */
     private suspend fun overBluetooth(captures: List<Capture>): Boolean {
-        withTimeoutOrNull(BLUETOOTH_BACK_MILLIS) { connection.state.first { it.link == LinkState.READY } } ?: return false
+        withTimeoutOrNull(BLUETOOTH_BACK_MILLIS) { connection.state.first { it.link == LinkState.READY } }
+            ?: return false
         _overBluetooth.value = true
         val handles = captures.map { it.handle }.toSet()
-        connection.submit { link -> for (capture in captures) requestCapture(link, capture.handle, LINK_BLUETOOTH) }
+        connection.submit { link ->
+            for (capture in captures) requestCapture(
+                link,
+                capture.handle,
+                LINK_BLUETOOTH
+            )
+        }
         val came = _inFlight.filter { (it intersect handles).isEmpty() }.map { true }
         val gone = flow {
             awayFor(GONE_MILLIS)
@@ -537,7 +613,8 @@ class MediaImport @Inject constructor(
     private suspend fun awayFor(millis: Long) {
         while (true) {
             connection.state.first { it.link != LinkState.READY }
-            withTimeoutOrNull(millis) { connection.state.first { it.link == LinkState.READY } } ?: return
+            withTimeoutOrNull(millis) { connection.state.first { it.link == LinkState.READY } }
+                ?: return
         }
     }
 
@@ -551,13 +628,17 @@ class MediaImport @Inject constructor(
                     (list.filter { it.handle != capture.handle } + capture).sortedByDescending { it.timestampNs }
                 }
             }
+
             MT_LIST_DONE -> {
                 val kept = index.entries.value
                 val dismissed = index.dismissed.value
-                for (c in captures.value) if (c.handle in kept || c.handle in dismissed) deleteFromGlasses(c.handle)
+                for (c in captures.value) if (c.handle in kept || c.handle in dismissed) deleteFromGlasses(
+                    c.handle
+                )
                 fetchPreviews()
                 followUp()
             }
+
             MT_DELETE_OK -> data.payload.decodeToString().trimEnd('\u0000').let { handle ->
                 gone(handle)
                 say("Deleted ${handle.take(8)} from the glasses")
@@ -569,10 +650,15 @@ class MediaImport @Inject constructor(
                 if (reason.contains("No such capture")) gone(handle)
                 else say("The glasses kept ${handle.take(8)}: ${reason.ifEmpty { "no reason given" }}")
             }
+
             MT_ASSET_GONE -> say("The glasses could not send a preview")
             MT_LINK_CHANGE_OK -> say("The glasses queued ${data.payload.decodeToString().take(8)}")
             MT_CAPTURE_GONE -> say("The glasses no longer have that capture")
-            else -> if (data.messageType >= 0x8000) say("The glasses refused the request (0x%04x)".format(data.messageType))
+            else -> if (data.messageType >= 0x8000) say(
+                "The glasses refused the request (0x%04x)".format(
+                    data.messageType
+                )
+            )
         }
     }
 
@@ -581,10 +667,27 @@ class MediaImport @Inject constructor(
     var bugReportReader: ((File) -> Unit)? = null
 
     /** [input] steadied or cut as an import would, into [output], with the logs kept for [handle]: for checking by hand. */
-    fun finishAgain(input: File, handle: String, output: File, landscape: Boolean, steadiness: Int): String {
+    fun finishAgain(
+        input: File,
+        handle: String,
+        output: File,
+        landscape: Boolean,
+        steadiness: Int
+    ): String {
         val logs = index.originals(handle)
-        val done = finishVideo(context, input, output, File(logs, Assembly.IMU), File(logs, Assembly.FRAMES), steadiness, landscape, { steady.on.value }, steadiedOnGlasses)
-        return done?.let { "steadied ${it.steadied}, landscape ${it.landscape}, hyperlapsed ${it.hyperlapsed}" } ?: "nothing to do"
+        val done = finishVideo(
+            context,
+            input,
+            output,
+            File(logs, Assembly.IMU),
+            File(logs, Assembly.FRAMES),
+            steadiness,
+            landscape,
+            { steady.on.value },
+            steadiedOnGlasses
+        )
+        return done?.let { "steadied ${it.steadied}, landscape ${it.landscape}, hyperlapsed ${it.hyperlapsed}" }
+            ?: "nothing to do"
     }
 
     override fun requestBugReport(mode: Int?) {
@@ -599,7 +702,13 @@ class MediaImport @Inject constructor(
             metaData["bug_report_id"] = id
             if (mode != null) this.params = bugReportParams { if (mode != 0) this.mode = mode }
         }
-        connection.submit { it.sendOnService(SVC_BUG_REPORTER, MT_REQUEST_BUG_REPORT, request.toByteArray()) }
+        connection.submit {
+            it.sendOnService(
+                SVC_BUG_REPORTER,
+                MT_REQUEST_BUG_REPORT,
+                request.toByteArray()
+            )
+        }
         say("Asked the glasses for a bug report. It comes over airship: minutes over Bluetooth, seconds over Wi-Fi.")
     }
 
@@ -609,7 +718,13 @@ class MediaImport @Inject constructor(
                 val answer = RequestBugReportResponse.parseFrom(data.payload)
                 say(if (answer.status == RequestBugReportResponse.Status.SUCCESS) "The glasses are making a bug report" else "The glasses refused the bug report: ${answer.errorMessage}")
             }
-            else -> say("Bug reporter: type ${data.messageType}, ${data.payload.size} bytes " + data.payload.toHexString(0, minOf(24, data.payload.size)))
+
+            else -> say(
+                "Bug reporter: type ${data.messageType}, ${data.payload.size} bytes " + data.payload.toHexString(
+                    0,
+                    minOf(24, data.payload.size)
+                )
+            )
         }
     }
 
@@ -622,11 +737,21 @@ class MediaImport @Inject constructor(
             put(MediaStore.MediaColumns.IS_PENDING, 1)
         }
         val resolver = context.contentResolver
-        val uri = resolver.insert(MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), values)
+        val uri = resolver.insert(
+            MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY),
+            values
+        )
             ?: error("Downloads would not take it")
         try {
-            checkNotNull(resolver.openOutputStream(uri)).use { out -> received.file.inputStream().use { it.copyTo(out) } }
-            resolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
+            checkNotNull(resolver.openOutputStream(uri)).use { out ->
+                received.file.inputStream().use { it.copyTo(out) }
+            }
+            resolver.update(
+                uri,
+                ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) },
+                null,
+                null
+            )
         } catch (error: Exception) {
             resolver.delete(uri, null, null)
             throw error
@@ -647,7 +772,8 @@ class MediaImport @Inject constructor(
             return
         }
         try {
-            val capture = captures.value.firstOrNull { c -> c.assets.any { it.id == received.offer.uuid } }
+            val capture =
+                captures.value.firstOrNull { c -> c.assets.any { it.id == received.offer.uuid } }
             val ext = extension(received.file)
             // Every capture's small JPEG is kept for the list, whatever else happens to the file.
             if (received.verified && ext == "jpg" && received.offer.size < PREVIEW_MAX_BYTES) {
@@ -668,10 +794,12 @@ class MediaImport @Inject constructor(
                         report(asked.handle, ImportProblem.Kind.DAMAGED)
                     }
                 }
+
                 asked != null -> {
                     assembly.take(asked, received.offer.uuid, received.file)
                     markDelivered(asked.handle, received.offer.uuid)
                 }
+
                 capture != null -> Unit
                 // Not in the list: the full still is always HEIC and the video MP4, the thumbnail JPEG.
                 ext == "heic" || ext == "mp4" -> {
@@ -679,6 +807,7 @@ class MediaImport @Inject constructor(
                     _saved.update { it + 1 }
                     say(if (ext == "mp4") "Saved a video: $where" else "Saved a photo: $where")
                 }
+
                 ext == null -> say("Skipped a ${sizeWords(received.offer.size)} file nothing asked for")
             }
         } catch (error: Exception) {
@@ -706,10 +835,14 @@ class MediaImport @Inject constructor(
     /** What Android has granted that Wi-Fi Direct and the session over it can need, for the event log. */
     private fun permissionLine(): String {
         val wanted = listOf(
-            "NEARBY_WIFI_DEVICES", "ACCESS_LOCAL_NETWORK", "ACCESS_FINE_LOCATION", "BLUETOOTH_CONNECT",
+            "NEARBY_WIFI_DEVICES",
+            "ACCESS_LOCAL_NETWORK",
+            "ACCESS_FINE_LOCATION",
+            "BLUETOOTH_CONNECT",
         )
         val states = wanted.joinToString(", ") { name ->
-            val granted = context.checkSelfPermission("android.permission.$name") == PackageManager.PERMISSION_GRANTED
+            val granted =
+                context.checkSelfPermission("android.permission.$name") == PackageManager.PERMISSION_GRANTED
             "$name ${if (granted) "yes" else "NO"}"
         }
         return "Android ${Build.VERSION.SDK_INT}, Wi-Fi ${if (wifiIsOn(context)) "on" else "off"}: $states"

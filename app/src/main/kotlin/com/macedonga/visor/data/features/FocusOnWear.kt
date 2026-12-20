@@ -18,12 +18,19 @@ import kotlinx.coroutines.launch
  * A reconnect shorter than [SHORT_GAP_MS] while worn is the same wearing; after a longer one a DON counts again.
  * Focus already on or paused, as reported since the link came back, is left alone.
  */
-fun keepFocusOnWear(scope: CoroutineScope, connection: GlassesConnection, features: Features, hearing: Hearing, log: EventLog) {
+fun keepFocusOnWear(
+    scope: CoroutineScope,
+    connection: GlassesConnection,
+    features: Features,
+    hearing: Hearing,
+    log: EventLog
+) {
     scope.launch {
         var was: Boolean? = null
         var downAt = 0L
         var upAt = 0L
-        connection.state.map { if (it.link == LinkState.READY) it.device?.worn else null }.distinctUntilChanged().collectLatest { worn ->
+        connection.state.map { if (it.link == LinkState.READY) it.device?.worn else null }
+            .distinctUntilChanged().collectLatest { worn ->
             val now = System.currentTimeMillis()
             if (worn == null) {
                 if (downAt == 0L) downAt = now

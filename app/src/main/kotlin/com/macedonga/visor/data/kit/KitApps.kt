@@ -32,11 +32,6 @@ import com.macedonga.visor.kit.protocol.VoiceReply
 import com.macedonga.visor.kit.protocol.VoiceRequest
 import com.macedonga.visor.kit.server.Phrases
 import dagger.hilt.android.qualifiers.ApplicationContext
-import java.util.UUID
-import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.CopyOnWriteArrayList
-import javax.inject.Inject
-import javax.inject.Singleton
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.channels.SendChannel
 import kotlinx.coroutines.channels.awaitClose
@@ -46,6 +41,11 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CopyOnWriteArrayList
+import javax.inject.Inject
+import javax.inject.Singleton
 
 /**
  * The questions VDK apps answer: each app's phrases while it listens, and the answers it gives. An app that is not
@@ -56,12 +56,22 @@ class KitVoices @Inject constructor(
     @ApplicationContext private val context: Context,
     private val grants: KitGrants,
 ) : AppVoices {
-    private class Offer(val app: String, val label: String, val phrases: List<String>, val requests: SendChannel<VoiceRequest>) {
+    private class Offer(
+        val app: String,
+        val label: String,
+        val phrases: List<String>,
+        val requests: SendChannel<VoiceRequest>
+    ) {
         val words = phrases.map(Phrases::words)
     }
 
     /** An activity that declares phrases, in an app granted the voice scope. */
-    private class Declared(val app: String, val label: String, val activity: ComponentName, val phrases: List<String>) {
+    private class Declared(
+        val app: String,
+        val label: String,
+        val activity: ComponentName,
+        val phrases: List<String>
+    ) {
         val words = phrases.map(Phrases::words)
     }
 
@@ -86,19 +96,26 @@ class KitVoices @Inject constructor(
     /** [app]'s questions for as long as it collects them. */
     fun offer(app: String, phrases: List<String>): Flow<VoiceRequest> = channelFlow {
         val offer = Offer(app, grants.labelOf(app), phrases, channel)
-        if (offer.words.all { it.isEmpty() }) throw KitException(ErrorCode.INVALID_PARAMS, "No phrase has a word in it.")
+        if (offer.words.all { it.isEmpty() }) throw KitException(
+            ErrorCode.INVALID_PARAMS,
+            "No phrase has a word in it."
+        )
         offers += offer
         awaitClose { offers -= offer }
     }
 
     fun reply(app: String, reply: VoiceReply) {
-        val question = waiting[reply.request]?.takeIf { it.app == app } ?: throw expired("question", reply.request)
+        val question = waiting[reply.request]?.takeIf { it.app == app } ?: throw expired(
+            "question",
+            reply.request
+        )
         question.reply.complete(AppAnswer(reply.text, reply.listen))
     }
 
     override fun claim(question: String): AppClaim? {
         val words = Phrases.words(question)
-        val running = offers.mapNotNull { o -> Phrases.best(words, o.words)?.let { o to it } }.maxByOrNull { (o, i) -> o.words[i].size }
+        val running = offers.mapNotNull { o -> Phrases.best(words, o.words)?.let { o to it } }
+            .maxByOrNull { (o, i) -> o.words[i].size }
         if (running != null) {
             val (offer, phrase) = running
             return AppClaim(offer.label, Claimed(offer, offer.phrases[phrase]))
@@ -111,15 +128,32 @@ class KitVoices @Inject constructor(
         return AppClaim(launch.label, Launch(launch, launch.phrases[phrase]))
     }
 
-    override suspend fun answer(claim: AppClaim, id: String, question: String, intent: String, budgetMs: Long): AppAnswer? {
+    override suspend fun answer(
+        claim: AppClaim,
+        id: String,
+        question: String,
+        intent: String,
+        budgetMs: Long
+    ): AppAnswer? {
         val key = claim.key
         val app = if (key is Launch) key.declared.app else (key as Claimed).offer.app
         val reply = CompletableDeferred<AppAnswer>()
         waiting[id] = Waiting(app, reply)
         try {
             val sent = when (key) {
-                is Launch -> start(key.declared.activity, VoiceRequest(id, question, key.phrase, intent.ifEmpty { null }))
-                is Claimed -> key.offer.requests.trySend(VoiceRequest(id, question, key.phrase, intent.ifEmpty { null })).isSuccess
+                is Launch -> start(
+                    key.declared.activity,
+                    VoiceRequest(id, question, key.phrase, intent.ifEmpty { null })
+                )
+
+                is Claimed -> key.offer.requests.trySend(
+                    VoiceRequest(
+                        id,
+                        question,
+                        key.phrase,
+                        intent.ifEmpty { null })
+                ).isSuccess
+
                 else -> false
             }
             if (!sent) return null
@@ -132,8 +166,12 @@ class KitVoices @Inject constructor(
     // Visor's companion device association lets it start an activity from the background.
     private fun start(activity: ComponentName, request: VoiceRequest): Boolean = try {
         context.startActivity(
-            Intent(VoiceLaunch.ACTION).setComponent(activity).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                .putExtra(VoiceLaunch.EXTRA_REQUEST, KitJson.encodeToString(VoiceRequest.serializer(), request)),
+            Intent(VoiceLaunch.ACTION).setComponent(activity)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                .putExtra(
+                    VoiceLaunch.EXTRA_REQUEST,
+                    KitJson.encodeToString(VoiceRequest.serializer(), request)
+                ),
         )
         true
     } catch (e: ActivityNotFoundException) {
@@ -146,18 +184,27 @@ class KitVoices @Inject constructor(
         val now = System.currentTimeMillis()
         if (now - declaredAt < DECLARED_TTL_MS) return declared
         val pm = context.packageManager
-        declared = pm.queryIntentActivities(Intent(VoiceLaunch.ACTION), PackageManager.GET_META_DATA).mapNotNull { info ->
-            val activity = info.activityInfo
-            if (Scope.VOICE !in grants.scopesOf(activity.packageName)) return@mapNotNull null
-            val array = activity.metaData?.getInt(VoiceLaunch.PHRASES)?.takeIf { it != 0 } ?: return@mapNotNull null
-            val phrases = try {
-                pm.getResourcesForApplication(activity.applicationInfo).getStringArray(array).toList()
-            } catch (e: Resources.NotFoundException) {
-                // The meta-data names something that is not a string array.
-                return@mapNotNull null
-            }
-            Declared(activity.packageName, grants.labelOf(activity.packageName), ComponentName(activity.packageName, activity.name), phrases)
-        }
+        declared =
+            pm.queryIntentActivities(Intent(VoiceLaunch.ACTION), PackageManager.GET_META_DATA)
+                .mapNotNull { info ->
+                    val activity = info.activityInfo
+                    if (Scope.VOICE !in grants.scopesOf(activity.packageName)) return@mapNotNull null
+                    val array = activity.metaData?.getInt(VoiceLaunch.PHRASES)?.takeIf { it != 0 }
+                        ?: return@mapNotNull null
+                    val phrases = try {
+                        pm.getResourcesForApplication(activity.applicationInfo)
+                            .getStringArray(array).toList()
+                    } catch (e: Resources.NotFoundException) {
+                        // The meta-data names something that is not a string array.
+                        return@mapNotNull null
+                    }
+                    Declared(
+                        activity.packageName,
+                        grants.labelOf(activity.packageName),
+                        ComponentName(activity.packageName, activity.name),
+                        phrases
+                    )
+                }
         declaredAt = now
         return declared
     }
@@ -170,7 +217,12 @@ class KitVoices @Inject constructor(
 /** The tools VDK apps offer the assistant's model, while they offer them, and the answers to their calls. */
 @Singleton
 class KitTools @Inject constructor(private val grants: KitGrants) : AppTools {
-    private class Offer(val app: String, val label: String, val tools: List<ToolSpec>, val calls: SendChannel<ToolCall>)
+    private class Offer(
+        val app: String,
+        val label: String,
+        val tools: List<ToolSpec>,
+        val calls: SendChannel<ToolCall>
+    )
 
     private class Waiting(val app: String, val answer: CompletableDeferred<ToolAnswer>)
 
@@ -180,19 +232,29 @@ class KitTools @Inject constructor(private val grants: KitGrants) : AppTools {
     /** [app]'s [tools] for as long as it collects their calls. */
     fun offer(app: String, tools: List<ToolSpec>): Flow<ToolCall> = channelFlow {
         for (tool in tools) {
-            if (!NAME.matches(tool.name)) throw KitException(ErrorCode.INVALID_PARAMS, "The tool name \"${tool.name}\" does not fit $NAME.")
+            if (!NAME.matches(tool.name)) throw KitException(
+                ErrorCode.INVALID_PARAMS,
+                "The tool name \"${tool.name}\" does not fit $NAME."
+            )
             if ((tool.schema as? JsonObject)?.get("type")?.jsonPrimitive?.contentOrNull != "object") {
-                throw KitException(ErrorCode.INVALID_PARAMS, "The schema of ${tool.name} is not an object schema.")
+                throw KitException(
+                    ErrorCode.INVALID_PARAMS,
+                    "The schema of ${tool.name} is not an object schema."
+                )
             }
         }
-        if (tools.map { it.name }.toSet().size != tools.size) throw KitException(ErrorCode.INVALID_PARAMS, "Two tools share a name.")
+        if (tools.map { it.name }.toSet().size != tools.size) throw KitException(
+            ErrorCode.INVALID_PARAMS,
+            "Two tools share a name."
+        )
         val offer = Offer(app, grants.labelOf(app), tools, channel)
         offers += offer
         awaitClose { offers -= offer }
     }
 
     fun answer(app: String, answer: ToolAnswer) {
-        val call = waiting[answer.call]?.takeIf { it.app == app } ?: throw expired("call", answer.call)
+        val call =
+            waiting[answer.call]?.takeIf { it.app == app } ?: throw expired("call", answer.call)
         call.answer.complete(answer)
     }
 
@@ -202,7 +264,12 @@ class KitTools @Inject constructor(private val grants: KitGrants) : AppTools {
         return offers.flatMap { offer ->
             offer.tools.map { spec ->
                 val name = generateSequence(spec.name) { it + "_" }.first(used::add)
-                AppTool(name, offer.label, "[${offer.label}] ${spec.description}", spec.schema as JsonObject) { input ->
+                AppTool(
+                    name,
+                    offer.label,
+                    "[${offer.label}] ${spec.description}",
+                    spec.schema as JsonObject
+                ) { input ->
                     call(offer, spec.name, input)
                 }
             }
@@ -214,8 +281,16 @@ class KitTools @Inject constructor(private val grants: KitGrants) : AppTools {
         val answer = CompletableDeferred<ToolAnswer>()
         waiting[id] = Waiting(offer.app, answer)
         try {
-            if (offer.calls.trySend(ToolCall(id, tool, input)).isFailure) return ToolResult("${offer.label} stopped offering $tool", true)
-            val done = withTimeoutOrNull(TOOL_MS) { answer.await() } ?: return ToolResult("${offer.label} did not answer in time", true)
+            if (offer.calls.trySend(
+                    ToolCall(
+                        id,
+                        tool,
+                        input
+                    )
+                ).isFailure
+            ) return ToolResult("${offer.label} stopped offering $tool", true)
+            val done = withTimeoutOrNull(TOOL_MS) { answer.await() }
+                ?: return ToolResult("${offer.label} did not answer in time", true)
             return ToolResult(done.text, done.error)
         } finally {
             waiting.remove(id)
@@ -231,7 +306,10 @@ class KitTools @Inject constructor(private val grants: KitGrants) : AppTools {
 
 /** VDK apps' notifications on the Display; glasses without a display show none of an app's. */
 @Singleton
-class KitNotices @Inject constructor(private val connection: GlassesConnection, private val grants: KitGrants) {
+class KitNotices @Inject constructor(
+    private val connection: GlassesConnection,
+    private val grants: KitGrants
+) {
     // What each shown notification was sent with, which its removal must name.
     private val shown = ConcurrentHashMap<String, String>()
 
@@ -250,7 +328,13 @@ class KitNotices @Inject constructor(private val connection: GlassesConnection, 
         )
         shown[key] = note.uuid
         val envelope = note.envelope()
-        connection.submit { it.sendOnService(GlassesNotification.SVC, GlassesNotification.MT_UPSERT_CHUNK, envelope) }
+        connection.submit {
+            it.sendOnService(
+                GlassesNotification.SVC,
+                GlassesNotification.MT_UPSERT_CHUNK,
+                envelope
+            )
+        }
     }
 
     fun remove(app: String, id: String) {
@@ -258,17 +342,33 @@ class KitNotices @Inject constructor(private val connection: GlassesConnection, 
         val key = keyOf(app, id)
         val uuid = shown.remove(key) ?: return
         val removal = GlassesNotification.removal(key, GlassesNotification.PROVIDER_MIRRORED, uuid)
-        connection.submit { it.sendOnService(GlassesNotification.SVC, GlassesNotification.MT_REMOVE, removal) }
+        connection.submit {
+            it.sendOnService(
+                GlassesNotification.SVC,
+                GlassesNotification.MT_REMOVE,
+                removal
+            )
+        }
     }
 
     private fun ready() {
         val state = connection.state.value
-        if (state.link != LinkState.READY) throw KitException(ErrorCode.NOT_CONNECTED, "The glasses are not connected.")
-        if (!isDisplayBuild(state.info?.build)) throw KitException(ErrorCode.UNSUPPORTED, "Glasses without a display show no notifications of apps.")
+        if (state.link != LinkState.READY) throw KitException(
+            ErrorCode.NOT_CONNECTED,
+            "The glasses are not connected."
+        )
+        if (!isDisplayBuild(state.info?.build)) throw KitException(
+            ErrorCode.UNSUPPORTED,
+            "Glasses without a display show no notifications of apps."
+        )
     }
 
     private fun keyOf(app: String, id: String) = "kit:$app:$id"
 }
 
 private fun expired(what: String, id: String) =
-    KitException(ErrorCode.INVALID_PARAMS, "No $what $id is waiting: it was answered, or the glasses gave up on it.", reason = "expired")
+    KitException(
+        ErrorCode.INVALID_PARAMS,
+        "No $what $id is waiting: it was answered, or the glasses gave up on it.",
+        reason = "expired"
+    )

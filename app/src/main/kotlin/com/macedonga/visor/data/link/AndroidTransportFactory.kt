@@ -25,10 +25,15 @@ class AndroidTransportFactory(
     override fun create(link: GlassesLink): Transport = when (link) {
         is GlassesLink.Bluetooth -> LeFirstTransport(
             le = BluetoothLeTransport(context, link.address, wireLog, keeper),
-            rfcomm = BluetoothRfcommTransport(context = context, address = link.address, wireLog = wireLog),
+            rfcomm = BluetoothRfcommTransport(
+                context = context,
+                address = link.address,
+                wireLog = wireLog
+            ),
             keeper = keeper,
             onLe = { kind?.set(it) },
         )
+
         is GlassesLink.Wifi -> TcpTransport(link.host, link.port, wifiMeter, link.sockets)
     }
 }

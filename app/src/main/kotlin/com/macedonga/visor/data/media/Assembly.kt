@@ -4,6 +4,7 @@ import android.content.ContentValues
 import android.content.Context
 import android.net.Uri
 import android.provider.MediaStore
+import com.macedonga.visor.data.media.Assembly.Companion.STALE_MS
 import com.macedonga.visor.domain.model.media.Capture
 import com.macedonga.visor.domain.model.media.CaptureType
 import com.macedonga.visor.domain.model.media.Kept
@@ -12,6 +13,12 @@ import com.macedonga.visor.domain.util.LooseBoolean
 import com.macedonga.visor.domain.util.LooseInt
 import com.macedonga.visor.domain.util.SureLong
 import com.macedonga.visor.domain.util.VisorJson
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.launch
+import kotlinx.serialization.Serializable
 import java.io.File
 import java.io.OutputStream
 import java.nio.file.Files
@@ -19,12 +26,6 @@ import java.nio.file.StandardCopyOption
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.launch
-import kotlinx.serialization.Serializable
 
 /**
  * Gathers each capture's files as they land, in any order, and once the photo or video and what goes with it are
@@ -62,15 +63,26 @@ class Assembly(
         val dir = File(staging, capture.handle).apply { mkdirs() }
         Files.move(file.toPath(), File(dir, name).toPath(), StandardCopyOption.REPLACE_EXISTING)
         File(dir, META).writeText(
-            VisorJson.encodeToString(Staged(capture.type, capture.takenAtMillis ?: System.currentTimeMillis(), capture.landscape, capture.steadiness)),
+            VisorJson.encodeToString(
+                Staged(
+                    capture.type,
+                    capture.takenAtMillis ?: System.currentTimeMillis(),
+                    capture.landscape,
+                    capture.steadiness
+                )
+            ),
         )
-        if (capture.wanted.mapNotNull { partName(capture, it.id) }.any { !File(dir, it).exists() }) return
+        if (capture.wanted.mapNotNull { partName(capture, it.id) }
+                .any { !File(dir, it).exists() }) return
         queue.trySend { safely(dir) }
     }
 
     /** Saves a photo or video the capture list does not know, as it came; returns where it is. */
     fun saveLoose(file: File, video: Boolean): String =
-        insert(if (video) Format.MP4 else Format.HEIC, System.currentTimeMillis()) { out -> file.inputStream().use { it.copyTo(out) } }.second
+        insert(
+            if (video) Format.MP4 else Format.HEIC,
+            System.currentTimeMillis()
+        ) { out -> file.inputStream().use { it.copyTo(out) } }.second
 
     /** Whether [handle]'s photo or video is here: it is saved when the rest come, or by [saveStragglers] without them. */
     fun hasMain(handle: String): Boolean = File(File(staging, handle), MAIN).exists()
@@ -114,7 +126,12 @@ class Assembly(
                 val made = File(scratch, "$handle.mp4").apply { parentFile?.mkdirs() }
                 val finished = steadyOrCrop(dir, main, made, handle, landscape, meta.steadiness)
                 val (uri, where) = try {
-                    insert(format, takenAt) { out -> (if (finished != null) made else main).inputStream().use { it.copyTo(out) } }
+                    insert(
+                        format,
+                        takenAt
+                    ) { out ->
+                        (if (finished != null) made else main).inputStream().use { it.copyTo(out) }
+                    }
                 } finally {
                     made.delete()
                 }
@@ -126,16 +143,36 @@ class Assembly(
                 say("Saved a ${(what + "video").joinToString(" ")}: $where")
                 Kept(handle, uri.toString(), type, takenAt, lat = place?.lat, lon = place?.lon)
             }
+
             else -> {
                 main.copyTo(File(keep, STILL), overwrite = true)
-                runCatching { developed(dir, handle, type, takenAt, place, landscape) }.getOrElse { error ->
+                runCatching {
+                    developed(
+                        dir,
+                        handle,
+                        type,
+                        takenAt,
+                        place,
+                        landscape
+                    )
+                }.getOrElse { error ->
                     // A photo this phone cannot develop still goes to the gallery, as the glasses' own HEIC.
                     say("Could not develop ${handle.take(8)} (${error.message}): saving the HEIC as it came")
                     format = Format.HEIC
-                    File(dir, MOTION).takeIf { it.exists() }?.copyTo(File(keep, MOTION), overwrite = true)
-                    val (uri, where) = insert(format, takenAt) { out -> main.inputStream().use { it.copyTo(out) } }
+                    File(dir, MOTION).takeIf { it.exists() }
+                        ?.copyTo(File(keep, MOTION), overwrite = true)
+                    val (uri, where) = insert(format, takenAt) { out ->
+                        main.inputStream().use { it.copyTo(out) }
+                    }
                     say("Saved a photo: $where")
-                    Kept(handle, uri.toString(), CaptureType.PHOTO, takenAt, lat = place?.lat, lon = place?.lon)
+                    Kept(
+                        handle,
+                        uri.toString(),
+                        CaptureType.PHOTO,
+                        takenAt,
+                        lat = place?.lat,
+                        lon = place?.lon
+                    )
                 }
             }
         }
@@ -146,7 +183,12 @@ class Assembly(
         if (old != null && old.toString() != kept.uri) {
             // The new copy took a "(1)" name beside the old one; with the old gone it takes the plain name.
             runCatching { context.contentResolver.delete(old, null, null) }
-            val name = ContentValues().apply { put(MediaStore.MediaColumns.DISPLAY_NAME, fileName(format, takenAt)) }
+            val name = ContentValues().apply {
+                put(
+                    MediaStore.MediaColumns.DISPLAY_NAME,
+                    fileName(format, takenAt)
+                )
+            }
             runCatching { context.contentResolver.update(Uri.parse(kept.uri), name, null, null) }
         }
         dir.deleteRecursively()
@@ -154,14 +196,22 @@ class Assembly(
     }
 
     /** A photo or live photo as the gallery keeps it: a JPEG, with the clip after it for a live photo. */
-    private fun developed(dir: File, handle: String, type: CaptureType, takenAt: Long, place: Place?, landscape: Boolean): Kept {
+    private fun developed(
+        dir: File,
+        handle: String,
+        type: CaptureType,
+        takenAt: Long,
+        place: Place?,
+        landscape: Boolean
+    ): Kept {
         val main = File(dir, MAIN)
         val whole = decodeStill(main)
         val motion = File(dir, MOTION).takeIf { type == CaptureType.LIVE && it.exists() }
         val frames = readFrames(File(dir, FRAMES)).orEmpty()
         // The clip is matched against the whole frame, which it shows.
         val key = motion?.let { matchFrame(it, whole) }
-        val bitmap = if (landscape) landscapeCrop(whole).also { if (it !== whole) whole.recycle() } else whole
+        val bitmap =
+            if (landscape) landscapeCrop(whole).also { if (it !== whole) whole.recycle() } else whole
         val jpeg = try {
             jpegWithExif(bitmap, main, takenAt, place, File(scratch, "$handle.jpg"))
         } finally {
@@ -179,15 +229,41 @@ class Assembly(
         val what = if (motion != null) "live photo" else "photo"
         say(if (landscape) "Saved a landscape $what: $where" else "Saved a $what: $where")
         return Kept(
-            handle, uri.toString(), if (motion != null) CaptureType.LIVE else CaptureType.PHOTO, takenAt,
-            clipBytes = motion?.length() ?: 0, keyFrameUs = keyUs, shutterNs = shutterNs, lat = place?.lat, lon = place?.lon,
+            handle,
+            uri.toString(),
+            if (motion != null) CaptureType.LIVE else CaptureType.PHOTO,
+            takenAt,
+            clipBytes = motion?.length() ?: 0,
+            keyFrameUs = keyUs,
+            shutterNs = shutterNs,
+            lat = place?.lat,
+            lon = place?.lon,
         )
     }
 
     /** The video steadied, cut to landscape or sped up as a hyperlapse into [made], or null to keep it as it came: nothing to do,
      * or this phone could not. */
-    private fun steadyOrCrop(dir: File, main: File, made: File, handle: String, landscape: Boolean, steadiness: Int): Finished? =
-        runCatching { finishVideo(context, main, made, File(dir, IMU), File(dir, FRAMES), steadiness, landscape, steadyOnPhone, steadiedOnGlasses) }.getOrElse {
+    private fun steadyOrCrop(
+        dir: File,
+        main: File,
+        made: File,
+        handle: String,
+        landscape: Boolean,
+        steadiness: Int
+    ): Finished? =
+        runCatching {
+            finishVideo(
+                context,
+                main,
+                made,
+                File(dir, IMU),
+                File(dir, FRAMES),
+                steadiness,
+                landscape,
+                steadyOnPhone,
+                steadiedOnGlasses
+            )
+        }.getOrElse {
             say("Could not steady or crop ${handle.take(8)} (${it.message}): saving it as it came")
             null
         }
@@ -199,7 +275,11 @@ class Assembly(
     }
 
     /** The new row, and where it is as MediaStore has it. */
-    private fun insert(format: Format, takenAt: Long, write: (OutputStream) -> Unit): Pair<Uri, String> {
+    private fun insert(
+        format: Format,
+        takenAt: Long,
+        write: (OutputStream) -> Unit
+    ): Pair<Uri, String> {
         val video = format.video
         val album = albums.path(video)
         val values = ContentValues().apply {
@@ -209,8 +289,9 @@ class Assembly(
             put(MediaStore.MediaColumns.DATE_TAKEN, takenAt)
             put(MediaStore.MediaColumns.IS_PENDING, 1)
         }
-        val collection = if (video) MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
-        else MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+        val collection =
+            if (video) MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+            else MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
         val resolver = context.contentResolver
         val uri = resolver.insert(collection, values) ?: error("the gallery would not take it")
         try {
@@ -245,7 +326,9 @@ class Assembly(
         private val NAME: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss")
 
         private fun fileName(format: Format, takenAt: Long) =
-            "Visor_" + NAME.format(Instant.ofEpochMilli(takenAt).atZone(ZoneId.systemDefault())) + "." + format.ext
+            "Visor_" + NAME.format(
+                Instant.ofEpochMilli(takenAt).atZone(ZoneId.systemDefault())
+            ) + "." + format.ext
 
         private fun partName(capture: Capture, assetId: String): String? = when (assetId) {
             capture.main?.id -> MAIN

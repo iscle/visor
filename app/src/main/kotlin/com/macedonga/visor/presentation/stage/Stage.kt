@@ -29,12 +29,20 @@ internal fun GlassesStage(liveliness: Float, active: Boolean, modifier: Modifier
     // The tilt sensor listens only while the pair is on screen.
     if (active) Tilt(light, pose, renderer)
     Drift(light, pose, liveliness, renderer)
-    AndroidView(factory = { TextureView(it).also(renderer::attach) }, modifier = modifier, onRelease = { renderer.detach(it) })
+    AndroidView(
+        factory = { TextureView(it).also(renderer::attach) },
+        modifier = modifier,
+        onRelease = { renderer.detach(it) })
 }
 
 /** The pair's own slow turn, lean, roll and float, from waves with no common beat; [liveliness] scales it, eased. */
 @Composable
-private fun Drift(light: LightFrame, pose: GlassesPose, liveliness: Float, renderer: GlassesRenderer) {
+private fun Drift(
+    light: LightFrame,
+    pose: GlassesPose,
+    liveliness: Float,
+    renderer: GlassesRenderer
+) {
     val target = rememberUpdatedState(liveliness)
     LaunchedEffect(renderer) {
         var amount = target.value
@@ -50,7 +58,8 @@ private fun Drift(light: LightFrame, pose: GlassesPose, liveliness: Float, rende
     }
 }
 
-private fun wave(t: Float, periodSeconds: Float, phase: Float = 0f) = sin(2 * PI.toFloat() * t / periodSeconds + phase)
+private fun wave(t: Float, periodSeconds: Float, phase: Float = 0f) =
+    sin(2 * PI.toFloat() * t / periodSeconds + phase)
 
 /** The phone's tilt as parallax, against a rest that follows slowly so any grip levels out; only while started. */
 @Composable
@@ -68,9 +77,12 @@ private fun Tilt(light: LightFrame, pose: GlassesPose, renderer: GlassesRenderer
 
             override fun onSensorChanged(event: SensorEvent) {
                 val (gx, gy, gz) = event.values
-                val sideNow = Math.toDegrees(atan2(gx.toDouble(), sqrt((gy * gy + gz * gz).toDouble()))).toFloat()
+                val sideNow =
+                    Math.toDegrees(atan2(gx.toDouble(), sqrt((gy * gy + gz * gz).toDouble())))
+                        .toFloat()
                 val forwardNow = Math.toDegrees(atan2(gz.toDouble(), gy.toDouble())).toFloat()
-                val dt = if (last == 0L) 0f else ((event.timestamp - last) / 1e9f).coerceIn(0f, 0.1f)
+                val dt =
+                    if (last == 0L) 0f else ((event.timestamp - last) / 1e9f).coerceIn(0f, 0.1f)
                 last = event.timestamp
                 if (restSide.isNaN()) {
                     restSide = sideNow
@@ -81,7 +93,10 @@ private fun Tilt(light: LightFrame, pose: GlassesPose, renderer: GlassesRenderer
                 restForward += (forwardNow - restForward) * follow
                 val ease = 1f - exp(-dt / EASE_SECONDS)
                 side += ((sideNow - restSide).coerceIn(-MAX_TILT, MAX_TILT) - side) * ease
-                forward += ((forwardNow - restForward).coerceIn(-MAX_TILT, MAX_TILT) - forward) * ease
+                forward += ((forwardNow - restForward).coerceIn(
+                    -MAX_TILT,
+                    MAX_TILT
+                ) - forward) * ease
                 // With animations off the pair stays put, whatever the phone does.
                 val moved = if (light.still) 0f else 1f
                 pose.tiltYawDegrees = -side * 0.55f * moved

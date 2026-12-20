@@ -11,12 +11,6 @@ import com.macedonga.visor.domain.util.SureLong
 import com.macedonga.visor.domain.util.TextField
 import com.macedonga.visor.domain.util.VisorJson
 import dagger.hilt.android.qualifiers.ApplicationContext
-import java.io.File
-import java.security.KeyFactory
-import java.security.PrivateKey
-import java.security.spec.PKCS8EncodedKeySpec
-import javax.inject.Inject
-import javax.inject.Singleton
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.MapSerializer
@@ -25,6 +19,12 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonTransformingSerializer
 import kotlinx.serialization.json.decodeFromJsonElement
+import java.io.File
+import java.security.KeyFactory
+import java.security.PrivateKey
+import java.security.spec.PKCS8EncodedKeySpec
+import javax.inject.Inject
+import javax.inject.Singleton
 
 /** What Visor set up on one pair for Meta's toolkit: the manifest it signs, and whether the grants went in. */
 data class ToolkitPair(
@@ -62,9 +62,19 @@ class ToolkitStore @Inject constructor(@ApplicationContext context: Context) {
     fun appKey(): Pair<PrivateKey, ByteArray> {
         val state = read()
         val kept = state.appKey
-        if (!kept.isNullOrEmpty()) return pkcs8(Base64.decode(kept, Base64.NO_WRAP)) to checkNotNull(state.appPublic) { "no public half" }.hexToByteArray()
+        if (!kept.isNullOrEmpty()) return pkcs8(
+            Base64.decode(
+                kept,
+                Base64.NO_WRAP
+            )
+        ) to checkNotNull(state.appPublic) { "no public half" }.hexToByteArray()
         val made = Ecdh.generateEphemeral()
-        write(state.copy(appKey = Base64.encodeToString(made.privateKey.encoded, Base64.NO_WRAP), appPublic = made.publicKey64.toHexString()))
+        write(
+            state.copy(
+                appKey = Base64.encodeToString(made.privateKey.encoded, Base64.NO_WRAP),
+                appPublic = made.publicKey64.toHexString()
+            )
+        )
         return made.privateKey to made.publicKey64
     }
 
@@ -85,7 +95,8 @@ class ToolkitStore @Inject constructor(@ApplicationContext context: Context) {
 
     /** The unsealed toolkit state for an encrypted backup, or null when none is saved. */
     @Synchronized
-    internal fun exportState(): ToolkitState? = if (file.exists()) runCatching { read() }.getOrNull() else null
+    internal fun exportState(): ToolkitState? =
+        if (file.exists()) runCatching { read() }.getOrNull() else null
 
     /** Restores toolkit state from an encrypted backup before resealing: fails on an app key that does not read, and leaves out a pair that does not. */
     @Synchronized
@@ -95,7 +106,9 @@ class ToolkitStore @Inject constructor(@ApplicationContext context: Context) {
     }
 
     private fun read(): ToolkitState =
-        if (file.exists()) VisorJson.decodeFromString(sealer.unseal(file.readBytes()).decodeToString()) else ToolkitState()
+        if (file.exists()) VisorJson.decodeFromString(
+            sealer.unseal(file.readBytes()).decodeToString()
+        ) else ToolkitState()
 
     private fun write(state: ToolkitState) {
         val next = File(file.path + ".new")
@@ -104,7 +117,8 @@ class ToolkitStore @Inject constructor(@ApplicationContext context: Context) {
     }
 
     companion object {
-        fun pkcs8(encoded: ByteArray): PrivateKey = KeyFactory.getInstance("EC").generatePrivate(PKCS8EncodedKeySpec(encoded))
+        fun pkcs8(encoded: ByteArray): PrivateKey =
+            KeyFactory.getInstance("EC").generatePrivate(PKCS8EncodedKeySpec(encoded))
     }
 }
 
@@ -131,8 +145,15 @@ internal class PairState(
     val manifest: String = "",
 ) {
     constructor(p: ToolkitPair) : this(
-        Base64.encodeToString(p.authority, Base64.NO_WRAP), p.authorityPublic.toHexString(), p.version, p.salt.toHexString(), p.groupId.toHexString(),
-        p.devices.joinToString(","), p.granted, p.format, p.manifest?.let { Base64.encodeToString(it, Base64.NO_WRAP) }.orEmpty(),
+        Base64.encodeToString(p.authority, Base64.NO_WRAP),
+        p.authorityPublic.toHexString(),
+        p.version,
+        p.salt.toHexString(),
+        p.groupId.toHexString(),
+        p.devices.joinToString(","),
+        p.granted,
+        p.format,
+        p.manifest?.let { Base64.encodeToString(it, Base64.NO_WRAP) }.orEmpty(),
     )
 
     fun pair() = ToolkitPair(
@@ -149,7 +170,14 @@ internal class PairState(
 }
 
 /** The pairs that read: one that does not is as good as not set up, and takes nothing else with it. */
-private object PairStates : JsonTransformingSerializer<Map<String, PairState>>(MapSerializer(String.serializer(), PairState.serializer())) {
+private object PairStates : JsonTransformingSerializer<Map<String, PairState>>(
+    MapSerializer(
+        String.serializer(),
+        PairState.serializer()
+    )
+) {
     override fun transformDeserialize(element: JsonElement): JsonElement =
-        JsonObject((element as? JsonObject).orEmpty().filterValues { runCatching { VisorJson.decodeFromJsonElement<PairState>(it) }.isSuccess })
+        JsonObject(
+            (element as? JsonObject).orEmpty()
+                .filterValues { runCatching { VisorJson.decodeFromJsonElement<PairState>(it) }.isSuccess })
 }

@@ -19,11 +19,11 @@ import com.macedonga.visor.domain.model.log.RequestSource
 import com.macedonga.visor.domain.util.VisorJson
 import com.macedonga.visor.util.allows
 import dagger.hilt.android.qualifiers.ApplicationContext
-import javax.inject.Inject
-import javax.inject.Singleton
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import javax.inject.Inject
+import javax.inject.Singleton
 
 /**
  * The phone's recent calls, asked for twice by the Display:
@@ -43,25 +43,52 @@ class PhoneCalls @Inject constructor(
 ) : Responder {
     private val scope = responderScope(log, "Calls")
 
-    private data class Call(val id: Long, val name: String?, val number: String?, val type: Int, val date: Long, val duration: Long, val video: Boolean)
+    private data class Call(
+        val id: Long,
+        val name: String?,
+        val number: String?,
+        val type: Int,
+        val date: Long,
+        val duration: Long,
+        val video: Boolean
+    )
 
     @Serializable
     private class Added(val cType: String = "CDEntryAdd", val id: String, val entry: Entry)
 
     @Serializable
     private class Entry(
-        val id: Long, val cachedName: String?, val phoneNumber: String?, val type: String, val dateEpochMilliseconds: Long, val durationSeconds: Long,
+        val id: Long,
+        val cachedName: String?,
+        val phoneNumber: String?,
+        val type: String,
+        val dateEpochMilliseconds: Long,
+        val durationSeconds: Long,
     )
 
     override suspend fun respond(message: DataXMessage, connection: DataXConnection) {
         if (message.info.messageType != MT_SYNC_REQUEST || message.info.flags.isClosed) return
-        val requestId = runCatching { PhoneBookSyncRequest.parseFrom(message.payload).requestId }.getOrDefault("")
+        val requestId =
+            runCatching { PhoneBookSyncRequest.parseFrom(message.payload).requestId }.getOrDefault("")
         val reply = DataXConnection.mirror(message.info.channelId)
         scope.launch {
             val id = requests.start("calls://sync", RequestSource.CALLS)
             try {
-                val calls = if (context.allows(Manifest.permission.READ_CALL_LOG)) recent(MAX_CALLS) else null
-                val log = calls?.map { Added(id = it.date.toString(), entry = Entry(it.id, it.name, it.number, typeName(it.type), it.date, it.duration)) }
+                val calls =
+                    if (context.allows(Manifest.permission.READ_CALL_LOG)) recent(MAX_CALLS) else null
+                val log = calls?.map {
+                    Added(
+                        id = it.date.toString(),
+                        entry = Entry(
+                            it.id,
+                            it.name,
+                            it.number,
+                            typeName(it.type),
+                            it.date,
+                            it.duration
+                        )
+                    )
+                }
                 val body = phoneBookSyncResponse {
                     this.requestId = requestId
                     serializedCallLog = if (log != null) NULLS_TOLD.encodeToString(log) else ""
@@ -69,7 +96,12 @@ class PhoneCalls @Inject constructor(
                     companionPhoneOsType = OS_ANDROID
                 }.toByteArray()
                 connection.send(reply, body, messageType = MT_SYNC_RESPONSE)
-                if (calls != null) requests.finish(id, "${calls.size} calls", failed = false, bytes = body.size.toLong())
+                if (calls != null) requests.finish(
+                    id,
+                    "${calls.size} calls",
+                    failed = false,
+                    bytes = body.size.toLong()
+                )
                 else requests.finish(id, "call history not allowed", failed = true)
             } catch (e: Exception) {
                 requests.finish(id, "failed: ${e.message}", failed = true)
@@ -83,10 +115,12 @@ class PhoneCalls @Inject constructor(
             val provider = request.providerValue
             val id = requests.start("calls://recent/$provider", RequestSource.CALLS)
             try {
-                val count = request.count.takeIf { it > 0 }?.coerceAtMost(MAX_CALLS) ?: DEFAULT_RECENT
+                val count =
+                    request.count.takeIf { it > 0 }?.coerceAtMost(MAX_CALLS) ?: DEFAULT_RECENT
                 val native = provider == GlassesNotification.PROVIDER_NATIVE
                 val allowed = context.allows(Manifest.permission.READ_CALL_LOG)
-                val calls = if (native && allowed) recent(count).filter { it.type != CallLog.Calls.VOICEMAIL_TYPE } else emptyList()
+                val calls =
+                    if (native && allowed) recent(count).filter { it.type != CallLog.Calls.VOICEMAIL_TYPE } else emptyList()
                 val body = loadCallLogResponse {
                     requestId = request.requestId
                     for (c in calls) callLogs += callLog {
@@ -103,7 +137,12 @@ class PhoneCalls @Inject constructor(
                     !allowed -> "call history not allowed"
                     else -> "${calls.size} calls"
                 }
-                requests.finish(id, outcome, failed = native && !allowed, bytes = body.size.toLong())
+                requests.finish(
+                    id,
+                    outcome,
+                    failed = native && !allowed,
+                    bytes = body.size.toLong()
+                )
             } catch (e: Exception) {
                 requests.finish(id, "failed: ${e.message}", failed = true)
             }
@@ -113,18 +152,30 @@ class PhoneCalls @Inject constructor(
     private fun recent(count: Int): List<Call> {
         val calls = ArrayList<Call>()
         val columns = arrayOf(
-            CallLog.Calls._ID, CallLog.Calls.CACHED_NAME, CallLog.Calls.NUMBER, CallLog.Calls.TYPE, CallLog.Calls.DATE,
-            CallLog.Calls.DURATION, CallLog.Calls.FEATURES,
+            CallLog.Calls._ID,
+            CallLog.Calls.CACHED_NAME,
+            CallLog.Calls.NUMBER,
+            CallLog.Calls.TYPE,
+            CallLog.Calls.DATE,
+            CallLog.Calls.DURATION,
+            CallLog.Calls.FEATURES,
         )
-        val uri = CallLog.Calls.CONTENT_URI.buildUpon().appendQueryParameter(CallLog.Calls.LIMIT_PARAM_KEY, count.toString()).build()
-        context.contentResolver.query(uri, columns, null, null, "${CallLog.Calls.DATE} DESC")?.use { c ->
-            while (c.moveToNext() && calls.size < count) {
-                calls += Call(
-                    c.getLong(0), c.getString(1), c.getString(2), c.getInt(3), c.getLong(4), c.getLong(5),
-                    c.getInt(6) and CallLog.Calls.FEATURES_VIDEO != 0,
-                )
+        val uri = CallLog.Calls.CONTENT_URI.buildUpon()
+            .appendQueryParameter(CallLog.Calls.LIMIT_PARAM_KEY, count.toString()).build()
+        context.contentResolver.query(uri, columns, null, null, "${CallLog.Calls.DATE} DESC")
+            ?.use { c ->
+                while (c.moveToNext() && calls.size < count) {
+                    calls += Call(
+                        c.getLong(0),
+                        c.getString(1),
+                        c.getString(2),
+                        c.getInt(3),
+                        c.getLong(4),
+                        c.getLong(5),
+                        c.getInt(6) and CallLog.Calls.FEATURES_VIDEO != 0,
+                    )
+                }
             }
-        }
         return calls
     }
 

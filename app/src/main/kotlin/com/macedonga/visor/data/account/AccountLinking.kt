@@ -20,9 +20,6 @@ import com.macedonga.visor.domain.model.account.LinkOutcome
 import com.macedonga.visor.domain.model.account.LinkedAccountRef
 import com.macedonga.visor.domain.model.account.LinkedAccountType
 import com.macedonga.visor.domain.repository.account.AccountLinkRepository
-import java.util.UUID
-import javax.inject.Inject
-import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
@@ -32,6 +29,9 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import java.util.UUID
+import javax.inject.Inject
+import javax.inject.Singleton
 
 /**
  * svc89, wearables_whatsapp_linking: the Meta account linking the Meta app runs with the Display. Visor opens the
@@ -51,7 +51,13 @@ class AccountLinking @Inject constructor(
 
     override suspend fun metaPresent(): Boolean? {
         val request = isMetaAccountPresentRequest { attemptId = uuid() }
-        val answer = ask(MT_PRESENT_REQUEST, MT_PRESENT_RESPONSE, request, ANSWER_MS, IsMetaAccountPresentResponse::parseFrom) ?: return null
+        val answer = ask(
+            MT_PRESENT_REQUEST,
+            MT_PRESENT_RESPONSE,
+            request,
+            ANSWER_MS,
+            IsMetaAccountPresentResponse::parseFrom
+        ) ?: return null
         return answer.isPresent
     }
 
@@ -77,7 +83,13 @@ class AccountLinking @Inject constructor(
             name = identity.name
             uuid = uuid()
         }
-        val answer = ask(MT_META_SYNC_REQUEST, MT_META_SYNC_RESPONSE, request, ANSWER_MS, MetaAccountSyncResponse::parseFrom)
+        val answer = ask(
+            MT_META_SYNC_REQUEST,
+            MT_META_SYNC_RESPONSE,
+            request,
+            ANSWER_MS,
+            MetaAccountSyncResponse::parseFrom
+        )
         if (answer == null) {
             log.add("Accounts: the glasses did not answer the Meta account")
             return LinkOutcome.NO_ANSWER
@@ -93,7 +105,13 @@ class AccountLinking @Inject constructor(
     override suspend fun linkedAccounts(): List<LinkedAccountRef>? {
         if (!login.source.hasCachedLogin) return null
         return try {
-            withContext(Dispatchers.IO) { fetchLinkedAccounts(login.source.withToken { exchangeAccountToken(it) }.accessToken) }
+            withContext(Dispatchers.IO) {
+                fetchLinkedAccounts(login.source.withToken {
+                    exchangeAccountToken(
+                        it
+                    )
+                }.accessToken)
+            }
         } catch (error: TokenError) {
             log.add("Accounts: ${error.message}")
             null
@@ -106,8 +124,10 @@ class AccountLinking @Inject constructor(
         val found = try {
             withContext(Dispatchers.IO) {
                 val accountsToken = login.source.withToken { exchangeAccountToken(it) }.accessToken
-                val account = fetchLinkedAccounts(accountsToken).firstOrNull { it.type == type } ?: return@withContext null
-                val tokens = fetchLinkedTokens(accountsToken, account, login.deviceId) ?: throw TokenError("Meta gave no $name token")
+                val account = fetchLinkedAccounts(accountsToken).firstOrNull { it.type == type }
+                    ?: return@withContext null
+                val tokens = fetchLinkedTokens(accountsToken, account, login.deviceId)
+                    ?: throw TokenError("Meta gave no $name token")
                 val metadata = try {
                     fetchLinkedMetadata(type, tokens)
                 } catch (error: TokenError) {
@@ -137,7 +157,13 @@ class AccountLinking @Inject constructor(
             }
         }
         if (metadata == null) log.add("Accounts: sending $name without its ids; the glasses look it up")
-        val answer = ask(MT_LINKED_SYNC_REQUEST, MT_LINKED_SYNC_RESPONSE, request, LINKED_MS, MetaLinkedAccountSyncResponse::parseFrom)
+        val answer = ask(
+            MT_LINKED_SYNC_REQUEST,
+            MT_LINKED_SYNC_RESPONSE,
+            request,
+            LINKED_MS,
+            MetaLinkedAccountSyncResponse::parseFrom
+        )
         if (answer == null) {
             log.add("Accounts: the glasses did not answer the $name account")
             return LinkOutcome.NO_ANSWER
@@ -151,12 +177,22 @@ class AccountLinking @Inject constructor(
     }
 
     /** Sends one request on svc89 and waits for the answer of [answer] type; null when none comes in [waitMs]. */
-    private suspend fun <T> ask(type: Int, answer: Int, request: MessageLite, waitMs: Long, parse: (ByteArray) -> T): T? = lock.withLock {
+    private suspend fun <T> ask(
+        type: Int,
+        answer: Int,
+        request: MessageLite,
+        waitMs: Long,
+        parse: (ByteArray) -> T
+    ): T? = lock.withLock {
         coroutineScope {
             val fromGlasses = Channel<ServiceData>(Channel.UNLIMITED)
             // Subscribed before the request goes out, so the answer is not missed.
             val listening = launch(start = CoroutineStart.UNDISPATCHED) {
-                connection.serviceData.collect { if (it.serviceId == SVC && it.messageType == answer) fromGlasses.send(it) }
+                connection.serviceData.collect {
+                    if (it.serviceId == SVC && it.messageType == answer) fromGlasses.send(
+                        it
+                    )
+                }
             }
             try {
                 connection.submit { it.sendOnService(SVC, type, request.toByteArray()) }

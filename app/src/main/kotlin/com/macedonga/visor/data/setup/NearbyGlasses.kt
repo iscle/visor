@@ -30,8 +30,6 @@ import com.macedonga.visor.domain.model.setup.BondFailed
 import com.macedonga.visor.domain.model.setup.NearbyPair
 import com.macedonga.visor.domain.repository.setup.GlassesScanRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
-import javax.inject.Inject
-import javax.inject.Singleton
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.delay
@@ -39,10 +37,15 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import javax.inject.Inject
+import javax.inject.Singleton
 
 /** Finds Meta glasses (company id 0x01AB or service 0xFD5F) and bonds them over LE; the glasses derive the classic key from it. */
 @Singleton
-class NearbyGlasses @Inject constructor(@ApplicationContext private val context: Context, private val log: EventLog) : GlassesScanRepository {
+class NearbyGlasses @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val log: EventLog
+) : GlassesScanRepository {
     private val adapter: BluetoothAdapter? get() = context.getSystemService(BluetoothManager::class.java)?.adapter
 
     override val enabled: Boolean get() = adapter?.isEnabled == true
@@ -64,6 +67,7 @@ class NearbyGlasses @Inject constructor(@ApplicationContext private val context:
             }
             trySend(list)
         }
+
         val callback = object : ScanCallback() {
             override fun onScanResult(callbackType: Int, result: ScanResult) {
                 val record = result.scanRecord ?: return
@@ -72,10 +76,20 @@ class NearbyGlasses @Inject constructor(@ApplicationContext private val context:
                 val advert = data?.let(::advert)
                 if (advert?.product in PRODUCT_BANDS) return
                 val device = result.device
-                val name = record.deviceName ?: runCatching { device.name }.getOrNull() ?: nameOf(advert?.product)
+                val name = record.deviceName ?: runCatching { device.name }.getOrNull() ?: nameOf(
+                    advert?.product
+                )
                 if (BAND_NAME.containsMatchIn(name)) return
-                val pair = NearbyPair(device.address, name, result.rssi, advert?.pairing == true, device.bondState == BluetoothDevice.BOND_BONDED)
-                synchronized(heard) { heard[device.address] = pair to SystemClock.elapsedRealtime() }
+                val pair = NearbyPair(
+                    device.address,
+                    name,
+                    result.rssi,
+                    advert?.pairing == true,
+                    device.bondState == BluetoothDevice.BOND_BONDED
+                )
+                synchronized(heard) {
+                    heard[device.address] = pair to SystemClock.elapsedRealtime()
+                }
                 publish()
             }
 
@@ -84,7 +98,11 @@ class NearbyGlasses @Inject constructor(@ApplicationContext private val context:
             }
         }
         // No filters: offloaded manufacturer filters with empty data match nothing on some chips; the screen is on anyway.
-        scanner.startScan(null, ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build(), callback)
+        scanner.startScan(
+            null,
+            ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build(),
+            callback
+        )
         val sweep = launch {
             while (true) {
                 delay(SWEEP_MS)
@@ -106,7 +124,13 @@ class NearbyGlasses @Inject constructor(@ApplicationContext private val context:
     @SuppressLint("MissingPermission")
     override fun bonded(): List<NearbyPair> = runCatching {
         adapter?.bondedDevices.orEmpty()
-            .filter { d -> d.name?.let { GLASSES_NAME.containsMatchIn(it) && !BAND_NAME.containsMatchIn(it) } == true }
+            .filter { d ->
+                d.name?.let {
+                    GLASSES_NAME.containsMatchIn(it) && !BAND_NAME.containsMatchIn(
+                        it
+                    )
+                } == true
+            }
             .map { NearbyPair(it.address, it.name, null, pairing = false, bonded = true) }
     }.getOrDefault(emptyList())
 
@@ -116,7 +140,8 @@ class NearbyGlasses @Inject constructor(@ApplicationContext private val context:
      */
     @SuppressLint("MissingPermission", "NewApi")
     override suspend fun bond(address: String, newLink: Boolean): String {
-        val adapter = adapter?.takeIf { it.isEnabled } ?: throw BondFailed(BondFailed.Why.BLUETOOTH_OFF)
+        val adapter =
+            adapter?.takeIf { it.isEnabled } ?: throw BondFailed(BondFailed.Why.BLUETOOTH_OFF)
         val device = adapter.getRemoteDevice(address)
         if (device.bondState == BluetoothDevice.BOND_BONDED) return address
         val before = adapter.bondedDevices.map { it.address }.toSet()
@@ -127,6 +152,7 @@ class NearbyGlasses @Inject constructor(@ApplicationContext private val context:
         fun letGo() {
             link?.let { runCatching { it.disconnect() }; it.close() }
         }
+
         val kept = try {
             awaitBond(adapter, device, before, modern)
         } catch (error: Throwable) {
@@ -146,8 +172,14 @@ class NearbyGlasses @Inject constructor(@ApplicationContext private val context:
     }
 
     @SuppressLint("MissingPermission", "NewApi")
-    private suspend fun awaitBond(adapter: BluetoothAdapter, device: BluetoothDevice, before: Set<String>, modern: Boolean): String {
-        val asked = if (modern) device.createBond(BluetoothDevice.TRANSPORT_LE) else device.createBond()
+    private suspend fun awaitBond(
+        adapter: BluetoothAdapter,
+        device: BluetoothDevice,
+        before: Set<String>,
+        modern: Boolean
+    ): String {
+        val asked =
+            if (modern) device.createBond(BluetoothDevice.TRANSPORT_LE) else device.createBond()
         // The glasses may start the bond themselves once the link is up.
         if (!asked && device.bondState == BluetoothDevice.BOND_NONE) throw BondFailed(BondFailed.Why.REFUSED)
         var bonding = false
@@ -174,18 +206,40 @@ class NearbyGlasses @Inject constructor(@ApplicationContext private val context:
      * [name], to close; true once it has. The phone may name that link by an address the app never saw.
      */
     @SuppressLint("MissingPermission")
-    private suspend fun leLinkClosed(addresses: Set<String>, name: String?, letGo: () -> Unit): Boolean {
+    private suspend fun leLinkClosed(
+        addresses: Set<String>,
+        name: String?,
+        letGo: () -> Unit
+    ): Boolean {
         val closed = CompletableDeferred<Unit>()
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(c: Context, intent: Intent) {
-                val device = IntentCompat.getParcelableExtra(intent, BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java) ?: return
+                val device = IntentCompat.getParcelableExtra(
+                    intent,
+                    BluetoothDevice.EXTRA_DEVICE,
+                    BluetoothDevice::class.java
+                ) ?: return
                 // A classic link to the same address closing says nothing about the LE one.
-                if (intent.getIntExtra(BluetoothDevice.EXTRA_TRANSPORT, BluetoothDevice.TRANSPORT_LE) != BluetoothDevice.TRANSPORT_LE) return
-                if (addresses.any { it.equals(device.address, ignoreCase = true) } || (name != null && device.name == name)) closed.complete(Unit)
+                if (intent.getIntExtra(
+                        BluetoothDevice.EXTRA_TRANSPORT,
+                        BluetoothDevice.TRANSPORT_LE
+                    ) != BluetoothDevice.TRANSPORT_LE
+                ) return
+                if (addresses.any {
+                        it.equals(
+                            device.address,
+                            ignoreCase = true
+                        )
+                    } || (name != null && device.name == name)) closed.complete(Unit)
             }
         }
         // Sent by the Bluetooth app, not the system: a receiver that is not exported never hears it.
-        ContextCompat.registerReceiver(context, receiver, IntentFilter(BluetoothDevice.ACTION_ACL_DISCONNECTED), ContextCompat.RECEIVER_EXPORTED)
+        ContextCompat.registerReceiver(
+            context,
+            receiver,
+            IntentFilter(BluetoothDevice.ACTION_ACL_DISCONNECTED),
+            ContextCompat.RECEIVER_EXPORTED
+        )
         return try {
             letGo()
             withTimeoutOrNull(LINK_GONE_MS) { closed.await() } != null
@@ -204,7 +258,14 @@ class NearbyGlasses @Inject constructor(@ApplicationContext private val context:
                 if (newState == BluetoothProfile.STATE_DISCONNECTED) up.complete(false)
             }
         }
-        val gatt = runCatching { device.connectGatt(context, false, callback, BluetoothDevice.TRANSPORT_LE) }.getOrNull() ?: return null
+        val gatt = runCatching {
+            device.connectGatt(
+                context,
+                false,
+                callback,
+                BluetoothDevice.TRANSPORT_LE
+            )
+        }.getOrNull() ?: return null
         if (withTimeoutOrNull(LINK_MS) { up.await() } == true) return gatt
         gatt.close()
         return null
@@ -217,7 +278,8 @@ class NearbyGlasses @Inject constructor(@ApplicationContext private val context:
     @RequiresApi(37)
     @SuppressLint("MissingPermission")
     suspend fun bondClassic(address: String, until: Long): Int {
-        val adapter = adapter?.takeIf { it.isEnabled } ?: throw BondFailed(BondFailed.Why.BLUETOOTH_OFF)
+        val adapter =
+            adapter?.takeIf { it.isEnabled } ?: throw BondFailed(BondFailed.Why.BLUETOOTH_OFF)
         val device = adapter.getRemoteDevice(address)
         if (device.bondState == BluetoothDevice.BOND_BONDED) return device.type
         if (!device.createBond(BluetoothDevice.TRANSPORT_BREDR)) throw BondFailed(BondFailed.Why.REFUSED)
@@ -234,21 +296,36 @@ class NearbyGlasses @Inject constructor(@ApplicationContext private val context:
     }
 
     /** Stops a bond still under way with [address]. */
-    @SuppressLint("MissingPermission", "NewApi") // public from 37, a hidden but callable method before; runCatching takes a refusal
-    override fun cancelBond(address: String): Boolean = runCatching { adapter?.getRemoteDevice(address)?.cancelBondProcess() == true }.getOrDefault(false)
+    @SuppressLint(
+        "MissingPermission",
+        "NewApi"
+    ) // public from 37, a hidden but callable method before; runCatching takes a refusal
+    override fun cancelBond(address: String): Boolean =
+        runCatching { adapter?.getRemoteDevice(address)?.cancelBondProcess() == true }.getOrDefault(
+            false
+        )
 
     /** Every bonded device as address and type (1 classic, 2 LE, 3 dual). */
     @SuppressLint("MissingPermission")
-    fun bondedTypes(): List<Pair<String, Int>> = runCatching { adapter?.bondedDevices.orEmpty().map { it.address to it.type } }.getOrDefault(emptyList())
+    fun bondedTypes(): List<Pair<String, Int>> =
+        runCatching { adapter?.bondedDevices.orEmpty().map { it.address to it.type } }.getOrDefault(
+            emptyList()
+        )
 
     /** How the phone holds [address], for the log: bond state, type and, from Android 17, the bond on each transport. */
     @SuppressLint("MissingPermission", "NewApi")
     fun describe(address: String): String {
-        val device = runCatching { adapter?.getRemoteDevice(address) }.getOrNull() ?: return "$address unknown"
-        val base = runCatching { "$address bond ${device.bondState} type ${device.type}" }.getOrElse { "$address unreadable: ${it.message}" }
+        val device = runCatching { adapter?.getRemoteDevice(address) }.getOrNull()
+            ?: return "$address unknown"
+        val base =
+            runCatching { "$address bond ${device.bondState} type ${device.type}" }.getOrElse { "$address unreadable: ${it.message}" }
         if (Build.VERSION.SDK_INT < 37) return base
         val transports = runCatching {
-            " le ${device.getBondStatus(BluetoothDevice.TRANSPORT_LE)} bredr ${device.getBondStatus(BluetoothDevice.TRANSPORT_BREDR)}"
+            " le ${device.getBondStatus(BluetoothDevice.TRANSPORT_LE)} bredr ${
+                device.getBondStatus(
+                    BluetoothDevice.TRANSPORT_BREDR
+                )
+            }"
         }.getOrElse { " transports unreadable: ${it.message}" }
         return base + transports
     }
@@ -265,12 +342,16 @@ class NearbyGlasses @Inject constructor(@ApplicationContext private val context:
      * has just let go of is the only one advertising. [millis] caps the scan.
      */
     suspend fun bandNearby(first: Boolean, millis: Long = BAND_SCAN_MS): String? {
-        val scanner = adapter?.takeIf { it.isEnabled }?.bluetoothLeScanner ?: throw BondFailed(BondFailed.Why.BLUETOOTH_OFF)
+        val scanner = adapter?.takeIf { it.isEnabled }?.bluetoothLeScanner ?: throw BondFailed(
+            BondFailed.Why.BLUETOOTH_OFF
+        )
         val heard = HashMap<String, Pair<Boolean, Int>>()
         val any = CompletableDeferred<Unit>()
         val callback = object : ScanCallback() {
             override fun onScanResult(callbackType: Int, result: ScanResult) {
-                val advert = result.scanRecord?.getManufacturerSpecificData(META_COMPANY)?.let(::advert) ?: return
+                val advert =
+                    result.scanRecord?.getManufacturerSpecificData(META_COMPANY)?.let(::advert)
+                        ?: return
                 if (advert.product !in PRODUCT_BANDS) return
                 synchronized(heard) { heard[result.device.address] = advert.pairing to result.rssi }
                 any.complete(Unit)
@@ -279,12 +360,17 @@ class NearbyGlasses @Inject constructor(@ApplicationContext private val context:
         // The band takes a connection only at the address it advertises. Android pauses unfiltered scans while the screen
         // is off, so then the scan is filtered on the band's service, which a held or free band advertises; with the
         // screen on it stays open, as a band in pairing mode was found before.
-        val filters = if (context.getSystemService(PowerManager::class.java)?.isInteractive == false) {
-            listOf(ScanFilter.Builder().setServiceUuid(ParcelUuid(META_LE_SERVICE)).build())
-        } else {
-            null
-        }
-        scanner.startScan(filters, ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build(), callback)
+        val filters =
+            if (context.getSystemService(PowerManager::class.java)?.isInteractive == false) {
+                listOf(ScanFilter.Builder().setServiceUuid(ParcelUuid(META_LE_SERVICE)).build())
+            } else {
+                null
+            }
+        scanner.startScan(
+            filters,
+            ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build(),
+            callback
+        )
         try {
             if (first) withTimeoutOrNull(millis) { any.await() } else delay(millis)
         } finally {
@@ -303,7 +389,8 @@ class NearbyGlasses @Inject constructor(@ApplicationContext private val context:
         else Advert(u(0) or (u(1) shl 8), u(2) and 1 != 0)
     }
 
-    private fun nameOf(product: Int?) = productName(product) ?: context.getString(R.string.glasses_default_name)
+    private fun nameOf(product: Int?) =
+        productName(product) ?: context.getString(R.string.glasses_default_name)
 
     private companion object {
         const val META_COMPANY = 0x01AB

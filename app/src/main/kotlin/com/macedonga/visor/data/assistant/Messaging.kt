@@ -7,7 +7,12 @@ data class Conversation(val key: String, val sender: String, val app: String)
 data class ChatLine(val sender: String, val text: String, val time: Long)
 
 /** A conversation in the phone's notifications, by its name: its last messages, oldest first, and whether its app takes a reply. */
-data class PhoneChat(val conversation: Conversation, val group: Boolean, val lines: List<ChatLine>, val canReply: Boolean)
+data class PhoneChat(
+    val conversation: Conversation,
+    val group: Boolean,
+    val lines: List<ChatLine>,
+    val canReply: Boolean
+)
 
 /** The phone's side of replying by voice: the app that posted the message sends the answer. */
 interface Messaging {

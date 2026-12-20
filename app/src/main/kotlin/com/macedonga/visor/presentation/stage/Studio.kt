@@ -19,10 +19,23 @@ internal object Studio {
             .format(Texture.InternalFormat.RGBA16F)
             .usage(Texture.Usage.DEFAULT or Texture.Usage.GEN_MIPMAPPABLE)
             .build(engine)
-        val buffer = ByteBuffer.allocateDirect(SIZE * SIZE * 6 * 4 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
-        for (i in 0 until SIZE * SIZE * 6) buffer.put(radiance[i * 3]).put(radiance[i * 3 + 1]).put(radiance[i * 3 + 2]).put(1f)
+        val buffer =
+            ByteBuffer.allocateDirect(SIZE * SIZE * 6 * 4 * 4).order(ByteOrder.nativeOrder())
+                .asFloatBuffer()
+        for (i in 0 until SIZE * SIZE * 6) buffer.put(radiance[i * 3]).put(radiance[i * 3 + 1])
+            .put(radiance[i * 3 + 2]).put(1f)
         buffer.rewind()
-        texture.setImage(engine, 0, 0, 0, 0, SIZE, SIZE, 6, Texture.PixelBufferDescriptor(buffer, Texture.Format.RGBA, Texture.Type.FLOAT))
+        texture.setImage(
+            engine,
+            0,
+            0,
+            0,
+            0,
+            SIZE,
+            SIZE,
+            6,
+            Texture.PixelBufferDescriptor(buffer, Texture.Format.RGBA, Texture.Type.FLOAT)
+        )
         texture.generateMipmaps(engine)
         return texture
     }
@@ -71,10 +84,18 @@ internal object Studio {
     private fun studioAt(x: Float, y: Float, z: Float): Pair<Float, Float> {
         val room = 0.006f + 0.012f * ((y + 1) / 2).pow(2)
         val overhead = smooth(y, 0.62f, 0.98f) * smooth(-abs(x), -0.85f, -0.3f) * 1.7f
-        val strip = smooth(x, 0.62f, 0.97f) * smooth(-abs(y - 0.1f), -0.7f, -0.25f) * smooth(-abs(z), -0.8f, -0.15f) * 1.3f
+        val strip = smooth(x, 0.62f, 0.97f) * smooth(-abs(y - 0.1f), -0.7f, -0.25f) * smooth(
+            -abs(z),
+            -0.8f,
+            -0.15f
+        ) * 1.3f
         val back = smooth(-z, 0.5f, 0.97f) * smooth(y, -0.2f, 0.6f) * 0.4f
         // A broad panel behind the camera, so the front of the frame has something to reflect.
-        val front = smooth(z, 0.35f, 0.92f) * smooth(-abs(y - 0.3f), -0.75f, -0.15f) * smooth(-abs(x), -0.9f, -0.2f) * 0.45f
+        val front = smooth(z, 0.35f, 0.92f) * smooth(-abs(y - 0.3f), -0.75f, -0.15f) * smooth(
+            -abs(x),
+            -0.9f,
+            -0.2f
+        ) * 0.45f
         return Pair(room + overhead + strip + back + front, strip + back)
     }
 
@@ -83,7 +104,8 @@ internal object Studio {
         return t * t * (3 - 2 * t)
     }
 
-    private fun edge(v: Float, from: Float, to: Float): Float = ((v - from) / (to - from)).coerceIn(0f, 1f)
+    private fun edge(v: Float, from: Float, to: Float): Float =
+        ((v - from) / (to - from)).coerceIn(0f, 1f)
 
     private inline fun forEachTexel(block: (FloatArray, Double) -> Unit) {
         for (face in 0 until 6) for (row in 0 until SIZE) for (col in 0 until SIZE) {

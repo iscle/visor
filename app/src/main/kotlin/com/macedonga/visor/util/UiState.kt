@@ -13,6 +13,10 @@ import kotlinx.coroutines.flow.stateIn
  * theirs now, so the screen's first frame has it.
  */
 fun <T> ViewModel.uiState(vararg sources: StateFlow<*>, read: () -> T): StateFlow<T> =
-    combine(sources.toList()) { read() }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), read())
+    combine(sources.toList()) { read() }.stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
+        read()
+    )
 
 const val STOP_TIMEOUT_MS = 5_000L

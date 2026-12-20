@@ -5,16 +5,17 @@ import android.app.RemoteInput
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.withTimeoutOrNull
 
 /** Each chat's reply action, by the thread the glasses answer with, while its notification is up. */
 @Singleton
 class TextReplies @Inject constructor() {
     private val byThread = ConcurrentHashMap<String, Pair<String, Notification.Action>>()
+
     // A reply sent and not yet seen taken: the app updates or removes its notification when it takes one.
     private val awaiting = ConcurrentHashMap<String, CompletableDeferred<Unit>>()
 
@@ -30,7 +31,9 @@ class TextReplies @Inject constructor() {
 
     /** The app posted the notification [key] again. */
     fun touched(key: String) {
-        byThread.forEach { (thread, entry) -> if (entry.first == key) awaiting.remove(thread)?.complete(Unit) }
+        byThread.forEach { (thread, entry) ->
+            if (entry.first == key) awaiting.remove(thread)?.complete(Unit)
+        }
     }
 
     /** Whether the app took the last reply sent in [thread] within [ms]. Firing its reply says nothing about that (#105). */
@@ -42,7 +45,8 @@ class TextReplies @Inject constructor() {
     fun has(thread: String) = byThread.containsKey(thread)
 
     /** The reply action of the notification [key], while it is up. */
-    fun byKey(key: String): Notification.Action? = byThread.values.firstOrNull { it.first == key }?.second
+    fun byKey(key: String): Notification.Action? =
+        byThread.values.firstOrNull { it.first == key }?.second
 
     /** Sends [text] in [thread] through the app's reply; null when it went, else why not. */
     fun reply(context: Context, thread: String, text: String): String? {
@@ -57,6 +61,7 @@ class TextReplies @Inject constructor() {
         val results = Bundle().apply { inputs.forEach { putCharSequence(it.resultKey, text) } }
         val fill = Intent()
         RemoteInput.addResultsToIntent(inputs, fill, results)
-        return runCatching { action.actionIntent.send(context, 0, fill) }.exceptionOrNull()?.let { it.message ?: it.toString() }
+        return runCatching { action.actionIntent.send(context, 0, fill) }.exceptionOrNull()
+            ?.let { it.message ?: it.toString() }
     }
 }

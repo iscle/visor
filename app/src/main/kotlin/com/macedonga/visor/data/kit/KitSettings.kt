@@ -17,10 +17,10 @@ import com.macedonga.visor.kit.protocol.SettingKind
 import com.macedonga.visor.kit.protocol.SettingOption
 import com.macedonga.visor.kit.protocol.SettingRange
 import com.macedonga.visor.kit.protocol.SettingsQuery
-import javax.inject.Inject
-import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
+import javax.inject.Inject
+import javax.inject.Singleton
 
 /** The glasses' settings for VDK apps, from Visor's catalogue: all readable, the everyday ones writable. */
 @Singleton
@@ -31,7 +31,9 @@ class KitSettings @Inject constructor(
     fun list(query: SettingsQuery): List<GlassesSetting> {
         val state = settings.state.value
         return keys(query).map { setting(it, state) }
-            .sortedWith(compareBy<GlassesSetting> { GROUPS.indexOf(it.group).let { i -> if (i < 0) GROUPS.size else i } }.thenBy { it.label ?: it.key })
+            .sortedWith(compareBy<GlassesSetting> {
+                GROUPS.indexOf(it.group).let { i -> if (i < 0) GROUPS.size else i }
+            }.thenBy { it.label ?: it.key })
     }
 
     fun get(key: String): GlassesSetting {
@@ -42,10 +44,24 @@ class KitSettings @Inject constructor(
     fun set(key: String, value: String): GlassesSetting {
         known(key)
         val now = setting(key, settings.state.value)
-        if (!now.writable) throw KitException(ErrorCode.REFUSED, "Apps may not change $key.", reason = "read_only")
-        if (!now.accepts(value)) throw KitException(ErrorCode.INVALID_PARAMS, "$key does not take $value.", reason = "invalid_value")
-        if (connection.state.value.link != LinkState.READY) throw KitException(ErrorCode.NOT_CONNECTED, "The glasses are not connected.")
-        if (!settings.write(key, value)) throw KitException(ErrorCode.FAILED, "Visor could not send $key to the glasses.")
+        if (!now.writable) throw KitException(
+            ErrorCode.REFUSED,
+            "Apps may not change $key.",
+            reason = "read_only"
+        )
+        if (!now.accepts(value)) throw KitException(
+            ErrorCode.INVALID_PARAMS,
+            "$key does not take $value.",
+            reason = "invalid_value"
+        )
+        if (connection.state.value.link != LinkState.READY) throw KitException(
+            ErrorCode.NOT_CONNECTED,
+            "The glasses are not connected."
+        )
+        if (!settings.write(key, value)) throw KitException(
+            ErrorCode.FAILED,
+            "Visor could not send $key to the glasses."
+        )
         return setting(key, settings.state.value)
     }
 
@@ -54,19 +70,33 @@ class KitSettings @Inject constructor(
         var before: Map<String, Pair<String?, Boolean>>? = null
         settings.state.collect { state ->
             val keys = keys(query)
-            val now = keys.associateWith { (state.stored[it] ?: settings.catalogue[it]?.default) to (it in state.pending) }
-            before?.let { old -> for (key in keys) if (old[key] != now[key]) emit(setting(key, state)) }
+            val now = keys.associateWith {
+                (state.stored[it] ?: settings.catalogue[it]?.default) to (it in state.pending)
+            }
+            before?.let { old ->
+                for (key in keys) if (old[key] != now[key]) emit(
+                    setting(
+                        key,
+                        state
+                    )
+                )
+            }
             before = now
         }
     }
 
     private fun keys(query: SettingsQuery): List<String> {
-        val all = if (query.keys.isEmpty()) settings.catalogue.keys else query.keys.filter { it in settings.catalogue }
+        val all =
+            if (query.keys.isEmpty()) settings.catalogue.keys else query.keys.filter { it in settings.catalogue }
         return all.filter { query.group == null || settings.specs[it]?.group == query.group }
     }
 
     private fun known(key: String) {
-        if (key !in settings.catalogue) throw KitException(ErrorCode.INVALID_PARAMS, "No setting $key.", reason = "unknown_key")
+        if (key !in settings.catalogue) throw KitException(
+            ErrorCode.INVALID_PARAMS,
+            "No setting $key.",
+            reason = "unknown_key"
+        )
     }
 
     private fun setting(key: String, state: SettingsState): GlassesSetting {
@@ -96,20 +126,33 @@ class KitSettings @Inject constructor(
                 .filter { !it.hidden && it.offeredOn(product) }
                 .map { SettingOption(it.value, it.label) },
             range = when (control) {
-                is Control.Range -> SettingRange(control.min, control.max, control.step, control.unit)
-                is Control.Number -> SettingRange(control.min?.toDouble(), control.max?.toDouble(), null, control.unit)
+                is Control.Range -> SettingRange(
+                    control.min,
+                    control.max,
+                    control.step,
+                    control.unit
+                )
+
+                is Control.Number -> SettingRange(
+                    control.min?.toDouble(),
+                    control.max?.toDouble(),
+                    null,
+                    control.unit
+                )
+
                 else -> null
             },
             // Glasses with no settings store take only the settings svc31 writes.
             writable = info.writable && !secret && spec != null && everyday(control) && spec.group !in SYSTEM_GROUPS &&
-                !SYSTEM_KEY.containsMatchIn(key) && !(state.unserved && info.viaDrive),
+                    !SYSTEM_KEY.containsMatchIn(key) && !(state.unserved && info.viaDrive),
             pending = key in state.pending,
         )
     }
 
     // The controls whose value is one plain value an app can set without knowing an encoding.
-    private fun everyday(control: Control?) = control is Control.Toggle || control is Control.Choice || control is Control.Range ||
-        control is Control.Number || control is Control.Text || control is Control.Locale
+    private fun everyday(control: Control?) =
+        control is Control.Toggle || control is Control.Choice || control is Control.Range ||
+                control is Control.Number || control is Control.Text || control is Control.Locale
 
     private companion object {
         // Updates, resets, heat protection, developer switches and logging stay with Visor and the person.

@@ -137,7 +137,10 @@ fun GalleryScreen(model: GalleryViewModel = hiltViewModel()) {
 
     var favoritesOnly by rememberSaveable { mutableStateOf(false) }
     val anyFavorite = remember(items) { items.any { it.favorite } }
-    val shown = remember(items, favoritesOnly) { if (favoritesOnly) items.filter { it.favorite } else items }
+    val shown = remember(
+        items,
+        favoritesOnly
+    ) { if (favoritesOnly) items.filter { it.favorite } else items }
     val days = remember(shown) { GalleryViewModel.days(shown) }
     var stagedKey by rememberSaveable { mutableStateOf<String?>(null) }
     val staged = shown.firstOrNull { it.key == stagedKey } ?: shown.firstOrNull()
@@ -190,17 +193,22 @@ fun GalleryScreen(model: GalleryViewModel = hiltViewModel()) {
 
     fun tap(item: GalleryItem, stageOpen: Boolean) {
         when {
-            selecting -> selection = if (item.key in selection) selection - item.key else selection + item.key
+            selecting -> selection =
+                if (item.key in selection) selection - item.key else selection + item.key
+
             item.onGlassesOnly && ui.ready -> importOne(item)
             stageOpen && staged?.key != item.key -> {
                 haptics.tick(0.4f)
                 stagedKey = item.key
             }
+
             else -> openKey = item.key
         }
     }
 
-    BoxWithConstraints(Modifier.fillMaxSize().background(colors.canvas)) {
+    BoxWithConstraints(Modifier
+        .fillMaxSize()
+        .background(colors.canvas)) {
         val density = LocalDensity.current
         val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
         val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -213,12 +221,14 @@ fun GalleryScreen(model: GalleryViewModel = hiltViewModel()) {
         }
         val sheetTop = remember {
             derivedStateOf {
-                grid.layoutInfo.visibleItemsInfo.firstOrNull { it.key == STAGE_KEY }?.let { (it.offset.y + it.size.height).toFloat() } ?: Float.NEGATIVE_INFINITY
+                grid.layoutInfo.visibleItemsInfo.firstOrNull { it.key == STAGE_KEY }
+                    ?.let { (it.offset.y + it.size.height).toFloat() } ?: Float.NEGATIVE_INFINITY
             }
         }
         val stageOpen by remember { derivedStateOf { fold < 0.5f } }
         // Where the sheet's top edge is: on the stage's own spacer while it shows, else where the fold has the stage.
-        val edge = { max(sheetTop.value, fullPx - fold * (fullPx - stripPx)).coerceIn(stripPx, fullPx) }
+        val edge =
+            { max(sheetTop.value, fullPx - fold * (fullPx - stripPx)).coerceIn(stripPx, fullPx) }
         val screenLong = with(density) { maxOf(maxWidth, maxHeight).roundToPx() }
 
         LazyVerticalGrid(
@@ -253,7 +263,15 @@ fun GalleryScreen(model: GalleryViewModel = hiltViewModel()) {
             horizontalArrangement = Arrangement.spacedBy(GAP),
             verticalArrangement = Arrangement.spacedBy(GAP),
         ) {
-            item(key = STAGE_KEY, span = { GridItemSpan(maxLineSpan) }) { Spacer(Modifier.fillMaxWidth().height(stageHeight)) }
+            item(
+                key = STAGE_KEY,
+                span = { GridItemSpan(maxLineSpan) }) {
+                Spacer(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(stageHeight)
+                )
+            }
             val island: @Composable () -> Unit = {
                 Island(
                     // What the problem names stays offered, though the glasses count it delivered.
@@ -270,14 +288,34 @@ fun GalleryScreen(model: GalleryViewModel = hiltViewModel()) {
                 )
             }
             if (days.isEmpty() && loaded) {
-                item(key = ISLAND, span = { GridItemSpan(maxLineSpan) }) { Column(Modifier.animateItem().padding(top = 16.dp)) { island() } }
+                item(
+                    key = ISLAND,
+                    span = { GridItemSpan(maxLineSpan) }) {
+                    Column(
+                        Modifier
+                            .animateItem()
+                            .padding(top = 16.dp)
+                    ) { island() }
+                }
             }
             for ((index, day) in days.withIndex()) {
-                item(key = "day:${day.date}", span = { GridItemSpan(maxLineSpan) }, contentType = "day") { DayHeader(day, first = index == 0, Modifier.animateItem()) }
-                if (index == 0) item(key = ISLAND, span = { GridItemSpan(maxLineSpan) }) { Column(Modifier.animateItem()) { island() } }
+                item(
+                    key = "day:${day.date}",
+                    span = { GridItemSpan(maxLineSpan) },
+                    contentType = "day"
+                ) { DayHeader(day, first = index == 0, Modifier.animateItem()) }
+                if (index == 0) item(key = ISLAND, span = { GridItemSpan(maxLineSpan) }) {
+                    Column(
+                        Modifier.animateItem()
+                    ) { island() }
+                }
                 items(day.items, key = { it.key }, contentType = { "tile" }) { item ->
                     Tile(
-                        modifier = Modifier.animateItem(fadeInSpec = tween(260), placementSpec = spring(dampingRatio = 0.85f, stiffness = 380f), fadeOutSpec = tween(200)),
+                        modifier = Modifier.animateItem(
+                            fadeInSpec = tween(260),
+                            placementSpec = spring(dampingRatio = 0.85f, stiffness = 380f),
+                            fadeOutSpec = tween(200)
+                        ),
                         item, ui.previews,
                         selecting = selecting,
                         selected = item.key in selection,
@@ -298,7 +336,8 @@ fun GalleryScreen(model: GalleryViewModel = hiltViewModel()) {
                 .fillMaxWidth()
                 .layout { measurable, constraints ->
                     val h = edge().toInt()
-                    val placeable = measurable.measure(constraints.copy(minHeight = h, maxHeight = h))
+                    val placeable =
+                        measurable.measure(constraints.copy(minHeight = h, maxHeight = h))
                     layout(placeable.width, h) { placeable.place(0, 0) }
                 }
                 .clipToBounds()
@@ -341,8 +380,16 @@ fun GalleryScreen(model: GalleryViewModel = hiltViewModel()) {
         SideEffect { if (chosen.isNotEmpty()) lastChosen.value = chosen }
         AnimatedVisibility(
             visible = selection.isNotEmpty() && openKey == null,
-            modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 20.dp),
-            enter = fadeIn(tween(180)) + slideInVertically(spring(dampingRatio = 0.8f, stiffness = 500f)) { it / 2 },
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(bottom = 20.dp),
+            enter = fadeIn(tween(180)) + slideInVertically(
+                spring(
+                    dampingRatio = 0.8f,
+                    stiffness = 500f
+                )
+            ) { it / 2 },
             exit = fadeOut(tween(140)) + slideOutVertically(tween(180)) { it / 2 },
         ) {
             SelectionBar(
@@ -379,7 +426,11 @@ fun GalleryScreen(model: GalleryViewModel = hiltViewModel()) {
                 onPage = { item ->
                     stagedKey = item.key
                     // Bring the tile into view under the viewer, so closing has somewhere to land.
-                    if (bounds[item.key] == null && !(item.key == staged?.key && fold < 0.2f)) gridIndex[item.key]?.let { grid.requestScrollToItem(it) }
+                    if (bounds[item.key] == null && !(item.key == staged?.key && fold < 0.2f)) gridIndex[item.key]?.let {
+                        grid.requestScrollToItem(
+                            it
+                        )
+                    }
                 },
                 onClose = { openKey = null },
                 onFavorite = { haptics.toggle(); model.favorite(listOf(it), !it.favorite) },
@@ -401,7 +452,8 @@ fun GalleryScreen(model: GalleryViewModel = hiltViewModel()) {
                 kept = kept,
                 model = model,
                 originals = model.originals(kept.handle),
-                shown = Images.picture(context, item, screenLong)?.let(context.imageLoader::cached)?.asImageBitmap(),
+                shown = Images.picture(context, item, screenLong)?.let(context.imageLoader::cached)
+                    ?.asImageBitmap(),
                 onSaved = {
                     Images.forget(context.imageLoader, item)
                     model.reload()
@@ -412,15 +464,22 @@ fun GalleryScreen(model: GalleryViewModel = hiltViewModel()) {
         }
 
         UndoPill(
-            if (ui.deleted > 0) pluralStringResource(R.plurals.gallery_deleted, ui.deleted, ui.deleted) else null,
+            if (ui.deleted > 0) pluralStringResource(
+                R.plurals.gallery_deleted,
+                ui.deleted,
+                ui.deleted
+            ) else null,
             { haptics.toggle(); model.undoDelete() },
-            Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(
-                bottom = when {
-                    openKey != null -> CHROME_BOTTOM
-                    selection.isNotEmpty() -> 96.dp
-                    else -> 20.dp
-                },
-            ),
+            Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(
+                    bottom = when {
+                        openKey != null -> CHROME_BOTTOM
+                        selection.isNotEmpty() -> 96.dp
+                        else -> 20.dp
+                    },
+                ),
         )
     }
 }
@@ -438,7 +497,11 @@ private fun TopBar(
 ) {
     val colors = Visor.colors
     Row(
-        Modifier.fillMaxWidth().statusBarsPadding().height(BAR).padding(horizontal = 12.dp),
+        Modifier
+            .fillMaxWidth()
+            .statusBarsPadding()
+            .height(BAR)
+            .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Crossfade(selecting, Modifier.weight(1f), label = "bar") { choosing ->
@@ -446,22 +509,45 @@ private fun TopBar(
                 if (choosing) {
                     RoundIcon(VisorIcons.Close, stringResource(R.string.close), onClear)
                     Text(
-                        if (count == 0) stringResource(R.string.gallery_select) else pluralStringResource(R.plurals.gallery_selected, count, count),
+                        if (count == 0) stringResource(R.string.gallery_select) else pluralStringResource(
+                            R.plurals.gallery_selected,
+                            count,
+                            count
+                        ),
                         style = Visor.type.heading,
                         color = colors.textPrimary,
                         modifier = Modifier.asHeading(),
                     )
                 } else {
-                    RoundIcon(VisorIcons.ChevronLeft, stringResource(R.string.settings_back), LocalBack.current)
-                    Text(stringResource(R.string.gallery_title), style = Visor.type.title, color = colors.textPrimary, modifier = Modifier.asHeading().padding(start = 4.dp))
+                    RoundIcon(
+                        VisorIcons.ChevronLeft,
+                        stringResource(R.string.settings_back),
+                        LocalBack.current
+                    )
+                    Text(
+                        stringResource(R.string.gallery_title),
+                        style = Visor.type.title,
+                        color = colors.textPrimary,
+                        modifier = Modifier
+                            .asHeading()
+                            .padding(start = 4.dp)
+                    )
                 }
             }
         }
-        if (!selecting && canSelect) RoundIcon(VisorIcons.Check, stringResource(R.string.gallery_select), onSelect)
+        if (!selecting && canSelect) RoundIcon(
+            VisorIcons.Check,
+            stringResource(R.string.gallery_select),
+            onSelect
+        )
         if (!selecting && showFavorites) {
             val pop = remember { Animatable(1f) }
             val scope = rememberCoroutineScope()
-            val wash by animateColorAsState(if (favoritesOnly) colors.control else Color.Transparent, tween(200), label = "wash")
+            val wash by animateColorAsState(
+                if (favoritesOnly) colors.control else Color.Transparent,
+                tween(200),
+                label = "wash"
+            )
             Box(Modifier.graphicsLayer { scaleX = pop.value; scaleY = pop.value }) {
                 RoundIcon(
                     if (favoritesOnly) VisorIcons.HeartFilled else VisorIcons.Heart,
@@ -518,10 +604,15 @@ private fun Stage(
     val photoAlpha = ((scale - 0.08f) / 0.92f).coerceIn(0f, 1f)
     val topPx = with(density) { (strip + PHOTO_TOP).toPx() }
     // Laid out at full height whatever the folding box around it allows: the picture's own scale does the shrinking.
-    Box(Modifier.fillMaxWidth().wrapContentHeight(Alignment.Top, unbounded = true).height(height)) {
+    Box(Modifier
+        .fillMaxWidth()
+        .wrapContentHeight(Alignment.Top, unbounded = true)
+        .height(height)) {
         PhotoLight(
             glow,
-            Modifier.fillMaxSize().graphicsLayer { alpha = photoAlpha * (0.4f + 0.6f * scale) },
+            Modifier
+                .fillMaxSize()
+                .graphicsLayer { alpha = photoAlpha * (0.4f + 0.6f * scale) },
             level = 0.62f,
             center = Offset(0.5f, (topPx + regionPx * scale / 2f) / fullPx),
             radius = 0.62f * (0.35f + 0.65f * scale),
@@ -532,7 +623,10 @@ private fun Stage(
                 style = Visor.type.body,
                 color = colors.textSecondary,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.align(Alignment.Center).padding(horizontal = 48.dp).graphicsLayer { alpha = 1f - fold },
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .padding(horizontal = 48.dp)
+                    .graphicsLayer { alpha = 1f - fold },
             )
             return@Box
         }
@@ -560,13 +654,26 @@ private fun Stage(
                     .clickable(onClick = if (item.onGlassesOnly && !selecting && canImport) onImport else onOpen),
             ) {
                 Crossfade(item.key to picture, label = "stage") { (_, image) ->
-                    image?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+                    image?.let {
+                        Image(
+                            it.asImageBitmap(),
+                            null,
+                            Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Crop
+                        )
+                    }
                 }
                 if (item.onGlassesOnly) {
-                    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = GLASSES_VEIL)))
+                    Box(Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = GLASSES_VEIL)))
                     Box(Modifier.align(Alignment.Center)) {
                         if (arriving) ProgressRing(progress, Modifier.size(44.dp))
-                        else if (!selecting) ActionPill(stringResource(R.string.gallery_import), onImport, enabled = canImport)
+                        else if (!selecting) ActionPill(
+                            stringResource(R.string.gallery_import),
+                            onImport,
+                            enabled = canImport
+                        )
                     }
                 }
             }
@@ -607,36 +714,78 @@ private fun Island(
             arriving > 0 -> add {
                 IslandRow(
                     pluralStringResource(R.plurals.gallery_arriving, arriving, arriving) +
-                        (if (overBluetooth) " · " + stringResource(if (started) R.string.import_over_bluetooth else R.string.import_over_bluetooth_wait) else ""),
+                            (if (overBluetooth) " · " + stringResource(if (started) R.string.import_over_bluetooth else R.string.import_over_bluetooth_wait) else ""),
                     lead = { ProgressRing(null, Modifier.size(18.dp)) },
                 )
             }
+
             problem != null && waiting.any { it.capture?.handle in problem.handles } -> add {
                 IslandRow(
                     importProblemText(problem),
-                    lead = { Box(Modifier.size(8.dp).clip(CircleShape).background(colors.signal)) },
-                ) { ActionPill(stringResource(R.string.try_again), { onImport(waiting) }, enabled = canImport) }
+                    lead = { Box(Modifier
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(colors.signal)) },
+                ) {
+                    ActionPill(
+                        stringResource(R.string.try_again),
+                        { onImport(waiting) },
+                        enabled = canImport
+                    )
+                }
             }
+
             waiting.isNotEmpty() -> add {
                 IslandRow(
                     pluralStringResource(R.plurals.gallery_waiting, waiting.size, waiting.size),
-                    lead = { Icon(VisorIcons.Glasses, null, Modifier.size(20.dp), tint = colors.textPrimary) },
-                ) { ActionPill(stringResource(R.string.gallery_import_all), { onImport(waiting) }, enabled = canImport) }
+                    lead = {
+                        Icon(
+                            VisorIcons.Glasses,
+                            null,
+                            Modifier.size(20.dp),
+                            tint = colors.textPrimary
+                        )
+                    },
+                ) {
+                    ActionPill(
+                        stringResource(R.string.gallery_import_all),
+                        { onImport(waiting) },
+                        enabled = canImport
+                    )
+                }
             }
         }
         if (askPlaces) add {
-            IslandRow(stringResource(R.string.places_title), lead = { Icon(VisorIcons.Pin, null, Modifier.size(20.dp), tint = colors.textPrimary) }) {
+            IslandRow(
+                stringResource(R.string.places_title),
+                lead = {
+                    Icon(
+                        VisorIcons.Pin,
+                        null,
+                        Modifier.size(20.dp),
+                        tint = colors.textPrimary
+                    )
+                }) {
                 Text(
                     stringResource(R.string.gallery_not_now),
                     style = Visor.type.label,
                     color = colors.textSecondary,
-                    modifier = Modifier.clip(RoundedCornerShape(50)).clickable(onClick = onPlacesLater).heightIn(min = 48.dp).wrapContentHeight().padding(horizontal = 10.dp),
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .clickable(onClick = onPlacesLater)
+                        .heightIn(min = 48.dp)
+                        .wrapContentHeight()
+                        .padding(horizontal = 10.dp),
                 )
                 ActionPill(stringResource(R.string.allow), onPlaces)
             }
         }
     }
-    Column(Modifier.fillMaxWidth().animateContentSize(spring(dampingRatio = 0.9f, stiffness = 400f))) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .animateContentSize(spring(dampingRatio = 0.9f, stiffness = 400f))
+    ) {
         if (rows.isEmpty()) return@Column
         Card(Modifier.padding(bottom = 14.dp)) {
             rows.forEachIndexed { i, row ->
@@ -648,12 +797,29 @@ private fun Island(
 }
 
 @Composable
-private fun IslandRow(text: String, lead: @Composable () -> Unit, actions: @Composable () -> Unit = {}) {
-    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 10.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun IslandRow(
+    text: String,
+    lead: @Composable () -> Unit,
+    actions: @Composable () -> Unit = {}
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(start = 16.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
         Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) { lead() }
         Spacer(Modifier.width(12.dp))
-        Text(text, style = Visor.type.body, color = Visor.colors.textPrimary, modifier = Modifier.weight(1f))
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) { actions() }
+        Text(
+            text,
+            style = Visor.type.body,
+            color = Visor.colors.textPrimary,
+            modifier = Modifier.weight(1f)
+        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) { actions() }
     }
 }
 
@@ -666,16 +832,30 @@ private fun DayHeader(day: Day, first: Boolean, modifier: Modifier) {
     // Where most of the day was taken.
     val spot = remember(day) {
         day.items.mapNotNull { i -> i.kept?.lat?.let { lat -> i.kept.lon?.let { lon -> lat to lon } } }
-            .groupBy { (lat, lon) -> (lat * 100).toLong() to (lon * 100).toLong() }.maxByOrNull { it.value.size }?.value?.first()
+            .groupBy { (lat, lon) -> (lat * 100).toLong() to (lon * 100).toLong() }
+            .maxByOrNull { it.value.size }?.value?.first()
     }
     val place by produceState(spot?.let { PlaceNames.cached(it.first, it.second) }, spot) {
         if (spot != null && value == null) value = PlaceNames.of(context, spot.first, spot.second)
     }
     // The first day opens the sheet; the others follow the tiles above them closely.
-    Column(modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = if (first) 26.dp else 14.dp, bottom = 12.dp)) {
-        Text(dayTitle(day.date), style = Visor.type.heading, color = colors.textPrimary, modifier = Modifier.asHeading())
+    Column(
+        modifier
+            .fillMaxWidth()
+            .padding(start = 20.dp, end = 20.dp, top = if (first) 26.dp else 14.dp, bottom = 12.dp)
+    ) {
         Text(
-            (listOfNotNull(place) + countWords(LocalResources.current, photos, videos)).joinToString(" · "),
+            dayTitle(day.date),
+            style = Visor.type.heading,
+            color = colors.textPrimary,
+            modifier = Modifier.asHeading()
+        )
+        Text(
+            (listOfNotNull(place) + countWords(
+                LocalResources.current,
+                photos,
+                videos
+            )).joinToString(" · "),
             style = Visor.type.label,
             color = colors.textSecondary,
             modifier = Modifier.padding(top = 2.dp),
@@ -699,7 +879,11 @@ private fun Tile(
     onGone: () -> Unit,
 ) {
     val colors = Visor.colors
-    val inset by animateFloatAsState(if (selected) 0.86f else 1f, spring(dampingRatio = 0.7f, stiffness = 600f), label = "inset")
+    val inset by animateFloatAsState(
+        if (selected) 0.86f else 1f,
+        spring(dampingRatio = 0.7f, stiffness = 600f),
+        label = "inset"
+    )
     val described = spoken(item)
     DisposableEffect(item.key) { onDispose(onGone) }
     Box(
@@ -714,35 +898,90 @@ private fun Tile(
             .clickable(onClick = onTap),
     ) {
         Box(
-            Modifier.fillMaxSize().graphicsLayer {
-                scaleX = inset
-                scaleY = inset
-                clip = inset < 1f
-                shape = RoundedCornerShape(10.dp)
-            },
+            Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    scaleX = inset
+                    scaleY = inset
+                    clip = inset < 1f
+                    shape = RoundedCornerShape(10.dp)
+                },
         ) {
-            AsyncImage(Images.thumb(LocalContext.current, item, previews), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-            if (item.onGlassesOnly) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = GLASSES_VEIL)))
+            AsyncImage(
+                Images.thumb(LocalContext.current, item, previews),
+                null,
+                Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop
+            )
+            if (item.onGlassesOnly) Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = GLASSES_VEIL))
+            )
             if (item.type == CaptureType.VIDEO || item.favorite) {
-                Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(0.4f).background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.45f)))))
+                Box(
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .fillMaxHeight(0.4f)
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(
+                                    Color.Transparent,
+                                    Color.Black.copy(alpha = 0.45f)
+                                )
+                            )
+                        )
+                )
             }
-            val mark = Modifier.padding(6.dp).size(15.dp)
+            val mark = Modifier
+                .padding(6.dp)
+                .size(15.dp)
             when {
-                item.onGlassesOnly -> Icon(VisorIcons.Glasses, null, mark.align(Alignment.BottomStart), tint = Color.White)
-                item.favorite -> Icon(VisorIcons.HeartFilled, null, mark.align(Alignment.BottomStart), tint = Color.White)
+                item.onGlassesOnly -> Icon(
+                    VisorIcons.Glasses,
+                    null,
+                    mark.align(Alignment.BottomStart),
+                    tint = Color.White
+                )
+
+                item.favorite -> Icon(
+                    VisorIcons.HeartFilled,
+                    null,
+                    mark.align(Alignment.BottomStart),
+                    tint = Color.White
+                )
             }
-            if (item.type == CaptureType.LIVE) Icon(VisorIcons.LivePhoto, null, mark.align(Alignment.TopEnd), tint = Color.White.copy(alpha = 0.9f))
+            if (item.type == CaptureType.LIVE) Icon(
+                VisorIcons.LivePhoto,
+                null,
+                mark.align(Alignment.TopEnd),
+                tint = Color.White.copy(alpha = 0.9f)
+            )
             if (item.type == CaptureType.VIDEO) {
                 val length = item.phone?.durationMs?.takeIf { it > 0 }
                 if (length != null) {
-                    Text(duration(length), style = Visor.type.label, color = Color.White, modifier = Modifier.align(Alignment.BottomEnd).padding(horizontal = 7.dp, vertical = 5.dp))
+                    Text(
+                        duration(length),
+                        style = Visor.type.label,
+                        color = Color.White,
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(horizontal = 7.dp, vertical = 5.dp)
+                    )
                 } else {
                     Icon(VisorIcons.Play, null, mark.align(Alignment.BottomEnd), tint = Color.White)
                 }
             }
-            if (arriving) ProgressRing(progress, Modifier.align(Alignment.Center).size(26.dp))
+            if (arriving) ProgressRing(progress, Modifier
+                .align(Alignment.Center)
+                .size(26.dp))
         }
-        if (staged && !selecting) Box(Modifier.fillMaxSize().border(2.dp, Color.White.copy(alpha = 0.9f)))
+        if (staged && !selecting) Box(
+            Modifier
+                .fillMaxSize()
+                .border(2.dp, Color.White.copy(alpha = 0.9f))
+        )
         if (selecting) {
             Box(
                 Modifier
@@ -773,15 +1012,39 @@ private fun SelectionBar(
     val onPhone = chosen.filter { it.phone != null }
     val allFavorite = onPhone.isNotEmpty() && onPhone.all { it.favorite }
     Row(
-        Modifier.clip(RoundedCornerShape(50)).background(colors.raised).padding(6.dp),
+        Modifier
+            .clip(RoundedCornerShape(50))
+            .background(colors.raised)
+            .padding(6.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (chosen.any { it.onGlassesOnly }) ActionPill(stringResource(R.string.gallery_import), onImport, Modifier.padding(horizontal = 4.dp), enabled = canImport)
+        if (chosen.any { it.onGlassesOnly }) ActionPill(
+            stringResource(R.string.gallery_import),
+            onImport,
+            Modifier.padding(horizontal = 4.dp),
+            enabled = canImport
+        )
         if (onPhone.isNotEmpty()) {
-            RoundIcon(VisorIcons.Share, stringResource(R.string.gallery_share), onShare, size = 48.dp)
-            RoundIcon(if (allFavorite) VisorIcons.HeartFilled else VisorIcons.Heart, stringResource(R.string.gallery_favorite), { onFavorite(!allFavorite) }, size = 48.dp, selected = allFavorite)
-            RoundIcon(VisorIcons.Trash, stringResource(R.string.gallery_delete), onDelete, size = 48.dp)
+            RoundIcon(
+                VisorIcons.Share,
+                stringResource(R.string.gallery_share),
+                onShare,
+                size = 48.dp
+            )
+            RoundIcon(
+                if (allFavorite) VisorIcons.HeartFilled else VisorIcons.Heart,
+                stringResource(R.string.gallery_favorite),
+                { onFavorite(!allFavorite) },
+                size = 48.dp,
+                selected = allFavorite
+            )
+            RoundIcon(
+                VisorIcons.Trash,
+                stringResource(R.string.gallery_delete),
+                onDelete,
+                size = 48.dp
+            )
         }
     }
 }
@@ -813,17 +1076,25 @@ private fun Modifier.dragToSelect(
 }
 
 private fun LazyGridState.tileAt(at: Offset): String? =
-    layoutInfo.visibleItemsInfo.firstOrNull { it.contentType == "tile" && IntRect(it.offset, it.size).contains(at.round()) }?.key as? String
+    layoutInfo.visibleItemsInfo.firstOrNull {
+        it.contentType == "tile" && IntRect(
+            it.offset,
+            it.size
+        ).contains(at.round())
+    }?.key as? String
 
 private const val ISLAND = "island"
 private const val COLUMNS = 4
 private val GAP = 2.dp
+
 /** Black over what is still only on the glasses. */
 internal const val GLASSES_VEIL = 0.38f
+
 /** The stage is this many widths tall. */
 private const val STAGE_RATIO = 1.3f
 private const val STAGE_PX = 1600
 internal val PHOTO_RADIUS = 14.dp
+
 /** Air between the bar and the stage's picture, its caption, and under them. */
 private val PHOTO_TOP = 28.dp
 private val CAPTION = 29.dp

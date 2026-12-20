@@ -11,11 +11,15 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton
-class FirstRun @Inject constructor(@ApplicationContext private val context: Context, stores: Stores) : FirstRunRepository {
+class FirstRun @Inject constructor(
+    @ApplicationContext private val context: Context,
+    stores: Stores
+) : FirstRunRepository {
     private val finished = stores.part(Shelf.SETTINGS, "onboarding_done", false)
 
     override val pending: Boolean
-        get() = !finished.value && File(context.filesDir, IdentityStore.DIRECTORY).list().isNullOrEmpty()
+        get() = !finished.value && File(context.filesDir, IdentityStore.DIRECTORY).list()
+            .isNullOrEmpty()
 
     override fun done() = finished.update { true }
 }

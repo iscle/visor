@@ -10,7 +10,8 @@ import com.macedonga.visor.domain.login.HttpReply
 object OkHttpPost : HttpPost {
 
     override fun post(url: String, headers: Map<String, String>, body: ByteArray): HttpReply =
-        Http.client.within(TIMEOUT_MS, TIMEOUT_MS).newCall(httpRequest(url, headers, body)).execute().use { HttpReply(it.code, it.body.bytes()) }
+        Http.client.within(TIMEOUT_MS, TIMEOUT_MS).newCall(httpRequest(url, headers, body))
+            .execute().use { HttpReply(it.code, it.body.bytes()) }
 
     private const val TIMEOUT_MS = 30_000L
 }

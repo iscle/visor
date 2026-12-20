@@ -10,10 +10,6 @@ import com.macedonga.visor.domain.repository.glasses.PairRepository
 import com.macedonga.visor.domain.repository.media.MediaImportRepository
 import com.macedonga.visor.presentation.home.HomeViewModel
 import com.macedonga.visor.presentation.home.dueToConnect
-import java.lang.reflect.ParameterizedType
-import java.lang.reflect.Proxy
-import java.lang.reflect.Type
-import java.lang.reflect.WildcardType
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -25,6 +21,10 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import java.lang.reflect.ParameterizedType
+import java.lang.reflect.Proxy
+import java.lang.reflect.Type
+import java.lang.reflect.WildcardType
 
 /** Home's ViewModel, not its screen, decides when the glasses are reached and when their battery is asked for. */
 @RunWith(RobolectricTestRunner::class)
@@ -38,37 +38,63 @@ class HomeConnectTest {
     private var asked = 0
 
     // Every getter a flow of its own; the ones the rule reads are the test's.
-    private inline fun <reified T> fake(vararg values: Pair<String, Any?>): T = Proxy.newProxyInstance(javaClass.classLoader, arrayOf(T::class.java)) { _, m, _ ->
-        val given = values.toMap()
-        when {
-            m.name in given -> given[m.name]
-            m.name == "start" -> { starts++; Unit }
-            m.name == "refreshDeviceState" -> { asked++; Unit }
-            StateFlow::class.java.isAssignableFrom(m.returnType) -> MutableStateFlow(emptyOf(m.genericReturnType))
-            m.returnType == Void.TYPE -> Unit
-            else -> error("not faked: ${m.name}")
-        }
-    } as T
+    private inline fun <reified T> fake(vararg values: Pair<String, Any?>): T =
+        Proxy.newProxyInstance(javaClass.classLoader, arrayOf(T::class.java)) { _, m, _ ->
+            val given = values.toMap()
+            when {
+                m.name in given -> given[m.name]
+                m.name == "start" -> {
+                    starts++; Unit
+                }
+
+                m.name == "refreshDeviceState" -> {
+                    asked++; Unit
+                }
+
+                StateFlow::class.java.isAssignableFrom(m.returnType) -> MutableStateFlow(emptyOf(m.genericReturnType))
+                m.returnType == Void.TYPE -> Unit
+                else -> error("not faked: ${m.name}")
+            }
+        } as T
 
     private fun model(): HomeViewModel {
         val args = HomeViewModel::class.java.constructors.single().parameterTypes.map { type ->
             when (type) {
-                GlassesRepository::class.java -> fake<GlassesRepository>("getRunning" to running, "getState" to state)
+                GlassesRepository::class.java -> fake<GlassesRepository>(
+                    "getRunning" to running,
+                    "getState" to state
+                )
+
                 ConnectionControl::class.java -> fake<ConnectionControl>("getStoppedByUser" to stopped)
                 PairRepository::class.java -> fake<PairRepository>("getStored" to stored)
-                MediaImportRepository::class.java -> fake<MediaImportRepository>("getSaved" to MutableSharedFlow<Int>(), "getImporting" to MutableStateFlow(false))
+                MediaImportRepository::class.java -> fake<MediaImportRepository>(
+                    "getSaved" to MutableSharedFlow<Int>(),
+                    "getImporting" to MutableStateFlow(false)
+                )
+
                 else -> Proxy.newProxyInstance(javaClass.classLoader, arrayOf(type)) { _, m, _ ->
-                    if (StateFlow::class.java.isAssignableFrom(m.returnType)) MutableStateFlow(emptyOf(m.genericReturnType)) else null
+                    if (StateFlow::class.java.isAssignableFrom(m.returnType)) MutableStateFlow(
+                        emptyOf(m.genericReturnType)
+                    ) else null
                 }
             }
         }
-        return HomeViewModel::class.java.constructors.single().newInstance(*args.toTypedArray()) as HomeViewModel
+        return HomeViewModel::class.java.constructors.single()
+            .newInstance(*args.toTypedArray()) as HomeViewModel
     }
 
     private fun settle() = shadowOf(Looper.getMainLooper()).idle()
 
-    @Test fun `the rule`() {
-        assertTrue(dueToConnect(allowed = true, paired = true, running = false, stoppedByUser = false))
+    @Test
+    fun `the rule`() {
+        assertTrue(
+            dueToConnect(
+                allowed = true,
+                paired = true,
+                running = false,
+                stoppedByUser = false
+            )
+        )
         assertFalse("not in view", dueToConnect(null, true, false, false))
         assertFalse("no Bluetooth", dueToConnect(false, true, false, false))
         assertFalse("store not read", dueToConnect(true, null, false, false))
@@ -76,7 +102,8 @@ class HomeConnectTest {
         assertFalse("let go by hand", dueToConnect(true, true, false, true))
     }
 
-    @Test fun `in view and paired, the glasses are reached, but not after a disconnect by hand`() {
+    @Test
+    fun `in view and paired, the glasses are reached, but not after a disconnect by hand`() {
         val m = model()
         stored.value = listOf(KnownPair("S", "00:11:22:33:44:55"))
         settle()
@@ -90,14 +117,16 @@ class HomeConnectTest {
         assertEquals("out of view", 1, starts)
     }
 
-    @Test fun `the battery is asked for while the home is in view and the link is up`() {
+    @Test
+    fun `the battery is asked for while the home is in view and the link is up`() {
         val m = model()
         m.shown(allowed = true); settle()
         assertEquals("no link", 0, asked)
         state.value = GlassesState(link = LinkState.READY); settle()
         assertEquals(1, asked)
         m.hidden(); settle()
-        state.value = GlassesState(link = LinkState.CONNECTING); state.value = GlassesState(link = LinkState.READY); settle()
+        state.value = GlassesState(link = LinkState.CONNECTING); state.value =
+            GlassesState(link = LinkState.READY); settle()
         assertEquals("out of view", 1, asked)
     }
 
@@ -126,8 +155,9 @@ class HomeConnectTest {
     // A Kotlin class whose every parameter has a default, built through its defaults constructor:
     // its n parameters, a bit mask of 32 of them per Int saying "use the default", and a marker. Else none.
     private fun allDefaults(raw: Class<*>): Any? {
-        val c = raw.declaredConstructors.firstOrNull { it.parameterTypes.lastOrNull()?.name == "kotlin.jvm.internal.DefaultConstructorMarker" }
-            ?: return zeros(raw)
+        val c =
+            raw.declaredConstructors.firstOrNull { it.parameterTypes.lastOrNull()?.name == "kotlin.jvm.internal.DefaultConstructorMarker" }
+                ?: return zeros(raw)
         val types = c.parameterTypes
         val n = (0 until types.size).first { it + (it + 31) / 32 == types.size - 1 }
         val args = types.mapIndexed<Class<*>, Any?> { i, t ->
@@ -141,7 +171,9 @@ class HomeConnectTest {
                 else -> null
             }
         }
-        return runCatching { c.isAccessible = true; c.newInstance(*args.toTypedArray()) }.getOrNull()
+        return runCatching {
+            c.isAccessible = true; c.newInstance(*args.toTypedArray())
+        }.getOrNull()
     }
 
     // No defaults: its first constructor, every primitive zero and every object empty.
@@ -157,6 +189,8 @@ class HomeConnectTest {
                 else -> null
             }
         }
-        return runCatching { c.isAccessible = true; c.newInstance(*args.toTypedArray()) }.getOrNull()
+        return runCatching {
+            c.isAccessible = true; c.newInstance(*args.toTypedArray())
+        }.getOrNull()
     }
 }

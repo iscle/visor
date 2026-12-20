@@ -12,10 +12,10 @@ import com.macedonga.visor.data.glasses.session.Responder
 import com.macedonga.visor.data.proto.meta.wearable.notification.IconRequest
 import com.macedonga.visor.data.proto.meta.wearable.notification.iconResponse
 import dagger.hilt.android.qualifiers.ApplicationContext
-import java.io.ByteArrayOutputStream
-import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
+import javax.inject.Inject
 
 /** The glasses' svc46 icon requests (type 9): an app's icon for a notification. */
 class NotifyIcons @Inject constructor(
@@ -24,14 +24,20 @@ class NotifyIcons @Inject constructor(
 
     override suspend fun respond(message: DataXMessage, connection: DataXConnection) {
         if (message.info.messageType != MT_ICON_REQUEST) return
-        val pkg = runCatching { IconRequest.parseFrom(message.payload).appIdentifier }.getOrDefault("")
+        val pkg =
+            runCatching { IconRequest.parseFrom(message.payload).appIdentifier }.getOrDefault("")
         val jpeg = withContext(Dispatchers.Default) { render(pkg) }
         val response = iconResponse {
             appIdentifier = pkg
             success = jpeg != null
-            if (jpeg != null) this.iconData = jpeg.toByteString() else errorReason = "unknown package"
+            if (jpeg != null) this.iconData = jpeg.toByteString() else errorReason =
+                "unknown package"
         }
-        connection.send(DataXConnection.mirror(message.info.channelId), response.toByteArray(), messageType = MT_ICON_RESPONSE)
+        connection.send(
+            DataXConnection.mirror(message.info.channelId),
+            response.toByteArray(),
+            messageType = MT_ICON_RESPONSE
+        )
     }
 
     /** The app's icon as a 78 x 78 JPEG, or null when the package has none. */

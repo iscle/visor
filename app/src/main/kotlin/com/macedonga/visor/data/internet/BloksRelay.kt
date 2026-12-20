@@ -22,11 +22,6 @@ import com.macedonga.visor.domain.util.LooseString
 import com.macedonga.visor.domain.util.PlainDouble
 import com.macedonga.visor.domain.util.VisorJson
 import dagger.hilt.android.qualifiers.ApplicationContext
-import java.io.ByteArrayOutputStream
-import java.util.zip.GZIPOutputStream
-import javax.inject.Inject
-import javax.inject.Provider
-import javax.inject.Singleton
 import kotlinx.coroutines.launch
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -34,6 +29,11 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
+import java.io.ByteArrayOutputStream
+import java.util.zip.GZIPOutputStream
+import javax.inject.Inject
+import javax.inject.Provider
+import javax.inject.Singleton
 
 /**
  * svc43, smartglasses_graphql_query: the Display's System UI, Utilities and AI History draw some screens from Meta's
@@ -54,13 +54,16 @@ class BloksRelay @Inject constructor(
     override suspend fun respond(message: DataXMessage, connection: DataXConnection) {
         val type = message.info.messageType
         val query = QUERIES[type] ?: return
-        val request = runCatching { Request(BloksAsyncComponentQueryRequest.parseFrom(message.payload)) }.getOrNull() ?: return
+        val request =
+            runCatching { Request(BloksAsyncComponentQueryRequest.parseFrom(message.payload)) }.getOrNull()
+                ?: return
         val reply = DataXConnection.mirror(message.info.channelId)
         scope.launch { serve(request, query, reply, connection) }
     }
 
     private suspend fun serve(r: Request, q: Query, reply: Int, mux: DataXConnection) {
-        val id = requests.start("bloks://${r.message.bloksAppID}", RequestSource.META, type(r).orEmpty())
+        val id =
+            requests.start("bloks://${r.message.bloksAppID}", RequestSource.META, type(r).orEmpty())
         if (r.message.bloksAppID.isEmpty() || r.message.bloksAppID.startsWith("com.bloks.fox_edge.")) {
             mux.send(reply, ByteArray(0), messageType = q.answer)
             requests.finish(id, "empty, as the Meta app answers", failed = false)
@@ -68,15 +71,42 @@ class BloksRelay @Inject constructor(
         }
         if (r.message.bloksAppID == DatLayout.CARD_CLICK) {
             val clicked = cardClick(r)
-            val gz = ByteArrayOutputStream().also { out -> GZIPOutputStream(out).use { it.write(DONE.toByteArray()) } }.toByteArray()
-            mux.send(reply, bloksAsyncComponentQueryResponse { bloksBundleComponentQuery = UnsafeByteOperations.unsafeWrap(gz) }.toByteArray(), messageType = q.answer)
-            requests.finish(id, clicked?.let { "a click on ${it.second} for ${it.first.app}" } ?: "a click on a card no app has", failed = clicked == null)
+            val gz =
+                ByteArrayOutputStream().also { out -> GZIPOutputStream(out).use { it.write(DONE.toByteArray()) } }
+                    .toByteArray()
+            mux.send(
+                reply,
+                bloksAsyncComponentQueryResponse {
+                    bloksBundleComponentQuery = UnsafeByteOperations.unsafeWrap(gz)
+                }.toByteArray(),
+                messageType = q.answer
+            )
+            requests.finish(
+                id,
+                clicked?.let { "a click on ${it.second} for ${it.first.app}" }
+                    ?: "a click on a card no app has",
+                failed = clicked == null)
             return
         }
         val app = card(r)
         if (app != null) {
-            val gz = ByteArrayOutputStream().also { out -> GZIPOutputStream(out).use { it.write(detail(r, app).toByteArray()) } }.toByteArray()
-            mux.send(reply, bloksAsyncComponentQueryResponse { bloksBundleComponentQuery = UnsafeByteOperations.unsafeWrap(gz) }.toByteArray(), messageType = q.answer)
+            val gz = ByteArrayOutputStream().also { out ->
+                GZIPOutputStream(out).use {
+                    it.write(
+                        detail(
+                            r,
+                            app
+                        ).toByteArray()
+                    )
+                }
+            }.toByteArray()
+            mux.send(
+                reply,
+                bloksAsyncComponentQueryResponse {
+                    bloksBundleComponentQuery = UnsafeByteOperations.unsafeWrap(gz)
+                }.toByteArray(),
+                messageType = q.answer
+            )
             requests.finish(id, "from ${app.app}", failed = false, bytes = gz.size.toLong())
             return
         }
@@ -84,10 +114,34 @@ class BloksRelay @Inject constructor(
             val bundle = fetch(r, q)
             // Debug builds keep the Briefing's detail screens, the model for apps' own.
             if (BuildConfig.DEBUG && r.message.bloksAppID.contains("Glanceables")) {
-                runCatching { context.filesDir.resolve("bloks-${r.message.bloksAppID.substringAfterLast('.')}${type(r)?.let { "-$it" }.orEmpty()}.json").writeText(VisorJson.encodeToString(Kept(r.message.paramsMap, q.answer, bundle))) }
+                runCatching {
+                    context.filesDir.resolve(
+                        "bloks-${
+                            r.message.bloksAppID.substringAfterLast(
+                                '.'
+                            )
+                        }${type(r)?.let { "-$it" }.orEmpty()}.json"
+                    ).writeText(
+                        VisorJson.encodeToString(
+                            Kept(
+                                r.message.paramsMap,
+                                q.answer,
+                                bundle
+                            )
+                        )
+                    )
+                }
             }
-            val gz = ByteArrayOutputStream().also { out -> GZIPOutputStream(out).use { it.write(bundle.toByteArray()) } }.toByteArray()
-            mux.send(reply, bloksAsyncComponentQueryResponse { bloksBundleComponentQuery = UnsafeByteOperations.unsafeWrap(gz) }.toByteArray(), messageType = q.answer)
+            val gz =
+                ByteArrayOutputStream().also { out -> GZIPOutputStream(out).use { it.write(bundle.toByteArray()) } }
+                    .toByteArray()
+            mux.send(
+                reply,
+                bloksAsyncComponentQueryResponse {
+                    bloksBundleComponentQuery = UnsafeByteOperations.unsafeWrap(gz)
+                }.toByteArray(),
+                messageType = q.answer
+            )
             requests.finish(id, "from Meta", failed = false, bytes = gz.size.toLong())
         } catch (error: Exception) {
             requests.finish(id, "failed: ${error.message}", failed = true)
@@ -113,9 +167,20 @@ class BloksRelay @Inject constructor(
 
     // The detail as Meta's server answers it: one component, its tree the app's.
     private fun detail(r: Request, card: BriefingCards.Card): String {
-        val screen = BloksScreen(BloksPayload(data = JsonArray(emptyList()), tree = VisorJson.parseToJsonElement(card.detail!!).jsonObject))
-        val consumed = r.message.paramsMap["params"]?.let { runCatching { VisorJson.parseToJsonElement(it).jsonObject.keys }.getOrNull() }.orEmpty()
-        val answer = Answer(VisorJson.encodeToString(Components(listOf(Component("component", screen)))), consumed.associateWith { it }, r.message.bloksAppID)
+        val screen = BloksScreen(
+            BloksPayload(
+                data = JsonArray(emptyList()),
+                tree = VisorJson.parseToJsonElement(card.detail!!).jsonObject
+            )
+        )
+        val consumed =
+            r.message.paramsMap["params"]?.let { runCatching { VisorJson.parseToJsonElement(it).jsonObject.keys }.getOrNull() }
+                .orEmpty()
+        val answer = Answer(
+            VisorJson.encodeToString(Components(listOf(Component("component", screen)))),
+            consumed.associateWith { it },
+            r.message.bloksAppID
+        )
         return VisorJson.encodeToString(Answers(listOf(answer)))
     }
 
@@ -124,7 +189,11 @@ class BloksRelay @Inject constructor(
 
     /** [payload] is [Components] as text. */
     @Serializable
-    private class Answer(val payload: String, @SerialName("consumed_params") val consumed: Map<String, String>, @SerialName("app_id") val appId: String)
+    private class Answer(
+        val payload: String,
+        @SerialName("consumed_params") val consumed: Map<String, String>,
+        @SerialName("app_id") val appId: String
+    )
 
     @Serializable
     private class Components(val components: List<Component>)
@@ -156,17 +225,36 @@ class BloksRelay @Inject constructor(
     )
 
     @Serializable
-    private class Theme(@SerialName("design_system_name") val designSystem: String, val value: List<String>)
+    private class Theme(
+        @SerialName("design_system_name") val designSystem: String,
+        val value: List<String>
+    )
 
     private fun fetch(r: Request, q: Query): String {
         val variables = Variables(
-            Params(r.message.bloksAppID, VisorJson.encodeToString(r.message.paramsMap), r.device.bloksVersioningID, true.takeIf { r.message.isPrebundledRefresh }),
-            BloksContext(r.device.screenPixelRatio, r.device.bloksVersioningID, listOf(Theme(r.device.theme.designSystemName, r.device.theme.themeValueList))),
+            Params(
+                r.message.bloksAppID,
+                VisorJson.encodeToString(r.message.paramsMap),
+                r.device.bloksVersioningID,
+                true.takeIf { r.message.isPrebundledRefresh }),
+            BloksContext(
+                r.device.screenPixelRatio,
+                r.device.bloksVersioningID,
+                listOf(Theme(r.device.theme.designSystemName, r.device.theme.themeValueList))
+            ),
         )
-        val data = MetaAnswer.data(login.get().graphql(q.name, q.doc, VisorJson.encodeToString(variables)))
+        val data =
+            MetaAnswer.data(login.get().graphql(q.name, q.doc, VisorJson.encodeToString(variables)))
         // data.<the query's field>.<the bundle>: the first string under the first object, whatever Meta names them.
-        val root = data.values.firstNotNullOfOrNull { it as? JsonObject } ?: error("no answer in the reply")
-        return root.values.firstNotNullOfOrNull { v -> (v as? JsonPrimitive)?.takeIf { it.isString && it.content.startsWith("{") } }?.content
+        val root = data.values.firstNotNullOfOrNull { it as? JsonObject }
+            ?: error("no answer in the reply")
+        return root.values.firstNotNullOfOrNull { v ->
+            (v as? JsonPrimitive)?.takeIf {
+                it.isString && it.content.startsWith(
+                    "{"
+                )
+            }
+        }?.content
             ?: error("no bundle in the reply")
     }
 
@@ -178,7 +266,10 @@ class BloksRelay @Inject constructor(
     )
 
     @Serializable
-    private class Clicked(@Serializable(LooseString::class) val card: String = "", @Serializable(LooseString::class) val id: String = "")
+    private class Clicked(
+        @Serializable(LooseString::class) val card: String = "",
+        @Serializable(LooseString::class) val id: String = ""
+    )
 
     private object LooseClicked : LooseObject<Clicked>(Clicked.serializer())
 
@@ -188,7 +279,11 @@ class BloksRelay @Inject constructor(
         val device get() = message.deviceContext
 
         /** What the Briefing asks with, if it is the Briefing. */
-        val briefing: BriefingParams? = message.paramsMap["params"]?.let { runCatching { VisorJson.decodeFromString<BriefingParams>(it) }.getOrNull() }
+        val briefing: BriefingParams? = message.paramsMap["params"]?.let {
+            runCatching {
+                VisorJson.decodeFromString<BriefingParams>(it)
+            }.getOrNull()
+        }
     }
 
     companion object {
@@ -205,7 +300,13 @@ class BloksRelay @Inject constructor(
         // The answer to a card click: an action that does nothing more, so the Briefing runs the click's own callback.
         // Not seen on the glasses yet: if the Display cannot read it, the click still reached the app.
         private val DONE = VisorJson.encodeToString(
-            BloksScreen(BloksPayload(data = JsonArray(emptyList()), ft = JsonObject(emptyMap()), action = "\t(${TAKE_LAST.toString(36)} 1)")),
+            BloksScreen(
+                BloksPayload(
+                    data = JsonArray(emptyList()),
+                    ft = JsonObject(emptyMap()),
+                    action = "\t(${TAKE_LAST.toString(36)} 1)"
+                )
+            ),
         )
     }
 }

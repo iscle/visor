@@ -19,13 +19,13 @@ import com.macedonga.visor.data.proto.phoneimu.sensorData
 import com.macedonga.visor.data.proto.phoneimu.sensorError
 import com.macedonga.visor.data.proto.phoneimu.sensorReading
 import dagger.hilt.android.qualifiers.ApplicationContext
-import java.util.concurrent.ConcurrentHashMap
-import javax.inject.Inject
-import javax.inject.Singleton
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import java.util.concurrent.ConcurrentHashMap
+import javax.inject.Inject
+import javax.inject.Singleton
 
 /**
  * svc41120, webapp_phone_imu: the phone's own motion sensors for the Display's web apps, which read them through the
@@ -50,17 +50,21 @@ class PhoneSensors @Inject constructor(
         }
         when (message.info.messageType) {
             MT_START -> {
-                val request = runCatching { StartSensors.parseFrom(message.payload) }.getOrNull() ?: return
+                val request =
+                    runCatching { StartSensors.parseFrom(message.payload) }.getOrNull() ?: return
                 val feed = feeds.getOrPut(channel) { Feed(connection, channel).also { it.watch() } }
                 val hz = request.frequencyHz.coerceIn(MIN_HZ, MAX_HZ)
                 request.sensorsList.forEach { feed.start(it, hz) }
             }
+
             MT_STOP -> {
-                val request = runCatching { StopSensors.parseFrom(message.payload) }.getOrNull() ?: return
+                val request =
+                    runCatching { StopSensors.parseFrom(message.payload) }.getOrNull() ?: return
                 val feed = feeds[channel] ?: return
                 request.sensorsList.forEach { feed.stop(it) }
                 if (feed.idle) feeds.remove(channel, feed).also { feed.stop() }
             }
+
             else -> log.add("Phone sensors: type ${message.info.messageType} not served")
         }
     }
@@ -102,7 +106,9 @@ class PhoneSensors @Inject constructor(
             val type = ANDROID_TYPES[sensor]
             val hardware = type?.let { manager?.getDefaultSensor(it) }
             if (hardware == null) {
-                val why = if (type == null) "unknown sensor $sensor" else "this phone has no ${hardwareName(sensor)}"
+                val why = if (type == null) "unknown sensor $sensor" else "this phone has no ${
+                    hardwareName(sensor)
+                }"
                 scope.launch {
                     val body = sensorError {
                         this.sensor = sensor
@@ -146,7 +152,12 @@ class PhoneSensors @Inject constructor(
 
                 override fun onAccuracyChanged(sensor: Sensor, accuracy: Int) = Unit
             }
-            manager?.registerListener(listener, hardware, (1_000_000 / hz).toInt(), Handler(thread.looper))
+            manager?.registerListener(
+                listener,
+                hardware,
+                (1_000_000 / hz).toInt(),
+                Handler(thread.looper)
+            )
             listeners[sensor] = listener
             log.add("Phone sensors: ${hardwareName(sensor)} for a web app at ${hz.toInt()} Hz")
         }
@@ -171,6 +182,7 @@ class PhoneSensors @Inject constructor(
         private const val MT_DATA = 10
         private const val MT_ERROR = 11
         private const val ERROR_SENSOR_UNAVAILABLE = 2
+
         // The browser clamps the rate to 1 to 100 Hz.
         private const val MIN_HZ = 1f
         private const val MAX_HZ = 100f
@@ -188,7 +200,11 @@ class PhoneSensors @Inject constructor(
             ORIENTATION to Sensor.TYPE_ROTATION_VECTOR,
         )
         private val NAMES = mapOf(
-            0 to "accelerometer", 1 to "gyroscope", 2 to "magnetometer", 3 to "linear acceleration", 4 to "gravity sensor",
+            0 to "accelerometer",
+            1 to "gyroscope",
+            2 to "magnetometer",
+            3 to "linear acceleration",
+            4 to "gravity sensor",
             ORIENTATION to "orientation sensor",
         )
     }

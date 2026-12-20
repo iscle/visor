@@ -64,11 +64,25 @@ class StageCue {
 
 /** The pair for a guided screen, centred at [centrePx] at [scale], lit by [look] and moved by [cue]. */
 @Composable
-private fun StoryStage(cue: StageCue, look: LightLook, centrePx: Float, scale: Float, stagePx: Float) {
+private fun StoryStage(
+    cue: StageCue,
+    look: LightLook,
+    centrePx: Float,
+    scale: Float,
+    stagePx: Float
+) {
     val stage = LocalStage.current
     val colors = Visor.colors
-    val centre by animateFloatAsState(centrePx, spring(dampingRatio = 0.9f, stiffness = 40f), label = "centre")
-    val zoom by animateFloatAsState(scale, spring(dampingRatio = 0.9f, stiffness = 40f), label = "scale")
+    val centre by animateFloatAsState(
+        centrePx,
+        spring(dampingRatio = 0.9f, stiffness = 40f),
+        label = "centre"
+    )
+    val zoom by animateFloatAsState(
+        scale,
+        spring(dampingRatio = 0.9f, stiffness = 40f),
+        label = "scale"
+    )
     stageSpot(closed = false, liveliness = 0.5f) {
         val h = stagePx * max(zoom, 1f)
         top = centre - h / 2
@@ -93,7 +107,8 @@ private fun StoryStage(cue: StageCue, look: LightLook, centrePx: Float, scale: F
                 if (!still) clock.floatValue += dt
                 val c = cue
                 val k = if (still) 1f else 1f - exp(-dt / FOLLOW_SECONDS)
-                val sway = if (c.orbit && !still) sin(clock.floatValue * ORBIT_SPEED) * ORBIT_DEGREES else 0f
+                val sway =
+                    if (c.orbit && !still) sin(clock.floatValue * ORBIT_SPEED) * ORBIT_DEGREES else 0f
                 pose.viewYaw += (c.yaw + sway - pose.viewYaw) * k
                 // The voice is in the light too: each loud moment swells it.
                 if (c.inward && c.level > 0.05f) stage.light.pulse(c.level * 0.6f)
@@ -111,7 +126,12 @@ private fun StoryStage(cue: StageCue, look: LightLook, centrePx: Float, scale: F
         if (part != null && cue.level > 0.01f) {
             stage.renderer.partOnScreen(part)?.let { (fx, fy) ->
                 val at = stage.onWindow(fx, fy, size.width)
-                if (cue.inward) voiceIn(at, t, cue.level, colors.lightWarm) else soundOut(at, t, cue.level, colors.lightNeutral)
+                if (cue.inward) voiceIn(at, t, cue.level, colors.lightWarm) else soundOut(
+                    at,
+                    t,
+                    cue.level,
+                    colors.lightNeutral
+                )
             }
         }
     }
@@ -141,12 +161,22 @@ fun <S> StoryPage(
             targetState = step,
             contentKey = key,
             // Nothing slides, and the size stays put.
-            transitionSpec = { (fadeIn(tween(380, delayMillis = 90)) togetherWith fadeOut(tween(260))) using null },
+            transitionSpec = {
+                (fadeIn(
+                    tween(
+                        380,
+                        delayMillis = 90
+                    )
+                ) togetherWith fadeOut(tween(260))) using null
+            },
             label = "step",
         ) { shown ->
             Column(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-                    .padding(top = top + BAR + STORY_ZONE, bottom = bottom + 20.dp).padding(horizontal = 24.dp),
+                Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(top = top + BAR + STORY_ZONE, bottom = bottom + 20.dp)
+                    .padding(horizontal = 24.dp),
             ) { content(shown) }
         }
         TopBar(title)
@@ -156,11 +186,22 @@ fun <S> StoryPage(
 /** A tone leaving a temple: rings that open out and fade, a glow where it starts. */
 private fun DrawScope.soundOut(c: Offset, t: Float, level: Float, tint: Color) {
     val reach = 70.dp.toPx() + 60.dp.toPx() * level
-    drawCircle(Brush.radialGradient(listOf(tint.copy(alpha = 0.35f * level), Color.Transparent), c, reach * 0.5f), reach * 0.5f, c)
+    drawCircle(
+        Brush.radialGradient(
+            listOf(tint.copy(alpha = 0.35f * level), Color.Transparent),
+            c,
+            reach * 0.5f
+        ), reach * 0.5f, c
+    )
     for (k in 0 until RINGS) {
         val phase = (t / RING_SECONDS + k / RINGS.toFloat()) % 1f
         val r = 10.dp.toPx() + phase * reach
-        drawCircle(tint.copy(alpha = (1f - phase) * 0.8f * level), r, c, style = Stroke((2.5f - 1.5f * phase).dp.toPx()))
+        drawCircle(
+            tint.copy(alpha = (1f - phase) * 0.8f * level),
+            r,
+            c,
+            style = Stroke((2.5f - 1.5f * phase).dp.toPx())
+        )
     }
 }
 
@@ -169,14 +210,25 @@ private fun DrawScope.voiceIn(c: Offset, t: Float, level: Float, tint: Color) {
     val reach = 120.dp.toPx()
     val core = 50.dp.toPx() * (0.6f + level)
     drawCircle(
-        Brush.radialGradient(listOf(Color.White.copy(alpha = 0.45f * level), tint.copy(alpha = 0.2f * level), Color.Transparent), c, core),
+        Brush.radialGradient(
+            listOf(
+                Color.White.copy(alpha = 0.45f * level),
+                tint.copy(alpha = 0.2f * level),
+                Color.Transparent
+            ), c, core
+        ),
         core,
         c,
     )
     for (k in 0 until RINGS) {
         val phase = (t / RING_SECONDS + k / RINGS.toFloat()) % 1f
         val r = reach * (1f - phase) + 8.dp.toPx()
-        drawCircle(tint.copy(alpha = phase * 0.7f * (0.3f + 0.7f * level)), r, c, style = Stroke((1f + 1.5f * phase).dp.toPx()))
+        drawCircle(
+            tint.copy(alpha = phase * 0.7f * (0.3f + 0.7f * level)),
+            r,
+            c,
+            style = Stroke((1f + 1.5f * phase).dp.toPx())
+        )
     }
 }
 

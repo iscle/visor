@@ -10,27 +10,47 @@ import javax.inject.Singleton
  */
 @Singleton
 class RecentChats @Inject constructor() {
-    class Message(val text: String, val sender: String, val number: String, val time: Long, val outgoing: Boolean)
+    class Message(
+        val text: String,
+        val sender: String,
+        val number: String,
+        val time: Long,
+        val outgoing: Boolean
+    )
 
-    class Chat(val id: String, val title: String, val group: Boolean, val numbers: List<String>, val messages: List<Message>)
+    class Chat(
+        val id: String,
+        val title: String,
+        val group: Boolean,
+        val numbers: List<String>,
+        val messages: List<Message>
+    )
 
     private val chats = LinkedHashMap<String, Chat>()
 
     /** Adds [incoming] (any order) to chat [id], newest first, without repeats. */
     @Synchronized
-    fun remember(id: String, title: String, group: Boolean, numbers: List<String>, incoming: List<Message>) {
+    fun remember(
+        id: String,
+        title: String,
+        group: Boolean,
+        numbers: List<String>,
+        incoming: List<Message>
+    ) {
         val old = chats.remove(id)
         val messages = ((old?.messages.orEmpty()) + incoming)
             .distinctBy { it.time to it.text }
             .sortedByDescending { it.time }
             .take(MAX_MESSAGES)
-        chats[id] = Chat(id, title, group, ((old?.numbers.orEmpty()) + numbers).distinct(), messages)
+        chats[id] =
+            Chat(id, title, group, ((old?.numbers.orEmpty()) + numbers).distinct(), messages)
         while (chats.size > MAX_CHATS) chats.remove(chats.keys.first())
     }
 
     /** The chats, newest message first. */
     @Synchronized
-    fun chats(): List<Chat> = chats.values.sortedByDescending { it.messages.firstOrNull()?.time ?: 0L }
+    fun chats(): List<Chat> =
+        chats.values.sortedByDescending { it.messages.firstOrNull()?.time ?: 0L }
 
     @Synchronized
     fun find(id: String): Chat? = chats[id]

@@ -30,10 +30,6 @@ import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.settings.PackOffer
 import com.macedonga.visor.domain.repository.display.CaptionPackRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
-import java.io.File
-import java.util.UUID
-import javax.inject.Inject
-import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -52,6 +48,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.builtins.SetSerializer
 import kotlinx.serialization.builtins.serializer
+import java.io.File
+import java.util.UUID
+import javax.inject.Inject
+import javax.inject.Singleton
 
 private class PackFailure(val trouble: PackTrouble, message: String) : Exception(message)
 
@@ -67,9 +67,11 @@ class CaptionPacks @Inject constructor(
     private val log: EventLog,
 ) : CaptionPackRepository {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
     @Volatile
     private var wearing = connection.pair.value
-    private val saved = PerPair(stores, "caption_packs", emptySet(), SetSerializer(String.serializer()))
+    private val saved =
+        PerPair(stores, "caption_packs", emptySet(), SetSerializer(String.serializer()))
     private val dir = File(context.filesDir, "caption_packs")
 
     private val _installed = MutableStateFlow(saved[wearing])
@@ -94,7 +96,8 @@ class CaptionPacks @Inject constructor(
     override fun look(feature: String) {
         if (feature in _offers.value) return
         scope.launch {
-            runCatching { languages.offersFor(listOf(FEATURE + feature)) }.getOrNull()?.firstOrNull()
+            runCatching { languages.offersFor(listOf(FEATURE + feature)) }.getOrNull()
+                ?.firstOrNull()
                 ?.let { offer -> _offers.update { it + (feature to offer) } }
         }
     }
@@ -105,10 +108,14 @@ class CaptionPacks @Inject constructor(
             // What any other failure is: the download until the pack is on the phone, then the glasses.
             var stage = PackTrouble.DOWNLOAD
             try {
-                if (connection.state.value.link != LinkState.READY) throw PackFailure(PackTrouble.GLASSES, "the glasses are not connected")
+                if (connection.state.value.link != LinkState.READY) throw PackFailure(
+                    PackTrouble.GLASSES,
+                    "the glasses are not connected"
+                )
                 _work.value = PackWork.Working(feature, PackStep.DOWNLOADING)
-                val offer = _offers.value[feature] ?: languages.offersFor(listOf(FEATURE + feature)).firstOrNull()
-                    ?: throw PackFailure(PackTrouble.NO_PACK, "Meta has no pack for these glasses")
+                val offer = _offers.value[feature] ?: languages.offersFor(listOf(FEATURE + feature))
+                    .firstOrNull()
+                ?: throw PackFailure(PackTrouble.NO_PACK, "Meta has no pack for these glasses")
                 dir.mkdirs()
                 // Only this pack is kept, so a retry still resumes it.
                 val keep = setOf(offer.resource + ".zip", offer.resource + ".zip.part")
@@ -116,10 +123,16 @@ class CaptionPacks @Inject constructor(
                 val zip = File(dir, offer.resource + ".zip")
                 if (!zip.exists()) {
                     log.add("Captions: downloading ${offer.resource} ${offer.version}")
-                    downloadPack(offer, zip, SPARE_BYTES) { _work.value = PackWork.Working(feature, PackStep.DOWNLOADING, it, offer.size) }
+                    downloadPack(offer, zip, SPARE_BYTES) {
+                        _work.value =
+                            PackWork.Working(feature, PackStep.DOWNLOADING, it, offer.size)
+                    }
                 }
                 stage = PackTrouble.GLASSES
-                if (connection.state.value.link != LinkState.READY) throw PackFailure(PackTrouble.GLASSES, "the glasses are not connected")
+                if (connection.state.value.link != LinkState.READY) throw PackFailure(
+                    PackTrouble.GLASSES,
+                    "the glasses are not connected"
+                )
                 log.add("Captions: installing ${zip.name} on the glasses over Wi-Fi")
                 val why = live.overWifi { mux ->
                     try {
@@ -155,14 +168,30 @@ class CaptionPacks @Inject constructor(
         job?.cancel()
     }
 
-    private suspend fun installOn(mux: DataXConnection, feature: String, offer: PackOffer, zip: File) = coroutineScope {
+    private suspend fun installOn(
+        mux: DataXConnection,
+        feature: String,
+        offer: PackOffer,
+        zip: File
+    ) = coroutineScope {
         val fromGlasses = Channel<ServiceData>(Channel.UNLIMITED)
-        val listening = launch(start = CoroutineStart.UNDISPATCHED) { live.wifiData.collect { if (it.serviceId == SVC_OTA) fromGlasses.send(it) } }
+        val listening = launch(start = CoroutineStart.UNDISPATCHED) {
+            live.wifiData.collect {
+                if (it.serviceId == SVC_OTA) fromGlasses.send(it)
+            }
+        }
+
         suspend fun next(type: Int, ms: Long): ServiceData? = withTimeoutOrNull(ms) {
             var m: ServiceData
             do {
                 m = fromGlasses.receive()
-                if (m.messageType == Ota.MT_ERROR) error("the glasses stopped the install: ${errorWords(m.payload)}")
+                if (m.messageType == Ota.MT_ERROR) error(
+                    "the glasses stopped the install: ${
+                        errorWords(
+                            m.payload
+                        )
+                    }"
+                )
             } while (m.messageType != type)
             m
         }
@@ -173,11 +202,17 @@ class CaptionPacks @Inject constructor(
 
             // The OTA app first: its workflow waits for the install request once started.
             val megabytes = (offer.size / 1_000_000 + 1) * 2
-            mux.sendOnService(SVC_OTA, SnApp.MT_START_APP, Ota.start("resource", artifact.toString(), megabytes, autoTransfer = true))
-            val started = next(SnApp.MT_START_APP_RESPONSE, ANSWER_MS) ?: error("the glasses' OTA service did not answer")
+            mux.sendOnService(
+                SVC_OTA,
+                SnApp.MT_START_APP,
+                Ota.start("resource", artifact.toString(), megabytes, autoTransfer = true)
+            )
+            val started = next(SnApp.MT_START_APP_RESPONSE, ANSWER_MS)
+                ?: error("the glasses' OTA service did not answer")
             Ota.checkStarted(started)
 
-            val request = installRequest(UUID.randomUUID().toString(), session, artifact, offer, zip.length())
+            val request =
+                installRequest(UUID.randomUUID().toString(), session, artifact, offer, zip.length())
             mux.sendOnService(SVC_OTA, Ota.MT_INSTALL, request)
             // They ask for the file once their receiver is ready for it; earlier it is dropped.
             next(Ota.MT_FILE_STATUS, ANSWER_MS) ?: error("the glasses did not ask for the file")
@@ -188,11 +223,15 @@ class CaptionPacks @Inject constructor(
             }?.let { error(it) }
 
             _work.value = PackWork.Working(feature, PackStep.INSTALLING)
-            next(Ota.MT_INSTALL_COMPLETE, INSTALL_MS) ?: error("the glasses did not finish installing it")
+            next(Ota.MT_INSTALL_COMPLETE, INSTALL_MS)
+                ?: error("the glasses did not finish installing it")
 
             mux.sendOnService(SVC_OTA, MT_FEATURE_CHANGE, featureChange(session, offer.feature))
             val changed = next(MT_FEATURE_CHANGE_RESPONSE, ANSWER_MS)
-            log.add("Captions: feature change answered " + (changed?.payload?.toHexString() ?: "nothing"))
+            log.add(
+                "Captions: feature change answered " + (changed?.payload?.toHexString()
+                    ?: "nothing")
+            )
         } finally {
             listening.cancel()
         }
@@ -204,13 +243,20 @@ class CaptionPacks @Inject constructor(
         private const val SPARE_BYTES = 50_000_000L
         private const val MT_FEATURE_CHANGE = 8
         private const val MT_FEATURE_CHANGE_RESPONSE = 9
+
         // RESOURCE_PACK, as the Meta app numbers the package it installs.
         private const val APP_RESOURCE = 1
         private const val ENABLE = 1
         private const val ANSWER_MS = 15_000L
         private const val INSTALL_MS = 240_000L
 
-        internal fun installRequest(id: String, session: String, artifact: UUID, offer: PackOffer, size: Long): ByteArray = otaUpdateInstall {
+        internal fun installRequest(
+            id: String,
+            session: String,
+            artifact: UUID,
+            offer: PackOffer,
+            size: Long
+        ): ByteArray = otaUpdateInstall {
             key = otaUpdateInstallKey {
                 this.updateVersionSessionId = id
                 installSessionId = session
@@ -229,14 +275,15 @@ class CaptionPacks @Inject constructor(
             resourceArtifactsOnly = true
         }.toByteArray()
 
-        internal fun featureChange(session: String, feature: String): ByteArray = otaFeatureChangeRequests {
-            key = otaUpdateInstallKey { installSessionId = session }
-            features += oTAFeature {
-                appIdValue = APP_RESOURCE
-                this.feature = feature
-                featureStatusRequest = ENABLE
-            }
-        }.toByteArray()
+        internal fun featureChange(session: String, feature: String): ByteArray =
+            otaFeatureChangeRequests {
+                key = otaUpdateInstallKey { installSessionId = session }
+                features += oTAFeature {
+                    appIdValue = APP_RESOURCE
+                    this.feature = feature
+                    featureStatusRequest = ENABLE
+                }
+            }.toByteArray()
 
         internal fun errorWords(payload: ByteArray): String = runCatching {
             val error = OtaUpdateInstallError.parseFrom(payload)

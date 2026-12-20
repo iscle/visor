@@ -10,7 +10,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
 import com.macedonga.visor.domain.model.media.VideoSize
 import com.macedonga.visor.domain.repository.media.LiveRepository
-import java.io.ByteArrayOutputStream
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -18,6 +17,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
 
 /** The stream's picture in a TextureView; [onShown] runs on the main thread for each frame shown. */
 class LiveVideo(private val live: LiveRepository) {
@@ -28,12 +28,20 @@ class LiveVideo(private val live: LiveRepository) {
     fun attach(textureView: TextureView) {
         view = textureView
         textureView.surfaceTextureListener = object : TextureView.SurfaceTextureListener {
-            override fun onSurfaceTextureAvailable(texture: SurfaceTexture, width: Int, height: Int) {
+            override fun onSurfaceTextureAvailable(
+                texture: SurfaceTexture,
+                width: Int,
+                height: Int
+            ) {
                 feeder?.stop()
                 feeder = Feeder(live, Surface(texture))
             }
 
-            override fun onSurfaceTextureSizeChanged(texture: SurfaceTexture, width: Int, height: Int) = Unit
+            override fun onSurfaceTextureSizeChanged(
+                texture: SurfaceTexture,
+                width: Int,
+                height: Int
+            ) = Unit
 
             override fun onSurfaceTextureDestroyed(texture: SurfaceTexture): Boolean {
                 feeder?.stop()
@@ -71,7 +79,9 @@ class LiveVideo(private val live: LiveRepository) {
 
 @Composable
 fun LiveVideoView(video: LiveVideo, modifier: Modifier = Modifier) {
-    AndroidView(modifier = modifier, factory = { TextureView(it).apply { isOpaque = true }.also(video::attach) })
+    AndroidView(
+        modifier = modifier,
+        factory = { TextureView(it).apply { isOpaque = true }.also(video::attach) })
     DisposableEffect(video) { onDispose(video::release) }
 }
 
@@ -108,7 +118,9 @@ private class Feeder(private val live: LiveRepository, private val surface: Surf
                     if (current?.failed == true) live.note("The decoder failed; starting a new one")
                     current?.release()
                     val q = live.requested
-                    decoder = LiveDecoder(surface, q.width, q.height) { w, h -> live.decodedSize.value = VideoSize(w, h) }
+                    decoder = LiveDecoder(surface, q.width, q.height) { w, h ->
+                        live.decodedSize.value = VideoSize(w, h)
+                    }
                     playout = Playout()
                     shownBase = 0
                     generation = live.generation.value
@@ -141,11 +153,18 @@ private class Feeder(private val live: LiveRepository, private val surface: Surf
                 if (early > 0) delay(early)
                 val now = System.nanoTime()
                 live.waitMs.value = (now - frame.arrivedNs) / 1_000_000
-                val used = runCatching { d.feed(frame, fedConfig, show = (now - due) / 1_000_000 <= CATCH_UP_MS) }.getOrDefault(false)
+                val used = runCatching {
+                    d.feed(
+                        frame,
+                        fedConfig,
+                        show = (now - due) / 1_000_000 <= CATCH_UP_MS
+                    )
+                }.getOrDefault(false)
                 if (used) needKey = false else wantKey()
 
                 if (now - shownAt >= 1_000_000_000L) {
-                    live.shownFps.value = ((d.shown - shownBase) * 1_000_000_000L / (now - shownAt)).toInt()
+                    live.shownFps.value =
+                        ((d.shown - shownBase) * 1_000_000_000L / (now - shownAt)).toInt()
                     shownBase = d.shown
                     shownAt = now
                 }

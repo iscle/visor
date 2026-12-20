@@ -21,14 +21,14 @@ import com.macedonga.visor.kit.protocol.LayoutImageSize
 import com.macedonga.visor.kit.protocol.LayoutNode
 import com.macedonga.visor.kit.protocol.LayoutStyle
 import com.macedonga.visor.kit.protocol.LayoutType
-import java.io.ByteArrayOutputStream
-import java.net.URLEncoder
-import java.util.zip.GZIPOutputStream
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import java.io.ByteArrayOutputStream
+import java.net.URLEncoder
+import java.util.zip.GZIPOutputStream
 
 /**
  * A kit [Layout] as the Display's toolkit app draws it: Bloks minified JSON, gzipped in DAT's envelope
@@ -39,7 +39,18 @@ import kotlinx.serialization.json.buildJsonObject
 object DatLayout {
     fun payload(layout: Layout): ByteArray {
         val envelope = buildJsonObject {
-            put("layout", buildJsonObject { put("bloks_payload", buildJsonObject { put("tree", root(layout.root)); put("ft", JsonObject(emptyMap())) }) })
+            put(
+                "layout",
+                buildJsonObject {
+                    put(
+                        "bloks_payload",
+                        buildJsonObject {
+                            put("tree", root(layout.root)); put(
+                            "ft",
+                            JsonObject(emptyMap())
+                        )
+                        })
+                })
         }
         val out = ByteArrayOutputStream()
         GZIPOutputStream(out).use { it.write(envelope.toString().encodeToByteArray()) }
@@ -58,7 +69,10 @@ object DatLayout {
         val build = Build(card)
         val pages = layout.root.children.singleOrNull()?.type == LayoutType.PAGER
         val tree = if (pages) {
-            withStyle(flexbox(layout.root, build, width = SCREEN), mapOf(WIDTH to JsonPrimitive("100%"), HEIGHT to JsonPrimitive("100%")))
+            withStyle(
+                flexbox(layout.root, build, width = SCREEN),
+                mapOf(WIDTH to JsonPrimitive("100%"), HEIGHT to JsonPrimitive("100%"))
+            )
         } else {
             inset(layout.root, build, SCREEN)
         }
@@ -74,15 +88,31 @@ object DatLayout {
      */
     fun briefing(layout: Layout): String {
         val content = inset(layout.root, Build(), BRIEFING_CARD)
-        val kinetic = component(MATERIAL, mapOf(MATERIAL_KIND to JsonPrimitive("meta-ai-kinetic"), MATERIAL_CORNERS to JsonPrimitive(CORNERS_MEDIUM)))
-        val card = component(CONTAINER, mapOf(CHILDREN to JsonArray(listOf(content)), CONTAINER_MATERIAL to kinetic))
+        val kinetic = component(
+            MATERIAL,
+            mapOf(
+                MATERIAL_KIND to JsonPrimitive("meta-ai-kinetic"),
+                MATERIAL_CORNERS to JsonPrimitive(CORNERS_MEDIUM)
+            )
+        )
+        val card = component(
+            CONTAINER,
+            mapOf(CHILDREN to JsonArray(listOf(content)), CONTAINER_MATERIAL to kinetic)
+        )
         return buildJsonObject {
-            put("layout", buildJsonObject { put("bloks_payload", buildJsonObject { put("data", JsonArray(emptyList())); put("tree", card) }) })
+            put(
+                "layout",
+                buildJsonObject {
+                    put(
+                        "bloks_payload",
+                        buildJsonObject { put("data", JsonArray(emptyList())); put("tree", card) })
+                })
         }.toString()
     }
 
     /** The video of a layout that is a video alone, as DAT allows it. */
-    fun video(layout: Layout): LayoutNode? = layout.root.children.singleOrNull()?.takeIf { it.type == LayoutType.VIDEO }
+    fun video(layout: Layout): LayoutNode? =
+        layout.root.children.singleOrNull()?.takeIf { it.type == LayoutType.VIDEO }
 
     // DAT focuses the first primary button of a layout, and only that one. [card]: the Briefing card whose detail
     // this is, null for a layout of the toolkit app.
@@ -96,7 +126,12 @@ object DatLayout {
         val flexbox = flexbox(n, build, width = SCREEN)
         // As DAT's ContentScope: a card root stays a static container, and takes the box's click itself.
         val node = if (n.card == true) card(flexbox) else flexbox
-        return n.id?.let { with(node, mapOf(ID to JsonPrimitive(it), FLEXBOX_ON_CLICK to click(n, build))) } ?: node
+        return n.id?.let {
+            with(
+                node,
+                mapOf(ID to JsonPrimitive(it), FLEXBOX_ON_CLICK to click(n, build))
+            )
+        } ?: node
     }
 
     // [width]: the pixels its box has across, at most, for what is drawn on the phone to fit.
@@ -120,26 +155,51 @@ object DatLayout {
             n.card == true && id != null -> component(
                 CONTAINER,
                 mapOf(
-                    CONTAINER_MATERIAL to material(CORNERS_MEDIUM), FOCUSABLE to JsonPrimitive(true),
-                    CHILDREN to JsonArray(listOf(flexbox)), ID to JsonPrimitive(id),
-                    EXTENSIONS to JsonArray(listOf(component(ON_CLICK_EXTENSION, mapOf(EXTENSION_SCRIPT to click(n, build))))),
+                    CONTAINER_MATERIAL to material(CORNERS_MEDIUM),
+                    FOCUSABLE to JsonPrimitive(true),
+                    CHILDREN to JsonArray(listOf(flexbox)),
+                    ID to JsonPrimitive(id),
+                    EXTENSIONS to JsonArray(
+                        listOf(
+                            component(
+                                ON_CLICK_EXTENSION,
+                                mapOf(EXTENSION_SCRIPT to click(n, build))
+                            )
+                        )
+                    ),
                 ),
             )
+
             n.card == true -> card(flexbox)
-            id != null -> with(flexbox, mapOf(ID to JsonPrimitive(id), FLEXBOX_ON_CLICK to click(n, build)))
+            id != null -> with(
+                flexbox,
+                mapOf(ID to JsonPrimitive(id), FLEXBOX_ON_CLICK to click(n, build))
+            )
+
             else -> flexbox
         }
     }
 
     private fun card(content: JsonObject) =
-        component(STATIC_CONTAINER, mapOf(CONTAINER_MATERIAL to material(CORNERS_MEDIUM), CHILDREN to JsonArray(listOf(content))))
+        component(
+            STATIC_CONTAINER,
+            mapOf(
+                CONTAINER_MATERIAL to material(CORNERS_MEDIUM),
+                CHILDREN to JsonArray(listOf(content))
+            )
+        )
 
     /** [n] as a flexbox [width] pixels wide at most, padded [fallback] on each edge it gives no padding for. */
     private fun flexbox(n: LayoutNode, build: Build, fallback: Int = 0, width: Int): JsonObject {
         val row = n.type == LayoutType.ROW
         val direction = (if (row) "row" else "column") + if (n.reverse == true) "_reverse" else ""
         val padding = n.padding ?: fallback
-        val inset = Inset(n.paddingTop ?: padding, n.paddingBottom ?: padding, n.paddingStart ?: padding, n.paddingEnd ?: padding)
+        val inset = Inset(
+            n.paddingTop ?: padding,
+            n.paddingBottom ?: padding,
+            n.paddingStart ?: padding,
+            n.paddingEnd ?: padding
+        )
         val attrs = buildMap<Int, JsonElement> {
             put(FLEX_DIRECTION, JsonPrimitive(direction))
             put(JUSTIFY_CONTENT, JsonPrimitive(justify(n.align)))
@@ -150,7 +210,19 @@ object DatLayout {
             inset.bottom.takeIf { it > 0 }?.let { put(PADDING_BOTTOM, dp(it)) }
             inset.start.takeIf { it > 0 }?.let { put(PADDING_START, dp(it)) }
             inset.end.takeIf { it > 0 }?.let { put(PADDING_END, dp(it)) }
-            put(CHILDREN, JsonArray(children(n.children, direction, n.gap ?: 0, inset, build, width - inset.start - inset.end)))
+            put(
+                CHILDREN,
+                JsonArray(
+                    children(
+                        n.children,
+                        direction,
+                        n.gap ?: 0,
+                        inset,
+                        build,
+                        width - inset.start - inset.end
+                    )
+                )
+            )
             rgb(n.background)?.let { put(BACKGROUND, background(it)) }
         }
         val box = component(FLEXBOX, attrs)
@@ -161,11 +233,23 @@ object DatLayout {
 
     // A fill as Meta's screens set one: a decoration whose drawable is a solid colour.
     private fun background(rgb: String) =
-        component(DECORATION, mapOf(DECORATION_DRAWABLE to component(SOLID, mapOf(SOLID_COLOR to themed(rgb)))))
+        component(
+            DECORATION,
+            mapOf(DECORATION_DRAWABLE to component(SOLID, mapOf(SOLID_COLOR to themed(rgb))))
+        )
 
     private fun themed(rgb: String): JsonObject {
         val argb = JsonPrimitive("#FF" + rgb.drop(1))
-        return JsonObject(mapOf(key(COLOR) to JsonObject(mapOf(key(COLOR_LIGHT) to argb, key(COLOR_DARK) to argb))))
+        return JsonObject(
+            mapOf(
+                key(COLOR) to JsonObject(
+                    mapOf(
+                        key(COLOR_LIGHT) to argb,
+                        key(COLOR_DARK) to argb
+                    )
+                )
+            )
+        )
     }
 
     /**
@@ -175,34 +259,59 @@ object DatLayout {
      */
     private fun pager(n: LayoutNode, build: Build, width: Int): JsonObject {
         val pager = build.pagers++
-        val pages = n.children.filter { it.type == LayoutType.COLUMN || it.type == LayoutType.ROW }.mapIndexed { i, page ->
-            val card = component(
-                CONTAINER,
-                mapOf(
-                    CHILDREN to JsonArray(listOf(inset(page, build, width - 2 * PAGE_INSET))),
-                    CONTAINER_MATERIAL to component(MATERIAL, mapOf(MATERIAL_KIND to JsonPrimitive("meta-ai-kinetic"))),
-                    ID to JsonPrimitive(pageId(pager, i)),
-                ),
-            )
-            component(
-                FLEXBOX,
-                mapOf(
-                    FLEX_DIRECTION to JsonPrimitive("column"), JUSTIFY_CONTENT to JsonPrimitive("center"),
-                    PAGE_INSET_START to dp(PAGE_INSET), PAGE_INSET_END to dp(PAGE_INSET),
-                    CHILDREN to JsonArray(listOf(withStyle(card, mapOf(WIDTH to JsonPrimitive("100%"))))),
-                ),
-            )
-        }
+        val pages = n.children.filter { it.type == LayoutType.COLUMN || it.type == LayoutType.ROW }
+            .mapIndexed { i, page ->
+                val card = component(
+                    CONTAINER,
+                    mapOf(
+                        CHILDREN to JsonArray(listOf(inset(page, build, width - 2 * PAGE_INSET))),
+                        CONTAINER_MATERIAL to component(
+                            MATERIAL,
+                            mapOf(MATERIAL_KIND to JsonPrimitive("meta-ai-kinetic"))
+                        ),
+                        ID to JsonPrimitive(pageId(pager, i)),
+                    ),
+                )
+                component(
+                    FLEXBOX,
+                    mapOf(
+                        FLEX_DIRECTION to JsonPrimitive("column"),
+                        JUSTIFY_CONTENT to JsonPrimitive("center"),
+                        PAGE_INSET_START to dp(PAGE_INSET),
+                        PAGE_INSET_END to dp(PAGE_INSET),
+                        CHILDREN to JsonArray(
+                            listOf(
+                                withStyle(
+                                    card,
+                                    mapOf(WIDTH to JsonPrimitive("100%"))
+                                )
+                            )
+                        ),
+                    ),
+                )
+            }
         val first = "(${FIND.toString(36)} ${JsonPrimitive(pageId(pager, 0))})"
-        val bind = "\t(${CALL.toString(36)} (${FUNC.toString(36)} (${DELAY.toString(36)} 100 (${FUNC.toString(36)} " +
-            "(${CALL.toString(36)} (${FUNC.toString(36)} (${REQUEST_FOCUS.toString(36)} $first)))))))"
+        val bind = "\t(${CALL.toString(36)} (${FUNC.toString(36)} (${DELAY.toString(36)} 100 (${
+            FUNC.toString(36)
+        } " +
+                "(${CALL.toString(36)} (${FUNC.toString(36)} (${REQUEST_FOCUS.toString(36)} $first)))))))"
         return component(
             PAGER,
             mapOf(
-                CHILDREN to JsonArray(pages), PAGER_ORIENTATION to JsonPrimitive("horizontal"), PAGER_SNAP to JsonPrimitive(true),
-                PAGER_INDICATOR to JsonPrimitive("DOTS"), PAGER_INDICATOR_PLACE to JsonPrimitive("UNDER"),
+                CHILDREN to JsonArray(pages),
+                PAGER_ORIENTATION to JsonPrimitive("horizontal"),
+                PAGER_SNAP to JsonPrimitive(true),
+                PAGER_INDICATOR to JsonPrimitive("DOTS"),
+                PAGER_INDICATOR_PLACE to JsonPrimitive("UNDER"),
                 PAGER_ALIGN to JsonPrimitive("flex_end"),
-                EXTENSIONS to JsonArray(listOf(component(BIND_EXTENSION, mapOf(BIND_SCRIPT to JsonPrimitive(bind))))),
+                EXTENSIONS to JsonArray(
+                    listOf(
+                        component(
+                            BIND_EXTENSION,
+                            mapOf(BIND_SCRIPT to JsonPrimitive(bind))
+                        )
+                    )
+                ),
             ),
         )
     }
@@ -211,29 +320,60 @@ object DatLayout {
 
     // A box padded 24 dp unless it pads itself, across the whole width.
     private fun inset(n: LayoutNode, build: Build, width: Int): JsonObject {
-        val own = n.padding != null || n.paddingTop != null || n.paddingBottom != null || n.paddingStart != null || n.paddingEnd != null
-        return withStyle(flexbox(n, build, if (own) 0 else CARD_PADDING, width), mapOf(WIDTH to JsonPrimitive("100%")))
+        val own =
+            n.padding != null || n.paddingTop != null || n.paddingBottom != null || n.paddingStart != null || n.paddingEnd != null
+        return withStyle(
+            flexbox(n, build, if (own) 0 else CARD_PADDING, width),
+            mapOf(WIDTH to JsonPrimitive("100%"))
+        )
     }
 
     /** DAT's FlexboxKt.addChildren: no child shrinks unless it says so, and the gap is a margin before each one but the first. */
-    private fun children(nodes: List<LayoutNode>, direction: String, gap: Int, inset: Inset, build: Build, width: Int): List<JsonObject> =
-        nodes.mapNotNull { child -> element(child, build, width)?.let { Triple(placed(it, child, direction, inset), child, pinned(child)) } }
+    private fun children(
+        nodes: List<LayoutNode>,
+        direction: String,
+        gap: Int,
+        inset: Inset,
+        build: Build,
+        width: Int
+    ): List<JsonObject> =
+        nodes.mapNotNull { child ->
+            element(child, build, width)?.let {
+                Triple(
+                    placed(
+                        it,
+                        child,
+                        direction,
+                        inset
+                    ), child, pinned(child)
+                )
+            }
+        }
             .let { placed ->
                 // The gap goes between the children in line; a pinned one takes no space.
                 val first = placed.indexOfFirst { !it.third }
                 placed.mapIndexed { i, (node, _, pinned) ->
                     val style = buildMap<Int, JsonElement> {
                         if (!hasStyle(node, FLEX_SHRINK)) put(FLEX_SHRINK, JsonPrimitive(0))
-                        if (!pinned && i > first && gap > 0) put(GAP_MARGIN.getValue(direction), dp(gap))
+                        if (!pinned && i > first && gap > 0) put(
+                            GAP_MARGIN.getValue(direction),
+                            dp(gap)
+                        )
                     }
                     withStyle(node, style)
                 }
             }
 
-    private fun pinned(n: LayoutNode) = n.pinTop != null || n.pinBottom != null || n.pinStart != null || n.pinEnd != null
+    private fun pinned(n: LayoutNode) =
+        n.pinTop != null || n.pinBottom != null || n.pinStart != null || n.pinEnd != null
 
     /** DAT's flexChildStyle: grow, shrink and its own cross alignment; a growing child of a row starts at width 0. */
-    private fun placed(node: JsonObject, n: LayoutNode, parentDirection: String, inset: Inset): JsonObject {
+    private fun placed(
+        node: JsonObject,
+        n: LayoutNode,
+        parentDirection: String,
+        inset: Inset
+    ): JsonObject {
         val grow = n.grow ?: 0.0
         val shrink = n.shrink ?: 0.0
         if (grow == 0.0 && shrink == 0.0 && n.alignSelf == null && !pinned(n)) return node
@@ -323,19 +463,52 @@ object DatLayout {
             values.forEachIndexed { i, v ->
                 val left = i * slot + (slot - bar) / 2
                 val top = (h - (v - base) / span * h).toFloat().coerceIn(0f, h - 1f)
-                canvas.drawRoundRect(RectF(left, top, left + bar, h.toFloat()), minOf(bar / 2, BAR_RADIUS), minOf(bar / 2, BAR_RADIUS), paint)
+                canvas.drawRoundRect(
+                    RectF(left, top, left + bar, h.toFloat()),
+                    minOf(bar / 2, BAR_RADIUS),
+                    minOf(bar / 2, BAR_RADIUS),
+                    paint
+                )
             }
         } else {
             val lo = values.min()
             val span = (values.max() - lo).takeIf { it > 0 } ?: 1.0
             val edge = LINE_WIDTH
-            fun x(i: Int) = if (values.size == 1) w / 2f else edge + i * (w - 2 * edge) / (values.size - 1)
-            fun y(v: Double) = if (span == 1.0 && values.max() == lo) h / 2f else (h - edge - (v - lo) / span * (h - 2 * edge)).toFloat()
-            val line = Path().apply { values.forEachIndexed { i, v -> if (i == 0) moveTo(x(i), y(v)) else lineTo(x(i), y(v)) } }
+            fun x(i: Int) =
+                if (values.size == 1) w / 2f else edge + i * (w - 2 * edge) / (values.size - 1)
+
+            fun y(v: Double) =
+                if (span == 1.0 && values.max() == lo) h / 2f else (h - edge - (v - lo) / span * (h - 2 * edge)).toFloat()
+
+            val line = Path().apply {
+                values.forEachIndexed { i, v ->
+                    if (i == 0) moveTo(
+                        x(i),
+                        y(v)
+                    ) else lineTo(x(i), y(v))
+                }
+            }
             // A wash under the line, fading to nothing, as charts on the Display's own screens.
-            val area = Path(line).apply { lineTo(x(values.lastIndex), h.toFloat()); lineTo(x(0), h.toFloat()); close() }
+            val area = Path(line).apply {
+                lineTo(x(values.lastIndex), h.toFloat()); lineTo(
+                x(0),
+                h.toFloat()
+            ); close()
+            }
             val wash = (argb and 0x00FFFFFF) or (WASH_ALPHA shl 24)
-            canvas.drawPath(area, Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = LinearGradient(0f, 0f, 0f, h.toFloat(), wash, argb and 0x00FFFFFF, Shader.TileMode.CLAMP) })
+            canvas.drawPath(
+                area,
+                Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    shader = LinearGradient(
+                        0f,
+                        0f,
+                        0f,
+                        h.toFloat(),
+                        wash,
+                        argb and 0x00FFFFFF,
+                        Shader.TileMode.CLAMP
+                    )
+                })
             canvas.drawPath(
                 line,
                 Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -347,15 +520,25 @@ object DatLayout {
                 },
             )
         }
-        val png = ByteArrayOutputStream().also { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+        val png =
+            ByteArrayOutputStream().also { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                .toByteArray()
         bitmap.recycle()
         val uri = "data:image/png;base64," + Base64.encodeToString(png, Base64.NO_WRAP)
-        val image = component(IMAGE, mapOf(IMAGE_URL to JsonPrimitive(uri), SCALE_TYPE to JsonPrimitive("contain")))
+        val image = component(
+            IMAGE,
+            mapOf(IMAGE_URL to JsonPrimitive(uri), SCALE_TYPE to JsonPrimitive("contain"))
+        )
         return withStyle(image, mapOf(WIDTH to JsonPrimitive("100%"), HEIGHT to dp(h)))
     }
 
     private fun image(n: LayoutNode): JsonObject =
-        image(fitted(n.url.orEmpty()), n.size ?: LayoutImageSize.FILL, n.height, n.corners ?: if (n.card == true) LayoutCorners.MEDIUM else LayoutCorners.NONE)
+        image(
+            fitted(n.url.orEmpty()),
+            n.size ?: LayoutImageSize.FILL,
+            n.height,
+            n.corners ?: if (n.card == true) LayoutCorners.MEDIUM else LayoutCorners.NONE
+        )
 
     /**
      * A `data:` image larger than the Display draws, at most 600 pixels a side, scaled down on the phone, so an app
@@ -366,31 +549,60 @@ object DatLayout {
         if (!url.startsWith("data:image/")) return url
         val comma = url.indexOf(',')
         if (comma < 0 || !url.substring(0, comma).endsWith(";base64")) return url
-        val bytes = runCatching { Base64.decode(url.substring(comma + 1), Base64.DEFAULT) }.getOrNull() ?: return url
+        val bytes =
+            runCatching { Base64.decode(url.substring(comma + 1), Base64.DEFAULT) }.getOrNull()
+                ?: return url
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
         val side = maxOf(bounds.outWidth, bounds.outHeight)
         if (side <= IMAGE_SIDE) return url
         var sample = 1
         while (side / (sample * 2) >= IMAGE_SIDE) sample *= 2
-        val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample }) ?: return url
+        val decoded = BitmapFactory.decodeByteArray(
+            bytes,
+            0,
+            bytes.size,
+            BitmapFactory.Options().apply { inSampleSize = sample }) ?: return url
         val scale = IMAGE_SIDE.toFloat() / maxOf(decoded.width, decoded.height)
         val image = if (scale < 1f) {
-            Bitmap.createScaledBitmap(decoded, (decoded.width * scale).toInt().coerceAtLeast(1), (decoded.height * scale).toInt().coerceAtLeast(1), true)
+            Bitmap.createScaledBitmap(
+                decoded,
+                (decoded.width * scale).toInt().coerceAtLeast(1),
+                (decoded.height * scale).toInt().coerceAtLeast(1),
+                true
+            )
         } else {
             decoded
         }
         val png = image.hasAlpha()
         val out = ByteArrayOutputStream()
-        image.compress(if (png) Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.JPEG, if (png) 100 else JPEG_QUALITY, out)
+        image.compress(
+            if (png) Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.JPEG,
+            if (png) 100 else JPEG_QUALITY,
+            out
+        )
         if (image !== decoded) image.recycle()
         decoded.recycle()
-        return "data:image/${if (png) "png" else "jpeg"};base64," + Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
+        return "data:image/${if (png) "png" else "jpeg"};base64," + Base64.encodeToString(
+            out.toByteArray(),
+            Base64.NO_WRAP
+        )
     }
 
-    private fun image(url: String, size: LayoutImageSize, height: Int?, corners: LayoutCorners): JsonObject {
+    private fun image(
+        url: String,
+        size: LayoutImageSize,
+        height: Int?,
+        corners: LayoutCorners
+    ): JsonObject {
         val icon = size == LayoutImageSize.ICON
-        var image = component(IMAGE, mapOf(IMAGE_URL to JsonPrimitive(url), SCALE_TYPE to JsonPrimitive(if (icon) "cover" else "contain")))
+        var image = component(
+            IMAGE,
+            mapOf(
+                IMAGE_URL to JsonPrimitive(url),
+                SCALE_TYPE to JsonPrimitive(if (icon) "cover" else "contain")
+            )
+        )
         if (icon) {
             image = withStyle(image, mapOf(WIDTH to dp(ICON_SIZE), HEIGHT to dp(ICON_SIZE)))
         } else if (height != null) {
@@ -405,14 +617,27 @@ object DatLayout {
         val holder = component(
             FLEXBOX,
             mapOf(
-                FLEX_DIRECTION to JsonPrimitive("column"), JUSTIFY_CONTENT to JsonPrimitive("flex_start"),
-                ALIGN_ITEMS to JsonPrimitive("stretch"), FLEX_WRAP to JsonPrimitive("no_wrap"),
-                CHILDREN to JsonArray(listOf(withStyle(image, mapOf(FLEX_SHRINK to JsonPrimitive(0))))),
+                FLEX_DIRECTION to JsonPrimitive("column"),
+                JUSTIFY_CONTENT to JsonPrimitive("flex_start"),
+                ALIGN_ITEMS to JsonPrimitive("stretch"),
+                FLEX_WRAP to JsonPrimitive("no_wrap"),
+                CHILDREN to JsonArray(
+                    listOf(
+                        withStyle(
+                            image,
+                            mapOf(FLEX_SHRINK to JsonPrimitive(0))
+                        )
+                    )
+                ),
             ),
         )
         return component(
             STATIC_CONTAINER,
-            mapOf(BACKGROUND_STATE to JsonPrimitive("NONE"), CONTAINER_MATERIAL to material(radius), CHILDREN to JsonArray(listOf(holder))),
+            mapOf(
+                BACKGROUND_STATE to JsonPrimitive("NONE"),
+                CONTAINER_MATERIAL to material(radius),
+                CHILDREN to JsonArray(listOf(holder))
+            ),
         )
     }
 
@@ -423,7 +648,8 @@ object DatLayout {
      */
     private fun glyph(name: String, style: LayoutStyle?): String {
         val illustration = name.startsWith(ILLUSTRATION)
-        val local = if (illustration) name else name + if (style == LayoutStyle.OUTLINE) "_outline_32" else "_filled_32"
+        val local =
+            if (illustration) name else name + if (style == LayoutStyle.OUTLINE) "_outline_32" else "_filled_32"
         if (name in DAT_GLYPHS) return "drawable://$local"
         val cdn = local.replace('_', '-') + if (illustration) "" else "-light"
         return "drawable://$local/?img_url=" + URLEncoder.encode("$ICON_CDN$cdn&density=1", "UTF-8")
@@ -450,7 +676,10 @@ object DatLayout {
         val members = n.children.filter { it.type == LayoutType.BUTTON }
         val focused = members.firstOrNull { claimsFocus(it, build) }
         val attrs = buildMap<Int, JsonElement> {
-            put(GROUP_ALIGNMENT, JsonPrimitive(items(n.align ?: LayoutAlign.CENTER).removePrefix("flex_")))
+            put(
+                GROUP_ALIGNMENT,
+                JsonPrimitive(items(n.align ?: LayoutAlign.CENTER).removePrefix("flex_"))
+            )
             put(CHILDREN, JsonArray(members.map { button(it, grouped = true, build) }))
             focused?.id?.let { put(EXTENSIONS, JsonArray(listOf(focus(it)))) }
         }
@@ -466,7 +695,15 @@ object DatLayout {
     /** DAT's initial focus: a render extension that runs `(requestFocus (find id))`. */
     private fun focus(id: String) = component(
         RENDER_EXTENSION,
-        mapOf(EXTENSION_SCRIPT to JsonPrimitive("(${REQUEST_FOCUS.toString(36)} (${FIND.toString(36)} ${JsonPrimitive(id)}))")),
+        mapOf(
+            EXTENSION_SCRIPT to JsonPrimitive(
+                "(${REQUEST_FOCUS.toString(36)} (${FIND.toString(36)} ${
+                    JsonPrimitive(
+                        id
+                    )
+                }))"
+            )
+        ),
     )
 
     private fun justify(align: LayoutAlign?) = when (align) {
@@ -484,24 +721,39 @@ object DatLayout {
     }
 
     private fun material(corners: String) =
-        component(MATERIAL, mapOf(MATERIAL_KIND to JsonPrimitive("default"), MATERIAL_CORNERS to JsonPrimitive(corners)))
+        component(
+            MATERIAL,
+            mapOf(
+                MATERIAL_KIND to JsonPrimitive("default"),
+                MATERIAL_CORNERS to JsonPrimitive(corners)
+            )
+        )
 
     /** The click script the toolkit app runs: the DAT click component, named by its style id in base 36. */
     private fun click(n: LayoutNode, build: Build): JsonPrimitive {
         val id = n.id.orEmpty()
-        val card = build.card ?: return JsonPrimitive("(${DAT_CLICK.toString(36)} ${JsonPrimitive(id)})")
+        val card =
+            build.card ?: return JsonPrimitive("(${DAT_CLICK.toString(36)} ${JsonPrimitive(id)})")
         // As the buttons of Meta's Stocks detail call the phone: bk.action.bloks.AsyncActionWithDataManifestV2 with an
         // app id, {params: JSON of server_params and client_input_params}, and callbacks (36 done, 35 failed, 40 the
         // client params, 38 the screen). Done shows the element's toast with bk.action.wearables.ShowToast.
         val params = buildJsonObject {
-            put("server_params", buildJsonObject { put("card", JsonPrimitive(card)); put("id", JsonPrimitive(id)) })
+            put(
+                "server_params",
+                buildJsonObject { put("card", JsonPrimitive(card)); put("id", JsonPrimitive(id)) })
             put("client_input_params", JsonObject(emptyMap()))
         }.toString()
-        val done = n.toast?.takeIf { it.isNotBlank() }?.let { "(${f(SHOW_TOAST)} ${JsonPrimitive(it)} null \"AFFIRMATIVE\")" } ?: "1"
-        val callbacks = "(${f(TREE_MAKE)} $ACTION_CALLBACKS 36 (${f(FUNC)} $done) 35 (${f(FUNC)} 1) " +
-            "40 (${f(FUNC)} (${f(CALL_RUNTIME)} 6)) 38 \"current-screen\")"
+        val done = n.toast?.takeIf { it.isNotBlank() }
+            ?.let { "(${f(SHOW_TOAST)} ${JsonPrimitive(it)} null \"AFFIRMATIVE\")" } ?: "1"
+        val callbacks =
+            "(${f(TREE_MAKE)} $ACTION_CALLBACKS 36 (${f(FUNC)} $done) 35 (${f(FUNC)} 1) " +
+                    "40 (${f(FUNC)} (${f(CALL_RUNTIME)} 6)) 38 \"current-screen\")"
         return JsonPrimitive(
-            "\t(${f(ASYNC_ACTION)} ${JsonPrimitive(CARD_CLICK)} (${f(CALL_RUNTIME)} 6 \"params\" ${JsonPrimitive(params)}) $callbacks (${f(ARRAY_MAKE)}))",
+            "\t(${f(ASYNC_ACTION)} ${JsonPrimitive(CARD_CLICK)} (${f(CALL_RUNTIME)} 6 \"params\" ${
+                JsonPrimitive(
+                    params
+                )
+            }) $callbacks (${f(ARRAY_MAKE)}))",
         )
     }
 
@@ -510,7 +762,8 @@ object DatLayout {
     private fun dp(value: Int) = JsonPrimitive("${value}dp")
 
     // DAT writes whole numbers without a fraction.
-    private fun number(value: Double) = if (value % 1.0 == 0.0) JsonPrimitive(value.toLong()) else JsonPrimitive(value)
+    private fun number(value: Double) =
+        if (value % 1.0 == 0.0) JsonPrimitive(value.toLong()) else JsonPrimitive(value)
 
     private fun key(k: Int) = String(Character.toChars(k))
 
@@ -520,12 +773,20 @@ object DatLayout {
     /** [component] with more attributes. */
     private fun with(component: JsonObject, attrs: Map<Int, JsonElement>): JsonObject {
         val (name, inner) = component.entries.single()
-        return JsonObject(mapOf(name to JsonObject(inner as JsonObject + attrs.entries.associate { (k, v) -> key(k) to v })))
+        return JsonObject(mapOf(name to JsonObject(inner as JsonObject + attrs.entries.associate { (k, v) ->
+            key(
+                k
+            ) to v
+        })))
     }
 
     private fun hasStyle(component: JsonObject, attr: Int): Boolean {
         val inner = component.values.single() as JsonObject
-        return ((inner[key(STYLE)] as? JsonObject)?.get(key(BASE)) as? JsonObject)?.containsKey(key(attr)) == true
+        return ((inner[key(STYLE)] as? JsonObject)?.get(key(BASE)) as? JsonObject)?.containsKey(
+            key(
+                attr
+            )
+        ) == true
     }
 
     /** [component] with [style] merged into its base style. */
@@ -533,7 +794,8 @@ object DatLayout {
         if (style.isEmpty()) return component
         val (name, inner) = component.entries.single()
         val attrs = inner as JsonObject
-        val before = (attrs[key(STYLE)] as? JsonObject)?.get(key(BASE)) as? JsonObject ?: JsonObject(emptyMap())
+        val before = (attrs[key(STYLE)] as? JsonObject)?.get(key(BASE)) as? JsonObject
+            ?: JsonObject(emptyMap())
         val merged = JsonObject(before + style.entries.associate { (k, v) -> key(k) to v })
         return JsonObject(mapOf(name to JsonObject(attrs + (key(STYLE) to JsonObject(mapOf(key(BASE) to merged))))))
     }
@@ -654,7 +916,10 @@ object DatLayout {
     private const val END = 55
 
     private val GAP_MARGIN = mapOf(
-        "column" to MARGIN_TOP, "column_reverse" to MARGIN_BOTTOM, "row" to MARGIN_START, "row_reverse" to MARGIN_END,
+        "column" to MARGIN_TOP,
+        "column_reverse" to MARGIN_BOTTOM,
+        "row" to MARGIN_START,
+        "row_reverse" to MARGIN_END,
     )
 
     private const val BUTTON_TITLE = 54

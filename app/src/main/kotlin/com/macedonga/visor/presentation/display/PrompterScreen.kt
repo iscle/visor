@@ -1,6 +1,5 @@
 package com.macedonga.visor.presentation.display
 
-import com.macedonga.visor.util.paste
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -42,13 +41,14 @@ import com.macedonga.visor.presentation.common.rememberHaptics
 import com.macedonga.visor.presentation.components.ActionPill
 import com.macedonga.visor.presentation.components.PillsRow
 import com.macedonga.visor.presentation.components.Rows
-import com.macedonga.visor.presentation.settings.components.SettingsPage
 import com.macedonga.visor.presentation.components.SheetTitle
 import com.macedonga.visor.presentation.components.ValueRow
 import com.macedonga.visor.presentation.components.VisorSheet
 import com.macedonga.visor.presentation.components.WidePill
 import com.macedonga.visor.presentation.components.row
+import com.macedonga.visor.presentation.settings.components.SettingsPage
 import com.macedonga.visor.presentation.theme.Visor
+import com.macedonga.visor.util.paste
 import java.text.NumberFormat
 import kotlin.math.abs
 
@@ -76,7 +76,13 @@ fun PrompterScreen(model: PrompterViewModel = hiltViewModel()) {
         },
     ) {
         item(key = "square") {
-            ScriptPreview(text, ui.look, Modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp), onClick = { editing = true })
+            ScriptPreview(
+                text,
+                ui.look,
+                Modifier
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = 16.dp),
+                onClick = { editing = true })
         }
         item(key = "script") {
             val words = remember(text) { wordCount(text) }
@@ -84,7 +90,11 @@ fun PrompterScreen(model: PrompterViewModel = hiltViewModel()) {
                 row {
                     ValueRow(
                         stringResource(R.string.prompter_script),
-                        if (words == 0) stringResource(R.string.prompter_card_empty) else pluralStringResource(R.plurals.prompter_words, words, words),
+                        if (words == 0) stringResource(R.string.prompter_card_empty) else pluralStringResource(
+                            R.plurals.prompter_words,
+                            words,
+                            words
+                        ),
                         onClick = { editing = true },
                     )
                 },
@@ -95,20 +105,27 @@ fun PrompterScreen(model: PrompterViewModel = hiltViewModel()) {
             Rows(
                 row {
                     PillsRow(
-                        stringResource(R.string.prompter_size), SIZES.map { it to sizeName(it) }, SIZES.minByOrNull { abs(it - ui.look.sizeSp) },
+                        stringResource(R.string.prompter_size),
+                        SIZES.map { it to sizeName(it) },
+                        SIZES.minByOrNull { abs(it - ui.look.sizeSp) },
                         { model.setLook(ui.look.copy(sizeSp = it)) },
                     )
                 },
                 row {
                     PillsRow(
-                        stringResource(R.string.prompter_speed), SPEEDS.map { it to "%s×".format(speedName(it)) },
-                        SPEEDS.minByOrNull { abs(it - ui.look.speed) }, { model.setLook(ui.look.copy(speed = it)) },
+                        stringResource(R.string.prompter_speed),
+                        SPEEDS.map { it to "%s×".format(speedName(it)) },
+                        SPEEDS.minByOrNull { abs(it - ui.look.speed) },
+                        { model.setLook(ui.look.copy(speed = it)) },
                     )
                 },
                 row {
                     PillsRow(
                         stringResource(R.string.prompter_layout),
-                        listOf(false to stringResource(R.string.prompter_scroll), true to stringResource(R.string.prompter_pages)),
+                        listOf(
+                            false to stringResource(R.string.prompter_scroll),
+                            true to stringResource(R.string.prompter_pages)
+                        ),
                         ui.look.paged, { model.setLook(ui.look.copy(paged = it)) },
                     )
                 },
@@ -120,7 +137,12 @@ fun PrompterScreen(model: PrompterViewModel = hiltViewModel()) {
 
 /** The script at the glasses' scale: scrolled starts mid-square, paged fills from the top. */
 @Composable
-private fun ScriptPreview(text: String, look: PrompterLook, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
+private fun ScriptPreview(
+    text: String,
+    look: PrompterLook,
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null
+) {
     DisplaySquare(modifier, onClick) { px ->
         val inset = Modifier.padding(glassesDp(PROMPTER_INSET, px))
         val style = Visor.type.heading.copy(
@@ -129,13 +151,35 @@ private fun ScriptPreview(text: String, look: PrompterLook, modifier: Modifier =
             color = Color.White,
         )
         if (text.isBlank()) {
-            Text(stringResource(R.string.prompter_empty), style = style.copy(color = Visor.colors.textTertiary), modifier = Modifier.align(Alignment.Center).then(inset))
+            Text(
+                stringResource(R.string.prompter_empty),
+                style = style.copy(color = Visor.colors.textTertiary),
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .then(inset)
+            )
         } else if (look.paged) {
-            Text(text, style = style, overflow = TextOverflow.Clip, modifier = Modifier.fillMaxSize().then(inset))
+            Text(
+                text,
+                style = style,
+                overflow = TextOverflow.Clip,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(inset)
+            )
         } else {
-            Column(Modifier.fillMaxSize().then(inset)) {
+            Column(Modifier
+                .fillMaxSize()
+                .then(inset)) {
                 Spacer(Modifier.weight(1f))
-                Text(text, style = style, overflow = TextOverflow.Clip, modifier = Modifier.weight(1f).wrapContentHeight(Alignment.Top, unbounded = true))
+                Text(
+                    text,
+                    style = style,
+                    overflow = TextOverflow.Clip,
+                    modifier = Modifier
+                        .weight(1f)
+                        .wrapContentHeight(Alignment.Top, unbounded = true)
+                )
             }
         }
     }
@@ -162,14 +206,29 @@ private fun PrompterBar(
         phase == PrompterPhase.SHOWING -> stringResource(R.string.prompter_on_glasses)
         else -> null
     }
-    ToolBar(line, bad = refusal != null && ready, busy = ready && (phase == PrompterPhase.STARTING || phase == PrompterPhase.CLOSING)) {
+    ToolBar(
+        line,
+        bad = refusal != null && ready,
+        busy = ready && (phase == PrompterPhase.STARTING || phase == PrompterPhase.CLOSING)
+    ) {
         when {
             !ready -> Unit
             phase == PrompterPhase.SHOWING -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 WidePill(stringResource(R.string.close), onClose, Modifier.weight(1f), quiet = true)
-                WidePill(stringResource(R.string.prompter_update), onShow, Modifier.weight(1f), enabled = changed && !empty)
+                WidePill(
+                    stringResource(R.string.prompter_update),
+                    onShow,
+                    Modifier.weight(1f),
+                    enabled = changed && !empty
+                )
             }
-            else -> WidePill(stringResource(R.string.prompter_show), onShow, Modifier.fillMaxWidth(), enabled = !empty)
+
+            else -> WidePill(
+                stringResource(R.string.prompter_show),
+                onShow,
+                Modifier.fillMaxWidth(),
+                enabled = !empty
+            )
         }
     }
 }
@@ -192,7 +251,11 @@ private fun ScriptSheet(text: String, onText: (String) -> Unit, onDismiss: () ->
                 .background(Visor.colors.raised)
                 .padding(16.dp),
         ) {
-            if (text.isEmpty()) Text(stringResource(R.string.prompter_empty), style = Visor.type.body, color = Visor.colors.textTertiary)
+            if (text.isEmpty()) Text(
+                stringResource(R.string.prompter_empty),
+                style = Visor.type.body,
+                color = Visor.colors.textTertiary
+            )
             BasicTextField(
                 value = text,
                 onValueChange = { cleared = null; onText(it) },
@@ -201,13 +264,36 @@ private fun ScriptSheet(text: String, onText: (String) -> Unit, onDismiss: () ->
                 modifier = Modifier.fillMaxSize(),
             )
         }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            ActionPill(stringResource(R.string.ai_paste), { paste(context)?.let { cleared = null; onText(if (text.isBlank()) it else text + "\n" + it) } }, quiet = true)
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp)
+                .padding(top = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            ActionPill(
+                stringResource(R.string.ai_paste),
+                {
+                    paste(context)?.let {
+                        cleared = null; onText(if (text.isBlank()) it else text + "\n" + it)
+                    }
+                },
+                quiet = true
+            )
             val undo = cleared
             if (undo != null) {
-                ActionPill(stringResource(R.string.undo), { onText(undo); cleared = null }, quiet = true)
+                ActionPill(
+                    stringResource(R.string.undo),
+                    { onText(undo); cleared = null },
+                    quiet = true
+                )
             } else if (text.isNotEmpty()) {
-                ActionPill(stringResource(R.string.settings_clear), { cleared = text; onText("") }, quiet = true)
+                ActionPill(
+                    stringResource(R.string.settings_clear),
+                    { cleared = text; onText("") },
+                    quiet = true
+                )
             }
             Spacer(Modifier.weight(1f))
             ActionPill(stringResource(R.string.done), onDismiss)
@@ -227,11 +313,13 @@ private fun sizeName(sp: Double): String = stringResource(
 
 /** As a multiple of the glasses' own default, the one thing the number means for sure. */
 private fun speedName(speed: Double): String =
-    NumberFormat.getNumberInstance().apply { maximumFractionDigits = 2 }.format(speed / DEFAULT_SPEED)
+    NumberFormat.getNumberInstance().apply { maximumFractionDigits = 2 }
+        .format(speed / DEFAULT_SPEED)
 
 // The glasses' default size is 35 sp; the Display's own body text runs 24 to 32.
 private val SIZES = listOf(28.0, 35.0, 44.0, 56.0)
 private val DEFAULT_SPEED = PrompterLook().speed
 private val SPEEDS = listOf(16.0, 24.0, 32.0, 48.0, 64.0)
+
 // The glasses' own teleprompter layout is not known; this keeps the preview's text off the square's edge.
 private const val PROMPTER_INSET = 28f

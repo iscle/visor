@@ -40,9 +40,17 @@ internal fun ToolBar(line: String?, bad: Boolean, busy: Boolean, actions: @Compo
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             if (line != null) {
-                Text(line, style = Visor.type.label, color = if (bad) colors.signal else colors.textSecondary, modifier = Modifier.padding(bottom = 12.dp))
+                Text(
+                    line,
+                    style = Visor.type.label,
+                    color = if (bad) colors.signal else colors.textSecondary,
+                    modifier = Modifier.padding(bottom = 12.dp)
+                )
             }
-            if (busy) Box(Modifier.height(52.dp), contentAlignment = Alignment.Center) { Spinner() } else actions()
+            if (busy) Box(
+                Modifier.height(52.dp),
+                contentAlignment = Alignment.Center
+            ) { Spinner() } else actions()
         }
     }
 }

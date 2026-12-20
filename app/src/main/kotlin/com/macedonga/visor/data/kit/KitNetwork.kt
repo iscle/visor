@@ -41,17 +41,17 @@ import io.ktor.websocket.CloseReason
 import io.ktor.websocket.Frame
 import io.ktor.websocket.close
 import io.ktor.websocket.readText
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.serialization.Serializable
 import java.net.Inet4Address
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.Base64
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
-import kotlinx.serialization.Serializable
 
 /** The network door's switches and clients. A client's token is shown once, when it is made, and kept only as a hash. */
 @Singleton
@@ -59,7 +59,8 @@ class NetworkClients @Inject constructor(stores: Stores) : NetworkClientReposito
     private val saved = stores.part(Shelf.SECRETS, "kit_network", Door())
     override val on: StateFlow<Boolean> = saved.field { it.on }
     override val lan: StateFlow<Boolean> = saved.field { it.lan }
-    override val all: StateFlow<List<NetworkClient>> = saved.field { door -> door.clients.map { it.client() } }
+    override val all: StateFlow<List<NetworkClient>> =
+        saved.field { door -> door.clients.map { it.client() } }
 
     override fun setOn(on: Boolean) = saved.update { it.copy(on = on) }
 
@@ -69,19 +70,41 @@ class NetworkClients @Inject constructor(stores: Stores) : NetworkClientReposito
      * Makes a client named [name], or replaces the one of that name, and returns its token. With a [webhook], Visor
      * posts the events of [topics] there.
      */
-    override fun add(name: String, scopes: Set<Scope>, webhook: String?, topics: List<String>): String {
-        val token = Base64.getUrlEncoder().withoutPadding().encodeToString(ByteArray(TOKEN_BYTES).also(SecureRandom()::nextBytes))
-        val client = NetworkClient(name, scopes, hash(token), webhook?.takeIf { it.isNotBlank() }, if (webhook.isNullOrBlank()) emptyList() else topics)
-        saved.update { door -> door.copy(clients = door.clients.filter { it.name != name } + Stored(client)) }
+    override fun add(
+        name: String,
+        scopes: Set<Scope>,
+        webhook: String?,
+        topics: List<String>
+    ): String {
+        val token = Base64.getUrlEncoder().withoutPadding()
+            .encodeToString(ByteArray(TOKEN_BYTES).also(SecureRandom()::nextBytes))
+        val client = NetworkClient(
+            name,
+            scopes,
+            hash(token),
+            webhook?.takeIf { it.isNotBlank() },
+            if (webhook.isNullOrBlank()) emptyList() else topics
+        )
+        saved.update { door ->
+            door.copy(clients = door.clients.filter { it.name != name } + Stored(
+                client
+            ))
+        }
         return token
     }
 
-    override fun remove(name: String) = saved.update { door -> door.copy(clients = door.clients.filter { it.name != name }) }
+    override fun remove(name: String) =
+        saved.update { door -> door.copy(clients = door.clients.filter { it.name != name }) }
 
     /** Restores switches and merges [clients] by name from an encrypted backup. */
     fun restore(on: Boolean, lan: Boolean, clients: List<NetworkClient>) {
         val incoming = clients.map { it.name }.toSet()
-        saved.update { door -> Door(on, lan, door.clients.filter { it.name !in incoming } + clients.map(::Stored)) }
+        saved.update { door ->
+            Door(
+                on,
+                lan,
+                door.clients.filter { it.name !in incoming } + clients.map(::Stored))
+        }
     }
 
     /** The client whose token is [token], or null. */
@@ -90,21 +113,40 @@ class NetworkClients @Inject constructor(stores: Stores) : NetworkClientReposito
         return all.value.firstOrNull { MessageDigest.isEqual(it.tokenHash.toByteArray(), given) }
     }
 
-    fun scopesOf(name: String): Set<Scope> = all.value.firstOrNull { it.name == name }?.scopes.orEmpty()
+    fun scopesOf(name: String): Set<Scope> =
+        all.value.firstOrNull { it.name == name }?.scopes.orEmpty()
 
     private fun hash(token: String) =
-        MessageDigest.getInstance("SHA-256").digest(token.toByteArray()).joinToString("") { "%02x".format(it) }
+        MessageDigest.getInstance("SHA-256").digest(token.toByteArray())
+            .joinToString("") { "%02x".format(it) }
 
     // A client that does not read gets in no more, and leaves the others.
     @Serializable
-    private data class Door(val on: Boolean = false, val lan: Boolean = false, @Serializable(LooseList::class) val clients: List<Stored> = emptyList())
+    private data class Door(
+        val on: Boolean = false,
+        val lan: Boolean = false,
+        @Serializable(LooseList::class) val clients: List<Stored> = emptyList()
+    )
 
     /** A client with its scopes by their ids. */
     @Serializable
-    private class Stored(val name: String, val hash: String, val scopes: List<String>, val webhook: String? = null, val topics: List<String> = emptyList()) {
-        constructor(c: NetworkClient) : this(c.name, c.tokenHash, c.scopes.map { it.id }, c.webhook, c.topics)
+    private class Stored(
+        val name: String,
+        val hash: String,
+        val scopes: List<String>,
+        val webhook: String? = null,
+        val topics: List<String> = emptyList()
+    ) {
+        constructor(c: NetworkClient) : this(
+            c.name,
+            c.tokenHash,
+            c.scopes.map { it.id },
+            c.webhook,
+            c.topics
+        )
 
-        fun client() = NetworkClient(name, scopes.mapTo(LinkedHashSet(), ::Scope), hash, webhook, topics)
+        fun client() =
+            NetworkClient(name, scopes.mapTo(LinkedHashSet(), ::Scope), hash, webhook, topics)
     }
 
     private companion object {
@@ -143,14 +185,25 @@ class KitNetwork @Inject constructor(
                         }
                     }
                     val serve: suspend DefaultWebSocketServerSession.() -> Unit = serve@{
-                        val client = clientOf(call) ?: return@serve close(CloseReason(CloseReason.Codes.VIOLATED_POLICY, "No valid token."))
+                        val client = clientOf(call) ?: return@serve close(
+                            CloseReason(
+                                CloseReason.Codes.VIOLATED_POLICY,
+                                "No valid token."
+                            )
+                        )
                         // Messages wait in order here, so a slow reader never makes the kit think the client went away.
                         val out = Channel<String>(Channel.UNLIMITED)
-                        val writer = launch { for (message in out) outgoing.send(Frame.Text(message)) }
+                        val writer =
+                            launch { for (message in out) outgoing.send(Frame.Text(message)) }
                         // Scopes go by the client's name: a token replaced or removed ends its sockets.
                         val revoked = launch {
                             clients.all.first { list -> list.none { it.tokenHash == client.tokenHash } }
-                            close(CloseReason(CloseReason.Codes.VIOLATED_POLICY, "The token was replaced or removed."))
+                            close(
+                                CloseReason(
+                                    CloseReason.Codes.VIOLATED_POLICY,
+                                    "The token was replaced or removed."
+                                )
+                            )
                         }
                         val session = JsonRpcSession(
                             dispatcher, Caller(NETWORK_UID, client.name, network = true),
@@ -171,9 +224,16 @@ class KitNetwork @Inject constructor(
                     webSocket(handler = serve)
                 }
                 post("/mcp") {
-                    val client = clientOf(call) ?: return@post call.respond(HttpStatusCode.Unauthorized)
-                    val answer = mcp.answer(Caller(NETWORK_UID, client.name, network = true), call.receiveText())
-                    if (answer == null) call.respond(HttpStatusCode.Accepted) else call.respondText(answer, ContentType.Application.Json)
+                    val client =
+                        clientOf(call) ?: return@post call.respond(HttpStatusCode.Unauthorized)
+                    val answer = mcp.answer(
+                        Caller(NETWORK_UID, client.name, network = true),
+                        call.receiveText()
+                    )
+                    if (answer == null) call.respond(HttpStatusCode.Accepted) else call.respondText(
+                        answer,
+                        ContentType.Application.Json
+                    )
                 }
             }
         }.also { it.start(wait = false) }
@@ -188,8 +248,10 @@ class KitNetwork @Inject constructor(
 
     override fun address(lan: Boolean): String {
         if (!lan) return "127.0.0.1:$PORT"
-        val links = context.getSystemService(ConnectivityManager::class.java)?.let { it.getLinkProperties(it.activeNetwork) }
-        val ip = links?.linkAddresses?.map { it.address }?.firstOrNull { it is Inet4Address }?.hostAddress ?: "0.0.0.0"
+        val links = context.getSystemService(ConnectivityManager::class.java)
+            ?.let { it.getLinkProperties(it.activeNetwork) }
+        val ip = links?.linkAddresses?.map { it.address }
+            ?.firstOrNull { it is Inet4Address }?.hostAddress ?: "0.0.0.0"
         return "$ip:$PORT"
     }
 

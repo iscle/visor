@@ -47,6 +47,7 @@ internal class Warps(
 internal object Steady {
     // Focal length as a share of the video's width.
     private const val FOCAL_SHARE = 0.78125
+
     // A frame's moment is its mid-exposure plus this.
     private const val LAG_NS = 10_000_000L
     private const val ROUNDS = 8
@@ -65,11 +66,12 @@ internal object Steady {
         steady: Boolean,
         landscape: Boolean,
     ): Warps? {
-        val path = if (steady && imu != null && imu.size > 1 && frames != null && frames.size == ptsUs.size && frames.size > 2) {
-            Path(imu, frames)
-        } else {
-            null
-        }
+        val path =
+            if (steady && imu != null && imu.size > 1 && frames != null && frames.size == ptsUs.size && frames.size > 2) {
+                Path(imu, frames)
+            } else {
+                null
+            }
         if (path == null && !landscape) return null
         val (keep, sigmaSeconds) = if (path != null) cropAndSmoothing(steadiness) else 1.0 to 0.0
         val ow = even(width * keep)
@@ -77,7 +79,15 @@ internal object Steady {
         val f = FOCAL_SHARE * width
         val geometry = Geometry(width, height, ow, oh, f)
         val turns = path?.corrections(sigmaSeconds, geometry) ?: listOf(DoubleArray(3))
-        return Warps(width, height, ow, oh, ptsUs, turns.map(geometry::matrix), steadied = path != null)
+        return Warps(
+            width,
+            height,
+            ow,
+            oh,
+            ptsUs,
+            turns.map(geometry::matrix),
+            steadied = path != null
+        )
     }
 
     /** The share of each side kept and the seconds of smoothing, for 1 High, 2 Medium, 3 Low, 0 Auto-select. */
@@ -101,10 +111,15 @@ internal object Steady {
                 a[row][1] = m[row][1] / f
                 a[row][2] = m[row][2] - m[row][0] * ow / 2 / f - m[row][1] * oh / 2 / f
             }
-            val k = arrayOf(doubleArrayOf(f, 0.0, w / 2.0), doubleArrayOf(0.0, f, h / 2.0), doubleArrayOf(0.0, 0.0, 1.0))
+            val k = arrayOf(
+                doubleArrayOf(f, 0.0, w / 2.0),
+                doubleArrayOf(0.0, f, h / 2.0),
+                doubleArrayOf(0.0, 0.0, 1.0)
+            )
             val out = FloatArray(9)
             for (row in 0 until 3) for (col in 0 until 3) {
-                out[col * 3 + row] = (k[row][0] * a[0][col] + k[row][1] * a[1][col] + k[row][2] * a[2][col]).toFloat()
+                out[col * 3 + row] =
+                    (k[row][0] * a[0][col] + k[row][1] * a[1][col] + k[row][2] * a[2][col]).toFloat()
             }
             return out
         }
@@ -112,7 +127,11 @@ internal object Steady {
         /** Whether every edge of the output, turned by [r], still falls inside the video. */
         fun covered(r: DoubleArray): Boolean {
             val m = matrix(r)
-            for (x in listOf(0.0, ow / 2.0, ow.toDouble())) for (y in listOf(0.0, oh / 2.0, oh.toDouble())) {
+            for (x in listOf(0.0, ow / 2.0, ow.toDouble())) for (y in listOf(
+                0.0,
+                oh / 2.0,
+                oh.toDouble()
+            )) {
                 val z = m[2] * x + m[5] * y + m[8]
                 if (z <= 0) return false
                 val u = (m[0] * x + m[3] * y + m[6]) / z
@@ -136,15 +155,29 @@ internal object Steady {
                 val a = imu[k - 1]
                 val b = imu[k]
                 // The IMU's axes are Android's: x right, y up, z toward the wearer.
-                val step = doubleArrayOf((a.gx + b.gx) / 2.0 * dt, -(a.gy + b.gy) / 2.0 * dt, -(a.gz + b.gz) / 2.0 * dt)
+                val step = doubleArrayOf(
+                    (a.gx + b.gx) / 2.0 * dt,
+                    -(a.gy + b.gy) / 2.0 * dt,
+                    -(a.gz + b.gz) / 2.0 * dt
+                )
                 q += normalize(multiply(q[k - 1], quaternionOf(step)))
             }
             val times = LongArray(imu.size) { imu[it].timeNs }
             at = frames.map { frame ->
                 val t = frame.timeNs + frame.exposureNs / 2 + LAG_NS
-                val i = times.binarySearch(t).let { if (it >= 0) it else (-it - 1) }.coerceIn(1, times.size - 1)
-                val share = ((t - times[i - 1]).toDouble() / (times[i] - times[i - 1]).coerceAtLeast(1)).coerceIn(0.0, 1.0)
-                normalize(DoubleArray(4) { c -> q[i - 1][c] * (1 - share) + aligned(q[i - 1], q[i])[c] * share })
+                val i = times.binarySearch(t).let { if (it >= 0) it else (-it - 1) }
+                    .coerceIn(1, times.size - 1)
+                val share =
+                    ((t - times[i - 1]).toDouble() / (times[i] - times[i - 1]).coerceAtLeast(1)).coerceIn(
+                        0.0,
+                        1.0
+                    )
+                normalize(DoubleArray(4) { c ->
+                    q[i - 1][c] * (1 - share) + aligned(
+                        q[i - 1],
+                        q[i]
+                    )[c] * share
+                })
             }
             val span = (frames.last().timeNs - frames.first().timeNs).coerceAtLeast(1)
             fps = (frames.size - 1) / (span / 1e9)
@@ -157,19 +190,29 @@ internal object Steady {
             repeat(ROUNDS) {
                 val fits = DoubleArray(at.size) { i -> fit(geometry, turn(i, path)) }
                 if (fits.all { it >= 1.0 }) return List(at.size) { turn(it, path) }
-                path = smooth(List(at.size) { i -> normalize(multiply(at[i], quaternionOf(scale(turn(i, path), fits[i])))) }, (sigma / 4).coerceAtLeast(1.0))
+                path = smooth(List(at.size) { i ->
+                    normalize(
+                        multiply(
+                            at[i],
+                            quaternionOf(scale(turn(i, path), fits[i]))
+                        )
+                    )
+                }, (sigma / 4).coerceAtLeast(1.0))
             }
             return List(at.size) { i -> turn(i, path).let { scale(it, fit(geometry, it)) } }
         }
 
-        private fun turn(i: Int, path: List<DoubleArray>) = vectorOf(multiply(conjugate(at[i]), path[i]))
+        private fun turn(i: Int, path: List<DoubleArray>) =
+            vectorOf(multiply(conjugate(at[i]), path[i]))
 
-        private fun fit(geometry: Geometry, turn: DoubleArray) = largest { s -> geometry.covered(scale(turn, s)) }
+        private fun fit(geometry: Geometry, turn: DoubleArray) =
+            largest { s -> geometry.covered(scale(turn, s)) }
 
         /** [qs] averaged over a Gaussian [sigma] frames wide. */
         private fun smooth(qs: List<DoubleArray>, sigma: Double): List<DoubleArray> {
             val reach = (3 * sigma).toInt()
-            val weights = DoubleArray(2 * reach + 1) { exp(-((it - reach) * (it - reach)) / (2 * sigma * sigma)) }
+            val weights =
+                DoubleArray(2 * reach + 1) { exp(-((it - reach) * (it - reach)) / (2 * sigma * sigma)) }
             val n = qs.size
             return List(n) { i ->
                 val sum = DoubleArray(4)

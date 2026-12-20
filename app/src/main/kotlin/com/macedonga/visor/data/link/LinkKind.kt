@@ -1,11 +1,11 @@
 package com.macedonga.visor.data.link
 
 import com.macedonga.visor.domain.repository.glasses.LinkKindRepository
-import javax.inject.Inject
-import javax.inject.Singleton
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import javax.inject.Inject
+import javax.inject.Singleton
 
 /** Which Bluetooth link the session rides on: RFCOMM, or the LE channel the glasses keep while asleep. */
 @Singleton

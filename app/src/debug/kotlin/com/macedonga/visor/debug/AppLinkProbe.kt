@@ -19,10 +19,6 @@ import com.macedonga.visor.data.proto.dat.MotionEventPayload
 import com.macedonga.visor.data.proto.meta.coreux.session.proto.SessionStartResponse
 import com.macedonga.visor.domain.model.glasses.BundleState
 import com.macedonga.visor.domain.model.glasses.LinkState
-import java.security.PrivateKey
-import java.util.Locale
-import java.util.UUID
-import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -30,6 +26,10 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import java.security.PrivateKey
+import java.util.Locale
+import java.util.UUID
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Debug only: a link of Visor's own to the Display under its app key, trusted on svc79 against the constellation
@@ -40,20 +40,69 @@ internal object AppLinkProbe {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var session: GlassesSession? = null
     private var job: Job? = null
+
     // A MotionSample's source.
     private const val SOURCE_BAND = 2
     private val ids = AtomicInteger()
     private val samples = AtomicInteger()
     private val bandSamples = AtomicInteger()
 
-    fun start(context: Context, address: String, pem: ByteArray, version: Long, salt: ByteArray, tag: Int, sign: Int, dam: Boolean, log: EventLog): String {
-        val credentials = BundleCredentials(IdentityBundle(pem, address, "visor-app", nowIso(), "app", BundleState.VERIFIED))
-        return start(context, address, credentials.appEcKey, credentials.appPublicKey, version, salt, tag, sign, dam, log)
+    fun start(
+        context: Context,
+        address: String,
+        pem: ByteArray,
+        version: Long,
+        salt: ByteArray,
+        tag: Int,
+        sign: Int,
+        dam: Boolean,
+        log: EventLog
+    ): String {
+        val credentials = BundleCredentials(
+            IdentityBundle(
+                pem,
+                address,
+                "visor-app",
+                nowIso(),
+                "app",
+                BundleState.VERIFIED
+            )
+        )
+        return start(
+            context,
+            address,
+            credentials.appEcKey,
+            credentials.appPublicKey,
+            version,
+            salt,
+            tag,
+            sign,
+            dam,
+            log
+        )
     }
 
-    fun start(context: Context, address: String, key: PrivateKey, publicKey: ByteArray, version: Long, salt: ByteArray, tag: Int, sign: Int, dam: Boolean, log: EventLog): String {
+    fun start(
+        context: Context,
+        address: String,
+        key: PrivateKey,
+        publicKey: ByteArray,
+        version: Long,
+        salt: ByteArray,
+        tag: Int,
+        sign: Int,
+        dam: Boolean,
+        log: EventLog
+    ): String {
         stop()
-        val trust = ProbeConstellationTrust(key, publicKey, version, salt, tag, sign) { log.add("AppLink: $it") }
+        val trust = ProbeConstellationTrust(
+            key,
+            publicKey,
+            version,
+            salt,
+            tag,
+            sign
+        ) { log.add("AppLink: $it") }
         val opened = GlassesSession(BluetoothLeTransport(context, address), trust)
         session = opened
         job = scope.launch {
@@ -63,15 +112,32 @@ internal object AppLinkProbe {
                         log.add("AppLink: link ${event.state} ${event.reason}".trim())
                         if (event.state == LinkState.READY) {
                             log.add("AppLink: trust ${opened.trustResult}")
-                            send(Dat.SESSION_SERVICE, Dat.SESSION_START_REQUEST, Dat.sessionStart("com.macedonga.visor", UUID.randomUUID().toString(), "Visor", "1.0.1", dam))
+                            send(
+                                Dat.SESSION_SERVICE,
+                                Dat.SESSION_START_REQUEST,
+                                Dat.sessionStart(
+                                    "com.macedonga.visor",
+                                    UUID.randomUUID().toString(),
+                                    "Visor",
+                                    "1.0.1",
+                                    dam
+                                )
+                            )
                         }
                     }
+
                     is ProtocolError -> log.add("AppLink: ${event.detail}")
                     is DataXError -> {
-                        log.add("AppLink: svc${event.serviceId} status 0x%04x".format(Locale.ROOT, event.errorId))
+                        log.add(
+                            "AppLink: svc${event.serviceId} status 0x%04x".format(
+                                Locale.ROOT,
+                                event.errorId
+                            )
+                        )
                         // A refused channel is dead: the next request opens a fresh one.
                         if (event.serviceId == Dat.DWA_SERVICE) dwaChannel = null
                     }
+
                     is ServiceData -> heard(event, log)
                     else -> Unit
                 }
@@ -84,9 +150,19 @@ internal object AppLinkProbe {
     /** Adds a capability on the toolkit app, then sends its first request: motion at [rateHz], or a test layout. */
     fun capability(capability: Int, payload: ByteArray?): String {
         val now = System.currentTimeMillis()
-        send(Dat.DWA_SERVICE, Dat.REQUEST, Dat.request("add-${ids.incrementAndGet()}", capability, Dat.addCapability(capability), now))
+        send(
+            Dat.DWA_SERVICE,
+            Dat.REQUEST,
+            Dat.request(
+                "add-${ids.incrementAndGet()}",
+                capability,
+                Dat.addCapability(capability),
+                now
+            )
+        )
         if (payload != null) {
-            Dat.requests("req-${ids.incrementAndGet()}", capability, payload, now).forEach { send(Dat.DWA_SERVICE, Dat.REQUEST, it) }
+            Dat.requests("req-${ids.incrementAndGet()}", capability, payload, now)
+                .forEach { send(Dat.DWA_SERVICE, Dat.REQUEST, it) }
         }
         return "sent to capability $capability"
     }
@@ -106,11 +182,19 @@ internal object AppLinkProbe {
         session?.submit(
             SessionCommand { s ->
                 val connection = s.connection ?: return@SessionCommand
-                if (service != Dat.DWA_SERVICE) return@SessionCommand connection.sendOnService(service, type, payload)
+                if (service != Dat.DWA_SERVICE) return@SessionCommand connection.sendOnService(
+                    service,
+                    type,
+                    payload
+                )
                 // The toolkit app's own channel, opened once it is up, so a refusal before then does not stick. Only the
                 // opening frame names the service: one that names it again reads as a new open.
                 val open = dwaChannel
-                if (open != null) return@SessionCommand connection.send(open, payload, messageType = type)
+                if (open != null) return@SessionCommand connection.send(
+                    open,
+                    payload,
+                    messageType = type
+                )
                 val channel = connection.openChannel(service).also { dwaChannel = it }
                 connection.send(channel, payload, messageType = type, serviceId = service)
             },
@@ -130,26 +214,41 @@ internal object AppLinkProbe {
             } else {
                 log.add("AppLink: svc7009 type ${event.messageType} ${event.payload.toHexString()}")
             }
+
             Dat.DWA_SERVICE -> when (event.messageType) {
                 Dat.RESPONSE -> DwaApiResponse.parseFrom(event.payload).let {
-                    val error = if (it.hasError()) "${it.error.code}: ${it.error.message}" else "none"
+                    val error =
+                        if (it.hasError()) "${it.error.code}: ${it.error.message}" else "none"
                     log.add("AppLink: response ${it.requestMessageId} capability ${it.capability} status ${it.status} active ${it.addCapability.active} error $error denied ${it.capabilityDenied.reason}")
                 }
+
                 Dat.EVENT -> DwaEvent.parseFrom(event.payload).let { e ->
-                    val motion = if (e.capability == Dat.IMU) MotionEventPayload.parseFrom(e.capabilityEventPayload).imuData.samplesList else emptyList()
+                    val motion =
+                        if (e.capability == Dat.IMU) MotionEventPayload.parseFrom(e.capabilityEventPayload).imuData.samplesList else emptyList()
                     val n = samples.addAndGet(motion.size)
                     bandSamples.addAndGet(motion.count { it.source == SOURCE_BAND })
                     when {
                         motion.isNotEmpty() -> if (n % 50 < motion.size) {
                             val a = motion.last().accelerometer
-                            log.add("AppLink: $n motion samples (${bandSamples.get()} from the band), last accelerometer ${a.x} ${a.y} ${a.z}, orientation ${motion.last().hasOrientation()}")
+                            log.add(
+                                "AppLink: $n motion samples (${bandSamples.get()} from the band), last accelerometer ${a.x} ${a.y} ${a.z}, orientation ${
+                                    motion.last().hasOrientation()
+                                }"
+                            )
                         }
+
                         e.hasHeartbeat() -> Unit
-                        else -> log.add("AppLink: event capability ${e.capability} shutdown ${e.forcedShutdown.reason} ${e.capabilityEventPayload.toByteArray().toHexString()}")
+                        else -> log.add(
+                            "AppLink: event capability ${e.capability} shutdown ${e.forcedShutdown.reason} ${
+                                e.capabilityEventPayload.toByteArray().toHexString()
+                            }"
+                        )
                     }
                 }
+
                 else -> log.add("AppLink: svc6500 type ${event.messageType} ${event.payload.toHexString()}")
             }
+
             else -> log.add("AppLink: svc${event.serviceId} type ${event.messageType} ${event.payload.size} bytes")
         }
     }

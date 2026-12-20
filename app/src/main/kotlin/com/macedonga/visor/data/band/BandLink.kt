@@ -46,10 +46,6 @@ import com.macedonga.visor.domain.model.glasses.BundleState
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.repository.band.BandRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
-import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.atomic.AtomicInteger
-import javax.inject.Inject
-import javax.inject.Singleton
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -73,6 +69,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
+import javax.inject.Inject
+import javax.inject.Singleton
 
 /**
  * The phone's link to the Neural Band (svc52822), taken from the Display for a lesson, a pairing, an update or one
@@ -91,17 +91,23 @@ class BandLink @Inject constructor(
     private val log: EventLog,
 ) : BandRepository {
     // The band the Display let go of for this phone, by its address as the Display names it and its key hint.
-    @Volatile private var lent: Pair<BleAddr, ByteArray>? = null
+    @Volatile
+    private var lent: Pair<BleAddr, ByteArray>? = null
+
     // A borrow ended while the glasses' link was down: the band still has to go back to the Display.
-    @Volatile private var pendingBack = false
+    @Volatile
+    private var pendingBack = false
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val gate = Mutex()
     private val seq = AtomicInteger(1)
+
     // Answers still awaited, by request seq.
     private val replies = ConcurrentHashMap<Int, CompletableDeferred<RpcResponse>>()
     private val held = MutableStateFlow(true)
+
     // Lessons and VDK apps that hold the band's gestures, counted: the band goes back when the last one ends.
     private val lessons = MutableStateFlow(0)
+
     // Errands under way: the band stays here until the last one ends.
     private val errands = MutableStateFlow(0)
     private val updating = MutableStateFlow(false)
@@ -109,10 +115,12 @@ class BandLink @Inject constructor(
     private val sharing = stores.part(Shelf.SETTINGS, "band_shared", false)
 
     override val shared: StateFlow<Boolean> get() = sharing.state
-    private val _share = MutableStateFlow<ShareState>(if (sharing.value) ShareState.Connecting else ShareState.Off)
+    private val _share =
+        MutableStateFlow<ShareState>(if (sharing.value) ShareState.Connecting else ShareState.Off)
 
     override val shareState: StateFlow<ShareState> = _share.asStateFlow()
     private val _peer = MutableSharedFlow<SessionEvent>(extraBufferCapacity = 16)
+
     /** What the band says on svc41109, its messages and its error frames. */
     val peer: SharedFlow<SessionEvent> = _peer
     private val _gestures = MutableSharedFlow<BandGesture>(extraBufferCapacity = 32)
@@ -120,14 +128,18 @@ class BandLink @Inject constructor(
 
     /** The band's IMU readings, while an app holds them with [startMotion]. */
     val motion: SharedFlow<BandMotion> = _motion
+
     // Apps that read the wrist's motion, counted; the IMU streams run while there is one and the band is up.
     private val motionUsers = MutableStateFlow(0)
-    @Volatile private var motionOn = false
+    @Volatile
+    private var motionOn = false
+
     // What the band says on its manifest services.
     private val manifestFrames = MutableSharedFlow<SessionEvent>(extraBufferCapacity = 16)
     override val gestures: SharedFlow<BandGesture> = _gestures
 
-    @Volatile private var session: GlassesSession? = null
+    @Volatile
+    private var session: GlassesSession? = null
     private var job: Job? = null
 
     private val _state = MutableStateFlow(BandState())
@@ -137,11 +149,24 @@ class BandLink @Inject constructor(
         scope.launch {
             // A lesson or an errand takes the band from the Display; when it ends, the band goes back. Never otherwise:
             // the Display reaches the band on its own, and a phone holding it while the Display restarts keeps it off.
-            val wanted = combine(lessons, errands, updating, pairing, shared) { learning, errand, update, pair, share ->
+            val wanted = combine(
+                lessons,
+                errands,
+                updating,
+                pairing,
+                shared
+            ) { learning, errand, update, pair, share ->
                 learning > 0 || errand > 0 || update || pair || share
             }
-            combine(connection.running, connection.pair, bands.all, wanted, held) { running, pair, all, want, hold ->
-                pair?.let { p -> all.firstOrNull { it.glasses == p } }?.takeIf { running && hold && want }
+            combine(
+                connection.running,
+                connection.pair,
+                bands.all,
+                wanted,
+                held
+            ) { running, pair, all, want, hold ->
+                pair?.let { p -> all.firstOrNull { it.glasses == p } }
+                    ?.takeIf { running && hold && want }
             }.distinctUntilChanged().collect { band -> gate.withLock { switchTo(band) } }
         }
         // The Display links its band by a built-in rule that Meta's MobileConfig switches on (cam_sg_to_input); a Display
@@ -149,21 +174,33 @@ class BandLink @Inject constructor(
         // restarts. So once a connection, a Display not holding the band a while after it came up gets the band rule.
         // Not while it holds the band: a new rule makes it drop the band and link it again.
         scope.launch {
-            connection.state.map { if (it.link == LinkState.READY) it.info?.serial else null }.distinctUntilChanged().collectLatest { serial ->
-                val band = serial?.let { s -> bands.all.value.firstOrNull { it.glasses == s } } ?: return@collectLatest
+            connection.state.map { if (it.link == LinkState.READY) it.info?.serial else null }
+                .distinctUntilChanged().collectLatest { serial ->
+                val band = serial?.let { s -> bands.all.value.firstOrNull { it.glasses == s } }
+                    ?: return@collectLatest
                 delay(RULE_CHECK_MS)
                 if (session != null) return@collectLatest
                 val listed = peers.refresh()?.pairedPeersList ?: return@collectLatest
                 if (listed.any { it.isConnected }) return@collectLatest
-                val hint = band.publicKey?.let(::rawPublicKey)?.let(::keyHint) ?: return@collectLatest
+                val hint =
+                    band.publicKey?.let(::rawPublicKey)?.let(::keyHint) ?: return@collectLatest
                 log.add("Band: the Display does not hold the band; sending it the band rule")
-                connection.submit { it.sendOnService(CamControl.SERVICE, CamControl.OVERRIDE_RULE, CamControl.bandRule(hint)) }
+                connection.submit {
+                    it.sendOnService(
+                        CamControl.SERVICE,
+                        CamControl.OVERRIDE_RULE,
+                        CamControl.bandRule(hint)
+                    )
+                }
             }
         }
         // While shared, the Display's link and the band's are joined whenever both are up. A band out of reach, or a
         // relay the two never use, ends the sharing, so the Display gets its band back rather than none.
         scope.launch {
-            combine(shared, _state.map { it.link }, connection.state.map { it.link }) { share, band, glasses ->
+            combine(
+                shared,
+                _state.map { it.link },
+                connection.state.map { it.link }) { share, band, glasses ->
                 Triple(share, band, glasses)
             }.distinctUntilChanged().collectLatest { (share, band, glasses) ->
                 if (!share) return@collectLatest
@@ -190,6 +227,7 @@ class BandLink @Inject constructor(
                                 // which every few minutes took the band off the phone.
                                 preferLink(Link.RELAY)
                             }
+
                             is RelayState.Failed -> stopSharing(if (s.silent) ShareProblem.DISPLAY_SILENT else ShareProblem.KEPT_DROPPING)
                         }
                     }
@@ -235,7 +273,13 @@ class BandLink @Inject constructor(
     private fun preferLink(link: Link) {
         val (identity, hint) = lent ?: return
         if (connection.state.value.link != LinkState.READY) return
-        connection.submit { it.sendOnService(BtPeer.SERVICE, BtPeer.SET_PREFERRED_LINK, BtPeer.setPreferredLink(link, identity, hint)) }
+        connection.submit {
+            it.sendOnService(
+                BtPeer.SERVICE,
+                BtPeer.SET_PREFERRED_LINK,
+                BtPeer.setPreferredLink(link, identity, hint)
+            )
+        }
     }
 
     /** Holds the band for [block], which needs it for minutes, then gives it back. */
@@ -264,7 +308,13 @@ class BandLink @Inject constructor(
     fun sendPeer(type: Int, payload: ByteArray): Boolean {
         val running = session ?: return false
         if (_state.value.link != LinkState.READY) return false
-        running.submit(SessionCommand { s -> s.connection?.sendOnService(BtPeer.SERVICE, type, payload) })
+        running.submit(SessionCommand { s ->
+            s.connection?.sendOnService(
+                BtPeer.SERVICE,
+                type,
+                payload
+            )
+        })
         return true
     }
 
@@ -309,11 +359,18 @@ class BandLink @Inject constructor(
     override suspend fun vibrate(): BandErrand = vibrate(BUZZ_MS, FULL_STRENGTH)
 
     override suspend fun vibrate(millis: Long, amplitude: Int): BandErrand =
-        errand("a buzz") { haptic(call(BUZZ_REPLY_MS, { Band.vibrate(it, millis, amplitude) }), "buzz") }
+        errand("a buzz") {
+            haptic(
+                call(BUZZ_REPLY_MS, { Band.vibrate(it, millis, amplitude) }),
+                "buzz"
+            )
+        }
 
     // The Display never reads the band's haptics answers: none is fine, an error code is not.
     private fun haptic(answer: RpcResponse?, what: String): BandErrand {
-        val code = answer?.let { if (it.hapticsResp.hasCode()) it.hapticsResp.codeValue else it.codeValue } ?: return BandErrand.DONE
+        val code =
+            answer?.let { if (it.hapticsResp.hasCode()) it.hapticsResp.codeValue else it.codeValue }
+                ?: return BandErrand.DONE
         // The band answers a buzz it plays with 1, and plays it as it answers.
         if (code == Band.OK || code == HAPTICS_PLAYED) return BandErrand.DONE
         log.add("Band: the $what was refused, code $code")
@@ -337,7 +394,8 @@ class BandLink @Inject constructor(
      * against its own authority key, and refuses the Display with 0xc004 until it holds the key that signed it. Then
      * the two hand each other newer manifests.
      */
-    suspend fun installManifest(authority: ByteArray, manifest: ByteArray): ManifestInstall = holdFor { install(authority, manifest, salt = null) }
+    suspend fun installManifest(authority: ByteArray, manifest: ByteArray): ManifestInstall =
+        holdFor { install(authority, manifest, salt = null) }
 
     // As the Meta app does on every band connection: a band holding another manifest than Visor's for its glasses gets
     // Visor's. The band stays here until it is done: half a manifest would leave it with none.
@@ -358,30 +416,51 @@ class BandLink @Inject constructor(
     // version request (0xd001) is not the band's. A band without a manifest answers the request with an error (0xc004
     // on a reset band, #95), and the Meta app sends its manifest all the same, without asking first. With [salt], a
     // band already holding that manifest is left alone.
-    private suspend fun install(authority: ByteArray, manifest: ByteArray, salt: ByteArray?): ManifestInstall {
+    private suspend fun install(
+        authority: ByteArray,
+        manifest: ByteArray,
+        salt: ByteArray?
+    ): ManifestInstall {
         for (service in MANIFEST_SERVICES) {
             when (val before = manifestVersion(service)) {
                 null -> continue
                 is ManifestAnswer.Refused -> {
                     if (before.error == UNKNOWN_TYPE) continue
-                    log.add("Band: no manifest on svc$service (0x%04x); installing Visor's".format(before.error))
+                    log.add(
+                        "Band: no manifest on svc$service (0x%04x); installing Visor's".format(
+                            before.error
+                        )
+                    )
                     // The Meta app installs on another channel than the one it asked on.
                     forgetChannel(before.channel)
                 }
+
                 is ManifestAnswer.Held -> {
-                    if (salt != null && before.version.salt.contentEquals(salt)) return ManifestInstall.Held(before.version.version)
+                    if (salt != null && before.version.salt.contentEquals(salt)) return ManifestInstall.Held(
+                        before.version.version
+                    )
                     log.add("Band: manifest ${before.version.version} on svc$service; installing Visor's")
                 }
             }
-            sendOn(service, ConstellationManifest.SET_AUTHORITY_KEY, ConstellationManifest.authorityKey(authority))
-            ConstellationManifest.chunks(manifest).forEach { (type, chunk) -> sendOn(service, type, chunk) }
+            sendOn(
+                service,
+                ConstellationManifest.SET_AUTHORITY_KEY,
+                ConstellationManifest.authorityKey(authority)
+            )
+            ConstellationManifest.chunks(manifest)
+                .forEach { (type, chunk) -> sendOn(service, type, chunk) }
             return when (val after = manifestVersion(service)) {
                 is ManifestAnswer.Held -> {
                     log.add("Band: holds manifest ${after.version.version}")
                     ManifestInstall.Held(after.version.version)
                 }
+
                 else -> {
-                    log.add("Band: manifest sent; the band does not say which one it holds" + if (after is ManifestAnswer.Refused) " (0x%04x)".format(after.error) else "")
+                    log.add(
+                        "Band: manifest sent; the band does not say which one it holds" + if (after is ManifestAnswer.Refused) " (0x%04x)".format(
+                            after.error
+                        ) else ""
+                    )
                     if (after is ManifestAnswer.Refused) forgetChannel(after.channel)
                     ManifestInstall.Unconfirmed
                 }
@@ -397,17 +476,25 @@ class BandLink @Inject constructor(
         class Refused(val error: Int, val channel: Int) : ManifestAnswer
     }
 
-    private suspend fun manifestVersion(service: Int): ManifestAnswer? = withTimeoutOrNull(REPLY_MS) {
-        manifestFrames
-            .onSubscription { sendOn(service, ConstellationManifest.GET_VERSION, ByteArray(0)) }
-            .first { (it is ServiceData && it.serviceId == service && it.messageType == ConstellationManifest.VERSION_INFO) || (it is DataXError && it.serviceId == service) }
-    }?.let { event ->
-        when (event) {
-            is ServiceData -> runCatching { ManifestAnswer.Held(ConstellationManifest.version(event.payload)) }.getOrNull()
-            is DataXError -> ManifestAnswer.Refused(event.errorId, event.channelId)
-            else -> null
+    private suspend fun manifestVersion(service: Int): ManifestAnswer? =
+        withTimeoutOrNull(REPLY_MS) {
+            manifestFrames
+                .onSubscription { sendOn(service, ConstellationManifest.GET_VERSION, ByteArray(0)) }
+                .first { (it is ServiceData && it.serviceId == service && it.messageType == ConstellationManifest.VERSION_INFO) || (it is DataXError && it.serviceId == service) }
+        }?.let { event ->
+            when (event) {
+                is ServiceData -> runCatching {
+                    ManifestAnswer.Held(
+                        ConstellationManifest.version(
+                            event.payload
+                        )
+                    )
+                }.getOrNull()
+
+                is DataXError -> ManifestAnswer.Refused(event.errorId, event.channelId)
+                else -> null
+            }
         }
-    }
 
     // The next message on that channel's service opens a new channel.
     private fun forgetChannel(channel: Int) {
@@ -440,7 +527,8 @@ class BandLink @Inject constructor(
         }
     }
 
-    private suspend fun reached(): Boolean = withTimeoutOrNull(BORROW_MS) { _state.first { it.link == LinkState.READY } } != null
+    private suspend fun reached(): Boolean =
+        withTimeoutOrNull(BORROW_MS) { _state.first { it.link == LinkState.READY } } != null
 
     /** Sends [requests] in order, each with its own seq, and waits for the answer to the last; null when none comes. */
     private suspend fun call(wait: Long, vararg requests: (Int) -> ByteArray): RpcResponse? {
@@ -462,7 +550,8 @@ class BandLink @Inject constructor(
     private fun streams(on: Boolean) {
         val motion = motionUsers.value > 0
         val wanted = if (motion || motionOn) motion else null
-        val sent = send { listOf(Band.streams(seq.getAndIncrement(), on, wanted, _state.value.protocol)) }
+        val sent =
+            send { listOf(Band.streams(seq.getAndIncrement(), on, wanted, _state.value.protocol)) }
         if (sent) {
             if (_state.value.gestures != on) log.add("Band: gestures ${if (on) "on" else "off"} (protocol ${_state.value.protocol ?: "not read"})")
             if (motionOn != motion) log.add("Band: motion ${if (motion) "on" else "off"}")
@@ -478,7 +567,11 @@ class BandLink @Inject constructor(
         running.submit(
             SessionCommand { s ->
                 val mux = s.connection ?: return@SessionCommand
-                for (r in requests()) mux.sendOnService(ServiceId.WIRELESS_INPUT.value, Band.REQUEST_TYPE, r)
+                for (r in requests()) mux.sendOnService(
+                    ServiceId.WIRELESS_INPUT.value,
+                    Band.REQUEST_TYPE,
+                    r
+                )
             },
         )
         return true
@@ -502,11 +595,18 @@ class BandLink @Inject constructor(
         val address = if (pairing.value) band.address else {
             takeFromDisplay(band)
             // The band is reached at the address it advertises; the Display waits about 20 s before it takes it back.
-            runCatching { nearby.bandNearby(first = true, millis = HEAR_MS) }.getOrNull() ?: band.address
+            runCatching { nearby.bandNearby(first = true, millis = HEAR_MS) }.getOrNull()
+                ?: band.address
         }
-        val identity = IdentityBundle(key, address, band.serial, nowIso(), "band", BundleState.VERIFIED)
+        val identity =
+            IdentityBundle(key, address, band.serial, nowIso(), "band", BundleState.VERIFIED)
         val opened = GlassesSession(
-            transport = BluetoothLeTransport(context, address, defaultPsm = Band.PSM, randomAddress = true),
+            transport = BluetoothLeTransport(
+                context,
+                address,
+                defaultPsm = Band.PSM,
+                randomAddress = true
+            ),
             trust = IdentityTrustExchange(BundleCredentials(identity)),
         )
         session = opened
@@ -515,7 +615,12 @@ class BandLink @Inject constructor(
             opened.events.collect { event ->
                 when (event) {
                     is LinkStateChanged -> {
-                        _state.update { it.copy(link = event.state, gestures = if (event.state == LinkState.READY) it.gestures else false) }
+                        _state.update {
+                            it.copy(
+                                link = event.state,
+                                gestures = if (event.state == LinkState.READY) it.gestures else false
+                            )
+                        }
                         if (event.state == LinkState.READY) {
                             log.add("Band: link up")
                             ask(opened, info = true)
@@ -524,19 +629,24 @@ class BandLink @Inject constructor(
                             motionOn = false
                             if (lessons.value > 0 || motionUsers.value > 0) launch {
                                 delay(INFO_WAIT_MS)
-                                if (lessons.value > 0 && !_state.value.gestures || motionUsers.value > 0 && !motionOn) streams(lessons.value > 0)
+                                if (lessons.value > 0 && !_state.value.gestures || motionUsers.value > 0 && !motionOn) streams(
+                                    lessons.value > 0
+                                )
                             }
                         }
                     }
+
                     is ServiceData -> when (event.serviceId) {
                         ServiceId.WIRELESS_INPUT.value -> onBand(event)
                         BtPeer.SERVICE -> _peer.tryEmit(event)
                         in MANIFEST_SERVICES -> manifestFrames.tryEmit(event)
                     }
+
                     is DataXError -> when (event.serviceId) {
                         BtPeer.SERVICE -> _peer.tryEmit(event)
                         in MANIFEST_SERVICES -> manifestFrames.tryEmit(event)
                     }
+
                     is ProtocolError -> log.add("Band: ${event.detail}")
                     else -> Unit
                 }
@@ -553,20 +663,41 @@ class BandLink @Inject constructor(
     private suspend fun takeFromDisplay(band: BandRecord) {
         if (connection.state.value.link != LinkState.READY) return
         val listed = peers.refresh()?.pairedPeersList.orEmpty()
-        val held = listed.firstOrNull { it.isConnected } ?: listed.firstOrNull() ?: return log.add("Band: the Display lists no band")
-        val hint = band.publicKey?.let(::rawPublicKey)?.let(::keyHint) ?: return log.add("Band: no key to name the band to the Display")
+        val held = listed.firstOrNull { it.isConnected } ?: listed.firstOrNull()
+        ?: return log.add("Band: the Display lists no band")
+        val hint = band.publicKey?.let(::rawPublicKey)?.let(::keyHint)
+            ?: return log.add("Band: no key to name the band to the Display")
         lent = held.peerIdentityAddr to hint
         if (!held.isConnected) return log.add("Band: the Display does not hold the band now")
         // Since firmware 7202 the Display takes a band it let go of back within a second. A RELAY rule first makes it
         // wait about 20 s for a way through the phone, time enough to reach the band; the hand-back undoes it.
-        connection.submit { it.sendOnService(CamControl.SERVICE, CamControl.OVERRIDE_RULE, CamControl.bandRule(hint, CamControl.SCOPE_RELAY)) }
+        connection.submit {
+            it.sendOnService(
+                CamControl.SERVICE,
+                CamControl.OVERRIDE_RULE,
+                CamControl.bandRule(hint, CamControl.SCOPE_RELAY)
+            )
+        }
         log.add("Band: asking the Display to let go of the band")
         val released = withTimeoutOrNull(RELEASE_MS) {
             connection.serviceData
-                .onSubscription { connection.submit { it.sendOnService(BtPeer.SERVICE, BtPeer.DISCONNECT, BtPeer.disconnect(held.peerIdentityAddr, hint)) } }
+                .onSubscription {
+                    connection.submit {
+                        it.sendOnService(
+                            BtPeer.SERVICE,
+                            BtPeer.DISCONNECT,
+                            BtPeer.disconnect(held.peerIdentityAddr, hint)
+                        )
+                    }
+                }
                 .first {
                     it.serviceId == BtPeer.SERVICE && it.messageType == BtPeer.CONNECTION_EVENT &&
-                        ConnectionEvent.parseFrom(it.payload).let { e -> e.eventValue == BtPeer.DISCONNECTED && BtPeer.sameAddress(e.peerIdentityAddr, held.peerIdentityAddr) }
+                            ConnectionEvent.parseFrom(it.payload).let { e ->
+                                e.eventValue == BtPeer.DISCONNECTED && BtPeer.sameAddress(
+                                    e.peerIdentityAddr,
+                                    held.peerIdentityAddr
+                                )
+                            }
                 }
         } != null
         log.add(if (released) "Band: the Display let go" else "Band: the Display did not say it let go in ${RELEASE_MS / 1000} s")
@@ -586,8 +717,20 @@ class BandLink @Inject constructor(
         val (identity, hint) = lent ?: listedBand() ?: return
         lent = null
         log.add("Band: handing the band back to the Display")
-        connection.submit { it.sendOnService(CamControl.SERVICE, CamControl.OVERRIDE_RULE, CamControl.bandRule(hint)) }
-        connection.submit { it.sendOnService(BtPeer.SERVICE, BtPeer.CONNECT, BtPeer.connect(identity, hint)) }
+        connection.submit {
+            it.sendOnService(
+                CamControl.SERVICE,
+                CamControl.OVERRIDE_RULE,
+                CamControl.bandRule(hint)
+            )
+        }
+        connection.submit {
+            it.sendOnService(
+                BtPeer.SERVICE,
+                BtPeer.CONNECT,
+                BtPeer.connect(identity, hint)
+            )
+        }
     }
 
     // The band the Display lists and does not hold, as the Display names it, with its key hint. With no band set up
@@ -595,7 +738,8 @@ class BandLink @Inject constructor(
     private suspend fun listedBand(): Pair<BleAddr, ByteArray>? {
         val band = bands.all.value.firstOrNull { it.serial == _state.value.serial } ?: return null
         val hint = band.publicKey?.let(::rawPublicKey)?.let(::keyHint) ?: return null
-        val peer = peers.refresh()?.pairedPeersList?.firstOrNull()?.takeIf { !it.isConnected } ?: return null
+        val peer = peers.refresh()?.pairedPeersList?.firstOrNull()?.takeIf { !it.isConnected }
+            ?: return null
         return peer.peerIdentityAddr to hint
     }
 
@@ -610,10 +754,26 @@ class BandLink @Inject constructor(
     private fun ask(opened: GlassesSession, info: Boolean = false) = opened.submit(
         SessionCommand { s ->
             val mux = s.connection ?: return@SessionCommand
-            if (info) mux.sendOnService(ServiceId.WIRELESS_INPUT.value, Band.REQUEST_TYPE, Band.deviceInfoRequest(seq.getAndIncrement()))
-            if (info) mux.sendOnService(ServiceId.WIRELESS_INPUT.value, Band.REQUEST_TYPE, Band.otaDeviceInfo(seq.getAndIncrement()))
-            mux.sendOnService(ServiceId.WIRELESS_INPUT.value, Band.REQUEST_TYPE, Band.batteryRequest(seq.getAndIncrement()))
-            mux.sendOnService(ServiceId.WIRELESS_INPUT.value, Band.REQUEST_TYPE, Band.configRequest(seq.getAndIncrement()))
+            if (info) mux.sendOnService(
+                ServiceId.WIRELESS_INPUT.value,
+                Band.REQUEST_TYPE,
+                Band.deviceInfoRequest(seq.getAndIncrement())
+            )
+            if (info) mux.sendOnService(
+                ServiceId.WIRELESS_INPUT.value,
+                Band.REQUEST_TYPE,
+                Band.otaDeviceInfo(seq.getAndIncrement())
+            )
+            mux.sendOnService(
+                ServiceId.WIRELESS_INPUT.value,
+                Band.REQUEST_TYPE,
+                Band.batteryRequest(seq.getAndIncrement())
+            )
+            mux.sendOnService(
+                ServiceId.WIRELESS_INPUT.value,
+                Band.REQUEST_TYPE,
+                Band.configRequest(seq.getAndIncrement())
+            )
         },
     )
 
@@ -621,7 +781,8 @@ class BandLink @Inject constructor(
         val type = event.messageType and 0xFF
         if (Band.isGesture(type)) return onGesture(type, event.payload)
         if (Band.isMotion(type)) {
-            runCatching { Band.motion(type, event.payload) }.getOrNull()?.let { _motion.tryEmit(it) }
+            runCatching { Band.motion(type, event.payload) }.getOrNull()
+                ?.let { _motion.tryEmit(it) }
             return
         }
         val battery = runCatching {
@@ -630,8 +791,14 @@ class BandLink @Inject constructor(
                 Band.STREAM_UPDATE -> RpcStreamUpdate.parseFrom(event.payload).batteryUpdate.batteryData
                 else -> null
             }
-        }.onFailure { log.add("Band: unreadable message type ${event.messageType}: ${it.message}") }.getOrNull() ?: return
-        if (battery.hasBatteryLevel()) _state.update { it.copy(battery = battery.batteryLevel, charging = battery.charging) }
+        }.onFailure { log.add("Band: unreadable message type ${event.messageType}: ${it.message}") }
+            .getOrNull() ?: return
+        if (battery.hasBatteryLevel()) _state.update {
+            it.copy(
+                battery = battery.batteryLevel,
+                charging = battery.charging
+            )
+        }
     }
 
     /** The battery it carries, empty when it is another answer. */
@@ -641,7 +808,9 @@ class BandLink @Inject constructor(
         if (r.configResp.hasIsLeftHanded()) _state.update { it.copy(leftHanded = r.configResp.isLeftHanded) }
         if (r.deviceInfoResp.hasProtocolVersion()) {
             _state.update { it.copy(protocol = r.deviceInfoResp.protocolVersion) }
-            if (lessons.value > 0 && !_state.value.gestures || motionUsers.value > 0 && !motionOn) streams(lessons.value > 0)
+            if (lessons.value > 0 && !_state.value.gestures || motionUsers.value > 0 && !motionOn) streams(
+                lessons.value > 0
+            )
         }
         return r.batteryInfoResp.batteryData
     }
@@ -660,19 +829,23 @@ class BandLink @Inject constructor(
         // Taking the band from the Display and reaching it, as a borrow allows, with room to spare.
         const val REACH_MS = 60_000L
         val MANIFEST_SERVICES = listOf(102, ConstellationManifest.SERVICE)
+
         // DataX unknown_type: the service is there but does not handle the message.
         const val UNKNOWN_TYPE = 0xD001
         const val HAPTICS_PLAYED = 1
         const val RELEASE_MS = 10_000L
         const val HEAR_MS = 8_000L
+
         // Long enough for a Display that links its band itself to have done it.
         const val RULE_CHECK_MS = 30_000L
         const val POLL_MS = 5 * 60_000L
         const val INFO_WAIT_MS = 1_500L
+
         // The Display letting go (up to 10 s), hearing the band (15 s), then the link.
         const val BORROW_MS = 45_000L
         const val ERRAND_MS = 1_500L
         const val REPLY_MS = 5_000L
+
         // The Display's own buzzes are 20 and 50 ms at 255, the most; 400 ms is one the wearer cannot miss.
         const val BUZZ_MS = 400L
         const val FULL_STRENGTH = 255

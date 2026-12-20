@@ -20,7 +20,8 @@ fun readSensors(originals: File, shutterNs: Long): SensorReading? {
 
     val shutter = shutterNs.takeIf { it in t0..t1 }
     // Around the shutter, ±40 ms; a video, all of it.
-    val around = if (shutter != null) imu.filter { abs(it.timeNs - shutter) <= 40_000_000L } else imu
+    val around =
+        if (shutter != null) imu.filter { abs(it.timeNs - shutter) <= 40_000_000L } else imu
     val window = around.ifEmpty { imu }
     val ax = window.map { it.ax }.average().toFloat()
     val ay = window.map { it.ay }.average().toFloat()
@@ -49,7 +50,8 @@ private fun motion(imu: List<ImuSample>, t0: Long, span: Long): FloatArray {
     val sum = FloatArray(SensorReading.MOTION_POINTS)
     val count = IntArray(SensorReading.MOTION_POINTS)
     for (s in imu) {
-        val i = (((s.timeNs - t0).toDouble() / span) * (SensorReading.MOTION_POINTS - 1)).toInt().coerceIn(0, SensorReading.MOTION_POINTS - 1)
+        val i = (((s.timeNs - t0).toDouble() / span) * (SensorReading.MOTION_POINTS - 1)).toInt()
+            .coerceIn(0, SensorReading.MOTION_POINTS - 1)
         sum[i] += s.speedDps()
         count[i]++
     }

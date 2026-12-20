@@ -17,7 +17,13 @@ import kotlinx.serialization.json.decodeFromJsonElement
  * One of the glasses' tools as the model sees it: the short name it calls, the glasses' full name, help and schema.
  * [generic] when Visor knows nothing of it, such as a web app's WebMCP tool.
  */
-class GlassesTool(val short: String, val full: String, val help: String, val schema: JsonObject, val generic: Boolean = false)
+class GlassesTool(
+    val short: String,
+    val full: String,
+    val help: String,
+    val schema: JsonObject,
+    val generic: Boolean = false
+)
 
 /** A tool's help and input schema as the glasses describe it, on MCP tools/list. */
 class ToolDescription(val help: String, val schema: JsonObject)
@@ -38,19 +44,44 @@ class GlassesToolbox(
         if (unknown.isEmpty()) return this
         val found = runCatching { describe(unknown) }.getOrDefault(emptyMap())
         if (found.isEmpty()) return this
-        return GlassesToolbox(tools.map { t -> found[t.full]?.let { d -> GlassesTool(t.short, t.full, d.help, d.schema) } ?: t }, call)
+        return GlassesToolbox(tools.map { t ->
+            found[t.full]?.let { d ->
+                GlassesTool(
+                    t.short,
+                    t.full,
+                    d.help,
+                    d.schema
+                )
+            } ?: t
+        }, call)
     }
 }
 
-private class Known(val help: String, val props: Map<String, String> = emptyMap(), val required: List<String> = emptyList())
+private class Known(
+    val help: String,
+    val props: Map<String, String> = emptyMap(),
+    val required: List<String> = emptyList()
+)
 
 /** Keyed by the method name. A prop is a JSON type, or "string:a|b" for an enum. */
 private val KNOWN: Map<String, Known> = mapOf(
-    "setVolume" to Known("Set the glasses' volume, 0 to 100.", mapOf("percent" to "integer"), listOf("percent")),
+    "setVolume" to Known(
+        "Set the glasses' volume, 0 to 100.",
+        mapOf("percent" to "integer"),
+        listOf("percent")
+    ),
     "getVolume" to Known("Read the glasses' volume, 0 to 100."),
-    "setDisplayBrightness" to Known("Set the display brightness, 0 to 100.", mapOf("percent" to "integer"), listOf("percent")),
+    "setDisplayBrightness" to Known(
+        "Set the display brightness, 0 to 100.",
+        mapOf("percent" to "integer"),
+        listOf("percent")
+    ),
     "getDisplayBrightness" to Known("Read the display brightness, 0 to 100."),
-    "setDoNotDisturb" to Known("Turn do not disturb on or off.", mapOf("enabled" to "boolean"), listOf("enabled")),
+    "setDoNotDisturb" to Known(
+        "Turn do not disturb on or off.",
+        mapOf("enabled" to "boolean"),
+        listOf("enabled")
+    ),
     "getDoNotDisturbState" to Known("Say whether do not disturb is on."),
     "getBatteryLevel" to Known("Read the glasses' battery level."),
     "getNowPlaying" to Known("Read what is playing."),
@@ -59,13 +90,37 @@ private val KNOWN: Map<String, Known> = mapOf(
     "stopMusic" to Known("Stop the music."),
     "skipNext" to Known("Skip to the next track."),
     "skipPrevious" to Known("Go back to the previous track."),
-    "setShuffle" to Known("Turn shuffle on or off.", mapOf("enabled" to "boolean"), listOf("enabled")),
-    "setRepeatMode" to Known("Set repeat to off, all or one.", mapOf("mode" to "string:off|all|one"), listOf("mode")),
+    "setShuffle" to Known(
+        "Turn shuffle on or off.",
+        mapOf("enabled" to "boolean"),
+        listOf("enabled")
+    ),
+    "setRepeatMode" to Known(
+        "Set repeat to off, all or one.",
+        mapOf("mode" to "string:off|all|one"),
+        listOf("mode")
+    ),
     "likeCurrentTrack" to Known("Like the track playing."),
-    "startApp" to Known("Open an app on the glasses by its Android package name.", mapOf("packageName" to "string"), listOf("packageName")),
-    "openUrl" to Known("Open a web address in the glasses' browser.", mapOf("url" to "string"), listOf("url")),
-    "openMap" to Known("Show a place on the glasses' map.", mapOf("query" to "string"), listOf("query")),
-    "searchPlaces" to Known("Search for places near the wearer.", mapOf("query" to "string", "maxResults" to "integer"), listOf("query", "maxResults")),
+    "startApp" to Known(
+        "Open an app on the glasses by its Android package name.",
+        mapOf("packageName" to "string"),
+        listOf("packageName")
+    ),
+    "openUrl" to Known(
+        "Open a web address in the glasses' browser.",
+        mapOf("url" to "string"),
+        listOf("url")
+    ),
+    "openMap" to Known(
+        "Show a place on the glasses' map.",
+        mapOf("query" to "string"),
+        listOf("query")
+    ),
+    "searchPlaces" to Known(
+        "Search for places near the wearer.",
+        mapOf("query" to "string", "maxResults" to "integer"),
+        listOf("query", "maxResults")
+    ),
     "navigateTo" to Known(
         "Start directions to a place, by coordinates.",
         mapOf(
@@ -100,7 +155,13 @@ internal fun glassesToolbox(
         val short = if (tools.any { it.short == base }) "${base}_${tools.size}" else base
         val known = KNOWN[method]
         tools += if (known == null) {
-            GlassesTool(short, full, "The glasses' own tool $method. Pass the arguments it takes.", InputSchema.ANY, generic = true)
+            GlassesTool(
+                short,
+                full,
+                "The glasses' own tool $method. Pass the arguments it takes.",
+                InputSchema.ANY,
+                generic = true
+            )
         } else {
             GlassesTool(short, full, known.help, schema(known))
         }
@@ -114,10 +175,13 @@ internal fun glassesToolbox(
  */
 internal fun toolDescriptions(json: String): Map<String, ToolDescription> {
     val out = HashMap<String, ToolDescription>()
-    val result = runCatching { VisorJson.decodeFromString<RpcMessage>(json).result as JsonObject }.getOrNull() ?: return emptyMap()
+    val result =
+        runCatching { VisorJson.decodeFromString<RpcMessage>(json).result as JsonObject }.getOrNull()
+            ?: return emptyMap()
     for (t in VisorJson.decodeFromJsonElement<ListToolsResult>(result).tools) {
         if (t.name.isEmpty()) continue
-        val d = ToolDescription(t.description.ifEmpty { t.title }.ifEmpty { "The glasses' tool ${t.name}." }, t.schema)
+        val d = ToolDescription(t.description.ifEmpty { t.title }
+            .ifEmpty { "The glasses' tool ${t.name}." }, t.schema)
         out[t.name] = d
         out.putIfAbsent(t.name.substringAfterLast('.'), d)
     }
@@ -134,8 +198,14 @@ private fun schema(known: Known): JsonObject = InputSchema.of(
 
 /** A tools/call answer (ev312): a JSON-RPC error, or a result whose text the model reads. */
 internal fun glassesResult(json: String): ToolResult {
-    val reply = runCatching { VisorJson.decodeFromString<RpcMessage>(json) }.getOrNull() ?: return ToolResult("unreadable answer from the glasses", true)
+    val reply = runCatching { VisorJson.decodeFromString<RpcMessage>(json) }.getOrNull()
+        ?: return ToolResult("unreadable answer from the glasses", true)
     reply.error?.let { return ToolResult(it.message.ifEmpty { "failed" }, true) }
-    val result = (reply.result as? JsonObject)?.let { VisorJson.decodeFromJsonElement<CallToolResult>(it) } ?: return ToolResult("no result from the glasses", true)
-    return ToolResult(result.content.map { it.text }.filter { it.isNotEmpty() }.joinToString("\n").ifEmpty { "done" }, result.isError)
+    val result =
+        (reply.result as? JsonObject)?.let { VisorJson.decodeFromJsonElement<CallToolResult>(it) }
+            ?: return ToolResult("no result from the glasses", true)
+    return ToolResult(
+        result.content.map { it.text }.filter { it.isNotEmpty() }.joinToString("\n")
+            .ifEmpty { "done" }, result.isError
+    )
 }

@@ -26,16 +26,21 @@ import kotlinx.coroutines.launch
 /** The glasses, their light and pose for the life of the activity: loaded once, drawn by the one [SharedStage]. */
 class StageHolder(private val context: Context, markAtLaunch: Boolean) {
     val light = LightFrame()
+
     /** The mark's opening, held from the first frame when the app opens on the home or the welcome. */
     val intro = MarkIntro(armed = markAtLaunch)
     val pose = GlassesPose()
+
     /** The mood the home last gave the pair, and whether the glasses were last folded: other screens start from these. */
     var mood = Mood.ABSENT
     var lastFolded = false
+
     /** Turned by a finger; springs back to 0. */
     val yaw = Animatable(0f)
+
     /** Sideways out of the light, in stage widths: a pair leaving for the next one. */
     val slide = Animatable(0f)
+
     /** A pair Visor has no model for, or one not connected, shows as Meta pictures it; null shows the model. */
     var picture by mutableStateOf<ImageBitmap?>(null)
 
@@ -43,7 +48,10 @@ class StageHolder(private val context: Context, markAtLaunch: Boolean) {
     suspend fun page(direction: Int, swap: () -> Unit) {
         coroutineScope {
             launch { yaw.animateTo(0f, tween(PAGE_OUT_MS, easing = FastOutLinearInEasing)) }
-            slide.animateTo(-direction.toFloat(), tween(PAGE_OUT_MS, easing = FastOutLinearInEasing))
+            slide.animateTo(
+                -direction.toFloat(),
+                tween(PAGE_OUT_MS, easing = FastOutLinearInEasing)
+            )
         }
         swap()
         slide.snapTo(direction.toFloat())
@@ -63,16 +71,23 @@ class StageHolder(private val context: Context, markAtLaunch: Boolean) {
     private val handover = mutableFloatStateOf(1f)
     private var startedAt = 0L
     private var started = false
+
     // How much of a ghost the pair was when the newest spot took it, and is now: 0 solid, 1 a ghost.
     private var ghostFrom = 0f
     private var ghostNow = 0f
 
     private var made: GlassesRenderer? = null
 
-    val renderer: GlassesRenderer get() = made ?: GlassesRenderer(context, light, pose).also { made = it }
+    val renderer: GlassesRenderer
+        get() = made ?: GlassesRenderer(
+            context,
+            light,
+            pose
+        ).also { made = it }
 
     /** How much [spot]'s screen shows its own things: the newest goes 0 to 1 as the pair arrives, the one before 1 to 0. */
-    fun shown(spot: Spot): Float = if (spots.lastOrNull() === spot) handover.floatValue else 1f - handover.floatValue
+    fun shown(spot: Spot): Float =
+        if (spots.lastOrNull() === spot) handover.floatValue else 1f - handover.floatValue
 
     internal fun arrive(spot: Spot) {
         val travel = spots.isNotEmpty()

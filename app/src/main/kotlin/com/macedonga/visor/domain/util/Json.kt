@@ -28,16 +28,20 @@ val VisorJson = Json {
 }
 
 /** Reads a value some servers and models write as another type. Null when [read] cannot make one of it. */
-abstract class LooseSerializer<T : Any>(private val strict: KSerializer<T>, private val fallback: T) : KSerializer<T> {
+abstract class LooseSerializer<T : Any>(
+    private val strict: KSerializer<T>,
+    private val fallback: T
+) : KSerializer<T> {
     abstract fun read(text: String): T?
 
     override val descriptor = strict.descriptor
     override fun serialize(encoder: Encoder, value: T) = strict.serialize(encoder, value)
-    override fun deserialize(decoder: Decoder): T = when (val e = (decoder as JsonDecoder).decodeJsonElement()) {
-        is JsonNull -> fallback
-        is JsonPrimitive -> read(e.content) ?: fallback
-        else -> read(e.toString()) ?: fallback
-    }
+    override fun deserialize(decoder: Decoder): T =
+        when (val e = (decoder as JsonDecoder).decodeJsonElement()) {
+            is JsonNull -> fallback
+            is JsonPrimitive -> read(e.content) ?: fallback
+            else -> read(e.toString()) ?: fallback
+        }
 }
 
 /** Text, or any other value as its text. */
@@ -70,15 +74,19 @@ class LooseList<T>(private val entry: KSerializer<T>) : KSerializer<List<T>> {
     override fun serialize(encoder: Encoder, value: List<T>) = strict.serialize(encoder, value)
     override fun deserialize(decoder: Decoder): List<T> {
         val json = decoder as JsonDecoder
-        return (json.decodeJsonElement() as? JsonArray).orEmpty().mapNotNull { runCatching { json.json.decodeFromJsonElement(entry, it) }.getOrNull() }
+        return (json.decodeJsonElement() as? JsonArray).orEmpty()
+            .mapNotNull { runCatching { json.json.decodeFromJsonElement(entry, it) }.getOrNull() }
     }
 }
 
 /** Values by name that lose only the ones that do not read, and are empty when they are no object. */
-class LooseMap<V>(key: KSerializer<String>, private val value: KSerializer<V>) : KSerializer<Map<String, V>> {
+class LooseMap<V>(key: KSerializer<String>, private val value: KSerializer<V>) :
+    KSerializer<Map<String, V>> {
     private val strict = MapSerializer(key, value)
     override val descriptor = strict.descriptor
-    override fun serialize(encoder: Encoder, value: Map<String, V>) = strict.serialize(encoder, value)
+    override fun serialize(encoder: Encoder, value: Map<String, V>) =
+        strict.serialize(encoder, value)
+
     override fun deserialize(decoder: Decoder): Map<String, V> {
         val json = decoder as JsonDecoder
         return (json.decodeJsonElement() as? JsonObject).orEmpty().mapNotNull { (name, e) ->

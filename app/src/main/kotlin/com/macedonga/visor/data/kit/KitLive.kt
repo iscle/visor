@@ -5,11 +5,11 @@ package com.macedonga.visor.data.kit
 import android.content.Context
 import android.content.Intent
 import androidx.core.content.FileProvider
-import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.live.GlassesApp
 import com.macedonga.visor.data.live.LiveSettingsStore
 import com.macedonga.visor.data.live.LiveStream
 import com.macedonga.visor.data.live.SessionApp
+import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.domain.model.media.LivePhase
 import com.macedonga.visor.domain.model.media.LiveProblem
 import com.macedonga.visor.domain.model.media.LiveWifi
@@ -25,10 +25,6 @@ import com.macedonga.visor.kit.protocol.LivePhoto
 import com.macedonga.visor.kit.protocol.LiveQuality
 import com.macedonga.visor.kit.server.Caller
 import dagger.hilt.android.qualifiers.ApplicationContext
-import java.io.File
-import java.util.Base64
-import javax.inject.Inject
-import javax.inject.Singleton
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.buffer
@@ -37,6 +33,10 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import java.io.File
+import java.util.Base64
+import javax.inject.Inject
+import javax.inject.Singleton
 
 /**
  * The Live for VDK apps. The first app to watch starts it, unless it runs already for Visor's own Live view; it stops
@@ -54,9 +54,15 @@ class KitLive @Inject constructor(
 
     fun watch(caller: Caller, config: LiveConfig): Flow<Pair<LiveHeader, ByteArray>> {
         val quality = QUALITIES[config.quality]
-            ?: throw KitException(ErrorCode.INVALID_PARAMS, "The Live comes in ${QUALITIES.keys.joinToString()}, not ${config.quality}.")
+            ?: throw KitException(
+                ErrorCode.INVALID_PARAMS,
+                "The Live comes in ${QUALITIES.keys.joinToString()}, not ${config.quality}."
+            )
         if (config.frameRate !in LiveConfig.FRAME_RATES) {
-            throw KitException(ErrorCode.INVALID_PARAMS, "The Live runs at ${LiveConfig.FRAME_RATES.joinToString()} frames a second, not ${config.frameRate}.")
+            throw KitException(
+                ErrorCode.INVALID_PARAMS,
+                "The Live runs at ${LiveConfig.FRAME_RATES.joinToString()} frames a second, not ${config.frameRate}."
+            )
         }
         return channelFlow {
             join(caller, quality, config.frameRate)
@@ -64,7 +70,8 @@ class KitLive @Inject constructor(
                 running()
                 launch { video().collect(::send) }
                 if (config.audio) launch { audio().collect(::send) }
-                val end = live.status.first { it.phase == LivePhase.FAILED || it.phase == LivePhase.IDLE }
+                val end =
+                    live.status.first { it.phase == LivePhase.FAILED || it.phase == LivePhase.IDLE }
                 throw ended(end.problem?.name?.lowercase() ?: "stopped")
             } finally {
                 leave(caller)
@@ -75,8 +82,14 @@ class KitLive @Inject constructor(
     /** A photo from the running Live: a content URI the app may read, or the photo itself for a computer. */
     suspend fun photo(caller: Caller): LivePhoto {
         if (!live.running.value) throw KitException(ErrorCode.BUSY, "The Live is not running.")
-        val heic = live.capturePhoto() ?: throw KitException(ErrorCode.TIMEOUT, "The glasses sent no photo.")
-        if (caller.shell || caller.network) return LivePhoto(HEIC, data = Base64.getEncoder().encodeToString(heic))
+        val heic = live.capturePhoto() ?: throw KitException(
+            ErrorCode.TIMEOUT,
+            "The glasses sent no photo."
+        )
+        if (caller.shell || caller.network) return LivePhoto(
+            HEIC,
+            data = Base64.getEncoder().encodeToString(heic)
+        )
         val folder = File(context.cacheDir, FOLDER).apply { mkdirs() }
         val now = System.currentTimeMillis()
         // An app has a few minutes to read its photo.
@@ -89,12 +102,20 @@ class KitLive @Inject constructor(
 
     @Synchronized
     private fun join(caller: Caller, quality: StreamQuality, frameRate: Int) {
-        val runs = live.running.value || live.status.value.phase !in setOf(LivePhase.IDLE, LivePhase.FAILED)
+        val runs = live.running.value || live.status.value.phase !in setOf(
+            LivePhase.IDLE,
+            LivePhase.FAILED
+        )
         if (!runs) {
             val s = settings.settings.value
             val lan = s.wifi == LiveWifi.NETWORK
             live.start(
-                GlassesApp.LIVE_STREAMING, SessionApp.FAIR_DEMO, quality, BITRATES.getValue(quality), frameRate, overWifi = true,
+                GlassesApp.LIVE_STREAMING,
+                SessionApp.FAIR_DEMO,
+                quality,
+                BITRATES.getValue(quality),
+                frameRate,
+                overWifi = true,
                 wifi = if (lan) LiveWifi.NETWORK else LiveWifi.DIRECT,
                 wifiSsid = if (lan) s.wifiSsid else "",
                 wifiPassword = if (lan) s.wifiPassword else "",
@@ -125,12 +146,16 @@ class KitLive @Inject constructor(
         } ?: throw KitException(ErrorCode.TIMEOUT, "The Live did not start in time.")
         val problem = now.problem
         if (now.phase == LivePhase.FAILED && problem != null) {
-            if (problem == LiveProblem.NOT_CONNECTED) throw KitException(ErrorCode.NOT_CONNECTED, "The glasses are not connected.")
+            if (problem == LiveProblem.NOT_CONNECTED) throw KitException(
+                ErrorCode.NOT_CONNECTED,
+                "The glasses are not connected."
+            )
             throw ended(problem.name.lowercase())
         }
     }
 
-    private fun ended(reason: String) = KitException(ErrorCode.FAILED, "The Live ended: $reason.", reason = reason)
+    private fun ended(reason: String) =
+        KitException(ErrorCode.FAILED, "The Live ended: $reason.", reason = reason)
 
     /** The video from a keyframe, each new config first; after a gap, from the next keyframe again. */
     private fun video(): Flow<Pair<LiveHeader, ByteArray>> = flow {
@@ -141,7 +166,16 @@ class KitLive @Inject constructor(
             val config = live.receiver.codecConfig.value ?: return@collect
             if (config !== sentConfig) {
                 val size = videoSize(config)
-                emit(LiveHeader(LiveKind.VIDEO, frame.codec.mime, 0, config = true, width = size?.first, height = size?.second) to config)
+                emit(
+                    LiveHeader(
+                        LiveKind.VIDEO,
+                        frame.codec.mime,
+                        0,
+                        config = true,
+                        width = size?.first,
+                        height = size?.second
+                    ) to config
+                )
                 sentConfig = config
                 waiting = true
             }
@@ -153,7 +187,14 @@ class KitLive @Inject constructor(
             lastSeq = frame.seq
             if (waiting && !frame.isKey) return@collect
             waiting = false
-            emit(LiveHeader(LiveKind.VIDEO, frame.codec.mime, frame.ptsUs, key = frame.isKey) to frame.data)
+            emit(
+                LiveHeader(
+                    LiveKind.VIDEO,
+                    frame.codec.mime,
+                    frame.ptsUs,
+                    key = frame.isKey
+                ) to frame.data
+            )
         }
     }
 
@@ -162,7 +203,16 @@ class KitLive @Inject constructor(
         live.receiver.audio.collect { packet ->
             val format = live.receiver.aac.value ?: return@collect
             if (format !== sentFormat) {
-                emit(LiveHeader(LiveKind.AUDIO, AAC, 0, config = true, sampleRate = format.sampleRate, channels = format.channels) to format.asc)
+                emit(
+                    LiveHeader(
+                        LiveKind.AUDIO,
+                        AAC,
+                        0,
+                        config = true,
+                        sampleRate = format.sampleRate,
+                        channels = format.channels
+                    ) to format.asc
+                )
                 sentFormat = format
             }
             emit(LiveHeader(LiveKind.AUDIO, AAC, packet.ptsUs) to packet.data)

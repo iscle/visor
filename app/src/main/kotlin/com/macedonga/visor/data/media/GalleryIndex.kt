@@ -11,13 +11,13 @@ import com.macedonga.visor.domain.util.LooseList
 import com.macedonga.visor.domain.util.SureDouble
 import com.macedonga.visor.domain.util.SureLong
 import com.macedonga.visor.domain.util.VisorJson
-import java.io.File
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.serializer
+import java.io.File
 
 /** Every [Kept], in files/gallery.json, and each one's originals (HEIC, sensor logs) under files/captures. */
 class GalleryIndex(context: Context) : GalleryIndexRepository {
@@ -38,7 +38,9 @@ class GalleryIndex(context: Context) : GalleryIndexRepository {
     }
 
     private fun readDismissed(): Set<String> =
-        runCatching { VisorJson.decodeFromString(DISMISSED, dismissedFile.readText()).toSet() }.getOrDefault(emptySet())
+        runCatching {
+            VisorJson.decodeFromString(DISMISSED, dismissedFile.readText()).toSet()
+        }.getOrDefault(emptySet())
 
     override val entries: StateFlow<Map<String, Kept>> = _entries.asStateFlow()
 
@@ -53,7 +55,8 @@ class GalleryIndex(context: Context) : GalleryIndexRepository {
     }
 
     private fun read(): Map<String, Kept> = runCatching {
-        VisorJson.decodeFromString(KEPT, file.readText()).mapNotNull { runCatching { it.kept() }.getOrNull() }.associateBy { it.handle }
+        VisorJson.decodeFromString(KEPT, file.readText())
+            .mapNotNull { runCatching { it.kept() }.getOrNull() }.associateBy { it.handle }
     }.getOrDefault(emptyMap())
 }
 
@@ -80,9 +83,31 @@ private class KeptJson(
     @Serializable(SureDouble::class) val lon: Double? = null,
     val edit: EditJson? = null,
 ) {
-    constructor(k: Kept) : this(k.handle, k.uri, k.type, k.takenAt, k.clipBytes, k.keyFrameUs, k.shutterNs, k.lat, k.lon, if (k.edit.isOriginal) null else EditJson(k.edit))
+    constructor(k: Kept) : this(
+        k.handle,
+        k.uri,
+        k.type,
+        k.takenAt,
+        k.clipBytes,
+        k.keyFrameUs,
+        k.shutterNs,
+        k.lat,
+        k.lon,
+        if (k.edit.isOriginal) null else EditJson(k.edit)
+    )
 
-    fun kept() = Kept(handle, uri, type, takenAt, clipBytes ?: 0, keyFrameUs ?: -1, shutterNs ?: 0, lat, lon, edit?.edit() ?: Edit())
+    fun kept() = Kept(
+        handle,
+        uri,
+        type,
+        takenAt,
+        clipBytes ?: 0,
+        keyFrameUs ?: -1,
+        shutterNs ?: 0,
+        lat,
+        lon,
+        edit?.edit() ?: Edit()
+    )
 }
 
 @Serializable
@@ -93,5 +118,8 @@ private class EditJson(
 ) {
     constructor(e: Edit) : this(e.frameUs, e.angle.toDouble(), e.crop.map { it.toDouble() })
 
-    fun edit() = Edit(frameUs, angle?.toFloat()?.takeIf { it.isFinite() } ?: 0f, List(4) { crop[it].toFloat() })
+    fun edit() = Edit(
+        frameUs,
+        angle?.toFloat()?.takeIf { it.isFinite() } ?: 0f,
+        List(4) { crop[it].toFloat() })
 }

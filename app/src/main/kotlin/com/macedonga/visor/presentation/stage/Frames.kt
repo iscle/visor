@@ -8,7 +8,8 @@ enum class FrameModel(val asset: String, val styles: Set<String>) {
 }
 
 /** Whether Visor has a model of [look]'s frame; an unknown look gets the one there is. */
-fun modelled(look: GlassesLook?): Boolean = look?.style?.lowercase()?.let { style -> FrameModel.entries.any { style in it.styles } } ?: true
+fun modelled(look: GlassesLook?): Boolean =
+    look?.style?.lowercase()?.let { style -> FrameModel.entries.any { style in it.styles } } ?: true
 
 /** [look]'s material variants, best first: colour and lens, colour and tint, then the finish and tint every model has. */
 fun variantsOf(look: GlassesLook?): List<String> {

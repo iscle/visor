@@ -14,8 +14,6 @@ import com.macedonga.visor.data.storage.Stores
 import com.macedonga.visor.domain.model.media.PhoneItem
 import com.macedonga.visor.domain.repository.media.PhoneLibraryRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
-import javax.inject.Inject
-import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -30,10 +28,16 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import javax.inject.Inject
+import javax.inject.Singleton
 
 /** Visor's photo and video albums in MediaStore; a delete waits out its undo, then goes to the trash. */
 @Singleton
-class PhoneLibrary @Inject constructor(@ApplicationContext private val context: Context, private val albums: Albums, stores: Stores) : PhoneLibraryRepository {
+class PhoneLibrary @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val albums: Albums,
+    stores: Stores
+) : PhoneLibraryRepository {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val placesLater = stores.part(Shelf.SETTINGS, "places_put_off", false)
     override val placesPutOff: StateFlow<Boolean> get() = placesLater.state
@@ -43,7 +47,8 @@ class PhoneLibrary @Inject constructor(@ApplicationContext private val context: 
     /** Null until MediaStore is first read. */
     private val _items = MutableStateFlow<List<PhoneItem>?>(null)
     override val listed: StateFlow<List<PhoneItem>?> = _items.asStateFlow()
-    val items: StateFlow<List<PhoneItem>> = _items.map { it.orEmpty() }.stateIn(scope, SharingStarted.Eagerly, emptyList())
+    val items: StateFlow<List<PhoneItem>> =
+        _items.map { it.orEmpty() }.stateIn(scope, SharingStarted.Eagerly, emptyList())
 
     /** Deleted, but still within their undo. */
     private val _leaving = MutableStateFlow<Set<String>>(emptySet())
@@ -53,18 +58,28 @@ class PhoneLibrary @Inject constructor(@ApplicationContext private val context: 
 
     /** The last deletion, while it can be undone. */
     private val pending = MutableStateFlow<Batch?>(null)
-    override val undoable: StateFlow<Int> = pending.map { it?.uris?.size ?: 0 }.stateIn(scope, SharingStarted.Eagerly, 0)
+    override val undoable: StateFlow<Int> =
+        pending.map { it?.uris?.size ?: 0 }.stateIn(scope, SharingStarted.Eagerly, 0)
 
     private val reloads = Channel<Unit>(Channel.CONFLATED)
 
     init {
         scope.launch {
-            for (ask in reloads) _items.value = (query(IMAGES, albums.photosPattern(), false) + query(VIDEOS, albums.videosPattern(), true)).sortedByDescending { it.takenAt }
+            for (ask in reloads) _items.value =
+                (query(IMAGES, albums.photosPattern(), false) + query(
+                    VIDEOS,
+                    albums.videosPattern(),
+                    true
+                )).sortedByDescending { it.takenAt }
         }
         val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
             override fun onChange(selfChange: Boolean) = reload()
         }
-        for (collection in listOf(IMAGES, VIDEOS)) context.contentResolver.registerContentObserver(collection, true, observer)
+        for (collection in listOf(IMAGES, VIDEOS)) context.contentResolver.registerContentObserver(
+            collection,
+            true,
+            observer
+        )
         reload()
     }
 
@@ -113,14 +128,31 @@ class PhoneLibrary @Inject constructor(@ApplicationContext private val context: 
 
     /** The system's trash keeps it for 30 days. */
     private fun trash(uri: String) {
-        context.contentResolver.update(Uri.parse(uri), ContentValues().apply { put(MediaStore.MediaColumns.IS_TRASHED, 1) }, null, null)
+        context.contentResolver.update(
+            Uri.parse(uri),
+            ContentValues().apply { put(MediaStore.MediaColumns.IS_TRASHED, 1) },
+            null,
+            null
+        )
     }
 
     override fun setFavorite(uris: Collection<String>, favorite: Boolean) {
         _items.update { list -> list?.map { if (it.uri in uris) it.copy(favorite = favorite) else it } }
         scope.launch {
             for (uri in uris) {
-                runCatching { context.contentResolver.update(Uri.parse(uri), ContentValues().apply { put(MediaStore.MediaColumns.IS_FAVORITE, if (favorite) 1 else 0) }, null, null) }
+                runCatching {
+                    context.contentResolver.update(
+                        Uri.parse(uri),
+                        ContentValues().apply {
+                            put(
+                                MediaStore.MediaColumns.IS_FAVORITE,
+                                if (favorite) 1 else 0
+                            )
+                        },
+                        null,
+                        null
+                    )
+                }
             }
         }
     }
@@ -140,31 +172,34 @@ class PhoneLibrary @Inject constructor(@ApplicationContext private val context: 
         }.toTypedArray()
         val out = ArrayList<PhoneItem>()
         runCatching {
-            context.contentResolver.query(collection, columns, Albums.MATCH, arrayOf(path), null)?.use { c ->
-                while (c.moveToNext()) {
-                    val taken = c.getLong(1).takeIf { it > 0 } ?: (c.getLong(2) * 1000)
-                    // A video keeps its frame unturned and plays it turned by ORIENTATION: a quarter turn swaps the sides.
-                    val turned = video && c.getInt(9) % 180 != 0
-                    out += PhoneItem(
-                        uri = ContentUris.withAppendedId(collection, c.getLong(0)).toString(),
-                        video = video,
-                        takenAt = taken,
-                        size = c.getLong(3),
-                        width = c.getInt(if (turned) 5 else 4),
-                        height = c.getInt(if (turned) 4 else 5),
-                        durationMs = c.getLong(6),
-                        favorite = c.getInt(8) == 1,
-                        name = c.getString(7).orEmpty(),
-                    )
+            context.contentResolver.query(collection, columns, Albums.MATCH, arrayOf(path), null)
+                ?.use { c ->
+                    while (c.moveToNext()) {
+                        val taken = c.getLong(1).takeIf { it > 0 } ?: (c.getLong(2) * 1000)
+                        // A video keeps its frame unturned and plays it turned by ORIENTATION: a quarter turn swaps the sides.
+                        val turned = video && c.getInt(9) % 180 != 0
+                        out += PhoneItem(
+                            uri = ContentUris.withAppendedId(collection, c.getLong(0)).toString(),
+                            video = video,
+                            takenAt = taken,
+                            size = c.getLong(3),
+                            width = c.getInt(if (turned) 5 else 4),
+                            height = c.getInt(if (turned) 4 else 5),
+                            durationMs = c.getLong(6),
+                            favorite = c.getInt(8) == 1,
+                            name = c.getString(7).orEmpty(),
+                        )
+                    }
                 }
-            }
         }
         return out
     }
 
     companion object {
         private const val UNDO_MS = 5_000L
-        private val IMAGES: Uri = MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
-        private val VIDEOS: Uri = MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+        private val IMAGES: Uri =
+            MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+        private val VIDEOS: Uri =
+            MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
     }
 }

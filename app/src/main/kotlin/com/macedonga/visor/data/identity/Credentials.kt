@@ -1,13 +1,13 @@
 package com.macedonga.visor.data.identity
 
 import com.macedonga.visor.data.glasses.protocol.Ecdh
+import org.bouncycastle.asn1.x9.ECNamedCurveTable
 import java.security.KeyFactory
 import java.security.PrivateKey
 import java.security.interfaces.ECPrivateKey
 import java.security.spec.PKCS8EncodedKeySpec
 import java.util.Base64
 import org.bouncycastle.asn1.sec.ECPrivateKey as Sec1PrivateKey
-import org.bouncycastle.asn1.x9.ECNamedCurveTable
 
 /** The PEM is not a key, or not a key of the right kind. */
 class CredentialsException(message: String, cause: Throwable? = null) :

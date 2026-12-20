@@ -19,12 +19,6 @@ import com.macedonga.visor.kit.protocol.SubscribeRequest
 import com.macedonga.visor.kit.server.Caller
 import com.macedonga.visor.kit.server.Dispatcher
 import com.macedonga.visor.kit.server.JsonRpcSession
-import java.io.IOException
-import java.util.concurrent.ConcurrentHashMap
-import javax.crypto.Mac
-import javax.crypto.spec.SecretKeySpec
-import javax.inject.Inject
-import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -41,6 +35,12 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.encodeToJsonElement
 import okhttp3.OkHttpClient
+import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
+import javax.crypto.Mac
+import javax.crypto.spec.SecretKeySpec
+import javax.inject.Inject
+import javax.inject.Singleton
 
 /**
  * Posts the events of each network client's webhook topics to its URL, while the network door is open. Each client
@@ -49,12 +49,19 @@ import okhttp3.OkHttpClient
  * by the hex SHA-256 of the client's token, which the receiver can work out and Visor keeps.
  */
 @Singleton
-class KitWebhooks @Inject constructor(private val clients: NetworkClients, private val log: EventLog, private val http: OkHttpClient) {
+class KitWebhooks @Inject constructor(
+    private val clients: NetworkClients,
+    private val log: EventLog,
+    private val http: OkHttpClient
+) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     fun start(dispatcher: Dispatcher) {
         scope.launch {
-            combine(clients.on, clients.all) { on, all -> if (on) all.filter { it.webhook != null && it.topics.isNotEmpty() } else emptyList() }
+            combine(
+                clients.on,
+                clients.all
+            ) { on, all -> if (on) all.filter { it.webhook != null && it.topics.isNotEmpty() } else emptyList() }
                 .distinctUntilChanged()
                 .collectLatest { hooks ->
                     val sessions = hooks.map { open(dispatcher, it) }
@@ -81,8 +88,18 @@ class KitWebhooks @Inject constructor(private val clients: NetworkClients, priva
                     JsonRpc.EVENT -> {
                         val notice = KitJson.decodeFromJsonElement<EventNotice>(m.params)
                         val topic = topics[notice.subscription]
-                        if (topic != null) bodies.trySend(VisorJson.encodeToString(Body(client.name, topic, wholeNumbers(notice.event), System.currentTimeMillis())))
+                        if (topic != null) bodies.trySend(
+                            VisorJson.encodeToString(
+                                Body(
+                                    client.name,
+                                    topic,
+                                    wholeNumbers(notice.event),
+                                    System.currentTimeMillis()
+                                )
+                            )
+                        )
                     }
+
                     JsonRpc.ENDED -> {
                         val notice = KitJson.decodeFromJsonElement<EndedNotice>(m.params)
                         log.add("Kit: ${client.name}'s webhook lost ${topics[notice.subscription]}: ${notice.failure?.message}")
@@ -92,7 +109,15 @@ class KitWebhooks @Inject constructor(private val clients: NetworkClients, priva
             },
             close = { bodies.close() },
         )
-        for ((id, topic) in topics) session.receive(KitJson.encodeToString(RpcRequest(id = id, method = JsonRpc.SUBSCRIBE, params = KitJson.encodeToJsonElement(SubscribeRequest(topic)))))
+        for ((id, topic) in topics) session.receive(
+            KitJson.encodeToString(
+                RpcRequest(
+                    id = id,
+                    method = JsonRpc.SUBSCRIBE,
+                    params = KitJson.encodeToJsonElement(SubscribeRequest(topic))
+                )
+            )
+        )
         log.add("Kit: ${client.name}'s webhook posts ${client.topics.joinToString()}")
         return session
     }
@@ -102,14 +127,20 @@ class KitWebhooks @Inject constructor(private val clients: NetworkClients, priva
     private class Said(val method: String? = null, val params: JsonElement = JsonNull)
 
     @Serializable
-    private class Body(val client: String, val topic: String, val event: JsonElement, val time: Long)
+    private class Body(
+        val client: String,
+        val topic: String,
+        val event: JsonElement,
+        val time: Long
+    )
 
     // A failure that may pass (no connection, a 5xx, a 429) is tried again a little later, so a blip in the network
     // does not lose an event. A receiver still failing after the retries is down: it gets one try per event until it
     // takes one again, so the events queued behind it are not held up for long.
     private suspend fun post(client: NetworkClient, url: String, body: String) {
         val bytes = body.toByteArray()
-        val mac = Mac.getInstance(HMAC).apply { init(SecretKeySpec(client.tokenHash.toByteArray(), HMAC)) }
+        val mac = Mac.getInstance(HMAC)
+            .apply { init(SecretKeySpec(client.tokenHash.toByteArray(), HMAC)) }
         val signature = mac.doFinal(bytes).joinToString("") { "%02x".format(it) }
         val tries = if (client.name in down) 1 else TRIES
         for (attempt in 1..tries) {
@@ -131,7 +162,11 @@ class KitWebhooks @Inject constructor(private val clients: NetworkClients, priva
 
     /** Posts [bytes] once. Null when the receiver took them. */
     private suspend fun send(url: String, bytes: ByteArray, signature: String): Failure? = try {
-        val request = httpRequest(url, mapOf("Content-Type" to "application/json", "X-Visor-Signature" to "sha256=$signature"), bytes)
+        val request = httpRequest(
+            url,
+            mapOf("Content-Type" to "application/json", "X-Visor-Signature" to "sha256=$signature"),
+            bytes
+        )
         val code = http.within(TIMEOUT_MS, TIMEOUT_MS).newCall(request).read { it.code }
         if (code in 200..299) null else Failure("answered $code", code == 429 || code >= 500)
     } catch (e: IOException) {

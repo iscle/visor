@@ -32,7 +32,10 @@ class Playout {
         val offset = lows.first().lag
         val target = (highs.first().lag - offset + MARGIN_US).coerceIn(MIN_US, MAX_US)
         // Up at once; down by at most 1% of the time passed, so nobody sees it.
-        delayUs = if (target >= delayUs || lastUs == 0L) target else maxOf(target, delayUs - (now - lastUs) / 100)
+        delayUs = if (target >= delayUs || lastUs == 0L) target else maxOf(
+            target,
+            delayUs - (now - lastUs) / 100
+        )
         lastUs = now
         return (ptsUs + offset + delayUs) * 1000
     }

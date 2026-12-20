@@ -50,7 +50,10 @@ object VisorIcons {
     val Case = icon("M6 8h12a4 4 0 0 1 0 8H6a4 4 0 0 1 0-8z", "M2.5 12h19")
 
     /** The Neural Band: the strap seen edge on, the pod on top. */
-    val Band = icon("M5 12.5a7 4.5 0 1 0 14 0a7 4.5 0 1 0-14 0", "M9.8 6.3h4.4a1 1 0 0 1 1 1v1.2H8.8V7.3a1 1 0 0 1 1-1z")
+    val Band = icon(
+        "M5 12.5a7 4.5 0 1 0 14 0a7 4.5 0 1 0-14 0",
+        "M9.8 6.3h4.4a1 1 0 0 1 1 1v1.2H8.8V7.3a1 1 0 0 1 1-1z"
+    )
 
     /** A turn back round the clock: what just happened. */
     val Replay = icon("M5.2 13.5A7 7 0 1 0 7 7.1", "M6.6 3.6l.4 3.5 3.5-.4")
@@ -60,21 +63,32 @@ object VisorIcons {
         "M12 13.3m-3.3 0a3.3 3.3 0 1 0 6.6 0a3.3 3.3 0 1 0-6.6 0",
     )
 
-    val Speaker = icon("M4.5 9.5h3l4-3.5v12l-4-3.5h-3z", "M15 9.5a3.5 3.5 0 0 1 0 5", "M17.6 7a7 7 0 0 1 0 10")
+    val Speaker = icon(
+        "M4.5 9.5h3l4-3.5v12l-4-3.5h-3z",
+        "M15 9.5a3.5 3.5 0 0 1 0 5",
+        "M17.6 7a7 7 0 0 1 0 10"
+    )
 
     val SpeakerOff = icon("M4.5 9.5h3l4-3.5v12l-4-3.5h-3z", "M15.5 10l4 4", "M19.5 10l-4 4")
 
     val Heat = icon("M10 14.4V5.5a2 2 0 0 1 4 0v8.9a3.6 3.6 0 1 1-4 0z", "M12 16.5v-6")
 
-    val Battery = icon("M5 8h12a1.5 1.5 0 0 1 1.5 1.5v5A1.5 1.5 0 0 1 17 16H5a1.5 1.5 0 0 1-1.5-1.5v-5A1.5 1.5 0 0 1 5 8z", "M21 11v2")
+    val Battery = icon(
+        "M5 8h12a1.5 1.5 0 0 1 1.5 1.5v5A1.5 1.5 0 0 1 17 16H5a1.5 1.5 0 0 1-1.5-1.5v-5A1.5 1.5 0 0 1 5 8z",
+        "M21 11v2"
+    )
 
     val Bolt = icon("M13 3.5L7 13h4.5l-1 7.5L17 11h-4.5z", filled = true)
 
-    private const val HEART = "M12 19.6C7.3 16.3 4.5 13.4 4.5 10.1 4.5 7.8 6.3 6 8.5 6c1.5 0 2.8.8 3.5 2 .7-1.2 2-2 3.5-2 2.2 0 4 1.8 4 4.1 0 3.3-2.8 6.2-7.5 9.5z"
+    private const val HEART =
+        "M12 19.6C7.3 16.3 4.5 13.4 4.5 10.1 4.5 7.8 6.3 6 8.5 6c1.5 0 2.8.8 3.5 2 .7-1.2 2-2 3.5-2 2.2 0 4 1.8 4 4.1 0 3.3-2.8 6.2-7.5 9.5z"
     val Heart = icon(HEART)
     val HeartFilled = icon(HEART, filled = true)
 
-    val Star = icon("M12 3.8L14.12 9.49 20.18 9.74 15.42 13.51 17.06 19.36 12 16 6.94 19.36 8.58 13.51 3.82 9.74 9.88 9.49z", filled = true)
+    val Star = icon(
+        "M12 3.8L14.12 9.49 20.18 9.74 15.42 13.51 17.06 19.36 12 16 6.94 19.36 8.58 13.51 3.82 9.74 9.88 9.49z",
+        filled = true
+    )
 
     val Share = icon(
         "M12 3.8v11", "M8.2 7.4L12 3.8l3.8 3.6",
@@ -87,8 +101,11 @@ object VisorIcons {
     )
 
     val Trash = icon(
-        "M4.5 6.5h15", "M9.5 6.5V5a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v1.5",
-        "M6.5 6.5l.8 12a1.5 1.5 0 0 0 1.5 1.4h6.4a1.5 1.5 0 0 0 1.5-1.4l.8-12", "M10 10.5v5.5", "M14 10.5v5.5",
+        "M4.5 6.5h15",
+        "M9.5 6.5V5a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v1.5",
+        "M6.5 6.5l.8 12a1.5 1.5 0 0 0 1.5 1.4h6.4a1.5 1.5 0 0 0 1.5-1.4l.8-12",
+        "M10 10.5v5.5",
+        "M14 10.5v5.5",
     )
 
     val Close = icon("M6.5 6.5l11 11", "M17.5 6.5l-11 11")
@@ -136,7 +153,10 @@ object VisorIcons {
     /** A pencil. */
     val Rename = icon("M14.5 5.5l4 4L9 19H5v-4z", "M12.5 7.5l4 4")
 
-    val Pin = icon("M12 20.5s-6-5.4-6-10.2a6 6 0 0 1 12 0c0 4.8-6 10.2-6 10.2z", "M12 10.3m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0")
+    val Pin = icon(
+        "M12 20.5s-6-5.4-6-10.2a6 6 0 0 1 12 0c0 4.8-6 10.2-6 10.2z",
+        "M12 10.3m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0"
+    )
 
     /** A live photo: a point, a ring, and a broken ring around them. */
     val LivePhoto = icon(
@@ -155,14 +175,26 @@ object VisorIcons {
         "M12 4c2.4 2.2 3.5 5 3.5 8s-1.1 5.8-3.5 8c-2.4-2.2-3.5-5-3.5-8s1.1-5.8 3.5-8z",
     )
 
-    val Wifi = icon("M3.5 9.5a12 12 0 0 1 17 0", "M6.5 12.8a7.7 7.7 0 0 1 11 0", "M9.4 16a3.6 3.6 0 0 1 5.2 0", "M12 19.2h.01")
+    val Wifi = icon(
+        "M3.5 9.5a12 12 0 0 1 17 0",
+        "M6.5 12.8a7.7 7.7 0 0 1 11 0",
+        "M9.4 16a3.6 3.6 0 0 1 5.2 0",
+        "M12 19.2h.01"
+    )
 
     /** A tap and its ripples. */
-    val Touch = icon("M12 12m-1.5 0a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0", "M7.8 16.2a6 6 0 1 1 8.4 0", "M5 19a10 10 0 1 1 14 0")
+    val Touch = icon(
+        "M12 12m-1.5 0a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0",
+        "M7.8 16.2a6 6 0 1 1 8.4 0",
+        "M5 19a10 10 0 1 1 14 0"
+    )
 
     val Shield = icon("M12 3.5l7 2.8v5.2c0 4.3-2.9 7.7-7 9-4.1-1.3-7-4.7-7-9V6.3z")
 
-    val Phone = icon("M8 3.5h8a1.5 1.5 0 0 1 1.5 1.5v14a1.5 1.5 0 0 1-1.5 1.5H8A1.5 1.5 0 0 1 6.5 19V5A1.5 1.5 0 0 1 8 3.5z", "M10.5 17.5h3")
+    val Phone = icon(
+        "M8 3.5h8a1.5 1.5 0 0 1 1.5 1.5v14a1.5 1.5 0 0 1-1.5 1.5H8A1.5 1.5 0 0 1 6.5 19V5A1.5 1.5 0 0 1 8 3.5z",
+        "M10.5 17.5h3"
+    )
 
     /** Angle brackets: the engineering page. */
     val Code = icon("M9 7.5L4.5 12 9 16.5", "M15 7.5l4.5 4.5-4.5 4.5")
@@ -191,17 +223,27 @@ object VisorIcons {
     val Plug = icon("M9 3.5v4", "M15 3.5v4", "M6.5 7.5h11v3a5.5 5.5 0 0 1-11 0z", "M12 16v4.5")
 
     /** An ear: hearing the person in front of you. */
-    val Ear = icon("M7.5 9.5a4.5 4.5 0 1 1 9 0c0 2.6-1.8 3.6-2.8 4.6-.8.8-1 1.6-1.2 2.6a2.6 2.6 0 0 1-5 .3", "M10 9.8a2 2 0 1 1 3.6 1.2")
+    val Ear = icon(
+        "M7.5 9.5a4.5 4.5 0 1 1 9 0c0 2.6-1.8 3.6-2.8 4.6-.8.8-1 1.6-1.2 2.6a2.6 2.6 0 0 1-5 .3",
+        "M10 9.8a2 2 0 1 1 3.6 1.2"
+    )
 
     /** The ear with sound coming to it: hearing correction. */
     val HearingAid = icon(
-        "M5.5 9.5a4.5 4.5 0 1 1 9 0c0 2.6-1.8 3.6-2.8 4.6-.8.8-1 1.6-1.2 2.6a2.6 2.6 0 0 1-5 .3", "M8 9.8a2 2 0 1 1 3.6 1.2",
-        "M17.5 8a5 5 0 0 1 0 5", "M19.8 6a8 8 0 0 1 0 9",
+        "M5.5 9.5a4.5 4.5 0 1 1 9 0c0 2.6-1.8 3.6-2.8 4.6-.8.8-1 1.6-1.2 2.6a2.6 2.6 0 0 1-5 .3",
+        "M8 9.8a2 2 0 1 1 3.6 1.2",
+        "M17.5 8a5 5 0 0 1 0 5",
+        "M19.8 6a8 8 0 0 1 0 9",
     )
 
     val Minus = icon("M5.5 12h13")
 
-    val Timer = icon("M12 13.5m-6.5 0a6.5 6.5 0 1 0 13 0a6.5 6.5 0 1 0-13 0", "M12 13.5V10", "M10 3.5h4", "M12 3.5V7")
+    val Timer = icon(
+        "M12 13.5m-6.5 0a6.5 6.5 0 1 0 13 0a6.5 6.5 0 1 0-13 0",
+        "M12 13.5V10",
+        "M10 3.5h4",
+        "M12 3.5V7"
+    )
 
     val Captions = icon(
         "M6 6.5h12a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 4.5 16V8A1.5 1.5 0 0 1 6 6.5z",
@@ -215,7 +257,8 @@ object VisorIcons {
         "M16 9.5m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0", "M15.5 14a4.2 4.2 0 0 1 4.5 4.5",
     )
 
-    val Chat = icon("M5.5 6h13a1.5 1.5 0 0 1 1.5 1.5v7a1.5 1.5 0 0 1-1.5 1.5H10l-4 3v-3h-.5A1.5 1.5 0 0 1 4 14.5v-7A1.5 1.5 0 0 1 5.5 6z")
+    val Chat =
+        icon("M5.5 6h13a1.5 1.5 0 0 1 1.5 1.5v7a1.5 1.5 0 0 1-1.5 1.5H10l-4 3v-3h-.5A1.5 1.5 0 0 1 4 14.5v-7A1.5 1.5 0 0 1 5.5 6z")
 
     /** Short arcs around the centre of the grid, [count] of them, each half a step long. */
     private fun dashedRing(radius: Float, count: Int): Array<String> = Array(count) { k ->
@@ -224,11 +267,24 @@ object VisorIcons {
         val a1 = a0 + step / 2
         fun x(a: Double) = 12 + radius * cos(a)
         fun y(a: Double) = 12 + radius * sin(a)
-        "M%.2f %.2fA%.2f %.2f 0 0 1 %.2f %.2f".format(Locale.ROOT, x(a0), y(a0), radius, radius, x(a1), y(a1))
+        "M%.2f %.2fA%.2f %.2f 0 0 1 %.2f %.2f".format(
+            Locale.ROOT,
+            x(a0),
+            y(a0),
+            radius,
+            radius,
+            x(a1),
+            y(a1)
+        )
     }
 
     private fun icon(vararg paths: String, filled: Boolean = false): ImageVector =
-        ImageVector.Builder(defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f).apply {
+        ImageVector.Builder(
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f
+        ).apply {
             for (d in paths) {
                 addPath(
                     pathData = addPathNodes(d),

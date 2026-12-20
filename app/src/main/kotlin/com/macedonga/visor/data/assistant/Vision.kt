@@ -26,7 +26,8 @@ internal class Visual(
             val understanding = request[2].asStruct()
             val context = understanding[4].asStruct()
             val onDevice = request[55].asStruct()
-            val inline = context[4].asBytes().takeIf { it.size > 100 } ?: context[16].asBytes().takeIf { it.size > 100 }
+            val inline = context[4].asBytes().takeIf { it.size > 100 } ?: context[16].asBytes()
+                .takeIf { it.size > 100 }
             return Visual(
                 inline = inline,
                 imageUuid = context[3].asText(),
@@ -38,20 +39,63 @@ internal class Visual(
 }
 
 /** A question that is about what the wearer is looking at. */
-internal fun soundsVisual(transcript: String): Boolean = VISUAL.containsMatchIn(transcript.lowercase())
+internal fun soundsVisual(transcript: String): Boolean =
+    VISUAL.containsMatchIn(transcript.lowercase())
 
 private val VISUAL_WORDS = listOf(
-    "look", "looking", "see", "seeing", "read this", "read that", "read the", "describe", "what is this", "what's this",
-    "what is that", "what's that", "in front of me", "identify", "what am i", "which is this", "how much is this",
-    "translate this", "picture", "pictures", "photo", "photos",
-    "guarda", "vedi", "vedo", "leggi", "leggimi", "descrivi", "descrivimi", "cos'è questo", "cos'è quello", "che cos'è", "cosa c'è",
-    "davanti a me", "foto", "cosa sto",
-    "nhìn thấy", "đang nhìn", "trước mặt", "cái gì đây", "đây là gì", "cái này là gì", "đọc giúp", "đọc cái", "mô tả",
-    "dịch cái này", "tấm ảnh", "bức ảnh",
+    "look",
+    "looking",
+    "see",
+    "seeing",
+    "read this",
+    "read that",
+    "read the",
+    "describe",
+    "what is this",
+    "what's this",
+    "what is that",
+    "what's that",
+    "in front of me",
+    "identify",
+    "what am i",
+    "which is this",
+    "how much is this",
+    "translate this",
+    "picture",
+    "pictures",
+    "photo",
+    "photos",
+    "guarda",
+    "vedi",
+    "vedo",
+    "leggi",
+    "leggimi",
+    "descrivi",
+    "descrivimi",
+    "cos'è questo",
+    "cos'è quello",
+    "che cos'è",
+    "cosa c'è",
+    "davanti a me",
+    "foto",
+    "cosa sto",
+    "nhìn thấy",
+    "đang nhìn",
+    "trước mặt",
+    "cái gì đây",
+    "đây là gì",
+    "cái này là gì",
+    "đọc giúp",
+    "đọc cái",
+    "mô tả",
+    "dịch cái này",
+    "tấm ảnh",
+    "bức ảnh",
 )
 
 // Whole words only, so "seems" or "outlook" do not count; "inquadr" takes any ending.
-private val VISUAL = Regex("(?<!\\p{L})(" + VISUAL_WORDS.joinToString("|") { Regex.escape(it) } + "|inquadr\\p{L}*)(?!\\p{L})")
+private val VISUAL =
+    Regex("(?<!\\p{L})(" + VISUAL_WORDS.joinToString("|") { Regex.escape(it) } + "|inquadr\\p{L}*)(?!\\p{L})")
 
 /**
  * Whatever the glasses sent, as a JPEG a model takes: the file may be a bare JPEG or HEIC, or
@@ -59,12 +103,21 @@ private val VISUAL = Regex("(?<!\\p{L})(" + VISUAL_WORDS.joinToString("|") { Reg
  */
 internal fun toModelJpeg(bytes: ByteArray, maxSide: Int = 1568): ByteArray? {
     val (decoded, at) = decodeAt(bytes, 0, maxSide)?.let { it to 0 }
-        ?: indexOf(bytes, byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte()))?.let { i -> decodeAt(bytes, i, maxSide)?.let { it to i } }
-        ?: indexOf(bytes, "ftyp".toByteArray())?.takeIf { it >= 4 }?.let { i -> decodeAt(bytes, i - 4, maxSide)?.let { it to i - 4 } }
+        ?: indexOf(
+            bytes,
+            byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte())
+        )?.let { i -> decodeAt(bytes, i, maxSide)?.let { it to i } }
+        ?: indexOf(bytes, "ftyp".toByteArray())?.takeIf { it >= 4 }
+            ?.let { i -> decodeAt(bytes, i - 4, maxSide)?.let { it to i - 4 } }
         ?: return null
     val bitmap = upright(decoded, bytes, at)
     val scale = maxSide.toFloat() / maxOf(bitmap.width, bitmap.height)
-    val sized = if (scale < 1f) Bitmap.createScaledBitmap(bitmap, (bitmap.width * scale).toInt(), (bitmap.height * scale).toInt(), true) else bitmap
+    val sized = if (scale < 1f) Bitmap.createScaledBitmap(
+        bitmap,
+        (bitmap.width * scale).toInt(),
+        (bitmap.height * scale).toInt(),
+        true
+    ) else bitmap
     val out = ByteArrayOutputStream()
     sized.compress(Bitmap.CompressFormat.JPEG, 85, out)
     return out.toByteArray()
@@ -83,7 +136,15 @@ private fun upright(bitmap: Bitmap, bytes: ByteArray, offset: Int): Bitmap {
         ExifInterface.ORIENTATION_ROTATE_270 -> 270f
         else -> return bitmap
     }
-    return Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, Matrix().apply { postRotate(degrees) }, true)
+    return Bitmap.createBitmap(
+        bitmap,
+        0,
+        0,
+        bitmap.width,
+        bitmap.height,
+        Matrix().apply { postRotate(degrees) },
+        true
+    )
 }
 
 // Decoded at the largest power-of-two reduction that keeps the long side at least [maxSide].
@@ -92,7 +153,11 @@ private fun decodeAt(bytes: ByteArray, offset: Int, maxSide: Int): Bitmap? = run
     BitmapFactory.decodeByteArray(bytes, offset, bytes.size - offset, bounds)
     var sample = 1
     while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= maxSide) sample *= 2
-    BitmapFactory.decodeByteArray(bytes, offset, bytes.size - offset, BitmapFactory.Options().apply { inSampleSize = sample })
+    BitmapFactory.decodeByteArray(
+        bytes,
+        offset,
+        bytes.size - offset,
+        BitmapFactory.Options().apply { inSampleSize = sample })
 }.getOrNull()
 
 private fun indexOf(haystack: ByteArray, needle: ByteArray): Int? {

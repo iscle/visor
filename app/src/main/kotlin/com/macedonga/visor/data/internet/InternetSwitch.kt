@@ -36,10 +36,12 @@ class InternetSwitch @Inject constructor(
     private val watching = AtomicBoolean(false)
 
     // The last state written and on which link, so an unchanged network is not sent again.
-    @Volatile private var sent: Pair<DataXConnection, CompanionInternetState>? = null
+    @Volatile
+    private var sent: Pair<DataXConnection, CompanionInternetState>? = null
 
     /** False keeps the Display off the phone's internet: it is told the phone is offline. */
-    @Volatile var sharing = true
+    @Volatile
+    var sharing = true
         set(value) {
             field = value
             push()
@@ -50,7 +52,11 @@ class InternetSwitch @Inject constructor(
         val state = phoneInternet()
         log.add("Internet: the Display asked; the phone is ${if (state.connected) "online" else "offline"}" + if (state.metered) ", metered" else "")
         val bytes = state.toByteArray()
-        mux.send(DataXConnection.mirror(message.info.channelId), bytes, messageType = MT_COMPANION_STATE)
+        mux.send(
+            DataXConnection.mirror(message.info.channelId),
+            bytes,
+            messageType = MT_COMPANION_STATE
+        )
         mux.sendOnService(SVC, MT_COMPANION_STATE, bytes)
         sent = mux to state
         watchNetwork()
@@ -60,7 +66,11 @@ class InternetSwitch @Inject constructor(
     val ping = Responder { message, mux ->
         if (message.info.messageType != MT_PING || message.info.flags.isClosed) return@Responder
         val online = phoneInternet().connected
-        mux.send(DataXConnection.mirror(message.info.channelId), pingResult { hasInternet = online }.toByteArray(), messageType = MT_PING_RESULT)
+        mux.send(
+            DataXConnection.mirror(message.info.channelId),
+            pingResult { hasInternet = online }.toByteArray(),
+            messageType = MT_PING_RESULT
+        )
     }
 
     /** From the first question on, every change of the phone's network goes to the Display while it is connected. */
@@ -92,7 +102,8 @@ class InternetSwitch @Inject constructor(
         val network = cm.activeNetwork
         val caps = network?.let { cm.getNetworkCapabilities(it) }
         val online = caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
-        val servers = network?.let { cm.getLinkProperties(it) }?.dnsServers.orEmpty().mapNotNull { it.hostAddress }
+        val servers = network?.let { cm.getLinkProperties(it) }?.dnsServers.orEmpty()
+            .mapNotNull { it.hostAddress }
         return companionInternetState {
             connected = online
             metered = cm.isActiveNetworkMetered
@@ -107,6 +118,8 @@ class InternetSwitch @Inject constructor(
         const val PING_SVC = 76
         private const val MT_PING = 1
         private const val MT_PING_RESULT = 2
-        private val OFFLINE = companionInternetState { connected = false; metered = false; dnsConfiguration = companionDnsConfiguration {} }
+        private val OFFLINE = companionInternetState {
+            connected = false; metered = false; dnsConfiguration = companionDnsConfiguration {}
+        }
     }
 }

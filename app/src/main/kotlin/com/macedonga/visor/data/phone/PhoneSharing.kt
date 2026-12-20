@@ -32,17 +32,17 @@ import com.macedonga.visor.domain.model.log.RequestSource
 import com.macedonga.visor.domain.model.settings.parseProto
 import com.macedonga.visor.util.allows
 import dagger.hilt.android.qualifiers.ApplicationContext
-import java.io.File
-import java.util.concurrent.ConcurrentHashMap
-import javax.inject.Inject
-import javax.inject.Provider
-import javax.inject.Singleton
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import java.io.File
+import java.util.concurrent.ConcurrentHashMap
+import javax.inject.Inject
+import javax.inject.Provider
+import javax.inject.Singleton
 
 /**
  * svc26, smartglasses_sharing: the glasses share a capture through the phone. Visor opens the channel on connect with
@@ -72,12 +72,17 @@ class PhoneSharing @Inject constructor(
 
     fun start(owner: CoroutineScope) {
         owner.launch {
-            glasses.get().state.map { it.link == LinkState.READY }.distinctUntilChanged().collect { ready ->
-                // Only the Display's sharing is used; other glasses keep their own.
-                if (!ready || !isDisplayBuild(glasses.get().state.value.info?.build)) return@collect
-                if (this@PhoneSharing !in airship.extras) airship.extras.add(0, this@PhoneSharing)
-                glasses.get().submit { it.sendOnService(SVC, MT_ENUMERATE_REQUEST, ByteArray(0)) }
-            }
+            glasses.get().state.map { it.link == LinkState.READY }.distinctUntilChanged()
+                .collect { ready ->
+                    // Only the Display's sharing is used; other glasses keep their own.
+                    if (!ready || !isDisplayBuild(glasses.get().state.value.info?.build)) return@collect
+                    if (this@PhoneSharing !in airship.extras) airship.extras.add(
+                        0,
+                        this@PhoneSharing
+                    )
+                    glasses.get()
+                        .submit { it.sendOnService(SVC, MT_ENUMERATE_REQUEST, ByteArray(0)) }
+                }
         }
     }
 
@@ -87,27 +92,37 @@ class PhoneSharing @Inject constructor(
         val reply = DataXConnection.own(message.info.channelId)
         when (type) {
             MT_MEDIA_OFFER, MT_MEDIA_OFFER_LAST -> {
-                val offer = runCatching { MediaOffer.parseFrom(message.payload) }.getOrNull() ?: return
+                val offer =
+                    runCatching { MediaOffer.parseFrom(message.payload) }.getOrNull() ?: return
                 files.getOrPut(uuidText(offer.uuid.toByteArray())) { CompletableDeferred() }
                 val response = mediaOfferResponse {
                     uuid = offer.uuid
                     response = MediaOfferResponse.Response.ACCEPT
                 }
-                connection.send(reply, response.toByteArray(), messageType = MT_MEDIA_OFFER_RESPONSE)
+                connection.send(
+                    reply,
+                    response.toByteArray(),
+                    messageType = MT_MEDIA_OFFER_RESPONSE
+                )
             }
             // The phone keeps the link it has: the glasses are told which one that is.
             MT_LINK_SWITCH -> {
-                val update = linkUpdateEvent { linkTypeValue = if (kind.overLe.value) LINK_BLE else LINK_BTC }
+                val update = linkUpdateEvent {
+                    linkTypeValue = if (kind.overLe.value) LINK_BLE else LINK_BTC
+                }
                 connection.send(reply, update.toByteArray(), messageType = MT_LINK_UPDATE)
             }
+
             MT_MEDIA_INTENT -> {
-                val asked = runCatching { MediaIntent.parseFrom(message.payload) }.getOrNull() ?: return
+                val asked =
+                    runCatching { MediaIntent.parseFrom(message.payload) }.getOrNull() ?: return
                 scope.launch { intent(asked, message.payload, reply, connection) }
             }
         }
     }
 
-    override fun wants(offer: Offer): Boolean = offer.namespace == NAMESPACE_SHARING && files.containsKey(offer.uuid)
+    override fun wants(offer: Offer): Boolean =
+        offer.namespace == NAMESPACE_SHARING && files.containsKey(offer.uuid)
 
     // The receiver deletes its file afterwards, so the photo is copied.
     override fun take(received: Received) {
@@ -117,9 +132,15 @@ class PhoneSharing @Inject constructor(
     }
 
     /** Answered with a MediaIntentResponse. */
-    private suspend fun intent(intent: MediaIntent, payload: ByteArray, reply: Int, mux: DataXConnection) {
+    private suspend fun intent(
+        intent: MediaIntent,
+        payload: ByteArray,
+        reply: Int,
+        mux: DataXConnection
+    ) {
         // A share of a photo just offered names no media uuid: the intent's own uuid is the offer's.
-        val media = uuidText((if (intent.hasMediaUuid()) intent.mediaUuid else intent.uuid).toByteArray())
+        val media =
+            uuidText((if (intent.hasMediaUuid()) intent.mediaUuid else intent.uuid).toByteArray())
         try {
             when {
                 intent.hasShare() -> {
@@ -133,7 +154,8 @@ class PhoneSharing @Inject constructor(
                         share = shareIntentResponse {
                             error?.let { this.errorReason = it }
                             this.resultValue = result
-                            if (result == SHARE_SUCCESS) intentSentToProviderTimestampMs = System.currentTimeMillis()
+                            if (result == SHARE_SUCCESS) intentSentToProviderTimestampMs =
+                                System.currentTimeMillis()
                         }
                     }
                     mux.send(reply, response.toByteArray(), messageType = MT_MEDIA_INTENT_RESPONSE)
@@ -142,7 +164,8 @@ class PhoneSharing @Inject constructor(
                 intent.hasAssistantOffload() -> {
                     val response = mediaIntentResponse {
                         uuid = intent.uuid
-                        assistantOffload = assistantOffloadIntentResponse { resultValue = OFFLOAD_SUCCESS }
+                        assistantOffload =
+                            assistantOffloadIntentResponse { resultValue = OFFLOAD_SUCCESS }
                     }
                     mux.send(reply, response.toByteArray(), messageType = MT_MEDIA_INTENT_RESPONSE)
                 }
@@ -150,7 +173,8 @@ class PhoneSharing @Inject constructor(
                 else -> log.add("Sharing: intent ${parseProto(payload)?.map { it.number }} not served")
             }
         } finally {
-            files.remove(media)?.let { d -> if (d.isCompleted) runCatching { d.getCompleted().delete() } }
+            files.remove(media)
+                ?.let { d -> if (d.isCompleted) runCatching { d.getCompleted().delete() } }
         }
     }
 
@@ -158,20 +182,22 @@ class PhoneSharing @Inject constructor(
     private suspend fun share(share: ShareIntent, media: String): Pair<Int, String?> {
         val destination = share.destination
         val id = requests.start("mms://share/${share.shareId}", RequestSource.SMS)
-        val outcome: Pair<Int, String?> = if (destination.provider != GlassesNotification.PROVIDER_NATIVE) {
-            SHARE_ERROR_APP to "Only the phone's texts can be sent through Visor"
-        } else {
-            val numbers = destination.numbersList.map { it.number }.filter { it.isNotBlank() }
-            val to = numbers.ifEmpty { messages.addressesOf(destination.threadID) }
-            val file = files[media]?.let { withTimeoutOrNull(FILE_WAIT_MS) { it.await() } }
-            when {
-                !context.allows(Manifest.permission.SEND_SMS) -> SHARE_ERROR_NATIVE_DISABLED to "SMS not allowed in Visor"
-                to.isEmpty() -> SHARE_ERROR_APP to "No recipient"
-                to.size > 1 -> SHARE_ERROR_APP to "Group messages are not supported"
-                file == null -> SHARE_ERROR_MEDIA_PROCESSING to "The picture did not arrive"
-                else -> Mms.send(context, to.single(), file.readBytes(), share.text)?.let { SHARE_ERROR_APP to it } ?: (SHARE_SUCCESS to null)
+        val outcome: Pair<Int, String?> =
+            if (destination.provider != GlassesNotification.PROVIDER_NATIVE) {
+                SHARE_ERROR_APP to "Only the phone's texts can be sent through Visor"
+            } else {
+                val numbers = destination.numbersList.map { it.number }.filter { it.isNotBlank() }
+                val to = numbers.ifEmpty { messages.addressesOf(destination.threadID) }
+                val file = files[media]?.let { withTimeoutOrNull(FILE_WAIT_MS) { it.await() } }
+                when {
+                    !context.allows(Manifest.permission.SEND_SMS) -> SHARE_ERROR_NATIVE_DISABLED to "SMS not allowed in Visor"
+                    to.isEmpty() -> SHARE_ERROR_APP to "No recipient"
+                    to.size > 1 -> SHARE_ERROR_APP to "Group messages are not supported"
+                    file == null -> SHARE_ERROR_MEDIA_PROCESSING to "The picture did not arrive"
+                    else -> Mms.send(context, to.single(), file.readBytes(), share.text)
+                        ?.let { SHARE_ERROR_APP to it } ?: (SHARE_SUCCESS to null)
+                }
             }
-        }
         requests.finish(id, outcome.second ?: "sent as MMS", failed = outcome.second != null)
         return outcome
     }

@@ -23,10 +23,6 @@ import com.macedonga.visor.domain.model.media.ScreencastPhase
 import com.macedonga.visor.util.wifiDirectAllowed
 import com.macedonga.visor.util.wifiIsOn
 import dagger.hilt.android.qualifiers.ApplicationContext
-import java.util.concurrent.ConcurrentHashMap
-import javax.inject.Inject
-import javax.inject.Provider
-import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -40,6 +36,10 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import java.util.concurrent.ConcurrentHashMap
+import javax.inject.Inject
+import javax.inject.Provider
+import javax.inject.Singleton
 
 /** svc41107 leases: the session moves to Wi-Fi (the phone's network, else a Wi-Fi Direct group) and back after [IDLE_MS] idle. */
 @Singleton
@@ -53,7 +53,10 @@ class WifiLink @Inject constructor(
     private val mirror: Provider<Screencast>,
     private val log: EventLog,
 ) {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, e -> say("failed: $e") })
+    private val scope =
+        CoroutineScope(SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, e ->
+            say("failed: $e")
+        })
     private val lock = Mutex()
     private val leases = ConcurrentHashMap.newKeySet<String>()
     private var group: PhoneGroup? = null
@@ -87,14 +90,21 @@ class WifiLink @Inject constructor(
         idle = scope.launch {
             delay(IDLE_MS)
             // hold() may cancel the wait, not a return under way.
-            lock.withLock { if (leases.isEmpty() && connection.onWifi) withContext(NonCancellable) { back("no lease needs Wi-Fi") } }
+            lock.withLock {
+                if (leases.isEmpty() && connection.onWifi) withContext(NonCancellable) {
+                    back(
+                        "no lease needs Wi-Fi"
+                    )
+                }
+            }
         }
     }
 
     private suspend fun moveToWifi() {
         val serial = connection.state.value.target?.serial ?: return
         val joined = sameNetwork() ?: phoneGroup() ?: return say("staying on Bluetooth")
-        val target = GlassesTarget(GlassesLink.Wifi(checkNotNull(joined.address), joined.port), serial)
+        val target =
+            GlassesTarget(GlassesLink.Wifi(checkNotNull(joined.address), joined.port), serial)
         say("adding ${joined.address}:${joined.port} beside Bluetooth")
         val added = connection.addWifi(target)
         say(added.detail)
@@ -121,7 +131,8 @@ class WifiLink @Inject constructor(
 
     /** Back on Bluetooth if the session does not come up on Wi-Fi, or when it drops there. */
     private suspend fun watch(gen: Int) {
-        val up = withTimeoutOrNull(UP_MS) { connection.state.first { it.target?.link is GlassesLink.Wifi && it.link == LinkState.READY } }
+        val up =
+            withTimeoutOrNull(UP_MS) { connection.state.first { it.target?.link is GlassesLink.Wifi && it.link == LinkState.READY } }
         if (up == null) return lock.withLock { if (gen == moves && connection.onWifi) back("the session did not come up over Wi-Fi") }
         say("the session runs over Wi-Fi")
         connection.state.first { it.link != LinkState.READY || !connection.onWifi }
@@ -159,7 +170,11 @@ class WifiLink @Inject constructor(
     private suspend fun sameNetwork(): JoinResult? {
         val ssid = phoneSsid() ?: return null
         val key = networks.keyOf(ssid) ?: return null
-        return join(ssid, key, BW_UNSPECIFIED)?.also { say("the glasses are on $ssid with the phone") }
+        return join(
+            ssid,
+            key,
+            BW_UNSPECIFIED
+        )?.also { say("the glasses are on $ssid with the phone") }
     }
 
     /** The glasses joined to a Wi-Fi Direct group of the phone's. */
@@ -197,7 +212,8 @@ class WifiLink @Inject constructor(
 
     @Suppress("DEPRECATION")
     private fun phoneSsid(): String? =
-        context.getSystemService(WifiManager::class.java)?.connectionInfo?.ssid?.removeSurrounding("\"")?.takeIf { it.isNotEmpty() && it != UNKNOWN_SSID }
+        context.getSystemService(WifiManager::class.java)?.connectionInfo?.ssid?.removeSurrounding("\"")
+            ?.takeIf { it.isNotEmpty() && it != UNKNOWN_SSID }
 
     private fun say(text: String) = log.add("Wi-Fi link: $text")
 

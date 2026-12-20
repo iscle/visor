@@ -22,12 +22,6 @@ import com.macedonga.visor.kit.protocol.Scope
 import com.macedonga.visor.kit.server.Caller
 import com.macedonga.visor.kit.server.Dispatcher
 import com.macedonga.visor.kit.server.JsonRpcSession
-import java.io.ByteArrayOutputStream
-import java.nio.ByteBuffer
-import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.atomic.AtomicInteger
-import javax.inject.Inject
-import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -36,6 +30,12 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
+import java.io.ByteArrayOutputStream
+import java.nio.ByteBuffer
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
+import javax.inject.Inject
+import javax.inject.Singleton
 
 /**
  * The VDK for the Display's web apps, through the browser's Bluetooth scans (visor-kit's `Visor.connectGlasses`). A
@@ -52,14 +52,18 @@ class KitWebApps @Inject constructor(
     private val log: EventLog,
 ) : WebAppGrantRepository {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
     // Each origin's scopes, by their ids.
     private val saved = stores.part(Shelf.SETTINGS, "kit_web_apps", emptyMap<String, Set<String>>())
 
-    override val grants: StateFlow<Map<String, Set<Scope>>> = saved.field { all -> all.mapValues { (_, ids) -> ids.mapTo(LinkedHashSet(), ::Scope) } }
+    override val grants: StateFlow<Map<String, Set<Scope>>> =
+        saved.field { all -> all.mapValues { (_, ids) -> ids.mapTo(LinkedHashSet(), ::Scope) } }
 
-    @Volatile private var dispatcher: Dispatcher? = null
+    @Volatile
+    private var dispatcher: Dispatcher? = null
     private val sessions = ConcurrentHashMap<String, Session>()
     private val sessionOfChannel = ConcurrentHashMap<Int, String>()
+
     // Messages that came in pieces, by id, until their last piece.
     private val pieces = ConcurrentHashMap<Int, ByteArrayOutputStream>()
 
@@ -71,7 +75,11 @@ class KitWebApps @Inject constructor(
     fun scopesOf(origin: String): Set<Scope> = grants.value[origin].orEmpty()
 
     override fun setScopes(origin: String, scopes: Set<Scope>) {
-        saved.update { all -> if (scopes.isEmpty()) all - origin else all + (origin to scopes.mapTo(LinkedHashSet()) { it.id }) }
+        saved.update { all ->
+            if (scopes.isEmpty()) all - origin else all + (origin to scopes.mapTo(
+                LinkedHashSet()
+            ) { it.id })
+        }
     }
 
     /** The frame a scan start carries for Visor, or null for a real scan. */
@@ -79,7 +87,8 @@ class KitWebApps @Inject constructor(
         for (filter in filters) {
             val f = runCatching { KitScanFilter.parseFrom(filter) }.getOrNull() ?: continue
             for (entry in f.manufacturerDataList) {
-                val data = runCatching { KitManufacturerData.parseFrom(entry) }.getOrNull() ?: continue
+                val data =
+                    runCatching { KitManufacturerData.parseFrom(entry) }.getOrNull() ?: continue
                 if (data.company != COMPANY) continue
                 val prefix = data.filter.prefix.toByteArray()
                 if (prefix.size >= HEADER && MAGIC.indices.all { prefix[it] == MAGIC[it] }) return prefix
@@ -94,10 +103,13 @@ class KitWebApps @Inject constructor(
         buffer.position(MAGIC.size)
         val more = buffer.get().toInt() and MORE != 0
         val id = buffer.int
-        val body = pieces.getOrPut(id) { ByteArrayOutputStream() }.apply { write(frame, HEADER, frame.size - HEADER) }
+        val body = pieces.getOrPut(id) { ByteArrayOutputStream() }
+            .apply { write(frame, HEADER, frame.size - HEADER) }
         if (more) return
         pieces.remove(id)
-        val message = runCatching { VisorJson.decodeFromString<Message>(body.toString(Charsets.UTF_8.name())) }.getOrNull() ?: return
+        val message =
+            runCatching { VisorJson.decodeFromString<Message>(body.toString(Charsets.UTF_8.name())) }.getOrNull()
+                ?: return
         val origin = message.origin
         if (!bluetooth.allowed.value.contains(origin)) {
             log.add("VDK: a web app from $origin is not allowed in Settings > Apps")
@@ -105,7 +117,8 @@ class KitWebApps @Inject constructor(
         }
         if (message.open) return open(connection, channel, requestId, origin, message.session)
         val rpc = message.rpc ?: return
-        val session = sessions[message.session]?.takeIf { it.origin == origin } ?: return log.add("VDK: a message for a closed web app session")
+        val session = sessions[message.session]?.takeIf { it.origin == origin }
+            ?: return log.add("VDK: a message for a closed web app session")
         // The kit takes an id of 2, not of 2.0.
         session.rpc.receive(wholeNumbers(rpc).toString())
     }
@@ -125,17 +138,30 @@ class KitWebApps @Inject constructor(
         sessions.remove(id)?.end()
     }
 
-    private fun open(connection: DataXConnection, channel: Int, requestId: String, origin: String, id: String) {
+    private fun open(
+        connection: DataXConnection,
+        channel: Int,
+        requestId: String,
+        origin: String,
+        id: String
+    ) {
         val dispatcher = dispatcher ?: return log.add("VDK: not started")
         sessions.remove(id)?.end()
-        val session = Session(origin, connection, DataXConnection.mirror(channel), requestId, dispatcher)
+        val session =
+            Session(origin, connection, DataXConnection.mirror(channel), requestId, dispatcher)
         sessions[id] = session
         sessionOfChannel[channel] = id
         log.add("VDK: the web app $origin connected through the glasses")
     }
 
     // One page's session: what Visor says goes out in order, as advertisements on the session's scan.
-    private inner class Session(val origin: String, private val mux: DataXConnection, private val reply: Int, private val requestId: String, dispatcher: Dispatcher) {
+    private inner class Session(
+        val origin: String,
+        private val mux: DataXConnection,
+        private val reply: Int,
+        private val requestId: String,
+        dispatcher: Dispatcher
+    ) {
         private val out = Channel<String>(Channel.UNLIMITED)
         private val messageIds = AtomicInteger(0)
         private val sender = scope.launch {
@@ -146,13 +172,25 @@ class KitWebApps @Inject constructor(
                 do {
                     val end = minOf(bytes.size, at + CHUNK)
                     val last = end == bytes.size
-                    val frame = MAGIC + byteArrayOf(if (last) 0 else MORE.toByte()) + ByteBuffer.allocate(4).putInt(id).array() + bytes.copyOfRange(at, end)
-                    runCatching { mux.send(reply, advertisement(frame), messageType = ADVERTISEMENT) }
+                    val frame =
+                        MAGIC + byteArrayOf(if (last) 0 else MORE.toByte()) + ByteBuffer.allocate(4)
+                            .putInt(id).array() + bytes.copyOfRange(at, end)
+                    runCatching {
+                        mux.send(
+                            reply,
+                            advertisement(frame),
+                            messageType = ADVERTISEMENT
+                        )
+                    }
                     at = end
                 } while (!last)
             }
         }
-        val rpc = JsonRpcSession(dispatcher, Caller(WEB_UID, origin, network = true), send = { out.trySend(it).isSuccess }, close = { out.close() })
+        val rpc = JsonRpcSession(
+            dispatcher,
+            Caller(WEB_UID, origin, network = true),
+            send = { out.trySend(it).isSuccess },
+            close = { out.close() })
 
         fun end() {
             rpc.end()
@@ -166,7 +204,8 @@ class KitWebApps @Inject constructor(
                 address = ADDRESS
                 name = NAME
                 rssi = RSSI
-                manufacturerData = kitAdvertisedData { company = COMPANY; data = frame.toByteString() }
+                manufacturerData =
+                    kitAdvertisedData { company = COMPANY; data = frame.toByteString() }
                 timestampMs = System.currentTimeMillis()
                 unknown11 = 1
             }.toByteArray()
@@ -179,6 +218,7 @@ class KitWebApps @Inject constructor(
         private val MAGIC = byteArrayOf(0x56, 0x44, 0x4B, 0x31)
         private const val MORE = 1
         private const val HEADER = 9
+
         // Under the 16383-byte DataX message, with the advertisement around it.
         private const val CHUNK = 8_000
         private const val ADDRESS = "56:44:4B:00:00:01"

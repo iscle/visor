@@ -17,7 +17,10 @@ import com.macedonga.visor.R
 private fun inter(weight: Int, opticalSize: Float) = Font(
     resId = R.font.inter,
     weight = FontWeight(weight),
-    variationSettings = FontVariation.Settings(FontVariation.weight(weight), FontVariation.Setting("opsz", opticalSize)),
+    variationSettings = FontVariation.Settings(
+        FontVariation.weight(weight),
+        FontVariation.Setting("opsz", opticalSize)
+    ),
 )
 
 private fun family(weight: Int, opticalSize: Float) = FontFamily(inter(weight, opticalSize))
@@ -49,12 +52,20 @@ data class VisorTypography(
     ),
     /** A reading that changes: battery, a count. Light and large, never for prose. */
     val readout: TextStyle = TextStyle(
-        fontFamily = family(300, 32f), fontWeight = FontWeight(300),
-        fontSize = 56.sp, lineHeight = 56.sp, letterSpacing = (-0.035).em, fontFeatureSettings = TABULAR,
+        fontFamily = family(300, 32f),
+        fontWeight = FontWeight(300),
+        fontSize = 56.sp,
+        lineHeight = 56.sp,
+        letterSpacing = (-0.035).em,
+        fontFeatureSettings = TABULAR,
     ),
     val readoutSmall: TextStyle = TextStyle(
-        fontFamily = family(400, 24f), fontWeight = FontWeight(400),
-        fontSize = 24.sp, lineHeight = 28.sp, letterSpacing = (-0.02).em, fontFeatureSettings = TABULAR,
+        fontFamily = family(400, 24f),
+        fontWeight = FontWeight(400),
+        fontSize = 24.sp,
+        lineHeight = 28.sp,
+        letterSpacing = (-0.02).em,
+        fontFeatureSettings = TABULAR,
     ),
 )
 

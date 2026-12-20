@@ -25,7 +25,10 @@ fun VisorTheme(
             typography = typography.toMaterialTypography(),
         ) {
             // No Surface at the root: without this, ripples take Material's black.
-            CompositionLocalProvider(LocalContentColor provides colors.textPrimary, content = content)
+            CompositionLocalProvider(
+                LocalContentColor provides colors.textPrimary,
+                content = content
+            )
         }
     }
 }

@@ -16,20 +16,50 @@ class LiveRetryTest {
     private val network = LiveSettings(wifi = LiveWifi.NETWORK)
     private fun failed(p: LiveProblem) = LiveStatus(LivePhase.FAILED, p)
 
-    @Test fun `Wi-Fi turned on`() {
-        assertTrue(retries(failed(LiveProblem.WIFI_OFF), direct, wifiOn = true, lanReachable = false))
-        assertFalse("still off", retries(failed(LiveProblem.WIFI_OFF), direct, wifiOn = false, lanReachable = true))
-        assertTrue("on the home network, Ethernet counts", retries(failed(LiveProblem.WIFI_OFF), network, wifiOn = false, lanReachable = true))
+    @Test
+    fun `Wi-Fi turned on`() {
+        assertTrue(
+            retries(
+                failed(LiveProblem.WIFI_OFF),
+                direct,
+                wifiOn = true,
+                lanReachable = false
+            )
+        )
+        assertFalse(
+            "still off",
+            retries(failed(LiveProblem.WIFI_OFF), direct, wifiOn = false, lanReachable = true)
+        )
+        assertTrue(
+            "on the home network, Ethernet counts",
+            retries(failed(LiveProblem.WIFI_OFF), network, wifiOn = false, lanReachable = true)
+        )
     }
 
-    @Test fun `a network picked`() {
+    @Test
+    fun `a network picked`() {
         assertTrue(retries(failed(LiveProblem.NO_NETWORK), direct, false, false))
         assertFalse("none yet", retries(failed(LiveProblem.NO_NETWORK), network, true, true))
-        assertTrue(retries(failed(LiveProblem.NO_NETWORK), network.copy(wifiSsid = "Home", wifiPassword = "pw"), true, true))
-        assertTrue(retries(failed(LiveProblem.NO_NETWORK), network.copy(wifiSsid = "Cafe", wifiOpen = true), true, true))
+        assertTrue(
+            retries(
+                failed(LiveProblem.NO_NETWORK),
+                network.copy(wifiSsid = "Home", wifiPassword = "pw"),
+                true,
+                true
+            )
+        )
+        assertTrue(
+            retries(
+                failed(LiveProblem.NO_NETWORK),
+                network.copy(wifiSsid = "Cafe", wifiOpen = true),
+                true,
+                true
+            )
+        )
     }
 
-    @Test fun `nothing else starts it again`() {
+    @Test
+    fun `nothing else starts it again`() {
         assertFalse(retries(LiveStatus(), direct, true, true))
         assertFalse(retries(LiveStatus(LivePhase.RUNNING), direct, true, true))
         assertFalse(retries(failed(LiveProblem.GAVE_UP), direct, true, true))

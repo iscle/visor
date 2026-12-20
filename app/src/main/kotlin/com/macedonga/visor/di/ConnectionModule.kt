@@ -11,16 +11,14 @@ import com.macedonga.visor.data.assistant.ChatGptPlan
 import com.macedonga.visor.data.assistant.Diary
 import com.macedonga.visor.data.assistant.GlassesPhotos
 import com.macedonga.visor.data.assistant.Hearing
+import com.macedonga.visor.data.assistant.RecognizerEars
 import com.macedonga.visor.data.assistant.SVC_ASSISTANT
 import com.macedonga.visor.data.assistant.SVC_GLASSES_PHOTO
 import com.macedonga.visor.data.assistant.SVC_HEARING
 import com.macedonga.visor.data.assistant.SVC_TAR
 import com.macedonga.visor.data.assistant.Timers
-import com.macedonga.visor.data.assistant.VoiceNotes
-import com.macedonga.visor.data.media.AutoCapture
-import com.macedonga.visor.data.assistant.RecognizerEars
-import com.macedonga.visor.data.reminders.Reminders
 import com.macedonga.visor.data.assistant.Voice
+import com.macedonga.visor.data.assistant.VoiceNotes
 import com.macedonga.visor.data.assistant.mcp.McpHub
 import com.macedonga.visor.data.band.DeviceLease
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
@@ -65,6 +63,7 @@ import com.macedonga.visor.data.maps.MapsSupport
 import com.macedonga.visor.data.maps.Navigation
 import com.macedonga.visor.data.maps.PlaceSearch
 import com.macedonga.visor.data.media.AirshipReceiver
+import com.macedonga.visor.data.media.AutoCapture
 import com.macedonga.visor.data.media.CaptureState
 import com.macedonga.visor.data.media.GlassesConfig
 import com.macedonga.visor.data.notifications.GlassesNotification
@@ -80,6 +79,7 @@ import com.macedonga.visor.data.phone.PhoneMessages
 import com.macedonga.visor.data.phone.PhoneSensors
 import com.macedonga.visor.data.phone.PhoneSharing
 import com.macedonga.visor.data.phone.UserLocation
+import com.macedonga.visor.data.reminders.Reminders
 import com.macedonga.visor.data.storage.Stores
 import com.macedonga.visor.data.webapps.Panels
 import com.macedonga.visor.data.webapps.WebApps
@@ -90,10 +90,10 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import okhttp3.OkHttpClient
 import java.io.File
 import javax.inject.Provider
 import javax.inject.Singleton
-import okhttp3.OkHttpClient
 
 /** Where the connection is assembled. */
 @Module
@@ -120,10 +120,20 @@ object ConnectionModule {
      */
     @Provides
     @Singleton
-    fun transportFactory(@ApplicationContext context: Context, meter: LinkMeter, kind: LinkKind, keeper: LeKeeper): TransportFactory =
+    fun transportFactory(
+        @ApplicationContext context: Context,
+        meter: LinkMeter,
+        kind: LinkKind,
+        keeper: LeKeeper
+    ): TransportFactory =
         AndroidTransportFactory(
             context,
-            wireLog = if (BuildConfig.DEBUG) FileWireLog(File(context.filesDir, "wire.log")) else null,
+            wireLog = if (BuildConfig.DEBUG) FileWireLog(
+                File(
+                    context.filesDir,
+                    "wire.log"
+                )
+            ) else null,
             wifiMeter = meter,
             kind = kind,
             keeper = keeper,
@@ -215,8 +225,11 @@ object ConnectionModule {
 
     /** [p]'s responder, fetched when a message comes; closes reach it too. */
     private fun later(p: Provider<out Responder>) = object : Responder {
-        override suspend fun respond(message: DataXMessage, connection: DataXConnection) = p.get().respond(message, connection)
-        override suspend fun closed(channelId: Int, connection: DataXConnection) = p.get().closed(channelId, connection)
+        override suspend fun respond(message: DataXMessage, connection: DataXConnection) =
+            p.get().respond(message, connection)
+
+        override suspend fun closed(channelId: Int, connection: DataXConnection) =
+            p.get().closed(channelId, connection)
     }
 
     @Provides
@@ -286,7 +299,11 @@ object ConnectionModule {
 
     @Provides
     @Singleton
-    fun voiceNotes(@ApplicationContext context: Context, connection: GlassesConnection, brain: Brain): VoiceNotes = VoiceNotes(
+    fun voiceNotes(
+        @ApplicationContext context: Context,
+        connection: GlassesConnection,
+        brain: Brain
+    ): VoiceNotes = VoiceNotes(
         connection,
         File(context.filesDir, "notes/notes.json"),
         ears = { locale, onLine, onProblem -> RecognizerEars(context, locale, onLine, onProblem) },
@@ -305,7 +322,17 @@ object ConnectionModule {
         outputs: LiveOutputs,
         lastFrequency: LastFrequency,
         networks: GlassesWifi,
-    ): LiveStream = LiveStream(context, connection, receiver, store, hosts, meter, outputs, lastFrequency, networks)
+    ): LiveStream = LiveStream(
+        context,
+        connection,
+        receiver,
+        store,
+        hosts,
+        meter,
+        outputs,
+        lastFrequency,
+        networks
+    )
 
     @Provides
     @Singleton

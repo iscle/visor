@@ -11,7 +11,7 @@ import com.macedonga.visor.util.companionAssociated
 /** Android lets Visor open another app while one of its activities is in front, or as the glasses' companion. */
 fun mayOpenApps(context: Context): Boolean = ActivityManager.RunningAppProcessInfo()
     .also(ActivityManager::getMyMemoryState).importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND ||
-    companionAssociated(context)
+        companionAssociated(context)
 
 /** Visor's association with the device at [address], by its id, or null. */
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
@@ -23,9 +23,10 @@ fun companionId(context: Context, address: String): Int? = runCatching {
 /** Has Android remove the phone's bond with the device of association [id]; the device's own removeBond is a system API. */
 @RequiresApi(Build.VERSION_CODES.BAKLAVA)
 @SuppressLint("MissingPermission")
-fun removeCompanionBond(context: Context, id: Int, failed: (Throwable) -> Unit = {}): Boolean = runCatching {
-    context.getSystemService(CompanionDeviceManager::class.java)?.removeBond(id) == true
-}.onFailure(failed).getOrDefault(false)
+fun removeCompanionBond(context: Context, id: Int, failed: (Throwable) -> Unit = {}): Boolean =
+    runCatching {
+        context.getSystemService(CompanionDeviceManager::class.java)?.removeBond(id) == true
+    }.onFailure(failed).getOrDefault(false)
 
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 fun disassociateCompanion(context: Context, id: Int): Boolean = runCatching {

@@ -9,6 +9,7 @@ import com.macedonga.visor.data.glasses.protocol.CamControl
 import com.macedonga.visor.data.identity.keyHint
 import com.macedonga.visor.data.identity.rawPublicKey
 import com.macedonga.visor.data.log.EventLog
+import com.macedonga.visor.data.proto.facebook.wearable.common.constellation.datax.proto.DeviceMatch.Family
 import com.macedonga.visor.data.proto.meta.btpeerconnection.ActiveLink.Link
 import com.macedonga.visor.data.proto.meta.btpeerconnection.ConnectionEvent
 import kotlinx.coroutines.coroutineScope
@@ -17,7 +18,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.onSubscription
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
-import com.macedonga.visor.data.proto.facebook.wearable.common.constellation.datax.proto.DeviceMatch.Family
 
 /**
  * Debug only: whether the Display's context awareness manager takes the band back on its own. The Display lets go
@@ -25,26 +25,54 @@ import com.macedonga.visor.data.proto.facebook.wearable.common.constellation.dat
  * back with svc41109 CONNECT when the Display did not take it. Every step goes to the event log.
  */
 internal object BandCamProbe {
-    suspend fun run(connection: GlassesConnection, bands: Bands, peers: BandPeers, lease: DeviceLease, log: EventLog, watchMs: Long, rule: Boolean) {
+    suspend fun run(
+        connection: GlassesConnection,
+        bands: Bands,
+        peers: BandPeers,
+        lease: DeviceLease,
+        log: EventLog,
+        watchMs: Long,
+        rule: Boolean
+    ) {
         fun note(text: String) = log.add("CAM probe: $text")
         val glasses = connection.pair.value ?: return note("no glasses")
         val band = bands.forGlasses(glasses) ?: return note("no band set up with $glasses")
         val key = band.publicKey?.let(::rawPublicKey) ?: return note("no key for ${band.serial}")
-        val listed = peers.refresh()?.pairedPeersList ?: return note("the Display did not list its bands")
-        val held = listed.firstOrNull { it.isConnected } ?: return note("the Display holds no band now (${listed.size} listed)")
+        val listed =
+            peers.refresh()?.pairedPeersList ?: return note("the Display did not list its bands")
+        val held = listed.firstOrNull { it.isConnected }
+            ?: return note("the Display holds no band now (${listed.size} listed)")
         val hint = keyHint(key)
-        note("the Display holds ${held.peerIdentityAddr.toByteArray().toHexString()}; asking it to let go")
+        note(
+            "the Display holds ${
+                held.peerIdentityAddr.toByteArray().toHexString()
+            }; asking it to let go"
+        )
         val released = withTimeoutOrNull(10_000) {
             connection.serviceData
-                .onSubscription { connection.submit { it.sendOnService(BtPeer.SERVICE, BtPeer.DISCONNECT, BtPeer.disconnect(held.peerIdentityAddr, hint)) } }
+                .onSubscription {
+                    connection.submit {
+                        it.sendOnService(
+                            BtPeer.SERVICE,
+                            BtPeer.DISCONNECT,
+                            BtPeer.disconnect(held.peerIdentityAddr, hint)
+                        )
+                    }
+                }
                 .first {
                     it.serviceId == BtPeer.SERVICE && it.messageType == BtPeer.CONNECTION_EVENT &&
-                        ConnectionEvent.parseFrom(it.payload).eventValue == BtPeer.DISCONNECTED
+                            ConnectionEvent.parseFrom(it.payload).eventValue == BtPeer.DISCONNECTED
                 }
         } != null
         note(if (released) "the Display let go" else "the Display did not say it let go")
         if (rule) {
-            connection.submit { it.sendOnService(CamControl.SERVICE, CamControl.OVERRIDE_RULE, CamControl.bandRule(keyHint(key))) }
+            connection.submit {
+                it.sendOnService(
+                    CamControl.SERVICE,
+                    CamControl.OVERRIDE_RULE,
+                    CamControl.bandRule(keyHint(key))
+                )
+            }
             note("band rule sent on svc151")
         }
         val leaseBefore = lease.holder.value
@@ -62,7 +90,13 @@ internal object BandCamProbe {
         }
         if (back) return note("the Display took the band back on its own (lease before: $leaseBefore)")
         note("the Display did not take the band in ${watchMs / 1000} s; handing it back")
-        connection.submit { it.sendOnService(BtPeer.SERVICE, BtPeer.CONNECT, BtPeer.connect(held.peerIdentityAddr, hint)) }
+        connection.submit {
+            it.sendOnService(
+                BtPeer.SERVICE,
+                BtPeer.CONNECT,
+                BtPeer.connect(held.peerIdentityAddr, hint)
+            )
+        }
     }
 
     /**
@@ -70,20 +104,41 @@ internal object BandCamProbe {
      * watch of [watchMs], then SET_PREFERRED_LINK DIRECT and another watch, CONNECT last when it still has no band.
      * Every svc41109 message from the Display goes to the log.
      */
-    suspend fun topology(connection: GlassesConnection, bands: Bands, peers: BandPeers, log: EventLog, watchMs: Long) = coroutineScope {
+    suspend fun topology(
+        connection: GlassesConnection,
+        bands: Bands,
+        peers: BandPeers,
+        log: EventLog,
+        watchMs: Long
+    ) = coroutineScope {
         fun note(text: String) = log.add("Topology probe: $text")
         val glasses = connection.pair.value ?: return@coroutineScope note("no glasses")
-        val band = bands.forGlasses(glasses) ?: return@coroutineScope note("no band set up with $glasses")
-        val key = band.publicKey?.let(::rawPublicKey) ?: return@coroutineScope note("no key for ${band.serial}")
-        val listed = peers.refresh()?.pairedPeersList ?: return@coroutineScope note("the Display did not list its bands")
-        val held = listed.firstOrNull { it.isConnected } ?: listed.firstOrNull() ?: return@coroutineScope note("the Display lists no band")
+        val band =
+            bands.forGlasses(glasses) ?: return@coroutineScope note("no band set up with $glasses")
+        val key = band.publicKey?.let(::rawPublicKey)
+            ?: return@coroutineScope note("no key for ${band.serial}")
+        val listed = peers.refresh()?.pairedPeersList
+            ?: return@coroutineScope note("the Display did not list its bands")
+        val held = listed.firstOrNull { it.isConnected } ?: listed.firstOrNull()
+        ?: return@coroutineScope note("the Display lists no band")
         val hint = keyHint(key)
         val heard = launch {
-            connection.serviceData.collect { if (it.serviceId == BtPeer.SERVICE && it.messageType != BtPeer.BLE_PAIRING_INFO) note("from the Display: type ${it.messageType} ${it.payload.toHexString()}") }
+            connection.serviceData.collect {
+                if (it.serviceId == BtPeer.SERVICE && it.messageType != BtPeer.BLE_PAIRING_INFO) note(
+                    "from the Display: type ${it.messageType} ${it.payload.toHexString()}"
+                )
+            }
         }
         val errors = launch {
-            connection.errors.collect { if (it.serviceId == BtPeer.SERVICE) note("error 0x%04x".format(it.errorId)) }
+            connection.errors.collect {
+                if (it.serviceId == BtPeer.SERVICE) note(
+                    "error 0x%04x".format(
+                        it.errorId
+                    )
+                )
+            }
         }
+
         suspend fun watch(what: String): Boolean {
             val start = System.currentTimeMillis()
             while (System.currentTimeMillis() - start < watchMs) {
@@ -94,18 +149,46 @@ internal object BandCamProbe {
             }
             return false
         }
-        note("band ${held.peerIdentityAddr.toByteArray().toHexString()} connected=${held.isConnected}; preferred link RELAY")
-        connection.submit { it.sendOnService(BtPeer.SERVICE, BtPeer.SET_PREFERRED_LINK, BtPeer.setPreferredLink(Link.RELAY, held.peerIdentityAddr, hint)) }
+        note(
+            "band ${
+                held.peerIdentityAddr.toByteArray().toHexString()
+            } connected=${held.isConnected}; preferred link RELAY"
+        )
+        connection.submit {
+            it.sendOnService(
+                BtPeer.SERVICE,
+                BtPeer.SET_PREFERRED_LINK,
+                BtPeer.setPreferredLink(Link.RELAY, held.peerIdentityAddr, hint)
+            )
+        }
         delay(3_000)
         note("asking the Display to let go")
-        connection.submit { it.sendOnService(BtPeer.SERVICE, BtPeer.DISCONNECT, BtPeer.disconnect(held.peerIdentityAddr, hint)) }
+        connection.submit {
+            it.sendOnService(
+                BtPeer.SERVICE,
+                BtPeer.DISCONNECT,
+                BtPeer.disconnect(held.peerIdentityAddr, hint)
+            )
+        }
         val retook = watch("after RELAY + DISCONNECT")
         note(if (retook) "the Display took the band back despite RELAY" else "the Display stayed off the band")
         note("preferred link DIRECT")
-        connection.submit { it.sendOnService(BtPeer.SERVICE, BtPeer.SET_PREFERRED_LINK, BtPeer.setPreferredLink(Link.DIRECT, held.peerIdentityAddr, hint)) }
+        connection.submit {
+            it.sendOnService(
+                BtPeer.SERVICE,
+                BtPeer.SET_PREFERRED_LINK,
+                BtPeer.setPreferredLink(Link.DIRECT, held.peerIdentityAddr, hint)
+            )
+        }
         if (!retook && !watch("after DIRECT")) {
             note("no band yet; CONNECT")
-            connection.submit { it.sendOnService(BtPeer.SERVICE, BtPeer.CONNECT, BtPeer.connect(held.peerIdentityAddr, hint)) }
+            connection.submit {
+                it.sendOnService(
+                    BtPeer.SERVICE,
+                    BtPeer.CONNECT,
+                    BtPeer.connect(held.peerIdentityAddr, hint)
+                )
+            }
             watch("after CONNECT")
         }
         heard.cancel()
@@ -118,13 +201,27 @@ internal object BandCamProbe {
      * LOW rule again and another watch, CONNECT last when it still has no band. svc151 and svc41109 messages from the
      * Display go to the log.
      */
-    suspend fun rule(connection: GlassesConnection, bands: Bands, peers: BandPeers, log: EventLog, scope: Int, watchMs: Long, onBody: Boolean, family: Int, disconnect: Boolean) = coroutineScope {
+    suspend fun rule(
+        connection: GlassesConnection,
+        bands: Bands,
+        peers: BandPeers,
+        log: EventLog,
+        scope: Int,
+        watchMs: Long,
+        onBody: Boolean,
+        family: Int,
+        disconnect: Boolean
+    ) = coroutineScope {
         fun note(text: String) = log.add("Rule probe: $text")
         val glasses = connection.pair.value ?: return@coroutineScope note("no glasses")
-        val band = bands.forGlasses(glasses) ?: return@coroutineScope note("no band set up with $glasses")
-        val key = band.publicKey?.let(::rawPublicKey) ?: return@coroutineScope note("no key for ${band.serial}")
-        val listed = peers.refresh()?.pairedPeersList ?: return@coroutineScope note("the Display did not list its bands")
-        val held = listed.firstOrNull { it.isConnected } ?: listed.firstOrNull() ?: return@coroutineScope note("the Display lists no band")
+        val band =
+            bands.forGlasses(glasses) ?: return@coroutineScope note("no band set up with $glasses")
+        val key = band.publicKey?.let(::rawPublicKey)
+            ?: return@coroutineScope note("no key for ${band.serial}")
+        val listed = peers.refresh()?.pairedPeersList
+            ?: return@coroutineScope note("the Display did not list its bands")
+        val held = listed.firstOrNull { it.isConnected } ?: listed.firstOrNull()
+        ?: return@coroutineScope note("the Display lists no band")
         val heard = launch {
             connection.serviceData.collect {
                 if (it.serviceId == CamControl.SERVICE || it.serviceId == BtPeer.SERVICE && it.messageType != BtPeer.BLE_PAIRING_INFO) {
@@ -133,8 +230,13 @@ internal object BandCamProbe {
             }
         }
         val errors = launch {
-            connection.errors.collect { if (it.serviceId == CamControl.SERVICE || it.serviceId == BtPeer.SERVICE) note("svc${it.serviceId} error 0x%04x".format(it.errorId)) }
+            connection.errors.collect {
+                if (it.serviceId == CamControl.SERVICE || it.serviceId == BtPeer.SERVICE) note(
+                    "svc${it.serviceId} error 0x%04x".format(it.errorId)
+                )
+            }
         }
+
         suspend fun watch(what: String, until: Boolean): Boolean {
             val start = System.currentTimeMillis()
             while (System.currentTimeMillis() - start < watchMs) {
@@ -145,12 +247,33 @@ internal object BandCamProbe {
             }
             return false
         }
-        note("band ${held.peerIdentityAddr.toByteArray().toHexString()} connected=${held.isConnected}; rule with scope $scope, onBody $onBody, family $family")
-        connection.submit { it.sendOnService(CamControl.SERVICE, CamControl.OVERRIDE_RULE, CamControl.bandRule(keyHint(key), scope, onBody, Family.forNumber(family) ?: Family.DEVICE_FAMILY_UNKNOWN)) }
+        note(
+            "band ${
+                held.peerIdentityAddr.toByteArray().toHexString()
+            } connected=${held.isConnected}; rule with scope $scope, onBody $onBody, family $family"
+        )
+        connection.submit {
+            it.sendOnService(
+                CamControl.SERVICE,
+                CamControl.OVERRIDE_RULE,
+                CamControl.bandRule(
+                    keyHint(key),
+                    scope,
+                    onBody,
+                    Family.forNumber(family) ?: Family.DEVICE_FAMILY_UNKNOWN
+                )
+            )
+        }
         if (disconnect) {
             delay(2_000)
             note("asking the Display to let go")
-            connection.submit { it.sendOnService(BtPeer.SERVICE, BtPeer.DISCONNECT, BtPeer.disconnect(held.peerIdentityAddr, keyHint(key))) }
+            connection.submit {
+                it.sendOnService(
+                    BtPeer.SERVICE,
+                    BtPeer.DISCONNECT,
+                    BtPeer.disconnect(held.peerIdentityAddr, keyHint(key))
+                )
+            }
         }
         val dropped = watch("after the rule", until = false)
         note(if (dropped) "the Display let go of the band" else "the Display kept the band")
@@ -159,10 +282,26 @@ internal object BandCamProbe {
             note(if (stayed) "the Display stayed off the band for ${watchMs / 1000} s" else "the Display took the band back")
         }
         note("LOW rule again")
-        connection.submit { it.sendOnService(CamControl.SERVICE, CamControl.OVERRIDE_RULE, CamControl.bandRule(keyHint(key), onBody = onBody, glassesFamily = Family.forNumber(family) ?: Family.DEVICE_FAMILY_UNKNOWN)) }
+        connection.submit {
+            it.sendOnService(
+                CamControl.SERVICE,
+                CamControl.OVERRIDE_RULE,
+                CamControl.bandRule(
+                    keyHint(key),
+                    onBody = onBody,
+                    glassesFamily = Family.forNumber(family) ?: Family.DEVICE_FAMILY_UNKNOWN
+                )
+            )
+        }
         if (!watch("after LOW", until = true)) {
             note("no band yet; CONNECT")
-            connection.submit { it.sendOnService(BtPeer.SERVICE, BtPeer.CONNECT, BtPeer.connect(held.peerIdentityAddr, keyHint(key))) }
+            connection.submit {
+                it.sendOnService(
+                    BtPeer.SERVICE,
+                    BtPeer.CONNECT,
+                    BtPeer.connect(held.peerIdentityAddr, keyHint(key))
+                )
+            }
             watch("after CONNECT", until = true)
         }
         heard.cancel()
@@ -175,7 +314,11 @@ internal object BandCamProbe {
      * to let go (its pairing hold), the link is kept for a few seconds, and the Display's own link is read before and
      * after.
      */
-    suspend fun direct(link: com.macedonga.visor.data.band.BandLink, peers: BandPeers, log: EventLog) {
+    suspend fun direct(
+        link: com.macedonga.visor.data.band.BandLink,
+        peers: BandPeers,
+        log: EventLog
+    ) {
         fun note(text: String) = log.add("Direct probe: $text")
         note("before: the Display ${if (peers.refresh()?.pairedPeersList?.any { it.isConnected } == true) "holds" else "does not hold"} the band")
         val reached = link.startPairing()

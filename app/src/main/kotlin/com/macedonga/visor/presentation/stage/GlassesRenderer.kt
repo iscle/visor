@@ -39,37 +39,49 @@ class GlassesPose {
     /** Each temple, 0 open to 1 folded. */
     var foldLeft = 0f
     var foldRight = 0f
+
     /** How far the framing has followed the pair as it folds: 0 framed open, 1 framed folded. */
     var framing = 0f
     var yawDegrees = 0f
+
     /** A gesture of the pair's own: the dip of a nod, the turn of a shake. */
     var pitchDegrees = 0f
     var gestureYaw = 0f
+
     /** From the phone's tilt: a few degrees of turn and lean, and a few millimetres of drift. */
     var tiltYawDegrees = 0f
     var tiltPitchDegrees = 0f
     var shiftX = 0f
     var shiftY = 0f
+
     /** Sideways out of the light, in stage widths. */
     var slide = 0f
+
     /** Its own slow drift, so it never looks frozen. */
     var idleYaw = 0f
     var idlePitch = 0f
     var idleRoll = 0f
     var idleLift = 0f
     var led = 0f
+
     /** Where a screen that tells a story turns and leans the pair, on top of everything else. */
     var viewYaw = 0f
     var viewPitch = 0f
+
     /** The notification LED inside the frame, 0 off to 1 lit blue, and the capture button lit up, 0 to 1. */
     var innerLed = 0f
     var button = 0f
+
     /** The model's material variants for the pair's look, best first: the first the model has is drawn. */
     var variants = variantsOf(null)
 }
 
 /** The glasses, drawn by Filament into a transparent TextureView only when the light, the pose or the surface changed. */
-class GlassesRenderer(context: Context, private val light: LightFrame, private val pose: GlassesPose) {
+class GlassesRenderer(
+    context: Context,
+    private val light: LightFrame,
+    private val pose: GlassesPose
+) {
     private val engine: Engine
     private val renderer: Renderer
     private val scene: Scene
@@ -130,7 +142,8 @@ class GlassesRenderer(context: Context, private val light: LightFrame, private v
 
         val studio = Studio.radiance()
         reflections = Studio.reflections(engine, studio)
-        ibl = IndirectLight.Builder().reflections(reflections).irradiance(2, Studio.irradiance(studio)).intensity(1f).build(engine)
+        ibl = IndirectLight.Builder().reflections(reflections)
+            .irradiance(2, Studio.irradiance(studio)).intensity(1f).build(engine)
         scene.indirectLight = ibl
 
         // A sun with a wide disc: its highlights spread like a big diffuser's instead of a point's.
@@ -140,7 +153,7 @@ class GlassesRenderer(context: Context, private val light: LightFrame, private v
             sunHaloSize(0f)
         }
         // A soft fill from above-left of the camera, so the black acetate front shows its shape.
-        fill =light(LightManager.Type.SUN) {
+        fill = light(LightManager.Type.SUN) {
             direction(0.22f, -0.32f, -1f)
             sunAngularRadius(24f)
             sunHaloSize(0f)
@@ -246,17 +259,43 @@ class GlassesRenderer(context: Context, private val light: LightFrame, private v
             }
         }
         val signature = floatArrayOf(
-            light.level, light.flash, light.core[0], light.core[1], light.core[2],
-            pose.foldLeft, pose.foldRight, pose.framing, pose.yawDegrees, pose.pitchDegrees, pose.tiltYawDegrees, pose.tiltPitchDegrees, pose.shiftX, pose.shiftY, pose.slide,
-            pose.idleYaw, pose.idlePitch, pose.idleRoll, pose.idleLift, pose.gestureYaw,
-            pose.led, pose.viewYaw, pose.viewPitch, pose.innerLed, pose.button, if (loaded) 1f else 0f,
+            light.level,
+            light.flash,
+            light.core[0],
+            light.core[1],
+            light.core[2],
+            pose.foldLeft,
+            pose.foldRight,
+            pose.framing,
+            pose.yawDegrees,
+            pose.pitchDegrees,
+            pose.tiltYawDegrees,
+            pose.tiltPitchDegrees,
+            pose.shiftX,
+            pose.shiftY,
+            pose.slide,
+            pose.idleYaw,
+            pose.idlePitch,
+            pose.idleRoll,
+            pose.idleLift,
+            pose.gestureYaw,
+            pose.led,
+            pose.viewYaw,
+            pose.viewPitch,
+            pose.innerLed,
+            pose.button,
+            if (loaded) 1f else 0f,
         )
-        if (loaded && pose.variants == appliedVariants && signature.contentEqualsApprox(lastSignature)) return
+        if (loaded && pose.variants == appliedVariants && signature.contentEqualsApprox(
+                lastSignature
+            )
+        ) return
         lastSignature = signature
 
         if (pose.variants != appliedVariants) {
             val names = asset.instance.materialVariantNames
-            pose.variants.firstNotNullOfOrNull { v -> names.indexOf(v).takeIf { it >= 0 } }?.let(asset.instance::applyMaterialVariant)
+            pose.variants.firstNotNullOfOrNull { v -> names.indexOf(v).takeIf { it >= 0 } }
+                ?.let(asset.instance::applyMaterialVariant)
             appliedVariants = pose.variants
             polishLenses(asset)
         }
@@ -283,7 +322,10 @@ class GlassesRenderer(context: Context, private val light: LightFrame, private v
             val r = rm.getInstance(e).takeIf { it != 0 } ?: continue
             for (p in 0 until rm.getPrimitiveCount(r)) {
                 val mi = rm.getMaterialInstanceAt(r, p)
-                if (mi.name.startsWith("lens") && mi.material.hasParameter("roughnessFactor")) mi.setParameter("roughnessFactor", LENS_ROUGHNESS)
+                if (mi.name.startsWith("lens") && mi.material.hasParameter("roughnessFactor")) mi.setParameter(
+                    "roughnessFactor",
+                    LENS_ROUGHNESS
+                )
             }
         }
     }
@@ -306,10 +348,30 @@ class GlassesRenderer(context: Context, private val light: LightFrame, private v
         Matrix.setIdentityM(m, 0)
         // Folded they are flatter, so they settle a little lower into the light.
         // A stage width is twice the radius the camera fits.
-        Matrix.translateM(m, 0, pose.shiftX + pose.slide * 2 * FIT_RADIUS.toFloat(), pose.shiftY + pose.idleLift - CLOSED_DROP * pose.framing, 0f)
+        Matrix.translateM(
+            m,
+            0,
+            pose.shiftX + pose.slide * 2 * FIT_RADIUS.toFloat(),
+            pose.shiftY + pose.idleLift - CLOSED_DROP * pose.framing,
+            0f
+        )
         Matrix.rotateM(m, 0, pose.idleRoll, 0f, 0f, 1f)
-        Matrix.rotateM(m, 0, pose.pitchDegrees + pose.tiltPitchDegrees + pose.idlePitch + pose.viewPitch, 1f, 0f, 0f)
-        Matrix.rotateM(m, 0, REST_YAW + pose.yawDegrees + pose.tiltYawDegrees + pose.idleYaw + pose.gestureYaw + pose.viewYaw, 0f, 1f, 0f)
+        Matrix.rotateM(
+            m,
+            0,
+            pose.pitchDegrees + pose.tiltPitchDegrees + pose.idlePitch + pose.viewPitch,
+            1f,
+            0f,
+            0f
+        )
+        Matrix.rotateM(
+            m,
+            0,
+            REST_YAW + pose.yawDegrees + pose.tiltYawDegrees + pose.idleYaw + pose.gestureYaw + pose.viewYaw,
+            0f,
+            1f,
+            0f
+        )
         // The model is centred open; folded, its middle moves forward, so it slides back to stay on the spot.
         Matrix.translateM(m, 0, 0f, 0f, -CLOSED_CENTRE_Z * pose.framing)
         val tm = engine.transformManager
@@ -336,7 +398,14 @@ class GlassesRenderer(context: Context, private val light: LightFrame, private v
             val e = LED_STRENGTH * pose.led
             it.emit(e, e, e)
         }
-        glow(innerLed, ledLight, pose.innerLed, INNER_LED_COLOR, INNER_LED_STRENGTH, INNER_LED_LUMENS)
+        glow(
+            innerLed,
+            ledLight,
+            pose.innerLed,
+            INNER_LED_COLOR,
+            INNER_LED_STRENGTH,
+            INNER_LED_LUMENS
+        )
         glow(button, buttonLight, pose.button, BUTTON_COLOR, BUTTON_STRENGTH, BUTTON_LUMENS)
     }
 
@@ -345,7 +414,14 @@ class GlassesRenderer(context: Context, private val light: LightFrame, private v
         if (material.hasParameter("emissiveFactor")) setParameter("emissiveFactor", r, g, b)
     }
 
-    private fun glow(mark: Mark?, lightEntity: Int, level: Float, colour: FloatArray, strength: Float, lumens: Float) {
+    private fun glow(
+        mark: Mark?,
+        lightEntity: Int,
+        level: Float,
+        colour: FloatArray,
+        strength: Float,
+        lumens: Float
+    ) {
         mark ?: return
         mark.show(level > 0f)
         val e = strength * level
@@ -367,7 +443,14 @@ class GlassesRenderer(context: Context, private val light: LightFrame, private v
         val world = FloatArray(16)
         tm.getWorldTransform(tm.getInstance(entity), world)
         val p = FloatArray(4)
-        Matrix.multiplyMV(p, 0, world, 0, floatArrayOf(if (mirrorX) -c[0] else c[0], c[1], c[2], 1f), 0)
+        Matrix.multiplyMV(
+            p,
+            0,
+            world,
+            0,
+            floatArrayOf(if (mirrorX) -c[0] else c[0], c[1], c[2], 1f),
+            0
+        )
         return floatArrayOf(p[0], p[1], p[2])
     }
 
@@ -382,7 +465,8 @@ class GlassesRenderer(context: Context, private val light: LightFrame, private v
     private fun project(x: Float, y: Float, z: Float): Pair<Float, Float>? {
         val view = DoubleArray(16).also { camera.getViewMatrix(it) }
         val projection = DoubleArray(16).also { camera.getProjectionMatrix(it) }
-        val clip = mul(projection, mul(view, doubleArrayOf(x.toDouble(), y.toDouble(), z.toDouble(), 1.0)))
+        val clip =
+            mul(projection, mul(view, doubleArrayOf(x.toDouble(), y.toDouble(), z.toDouble(), 1.0)))
         if (clip[3] == 0.0) return null
         return ((clip[0] / clip[3] + 1) / 2).toFloat() to ((1 - clip[1] / clip[3]) / 2).toFloat()
     }
@@ -390,7 +474,8 @@ class GlassesRenderer(context: Context, private val light: LightFrame, private v
     /** Where the camera's glass is in the view: the capture LED's box, mirrored. */
     fun cameraOnScreen(): Pair<Float, Float>? {
         poseForProjection()
-        return asset?.getFirstEntityByName("led")?.takeIf { it != 0 }?.let { worldCentre(it, mirrorX = true) }?.let { project(it[0], it[1], it[2]) }
+        return asset?.getFirstEntityByName("led")?.takeIf { it != 0 }
+            ?.let { worldCentre(it, mirrorX = true) }?.let { project(it[0], it[1], it[2]) }
     }
 
     /** Folds, places and frames the pair as a draw would, so a projection holds while nothing is drawn. */
@@ -402,11 +487,13 @@ class GlassesRenderer(context: Context, private val light: LightFrame, private v
         if ((t.width.toLong() shl 32 or t.height.toLong()) != framedFor) frame(t.width, t.height)
     }
 
-    private fun mul(m: DoubleArray, v: DoubleArray) = DoubleArray(4) { r -> (0 until 4).sumOf { k -> m[k * 4 + r] * v[k] } }
+    private fun mul(m: DoubleArray, v: DoubleArray) =
+        DoubleArray(4) { r -> (0 until 4).sumOf { k -> m[k * 4 + r] * v[k] } }
 
     private fun light(type: LightManager.Type, setup: LightManager.Builder.() -> Unit): Int {
         val e = EntityManager.get().create()
-        LightManager.Builder(type).castShadows(false).color(1f, 1f, 1f).apply(setup).build(engine, e)
+        LightManager.Builder(type).castShadows(false).color(1f, 1f, 1f).apply(setup)
+            .build(engine, e)
         scene.addEntity(e)
         return e
     }
@@ -499,7 +586,8 @@ class GlassesRenderer(context: Context, private val light: LightFrame, private v
 
     private fun readModel(context: Context, model: String): ByteBuffer {
         val bytes = context.assets.open(model).use { it.readBytes() }
-        return ByteBuffer.allocateDirect(bytes.size).order(ByteOrder.nativeOrder()).put(bytes).apply { rewind() }
+        return ByteBuffer.allocateDirect(bytes.size).order(ByteOrder.nativeOrder()).put(bytes)
+            .apply { rewind() }
     }
 
     private companion object {
@@ -509,6 +597,7 @@ class GlassesRenderer(context: Context, private val light: LightFrame, private v
         const val FIT_RADIUS = 0.128
         const val LOOK_Y = -0.004
         const val REST_YAW = -24f
+
         /** How far forward the folded pair's centre sits from the open pair's. */
         const val CLOSED_CENTRE_Z = 0.0569f
         const val CLOSED_DROP = 0.007f
@@ -521,6 +610,7 @@ class GlassesRenderer(context: Context, private val light: LightFrame, private v
         val BUTTON_COLOR = floatArrayOf(0.82f, 0.88f, 1f)
         const val INNER_LED_STRENGTH = 60f
         const val BUTTON_STRENGTH = 14f
+
         /** In lumens: the camera's long exposure makes a hundredth of a lumen read at a centimetre. */
         const val INNER_LED_LUMENS = 0.02f
         const val BUTTON_LUMENS = 0.012f
@@ -528,4 +618,5 @@ class GlassesRenderer(context: Context, private val light: LightFrame, private v
     }
 }
 
-private fun FloatArray.contentEqualsApprox(other: FloatArray) = size == other.size && indices.all { abs(this[it] - other[it]) < 1e-5f }
+private fun FloatArray.contentEqualsApprox(other: FloatArray) =
+    size == other.size && indices.all { abs(this[it] - other[it]) < 1e-5f }

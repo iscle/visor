@@ -66,8 +66,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import coil3.compose.AsyncImage
 import coil3.imageLoader
 import com.macedonga.visor.R
@@ -85,8 +85,8 @@ import com.macedonga.visor.domain.model.glasses.shownBattery
 import com.macedonga.visor.domain.model.media.Capture
 import com.macedonga.visor.domain.model.media.ImportProblem
 import com.macedonga.visor.domain.model.media.PhoneShot
-import com.macedonga.visor.domain.model.media.moments
 import com.macedonga.visor.presentation.common.VisorIcons
+import com.macedonga.visor.presentation.common.openAppPage
 import com.macedonga.visor.presentation.components.ActionPill
 import com.macedonga.visor.presentation.components.CARD_RADIUS
 import com.macedonga.visor.presentation.components.NavRow
@@ -98,7 +98,6 @@ import com.macedonga.visor.presentation.components.WidePill
 import com.macedonga.visor.presentation.gallery.Images
 import com.macedonga.visor.presentation.gallery.cached
 import com.macedonga.visor.presentation.gallery.importProblemText
-import com.macedonga.visor.presentation.common.openAppPage
 import com.macedonga.visor.presentation.gallery.load
 import com.macedonga.visor.presentation.stage.LocalStage
 import com.macedonga.visor.presentation.theme.SETTLE_EASE
@@ -106,12 +105,12 @@ import com.macedonga.visor.presentation.theme.Visor
 import com.macedonga.visor.util.contentUri
 import com.macedonga.visor.util.sizeWords
 import com.macedonga.visor.util.temperatureWords
-import java.io.File
-import java.time.Instant
-import java.time.ZoneId
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
+import java.io.File
+import java.time.Instant
+import java.time.ZoneId
 
 /** One clock for the home's entrance, run once per launch after the mark lets go; [firstVisit] false starts it at its end. */
 @Composable
@@ -171,14 +170,27 @@ fun StatusPill(
     bandCharging: Boolean = false,
 ) {
     when {
-        !allowed -> return ActionPill(stringResource(R.string.home_allow_bluetooth), onAllow, modifier)
-        paired == false -> return ActionPill(stringResource(R.string.home_set_up), onSetUp, modifier)
+        !allowed -> return ActionPill(
+            stringResource(R.string.home_allow_bluetooth),
+            onAllow,
+            modifier
+        )
+
+        paired == false -> return ActionPill(
+            stringResource(R.string.home_set_up),
+            onSetUp,
+            modifier
+        )
         // Nearby and refusing the key would otherwise look asleep, with nothing to do about it.
         state.diagnosis == Diagnosis.EVICTED && state.link != LinkState.READY ->
-            return RefusedPill({ onChangeOwner((state.target?.link as? GlassesLink.Bluetooth)?.address) }, modifier)
+            return RefusedPill(
+                { onChangeOwner((state.target?.link as? GlassesLink.Bluetooth)?.address) },
+                modifier
+            )
     }
     val colors = Visor.colors
-    val shown = shownBattery(mood, state.device?.battery, state.device?.case?.levelPercent(), remembered)
+    val shown =
+        shownBattery(mood, state.device?.battery, state.device?.case?.levelPercent(), remembered)
     val here = shown.here
     val glasses = shown.glasses
     val case = shown.case
@@ -193,26 +205,61 @@ fun StatusPill(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (mood == Mood.RECORDING) {
-            Box(Modifier.size(7.dp).clip(RoundedCornerShape(50)).background(colors.signal))
+            Box(Modifier
+                .size(7.dp)
+                .clip(RoundedCornerShape(50))
+                .background(colors.signal))
             Spacer(Modifier.size(8.dp))
         }
         if (!here) {
             if (mood == Mood.IN_CASE) {
-                Icon(VisorIcons.Bolt, null, Modifier.padding(end = 6.dp).size(13.dp), tint = colors.textSecondary)
+                Icon(
+                    VisorIcons.Bolt,
+                    null,
+                    Modifier
+                        .padding(end = 6.dp)
+                        .size(13.dp),
+                    tint = colors.textSecondary
+                )
             }
-            Text(stringResource(moodWords(mood)), style = Visor.type.label, color = colors.textSecondary)
+            Text(
+                stringResource(moodWords(mood)),
+                style = Visor.type.label,
+                color = colors.textSecondary
+            )
             if (glasses != null) Spacer(Modifier.size(12.dp))
         }
         if (glasses != null) {
-            Row(Modifier.graphicsLayer { alpha = if (here) 1f else 0.6f }, verticalAlignment = Alignment.CenterVertically) {
-                Level(VisorIcons.Glasses, stringResource(R.string.glasses_battery), glasses, critical = here && glasses <= CRITICAL_PERCENT && !charging, charging = charging)
+            Row(
+                Modifier.graphicsLayer { alpha = if (here) 1f else 0.6f },
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Level(
+                    VisorIcons.Glasses,
+                    stringResource(R.string.glasses_battery),
+                    glasses,
+                    critical = here && glasses <= CRITICAL_PERCENT && !charging,
+                    charging = charging
+                )
                 if (case != null) {
                     Spacer(Modifier.size(14.dp))
-                    Level(VisorIcons.Case, stringResource(R.string.glasses_case_label), case, critical = false, charging = caseCharging)
+                    Level(
+                        VisorIcons.Case,
+                        stringResource(R.string.glasses_case_label),
+                        case,
+                        critical = false,
+                        charging = caseCharging
+                    )
                 }
                 if (band != null) {
                     Spacer(Modifier.size(14.dp))
-                    Level(VisorIcons.Band, stringResource(R.string.topic_band), band, critical = band <= CRITICAL_PERCENT && !bandCharging, charging = bandCharging)
+                    Level(
+                        VisorIcons.Band,
+                        stringResource(R.string.topic_band),
+                        band,
+                        critical = band <= CRITICAL_PERCENT && !bandCharging,
+                        charging = bandCharging
+                    )
                 }
             }
         }
@@ -221,7 +268,13 @@ fun StatusPill(
 
 /** A pair not connected, in one capsule: how it is or when it last said, its batteries as last read, and Connect. */
 @Composable
-fun OtherPairPill(mood: Mood, seen: PairSeen?, peeking: Boolean, onConnect: (() -> Unit)?, modifier: Modifier = Modifier) {
+fun OtherPairPill(
+    mood: Mood,
+    seen: PairSeen?,
+    peeking: Boolean,
+    onConnect: (() -> Unit)?,
+    modifier: Modifier = Modifier
+) {
     val colors = Visor.colors
     val said = seen?.at?.takeIf { it > 0 }
     val fresh = said != null && rememberNow() - said < FRESH_MS
@@ -229,9 +282,19 @@ fun OtherPairPill(mood: Mood, seen: PairSeen?, peeking: Boolean, onConnect: (() 
         modifier
             .clip(RoundedCornerShape(50))
             .background(colors.surface)
-            .then(if (onConnect != null) Modifier.clickable(onClickLabel = stringResource(R.string.glasses_connect), onClick = onConnect) else Modifier)
+            .then(
+                if (onConnect != null) Modifier.clickable(
+                    onClickLabel = stringResource(R.string.glasses_connect),
+                    onClick = onConnect
+                ) else Modifier
+            )
             .animateContentSize(spring(dampingRatio = 0.8f, stiffness = 300f))
-            .padding(start = 16.dp, end = if (onConnect != null) 4.dp else 16.dp, top = 4.dp, bottom = 4.dp),
+            .padding(
+                start = 16.dp,
+                end = if (onConnect != null) 4.dp else 16.dp,
+                top = 4.dp,
+                bottom = 4.dp
+            ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val words = when {
@@ -239,15 +302,33 @@ fun OtherPairPill(mood: Mood, seen: PairSeen?, peeking: Boolean, onConnect: (() 
             said != null -> stringResource(R.string.pill_seen, shortAgo(said))
             else -> stringResource(R.string.pill_not_connected)
         }
-        Text(words, style = Visor.type.label, color = colors.textSecondary, modifier = Modifier.padding(vertical = 5.dp))
+        Text(
+            words,
+            style = Visor.type.label,
+            color = colors.textSecondary,
+            modifier = Modifier.padding(vertical = 5.dp)
+        )
         val glasses = seen?.glasses
         if (glasses != null && !peeking) {
             Spacer(Modifier.size(12.dp))
-            Row(Modifier.graphicsLayer { alpha = if (fresh) 1f else 0.6f }, verticalAlignment = Alignment.CenterVertically) {
-                Level(VisorIcons.Glasses, stringResource(R.string.glasses_battery), glasses, critical = false)
+            Row(
+                Modifier.graphicsLayer { alpha = if (fresh) 1f else 0.6f },
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Level(
+                    VisorIcons.Glasses,
+                    stringResource(R.string.glasses_battery),
+                    glasses,
+                    critical = false
+                )
                 seen.case?.let {
                     Spacer(Modifier.size(14.dp))
-                    Level(VisorIcons.Case, stringResource(R.string.glasses_case_label), it, critical = false)
+                    Level(
+                        VisorIcons.Case,
+                        stringResource(R.string.glasses_case_label),
+                        it,
+                        critical = false
+                    )
                 }
             }
         }
@@ -259,7 +340,11 @@ fun OtherPairPill(mood: Mood, seen: PairSeen?, peeking: Boolean, onConnect: (() 
                     .background(colors.textPrimary)
                     .padding(horizontal = 14.dp, vertical = 5.dp),
             ) {
-                Text(stringResource(R.string.glasses_connect), style = Visor.type.label, color = colors.canvas)
+                Text(
+                    stringResource(R.string.glasses_connect),
+                    style = Visor.type.label,
+                    color = colors.canvas
+                )
             }
         }
     }
@@ -272,7 +357,11 @@ fun PairPager(names: List<String>, index: Int, onGo: (Int) -> Unit, modifier: Mo
     val add = stringResource(R.string.glasses_set_up_new)
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         repeat(names.size + 1) { i ->
-            val on by animateFloatAsState(if (i == index) 1f else 0f, spring(dampingRatio = 0.8f, stiffness = 400f), label = "dot")
+            val on by animateFloatAsState(
+                if (i == index) 1f else 0f,
+                spring(dampingRatio = 0.8f, stiffness = 400f),
+                label = "dot"
+            )
             val tint = lerp(colors.textTertiary, colors.textPrimary, on)
             val label = names.getOrNull(i) ?: add
             Box(
@@ -287,14 +376,29 @@ fun PairPager(names: List<String>, index: Int, onGo: (Int) -> Unit, modifier: Mo
                 contentAlignment = Alignment.Center,
             ) {
                 if (i < names.size) {
-                    Box(Modifier.size(width = (5 + 9 * on).dp, height = 5.dp).clip(RoundedCornerShape(50)).background(tint))
+                    Box(
+                        Modifier
+                            .size(width = (5 + 9 * on).dp, height = 5.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(tint)
+                    )
                 } else {
                     // Drawn rather than an icon: at this size the icon's strokes go thin.
                     Canvas(Modifier.size(9.dp)) {
                         val w = 1.6.dp.toPx()
                         val r = CornerRadius(w / 2)
-                        drawRoundRect(tint, Offset(0f, (size.height - w) / 2), Size(size.width, w), r)
-                        drawRoundRect(tint, Offset((size.width - w) / 2, 0f), Size(w, size.height), r)
+                        drawRoundRect(
+                            tint,
+                            Offset(0f, (size.height - w) / 2),
+                            Size(size.width, w),
+                            r
+                        )
+                        drawRoundRect(
+                            tint,
+                            Offset((size.width - w) / 2, 0f),
+                            Size(w, size.height),
+                            r
+                        )
                     }
                 }
             }
@@ -314,15 +418,30 @@ fun PairName(name: String, onRename: () -> Unit, modifier: Modifier = Modifier) 
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(name, style = Visor.type.label, color = colors.textSecondary)
-        Icon(VisorIcons.Rename, null, Modifier.padding(start = 6.dp).size(12.dp), tint = colors.textTertiary)
+        Icon(
+            VisorIcons.Rename,
+            null,
+            Modifier
+                .padding(start = 6.dp)
+                .size(12.dp),
+            tint = colors.textTertiary
+        )
     }
 }
 
 /** What to call a pair: the name it gave itself, else its frame and colour as Meta has them. */
 @Composable
 fun pairName(seen: PairSeen?, look: GlassesLook?): String =
-    seen?.name ?: look?.styleName?.let { style -> look.colorName?.let { stringResource(R.string.pair_look_name, style, it) } ?: style }
-        ?: stringResource(R.string.glasses_default_name)
+    seen?.name ?: look?.styleName?.let { style ->
+        look.colorName?.let {
+            stringResource(
+                R.string.pair_look_name,
+                style,
+                it
+            )
+        } ?: style
+    }
+    ?: stringResource(R.string.glasses_default_name)
 
 /** The time, ticking every half minute, so anything that says how long ago stays true while the app is open. */
 @Composable
@@ -350,13 +469,30 @@ private fun shortAgo(at: Long): String {
 
 /** An icon and a percentage that counts to its value rather than jumping. */
 @Composable
-private fun Level(icon: ImageVector, label: String, percent: Int, critical: Boolean, charging: Boolean = false) {
-    val shown by animateFloatAsState(percent.toFloat(), tween(900, easing = SETTLE_EASE), label = "level")
+private fun Level(
+    icon: ImageVector,
+    label: String,
+    percent: Int,
+    critical: Boolean,
+    charging: Boolean = false
+) {
+    val shown by animateFloatAsState(
+        percent.toFloat(),
+        tween(900, easing = SETTLE_EASE),
+        label = "level"
+    )
     val color = if (critical) Visor.colors.signal else Visor.colors.textPrimary
     Icon(icon, label, Modifier.size(17.dp), tint = color)
     Spacer(Modifier.size(6.dp))
     Text("${shown.toInt()}%", style = Visor.type.label, color = color)
-    if (charging) Icon(VisorIcons.Bolt, stringResource(R.string.mood_charging), Modifier.padding(start = 2.dp).size(13.dp), tint = Visor.colors.textPrimary)
+    if (charging) Icon(
+        VisorIcons.Bolt,
+        stringResource(R.string.mood_charging),
+        Modifier
+            .padding(start = 2.dp)
+            .size(13.dp),
+        tint = Visor.colors.textPrimary
+    )
 }
 
 /** The carousel's first page while the glasses hold media this phone has not got: previews, how many, Import, progress. */
@@ -381,14 +517,38 @@ fun WaitingCard(
     val big by animateFloatAsState(if (n >= 3) 2f else 1f, LAYOUT, label = "big")
     val side by animateFloatAsState(if (n >= 2) 1f else 0.001f, LAYOUT, label = "side")
     val third by animateFloatAsState(if (n >= 3) 1f else 0.001f, LAYOUT, label = "third")
-    Column(modifier.clip(RoundedCornerShape(CARD_RADIUS)).background(colors.raised)) {
-        Row(Modifier.fillMaxWidth().weight(1f)) {
+    Column(modifier
+        .clip(RoundedCornerShape(CARD_RADIUS))
+        .background(colors.raised)) {
+        Row(Modifier
+            .fillMaxWidth()
+            .weight(1f)) {
             // Softened by how far each preview is blown up: alike when they share the card, the large one more.
-            Thumb(preview(0), 0, Modifier.weight(big).fillMaxHeight(), soften = 5.dp)
+            Thumb(preview(0), 0, Modifier
+                .weight(big)
+                .fillMaxHeight(), soften = 5.dp)
             if (side > 0.01f) {
-                Column(Modifier.weight(side).fillMaxHeight().padding(start = 2.dp)) {
-                    Thumb(preview(1), 0, Modifier.weight(1f).fillMaxWidth(), soften = if (n >= 3) 3.dp else 5.dp)
-                    if (third > 0.01f) Thumb(preview(2), (n - 3).coerceAtLeast(0), Modifier.weight(third).fillMaxWidth().padding(top = 2.dp), soften = 3.dp)
+                Column(Modifier
+                    .weight(side)
+                    .fillMaxHeight()
+                    .padding(start = 2.dp)) {
+                    Thumb(
+                        preview(1),
+                        0,
+                        Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                        soften = if (n >= 3) 3.dp else 5.dp
+                    )
+                    if (third > 0.01f) Thumb(
+                        preview(2),
+                        (n - 3).coerceAtLeast(0),
+                        Modifier
+                            .weight(third)
+                            .fillMaxWidth()
+                            .padding(top = 2.dp),
+                        soften = 3.dp
+                    )
                 }
             }
         }
@@ -397,7 +557,8 @@ fun WaitingCard(
         Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 val photos = fresh.count { !it.isVideo }
-                val title = countWords(LocalResources.current, photos, n - photos).joinToString(" · ")
+                val title =
+                    countWords(LocalResources.current, photos, n - photos).joinToString(" · ")
                 Text(title, style = Visor.type.heading, color = colors.textPrimary)
                 val line = when {
                     importing && overBluetooth && progress < 0.01f -> stringResource(R.string.import_over_bluetooth_wait)
@@ -407,12 +568,20 @@ fun WaitingCard(
                 }
                 if (line != null) {
                     Spacer(Modifier.height(4.dp))
-                    Text(line, style = Visor.type.label, color = if (failed != null) colors.signal else colors.textSecondary)
+                    Text(
+                        line,
+                        style = Visor.type.label,
+                        color = if (failed != null) colors.signal else colors.textSecondary
+                    )
                 }
             }
             if (!importing) {
                 Spacer(Modifier.size(12.dp))
-                ActionPill(stringResource(if (failed != null) R.string.try_again else R.string.home_import), onImport, enabled = ready)
+                ActionPill(
+                    stringResource(if (failed != null) R.string.try_again else R.string.home_import),
+                    onImport,
+                    enabled = ready
+                )
             }
         }
         if (importing) {
@@ -429,19 +598,33 @@ private fun Thumb(file: File?, more: Int, modifier: Modifier, soften: Dp = 0.dp)
     val bitmap by produceState(request?.let(context.imageLoader::cached), file) {
         value = request?.let { context.imageLoader.load(it) }
     }
-    Box(modifier.clipToBounds().background(Visor.colors.control), contentAlignment = Alignment.Center) {
+    Box(
+        modifier
+            .clipToBounds()
+            .background(Visor.colors.control),
+        contentAlignment = Alignment.Center
+    ) {
         // The glasses' previews are small; blown up they turn to blocks, so they are softened a little.
         Crossfade(bitmap, animationSpec = tween(350), label = "thumb") { b ->
             b?.let {
                 Image(
                     it.asImageBitmap(), null,
-                    Modifier.fillMaxSize().then(if (soften > 0.dp) Modifier.blur(soften, BlurredEdgeTreatment.Rectangle) else Modifier),
+                    Modifier
+                        .fillMaxSize()
+                        .then(
+                            if (soften > 0.dp) Modifier.blur(
+                                soften,
+                                BlurredEdgeTreatment.Rectangle
+                            ) else Modifier
+                        ),
                     contentScale = ContentScale.Crop,
                 )
             }
         }
         if (more > 0) {
-            Box(Modifier.fillMaxSize().background(Visor.colors.canvas.copy(alpha = 0.55f)))
+            Box(Modifier
+                .fillMaxSize()
+                .background(Visor.colors.canvas.copy(alpha = 0.55f)))
             Text("+$more", style = Visor.type.heading, color = Visor.colors.textPrimary)
         }
     }
@@ -465,19 +648,39 @@ fun MomentCard(moment: List<PhoneShot>, onOpen: () -> Unit, modifier: Modifier) 
     ) {
         // One shot fills the card, two share it in halves, three or more put the cover beside a column of two.
         val others = moment.filter { it != cover }.take(2)
-        Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-            ShotImage(cover, Modifier.weight(if (others.size == 2) 2f else 1f).fillMaxHeight())
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .weight(1f),
+            horizontalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            ShotImage(cover, Modifier
+                .weight(if (others.size == 2) 2f else 1f)
+                .fillMaxHeight())
             when (others.size) {
-                1 -> ShotImage(others[0], Modifier.weight(1f).fillMaxHeight())
-                2 -> Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    for (shot in others) ShotImage(shot, Modifier.weight(1f).fillMaxWidth())
+                1 -> ShotImage(others[0], Modifier
+                    .weight(1f)
+                    .fillMaxHeight())
+                2 -> Column(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxHeight(),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    for (shot in others) ShotImage(shot, Modifier
+                        .weight(1f)
+                        .fillMaxWidth())
                 }
             }
         }
         Column(Modifier.padding(20.dp)) {
             Text(day, style = Visor.type.heading, color = colors.textPrimary)
             Spacer(Modifier.height(4.dp))
-            Text(countWords(LocalResources.current, photos, videos).joinToString(" · "), style = Visor.type.label, color = colors.textSecondary)
+            Text(
+                countWords(LocalResources.current, photos, videos).joinToString(" · "),
+                style = Visor.type.label,
+                color = colors.textSecondary
+            )
         }
     }
 }
@@ -486,7 +689,12 @@ fun MomentCard(moment: List<PhoneShot>, onOpen: () -> Unit, modifier: Modifier) 
 @Composable
 private fun ShotImage(shot: PhoneShot, modifier: Modifier) {
     Box(modifier.background(Visor.colors.control)) {
-        AsyncImage(Images.thumb(LocalContext.current, shot.contentUri, SHOT_PX), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        AsyncImage(
+            Images.thumb(LocalContext.current, shot.contentUri, SHOT_PX),
+            null,
+            Modifier.fillMaxSize(),
+            contentScale = ContentScale.Crop
+        )
     }
 }
 
@@ -515,7 +723,10 @@ fun Memories(
         if (!leaving) return@LaunchedEffect
         // The moment the import made can land a beat after the import ends: wait for it, then slide to it.
         withTimeoutOrNull(MOMENT_WAIT_MS) { snapshotFlow { pager.pageCount }.first { it > 1 } }
-        if (pager.pageCount > 1 && pager.currentPage != 1) pager.animateScrollToPage(1, animationSpec = tween(650, easing = SETTLE_EASE))
+        if (pager.pageCount > 1 && pager.currentPage != 1) pager.animateScrollToPage(
+            1,
+            animationSpec = tween(650, easing = SETTLE_EASE)
+        )
         onLeft()
     }
     Column(modifier) {
@@ -526,10 +737,19 @@ fun Memories(
             key = { if (it < first) "waiting" else moments[it - first].first().uri.toString() },
             modifier = Modifier.weight(1f),
         ) { page ->
-            if (page < first) waiting?.invoke(Modifier.fillMaxSize()) else MomentCard(moments[page - first], onOpen, Modifier.fillMaxSize())
+            if (page < first) waiting?.invoke(Modifier.fillMaxSize()) else MomentCard(
+                moments[page - first],
+                onOpen,
+                Modifier.fillMaxSize()
+            )
         }
         if (pages > 1) {
-            Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.Center) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(top = 12.dp),
+                horizontalArrangement = Arrangement.Center
+            ) {
                 repeat(pages) { i ->
                     val on = i == pager.currentPage
                     Box(
@@ -550,14 +770,33 @@ fun Memories(
 fun Facts(facts: GlassesFacts, live: Boolean, lastCapture: Long?, modifier: Modifier) {
     val context = LocalContext.current
     val dash = "\u2014"
-    Column(modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(
+        modifier.padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Fact(stringResource(R.string.fact_free), facts.freeMb?.let { sizeWords(context, it * 1_048_576L) } ?: dash, dim = !live, Modifier.weight(1f))
-            Fact(stringResource(R.string.fact_volume), facts.volume?.let { "$it%" } ?: dash, dim = !live, Modifier.weight(1f))
+            Fact(
+                stringResource(R.string.fact_free),
+                facts.freeMb?.let { sizeWords(context, it * 1_048_576L) } ?: dash,
+                dim = !live,
+                Modifier.weight(1f))
+            Fact(
+                stringResource(R.string.fact_volume),
+                facts.volume?.let { "$it%" } ?: dash,
+                dim = !live,
+                Modifier.weight(1f))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Fact(stringResource(R.string.fact_last_capture), lastCapture?.let { shortAgo(it) } ?: dash, dim = !live, Modifier.weight(1f))
-            Fact(stringResource(R.string.fact_temperature), facts.temperatureC?.let { temperatureWords(it) } ?: dash, dim = !live, Modifier.weight(1f))
+            Fact(
+                stringResource(R.string.fact_last_capture),
+                lastCapture?.let { shortAgo(it) } ?: dash,
+                dim = !live,
+                Modifier.weight(1f))
+            Fact(
+                stringResource(R.string.fact_temperature),
+                facts.temperatureC?.let { temperatureWords(it) } ?: dash,
+                dim = !live,
+                Modifier.weight(1f))
         }
     }
 }
@@ -578,7 +817,11 @@ private fun Fact(label: String, value: String, dim: Boolean, modifier: Modifier)
             // Away, only the number dims: enough to read as old, still 4.5:1 on the card.
             style = Visor.type.readoutSmall.copy(color = Visor.colors.textPrimary.copy(alpha = if (dim) 0.6f else 1f)),
             maxLines = 1,
-            autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = Visor.type.readoutSmall.fontSize, stepSize = 1.sp),
+            autoSize = TextAutoSize.StepBased(
+                minFontSize = 12.sp,
+                maxFontSize = Visor.type.readoutSmall.fontSize,
+                stepSize = 1.sp
+            ),
         )
     }
 }
@@ -596,9 +839,27 @@ fun Places(
     Column(modifier) {
         NavRow(VisorIcons.Gallery, stringResource(R.string.home_place_media), null, onMedia)
         // The Live, Meta AI and settings are the connected pair's: not while the home shows another.
-        if (camera) NavRow(VisorIcons.Live, stringResource(R.string.home_place_live), null, onLive, enabled = forThisPair)
-        NavRow(VisorIcons.Voice, stringResource(R.string.home_place_meta_ai), null, onMetaAi, enabled = forThisPair)
-        NavRow(VisorIcons.Settings, stringResource(R.string.home_place_settings), null, onSettings, enabled = forThisPair)
+        if (camera) NavRow(
+            VisorIcons.Live,
+            stringResource(R.string.home_place_live),
+            null,
+            onLive,
+            enabled = forThisPair
+        )
+        NavRow(
+            VisorIcons.Voice,
+            stringResource(R.string.home_place_meta_ai),
+            null,
+            onMetaAi,
+            enabled = forThisPair
+        )
+        NavRow(
+            VisorIcons.Settings,
+            stringResource(R.string.home_place_settings),
+            null,
+            onSettings,
+            enabled = forThisPair
+        )
     }
 }
 
@@ -623,13 +884,31 @@ private fun RefusedPill(onChangeOwner: () -> Unit, modifier: Modifier) {
     }
     // Closed again whenever Meta AI comes or goes, so a reinstall never opens it by itself.
     var explaining by remember(metaAi) { mutableStateOf(false) }
-    if (!metaAi) return RefusedCapsule(stringResource(R.string.key_refused_set_up_again), onChangeOwner, modifier)
-    RefusedCapsule(stringResource(R.string.home_key_refused_meta_ai), { explaining = true }, modifier)
+    if (!metaAi) return RefusedCapsule(
+        stringResource(R.string.key_refused_set_up_again),
+        onChangeOwner,
+        modifier
+    )
+    RefusedCapsule(
+        stringResource(R.string.home_key_refused_meta_ai),
+        { explaining = true },
+        modifier
+    )
     if (explaining) {
         VisorSheet({ explaining = false }) {
-            SheetTitle(stringResource(R.string.key_refused_meta_ai_title), stringResource(R.string.key_refused_meta_ai_text))
-            Column(Modifier.padding(horizontal = SIDE), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                WidePill(stringResource(R.string.key_refused_uninstall_meta_ai), { openAppPage(context, META_AI_PACKAGE) }, Modifier.fillMaxWidth())
+            SheetTitle(
+                stringResource(R.string.key_refused_meta_ai_title),
+                stringResource(R.string.key_refused_meta_ai_text)
+            )
+            Column(
+                Modifier.padding(horizontal = SIDE),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                WidePill(
+                    stringResource(R.string.key_refused_uninstall_meta_ai),
+                    { openAppPage(context, META_AI_PACKAGE) },
+                    Modifier.fillMaxWidth()
+                )
                 WidePill(stringResource(R.string.key_refused_set_up_again), {
                     explaining = false
                     onChangeOwner()
@@ -650,7 +929,10 @@ private fun RefusedCapsule(text: String, onClick: () -> Unit, modifier: Modifier
             .padding(horizontal = 16.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(7.dp).clip(RoundedCornerShape(50)).background(Visor.colors.signal))
+        Box(Modifier
+            .size(7.dp)
+            .clip(RoundedCornerShape(50))
+            .background(Visor.colors.signal))
         Spacer(Modifier.size(8.dp))
         Text(text, style = Visor.type.label, color = Visor.colors.textPrimary)
     }

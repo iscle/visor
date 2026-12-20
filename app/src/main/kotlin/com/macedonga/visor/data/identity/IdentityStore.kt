@@ -29,7 +29,8 @@ class IdentityStore(directory: File, private val sealer: KeystoreSealer) : Ident
     }
 
     /** The serial last chosen, kept beside the store and unsealed: it is no secret, and reading it needs no key. */
-    fun currentSerial(): String? = currentPath.takeIf { it.isFile }?.readText()?.trim()?.takeIf { it.isNotEmpty() }
+    fun currentSerial(): String? =
+        currentPath.takeIf { it.isFile }?.readText()?.trim()?.takeIf { it.isNotEmpty() }
 
     @Synchronized
     fun choose(serial: String) {

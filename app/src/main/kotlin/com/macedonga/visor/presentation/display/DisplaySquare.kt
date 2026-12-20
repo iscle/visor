@@ -19,12 +19,19 @@ import com.macedonga.visor.presentation.theme.Visor
 
 /** The Display's 600 px square at phone scale; [content] gets phone pixels per glasses pixel. */
 @Composable
-fun DisplaySquare(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, content: @Composable BoxScope.(px: Float) -> Unit) {
+fun DisplaySquare(
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
+    content: @Composable BoxScope.(px: Float) -> Unit
+) {
     val shape = RoundedCornerShape(14.dp)
     BoxWithConstraints(
-        modifier.aspectRatio(1f).clip(shape)
+        modifier
+            .aspectRatio(1f)
+            .clip(shape)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .background(Color.Black).border(1.dp, Visor.colors.hairline, shape),
+            .background(Color.Black)
+            .border(1.dp, Visor.colors.hairline, shape),
     ) {
         val px = with(LocalDensity.current) { maxWidth.toPx() } / DISPLAY_PX
         content(px)

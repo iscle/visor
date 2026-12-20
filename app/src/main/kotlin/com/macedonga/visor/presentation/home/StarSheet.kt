@@ -37,26 +37,56 @@ fun StarSheet(onOk: () -> Unit, onLater: () -> Unit, onNever: () -> Unit) {
     val colors = Visor.colors
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
+
     // The sheet slides away before the answer takes it out.
     fun answer(then: () -> Unit) {
         scope.launch { state.hide() }.invokeOnCompletion { then() }
     }
     VisorSheet(onLater, state = state) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = SIDE), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = SIDE),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
             Box(
-                Modifier.padding(bottom = 16.dp).size(68.dp).clip(RoundedCornerShape(22.dp)).background(colors.raised),
+                Modifier
+                    .padding(bottom = 16.dp)
+                    .size(68.dp)
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(colors.raised),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(VisorIcons.Star, null, Modifier.size(32.dp), tint = colors.textPrimary)
             }
             Text(
-                stringResource(R.string.star_title), style = Visor.type.title, color = colors.textPrimary, textAlign = TextAlign.Center,
-                modifier = Modifier.padding(bottom = 28.dp).asHeading(),
+                stringResource(R.string.star_title),
+                style = Visor.type.title,
+                color = colors.textPrimary,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .padding(bottom = 28.dp)
+                    .asHeading(),
             )
             WidePill(stringResource(R.string.star_ok), { answer(onOk) }, Modifier.fillMaxWidth())
-            Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                WidePill(stringResource(R.string.star_never), { answer(onNever) }, Modifier.weight(1f), quiet = true)
-                WidePill(stringResource(R.string.star_no), { answer(onLater) }, Modifier.weight(1f), quiet = true)
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(top = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                WidePill(
+                    stringResource(R.string.star_never),
+                    { answer(onNever) },
+                    Modifier.weight(1f),
+                    quiet = true
+                )
+                WidePill(
+                    stringResource(R.string.star_no),
+                    { answer(onLater) },
+                    Modifier.weight(1f),
+                    quiet = true
+                )
             }
         }
     }

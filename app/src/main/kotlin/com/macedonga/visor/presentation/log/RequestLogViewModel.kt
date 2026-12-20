@@ -4,8 +4,8 @@ import androidx.lifecycle.ViewModel
 import com.macedonga.visor.domain.model.log.GlassesRequest
 import com.macedonga.visor.domain.repository.log.RequestLogRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
-import javax.inject.Inject
 import kotlinx.coroutines.flow.StateFlow
+import javax.inject.Inject
 
 @HiltViewModel
 class RequestLogViewModel @Inject constructor(private val log: RequestLogRepository) : ViewModel() {

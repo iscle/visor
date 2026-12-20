@@ -15,9 +15,6 @@ import com.macedonga.visor.kit.protocol.Layout
 import com.macedonga.visor.kit.protocol.LayoutAlign
 import com.macedonga.visor.kit.protocol.LayoutStyle
 import dagger.hilt.android.qualifiers.ApplicationContext
-import javax.inject.Inject
-import javax.inject.Provider
-import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.NonCancellable
@@ -26,6 +23,9 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import javax.inject.Inject
+import javax.inject.Provider
+import javax.inject.Singleton
 
 /** Asks on the Display before the assistant calls or texts someone, when the wearer chose that (#106). */
 @Singleton
@@ -50,7 +50,9 @@ class DisplayConfirm @Inject constructor(
             text(detail) { style = LayoutStyle.BODY; maxLines = 6 }
             buttons {
                 align = LayoutAlign.CENTER
-                button(CANCEL, context.getString(R.string.confirm_cancel)) { style = LayoutStyle.SECONDARY }
+                button(CANCEL, context.getString(R.string.confirm_cancel)) {
+                    style = LayoutStyle.SECONDARY
+                }
                 button(GO, go) { primary = true }
             }
         }
@@ -61,7 +63,9 @@ class DisplayConfirm @Inject constructor(
             withTimeoutOrNull(WAIT_MS) {
                 coroutineScope {
                     // Listening before the card shows, so a quick tap is not missed.
-                    val tap = async(start = CoroutineStart.UNDISPATCHED) { session.clicks(APP).first { it.id == GO || it.id == CANCEL } }
+                    val tap = async(start = CoroutineStart.UNDISPATCHED) {
+                        session.clicks(APP).first { it.id == GO || it.id == CANCEL }
+                    }
                     session.show(APP, screen)
                     tap.await().id
                 }
@@ -72,7 +76,7 @@ class DisplayConfirm @Inject constructor(
             log.add("Phone: the confirm card did not show on the Display: ${e.message}")
             return HandsetDone(
                 "The confirm card could not show on the Display (${e.message}), so nothing went. The wearer can turn off " +
-                    "Confirm calls and texts on the Display in Visor's Meta AI settings.",
+                        "Confirm calls and texts on the Display in Visor's Meta AI settings.",
                 failed = true, subject = subject,
             )
         } finally {
@@ -81,8 +85,15 @@ class DisplayConfirm @Inject constructor(
         log.add("Phone: ${if (answer == GO) "confirmed" else if (answer == CANCEL) "cancelled" else "no answer to"} \"$title\" on the Display")
         return when (answer) {
             GO -> null
-            CANCEL -> HandsetDone("The wearer cancelled it on the Display. Say only that, in a few words.", subject = subject)
-            else -> HandsetDone("The wearer did not confirm it on the Display in time, so nothing went. Say so briefly.", subject = subject)
+            CANCEL -> HandsetDone(
+                "The wearer cancelled it on the Display. Say only that, in a few words.",
+                subject = subject
+            )
+
+            else -> HandsetDone(
+                "The wearer did not confirm it on the Display in time, so nothing went. Say so briefly.",
+                subject = subject
+            )
         }
     }
 
@@ -90,6 +101,7 @@ class DisplayConfirm @Inject constructor(
         const val APP = "com.macedonga.visor"
         const val GO = "go"
         const val CANCEL = "cancel"
+
         // Inside the glasses' wait for an answer, with time left for the model to speak after.
         const val WAIT_MS = 20_000L
     }

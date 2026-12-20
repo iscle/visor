@@ -3,10 +3,10 @@ package com.macedonga.visor.data.notifications
 import com.macedonga.visor.data.storage.Shelf
 import com.macedonga.visor.data.storage.Stores
 import com.macedonga.visor.domain.repository.settings.NotifyChoiceRepository
-import javax.inject.Inject
-import javax.inject.Singleton
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.Serializable
+import javax.inject.Inject
+import javax.inject.Singleton
 
 /**
  * Whether the phone's notifications go to the glasses at all, on unless the person turns it off,

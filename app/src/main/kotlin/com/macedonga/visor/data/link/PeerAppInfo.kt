@@ -14,13 +14,13 @@ import com.macedonga.visor.data.glasses.session.Responder
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.log.responderScope
 import com.macedonga.visor.domain.model.glasses.isDisplayBuild
-import javax.inject.Inject
-import javax.inject.Provider
-import javax.inject.Singleton
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import javax.inject.Inject
+import javax.inject.Provider
+import javax.inject.Singleton
 
 /**
  * svc100, peer_build_info, asked by the Display's apps: each opens a channel, sends GET_INFO (type 1, empty) and waits
@@ -52,7 +52,9 @@ class PeerAppInfo @Inject constructor(
         val reply = DataXConnection.mirror(info.channelId)
         scope.launch {
             // The apps ask as the link comes up, before the canary's answer names the model.
-            val build = withTimeoutOrNull(MODEL_WAIT_MS) { glasses.get().state.mapNotNull { it.info?.build }.first() }
+            val build = withTimeoutOrNull(MODEL_WAIT_MS) {
+                glasses.get().state.mapNotNull { it.info?.build }.first()
+            }
             if (isDisplayBuild(build)) connection.send(reply, body, messageType = MT_PEER_APP_INFO)
         }
     }

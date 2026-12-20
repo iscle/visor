@@ -11,10 +11,8 @@ import com.macedonga.visor.data.band.Bands
 import com.macedonga.visor.data.developer.DeveloperMode
 import com.macedonga.visor.data.display.Teleprompter
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
-import com.macedonga.visor.data.glasses.connection.GlassesInput as GlassesTouch
 import com.macedonga.visor.data.glasses.connection.SVC_STATUS
 import com.macedonga.visor.data.glasses.connection.Shutter
-import com.macedonga.visor.data.glasses.connection.VideoKind as GlassesVideoKind
 import com.macedonga.visor.data.glasses.connection.decodeInputs
 import com.macedonga.visor.data.glasses.connection.isDeviceStateType
 import com.macedonga.visor.data.glasses.protocol.Band
@@ -35,7 +33,6 @@ import com.macedonga.visor.domain.model.band.BandState
 import com.macedonga.visor.domain.model.display.PrompterLook
 import com.macedonga.visor.domain.model.display.PrompterPhase
 import com.macedonga.visor.domain.model.glasses.CAMERA_VIDEO_STARTED
-import com.macedonga.visor.domain.model.glasses.GlassesLook as MetaLook
 import com.macedonga.visor.domain.model.glasses.GlassesState
 import com.macedonga.visor.domain.model.glasses.HINGE_CLOSED
 import com.macedonga.visor.domain.model.glasses.KnownPair
@@ -46,8 +43,6 @@ import com.macedonga.visor.domain.model.glasses.isDisplayProduct
 import com.macedonga.visor.domain.model.glasses.parseBuild
 import com.macedonga.visor.domain.model.glasses.productId
 import com.macedonga.visor.domain.model.glasses.productName
-import com.macedonga.visor.domain.model.media.Capture as GlassesCapture
-import com.macedonga.visor.domain.model.media.CaptureType as GlassesCaptureType
 import com.macedonga.visor.domain.model.media.Kept
 import com.macedonga.visor.domain.repository.glasses.ConnectionControl
 import com.macedonga.visor.kit.KitException
@@ -86,9 +81,6 @@ import com.macedonga.visor.kit.protocol.problem
 import com.macedonga.visor.kit.server.Caller
 import com.macedonga.visor.kit.server.Routes
 import dagger.hilt.android.qualifiers.ApplicationContext
-import java.util.Base64
-import javax.inject.Inject
-import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
@@ -109,6 +101,14 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.transform
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withTimeoutOrNull
+import java.util.Base64
+import javax.inject.Inject
+import javax.inject.Singleton
+import com.macedonga.visor.data.glasses.connection.GlassesInput as GlassesTouch
+import com.macedonga.visor.data.glasses.connection.VideoKind as GlassesVideoKind
+import com.macedonga.visor.domain.model.glasses.GlassesLook as MetaLook
+import com.macedonga.visor.domain.model.media.Capture as GlassesCapture
+import com.macedonga.visor.domain.model.media.CaptureType as GlassesCaptureType
 
 /** What the VDK's methods and topics do in Visor: each one is a thing Visor already does for its own screens. */
 @Singleton
@@ -141,13 +141,23 @@ class KitRoutes @Inject constructor(
         answer(Methods.GLASSES_STATUS) { _, _ -> glassesStatus(known()) }
         // Not before Visor has read its store: until then, no pair reads the same as none set up.
         stream(Topics.GLASSES_STATUS) { _, _ ->
-            connection.state.filter { it.target != null || it.noGlasses }.map(::glassesStatus).distinctUntilChanged()
+            connection.state.filter { it.target != null || it.noGlasses }.map(::glassesStatus)
+                .distinctUntilChanged()
         }
         answer(Methods.GLASSES_PAIRS) { _, _ -> pairsNow() }
         stream(Topics.GLASSES_PAIRS) { _, _ ->
-            val active = combine(connection.pair, connection.state.map { it.link }) { pair, link -> pair to link }
-            combine(pairs.all, lastSeen.seen, looks.all, bands.all, active) { all, seen, looks, bands, (pair, link) ->
-                all.filterNot { it.demo }.map { kitPair(it, pair, link, seen[it.serial], looks[it.serial], bands) }
+            val active = combine(
+                connection.pair,
+                connection.state.map { it.link }) { pair, link -> pair to link }
+            combine(
+                pairs.all,
+                lastSeen.seen,
+                looks.all,
+                bands.all,
+                active
+            ) { all, seen, looks, bands, (pair, link) ->
+                all.filterNot { it.demo }
+                    .map { kitPair(it, pair, link, seen[it.serial], looks[it.serial], bands) }
             }.onStart { readPairs() }.distinctUntilChanged()
         }
         answer(Methods.GLASSES_SELECT) { _, selection -> select(selection.serial) }
@@ -158,28 +168,47 @@ class KitRoutes @Inject constructor(
                 .filter { it.serviceId == SVC_STATUS && isDeviceStateType(it.messageType) }
                 .transform { push ->
                     val display = isDisplayBuild(connection.state.value.info?.build)
-                    runCatching { decodeInputs(push.messageType, push.payload, display) }.getOrDefault(emptyList()).forEach { emit(kitInput(it)) }
+                    runCatching {
+                        decodeInputs(
+                            push.messageType,
+                            push.payload,
+                            display
+                        )
+                    }.getOrDefault(emptyList()).forEach { emit(kitInput(it)) }
                 }
             val wanted = request.sources
             val session = isDisplayBuild(connection.state.value.info?.build) &&
-                (wanted == null || InputSource.TOUCHPAD in wanted || InputSource.BAND in wanted)
+                    (wanted == null || InputSource.TOUCHPAD in wanted || InputSource.BAND in wanted)
             // While a layout shows, the toolkit app's navigation gives the swipes as nav, so the session's go.
             val gestures = toolkit.inputs(caller.packageName).mapNotNull(::sessionInput)
                 .filter { !(toolkit.navigating && it.action in NAV_ACTIONS) }
-            (if (session) merge(pushed, gestures, toolkit.navigation(request.keepBack).mapNotNull(::navigationInput)) else pushed)
+            (if (session) merge(
+                pushed,
+                gestures,
+                toolkit.navigation(request.keepBack).mapNotNull(::navigationInput)
+            ) else pushed)
                 .filter { wanted?.contains(it.source) ?: true }
         }
 
         answer(Methods.CAMERA_PHOTO) { caller, request -> photo(caller, request.import) }
         answer(Methods.CAMERA_VIDEO_START) { _, request ->
             val kind = GlassesVideoKind.entries.firstOrNull { it.wire == request.kind.id }
-                ?: throw KitException(ErrorCode.INVALID_PARAMS, "The glasses film ${VideoKind.VIDEO} or ${VideoKind.HYPERLAPSE}, not ${request.kind}.")
+                ?: throw KitException(
+                    ErrorCode.INVALID_PARAMS,
+                    "The glasses film ${VideoKind.VIDEO} or ${VideoKind.HYPERLAPSE}, not ${request.kind}."
+                )
             ready()
-            if (!shutter.video(kind)) throw KitException(ErrorCode.TIMEOUT, "The glasses did not start the video.")
+            if (!shutter.video(kind)) throw KitException(
+                ErrorCode.TIMEOUT,
+                "The glasses did not start the video."
+            )
         }
         answer(Methods.CAMERA_VIDEO_STOP) { _, _ ->
             ready()
-            if (!shutter.stop()) throw KitException(ErrorCode.TIMEOUT, "The glasses did not stop the video.")
+            if (!shutter.stop()) throw KitException(
+                ErrorCode.TIMEOUT,
+                "The glasses did not stop the video."
+            )
         }
 
         feed(Feeds.CAMERA_LIVE) { caller, config -> kitLive.watch(caller, config) }
@@ -192,20 +221,38 @@ class KitRoutes @Inject constructor(
         answer(Methods.CAPTURES_IMPORT) { caller, request -> import(caller, request.id) }
         stream(Topics.CAPTURES_AVAILABLE) { caller, _ -> available(caller) }
         stream(Topics.CAPTURES_PROGRESS) { _, _ -> progress() }
-        stream(Topics.CAPTURES_IMPORTED) { caller, _ -> media.imported.mapNotNull { media.index.entries.value[it]?.let { kept -> kitCapture(caller, kept) } } }
+        stream(Topics.CAPTURES_IMPORTED) { caller, _ ->
+            media.imported.mapNotNull {
+                media.index.entries.value[it]?.let { kept ->
+                    kitCapture(
+                        caller,
+                        kept
+                    )
+                }
+            }
+        }
         stream(Topics.CAPTURES_FAILED) { _, _ -> failures() }
 
         answer(Methods.BAND_STATUS) { _, _ -> bandStatus(band.state.value) }
         // The Display reports the band it holds in its device state, so that changes the answer too.
         stream(Topics.BAND_STATUS) { _, _ ->
-            combine(connection.pair, bands.all, band.state, connection.state, band.shared) { _, _, state, _, _ -> bandStatus(state) }.distinctUntilChanged()
+            combine(
+                connection.pair,
+                bands.all,
+                band.state,
+                connection.state,
+                band.shared
+            ) { _, _, state, _, _ -> bandStatus(state) }.distinctUntilChanged()
         }
         stream(Topics.BAND_GESTURES) { caller, _ -> gestures(caller.packageName) }
         stream(Topics.BAND_MOTION) { _, request ->
             requireBand()
             if (!band.shared.value) throw notShared()
             if (request.rateHz !in MotionRequest.RATES) {
-                throw KitException(ErrorCode.INVALID_PARAMS, "The band is read at ${MotionRequest.RATES.joinToString()} Hz.")
+                throw KitException(
+                    ErrorCode.INVALID_PARAMS,
+                    "The band is read at ${MotionRequest.RATES.joinToString()} Hz."
+                )
             }
             bandMotion(request.rateHz)
         }
@@ -213,45 +260,95 @@ class KitRoutes @Inject constructor(
             requireBand()
             when (band.vibrate(request.durationMs.toLong(), request.strength)) {
                 BandErrand.DONE, BandErrand.NOT_CHANGED -> Unit
-                BandErrand.NO_ANSWER -> throw KitException(ErrorCode.NOT_CONNECTED, "The band did not come up in time.")
-                BandErrand.REFUSED -> throw KitException(ErrorCode.REFUSED, "The band refused the buzz.")
+                BandErrand.NO_ANSWER -> throw KitException(
+                    ErrorCode.NOT_CONNECTED,
+                    "The band did not come up in time."
+                )
+
+                BandErrand.REFUSED -> throw KitException(
+                    ErrorCode.REFUSED,
+                    "The band refused the buzz."
+                )
             }
         }
 
         answer(Methods.DISPLAY_PROMPTER_SHOW) { _, request ->
             requireDisplay()
             val style = request.style
-            teleprompter.show(request.text, PrompterLook(style.sizeSp, style.speed, style.paged, style.followVoice))
-            val now = withTimeoutOrNull(ANSWER_MS) { teleprompter.state.first { it.phase != PrompterPhase.STARTING } }
-                ?: throw KitException(ErrorCode.TIMEOUT, "The Display did not open the teleprompter.")
-            now.refusal?.let { throw KitException(ErrorCode.REFUSED, "The Display refused the teleprompter (code $it).") }
+            teleprompter.show(
+                request.text,
+                PrompterLook(style.sizeSp, style.speed, style.paged, style.followVoice)
+            )
+            val now =
+                withTimeoutOrNull(ANSWER_MS) { teleprompter.state.first { it.phase != PrompterPhase.STARTING } }
+                    ?: throw KitException(
+                        ErrorCode.TIMEOUT,
+                        "The Display did not open the teleprompter."
+                    )
+            now.refusal?.let {
+                throw KitException(
+                    ErrorCode.REFUSED,
+                    "The Display refused the teleprompter (code $it)."
+                )
+            }
         }
         answer(Methods.DISPLAY_PROMPTER_CLOSE) { _, _ ->
             requireDisplay()
             teleprompter.close()
         }
 
-        stream(Topics.VOICE_REQUESTS) { caller, offer -> voices.offer(caller.packageName, offer.phrases) }
-        stream(Topics.VOICE_TRANSCRIPTS) { caller, request -> transcripts.transcripts(caller, request) }
+        stream(Topics.VOICE_REQUESTS) { caller, offer ->
+            voices.offer(
+                caller.packageName,
+                offer.phrases
+            )
+        }
+        stream(Topics.VOICE_TRANSCRIPTS) { caller, request ->
+            transcripts.transcripts(
+                caller,
+                request
+            )
+        }
         // Motion comes from the glasses' data collection daemon, with nothing on their screen; layouts from Meta's
         // toolkit app, through a toolkit session of Visor's own.
         stream(Topics.GLASSES_MOTION) { _, request ->
             if (request.rateHz !in MotionRequest.RATES) {
-                throw KitException(ErrorCode.INVALID_PARAMS, "The glasses sample at ${MotionRequest.RATES.joinToString()} Hz.")
+                throw KitException(
+                    ErrorCode.INVALID_PARAMS,
+                    "The glasses sample at ${MotionRequest.RATES.joinToString()} Hz."
+                )
             }
             motion.samples(request.rateHz)
         }
-        answer(Methods.DISPLAY_LAYOUT_SHOW) { caller, layout -> requireDisplay(); toolkit.show(caller.packageName, layout) }
+        answer(Methods.DISPLAY_LAYOUT_SHOW) { caller, layout ->
+            requireDisplay(); toolkit.show(
+            caller.packageName,
+            layout
+        )
+        }
         answer(Methods.DISPLAY_LAYOUT_CLOSE) { caller, _ -> toolkit.close(caller.packageName) }
         answer(Methods.DISPLAY_CARDS_SET) { caller, card ->
             requireDisplay()
             card.problem()?.let { throw KitException(ErrorCode.INVALID_PARAMS, it) }
-            briefing.set(caller.packageName, card.id, card.name, card.icon.id, card.layout, card.detail)
+            briefing.set(
+                caller.packageName,
+                card.id,
+                card.name,
+                card.icon.id,
+                card.layout,
+                card.detail
+            )
         }
-        answer(Methods.DISPLAY_CARDS_REMOVE) { caller, removal -> briefing.remove(caller.packageName, removal.id) }
+        answer(Methods.DISPLAY_CARDS_REMOVE) { caller, removal ->
+            briefing.remove(
+                caller.packageName,
+                removal.id
+            )
+        }
         stream(Topics.DISPLAY_LAYOUT_CLICKS) { caller, _ -> toolkit.clicks(caller.packageName) }
         stream(Topics.DISPLAY_CARDS_CLICKS) { caller, _ ->
-            briefing.clicks.filter { it.card.app == caller.packageName }.map { CardClick(it.card.id, it.id, it.time) }
+            briefing.clicks.filter { it.card.app == caller.packageName }
+                .map { CardClick(it.card.id, it.id, it.time) }
         }
         stream(Topics.DISPLAY_LAYOUT_STATE) { caller, _ -> toolkit.state(caller.packageName) }
         stream(Topics.DISPLAY_VIDEO) { caller, _ -> toolkit.video(caller.packageName) }
@@ -259,17 +356,35 @@ class KitRoutes @Inject constructor(
         answer(Methods.VOICE_SPEAK) { _, request ->
             val text = request.text.trim()
             if (text.isEmpty() || text.length > SpeakRequest.MAX_LENGTH) {
-                throw KitException(ErrorCode.INVALID_PARAMS, "The text must hold 1 to ${SpeakRequest.MAX_LENGTH} characters.")
+                throw KitException(
+                    ErrorCode.INVALID_PARAMS,
+                    "The text must hold 1 to ${SpeakRequest.MAX_LENGTH} characters."
+                )
             }
             ready()
             motion.say(text)
         }
-        stream(Topics.ASSISTANT_TOOLS) { caller, offer -> tools.offer(caller.packageName, offer.tools) }
-        answer(Methods.ASSISTANT_TOOLS_ANSWER) { caller, answer -> tools.answer(caller.packageName, answer) }
+        stream(Topics.ASSISTANT_TOOLS) { caller, offer ->
+            tools.offer(
+                caller.packageName,
+                offer.tools
+            )
+        }
+        answer(Methods.ASSISTANT_TOOLS_ANSWER) { caller, answer ->
+            tools.answer(
+                caller.packageName,
+                answer
+            )
+        }
         answer(Methods.ASSISTANT_HISTORY) { _, query -> conversations.history(query) }
         stream(Topics.ASSISTANT_TURNS) { _, _ -> conversations.turns() }
         answer(Methods.NOTIFY_POST) { caller, notice -> notices.post(caller.packageName, notice) }
-        answer(Methods.NOTIFY_REMOVE) { caller, removal -> notices.remove(caller.packageName, removal.id) }
+        answer(Methods.NOTIFY_REMOVE) { caller, removal ->
+            notices.remove(
+                caller.packageName,
+                removal.id
+            )
+        }
         answer(Methods.SETTINGS_LIST) { _, query -> settings.list(query) }
         answer(Methods.SETTINGS_GET) { _, request -> settings.get(request.key) }
         answer(Methods.SETTINGS_SET) { _, write -> settings.set(write.key, write.value) }
@@ -288,20 +403,32 @@ class KitRoutes @Inject constructor(
         stream(Topics.RAW_MESSAGES) { _, filter ->
             requireRaw(filter.service)
             connection.serviceData.filter { it.serviceId == filter.service }.map {
-                RawMessage(it.serviceId, it.messageType, Base64.getEncoder().encodeToString(it.payload), System.currentTimeMillis())
+                RawMessage(
+                    it.serviceId,
+                    it.messageType,
+                    Base64.getEncoder().encodeToString(it.payload),
+                    System.currentTimeMillis()
+                )
             }
         }
     }
 
     /** Raw access is for research: only while Developer mode is on, and never to the services Visor keeps to itself. */
     private fun requireRaw(service: Int) {
-        if (!developer.on.value) throw KitException(ErrorCode.UNSUPPORTED, "Raw access needs Developer mode on in Visor.")
-        if (service in KEPT_SERVICES) throw KitException(ErrorCode.REFUSED, "Visor keeps service $service to itself.")
+        if (!developer.on.value) throw KitException(
+            ErrorCode.UNSUPPORTED,
+            "Raw access needs Developer mode on in Visor."
+        )
+        if (service in KEPT_SERVICES) throw KitException(
+            ErrorCode.REFUSED,
+            "Visor keeps service $service to itself."
+        )
     }
 
     /** The state once Visor knows whether it has glasses: just after a start, its store is still being read. */
     private suspend fun known(): GlassesState =
-        withTimeoutOrNull(READ_MS) { connection.state.first { it.target != null || it.noGlasses } } ?: connection.state.value
+        withTimeoutOrNull(READ_MS) { connection.state.first { it.target != null || it.noGlasses } }
+            ?: connection.state.value
 
     private fun glassesStatus(state: GlassesState): GlassesStatus {
         val target = state.target ?: return GlassesStatus(paired = false, link = Link.DISCONNECTED)
@@ -323,7 +450,8 @@ class KitRoutes @Inject constructor(
             folded = device?.hinge?.let { it == HINGE_CLOSED },
             recording = device?.camera?.let { it == CAMERA_VIDEO_STARTED },
             caseBattery = device?.case?.takeIf { it.known && it.present }?.percent,
-            thermal = device?.thermal?.health?.takeIf { it != "UNKNOWN" }?.let { ThermalLevel(it.lowercase()) },
+            thermal = device?.thermal?.health?.takeIf { it != "UNKNOWN" }
+                ?.let { ThermalLevel(it.lowercase()) },
             throttling = device?.thermal?.throttling,
         )
     }
@@ -340,18 +468,42 @@ class KitRoutes @Inject constructor(
         val pair = connection.pair.value
         val link = connection.state.value.link
         return pairs.all.value.filterNot { it.demo }.map {
-            kitPair(it, pair, link, lastSeen.seen.value[it.serial], looks.all.value[it.serial], bands.all.value)
+            kitPair(
+                it,
+                pair,
+                link,
+                lastSeen.seen.value[it.serial],
+                looks.all.value[it.serial],
+                bands.all.value
+            )
         }
     }
 
-    private fun kitPair(pair: KnownPair, active: String?, link: LinkState, seen: PairSeen?, look: MetaLook?, bands: List<BandRecord>) = GlassesPair(
+    private fun kitPair(
+        pair: KnownPair,
+        active: String?,
+        link: LinkState,
+        seen: PairSeen?,
+        look: MetaLook?,
+        bands: List<BandRecord>
+    ) = GlassesPair(
         serial = pair.serial,
         name = seen?.name,
         active = pair.serial == active,
         link = if (pair.serial == active) kitLink(link) else Link.DISCONNECTED,
         product = seen?.product,
         display = seen?.product?.let(::isDisplayProduct),
-        look = look?.let { GlassesLook(it.style, it.styleName, it.color, it.colorName, it.lens, it.lensName, it.size) },
+        look = look?.let {
+            GlassesLook(
+                it.style,
+                it.styleName,
+                it.color,
+                it.colorName,
+                it.lens,
+                it.lensName,
+                it.size
+            )
+        },
         battery = seen?.glasses,
         caseBattery = seen?.case,
         lastSeen = seen?.at?.takeIf { it > 0 },
@@ -362,10 +514,17 @@ class KitRoutes @Inject constructor(
     private suspend fun select(serial: String): GlassesPair {
         readPairs()
         if (pairs.all.value.none { it.serial == serial && !it.demo }) {
-            throw KitException(ErrorCode.INVALID_PARAMS, "Visor has no pair $serial set up.", reason = "not_found")
+            throw KitException(
+                ErrorCode.INVALID_PARAMS,
+                "Visor has no pair $serial set up.",
+                reason = "not_found"
+            )
         }
         if (serial != connection.pair.value) {
-            if (live.usingWifi || media.importing.value) throw KitException(ErrorCode.BUSY, "A Live view or an import holds the glasses.")
+            if (live.usingWifi || media.importing.value) throw KitException(
+                ErrorCode.BUSY,
+                "A Live view or an import holds the glasses."
+            )
             pairs.connect(serial)
             withTimeoutOrNull(SWITCH_MS) { connection.pair.first { it == serial } }
                 ?: throw KitException(ErrorCode.TIMEOUT, "Visor did not switch to $serial.")
@@ -407,12 +566,16 @@ class KitRoutes @Inject constructor(
 
     private suspend fun photo(caller: Caller, import: Boolean): Capture {
         ready()
-        if (connection.state.value.device?.camera == CAMERA_VIDEO_STARTED) throw KitException(ErrorCode.BUSY, "The glasses are recording a video.")
+        if (connection.state.value.device?.camera == CAMERA_VIDEO_STARTED) throw KitException(
+            ErrorCode.BUSY,
+            "The glasses are recording a video."
+        )
         val known = media.captures.value.mapTo(HashSet()) { it.handle }
         val taken = coroutineScope {
             // Watching before the shutter, so a quick photo is not missed.
             val listed = async(start = CoroutineStart.UNDISPATCHED) {
-                media.captures.map { list -> list.firstOrNull { it.handle !in known && it.isMedia } }.filterNotNull().first()
+                media.captures.map { list -> list.firstOrNull { it.handle !in known && it.isMedia } }
+                    .filterNotNull().first()
             }
             if (!shutter.photo()) {
                 listed.cancel()
@@ -434,13 +597,23 @@ class KitRoutes @Inject constructor(
         val capture = listed ?: run {
             // Just connected, or just taken: the list may not have it yet.
             media.refresh()
-            withTimeoutOrNull(LIST_MS) { media.captures.map { list -> list.firstOrNull { it.handle == id } }.filterNotNull().first() }
+            withTimeoutOrNull(LIST_MS) {
+                media.captures.map { list -> list.firstOrNull { it.handle == id } }.filterNotNull()
+                    .first()
+            }
         }
-        if (capture == null || !capture.isMedia) throw KitException(ErrorCode.FAILED, "The glasses have no capture $id.", reason = "not_found")
+        if (capture == null || !capture.isMedia) throw KitException(
+            ErrorCode.FAILED,
+            "The glasses have no capture $id.",
+            reason = "not_found"
+        )
         val done = withTimeoutOrNull(IMPORT_MS) {
             coroutineScope {
-                val imported = async(start = CoroutineStart.UNDISPATCHED) { media.imported.first { it == id } }
-                val failed = async(start = CoroutineStart.UNDISPATCHED) { media.problem.filterNotNull().first { id in it.handles } }
+                val imported =
+                    async(start = CoroutineStart.UNDISPATCHED) { media.imported.first { it == id } }
+                val failed = async(start = CoroutineStart.UNDISPATCHED) {
+                    media.problem.filterNotNull().first { id in it.handles }
+                }
                 media.import(listOf(capture))
                 select {
                     imported.onAwait { null }
@@ -449,7 +622,13 @@ class KitRoutes @Inject constructor(
                     imported.cancel()
                     failed.cancel()
                 }
-            }?.let { problem -> throw KitException(ErrorCode.FAILED, "The import of $id failed.", reason = problem.kind.name.lowercase()) }
+            }?.let { problem ->
+                throw KitException(
+                    ErrorCode.FAILED,
+                    "The import of $id failed.",
+                    reason = problem.kind.name.lowercase()
+                )
+            }
             media.index.entries.value[id]
         } ?: throw KitException(ErrorCode.TIMEOUT, "The import of $id did not finish in time.")
         return kitCapture(caller, done)
@@ -458,7 +637,9 @@ class KitRoutes @Inject constructor(
     private fun available(caller: Caller): Flow<Capture> = flow {
         val told = HashSet<String>()
         media.captures.collect { list ->
-            for (capture in list) if (capture.isNew && capture.isMedia && told.add(capture.handle)) emit(kitCapture(caller, capture))
+            for (capture in list) if (capture.isNew && capture.isMedia && told.add(capture.handle)) emit(
+                kitCapture(caller, capture)
+            )
         }
     }
 
@@ -469,7 +650,11 @@ class KitRoutes @Inject constructor(
                 // The photo or the video itself; the pieces that come with it are small.
                 val capture = media.captures.value.firstOrNull { it.main?.id == t.uuid } ?: continue
                 val percent = if (t.size > 0) (t.received * 100 / t.size).toInt() else 0
-                if (shown.put(capture.handle, percent) != percent) emit(CaptureProgress(capture.handle, t.received, t.size))
+                if (shown.put(
+                        capture.handle,
+                        percent
+                    ) != percent
+                ) emit(CaptureProgress(capture.handle, t.received, t.size))
             }
         }
     }
@@ -481,22 +666,36 @@ class KitRoutes @Inject constructor(
             if (problem == null) return@collect told.clear()
             for (handle in problem.handles) {
                 if (!told.add(handle)) continue
-                val failure = Failure(ErrorCode.FAILED, "The import of $handle failed.", reason = problem.kind.name.lowercase())
+                val failure = Failure(
+                    ErrorCode.FAILED,
+                    "The import of $handle failed.",
+                    reason = problem.kind.name.lowercase()
+                )
                 emit(CaptureFailure(handle, failure))
             }
         }
     }
 
     private fun kitCapture(caller: Caller, capture: GlassesCapture): Capture =
-        media.index.entries.value[capture.handle]?.takeUnless { capture.isNew }?.let { kitCapture(caller, it) }
-            ?: Capture(capture.handle, kitType(capture.type), capture.takenAtMillis, capture.main?.size)
+        media.index.entries.value[capture.handle]?.takeUnless { capture.isNew }
+            ?.let { kitCapture(caller, it) }
+            ?: Capture(
+                capture.handle,
+                kitType(capture.type),
+                capture.takenAtMillis,
+                capture.main?.size
+            )
 
     /** A capture in the gallery, which the caller may now read without a media permission. */
     private fun kitCapture(caller: Caller, kept: Kept): Capture {
         // A network client's or web app's name is no package, though it could match one.
         if (!caller.shell && !caller.network) {
             try {
-                context.grantUriPermission(caller.packageName, Uri.parse(kept.uri), Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                context.grantUriPermission(
+                    caller.packageName,
+                    Uri.parse(kept.uri),
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
             } catch (e: SecurityException) {
                 // The app then needs its own permission to read photos and videos.
             }
@@ -516,22 +715,35 @@ class KitRoutes @Inject constructor(
     private fun requireBand() {
         if (paired()) return
         if (connection.state.value.device?.bandBattery != null) {
-            throw KitException(ErrorCode.UNSUPPORTED, "Only the Display holds this Neural Band. Set it up in Visor's band settings.", reason = "not_set_up")
+            throw KitException(
+                ErrorCode.UNSUPPORTED,
+                "Only the Display holds this Neural Band. Set it up in Visor's band settings.",
+                reason = "not_set_up"
+            )
         }
         throw KitException(ErrorCode.UNSUPPORTED, "No Neural Band is paired with these glasses.")
     }
 
     private fun requireDisplay() {
         val product = productId(connection.state.value.info?.build) ?: lastSeen.product.value
-        if (product != null && !isDisplayProduct(product)) throw KitException(ErrorCode.UNSUPPORTED, "These glasses have no display.")
-        if (connection.state.value.link != LinkState.READY) throw KitException(ErrorCode.NOT_CONNECTED, "The glasses are not connected.")
+        if (product != null && !isDisplayProduct(product)) throw KitException(
+            ErrorCode.UNSUPPORTED,
+            "These glasses have no display."
+        )
+        if (connection.state.value.link != LinkState.READY) throw KitException(
+            ErrorCode.NOT_CONNECTED,
+            "The glasses are not connected."
+        )
     }
 
     /** The band Visor holds, or else the one the Display reports it holds, with the battery it reports. */
     private fun bandStatus(state: BandState): BandStatus {
         val held = paired()
         val device = connection.state.value.device
-        if (!held && device?.bandBattery == null) return BandStatus(paired = false, link = Link.DISCONNECTED)
+        if (!held && device?.bandBattery == null) return BandStatus(
+            paired = false,
+            link = Link.DISCONNECTED
+        )
         return BandStatus(
             paired = true,
             link = if (!held) {
@@ -572,9 +784,13 @@ class KitRoutes @Inject constructor(
             flow {
                 // Any band the Display holds will do: the session needs none of the band's keys.
                 if (!paired() && connection.state.value.device?.bandBattery == null) {
-                    throw KitException(ErrorCode.UNSUPPORTED, "No Neural Band is paired with these glasses.")
+                    throw KitException(
+                        ErrorCode.UNSUPPORTED,
+                        "No Neural Band is paired with these glasses."
+                    )
                 }
-                emitAll(toolkit.inputs(app).filter { it.sourceValue == Dat.INPUT_EMG }.map(::kitGesture))
+                emitAll(toolkit.inputs(app).filter { it.sourceValue == Dat.INPUT_EMG }
+                    .map(::kitGesture))
             }
         }
     }
@@ -588,7 +804,8 @@ class KitRoutes @Inject constructor(
         band.startMotion()
         try {
             // Sharing that stops, by the person or on its own, ends the stream rather than leaving it silent.
-            val stopped = band.shared.filter { !it }.map<Boolean, MotionSample> { throw notShared() }
+            val stopped =
+                band.shared.filter { !it }.map<Boolean, MotionSample> { throw notShared() }
             var accel: Vector3? = null
             var gyro: Vector3? = null
             var mag: Vector3? = null
@@ -690,24 +907,63 @@ class KitRoutes @Inject constructor(
 
         // EmgImu$GestureEvent's action and derived action, as BandGesture documents them.
         val SESSION_INPUTS = mapOf(
-            1 to InputAction.TAP, 2 to InputAction.DOUBLE_TAP, 3 to InputAction.TRIPLE_TAP, 4 to InputAction.TAP_HOLD,
-            5 to InputAction.NAV_UP, 6 to InputAction.NAV_DOWN, 7 to InputAction.NAV_LEFT, 8 to InputAction.NAV_RIGHT,
+            1 to InputAction.TAP,
+            2 to InputAction.DOUBLE_TAP,
+            3 to InputAction.TRIPLE_TAP,
+            4 to InputAction.TAP_HOLD,
+            5 to InputAction.NAV_UP,
+            6 to InputAction.NAV_DOWN,
+            7 to InputAction.NAV_LEFT,
+            8 to InputAction.NAV_RIGHT,
         )
-        val NAV_ACTIONS = setOf(InputAction.NAV_UP, InputAction.NAV_DOWN, InputAction.NAV_LEFT, InputAction.NAV_RIGHT)
-        val NAV_DIRECTIONS = mapOf(1 to InputAction.NAV_UP, 2 to InputAction.NAV_DOWN, 3 to InputAction.NAV_LEFT, 4 to InputAction.NAV_RIGHT)
-        val DRAG_ACTIONS = mapOf(1 to InputAction.DRAG_START, 2 to InputAction.DRAG_MOVE, 3 to InputAction.DRAG_END)
+        val NAV_ACTIONS = setOf(
+            InputAction.NAV_UP,
+            InputAction.NAV_DOWN,
+            InputAction.NAV_LEFT,
+            InputAction.NAV_RIGHT
+        )
+        val NAV_DIRECTIONS = mapOf(
+            1 to InputAction.NAV_UP,
+            2 to InputAction.NAV_DOWN,
+            3 to InputAction.NAV_LEFT,
+            4 to InputAction.NAV_RIGHT
+        )
+        val DRAG_ACTIONS = mapOf(
+            1 to InputAction.DRAG_START,
+            2 to InputAction.DRAG_MOVE,
+            3 to InputAction.DRAG_END
+        )
         val BAND_FINGERS = mapOf(1 to Finger.THUMB, 2 to Finger.INDEX, 3 to Finger.MIDDLE)
         val BAND_ACTIONS = mapOf(
-            1 to GestureAction.PRESS, 2 to GestureAction.RELEASE, 3 to GestureAction.TAP, 4 to GestureAction.DOUBLE_TAP,
-            5 to GestureAction.CLICK, 6 to GestureAction.UP, 7 to GestureAction.DOWN, 8 to GestureAction.LEFT, 9 to GestureAction.RIGHT,
+            1 to GestureAction.PRESS,
+            2 to GestureAction.RELEASE,
+            3 to GestureAction.TAP,
+            4 to GestureAction.DOUBLE_TAP,
+            5 to GestureAction.CLICK,
+            6 to GestureAction.UP,
+            7 to GestureAction.DOWN,
+            8 to GestureAction.LEFT,
+            9 to GestureAction.RIGHT,
         )
         val BAND_DERIVED = mapOf(
-            1 to GestureAction.TAP, 2 to GestureAction.DOUBLE_TAP, 3 to GestureAction.HOLD, 4 to GestureAction.RELEASE,
-            5 to GestureAction.UP, 6 to GestureAction.DOWN, 7 to GestureAction.LEFT, 8 to GestureAction.RIGHT,
+            1 to GestureAction.TAP,
+            2 to GestureAction.DOUBLE_TAP,
+            3 to GestureAction.HOLD,
+            4 to GestureAction.RELEASE,
+            5 to GestureAction.UP,
+            6 to GestureAction.DOWN,
+            7 to GestureAction.LEFT,
+            8 to GestureAction.RIGHT,
         )
         val SESSION_GESTURES = mapOf(
-            1 to GestureAction.TAP, 2 to GestureAction.DOUBLE_TAP, 3 to GestureAction("triple_tap"), 4 to GestureAction.HOLD,
-            5 to GestureAction.UP, 6 to GestureAction.DOWN, 7 to GestureAction.LEFT, 8 to GestureAction.RIGHT,
+            1 to GestureAction.TAP,
+            2 to GestureAction.DOUBLE_TAP,
+            3 to GestureAction("triple_tap"),
+            4 to GestureAction.HOLD,
+            5 to GestureAction.UP,
+            6 to GestureAction.DOWN,
+            7 to GestureAction.LEFT,
+            8 to GestureAction.RIGHT,
         )
     }
 }

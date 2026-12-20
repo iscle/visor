@@ -31,6 +31,9 @@ class MainActivity : ComponentActivity() {
     companion object {
         /** Opens the app, at [place] if given. */
         fun intent(context: Context, place: Place? = null): Intent =
-            Intent(context, MainActivity::class.java).apply { if (place != null) putExtra(EXTRA_OPEN, place.extra) }
+            Intent(
+                context,
+                MainActivity::class.java
+            ).apply { if (place != null) putExtra(EXTRA_OPEN, place.extra) }
     }
 }

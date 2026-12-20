@@ -12,6 +12,7 @@ const val SVC_ASSISTANT = 15
 internal const val MT_PAIRED_DEVICE_ANDROID = 11
 internal const val MT_INIT_MESSAGE_REQUEST = 1000
 internal const val MT_INIT_MESSAGE_RESPONSE = 1001
+
 // A message too big for one frame: a header {1 type, 2 total size, 3 id}, then buffers {1 bytes, 2 id, 3 last}.
 internal const val MT_SEGMENTED_HEADER = 1002
 internal const val MT_SEGMENTED_BUFFER = 1003
@@ -19,6 +20,7 @@ internal const val MT_NET_EVENT = 1010
 internal const val MT_DEVICE_ACTIVE = 1016
 internal const val MT_START_INTERACTION = 1023
 internal const val MT_RUNNING_LOCALE = 1026
+
 // The glasses' notice that a notification reached their assistant, once per session: {1 its hashCode as text}.
 internal const val MT_INCOMING_NOTIFICATION_RESPONSE = 1027
 internal const val MT_TIME_STRETCH_ENABLED = 1028
@@ -71,10 +73,13 @@ internal const val EV_REMOTE_INTERACTION_COMPLETE = 360
 internal const val EV_TTS_START_INFO = 388
 internal const val EV_TTS_END_INFO = 389
 internal const val EV_KEEP_AIR_SESSION_ALIVE = 392
+
 // ExternalTranscriptionRequest {1 interactionId, 2 transcription, 3 deviceContext, 4 handwriting}: words typed or written.
 internal const val EV_EXTERNAL_TRANSCRIPTION_REQUEST = 341
+
 // CarbonCrossSurfaceMessage: the glasses' tool registry sync, sent at connect while their developer mode is on.
 internal const val EV_CARBON_CROSS_SURFACE = 396
+
 // The glasses' own tools and intents, run for a Display turn (see GlassesTools.kt).
 internal const val EV_REMOTE_INTENT_REQUEST = 380
 internal const val EV_REMOTE_INTENT_RESPONSE = 381
@@ -88,7 +93,9 @@ internal fun eventName(id: Int): String = EVENT_NAMES[id] ?: "event $id"
 private val EVENT_NAMES: Map<Int, String> by lazy {
     val stream = Assistant::class.java.getResourceAsStream("events.tsv") ?: return@lazy emptyMap()
     stream.bufferedReader().useLines { lines ->
-        lines.mapNotNull { line -> line.split('\t').takeIf { it.size == 2 }?.let { it[0].toInt() to it[1] } }.toMap()
+        lines.mapNotNull { line ->
+            line.split('\t').takeIf { it.size == 2 }?.let { it[0].toInt() to it[1] }
+        }.toMap()
     }
 }
 
@@ -98,9 +105,11 @@ internal const val REPLY_INTENT = "IN:GET_WEATHER"
  * svc28 SNIntent (2300) for the Display's typed-question receiver in SystemUI: {1 action, 2 {1 "text_query", 5 text}}.
  * svc28 sends an action it does not name on as a broadcast, the data as its extras.
  */
-internal fun textQueryIntent(text: String): ByteArray = SnApp.intent(TEXT_QUERY_ACTION, listOf(SnApp.data(TEXT_QUERY_KEY, text)))
+internal fun textQueryIntent(text: String): ByteArray =
+    SnApp.intent(TEXT_QUERY_ACTION, listOf(SnApp.data(TEXT_QUERY_KEY, text)))
 
-private const val TEXT_QUERY_ACTION = "com.meta.smartglass.app.systemui.assistant.ACTION_TEXT_QUERY_OVERLAY"
+private const val TEXT_QUERY_ACTION =
+    "com.meta.smartglass.app.systemui.assistant.ACTION_TEXT_QUERY_OVERLAY"
 private const val TEXT_QUERY_KEY = "text_query"
 
 /**
@@ -108,7 +117,8 @@ private const val TEXT_QUERY_KEY = "text_query"
  * without a word.
  */
 internal fun netEvent(eventId: Int, body: ByteArray): ByteArray =
-    ThriftWriter().i32(1, eventId).str(2, body).bool(3, false).i64(4, body.size.toLong()).bool(11, false).done()
+    ThriftWriter().i32(1, eventId).str(2, body).bool(3, false).i64(4, body.size.toLong())
+        .bool(11, false).done()
 
 internal const val SERVER_HOST = "prod.facebookvirtualassistant.com"
 
@@ -116,9 +126,12 @@ internal const val SERVER_HOST = "prod.facebookvirtualassistant.com"
 internal fun serverHello(id: String): List<Pair<Int, ByteArray>> = listOf(
     EV_MWA_INTERACTION_CREATION_SUCCESS to ThriftWriter().str(1, id).bool(2, true).bool(3, false)
         .str(4, UUID.randomUUID().toString().uppercase()).str(5, SERVER_HOST)
-        .str(6, "ble").str(10, "${System.currentTimeMillis()}-${UUID.randomUUID()}").bool(11, false).bool(13, true).bool(14, false).done(),
-    EV_SERVER_CONNECTION_STATUS to ThriftWriter().str(1, id).bool(2, false).bool(3, false).i32(4, 1).bool(7, false).done(),
-    EV_SERVER_CONNECTION_STATUS to ThriftWriter().str(1, id).bool(2, true).bool(3, false).i32(4, 2).done(),
+        .str(6, "ble").str(10, "${System.currentTimeMillis()}-${UUID.randomUUID()}").bool(11, false)
+        .bool(13, true).bool(14, false).done(),
+    EV_SERVER_CONNECTION_STATUS to ThriftWriter().str(1, id).bool(2, false).bool(3, false).i32(4, 1)
+        .bool(7, false).done(),
+    EV_SERVER_CONNECTION_STATUS to ThriftWriter().str(1, id).bool(2, true).bool(3, false).i32(4, 2)
+        .done(),
 )
 
 internal class NetEvent(val id: Int, val body: ByteArray)
@@ -179,17 +192,20 @@ internal fun varm(
     voiceId: String? = null,
     card: Boolean = false,
 ): ByteArray {
-    val raw = checkNotNull(Assistant::class.java.getResourceAsStream("varm_template.bin")) { "varm_template.bin is missing" }
-        .use { it.readBytes() }
+    val raw =
+        checkNotNull(Assistant::class.java.getResourceAsStream("varm_template.bin")) { "varm_template.bin is missing" }
+            .use { it.readBytes() }
     val old = Thrift.loads(raw)
     val server = old[1].asStruct()
     val mapping = HashMap<String, ByteArray>()
     mapping[old[8].asText()] = interactionId.toByteArray()
-    server[2].asStruct()[1].asText().takeIf { it.isNotEmpty() }?.let { mapping[it] = (transcript.ifEmpty { text }).toByteArray() }
+    server[2].asStruct()[1].asText().takeIf { it.isNotEmpty() }
+        ?.let { mapping[it] = (transcript.ifEmpty { text }).toByteArray() }
     val answer = (server[3] as? List<*>)?.firstOrNull().asStruct()[2].asStruct()[1].asText()
     if (answer.isNotEmpty()) mapping[answer] = text.toByteArray()
     // Field 13 is speakRequestVoiceId ("en_US.58" when captured).
-    if (onGlasses && !voiceId.isNullOrEmpty()) old[13].asText().takeIf { it.isNotEmpty() }?.let { mapping[it] = voiceId.toByteArray() }
+    if (onGlasses && !voiceId.isNullOrEmpty()) old[13].asText().takeIf { it.isNotEmpty() }
+        ?.let { mapping[it] = voiceId.toByteArray() }
     val spliced = Thrift.replaceStrings(raw, mapping)
     if (!onGlasses) return if (card) Thrift.setBool(spliced, 24, true) else spliced
     // No audio follows: streamingBackTts (6) and isUsingPartialResponseStreaming (14) go false; ev60 then carries the text.
@@ -217,14 +233,21 @@ internal fun answerCard(text: String): String {
  * Status 1000 is success. A [card] goes in onDeviceUxMessage (field 27) for the Display to draw.
  */
 internal fun interactionComplete(
-    interactionId: String, text: String, expectsAnswer: Boolean = false, followUp: Boolean = false, card: String? = null,
+    interactionId: String,
+    text: String,
+    expectsAnswer: Boolean = false,
+    followUp: Boolean = false,
+    card: String? = null,
     streamed: Boolean = false,
 ): ByteArray {
-    var result = ThriftWriter().str(1, text).i32(2, 1).bool(3, expectsAnswer).bool(4, false).bool(7, streamed).bool(8, streamed)
+    var result = ThriftWriter().str(1, text).i32(2, 1).bool(3, expectsAnswer).bool(4, false)
+        .bool(7, streamed).bool(8, streamed)
         .bool(11, followUp)
     if (card != null) {
-        val ux = ThriftWriter().listOfBinaries(1, listOf(card.toByteArray(Charsets.UTF_8))).str(2, interactionId).done()
+        val ux = ThriftWriter().listOfBinaries(1, listOf(card.toByteArray(Charsets.UTF_8)))
+            .str(2, interactionId).done()
         result = result.struct(27, ux)
     }
-    return ThriftWriter().str(1, interactionId).i32(2, 1000).str(3, "").struct(4, result.done()).done()
+    return ThriftWriter().str(1, interactionId).i32(2, 1000).str(3, "").struct(4, result.done())
+        .done()
 }

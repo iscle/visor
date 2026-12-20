@@ -4,6 +4,7 @@ import com.macedonga.visor.data.account.MetaLogin
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.glasses.connection.TransportFactory
 import com.macedonga.visor.data.glasses.transport.LeKeeper
+import com.macedonga.visor.data.identity.IdentityBundle
 import com.macedonga.visor.data.identity.IdentityStore
 import com.macedonga.visor.data.identity.devicePublicKey
 import com.macedonga.visor.data.identity.nowIso
@@ -13,14 +14,11 @@ import com.macedonga.visor.data.media.MediaImport
 import com.macedonga.visor.domain.model.glasses.BundleState
 import com.macedonga.visor.domain.model.glasses.GlassesLink
 import com.macedonga.visor.domain.model.glasses.GlassesTarget
-import com.macedonga.visor.data.identity.IdentityBundle
 import com.macedonga.visor.domain.model.setup.ProvisionStatus
 import com.macedonga.visor.domain.model.setup.ProvisionStep
 import com.macedonga.visor.domain.model.setup.WrongOwnerError
 import com.macedonga.visor.domain.repository.glasses.ConnectionControl
 import com.macedonga.visor.domain.repository.setup.ProvisioningRepository
-import javax.inject.Inject
-import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -31,6 +29,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import javax.inject.Inject
+import javax.inject.Singleton
 
 /** Runs one change owner setup, and keeps its progress for whoever is watching. */
 @Singleton
@@ -85,17 +85,24 @@ class Provisioner @Inject constructor(
                             createdAt = nowIso(),
                             provenance = "change-owner",
                             state = BundleState.UNVERIFIED,
-                            devicePublicKey = result.deviceEcPublicKey ?: devicePublicKey(result.deviceCert),
+                            devicePublicKey = result.deviceEcPublicKey
+                                ?: devicePublicKey(result.deviceCert),
                         ),
                     )
                 }
                 log.add("Setup: owner changed. Serial ${result.serial}, key reused: ${result.reusedKey}")
-                _status.value = ProvisionStatus.Done(GlassesTarget(GlassesLink.Bluetooth(address), result.serial))
+                _status.value = ProvisionStatus.Done(
+                    GlassesTarget(
+                        GlassesLink.Bluetooth(address),
+                        result.serial
+                    )
+                )
             } catch (error: Exception) {
                 val reason = error.message ?: error.javaClass.simpleName
                 log.add("Setup failed: $reason")
                 if (held) keeper.release()
-                _status.value = ProvisionStatus.Failed(reached.toList(), wrongOwner = error is WrongOwnerError)
+                _status.value =
+                    ProvisionStatus.Failed(reached.toList(), wrongOwner = error is WrongOwnerError)
             }
         }
     }

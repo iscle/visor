@@ -23,8 +23,17 @@ fun dayTitle(date: LocalDate): String {
         date == today -> stringResource(R.string.gallery_today)
         date == today.minusDays(1) -> stringResource(R.string.gallery_yesterday)
         date.isAfter(today.minusDays(7)) -> DateTimeFormatter.ofPattern("EEEE", locale).format(date)
-        date.year == today.year -> DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "EEEEdMMMM"), locale).format(date)
-        else -> DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "dMMMMyyyy"), locale).format(date)
+        date.year == today.year -> DateTimeFormatter.ofPattern(
+            DateFormat.getBestDateTimePattern(
+                locale,
+                "EEEEdMMMM"
+            ), locale
+        ).format(date)
+
+        else -> DateTimeFormatter.ofPattern(
+            DateFormat.getBestDateTimePattern(locale, "dMMMMyyyy"),
+            locale
+        ).format(date)
     }
     return text.replaceFirstChar { it.titlecase(locale) }
 }
@@ -33,7 +42,8 @@ fun dayTitle(date: LocalDate): String {
 @ReadOnlyComposable
 fun clockTime(at: Long): String {
     val pattern = if (DateFormat.is24HourFormat(LocalContext.current)) "HH:mm" else "h:mm a"
-    return DateTimeFormatter.ofPattern(pattern, LocalConfiguration.current.locales[0]).format(Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()))
+    return DateTimeFormatter.ofPattern(pattern, LocalConfiguration.current.locales[0])
+        .format(Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()))
 }
 
 @Composable
@@ -47,7 +57,8 @@ fun kindWord(type: CaptureType): String = when (type) {
 /** "Today, 00:09 · Live photo". */
 @Composable
 @ReadOnlyComposable
-fun caption(item: GalleryItem): String = dayTitle(item.date) + ", " + clockTime(item.takenAt) + " · " + kindWord(item.type)
+fun caption(item: GalleryItem): String =
+    dayTitle(item.date) + ", " + clockTime(item.takenAt) + " · " + kindWord(item.type)
 
 /** What TalkBack reads for an item: "Live photo, Today, 00:09, Favourite, On the glasses". */
 @Composable
@@ -62,5 +73,9 @@ fun spoken(item: GalleryItem): String = listOfNotNull(
 /** 0:12, 4:05, 1:02:03. */
 fun duration(ms: Long): String {
     val s = (ms / 1000).coerceAtLeast(0)
-    return if (s >= 3600) "%d:%02d:%02d".format(s / 3600, s / 60 % 60, s % 60) else "%d:%02d".format(s / 60, s % 60)
+    return if (s >= 3600) "%d:%02d:%02d".format(
+        s / 3600,
+        s / 60 % 60,
+        s % 60
+    ) else "%d:%02d".format(s / 60, s % 60)
 }

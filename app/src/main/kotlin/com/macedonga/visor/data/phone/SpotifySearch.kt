@@ -14,21 +14,24 @@ import com.macedonga.visor.domain.util.LooseList
 import com.macedonga.visor.domain.util.LooseLong
 import com.macedonga.visor.domain.util.LooseString
 import com.macedonga.visor.domain.util.VisorJson
-import javax.inject.Inject
-import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import okhttp3.OkHttpClient
+import javax.inject.Inject
+import javax.inject.Singleton
 
 /** Finds a track through Spotify's Web API with the wearer's own app's Client ID and secret; no user login. */
 @Singleton
-class SpotifySearch @Inject constructor(stores: Stores, private val http: OkHttpClient) : SpotifyRepository {
+class SpotifySearch @Inject constructor(stores: Stores, private val http: OkHttpClient) :
+    SpotifyRepository {
     private val saved = stores.part(Shelf.SECRETS, "spotify", App())
 
-    @Volatile private var token: String? = null
-    @Volatile private var tokenUntil = 0L
+    @Volatile
+    private var token: String? = null
+    @Volatile
+    private var tokenUntil = 0L
 
     override var clientId: String
         get() = saved.value.id
@@ -47,18 +50,24 @@ class SpotifySearch @Inject constructor(stores: Stores, private val http: OkHttp
     val ready: Boolean get() = clientId.isNotEmpty() && clientSecret.isNotEmpty()
 
     /** The first track for [query], or null; why not goes to [note]. */
-    suspend fun trackFor(query: String, note: (String) -> Unit): SpotifyTrack? = withContext(Dispatchers.IO) {
-        runCatching {
-            val answer = request("$SEARCH?q=${Uri.encode(query)}&type=track&limit=1", "Bearer ${bearer()}")
-            val track = VisorJson.decodeFromString<Found>(answer).tracks.items.firstOrNull()
-            if (track == null) {
-                note("Spotify has no track for \"$query\"")
-                null
-            } else {
-                SpotifyTrack(checkNotNull(track.uri) { "a track without its uri" }, checkNotNull(track.name) { "a track without its name" })
-            }
-        }.onFailure { note("Spotify search failed: ${it.message}") }.getOrNull()
-    }
+    suspend fun trackFor(query: String, note: (String) -> Unit): SpotifyTrack? =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val answer = request(
+                    "$SEARCH?q=${Uri.encode(query)}&type=track&limit=1",
+                    "Bearer ${bearer()}"
+                )
+                val track = VisorJson.decodeFromString<Found>(answer).tracks.items.firstOrNull()
+                if (track == null) {
+                    note("Spotify has no track for \"$query\"")
+                    null
+                } else {
+                    SpotifyTrack(
+                        checkNotNull(track.uri) { "a track without its uri" },
+                        checkNotNull(track.name) { "a track without its name" })
+                }
+            }.onFailure { note("Spotify search failed: ${it.message}") }.getOrNull()
+        }
 
     /** The wearer's own app at Spotify. */
     @Serializable
@@ -71,7 +80,10 @@ class SpotifySearch @Inject constructor(stores: Stores, private val http: OkHttp
     private class Tracks(@Serializable(LooseList::class) val items: List<Track> = emptyList())
 
     @Serializable
-    private class Track(@Serializable(LooseString::class) val uri: String? = null, @Serializable(LooseString::class) val name: String? = null)
+    private class Track(
+        @Serializable(LooseString::class) val uri: String? = null,
+        @Serializable(LooseString::class) val name: String? = null
+    )
 
     /** [seconds] is how long the token lasts, as text: one that does not read is an hour, as none is. */
     @Serializable
@@ -84,16 +96,24 @@ class SpotifySearch @Inject constructor(stores: Stores, private val http: OkHttp
     private suspend fun bearer(): String {
         token?.let { if (System.currentTimeMillis() < tokenUntil) return it }
         val basic = Base64.encodeToString("$clientId:$clientSecret".toByteArray(), Base64.NO_WRAP)
-        val login = VisorJson.decodeFromString<Login>(request(TOKEN, "Basic $basic", "grant_type=client_credentials"))
+        val login = VisorJson.decodeFromString<Login>(
+            request(
+                TOKEN,
+                "Basic $basic",
+                "grant_type=client_credentials"
+            )
+        )
         val fresh = checkNotNull(login.token) { "No value for access_token" }
-        tokenUntil = System.currentTimeMillis() + (LooseLong.read(login.seconds) ?: 3600) * 1000 - EXPIRY_MARGIN_MS
+        tokenUntil = System.currentTimeMillis() + (LooseLong.read(login.seconds)
+            ?: 3600) * 1000 - EXPIRY_MARGIN_MS
         token = fresh
         return fresh
     }
 
     private suspend fun request(url: String, auth: String, form: String? = null): String {
         val request = httpRequest(url, mapOf("Authorization" to auth), form?.toByteArray())
-        val (code, text) = http.within(TIMEOUT_MS, TIMEOUT_MS).newCall(request).read { it.code to it.text() }
+        val (code, text) = http.within(TIMEOUT_MS, TIMEOUT_MS).newCall(request)
+            .read { it.code to it.text() }
         if (code !in 200..299) error("answered $code: ${text.take(200)}")
         return text
     }

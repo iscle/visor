@@ -11,12 +11,12 @@ import android.os.Looper
 import com.macedonga.visor.data.maps.LatLng
 import com.macedonga.visor.util.allows
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.CopyOnWriteArrayList
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.resume
-import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * The phone's position for navigation, place search and the Display's Maps.
@@ -45,7 +45,13 @@ class PhonePosition @Inject constructor(@ApplicationContext private val context:
     fun use() {
         users++
         if (!requesting && manager != null && granted()) {
-            manager.requestLocationUpdates(provider(manager), INTERVAL_MS, 0f, listener, Looper.getMainLooper())
+            manager.requestLocationUpdates(
+                provider(manager),
+                INTERVAL_MS,
+                0f,
+                listener,
+                Looper.getMainLooper()
+            )
             requesting = true
         }
     }
@@ -81,7 +87,8 @@ class PhonePosition @Inject constructor(@ApplicationContext private val context:
     fun current(): LatLng? = fix()?.let { LatLng(it.latitude, it.longitude) }
 
     /** A fix taken now, for when none is known yet; null without one in [timeoutMs]. */
-    suspend fun fresh(timeoutMs: Long = FRESH_MS): LatLng? = freshFix(timeoutMs)?.let { LatLng(it.latitude, it.longitude) }
+    suspend fun fresh(timeoutMs: Long = FRESH_MS): LatLng? =
+        freshFix(timeoutMs)?.let { LatLng(it.latitude, it.longitude) }
 
     /** [fresh], with its accuracy and time. */
     @SuppressLint("MissingPermission")
@@ -91,7 +98,11 @@ class PhonePosition @Inject constructor(@ApplicationContext private val context:
             suspendCancellableCoroutine { cont ->
                 val cancel = CancellationSignal()
                 cont.invokeOnCancellation { cancel.cancel() }
-                manager.getCurrentLocation(provider(manager), cancel, context.mainExecutor) { fix -> cont.resume(fix) }
+                manager.getCurrentLocation(
+                    provider(manager),
+                    cancel,
+                    context.mainExecutor
+                ) { fix -> cont.resume(fix) }
             }
         }
     }
@@ -106,7 +117,8 @@ class PhonePosition @Inject constructor(@ApplicationContext private val context:
     private fun provider(m: LocationManager): String = when {
         m.allProviders.contains(LocationManager.FUSED_PROVIDER) -> LocationManager.FUSED_PROVIDER
         m.isProviderEnabled(LocationManager.GPS_PROVIDER) -> LocationManager.GPS_PROVIDER
-        else -> LocationManager.NETWORK_PROVIDER.takeIf { it in m.allProviders } ?: LocationManager.PASSIVE_PROVIDER
+        else -> LocationManager.NETWORK_PROVIDER.takeIf { it in m.allProviders }
+            ?: LocationManager.PASSIVE_PROVIDER
     }
 
     private companion object {

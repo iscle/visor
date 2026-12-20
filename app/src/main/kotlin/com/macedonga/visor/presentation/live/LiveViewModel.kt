@@ -1,17 +1,11 @@
 package com.macedonga.visor.presentation.live
 
-import com.macedonga.visor.domain.repository.settings.ThisPhoneRepository
 import android.net.Uri
 import androidx.annotation.StringRes
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.macedonga.visor.R
-import com.macedonga.visor.domain.model.media.LivePhase
-import com.macedonga.visor.domain.model.media.LiveProblem
-import com.macedonga.visor.domain.model.media.STOP_BATTERY_LOW
-import com.macedonga.visor.domain.model.media.STOP_TEMPLES_CLOSED
-import com.macedonga.visor.domain.model.media.STOP_THERMAL
 import com.macedonga.visor.domain.model.assistant.AssistantPhase
 import com.macedonga.visor.domain.model.assistant.TurnRecord
 import com.macedonga.visor.domain.model.glasses.DeviceState
@@ -24,12 +18,17 @@ import com.macedonga.visor.domain.model.media.BroadcastState
 import com.macedonga.visor.domain.model.media.BroadcastTarget
 import com.macedonga.visor.domain.model.media.LADDER
 import com.macedonga.visor.domain.model.media.LiveOverlay
+import com.macedonga.visor.domain.model.media.LivePhase
+import com.macedonga.visor.domain.model.media.LiveProblem
 import com.macedonga.visor.domain.model.media.LiveSettings
 import com.macedonga.visor.domain.model.media.LiveStatus
 import com.macedonga.visor.domain.model.media.LiveWifi
 import com.macedonga.visor.domain.model.media.RecordStart
 import com.macedonga.visor.domain.model.media.RecordingState
 import com.macedonga.visor.domain.model.media.Rung
+import com.macedonga.visor.domain.model.media.STOP_BATTERY_LOW
+import com.macedonga.visor.domain.model.media.STOP_TEMPLES_CLOSED
+import com.macedonga.visor.domain.model.media.STOP_THERMAL
 import com.macedonga.visor.domain.model.media.StreamHealth
 import com.macedonga.visor.domain.model.media.StreamStats
 import com.macedonga.visor.domain.model.media.VideoSize
@@ -38,11 +37,11 @@ import com.macedonga.visor.domain.repository.glasses.GlassesRepository
 import com.macedonga.visor.domain.repository.glasses.WifiNetworkRepository
 import com.macedonga.visor.domain.repository.media.LiveRepository
 import com.macedonga.visor.domain.repository.media.LiveSettingsRepository
+import com.macedonga.visor.domain.repository.settings.ThisPhoneRepository
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.gallery.duration
 import com.macedonga.visor.util.uiState
 import dagger.hilt.android.lifecycle.HiltViewModel
-import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -50,6 +49,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import javax.inject.Inject
 
 /** A word over the picture; [uri] can be opened, [glassesHost] offers the glasses' network. */
 data class Notice(
@@ -73,7 +73,12 @@ data class LiveUiState(
 )
 
 /** A Live that failed for want of Wi-Fi or a network, now put right. */
-internal fun retries(s: LiveStatus, cur: LiveSettings, wifiOn: Boolean, lanReachable: Boolean): Boolean = when {
+internal fun retries(
+    s: LiveStatus,
+    cur: LiveSettings,
+    wifiOn: Boolean,
+    lanReachable: Boolean
+): Boolean = when {
     s.phase != LivePhase.FAILED -> false
     s.problem == LiveProblem.WIFI_OFF -> if (cur.wifi == LiveWifi.NETWORK) lanReachable else wifiOn
     s.problem == LiveProblem.NO_NETWORK -> cur.wifi != LiveWifi.NETWORK || (cur.wifiSsid.isNotBlank() && (cur.wifiOpen || cur.wifiPassword.isNotEmpty()))
@@ -185,7 +190,14 @@ class LiveViewModel @Inject constructor(
     /** Whether the Live has a reason to go on with nobody watching: something is being made of it. */
     fun keepsGoing(): Boolean = outputs.recording.value != null || outputs.broadcast.running
 
-    override fun say(@StringRes text: Int, arg: String?, uri: String?, warning: Boolean, glassesHost: Boolean, icon: ImageVector?) {
+    override fun say(
+        @StringRes text: Int,
+        arg: String?,
+        uri: String?,
+        warning: Boolean,
+        glassesHost: Boolean,
+        icon: ImageVector?
+    ) {
         _notice.value = Notice(text, arg, uri?.let(Uri::parse), warning, glassesHost, icon)
     }
 
@@ -204,7 +216,10 @@ class LiveViewModel @Inject constructor(
         viewModelScope.launch {
             if (outputs.recording.value != null) {
                 val uri = outputs.stopRecording()
-                if (uri == null) say(R.string.live_nothing_yet) else say(R.string.live_saved_video, uri = uri)
+                if (uri == null) say(R.string.live_nothing_yet) else say(
+                    R.string.live_saved_video,
+                    uri = uri
+                )
             } else when (outputs.startRecording()) {
                 RecordStart.NOT_READY -> say(R.string.live_nothing_yet)
                 RecordStart.FAILED -> say(R.string.live_save_failed, warning = true)
@@ -223,7 +238,11 @@ class LiveViewModel @Inject constructor(
             } catch (refused: Exception) {
                 return@launch say(R.string.live_save_failed, warning = true)
             }
-            if (uri == null) say(R.string.live_nothing_yet) else say(R.string.live_saved_replay, duration(held / 1000), uri)
+            if (uri == null) say(R.string.live_nothing_yet) else say(
+                R.string.live_saved_replay,
+                duration(held / 1000),
+                uri
+            )
         }
     }
 
@@ -233,7 +252,10 @@ class LiveViewModel @Inject constructor(
         viewModelScope.launch {
             val jpeg = video?.grab()
             val uri = if (jpeg != null) outputs.savePhoto(jpeg, now) else outputs.saveFrame()
-            if (uri == null) say(R.string.live_nothing_yet) else say(R.string.live_saved_photo, uri = uri)
+            if (uri == null) say(R.string.live_nothing_yet) else say(
+                R.string.live_saved_photo,
+                uri = uri
+            )
         }
     }
 
@@ -243,7 +265,11 @@ class LiveViewModel @Inject constructor(
             val now = System.currentTimeMillis()
             val heic = live.capturePhoto()
             val uri = heic?.let { outputs.savePhoto(it, now, heic = true) }
-            if (uri == null) say(R.string.live_photo_failed, warning = true, icon = VisorIcons.Camera) else say(R.string.live_saved_glasses_photo, uri = uri)
+            if (uri == null) say(
+                R.string.live_photo_failed,
+                warning = true,
+                icon = VisorIcons.Camera
+            ) else say(R.string.live_saved_glasses_photo, uri = uri)
         }
     }
 
@@ -252,30 +278,55 @@ class LiveViewModel @Inject constructor(
         val config = outputs.config ?: return say(R.string.live_nothing_yet)
         val rung = live.rung.value ?: LADDER.first()
         // H.264 needs about half as much again for the same picture.
-        val bitrate = if (s.rtmpCodec == BroadcastCodec.H264) minOf(6_000_000, rung.bitrate * 3 / 2) else rung.bitrate
-        outputs.broadcast.start(BroadcastTarget(s.rtmpUrl, s.rtmpKey, s.rtmpCodec), config, rung.frameRate, bitrate) { outputs.aac }
+        val bitrate = if (s.rtmpCodec == BroadcastCodec.H264) minOf(
+            6_000_000,
+            rung.bitrate * 3 / 2
+        ) else rung.bitrate
+        outputs.broadcast.start(
+            BroadcastTarget(s.rtmpUrl, s.rtmpKey, s.rtmpCodec),
+            config,
+            rung.frameRate,
+            bitrate
+        ) { outputs.aac }
     }
 
     override fun stopBroadcast() = outputs.broadcast.stop()
 
     override fun update(change: (LiveSettings) -> LiveSettings) = settingsRepository.update(change)
 
-    override fun setOverlay(overlay: LiveOverlay, on: Boolean) = settingsRepository.update { it.copy(overlays = if (on) it.overlays + overlay else it.overlays - overlay) }
+    override fun setOverlay(overlay: LiveOverlay, on: Boolean) =
+        settingsRepository.update { it.copy(overlays = if (on) it.overlays + overlay else it.overlays - overlay) }
 
     init {
         // Said here, not by the screen: a stop while no notice is shown still leaves its word.
         viewModelScope.launch {
             live.stopped.collect { reason ->
                 when (reason) {
-                    STOP_THERMAL -> say(R.string.live_stopped_heat, warning = true, icon = VisorIcons.Heat)
-                    STOP_BATTERY_LOW -> say(R.string.live_stopped_battery, warning = true, icon = VisorIcons.Battery)
-                    STOP_TEMPLES_CLOSED -> say(R.string.live_stopped_folded, warning = true, icon = VisorIcons.Glasses)
+                    STOP_THERMAL -> say(
+                        R.string.live_stopped_heat,
+                        warning = true,
+                        icon = VisorIcons.Heat
+                    )
+
+                    STOP_BATTERY_LOW -> say(
+                        R.string.live_stopped_battery,
+                        warning = true,
+                        icon = VisorIcons.Battery
+                    )
+
+                    STOP_TEMPLES_CLOSED -> say(
+                        R.string.live_stopped_folded,
+                        warning = true,
+                        icon = VisorIcons.Glasses
+                    )
                 }
             }
         }
         // The replay ring follows the setting, whoever changes it.
         viewModelScope.launch {
-            settingsRepository.settings.collect { outputs.replay.windowUs = it.replaySeconds * 1_000_000L }
+            settingsRepository.settings.collect {
+                outputs.replay.windowUs = it.replaySeconds * 1_000_000L
+            }
         }
         // Notices go after a few seconds, warnings after longer, a switch offer after longer still.
         viewModelScope.launch {
@@ -287,7 +338,14 @@ class LiveViewModel @Inject constructor(
         }
         // A stream on the phone's group that keeps stopping: the glasses' own network may hold.
         viewModelScope.launch {
-            live.suggestGlassesHost.collect { if (it) say(R.string.live_drops, warning = true, glassesHost = true, icon = VisorIcons.Wifi) }
+            live.suggestGlassesHost.collect {
+                if (it) say(
+                    R.string.live_drops,
+                    warning = true,
+                    glassesHost = true,
+                    icon = VisorIcons.Wifi
+                )
+            }
         }
     }
 
@@ -314,7 +372,15 @@ interface LiveReadings {
 
 /** What the Live's parts can do. */
 interface LiveActions {
-    fun say(@StringRes text: Int, arg: String? = null, uri: String? = null, warning: Boolean = false, glassesHost: Boolean = false, icon: ImageVector? = null)
+    fun say(
+        @StringRes text: Int,
+        arg: String? = null,
+        uri: String? = null,
+        warning: Boolean = false,
+        glassesHost: Boolean = false,
+        icon: ImageVector? = null
+    )
+
     fun note(text: String)
     fun useGlassesHost()
     fun update(change: (LiveSettings) -> LiveSettings)

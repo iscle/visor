@@ -53,6 +53,7 @@ class MirrorDecoder(private val surface: Surface) {
 
     private companion object {
         const val MIME = "video/avc"
+
         // The size the Display picks is read from the stream's parameter sets; this is only the most it may pick.
         const val MAX_W = 1920
         const val MAX_H = 1080

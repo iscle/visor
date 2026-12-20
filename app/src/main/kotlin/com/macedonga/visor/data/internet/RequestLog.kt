@@ -2,13 +2,13 @@ package com.macedonga.visor.data.internet
 
 import com.macedonga.visor.domain.model.log.GlassesRequest
 import com.macedonga.visor.domain.repository.log.RequestLogRepository
-import java.util.concurrent.atomic.AtomicLong
-import javax.inject.Inject
-import javax.inject.Singleton
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import java.util.concurrent.atomic.AtomicLong
+import javax.inject.Inject
+import javax.inject.Singleton
 
 /** The requests the glasses made through the phone, newest last, in memory only: their links can carry tokens. */
 @Singleton
@@ -19,13 +19,28 @@ class RequestLog @Inject constructor() : RequestLogRepository {
 
     fun start(url: String, source: Int, options: String = ""): Long {
         val id = ids.incrementAndGet()
-        _items.update { (it + GlassesRequest(id, System.currentTimeMillis(), url, source, options)).takeLast(MAX) }
+        _items.update {
+            (it + GlassesRequest(
+                id,
+                System.currentTimeMillis(),
+                url,
+                source,
+                options
+            )).takeLast(MAX)
+        }
         return id
     }
 
     fun finish(id: Long, outcome: String, failed: Boolean, bytes: Long = 0) {
         _items.update { list ->
-            val done = list.map { if (it.id == id) it.copy(outcome = outcome, failed = failed, bytes = bytes, millis = System.currentTimeMillis() - it.at) else it }
+            val done = list.map {
+                if (it.id == id) it.copy(
+                    outcome = outcome,
+                    failed = failed,
+                    bytes = bytes,
+                    millis = System.currentTimeMillis() - it.at
+                ) else it
+            }
             // A repeat that ended the same way is counted on the earlier entry, which moves to the repeat's place.
             val index = done.indexOfFirst { it.id == id }
             if (index <= 0) return@update done

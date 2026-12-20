@@ -3,11 +3,11 @@ package com.macedonga.visor.data.webapps
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.media.GlassesConfig
 import com.macedonga.visor.domain.repository.apps.WebAppToolRepository
-import javax.inject.Inject
-import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import javax.inject.Inject
+import javax.inject.Singleton
 
 /**
  * Web apps' WebMCP tools for the wearer's assistant. Two MobileConfig flags: web_on_hn.webapp_webmcp gives pages
@@ -32,7 +32,10 @@ class WebAppTools @Inject constructor(
     }
 
     companion object {
-        val FLAGS = listOf("web_on_hn.webapp_webmcp", "wearables_agentic_nova.forward_webmcp_requests_to_server")
+        val FLAGS = listOf(
+            "web_on_hn.webapp_webmcp",
+            "wearables_agentic_nova.forward_webmcp_requests_to_server"
+        )
         private const val READ_MS = 5 * 60_000L
     }
 }

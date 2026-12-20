@@ -5,9 +5,9 @@ import androidx.lifecycle.ViewModel
 import com.macedonga.visor.domain.repository.log.EventLogRepository
 import com.macedonga.visor.domain.repository.log.LogExportRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.StateFlow
 import java.io.File
 import javax.inject.Inject
-import kotlinx.coroutines.flow.StateFlow
 
 @HiltViewModel
 class EventLogViewModel @Inject constructor(

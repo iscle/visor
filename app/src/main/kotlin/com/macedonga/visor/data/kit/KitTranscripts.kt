@@ -22,9 +22,6 @@ import com.macedonga.visor.kit.protocol.Transcript
 import com.macedonga.visor.kit.protocol.TranscriptRequest
 import com.macedonga.visor.kit.server.Caller
 import dagger.hilt.android.qualifiers.ApplicationContext
-import java.util.Locale
-import javax.inject.Inject
-import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -37,6 +34,9 @@ import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.launch
+import java.util.Locale
+import javax.inject.Inject
+import javax.inject.Singleton
 
 /**
  * What the glasses hear, as text, for VDK apps: the glasses' microphone as a Bluetooth headset, into the phone's
@@ -59,10 +59,16 @@ class KitTranscripts @Inject constructor(
     private var shared: SharedFlow<Result<Transcript>>? = null
 
     fun transcripts(caller: Caller, request: TranscriptRequest): Flow<Transcript> {
-        if (isDisplayProduct(productId(connection.state.value.info?.build))) return displayTranscripts(caller, request)
+        if (isDisplayProduct(productId(connection.state.value.info?.build))) return displayTranscripts(
+            caller,
+            request
+        )
         val locale = request.language?.let { tag ->
             Locale.forLanguageTag(tag).takeIf { it.language.isNotEmpty() }
-                ?: throw KitException(ErrorCode.INVALID_PARAMS, "$tag is not a BCP 47 language tag.")
+                ?: throw KitException(
+                    ErrorCode.INVALID_PARAMS,
+                    "$tag is not a BCP 47 language tag."
+                )
         } ?: Locale.getDefault()
         return flow {
             val heard = join(caller, locale.toLanguageTag())
@@ -83,22 +89,42 @@ class KitTranscripts @Inject constructor(
      * each transcript says the one heard. An error of the recogniser ends the stream with `failed`, reason
      * `recognizer_failed`.
      */
-    private fun displayTranscripts(caller: Caller, request: TranscriptRequest): Flow<Transcript> = flow {
-        var language = request.language ?: Locale.getDefault().toLanguageTag()
-        toolkit.speech(caller.packageName, grants.labelOf(caller.packageName)).collect { heard ->
-            when (heard) {
-                is ToolkitSession.SpeechHeard.Language -> heard.tag?.let { language = it.replace('_', '-') }
-                is ToolkitSession.SpeechHeard.Event -> {
-                    val speech = heard.speech
-                    speech.error?.let { throw KitException(ErrorCode.FAILED, "The Display's speech recognition failed: $it", reason = "recognizer_failed") }
-                    val text = speech.text?.takeIf { it.isNotBlank() } ?: return@collect
-                    if (!speech.final && !request.partials) return@collect
-                    val confidence = speech.confidence.toDouble().takeIf { speech.final && it > 0 }
-                    emit(Transcript(text, language, System.currentTimeMillis(), partial = !speech.final, confidence = confidence))
+    private fun displayTranscripts(caller: Caller, request: TranscriptRequest): Flow<Transcript> =
+        flow {
+            var language = request.language ?: Locale.getDefault().toLanguageTag()
+            toolkit.speech(caller.packageName, grants.labelOf(caller.packageName))
+                .collect { heard ->
+                    when (heard) {
+                        is ToolkitSession.SpeechHeard.Language -> heard.tag?.let {
+                            language = it.replace('_', '-')
+                        }
+
+                        is ToolkitSession.SpeechHeard.Event -> {
+                            val speech = heard.speech
+                            speech.error?.let {
+                                throw KitException(
+                                    ErrorCode.FAILED,
+                                    "The Display's speech recognition failed: $it",
+                                    reason = "recognizer_failed"
+                                )
+                            }
+                            val text = speech.text?.takeIf { it.isNotBlank() } ?: return@collect
+                            if (!speech.final && !request.partials) return@collect
+                            val confidence =
+                                speech.confidence.toDouble().takeIf { speech.final && it > 0 }
+                            emit(
+                                Transcript(
+                                    text,
+                                    language,
+                                    System.currentTimeMillis(),
+                                    partial = !speech.final,
+                                    confidence = confidence
+                                )
+                            )
+                        }
+                    }
                 }
-            }
         }
-    }
 
     @Synchronized
     private fun join(caller: Caller, tag: String): SharedFlow<Result<Transcript>> {
@@ -109,7 +135,11 @@ class KitTranscripts @Inject constructor(
         listeners++
         language = tag
         log.add("Kit: ${caller.packageName} hears the glasses' microphone in $tag")
-        return shared ?: hear(Locale.forLanguageTag(tag)).shareIn(scope, SharingStarted.WhileSubscribed(), 0).also { shared = it }
+        return shared ?: hear(Locale.forLanguageTag(tag)).shareIn(
+            scope,
+            SharingStarted.WhileSubscribed(),
+            0
+        ).also { shared = it }
     }
 
     @Synchronized
@@ -125,16 +155,33 @@ class KitTranscripts @Inject constructor(
         val tag = locale.toLanguageTag()
         val fail = { e: KitException -> trySend(Result.failure(e)).also { close() } }
         if (Build.VERSION.SDK_INT < 33 || !SpeechRecognizer.isRecognitionAvailable(context)) {
-            fail(KitException(ErrorCode.UNSUPPORTED, "This phone cannot hand recorded speech to its recogniser.", reason = "no_recognizer"))
+            fail(
+                KitException(
+                    ErrorCode.UNSUPPORTED,
+                    "This phone cannot hand recorded speech to its recogniser.",
+                    reason = "no_recognizer"
+                )
+            )
             return@channelFlow
         }
         if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            fail(KitException(ErrorCode.UNSUPPORTED, "Visor may not record audio. Allow the microphone in Visor's settings.", reason = "no_permission"))
+            fail(
+                KitException(
+                    ErrorCode.UNSUPPORTED,
+                    "Visor may not record audio. Allow the microphone in Visor's settings.",
+                    reason = "no_permission"
+                )
+            )
             return@channelFlow
         }
         val address = (connection.state.value.target?.link as? GlassesLink.Bluetooth)?.address
         if (address == null) {
-            fail(KitException(ErrorCode.NOT_CONNECTED, "The glasses are not connected over Bluetooth."))
+            fail(
+                KitException(
+                    ErrorCode.NOT_CONNECTED,
+                    "The glasses are not connected over Bluetooth."
+                )
+            )
             return@channelFlow
         }
         var problem: String? = null
@@ -143,22 +190,56 @@ class KitTranscripts @Inject constructor(
         val ears = GlassesEars(
             context, locale,
             onUtterance = { text, _, _ ->
-                trySend(Result.success(Transcript(text, tag, System.currentTimeMillis(), confidence = confidence)))
+                trySend(
+                    Result.success(
+                        Transcript(
+                            text,
+                            tag,
+                            System.currentTimeMillis(),
+                            confidence = confidence
+                        )
+                    )
+                )
                 confidence = null
             },
             onProblem = {
                 problem = it
                 log.add("Kit: transcripts: $it")
             },
-            onDone = { fail(KitException(ErrorCode.FAILED, "Speech recognition stopped: $problem", reason = "recognizer_failed")) },
+            onDone = {
+                fail(
+                    KitException(
+                        ErrorCode.FAILED,
+                        "Speech recognition stopped: $problem",
+                        reason = "recognizer_failed"
+                    )
+                )
+            },
             // One session serves every app: it always hears partials, and only the apps that asked get them.
-            onPartial = { text -> trySend(Result.success(Transcript(text, tag, System.currentTimeMillis(), partial = true))) },
+            onPartial = { text ->
+                trySend(
+                    Result.success(
+                        Transcript(
+                            text,
+                            tag,
+                            System.currentTimeMillis(),
+                            partial = true
+                        )
+                    )
+                )
+            },
             onConfidence = { confidence = it.toDouble() },
         )
         ears.start()
         val mic = launch {
             val why = headsetListen(context, address, ears::hearPcm)
-            fail(KitException(ErrorCode.FAILED, "The glasses' microphone stopped: $why", reason = "no_headset"))
+            fail(
+                KitException(
+                    ErrorCode.FAILED,
+                    "The glasses' microphone stopped: $why",
+                    reason = "no_headset"
+                )
+            )
         }
         awaitClose {
             mic.cancel()

@@ -3,13 +3,11 @@ package com.macedonga.visor.data.identity
 import com.google.protobuf.kotlin.toByteString
 import com.macedonga.visor.data.glasses.protocol.Ecdh
 import com.macedonga.visor.data.proto.facebook.wearable.constellation.data.ConstellationManifest.EncryptedData
-import com.macedonga.visor.data.proto.facebook.wearable.constellation.data.ConstellationManifest.EncryptedData as WrappedKey
 import com.macedonga.visor.data.proto.facebook.wearable.constellation.data.ConstellationManifestKt.app
 import com.macedonga.visor.data.proto.facebook.wearable.constellation.data.ConstellationManifestKt.appList
 import com.macedonga.visor.data.proto.facebook.wearable.constellation.data.ConstellationManifestKt.device
 import com.macedonga.visor.data.proto.facebook.wearable.constellation.data.ConstellationManifestKt.deviceList
 import com.macedonga.visor.data.proto.facebook.wearable.constellation.data.ConstellationManifestKt.encryptedData
-import com.macedonga.visor.data.proto.facebook.wearable.constellation.data.ConstellationManifestKt.encryptedData as wrappedKey
 import com.macedonga.visor.data.proto.facebook.wearable.constellation.data.ConstellationManifestKt.publicKey
 import com.macedonga.visor.data.proto.facebook.wearable.constellation.data.constellationManifest
 import com.macedonga.visor.data.proto.facebook.wearable.constellation.data.constellationSignedContent
@@ -22,6 +20,8 @@ import javax.crypto.Cipher
 import javax.crypto.Mac
 import javax.crypto.spec.IvParameterSpec
 import javax.crypto.spec.SecretKeySpec
+import com.macedonga.visor.data.proto.facebook.wearable.constellation.data.ConstellationManifest.EncryptedData as WrappedKey
+import com.macedonga.visor.data.proto.facebook.wearable.constellation.data.ConstellationManifestKt.encryptedData as wrappedKey
 
 /**
  * The glasses' constellation manifest: the peers they trust, signed by an authority key the phone installs. Built as
@@ -44,7 +44,12 @@ object ConstellationManifest {
     private const val CHUNK = 1024
 
     /** A device: its receipt key (64 raw bytes), vendor data (see [vendorData]) and Bluetooth addresses. */
-    class Device(val publicKey: ByteArray, val vendorData: ByteArray, val btcAddress: String, val bleAddress: String)
+    class Device(
+        val publicKey: ByteArray,
+        val vendorData: ByteArray,
+        val btcAddress: String,
+        val bleAddress: String
+    )
 
     /** An app: its key and its package, which the glasses name its link's App scope by. */
     class App(val publicKey: ByteArray, val bundleId: String)
@@ -52,16 +57,25 @@ object ConstellationManifest {
     /** The manifest the glasses hold: GET_VERSION's answer. */
     class Version(val version: Long, val salt: ByteArray)
 
-    fun version(payload: ByteArray): Version = ManifestVersionInfo.parseFrom(payload).let { Version(it.version, it.keySalt.toByteArray()) }
+    fun version(payload: ByteArray): Version =
+        ManifestVersionInfo.parseFrom(payload).let { Version(it.version, it.keySalt.toByteArray()) }
 
     /** Vendor data as the Meta app writes it: 0x01 0xAB, then the product id, big endian. */
-    fun vendorData(product: Int): ByteArray = byteArrayOf(1, 0xAB.toByte(), (product shr 8).toByte(), product.toByte())
+    fun vendorData(product: Int): ByteArray =
+        byteArrayOf(1, 0xAB.toByte(), (product shr 8).toByte(), product.toByte())
 
     /** SHA256(SHA256(key) ‖ salt): a peer's tag. A key wrap keeps 10 bytes of it, an EnableTrust 8. */
     fun keyTag(publicKey: ByteArray, salt: ByteArray): ByteArray = sha(sha(publicKey), salt)
 
     /** The signed manifest for [devices] and [apps], at [version], with a fresh salt and content key. */
-    fun build(authority: PrivateKey, authorityPublic: ByteArray, devices: List<Device>, apps: List<App>, version: Long, groupId: ByteArray): ByteArray {
+    fun build(
+        authority: PrivateKey,
+        authorityPublic: ByteArray,
+        devices: List<Device>,
+        apps: List<App>,
+        version: Long,
+        groupId: ByteArray
+    ): ByteArray {
         require(devices.isNotEmpty()) { "a manifest needs the glasses among its devices" }
         val random = SecureRandom()
         val salt = ByteArray(4).also(random::nextBytes)
@@ -120,7 +134,8 @@ object ConstellationManifest {
     }
 
     /** SetManifestAuthorityKey. Installing it clears the glasses' manifest. */
-    fun authorityKey(publicKey: ByteArray): ByteArray = setManifestAuthorityKey { this.authorityPubKey = publicKey.toByteString() }.toByteArray()
+    fun authorityKey(publicKey: ByteArray): ByteArray =
+        setManifestAuthorityKey { this.authorityPubKey = publicKey.toByteString() }.toByteArray()
 
     /** The manifest in 1024-byte pieces, each with its message type: data, and the last one complete. */
     fun chunks(manifest: ByteArray): List<Pair<Int, ByteArray>> {

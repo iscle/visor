@@ -44,9 +44,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.IntOffset
 import com.macedonga.visor.presentation.common.animationsOff
+import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
-import kotlinx.coroutines.launch
 
 /** Where a screen wants the pair: the stage's box on the window, the pair scaled about [pivotX], [pivotY] and moved down by [shift]. */
 class StagePlace {
@@ -59,7 +59,13 @@ class StagePlace {
     var alpha = 1f
 
     /** The open stage folded [fold] of the way into a strip [stripPx] high, the pair [foldedScale] there and centred on [foldedCentre]. */
-    fun folding(fullPx: Float, stripPx: Float, fold: Float, foldedScale: Float, foldedCentre: Float) {
+    fun folding(
+        fullPx: Float,
+        stripPx: Float,
+        fold: Float,
+        foldedScale: Float,
+        foldedCentre: Float
+    ) {
         top = 0f
         height = fullPx - fold * (fullPx - stripPx)
         scale = 1f - (1f - foldedScale) * fold
@@ -89,6 +95,7 @@ class Spot internal constructor(internal val place: StagePlace.() -> Unit) {
         internal set
     var liveliness by mutableFloatStateOf(1f)
         internal set
+
     /** The pair stands here as a see-through ghost: a place for glasses not set up yet. */
     var ghost by mutableStateOf(false)
         internal set
@@ -102,10 +109,19 @@ class LookRequest internal constructor(look: LightLook) {
 
 /** Puts the pair on this screen, placed by [place] every frame; the newest ask has it, and [StageHolder.shown] follows its trip. */
 @Composable
-fun stageSpot(closed: Boolean, liveliness: Float, ghost: Boolean = false, place: StagePlace.() -> Unit): Spot {
+fun stageSpot(
+    closed: Boolean,
+    liveliness: Float,
+    ghost: Boolean = false,
+    place: StagePlace.() -> Unit
+): Spot {
     val stage = LocalStage.current
     val current = rememberUpdatedState(place)
-    val spot = remember { Spot { current.value(this) }.also { it.closed = closed; it.liveliness = liveliness; it.ghost = ghost } }
+    val spot = remember {
+        Spot { current.value(this) }.also {
+            it.closed = closed; it.liveliness = liveliness; it.ghost = ghost
+        }
+    }
     SideEffect {
         spot.closed = closed
         spot.liveliness = liveliness
@@ -193,7 +209,10 @@ fun Modifier.turnsThePair(pages: StagePages? = null, onDetent: () -> Unit): Modi
             }
             // It resists more the further it turns.
             val yaw = stage.yaw.value
-            val next = (yaw + dx * DEGREES_PER_PX * (1f - (abs(yaw) / MAX_YAW).coerceIn(0f, 0.9f))).coerceIn(-MAX_YAW, MAX_YAW)
+            val next = (yaw + dx * DEGREES_PER_PX * (1f - (abs(yaw) / MAX_YAW).coerceIn(
+                0f,
+                0.9f
+            ))).coerceIn(-MAX_YAW, MAX_YAW)
             scope.launch { stage.yaw.snapTo(next) }
             val d = (next / DETENT_DEGREES).toInt()
             if (d != lastDetent) {
@@ -225,12 +244,24 @@ fun SharedStage(stage: StageHolder, shown: Boolean) {
             }
         }
     }
-    LaunchedEffect(stage) { snapshotFlow { stage.yaw.value }.collect { stage.pose.yawDegrees = it; stage.renderer.invalidate() } }
-    LaunchedEffect(stage) { snapshotFlow { stage.slide.value }.collect { stage.pose.slide = it; stage.renderer.invalidate() } }
+    LaunchedEffect(stage) {
+        snapshotFlow { stage.yaw.value }.collect {
+            stage.pose.yawDegrees = it; stage.renderer.invalidate()
+        }
+    }
+    LaunchedEffect(stage) {
+        snapshotFlow { stage.slide.value }.collect {
+            stage.pose.slide = it; stage.renderer.invalidate()
+        }
+    }
     // At once, not faded: a page changes while the pair is out of sight, and a fade would show both as it slides in.
     val picture = stage.picture
     val hidden = picture != null
-    val curtain by animateFloatAsState(if (shown && newest != null) 1f else 0f, if (shown) snap() else tween(CURTAIN_MS), label = "stage")
+    val curtain by animateFloatAsState(
+        if (shown && newest != null) 1f else 0f,
+        if (shown) snap() else tween(CURTAIN_MS),
+        label = "stage"
+    )
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val stageHeight = maxWidth / STAGE_ASPECT
@@ -240,7 +271,8 @@ fun SharedStage(stage: StageHolder, shown: Boolean) {
                 .offset { IntOffset(0, stage.placement().top.roundToInt()) }
                 .layout { measurable, constraints ->
                     val h = stage.placement().height.roundToInt().coerceAtLeast(0)
-                    val placeable = measurable.measure(constraints.copy(minHeight = h, maxHeight = h))
+                    val placeable =
+                        measurable.measure(constraints.copy(minHeight = h, maxHeight = h))
                     layout(placeable.width, h) { placeable.place(0, 0) }
                 }
                 .clipToBounds()
@@ -262,10 +294,20 @@ fun SharedStage(stage: StageHolder, shown: Boolean) {
                         stage.renderer.paused = curtain == 0f || p.alpha <= 0f || hidden
                     },
             ) {
-                LightPool(stage.light, Offset(0.5f, POOL_Y), Size(0.21f, 0.058f), Size(0.17f, 0.02f), Modifier.fillMaxSize())
+                LightPool(
+                    stage.light,
+                    Offset(0.5f, POOL_Y),
+                    Size(0.21f, 0.058f),
+                    Size(0.17f, 0.02f),
+                    Modifier.fillMaxSize()
+                )
                 GlassesStage(
                     liveliness = newest?.liveliness ?: 0.25f, active = curtain > 0f && !hidden,
-                    modifier = Modifier.fillMaxSize().graphicsLayer { alpha = if (hidden) 0f else 1f - stage.ghost() * (1f - GHOST_ALPHA) },
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            alpha = if (hidden) 0f else 1f - stage.ghost() * (1f - GHOST_ALPHA)
+                        },
                 )
                 picture?.let { PairPicture(it, stage, Modifier.fillMaxSize()) }
             }
@@ -293,12 +335,14 @@ private fun PairPicture(picture: ImageBitmap, stage: StageHolder, modifier: Modi
 internal const val HANDOVER_NS = 640_000_000L
 private const val CURTAIN_MS = 180
 private const val GHOST_ALPHA = 0.28f
+
 // As wide as the model looks on the home, and low enough that it ends in the light where the model's temples do.
 private const val PICTURE_WIDTH = 0.56f
 private const val PICTURE_Y = 0.1f
 private const val DEGREES_PER_PX = 0.32f
 private const val MAX_YAW = 160f
 private const val DETENT_DEGREES = 30f
+
 // A third of the width, or a flick, goes to the next pair.
 private const val PAGE_AT = 0.33f
 private const val PAGE_FLING = 1_400f

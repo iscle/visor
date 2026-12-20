@@ -8,6 +8,14 @@ import com.macedonga.visor.domain.util.LooseBoolean
 import com.macedonga.visor.domain.util.LooseString
 import com.macedonga.visor.domain.util.TextField
 import com.macedonga.visor.domain.util.VisorJson
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.encodeToJsonElement
+import kotlinx.serialization.json.jsonObject
 import java.security.GeneralSecurityException
 import java.security.SecureRandom
 import java.util.Base64
@@ -17,14 +25,6 @@ import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.PBEKeySpec
 import javax.crypto.spec.SecretKeySpec
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.SerializationException
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.decodeFromJsonElement
-import kotlinx.serialization.json.encodeToJsonElement
-import kotlinx.serialization.json.jsonObject
 
 /**
  * Passphrase-based encryption for backups that carry keys and credentials.
@@ -45,7 +45,8 @@ internal object BackupCrypto {
 
     private val random = SecureRandom()
 
-    fun isEncrypted(json: JsonObject): Boolean = VisorJson.decodeFromJsonElement<Envelope>(json).encrypted
+    fun isEncrypted(json: JsonObject): Boolean =
+        VisorJson.decodeFromJsonElement<Envelope>(json).encrypted
 
     fun encrypt(payload: JsonObject, passphrase: CharArray): JsonObject {
         require(passphrase.size >= MIN_PASSPHRASE_LENGTH) { "passphrase too short" }
@@ -57,11 +58,27 @@ internal object BackupCrypto {
         val plaintext = payload.toString().toByteArray(Charsets.UTF_8)
         return try {
             val cipher = Cipher.getInstance(CIPHER)
-            cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(keyBytes, "AES"), GCMParameterSpec(TAG_BITS, iv))
+            cipher.init(
+                Cipher.ENCRYPT_MODE,
+                SecretKeySpec(keyBytes, "AES"),
+                GCMParameterSpec(TAG_BITS, iv)
+            )
             cipher.updateAAD(aad(KDF, ITERATIONS, saltB64))
             val ciphertext = cipher.doFinal(plaintext)
             val saved = (payload["saved"] as? JsonPrimitive)?.contentOrNull.orEmpty()
-            VisorJson.encodeToJsonElement(Envelope(VERSION, true, saved, KDF, ITERATIONS, saltB64, CIPHER, ivB64, Base64.getEncoder().encodeToString(ciphertext))).jsonObject
+            VisorJson.encodeToJsonElement(
+                Envelope(
+                    VERSION,
+                    true,
+                    saved,
+                    KDF,
+                    ITERATIONS,
+                    saltB64,
+                    CIPHER,
+                    ivB64,
+                    Base64.getEncoder().encodeToString(ciphertext)
+                )
+            ).jsonObject
         } finally {
             keyBytes.fill(0)
             plaintext.fill(0)
@@ -91,7 +108,11 @@ internal object BackupCrypto {
         var plaintext: ByteArray? = null
         return try {
             val cipher = Cipher.getInstance(CIPHER)
-            cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(keyBytes, "AES"), GCMParameterSpec(TAG_BITS, iv))
+            cipher.init(
+                Cipher.DECRYPT_MODE,
+                SecretKeySpec(keyBytes, "AES"),
+                GCMParameterSpec(TAG_BITS, iv)
+            )
             cipher.updateAAD(aad(kdf, iterations, file.salt))
             plaintext = cipher.doFinal(ciphertext)
             val parsed = VisorJson.decodeFromString<JsonObject>(String(plaintext, Charsets.UTF_8))

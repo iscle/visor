@@ -9,9 +9,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
+import kotlinx.coroutines.flow.first
 import kotlin.math.abs
 import kotlin.math.exp
-import kotlinx.coroutines.flow.first
 
 /** How folded a stage is, 0 to 1, trailing [scrolled] through [range] px: curved, read [FOLD_DELAY_NS] late, eased. */
 @Composable
@@ -45,7 +45,8 @@ fun rememberTrailingFold(range: Float, scrolled: () -> Float): State<Float> {
     return fold
 }
 
-private fun progress(px: Float, range: Float) = if (range > 0f) FOLD_CURVE.transform((px / range).coerceIn(0f, 1f)) else 0f
+private fun progress(px: Float, range: Float) =
+    if (range > 0f) FOLD_CURVE.transform((px / range).coerceIn(0f, 1f)) else 0f
 
 private val FOLD_CURVE = CubicBezierEasing(0.45f, 0f, 0.2f, 1f)
 private const val FOLD_DELAY_NS = 70_000_000L

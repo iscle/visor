@@ -18,8 +18,6 @@ import com.macedonga.visor.data.glasses.settings.contactsNamespace
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.util.allows
 import dagger.hilt.android.qualifiers.ApplicationContext
-import javax.inject.Inject
-import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -31,6 +29,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import javax.inject.Inject
+import javax.inject.Singleton
 
 /**
  * The phone's address book in the glasses' contacts_native: one object
@@ -48,15 +48,28 @@ class PhoneContacts @Inject constructor(
 
     fun start(scope: CoroutineScope) {
         scope.launch {
-            connection.state.map { it.link == LinkState.READY }.distinctUntilChanged().collect { ready ->
-                if (ready) later(scope, FIRST_DELAY_MS)
-            }
+            connection.state.map { it.link == LinkState.READY }.distinctUntilChanged()
+                .collect { ready ->
+                    if (ready) later(scope, FIRST_DELAY_MS)
+                }
         }
         val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
             override fun onChange(selfChange: Boolean) = later(scope, CHANGE_DELAY_MS)
         }
-        runCatching { context.contentResolver.registerContentObserver(ContactsContract.Contacts.CONTENT_URI, true, observer) }
-        scope.coroutineContext.job.invokeOnCompletion { runCatching { context.contentResolver.unregisterContentObserver(observer) } }
+        runCatching {
+            context.contentResolver.registerContentObserver(
+                ContactsContract.Contacts.CONTENT_URI,
+                true,
+                observer
+            )
+        }
+        scope.coroutineContext.job.invokeOnCompletion {
+            runCatching {
+                context.contentResolver.unregisterContentObserver(
+                    observer
+                )
+            }
+        }
     }
 
     @Synchronized
@@ -73,7 +86,9 @@ class PhoneContacts @Inject constructor(
         if (connection.state.value.link != LinkState.READY) return "not connected"
         val mine = withContext(Dispatchers.IO) { read() }
         val namespace = contactsNamespace("native")
-        val held = (settings.readNamespace(namespace) ?: return "no answer from the glasses").filter { it.type == TYPE_CONTACT && !it.deleted }.associate { it.uri to it.bytes }
+        val held = (settings.readNamespace(namespace)
+            ?: return "no answer from the glasses").filter { it.type == TYPE_CONTACT && !it.deleted }
+            .associate { it.uri to it.bytes }
         val changed = mine.map(::contactObject).filter { !held[it.uri].contentEquals(it.data) }
         val gone = held.keys - mine.map { it.id }.toSet()
         val push = changed + gone.map { PushObject(it, TYPE_CONTACT, ByteArray(0), deleted = true) }
@@ -84,14 +99,25 @@ class PhoneContacts @Inject constructor(
     // Phone rows with a contact id, a name and a normalised number.
     private fun read(): List<GlassesContact> {
         val byId = LinkedHashMap<String, GlassesContact>()
-        val columns = arrayOf(Phone.CONTACT_ID, Phone.DISPLAY_NAME, Phone.NORMALIZED_NUMBER, Phone.TYPE, Phone.LABEL, Phone.STARRED)
+        val columns = arrayOf(
+            Phone.CONTACT_ID,
+            Phone.DISPLAY_NAME,
+            Phone.NORMALIZED_NUMBER,
+            Phone.TYPE,
+            Phone.LABEL,
+            Phone.STARRED
+        )
         context.contentResolver.query(Phone.CONTENT_URI, columns, null, null, null)?.use { c ->
             while (c.moveToNext()) {
                 val id = c.getString(0)?.takeIf { it.isNotBlank() } ?: continue
                 val name = c.getString(1)?.takeIf { it.isNotBlank() } ?: continue
                 val number = c.getString(2)?.takeIf { it.isNotBlank() } ?: continue
                 val type = c.getInt(3)
-                val label = (if (type == Phone.TYPE_CUSTOM) c.getString(4) else Phone.getTypeLabel(context.resources, type, "")?.toString())
+                val label = (if (type == Phone.TYPE_CUSTOM) c.getString(4) else Phone.getTypeLabel(
+                    context.resources,
+                    type,
+                    ""
+                )?.toString())
                     .orEmpty().ifBlank { "phone" }
                 val n = GlassesContact.Number(typeCode(type), callingCode(number), label, number)
                 val old = byId[id]
@@ -116,8 +142,9 @@ class PhoneContacts @Inject constructor(
         }
 
         // E.164 calling codes are prefix-free: 1 and 7 alone, these two-digit ones, the rest three digits.
-        val TWO_DIGIT = ("20 27 30 31 32 33 34 36 39 40 41 43 44 45 46 47 48 49 51 52 53 54 55 56 57 58 " +
-            "60 61 62 63 64 65 66 81 82 84 86 90 91 92 93 94 95 98").split(' ').toSet()
+        val TWO_DIGIT =
+            ("20 27 30 31 32 33 34 36 39 40 41 43 44 45 46 47 48 49 51 52 53 54 55 56 57 58 " +
+                    "60 61 62 63 64 65 66 81 82 84 86 90 91 92 93 94 95 98").split(' ').toSet()
 
         fun callingCode(e164: String): String {
             val d = e164.removePrefix("+")
