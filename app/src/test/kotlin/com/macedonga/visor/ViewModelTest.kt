@@ -1,5 +1,8 @@
 package com.macedonga.visor
 
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.StateFlow
+import androidx.lifecycle.viewModelScope
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -45,7 +48,16 @@ class ViewModelTest {
     private val reach by lazy { EntryPointAccessors.fromApplication(app, AppReach::class.java) }
 
     private inline fun <reified M : ViewModel> with(crossinline test: (M) -> Unit) {
-        ActivityScenario.launch(TestHost::class.java).use { s -> s.onActivity { test(ViewModelProvider(it)[M::class.java]) } }
+        ActivityScenario.launch(TestHost::class.java).use { s -> s.onActivity { test(ViewModelProvider(it)[M::class.java].also(::watched)) } }
+    }
+
+    // A screen collects its model's states; shared while watched, they are only kept up then.
+    private fun watched(m: ViewModel) {
+        for (get in m.javaClass.methods) {
+            if (get.parameterCount != 0 || !StateFlow::class.java.isAssignableFrom(get.returnType)) continue
+            val flow = get.invoke(m) as StateFlow<*>
+            m.viewModelScope.launch { flow.collect {} }
+        }
     }
     @Test fun `setup walks back to where it came from`() {
         ActivityScenario.launch(TestHost::class.java).onActivity { a ->

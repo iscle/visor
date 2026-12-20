@@ -10,7 +10,10 @@ import com.macedonga.visor.domain.repository.glasses.PairRepository
 import com.macedonga.visor.domain.repository.media.MediaImportRepository
 import com.macedonga.visor.presentation.home.HomeViewModel
 import com.macedonga.visor.presentation.home.dueToConnect
+import java.lang.reflect.ParameterizedType
 import java.lang.reflect.Proxy
+import java.lang.reflect.Type
+import java.lang.reflect.WildcardType
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -41,7 +44,7 @@ class HomeConnectTest {
             m.name in given -> given[m.name]
             m.name == "start" -> { starts++; Unit }
             m.name == "refreshDeviceState" -> { asked++; Unit }
-            StateFlow::class.java.isAssignableFrom(m.returnType) -> MutableStateFlow<Any?>(null)
+            StateFlow::class.java.isAssignableFrom(m.returnType) -> MutableStateFlow(emptyOf(m.genericReturnType))
             m.returnType == Void.TYPE -> Unit
             else -> error("not faked: ${m.name}")
         }
@@ -55,7 +58,7 @@ class HomeConnectTest {
                 PairRepository::class.java -> fake<PairRepository>("getStored" to stored)
                 MediaImportRepository::class.java -> fake<MediaImportRepository>("getSaved" to MutableSharedFlow<Int>(), "getImporting" to MutableStateFlow(false))
                 else -> Proxy.newProxyInstance(javaClass.classLoader, arrayOf(type)) { _, m, _ ->
-                    if (StateFlow::class.java.isAssignableFrom(m.returnType)) MutableStateFlow<Any?>(null) else null
+                    if (StateFlow::class.java.isAssignableFrom(m.returnType)) MutableStateFlow(emptyOf(m.genericReturnType)) else null
                 }
             }
         }
@@ -96,5 +99,64 @@ class HomeConnectTest {
         m.hidden(); settle()
         state.value = GlassesState(link = LinkState.CONNECTING); state.value = GlassesState(link = LinkState.READY); settle()
         assertEquals("out of view", 1, asked)
+    }
+
+    // The model works its first state out at once: each flow starts at an empty value of its own type.
+    private fun emptyOf(type: Type): Any? {
+        val arg = (type as? ParameterizedType)?.actualTypeArguments?.firstOrNull() ?: return null
+        val raw = when (arg) {
+            is ParameterizedType -> arg.rawType as Class<*>
+            is WildcardType -> (arg.upperBounds.first() as? Class<*>) ?: return null
+            is Class<*> -> arg
+            else -> return null
+        }
+        return when {
+            raw == java.lang.Boolean::class.java -> false
+            raw == java.lang.Integer::class.java -> 0
+            raw == java.lang.Long::class.java -> 0L
+            raw == java.lang.Float::class.java -> 0f
+            raw == String::class.java -> ""
+            List::class.java.isAssignableFrom(raw) -> emptyList<Any>()
+            Set::class.java.isAssignableFrom(raw) -> emptySet<Any>()
+            Map::class.java.isAssignableFrom(raw) -> emptyMap<Any, Any>()
+            else -> allDefaults(raw)
+        }
+    }
+
+    // A Kotlin class whose every parameter has a default, built through its defaults constructor:
+    // its n parameters, a bit mask of 32 of them per Int saying "use the default", and a marker. Else none.
+    private fun allDefaults(raw: Class<*>): Any? {
+        val c = raw.declaredConstructors.firstOrNull { it.parameterTypes.lastOrNull()?.name == "kotlin.jvm.internal.DefaultConstructorMarker" }
+            ?: return zeros(raw)
+        val types = c.parameterTypes
+        val n = (0 until types.size).first { it + (it + 31) / 32 == types.size - 1 }
+        val args = types.mapIndexed<Class<*>, Any?> { i, t ->
+            when {
+                i >= n -> if (i < types.size - 1) -1 else null
+                t == Boolean::class.javaPrimitiveType -> false
+                t == Int::class.javaPrimitiveType -> 0
+                t == Long::class.javaPrimitiveType -> 0L
+                t == Float::class.javaPrimitiveType -> 0f
+                t == Double::class.javaPrimitiveType -> 0.0
+                else -> null
+            }
+        }
+        return runCatching { c.isAccessible = true; c.newInstance(*args.toTypedArray()) }.getOrNull()
+    }
+
+    // No defaults: its first constructor, every primitive zero and every object empty.
+    private fun zeros(raw: Class<*>): Any? {
+        val c = raw.declaredConstructors.firstOrNull() ?: return null
+        val args = c.parameterTypes.map<Class<*>, Any?> { t ->
+            when (t) {
+                Boolean::class.javaPrimitiveType -> false
+                Int::class.javaPrimitiveType -> 0
+                Long::class.javaPrimitiveType -> 0L
+                Float::class.javaPrimitiveType -> 0f
+                Double::class.javaPrimitiveType -> 0.0
+                else -> null
+            }
+        }
+        return runCatching { c.isAccessible = true; c.newInstance(*args.toTypedArray()) }.getOrNull()
     }
 }

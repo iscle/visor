@@ -1,5 +1,6 @@
 package com.macedonga.visor.presentation.settings
 
+import androidx.lifecycle.ViewModel
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.macedonga.visor.domain.model.settings.Feature
 import com.macedonga.visor.domain.model.settings.FeaturePin
@@ -58,5 +59,5 @@ fun tileIcon(id: String): ImageVector = when (id) {
 }
 
 /** The selected pair's model: as read now, else as it last said. */
-internal fun selectedProduct(settings: SettingsRepository, lastSeen: LastSeenRepository): StateFlow<Int?> =
+internal fun ViewModel.selectedProduct(settings: SettingsRepository, lastSeen: LastSeenRepository): StateFlow<Int?> =
     uiState(settings.state, lastSeen.product) { settings.state.value.product ?: lastSeen.product.value }

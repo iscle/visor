@@ -5,7 +5,7 @@ import androidx.datastore.core.DataStoreFactory
 import androidx.datastore.core.Serializer
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import com.macedonga.visor.domain.util.VisorJson
-import com.macedonga.visor.util.uiState
+import com.macedonga.visor.util.derivedState
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
@@ -93,7 +93,7 @@ class Part<T : Any> internal constructor(
     val value: T get() = _state.value
 
     /** One thing in the part as a flow of its own, right as soon as [update] returns: `map` and `stateIn` would lag behind it. */
-    fun <R> field(read: (T) -> R): StateFlow<R> = uiState(_state) { read(value) }
+    fun <R> field(read: (T) -> R): StateFlow<R> = derivedState(_state) { read(value) }
 
     fun update(change: (T) -> T) {
         put(change)

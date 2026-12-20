@@ -57,7 +57,7 @@ import com.macedonga.visor.util.allows
 import com.macedonga.visor.util.contentUri
 import com.macedonga.visor.util.isLocalAddress
 import com.macedonga.visor.util.temperatureWords
-import com.macedonga.visor.util.uiState
+import com.macedonga.visor.util.derivedState
 import com.macedonga.visor.util.webOriginOf
 import java.time.LocalDate
 import java.time.ZoneId
@@ -253,10 +253,10 @@ class ModelTest {
         }
     }
 
-    @Test fun `several flows as one state`() = runBlocking {
+    @Test fun `several flows as one derived value`() = runBlocking {
         val a = MutableStateFlow(1)
         val b = MutableStateFlow(1)
-        val sum = uiState(a, b) { a.value + b.value }
+        val sum = derivedState(a, b) { a.value + b.value }
         assertEquals(2, sum.value)
         a.value = 2
         // Read at once, with nobody collecting.
