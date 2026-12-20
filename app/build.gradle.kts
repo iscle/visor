@@ -62,6 +62,8 @@ android {
         }
     }
 
+    testOptions { unitTests { isIncludeAndroidResources = true } }
+
     buildFeatures {
         buildConfig = true
         compose = true
@@ -125,4 +127,8 @@ dependencies {
     implementation(libs.hilt.android)
     implementation(libs.androidx.hilt.lifecycle.viewmodel.compose)
     ksp(libs.hilt.compiler)
+
+    testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core)
 }

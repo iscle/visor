@@ -11,7 +11,7 @@ Thank you for helping. Visor is small on purpose, and these rules keep it that w
 
 ## The glasses are the test
 
-There are no test suites. A change is done when it works on real glasses.
+`./gradlew :app:testDebugUnitTest` has to pass. It cannot stand in for the glasses: a change is done when it works on real ones.
 
 In your pull request, say what you tried and on what: the glasses and their firmware, the phone and its Android version, and what you did and saw. For a protocol change, attach the part of `wire.log` that shows it working. A debug build writes it to `files/wire.log`.
 

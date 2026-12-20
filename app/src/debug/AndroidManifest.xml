@@ -2,6 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <application>
+        <activity android:name=".TestHost" android:exported="false" />
         <!-- Debug only: the app over adb, addressed by component. See DebugReceiver. DUMP: only the shell can send. -->
         <receiver
             android:name=".debug.DebugReceiver"

@@ -185,7 +185,7 @@ One Gradle module, `app`, in three layers under `com.macedonga.visor`. Screens a
 | A bug | [Issues](https://github.com/macedonga/visor/issues/new/choose), with the event log from Settings, Advanced, Event log |
 | An accessibility problem | The accessibility form in [Issues](https://github.com/macedonga/visor/issues/new/choose). [ACCESSIBILITY.md](ACCESSIBILITY.md) says what works and what does not yet. |
 | A security problem | A private report, as [SECURITY.md](SECURITY.md) explains. Never a public issue. |
-| Code to contribute | [CONTRIBUTING.md](CONTRIBUTING.md) first. There are no test suites: changes are tried on real glasses, and a pull request says what was tried. |
+| Code to contribute | [CONTRIBUTING.md](CONTRIBUTING.md) first. The tests have to pass, changes are tried on real glasses, and a pull request says what was tried. |
 
 ## License
 

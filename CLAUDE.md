@@ -35,7 +35,9 @@ A use case class only where there is logic to hold: no pass-throughs.
 - `reference/lensbreak`, a snapshot of the desktop Python client, already does most of what
   this app needs. Look there first; the protocol write-ups are in `../visor-site/src/content/protocol`
   (visor.macedonga.com/protocol), the only copy. The wiki is retired.
-- The glasses are the test. Builds get tried on hardware, so there are no test suites.
+- The glasses are the last word: what touches the link is tried on hardware. `./gradlew :app:testDebugUnitTest` pins the
+  wire format, storage, backup and the object graph; run it before and after a change. Test what a change could break,
+  not for coverage.
 - Keep it small: short comments, no planning documents.
 - No backend, analytics or crash reporting.
 

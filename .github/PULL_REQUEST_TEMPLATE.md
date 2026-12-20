@@ -4,7 +4,7 @@
 
 ## Tried on hardware
 
-<!-- There are no test suites: say what you did on real glasses and what you saw. -->
+<!-- The tests run by themselves. Say what you did on real glasses and what you saw. -->
 
 - Glasses and firmware:
 - Phone and Android version:
