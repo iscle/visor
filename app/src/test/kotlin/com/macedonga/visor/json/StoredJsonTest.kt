@@ -54,6 +54,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import com.macedonga.visor.FakeHttp
 
 /** The files and preferences kept as JSON: what is written, what a restart reads back, and what an older or damaged one gives. */
 @RunWith(RobolectricTestRunner::class)

@@ -1,5 +1,6 @@
 package com.macedonga.visor.json
 
+import com.macedonga.visor.FakeHttp
 import com.macedonga.visor.data.assistant.LiveModelSession
 import com.macedonga.visor.data.assistant.LivePlayout
 import com.macedonga.visor.data.assistant.LiveToolOutcome

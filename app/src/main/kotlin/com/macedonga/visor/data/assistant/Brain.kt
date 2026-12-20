@@ -41,12 +41,15 @@ import com.macedonga.visor.data.assistant.api.Typed
 import com.macedonga.visor.data.assistant.api.argumentsOf
 import com.macedonga.visor.data.assistant.api.element
 import com.macedonga.visor.data.assistant.api.errorMessage
-import com.macedonga.visor.domain.util.wholeNumbers
 import com.macedonga.visor.data.assistant.mcp.ExposedTool
 import com.macedonga.visor.data.assistant.mcp.McpHub
 import com.macedonga.visor.data.assistant.mcp.PHOTO_BASE64
 import com.macedonga.visor.data.assistant.mcp.PHOTO_DATA_URL
 import com.macedonga.visor.data.assistant.mcp.Toolbox
+import com.macedonga.visor.data.http.httpRequest
+import com.macedonga.visor.data.http.read
+import com.macedonga.visor.data.http.text
+import com.macedonga.visor.data.http.within
 import com.macedonga.visor.domain.model.assistant.ANTHROPIC_API
 import com.macedonga.visor.domain.model.assistant.AssistantConfig
 import com.macedonga.visor.domain.model.assistant.CameraAction
@@ -58,18 +61,13 @@ import com.macedonga.visor.domain.model.assistant.ToolResult
 import com.macedonga.visor.domain.model.assistant.WebSearch
 import com.macedonga.visor.domain.util.LooseString
 import com.macedonga.visor.domain.util.VisorJson
-import java.net.HttpURLConnection
-import java.net.URL
+import com.macedonga.visor.domain.util.wholeNumbers
 import java.text.Normalizer
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import kotlin.concurrent.thread
-import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -78,6 +76,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.decodeFromJsonElement
+import okhttp3.OkHttpClient
 
 /** One question, its answer and what the tools did for it: the conversation behind the next question. */
 data class Exchange(val question: String, val answer: String, val actions: List<ToolAction> = emptyList()) {
@@ -156,7 +155,7 @@ const val VOICE_PHOTOS_OFF = "turn on Voice photos in Meta AI settings before ta
 /** The model behind the assistant. The conversation comes with each question, from the diary; tools from [hub], [phone] and [handset]. */
 class Brain(
     private val store: AssistantConfigStore, private val diary: Diary, private val hub: McpHub, phone: Phone, private val appTools: AppTools,
-    private val chatGpt: ChatGptPlan, handset: Handset,
+    private val chatGpt: ChatGptPlan, handset: Handset, private val http: OkHttpClient,
 ) {
     private val phoneTools = PhoneTools(phone)
     private val handsetTools = HandsetTools(handset) { messaging }
@@ -726,31 +725,13 @@ class Brain(
         )
     }
 
-    /** The answer's text. Cancelled with its turn: a blocking read ignores cancellation, so the connection is closed under it. */
-    private suspend fun post(url: String, headers: Map<String, String>, body: String): String = suspendCancellableCoroutine { call ->
-        val http = URL(url).openConnection() as HttpURLConnection
-        // disconnect can wait on the read it ends, so not on the cancelling thread.
-        call.invokeOnCancellation { thread { http.disconnect() } }
-        try {
-            http.requestMethod = "POST"
-            http.connectTimeout = 5_000
-            // A local model reading a picture can take a while; each turn still has its own budget above.
-            http.readTimeout = 45_000
-            http.doOutput = true
-            http.setRequestProperty("content-type", "application/json")
-            headers.forEach(http::setRequestProperty)
-            http.outputStream.use { it.write(body.toByteArray()) }
-            val code = http.responseCode
-            val text = (if (code in 200..299) http.inputStream else http.errorStream)?.use { it.readBytes().decodeToString() }.orEmpty()
-            if (code !in 200..299) {
-                throw ModelRefused(code, errorMessage(text) ?: text.take(200), refusalOf(code, text))
-            }
-            call.resume(text)
-        } catch (error: Exception) {
-            call.resumeWithException(error)
-        } finally {
-            http.disconnect()
-        }
+    /** The answer's text. */
+    private suspend fun post(url: String, headers: Map<String, String>, body: String): String {
+        val request = httpRequest(url, mapOf("content-type" to "application/json") + headers, body.toByteArray())
+        // A local model reading a picture can take a while; each turn still has its own budget above.
+        val (code, text) = http.within(5_000, 45_000).newCall(request).read { it.code to it.text() }
+        if (code !in 200..299) throw ModelRefused(code, errorMessage(text) ?: text.take(200), refusalOf(code, text))
+        return text
     }
 
     private fun base64(bytes: ByteArray): String = Base64.encodeToString(bytes, Base64.NO_WRAP)

@@ -1,5 +1,6 @@
 package com.macedonga.visor.json
 
+import com.macedonga.visor.FakeHttp
 import com.macedonga.visor.FakeKeystore
 import com.macedonga.visor.data.maps.LatLng
 import com.macedonga.visor.data.maps.Mode

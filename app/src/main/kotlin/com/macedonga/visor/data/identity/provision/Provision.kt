@@ -8,7 +8,7 @@ import com.macedonga.visor.data.glasses.protocol.IdentityMsgType
 import com.macedonga.visor.data.glasses.protocol.IdentityStatus
 import com.macedonga.visor.data.glasses.protocol.ServiceId
 import com.macedonga.visor.data.glasses.session.DataXConnection
-import com.macedonga.visor.data.identity.UrlConnectionPost
+import com.macedonga.visor.data.identity.OkHttpPost
 import com.macedonga.visor.data.identity.point64
 import com.macedonga.visor.data.identity.publicKeyOf
 import com.macedonga.visor.data.identity.pyUrlencode
@@ -85,7 +85,7 @@ class PairingBackend(private val token: String) {
     private fun post(method: String, fields: Map<String, String>, receiptKey: String): OwnershipReceipt {
         val form = gzip(pyUrlencode(fields).toByteArray(Charsets.US_ASCII))
         val reply = try {
-            UrlConnectionPost.post(
+            OkHttpPost.post(
                 "$GRAPH_BASE/$method",
                 mapOf(
                     "Content-Type" to "application/x-www-form-urlencoded",

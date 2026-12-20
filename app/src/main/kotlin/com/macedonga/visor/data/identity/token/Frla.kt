@@ -1,7 +1,7 @@
 package com.macedonga.visor.data.identity.token
 
 import com.macedonga.visor.BuildConfig
-import com.macedonga.visor.data.identity.UrlConnectionPost
+import com.macedonga.visor.data.identity.OkHttpPost
 import com.macedonga.visor.data.identity.pyUrlencode
 import com.macedonga.visor.data.identity.text
 import java.util.UUID
@@ -32,7 +32,7 @@ internal fun authPost(url: String, fields: Map<String, String>, authorization: S
         put("User-Agent", META_USER_AGENT)
     }
     val reply = try {
-        UrlConnectionPost.post(url, headers, pyUrlencode(fields).toByteArray(Charsets.US_ASCII))
+        OkHttpPost.post(url, headers, pyUrlencode(fields).toByteArray(Charsets.US_ASCII))
     } catch (error: Exception) {
         // Refusals come back as replies; only a server never reached lands here.
         throw TokenError("Meta could not be reached: ${error.message}", unreachable = true)

@@ -1,31 +1,18 @@
 package com.macedonga.visor.data.identity
 
+import com.macedonga.visor.data.http.Http
+import com.macedonga.visor.data.http.httpRequest
+import com.macedonga.visor.data.http.within
 import com.macedonga.visor.domain.login.HttpPost
 import com.macedonga.visor.domain.login.HttpReply
-import java.net.HttpURLConnection
-import java.net.URL
 
 /** 30 s connect and read timeouts. */
-object UrlConnectionPost : HttpPost {
+object OkHttpPost : HttpPost {
 
-    override fun post(url: String, headers: Map<String, String>, body: ByteArray): HttpReply {
-        val connection = URL(url).openConnection() as HttpURLConnection
-        try {
-            connection.requestMethod = "POST"
-            connection.doOutput = true
-            connection.connectTimeout = TIMEOUT_MILLIS
-            connection.readTimeout = TIMEOUT_MILLIS
-            headers.forEach { (name, value) -> connection.setRequestProperty(name, value) }
-            connection.outputStream.use { it.write(body) }
-            val status = connection.responseCode
-            val stream = if (status >= 400) connection.errorStream else connection.inputStream
-            return HttpReply(status, stream?.use { it.readBytes() } ?: ByteArray(0))
-        } finally {
-            connection.disconnect()
-        }
-    }
+    override fun post(url: String, headers: Map<String, String>, body: ByteArray): HttpReply =
+        Http.client.within(TIMEOUT_MS, TIMEOUT_MS).newCall(httpRequest(url, headers, body)).execute().use { HttpReply(it.code, it.body.bytes()) }
 
-    private const val TIMEOUT_MILLIS = 30_000
+    private const val TIMEOUT_MS = 30_000L
 }
 
 /** Python's `urllib.parse.urlencode(fields)` for a dict of strings, in insertion order. */

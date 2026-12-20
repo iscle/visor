@@ -2,6 +2,8 @@ package com.macedonga.visor.data.assistant.mcp
 
 import com.macedonga.visor.data.assistant.api.RpcMessage
 import com.macedonga.visor.data.assistant.api.errorMessage
+import com.macedonga.visor.data.http.read
+import com.macedonga.visor.data.http.readEvents
 import com.macedonga.visor.domain.model.assistant.McpException
 import com.macedonga.visor.domain.model.assistant.Transport
 import com.macedonga.visor.domain.util.LooseList
@@ -17,13 +19,9 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.Call
 import okhttp3.HttpUrl
@@ -32,22 +30,14 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
-import okio.BufferedSource
 
 internal val JSON = "application/json".toMediaType()
 
-/** Runs the call, cancelled for real with the coroutine; [read] gets the response, which is closed after. */
-internal suspend fun <T> Call.fetch(read: (Response) -> T): T = coroutineScope {
-    val call = this@fetch
-    val watcher = launch { try { awaitCancellation() } finally { call.cancel() } }
-    try {
-        withContext(Dispatchers.IO) { call.execute().use(read) }
-    } catch (error: IOException) {
-        currentCoroutineContext().ensureActive()
-        throw error.asMcp()
-    } finally {
-        watcher.cancel()
-    }
+/** [Call.read], with an I/O failure as an [McpException]. */
+internal suspend fun <T> Call.fetch(take: (Response) -> T): T = try {
+    read { take(it) }
+} catch (error: IOException) {
+    throw error.asMcp()
 }
 
 /** An I/O failure in the words of [McpException]. */
@@ -77,30 +67,6 @@ internal fun Response.requireSuccess(session: Boolean) {
         408, 504 -> McpException(McpException.Kind.TIMEOUT, detail)
         else -> McpException(McpException.Kind.PROTOCOL, detail)
     }
-}
-
-/** Server-Sent Events from [source], each as its name and data; reading stops when [onEvent] says false. */
-internal fun readEvents(source: BufferedSource, onEvent: (event: String, data: String) -> Boolean) {
-    var event = ""
-    val data = StringBuilder()
-    while (true) {
-        val line = source.readUtf8Line() ?: break
-        if (line.isEmpty()) {
-            if (data.isNotEmpty() && !onEvent(event.ifEmpty { "message" }, data.removeSuffix("\n").toString())) return
-            event = ""
-            data.setLength(0)
-            continue
-        }
-        if (line.startsWith(":")) continue
-        val colon = line.indexOf(':')
-        val field = if (colon < 0) line else line.substring(0, colon)
-        val value = if (colon < 0) "" else line.substring(colon + 1).removePrefix(" ")
-        when (field) {
-            "event" -> event = value
-            "data" -> data.append(value).append('\n')
-        }
-    }
-    if (data.isNotEmpty()) onEvent(event.ifEmpty { "message" }, data.removeSuffix("\n").toString())
 }
 
 /** One JSON-RPC message or a batch of them, as a list; anything else is no messages. */
@@ -175,7 +141,7 @@ internal class StreamableHttp(
                 val type = response.body.contentType()?.let { "${it.type}/${it.subtype}" }.orEmpty()
                 var reply: RpcMessage? = null
                 when (type) {
-                    "text/event-stream" -> readEvents(response.body.source()) { _, data ->
+                    "text/event-stream" -> response.readEvents { _, data ->
                         for (m in messages(data)) if (m.isResponseTo(id)) reply = m else aside.trySend(m)
                         reply == null
                     }
@@ -256,7 +222,7 @@ internal class LegacySse(
                     response.requireSuccess(false)
                     val type = response.body.contentType()?.let { "${it.type}/${it.subtype}" }
                     if (type != "text/event-stream") throw McpException(McpException.Kind.NOT_MCP, "the server answered with ${type ?: "nothing"}, not an event stream")
-                    readEvents(response.body.source()) { event, data ->
+                    response.readEvents { event, data ->
                         if (event == "endpoint") {
                             url.resolve(data.trim())?.let(ready::complete)
                         } else {

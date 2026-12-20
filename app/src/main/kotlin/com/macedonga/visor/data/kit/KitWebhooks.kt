@@ -2,6 +2,9 @@
 
 package com.macedonga.visor.data.kit
 
+import com.macedonga.visor.data.http.httpRequest
+import com.macedonga.visor.data.http.read
+import com.macedonga.visor.data.http.within
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.domain.model.apps.NetworkClient
 import com.macedonga.visor.domain.util.VisorJson
@@ -17,8 +20,6 @@ import com.macedonga.visor.kit.server.Caller
 import com.macedonga.visor.kit.server.Dispatcher
 import com.macedonga.visor.kit.server.JsonRpcSession
 import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
 import java.util.concurrent.ConcurrentHashMap
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
@@ -39,6 +40,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.encodeToJsonElement
+import okhttp3.OkHttpClient
 
 /**
  * Posts the events of each network client's webhook topics to its URL, while the network door is open. Each client
@@ -47,7 +49,7 @@ import kotlinx.serialization.json.encodeToJsonElement
  * by the hex SHA-256 of the client's token, which the receiver can work out and Visor keeps.
  */
 @Singleton
-class KitWebhooks @Inject constructor(private val clients: NetworkClients, private val log: EventLog) {
+class KitWebhooks @Inject constructor(private val clients: NetworkClients, private val log: EventLog, private val http: OkHttpClient) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     fun start(dispatcher: Dispatcher) {
@@ -128,17 +130,9 @@ class KitWebhooks @Inject constructor(private val clients: NetworkClients, priva
     private class Failure(val what: String, val passing: Boolean)
 
     /** Posts [bytes] once. Null when the receiver took them. */
-    private fun send(url: String, bytes: ByteArray, signature: String): Failure? = try {
-        val connection = URL(url).openConnection() as HttpURLConnection
-        connection.connectTimeout = TIMEOUT_MS
-        connection.readTimeout = TIMEOUT_MS
-        connection.requestMethod = "POST"
-        connection.doOutput = true
-        connection.setRequestProperty("Content-Type", "application/json")
-        connection.setRequestProperty("X-Visor-Signature", "sha256=$signature")
-        connection.outputStream.use { it.write(bytes) }
-        val code = connection.responseCode
-        connection.disconnect()
+    private suspend fun send(url: String, bytes: ByteArray, signature: String): Failure? = try {
+        val request = httpRequest(url, mapOf("Content-Type" to "application/json", "X-Visor-Signature" to "sha256=$signature"), bytes)
+        val code = http.within(TIMEOUT_MS, TIMEOUT_MS).newCall(request).read { it.code }
         if (code in 200..299) null else Failure("answered $code", code == 429 || code >= 500)
     } catch (e: IOException) {
         Failure("failed: ${e.message}", passing = true)
@@ -159,7 +153,7 @@ class KitWebhooks @Inject constructor(private val clients: NetworkClients, priva
 
     private companion object {
         const val HMAC = "HmacSHA256"
-        const val TIMEOUT_MS = 5_000
+        const val TIMEOUT_MS = 5_000L
         const val TRIES = 3
         const val RETRY_MS = 2_000L
         const val QUIET_MS = 60_000L

@@ -16,8 +16,6 @@ import com.macedonga.visor.domain.model.assistant.MediaControl
 import com.macedonga.visor.domain.model.media.Place
 import com.macedonga.visor.presentation.settings.icon
 import dagger.hilt.android.EntryPointAccessors
-import java.io.ByteArrayInputStream
-import java.net.HttpURLConnection
 import java.time.LocalDate
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
@@ -38,22 +36,12 @@ class PhoneTest {
 
     // ---- The weather ----
 
-    private val asked = ArrayList<String>()
+    private val asked get() = FakeHttp.requests.map { it.url }
 
     /** Every address answers [body]. */
-    private fun answer(code: Int, body: String) = Urls.open { url ->
-        asked += url.toString()
-        object : HttpURLConnection(url) {
-            override fun connect() = Unit
-            override fun disconnect() = Unit
-            override fun usingProxy() = false
-            override fun getResponseCode() = code
-            override fun getInputStream() = ByteArrayInputStream(body.toByteArray())
-            override fun getErrorStream() = ByteArrayInputStream(body.toByteArray())
-        }
-    }
+    private fun answer(code: Int, body: String) = FakeHttp.start { FakeHttp.Reply(code, body) }
 
-    @After fun offline() = Urls.close()
+    @After fun offline() = FakeHttp.stop()
 
     @Test fun `a place by name, with its country`() {
         answer(200, """{"results":[{"name":"Skopje","country":"North Macedonia","latitude":42.0,"longitude":21.43}]}""")

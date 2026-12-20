@@ -1,6 +1,11 @@
 package com.macedonga.visor.data.assistant
 
 import com.macedonga.visor.data.assistant.api.errorMessage
+import com.macedonga.visor.data.http.Http
+import com.macedonga.visor.data.http.httpRequest
+import com.macedonga.visor.data.http.read
+import com.macedonga.visor.data.http.text
+import com.macedonga.visor.data.http.within
 import com.macedonga.visor.domain.model.assistant.ANTHROPIC_API
 import com.macedonga.visor.domain.model.assistant.AssistantConfig
 import com.macedonga.visor.domain.model.assistant.ModelInfo
@@ -11,8 +16,6 @@ import com.macedonga.visor.domain.util.LooseList
 import com.macedonga.visor.domain.util.LooseLong
 import com.macedonga.visor.domain.util.LooseString
 import com.macedonga.visor.domain.util.VisorJson
-import java.net.HttpURLConnection
-import java.net.URL
 import java.net.URLEncoder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -66,20 +69,11 @@ private class ModelPage(
 
 private fun created(iso: String): Long = runCatching { java.time.Instant.parse(iso).epochSecond }.getOrDefault(0L)
 
-private fun get(url: String, headers: Map<String, String>): String {
-    val http = URL(url).openConnection() as HttpURLConnection
-    try {
-        http.connectTimeout = 5_000
-        http.readTimeout = 15_000
-        headers.forEach(http::setRequestProperty)
-        val code = http.responseCode
-        val text = (if (code in 200..299) http.inputStream else http.errorStream)?.use { it.readBytes().decodeToString() }.orEmpty()
-        if (code !in 200..299) {
-            val message = errorMessage(text) ?: text.take(200)
-            throw ModelsError(refused = code == 401 || code == 403, message = message.ifEmpty { "HTTP $code" }, why = refusalOf(code, text))
-        }
-        return text
-    } finally {
-        http.disconnect()
+private suspend fun get(url: String, headers: Map<String, String>): String {
+    val (code, text) = Http.client.within(5_000, 15_000).newCall(httpRequest(url, headers)).read { it.code to it.text() }
+    if (code !in 200..299) {
+        val message = errorMessage(text) ?: text.take(200)
+        throw ModelsError(refused = code == 401 || code == 403, message = message.ifEmpty { "HTTP $code" }, why = refusalOf(code, text))
     }
+    return text
 }

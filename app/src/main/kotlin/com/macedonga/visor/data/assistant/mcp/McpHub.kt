@@ -66,9 +66,11 @@ class Toolbox(val tools: List<ExposedTool>, val prompt: String) {
  * calls the model makes, tokens refreshed before they run out, and sign-ins through the browser.
  */
 @Singleton
-class McpHub @Inject constructor(@ApplicationContext private val context: Context, override val store: McpStore) : McpRepository {
+class McpHub @Inject constructor(
+    @ApplicationContext private val context: Context, override val store: McpStore, client: OkHttpClient,
+) : McpRepository {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val http = OkHttpClient.Builder()
+    private val http = client.newBuilder().followSslRedirects(true)
         .connectTimeout(6, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS).writeTimeout(15, TimeUnit.SECONDS)
         .build()
 

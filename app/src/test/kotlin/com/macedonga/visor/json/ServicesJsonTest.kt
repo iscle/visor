@@ -86,6 +86,7 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import com.macedonga.visor.FakeHttp
 
 /** The glasses' services that carry JSON over the link or fetch it for them, each answering over a real link in memory. */
 @OptIn(KitInternal::class)

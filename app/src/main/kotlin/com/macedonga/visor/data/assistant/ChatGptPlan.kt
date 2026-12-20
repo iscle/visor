@@ -9,6 +9,11 @@ import com.macedonga.visor.data.assistant.mcp.OAuth
 import com.macedonga.visor.data.assistant.mcp.OAuthError
 import com.macedonga.visor.data.assistant.mcp.awaitLoopback
 import com.macedonga.visor.data.assistant.mcp.loopbackSocket
+import com.macedonga.visor.data.http.httpRequest
+import com.macedonga.visor.data.http.read
+import com.macedonga.visor.data.http.readEvents
+import com.macedonga.visor.data.http.text
+import com.macedonga.visor.data.http.within
 import com.macedonga.visor.data.storage.Shelf
 import com.macedonga.visor.data.storage.Stores
 import com.macedonga.visor.domain.model.assistant.ChatGptRefusal
@@ -25,15 +30,10 @@ import com.macedonga.visor.domain.util.LooseList
 import com.macedonga.visor.domain.util.LooseString
 import com.macedonga.visor.domain.util.VisorJson
 import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
 import java.net.URLEncoder
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlin.concurrent.thread
-import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -47,7 +47,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -61,6 +60,8 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.jsonObject
+import okhttp3.OkHttpClient
+import okhttp3.Response
 
 /**
  * Sign in with ChatGPT: the person's Plus or Pro plan pays for the answers instead of an API key. OpenAI's flow for
@@ -68,7 +69,7 @@ import kotlinx.serialization.json.jsonObject
  * Responses API with the access token, streamed and stored nowhere.
  */
 @Singleton
-class ChatGptPlan @Inject constructor(stores: Stores, private val store: AssistantConfigStore) : ChatGptRepository {
+class ChatGptPlan @Inject constructor(stores: Stores, private val store: AssistantConfigStore, private val http: OkHttpClient) : ChatGptRepository {
 
     private val saved = stores.part(Shelf.SECRETS, "chatgpt_plan", Account())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -249,27 +250,19 @@ class ChatGptPlan @Inject constructor(stores: Stores, private val store: Assista
     }
 
     /** The models the plan offers to this account, in the plan's order. */
-    suspend fun models(): List<ModelInfo> = withContext(Dispatchers.IO) {
-        val http = URL("$OPENAI_API/models").openConnection() as HttpURLConnection
-        try {
-            http.connectTimeout = 5_000
-            http.readTimeout = 15_000
-            http.setRequestProperty("Authorization", "Bearer ${token()}")
-            val code = http.responseCode
-            val text = (if (code in 200..299) http.inputStream else http.errorStream)?.use { it.readBytes().decodeToString() }.orEmpty()
-            if (code !in 200..299) {
-                note("the model list answered $code: ${text.take(200)}")
-                throw ModelsError(refused = code == 401 || code == 403, message = problem(code, text))
-            }
-            // {"models": [{slug, display_name, visibility}]}: the ones to show are "list", in the server's order.
-            val models = VisorJson.decodeFromString<PlanModels>(text).models
-                .filter { it.visibility == "list" && it.slug.isNotBlank() }
-                .map { ModelInfo(it.slug, it.displayName.ifBlank { it.slug }, 0) }
-            if (models.isEmpty()) note("the model list named no models: ${text.take(300)}")
-            models
-        } finally {
-            http.disconnect()
+    suspend fun models(): List<ModelInfo> {
+        val request = httpRequest("$OPENAI_API/models", mapOf("Authorization" to "Bearer ${token()}"))
+        val (code, text) = http.within(5_000, 15_000).newCall(request).read { it.code to it.text() }
+        if (code !in 200..299) {
+            note("the model list answered $code: ${text.take(200)}")
+            throw ModelsError(refused = code == 401 || code == 403, message = problem(code, text))
         }
+        // {"models": [{slug, display_name, visibility}]}: the ones to show are "list", in the server's order.
+        val models = VisorJson.decodeFromString<PlanModels>(text).models
+            .filter { it.visibility == "list" && it.slug.isNotBlank() }
+            .map { ModelInfo(it.slug, it.displayName.ifBlank { it.slug }, 0) }
+        if (models.isEmpty()) note("the model list named no models: ${text.take(300)}")
+        return models
     }
 
     /**
@@ -354,93 +347,67 @@ class ChatGptPlan @Inject constructor(stores: Stores, private val store: Assista
     }
 
     /** A form post to the token endpoint. */
-    private suspend fun form(vararg fields: Pair<String, String>): PlanTokens = withContext(Dispatchers.IO) {
-        val http = URL(TOKEN).openConnection() as HttpURLConnection
-        try {
-            http.requestMethod = "POST"
-            http.connectTimeout = 10_000
-            http.readTimeout = 20_000
-            http.doOutput = true
-            http.setRequestProperty("content-type", "application/x-www-form-urlencoded")
-            http.setRequestProperty("accept", "application/json")
-            http.outputStream.use { out ->
-                out.write(fields.joinToString("&") { (k, v) -> k + "=" + URLEncoder.encode(v, "UTF-8") }.toByteArray())
-            }
-            val code = http.responseCode
-            val text = (if (code in 200..299) http.inputStream else http.errorStream)?.use { it.readBytes().decodeToString() }.orEmpty()
-            if (code !in 200..299) {
-                val refusal = OAuthError.of(text) ?: OAuthError()
-                val words = listOf(refusal.error, refusal.description).filter { it.isNotEmpty() }.joinToString(": ")
-                if (refusal.error in REFUSED_GRANTS) throw TokenRefused(words)
-                error(words.ifEmpty { "the sign-in answered $code" })
-            }
-            VisorJson.decodeFromString<PlanTokens>(text)
-        } finally {
-            http.disconnect()
+    private suspend fun form(vararg fields: Pair<String, String>): PlanTokens {
+        val request = httpRequest(
+            TOKEN, mapOf("content-type" to "application/x-www-form-urlencoded", "accept" to "application/json"),
+            fields.joinToString("&") { (k, v) -> k + "=" + URLEncoder.encode(v, "UTF-8") }.toByteArray(),
+        )
+        val (code, text) = http.within(10_000, 20_000).newCall(request).read { it.code to it.text() }
+        if (code !in 200..299) {
+            val refusal = OAuthError.of(text) ?: OAuthError()
+            val words = listOf(refusal.error, refusal.description).filter { it.isNotEmpty() }.joinToString(": ")
+            if (refusal.error in REFUSED_GRANTS) throw TokenRefused(words)
+            error(words.ifEmpty { "the sign-in answered $code" })
         }
+        return VisorJson.decodeFromString<PlanTokens>(text)
     }
 
     /** The streamed call: the HTTP status and the final response; a stream that fails throws its error. */
-    private suspend fun stream(body: ResponsesRequest, token: String): Pair<Int, ResponsesAnswer> = suspendCancellableCoroutine { call ->
-        val http = URL("$OPENAI_API/responses").openConnection() as HttpURLConnection
-        call.invokeOnCancellation { thread { http.disconnect() } }
-        try {
-            http.requestMethod = "POST"
-            http.connectTimeout = 5_000
-            http.readTimeout = 45_000
-            http.doOutput = true
-            http.setRequestProperty("content-type", "application/json")
-            http.setRequestProperty("accept", "text/event-stream")
-            http.setRequestProperty("Authorization", "Bearer $token")
-            http.outputStream.use { it.write(VisorJson.encodeToString(body).toByteArray()) }
-            val code = http.responseCode
-            if (code == 401) {
-                call.resume(401 to ResponsesAnswer())
-                return@suspendCancellableCoroutine
-            }
-            if (code !in 200..299) {
-                val text = http.errorStream?.use { it.readBytes().decodeToString() }.orEmpty()
-                failed(code, runCatching { VisorJson.decodeFromString<PlanFailure>(text) }.getOrNull())
-            }
-            var done: ResponsesAnswer? = null
-            val items = ArrayList<JsonObject>()
-            val deltas = StringBuilder()
-            val seen = linkedMapOf<String, Int>()
-            http.inputStream.bufferedReader().useLines { lines ->
-                for (line in lines) {
-                    if (!line.startsWith("data:")) continue
-                    val event = runCatching { VisorJson.decodeFromString<PlanEvent>(line.removePrefix("data:").trim()) }.getOrNull() ?: continue
-                    seen[event.type] = (seen[event.type] ?: 0) + 1
-                    when (event.type) {
-                        "response.output_item.done" -> event.item?.let(items::add)
-                        "response.output_text.delta" -> deltas.append(event.delta)
-                        "response.completed", "response.incomplete" -> {
-                            done = VisorJson.decodeFromJsonElement<ResponsesAnswer>(requireNotNull(event.response) { "the answer came without a response" })
-                            break
-                        }
-                        // Mid-stream there is no status: a failure counts as the server's, unless failed() knows better.
-                        "response.failed" -> failed(502, event.response?.let { VisorJson.decodeFromJsonElement<PlanFailure>(it) })
-                        "error" -> failed(502, VisorJson.decodeFromString<PlanFailure>(line.removePrefix("data:").trim()))
-                    }
-                }
-            }
-            var answer = done ?: error("the answer stopped before it was complete")
-            // OpenAI's own client reads the answer from the stream, not from the last event: the items, else the text.
-            if (answer.output.isEmpty()) {
-                when {
-                    items.isNotEmpty() -> answer = answer.copy(output = items)
-                    deltas.isNotEmpty() -> answer = answer.copy(output = listOf(element(OutputMessage(deltas.toString())).jsonObject))
-                    else -> note("an answer came back with no output (${answer.status}; events ${seen.entries.joinToString { "${it.key} x${it.value}" }})")
-                }
-            }
-            _limited.value = false
-            _notShared.value = false
-            call.resume(code to answer)
-        } catch (error: Exception) {
-            call.resumeWithException(error)
-        } finally {
-            http.disconnect()
+    private suspend fun stream(body: ResponsesRequest, token: String): Pair<Int, ResponsesAnswer> {
+        val request = httpRequest(
+            "$OPENAI_API/responses", mapOf("content-type" to "application/json", "accept" to "text/event-stream", "Authorization" to "Bearer $token"),
+            VisorJson.encodeToString(body).toByteArray(),
+        )
+        return http.within(5_000, 45_000).newCall(request).read { response ->
+            val code = response.code
+            if (code == 401) return@read 401 to ResponsesAnswer()
+            if (code !in 200..299) failed(code, runCatching { VisorJson.decodeFromString<PlanFailure>(response.text()) }.getOrNull())
+            code to answer(response)
         }
+    }
+
+    /** The final response in the events of [response]. */
+    private fun answer(response: Response): ResponsesAnswer {
+        var done: ResponsesAnswer? = null
+        val items = ArrayList<JsonObject>()
+        val deltas = StringBuilder()
+        val seen = linkedMapOf<String, Int>()
+        response.readEvents { _, data ->
+            val event = runCatching { VisorJson.decodeFromString<PlanEvent>(data) }.getOrNull() ?: return@readEvents true
+            seen[event.type] = (seen[event.type] ?: 0) + 1
+            when (event.type) {
+                "response.output_item.done" -> event.item?.let(items::add)
+                "response.output_text.delta" -> deltas.append(event.delta)
+                "response.completed", "response.incomplete" ->
+                    done = VisorJson.decodeFromJsonElement<ResponsesAnswer>(requireNotNull(event.response) { "the answer came without a response" })
+                // Mid-stream there is no status: a failure counts as the server's, unless failed() knows better.
+                "response.failed" -> failed(502, event.response?.let { VisorJson.decodeFromJsonElement<PlanFailure>(it) })
+                "error" -> failed(502, VisorJson.decodeFromString<PlanFailure>(data))
+            }
+            done == null
+        }
+        var answer = done ?: error("the answer stopped before it was complete")
+        // OpenAI's own client reads the answer from the stream, not from the last event: the items, else the text.
+        if (answer.output.isEmpty()) {
+            when {
+                items.isNotEmpty() -> answer = answer.copy(output = items)
+                deltas.isNotEmpty() -> answer = answer.copy(output = listOf(element(OutputMessage(deltas.toString())).jsonObject))
+                else -> note("an answer came back with no output (${answer.status}; events ${seen.entries.joinToString { "${it.key} x${it.value}" }})")
+            }
+        }
+        _limited.value = false
+        _notShared.value = false
+        return answer
     }
 
     /** An error from the plan, worded as the other providers' are; a reached limit is kept for the settings to show. */

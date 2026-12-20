@@ -34,7 +34,7 @@ internal fun graphPost(
     fields["format"] = "json"
     val body = pyUrlencode(fields).toByteArray(Charsets.US_ASCII)
     val reply = try {
-        UrlConnectionPost.post(url, mapOf("Authorization" to authorization, "Content-Type" to "application/x-www-form-urlencoded"), body)
+        OkHttpPost.post(url, mapOf("Authorization" to authorization, "Content-Type" to "application/x-www-form-urlencoded"), body)
     } catch (error: Exception) {
         throw TokenError("Meta could not be reached: ${error.message}", unreachable = true)
     }

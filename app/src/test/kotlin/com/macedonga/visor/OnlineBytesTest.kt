@@ -8,6 +8,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.macedonga.visor.data.account.AccountLinking
 import com.macedonga.visor.data.account.MetaLogin
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
+import com.macedonga.visor.data.http.Http
 import com.macedonga.visor.data.identity.token.Token
 import com.macedonga.visor.data.identity.token.WebLoginSource
 import com.macedonga.visor.data.internet.BloksRelay
@@ -50,7 +51,7 @@ class OnlineBytesTest {
     private val app: Application get() = ApplicationProvider.getApplicationContext()
     private val log by lazy { EventLog(app) }
     private val requests = RequestLog()
-    private fun online(reply: (FakeHttp.Request) -> FakeHttp.Reply) = FakeHttp.install(reply)
+    private fun online(reply: (FakeHttp.Request) -> FakeHttp.Reply) = FakeHttp.start(reply)
     private fun offline() = online { throw IOException("offline") }
     private fun allow(vararg p: String) = shadowOf(app).grantPermissions(*p)
     private fun gunzip(b: ByteArray) = GZIPInputStream(ByteArrayInputStream(b)).readBytes()
@@ -60,7 +61,7 @@ class OnlineBytesTest {
     fun setUp() { Locale.setDefault(Locale.US); offline() }
 
     @After
-    fun tearDown() { FakeHttp.answer = null }
+    fun tearDown() = FakeHttp.stop()
 
     private fun loggedIn(): MetaLogin {
         FakeKeystore.install()
@@ -75,7 +76,7 @@ class OnlineBytesTest {
 
     @Test
     fun `a web request of a web app`() = lineTest { line ->
-        val relay = PhoneHttpRelay(requests, log)
+        val relay = PhoneHttpRelay(requests, log, Http.client)
         fun request(url: String, rest: ByteArray = ByteArray(0)) = Pb.text(2, url) + Pb.bytes(5, Pb.text(1, "Accept") + Pb.text(2, "x/y")) + rest
         relay.handle(message(0x8001, 41111, 8, request("ftp://a.b")), line.mux); line.pinNext("relay not http")
         relay.handle(message(0x8001, 41111, 8, request("https://a.b/1")), line.mux); line.pinNext("relay offline")
@@ -95,7 +96,7 @@ class OnlineBytesTest {
 
     @Test
     fun `data the glasses fetch`() = lineTest { line ->
-        val fetcher = DataFetcher(app, log, requests)
+        val fetcher = DataFetcher(app, log, requests, Http.client)
         suspend fun ask(url: String, rest: ByteArray = ByteArray(0)) = line.ask(fetcher, DataFetcher.SVC, 0, Pb.text(1, url) + rest)
         ask("gopher://x"); line.pinNext("fetch unknown scheme")
         ask("https://a.b/1"); line.pinNext("fetch offline")

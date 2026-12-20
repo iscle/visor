@@ -14,6 +14,9 @@ import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.glasses.settings.GlassesSettings
 import com.macedonga.visor.data.glasses.settings.PERMISSIONS_NAMESPACE
 import com.macedonga.visor.data.glasses.settings.permissionObject
+import com.macedonga.visor.data.http.httpRequest
+import com.macedonga.visor.data.http.read
+import com.macedonga.visor.data.http.within
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.media.AirshipReceiver
 import com.macedonga.visor.data.media.AppInstall
@@ -27,8 +30,6 @@ import com.macedonga.visor.kit.protocol.ErrorCode
 import com.macedonga.visor.kit.protocol.KitInternal
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
-import java.net.HttpURLConnection
-import java.net.URL
 import java.security.MessageDigest
 import java.security.PrivateKey
 import javax.inject.Inject
@@ -42,6 +43,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import okhttp3.OkHttpClient
 
 /** A pair set up for the toolkit: what an app link to it needs. */
 class ToolkitReady(val address: String, val appKey: PrivateKey, val appPublicKey: ByteArray, val version: Long, val salt: ByteArray)
@@ -62,6 +64,7 @@ class Toolkit @Inject constructor(
     private val login: MetaLogin,
     private val airship: AirshipReceiver,
     private val log: EventLog,
+    private val http: OkHttpClient,
 ) {
     private val _progress = MutableStateFlow<ToolkitProgress>(ToolkitProgress.Idle)
     val progress: StateFlow<ToolkitProgress> = _progress.asStateFlow()
@@ -168,17 +171,14 @@ class Toolkit @Inject constructor(
 
     private suspend fun download(url: String, sha256: String, file: File) = withContext(Dispatchers.IO) {
         file.parentFile?.mkdirs()
-        val c = URL(url).openConnection() as HttpURLConnection
-        try {
-            c.setRequestProperty("Authorization", "OAuth ${login.source.get().value}")
-            c.connectTimeout = 30_000
-            c.readTimeout = 60_000
-            if (c.responseCode != 200) throw KitException(ErrorCode.FAILED, "Meta's store answered ${c.responseCode} for the toolkit app.")
-            val total = c.contentLengthLong.takeIf { it > 0 }
+        val request = httpRequest(url, mapOf("Authorization" to "OAuth ${login.source.get().value}"))
+        http.within(30_000, 60_000).newCall(request).read { c ->
+            if (c.code != 200) throw KitException(ErrorCode.FAILED, "Meta's store answered ${c.code} for the toolkit app.")
+            val total = c.body.contentLength().takeIf { it > 0 }
             val digest = MessageDigest.getInstance("SHA-256")
             var have = 0L
             file.outputStream().use { out ->
-                c.inputStream.use { input ->
+                c.body.byteStream().use { input ->
                     val buffer = ByteArray(64 * 1024)
                     while (true) {
                         val n = input.read(buffer)
@@ -194,8 +194,6 @@ class Toolkit @Inject constructor(
                 file.delete()
                 throw KitException(ErrorCode.FAILED, "The toolkit app's download did not match Meta's checksum.")
             }
-        } finally {
-            c.disconnect()
         }
     }
 

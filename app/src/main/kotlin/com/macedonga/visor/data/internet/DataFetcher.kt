@@ -10,6 +10,9 @@ import com.google.protobuf.UnsafeByteOperations
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.Responder
+import com.macedonga.visor.data.http.httpRequest
+import com.macedonga.visor.data.http.read
+import com.macedonga.visor.data.http.within
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.log.responderScope
 import com.macedonga.visor.data.proto.datafetcher.ImageScale
@@ -20,8 +23,6 @@ import com.macedonga.visor.domain.util.VisorJson
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
-import java.net.HttpURLConnection
-import java.net.URL
 import java.util.concurrent.ConcurrentHashMap
 import java.util.zip.DeflaterOutputStream
 import javax.inject.Inject
@@ -40,6 +41,8 @@ import kotlinx.coroutines.sync.withPermit
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.nullable
 import kotlinx.serialization.builtins.serializer
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.OkHttpClient
 
 /**
  * svc9000, the data fetcher: the Display's apps (Instagram, messaging, the prompter) ask the phone for a URL and get
@@ -55,6 +58,7 @@ class DataFetcher @Inject constructor(
     @ApplicationContext private val context: Context,
     private val log: EventLog,
     private val requests: RequestLog,
+    private val http: OkHttpClient,
 ) : Responder {
     private val scope = responderScope(log, "Fetch")
     private val running = ConcurrentHashMap<Int, Job>()
@@ -122,31 +126,33 @@ class DataFetcher @Inject constructor(
         }
         if (target.url != q.url) requests.rename(id, target.url)
         val chunk = (if (q.chunkSize > 0) q.chunkSize else DEFAULT_CHUNK).coerceAtMost(MAX_CHUNK)
-        val c = runCatching { open(target) }.getOrElse {
+        val request = runCatching { httpRequest(target.url, target.headers + if (target.skip > 0) mapOf("Range" to "bytes=${target.skip}-") else emptyMap()) }.getOrElse {
             log.add("Fetch: ${host(target.url)} failed: ${it.message}")
             return refuse("failed: ${it.message}")
         }
         try {
-            val code = c.responseCode
-            if (code !in 200..299) {
-                log.add("Fetch: ${host(target.url)} answered $code")
-                return refuse("HTTP $code")
+            http.within(TIMEOUT_MS, TIMEOUT_MS).newCall(request).read { response ->
+                val code = response.code
+                if (code !in 200..299) {
+                    log.add("Fetch: ${host(target.url)} answered $code")
+                    return@read refuse("HTTP $code")
+                }
+                if (scale == null) {
+                    // From a byte on: a ranged answer says the whole length after its slash; a full one is skipped through.
+                    val ranged = code == 206
+                    val total = if (ranged) response.header("Content-Range")?.substringAfterLast('/')?.toLongOrNull() ?: -1 else response.body.contentLength()
+                    sent = stream(response.body.byteStream(), total, chunk, reply, mux, skip = if (ranged) 0 else target.skip)
+                } else {
+                    var body = response.body.bytes()
+                    scaled(body, scale)?.let { body = it; resized = true }
+                    val compressed = q.compress
+                    if (compressed) body = ByteArrayOutputStream().also { out -> DeflaterOutputStream(out).use { it.write(body) } }.toByteArray()
+                    sendAll(mux, reply, body, chunk, compressed)
+                    sent = body.size.toLong()
+                }
+                mux.sendStatus(reply, OK)
+                requests.finish(id, "HTTP $code" + (if (resized) ", scaled" else "") + (if (scheme == "instagram") ", for instagram://" else ""), failed = false, bytes = sent)
             }
-            if (scale == null) {
-                // From a byte on: a ranged answer says the whole length after its slash; a full one is skipped through.
-                val ranged = code == 206
-                val total = if (ranged) c.getHeaderField("Content-Range")?.substringAfterLast('/')?.toLongOrNull() ?: -1 else c.contentLengthLong
-                sent = stream(c.inputStream, total, chunk, reply, mux, skip = if (ranged) 0 else target.skip)
-            } else {
-                var body = c.inputStream.use { it.readBytes() }
-                scaled(body, scale)?.let { body = it; resized = true }
-                val compressed = q.compress
-                if (compressed) body = ByteArrayOutputStream().also { out -> DeflaterOutputStream(out).use { it.write(body) } }.toByteArray()
-                sendAll(mux, reply, body, chunk, compressed)
-                sent = body.size.toLong()
-            }
-            mux.sendStatus(reply, OK)
-            requests.finish(id, "HTTP $code" + (if (resized) ", scaled" else "") + (if (scheme == "instagram") ", for instagram://" else ""), failed = false, bytes = sent)
         } catch (error: CancellationException) {
             requests.finish(id, "cancelled", failed = false, bytes = sent)
             throw error
@@ -154,8 +160,6 @@ class DataFetcher @Inject constructor(
             log.add("Fetch: ${host(target.url)} broke off: ${error.message}")
             requests.finish(id, "broke off: ${error.message}", failed = true, bytes = sent)
             runCatching { mux.sendStatus(reply, INTERNAL_ERROR) }
-        } finally {
-            c.disconnect()
         }
     }
 
@@ -228,14 +232,6 @@ class DataFetcher @Inject constructor(
         for (at in body.indices step chunk) send(mux, reply, body, at, minOf(chunk, body.size - at), body.size.toLong(), compressed)
     }
 
-    private fun open(t: Target): HttpURLConnection = (URL(t.url).openConnection() as HttpURLConnection).apply {
-        for ((k, v) in t.headers) setRequestProperty(k, v)
-        if (t.skip > 0) setRequestProperty("Range", "bytes=${t.skip}-")
-        connectTimeout = TIMEOUT_MS
-        readTimeout = TIMEOUT_MS
-        instanceFollowRedirects = true
-    }
-
     /** The image fitted to the asked size and format; null to send it as it came, also when that is no bigger. */
     private fun scaled(image: ByteArray, s: ImageScale): ByteArray? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -258,7 +254,7 @@ class DataFetcher @Inject constructor(
         return out.takeIf { it.size < image.size }
     }
 
-    private fun host(url: String) = runCatching { URL(url).host }.getOrDefault("?")
+    private fun host(url: String) = url.toHttpUrlOrNull()?.host ?: "?"
 
     /** What to fetch, the headers to send with it, and from which byte. */
     private class Target(val url: String, val headers: Map<String, String>, val skip: Long)
@@ -303,7 +299,7 @@ class DataFetcher @Inject constructor(
         private const val FORMAT_WEBP = 2
         private const val DEFAULT_QUALITY = 85
         private const val PARALLEL = 4
-        private const val TIMEOUT_MS = 20_000
+        private const val TIMEOUT_MS = 20_000L
         private val HEADERS = MapSerializer(String.serializer(), LooseString.nullable)
         private val MESSAGE_AUTHORITIES = setOf("sms", "mms")
     }

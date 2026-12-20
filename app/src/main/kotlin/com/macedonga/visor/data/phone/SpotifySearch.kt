@@ -2,6 +2,10 @@ package com.macedonga.visor.data.phone
 
 import android.net.Uri
 import android.util.Base64
+import com.macedonga.visor.data.http.httpRequest
+import com.macedonga.visor.data.http.read
+import com.macedonga.visor.data.http.text
+import com.macedonga.visor.data.http.within
 import com.macedonga.visor.data.storage.Shelf
 import com.macedonga.visor.data.storage.Stores
 import com.macedonga.visor.domain.model.account.SpotifyTrack
@@ -10,18 +14,17 @@ import com.macedonga.visor.domain.util.LooseList
 import com.macedonga.visor.domain.util.LooseLong
 import com.macedonga.visor.domain.util.LooseString
 import com.macedonga.visor.domain.util.VisorJson
-import java.net.HttpURLConnection
-import java.net.URL
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import okhttp3.OkHttpClient
 
 /** Finds a track through Spotify's Web API with the wearer's own app's Client ID and secret; no user login. */
 @Singleton
-class SpotifySearch @Inject constructor(stores: Stores) : SpotifyRepository {
+class SpotifySearch @Inject constructor(stores: Stores, private val http: OkHttpClient) : SpotifyRepository {
     private val saved = stores.part(Shelf.SECRETS, "spotify", App())
 
     @Volatile private var token: String? = null
@@ -46,7 +49,7 @@ class SpotifySearch @Inject constructor(stores: Stores) : SpotifyRepository {
     /** The first track for [query], or null; why not goes to [note]. */
     suspend fun trackFor(query: String, note: (String) -> Unit): SpotifyTrack? = withContext(Dispatchers.IO) {
         runCatching {
-            val answer = request("GET", "$SEARCH?q=${Uri.encode(query)}&type=track&limit=1", "Bearer ${bearer()}")
+            val answer = request("$SEARCH?q=${Uri.encode(query)}&type=track&limit=1", "Bearer ${bearer()}")
             val track = VisorJson.decodeFromString<Found>(answer).tracks.items.firstOrNull()
             if (track == null) {
                 note("Spotify has no track for \"$query\"")
@@ -78,41 +81,27 @@ class SpotifySearch @Inject constructor(stores: Stores) : SpotifyRepository {
     )
 
     /** A token for the credentials, kept until it nearly expires. */
-    private fun bearer(): String {
+    private suspend fun bearer(): String {
         token?.let { if (System.currentTimeMillis() < tokenUntil) return it }
         val basic = Base64.encodeToString("$clientId:$clientSecret".toByteArray(), Base64.NO_WRAP)
-        val login = VisorJson.decodeFromString<Login>(request("POST", TOKEN, "Basic $basic", "grant_type=client_credentials"))
+        val login = VisorJson.decodeFromString<Login>(request(TOKEN, "Basic $basic", "grant_type=client_credentials"))
         val fresh = checkNotNull(login.token) { "No value for access_token" }
         tokenUntil = System.currentTimeMillis() + (LooseLong.read(login.seconds) ?: 3600) * 1000 - EXPIRY_MARGIN_MS
         token = fresh
         return fresh
     }
 
-    private fun request(method: String, url: String, auth: String, form: String? = null): String {
-        val http = URL(url).openConnection() as HttpURLConnection
-        try {
-            http.requestMethod = method
-            http.connectTimeout = TIMEOUT_MS
-            http.readTimeout = TIMEOUT_MS
-            http.setRequestProperty("Authorization", auth)
-            if (form != null) {
-                http.doOutput = true
-                http.setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
-                http.outputStream.use { it.write(form.toByteArray()) }
-            }
-            val code = http.responseCode
-            val text = (if (code in 200..299) http.inputStream else http.errorStream)?.use { it.readBytes().decodeToString() }.orEmpty()
-            if (code !in 200..299) error("answered $code: ${text.take(200)}")
-            return text
-        } finally {
-            http.disconnect()
-        }
+    private suspend fun request(url: String, auth: String, form: String? = null): String {
+        val request = httpRequest(url, mapOf("Authorization" to auth), form?.toByteArray())
+        val (code, text) = http.within(TIMEOUT_MS, TIMEOUT_MS).newCall(request).read { it.code to it.text() }
+        if (code !in 200..299) error("answered $code: ${text.take(200)}")
+        return text
     }
 
     private companion object {
         const val TOKEN = "https://accounts.spotify.com/api/token"
         const val SEARCH = "https://api.spotify.com/v1/search"
-        const val TIMEOUT_MS = 8_000
+        const val TIMEOUT_MS = 8_000L
         const val EXPIRY_MARGIN_MS = 60_000L
     }
 }

@@ -9,6 +9,9 @@ import android.content.Intent
 import com.macedonga.visor.BuildConfig
 import com.macedonga.visor.MainActivity
 import com.macedonga.visor.R
+import com.macedonga.visor.data.http.httpRequest
+import com.macedonga.visor.data.http.text
+import com.macedonga.visor.data.http.within
 import com.macedonga.visor.data.storage.Shelf
 import com.macedonga.visor.data.storage.Stores
 import com.macedonga.visor.domain.model.setup.Place
@@ -19,8 +22,6 @@ import com.macedonga.visor.domain.util.LooseList
 import com.macedonga.visor.domain.util.LooseString
 import com.macedonga.visor.domain.util.VisorJson
 import dagger.hilt.android.qualifiers.ApplicationContext
-import java.net.HttpURLConnection
-import java.net.URL
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
@@ -34,10 +35,11 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import okhttp3.OkHttpClient
 
 /** Asks GitHub for the latest release twice a day while Visor runs, and tells once about each newer one. */
 @Singleton
-class Updates @Inject constructor(@ApplicationContext private val context: Context, stores: Stores) : UpdateRepository {
+class Updates @Inject constructor(@ApplicationContext private val context: Context, stores: Stores, private val http: OkHttpClient) : UpdateRepository {
     private val saved = stores.part(Shelf.SETTINGS, "updates", Checked())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var loop: Job? = null
@@ -100,19 +102,13 @@ class Updates @Inject constructor(@ApplicationContext private val context: Conte
     )
 
     private fun latest(): Release? {
-        val http = URL(LATEST).openConnection() as HttpURLConnection
-        try {
-            http.connectTimeout = 10_000
-            http.readTimeout = 10_000
-            http.setRequestProperty("Accept", "application/vnd.github+json")
-            http.setRequestProperty("User-Agent", "Visor")
-            if (http.responseCode != 200) return null
-            val latest = VisorJson.decodeFromString<Latest>(http.inputStream.use { it.readBytes().decodeToString() })
-            val apk = latest.assets.firstOrNull { it.name.endsWith(".apk") }
-            return Release(checkNotNull(latest.tag).removePrefix("v"), apk?.url ?: checkNotNull(latest.page))
-        } finally {
-            http.disconnect()
+        val request = httpRequest(LATEST, mapOf("Accept" to "application/vnd.github+json", "User-Agent" to "Visor"))
+        val latest = http.within(10_000, 10_000).newCall(request).execute().use {
+            if (it.code != 200) return null
+            VisorJson.decodeFromString<Latest>(it.text())
         }
+        val apk = latest.assets.firstOrNull { it.name.endsWith(".apk") }
+        return Release(checkNotNull(latest.tag).removePrefix("v"), apk?.url ?: checkNotNull(latest.page))
     }
 
     private fun notifyRelease(release: Release) {

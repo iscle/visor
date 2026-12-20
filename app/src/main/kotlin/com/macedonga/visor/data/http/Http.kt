@@ -1,0 +1,125 @@
+package com.macedonga.visor.data.http
+
+import java.io.IOException
+import java.net.MalformedURLException
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import okhttp3.Call
+import okhttp3.Headers
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.MediaType
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.asResponseBody
+import okhttp3.sse.EventSource
+import okhttp3.sse.EventSourceListener
+import okhttp3.sse.EventSources
+import okio.Buffer
+import okio.BufferedSink
+import okio.ForwardingSource
+import okio.buffer
+
+/** The app's one HTTP client. Others are made from it with newBuilder(), so they share its connections and threads. */
+object Http {
+    val client: OkHttpClient = OkHttpClient.Builder()
+        // No redirect between https and http, where a key would go out in the clear.
+        .followSslRedirects(false)
+        // A long question or photo takes the time the network needs.
+        .writeTimeout(0, TimeUnit.MILLISECONDS)
+        .build()
+}
+
+/** This client with these timeouts: to connect, and between two reads. */
+fun OkHttpClient.within(connectMs: Long, readMs: Long): OkHttpClient =
+    newBuilder().connectTimeout(connectMs, TimeUnit.MILLISECONDS).readTimeout(readMs, TimeUnit.MILLISECONDS).build()
+
+/**
+ * A request under Android's own user agent, unless [headers] name one; a [body] is a form unless they say otherwise.
+ * An [url] that is no web address throws an [IOException].
+ */
+fun httpRequest(
+    url: String, headers: Map<String, String> = emptyMap(), body: ByteArray? = null, method: String = if (body == null) "GET" else "POST",
+): Request {
+    val address = url.toHttpUrlOrNull() ?: throw MalformedURLException("not a web address")
+    val all = Headers.Builder()
+    System.getProperty("http.agent")?.let { all["User-Agent"] = it.replace(NOT_ASCII, "?") }
+    for ((name, value) in headers) {
+        // OkHttp's own check would also refuse what is not ASCII, such as an accent in a key typed wrong.
+        require(value.none { it < ' ' || it == '\u007f' }) { "a control character in $name" }
+        all.removeAll(name).addUnsafeNonAscii(name, value)
+    }
+    return Request.Builder().url(address).headers(all.build()).method(method, body?.let { Bytes(it, FORM.takeIf { all["Content-Type"] == null }) }).build()
+}
+
+private val NOT_ASCII = Regex("[^ -~]")
+private val FORM = "application/x-www-form-urlencoded".toMediaType()
+
+/** [bytes] of a [type] the headers do not say, sent once: a 307 or 308 does not take a question and its key elsewhere. */
+private class Bytes(private val bytes: ByteArray, private val type: MediaType?) : RequestBody() {
+    override fun contentType() = type
+    override fun contentLength() = bytes.size.toLong()
+    override fun isOneShot() = true
+    override fun writeTo(sink: BufferedSink) { sink.write(bytes) }
+}
+
+/** Runs the call, cancelled for real with the coroutine; [take] gets the response, which is closed after. */
+suspend fun <T> Call.read(take: suspend (Response) -> T): T = coroutineScope {
+    val call = this@read
+    // Unconfined: there before the call starts, and cancelled without waiting for a thread.
+    val watcher = launch(Dispatchers.Unconfined) { try { awaitCancellation() } finally { call.cancel() } }
+    try {
+        withContext(Dispatchers.IO) { call.execute().use { take(it) } }
+    } catch (error: IOException) {
+        currentCoroutineContext().ensureActive()
+        throw error
+    } finally {
+        watcher.cancel()
+    }
+}
+
+/** The body as UTF-8, whatever it says it is; a redirect not followed has none worth showing. */
+fun Response.text(): String = if (code in 300..399) "" else body.bytes().decodeToString()
+
+/** The body's Server-Sent Events, each as its name and data; reading stops when [onEvent] says false. */
+fun Response.readEvents(onEvent: (event: String, data: String) -> Boolean) {
+    // OkHttp drops an event with no empty line after it, and some servers leave out the last one.
+    val ended = object : ForwardingSource(body.source()) {
+        private var over = false
+        override fun read(sink: Buffer, byteCount: Long): Long {
+            val n = super.read(sink, byteCount)
+            if (n >= 0 || over) return n
+            over = true
+            sink.writeUtf8("\n\n")
+            return 2
+        }
+    }.buffer()
+    var stopped = false
+    var failure: Throwable? = null
+    EventSources.processResponse(
+        newBuilder().body(ended.asResponseBody(EVENT_STREAM)).build(),
+        object : EventSourceListener() {
+            override fun onEvent(eventSource: EventSource, id: String?, type: String?, data: String) {
+                if (onEvent(type.orEmpty().ifEmpty { "message" }, data)) return
+                stopped = true
+                eventSource.cancel()
+            }
+
+            // Stopping early comes here too.
+            override fun onFailure(eventSource: EventSource, t: Throwable?, response: Response?) {
+                if (!stopped) failure = t
+            }
+        },
+    )
+    failure?.let { throw it }
+}
+
+private val EVENT_STREAM = "text/event-stream".toMediaType()
