@@ -1,57 +1,57 @@
 # Stable releases at least two weeks old; no alphas, betas or release candidates.
 
 [versions]
-androidGradlePlugin = "9.4.1"
-kotlin = "2.4.20"
+androidGradlePlugin = "9.5.3"
+kotlin = "2.5.0"
 ksp = "2.3.12"
-hilt = "2.60.1"
+hilt = "2.61"
 androidxHilt = "1.4.0"
 
-androidxCore = "1.19.0"
-media3 = "1.8.0"
-androidxActivity = "1.13.0"
-androidxLifecycle = "2.11.0"
-androidxComposeBom = "2026.09.00"
-nav3Core = "1.1.7"
-coroutines = "1.10.2"
+androidxCore = "1.20.0"
+media3 = "1.11.1"
+androidxActivity = "1.13.1"
+androidxLifecycle = "2.11.1"
+androidxComposeBom = "2026.12.00"
+nav3Core = "1.2.2"
+coroutines = "1.11.0"
 
 # BouncyCastle for the owner key's public point, kotlinx-serialization for Meta's JSON and the owner bundle.
-bouncycastle = "1.86"
-kotlinxSerialization = "1.11.0"
+bouncycastle = "1.87"
+kotlinxSerialization = "1.13.0"
 
 # The glasses' contact objects are FlexBuffers maps, as the Meta app writes them.
 flatbuffers = "25.2.10"
 
 # The MCP servers' HTTP, cancellable mid-request and readable as an event stream.
-okhttp = "5.5.0"
+okhttp = "5.5.1"
 
 # The VDK other apps use to reach the glasses through Visor (github.com/macedonga/visor-kit). While
 # ../visor-kit sits next to this repo, settings.gradle.kts builds it from source instead.
 visorKit = "0.1.3"
 
 # The kit's network door, a WebSocket and HTTP server on the phone.
-ktor = "3.6.0"
+ktor = "3.6.3"
 
 # Custom Tabs, for MCP sign-ins and the Meta login's links.
 androidxBrowser = "1.10.0"
 
 # A music app's own search, which only the compat media browser can ask.
-androidxMedia = "1.7.0"
+androidxMedia = "1.8.0"
 
 # The glasses on the home screen.
-filament = "1.77.1"
+filament = "1.82.0"
 
 # The Display's Maps channel (svc11004) is a zstd stream each way.
-zstdJni = "1.5.7-24"
+zstdJni = "1.6.0-2"
 
 # The build only: patched versions of libraries the Android Gradle plugin and lint bring onto the build's own
 # classpaths. gradle/pins.settings.gradle.kts holds every configuration to the pin-* libraries below.
-jose4j = "0.9.6"
+jose4j = "0.9.7"
 jdom2 = "2.0.6.1"
-commonsLang3 = "3.21.0"
+commonsLang3 = "3.22.0"
 httpcomponents = "4.5.14"
 # Guava, pinned the same way: media3 brings an old one into the app too. The -jre version carries the Android jar.
-guava = "33.7.2-jre"
+guava = "33.8.0-jre"
 
 
 # minSdk 31: every Bluetooth path needs BLUETOOTH_CONNECT and BLUETOOTH_SCAN.
