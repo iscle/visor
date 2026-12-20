@@ -9,6 +9,7 @@ import com.macedonga.visor.data.assistant.Timers
 import com.macedonga.visor.data.assistant.mcp.McpHub
 import com.macedonga.visor.data.assistant.mcp.McpStore
 import com.macedonga.visor.data.backup.Backups
+import com.macedonga.visor.data.band.BandLink
 import com.macedonga.visor.data.band.Bands
 import com.macedonga.visor.data.developer.DeveloperMode
 import com.macedonga.visor.data.display.CaptionTranscripts
@@ -22,6 +23,7 @@ import com.macedonga.visor.data.internet.BloksRelay
 import com.macedonga.visor.data.internet.DataFetcher
 import com.macedonga.visor.data.kit.KitGrants
 import com.macedonga.visor.data.kit.KitNetwork
+import com.macedonga.visor.data.kit.KitRoutes
 import com.macedonga.visor.data.kit.KitTools
 import com.macedonga.visor.data.kit.KitWebApps
 import com.macedonga.visor.data.kit.KitWebhooks
@@ -70,6 +72,8 @@ interface JsonReach {
     fun toolkitStore(): ToolkitStore
     fun networkClients(): NetworkClients
     fun kitNetwork(): KitNetwork
+    fun kitRoutes(): KitRoutes
+    fun bandLink(): BandLink
     fun kitGrants(): KitGrants
     fun kitWebApps(): KitWebApps
     fun kitTools(): KitTools

@@ -133,7 +133,8 @@ class PhoneSensors @Inject constructor(
                 log.add("Phone sensors: $why")
                 return
             }
-            val gapNs = (1_000_000_000L / hz).toLong()
+            // Phones deliver a little faster than asked: a reading slightly early beats every second one lost.
+            val gapNs = (750_000_000L / hz).toLong()
             val listener = object : SensorEventListener {
                 private var lastNs: Long? = null
                 private val quaternion = FloatArray(4)

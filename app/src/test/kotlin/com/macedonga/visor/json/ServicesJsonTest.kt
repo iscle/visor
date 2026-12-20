@@ -15,6 +15,7 @@ import com.macedonga.visor.JsonReach
 import com.macedonga.visor.data.assistant.asBytes
 import com.macedonga.visor.data.assistant.asText
 import com.macedonga.visor.data.glasses.connection.SessionHost
+import com.macedonga.visor.data.glasses.protocol.Band
 import com.macedonga.visor.data.glasses.protocol.Thrift
 import com.macedonga.visor.data.glasses.protocol.ThriftWriter
 import com.macedonga.visor.data.glasses.session.DataXConnection
@@ -29,6 +30,7 @@ import com.macedonga.visor.data.phone.PhoneCalls
 import com.macedonga.visor.data.storage.Shelf
 import com.macedonga.visor.data.webapps.Panels
 import com.macedonga.visor.domain.model.assistant.ToolResult
+import com.macedonga.visor.domain.model.band.BandMotion
 import com.macedonga.visor.domain.model.settings.ConfigNote
 import com.macedonga.visor.domain.util.Wire
 import com.macedonga.visor.kit.protocol.GlassesSetting
@@ -36,8 +38,10 @@ import com.macedonga.visor.kit.protocol.Hello
 import com.macedonga.visor.kit.protocol.KitInternal
 import com.macedonga.visor.kit.protocol.Layout
 import com.macedonga.visor.kit.protocol.Methods
+import com.macedonga.visor.kit.protocol.MotionSample
 import com.macedonga.visor.kit.protocol.Scope
 import com.macedonga.visor.kit.protocol.SettingKind
+import com.macedonga.visor.kit.protocol.Vector3
 import com.macedonga.visor.kit.server.Caller
 import com.macedonga.visor.kit.server.Dispatcher
 import com.macedonga.visor.kit.server.Gate
@@ -55,9 +59,14 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.JsonArray
@@ -403,6 +412,22 @@ class ServicesJsonTest {
         assertEquals(mapOf("web.draw" to ("Draws" to """{"type":"object"}""")), list.soon())
         // Unreadable ones wait on.
         for (bad in listOf("", "[]", "{}")) Private.call(a, "glassesReply", link, ThriftWriter().str(1, bad).done())
+    }
+
+    // --- the band's motion for an app -------------------------------------------------------
+
+    @Suppress("UNCHECKED_CAST")
+    @Test fun `an app gets the band's motion, no faster than asked`() = runBlocking {
+        AppDisk.leave(Shelf.SETTINGS, "band_shared", "true")
+        val r = restarted()
+        val readings = Private.get(r.bandLink(), "_motion") as MutableSharedFlow<BandMotion>
+        val band = launch(Dispatchers.Default) {
+            while (true) { readings.emit(BandMotion(Band.IMU_ACCEL, 1, 1, floatArrayOf(1f, 2f, 3f))); delay(1) }
+        }
+        val samples = withTimeout(20_000) { (Private.call(r.kitRoutes(), "bandMotion", 50) as Flow<MotionSample>).take(4).toList() }
+        band.cancel()
+        assertEquals(Vector3(1f, 2f, 3f), samples[0].accelerometer)
+        assertTrue(samples.zipWithNext { a, b -> b.time - a.time }.toString(), samples.zipWithNext().all { (a, b) -> b.time - a.time >= 20_000_000 })
     }
 
     // --- web apps: scans and the rpc in them -----------------------------------------------
