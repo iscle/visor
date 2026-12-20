@@ -11,8 +11,10 @@ import javax.crypto.*
 /** The "AndroidKeyStore" provider Robolectric lacks: AES keys by alias, in memory. */
 object FakeKeystore {
     val keys = HashMap<String, SecretKey>()
+    /** What the keystore throws instead of a key. Its entries are then null, as Android's are. */
+    var trouble: UnrecoverableKeyException? = null
     fun install() {
-        keys.clear(); Security.removeProvider("AndroidKeyStore")
+        trouble = null; keys.clear(); Security.removeProvider("AndroidKeyStore")
         Security.addProvider(object : Provider("AndroidKeyStore", 1.0, "") {
             init { put("KeyStore.AndroidKeyStore", Store::class.java.name); put("KeyGenerator.AES", Gen::class.java.name) }
         })
@@ -27,8 +29,8 @@ object FakeKeystore {
     }
 
     class Store : KeyStoreSpi() {
-        override fun engineGetEntry(a: String, p: KeyStore.ProtectionParameter?) = keys[a]?.let { KeyStore.SecretKeyEntry(it) }
-        override fun engineGetKey(a: String, p: CharArray?): Key? = keys[a]
+        override fun engineGetEntry(a: String, p: KeyStore.ProtectionParameter?) = keys[a]?.takeIf { trouble == null }?.let { KeyStore.SecretKeyEntry(it) }
+        override fun engineGetKey(a: String, p: CharArray?): Key? = trouble?.let { throw it } ?: keys[a]
         override fun engineLoad(i: InputStream?, p: CharArray?) = Unit
         override fun engineContainsAlias(a: String) = a in keys
         override fun engineGetCertificateChain(a: String): Array<Certificate>? = null

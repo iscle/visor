@@ -22,7 +22,7 @@ class KeystoreSealer(private val alias: String = DEFAULT_ALIAS) : Sealer {
 
     override fun seal(data: ByteArray): ByteArray {
         val cipher = Cipher.getInstance(TRANSFORMATION)
-        cipher.init(Cipher.ENCRYPT_MODE, key())
+        cipher.init(Cipher.ENCRYPT_MODE, key() ?: generate())
         cipher.updateAAD(MAGIC)
         // The keystore picks the IV and refuses one we pick.
         val iv = cipher.iv
@@ -41,7 +41,8 @@ class KeystoreSealer(private val alias: String = DEFAULT_ALIAS) : Sealer {
             val cipher = Cipher.getInstance(TRANSFORMATION)
             cipher.init(
                 Cipher.DECRYPT_MODE,
-                key(),
+                // A new key would take the old one's place, and opens nothing.
+                key() ?: throw DamagedException("the store's key is gone"),
                 GCMParameterSpec(TAG_BITS, blob, MAGIC.size, IV_BYTES),
             )
             cipher.updateAAD(MAGIC)
@@ -51,17 +52,16 @@ class KeystoreSealer(private val alias: String = DEFAULT_ALIAS) : Sealer {
         } catch (error: KeyPermanentlyInvalidatedException) {
             throw DamagedException("the store's key is gone", error)
         } catch (error: UnrecoverableKeyException) {
+            // With a cause it is the keystore's own trouble, and the key may be there the next time.
+            if (error.cause != null) throw SealingException("the store will not open", error)
             throw DamagedException("the store's key is gone", error)
         } catch (error: GeneralSecurityException) {
             throw SealingException("the store will not open", error)
         }
     }
 
-    private fun key(): SecretKey {
-        val store = KeyStore.getInstance(PROVIDER).apply { load(null) }
-        (store.getEntry(alias, null) as? KeyStore.SecretKeyEntry)?.let { return it.secretKey }
-        return generate()
-    }
+    /** Null only when there is none: getEntry() says null for a keystore that fails too. */
+    private fun key(): SecretKey? = KeyStore.getInstance(PROVIDER).apply { load(null) }.getKey(alias, null) as SecretKey?
 
     private fun generate(): SecretKey {
         val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, PROVIDER)
