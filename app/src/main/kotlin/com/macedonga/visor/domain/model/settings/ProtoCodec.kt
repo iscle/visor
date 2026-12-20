@@ -1,56 +1,44 @@
 package com.macedonga.visor.domain.model.settings
 
-import com.macedonga.visor.domain.util.Wire
+import com.google.protobuf.CodedInputStream
+import com.google.protobuf.CodedOutputStream
+import com.google.protobuf.InvalidProtocolBufferException
+import com.google.protobuf.WireFormat
 import java.io.ByteArrayOutputStream
 
 /** A message read in field order, so whatever an edit does not touch is written back as it was. Null if malformed. */
 fun parseProto(data: ByteArray): List<ProtoField>? {
+    val input = CodedInputStream.newInstance(data)
     val out = ArrayList<ProtoField>()
-    var at = 0
     try {
-        while (at < data.size) {
-            val tag = Wire.decodeVarint(data, at)
-            at = tag.offset
-            val number = (tag.value ushr 3).toInt()
-            val type = (tag.value and 7).toInt()
-            if (number <= 0) return null
-            when (type) {
-                0 -> Wire.decodeVarint(data, at).let { out += ProtoField(number, 0, varint = it.value); at = it.offset }
-                1, 5 -> {
-                    val size = if (type == 1) 8 else 4
-                    if (at + size > data.size) return null
-                    out += ProtoField(number, type, bytes = data.copyOfRange(at, at + size))
-                    at += size
-                }
-                2 -> {
-                    val len = Wire.decodeVarint(data, at)
-                    at = len.offset
-                    if (len.value < 0 || len.value > data.size - at) return null
-                    val end = at + len.value.toInt()
-                    out += ProtoField(number, 2, bytes = data.copyOfRange(at, end))
-                    at = end
-                }
+        while (!input.isAtEnd) {
+            val tag = input.readTag()
+            val number = WireFormat.getTagFieldNumber(tag)
+            out += when (val type = WireFormat.getTagWireType(tag)) {
+                WireFormat.WIRETYPE_VARINT -> ProtoField(number, type, varint = input.readUInt64())
+                WireFormat.WIRETYPE_FIXED64 -> ProtoField(number, type, bytes = input.readRawBytes(8))
+                WireFormat.WIRETYPE_FIXED32 -> ProtoField(number, type, bytes = input.readRawBytes(4))
+                WireFormat.WIRETYPE_LENGTH_DELIMITED -> ProtoField(number, type, bytes = input.readByteArray())
                 else -> return null
             }
         }
-    } catch (_: Exception) {
+    } catch (_: InvalidProtocolBufferException) {
         return null
     }
     return out
 }
 
 fun encodeProto(fields: List<ProtoField>): ByteArray {
-    val out = ByteArrayOutputStream()
+    val bytes = ByteArrayOutputStream()
+    val out = CodedOutputStream.newInstance(bytes)
     for (f in fields) {
-        out.write(Wire.encodeVarint((f.number.toLong() shl 3) or f.wireType.toLong()))
+        out.writeTag(f.number, f.wireType)
         when (f.wireType) {
-            0 -> out.write(Wire.encodeVarintUnsigned(f.varint))
-            2 -> {
-                out.write(Wire.encodeVarint(f.bytes.size.toLong()))
-                out.write(f.bytes)
-            }
-            else -> out.write(f.bytes)
+            WireFormat.WIRETYPE_VARINT -> out.writeUInt64NoTag(f.varint)
+            WireFormat.WIRETYPE_LENGTH_DELIMITED -> out.writeByteArrayNoTag(f.bytes)
+            else -> out.writeRawBytes(f.bytes)
         }
     }
-    return out.toByteArray()
+    out.flush()
+    return bytes.toByteArray()
 }

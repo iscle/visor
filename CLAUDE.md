@@ -32,7 +32,7 @@ One module, `app`, split by package. `presentation` and `data` both depend on `d
   ViewModel, never a repository. `navigation/VisorNav` is the way in, `theme` the colours and type.
 - `di`: Hilt: what is built how, and which class stands behind which interface.
 - `util`: small helpers without state, for `data` and `presentation` alike. `uiState()` joins flows into a `UiState`.
-  Wire messages (`Wire`) and JSON (`VisorJson`, the `Loose…` types) are in `domain/util`.
+  JSON (`VisorJson`, the `Loose…` types) is in `domain/util`.
 - `entry`: what Android starts, the outermost layer: services, receivers, the widget, the tile, the sheets over other apps.
   Keep new ones thin: screens go to `presentation`, work to `data`. Phones hold on to these class names (notification
   access, a placed widget or tile), so don't rename them lightly.
@@ -47,6 +47,14 @@ A use case class only where there is logic to hold: no pass-throughs.
 - A renamed field or part is a setting lost: keep the name, or give it a `@SerialName`.
 - JSON is read into `@Serializable` classes with `VisorJson`. Where a server or a file may send anything, a `Loose…` type makes a
   bad entry cost only itself.
+
+## Protobuf
+
+- The glasses' messages are in `app/src/main/proto`, one file per service, compiled by protoc into `data.proto.*`: lite
+  classes with Kotlin builders, used only in `data` and debug code. What a field means on the wire is said there.
+- Presence counts: a field set to 0 is sent, one left unset is not, and the glasses tell them apart.
+- `parseFrom` throws on a cut or broken message, a broken sub-message included. Bytes that may be something else are `bytes`.
+- Not protobuf: the DataX framing, Thrift (`Thrift.kt`), the maps stream (`Constellation.kt`), FlatBuffers.
 
 ## Working on it
 

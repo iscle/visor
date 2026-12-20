@@ -81,6 +81,7 @@ private val CREDITS = listOf(
     "Kotlin, kotlinx" to "Apache 2.0",
     "Dagger Hilt" to "Apache 2.0",
     "FlatBuffers" to "Apache 2.0",
+    "Protocol Buffers" to "BSD 3-Clause",
     "OkHttp, Okio" to "Apache 2.0",
     "Guava" to "Apache 2.0",
     "zstd-jni" to "BSD 2-Clause",
