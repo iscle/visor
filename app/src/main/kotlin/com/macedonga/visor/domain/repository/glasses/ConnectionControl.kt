@@ -19,6 +19,9 @@ interface ConnectionControl {
     /** Let go of the glasses for now. */
     fun stop()
 
+    /** Waits until nothing that was stopped still holds the glasses. The session ends before their LE link does. */
+    suspend fun awaitReleased()
+
     /** The person's own disconnect: [stop], and stay stopped. */
     fun disconnect()
 

@@ -13,6 +13,7 @@ class ServiceControl @Inject constructor(@ApplicationContext private val context
     override fun reconnect() = GlassesService.reconnect(context)
     override fun reload(target: GlassesTarget?) = GlassesService.reload(context, target)
     override fun stop() = GlassesService.stop(context)
+    override suspend fun awaitReleased() = GlassesService.awaitClosed()
     override fun disconnect() = GlassesService.disconnect(context)
     override fun hearInBackground() = GlassesService.hearInBackground(context)
 }

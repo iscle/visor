@@ -109,11 +109,14 @@ class Provisioner @Inject constructor(
     private suspend fun releaseTheLink() {
         // An import holds Wi-Fi Direct and pauses Bluetooth: it goes first, and leaves both as they were.
         withTimeoutOrNull(RELEASE_TIMEOUT_MILLIS) { media.stop() }
-        if (!connection.running.value) return
-        log.add("Setup: stopping the current connection first")
-        control.stop()
-        withTimeoutOrNull(RELEASE_TIMEOUT_MILLIS) { connection.running.first { !it } }
-            ?: throw IllegalStateException("the current connection did not let go of the glasses")
+        if (connection.running.value) {
+            log.add("Setup: stopping the current connection first")
+            control.stop()
+            withTimeoutOrNull(RELEASE_TIMEOUT_MILLIS) { connection.running.first { !it } }
+                ?: throw IllegalStateException("the current connection did not let go of the glasses")
+        }
+        // Its LE link goes last, and would take the one setup is about to open with it.
+        withTimeoutOrNull(RELEASE_TIMEOUT_MILLIS) { control.awaitReleased() }
     }
 
     private companion object {

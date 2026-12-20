@@ -54,8 +54,10 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -251,6 +253,7 @@ class GlassesService : Service() {
 
     override fun onDestroy() {
         running = false
+        closing.value = true
         // Blocking: a new session must not open while the glasses still hold this one.
         runBlocking {
             // The collector stops first, so nothing is posted once the connection ends.
@@ -259,6 +262,7 @@ class GlassesService : Service() {
         }
         if (watchingBluetooth) runCatching { unregisterReceiver(bluetoothBack) }
         keeper.release()
+        closing.value = false
         scope.cancel()
         super.onDestroy()
     }
@@ -327,6 +331,13 @@ class GlassesService : Service() {
 
         @Volatile
         private var running = false
+
+        private val closing = MutableStateFlow(false)
+
+        /** Waits for a service that is ending to let go of the glasses, their LE link last. */
+        suspend fun awaitClosed() {
+            closing.first { !it }
+        }
 
         /** With Visor in front: let the running service hear in the background too. */
         fun hearInBackground(context: Context) {
