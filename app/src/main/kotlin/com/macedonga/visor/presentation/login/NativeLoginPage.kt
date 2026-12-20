@@ -106,8 +106,11 @@ fun NativeLoginPage(onDone: () -> Unit, model: NativeLoginViewModel = hiltViewMo
     }
     val state by model.state.collectAsStateWithLifecycle()
     val s = state
-    WindowFlags(model)
-    DateAsked(model)
+    val secure by model.secure.collectAsStateWithLifecycle()
+    val keepOn by model.keepOn.collectAsStateWithLifecycle()
+    WindowFlags(secure, keepOn)
+    val dateAsk by model.dateAsk.collectAsStateWithLifecycle()
+    DateAsked(dateAsk, model::dateAnswered)
     val screen = remember(s?.version) { Flat.of(s?.ui, s?.title) }
     val back = { screen.back?.let(session::run) ?: session.back() }
     BackHandler(onBack = back)
@@ -216,9 +219,7 @@ private fun ParagraphText(item: Paragraph, session: BloksSession) {
 
 /** A screen's window wishes: no screenshots while it shows a secret, the screen kept on while it waits. */
 @Composable
-private fun WindowFlags(model: NativeLoginViewModel) {
-    val secure by model.secure.collectAsStateWithLifecycle()
-    val keepOn by model.keepOn.collectAsStateWithLifecycle()
+private fun WindowFlags(secure: Boolean, keepOn: Boolean) {
     val window = (LocalActivity.current as? ComponentActivity)?.window ?: return
     DisposableEffect(secure, keepOn) {
         if (secure) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE) else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
@@ -233,12 +234,11 @@ private fun WindowFlags(model: NativeLoginViewModel) {
 /** A date a screen asks for (a birthday), answered in unix seconds. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DateAsked(model: NativeLoginViewModel) {
-    val ask by model.dateAsk.collectAsStateWithLifecycle()
+private fun DateAsked(ask: NativeLoginViewModel.DateAsk?, answered: () -> Unit) {
     val current = ask ?: return
     val picker = rememberDatePickerState(initialSelectedDateMillis = current.initialSeconds?.times(1000))
     val answer = { seconds: Long? ->
-        model.dateAnswered()
+        answered()
         current.done(seconds)
     }
     VisorSheet({ answer(null) }) {

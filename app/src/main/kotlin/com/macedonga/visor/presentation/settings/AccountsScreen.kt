@@ -67,7 +67,7 @@ fun AccountsScreen(model: AccountsViewModel = hiltViewModel()) {
                     }
                 },
                 *providers.map { row ->
-                    @Composable { LinkedRow(model, row, ready, ui.busy, ui.linked, ui.accounts, failed = row in ui.failed, lead = row.type == ui.asked) }
+                    @Composable { LinkedRow(model::linkProvider, row, ready, ui.busy, ui.linked, ui.accounts, failed = row in ui.failed, lead = row.type == ui.asked) }
                 }.toTypedArray(),
             )
         }
@@ -76,7 +76,7 @@ fun AccountsScreen(model: AccountsViewModel = hiltViewModel()) {
 
 @Composable
 private fun LinkedRow(
-    model: AccountsViewModel,
+    linkProvider: (AccountRow) -> Unit,
     row: AccountRow,
     ready: Boolean,
     busy: AccountRow?,
@@ -103,7 +103,7 @@ private fun LinkedRow(
         // Meta must list the account, and a row just linked has nothing left to do.
         if ((accounts == null || account != null) && result != LinkOutcome.LINKED) {
             ActionPill(
-                stringResource(R.string.accounts_link), { model.linkProvider(row) },
+                stringResource(R.string.accounts_link), { linkProvider(row) },
                 quiet = !lead, modifier = Modifier.padding(start = 12.dp), enabled = ready && busy == null,
             )
         }

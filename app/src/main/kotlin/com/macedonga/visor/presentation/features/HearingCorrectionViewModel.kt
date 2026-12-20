@@ -23,20 +23,31 @@ data class HearingCorrectionUiState(
 class HearingCorrectionViewModel @Inject constructor(
     private val features: FeatureRepository,
     private val hearing: HearingRepository,
-) : ViewModel() {
+) : ViewModel(), CorrectionActions {
     val state: StateFlow<HearingCorrectionUiState> = uiState(features.state, hearing.state, features.tested) {
         HearingCorrectionUiState(features.state.value, hearing.state.value, features.tested.value)
     }
 
-    fun check() = features.check()
+    override fun check() = features.check()
 
     fun tuneCorrection(tone: CorrectionTone) = hearing.tuneCorrection(tone)
 
-    fun set(feature: Feature, on: Boolean) = features.set(feature, on)
+    override fun set(feature: Feature, on: Boolean) = features.set(feature, on)
 
-    fun stop() = hearing.stop()
+    override fun stop() = hearing.stop()
 
-    fun resume() = hearing.resume()
+    override fun resume() = hearing.resume()
 
     fun start(test: Boolean = false) = hearing.startCorrection(test)
+
+    override fun startCorrection() = start()
+}
+
+/** What the correction card can do. */
+interface CorrectionActions {
+    fun check()
+    fun set(feature: Feature, on: Boolean): Boolean
+    fun stop()
+    fun resume()
+    fun startCorrection()
 }

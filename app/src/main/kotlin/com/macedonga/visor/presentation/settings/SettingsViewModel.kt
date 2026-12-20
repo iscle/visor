@@ -64,41 +64,73 @@ class SettingsViewModel @Inject constructor(
     private val kitGrants: KitGrantRepository,
     private val networkClients: NetworkClientRepository,
     private val webApps: WebAppRepository,
-) : ViewModel() {
-    val grants: StateFlow<Map<String, KitGrant>> = kitGrants.all
-    val programs: StateFlow<List<NetworkClient>> = networkClients.all
-    val networkOn: StateFlow<Boolean> = networkClients.on
-    val webAppList: StateFlow<List<WebApp>> = webApps.apps
+) : ViewModel(), TileActions, SettingsSummaries {
+    override val grants: StateFlow<Map<String, KitGrant>> = kitGrants.all
+    override val programs: StateFlow<List<NetworkClient>> = networkClients.all
+    override val networkOn: StateFlow<Boolean> = networkClients.on
+    override val webAppList: StateFlow<List<WebApp>> = webApps.apps
     val lastBackup: StateFlow<Long?> = backups.last
     val newer: StateFlow<Release?> = updates.newer
     val lastBattery: StateFlow<LastBattery?> = lastSeen.battery
     val pinned: StateFlow<List<String>> = pins.ids
-    val unoffered: StateFlow<Set<String>> = toggles.unoffered
-    val featuresState: StateFlow<FeaturesState> = features.state
-    val config: StateFlow<AssistantConfig> = assistant.config
-    val sessionVoices: StateFlow<Set<String>> = assistant.sessionVoices
-    val notificationsOn: StateFlow<Boolean> = notifyChoice.enabled
-    val mutedApps: StateFlow<Set<String>> = apps.muted
-    val glasses: StateFlow<GlassesState> = connection.state
-    val pairedBands: StateFlow<List<PairedBand>?> = bandPeers.bands
-    val importMode: StateFlow<AutoImport> = importChoice.mode
-    val liveSettings: StateFlow<LiveSettings> = live.settings
-    val allToggles: List<VisorToggle> get() = toggles.all
+    override val unoffered: StateFlow<Set<String>> = toggles.unoffered
+    override val featuresState: StateFlow<FeaturesState> = features.state
+    override val config: StateFlow<AssistantConfig> = assistant.config
+    override val sessionVoices: StateFlow<Set<String>> = assistant.sessionVoices
+    override val notificationsOn: StateFlow<Boolean> = notifyChoice.enabled
+    override val mutedApps: StateFlow<Set<String>> = apps.muted
+    override val glasses: StateFlow<GlassesState> = connection.state
+    override val pairedBands: StateFlow<List<PairedBand>?> = bandPeers.bands
+    override val importMode: StateFlow<AutoImport> = importChoice.mode
+    override val liveSettings: StateFlow<LiveSettings> = live.settings
+    override val allToggles: List<VisorToggle> get() = toggles.all
 
     val product: StateFlow<Int?> = selectedProduct(settings, lastSeen)
 
     val state: StateFlow<SettingsUiState> = uiState(connection.state, settings.state, product) {
         SettingsUiState(connection.state.value, settings.state.value, product.value)
     }
-    val map: SettingsMap get() = settings.map
+    override val map: SettingsMap get() = settings.map
 
-    fun toggle(id: String) = toggles.byId(id)
+    override fun toggle(id: String): VisorToggle? = toggles.byId(id)
 
-    fun checkFeatures() = features.check()
+    override fun checkFeatures() = features.check()
 
-    fun movePin(from: Int, to: Int) = pins.move(from, to)
+    override fun movePin(from: Int, to: Int) = pins.move(from, to)
 
-    fun value(key: String) = settings.value(key)
+    override fun value(key: String): String? = settings.value(key)
 
-    suspend fun askBands() = bandPeers.ask()
+    override suspend fun askBands() = bandPeers.ask()
+}
+
+/** What the pinned tiles can do. */
+interface TileActions {
+    fun toggle(id: String): VisorToggle?
+    fun checkFeatures()
+    fun movePin(from: Int, to: Int)
+}
+
+/** What the pinned tiles show. */
+data class TilesUi(val pinned: List<String>, val unoffered: Set<String>, val features: FeaturesState)
+
+/** What the settings' summaries and search read: each collects only what its own topic shows. */
+interface SettingsSummaries {
+    val allToggles: List<VisorToggle>
+    val config: StateFlow<AssistantConfig>
+    val featuresState: StateFlow<FeaturesState>
+    val glasses: StateFlow<GlassesState>
+    val grants: StateFlow<Map<String, KitGrant>>
+    val importMode: StateFlow<AutoImport>
+    val liveSettings: StateFlow<LiveSettings>
+    val map: SettingsMap
+    val mutedApps: StateFlow<Set<String>>
+    val networkOn: StateFlow<Boolean>
+    val notificationsOn: StateFlow<Boolean>
+    val pairedBands: StateFlow<List<PairedBand>?>
+    val programs: StateFlow<List<NetworkClient>>
+    val sessionVoices: StateFlow<Set<String>>
+    val unoffered: StateFlow<Set<String>>
+    val webAppList: StateFlow<List<WebApp>>
+    fun value(key: String): String?
+    suspend fun askBands()
 }

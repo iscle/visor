@@ -83,8 +83,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.macedonga.visor.R
 import com.macedonga.visor.domain.model.account.LoginStatus
@@ -263,11 +263,20 @@ fun OnboardingScreen(
             val frame = Modifier.fillMaxSize().padding(top = top, bottom = bottom + 20.dp).padding(horizontal = 24.dp).padding(top = contentTop)
             when (shown) {
                 Page.WELCOME -> WelcomePage(welcome, frame, before = { if (withMark) stage.intro.awaitLetGo() }, onBegin = { model.next() }, onRestore = onRestore)
-                Page.ACCESS -> AccessPage(model, accessTick, { accessTick++ }, frame)
-                Page.LOGIN -> LoginPage(model, onLogin, onEventLog, frame)
-                Page.PAIRING -> PairingPage(model, story.clock, frame)
-                Page.LINKING -> LinkingPage(model, ui.status, onDone, frame)
-                Page.BAND -> BandPage(model, ui.status, onDone, frame)
+                Page.ACCESS -> AccessPage(model.asked, model, accessTick, { accessTick++ }, frame)
+                Page.LOGIN -> {
+                    val login by model.loginStatus.collectAsStateWithLifecycle()
+                    LoginPage(login, model.loginOpened, model, onLogin, onEventLog, frame)
+                }
+                Page.PAIRING -> {
+                    val heard by model.heard.collectAsStateWithLifecycle()
+                    PairingPage(PairingUi(heard, model.bonded, model.bluetoothOff, model.setUpHere), model, story.clock, frame)
+                }
+                Page.LINKING -> LinkingPage(model.chosen?.name, model.bonding, model.bondFailure, model, ui.status, onDone, frame)
+                Page.BAND -> {
+                    val band by model.bandStatus.collectAsStateWithLifecycle()
+                    BandPage(band, model, ui.status, onDone, frame)
+                }
             }
         }
     }
@@ -375,13 +384,13 @@ private fun WelcomePage(firstRun: Boolean, modifier: Modifier, before: suspend (
 
 /** What the phone is asked for, one at a time, each with its reason; the light grows as Visor gets what it needs. */
 @Composable
-private fun AccessPage(model: OnboardingViewModel, tick: Int, onAnswered: () -> Unit, modifier: Modifier) {
+private fun AccessPage(asked: Set<Need>, model: OnboardingActions, tick: Int, onAnswered: () -> Unit, modifier: Modifier) {
     val context = LocalContext.current
     val activity = LocalActivity.current
     val given = remember(tick) { ASKED.filter { it.granted(context) }.toSet() }
     // Nearby devices stays first until it is given: nothing works without it. All the time comes after location, or not at all.
     val next = ASKED.firstOrNull {
-        it !in given && (it == Need.NEARBY || it !in model.asked) && (it != Need.LOCATION_ALWAYS || Need.LOCATION in given)
+        it !in given && (it == Need.NEARBY || it !in asked) && (it != Need.LOCATION_ALWAYS || Need.LOCATION in given)
     }
     var asking by remember { mutableStateOf<Need?>(null) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
@@ -456,10 +465,9 @@ private fun AccessRow(need: Need, given: Boolean, current: Boolean, onClick: () 
 
 /** The Meta login, on Meta's own page; back here it goes on by itself. */
 @Composable
-private fun LoginPage(model: OnboardingViewModel, onLogin: () -> Unit, onEventLog: () -> Unit, modifier: Modifier) {
-    val status by model.loginStatus.collectAsStateWithLifecycle()
-    LaunchedEffect(status, model.loginOpened) {
-        if (model.loginOpened && status == LoginStatus.LoggedIn) {
+private fun LoginPage(status: LoginStatus, opened: Boolean, model: OnboardingActions, onLogin: () -> Unit, onEventLog: () -> Unit, modifier: Modifier) {
+    LaunchedEffect(status, opened) {
+        if (opened && status == LoginStatus.LoggedIn) {
             delay(700)
             model.loggedIn()
         }
@@ -489,7 +497,7 @@ private fun LoginPage(model: OnboardingViewModel, onLogin: () -> Unit, onEventLo
         } else {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 // A login that failed or came back undone can be read in the log.
-                if (status == LoginStatus.Failed || (model.loginOpened && status == LoginStatus.LoggedOut)) {
+                if (status == LoginStatus.Failed || (opened && status == LoginStatus.LoggedOut)) {
                     WidePill(stringResource(R.string.onboard_login_log), onEventLog, quiet = true)
                     Spacer(Modifier.width(12.dp))
                 }
@@ -501,17 +509,17 @@ private fun LoginPage(model: OnboardingViewModel, onLogin: () -> Unit, onEventLo
 
 /** Pairing mode shown on the pair, then the glasses heard nearby. */
 @Composable
-private fun PairingPage(model: OnboardingViewModel, clock: MutableFloatState, modifier: Modifier) {
+private fun PairingPage(ui: PairingUi, model: OnboardingActions, clock: MutableFloatState, modifier: Modifier) {
     DisposableEffect(model) {
         model.watch()
         onDispose { model.stopWatching() }
     }
-    val heard by model.heard.collectAsStateWithLifecycle()
-    val pairs = remember(heard, model.bonded) {
+    val heard = ui.heard
+    val pairs = remember(heard, ui.bonded) {
         val byAddress = heard.associateBy { it.address }
         // First heard first, so rows do not swap under the finger as signal strength moves.
         heard.sortedByDescending { it.pairing } +
-            model.bonded.filter { it.address !in byAddress }
+            ui.bonded.filter { it.address !in byAddress }
     }
     var waited by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
@@ -532,7 +540,7 @@ private fun PairingPage(model: OnboardingViewModel, clock: MutableFloatState, mo
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = 18.dp)) {
             when {
-                model.bluetoothOff -> Row(verticalAlignment = Alignment.CenterVertically) {
+                ui.bluetoothOff -> Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(R.string.onboard_bluetooth_off), style = Visor.type.body, color = Visor.colors.textPrimary, modifier = Modifier.weight(1f))
                     WidePill(stringResource(R.string.onboard_turn_on), {
                         runCatching { context.startActivity(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
@@ -552,7 +560,7 @@ private fun PairingPage(model: OnboardingViewModel, clock: MutableFloatState, mo
                     Column(Modifier.clip(RoundedCornerShape(CARD_RADIUS)).background(Visor.colors.raised)) {
                         pairs.forEachIndexed { i, pair ->
                             if (i > 0) Hairline()
-                            PairRow(pair, pair.address.uppercase() in model.setUpHere) { model.choose(pair) }
+                            PairRow(pair, pair.address.uppercase() in ui.setUpHere) { model.choose(pair) }
                         }
                     }
                 }
@@ -623,9 +631,8 @@ private fun SignalBars(rssi: Int) {
 
 /** The bond and the change of owner, then the pair opens and nods; or why it stopped. */
 @Composable
-private fun LinkingPage(model: OnboardingViewModel, status: ProvisionStatus, onDone: (GlassesTarget) -> Unit, modifier: Modifier) {
+private fun LinkingPage(chosen: String?, pairing: Boolean, bondFailure: BondFailed.Why?, model: OnboardingActions, status: ProvisionStatus, onDone: (GlassesTarget) -> Unit, modifier: Modifier) {
     val colors = Visor.colors
-    val bondFailure = model.bondFailure
     val done = status as? ProvisionStatus.Done
     val failure = status as? ProvisionStatus.Failed
     val reached = (status as? ProvisionStatus.Running)?.reached.orEmpty()
@@ -635,7 +642,7 @@ private fun LinkingPage(model: OnboardingViewModel, status: ProvisionStatus, onD
             done != null -> {
                 Text(stringResource(R.string.onboard_ready), style = Visor.type.display, color = colors.textPrimary, modifier = Modifier.asHeading())
                 Text(
-                    stringResource(R.string.onboard_ready_sub, model.chosen?.name ?: stringResource(R.string.glasses_default_name)),
+                    stringResource(R.string.onboard_ready_sub, chosen ?: stringResource(R.string.glasses_default_name)),
                     style = Visor.type.body, color = colors.textSecondary, modifier = Modifier.padding(top = 10.dp),
                 )
                 Spacer(Modifier.height(32.dp))
@@ -694,7 +701,7 @@ private fun LinkingPage(model: OnboardingViewModel, status: ProvisionStatus, onD
                 }
             }
             else -> {
-                val bonding = model.bonding || status == ProvisionStatus.Idle
+                val bonding = pairing || status == ProvisionStatus.Idle
                 Text(
                     stringResource(if (bonding) R.string.onboard_linking_title else R.string.onboard_owning_title),
                     style = Visor.type.title, color = colors.textPrimary, modifier = Modifier.asHeading(),
@@ -714,9 +721,8 @@ private fun LinkingPage(model: OnboardingViewModel, status: ProvisionStatus, onD
 
 /** The Display's band: owned by this phone, paired with the glasses, then the wrist. Later leaves it for Settings. */
 @Composable
-private fun BandPage(model: OnboardingViewModel, status: ProvisionStatus, onDone: (GlassesTarget) -> Unit, modifier: Modifier) {
+private fun BandPage(band: BandPairStatus, model: OnboardingActions, status: ProvisionStatus, onDone: (GlassesTarget) -> Unit, modifier: Modifier) {
     val colors = Visor.colors
-    val band by model.bandStatus.collectAsStateWithLifecycle()
     val target = (status as? ProvisionStatus.Done)?.target
     val scope = rememberCoroutineScope()
     var wrist by remember { mutableStateOf<Boolean?>(null) }

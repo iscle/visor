@@ -62,6 +62,7 @@ import com.macedonga.visor.presentation.stage.moodAway
 import com.macedonga.visor.presentation.stage.nod
 import com.macedonga.visor.presentation.stage.shake
 import com.macedonga.visor.presentation.theme.Visor
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
 /** What every settings row reads: the settings, the pair's model, readiness, the page's notice and the details sheet. */
@@ -104,7 +105,7 @@ fun SettingsHost(model: SettingsHostViewModel = hiltViewModel(), seeThrough: Boo
     // A page opened with the glasses ready reads them.
     LaunchedEffect(Unit) { if (ready) model.readSettings() }
     StageLight(lookOf(moodAway(ui.glasses, live = false, last = stage.mood), colors))
-    Nods(model, stage, haptics)
+    Nods(model.settingsState, model.map, stage, haptics)
 
     val notice = remember { PageNotice() }
     var details by remember { mutableStateOf<String?>(null) }
@@ -167,17 +168,17 @@ fun SettingsPage(
 
 /** The pair nods when a write is kept and shakes its head when one is refused. */
 @Composable
-private fun Nods(model: SettingsHostViewModel, stage: StageHolder, haptics: Haptics) {
-    LaunchedEffect(model) {
-        var before = model.settingsState.value
-        model.settingsState.collect { now ->
+private fun Nods(settingsState: StateFlow<SettingsState>, map: SettingsMap, stage: StageHolder, haptics: Haptics) {
+    LaunchedEffect(settingsState) {
+        var before = settingsState.value
+        settingsState.collect { now ->
             val settled = before.pending.keys - now.pending.keys - before.quiet
             val refused = now.kept - before.kept - now.quiet
             if (refused.isNotEmpty()) {
                 stage.light.flicker()
                 haptics.error()
                 launch { stage.pose.shake() }
-            } else if (settled.any { key -> key !in now.kept && same(model.map.catalogue[key]?.kind, now.stored[key] ?: model.map.catalogue[key]?.default, before.pending.getValue(key)) }) {
+            } else if (settled.any { key -> key !in now.kept && same(map.catalogue[key]?.kind, now.stored[key] ?: map.catalogue[key]?.default, before.pending.getValue(key)) }) {
                 stage.light.pulse(0.55f)
                 haptics.tick(0.35f)
                 launch { stage.pose.nod() }

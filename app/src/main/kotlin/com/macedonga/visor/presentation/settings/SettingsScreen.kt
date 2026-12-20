@@ -92,6 +92,7 @@ import com.macedonga.visor.domain.model.settings.Feature
 import com.macedonga.visor.domain.model.settings.FeaturePin
 import com.macedonga.visor.domain.model.settings.GLASSES_CAMERA_KEYS
 import com.macedonga.visor.domain.model.settings.GlassesPin
+import com.macedonga.visor.domain.model.settings.SettingsMap
 import com.macedonga.visor.domain.model.settings.SettingsState
 import com.macedonga.visor.domain.model.settings.Standing
 import com.macedonga.visor.domain.model.settings.TogglePin
@@ -226,7 +227,12 @@ fun SettingsScreen(open: (NavKey) -> Unit, model: SettingsViewModel = hiltViewMo
                 SearchField(query, { query = it }, stringResource(R.string.settings_search), Modifier.padding(horizontal = 16.dp).padding(top = 20.dp, bottom = 18.dp))
             }
             if (hits == null) {
-                item(key = "tiles") { Tiles(model, open) }
+                item(key = "tiles") {
+                    val pinned by model.pinned.collectAsStateWithLifecycle()
+                    val unoffered by model.unoffered.collectAsStateWithLifecycle()
+                    val features by model.featuresState.collectAsStateWithLifecycle()
+                    Tiles(TilesUi(pinned, unoffered, features), model, open)
+                }
                 item(key = "glasses") {
                     Column(Modifier.padding(top = 18.dp)) {
                         NavRow(VisorIcons.Glasses, stringResource(R.string.glasses_title), null, onClick = { open(GlassesKey) })
@@ -272,7 +278,7 @@ fun SettingsScreen(open: (NavKey) -> Unit, model: SettingsViewModel = hiltViewMo
                     }
                 }
             } else {
-                searchResults(hits, model, ui.product) { key ->
+                searchResults(hits, model.map, ui.product) { key ->
                     focus.clearFocus()
                     open(key)
                 }
@@ -316,11 +322,11 @@ fun placeOf(topic: Topic): NavKey = when (topic) {
 
 /** The pinned tiles, three to a row: a tap acts, a hold opens details, a hold and drag reorders. */
 @Composable
-private fun Tiles(model: SettingsViewModel, open: (NavKey) -> Unit) {
+private fun Tiles(ui: TilesUi, model: TileActions, open: (NavKey) -> Unit) {
     val host = LocalHost.current
-    val ids by model.pinned.collectAsStateWithLifecycle()
+    val ids = ui.pinned
     // A pin the chosen provider cannot use stays stored and shows again once it can.
-    val unoffered by model.unoffered.collectAsStateWithLifecycle()
+    val unoffered = ui.unoffered
     val shown = ids.filter {
         when (val p = pinOf(it)) {
             is GlassesPin -> true
@@ -330,7 +336,7 @@ private fun Tiles(model: SettingsViewModel, open: (NavKey) -> Unit) {
         }
     }
     // A pinned feature's switches come in the glasses' configuration: read it once they are there.
-    val features by model.featuresState.collectAsStateWithLifecycle()
+    val features = ui.features
     LaunchedEffect(host.ready) {
         val pinned = shown.mapNotNull { (pinOf(it) as? FeaturePin)?.let { p -> Feature.byId(p.id) } }
         if (host.ready && !features.configRead && !features.busy && pinned.any { it.needsConfig }) model.checkFeatures()
@@ -391,7 +397,7 @@ private fun Tiles(model: SettingsViewModel, open: (NavKey) -> Unit) {
                             if (to != from) {
                                 // The tile takes its new place; the finger keeps its grip on it.
                                 drag -= Offset((to % COLUMNS - from % COLUMNS) * stepX, (to / COLUMNS - from / COLUMNS) * stepY)
-                                val full = model.pinned.value
+                                val full = ids
                                 model.movePin(full.indexOf(id), full.indexOf(order[to]))
                                 host.haptics.tick(0.3f)
                             }
@@ -415,7 +421,7 @@ private fun Tiles(model: SettingsViewModel, open: (NavKey) -> Unit) {
 
 /** One tile, with one gesture detector so a hold never also counts as a tap. */
 @Composable
-private fun Tile(id: String, model: SettingsViewModel, open: (NavKey) -> Unit, onLift: () -> Unit, onMove: (Offset) -> Unit, onDrop: (Float) -> Unit) {
+private fun Tile(id: String, model: TileActions, open: (NavKey) -> Unit, onLift: () -> Unit, onMove: (Offset) -> Unit, onDrop: (Float) -> Unit) {
     val host = LocalHost.current
     val pin = pinOf(id) ?: return
     val restriction = when (pin) {
@@ -564,7 +570,7 @@ private fun Tile(id: String, model: SettingsViewModel, open: (NavKey) -> Unit, o
 
 /** A topic in a few words: where its main settings stand now. */
 @Composable
-private fun summary(topic: Topic, model: SettingsViewModel, state: SettingsState, product: Int?): String {
+private fun summary(topic: Topic, model: SettingsSummaries, state: SettingsState, product: Int?): String {
     val context = LocalContext.current
     val settings = model.map
     @Composable fun shown(key: String): String? = state.valueOf(key, settings.catalogue[key])?.let { settings.spec(key).words(it) }
@@ -680,7 +686,7 @@ private class SearchHits(val pages: List<Triple<Int, Int?, NavKey>>, val toggles
 
 /** Search over every page, Visor's own switches and every glasses setting. */
 @Composable
-private fun searchHits(query: String, model: SettingsViewModel, state: SettingsState, product: Int?): SearchHits {
+private fun searchHits(query: String, model: SettingsSummaries, state: SettingsState, product: Int?): SearchHits {
     val needle = query.trim().lowercase()
     // A word may be a stem, which then also catches the whole word typed out.
     val pages = pageHits(product).filter { (title, words, _) ->
@@ -707,7 +713,7 @@ private fun searchHits(query: String, model: SettingsViewModel, state: SettingsS
 /** The hits as rows, one lazy item each; rows work right where they are found. */
 private fun LazyListScope.searchResults(
     hits: SearchHits,
-    model: SettingsViewModel,
+    map: SettingsMap,
     product: Int?,
     open: (NavKey) -> Unit,
 ) {
@@ -726,8 +732,8 @@ private fun LazyListScope.searchResults(
         if (hits.pages.isNotEmpty() || hits.toggles.isNotEmpty()) item(key = "keys-gap") { Spacer(Modifier.height(14.dp)) }
         cardItems(hits.keys, { "g:$it" }) { key ->
             // A row the Meta app keeps for other glasses lives in Advanced only.
-            val topic = Topic.of(key)?.takeIf { model.map.spec(key).offeredOn(product) }
-            GlassesRow(key, overline = topic?.let { stringResource(it.title) } ?: "${stringResource(R.string.advanced_title)} · ${groupTitle(model.map.spec(key).group)}")
+            val topic = Topic.of(key)?.takeIf { map.spec(key).offeredOn(product) }
+            GlassesRow(key, overline = topic?.let { stringResource(it.title) } ?: "${stringResource(R.string.advanced_title)} · ${groupTitle(map.spec(key).group)}")
         }
     }
 }

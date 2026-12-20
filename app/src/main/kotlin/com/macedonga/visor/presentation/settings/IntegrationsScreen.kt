@@ -1,7 +1,5 @@
 package com.macedonga.visor.presentation.settings
 
-import com.macedonga.visor.util.paste
-import com.macedonga.visor.util.copy
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -58,8 +56,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
 import com.macedonga.visor.R
@@ -100,7 +98,9 @@ import com.macedonga.visor.presentation.navigation.IntegrationKey
 import com.macedonga.visor.presentation.settings.components.LocalHost
 import com.macedonga.visor.presentation.settings.components.SettingsPage
 import com.macedonga.visor.presentation.theme.Visor
+import com.macedonga.visor.util.copy
 import com.macedonga.visor.util.localNetworkAllowed
+import com.macedonga.visor.util.paste
 import com.macedonga.visor.util.reachesLocalNetwork
 import kotlinx.coroutines.launch
 
@@ -124,7 +124,7 @@ fun IntegrationsScreen(open: (NavKey) -> Unit, model: IntegrationsViewModel = hi
             )
         }
     }
-    if (adding) AddServerSheet(model, onDismiss = { adding = false }, onAdded = { id -> adding = false; open(IntegrationKey(id)) })
+    if (adding) AddServerSheet(model::add, model::signIn, model::probe, onDismiss = { adding = false }, onAdded = { id -> adding = false; open(IntegrationKey(id)) })
 }
 
 /** One server: its mark with a dot for how it is, its name, and its state or what it needs. */
@@ -241,7 +241,13 @@ fun integrationsSummary(model: IntegrationsViewModel = hiltViewModel()): String?
  * or signs in with an account, and asks only for what is missing.
  */
 @Composable
-private fun AddServerSheet(model: IntegrationsViewModel, onDismiss: () -> Unit, onAdded: (String) -> Unit) {
+private fun AddServerSheet(
+    add: (McpServer) -> Unit,
+    startSignIn: (String) -> Unit,
+    probe: suspend (url: String, auth: AuthKind, secret: String, header: String) -> Probe,
+    onDismiss: () -> Unit,
+    onAdded: (String) -> Unit,
+) {
     val scope = rememberCoroutineScope()
     var url by rememberSaveable { mutableStateOf("") }
     var name by rememberSaveable { mutableStateOf("") }
@@ -255,15 +261,15 @@ private fun AddServerSheet(model: IntegrationsViewModel, onDismiss: () -> Unit, 
     fun server(kind: AuthKind) = McpServer(name = name.trim().ifEmpty { hostOf(address) }, url = address, auth = kind, secret = secret.trim(), header = header.trim())
     fun save(kind: AuthKind, signIn: Boolean = false) {
         val s = server(kind)
-        model.add(s)
-        if (signIn) model.signIn(s.id)
+        add(s)
+        if (signIn) startSignIn(s.id)
         onAdded(s.id)
     }
     fun connect() {
         probing = true
         probe = null
         scope.launch {
-            val found = model.probe(address, auth, secret.trim(), header.trim())
+            val found = probe(address, auth, secret.trim(), header.trim())
             probing = false
             probe = found
             when (found) {

@@ -28,7 +28,7 @@ class WakeWordViewModel @Inject constructor(
     private val connection: GlassesRepository,
     private val phrases: WakePhraseRepository,
     @param:ApplicationScope private val lasting: CoroutineScope,
-) : ViewModel() {
+) : ViewModel(), WakeWordActions {
     val settingsState: StateFlow<SettingsState> = settings.state
 
     // Enrolled on the glasses: each pair has its own phrase.
@@ -81,7 +81,7 @@ class WakeWordViewModel @Inject constructor(
         _enrolled.value = name
     }
 
-    fun turnOff() {
+    override fun turnOff() {
         settings.write(CWW_KEY, "false")
     }
 
@@ -108,7 +108,7 @@ class WakeWordViewModel @Inject constructor(
         }
     }
 
-    fun value(key: String) = settings.value(key)
+    override fun value(key: String): String? = settings.value(key)
 
     override fun onCleared() = leave()
 
@@ -116,7 +116,7 @@ class WakeWordViewModel @Inject constructor(
         _phrase.value = text.trim()
     }
 
-    fun begin() {
+    override fun begin() {
         val text = _phrase.value
         if (!validPhrase(text) || starting?.isActive == true) return
         clips.clear()
@@ -131,7 +131,7 @@ class WakeWordViewModel @Inject constructor(
         }
     }
 
-    fun record() {
+    override fun record() {
         val take = _step.value as? WakeStep.Take ?: return
         if (take.recording) return
         _step.value = take.copy(recording = true, missed = false)
@@ -162,7 +162,7 @@ class WakeWordViewModel @Inject constructor(
         }
     }
 
-    fun retry() {
+    override fun retry() {
         leave()
         clips.clear()
         _step.value = WakeStep.Phrase
@@ -177,4 +177,13 @@ class WakeWordViewModel @Inject constructor(
         // A quarter second of 16 kHz 16-bit audio: anything shorter is no phrase.
         private const val MIN_BYTES = 8_000
     }
+}
+
+/** What the wake word's steps can do, and the settings they read. */
+interface WakeWordActions {
+    fun value(key: String): String?
+    fun begin()
+    fun turnOff()
+    fun record()
+    fun retry()
 }

@@ -24,14 +24,14 @@ data class ConversationFocusUiState(
 class ConversationFocusViewModel @Inject constructor(
     private val features: FeatureRepository,
     private val hearing: HearingRepository,
-) : ViewModel() {
+) : ViewModel(), FocusActions {
     val state: StateFlow<ConversationFocusUiState> = uiState(features.state, hearing.state, features.focus) {
         ConversationFocusUiState(features.state.value, hearing.state.value, features.focus.value)
     }
 
     val onWear: StateFlow<Boolean> = features.focusOnWear
 
-    fun check() = features.check()
+    override fun check() = features.check()
 
     fun tuneFocus(style: FocusStyle, volume: Int) = features.tuneFocus(style, volume)
 
@@ -41,11 +41,20 @@ class ConversationFocusViewModel @Inject constructor(
 
     fun setFocusOnWear(on: Boolean) = features.setFocusOnWear(on)
 
-    fun set(feature: Feature, on: Boolean) = features.set(feature, on)
+    override fun set(feature: Feature, on: Boolean) = features.set(feature, on)
 
-    fun stop() = hearing.stop()
+    override fun stop() = hearing.stop()
 
-    fun resume() = hearing.resume()
+    override fun resume() = hearing.resume()
 
-    fun startFocus() = features.startFocus()
+    override fun startFocus() = features.startFocus()
+}
+
+/** What the focus card can do. */
+interface FocusActions {
+    fun check()
+    fun set(feature: Feature, on: Boolean): Boolean
+    fun stop()
+    fun resume()
+    fun startFocus()
 }

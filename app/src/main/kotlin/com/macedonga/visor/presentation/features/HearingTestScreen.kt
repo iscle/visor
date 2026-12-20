@@ -128,7 +128,7 @@ fun HearingTestScreen(model: HearingTestViewModel = hiltViewModel()) = SettingsH
 }
 
 @Composable
-private fun TestStepContent(step: TestStep, model: HearingTestViewModel) {
+internal fun TestStepContent(step: TestStep, model: HearingTestActions) {
     val back = LocalBack.current
     when (step) {
         TestStep.Who -> {
@@ -165,7 +165,7 @@ private fun TestStepContent(step: TestStep, model: HearingTestViewModel) {
 }
 
 @Composable
-private fun ToneControls(s: TestStep.Tone, model: HearingTestViewModel) {
+private fun ToneControls(s: TestStep.Tone, model: HearingTestActions) {
     val perEar = HearingTestViewModel.TONES_PER_EAR
     val last = s.index == perEar * 2 - 1
     Text(stringResource(if (s.index < perEar) R.string.hct_left else R.string.hct_right), style = Visor.type.label, color = Visor.colors.textSecondary)

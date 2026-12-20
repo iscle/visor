@@ -77,7 +77,7 @@ class GalleryViewModel @Inject constructor(
     private val darkroom: PhotoEditRepository<Bitmap>,
     private val sensors: SensorRepository,
     connection: GlassesRepository,
-) : ViewModel() {
+) : ViewModel(), EditorDarkroom {
 
     private val merged = combine(
         library.listed.filterNotNull(), library.leaving, media.index.entries, media.index.dismissed, media.captures,
@@ -126,15 +126,15 @@ class GalleryViewModel @Inject constructor(
     /** The folder of what [handle]'s capture was made from. */
     fun originals(handle: String): File = media.index.originals(handle)
 
-    suspend fun readSensors(originals: File, shutterNs: Long): SensorReading? = sensors.read(originals, shutterNs)
+    override suspend fun readSensors(originals: File, shutterNs: Long): SensorReading? = sensors.read(originals, shutterNs)
 
-    suspend fun source(kept: Kept, frameUs: Long?): Bitmap? = darkroom.source(kept, frameUs)
+    override suspend fun source(kept: Kept, frameUs: Long?): Bitmap? = darkroom.source(kept, frameUs)
 
-    suspend fun frameTimes(kept: Kept): List<Long> = darkroom.frameTimes(kept)
+    override suspend fun frameTimes(kept: Kept): List<Long> = darkroom.frameTimes(kept)
 
-    suspend fun strip(kept: Kept): List<Bitmap> = darkroom.strip(kept)
+    override suspend fun strip(kept: Kept): List<Bitmap> = darkroom.strip(kept)
 
-    suspend fun apply(kept: Kept, edit: Edit): Kept = darkroom.apply(kept, edit)
+    override suspend fun apply(kept: Kept, edit: Edit): Kept = darkroom.apply(kept, edit)
 
     /** The system's share sheet for what is on the phone among [items]. */
     fun shareIntent(items: Collection<GalleryItem>): Intent? {
@@ -217,4 +217,13 @@ class GalleryViewModel @Inject constructor(
         fun days(items: List<GalleryItem>): List<Day> =
             items.groupBy { it.date }.map { (date, list) -> Day(date, list) }
     }
+}
+
+/** What the editor asks of the darkroom. */
+interface EditorDarkroom {
+    suspend fun readSensors(originals: File, shutterNs: Long): SensorReading?
+    suspend fun source(kept: Kept, frameUs: Long?): Bitmap?
+    suspend fun frameTimes(kept: Kept): List<Long>
+    suspend fun strip(kept: Kept): List<Bitmap>
+    suspend fun apply(kept: Kept, edit: Edit): Kept
 }

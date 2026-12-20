@@ -38,17 +38,18 @@ import com.macedonga.visor.R
 import com.macedonga.visor.domain.model.assistant.AssistantPhase
 import com.macedonga.visor.domain.model.glasses.Mood
 import com.macedonga.visor.domain.model.settings.CWW_KEY
+import com.macedonga.visor.domain.model.settings.SettingsState
 import com.macedonga.visor.domain.model.settings.VOICE_KEY
 import com.macedonga.visor.domain.model.settings.asBool
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.components.ChoicePill
 import com.macedonga.visor.presentation.components.LocalBack
-import com.macedonga.visor.presentation.settings.components.LocalHost
 import com.macedonga.visor.presentation.components.NavRow
-import com.macedonga.visor.presentation.settings.components.SettingsHost
 import com.macedonga.visor.presentation.components.StoryWords
 import com.macedonga.visor.presentation.components.TextSheet
 import com.macedonga.visor.presentation.components.WidePill
+import com.macedonga.visor.presentation.settings.components.LocalHost
+import com.macedonga.visor.presentation.settings.components.SettingsHost
 import com.macedonga.visor.presentation.stage.LightLook
 import com.macedonga.visor.presentation.stage.LocalStage
 import com.macedonga.visor.presentation.stage.StageCue
@@ -77,6 +78,8 @@ fun WakeWordScreen(model: WakeWordViewModel = hiltViewModel()) = SettingsHost(se
     val step by model.step.collectAsStateWithLifecycle()
     val phrase by model.phrase.collectAsStateWithLifecycle()
     val level by model.level.collectAsStateWithLifecycle()
+    val phase by model.phase.collectAsStateWithLifecycle()
+    val settingsState by model.settingsState.collectAsStateWithLifecycle()
     val stage = LocalStage.current
     val host = LocalHost.current
     val colors = Visor.colors
@@ -137,7 +140,7 @@ fun WakeWordScreen(model: WakeWordViewModel = hiltViewModel()) = SettingsHost(se
         stringResource(R.string.ww_title), cue, look, if (take != null) 1f else 0.85f, step,
         key = { it::class to (it as? WakeStep.Take)?.index },
     ) { shown ->
-        WakeStepContent(shown, phrase, model) { editing = true }
+        WakeStepContent(shown, step, phrase, phase, settingsState, model) { editing = true }
     }
     if (editing) {
         TextSheet(
@@ -147,15 +150,12 @@ fun WakeWordScreen(model: WakeWordViewModel = hiltViewModel()) = SettingsHost(se
     }
 }
 
+// [step] is the step shown, [current] the newest: a take keeps its own words while the next one comes in.
 @Composable
-private fun WakeStepContent(step: WakeStep, phrase: String, model: WakeWordViewModel, edit: () -> Unit) {
+private fun WakeStepContent(step: WakeStep, current: WakeStep, phrase: String, phase: AssistantPhase, state: SettingsState, model: WakeWordActions, edit: () -> Unit) {
     val back = LocalBack.current
-    // The step that is shown, not the newest: a take keeps its own words while the next one comes in.
-    val current by model.step.collectAsStateWithLifecycle()
     when (step) {
         WakeStep.Phrase -> {
-            val phase by model.phase.collectAsStateWithLifecycle()
-            val state by model.settingsState.collectAsStateWithLifecycle()
             val linked = phase == AssistantPhase.LISTENING || phase == AssistantPhase.THINKING || phase == AssistantPhase.SPEAKING
             val on = (state.stored[CWW_KEY] ?: model.value(CWW_KEY))?.let { asBool(it) } == true
             StoryWords(stringResource(R.string.ww_phrase_title), null)

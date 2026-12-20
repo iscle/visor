@@ -23,7 +23,7 @@ class TopicViewModel @Inject constructor(
     private val lastSeen: LastSeenRepository,
     private val importChoice: ImportChoiceRepository,
     private val albums: AlbumRepository,
-) : ViewModel() {
+) : ViewModel(), PhotosActions {
     val notificationsOn: StateFlow<Boolean> = notifyChoice.enabled
     val mutedApps: StateFlow<Set<String>> = apps.muted
     val importMode: StateFlow<AutoImport> = importChoice.mode
@@ -37,11 +37,22 @@ class TopicViewModel @Inject constructor(
 
     fun toggle(id: String) = toggles.byId(id)
 
-    fun setImportMode(mode: AutoImport) = importChoice.set(mode)
+    override fun setImportMode(mode: AutoImport) = importChoice.set(mode)
 
-    fun setAlbumsTogether(on: Boolean) = albums.setTogether(on)
+    override fun setAlbumsTogether(on: Boolean) = albums.setTogether(on)
 
-    fun setVideosAlbum(album: String) = albums.setVideos(album)
+    override fun setVideosAlbum(album: String) = albums.setVideos(album)
 
-    fun setPhotosAlbum(album: String) = albums.setPhotos(album)
+    override fun setPhotosAlbum(album: String) = albums.setPhotos(album)
 }
+
+/** What the Photos topic's own part can change. */
+interface PhotosActions {
+    fun setImportMode(mode: AutoImport)
+    fun setAlbumsTogether(on: Boolean)
+    fun setVideosAlbum(album: String)
+    fun setPhotosAlbum(album: String)
+}
+
+/** What the Photos topic's own part shows. */
+data class PhotosUi(val mode: AutoImport, val photosAlbum: String, val videosAlbum: String, val moving: Int, val together: Boolean)

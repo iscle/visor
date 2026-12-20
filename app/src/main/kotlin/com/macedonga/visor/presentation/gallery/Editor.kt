@@ -111,7 +111,7 @@ private enum class Aspect(val ratio: Float?) {
 @Composable
 fun Editor(
     kept: Kept,
-    model: GalleryViewModel,
+    model: EditorDarkroom,
     originals: File?,
     /** What the viewer already shows, used until the source is decoded when the photo was never edited. */
     shown: ImageBitmap?,

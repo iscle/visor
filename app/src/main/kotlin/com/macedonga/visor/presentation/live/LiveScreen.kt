@@ -156,7 +156,8 @@ fun LiveScreen(onClose: (streamed: Boolean) -> Unit, onSettings: () -> Unit, onO
     var broadcastSheet by rememberSaveable { mutableStateOf(false) }
     val flash = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
-    LiveWatchers(model)
+    LiveWatchers(model, model)
+    val notice by model.notice.collectAsStateWithLifecycle()
 
     // Leaving runs the entrance backwards before the screen goes.
     val leave: () -> Unit = {
@@ -282,7 +283,8 @@ fun LiveScreen(onClose: (streamed: Boolean) -> Unit, onSettings: () -> Unit, onO
             Captions(model, visible, ((bloom.value - 0.75f) / 0.25f).coerceIn(0f, 1f))
             if (step > 0.01f) {
                 SteppedChrome(
-                    model = model,
+                    live = model,
+                    actions = model,
                     window = window,
                     step = step,
                     onClose = close,
@@ -313,14 +315,14 @@ fun LiveScreen(onClose: (streamed: Boolean) -> Unit, onSettings: () -> Unit, onO
             PipBadge(ui.recording != null)
         }
         // Going to the gallery leaves the Live, unless something is still being made of it.
-        if (!pip && !closing) NoticeIsland(model) {
+        if (!pip && !closing) NoticeIsland(notice, model::useGlassesHost) {
             if (!model.keepsGoing()) model.stop()
             onOpen()
         }
     }
 
-    if (sheet) LiveSheet(model, onSettings = { sheet = false; onSettings() }, onDismiss = { sheet = false })
-    if (broadcastSheet) BroadcastSheet(model, onDismiss = { broadcastSheet = false })
+    if (sheet) LiveSheet(model, model::setOverlay, onSettings = { sheet = false; onSettings() }, onDismiss = { sheet = false })
+    if (broadcastSheet) BroadcastSheet(model, model, onDismiss = { broadcastSheet = false })
     if (confirmEnd) ConfirmSheet(stringResource(R.string.live_broadcast), null, stringResource(R.string.live_broadcast_end), onConfirm = leave, onDismiss = { confirmEnd = false })
 }
 

@@ -2,9 +2,11 @@ package com.macedonga.visor.presentation.navigation
 
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
+import com.macedonga.visor.domain.model.glasses.GlassesTarget
 import com.macedonga.visor.presentation.assistant.LiveSessionScreen
 import com.macedonga.visor.presentation.assistant.MemoriesScreen
 import com.macedonga.visor.presentation.assistant.MetaAiScreen
+import com.macedonga.visor.presentation.autocapture.AutoCaptureScreen
 import com.macedonga.visor.presentation.battery.BatteryScreen
 import com.macedonga.visor.presentation.device.DeviceScreen
 import com.macedonga.visor.presentation.display.CaptionsScreen
@@ -15,9 +17,6 @@ import com.macedonga.visor.presentation.features.ConversationFocusScreen
 import com.macedonga.visor.presentation.features.HearingCorrectionScreen
 import com.macedonga.visor.presentation.features.HearingTestScreen
 import com.macedonga.visor.presentation.findmy.FindMyScreen
-import com.macedonga.visor.presentation.reminders.RemindersScreen
-import com.macedonga.visor.presentation.notes.VoiceNotesScreen
-import com.macedonga.visor.presentation.autocapture.AutoCaptureScreen
 import com.macedonga.visor.presentation.gallery.GalleryScreen
 import com.macedonga.visor.presentation.home.HomeScreen
 import com.macedonga.visor.presentation.language.LanguageScreen
@@ -27,7 +26,9 @@ import com.macedonga.visor.presentation.live.MirrorScreen
 import com.macedonga.visor.presentation.log.EventLogScreen
 import com.macedonga.visor.presentation.log.RequestLogScreen
 import com.macedonga.visor.presentation.login.NativeLoginPage
+import com.macedonga.visor.presentation.notes.VoiceNotesScreen
 import com.macedonga.visor.presentation.onboarding.OnboardingScreen
+import com.macedonga.visor.presentation.reminders.RemindersScreen
 import com.macedonga.visor.presentation.settings.AboutScreen
 import com.macedonga.visor.presentation.settings.AccountsScreen
 import com.macedonga.visor.presentation.settings.AdvancedScreen
@@ -47,7 +48,7 @@ import com.macedonga.visor.presentation.settings.WakeWordScreen
 import com.macedonga.visor.presentation.settings.WifiNetworksScreen
 
 /** The home, the setup and what they open. */
-internal fun EntryProviderScope<NavKey>.homeEntries(nav: Navigator, model: NavViewModel) {
+internal fun EntryProviderScope<NavKey>.homeEntries(nav: Navigator, onboarded: () -> Unit, connect: (GlassesTarget) -> Unit) {
     entry<HomeKey> {
         HomeScreen(
             returning = nav.homeReturn,
@@ -77,12 +78,12 @@ internal fun EntryProviderScope<NavKey>.homeEntries(nav: Navigator, model: NavVi
             onRestore = { nav.open(BackupKey(onboarding = true)) },
             onEventLog = { nav.open(EventLogKey) },
             onDone = { target ->
-                model.onboarded()
+                onboarded()
                 nav.home()
-                model.connect(target)
+                connect(target)
             },
             onLeave = {
-                model.onboarded()
+                onboarded()
                 nav.leave(key)
             },
         )
@@ -92,7 +93,7 @@ internal fun EntryProviderScope<NavKey>.homeEntries(nav: Navigator, model: NavVi
         BackupScreen(
             onboarding = key.onboarding,
             onContinue = {
-                model.onboarded()
+                onboarded()
                 nav.home()
             },
         )

@@ -117,7 +117,7 @@ fun ConversationFocusScreen(model: ConversationFocusViewModel = hiltViewModel())
 
 /** Where conversation focus stands now, in a word and a line, with the one button that changes it. */
 @Composable
-private fun FocusNow(hearing: HearingState, standing: Standing, busy: Boolean, model: ConversationFocusViewModel) {
+private fun FocusNow(hearing: HearingState, standing: Standing, busy: Boolean, model: FocusActions) {
     val feature = Feature.CONVERSATION_FOCUS
     val allowed = standing == Standing.ON
     val run = hearing.runFor(feature)

@@ -1,6 +1,5 @@
 package com.macedonga.visor.presentation.settings
 
-import com.macedonga.visor.util.copy
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -42,16 +41,16 @@ import androidx.core.graphics.drawable.toBitmap
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.macedonga.visor.R
+import com.macedonga.visor.domain.model.apps.KitGrant
+import com.macedonga.visor.domain.model.apps.NetworkClient
 import com.macedonga.visor.domain.model.glasses.isDisplayProduct
 import com.macedonga.visor.kit.protocol.Scope
 import com.macedonga.visor.kit.protocol.Topics
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.common.asHeading
 import com.macedonga.visor.presentation.common.lineLimit
-import com.macedonga.visor.presentation.kit.KitScopes
 import com.macedonga.visor.presentation.components.Card
 import com.macedonga.visor.presentation.components.ConfirmSheet
-import com.macedonga.visor.presentation.settings.components.LocalHost
 import com.macedonga.visor.presentation.components.MONO
 import com.macedonga.visor.presentation.components.NavRow
 import com.macedonga.visor.presentation.components.RoundIcon
@@ -59,7 +58,6 @@ import com.macedonga.visor.presentation.components.RowFrame
 import com.macedonga.visor.presentation.components.Rows
 import com.macedonga.visor.presentation.components.SIDE
 import com.macedonga.visor.presentation.components.SectionLabel
-import com.macedonga.visor.presentation.settings.components.SettingsPage
 import com.macedonga.visor.presentation.components.SheetAnswers
 import com.macedonga.visor.presentation.components.SheetBody
 import com.macedonga.visor.presentation.components.SheetField
@@ -67,7 +65,11 @@ import com.macedonga.visor.presentation.components.SheetTitle
 import com.macedonga.visor.presentation.components.ToggleRow
 import com.macedonga.visor.presentation.components.VisorSheet
 import com.macedonga.visor.presentation.components.row
+import com.macedonga.visor.presentation.kit.KitScopes
+import com.macedonga.visor.presentation.settings.components.LocalHost
+import com.macedonga.visor.presentation.settings.components.SettingsPage
 import com.macedonga.visor.presentation.theme.Visor
+import com.macedonga.visor.util.copy
 
 const val DEVELOPERS_URL = "https://visor.macedonga.com/developers/"
 
@@ -82,7 +84,7 @@ fun AppsScreen(model: AppsViewModel = hiltViewModel()) {
     SettingsPage(
         stringResource(R.string.apps_title),
         light = 0.45f,
-        sheet = { shown?.let { app -> AppSheet(app, model, onDismiss = { shown = null }) } },
+        sheet = { shown?.let { app -> AppSheet(app, ui.grants, model, onDismiss = { shown = null }) } },
     ) {
         item(key = "phone") {
             Column {
@@ -97,14 +99,24 @@ fun AppsScreen(model: AppsViewModel = hiltViewModel()) {
         if (display) {
             item(key = "webapps") { WebAppsSection() }
         }
-        item(key = "programs") { ProgramRows(model) }
-        item(key = "developers") { DeveloperRows(model) }
+        item(key = "programs") {
+            val on by model.networkOn.collectAsStateWithLifecycle()
+            val lan by model.lan.collectAsStateWithLifecycle()
+            val all by model.programs.collectAsStateWithLifecycle()
+            ProgramRows(on, lan, all, model)
+        }
+        item(key = "developers") {
+            val on by model.developerOn.collectAsStateWithLifecycle()
+            val tokenRequired by model.tokenRequired.collectAsStateWithLifecycle()
+            val token by model.token.collectAsStateWithLifecycle()
+            DeveloperRows(on, tokenRequired, token, model)
+        }
     }
 }
 
 /** What the main settings say about the apps: how many apps, web apps and programs, or that there are none yet. */
 @Composable
-fun appsSummary(model: SettingsViewModel): String {
+fun appsSummary(model: SettingsSummaries): String {
     val apps by model.grants.collectAsStateWithLifecycle()
     val programs by model.programs.collectAsStateWithLifecycle()
     val open by model.networkOn.collectAsStateWithLifecycle()
@@ -167,8 +179,7 @@ private fun AppIcon(app: String, size: Dp) {
 
 /** One app: each thing it may do, to take back one by one, or all at once. */
 @Composable
-private fun AppSheet(app: String, model: AppsViewModel, onDismiss: () -> Unit) {
-    val all by model.grants.collectAsStateWithLifecycle()
+private fun AppSheet(app: String, all: Map<String, KitGrant>, model: AppsActions, onDismiss: () -> Unit) {
     val scopes = all[app]?.scopes.orEmpty()
     val colors = Visor.colors
     VisorSheet(onDismiss) {
@@ -203,10 +214,7 @@ private fun AppSheet(app: String, model: AppsViewModel, onDismiss: () -> Unit) {
 
 /** Programs and agents on the network door: the switch, the local network, and each program with its scopes. */
 @Composable
-private fun ProgramRows(model: AppsViewModel) {
-    val on by model.networkOn.collectAsStateWithLifecycle()
-    val lan by model.lan.collectAsStateWithLifecycle()
-    val all by model.programs.collectAsStateWithLifecycle()
+private fun ProgramRows(on: Boolean, lan: Boolean, all: List<NetworkClient>, model: AppsActions) {
     var adding by remember { mutableStateOf(false) }
     var askLan by remember { mutableStateOf(false) }
     var made by remember { mutableStateOf<Pair<String, String>?>(null) }
@@ -249,15 +257,13 @@ private fun ProgramRows(model: AppsViewModel) {
 
 /** Developer mode for the `visor` command and automations, its token, and where to start building. */
 @Composable
-private fun DeveloperRows(model: AppsViewModel) {
-    val on by model.developerOn.collectAsStateWithLifecycle()
-    val tokenRequired by model.tokenRequired.collectAsStateWithLifecycle()
+private fun DeveloperRows(on: Boolean, tokenRequired: Boolean, token: String, model: AppsActions) {
     val uri = LocalUriHandler.current
     Column {
         SectionLabel(stringResource(R.string.apps_developers))
         Rows(
             { ToggleRow(stringResource(R.string.settings_developer), on, model::setDeveloper) },
-            if (on) row { TokenRow(model) } else null,
+            if (on) row { TokenRow(token, model::renewToken) } else null,
             if (on) row { ToggleRow(stringResource(R.string.settings_developer_token_required), tokenRequired, model::requireToken) } else null,
         )
         Spacer(Modifier.height(12.dp))
@@ -326,8 +332,7 @@ private fun TokenSheet(name: String, token: String, onDismiss: () -> Unit) {
 
 /** Developer mode's token: copy it, or replace it after a confirm. */
 @Composable
-private fun TokenRow(model: AppsViewModel) {
-    val token by model.token.collectAsStateWithLifecycle()
+private fun TokenRow(token: String, renewToken: () -> Unit) {
     val context = LocalContext.current
     val host = LocalHost.current
     val copied = stringResource(R.string.mcp_copied)
@@ -343,7 +348,7 @@ private fun TokenRow(model: AppsViewModel) {
     if (renewing) {
         ConfirmSheet(
             stringResource(R.string.settings_developer_token_new_title), null, stringResource(R.string.settings_developer_token_new),
-            onConfirm = model::renewToken, onDismiss = { renewing = false },
+            onConfirm = renewToken, onDismiss = { renewing = false },
         )
     }
 }

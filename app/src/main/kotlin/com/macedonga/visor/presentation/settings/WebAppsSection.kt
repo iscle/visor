@@ -107,12 +107,21 @@ fun WebAppsSection(model: WebAppsViewModel = hiltViewModel()) {
         )
         ui.note?.takeIf { !browsing }?.let { Footnote(stringResource(it), color = Visor.colors.signal) }
         Spacer(Modifier.height(12.dp))
-        ToolsRow(model, ready)
+        val toolsOn by model.toolsOn.collectAsStateWithLifecycle()
+        val toolsSaving by model.toolsSaving.collectAsStateWithLifecycle()
+        val busy by model.configBusy.collectAsStateWithLifecycle()
+        val toolsProblem by model.toolsProblem.collectAsStateWithLifecycle()
+        ToolsRow(toolsOn, toolsSaving, busy, toolsProblem, ready, model::setTools)
     }
 
     selected?.let { app ->
+        val access by model.access.collectAsStateWithLifecycle()
+        val scanning by model.bluetoothOrigins.collectAsStateWithLifecycle()
+        val saving by model.saving.collectAsStateWithLifecycle()
+        val busy by model.configBusy.collectAsStateWithLifecycle()
+        val problem by model.problem.collectAsStateWithLifecycle()
         AppSheet(
-            app, model, ready,
+            app, AppSheetUi(access, scanning, saving, busy, problem), ready, model::save,
             onRemove = {
                 selected = null
                 removing = app
@@ -191,14 +200,10 @@ private fun WebAppRow(app: WebApp, sub: String, onClick: () -> Unit) {
 
 /** Whether web apps open on the glasses may give the assistant tools. A change writes the glasses' configuration. */
 @Composable
-private fun ToolsRow(model: WebAppsViewModel, ready: Boolean) {
-    val on by model.toolsOn.collectAsStateWithLifecycle()
-    val saving by model.toolsSaving.collectAsStateWithLifecycle()
-    val busy by model.configBusy.collectAsStateWithLifecycle()
-    val problem by model.toolsProblem.collectAsStateWithLifecycle()
+private fun ToolsRow(on: Boolean?, saving: Boolean, busy: ConfigBusy?, problem: String?, ready: Boolean, setTools: (Boolean) -> Unit) {
     Rows({
         ToggleRow(
-            stringResource(R.string.webapps_tools), on == true, model::setTools,
+            stringResource(R.string.webapps_tools), on == true, setTools,
             sub = when {
                 saving && busy != null && busy != ConfigBusy.SENDING -> stringResource(R.string.webapps_saving_read)
                 saving -> stringResource(R.string.webapps_saving_send)
@@ -216,13 +221,12 @@ private fun ToolsRow(model: WebAppsViewModel, ready: Boolean) {
  * configuration first says so, because that takes a minute the first time.
  */
 @Composable
-private fun AppSheet(app: WebApp, model: WebAppsViewModel, ready: Boolean, onRemove: () -> Unit, onDismiss: () -> Unit) {
+private fun AppSheet(
+    app: WebApp, sheet: AppSheetUi, ready: Boolean,
+    save: (WebApp, Boolean, Set<Scope>, () -> Unit) -> Unit, onRemove: () -> Unit, onDismiss: () -> Unit,
+) {
     val origin = webOriginOf(app.url)
-    val access by model.access.collectAsStateWithLifecycle()
-    val scanning by model.bluetoothOrigins.collectAsStateWithLifecycle()
-    val saving by model.saving.collectAsStateWithLifecycle()
-    val busy by model.configBusy.collectAsStateWithLifecycle()
-    val problem by model.problem.collectAsStateWithLifecycle()
+    val (access, scanning, saving, busy, problem) = sheet
     var scan by remember(app.key) { mutableStateOf(origin != null && origin in scanning) }
     var scopes by remember(app.key) { mutableStateOf(origin?.let { access[it] }.orEmpty()) }
     VisorSheet(onDismiss) {
@@ -255,7 +259,7 @@ private fun AppSheet(app: WebApp, model: WebAppsViewModel, ready: Boolean, onRem
         problem?.let { Footnote(stringResource(R.string.webapps_bluetooth_failed, it), color = Visor.colors.signal) }
         SheetAnswers(
             stringResource(R.string.settings_save),
-            { model.save(app, scan, scopes, onDismiss) },
+            { save(app, scan, scopes, onDismiss) },
             stringResource(R.string.webapps_remove),
             onRemove,
             enabled = ready && origin != null && !saving,
@@ -266,3 +270,12 @@ private fun AppSheet(app: WebApp, model: WebAppsViewModel, ready: Boolean, onRem
 @Composable
 private fun scopeList(scopes: Set<Scope>): String =
     scopes.map { scope -> KitScopes.NAME[scope]?.let { stringResource(it) } ?: scope.id }.joinToString(", ")
+
+/** What a web app's sheet shows of its access and of a save under way. */
+private data class AppSheetUi(
+    val access: Map<String, Set<Scope>>,
+    val scanning: Set<String>,
+    val saving: Boolean,
+    val busy: ConfigBusy?,
+    val problem: String?,
+)

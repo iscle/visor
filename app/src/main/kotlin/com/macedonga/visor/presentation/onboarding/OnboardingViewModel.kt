@@ -1,12 +1,12 @@
 package com.macedonga.visor.presentation.onboarding
 
-import com.macedonga.visor.domain.repository.settings.ThisPhoneRepository
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.macedonga.visor.domain.model.account.LoginStatus
+import com.macedonga.visor.domain.model.band.BandErrand
 import com.macedonga.visor.domain.model.band.BandPairStatus
 import com.macedonga.visor.domain.model.glasses.GlassesTarget
 import com.macedonga.visor.domain.model.glasses.LinkState
@@ -21,6 +21,7 @@ import com.macedonga.visor.domain.repository.glasses.ConnectionControl
 import com.macedonga.visor.domain.repository.glasses.GlassesRepository
 import com.macedonga.visor.domain.repository.glasses.IdentityRepository
 import com.macedonga.visor.domain.repository.log.EventLogRepository
+import com.macedonga.visor.domain.repository.settings.ThisPhoneRepository
 import com.macedonga.visor.domain.repository.setup.GlassesScanRepository
 import com.macedonga.visor.domain.repository.setup.ProvisioningRepository
 import com.macedonga.visor.presentation.settings.Need
@@ -58,7 +59,7 @@ class OnboardingViewModel @Inject constructor(
     private val bandPair: BandPairingRepository,
     private val bandLink: BandRepository,
     private val log: EventLogRepository,
-) : ViewModel() {
+) : ViewModel(), OnboardingActions {
     val state: StateFlow<OnboardingUiState> = uiState(provisioner.status, bandPair.status) {
         OnboardingUiState(provisioner.status.value, bandPair.status.value)
     }
@@ -122,21 +123,21 @@ class OnboardingViewModel @Inject constructor(
         }
     }
 
-    fun next() = go(after(page))
+    override fun next() = go(after(page))
 
     /** [need] was asked for or skipped: the walk moves past it. */
-    fun answered(need: Need) {
+    override fun answered(need: Need) {
         asked += need
     }
 
     /** Meta's login page opens from here. */
-    fun openLogin() {
+    override fun openLogin() {
         loginOpened = true
         beginLogin()
     }
 
     /** Back from it, logged in. */
-    fun loggedIn() {
+    override fun loggedIn() {
         loginOpened = false
         next()
     }
@@ -159,7 +160,7 @@ class OnboardingViewModel @Inject constructor(
     }
 
     /** One page back; false when there is none, and the setup should close. */
-    fun back(): Boolean {
+    override fun back(): Boolean {
         page = history.removeLastOrNull() ?: return false
         return true
     }
@@ -172,7 +173,7 @@ class OnboardingViewModel @Inject constructor(
     }
 
     /** Listens for glasses while the pairing page is up. */
-    fun watch() {
+    override fun watch() {
         watching?.cancel()
         watching = viewModelScope.launch {
             bonded = withContext(Dispatchers.IO) { nearby.bonded() }
@@ -211,19 +212,19 @@ class OnboardingViewModel @Inject constructor(
         if (chosen == null && page == Page.PAIRING) choose(known)
     }
 
-    fun stopWatching() {
+    override fun stopWatching() {
         watching?.cancel()
         watching = null
     }
 
-    fun choose(pair: NearbyPair) {
+    override fun choose(pair: NearbyPair) {
         chosen = pair
         go(Page.LINKING)
         link()
     }
 
     /** The pair is owned by another account: log out and back to the login, with back going to the pairing page. */
-    fun otherAccount() {
+    override fun otherAccount() {
         provisioner.reset()
         login.logOut()
         chosen = null
@@ -231,21 +232,21 @@ class OnboardingViewModel @Inject constructor(
     }
 
     /** The pair just set up, connected at once so a Display can be told apart and its band paired. */
-    fun connect(target: GlassesTarget) = control.start(target)
+    override fun connect(target: GlassesTarget) = control.start(target)
 
     /** True for a Display, false for other glasses, null until the session with [serial] is up. */
-    fun display(serial: String): Flow<Boolean?> = connection.state.map { s ->
+    override fun display(serial: String): Flow<Boolean?> = connection.state.map { s ->
         val build = s.info?.build
         if (s.target?.serial == serial && s.link == LinkState.READY && build != null) isDisplayBuild(build) else null
     }.distinctUntilChanged()
 
-    fun toBand() {
+    override fun toBand() {
         bandPair.reset()
         go(Page.BAND)
     }
 
     /** Bond the chosen pair if it is not, then make this phone its owner. */
-    fun link() {
+    override fun link() {
         val pair = chosen ?: return
         bondFailure = null
         provisioner.reset()
@@ -270,15 +271,40 @@ class OnboardingViewModel @Inject constructor(
         chosen?.let { nearby.cancelBond(it.address) }
     }
 
-    fun resetBand() = bandPair.reset()
+    override fun resetBand() = bandPair.reset()
 
-    fun resetSetup() = provisioner.reset()
+    override fun resetSetup() = provisioner.reset()
 
     fun beginLogin() = login.begin()
 
-    fun logOut() = login.logOut()
+    override fun logOut() = login.logOut()
 
-    suspend fun setWrist(left: Boolean) = bandLink.setWrist(left)
+    override suspend fun setWrist(left: Boolean) = bandLink.setWrist(left)
 
-    fun pairBand() = bandPair.start()
+    override fun pairBand() = bandPair.start()
 }
+
+/** What the setup's pages can do. */
+interface OnboardingActions {
+    fun next()
+    fun answered(need: Need)
+    fun openLogin()
+    fun loggedIn()
+    fun logOut()
+    fun watch()
+    fun stopWatching()
+    fun choose(pair: NearbyPair)
+    fun back(): Boolean
+    fun link()
+    fun connect(target: GlassesTarget)
+    fun display(serial: String): Flow<Boolean?>
+    fun resetSetup()
+    fun otherAccount()
+    fun toBand()
+    fun resetBand()
+    suspend fun setWrist(left: Boolean): BandErrand
+    fun pairBand()
+}
+
+/** What the pairing page shows of the glasses around. */
+data class PairingUi(val heard: List<NearbyPair>, val bonded: List<NearbyPair>, val bluetoothOff: Boolean, val setUpHere: Set<String>)

@@ -383,9 +383,9 @@ private fun problemWords(problem: LiveProblem?): Int = when (problem) {
 
 /** On the full-screen picture: the status, and whichever of readouts, heat and grid are on. */
 @Composable
-internal fun LiveOverlays(model: LiveViewModel, visible: Rect, step: Float, bloom: Float) {
-    val settings by model.settings.collectAsStateWithLifecycle()
-    val status by model.status.collectAsStateWithLifecycle()
+internal fun LiveOverlays(live: LiveReadings, visible: Rect, step: Float, bloom: Float) {
+    val settings by live.settings.collectAsStateWithLifecycle()
+    val status by live.status.collectAsStateWithLifecycle()
     val shown = ((bloom - 0.75f) / 0.25f).coerceIn(0f, 1f)
     if (LiveOverlay.GRID in settings.overlays) Grid(visible, shown)
     Box(
@@ -399,28 +399,28 @@ internal fun LiveOverlays(model: LiveViewModel, visible: Rect, step: Float, bloo
             Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(140.dp).background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.42f)))))
         }
         Column(Modifier.windowInsetsPadding(WindowInsets.safeDrawing).padding(16.dp)) {
-            StatusChip(model)
+            StatusChip(live)
             if (status.phase == LivePhase.RESTARTING) Reconnecting(Modifier.padding(top = 8.dp))
         }
         Column(
             Modifier.align(Alignment.TopEnd).windowInsetsPadding(WindowInsets.safeDrawing).padding(16.dp),
             horizontalAlignment = Alignment.End,
         ) {
-            if (LiveOverlay.READOUTS in settings.overlays) Readouts(model, stacked = true)
+            if (LiveOverlay.READOUTS in settings.overlays) Readouts(live, stacked = true)
         }
         if (LiveOverlay.HEAT in settings.overlays) {
-            Heat(model, Modifier.align(Alignment.BottomStart).windowInsetsPadding(WindowInsets.safeDrawing).padding(16.dp))
+            Heat(live, Modifier.align(Alignment.BottomStart).windowInsetsPadding(WindowInsets.safeDrawing).padding(16.dp))
         }
     }
 }
 
 /** "Hey Meta" turns as subtitles at the foot of the picture. */
 @Composable
-internal fun Captions(model: LiveViewModel, visible: Rect, alpha: Float) {
+internal fun Captions(live: LiveReadings, visible: Rect, alpha: Float) {
     val colors = Visor.colors
-    val turns by model.turns.collectAsStateWithLifecycle()
-    val phase by model.assistantPhase.collectAsStateWithLifecycle()
-    val since by model.since.collectAsStateWithLifecycle()
+    val turns by live.turns.collectAsStateWithLifecycle()
+    val phase by live.assistantPhase.collectAsStateWithLifecycle()
+    val since by live.since.collectAsStateWithLifecycle()
     val turn = turns.lastOrNull { it.source != TurnSource.PHONE }?.takeIf { since > 0 && it.at >= since }
     val busy = phase == AssistantPhase.THINKING || phase == AssistantPhase.SPEAKING
     var showing by remember { mutableStateOf(false) }
@@ -482,11 +482,11 @@ private fun Grid(visible: Rect, alpha: Float) {
 
 /** "● LIVE 12:04", or REC with the recording's own time, or ON AIR. The dot blinks once a second, like the LED. */
 @Composable
-internal fun StatusChip(model: LiveViewModel, modifier: Modifier = Modifier) {
+internal fun StatusChip(live: LiveReadings, modifier: Modifier = Modifier) {
     val colors = Visor.colors
-    val since by model.since.collectAsStateWithLifecycle()
-    val recording by model.recording.collectAsStateWithLifecycle()
-    val broadcast by model.broadcast.collectAsStateWithLifecycle()
+    val since by live.since.collectAsStateWithLifecycle()
+    val recording by live.recording.collectAsStateWithLifecycle()
+    val broadcast by live.broadcast.collectAsStateWithLifecycle()
     val now by produceState(System.currentTimeMillis()) {
         while (true) {
             value = System.currentTimeMillis()
@@ -526,12 +526,12 @@ private fun Reconnecting(modifier: Modifier = Modifier) {
 
 /** Size, frame rate, bitrate and whether Visor picks them: what the link is doing right now. */
 @Composable
-internal fun Readouts(model: LiveViewModel, stacked: Boolean) {
+internal fun Readouts(live: LiveReadings, stacked: Boolean) {
     val colors = Visor.colors
-    val stats by model.stats.collectAsStateWithLifecycle()
-    val decoded by model.decodedSize.collectAsStateWithLifecycle()
-    val auto by model.auto.collectAsStateWithLifecycle()
-    val rung by model.rung.collectAsStateWithLifecycle()
+    val stats by live.stats.collectAsStateWithLifecycle()
+    val decoded by live.decodedSize.collectAsStateWithLifecycle()
+    val auto by live.auto.collectAsStateWithLifecycle()
+    val rung by live.rung.collectAsStateWithLifecycle()
     val size = decoded?.let { "${minOf(it.width, it.height)}p" } ?: rung?.quality?.let { "${minOf(it.width, it.height)}p" } ?: "–"
     val mbit = "%.1f Mbit/s".format(stats.bytesPerSecond * 8 / 1_000_000f)
     val parts = listOf(size, "${stats.fps} fps", mbit, stringResource(if (auto) R.string.live_auto else R.string.live_manual))
@@ -546,10 +546,10 @@ internal fun Readouts(model: LiveViewModel, stacked: Boolean) {
 
 /** How warm the glasses are and how much battery they have left. */
 @Composable
-internal fun Heat(model: LiveViewModel, modifier: Modifier = Modifier) {
+internal fun Heat(live: LiveReadings, modifier: Modifier = Modifier) {
     val colors = Visor.colors
-    val device by model.device.collectAsStateWithLifecycle()
-    val stream by model.health.collectAsStateWithLifecycle()
+    val device by live.device.collectAsStateWithLifecycle()
+    val stream by live.health.collectAsStateWithLifecycle()
     val health = device?.thermal?.health ?: stream.thermal
     val percent = device?.battery?.percent ?: stream.battery?.toLong()
     val hot = health == "SEVERE" || health == "CRITICAL" || health == "SHUTDOWN"
@@ -587,14 +587,14 @@ fun spanWords(seconds: Long): String = when {
 
 /** Stops, heat and broadcast changes, said once as they happen. */
 @Composable
-internal fun LiveWatchers(model: LiveViewModel) {
-    val device by model.device.collectAsStateWithLifecycle()
-    val stream by model.health.collectAsStateWithLifecycle()
-    val broadcast by model.broadcast.collectAsStateWithLifecycle()
+internal fun LiveWatchers(live: LiveReadings, actions: LiveActions) {
+    val device by live.device.collectAsStateWithLifecycle()
+    val stream by live.health.collectAsStateWithLifecycle()
+    val broadcast by live.broadcast.collectAsStateWithLifecycle()
     val haptics = rememberHaptics()
     val health = device?.thermal?.health ?: stream.thermal
     // Only heat that may stop the camera is worth a word, and only once the picture is up.
-    val status by model.status.collectAsStateWithLifecycle()
+    val status by live.status.collectAsStateWithLifecycle()
     val severe = health == "SEVERE" || health == "CRITICAL"
     // Kept across a trip to the settings, so coming back does not say it again.
     var warned by rememberSaveable { mutableStateOf(false) }
@@ -603,7 +603,7 @@ internal fun LiveWatchers(model: LiveViewModel) {
             warned = false
         } else if (status.phase == LivePhase.RUNNING && !warned) {
             warned = true
-            model.say(R.string.live_heat_severe_warning, warning = true, icon = VisorIcons.Heat)
+            actions.say(R.string.live_heat_severe_warning, warning = true, icon = VisorIcons.Heat)
             haptics.error()
         }
     }
@@ -612,10 +612,10 @@ internal fun LiveWatchers(model: LiveViewModel) {
         if (broadcast.phase == heard) return@LaunchedEffect
         heard = broadcast.phase
         when (broadcast.phase) {
-            BroadcastPhase.RECONNECTING -> model.say(R.string.live_broadcast_retrying, warning = true, icon = VisorIcons.Live)
+            BroadcastPhase.RECONNECTING -> actions.say(R.string.live_broadcast_retrying, warning = true, icon = VisorIcons.Live)
             BroadcastPhase.FAILED -> {
-                model.note("Broadcast stopped: ${broadcast.problem}")
-                model.say(R.string.live_broadcast_failed, warning = true, icon = VisorIcons.Live)
+                actions.note("Broadcast stopped: ${broadcast.problem}")
+                actions.say(R.string.live_broadcast_failed, warning = true, icon = VisorIcons.Live)
                 haptics.error()
             }
             BroadcastPhase.LIVE -> haptics.done()
@@ -632,9 +632,8 @@ internal fun BoxScope.PipBadge(recording: Boolean) {
 
 /** One line at the top for a few seconds: what was saved, with a way to the gallery, or a warning. */
 @Composable
-internal fun BoxScope.NoticeIsland(model: LiveViewModel, onOpen: () -> Unit) {
+internal fun BoxScope.NoticeIsland(notice: Notice?, useGlassesHost: () -> Unit, onOpen: () -> Unit) {
     val colors = Visor.colors
-    val notice by model.notice.collectAsStateWithLifecycle()
     var last by remember { mutableStateOf(notice) }
     if (notice != null) last = notice
     AnimatedVisibility(
@@ -663,7 +662,7 @@ internal fun BoxScope.NoticeIsland(model: LiveViewModel, onOpen: () -> Unit) {
             }
             if (n.glassesHost) {
                 Spacer(Modifier.width(10.dp))
-                ActionPill(stringResource(R.string.live_use_glasses_host), { model.useGlassesHost() })
+                ActionPill(stringResource(R.string.live_use_glasses_host), useGlassesHost)
             }
             if (n.uri == null && !n.glassesHost) Spacer(Modifier.width(8.dp))
         }
@@ -676,7 +675,8 @@ internal fun BoxScope.NoticeIsland(model: LiveViewModel, onOpen: () -> Unit) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun SteppedChrome(
-    model: LiveViewModel,
+    live: LiveReadings,
+    actions: LiveActions,
     window: Rect,
     step: Float,
     onClose: () -> Unit,
@@ -688,12 +688,12 @@ internal fun SteppedChrome(
     val colors = Visor.colors
     val haptics = rememberHaptics()
     val density = LocalDensity.current
-    val settings by model.settings.collectAsStateWithLifecycle()
-    val recording by model.recording.collectAsStateWithLifecycle()
-    val broadcast by model.broadcast.collectAsStateWithLifecycle()
+    val settings by live.settings.collectAsStateWithLifecycle()
+    val recording by live.recording.collectAsStateWithLifecycle()
+    val broadcast by live.broadcast.collectAsStateWithLifecycle()
     val held by produceState(0L) {
         while (true) {
-            value = model.replayHeldUs / 1_000_000
+            value = live.replayHeldUs / 1_000_000
             delay(500)
         }
     }
@@ -705,7 +705,7 @@ internal fun SteppedChrome(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             RoundIcon(VisorIcons.Close, stringResource(R.string.live_close), onClose, size = 48.dp)
-            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { StatusChip(model) }
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { StatusChip(live) }
             RoundIcon(VisorIcons.Settings, stringResource(R.string.live_more), onMore, size = 48.dp)
         }
         Column(
@@ -713,8 +713,8 @@ internal fun SteppedChrome(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            if (LiveOverlay.READOUTS in settings.overlays) Readouts(model, stacked = false)
-            if (LiveOverlay.HEAT in settings.overlays) Heat(model)
+            if (LiveOverlay.READOUTS in settings.overlays) Readouts(live, stacked = false)
+            if (LiveOverlay.HEAT in settings.overlays) Heat(live)
         }
         Column(
             Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility).padding(bottom = 22.dp),
@@ -724,17 +724,17 @@ internal fun SteppedChrome(
                 Toggle(VisorIcons.Live, stringResource(R.string.live_broadcast), broadcast.airing, Modifier.semantics { selected = broadcast.airing }) { haptics.toggle(); onBroadcast() }
                 Toggle(if (settings.listen) VisorIcons.Speaker else VisorIcons.SpeakerOff, stringResource(R.string.live_listen), settings.listen, Modifier.switchRow(settings.listen)) {
                     haptics.toggle()
-                    model.update { it.copy(listen = !it.listen) }
+                    actions.update { it.copy(listen = !it.listen) }
                 }
             }
             Spacer(Modifier.height(22.dp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(34.dp)) {
                 Captioned(duration(held * 1000)) {
-                    RoundIcon(VisorIcons.Replay, stringResource(R.string.live_replay), { haptics.done(); model.saveReplay() }, size = 56.dp, background = colors.raised.copy(alpha = 0.85f))
+                    RoundIcon(VisorIcons.Replay, stringResource(R.string.live_replay), { haptics.done(); actions.saveReplay() }, size = 56.dp, background = colors.raised.copy(alpha = 0.85f))
                 }
                 RecordButton(recording != null) {
                     haptics.shutter()
-                    model.toggleRecording()
+                    actions.toggleRecording()
                 }
                 Captioned(stringResource(R.string.live_photo)) {
                     // A tap keeps the picture on screen; a long press asks the glasses for a full photo.
@@ -807,14 +807,14 @@ private fun Toggle(icon: ImageVector, text: String, on: Boolean, modifier: Modif
 
 /** What sits on the picture, each on or off, and the way to the rest of the settings. */
 @Composable
-internal fun LiveSheet(model: LiveViewModel, onSettings: () -> Unit, onDismiss: () -> Unit) {
-    val settings by model.settings.collectAsStateWithLifecycle()
-    val auto by model.auto.collectAsStateWithLifecycle()
-    val rung by model.rung.collectAsStateWithLifecycle()
+internal fun LiveSheet(live: LiveReadings, setOverlay: (LiveOverlay, Boolean) -> Unit, onSettings: () -> Unit, onDismiss: () -> Unit) {
+    val settings by live.settings.collectAsStateWithLifecycle()
+    val auto by live.auto.collectAsStateWithLifecycle()
+    val rung by live.rung.collectAsStateWithLifecycle()
     VisorSheet(onDismiss) {
         SheetTitle(stringResource(R.string.live_settings_on_picture))
         SheetBody {
-            LiveOverlayRows(model, settings.overlays)
+            LiveOverlayRows(settings.overlays, setOverlay)
             Spacer(Modifier.height(12.dp))
             Card {
                 val detail = (if (auto) stringResource(R.string.live_auto) else stringResource(R.string.live_manual)) +
@@ -827,10 +827,10 @@ internal fun LiveSheet(model: LiveViewModel, onSettings: () -> Unit, onDismiss: 
 
 /** Where the Live goes out to; while on air, its rate and End. */
 @Composable
-internal fun BroadcastSheet(model: LiveViewModel, onDismiss: () -> Unit) {
+internal fun BroadcastSheet(live: LiveReadings, actions: LiveActions, onDismiss: () -> Unit) {
     val colors = Visor.colors
-    val settings by model.settings.collectAsStateWithLifecycle()
-    val state by model.broadcast.collectAsStateWithLifecycle()
+    val settings by live.settings.collectAsStateWithLifecycle()
+    val state by live.broadcast.collectAsStateWithLifecycle()
     var url by rememberSaveable { mutableStateOf(settings.rtmpUrl) }
     var key by rememberSaveable { mutableStateOf(settings.rtmpKey) }
     var codec by rememberSaveable { mutableStateOf(settings.rtmpCodec) }
@@ -847,7 +847,7 @@ internal fun BroadcastSheet(model: LiveViewModel, onDismiss: () -> Unit) {
                 Spinner(Modifier.padding(horizontal = SIDE).padding(top = 18.dp, bottom = 22.dp))
             }
             ActionPill(stringResource(R.string.live_broadcast_end), {
-                model.stopBroadcast()
+                actions.stopBroadcast()
                 onDismiss()
             }, modifier = Modifier.padding(horizontal = SIDE))
         } else {
@@ -869,8 +869,8 @@ internal fun BroadcastSheet(model: LiveViewModel, onDismiss: () -> Unit) {
             val ready = address != null && address.scheme?.lowercase().let { it == "rtmp" || it == "rtmps" } &&
                 address.host != null && address.path?.trim('/')?.isNotEmpty() == true && key.isNotBlank()
             ActionPill(stringResource(R.string.live_broadcast_go), {
-                model.update { it.copy(rtmpUrl = url.trim(), rtmpKey = key.trim(), rtmpCodec = codec) }
-                model.startBroadcast()
+                actions.update { it.copy(rtmpUrl = url.trim(), rtmpKey = key.trim(), rtmpCodec = codec) }
+                actions.startBroadcast()
                 onDismiss()
             }, modifier = Modifier.padding(horizontal = SIDE), enabled = ready)
         }

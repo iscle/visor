@@ -107,7 +107,7 @@ fun HearingCorrectionScreen(open: (NavKey) -> Unit, model: HearingCorrectionView
 
 /** Where hearing correction stands, in a word and a line, with the one button that changes it. */
 @Composable
-private fun CorrectionNow(hearing: HearingState, standing: Standing, busy: Boolean, fitted: Boolean, model: HearingCorrectionViewModel, open: (NavKey) -> Unit) {
+private fun CorrectionNow(hearing: HearingState, standing: Standing, busy: Boolean, fitted: Boolean, model: CorrectionActions, open: (NavKey) -> Unit) {
     val feature = Feature.HEARING_CORRECTION
     val allowed = standing == Standing.ON
     val run = hearing.runFor(feature)
@@ -136,7 +136,7 @@ private fun CorrectionNow(hearing: HearingState, standing: Standing, busy: Boole
         !fitted -> R.string.hc_test_take to { open(HearingTestKey) }
         run == HearingRun.ON -> R.string.cf_stop to model::stop
         paused -> R.string.cf_resume to model::resume
-        else -> R.string.cf_start_now to { model.start() }
+        else -> R.string.cf_start_now to model::startCorrection
     }
     NowCard(
         VisorIcons.HearingAid, lit = run == HearingRun.ON, title = stringResource(title), sub = sub?.let { stringResource(it) }, warn = warn,

@@ -4,13 +4,6 @@ import android.content.Intent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.core.util.Consumer
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -18,16 +11,23 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.util.Consumer
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
-import androidx.navigation3.runtime.entryProvider
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
+import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import com.macedonga.visor.domain.model.setup.Place
@@ -40,6 +40,7 @@ import com.macedonga.visor.presentation.stage.SharedStage
 import com.macedonga.visor.presentation.stage.rememberStageHolder
 import com.macedonga.visor.presentation.theme.Visor
 import com.macedonga.visor.util.associateCompanion
+import kotlinx.coroutines.flow.Flow
 
 /**
  * The app's graph: the home, and every screen it opens, also from outside: a notification, a shortcut, the tile.
@@ -52,9 +53,9 @@ fun VisorNav(markAtLaunch: Boolean, launch: Place? = null, model: NavViewModel =
     val stage = rememberStageHolder(markAtLaunch)
     val haptics = rememberHaptics()
     LaunchedEffect(stage) { if (stage.intro.showing) stage.intro.play { haptics.tick(0.4f) } }
-    OpenPlaces(nav, model, launch)
+    OpenPlaces(nav, { model.updatePage }, launch)
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { model.resumed() }
-    CompanionAsk(model)
+    CompanionAsk(model.connected, model::asksForCompanion)
 
     CompositionLocalProvider(LocalStage provides stage, LocalBack provides nav::back) {
         // The one stage under every screen: those that show the pair leave it a hole and say where it goes.
@@ -69,7 +70,7 @@ fun VisorNav(markAtLaunch: Boolean, launch: Place? = null, model: NavViewModel =
                 popTransitionSpec = { dissolveBack() },
                 predictivePopTransitionSpec = { dissolveUnderFinger() },
                 entryProvider = entryProvider {
-                    homeEntries(nav, model)
+                    homeEntries(nav, model::onboarded, model::connect)
                     assistantEntries(nav)
                     captureEntries(nav)
                     featureEntries(nav)
@@ -86,12 +87,12 @@ fun VisorNav(markAtLaunch: Boolean, launch: Place? = null, model: NavViewModel =
  * The launch place is in the first back stack, but for the update page, which is not a screen.
  */
 @Composable
-private fun OpenPlaces(nav: Navigator, model: NavViewModel, launch: Place?) {
+private fun OpenPlaces(nav: Navigator, updatePage: () -> String?, launch: Place?) {
     val context = LocalContext.current
     val activity = LocalActivity.current as? ComponentActivity ?: return
     val open by rememberUpdatedState { place: Place ->
         // The update notification comes here, not to the browser: a PendingIntent stays explicit.
-        keyOf(place)?.let(nav::show) ?: model.updatePage?.let { openLink(context, it) }
+        keyOf(place)?.let(nav::show) ?: updatePage()?.let { openLink(context, it) }
     }
     // Saveable: once, not again after the process comes back.
     var linkOpened by rememberSaveable { mutableStateOf(false) }
@@ -110,14 +111,14 @@ private fun OpenPlaces(nav: Navigator, model: NavViewModel, launch: Place?) {
 
 /** Connected glasses, with Visor in front: the moment to ask for them as companion device. */
 @Composable
-private fun CompanionAsk(model: NavViewModel) {
+private fun CompanionAsk(connected: Flow<String>, asksForCompanion: (String) -> Boolean) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val dialog = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) {}
-    LaunchedEffect(lifecycle, model) {
+    LaunchedEffect(lifecycle, connected) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            model.connected.collect { address ->
-                if (model.asksForCompanion(address)) associateCompanion(context, address, { dialog.launch(IntentSenderRequest.Builder(it).build()) }) {}
+            connected.collect { address ->
+                if (asksForCompanion(address)) associateCompanion(context, address, { dialog.launch(IntentSenderRequest.Builder(it).build()) }) {}
             }
         }
     }

@@ -29,7 +29,7 @@ class AppsViewModel @Inject constructor(
     private val networkClients: NetworkClientRepository,
     private val kitNetwork: KitNetworkRepository,
     private val developer: DeveloperRepository,
-) : ViewModel() {
+) : ViewModel(), AppsActions {
     val grants: StateFlow<Map<String, KitGrant>> = kitGrants.all
     val networkOn: StateFlow<Boolean> = networkClients.on
     val lan: StateFlow<Boolean> = networkClients.lan
@@ -44,23 +44,37 @@ class AppsViewModel @Inject constructor(
         AppsUiState(kitGrants.all.value, product.value)
     }
 
-    fun labelOf(app: String) = kitGrants.labelOf(app)
+    override fun labelOf(app: String) = kitGrants.labelOf(app)
 
-    fun setScopes(app: String, scopes: Set<Scope>) = kitGrants.set(app, scopes)
+    override fun setScopes(app: String, scopes: Set<Scope>) = kitGrants.set(app, scopes)
 
-    fun setNetworkOn(on: Boolean) = networkClients.setOn(on)
+    override fun setNetworkOn(on: Boolean) = networkClients.setOn(on)
 
-    fun address(lan: Boolean) = kitNetwork.address(lan)
+    override fun address(lan: Boolean) = kitNetwork.address(lan)
 
-    fun setLan(lan: Boolean) = networkClients.setLan(lan)
+    override fun setLan(lan: Boolean) = networkClients.setLan(lan)
 
-    fun removeProgram(name: String) = networkClients.remove(name)
+    override fun removeProgram(name: String) = networkClients.remove(name)
 
-    fun addProgram(name: String, scopes: Set<Scope>, webhook: String?, topics: List<String>) = networkClients.add(name, scopes, webhook, topics)
+    override fun addProgram(name: String, scopes: Set<Scope>, webhook: String?, topics: List<String>) = networkClients.add(name, scopes, webhook, topics)
 
-    fun setDeveloper(on: Boolean) = developer.set(on)
+    override fun setDeveloper(on: Boolean) = developer.set(on)
 
-    fun requireToken(required: Boolean) = developer.requireToken(required)
+    override fun requireToken(required: Boolean) = developer.requireToken(required)
 
-    fun renewToken() = developer.renewToken()
+    override fun renewToken() = developer.renewToken()
+}
+
+/** What the parts of the apps screen can do. */
+interface AppsActions {
+    fun labelOf(app: String): String
+    fun setScopes(app: String, scopes: Set<Scope>): Boolean
+    fun setNetworkOn(on: Boolean)
+    fun address(lan: Boolean): String
+    fun setLan(lan: Boolean)
+    fun removeProgram(name: String)
+    fun addProgram(name: String, scopes: Set<Scope>, webhook: String?, topics: List<String>): String
+    fun setDeveloper(on: Boolean)
+    fun requireToken(required: Boolean)
+    fun renewToken()
 }

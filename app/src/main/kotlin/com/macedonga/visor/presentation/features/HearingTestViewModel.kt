@@ -25,7 +25,7 @@ import kotlinx.coroutines.sync.withLock
 
 /** The hearing test: four tones an ear from 40 dB HL in 5 dB steps; the last 1 kHz one counts. */
 @HiltViewModel
-class HearingTestViewModel @Inject constructor(private val hearing: HearingRepository, private val features: FeatureRepository) : ViewModel() {
+class HearingTestViewModel @Inject constructor(private val hearing: HearingRepository, private val features: FeatureRepository) : ViewModel(), HearingTestActions {
     private val _step = MutableStateFlow<TestStep>(TestStep.Who)
     val step: StateFlow<TestStep> = _step.asStateFlow()
 
@@ -38,7 +38,7 @@ class HearingTestViewModel @Inject constructor(private val hearing: HearingRepos
     private var visits = 0
     private var moving: Job? = null
 
-    fun answer(rating: Int) {
+    override fun answer(rating: Int) {
         _step.value = when (rating) {
             RATING_MILD -> TestStep.Ready
             RATING_NONE -> TestStep.NotFor(R.string.hct_not_none)
@@ -47,7 +47,7 @@ class HearingTestViewModel @Inject constructor(private val hearing: HearingRepos
         }
     }
 
-    fun begin() {
+    override fun begin() {
         if (_step.value != TestStep.Ready) return
         _step.value = TestStep.Starting
         val visit = visits
@@ -70,7 +70,7 @@ class HearingTestViewModel @Inject constructor(private val hearing: HearingRepos
     }
 
     /** Louder or quieter by one step, and play it again. */
-    fun nudge(up: Boolean) {
+    override fun nudge(up: Boolean) {
         val s = _step.value as? TestStep.Tone ?: return
         if (moving?.isActive == true) return
         val level = (s.level + if (up) STEP_DBHL else -STEP_DBHL).coerceIn(HearingRange.MIN_DBHL, HearingRange.MAX_DBHL)
@@ -78,13 +78,13 @@ class HearingTestViewModel @Inject constructor(private val hearing: HearingRepos
     }
 
     /** Can't hear it: the loudest, played again. */
-    fun loudest() {
+    override fun loudest() {
         val s = _step.value as? TestStep.Tone ?: return
         if (moving?.isActive == true || s.level == HearingRange.MAX_DBHL) return
         show(s.index, HearingRange.MAX_DBHL)
     }
 
-    fun next() {
+    override fun next() {
         val s = _step.value as? TestStep.Tone ?: return
         if (moving?.isActive == true) return
         levels[s.index] = s.level
@@ -94,7 +94,7 @@ class HearingTestViewModel @Inject constructor(private val hearing: HearingRepos
         }
     }
 
-    fun retry() {
+    override fun retry() {
         _step.value = TestStep.Ready
     }
 
@@ -181,4 +181,14 @@ class HearingTestViewModel @Inject constructor(private val hearing: HearingRepos
         private const val START_MS = 10_000L
         private val TONES = listOf(Ear.LEFT, Ear.RIGHT).flatMap { ear -> listOf(1000, 2000, 4000, 1000).map { ear to it } }
     }
+}
+
+/** What the test's steps can do, for the parts of the screen that show them. */
+interface HearingTestActions {
+    fun answer(rating: Int)
+    fun begin()
+    fun nudge(up: Boolean)
+    fun loudest()
+    fun next()
+    fun retry()
 }

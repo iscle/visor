@@ -174,7 +174,7 @@ fun LiveSettingsScreen(model: LiveViewModel = hiltViewModel()) {
         item(key = "picture") {
             Column {
                 SectionLabel(stringResource(R.string.live_settings_on_picture))
-                LiveOverlayRows(model, settings.overlays)
+                LiveOverlayRows(settings.overlays, model::setOverlay)
             }
         }
     }
@@ -182,11 +182,11 @@ fun LiveSettingsScreen(model: LiveViewModel = hiltViewModel()) {
 
 /** What sits on the picture, each on or off: here and in the Live view's sheet. */
 @Composable
-internal fun LiveOverlayRows(model: LiveViewModel, overlays: Set<LiveOverlay>) {
+internal fun LiveOverlayRows(overlays: Set<LiveOverlay>, setOverlay: (LiveOverlay, Boolean) -> Unit) {
     val rows = listOf(
         LiveOverlay.READOUTS to R.string.live_overlay_readouts,
         LiveOverlay.HEAT to R.string.live_overlay_heat,
         LiveOverlay.GRID to R.string.live_overlay_grid,
     )
-    Rows(rows) { (overlay, name) -> ToggleRow(stringResource(name), overlay in overlays, { model.setOverlay(overlay, it) }) }
+    Rows(rows) { (overlay, name) -> ToggleRow(stringResource(name), overlay in overlays, { setOverlay(overlay, it) }) }
 }

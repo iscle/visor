@@ -54,13 +54,13 @@ fun AdvancedScreen(open: (NavKey) -> Unit, model: AdvancedViewModel = hiltViewMo
         },
     ) {
         item(key = "groups") {
-            Rows(own) { group -> GroupRow(group, byGroup[group].orEmpty(), ui.settings, model, open) }
+            Rows(own) { group -> GroupRow(group, byGroup[group].orEmpty(), ui.settings, model.map, open) }
         }
         if (others.isNotEmpty()) {
             item(key = "others") {
                 Column {
                     SectionLabel(stringResource(R.string.advanced_other_models))
-                    Rows(others) { group -> GroupRow(group, byGroup[group].orEmpty(), ui.settings, model, open, dim = true) }
+                    Rows(others) { group -> GroupRow(group, byGroup[group].orEmpty(), ui.settings, model.map, open, dim = true) }
                 }
             }
         }
@@ -72,7 +72,7 @@ fun AdvancedScreen(open: (NavKey) -> Unit, model: AdvancedViewModel = hiltViewMo
                     { NavRow(VisorIcons.Pulse, stringResource(R.string.settings_diagnostics), null, onClick = { open(DeviceKey) }, onCard = true) },
                     { NavRow(VisorIcons.Lines, stringResource(R.string.settings_event_log), null, onClick = { open(EventLogKey) }, onCard = true) },
                     { NavRow(VisorIcons.Globe, stringResource(R.string.requests_title), null, onClick = { open(RequestLogKey) }, onCard = true) },
-                    { BugReportRow(model) },
+                    { BugReportRow(model::requestBugReport) },
                 )
                 // The bond needs a Display connected now.
                 if (isDisplayBuild(ui.glasses.info?.build) && classicBondOffered) {
@@ -86,13 +86,13 @@ fun AdvancedScreen(open: (NavKey) -> Unit, model: AdvancedViewModel = hiltViewMo
 
 /** Asks the glasses for a bug report; it lands in Download/Visor. */
 @Composable
-private fun BugReportRow(model: AdvancedViewModel) {
+private fun BugReportRow(requestBugReport: () -> Unit) {
     val host = LocalHost.current
     val asked = stringResource(R.string.bug_report_asked)
     NavRow(
         VisorIcons.Download, stringResource(R.string.event_log_bug_report), null,
         onClick = {
-            model.requestBugReport()
+            requestBugReport()
             host.notice.show(asked)
         },
         onCard = true, enabled = host.ready, chevron = false,
@@ -100,8 +100,8 @@ private fun BugReportRow(model: AdvancedViewModel) {
 }
 
 @Composable
-private fun GroupRow(group: String, keys: List<String>, state: SettingsState, model: AdvancedViewModel, open: (NavKey) -> Unit, dim: Boolean = false) {
-    val changed = keys.count { state.changed(it, model.map.catalogue[it]) }
+private fun GroupRow(group: String, keys: List<String>, state: SettingsState, map: SettingsMap, open: (NavKey) -> Unit, dim: Boolean = false) {
+    val changed = keys.count { state.changed(it, map.catalogue[it]) }
     NavRow(
         null, groupTitle(group),
         if (changed > 0) pluralStringResource(R.plurals.advanced_group_sum_changed, keys.size, keys.size, changed) else pluralStringResource(R.plurals.advanced_group_sum, keys.size, keys.size),

@@ -21,6 +21,7 @@ import com.macedonga.visor.R
 import com.macedonga.visor.domain.model.media.AutoImport
 import com.macedonga.visor.domain.model.media.DEFAULT_ALBUM
 import com.macedonga.visor.domain.model.settings.Topic
+import com.macedonga.visor.domain.model.settings.VisorToggle
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.components.ActionPill
 import com.macedonga.visor.presentation.components.PillsRow
@@ -34,11 +35,11 @@ import com.macedonga.visor.presentation.components.rememberOnResume
 import com.macedonga.visor.presentation.components.row
 import com.macedonga.visor.presentation.features.featureSection
 import com.macedonga.visor.presentation.gallery.rememberPlacesAsk
+import com.macedonga.visor.presentation.navigation.AutoCaptureKey
 import com.macedonga.visor.presentation.navigation.BatteryKey
+import com.macedonga.visor.presentation.navigation.NotifyAppsKey
 import com.macedonga.visor.presentation.navigation.RemindersKey
 import com.macedonga.visor.presentation.navigation.VoiceNotesKey
-import com.macedonga.visor.presentation.navigation.AutoCaptureKey
-import com.macedonga.visor.presentation.navigation.NotifyAppsKey
 import com.macedonga.visor.presentation.settings.components.GlassesRow
 import com.macedonga.visor.presentation.settings.components.SettingsPage
 import com.macedonga.visor.presentation.settings.components.VisorToggleRow
@@ -81,7 +82,14 @@ fun TopicScreen(name: String, open: (NavKey) -> Unit, model: TopicViewModel = hi
                 )
             }
             Topic.WEAR -> item(key = "visor") { Rows({ ValueRow(stringResource(R.string.battery_title), null, onClick = { open(BatteryKey) }) }) }
-            Topic.PHOTOS -> item(key = "visor") { PhotosPart(model) }
+            Topic.PHOTOS -> item(key = "visor") {
+                val mode by model.importMode.collectAsStateWithLifecycle()
+                val photos by model.photosAlbum.collectAsStateWithLifecycle()
+                val videos by model.videosAlbum.collectAsStateWithLifecycle()
+                val moving by model.albumsMoving.collectAsStateWithLifecycle()
+                val together by model.albumsTogether.collectAsStateWithLifecycle()
+                PhotosPart(PhotosUi(mode, photos, videos, moving, together), model.toggle("keep_on_glasses"), model)
+            }
             Topic.BAND -> item(key = "visor") { BandPart() }
             else -> Unit
         }
@@ -104,23 +112,20 @@ fun TopicScreen(name: String, open: (NavKey) -> Unit, model: TopicViewModel = hi
 
 /** How photos come over, the albums, and whether the phone notes where they were taken. */
 @Composable
-private fun PhotosPart(model: TopicViewModel) {
+private fun PhotosPart(ui: PhotosUi, keepOnGlasses: VisorToggle?, model: PhotosActions) {
     val context = LocalContext.current
-    val mode by model.importMode.collectAsStateWithLifecycle()
+    val mode = ui.mode
     val (places, askPlaces) = rememberPlacesAsk()
     val wifi by rememberOnResume { wifiIsOn(context) }
     var renaming by remember { mutableStateOf<Album?>(null) }
-    val photosAlbum by model.photosAlbum.collectAsStateWithLifecycle()
-    val videosAlbum by model.videosAlbum.collectAsStateWithLifecycle()
-    val moving by model.albumsMoving.collectAsStateWithLifecycle()
-    val together by model.albumsTogether.collectAsStateWithLifecycle()
+    val (_, photosAlbum, videosAlbum, moving, together) = ui
     Column {
         Rows({
             PillsRow(
                 stringResource(R.string.import_title), AutoImport.entries.map { it to stringResource(it.title) }, mode, model::setImportMode,
                 problem = stringResource(R.string.import_problem_wifi_off).takeIf { mode != AutoImport.OFF && !wifi },
             )
-        }, { VisorToggleRow(model.toggle("keep_on_glasses")!!) })
+        }, { keepOnGlasses?.let { VisorToggleRow(it) } })
         SectionLabel(stringResource(R.string.section_album))
         Rows(
             row { ToggleRow(stringResource(R.string.album_together), together, model::setAlbumsTogether) },
