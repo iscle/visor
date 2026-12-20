@@ -63,6 +63,8 @@ import com.macedonga.visor.data.notifications.NotifyApps
 import com.macedonga.visor.data.notifications.NotifyChoice
 import com.macedonga.visor.data.notifications.RecentChats
 import com.macedonga.visor.data.notifications.TextReplies
+import com.macedonga.visor.data.pairs.Battery
+import com.macedonga.visor.data.pairs.FindMy
 import com.macedonga.visor.data.pairs.LastSeen
 import com.macedonga.visor.data.pairs.Looks
 import com.macedonga.visor.data.pairs.Pairs
@@ -108,7 +110,9 @@ import com.macedonga.visor.domain.repository.display.CaptionsRepository
 import com.macedonga.visor.domain.repository.display.PrompterScriptRepository
 import com.macedonga.visor.domain.repository.display.TeleprompterRepository
 import com.macedonga.visor.domain.repository.display.TranscriptRepository
+import com.macedonga.visor.domain.repository.glasses.BatteryRepository
 import com.macedonga.visor.domain.repository.glasses.ClassicBondRepository
+import com.macedonga.visor.domain.repository.glasses.FindMyRepository
 import com.macedonga.visor.domain.repository.glasses.GlassesRepository
 import com.macedonga.visor.domain.repository.glasses.IdentityRepository
 import com.macedonga.visor.domain.repository.glasses.LastSeenRepository
@@ -162,6 +166,8 @@ interface AppReach {
     fun theAssistantConfigStoreRepository(): AssistantConfigRepository
     fun theBackups(): Backups
     fun theBackupsRepository(): BackupRepository
+    fun theBattery(): Battery
+    fun theBatteryRepository(): BatteryRepository
     fun theBandLink(): BandLink
     fun theBandLinkRepository(): BandRepository
     fun theBandPair(): BandPair
@@ -190,6 +196,8 @@ interface AppReach {
     fun theDiaryRepository(): DiaryRepository
     fun theEventLog(): EventLog
     fun theEventLogRepository(): EventLogRepository
+    fun theFindMy(): FindMy
+    fun theFindMyRepository(): FindMyRepository
     fun theFeatures(): Features
     fun theFeaturesRepository(): FeatureRepository
     fun theGlassesConfig(): GlassesConfig

@@ -16,7 +16,8 @@ One module, `app`, split by package. `presentation` and `data` both depend on `d
   - `glasses/session`: the link: handshake, channel mux, reconnect ladder.
   - `glasses/connection`: `GlassesConnection`, svc100 canary, svc28 device status.
   - `glasses/settings`: glasses settings over svc31 and RLDrive (svc33), the catalogue `settings_ui.json`, contacts.
-  - `link`, `pairs`: Classic bond and Wi-Fi Direct links; which pairs there are, how they look, when last seen.
+  - `link`, `pairs`: Classic bond and Wi-Fi Direct links; which pairs there are, how they look, when last seen, their
+    battery over time (svc69, adaptive charging on svc11038) and where they were left (find my, svc11029).
   - `identity`: owner key store, svc36 trust, the sealer, Meta tokens (`token/`), change owner (`provision/`).
     `account` is the Meta login built on it, `setup` the first run.
   - `media`: airship (svc20) file receiver, the svc18 capture list, developing photos and videos, and `GlassesConfig`

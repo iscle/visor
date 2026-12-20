@@ -148,7 +148,7 @@ class CatalogueTest {
         assertEquals(listOf(true, true, false), listOf(null, GEN2, DISPLAY).map { shows(Topic.HEARING, it) })
         assertTrue(shows(Topic.SOUND, DISPLAY))
         assertEquals(
-            setOf(Feature.ALARMS, Feature.SPATIAL_AUDIO, Feature.FOLLOW_UPS),
+            setOf(Feature.ALARMS, Feature.SPATIAL_AUDIO, Feature.FOLLOW_UPS, Feature.BATTERY_HISTORY, Feature.ADAPTIVE_CHARGING),
             Feature.entries.filter { it.offeredOn(DISPLAY) }.toSet(),
         )
     }

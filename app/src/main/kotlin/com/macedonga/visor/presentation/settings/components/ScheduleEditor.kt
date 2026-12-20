@@ -1,6 +1,5 @@
 package com.macedonga.visor.presentation.settings.components
 
-import android.text.format.DateFormat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -17,10 +16,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
-import androidx.compose.material3.TimePicker
-import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -30,7 +26,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -55,9 +50,7 @@ import com.macedonga.visor.presentation.components.ChoiceSheet
 import com.macedonga.visor.presentation.components.KeyLine
 import com.macedonga.visor.presentation.components.Pills
 import com.macedonga.visor.presentation.components.RoundIcon
-import com.macedonga.visor.presentation.components.SheetAnswers
-import com.macedonga.visor.presentation.components.SheetBody
-import com.macedonga.visor.presentation.components.VisorSheet
+import com.macedonga.visor.presentation.components.TimeSheet
 import com.macedonga.visor.presentation.theme.Visor
 import java.time.DayOfWeek
 import java.time.format.TextStyle
@@ -303,7 +296,6 @@ private fun SettingPicker(settings: SettingsMap, onPick: (String, String) -> Uni
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun TimeButton(label: String, time: String, enabled: Boolean, onSet: (String) -> Unit) {
     var picking by remember { mutableStateOf(false) }
@@ -314,14 +306,7 @@ private fun TimeButton(label: String, time: String, enabled: Boolean, onSet: (St
     ActionPill(label, { picking = true }, quiet = true)
     if (!picking) return
     val (h, m) = time.split(':').let { (it.getOrNull(0)?.toIntOrNull() ?: 9) to (it.getOrNull(1)?.toIntOrNull() ?: 0) }
-    val state = rememberTimePickerState(initialHour = h.coerceIn(0, 23), initialMinute = m.coerceIn(0, 59), is24Hour = DateFormat.is24HourFormat(LocalContext.current))
-    VisorSheet({ picking = false }) {
-        SheetBody { TimePicker(state, Modifier.align(Alignment.CenterHorizontally).padding(horizontal = 16.dp)) }
-        SheetAnswers(stringResource(R.string.adv_set), {
-            picking = false
-            onSet(String.format(Locale.ROOT, "%02d:%02d", state.hour, state.minute))
-        }, stringResource(R.string.cancel), { picking = false })
-    }
+    TimeSheet(h.coerceIn(0, 23) * 60 + m.coerceIn(0, 59), { onSet(String.format(Locale.ROOT, "%02d:%02d", it / 60, it % 60)) }, onDismiss = { picking = false })
 }
 
 /** A full-screen editor: Close, the title and, when [editable], Save in a bar over the content. */

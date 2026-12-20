@@ -40,6 +40,8 @@ import com.macedonga.visor.data.media.GlassesConfig
 import com.macedonga.visor.data.media.MediaImport
 import com.macedonga.visor.data.notifications.PhoneContacts
 import com.macedonga.visor.data.outside.Outside
+import com.macedonga.visor.data.pairs.Battery
+import com.macedonga.visor.data.pairs.FindMy
 import com.macedonga.visor.data.phone.PhoneSharing
 import com.macedonga.visor.data.toolkit.ManifestSync
 import com.macedonga.visor.domain.model.glasses.GlassesLink
@@ -127,6 +129,14 @@ class GlassesService : Service() {
     // Injected so captions started from the glasses are kept while no screen is open.
     @Inject
     lateinit var captionTranscripts: CaptionTranscripts
+
+    // Injected so the battery is noted while no screen is open.
+    @Inject
+    lateinit var battery: Battery
+
+    // Injected so the place is noted each time the glasses come and go.
+    @Inject
+    lateinit var findMy: FindMy
 
     @Inject
     lateinit var features: Features

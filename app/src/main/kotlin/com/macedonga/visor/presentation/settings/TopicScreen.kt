@@ -22,22 +22,23 @@ import com.macedonga.visor.domain.model.media.AutoImport
 import com.macedonga.visor.domain.model.media.DEFAULT_ALBUM
 import com.macedonga.visor.domain.model.settings.Topic
 import com.macedonga.visor.presentation.common.VisorIcons
-import com.macedonga.visor.presentation.features.featureSection
-import com.macedonga.visor.presentation.gallery.rememberPlacesAsk
-import com.macedonga.visor.presentation.navigation.NotifyAppsKey
 import com.macedonga.visor.presentation.components.ActionPill
-import com.macedonga.visor.presentation.settings.components.GlassesRow
 import com.macedonga.visor.presentation.components.PillsRow
 import com.macedonga.visor.presentation.components.RowFrame
 import com.macedonga.visor.presentation.components.Rows
 import com.macedonga.visor.presentation.components.SectionLabel
-import com.macedonga.visor.presentation.settings.components.SettingsPage
 import com.macedonga.visor.presentation.components.TextSheet
 import com.macedonga.visor.presentation.components.ToggleRow
 import com.macedonga.visor.presentation.components.ValueRow
-import com.macedonga.visor.presentation.settings.components.VisorToggleRow
 import com.macedonga.visor.presentation.components.rememberOnResume
 import com.macedonga.visor.presentation.components.row
+import com.macedonga.visor.presentation.features.featureSection
+import com.macedonga.visor.presentation.gallery.rememberPlacesAsk
+import com.macedonga.visor.presentation.navigation.BatteryKey
+import com.macedonga.visor.presentation.navigation.NotifyAppsKey
+import com.macedonga.visor.presentation.settings.components.GlassesRow
+import com.macedonga.visor.presentation.settings.components.SettingsPage
+import com.macedonga.visor.presentation.settings.components.VisorToggleRow
 import com.macedonga.visor.presentation.theme.Visor
 import com.macedonga.visor.util.wifiIsOn
 
@@ -65,6 +66,7 @@ fun TopicScreen(name: String, open: (NavKey) -> Unit, model: TopicViewModel = hi
                 )
             }
             Topic.CAMERA -> item(key = "visor") { Rows({ VisorToggleRow(model.toggle("phone_steady")!!) }) }
+            Topic.WEAR -> item(key = "visor") { Rows({ ValueRow(stringResource(R.string.battery_title), null, onClick = { open(BatteryKey) }) }) }
             Topic.PHOTOS -> item(key = "visor") { PhotosPart(model) }
             Topic.BAND -> item(key = "visor") { BandPart() }
             else -> Unit

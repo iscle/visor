@@ -35,10 +35,6 @@ import com.macedonga.visor.domain.model.glasses.PAIR_NAME_KEY
 import com.macedonga.visor.domain.model.glasses.PAIR_NAME_MAX
 import com.macedonga.visor.domain.model.glasses.parseBuild
 import com.macedonga.visor.presentation.common.VisorIcons
-import com.macedonga.visor.presentation.home.pairName
-import com.macedonga.visor.presentation.live.thermalWords
-import com.macedonga.visor.presentation.navigation.LoginKey
-import com.macedonga.visor.presentation.navigation.OnboardingKey
 import com.macedonga.visor.presentation.components.ActionPill
 import com.macedonga.visor.presentation.components.ChoiceSheet
 import com.macedonga.visor.presentation.components.ConfirmSheet
@@ -47,10 +43,16 @@ import com.macedonga.visor.presentation.components.RowFrame
 import com.macedonga.visor.presentation.components.Rows
 import com.macedonga.visor.presentation.components.SIDE
 import com.macedonga.visor.presentation.components.SectionLabel
-import com.macedonga.visor.presentation.settings.components.SettingsPage
 import com.macedonga.visor.presentation.components.TextSheet
 import com.macedonga.visor.presentation.components.ValueRow
 import com.macedonga.visor.presentation.components.row
+import com.macedonga.visor.presentation.home.pairName
+import com.macedonga.visor.presentation.live.thermalWords
+import com.macedonga.visor.presentation.navigation.BatteryKey
+import com.macedonga.visor.presentation.navigation.FindMyKey
+import com.macedonga.visor.presentation.navigation.LoginKey
+import com.macedonga.visor.presentation.navigation.OnboardingKey
+import com.macedonga.visor.presentation.settings.components.SettingsPage
 import com.macedonga.visor.presentation.settings.components.words
 import com.macedonga.visor.presentation.theme.Visor
 import com.macedonga.visor.util.sizeWords
@@ -133,6 +135,12 @@ fun GlassesPage(open: (NavKey) -> Unit, model: GlassesPageViewModel = hiltViewMo
                     )
                 }
             }
+        }
+        item(key = "battery") {
+            Rows(
+                { ValueRow(stringResource(R.string.battery_title), null, onClick = { open(BatteryKey) }) },
+                { ValueRow(stringResource(R.string.findmy_title), null, onClick = { open(FindMyKey) }) },
+            )
         }
         item(key = "identity") {
             val heat = device?.thermal?.let { heatWords(it.health, it.throttling) }

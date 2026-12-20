@@ -7,6 +7,9 @@ option java_package = "com.macedonga.visor.data.proto.meta.batteryhome";
 option java_multiple_files = true;
 option java_outer_classname = "BatteryhomeFile";
 
+// svc69, opened by the phone: the types of MsgType. Adaptive charging is on svc11038, opened by the glasses, where the
+// query is type 1 and the answer type 2, whatever MsgType says.
+
 enum AdaptiveChargingAnswerType {
   ADAPTIVE_CHARGING_ANSWER_TYPE_UNSPECIFIED = 0;
   ADAPTIVE_CHARGING_ANSWER_TYPE_WAKE_TIME = 1;

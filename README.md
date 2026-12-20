@@ -39,6 +39,8 @@ Visor works with Ray-Ban Meta, Oakley Meta and the other Meta glasses. It speaks
 | **Assistant** | "Hey Meta" goes to your own model: Claude, or any OpenAI-compatible endpoint. The glasses read the answer in their own voice. A diary on the phone keeps every conversation, and you can continue one from the app. |
 | **Notifications** | Message notifications go to the glasses, which announce the sender by the name in your contacts. |
 | **Settings** | Every setting the glasses have, the way the Meta app shows them. Advanced holds the rest, assistant language packs and the firmware's feature flags. |
+| **Battery** | A day or a week of battery levels, with the charges, when the glasses will be full, and adaptive charging that finishes overnight by your next alarm. Glasses with Meta's battery history add the time they spent away from the phone. |
+| **Find my glasses** | Where the phone was when the glasses last connected or dropped off, kept on the phone only, and a sound from the glasses on models that have one. |
 | **Outside the app** | A home screen widget, a Quick Settings tile, launcher shortcuts, and a Live Update notification while the Live view runs. |
 | **More than one pair** | Keep several pairs on one phone. Home swipes between them, each with its name, batteries and a Connect button, and ends with a page to set up another. |
 | **Meta Ray-Ban Display** | A teleprompter, live captions and translation, the Neural Band's gestures, the Briefing panel with your apps' own cards, and saved Wi-Fi networks. The glasses' own apps reach the internet through the phone, with Instagram's Reels and messages among them. Web apps get the phone's location, motion sensors and nearby Bluetooth devices, and can give your assistant tools. |
@@ -94,6 +96,7 @@ Visor has no server of its own, no analytics and no crash reporting. It connects
 | Meta (`accounts.meta.com`, `api.accounts.meta.com`, `meta.graph.meta.com`, `ar.graph.meta.com`, `graph.facebook-hardware.com`) | During setup | The login, and the ownership receipt that makes Visor the owner app of your glasses |
 | Meta (`ar-genai.graph.meta.com`) | When it needs to | Your pair's frame style and lens colour, assistant language packs, and the Display's weather, sports and stocks |
 | Meta (`ar.graph.meta.com`, `graph.facebook.com`, `i.instagram.com`) | When you link a Facebook, Instagram or Threads account to the glasses | That account's tokens and ids, which Visor hands to the glasses |
+| Meta (`ar-genai.graph.meta.com`) | When you play a sound on glasses with their own internet that are out of reach | The pair's serial, so Meta passes the sound on |
 | Your model provider | When you ask the assistant | Your question, with your own API key |
 | Your RTMP server | When you broadcast from the Live view | The broadcast |
 | OpenStreetMap (`nominatim.openstreetmap.org`, `routing.openstreetmap.de`) | When Maps on the Display searches or plans a route | The search with your position, and the route's start and end |

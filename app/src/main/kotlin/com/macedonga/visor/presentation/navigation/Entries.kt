@@ -5,6 +5,7 @@ import androidx.navigation3.runtime.NavKey
 import com.macedonga.visor.presentation.assistant.LiveSessionScreen
 import com.macedonga.visor.presentation.assistant.MemoriesScreen
 import com.macedonga.visor.presentation.assistant.MetaAiScreen
+import com.macedonga.visor.presentation.battery.BatteryScreen
 import com.macedonga.visor.presentation.device.DeviceScreen
 import com.macedonga.visor.presentation.display.CaptionsScreen
 import com.macedonga.visor.presentation.display.DisplayTool
@@ -13,6 +14,7 @@ import com.macedonga.visor.presentation.display.PrompterScreen
 import com.macedonga.visor.presentation.features.ConversationFocusScreen
 import com.macedonga.visor.presentation.features.HearingCorrectionScreen
 import com.macedonga.visor.presentation.features.HearingTestScreen
+import com.macedonga.visor.presentation.findmy.FindMyScreen
 import com.macedonga.visor.presentation.gallery.GalleryScreen
 import com.macedonga.visor.presentation.home.HomeScreen
 import com.macedonga.visor.presentation.language.LanguageScreen
@@ -147,6 +149,8 @@ internal fun EntryProviderScope<NavKey>.settingsEntries(nav: Navigator) {
     entry<TopicKey> { TopicScreen(it.name, nav::open) }
     entry<SettingsGroupKey> { SettingsGroupScreen(it.group) }
     entry<GlassesKey> { GlassesPage(nav::open) }
+    entry<BatteryKey> { BatteryScreen(nav::open) }
+    entry<FindMyKey> { FindMyScreen() }
     entry<AdvancedKey> { AdvancedScreen(nav::open) }
     entry<AppsKey> { AppsScreen() }
     entry<FlagsKey> { FlagsScreen() }

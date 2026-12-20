@@ -66,8 +66,11 @@ import com.macedonga.visor.presentation.settings.icon
 import com.macedonga.visor.presentation.theme.Visor
 
 /** [topic]'s hidden features as rows; a long press opens the switches Visor writes. */
-fun LazyListScope.featureSection(topic: Topic, open: (NavKey) -> Unit, heading: Boolean = true) {
-    val features = Feature.entries.filter { it.topic == topic }
+fun LazyListScope.featureSection(topic: Topic, open: (NavKey) -> Unit, heading: Boolean = true) =
+    featureSection(Feature.entries.filter { it.topic == topic }, open, heading)
+
+/** [features] as rows; a long press opens the switches Visor writes. */
+fun LazyListScope.featureSection(features: List<Feature>, open: (NavKey) -> Unit, heading: Boolean = true) {
     if (features.isNotEmpty()) item(key = "feature-rows") { FeatureSection(features, open, heading) }
 }
 

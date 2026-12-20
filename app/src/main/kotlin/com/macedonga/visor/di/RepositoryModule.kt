@@ -57,6 +57,8 @@ import com.macedonga.visor.data.media.SensorLogs
 import com.macedonga.visor.data.notifications.NotifyApps
 import com.macedonga.visor.data.notifications.NotifyChoice
 import com.macedonga.visor.data.outside.OutsideSurfaces
+import com.macedonga.visor.data.pairs.Battery
+import com.macedonga.visor.data.pairs.FindMy
 import com.macedonga.visor.data.pairs.LastSeen
 import com.macedonga.visor.data.pairs.Looks
 import com.macedonga.visor.data.pairs.Pairs
@@ -109,8 +111,10 @@ import com.macedonga.visor.domain.repository.display.CaptionsRepository
 import com.macedonga.visor.domain.repository.display.PrompterScriptRepository
 import com.macedonga.visor.domain.repository.display.TeleprompterRepository
 import com.macedonga.visor.domain.repository.display.TranscriptRepository
+import com.macedonga.visor.domain.repository.glasses.BatteryRepository
 import com.macedonga.visor.domain.repository.glasses.ClassicBondRepository
 import com.macedonga.visor.domain.repository.glasses.ConnectionControl
+import com.macedonga.visor.domain.repository.glasses.FindMyRepository
 import com.macedonga.visor.domain.repository.glasses.GlassesRepository
 import com.macedonga.visor.domain.repository.glasses.IdentityRepository
 import com.macedonga.visor.domain.repository.glasses.LastSeenRepository
@@ -193,6 +197,8 @@ interface RepositoryModule {
     @Binds fun kitNetwork(it: KitNetwork): KitNetworkRepository
     @Binds fun kitWebApps(it: KitWebApps): WebAppGrantRepository
     @Binds fun languageInstaller(it: LanguageInstaller): LanguageRepository
+    @Binds fun battery(it: Battery): BatteryRepository
+    @Binds fun findMy(it: FindMy): FindMyRepository
     @Binds fun lastSeen(it: LastSeen): LastSeenRepository
     @Binds fun leKeeper(it: LeKeeper): NearbyRepository
     @Binds fun linkKind(it: LinkKind): LinkKindRepository

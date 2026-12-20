@@ -60,6 +60,13 @@ class UserLocation @Inject constructor(
         }.toByteArray()
     }
 
+    /** Where the phone is: null without the permission, with location off, or when no fix comes. */
+    suspend fun fix(): Location? {
+        val manager = context.getSystemService(LocationManager::class.java) ?: return null
+        val allowed = context.allows(Manifest.permission.ACCESS_FINE_LOCATION) || context.allows(Manifest.permission.ACCESS_COARSE_LOCATION)
+        return if (allowed && manager.isLocationEnabled) current(manager) else null
+    }
+
     // A fix no older than a minute, or a fresh one within a few seconds.
     @SuppressLint("MissingPermission")
     private suspend fun current(manager: LocationManager): Location? {

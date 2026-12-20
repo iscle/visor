@@ -13,7 +13,9 @@ import com.macedonga.visor.domain.model.glasses.LookProblem
 import com.macedonga.visor.domain.model.glasses.PairSeen
 import com.macedonga.visor.domain.model.settings.SettingsState
 import com.macedonga.visor.domain.repository.account.LoginRepository
+import com.macedonga.visor.domain.repository.glasses.BatteryRepository
 import com.macedonga.visor.domain.repository.glasses.ConnectionControl
+import com.macedonga.visor.domain.repository.glasses.FindMyRepository
 import com.macedonga.visor.domain.repository.glasses.GlassesRepository
 import com.macedonga.visor.domain.repository.glasses.IdentityRepository
 import com.macedonga.visor.domain.repository.glasses.LastSeenRepository
@@ -55,6 +57,8 @@ class GlassesPageViewModel @Inject constructor(
     private val store: IdentityRepository,
     private val lookRepository: LookRepository<ImageBitmap>,
     private val lastSeen: LastSeenRepository,
+    private val battery: BatteryRepository,
+    private val findMy: FindMyRepository,
 ) : ViewModel() {
     val lastBattery: StateFlow<LastBattery?> = lastSeen.battery
 
@@ -106,6 +110,8 @@ class GlassesPageViewModel @Inject constructor(
         viewModelScope.launch(Dispatchers.IO) {
             store.remove(serial)
             lastSeen.forget(serial)
+            battery.forget(serial)
+            findMy.forget(serial)
             reload()
             withContext(Dispatchers.Main) { then() }
         }

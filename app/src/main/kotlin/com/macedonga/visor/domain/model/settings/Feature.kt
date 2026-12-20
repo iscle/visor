@@ -112,6 +112,21 @@ enum class Feature(
         ),
         Topic.META_AI,
     ),
+    // Off, the glasses serve no svc69, and Visor shows only what it read itself.
+    BATTERY_HISTORY(
+        "battery_history", R.string.feature_battery, R.string.feature_battery_about, R.string.feature_battery_use,
+        listOf(
+            Gate.Config("rl_battery_home_features.enable_battery_home_provider_wearable", true),
+            Gate.Config("rl_battery_home_features.enable_battery_history_wearable", true),
+        ),
+        Topic.WEAR,
+    ),
+    // The glasses ask the phone when the day starts (svc11038).
+    ADAPTIVE_CHARGING(
+        "adaptive_charging", R.string.feature_adaptive, R.string.feature_adaptive_about, R.string.feature_adaptive_use,
+        listOf(Gate.Config("power_state_hn.onc_enabled", true)),
+        Topic.WEAR,
+    ),
     ;
 
     val needsConfig: Boolean get() = gates.any { it is Gate.Config }

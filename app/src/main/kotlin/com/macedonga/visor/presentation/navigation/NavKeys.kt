@@ -44,6 +44,12 @@ data object MirrorKey : NavKey
 data object FlagsKey : NavKey
 
 @Serializable
+data object BatteryKey : NavKey
+
+@Serializable
+data object FindMyKey : NavKey
+
+@Serializable
 data object ConversationFocusKey : NavKey
 
 @Serializable

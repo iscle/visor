@@ -37,6 +37,8 @@ val Feature.icon: ImageVector
         Feature.ALARMS -> VisorIcons.Timer
         Feature.SPATIAL_AUDIO -> VisorIcons.Speaker
         Feature.FOLLOW_UPS -> VisorIcons.Chat
+        Feature.BATTERY_HISTORY -> VisorIcons.Battery
+        Feature.ADAPTIVE_CHARGING -> VisorIcons.Bolt
     }
 
 /** A tile's icon: the setting's own where it has one, else its topic's. */

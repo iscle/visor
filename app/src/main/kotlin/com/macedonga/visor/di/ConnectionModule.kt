@@ -65,6 +65,7 @@ import com.macedonga.visor.data.media.CaptureState
 import com.macedonga.visor.data.media.GlassesConfig
 import com.macedonga.visor.data.notifications.GlassesNotification
 import com.macedonga.visor.data.notifications.NotifyIcons
+import com.macedonga.visor.data.pairs.Battery
 import com.macedonga.visor.data.phone.LocationShare
 import com.macedonga.visor.data.phone.MotionActivity
 import com.macedonga.visor.data.phone.PhoneActions
@@ -142,6 +143,7 @@ object ConnectionModule {
         hearing: Provider<Hearing>,
         assistant: Provider<Assistant>,
         lease: Provider<DeviceLease>,
+        battery: Provider<Battery>,
         icons: NotifyIcons,
         internet: InternetSwitch,
         fetcher: DataFetcher,
@@ -199,6 +201,7 @@ object ConnectionModule {
             SVC_PEER_BUILD_INFO to peerAppInfo,
             SVC_HEARING to later(hearing),
             ServiceId.CONN_DEVICE_LEASE.value to later(lease),
+            Battery.ADAPTIVE_SVC to later { battery.get().adaptive },
         ),
     )
 
