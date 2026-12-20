@@ -1,5 +1,6 @@
 package com.macedonga.visor.json
 
+import com.macedonga.visor.Pb
 import com.macedonga.visor.AppDisk
 import com.macedonga.visor.FakeKeystore
 import com.macedonga.visor.data.assistant.Diary
@@ -37,7 +38,6 @@ import com.macedonga.visor.domain.model.media.CaptureType
 import com.macedonga.visor.domain.model.media.Edit
 import com.macedonga.visor.domain.model.media.Kept
 import com.macedonga.visor.domain.model.media.Place
-import com.macedonga.visor.domain.util.Wire
 import com.macedonga.visor.kit.protocol.Scope
 import java.io.File
 import java.time.LocalDate
@@ -214,16 +214,16 @@ class StoredJsonTest {
     @Test fun `timers`() = runBlocking {
         val kept = file("timers.json")
         val glasses = FakeGlasses()
-        val tar = Wire.message { string(1, "t/1"); varint(2, 1); string(6, "tè"); bytes(101, Wire.message { varint(1, 60_000); varint(2, 4_102_444_800_000) }) }
-        val ring = Wire.message { string(1, "al"); varint(2, 2) } + byteArrayOf(0x3A, 2, -1, -2)
+        val tar = Pb.text(1, "t/1") + Pb.int(2, 1) + Pb.text(6, "tè") + Pb.bytes(101, Pb.int(1, 60_000) + Pb.int(2, 4_102_444_800_000))
+        val ring = Pb.text(1, "al") + Pb.int(2, 2) + byteArrayOf(0x3A, 2, -1, -2)
         val t = Timers(kept)
-        t.respond(FakeGlasses.message(SVC_TAR, 1, Wire.message { bytes(1, tar) }), glasses.phone)
-        t.respond(FakeGlasses.message(SVC_TAR, 1, Wire.message { bytes(1, ring) }), glasses.phone)
+        t.respond(FakeGlasses.message(SVC_TAR, 1, Pb.bytes(1, tar)), glasses.phone)
+        t.respond(FakeGlasses.message(SVC_TAR, 1, Pb.bytes(1, ring)), glasses.phone)
         Golden.same("""[{"raw":"${Base64.getEncoder().encodeToString(tar)}"},{"raw":"${Base64.getEncoder().encodeToString(ring)}"}]""", kept.readText())
 
         suspend fun asked(timers: Timers): List<ByteArray> {
             val g = FakeGlasses()
-            timers.respond(FakeGlasses.message(SVC_TAR, 7, Wire.message { bytes(1, ByteArray(0)) }), g.phone)
+            timers.respond(FakeGlasses.message(SVC_TAR, 7, Pb.bytes(1, ByteArray(0))), g.phone)
             return fields(g.next().payload).repeatedBytes(2)
         }
         val back = asked(Timers(kept))

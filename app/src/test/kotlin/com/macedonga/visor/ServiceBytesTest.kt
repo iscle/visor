@@ -460,7 +460,7 @@ class ServiceBytesTest {
         line.ask(service, SVC_TAR, 7, Pb.bytes(1, Pb.int(2, 2))); line.pinNext("timers query, none")
         line.ask(service, SVC_TAR, 5, Pb.bytes(1, Pb.text(1, "zz"))); line.pinNext("timers delete, unknown")
         line.ask(service, SVC_TAR, 5, Pb.bytes(1, Pb.text(1, "t1"))); line.pinNext("timers delete"); sync("gone")
-        // With no id of its own it gets one, added at its end.
+        // With no id of its own it gets one.
         line.ask(service, SVC_TAR, 1, Pb.bytes(1, Pb.int(2, 2))); line.pinNext("timers create, no id", "2.1" to ::isUuidText)
     }
 

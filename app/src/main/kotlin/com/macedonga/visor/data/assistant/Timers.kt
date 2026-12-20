@@ -1,11 +1,26 @@
 package com.macedonga.visor.data.assistant
 
 import android.util.Base64
+import com.google.protobuf.ByteString
+import com.google.protobuf.kotlin.toByteString
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.Responder
+import com.macedonga.visor.data.proto.timers.Alert
+import com.macedonga.visor.data.proto.timers.CreateRequest
+import com.macedonga.visor.data.proto.timers.DeleteRequest
+import com.macedonga.visor.data.proto.timers.QueryRequest
+import com.macedonga.visor.data.proto.timers.Success
+import com.macedonga.visor.data.proto.timers.Tar
+import com.macedonga.visor.data.proto.timers.TarQuery
+import com.macedonga.visor.data.proto.timers.TarResult
+import com.macedonga.visor.data.proto.timers.UpdateRequest
+import com.macedonga.visor.data.proto.timers.copy
+import com.macedonga.visor.data.proto.timers.failure
+import com.macedonga.visor.data.proto.timers.tarResponse
+import com.macedonga.visor.data.proto.timers.tarResult
+import com.macedonga.visor.data.proto.timers.tarSyncRequest
 import com.macedonga.visor.domain.util.VisorJson
-import com.macedonga.visor.domain.util.Wire
 import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -16,48 +31,32 @@ import kotlinx.serialization.Serializable
 /** The phone's timers and alarms service ("tar"), which the glasses open when they are asked for a timer. */
 const val SVC_TAR = 53210
 
-/**
- * A timer, alarm or reminder the glasses asked the phone to keep (their TAR). [raw] is the message as they sent it,
- * handed back unchanged, so nothing the glasses wrote is lost in a re-encoding.
- */
-class Tar(val raw: ByteArray) {
-    private val f = Wire.parse(raw)
-    val id: String = f.bytes(1).decodeToString()
-    val type: TarType = TarType.of(f.varint(2))
-    val title: String = f.bytes(6).decodeToString()
-    val completed: Boolean = f.varint(8) != 0L
+/** A TAR the phone keeps: [raw] is the message as the glasses sent it, handed back unchanged. */
+private class KeptTar(val raw: ByteString) {
+    private val tar = Tar.parseFrom(raw)
+    val id: String get() = tar.id
+    val type: Tar.Type get() = tar.type
+    val title: String get() = tar.title
+    val completed: Boolean get() = tar.completed
 
     /** When it goes off, by the wall clock; null for a paused timer or a weekly alarm. */
     val fireAt: Long? = when {
-        f.has(TRIGGER_DATE) -> Wire.parse(f.bytes(TRIGGER_DATE)).varint(1)
-        f.has(TRIGGER_DURATION) -> Wire.parse(f.bytes(TRIGGER_DURATION)).let { d ->
-            d.varint(2).takeIf { it > 0 && d.varint(5) != DURATION_PAUSED }?.plus(d.varint(1))
-        }
+        tar.hasDate() -> tar.date.atMs
+        tar.hasDuration() -> tar.duration.let { d -> if (d.startedMs > 0 && d.state != DURATION_PAUSED) d.startedMs + d.lengthMs else null }
         else -> null
     }
 
     /** A timer's full length. */
-    val durationMs: Long? = if (f.has(TRIGGER_DURATION)) Wire.parse(f.bytes(TRIGGER_DURATION)).varint(1) else null
+    val durationMs: Long? get() = if (tar.hasDuration()) tar.duration.lengthMs else null
 
     /** Goes off again: an alarm set for days of the week. */
-    val repeats: Boolean get() = f.has(TRIGGER_DAYS)
+    val repeats: Boolean get() = tar.hasDays()
 
-    /** The same TAR under [id]: a later field wins in protobuf, so the id is added at the end. */
-    fun withId(id: String): Tar = Tar(raw + Wire.message { string(1, id) })
+    /** The same TAR under [id]; what Visor does not name stays in it. */
+    fun withId(id: String): KeptTar = KeptTar(tar.copy { this.id = id }.toByteString())
 
     private companion object {
-        const val TRIGGER_DATE = 100
-        const val TRIGGER_DURATION = 101
-        const val TRIGGER_DAYS = 102
-        const val DURATION_PAUSED = 2L
-    }
-}
-
-enum class TarType(val number: Long) {
-    REMINDER(0), TIMER(1), ALARM(2), OTHER(-1);
-
-    companion object {
-        fun of(n: Long) = entries.firstOrNull { it.number == n } ?: OTHER
+        const val DURATION_PAUSED = 2
     }
 }
 
@@ -69,55 +68,58 @@ enum class TarType(val number: Long) {
 class Timers(private val file: File) : Responder {
     // Everything kept, oldest first.
     @Volatile
-    private var kept: List<Tar> = load()
+    private var kept: List<KeptTar> = load()
 
     private val _notes = MutableSharedFlow<String>(extraBufferCapacity = 16)
     val notes: SharedFlow<String> = _notes.asSharedFlow()
 
     override suspend fun respond(message: DataXMessage, connection: DataXConnection) {
         val reply = DataXConnection.mirror(message.info.channelId)
-        val f = runCatching { Wire.parse(message.payload) }.getOrNull() ?: return
         when (message.info.messageType) {
             MT_CREATE -> {
-                val sent = Tar(f.bytes(1))
+                val request = runCatching { CreateRequest.parseFrom(message.payload) }.getOrNull() ?: return
+                val sent = KeptTar(request.tar)
                 val tar = if (sent.id.isEmpty()) sent.withId(UUID.randomUUID().toString()) else sent
                 keep(kept.filterNot { it.id == tar.id } + tar)
-                connection.send(reply, Wire.message { raw(result()); bytes(2, tar.raw) }, messageType = MT_CREATE + 1)
+                connection.send(reply, tarResponse { result = done; tars += tar.raw }.toByteArray(), messageType = MT_CREATE + 1)
                 note("Glasses created ${words(tar)}")
                 sync(connection)
             }
             MT_UPDATE -> {
-                val tar = Tar(f.bytes(1))
+                val request = runCatching { UpdateRequest.parseFrom(message.payload) }.getOrNull() ?: return
+                val tar = KeptTar(request.tar)
                 val known = kept.any { it.id == tar.id }
                 if (known) keep(kept.map { if (it.id == tar.id) tar else it })
-                connection.send(reply, if (known) result() else failure(ERROR_UPDATE, "no such id"), messageType = MT_UPDATE + 1)
+                connection.send(reply, answer(if (known) done else failed(ERROR_UPDATE, "no such id")), messageType = MT_UPDATE + 1)
                 note("Glasses updated ${words(tar)}")
                 if (known) sync(connection)
             }
             MT_DELETE -> {
-                val gone = matching(Wire.parse(f.bytes(1)))
+                val request = runCatching { DeleteRequest.parseFrom(message.payload) }.getOrNull() ?: return
+                val gone = matching(request.query)
                 keep(kept - gone.toSet())
-                connection.send(reply, if (gone.isEmpty()) failure(ERROR_NO_MATCHES, "nothing matches") else result(), messageType = MT_DELETE + 1)
+                connection.send(reply, answer(if (gone.isEmpty()) failed(ERROR_NO_MATCHES, "nothing matches") else done), messageType = MT_DELETE + 1)
                 note("Glasses deleted ${gone.size}: ${gone.joinToString { words(it) }}")
                 if (gone.isNotEmpty()) sync(connection)
             }
             MT_QUERY -> {
-                val found = matching(Wire.parse(f.bytes(1)))
-                connection.send(reply, Wire.message { raw(result()); for (t in found) bytes(2, t.raw) }, messageType = MT_QUERY + 1)
+                val request = runCatching { QueryRequest.parseFrom(message.payload) }.getOrNull() ?: return
+                val found = matching(request.query)
+                connection.send(reply, tarResponse { result = done; tars += found.map { it.raw } }.toByteArray(), messageType = MT_QUERY + 1)
                 note("Glasses asked for timers: ${found.size} found")
             }
             MT_ALERT -> {
                 // It rang: a timer or a one-off alarm is done with; a weekly alarm stays.
-                val id = f.bytes(3).decodeToString()
-                val done = kept.filter { it.id == id && !it.repeats }
-                if (done.isNotEmpty()) {
-                    keep(kept - done.toSet())
+                val id = (runCatching { Alert.parseFrom(message.payload) }.getOrNull() ?: return).id
+                val over = kept.filter { it.id == id && !it.repeats }
+                if (over.isNotEmpty()) {
+                    keep(kept - over.toSet())
                     sync(connection)
                 }
-                note("Rang on the glasses: ${done.joinToString { words(it) }.ifEmpty { id }}")
+                note("Rang on the glasses: ${over.joinToString { words(it) }.ifEmpty { id }}")
             }
             MT_SYNC_ON_DEMAND -> {
-                connection.send(reply, result(), messageType = MT_SYNC_ON_DEMAND + 1)
+                connection.send(reply, answer(done), messageType = MT_SYNC_ON_DEMAND + 1)
                 sync(connection)
             }
             else -> note("message type ${message.info.messageType} not handled")
@@ -128,52 +130,42 @@ class Timers(private val file: File) : Responder {
     private suspend fun sync(connection: DataXConnection) {
         val now = System.currentTimeMillis()
         keep(kept.filterNot { t -> t.completed || (t.fireAt != null && !t.repeats && t.fireAt < now - STALE_MS) })
-        val body = Wire.message {
-            for (t in kept) bytes(1, t.raw)
-            string(2, UUID.randomUUID().toString())
-        }
+        val body = tarSyncRequest {
+            tars += kept.map { it.raw }
+            id = UUID.randomUUID().toString()
+        }.toByteArray()
         connection.sendOnService(SVC_TAR, MT_SYNC_TO_GLASSES, body)
     }
 
-    /** What a TARQuery picks out: by ids, else by type and title. */
-    private fun matching(q: Wire.Fields): List<Tar> {
-        val ids = q.repeatedBytes(1).map { it.decodeToString() }.toSet()
-        if (ids.isNotEmpty()) return kept.filter { it.id in ids }
-        val type = if (q.has(2)) TarType.of(q.varint(2)) else null
-        val title = if (q.has(101)) Wire.parse(q.bytes(101)).bytes(1).decodeToString().trim().lowercase() else ""
-        return kept.filter { t -> (type == null || t.type == type) && (title.isEmpty() || title in t.title.lowercase()) }
+    /** What [q] picks out. */
+    private fun matching(q: TarQuery): List<KeptTar> {
+        if (q.idsCount > 0) return kept.filter { it.id in q.idsList }
+        val title = q.title.text.trim().lowercase()
+        return kept.filter { t -> (!q.hasType() || t.type == q.type) && (title.isEmpty() || title in t.title.lowercase()) }
     }
 
-    private fun result(): ByteArray = Wire.message {
-        message(1) { bytes(1, ByteArray(0)) }
-    }
+    private val done = tarResult { success = Success.getDefaultInstance() }
 
-    private fun failure(code: Long, why: String): ByteArray =
-        Wire.message {
-            message(1) {
-                message(2) {
-                    varint(1, code)
-                    string(2, why)
-                }
-            }
-        }
+    private fun failed(code: Int, why: String) = tarResult { failure = failure { this.code = code; this.why = why } }
 
-    private fun keep(list: List<Tar>) {
+    private fun answer(result: TarResult): ByteArray = tarResponse { this.result = result }.toByteArray()
+
+    private fun keep(list: List<KeptTar>) {
         kept = list
         runCatching {
             file.parentFile?.mkdirs()
-            file.writeText(VisorJson.encodeToString(list.map { StoredTar(Base64.encodeToString(it.raw, Base64.NO_WRAP)) }))
+            file.writeText(VisorJson.encodeToString(list.map { StoredTar(Base64.encodeToString(it.raw.toByteArray(), Base64.NO_WRAP)) }))
         }
     }
 
-    private fun load(): List<Tar> = runCatching {
-        VisorJson.decodeFromString<List<StoredTar>>(file.readText()).map { Tar(Base64.decode(it.raw, Base64.NO_WRAP)) }
+    private fun load(): List<KeptTar> = runCatching {
+        VisorJson.decodeFromString<List<StoredTar>>(file.readText()).map { KeptTar(Base64.decode(it.raw, Base64.NO_WRAP).toByteString()) }
     }.getOrDefault(emptyList())
 
     @Serializable
     private class StoredTar(val raw: String)
 
-    private fun words(t: Tar): String = listOfNotNull(
+    private fun words(t: KeptTar): String = listOfNotNull(
         t.type.name.lowercase(),
         t.title.takeIf { it.isNotEmpty() }?.let { "\"$it\"" },
         t.durationMs?.let { "${it / 1000}s" },
@@ -191,8 +183,8 @@ class Timers(private val file: File) : Responder {
         const val MT_ALERT = 9
         const val MT_SYNC_ON_DEMAND = 10
         const val MT_SYNC_TO_GLASSES = 1100
-        const val ERROR_UPDATE = 4L
-        const val ERROR_NO_MATCHES = 7L
+        const val ERROR_UPDATE = 4
+        const val ERROR_NO_MATCHES = 7
         const val STALE_MS = 60 * 60_000L
     }
 }
