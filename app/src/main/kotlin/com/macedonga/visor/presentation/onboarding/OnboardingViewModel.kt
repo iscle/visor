@@ -97,13 +97,15 @@ class OnboardingViewModel @Inject constructor(
     // Setting a known pair up again: it is taken as soon as it is found, bonded or heard, with nothing to pick.
     private var wanted: String? = null
 
-    /** True once [begin] has run on this model. */
-    var begun = false
-        private set
+    private var visit: String? = null
 
-    /** A fresh setup: from the welcome on the first run, otherwise from the first page with something to do. */
-    fun begin(welcome: Boolean, changeOwner: Boolean, address: String? = null) {
-        begun = true
+    /**
+     * A fresh setup, once per [visit]: from the welcome on the first run, otherwise from the first page with something to
+     * do. The model outlives the screen, so each opening of it is a visit of its own; back from the login page is not.
+     */
+    fun begin(visit: String, welcome: Boolean, changeOwner: Boolean, address: String? = null) {
+        if (visit == this.visit) return
+        this.visit = visit
         wanted = address
         history.clear()
         asked = emptySet()

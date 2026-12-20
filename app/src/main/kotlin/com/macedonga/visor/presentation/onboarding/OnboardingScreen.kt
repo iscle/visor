@@ -60,6 +60,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -96,6 +97,8 @@ import com.macedonga.visor.domain.model.setup.ProvisionStatus
 import com.macedonga.visor.domain.model.setup.ProvisionStep
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.common.asHeading
+import com.macedonga.visor.presentation.common.openAppPage
+import com.macedonga.visor.presentation.common.openListenerPage
 import com.macedonga.visor.presentation.common.rememberHaptics
 import com.macedonga.visor.presentation.components.CARD_RADIUS
 import com.macedonga.visor.presentation.components.Hairline
@@ -105,8 +108,6 @@ import com.macedonga.visor.presentation.components.Spinner
 import com.macedonga.visor.presentation.components.WidePill
 import com.macedonga.visor.presentation.settings.Need
 import com.macedonga.visor.presentation.settings.errandProblem
-import com.macedonga.visor.presentation.common.openAppPage
-import com.macedonga.visor.presentation.common.openListenerPage
 import com.macedonga.visor.presentation.settings.pairWords
 import com.macedonga.visor.presentation.stage.LightLook
 import com.macedonga.visor.presentation.stage.LocalStage
@@ -120,6 +121,7 @@ import com.macedonga.visor.presentation.stage.stageSpot
 import com.macedonga.visor.presentation.theme.SETTLE_EASE
 import com.macedonga.visor.presentation.theme.Visor
 import com.macedonga.visor.presentation.theme.VisorColors
+import java.util.UUID
 import kotlin.math.ceil
 import kotlin.math.exp
 import kotlin.math.max
@@ -145,8 +147,8 @@ fun OnboardingScreen(
     onLeave: () -> Unit,
     model: OnboardingViewModel = hiltViewModel(),
 ) {
-    // Once per model: back from the login page it goes on where it was.
-    if (!model.begun) model.begin(welcome, login, address)
+    val visit = rememberSaveable { UUID.randomUUID().toString() }
+    model.begin(visit, welcome, login, address)
     val debugPage by StageDebug.onboardingPage.collectAsStateWithLifecycle()
     LaunchedEffect(debugPage) { debugPage?.let { p -> Page.entries.firstOrNull { it.name == p }?.let(model::go) } }
 

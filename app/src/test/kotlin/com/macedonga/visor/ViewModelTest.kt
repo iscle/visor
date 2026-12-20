@@ -48,11 +48,14 @@ class ViewModelTest {
     @Test fun `setup walks back to where it came from`() {
         ActivityScenario.launch(TestHost::class.java).onActivity { a ->
             val m = ViewModelProvider(a)[OnboardingViewModel::class.java]
-            m.begin(welcome = true, changeOwner = false)
+            m.begin("first", welcome = true, changeOwner = false)
             assertEquals(Page.WELCOME, m.page)
             m.next(); assertEquals(Page.ACCESS, m.page)
             assertTrue(m.back()); assertEquals(Page.WELCOME, m.page); assertFalse(m.back())
-            m.begin(welcome = false, changeOwner = true); assertEquals(Page.LOGIN, m.page)
+            m.next()
+            m.begin("first", welcome = true, changeOwner = false); assertEquals("back from the login page", Page.ACCESS, m.page)
+            m.begin("second", welcome = false, changeOwner = true); assertEquals("opened again", Page.LOGIN, m.page)
+            assertFalse(m.back())
         }
     }
 
@@ -64,29 +67,26 @@ class ViewModelTest {
         }
     }
 
-    /** BUG 5: begun is never taken back, so the screen, which asks `if (!begun) begin()`, shows a second visit where the first one ended. */
-    @Test fun `BUG 5 - setup stays begun after it is closed, so a second visit never begins again`() = with<OnboardingViewModel> { m ->
-        assertFalse(m.begun)
-        m.begin(welcome = true, changeOwner = false)
-        m.next()
-        while (m.back()) Unit
-        m.resetSetup()
-        assertTrue(m.begun)
+    @Test fun `each visit to the setup starts afresh, and coming back within one goes on`() = with<OnboardingViewModel> { m ->
+        m.begin("one", welcome = true, changeOwner = false)
         m.go(Page.LOGIN)
-        // What a second visit does: nothing.
-        if (!m.begun) m.begin(welcome = true, changeOwner = false)
+        // Back from Meta's login page.
+        m.begin("one", welcome = true, changeOwner = false)
         assertEquals(Page.LOGIN, m.page)
+        m.begin("two", welcome = true, changeOwner = false)
+        assertEquals(Page.WELCOME, m.page)
+        assertFalse(m.back())
     }
 
     @Test fun `setup asks for the login and the pair before linking`() = with<OnboardingViewModel> { m ->
         // Without Bluetooth's permission the access page comes first, also later on.
-        m.begin(welcome = false, changeOwner = false)
+        m.begin("one", welcome = false, changeOwner = false)
         assertEquals(Page.ACCESS, m.page)
         m.next(); assertEquals(Page.LOGIN, m.page)
         m.next(); assertEquals(Page.PAIRING, m.page)
         m.next(); assertEquals(Page.LINKING, m.page)
         m.openLogin()
-        m.begin(welcome = false, changeOwner = false)
+        m.begin("two", welcome = false, changeOwner = false)
         assertFalse(m.loginOpened)
         assertFalse(m.back())
         assertEquals(OnboardingUiState(ProvisionStatus.Idle, m.bandStatus.value), m.state.value)
