@@ -67,6 +67,7 @@ import com.macedonga.visor.data.phone.PhoneSensors
 import com.macedonga.visor.data.phone.PhoneSharing
 import com.macedonga.visor.data.preferences.KeepOnGlasses
 import com.macedonga.visor.data.preferences.PhoneSteady
+import com.macedonga.visor.data.proto.kitwebapps.KitAdvertisement
 import com.macedonga.visor.data.storage.Shelf
 import com.macedonga.visor.data.webapps.WebAppBluetooth
 import com.macedonga.visor.data.webapps.WebApps
@@ -154,6 +155,9 @@ class ServiceBytesTest {
         line.ask(service, LeaseService.SVC, 4, id); line.pinNext("lease link, no need")
         line.ask(service, LeaseService.SVC, 4, id + Pb.int(6, 1)); line.pinNext("lease link, bluetooth")
         line.ask(service, LeaseService.SVC, 4, id + Pb.int(7, 2)); line.pinNext("lease link, no wifi")
+        for (need in listOf(Pb.int(7, 1), Pb.int(4, 999), Pb.int(5, 599))) { line.ask(service, LeaseService.SVC, 4, id + need); line.pinNext("lease link, bluetooth") }
+        for (need in listOf(Pb.int(6, 2), Pb.int(4, 1000), Pb.int(5, 600))) { line.ask(service, LeaseService.SVC, 4, id + need); line.pinNext("lease link, no wifi") }
+        line.ask(service, LeaseService.SVC, 4, id + Pb.int(6, 0)); line.pinNext("lease link, no need")
         @Suppress("DEPRECATION")
         app.getSystemService(WifiManager::class.java).isWifiEnabled = true
         val store = IdentityStore(folder(), KeystoreSealer())
@@ -215,6 +219,14 @@ class ServiceBytesTest {
         val list = async { wifi.saved() }
         line.nextFor(SVC_CLOUD_CONFIG).pinned("wifi list"); session.say(SVC_CLOUD_CONFIG, 6, Pb.bytes(2, Pb.text(1, "Cafe")) + Pb.bytes(2, Pb.text(1, " ")))
         assertEquals(listOf("Cafe"), list.await())
+        for ((ssid, key) in listOf("Cafe" to "secret", "Home" to null)) {
+            val asked = async { wifi.keyOf(ssid) }
+            line.nextFor(SVC_CLOUD_CONFIG); session.say(SVC_CLOUD_CONFIG, 6, Pb.bytes(2, Pb.text(1, "Cafe") + Pb.text(11, "secret")) + Pb.bytes(2, Pb.text(1, "Home")))
+            assertEquals(key, asked.await())
+        }
+        val refused = async { wifi.saved() }
+        line.nextFor(SVC_CLOUD_CONFIG); session.say(SVC_CLOUD_CONFIG, 6, Pb.int(1, 3))
+        assertNull(refused.await())
         // Glasses that do not know the single save get the list, once their fifteen seconds are over.
         val unanswered = async { wifi.save("Cafe", "", open = true) }
         line.nextFor(SVC_CLOUD_CONFIG)
@@ -618,9 +630,9 @@ class ServiceBytesTest {
         line.nextOn(0x77).pinned("kit web app opened")
         line.ask(service, WebApps.SVC, 17, scan(2, """{"origin":"https://a.b","session":"x","rpc":{"jsonrpc":"2.0","id":1,"method":"no.such"}}"""), channel = 0x8078)
         line.nextOn(0x78)
-        val sent = Wire.parse(line.nextOn(0x77).payload)
-        assertEquals(-40L, sent.varint(4))
-        val frame = Wire.parse(sent.bytes(8)).bytes(2)
+        val sent = KitAdvertisement.parseFrom(line.nextOn(0x77).payload)
+        assertEquals(listOf(-40, 1), listOf(sent.rssi, sent.unknown11))
+        val frame = sent.manufacturerData.data.toByteArray()
         assertEquals("VDK1", frame.copyOf(4).decodeToString())
         assertTrue(""""id":1""" in frame.decodeToString())
     }

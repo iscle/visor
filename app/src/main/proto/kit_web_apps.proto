@@ -1,0 +1,40 @@
+edition = "2023";
+
+// svc55074's scans for the Display's web apps, as far as the kit speaks through them.
+package visor.kit_web_apps;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.kitwebapps";
+option java_multiple_files = true;
+
+// One filter of a scan start.
+message KitScanFilter {
+  // Each a KitManufacturerData, read on its own: a broken one costs only itself.
+  repeated bytes manufacturer_data = 4;
+}
+
+message KitManufacturerData {
+  int32 company = 1;
+  KitDataFilter filter = 2;
+}
+
+message KitDataFilter {
+  bytes prefix = 1;
+}
+
+// Type 18.
+message KitAdvertisement {
+  string request_id = 1;
+  string address = 2;
+  string name = 3;
+  int32 rssi = 4;
+  KitAdvertisedData manufacturer_data = 8;
+  int64 timestamp_ms = 10;
+  // Always 1, as for every real device.
+  int32 unknown_11 = 11;
+}
+
+message KitAdvertisedData {
+  int32 company = 1;
+  bytes data = 2;
+}

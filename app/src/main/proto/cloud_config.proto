@@ -1,0 +1,50 @@
+edition = "2023";
+
+// svc47, cloud configuration: the Wi-Fi networks the glasses keep.
+package visor.cloud_config;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.cloudconfig";
+option java_multiple_files = true;
+
+// SaveNetwork, type 1.
+message SaveNetwork {
+  string ssid = 1;
+  // Left out for an open network.
+  string passphrase = 2;
+  // 1 open, 3 WPA-PSK.
+  int32 security = 3;
+  // Always 1; what it says is not known.
+  int32 unknown_5 = 5;
+  // 1 is public, the glasses' own address.
+  int32 mac_randomization = 6;
+  // 2 connects at once.
+  int32 request = 9;
+}
+
+// Type 18, which the Display does not know.
+message SaveNetworkList {
+  repeated SaveNetwork networks = 1;
+}
+
+// Type 3.
+message RemoveNetwork {
+  string ssid = 1;
+}
+
+// Types 2 and 4.
+message NetworkResult {
+  // 0 is done.
+  int32 status = 1;
+}
+
+// Type 6, for an empty type 5.
+message QueryNetworksResult {
+  message Result {
+    string ssid = 1;
+    // A secret: never logged.
+    string passphrase = 11;
+  }
+  int32 status = 1;
+  repeated Result results = 2;
+}

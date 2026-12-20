@@ -166,25 +166,25 @@ class FakeGlasses(private val reach: StoreReach, private val build: String = GEN
                 SVC_PEER_BUILD_INFO -> if (m.info.messageType == MT_PEER_GET_INFO) {
                     // Real glasses take seconds to get here; by then the app has turned to the new pair.
                     reach.settings().state.first { it.pair == target.serial }
-                    say(MT_PEER_DEVICE_INFO, Wire.message { string(1, build); string(2, target.serial); string(6, CLASSIC) })
+                    say(MT_PEER_DEVICE_INFO, Pb.text(1, build) + Pb.text(2, target.serial) + Pb.text(6, CLASSIC))
                 }
                 SVC_RLDRIVE -> out.send(DataXError(service, back, NOT_SERVED))
                 SVC_BUG_REPORTER -> running.launch { checkNotNull(reach.media().bugReportReader)(report()) }
                 SVC_ATC -> if (m.info.messageType == 0x1010) {
-                    say(0x1011, Wire.message { varint(1, 1); bytes(2, Wire.message { string(3, "192.168.49.2") }); varint(3, 20203) })
+                    say(0x1011, Pb.int(1, 1) + Pb.bytes(2, Pb.text(3, "192.168.49.2")) + Pb.int(3, 20203))
                 }
                 SVC_ASSISTANT -> {
                     if (m.info.messageType == MT_INIT_MESSAGE) locale?.let { reach.answering().respond(message(back, MT_LOCALE, it.toByteArray()), l.phone) }
                 }
                 // The install: the app starts, asks for the file, and is done once it has it.
                 SVC_OTA -> when (m.info.messageType) {
-                    2000 -> say(2001, Wire.message { varint(1, 1) })
+                    2000 -> say(2001, Pb.int(1, 1))
                     1 -> { otaChannel = back; say(4) }
                     8 -> say(9)
                 }
                 NEXUS -> when (m.info.messageType) {
                     ENTER_PAIRING -> { calls = 1; out.send(DataXError(service, back, 0)) }
-                    CHECK_CALLS -> say(CHECK_CALLS + 1, Wire.message { varint(1, calls) })
+                    CHECK_CALLS -> say(CHECK_CALLS + 1, Pb.int(1, calls))
                 }
                 SVC_AIRSHIP -> airship(l, back, m)
             }

@@ -6,13 +6,14 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import com.macedonga.visor.data.band.BandLink
+import com.macedonga.visor.data.band.BandRecord
 import com.macedonga.visor.data.band.Bands
 import com.macedonga.visor.data.developer.DeveloperMode
+import com.macedonga.visor.data.display.Teleprompter
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.glasses.connection.GlassesInput as GlassesTouch
 import com.macedonga.visor.data.glasses.connection.SVC_STATUS
 import com.macedonga.visor.data.glasses.connection.Shutter
-import com.macedonga.visor.data.display.Teleprompter
 import com.macedonga.visor.data.glasses.connection.VideoKind as GlassesVideoKind
 import com.macedonga.visor.data.glasses.connection.decodeInputs
 import com.macedonga.visor.data.glasses.connection.isDeviceStateType
@@ -24,11 +25,12 @@ import com.macedonga.visor.data.media.MediaImport
 import com.macedonga.visor.data.pairs.LastSeen
 import com.macedonga.visor.data.pairs.Looks
 import com.macedonga.visor.data.pairs.Pairs
+import com.macedonga.visor.data.proto.dat.InputEvent
+import com.macedonga.visor.data.proto.dat.SessionInput
 import com.macedonga.visor.data.toolkit.BriefingCards
 import com.macedonga.visor.data.toolkit.ToolkitSession
 import com.macedonga.visor.domain.model.band.BandErrand
 import com.macedonga.visor.domain.model.band.BandGesture
-import com.macedonga.visor.data.band.BandRecord
 import com.macedonga.visor.domain.model.band.BandState
 import com.macedonga.visor.domain.model.display.PrompterLook
 import com.macedonga.visor.domain.model.display.PrompterPhase
@@ -626,7 +628,7 @@ class KitRoutes @Inject constructor(
     )
 
     // A touchpad or band gesture forwarded by a toolkit session, as DAT names them.
-    private fun sessionInput(input: Dat.SessionInput): GlassesInput? = GlassesInput(
+    private fun sessionInput(input: SessionInput): GlassesInput? = GlassesInput(
         source = when (input.source) {
             Dat.INPUT_CAPTOUCH -> InputSource.TOUCHPAD
             Dat.INPUT_EMG -> InputSource.BAND
@@ -637,32 +639,32 @@ class KitRoutes @Inject constructor(
     )
 
     // The toolkit app's navigation, as DAT gives it.
-    private fun navigationInput(n: Dat.Navigation): GlassesInput? {
+    private fun navigationInput(n: InputEvent): GlassesInput? {
         val source = when (n.source) {
             Dat.NAV_TOUCHPAD -> InputSource.TOUCHPAD
             Dat.NAV_BAND, Dat.NAV_BAND_DRAG -> InputSource.BAND
             else -> return null
         }
-        val action = when (n.kind) {
-            Dat.NAV -> NAV_DIRECTIONS[n.direction]
-            Dat.SELECT -> InputAction.SELECT
-            Dat.BACK -> InputAction.BACK
-            Dat.DRAG -> DRAG_ACTIONS[n.dragAction]
+        val action = when {
+            n.hasNav() -> NAV_DIRECTIONS[n.nav.direction]
+            n.hasSelect() -> InputAction.SELECT
+            n.hasBack() -> InputAction.BACK
+            n.hasDrag() -> DRAG_ACTIONS[n.drag.action]
             else -> null
         } ?: return null
-        val drag = n.kind == Dat.DRAG
+        val drag = if (n.hasDrag()) n.drag else null
         return GlassesInput(
             source = source,
             action = action,
             time = System.currentTimeMillis(),
-            x = n.x.toDouble().takeIf { drag },
-            y = n.y.toDouble().takeIf { drag },
-            dx = n.dx.toDouble().takeIf { drag },
-            dy = n.dy.toDouble().takeIf { drag },
+            x = drag?.x?.toDouble(),
+            y = drag?.y?.toDouble(),
+            dx = drag?.dx?.toDouble(),
+            dy = drag?.dy?.toDouble(),
         )
     }
 
-    private fun kitGesture(input: Dat.SessionInput) = Gesture(
+    private fun kitGesture(input: SessionInput) = Gesture(
         finger = when (input.actuator) {
             3 -> Finger.THUMB
             4 -> Finger.INDEX

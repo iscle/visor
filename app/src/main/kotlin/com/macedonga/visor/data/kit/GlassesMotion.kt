@@ -6,8 +6,17 @@ import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.glasses.connection.SVC_STATUS
 import com.macedonga.visor.data.glasses.connection.SnApp
 import com.macedonga.visor.data.log.EventLog
+import com.macedonga.visor.data.proto.motion.DaemonResult
+import com.macedonga.visor.data.proto.motion.SensorChannelSamples
+import com.macedonga.visor.data.proto.motion.SensorDataBatch
+import com.macedonga.visor.data.proto.motion.SubscribeResult
+import com.macedonga.visor.data.proto.motion.SubscribeStreamKt
+import com.macedonga.visor.data.proto.motion.configure
+import com.macedonga.visor.data.proto.motion.daemonRequest
+import com.macedonga.visor.data.proto.motion.playTts
+import com.macedonga.visor.data.proto.motion.subscribeStream
+import com.macedonga.visor.data.proto.motion.unsubscribeStream
 import com.macedonga.visor.domain.model.glasses.LinkState
-import com.macedonga.visor.domain.util.Wire
 import com.macedonga.visor.kit.KitException
 import com.macedonga.visor.kit.protocol.ErrorCode
 import com.macedonga.visor.kit.protocol.KitInternal
@@ -15,8 +24,6 @@ import com.macedonga.visor.kit.protocol.MotionSample
 import com.macedonga.visor.kit.protocol.MotionSource
 import com.macedonga.visor.kit.protocol.Quaternion
 import com.macedonga.visor.kit.protocol.Vector3
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
@@ -81,15 +88,14 @@ class GlassesMotion @Inject constructor(
         if (!speaking) {
             restartDaemon()
             val answer = configure(SPEECH_CONFIG) ?: throw KitException(ErrorCode.TIMEOUT, "The glasses' data collection did not answer.")
-            if (Wire.parse(answer).varint(2) != 1L) {
-                throw KitException(ErrorCode.FAILED, "The glasses refused the speech setup: ${Wire.parse(answer).bytes(3).decodeToString()}")
-            }
+            if (!answer.success) throw KitException(ErrorCode.FAILED, "The glasses refused the speech setup: ${answer.message}")
             speaking = true
         }
-        val reply = ask(PLAY_TTS, Wire.message { string(1, "visor-say"); string(2, text.trim()) }, PLAYED, ANSWER_MS * 4)
+        val line = playTts { requestId = "visor-say"; this.text = text.trim() }
+        val reply = ask(PLAY_TTS, line.toByteArray(), PLAYED, ANSWER_MS * 4)
             ?: throw KitException(ErrorCode.TIMEOUT, "The glasses did not answer the speech.")
-        val played = Wire.parse(reply)
-        if (played.varint(2) != 1L) throw KitException(ErrorCode.FAILED, "The glasses did not speak: ${played.bytes(3).decodeToString()}")
+        val played = DaemonResult.parseFrom(reply)
+        if (!played.success) throw KitException(ErrorCode.FAILED, "The glasses did not speak: ${played.message}")
         idle = scope.launch {
             delay(SPEECH_IDLE_MS)
             daemon.withLock {
@@ -111,9 +117,11 @@ class GlassesMotion @Inject constructor(
     }
 
     // CONFIGURE, sent again while svc1027 is not registered yet; the answer, or null.
-    private suspend fun configure(json: String): ByteArray? = (1..CONFIGURE_TRIES).firstNotNullOfOrNull {
-        ask(CONFIGURE, Wire.message { string(1, "visor-configure"); string(2, json) }, CONFIGURED, ANSWER_MS)
-    }
+    private suspend fun configure(json: String): DaemonResult? = (1..CONFIGURE_TRIES).firstNotNullOfOrNull {
+        ask(CONFIGURE, configure { requestId = "visor-configure"; this.json = json }.toByteArray(), CONFIGURED, ANSWER_MS)
+    }?.let(DaemonResult::parseFrom)
+
+    private fun request(id: String): ByteArray = daemonRequest { requestId = id }.toByteArray()
 
     /** The glasses' motion at [rateHz] while collected. */
     fun samples(rateHz: Int): Flow<MotionSample> = flow {
@@ -153,24 +161,21 @@ class GlassesMotion @Inject constructor(
         restartDaemon()
         // A daemon still recording from before the link dropped refuses a new configure, so its recording stops first;
         // with none running, that is a no-op.
-        connection.submit { it.sendOnService(SERVICE, STOP_RECORDING, Wire.message { string(1, "visor-reset") }) }
+        connection.submit { it.sendOnService(SERVICE, STOP_RECORDING, request("visor-reset")) }
         val periodUs = 1_000_000 / rateHz
         val configured = configure(config(periodUs, rateHz)) ?: error("the glasses' data collection did not answer")
-        if (Wire.parse(configured).varint(2) != 1L) error("the glasses refused the motion setup: ${Wire.parse(configured).bytes(3).decodeToString()}")
+        if (!configured.success) error("the glasses refused the motion setup: ${configured.message}")
         speaking = true
-        val recording = ask(START_RECORDING, Wire.message { string(1, "visor-record") }, RECORDING, ANSWER_MS)
-        if (recording == null || Wire.parse(recording).varint(2) != 1L) error("the glasses did not start their sensors")
-        val request = Wire.message {
-            string(1, "visor-subscribe")
-            for (id in CHANNELS) message(2) {
-                string(1, id)
-                varint(2, rateHz.toLong())
-            }
-            varint(3, BATCH_MS)
+        val recording = ask(START_RECORDING, request("visor-record"), RECORDING, ANSWER_MS)
+        if (recording == null || !DaemonResult.parseFrom(recording).success) error("the glasses did not start their sensors")
+        val request = subscribeStream {
+            requestId = "visor-subscribe"
+            for (id in CHANNELS) channels += SubscribeStreamKt.channel { channelId = id; this.rateHz = rateHz }
+            batchMs = BATCH_MS
         }
-        val answer = ask(SUBSCRIBE, request, SUBSCRIBED, ANSWER_MS)?.let(Wire::parse) ?: error("the glasses did not answer the subscribe")
-        val channels = answer.repeatedBytes(4).map { it.decodeToString() }
-        if (answer.varint(2) != 1L || "accelerometer" !in channels) error("the glasses streamed ${channels.ifEmpty { listOf("nothing") }}: ${answer.bytes(3).decodeToString()}")
+        val answer = ask(SUBSCRIBE, request.toByteArray(), SUBSCRIBED, ANSWER_MS)?.let(SubscribeResult::parseFrom) ?: error("the glasses did not answer the subscribe")
+        val channels: List<String> = answer.channelIdsList
+        if (!answer.success || "accelerometer" !in channels) error("the glasses streamed ${channels.ifEmpty { listOf("nothing") }}: ${answer.message}")
         true
     }
 
@@ -191,38 +196,34 @@ class GlassesMotion @Inject constructor(
 
     private suspend fun stop() = daemon.withLock {
         speaking = false
-        connection.submit { it.sendOnService(SERVICE, UNSUBSCRIBE, Wire.message {
-            string(1, "visor-unsubscribe")
-            for (id in CHANNELS) string(2, id)
-        }) }
-        connection.submit { it.sendOnService(SERVICE, STOP_RECORDING, Wire.message { string(1, "visor-stop") }) }
+        val unsubscribe = unsubscribeStream { requestId = "visor-unsubscribe"; channelIds += CHANNELS }
+        connection.submit { it.sendOnService(SERVICE, UNSUBSCRIBE, unsubscribe.toByteArray()) }
+        connection.submit { it.sendOnService(SERVICE, STOP_RECORDING, request("visor-stop")) }
         // The stop finishes the recording file; the cleanup then deletes it, so nothing stays on the glasses.
         delay(STOP_MS)
-        connection.submit { it.sendOnService(SERVICE, CLEANUP, Wire.message { string(1, "visor-cleanup") }) }
+        connection.submit { it.sendOnService(SERVICE, CLEANUP, request("visor-cleanup")) }
         delay(STOP_MS)
         connection.submit { it.sendOnService(SVC_STATUS, SnApp.MT_SNINTENT, SnApp.intent(STOP_DAEMON)) }
         log.add("Motion: stopped the glasses' data collection")
     }
 
-    // SensorDataBatch {1 SensorChannelSamples {1 channel_id, 2 packed timestamps_ms, 3 packed doubles, 4 values_per_sample}}.
     // The accelerometer and gyroscope share their timestamps; each sample carries the latest magnetometer reading.
     private fun batch(payload: ByteArray) {
-        val channels = Wire.parse(payload).repeatedBytes(1).map(Wire::parse).associate { c ->
-            c.bytes(1).decodeToString() to Channel(varints(c.bytes(2)), doubles(c.bytes(3)), c.varint(4).toInt().coerceAtLeast(1))
-        }
-        channels["magnetometer"]?.let { m -> if (m.times.isNotEmpty()) magnetometer = m.vector(m.times.lastIndex) }
+        val channels = SensorDataBatch.parseFrom(payload).channelsList.associateBy { it.channelId }
+        channels["magnetometer"]?.let { m -> if (m.timestampsMsCount > 0) magnetometer = vector(m, m.timestampsMsCount - 1) }
         val accel = channels["accelerometer"] ?: return
         val gyro = channels["gyroscope"]
-        for (i in accel.times.indices) {
-            val a = accel.vector(i)
-            val g = gyro?.takeIf { i < it.times.size }?.vector(i)
+        for (i in 0 until accel.timestampsMsCount) {
+            val time = accel.getTimestampsMs(i)
+            val a = vector(accel, i)
+            val g = gyro?.takeIf { i < it.timestampsMsCount }?.let { vector(it, i) }
             samples.tryEmit(
                 MotionSample(
-                    time = accel.times[i] * 1_000_000,
+                    time = time * 1_000_000,
                     accelerometer = a,
                     gyroscope = g,
                     magnetometer = magnetometer,
-                    orientation = if (a != null && g != null) fusion.update(accel.times[i], a, g, magnetometer) else null,
+                    orientation = if (a != null && g != null) fusion.update(time, a, g, magnetometer) else null,
                     source = MotionSource.GLASSES,
                 ),
             )
@@ -341,20 +342,11 @@ class GlassesMotion @Inject constructor(
 
     @Volatile private var magnetometer: Vector3? = null
 
-    private class Channel(val times: List<Long>, val values: DoubleArray, val per: Int) {
-        fun vector(i: Int): Vector3? = if (per < 3 || (i + 1) * per > values.size) null else
-            Vector3(values[i * per].toFloat(), values[i * per + 1].toFloat(), values[i * per + 2].toFloat())
+    private fun vector(c: SensorChannelSamples, i: Int): Vector3? {
+        val per = c.valuesPerSample
+        if (per < 3 || (i + 1) * per > c.valuesCount) return null
+        return Vector3(c.getValues(i * per).toFloat(), c.getValues(i * per + 1).toFloat(), c.getValues(i * per + 2).toFloat())
     }
-
-    private fun varints(data: ByteArray): List<Long> {
-        val out = ArrayList<Long>()
-        var at = 0
-        while (at < data.size) Wire.decodeVarint(data, at).let { out += it.value; at = it.offset }
-        return out
-    }
-
-    private fun doubles(data: ByteArray): DoubleArray =
-        ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN).let { b -> DoubleArray(data.size / 8) { b.double } }
 
     private companion object {
         const val SERVICE = 1027
@@ -374,7 +366,7 @@ class GlassesMotion @Inject constructor(
         const val START_DAEMON = "action.miranda_data_collection_start"
         const val STOP_DAEMON = "action.miranda_data_collection_stop"
         val CHANNELS = listOf("accelerometer", "gyroscope", "magnetometer")
-        const val BATCH_MS = 100L
+        const val BATCH_MS = 100
         const val ANSWER_MS = 1_500L
         const val CONFIGURE_TRIES = 6
         const val STOP_MS = 1_000L

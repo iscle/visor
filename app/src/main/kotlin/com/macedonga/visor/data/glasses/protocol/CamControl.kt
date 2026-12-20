@@ -1,6 +1,8 @@
 package com.macedonga.visor.data.glasses.protocol
 
-import com.macedonga.visor.domain.util.Wire
+import com.google.protobuf.kotlin.toByteString
+import com.macedonga.visor.data.proto.camcontrol.camOverrideRule
+import com.macedonga.visor.data.proto.camcontrol.deviceMatch
 
 /**
  * svc151, cam_control: rules for the Display's context awareness manager, which decides which peers in its manifest it
@@ -19,24 +21,21 @@ object CamControl {
     // Device family.
     const val FAMILY_SMART_GLASSES = 1
     const val FAMILY_AR_GLASSES = 2
-    private const val FAMILY_INPUT = 6L
+    private const val FAMILY_INPUT = 6
 
     /**
-     * CamOverrideRule {1 these glasses, on body; 2 the input device whose key hint is [peerHint]; 3 [scope]}, its rule
-     * type TEMPORARY (0) left out. With LOW it is the rule the Meta app sends when a band is moved to a pair of glasses.
+     * The rule for the input device whose key hint is [peerHint] on these glasses. With LOW it is the rule the Meta app
+     * sends when a band is moved to a pair of glasses.
      */
-    fun bandRule(peerHint: ByteArray, scope: Int = SCOPE_LOW, onBody: Boolean = true, glassesFamily: Int = FAMILY_SMART_GLASSES): ByteArray = Wire.message {
-        message(1) {
-            family(glassesFamily.toLong())
-            if (onBody) varint(6, 1)
+    fun bandRule(peerHint: ByteArray, scope: Int = SCOPE_LOW, onBody: Boolean = true, glassesFamily: Int = FAMILY_SMART_GLASSES): ByteArray = camOverrideRule {
+        glasses = deviceMatch {
+            family += glassesFamily
+            if (onBody) this.onBody = true
         }
-        message(2) {
-            family(FAMILY_INPUT)
-            bytes(8, peerHint)
+        peer = deviceMatch {
+            family += FAMILY_INPUT
+            peerKeyHint = peerHint.toByteString()
         }
-        varint(3, scope.toLong())
-    }
-
-    // DeviceMatch field 1, a packed repeated enum.
-    private fun Wire.Writer.family(value: Long) = bytes(1, Wire.encodeVarint(value))
+        this.scope = scope
+    }.toByteArray()
 }

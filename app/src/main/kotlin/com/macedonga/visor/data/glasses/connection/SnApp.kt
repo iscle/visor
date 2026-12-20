@@ -1,6 +1,10 @@
 package com.macedonga.visor.data.glasses.connection
 
-import com.macedonga.visor.domain.util.Wire
+import com.macedonga.visor.data.proto.snapp.IntentData
+import com.macedonga.visor.data.proto.snapp.StartPolicy
+import com.macedonga.visor.data.proto.snapp.intentData
+import com.macedonga.visor.data.proto.snapp.sNIntent
+import com.macedonga.visor.data.proto.snapp.startApp
 
 /** The app manager's StartApp, StopApp and SNIntent, on svc28 ([SVC_STATUS]) and svc29, and its result codes. */
 object SnApp {
@@ -24,26 +28,23 @@ object SnApp {
 
     fun words(code: Long): String = if (code >= 0 && code < WORDS.size) WORDS[code.toInt()] else "error $code"
 
-    /** One SNIntentData: the key in field 1, the value in its type's field (2 bool, 3 int, 4 double, 5 bytes). */
-    fun data(key: String, value: Boolean): ByteArray = Wire.message { string(1, key); flag(2, value) }
+    fun data(key: String, value: Boolean): IntentData = intentData { this.key = key; boolValue = value }
 
-    // Unsigned, so a negative int goes out as protobuf's ten-byte two's complement.
-    fun data(key: String, value: Int): ByteArray = Wire.message { string(1, key); varintUnsigned(3, value.toLong()) }
+    fun data(key: String, value: Int): IntentData = intentData { this.key = key; intValue = value }
 
-    fun data(key: String, value: Double): ByteArray = Wire.message { string(1, key); double(4, value) }
+    fun data(key: String, value: Double): IntentData = intentData { this.key = key; doubleValue = value }
 
-    fun data(key: String, value: String): ByteArray = Wire.message { string(1, key); string(5, value) }
+    fun data(key: String, value: String): IntentData = intentData { this.key = key; stringValue = value }
 
-    /** StartApp or StopApp: {1 app, 2 policy, 3 each data}. */
-    fun app(id: Long, data: List<ByteArray> = emptyList(), policy: ByteArray? = null): ByteArray = Wire.message {
-        varint(1, id)
-        policy?.let { bytes(2, it) }
-        for (d in data) bytes(3, d)
-    }
+    /** StartApp or StopApp, which carry the same; [policy] is a StartPolicy. */
+    fun app(id: Long, data: List<IntentData> = emptyList(), policy: ByteArray? = null): ByteArray = startApp {
+        appId = id
+        policy?.let { this.policy = StartPolicy.parseFrom(it) }
+        this.data += data
+    }.toByteArray()
 
-    /** SNIntent: {1 action, 2 each data}. */
-    fun intent(action: String, data: List<ByteArray> = emptyList()): ByteArray = Wire.message {
-        string(1, action)
-        for (d in data) bytes(2, d)
-    }
+    fun intent(action: String, data: List<IntentData> = emptyList()): ByteArray = sNIntent {
+        this.action = action
+        this.data += data
+    }.toByteArray()
 }

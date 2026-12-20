@@ -2,7 +2,9 @@ package com.macedonga.visor.data.glasses.firmware
 
 import com.macedonga.visor.data.glasses.connection.SnApp
 import com.macedonga.visor.data.glasses.session.ServiceData
-import com.macedonga.visor.domain.util.Wire
+import com.macedonga.visor.data.proto.snapp.AppResult
+import com.macedonga.visor.data.proto.snapp.startPolicy
+import com.macedonga.visor.data.proto.snapp.storageNeed
 
 /** svc29's OTA app, as resource packs start it, and its message types. Visor never installs firmware. */
 internal object Ota {
@@ -20,15 +22,13 @@ internal object Ota {
         return SnApp.app(
             APP,
             if (autoTransfer) data + SnApp.data("app_transfer_auto", true) else data,
-            policy = Wire.message {
-                message(1) { varint(1, megabytes) }
-            },
+            policy = startPolicy { storage = storageNeed { this.megabytes = megabytes } }.toByteArray(),
         )
     }
 
     /** Throws unless the start's [answer] says the app runs; already started, its workflow still takes the request. */
     fun checkStarted(answer: ServiceData) {
-        val code = runCatching { Wire.parse(answer.payload).varint(1) }.getOrDefault(0L)
+        val code = runCatching { AppResult.parseFrom(answer.payload).code }.getOrDefault(0L)
         if (!SnApp.started(code)) error("the glasses would not start an install (code $code)")
     }
 }

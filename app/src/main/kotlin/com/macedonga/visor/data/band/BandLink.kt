@@ -25,6 +25,9 @@ import com.macedonga.visor.data.identity.keyHint
 import com.macedonga.visor.data.identity.nowIso
 import com.macedonga.visor.data.identity.rawPublicKey
 import com.macedonga.visor.data.log.EventLog
+import com.macedonga.visor.data.proto.band.BatteryData
+import com.macedonga.visor.data.proto.band.RpcResponse
+import com.macedonga.visor.data.proto.band.RpcStreamUpdate
 import com.macedonga.visor.data.proto.btpeer.BleAddr
 import com.macedonga.visor.data.proto.btpeer.ConnectionEvent
 import com.macedonga.visor.data.proto.btpeer.Link
@@ -95,7 +98,7 @@ class BandLink @Inject constructor(
     private val gate = Mutex()
     private val seq = AtomicInteger(1)
     // Answers still awaited, by request seq.
-    private val replies = ConcurrentHashMap<Int, CompletableDeferred<ByteArray>>()
+    private val replies = ConcurrentHashMap<Int, CompletableDeferred<RpcResponse>>()
     private val held = MutableStateFlow(true)
     // Lessons and VDK apps that hold the band's gestures, counted: the band goes back when the last one ends.
     private val lessons = MutableStateFlow(0)
@@ -309,8 +312,8 @@ class BandLink @Inject constructor(
         errand("a buzz") { haptic(call(BUZZ_REPLY_MS, { Band.vibrate(it, millis, amplitude) }), "buzz") }
 
     // The Display never reads the band's haptics answers: none is fine, an error code is not.
-    private fun haptic(answer: Band.Response?, what: String): BandErrand {
-        val code = answer?.let { it.haptics ?: it.code } ?: return BandErrand.DONE
+    private fun haptic(answer: RpcResponse?, what: String): BandErrand {
+        val code = answer?.let { if (it.haptics.hasCode()) it.haptics.code else it.code } ?: return BandErrand.DONE
         // The band answers a buzz it plays with 1, and plays it as it answers.
         if (code == Band.OK || code == HAPTICS_PLAYED) return BandErrand.DONE
         log.add("Band: the $what was refused, code $code")
@@ -322,7 +325,7 @@ class BandLink @Inject constructor(
         for (attempt in 1..WRIST_TRIES) {
             if (attempt > 1) delay(RETRY_MS)
             val back = call(REPLY_MS, { Band.configRequest(it, left) }, { Band.configRequest(it) })
-            if (back?.leftHanded == left) return@errand BandErrand.DONE
+            if (back != null && back.config.hasLeftHanded() && back.config.leftHanded == left) return@errand BandErrand.DONE
             if (back != null) outcome = BandErrand.NOT_CHANGED
         }
         log.add("Band: the wrist " + if (outcome == BandErrand.NOT_CHANGED) "did not change" else "got no answer")
@@ -439,10 +442,10 @@ class BandLink @Inject constructor(
 
     private suspend fun reached(): Boolean = withTimeoutOrNull(BORROW_MS) { _state.first { it.link == LinkState.READY } } != null
 
-    /** Sends [requests] in order, each with its own seq, and waits for the raw answer to the last; null when none comes. */
-    suspend fun request(wait: Long, vararg requests: (Int) -> ByteArray): ByteArray? {
+    /** Sends [requests] in order, each with its own seq, and waits for the answer to the last; null when none comes. */
+    private suspend fun call(wait: Long, vararg requests: (Int) -> ByteArray): RpcResponse? {
         val seqs = requests.map { seq.getAndIncrement() }
-        val answer = CompletableDeferred<ByteArray>()
+        val answer = CompletableDeferred<RpcResponse>()
         replies[seqs.last()] = answer
         try {
             if (!send { requests.zip(seqs) { build, n -> build(n) } }) throw BandAway()
@@ -451,9 +454,6 @@ class BandLink @Inject constructor(
             replies.remove(seqs.last())
         }
     }
-
-    private suspend fun call(wait: Long, vararg requests: (Int) -> ByteArray): Band.Response? =
-        request(wait, *requests)?.let { runCatching { Band.response(it) }.getOrNull() }
 
     internal class BandAway : Exception("the band is not up")
 
@@ -624,24 +624,26 @@ class BandLink @Inject constructor(
             runCatching { Band.motion(type, event.payload) }.getOrNull()?.let { _motion.tryEmit(it) }
             return
         }
-        if (type == Band.RESPONSE) {
-            runCatching { Band.seqOf(event.payload) }.getOrNull()?.let { replies.remove(it)?.complete(event.payload) }
-            runCatching { Band.otaInfo(event.payload) }.getOrNull()?.let { info -> _state.update { it.copy(firmware = info.firmware) } }
-        }
         val battery = runCatching {
             when (type) {
-                Band.RESPONSE -> Band.response(event.payload).also { r ->
-                    if (r.leftHanded != null) _state.update { it.copy(leftHanded = r.leftHanded) }
-                    if (r.protocol != null) {
-                        _state.update { it.copy(protocol = r.protocol) }
-                        if (lessons.value > 0 && !_state.value.gestures || motionUsers.value > 0 && !motionOn) streams(lessons.value > 0)
-                    }
-                }.battery
-                Band.STREAM_UPDATE -> Band.streamBattery(event.payload)
+                Band.RESPONSE -> onResponse(RpcResponse.parseFrom(event.payload))
+                Band.STREAM_UPDATE -> RpcStreamUpdate.parseFrom(event.payload).battery.data
                 else -> null
             }
         }.onFailure { log.add("Band: unreadable message type ${event.messageType}: ${it.message}") }.getOrNull() ?: return
-        _state.update { it.copy(battery = battery.percent, charging = battery.charging) }
+        if (battery.hasLevel()) _state.update { it.copy(battery = battery.level, charging = battery.charging) }
+    }
+
+    /** The battery it carries, empty when it is another answer. */
+    private fun onResponse(r: RpcResponse): BatteryData {
+        replies.remove(r.seq)?.complete(r)
+        if (r.ota.hasDeviceInfo()) _state.update { it.copy(firmware = Band.firmware(r.ota.deviceInfo)) }
+        if (r.config.hasLeftHanded()) _state.update { it.copy(leftHanded = r.config.leftHanded) }
+        if (r.deviceInfo.hasProtocolVersion()) {
+            _state.update { it.copy(protocol = r.deviceInfo.protocolVersion) }
+            if (lessons.value > 0 && !_state.value.gestures || motionUsers.value > 0 && !motionOn) streams(lessons.value > 0)
+        }
+        return r.batteryInfo.data
     }
 
     // Every gesture is acked.

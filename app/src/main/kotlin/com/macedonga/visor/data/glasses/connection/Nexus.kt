@@ -1,8 +1,8 @@
 package com.macedonga.visor.data.glasses.connection
 
 import com.macedonga.visor.data.glasses.session.DataXConnection
+import com.macedonga.visor.data.proto.nexus.BluetoothConnectionStatus
 import com.macedonga.visor.domain.model.glasses.LinkState
-import com.macedonga.visor.domain.util.Wire
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.channels.Channel
@@ -73,16 +73,16 @@ class Nexus(private val connection: GlassesConnection) {
         /** Empty: the Display's default classic device. */
         const val CONNECT_TELEPHONY = 8197
 
-        // BluetoothConnectionStatus.status.
+        // BluetoothConnectionStatus's.
         const val CONNECTED = 1
         const val DISCONNECTED = 3
 
         const val OK = 0
         const val ANSWER_MS = 5_000L
 
-        /** BluetoothConnectionStatus field 1 from a CONNECTION_STATUS_TELEPHONY answer; null for any other reply. */
+        /** The status in a CONNECTION_STATUS_TELEPHONY answer; null for any other reply. */
         fun telephony(reply: Reply?): Int? =
-            (reply as? Message)?.takeIf { it.type == CONNECTION_STATUS_TELEPHONY }?.let { runCatching { Wire.parse(it.payload).varint(1).toInt() }.getOrNull() }
+            (reply as? Message)?.takeIf { it.type == CONNECTION_STATUS_TELEPHONY }?.let { runCatching { BluetoothConnectionStatus.parseFrom(it.payload).status }.getOrNull() }
 
         /** Whether [reply] is the bare OK status. */
         fun ok(reply: Reply?): Boolean = (reply as? Status)?.status == OK

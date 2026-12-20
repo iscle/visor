@@ -1,6 +1,10 @@
 package com.macedonga.visor.data.glasses.connection
 
 import com.macedonga.visor.data.glasses.session.DataXConnection
+import com.macedonga.visor.data.proto.devicestatus.CaseState
+import com.macedonga.visor.data.proto.devicestatus.DeviceState as StateMessage
+import com.macedonga.visor.data.proto.devicestatus.HNDeviceState
+import com.macedonga.visor.data.proto.devicestatus.companionDeviceInit
 import com.macedonga.visor.domain.model.glasses.Battery
 import com.macedonga.visor.domain.model.glasses.CAMERA_PHOTO_STARTED
 import com.macedonga.visor.domain.model.glasses.CAMERA_VIDEO_STARTED
@@ -11,14 +15,13 @@ import com.macedonga.visor.domain.model.glasses.Led
 import com.macedonga.visor.domain.model.glasses.Storage
 import com.macedonga.visor.domain.model.glasses.Thermal
 import com.macedonga.visor.domain.model.glasses.Volume
-import com.macedonga.visor.domain.util.Wire
 import java.util.UUID
 
 /** svc28, smartglasses_appmanager: device state pushes, and [SnApp]'s StartApp, StopApp and SNIntent. */
 const val SVC_STATUS: Int = 28
 const val MT_INIT: Int = 1000
 
-const val SUBSCRIPTION_DEVICE_STATE: Long = 1
+private const val SUBSCRIPTION_DEVICE_STATE = 1
 
 /** Every svc28 type the Display knows. Any other non-zero type kills its system process (an NPE in the svc28 parser). */
 val DISPLAY_STATUS_TYPES: Set<Int> = (
@@ -30,39 +33,39 @@ val DISPLAY_STATUS_TYPES: Set<Int> = (
 private val DEVICE_STATE_TYPES: Set<Int> = (2005..2037).toSet() + (2039..2044)
 private const val MT_DEVICE_STATE_START = 2005
 
-private val CHARGE_STATE: Map<Long, String> = mapOf(
-    0L to "NO_DATA", 1L to "CHARGING", 2L to "CHARGING_FULL", 3L to "CHARGING_LOW", 4L to "NOT_CHARGING",
+private val CHARGE_STATE: Map<Int, String> = mapOf(
+    0 to "NO_DATA", 1 to "CHARGING", 2 to "CHARGING_FULL", 3 to "CHARGING_LOW", 4 to "NOT_CHARGING",
 )
 private val CHARGING_STATES = setOf("CHARGING", "CHARGING_FULL", "CHARGING_LOW")
-private val BATTERY_HEALTH: Map<Long, String> = mapOf(
-    0L to "UNKNOWN", 1L to "NORMAL", 2L to "WARNING", 3L to "CRITICAL", 4L to "SHUTDOWN",
-    5L to "EMERGENCY_SHUTDOWN",
+private val BATTERY_HEALTH: Map<Int, String> = mapOf(
+    0 to "UNKNOWN", 1 to "NORMAL", 2 to "WARNING", 3 to "CRITICAL", 4 to "SHUTDOWN",
+    5 to "EMERGENCY_SHUTDOWN",
 )
-private val MOUNT_STATE: Map<Long, String> = mapOf(0L to "NONE", 1L to "DON", 2L to "DOFF")
+private val MOUNT_STATE: Map<Int, String> = mapOf(0 to "NONE", 1 to "DON", 2 to "DOFF")
 
-private val CAMERA_STATE: Map<Long, String> = mapOf(
-    0L to "NO_STATE", 1L to CAMERA_PHOTO_STARTED, 2L to CAMERA_VIDEO_STARTED,
-    3L to "CAPTURE_COMPLETED", 4L to "CAPTURE_FAILED", 5L to "CAPTURE_READY", 6L to "CAMERA_FAILING",
-    7L to "CAPTURE_PREVIEW_STARTED", 8L to "CAPTURE_PREVIEW_PHOTO_STARTED",
-    9L to "CAPTURE_PREVIEW_VIDEO_STARTED", 10L to "CAPTURE_READY_PREVIEW_ON",
+private val CAMERA_STATE: Map<Int, String> = mapOf(
+    0 to "NO_STATE", 1 to CAMERA_PHOTO_STARTED, 2 to CAMERA_VIDEO_STARTED,
+    3 to "CAPTURE_COMPLETED", 4 to "CAPTURE_FAILED", 5 to "CAPTURE_READY", 6 to "CAMERA_FAILING",
+    7 to "CAPTURE_PREVIEW_STARTED", 8 to "CAPTURE_PREVIEW_PHOTO_STARTED",
+    9 to "CAPTURE_PREVIEW_VIDEO_STARTED", 10 to "CAPTURE_READY_PREVIEW_ON",
 )
-private val HINGE: Map<Long, String> = mapOf(0L to "UNKNOWN", 1L to "OPEN", 2L to HINGE_CLOSED)
-private val THERMAL_HEALTH: Map<Long, String> = mapOf(
-    0L to "UNKNOWN", 1L to "NORMAL", 2L to "LIGHT", 3L to "MODERATE", 4L to "SEVERE", 5L to "CRITICAL",
-    6L to "SHUTDOWN",
+private val HINGE: Map<Int, String> = mapOf(0 to "UNKNOWN", 1 to "OPEN", 2 to HINGE_CLOSED)
+private val THERMAL_HEALTH: Map<Int, String> = mapOf(
+    0 to "UNKNOWN", 1 to "NORMAL", 2 to "LIGHT", 3 to "MODERATE", 4 to "SEVERE", 5 to "CRITICAL",
+    6 to "SHUTDOWN",
 )
-private val VOLUME_STREAM: Map<Long, String> = mapOf(0L to "UNKNOWN", 1L to "MEDIA", 2L to "TELEPHONY", 3L to "CURRENT")
-private val ASSISTANT_ATTENTION: Map<Long, String> = mapOf(
-    0L to "UNKNOWN", 1L to "IDLE", 2L to "WAKE", 3L to "LISTENING", 4L to "PROCESSING", 5L to "RESPONDING",
-    6L to "LONG_RUNNING_SESSION_ACTIVATED",
+private val VOLUME_STREAM: Map<Int, String> = mapOf(0 to "UNKNOWN", 1 to "MEDIA", 2 to "TELEPHONY", 3 to "CURRENT")
+private val ASSISTANT_ATTENTION: Map<Int, String> = mapOf(
+    0 to "UNKNOWN", 1 to "IDLE", 2 to "WAKE", 3 to "LISTENING", 4 to "PROCESSING", 5 to "RESPONDING",
+    6 to "LONG_RUNNING_SESSION_ACTIVATED",
 )
-private val CASE_PLATFORM: Map<Long, String> = mapOf(
-    0L to "UNKNOWN", 1L to "CABO", 2L to "LYNX", 3L to "BORA", 4L to "RIO", 5L to "BORACAY", 6L to "BATAN",
-    7L to "ORCA", 8L to "TIGERFISH", 9L to "BRANZINO", 10L to "BORA_ULC", 11L to "ORCA_ULC", 16L to "SHALE",
-    17L to "FUJI", 18L to "RAPTOR", 19L to "TOPAZ", 20L to "BLUEFIN", 21L to "BIGEYE", 253L to "COCOS",
+private val CASE_PLATFORM: Map<Int, String> = mapOf(
+    0 to "UNKNOWN", 1 to "CABO", 2 to "LYNX", 3 to "BORA", 4 to "RIO", 5 to "BORACAY", 6 to "BATAN",
+    7 to "ORCA", 8 to "TIGERFISH", 9 to "BRANZINO", 10 to "BORA_ULC", 11 to "ORCA_ULC", 16 to "SHALE",
+    17 to "FUJI", 18 to "RAPTOR", 19 to "TOPAZ", 20 to "BLUEFIN", 21 to "BIGEYE", 253 to "COCOS",
 )
 
-private fun name(table: Map<Long, String>, value: Long): String = table[value] ?: "UNKNOWN_$value"
+private fun name(table: Map<Int, String>, value: Int): String = table[value] ?: "UNKNOWN_$value"
 
 fun isDeviceStateType(messageType: Int): Boolean = messageType in DEVICE_STATE_TYPES
 
@@ -70,134 +73,111 @@ fun isDeviceStateType(messageType: Int): Boolean = messageType in DEVICE_STATE_T
 data class GlassesInput(val source: String, val action: String)
 
 // The Meta app's CaptouchState, CaptureButtonState and ActionButtonState.
-private val CAPTOUCH: Map<Long, String> = mapOf(
-    1L to "SINGLE_TAP", 2L to "DOUBLE_TAP", 3L to "TAP_HOLD", 4L to "SWIPE_BACKWARD", 5L to "SWIPE_FORWARD",
-    6L to "SLIDE_BACKWARD", 7L to "SLIDE_FORWARD", 8L to "TRIPLE_TAP", 9L to "PRESENCE_TOUCHED", 10L to "PRESENCE_CLEAR",
-    11L to "PALM_TAP", 12L to "PALM_HOLD",
+private val CAPTOUCH: Map<Int, String> = mapOf(
+    1 to "SINGLE_TAP", 2 to "DOUBLE_TAP", 3 to "TAP_HOLD", 4 to "SWIPE_BACKWARD", 5 to "SWIPE_FORWARD",
+    6 to "SLIDE_BACKWARD", 7 to "SLIDE_FORWARD", 8 to "TRIPLE_TAP", 9 to "PRESENCE_TOUCHED", 10 to "PRESENCE_CLEAR",
+    11 to "PALM_TAP", 12 to "PALM_HOLD",
 )
-private val CAPTURE_BUTTON: Map<Long, String> = mapOf(
-    1L to "SHORT_PRESS_DOWN", 2L to "LONG_PRESS", 3L to "VERY_LONG_PRESS", 4L to "VERY_VERY_LONG_PRESS",
-    5L to "SHORT_PRESS_UP", 6L to "EXTREMELY_LONG_PRESS", 7L to "VERY_VERY_LONG_PRESS_UP", 8L to "DOUBLE_PRESS",
+private val CAPTURE_BUTTON: Map<Int, String> = mapOf(
+    1 to "SHORT_PRESS_DOWN", 2 to "LONG_PRESS", 3 to "VERY_LONG_PRESS", 4 to "VERY_VERY_LONG_PRESS",
+    5 to "SHORT_PRESS_UP", 6 to "EXTREMELY_LONG_PRESS", 7 to "VERY_VERY_LONG_PRESS_UP", 8 to "DOUBLE_PRESS",
 )
-private val ACTION_BUTTON: Map<Long, String> = mapOf(1L to "SHORT_PRESS_DOWN", 2L to "SHORT_PRESS_UP", 3L to "LONG_PRESS_UP")
+private val ACTION_BUTTON: Map<Int, String> = mapOf(1 to "SHORT_PRESS_DOWN", 2 to "SHORT_PRESS_UP", 3 to "LONG_PRESS_UP")
 
 /**
- * The touches and presses one svc28 push carries (fields 4, 5 and 29), each an event of its own: the merged
+ * The touches and presses one svc28 push carries, each an event of its own: the merged
  * [DeviceState] would hide a second tap like the first. The opening snapshot only repeats the last ones, so it has none.
  */
 fun decodeInputs(messageType: Int, payload: ByteArray, display: Boolean): List<GlassesInput> {
     if (messageType == MT_DEVICE_STATE_START) return emptyList()
-    val top = Wire.parse(if (display) Wire.parse(payload).bytes(1) else payload)
+    val state = deviceState(payload, display)
     return listOfNotNull(
-        input(top, 5, "captouch", CAPTOUCH),
-        input(top, 4, "capture_button", CAPTURE_BUTTON),
-        input(top, 29, "action_button", ACTION_BUTTON),
+        if (state.hasCaptouch()) input("captouch", CAPTOUCH, state.captouch) else null,
+        if (state.hasCaptureButton()) input("capture_button", CAPTURE_BUTTON, state.captureButton) else null,
+        if (state.hasActionButton()) input("action_button", ACTION_BUTTON, state.actionButton) else null,
     )
 }
 
-private fun input(top: Wire.Fields, field: Int, source: String, table: Map<Long, String>): GlassesInput? =
-    if (top.has(field)) table[top.varint(field)]?.let { GlassesInput(source, it) } else null
+private fun input(source: String, table: Map<Int, String>, value: Int): GlassesInput? = table[value]?.let { GlassesInput(source, it) }
 
-/**
- * [base] with what a svc28 DeviceState message, full or partial, carries. The Display sends it wrapped,
- * HNDeviceState {1: stateCommon, 2: deviceLockState}, and Meta's app unwraps it by device type: [display].
- */
+// The Display sends it wrapped, and Meta's app unwraps it by device type.
+private fun deviceState(payload: ByteArray, display: Boolean): StateMessage =
+    if (display) HNDeviceState.parseFrom(payload).stateCommon else StateMessage.parseFrom(payload)
+
+/** [base] with what a svc28 DeviceState message, full or partial, carries; from a [display] it comes wrapped. */
 fun decodeDeviceStatePush(payload: ByteArray, display: Boolean, base: DeviceState?): DeviceState =
-    decodeDeviceStateFull(if (display) Wire.parse(payload).bytes(1) else payload, base ?: DeviceState())
+    merge(base ?: DeviceState(), deviceState(payload, display))
 
-private val BAND_FIT = mapOf(0L to "OFF", 1L to "LOOSE", 2L to "TIGHT", 3L to "UNKNOWN")
-private val BAND_ORIENTATION = mapOf(0L to "UNKNOWN", 1L to "INCONCLUSIVE", 2L to "CORRECT", 3L to "INCORRECT")
+// The Meta app's when the scale is left out.
+private const val DEFAULT_CASE_SCALE = 4L
+private const val EMG_CHARGING = 1
 
-private fun text(fields: Wire.Fields, number: Int): String =
-    String(fields.bytes(number), Charsets.UTF_8)
+private val BAND_FIT = mapOf(0 to "OFF", 1 to "LOOSE", 2 to "TIGHT", 3 to "UNKNOWN")
+private val BAND_ORIENTATION = mapOf(0 to "UNKNOWN", 1 to "INCONCLUSIVE", 2 to "CORRECT", 3 to "INCORRECT")
 
-/** A varint read back as the signed 32-bit field it was written from. */
-private fun int32(value: Long): Int = (value and 0xFFFFFFFFL).toInt()
-
-private fun bool(value: Long): Boolean = value != 0L
-
-private fun decodeCase(c: Wire.Fields): CaseBattery {
-    val level = int32(c.varint(3))
-    // The app's default when the field is absent.
-    val scale = c.varint(7).takeIf { it != 0L } ?: 4L
-    val known = level.toLong() in 0L..scale
-    val firmware = text(c, 5)
+private fun decodeCase(c: CaseState): CaseBattery {
+    val scale = c.scale.takeIf { it != 0L } ?: DEFAULT_CASE_SCALE
+    val known = c.level in 0L..scale
     return CaseBattery(
-        known = known, present = bool(c.varint(8)), level = level, scale = scale,
-        percent = if (known && scale == 100L) level else null,
-        charging = bool(c.varint(2)), health = name(BATTERY_HEALTH, c.varint(1)),
-        serial = text(c, 4).ifEmpty { null },
-        firmware = if (firmware == "" || firmware == "0.0.0") null else firmware,
-        platform = name(CASE_PLATFORM, c.varint(9)),
-        incompatibleCharger = bool(c.varint(6)), liquidDetected = bool(c.varint(10)),
+        known = known, present = c.present, level = c.level, scale = scale,
+        percent = if (known && scale == 100L) c.level else null,
+        charging = c.charging, health = name(BATTERY_HEALTH, c.batteryHealth),
+        serial = c.serial.ifEmpty { null },
+        firmware = if (c.firmware == "" || c.firmware == "0.0.0") null else c.firmware,
+        platform = name(CASE_PLATFORM, c.platform),
+        incompatibleCharger = c.incompatibleCharger, liquidDetected = c.liquidDetected,
     )
 }
 
-private fun decodeDeviceStateFull(payload: ByteArray, base: DeviceState): DeviceState {
-    val top = Wire.parse(payload)
+private fun merge(base: DeviceState, push: StateMessage): DeviceState {
     var state = base
 
-    if (top.has(1)) {
-        val b = Wire.parse(top.bytes(1))
-        val charge = name(CHARGE_STATE, b.varint(2))
+    if (push.hasBattery()) {
+        val b = push.battery
+        val charge = name(CHARGE_STATE, b.chargeState)
         state = state.copy(battery = Battery(
-            percent = b.varint(3), charging = charge in CHARGING_STATES, chargeState = charge,
-            health = name(BATTERY_HEALTH, b.varint(1)),
-            volts = b.varint(5) / 1000.0, temperatureC = b.varint(4) / 1000.0,
+            percent = b.percent, charging = charge in CHARGING_STATES, chargeState = charge,
+            health = name(BATTERY_HEALTH, b.health),
+            volts = b.millivolts / 1000.0, temperatureC = b.temperatureMillicelsius / 1000.0,
         ))
     }
-    if (top.has(2)) {
-        state = state.copy(case = decodeCase(Wire.parse(top.bytes(2))))
-    }
-    if (top.has(3)) state = state.copy(camera = name(CAMERA_STATE, top.varint(3)))
-    if (top.has(6)) state = state.copy(hinge = name(HINGE, top.varint(6)))
-    if (top.has(8)) {
-        val led = Wire.parse(top.bytes(8))
+    if (push.hasCase()) state = state.copy(case = decodeCase(push.case))
+    if (push.hasCamera()) state = state.copy(camera = name(CAMERA_STATE, push.camera))
+    if (push.hasHinge()) state = state.copy(hinge = name(HINGE, push.hinge))
+    if (push.hasLed()) {
+        val led = push.led
         state = state.copy(led = Led(
-            ledOk = bool(led.varint(1)), privacyLedOk = bool(led.varint(2)),
-            ledActive = bool(led.varint(3)), privacyLedActive = bool(led.varint(4)),
+            ledOk = led.ledOk, privacyLedOk = led.privacyLedOk,
+            ledActive = led.ledActive, privacyLedActive = led.privacyLedActive,
         ))
     }
-    if (top.has(9)) state = state.copy(mount = name(MOUNT_STATE, top.varint(9)))
-    if (top.has(10)) {
-        val p = Wire.parse(top.bytes(10))
-        state = state.copy(deepSleepPending = bool(p.varint(1)), inDeepSleep = bool(p.varint(2)))
-    }
-    if (top.has(13)) {
-        val t = Wire.parse(top.bytes(13))
+    if (push.hasMount()) state = state.copy(mount = name(MOUNT_STATE, push.mount))
+    if (push.hasDeepSleep()) state = state.copy(deepSleepPending = push.deepSleep.pending, inDeepSleep = push.deepSleep.inDeepSleep)
+    if (push.hasThermal()) {
+        val t = push.thermal
         state = state.copy(thermal = Thermal(
-            health = name(THERMAL_HEALTH, t.varint(1)), temperature = t.varint(2),
-            throttling = bool(t.varint(3)), throttleReason = t.varint(4),
+            health = name(THERMAL_HEALTH, t.health), temperature = t.temperature,
+            throttling = t.throttling, throttleReason = t.throttleReason,
         ))
     }
-    if (top.has(17)) state = state.copy(streamingActive = bool(top.varint(17)))
-    if (top.has(21)) {
-        val s = Wire.parse(top.bytes(21))
-        state = state.copy(storage = Storage(freeMb = s.varint(1), totalMb = s.varint(2)))
+    if (push.hasStreamingActive()) state = state.copy(streamingActive = push.streamingActive)
+    if (push.hasStorage()) state = state.copy(storage = Storage(freeMb = push.storage.freeMb, totalMb = push.storage.totalMb))
+    if (push.hasEmgBattery()) state = state.copy(bandBattery = push.emgBattery.level, bandCharging = push.emgBattery.charge == EMG_CHARGING)
+    if (push.hasBandFit()) state = state.copy(bandFit = name(BAND_FIT, push.bandFit.fit))
+    if (push.hasBandOrientation()) state = state.copy(bandOrientation = name(BAND_ORIENTATION, push.bandOrientation.orientation))
+    if (push.hasVolume()) {
+        val v = push.volume
+        state = state.copy(volume = Volume(level = v.level, percent = v.percent, stream = name(VOLUME_STREAM, v.stream)))
     }
-    if (top.has(23)) {
-        // EmgBatteryState {1 level, 2 charge: CHARGING 1, NOT_CHARGING 2}.
-        val b = Wire.parse(top.bytes(23))
-        state = state.copy(bandBattery = b.varint(1).toInt(), bandCharging = b.varint(2) == 1L)
-    }
-    if (top.has(30)) state = state.copy(bandFit = name(BAND_FIT, Wire.parse(top.bytes(30)).varint(1)))
-    if (top.has(34)) state = state.copy(bandOrientation = name(BAND_ORIENTATION, Wire.parse(top.bytes(34)).varint(1)))
-    if (top.has(25)) {
-        val v = Wire.parse(top.bytes(25))
-        state = state.copy(volume = Volume(
-            level = v.varint(1), percent = v.varint(3), stream = name(VOLUME_STREAM, v.varint(2)),
-        ))
-    }
-    if (top.has(31)) {
-        val a = Wire.parse(top.bytes(31))
-        state = state.copy(assistantAttention = name(ASSISTANT_ATTENTION, a.varint(1)))
-    }
+    if (push.hasAssistant()) state = state.copy(assistantAttention = name(ASSISTANT_ATTENTION, push.assistant.attention))
     return state
 }
 
-/** A CompanionDeviceInit (message type 1000) that subscribes to DEVICE_STATE. */
-private fun subscribePayload(): ByteArray =
-    Wire.message { bytes(1, Wire.encodeVarint(SUBSCRIPTION_DEVICE_STATE)); string(2, UUID.randomUUID().toString()) }
+/** Subscribes to the device state. */
+private fun subscribePayload(): ByteArray = companionDeviceInit {
+    subscriptions += SUBSCRIPTION_DEVICE_STATE
+    uuid = UUID.randomUUID().toString()
+}.toByteArray()
 
 /**
  * Subscribe on [channel], or on a new one when null or no longer open for svc28, and return it. Every new channel is a

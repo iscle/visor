@@ -1,10 +1,16 @@
 package com.macedonga.visor.data.link
 
+import com.google.protobuf.ByteString
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.Responder
 import com.macedonga.visor.data.log.EventLog
-import com.macedonga.visor.domain.util.Wire
+import com.macedonga.visor.data.proto.lease.InternetLeaseRequest
+import com.macedonga.visor.data.proto.lease.LeaseExpiration
+import com.macedonga.visor.data.proto.lease.LeaseResponse
+import com.macedonga.visor.data.proto.lease.LinkLeaseRequest
+import com.macedonga.visor.data.proto.lease.leaseError
+import com.macedonga.visor.data.proto.lease.leaseResponse
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Provider
@@ -27,12 +33,10 @@ class LeaseService @Inject constructor(
     override suspend fun respond(message: DataXMessage, connection: DataXConnection) {
         if (message.info.flags.isClosed) return
         val channel = DataXConnection.mirror(message.info.channelId)
-        val request = Wire.parse(message.payload)
-        val id = request.bytes(1)
-        val key = id.toHexString()
         when (message.info.messageType) {
             MT_INTERNET_REQUEST -> {
-                val type = INTERNET_TYPES.getOrElse(request.varint(2).toInt()) { "UNKNOWN" }
+                val request = InternetLeaseRequest.parseFrom(message.payload)
+                val type = INTERNET_TYPES.getOrElse(request.type) { "UNKNOWN" }
                 // As the Meta app does: a block is kept and not answered; any other kind is told to use the glasses' own Wi-Fi.
                 // The phone's internet still reaches the Display's apps through the tunnel (svc41108, svc41111).
                 if (type == "BLOCK") {
@@ -40,34 +44,33 @@ class LeaseService @Inject constructor(
                     return
                 }
                 log.add("Lease: the glasses asked for internet ($type); answered: use the glasses' Wi-Fi")
-                connection.send(channel, Wire.message {
-                    bytes(1, id)
-                    raw(refusal(ERROR_USE_DEVICE_WIFI, "ERROR_CODE_USE_DEVICE_WIFI"))
-                }, messageType = MT_INTERNET_RESPONSE)
+                val reply = refused(request.leaseId, ERROR_USE_DEVICE_WIFI, "ERROR_CODE_USE_DEVICE_WIFI")
+                connection.send(channel, reply.toByteArray(), messageType = MT_INTERNET_RESPONSE)
             }
             MT_LINK_REQUEST -> {
+                val request = LinkLeaseRequest.parseFrom(message.payload)
+                val id = request.leaseId
                 val wifi = wantsWifi(request)
                 val unavailable = if (wifi == true) wifiLink.get().refusal() else null
                 val (reply, line) = when {
-                    wifi == null -> Wire.message { bytes(1, id); raw(refusal(ERROR_BAD_REQUEST, "Invalid Request")) } to
+                    wifi == null -> refused(id, ERROR_BAD_REQUEST, "Invalid Request") to
                         "Lease: the glasses asked for a link with no requirement; refused"
-                    unavailable != null -> Wire.message {
-                        bytes(1, id)
-                        raw(refusal(ERROR_WIFI_DIRECT_NOT_AVAILABLE, "Wi-Fi is not available for this link."))
-                    } to "Lease: the glasses asked for Wi-Fi; refused, $unavailable"
-                    wifi == true -> Wire.message { bytes(1, id) } to "Lease: the glasses asked for Wi-Fi; answered OK"
-                    else -> Wire.message { bytes(1, id) } to "Lease: the glasses asked for a link on Bluetooth; answered OK"
+                    unavailable != null -> refused(id, ERROR_WIFI_DIRECT_NOT_AVAILABLE, "Wi-Fi is not available for this link.") to
+                        "Lease: the glasses asked for Wi-Fi; refused, $unavailable"
+                    wifi == true -> leaseResponse { leaseId = id } to "Lease: the glasses asked for Wi-Fi; answered OK"
+                    else -> leaseResponse { leaseId = id } to "Lease: the glasses asked for a link on Bluetooth; answered OK"
                 }
                 log.add(line)
-                if (wifi == false) held[key] = "link"
-                connection.send(channel, reply, messageType = MT_LINK_RESPONSE)
+                if (wifi == false) held[keyOf(id)] = "link"
+                connection.send(channel, reply.toByteArray(), messageType = MT_LINK_RESPONSE)
                 // Answered on the Bluetooth session first: the move to Wi-Fi ends it.
                 if (wifi == true && unavailable == null) {
-                    held[key] = "Wi-Fi link"
-                    wifiLink.get().hold(key)
+                    held[keyOf(id)] = "Wi-Fi link"
+                    wifiLink.get().hold(keyOf(id))
                 }
             }
             MT_LEASE_EXPIRATION -> {
+                val key = keyOf(LeaseExpiration.parseFrom(message.payload).leaseId)
                 held.remove(key)?.let { log.add("Lease: a $it lease ended") }
                 wifiLink.get().release(key)
             }
@@ -75,32 +78,30 @@ class LeaseService @Inject constructor(
         }
     }
 
+    private fun keyOf(id: ByteString) = id.toByteArray().toHexString()
+
     /**
-     * The link a LinkLeaseRequest needs, as the Meta app's LeaseService.getLinkType reads it (294.1, bytecode): field 7
-     * names a link (0 BLE, 1 Bluetooth Classic, 2 Wi-Fi Direct, 3 SoftAP, 4 local Wi-Fi); field 6 a bandwidth, where
-     * only high (2) is Wi-Fi, medium (1) is Bluetooth Classic and low (0) is no link; fields 4 and 5 a throughput, Wi-Fi
-     * from 1000 and 600 up. True for Wi-Fi, false for a Bluetooth link, null for none. The toolkit app asks for medium
-     * at every session: read as Wi-Fi, it moved the session and reset every channel on the glasses.
+     * The link a LinkLeaseRequest needs, as the Meta app's LeaseService.getLinkType reads it (294.1, bytecode): the first
+     * there of a link, a bandwidth and the two throughputs. True for Wi-Fi, false for a Bluetooth link, null for none.
+     * The toolkit app asks for medium bandwidth at every session: read as Wi-Fi, it moved the session and reset every
+     * channel on the glasses.
      */
-    private fun wantsWifi(request: Wire.Fields): Boolean? = when {
-        request.has(7) -> request.varint(7) in 2..4
-        request.has(6) -> when (request.varint(6)) {
-            1L -> false
-            2L -> true
+    private fun wantsWifi(request: LinkLeaseRequest): Boolean? = when {
+        request.hasLinkType() -> request.linkType in 2..4
+        request.hasBandwidth() -> when (request.bandwidth) {
+            1 -> false
+            2 -> true
             else -> null
         }
-        request.has(4) -> request.varint(4) >= 1000
-        request.has(5) -> request.varint(5) >= 600
+        request.hasThroughput4() -> request.throughput4 >= 1000
+        request.hasThroughput5() -> request.throughput5 >= 600
         else -> null
     }
 
-    private fun refusal(code: Int, text: String): ByteArray =
-        Wire.message {
-            message(2) {
-                varint(1, code.toLong())
-                string(2, text)
-            }
-        }
+    private fun refused(id: ByteString, code: Int, text: String): LeaseResponse = leaseResponse {
+        leaseId = id
+        error = leaseError { this.code = code; message = text }
+    }
 
     companion object {
         const val SVC = 41107

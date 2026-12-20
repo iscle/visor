@@ -1,0 +1,68 @@
+edition = "2023";
+
+// svc1027, miranda: the glasses' data collection daemon. Each request carries an id of the asker's making.
+package visor.motion;
+
+option features.utf8_validation = NONE;
+option java_package = "com.macedonga.visor.data.proto.motion";
+option java_multiple_files = true;
+
+// Types 1 START_RECORDING, 3 STOP_RECORDING and 5 CLEANUP.
+message DaemonRequest {
+  string request_id = 1;
+}
+
+// Type 7.
+message Configure {
+  string request_id = 1;
+  string json = 2;
+}
+
+// Types 2, 8 and 41, the answers to a recording's start, CONFIGURE and PLAY_TTS.
+message DaemonResult {
+  bool success = 2;
+  string message = 3;
+}
+
+// Type 30.
+message SubscribeStream {
+  message Channel {
+    string channel_id = 1;
+    int32 rate_hz = 2;
+  }
+  string request_id = 1;
+  repeated Channel channels = 2;
+  int32 batch_ms = 3;
+}
+
+// Type 31.
+message SubscribeResult {
+  bool success = 2;
+  string message = 3;
+  // The channels it streams.
+  repeated string channel_ids = 4;
+}
+
+// Type 33.
+message UnsubscribeStream {
+  string request_id = 1;
+  repeated string channel_ids = 2;
+}
+
+// Type 32.
+message SensorDataBatch {
+  repeated SensorChannelSamples channels = 1;
+}
+
+message SensorChannelSamples {
+  string channel_id = 1;
+  repeated int64 timestamps_ms = 2;
+  repeated double values = 3;
+  int32 values_per_sample = 4;
+}
+
+// Type 40.
+message PlayTts {
+  string request_id = 1;
+  string text = 2;
+}
