@@ -19,14 +19,14 @@ import com.macedonga.visor.data.assistant.Voice
 import com.macedonga.visor.data.assistant.mcp.McpHub
 import com.macedonga.visor.data.assistant.mcp.McpStore
 import com.macedonga.visor.data.band.DeviceLease
-import com.macedonga.visor.data.glasses.connection.Captions
+import com.macedonga.visor.data.display.Captions
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.glasses.connection.GlassesWifi
 import com.macedonga.visor.data.glasses.connection.RealSessionHostFactory
 import com.macedonga.visor.data.glasses.connection.SVC_PEER_BUILD_INFO
 import com.macedonga.visor.data.glasses.connection.SessionHostFactory
 import com.macedonga.visor.data.glasses.connection.Shutter
-import com.macedonga.visor.data.glasses.connection.Teleprompter
+import com.macedonga.visor.data.display.Teleprompter
 import com.macedonga.visor.data.glasses.connection.TransportFactory
 import com.macedonga.visor.data.glasses.protocol.SVC_AIRSHIP
 import com.macedonga.visor.data.glasses.protocol.SVC_MEDIA_STREAMING_CONTROL
@@ -50,7 +50,7 @@ import com.macedonga.visor.data.kit.KitTools
 import com.macedonga.visor.data.kit.KitVoices
 import com.macedonga.visor.data.language.PROCESSING_TIMEOUT
 import com.macedonga.visor.data.link.AndroidTransportFactory
-import com.macedonga.visor.data.link.CaptureState
+import com.macedonga.visor.data.media.CaptureState
 import com.macedonga.visor.data.link.LeaseService
 import com.macedonga.visor.data.link.LinkKind
 import com.macedonga.visor.data.link.PeerAppInfo

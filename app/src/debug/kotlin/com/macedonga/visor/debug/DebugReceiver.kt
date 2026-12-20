@@ -30,11 +30,11 @@ import com.macedonga.visor.data.band.DeviceLease
 import com.macedonga.visor.data.developer.DeveloperMode
 import com.macedonga.visor.data.display.CaptionPacks
 import com.macedonga.visor.data.gallery.PhoneLibrary
-import com.macedonga.visor.data.glasses.connection.Captions
+import com.macedonga.visor.data.display.Captions
 import com.macedonga.visor.data.glasses.connection.DISPLAY_STATUS_TYPES
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.glasses.connection.SVC_STATUS
-import com.macedonga.visor.data.glasses.connection.Teleprompter
+import com.macedonga.visor.data.display.Teleprompter
 import com.macedonga.visor.data.glasses.protocol.Dat
 import com.macedonga.visor.data.glasses.settings.GlassesContact
 import com.macedonga.visor.data.glasses.settings.GlassesSettings

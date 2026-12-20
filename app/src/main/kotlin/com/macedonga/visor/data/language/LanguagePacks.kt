@@ -1,4 +1,4 @@
-package com.macedonga.visor.data.identity.language
+package com.macedonga.visor.data.language
 
 import com.macedonga.visor.data.identity.constellationPost
 import com.macedonga.visor.data.identity.number

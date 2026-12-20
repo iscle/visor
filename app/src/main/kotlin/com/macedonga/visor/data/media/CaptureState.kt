@@ -1,9 +1,8 @@
-package com.macedonga.visor.data.link
+package com.macedonga.visor.data.media
 
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.Responder
-import com.macedonga.visor.data.media.MediaImport
 import com.macedonga.visor.domain.util.Wire
 import javax.inject.Inject
 import javax.inject.Provider

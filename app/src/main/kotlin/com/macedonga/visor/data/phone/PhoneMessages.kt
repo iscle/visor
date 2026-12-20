@@ -20,7 +20,7 @@ import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.Responder
 import com.macedonga.visor.data.internet.RequestLog
-import com.macedonga.visor.data.link.LinkPrompt
+import com.macedonga.visor.data.account.LinkPrompt
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.log.responderScope
 import com.macedonga.visor.data.notifications.GlassesNotification

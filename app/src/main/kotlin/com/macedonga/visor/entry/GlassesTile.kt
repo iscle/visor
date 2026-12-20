@@ -12,8 +12,8 @@ import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import com.macedonga.visor.MainActivity
 import com.macedonga.visor.R
-import com.macedonga.visor.data.kit.Glimpse
-import com.macedonga.visor.data.kit.Outside
+import com.macedonga.visor.data.outside.Glimpse
+import com.macedonga.visor.data.outside.Outside
 import com.macedonga.visor.domain.model.glasses.Mood
 import com.macedonga.visor.presentation.home.moodWords
 import com.macedonga.visor.util.allows

@@ -1,4 +1,4 @@
-package com.macedonga.visor.data.link
+package com.macedonga.visor.data.features
 
 import com.macedonga.visor.data.assistant.AssistantConfigStore
 import com.macedonga.visor.data.glasses.connection.GlassesConnection

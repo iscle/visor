@@ -12,7 +12,7 @@ import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.glasses.connection.GlassesInput as GlassesTouch
 import com.macedonga.visor.data.glasses.connection.SVC_STATUS
 import com.macedonga.visor.data.glasses.connection.Shutter
-import com.macedonga.visor.data.glasses.connection.Teleprompter
+import com.macedonga.visor.data.display.Teleprompter
 import com.macedonga.visor.data.glasses.connection.VideoKind as GlassesVideoKind
 import com.macedonga.visor.data.glasses.connection.decodeInputs
 import com.macedonga.visor.data.glasses.connection.isDeviceStateType

@@ -7,8 +7,6 @@ import com.macedonga.visor.data.assistant.SpeechModels
 import com.macedonga.visor.data.assistant.Voice
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.glasses.settings.GlassesSettings
-import com.macedonga.visor.data.identity.language.LANGUAGE_FEATURE
-import com.macedonga.visor.data.identity.language.fetchPackOffers
 import com.macedonga.visor.data.identity.token.TokenError
 import com.macedonga.visor.data.identity.token.withToken
 import com.macedonga.visor.data.log.EventLog

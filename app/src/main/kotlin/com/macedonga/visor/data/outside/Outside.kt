@@ -1,4 +1,4 @@
-package com.macedonga.visor.data.kit
+package com.macedonga.visor.data.outside
 
 import android.content.Context
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
@@ -8,7 +8,7 @@ import com.macedonga.visor.data.media.Albums
 import com.macedonga.visor.data.live.LiveStream
 import com.macedonga.visor.data.media.MediaImport
 import com.macedonga.visor.data.pairs.LastSeen
-import com.macedonga.visor.data.pairs.recentShots
+import com.macedonga.visor.data.gallery.recentShots
 import com.macedonga.visor.domain.model.glasses.GlassesState
 import com.macedonga.visor.domain.model.glasses.LastBattery
 import com.macedonga.visor.domain.model.glasses.LastPosture

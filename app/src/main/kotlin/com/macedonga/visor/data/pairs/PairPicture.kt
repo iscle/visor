@@ -1,4 +1,4 @@
-package com.macedonga.visor.data.identity.look
+package com.macedonga.visor.data.pairs
 
 import com.macedonga.visor.data.identity.graphPost
 import com.macedonga.visor.data.identity.nonBlank

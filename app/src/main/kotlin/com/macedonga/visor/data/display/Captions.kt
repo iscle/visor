@@ -1,5 +1,8 @@
-package com.macedonga.visor.data.glasses.connection
+package com.macedonga.visor.data.display
 
+import com.macedonga.visor.data.glasses.connection.GlassesConnection
+import com.macedonga.visor.data.glasses.connection.SVC_STATUS
+import com.macedonga.visor.data.glasses.connection.SnApp
 import com.macedonga.visor.data.glasses.protocol.SVC_TRANSLATION
 import com.macedonga.visor.domain.model.display.CaptionLine
 import com.macedonga.visor.domain.model.display.CaptionsMode

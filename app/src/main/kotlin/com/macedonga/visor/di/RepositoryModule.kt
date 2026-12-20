@@ -27,10 +27,10 @@ import com.macedonga.visor.data.display.PrompterScript
 import com.macedonga.visor.data.features.Features
 import com.macedonga.visor.data.gallery.ImportChoice
 import com.macedonga.visor.data.gallery.PhoneLibrary
-import com.macedonga.visor.data.glasses.connection.Captions
+import com.macedonga.visor.data.display.Captions
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.glasses.connection.GlassesWifi
-import com.macedonga.visor.data.glasses.connection.Teleprompter
+import com.macedonga.visor.data.display.Teleprompter
 import com.macedonga.visor.data.glasses.settings.GlassesSettings
 import com.macedonga.visor.data.glasses.transport.LeKeeper
 import com.macedonga.visor.data.identity.IdentityStore
@@ -42,7 +42,7 @@ import com.macedonga.visor.data.kit.NetworkClients
 import com.macedonga.visor.data.language.LanguageInstaller
 import com.macedonga.visor.data.link.ClassicBond
 import com.macedonga.visor.data.link.LinkKind
-import com.macedonga.visor.data.link.LinkPrompt
+import com.macedonga.visor.data.account.LinkPrompt
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.media.Albums
 import com.macedonga.visor.data.media.GlassesConfig
@@ -58,7 +58,7 @@ import com.macedonga.visor.data.notifications.NotifyChoice
 import com.macedonga.visor.data.pairs.LastSeen
 import com.macedonga.visor.data.pairs.Looks
 import com.macedonga.visor.data.pairs.Pairs
-import com.macedonga.visor.data.pairs.RecentShots
+import com.macedonga.visor.data.gallery.RecentShots
 import com.macedonga.visor.data.phone.Owner
 import com.macedonga.visor.data.phone.SpotifySearch
 import com.macedonga.visor.data.preferences.Pins

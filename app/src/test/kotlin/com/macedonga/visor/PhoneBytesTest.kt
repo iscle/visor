@@ -8,8 +8,8 @@ import android.os.Looper
 import android.provider.CallLog.Calls
 import android.telephony.TelephonyManager
 import androidx.test.core.app.ApplicationProvider
+import com.macedonga.visor.data.account.LinkPrompt
 import com.macedonga.visor.data.internet.RequestLog
-import com.macedonga.visor.data.link.LinkPrompt
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.notifications.RecentChats
 import com.macedonga.visor.data.notifications.TextReplies

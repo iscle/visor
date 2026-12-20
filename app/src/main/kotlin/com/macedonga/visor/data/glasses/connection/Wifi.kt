@@ -1,4 +1,4 @@
-package com.macedonga.visor.data.media
+package com.macedonga.visor.data.glasses.connection
 
 import android.annotation.SuppressLint
 import android.content.Context
@@ -15,7 +15,6 @@ import android.os.Build
 import android.os.HandlerThread
 import android.os.Looper
 import android.telephony.TelephonyManager
-import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.glasses.protocol.toBytes
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.domain.model.media.ImportProblem

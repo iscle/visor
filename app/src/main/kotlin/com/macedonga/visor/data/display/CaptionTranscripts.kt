@@ -1,7 +1,6 @@
 package com.macedonga.visor.data.display
 
 import android.content.Context
-import com.macedonga.visor.data.glasses.connection.Captions
 import com.macedonga.visor.domain.model.display.CaptionLine
 import com.macedonga.visor.domain.model.display.SavedCaptions
 import com.macedonga.visor.domain.repository.display.TranscriptRepository

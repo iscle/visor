@@ -21,8 +21,8 @@ import android.widget.RemoteViews
 import androidx.compose.ui.graphics.toArgb
 import com.macedonga.visor.MainActivity
 import com.macedonga.visor.R
-import com.macedonga.visor.data.kit.Glimpse
-import com.macedonga.visor.data.kit.Outside
+import com.macedonga.visor.data.outside.Glimpse
+import com.macedonga.visor.data.outside.Outside
 import com.macedonga.visor.domain.model.glasses.Mood
 import com.macedonga.visor.domain.model.media.PhoneShot
 import com.macedonga.visor.presentation.home.countWords

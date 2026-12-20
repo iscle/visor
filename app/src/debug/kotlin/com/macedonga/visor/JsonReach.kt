@@ -12,9 +12,9 @@ import com.macedonga.visor.data.backup.Backups
 import com.macedonga.visor.data.band.Bands
 import com.macedonga.visor.data.developer.DeveloperMode
 import com.macedonga.visor.data.display.CaptionTranscripts
+import com.macedonga.visor.data.display.Captions
 import com.macedonga.visor.data.features.Features
 import com.macedonga.visor.data.gallery.ImportChoice
-import com.macedonga.visor.data.glasses.connection.Captions
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.glasses.settings.GlassesSettings
 import com.macedonga.visor.data.identity.IdentityStore

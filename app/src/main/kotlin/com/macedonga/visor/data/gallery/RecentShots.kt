@@ -1,4 +1,4 @@
-package com.macedonga.visor.data.pairs
+package com.macedonga.visor.data.gallery
 
 import android.content.Context
 import com.macedonga.visor.data.media.Albums

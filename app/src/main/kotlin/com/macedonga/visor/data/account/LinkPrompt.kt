@@ -1,4 +1,4 @@
-package com.macedonga.visor.data.link
+package com.macedonga.visor.data.account
 
 import android.app.Notification
 import android.app.NotificationChannel

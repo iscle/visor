@@ -3,6 +3,7 @@ package com.macedonga.visor
 import android.graphics.Bitmap
 import androidx.compose.ui.graphics.ImageBitmap
 import com.macedonga.visor.data.account.AccountLinking
+import com.macedonga.visor.data.account.LinkPrompt
 import com.macedonga.visor.data.account.MetaLogin
 import com.macedonga.visor.data.assistant.Assistant
 import com.macedonga.visor.data.assistant.AssistantConfigStore
@@ -23,17 +24,17 @@ import com.macedonga.visor.data.band.Bands
 import com.macedonga.visor.data.developer.DeveloperMode
 import com.macedonga.visor.data.display.CaptionPacks
 import com.macedonga.visor.data.display.CaptionTranscripts
+import com.macedonga.visor.data.display.Captions
 import com.macedonga.visor.data.display.CaptionsChoices
 import com.macedonga.visor.data.display.PrompterScript
+import com.macedonga.visor.data.display.Teleprompter
 import com.macedonga.visor.data.features.Features
 import com.macedonga.visor.data.gallery.ImportChoice
 import com.macedonga.visor.data.gallery.PhoneLibrary
-import com.macedonga.visor.data.glasses.connection.Captions
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.glasses.connection.GlassesWifi
 import com.macedonga.visor.data.glasses.connection.SessionHostFactory
 import com.macedonga.visor.data.glasses.connection.Shutter
-import com.macedonga.visor.data.glasses.connection.Teleprompter
 import com.macedonga.visor.data.glasses.connection.TransportFactory
 import com.macedonga.visor.data.glasses.settings.GlassesSettings
 import com.macedonga.visor.data.glasses.settings.RlDriveResponder
@@ -48,7 +49,6 @@ import com.macedonga.visor.data.kit.NetworkClients
 import com.macedonga.visor.data.language.LanguageInstaller
 import com.macedonga.visor.data.link.ClassicBond
 import com.macedonga.visor.data.link.LinkKind
-import com.macedonga.visor.data.link.LinkPrompt
 import com.macedonga.visor.data.live.LiveOutputs
 import com.macedonga.visor.data.live.LiveSettingsStore
 import com.macedonga.visor.data.live.LiveStream

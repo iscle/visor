@@ -11,6 +11,10 @@ import com.macedonga.visor.data.glasses.session.LinkStateChanged
 import com.macedonga.visor.data.glasses.session.ProtocolError
 import com.macedonga.visor.data.glasses.session.ServiceData
 import com.macedonga.visor.data.identity.IdentityStore
+import com.macedonga.visor.data.glasses.connection.LINK_WIFI
+import com.macedonga.visor.data.glasses.connection.PhoneGroup
+import com.macedonga.visor.data.glasses.connection.WifiUnavailable
+import com.macedonga.visor.data.glasses.connection.joinGlasses
 import com.macedonga.visor.domain.model.glasses.GlassesLink
 import com.macedonga.visor.domain.model.glasses.GlassesTarget
 import com.macedonga.visor.domain.model.glasses.IdentityBundle

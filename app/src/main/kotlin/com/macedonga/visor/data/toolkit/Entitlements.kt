@@ -1,4 +1,4 @@
-package com.macedonga.visor.data.identity.appstore
+package com.macedonga.visor.data.toolkit
 
 import com.macedonga.visor.data.identity.graphPost
 import com.macedonga.visor.data.identity.nonBlank

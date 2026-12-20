@@ -6,8 +6,6 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import com.macedonga.visor.data.account.MetaLogin
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
-import com.macedonga.visor.data.identity.look.fetchGlassesLook
-import com.macedonga.visor.data.identity.look.fetchPairPictures
 import com.macedonga.visor.data.identity.token.withToken
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.domain.model.glasses.GlassesLook

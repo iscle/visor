@@ -14,8 +14,6 @@ import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.glasses.settings.GlassesSettings
 import com.macedonga.visor.data.glasses.settings.PERMISSIONS_NAMESPACE
 import com.macedonga.visor.data.glasses.settings.permissionObject
-import com.macedonga.visor.data.identity.appstore.fetchEntitlements
-import com.macedonga.visor.data.identity.appstore.grantEntitlement
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.media.AirshipReceiver
 import com.macedonga.visor.data.media.AppInstall
