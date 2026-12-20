@@ -29,7 +29,7 @@ import com.macedonga.visor.data.assistant.NowPlaying
 import com.macedonga.visor.data.assistant.Phone
 import com.macedonga.visor.data.assistant.PhoneDone
 import com.macedonga.visor.domain.model.assistant.MediaControl
-import com.macedonga.visor.notify.MirrorListener
+import com.macedonga.visor.entry.MirrorListener
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.text.Normalizer
 import javax.inject.Inject

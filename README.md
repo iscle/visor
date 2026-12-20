@@ -170,8 +170,7 @@ One Gradle module, `app`, in three layers under `com.macedonga.visor`. Screens a
 | `data/*` | The other services: captions, the Neural Band, backups, notifications, updates. |
 | `presentation` | One package per feature: the screen, its ViewModel and its UI state. |
 | `di` | Hilt wiring. |
-| `entry` | What Android starts: the glasses service, its receivers, the kit. |
-| `notify`, `outside` | The notification listener, widget, tile and developer entries, whose class names installed phones hold on to. |
+| `entry` | What Android starts: services, receivers, the widget, the tile, the kit. |
 
 [CLAUDE.md](CLAUDE.md) lists the protocol traps that cost the most time to find. The protocol itself, down to the bytes, is documented at
 [visor.macedonga.com/protocol](https://visor.macedonga.com/protocol/).

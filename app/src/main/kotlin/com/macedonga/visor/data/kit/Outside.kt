@@ -20,8 +20,8 @@ import com.macedonga.visor.domain.model.glasses.restingMood
 import com.macedonga.visor.domain.model.glasses.shownBattery
 import com.macedonga.visor.domain.model.media.PhoneShot
 import com.macedonga.visor.domain.model.media.moments
-import com.macedonga.visor.outside.GlassesTile
-import com.macedonga.visor.outside.showWidgets
+import com.macedonga.visor.entry.GlassesTile
+import com.macedonga.visor.entry.showWidgets
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton

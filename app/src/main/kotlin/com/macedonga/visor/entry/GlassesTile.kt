@@ -1,4 +1,4 @@
-package com.macedonga.visor.outside
+package com.macedonga.visor.entry
 
 import android.Manifest
 import android.annotation.SuppressLint
@@ -15,7 +15,6 @@ import com.macedonga.visor.R
 import com.macedonga.visor.data.kit.Glimpse
 import com.macedonga.visor.data.kit.Outside
 import com.macedonga.visor.domain.model.glasses.Mood
-import com.macedonga.visor.entry.GlassesService
 import com.macedonga.visor.presentation.home.moodWords
 import com.macedonga.visor.util.allows
 import dagger.hilt.android.AndroidEntryPoint

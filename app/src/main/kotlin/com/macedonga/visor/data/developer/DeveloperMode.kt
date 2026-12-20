@@ -27,11 +27,11 @@ import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.media.CaptureType
 import com.macedonga.visor.domain.model.media.Kept
 import com.macedonga.visor.domain.repository.apps.DeveloperRepository
+import com.macedonga.visor.entry.DeveloperActivity
+import com.macedonga.visor.entry.DeveloperReceiver
+import com.macedonga.visor.entry.FrameService
 import com.macedonga.visor.entry.GlassesService
 import com.macedonga.visor.kit.protocol.Scope
-import com.macedonga.visor.outside.DeveloperActivity
-import com.macedonga.visor.outside.DeveloperReceiver
-import com.macedonga.visor.outside.FrameService
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.security.MessageDigest
 import java.security.SecureRandom

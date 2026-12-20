@@ -1,4 +1,4 @@
-package com.macedonga.visor.outside
+package com.macedonga.visor.entry
 
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -8,7 +8,6 @@ import androidx.activity.ComponentActivity
 import com.macedonga.visor.data.developer.DeveloperMode
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.domain.model.glasses.LinkState
-import com.macedonga.visor.entry.GlassesService
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlinx.coroutines.launch

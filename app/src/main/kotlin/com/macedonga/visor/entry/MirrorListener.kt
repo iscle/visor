@@ -1,4 +1,4 @@
-package com.macedonga.visor.notify
+package com.macedonga.visor.entry
 
 import android.Manifest
 import android.app.KeyguardManager

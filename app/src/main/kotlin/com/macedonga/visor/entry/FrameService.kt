@@ -1,4 +1,4 @@
-package com.macedonga.visor.outside
+package com.macedonga.visor.entry
 
 import android.app.Service
 import android.content.Intent

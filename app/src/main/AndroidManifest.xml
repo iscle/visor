@@ -132,7 +132,7 @@
 
         <!-- Other apps, automations and the launcher's shortcuts work the glasses through these two; developer mode turns them on. -->
         <activity
-            android:name=".outside.DeveloperActivity"
+            android:name=".entry.DeveloperActivity"
             android:enabled="false"
             android:excludeFromRecents="true"
             android:exported="true"
@@ -150,7 +150,7 @@
         </activity>
 
         <receiver
-            android:name=".outside.DeveloperReceiver"
+            android:name=".entry.DeveloperReceiver"
             android:enabled="false"
             android:exported="true">
             <intent-filter>
@@ -192,7 +192,7 @@
 
         <!-- The Live view's frames for an app holding developer mode's token. -->
         <service
-            android:name=".outside.FrameService"
+            android:name=".entry.FrameService"
             android:enabled="false"
             android:exported="true">
             <intent-filter>
@@ -236,7 +236,7 @@
 
         <!-- Mirrors the phone's notifications to the glasses, and tells them which app is playing. -->
         <service
-            android:name=".notify.MirrorListener"
+            android:name=".entry.MirrorListener"
             android:exported="true"
             android:label="@string/app_name"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
@@ -246,7 +246,7 @@
         </service>
 
         <receiver
-            android:name=".outside.GlassesWidget"
+            android:name=".entry.GlassesWidget"
             android:exported="false"
             android:label="@string/widget_name">
             <intent-filter>
@@ -258,7 +258,7 @@
         </receiver>
 
         <service
-            android:name=".outside.GlassesTile"
+            android:name=".entry.GlassesTile"
             android:exported="true"
             android:icon="@drawable/ic_stat_visor"
             android:label="@string/app_name"

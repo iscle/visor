@@ -27,7 +27,7 @@ import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.log.responderScope
 import com.macedonga.visor.domain.model.glasses.words
 import com.macedonga.visor.domain.util.Wire
-import com.macedonga.visor.notify.MirrorListener
+import com.macedonga.visor.entry.MirrorListener
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.ByteArrayOutputStream
 import javax.inject.Inject
