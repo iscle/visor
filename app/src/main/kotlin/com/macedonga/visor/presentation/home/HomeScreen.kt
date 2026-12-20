@@ -48,7 +48,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -181,28 +180,18 @@ fun HomeScreen(
         val connect = Manifest.permission.BLUETOOTH_CONNECT
         refused = !allowed && result[connect] == false && activity?.shouldShowRequestPermissionRationale(connect) == false
     }
+    // The model connects and keeps the battery fresh while the home is in view; it only hears what the screen knows.
+    LifecycleResumeEffect(allowed) {
+        model.shown(allowed)
+        onPauseOrDispose { model.hidden() }
+    }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         allowed = context.allows(Manifest.permission.BLUETOOTH_CONNECT)
         model.refresh()
     }
-    // The glasses push their battery only when the percentage moves, so the home in view asks for it every minute.
     val ready = ui.glasses.link == LinkState.READY
-    val scope = rememberCoroutineScope()
-    LifecycleResumeEffect(ready) {
-        val job = if (ready) scope.launch {
-            while (true) {
-                model.refreshDeviceState()
-                delay(REFRESH_MS)
-            }
-        } else null
-        onPauseOrDispose { job?.cancel() }
-    }
-    // Reach the glasses as soon as there are glasses to reach.
-    LaunchedEffect(allowed, ui.paired, ui.running) {
-        if (allowed && ui.paired == true && !ui.running && !model.stoppedByUser) model.connect()
-    }
     // Disconnected by hand: the pill offers Connect.
-    val disconnected = allowed && ui.paired == true && !ui.running && model.stoppedByUser
+    val disconnected = allowed && ui.paired == true && !ui.running && ui.stoppedByUser
 
     val fresh by model.fresh.collectAsStateWithLifecycle()
     var leaving by remember { mutableStateOf(false) }
@@ -526,7 +515,6 @@ private const val STAGE_FADE_MS = 900f
 private val GAP = 16.dp
 /** The air under the four numbers when they close the screen. */
 private val FOOT = 20.dp
-private const val REFRESH_MS = 60_000L
 
 /** The home's page after the last pair, for setting up another. */
 private const val ADD_PAGE = "+"

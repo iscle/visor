@@ -39,6 +39,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -77,7 +78,13 @@ data class HomeUiState(
     val importView: ImportView,
     val look: GlassesLook?,
     val starDue: Boolean,
+    /** The person disconnected by hand: the home waits for Connect. */
+    val stoppedByUser: Boolean = false,
 )
+
+/** Home's rule: in view, allowed and paired, the glasses are reached, unless the person let go of them by hand. */
+internal fun dueToConnect(allowed: Boolean?, paired: Boolean?, running: Boolean, stoppedByUser: Boolean) =
+    allowed == true && paired == true && !running && !stoppedByUser
 
 @HiltViewModel
 class HomeViewModel @Inject constructor(
@@ -97,10 +104,19 @@ class HomeViewModel @Inject constructor(
 ) : ViewModel() {
     val fresh: StateFlow<List<Capture>> = media.fresh
 
-    /** The person disconnected by hand: the home waits for Connect. */
-    val stoppedByUser: Boolean get() = control.stoppedByUser
-
     fun connect() = control.start()
+
+    // Whether Bluetooth is allowed, while the home is in view; null when it is not.
+    private val inView = MutableStateFlow<Boolean?>(null)
+
+    /** The home is in view, with Bluetooth [allowed] or not; also after an answer to the ask. */
+    fun shown(allowed: Boolean) {
+        inView.value = allowed
+    }
+
+    fun hidden() {
+        inView.value = null
+    }
 
     val glasses: StateFlow<GlassesState> = connection.state
 
@@ -143,6 +159,7 @@ class HomeViewModel @Inject constructor(
         importView,
         looks.look,
         star.due,
+        control.stoppedByUser,
     ) {
         HomeUiState(
             glasses = connection.state.value,
@@ -171,9 +188,23 @@ class HomeViewModel @Inject constructor(
             importView = _importView.value,
             look = looks.look.value,
             starDue = star.due.value,
+            stoppedByUser = control.stoppedByUser.value,
         )
     }
     init {
+        // Reach the glasses as soon as there are glasses to reach.
+        viewModelScope.launch {
+            combine(inView, paired, connection.running, control.stoppedByUser, ::dueToConnect).collect { if (it) control.start() }
+        }
+        // The glasses push their battery only when the percentage moves, so the home in view asks for it every minute.
+        viewModelScope.launch {
+            combine(inView, connection.state) { shown, s -> shown != null && s.link == LinkState.READY }.distinctUntilChanged().collectLatest { asking ->
+                while (asking) {
+                    connection.refreshDeviceState()
+                    delay(REFRESH_MS)
+                }
+            }
+        }
         // Whatever is saved shows up here as soon as it lands.
         viewModelScope.launch { media.saved.collect { _shots.value = recent.newest() } }
         viewModelScope.launch {
@@ -211,8 +242,6 @@ class HomeViewModel @Inject constructor(
         pairs.refresh()
     }
 
-    fun refreshDeviceState() = connection.refreshDeviceState()
-
     fun importAllNew() = media.importAllNew()
 
     fun peek(serial: String) = pairs.peek(serial)
@@ -229,6 +258,8 @@ class HomeViewModel @Inject constructor(
 
     fun starLater() = star.later()
 }
+
+private const val REFRESH_MS = 60_000L
 
 /** Held at 100% this long, the import is done as far as anyone looking can tell, relinked or not. */
 private const val DONE_HOLD_MS = 2_000L

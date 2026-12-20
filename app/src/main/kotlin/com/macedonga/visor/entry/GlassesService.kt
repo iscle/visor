@@ -59,6 +59,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -357,7 +359,7 @@ class GlassesService : Service() {
 
         /** With Visor in front: let the running service hear in the background too. */
         fun hearInBackground(context: Context) {
-            if (!running || stoppedByUser || !bluetoothAllowed(context) || !context.allows(Manifest.permission.RECORD_AUDIO)) return
+            if (!running || stoppedByUser.value || !bluetoothAllowed(context) || !context.allows(Manifest.permission.RECORD_AUDIO)) return
             runCatching { context.startForegroundService(Intent(context, GlassesService::class.java).setAction(ACTION_HEAR)) }
         }
 
@@ -365,12 +367,11 @@ class GlassesService : Service() {
         const val EXTRA_SERIAL = "com.macedonga.visor.extra.SERIAL"
 
         /** The person disconnected: Home does not start the service again until a start or reconnect. */
-        @Volatile
-        var stoppedByUser = false
-            private set
+        private val _stoppedByUser = MutableStateFlow(false)
+        val stoppedByUser: StateFlow<Boolean> = _stoppedByUser.asStateFlow()
 
         fun start(context: Context, target: GlassesTarget? = null) {
-            stoppedByUser = false
+            _stoppedByUser.value = false
             if (!bluetoothAllowed(context)) return
             val intent = Intent(context, GlassesService::class.java)
             if (target != null) (target.link as? GlassesLink.Bluetooth)?.let { intent.putExtra(EXTRA_SERIAL, target.serial).putExtra(EXTRA_ADDRESS, it.address) }
@@ -379,14 +380,14 @@ class GlassesService : Service() {
 
         /** Start the service, or have the running one try the glasses again now. */
         fun reconnect(context: Context) {
-            stoppedByUser = false
+            _stoppedByUser.value = false
             if (!bluetoothAllowed(context)) return
             startInFront(context, Intent(context, GlassesService::class.java).setAction(ACTION_RECONNECT))
         }
 
         /** Start the service, or restart its session so newly restored keys take effect. */
         fun reload(context: Context, target: GlassesTarget? = null) {
-            stoppedByUser = false
+            _stoppedByUser.value = false
             if (!bluetoothAllowed(context)) return
             val intent = Intent(context, GlassesService::class.java).setAction(ACTION_RELOAD)
             if (target != null) (target.link as? GlassesLink.Bluetooth)?.let { intent.putExtra(EXTRA_SERIAL, target.serial).putExtra(EXTRA_ADDRESS, it.address) }
@@ -410,7 +411,7 @@ class GlassesService : Service() {
         }
 
         fun disconnect(context: Context) {
-            stoppedByUser = true
+            _stoppedByUser.value = true
             stop(context)
         }
     }

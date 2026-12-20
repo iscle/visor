@@ -69,7 +69,6 @@ import com.macedonga.visor.R
 import com.macedonga.visor.domain.model.glasses.HINGE_CLOSED
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.media.LivePhase
-import com.macedonga.visor.domain.model.media.LiveProblem
 import com.macedonga.visor.domain.model.media.LiveWifi
 import com.macedonga.visor.presentation.common.rememberHaptics
 import com.macedonga.visor.presentation.components.ConfirmSheet
@@ -114,30 +113,13 @@ fun LiveScreen(onClose: (streamed: Boolean) -> Unit, onSettings: () -> Unit, onO
     }
     // Coming back to a Live already running (from the notification, say), the picture is simply there.
     val alreadyLive = remember { model.status.value.phase == LivePhase.RUNNING || model.status.value.phase == LivePhase.RESTARTING }
-    // Opening the screen starts the Live, and so does coming back to it after the screen was off and it stopped.
-    var asked by remember { mutableStateOf(false) }
+    // The model decides when the Live starts; the screen tells it what only the screen can see.
     LifecycleEventEffect(Lifecycle.Event.ON_START) {
         val wifi = model.settings.value.wifi
         allowed = checkAllowed(wifi)
-        if (model.status.value.phase != LivePhase.IDLE || model.running.value) return@LifecycleEventEffect
-        if (allowed) {
-            model.start()
-        } else if (!asked) {
-            asked = true
-            ask.launch(neededPermissions(wifi))
-        }
+        if (model.opened(allowed)) ask.launch(neededPermissions(wifi))
     }
-    // Back from the Wi-Fi panel with Wi-Fi on, or from settings after picking a network, the Live starts again.
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-        val s = model.status.value
-        val cur = model.settings.value
-        when {
-            s.phase == LivePhase.FAILED && s.problem == LiveProblem.WIFI_OFF &&
-                (if (cur.wifi == LiveWifi.NETWORK) lanReachable(context) else wifiIsOn(context)) -> model.start()
-            s.phase == LivePhase.FAILED && s.problem == LiveProblem.NO_NETWORK &&
-                (cur.wifi != LiveWifi.NETWORK || (cur.wifiSsid.isNotBlank() && (cur.wifiOpen || cur.wifiPassword.isNotEmpty()))) -> model.start()
-        }
-    }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { model.resumed(wifiIsOn(context), lanReachable(context)) }
 
     val video = remember(model) { model.video() }
     var shown by remember { mutableStateOf(alreadyLive) }

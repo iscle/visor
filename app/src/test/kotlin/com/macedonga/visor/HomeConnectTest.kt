@@ -1,0 +1,100 @@
+package com.macedonga.visor
+
+import android.os.Looper
+import com.macedonga.visor.domain.model.glasses.GlassesState
+import com.macedonga.visor.domain.model.glasses.KnownPair
+import com.macedonga.visor.domain.model.glasses.LinkState
+import com.macedonga.visor.domain.repository.glasses.ConnectionControl
+import com.macedonga.visor.domain.repository.glasses.GlassesRepository
+import com.macedonga.visor.domain.repository.glasses.PairRepository
+import com.macedonga.visor.domain.repository.media.MediaImportRepository
+import com.macedonga.visor.presentation.home.HomeViewModel
+import com.macedonga.visor.presentation.home.dueToConnect
+import java.lang.reflect.Proxy
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+
+/** Home's ViewModel, not its screen, decides when the glasses are reached and when their battery is asked for. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36], application = android.app.Application::class)
+class HomeConnectTest {
+    private val running = MutableStateFlow(false)
+    private val state = MutableStateFlow(GlassesState())
+    private val stopped = MutableStateFlow(false)
+    private val stored = MutableStateFlow<List<KnownPair>?>(null)
+    private var starts = 0
+    private var asked = 0
+
+    // Every getter a flow of its own; the ones the rule reads are the test's.
+    private inline fun <reified T> fake(vararg values: Pair<String, Any?>): T = Proxy.newProxyInstance(javaClass.classLoader, arrayOf(T::class.java)) { _, m, _ ->
+        val given = values.toMap()
+        when {
+            m.name in given -> given[m.name]
+            m.name == "start" -> { starts++; Unit }
+            m.name == "refreshDeviceState" -> { asked++; Unit }
+            StateFlow::class.java.isAssignableFrom(m.returnType) -> MutableStateFlow<Any?>(null)
+            m.returnType == Void.TYPE -> Unit
+            else -> error("not faked: ${m.name}")
+        }
+    } as T
+
+    private fun model(): HomeViewModel {
+        val args = HomeViewModel::class.java.constructors.single().parameterTypes.map { type ->
+            when (type) {
+                GlassesRepository::class.java -> fake<GlassesRepository>("getRunning" to running, "getState" to state)
+                ConnectionControl::class.java -> fake<ConnectionControl>("getStoppedByUser" to stopped)
+                PairRepository::class.java -> fake<PairRepository>("getStored" to stored)
+                MediaImportRepository::class.java -> fake<MediaImportRepository>("getSaved" to MutableSharedFlow<Int>(), "getImporting" to MutableStateFlow(false))
+                else -> Proxy.newProxyInstance(javaClass.classLoader, arrayOf(type)) { _, m, _ ->
+                    if (StateFlow::class.java.isAssignableFrom(m.returnType)) MutableStateFlow<Any?>(null) else null
+                }
+            }
+        }
+        return HomeViewModel::class.java.constructors.single().newInstance(*args.toTypedArray()) as HomeViewModel
+    }
+
+    private fun settle() = shadowOf(Looper.getMainLooper()).idle()
+
+    @Test fun `the rule`() {
+        assertTrue(dueToConnect(allowed = true, paired = true, running = false, stoppedByUser = false))
+        assertFalse("not in view", dueToConnect(null, true, false, false))
+        assertFalse("no Bluetooth", dueToConnect(false, true, false, false))
+        assertFalse("store not read", dueToConnect(true, null, false, false))
+        assertFalse("running", dueToConnect(true, true, true, false))
+        assertFalse("let go by hand", dueToConnect(true, true, false, true))
+    }
+
+    @Test fun `in view and paired, the glasses are reached, but not after a disconnect by hand`() {
+        val m = model()
+        stored.value = listOf(KnownPair("S", "00:11:22:33:44:55"))
+        settle()
+        assertEquals("not in view", 0, starts)
+        m.shown(allowed = true); settle()
+        assertEquals(1, starts)
+        running.value = true; settle()
+        stopped.value = true; running.value = false; settle()
+        assertEquals("let go by hand", 1, starts)
+        m.hidden(); stopped.value = false; settle()
+        assertEquals("out of view", 1, starts)
+    }
+
+    @Test fun `the battery is asked for while the home is in view and the link is up`() {
+        val m = model()
+        m.shown(allowed = true); settle()
+        assertEquals("no link", 0, asked)
+        state.value = GlassesState(link = LinkState.READY); settle()
+        assertEquals(1, asked)
+        m.hidden(); settle()
+        state.value = GlassesState(link = LinkState.CONNECTING); state.value = GlassesState(link = LinkState.READY); settle()
+        assertEquals("out of view", 1, asked)
+    }
+}

@@ -1,11 +1,12 @@
 package com.macedonga.visor.domain.repository.glasses
 
 import com.macedonga.visor.domain.model.glasses.GlassesTarget
+import kotlinx.coroutines.flow.StateFlow
 
 /** Starts and stops what holds the glasses' session while no screen is open. */
 interface ConnectionControl {
     /** The person disconnected: Home does not connect again until a start or reconnect. */
-    val stoppedByUser: Boolean
+    val stoppedByUser: StateFlow<Boolean>
 
     /** Connect to [target], or to the pair chosen last. */
     fun start(target: GlassesTarget? = null)

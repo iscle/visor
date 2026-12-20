@@ -7,6 +7,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.macedonga.visor.R
+import com.macedonga.visor.domain.model.media.LivePhase
+import com.macedonga.visor.domain.model.media.LiveProblem
 import com.macedonga.visor.domain.model.media.STOP_BATTERY_LOW
 import com.macedonga.visor.domain.model.media.STOP_TEMPLES_CLOSED
 import com.macedonga.visor.domain.model.media.STOP_THERMAL
@@ -72,6 +74,14 @@ data class LiveUiState(
     val glasses: GlassesState,
 )
 
+/** A Live that failed for want of Wi-Fi or a network, now put right. */
+internal fun retries(s: LiveStatus, cur: LiveSettings, wifiOn: Boolean, lanReachable: Boolean): Boolean = when {
+    s.phase != LivePhase.FAILED -> false
+    s.problem == LiveProblem.WIFI_OFF -> if (cur.wifi == LiveWifi.NETWORK) lanReachable else wifiOn
+    s.problem == LiveProblem.NO_NETWORK -> cur.wifi != LiveWifi.NETWORK || (cur.wifiSsid.isNotBlank() && (cur.wifiOpen || cur.wifiPassword.isNotEmpty()))
+    else -> false
+}
+
 @HiltViewModel
 class LiveViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
@@ -128,6 +138,29 @@ class LiveViewModel @Inject constructor(
 
     /** The picture, decoded as it comes. */
     fun video() = LiveVideo(live)
+
+    // The permissions are asked once a visit; a no is not asked again each time the screen comes back.
+    private var asked = false
+
+    /**
+     * The screen is in view, with the permissions it needs [allowed] or not. Opening it starts the Live, as does coming
+     * back after the screen was off and it stopped. True when the screen should ask for the permissions.
+     */
+    fun opened(allowed: Boolean): Boolean {
+        if (status.value.phase != LivePhase.IDLE || running.value) return false
+        if (allowed) {
+            start()
+            return false
+        }
+        if (asked) return false
+        asked = true
+        return true
+    }
+
+    /** Back from the Wi-Fi panel with Wi-Fi on, or from settings after picking a network: the Live starts again. */
+    fun resumed(wifiOn: Boolean, lanReachable: Boolean) {
+        if (retries(status.value, settings.value, wifiOn, lanReachable)) start()
+    }
 
     fun start() {
         live.start(settingsRepository.settings.value)
