@@ -22,6 +22,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
@@ -128,20 +129,12 @@ class GlassesSettings @Inject constructor(private val connection: GlassesConnect
                 productId(build)?.let { id -> _state.update { it.copy(product = id) } }
             }
         }
-        scope.launch {
-            connection.state.map { it.link == LinkState.READY && it.info != null }.distinctUntilChanged().collect { ready ->
-                if (ready) {
-                    read(full = true)
-                } else {
-                    _state.update { it.copy(pending = emptyMap()) }
-                }
-            }
-        }
-        scope.launch {
+        // These two listen before the first read can ask anything.
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
             connection.serviceData.collect { if (it.serviceId == SVC_SETTINGS && it.messageType == MT_ACK) read() }
         }
         // Glasses without RLDrive (audio-only ones, #80) refuse it: the read ends then, not at its timeout.
-        scope.launch {
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
             connection.errors.collect { e ->
                 if (e.serviceId != SVC_RLDRIVE || e.errorId != NOT_SERVED) return@collect
                 // Only a pair never read is taken to have no store; a one-off refusal ends just that read.
@@ -150,6 +143,15 @@ class GlassesSettings @Inject constructor(private val connection: GlassesConnect
                     _state.update { it.copy(unserved = true, reading = false, stored = it.stored + it.pending, pending = emptyMap()) }
                 } else _state.update { it.copy(reading = false) }
                 sync?.let { it.refused = true; it.done.complete(Unit) }
+            }
+        }
+        scope.launch {
+            connection.state.map { it.link == LinkState.READY && it.info != null }.distinctUntilChanged().collect { ready ->
+                if (ready) {
+                    read(full = true)
+                } else {
+                    _state.update { it.copy(pending = emptyMap()) }
+                }
             }
         }
     }

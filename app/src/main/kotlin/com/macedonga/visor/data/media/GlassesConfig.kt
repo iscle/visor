@@ -28,6 +28,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -83,7 +84,7 @@ class GlassesConfig @Inject constructor(
 
     init {
         media.bugReportReader = { take(it) }
-        scope.launch {
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
             connection.errors.collect { e ->
                 if (e.serviceId != BUG_REPORTER || e.errorId != NOT_SERVED) return@collect
                 _state.update { if (it.params.isEmpty()) it.copy(unserved = true) else it }

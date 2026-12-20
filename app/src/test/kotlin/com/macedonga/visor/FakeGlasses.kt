@@ -40,7 +40,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
@@ -169,11 +168,7 @@ class FakeGlasses(private val reach: StoreReach, private val build: String = GEN
                     reach.settings().state.first { it.pair == target.serial }
                     say(MT_PEER_DEVICE_INFO, Wire.message { string(1, build); string(2, target.serial); string(6, CLASSIC) })
                 }
-                // Said until taken: right after a restart the app's settings may not be listening yet.
-                SVC_RLDRIVE -> while (!reach.settings().state.value.unserved) {
-                    out.send(DataXError(service, back, NOT_SERVED))
-                    delay(5)
-                }
+                SVC_RLDRIVE -> out.send(DataXError(service, back, NOT_SERVED))
                 SVC_BUG_REPORTER -> running.launch { checkNotNull(reach.media().bugReportReader)(report()) }
                 SVC_ATC -> if (m.info.messageType == 0x1010) {
                     say(0x1011, Wire.message { varint(1, 1); bytes(2, Wire.message { string(3, "192.168.49.2") }); varint(3, 20203) })
