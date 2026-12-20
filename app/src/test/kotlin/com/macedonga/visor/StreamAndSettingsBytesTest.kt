@@ -1,0 +1,95 @@
+package com.macedonga.visor
+
+import com.macedonga.visor.data.glasses.settings.*
+import com.macedonga.visor.data.media.*
+import com.macedonga.visor.domain.model.settings.*
+import com.macedonga.visor.domain.util.Wire
+import org.junit.Assert.*
+import org.junit.Test
+
+/** The Live view's requests and the settings store's messages, against recorded.txt. */
+class StreamAndSettingsBytesTest {
+    @Test
+    fun `stream requests`() {
+        pin("stream settings", sessionSettings(3, 10, 300, bypassDonCheck = true, allowOcr = true))
+        pin("stream settings, all off", sessionSettings(0, 0, 0, bypassDonCheck = false))
+        pin("stream audio", configureAudio(1, AudioConfig()))
+        pin("stream audio off", configureAudio(300, AudioConfig(16_000, 32_000, 1), enabled = false))
+        pin("stream video", configureVideo(2, VideoConfig(width = 1080, height = 1920, bitrate = 4_000_000, frameRate = 30, iFrameInterval = 2)))
+        pin("stream video full", configureVideo(2, VideoConfig("video/avc", 1, 2, 3, 4, 5, 6, 7)))
+        pin("stream photo", requestPhotoCapture())
+        pin("stream start", controlStream(3, StreamAction.START))
+        pin("stream stop", controlStream(0, StreamAction.STOP))
+        val refused = parseStreamAnswer(Pb.int(1, 2) + Pb.bytes(2, Pb.int(1, 5) + Pb.text(2, "busy")))
+        assertEquals(StreamAnswer(2, 5, "busy"), refused)
+        assertEquals("no error is success", StreamAnswer(2, 0, ""), parseStreamAnswer(Pb.int(1, 2)))
+    }
+
+    private val known = mapOf("kv" to linkedMapOf("w1" to 3L, LOCAL_WRITER to 7L), "other" to mapOf("w2" to 300L))
+    private val objects = listOf(PushObject("u1", "kv", byteArrayOf(1, 2)), PushObject("u2", "kv", ByteArray(0), deleted = true), PushObject("u3", "new", byteArrayOf(3)))
+
+    @Test
+    fun `a sync of the settings store`() {
+        pin("rldrive first", buildSync("ns", "r1", 0))
+        pin("rldrive first, known", buildSync("ns", "r1", 0, known, objects = objects, usecaseTag = "tag"))
+        pin("rldrive push", buildSync("ns", "r1", 2, known, objects = objects, terminated = true))
+        pin("rldrive no types", buildSync("ns", "r1", 1, types = emptyList()))
+    }
+
+    @Test
+    fun `a sync reads back`() {
+        val back = decodeSync(buildSync("ns", "r1", 2, known, objects = objects, terminated = true, usecaseTag = "tag"))
+        assertEquals(listOf<Any>("ns", 2L, true, "r1", "tag"), listOf(back.namespace, back.round, back.terminated, back.requestId, back.usecaseTag))
+        // Each pushed object is a step of our own writer.
+        assertEquals(mapOf("w1" to 3L, LOCAL_WRITER to 9L), back.versions["kv"])
+        assertEquals(mapOf(LOCAL_WRITER to 1L), back.versions["new"])
+        assertEquals(listOf("u1" to false, "u2" to true, "u3" to false), back.objects.map { it.uri to it.deleted })
+        assertEquals("0102", back.objects[0].bytes.toHexString())
+    }
+
+    private val big by lazy { buildSync("ns", "r1", 1, known, objects = List(60) { PushObject("uri$it", "kv", ByteArray(30) { b -> b.toByte() }) }) }
+
+    @Test
+    fun `over a kilobyte it goes in numbered pieces`() {
+        val small = buildSync("ns", "r1", 0)
+        assertArrayEquals(small, chunks(small).single())
+        val pieces = chunks(big)
+        assertEquals("one id for all", 1, pieces.map { (Pb.read(it).getValue(5).single() as ByteArray).decodeToString() }.distinct().size)
+        pieces.forEachIndexed { i, p -> pin("rldrive piece $i", still(p, "5", ::isUuidText)) }
+        pin("rldrive piece of one byte", still(chunks(small, 1).last(), "5", ::isUuidText))
+        val size = Wire.parse(small).bytes(2).size
+        assertEquals("the limit itself still goes whole", 1, chunks(small, size).size); assertEquals(2, chunks(small, size - 1).size)
+    }
+
+    @Test
+    fun `pieces are put together in any order`() = lineTest { line ->
+        val responder = RlDriveResponder(); val got = ArrayList<SyncReply>()
+        responder.handler = { reply, _ -> got += reply }
+        suspend fun give(payload: ByteArray, type: Int = MT_SYNC_MESSAGE) = line.ask(responder, SVC_RLDRIVE, type, payload)
+        val pieces = chunks(big)
+        give(pieces[0], type = 2)
+        pieces.reversed().forEach { assertEquals(0, got.size); give(it) }
+        assertEquals(60, got.single().objects.size); assertEquals("ns", got.single().namespace)
+        give(pieces[0]); assertEquals("the pieces were dropped once whole", 1, got.size)
+        give(buildSync("ns2", "r", 0)); assertEquals("ns2", got.last().namespace)
+    }
+
+    @Test
+    fun `a setting's value as the glasses take it`() {
+        fun write(kind: Kind, value: String, field: Int? = 12) = encodeWrite(SettingInfo("k", field, kind, null, null, true), value)
+        pin("setting true", write(Kind.BOOL, "true")!!); pin("setting false", write(Kind.BOOL, "false")!!)
+        pin("setting int", write(Kind.INT, " 300 ")!!); pin("setting negative int", write(Kind.INT, "-1")!!)
+        pin("setting text", write(Kind.STR, "\u00e9 ")!!); pin("setting float", write(Kind.FLOAT, "-0.5")!!)
+        assertNull(write(Kind.INT, "x")); assertNull(write(Kind.FLOAT, "x")); assertNull(write(Kind.BOOL, "true", field = null))
+    }
+
+    @Test
+    fun `an edited message keeps every field, its order and what it does not know`() {
+        val raw = ("0801" + "08ffffffffffffffffff01" + "12020102" + "2100000000000000ff" + "1d00000080" + "1200" + "f8ffffff0f01").hexToByteArray()
+        val fields = parseProto(raw)!!
+        assertEquals(listOf(1, 1, 2, 4, 3, 2, 536_870_911), fields.map { it.number }); assertEquals(-1, fields[1].varint)
+        assertArrayEquals(raw, encodeProto(fields))
+        for (bad in listOf("08", "1205", "0b", "0001", "210000", "1d00", "12ffffffffffffffffff01")) assertNull(bad, parseProto(bad.hexToByteArray()))
+        assertEquals(0, encodeProto(emptyList()).size)
+    }
+}

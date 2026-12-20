@@ -1,0 +1,574 @@
+package com.macedonga.visor
+
+import android.Manifest.permission.*
+import android.app.Application
+import android.graphics.Bitmap
+import android.hardware.Sensor
+import android.hardware.SensorManager
+import android.net.wifi.WifiManager
+import android.os.Looper
+import android.provider.Settings
+import android.util.Base64
+import androidx.test.core.app.ApplicationProvider
+import com.macedonga.visor.data.assistant.Hearing
+import com.macedonga.visor.data.assistant.SVC_TAR
+import com.macedonga.visor.data.assistant.Timers
+import com.macedonga.visor.data.glasses.connection.GlassesConnection
+import com.macedonga.visor.data.glasses.connection.GlassesWifi
+import com.macedonga.visor.data.glasses.connection.SVC_CLOUD_CONFIG
+import com.macedonga.visor.data.glasses.protocol.SVC_AIRSHIP
+import com.macedonga.visor.data.glasses.transport.LinkMeter
+import com.macedonga.visor.data.glasses.settings.GlassesSettings
+import com.macedonga.visor.data.glasses.settings.RlDriveResponder
+import com.macedonga.visor.data.identity.IdentityStore
+import com.macedonga.visor.data.identity.KeystoreSealer
+import com.macedonga.visor.data.internet.InternetSwitch
+import com.macedonga.visor.data.internet.RequestLog
+import com.macedonga.visor.data.kit.GlassesMotion
+import com.macedonga.visor.data.kit.KitWebApps
+import com.macedonga.visor.data.link.*
+import com.macedonga.visor.data.log.EventLog
+import com.macedonga.visor.data.maps.MapsStore
+import com.macedonga.visor.data.maps.MapsSupport
+import com.macedonga.visor.data.media.*
+import com.macedonga.visor.data.notifications.*
+import com.macedonga.visor.data.phone.*
+import com.macedonga.visor.data.webapps.*
+import com.macedonga.visor.domain.model.assistant.*
+import com.macedonga.visor.kit.protocol.Hello
+import com.macedonga.visor.kit.protocol.KitInternal
+import com.macedonga.visor.kit.protocol.Scope
+import com.macedonga.visor.kit.server.Caller
+import com.macedonga.visor.kit.server.Dispatcher
+import com.macedonga.visor.kit.server.Gate
+import com.macedonga.visor.kit.server.Routes
+import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.nio.file.Files
+import java.util.Locale
+import java.util.TimeZone
+import javax.inject.Provider
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.first
+import org.junit.After
+import org.junit.Assert.*
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.shadows.SensorEventBuilder
+import org.robolectric.shadows.ShadowSensor
+
+/** What the services with nothing to fetch send, whole messages against recorded.txt. */
+@OptIn(KitInternal::class)
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36], application = Application::class)
+class ServiceBytesTest {
+    private val app: Application get() = ApplicationProvider.getApplicationContext()
+    private val log by lazy { EventLog(app) }
+    private val requests = RequestLog()
+    private val none = Provider<GlassesConnection> { error("no glasses in this test") }
+    private fun allow(vararg p: String) = shadowOf(app).grantPermissions(*p)
+    private fun folder(): File = Files.createTempDirectory("test").toFile()
+    private fun text(payload: ByteArray, field: Int) = String(Pb.read(payload).getValue(field).single() as ByteArray)
+    private fun float(field: Int, value: Float) = byteArrayOf((field * 8 + 5).toByte()) + ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putFloat(value).array()
+    private val zone = TimeZone.getDefault()
+
+    @Before
+    fun place() { Locale.setDefault(Locale.US); TimeZone.setDefault(TimeZone.getTimeZone("Europe/Rome")) }
+
+    @After
+    fun home() { Locale.setDefault(Locale.US); TimeZone.setDefault(zone) }
+
+    // --- the link ---
+
+    @Test
+    fun `the first messages on a link`() = lineTest { line ->
+        connected(line, hello = true)
+        line.pinNext("hello canary")
+        line.pinNext("hello status", "2" to ::isUuidText)
+        // Its nanoseconds take one to five bytes, so it is built again here from what it says.
+        val clock = line.next()
+        val f = Pb.read(clock.payload)
+        val time = Pb.read(f.getValue(1).single() as ByteArray)
+        val uuid = f.getValue(3).single() as ByteArray
+        assertTrue(Math.abs((time.getValue(1).single() as Long) - System.currentTimeMillis() / 1000) < 60 && isUuidBytes(uuid))
+        assertArrayEquals(Pb.bytes(1, Pb.int(1, time.getValue(1).single() as Long) + Pb.int(2, time.getValue(2).single() as Long)) + Pb.text(2, "Europe/Rome") + Pb.bytes(3, uuid), clock.payload)
+        assertEquals(22 to 1, clock.service to clock.type)
+    }
+
+    @Test
+    fun `internet and link leases`() = lineTest { line ->
+        val (glasses, _) = connected(line)
+        val wifi = WifiLink(app, glasses, GlassesWifi(glasses), { error("no") }, { error("no") }, { error("no") }, log)
+        app.getSystemService(WifiManager::class.java).let { @Suppress("DEPRECATION") it.isWifiEnabled = false }
+        val service = LeaseService(log) { wifi }
+        val id = Pb.bytes(1, byteArrayOf(1, 2))
+        line.ask(service, LeaseService.SVC, 1, id); line.pinNext("lease internet")
+        line.ask(service, LeaseService.SVC, 1, id + Pb.int(2, 3)) // a block gets no answer
+        line.ask(service, LeaseService.SVC, 4, id); line.pinNext("lease link, no need")
+        line.ask(service, LeaseService.SVC, 4, id + Pb.int(6, 1)); line.pinNext("lease link, bluetooth")
+        line.ask(service, LeaseService.SVC, 4, id + Pb.int(7, 2)); line.pinNext("lease link, no wifi")
+        @Suppress("DEPRECATION")
+        app.getSystemService(WifiManager::class.java).isWifiEnabled = true
+        val store = IdentityStore(folder(), KeystoreSealer())
+        val albums = Albums(app); val airship = AirshipReceiver(folder())
+        val live = LiveStream(app, glasses, StreamReceiver(), store, { _, _ -> error("no other link") }, LinkMeter(), LiveOutputs(app, albums))
+        val media = media(glasses, airship)
+        val able = WifiLink(app, glasses, GlassesWifi(glasses), { live }, { media }, { Screencast(glasses, GlassesConfig(app, glasses, airship, media), live) }, log)
+        val other = LeaseService(log) { able }
+        line.ask(other, LeaseService.SVC, 4, id + Pb.int(7, 2)); line.pinNext("lease link, wifi")
+        line.ask(other, LeaseService.SVC, 3, id)
+    }
+
+    @Test
+    fun `an account to link`() = lineTest { line ->
+        val prompt = LinkPrompt(app, log)
+        fun ask(provider: Long) = com.macedonga.visor.domain.util.Wire.parse(Pb.int(1, provider) + Pb.text(2, "r1") + Pb.int(4, 1))
+        prompt.trigger(ask(6), 1, line.mux); line.pinNext("link prompt facebook")
+        prompt.trigger(ask(2), 1, line.mux); line.pinNext("link prompt whatsapp")
+    }
+
+    @Test
+    fun `the phone's internet state, and a ping`() = lineTest { line ->
+        val (glasses, _) = connected(line)
+        val service = InternetSwitch(app, { glasses }, log)
+        service.sharing = false
+        line.pinNext("internet off")
+        line.ask(service, InternetSwitch.SVC, 6)
+        line.pinNext("internet asked, off"); line.next()
+        line.ask(service.ping, InternetSwitch.PING_SVC, 1); line.pinNext("ping off")
+        val cm = app.getSystemService(android.net.ConnectivityManager::class.java)
+        val caps = org.robolectric.shadows.ShadowNetworkCapabilities.newInstance()
+        shadowOf(caps).addCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+        shadowOf(cm).setNetworkCapabilities(cm.activeNetwork, caps)
+        val props = android.net.LinkProperties().apply { setDnsServers(listOf(java.net.InetAddress.getByName("1.1.1.1"), java.net.InetAddress.getByName("8.8.8.8"))) }
+        shadowOf(cm).setLinkProperties(cm.activeNetwork, props)
+        service.sharing = true
+        line.pinNext("internet on")
+        line.ask(service, InternetSwitch.SVC, 6)
+        line.pinNext("internet asked, on"); line.next()
+        line.ask(service.ping, InternetSwitch.PING_SVC, 1); line.pinNext("ping on")
+    }
+
+    @Test
+    fun `the glasses' saved networks`() = lineTest { line ->
+        val (glasses, session) = connected(line)
+        val wifi = GlassesWifi(glasses)
+        val open = async { wifi.save("Cafe", "", open = true) }
+        line.nextFor(28).pinned("wifi start the app"); session.say(28, 2001, Pb.int(1, 1))
+        line.nextFor(SVC_CLOUD_CONFIG).pinned("wifi save, open"); session.say(SVC_CLOUD_CONFIG, 2, Pb.int(1, 7))
+        assertEquals(7, open.await())
+        val closed = async { wifi.save("Home", "secret", open = false) }
+        line.nextFor(SVC_CLOUD_CONFIG).pinned("wifi save, closed"); session.say(SVC_CLOUD_CONFIG, 2, Pb.int(1, 0))
+        assertEquals(0, closed.await())
+        val gone = async { wifi.remove("Home") }
+        line.nextFor(SVC_CLOUD_CONFIG).pinned("wifi remove"); session.say(SVC_CLOUD_CONFIG, 4, ByteArray(0))
+        assertEquals(0, gone.await())
+        val list = async { wifi.saved() }
+        line.nextFor(SVC_CLOUD_CONFIG).pinned("wifi list"); session.say(SVC_CLOUD_CONFIG, 6, Pb.bytes(2, Pb.text(1, "Cafe")) + Pb.bytes(2, Pb.text(1, " ")))
+        assertEquals(listOf("Cafe"), list.await())
+        // Glasses that do not know the single save get the list, once their fifteen seconds are over.
+        val unanswered = async { wifi.save("Cafe", "", open = true) }
+        line.nextFor(SVC_CLOUD_CONFIG)
+        line.nextFor(28); session.say(28, 2001, Pb.int(1, 1))
+        line.nextFor(SVC_CLOUD_CONFIG).pinned("wifi save as a list"); session.say(SVC_CLOUD_CONFIG, 2, Pb.int(1, 7))
+        assertEquals(7, unanswered.await())
+    }
+
+    @Test
+    fun `joining a network, and a network of the glasses' own`() = lineTest { line ->
+        val (glasses, session) = connected(line)
+        for ((i, net) in listOf("open" to "", "closed" to "secret").withIndex()) {
+            val joined = async { joinGlasses(glasses, "Net ${net.first}", net.second, bandwidth = if (i == 0) BW_UNSPECIFIED else BW_40MHZ, timeoutMs = 10_000) }
+            line.nextFor(SVC_ATC).pinned("join ${net.first}", "3" to ::isUuidBytes)
+            session.say(SVC_ATC, 0x1011, Pb.int(1, 1) + Pb.bytes(2, Pb.text(3, "fe80::1/64")) + Pb.bytes(2, Pb.text(3, "192.168.1.5/24")) + Pb.int(3, 20203))
+            joined.await()!!.let { assertTrue(it.ok); assertEquals("192.168.1.5", it.address) }
+        }
+        createSoftAp(line.mux, "Glasses", "secret", "IT")
+        line.nextFor(SVC_ATC).pinned("soft ap", "7" to ::isUuidBytes)
+    }
+
+    // --- files ---
+
+    @Test
+    fun `airship takes a file and refuses another`() = lineTest { line ->
+        val airship = AirshipReceiver(folder())
+        val uuid = ByteArray(16) { it.toByte() }
+        fun offer(namespace: String) = Pb.bytes(1, uuid) + Pb.int(2, 5) + Pb.text(3, namespace)
+        line.ask(airship, SVC_AIRSHIP, 1, offer("parfait")); line.pinNext("airship refuse")
+        line.ask(airship, SVC_AIRSHIP, 12, offer(NAMESPACE_MEDIA)); line.pinNext("airship accept")
+        line.ask(airship, SVC_AIRSHIP, 4, "hello".toByteArray())
+        line.ask(airship, SVC_AIRSHIP, 5); line.pinNext("airship check")
+        line.ask(airship, SVC_AIRSHIP, 6, Pb.int(1, 5) + Pb.int(2, 0x062c0215)); line.pinNext("airship complete")
+    }
+
+    @Test
+    fun `airship sends a file`() = lineTest { line ->
+        val airship = AirshipReceiver(folder())
+        val data = ByteArray(70_000) { (it * 7).toByte() }
+        val sent = async { airship.send(line.mux, "appmanager", "a.apk", data, uuid = ByteArray(16) { 9 }) }
+        val offer = line.next().also { it.pinned("airship offer") }
+        line.ask(airship, SVC_AIRSHIP, 2, channel = offer.channel and 0x7FFF)
+        var got = ByteArray(0)
+        while (true) {
+            val m = line.next()
+            when (m.type) { 4 -> got += m.payload; 5 -> { assertEquals(65_536, got.size); m.pinned("airship sender's check") }; else -> { m.pinned("airship sender's end"); break } }
+        }
+        assertArrayEquals(data, got)
+        line.ask(airship, SVC_AIRSHIP, 7, channel = offer.channel and 0x7FFF)
+        assertNull(sent.await())
+    }
+
+    @Test
+    fun `an app installed on the glasses`() = lineTest { line ->
+        val (glasses, session) = connected(line)
+        val airship = AirshipReceiver(folder())
+        val install = AppInstall(glasses, airship)
+        suspend fun start(name: String) {
+            line.next().pinned("app manager lease, $name"); session.say(56, 3, Pb.int(2, 1))
+            line.next().pinned("app manager start, $name"); session.say(66, 2001, Pb.int(1, 1))
+        }
+        val query = async { install.query("a.b") }
+        start("query")
+        line.pinNext("app query", "1.1" to ::isUuidText)
+        session.say(66, 2801, Pb.int(3, 12) + Pb.text(4, "1.2") + Pb.int(5, 1))
+        assertEquals("installed=true versionCode=12 versionName=1.2 sideloaded=false system=false entitled=false", query.await())
+        line.pinNext("app manager release")
+
+        val apk = File(folder(), "x.apk").apply { writeBytes(ByteArray(10) { 5 }) }
+        val run = async { install.install(apk, "a.b", 12) {} }
+        start("install")
+        line.pinNext("app install", "1.1" to ::isUuidText, "4" to { it.size == 16 })
+        session.say(66, 2501, ByteArray(0))
+        val offer = line.next()
+        assertEquals("a.b.apk", text(offer.payload, 4))
+        line.ask(airship, SVC_AIRSHIP, 7, channel = offer.channel and 0x7FFF)
+        assertEquals("transfer failed: refused", run.await())
+    }
+
+    @Test
+    fun `asking for a bug report`() = lineTest { line ->
+        val (glasses, _) = connected(line)
+        val media = media(glasses, AirshipReceiver(folder()))
+        for (mode in listOf(null, 2)) {
+            media.requestBugReport(mode)
+            val sent = line.nextFor(7006)
+            val id = text(sent.payload, 4).also { assertTrue(isUuidText(it.toByteArray())) }
+            // The same id again in the last entry.
+            pin("bug report, mode $mode", String(sent.payload, Charsets.ISO_8859_1).replace(id, "1".repeat(36)).toByteArray(Charsets.ISO_8859_1))
+        }
+    }
+
+    private fun media(glasses: GlassesConnection, airship: AirshipReceiver) =
+        MediaImport(app, Albums(app), glasses, airship, IdentityStore(folder(), KeystoreSealer()), { _, _ -> error("no other link") })
+
+    // --- sharing, media, icons ---
+
+    @Test
+    fun `a photo shared from the glasses`() = lineTest { line ->
+        val kind = LinkKind()
+        val messages = PhoneMessages(app, requests, log, TextReplies(), PhoneCalls(app, requests, log), PhoneCallControl(app, requests, log), RecentChats(), LinkPrompt(app, log), none)
+        val service = PhoneSharing(app, none, AirshipReceiver(folder()), messages, kind, requests, log)
+        val uuid = Pb.bytes(1, ByteArray(16) { 3 })
+        line.ask(service, PhoneSharing.SVC, 12); line.pinNext("sharing link, classic")
+        kind.set(true)
+        line.ask(service, PhoneSharing.SVC, 12); line.pinNext("sharing link, le")
+        line.ask(service, PhoneSharing.SVC, 5, uuid + Pb.bytes(8, ByteArray(0))); line.pinNext("sharing offload")
+        fun share(provider: Long, vararg to: String) = uuid + Pb.bytes(4, Pb.bytes(2, Pb.int(1, provider) + to.fold(ByteArray(0)) { o, n -> o + Pb.bytes(6, Pb.text(1, n)) }))
+        line.ask(service, PhoneSharing.SVC, 5, share(1)); line.pinNext("sharing share, another provider")
+        line.ask(service, PhoneSharing.SVC, 5, share(3, "+1")); line.pinNext("sharing share, not allowed")
+        allow(SEND_SMS)
+        line.ask(service, PhoneSharing.SVC, 5, share(3, "+1", "+2")); line.pinNext("sharing share, a group")
+        line.ask(service, PhoneSharing.SVC, 5, share(3, "+1")); line.pinNext("sharing share, no picture")
+        line.ask(service, PhoneSharing.SVC, 7, uuid); line.pinNext("sharing offer")
+
+        val picture = File(folder(), "p.jpg").apply { outputStream().use { Bitmap.createBitmap(20, 20, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.JPEG, 80, it) } }
+        service.take(Received(Offer(ByteArray(16) { 3 }, picture.length(), NAMESPACE_SHARING), picture, true))
+        val sms = shadowOf(app.getSystemService(android.telephony.SmsManager::class.java))
+        sms.clearLastSentMultimediaMessageParams()
+        line.ask(service, PhoneSharing.SVC, 5, share(3, "+1"))
+        while (sms.lastSentMultimediaMessageParams == null) delay(20)
+        shadowOf(sms.lastSentMultimediaMessageParams.sentIntent).let { app.sendOrderedBroadcast(it.savedIntent, null, null, null, android.app.Activity.RESULT_OK, null, null) }
+        val answer = async { line.next() }
+        while (!answer.isCompleted) { shadowOf(Looper.getMainLooper()).idle(); delay(20) }
+        answer.await().pinned("sharing share, sent", "2.3" to isNow(1000))
+    }
+
+    @Test
+    fun `the music player`() = lineTest { line ->
+        val service = PhoneMedia(app, log)
+        suspend fun idle() { repeat(3) { shadowOf(Looper.getMainLooper()).idle(); yield() } }
+        line.ask(service, PhoneMedia.SVC, 3); line.pinNext("media info, no access")
+        line.ask(service, PhoneMedia.SVC, 12, Pb.bytes(1, Pb.int(1, 1))); line.pinNext("media playlists")
+        line.ask(service, PhoneMedia.SVC, 12); line.pinNext("media playlists, no partner")
+        line.ask(service, PhoneMedia.SVC, 5); idle()
+        line.pinNext("media player, no access")
+
+        Settings.Secure.putString(app.contentResolver, "enabled_notification_listeners", "${app.packageName}/x.Y")
+        val controller = android.media.session.MediaSession(app, "player").controller
+        val cover = Bitmap.createBitmap(40, 40, Bitmap.Config.ARGB_8888)
+        shadowOf(controller).setPackageName("com.spotify.music")
+        shadowOf(controller).setMetadata(
+            android.media.MediaMetadata.Builder().putRating(android.media.MediaMetadata.METADATA_KEY_USER_RATING, android.media.Rating.newHeartRating(true))
+                .putBitmap(android.media.MediaMetadata.METADATA_KEY_ALBUM_ART, cover).build(),
+        )
+        shadowOf(app.getSystemService(android.media.session.MediaSessionManager::class.java)).addController(controller)
+        val fresh = PhoneMedia(app, log)
+        line.ask(fresh, PhoneMedia.SVC, 5, channel = 0x8002); idle()
+        // The first one hears of the player too, on its own channel.
+        line.nextOn(2).pinned("media player, spotify")
+        val jpeg = java.io.ByteArrayOutputStream().also { cover.compress(Bitmap.CompressFormat.JPEG, 70, it) }.toByteArray()
+        var got = ByteArray(0)
+        do {
+            val m = line.nextOn(2); val piece = jpeg.copyOfRange(got.size, minOf(jpeg.size, got.size + 1024)); got += piece
+            assertArrayEquals(Pb.bytes(1, piece), m.payload); assertEquals(if (got.size == jpeg.size) 102 else 101, m.type)
+        } while (got.size < jpeg.size)
+        line.ask(fresh, PhoneMedia.SVC, 3, channel = 0x8002); line.nextOnType(4).pinned("media info, spotify")
+    }
+
+    private suspend fun Line.nextOnType(type: Int): Dx { while (true) next().let { if (it.type == type) return it } }
+
+    @Test
+    fun `an app's icon`() = lineTest { line ->
+        val icon = android.graphics.drawable.ColorDrawable(android.graphics.Color.RED)
+        shadowOf(app.packageManager).apply { installPackage(android.content.pm.PackageInfo().apply { packageName = "a.b" }); setApplicationIcon("a.b", icon) }
+        val service = NotifyIcons(app)
+        line.ask(service, 46, 9, Pb.text(1, "no.such")); line.pinNext("icon unknown")
+        line.ask(service, 46, 9, Pb.text(1, "a.b"))
+        val jpeg = iconBytes(icon, 78, Bitmap.CompressFormat.JPEG)
+        line.next().let { assertEquals(10, it.type); assertArrayEquals(Pb.text(1, "a.b") + Pb.int(2, 1) + Pb.bytes(3, jpeg), it.payload) }
+    }
+
+    @Test
+    fun `motion activity is never on`() = lineTest { line ->
+        line.ask(MotionActivity, MotionActivity.SVC, 1); line.pinNext("motion activity")
+    }
+
+    // --- sensors ---
+
+    private val sensors get() = app.getSystemService(SensorManager::class.java)
+    private fun start(vararg sensor: Long) = Pb.bytes(1, sensor.map { it.toByte() }.toByteArray()) + float(2, 10f)
+
+    private fun reading(type: Int, at: Long, vararg values: Float) =
+        shadowOf(sensors).sendSensorEventToListeners(SensorEventBuilder.newBuilder().setSensor(sensors.getDefaultSensor(type)!!).setTimestamp(at).setValues(values).build())
+
+    @Test
+    fun `a sensor the phone lacks, and one nobody knows`() = lineTest { line ->
+        val service = PhoneSensors(app, log)
+        line.ask(service, PhoneSensors.SVC, 1, start(2)); line.pinNext("sensor lacking")
+        line.ask(service, PhoneSensors.SVC, 1, start(9)); line.pinNext("sensor unknown")
+    }
+
+    @Test
+    fun `readings of one sensor and of the orientation`() = lineTest { line ->
+        val service = PhoneSensors(app, log)
+        for (type in listOf(Sensor.TYPE_ACCELEROMETER, Sensor.TYPE_ROTATION_VECTOR)) shadowOf(sensors).addSensor(ShadowSensor.newInstance(type))
+        line.ask(service, PhoneSensors.SVC, 1, start(0))
+        // A time below zero, as the first reading with a real one is dropped: see the next test.
+        reading(Sensor.TYPE_ACCELEROMETER, -1, 1f, -2f, 9.8f)
+        line.pinNext("sensor accelerometer", "1.2" to isNow(1000))
+        line.ask(service, PhoneSensors.SVC, 2, start(0))
+        line.ask(service, PhoneSensors.SVC, 1, start(5))
+        reading(Sensor.TYPE_ROTATION_VECTOR, -1, .5f, .5f, .5f, .5f)
+        line.pinNext("sensor orientation", "1.2" to isNow(1000))
+    }
+
+    @Test
+    fun `BUG - a reading with a real time is never sent`() = lineTest { line ->
+        val service = PhoneSensors(app, log)
+        shadowOf(sensors).addSensor(ShadowSensor.newInstance(Sensor.TYPE_ACCELEROMETER))
+        line.ask(service, PhoneSensors.SVC, 1, start(0))
+        for (second in 1..3L) reading(Sensor.TYPE_ACCELEROMETER, second * 1_000_000_000, second.toFloat(), 0f, 0f)
+        reading(Sensor.TYPE_ACCELEROMETER, -1, 8f, 0f, 0f)
+        // Only the last one comes, of all sent before the next flush.
+        val reading = Pb.read(line.next().payload).getValue(1).single() as ByteArray
+        assertArrayEquals(float(3, 8f).copyOfRange(1, 5), Pb.read(reading).getValue(3).single() as ByteArray)
+    }
+
+    // --- timers and maps ---
+
+    @Test
+    fun `timers, alarms and reminders`() = lineTest { line ->
+        val service = Timers(File(folder(), "timers.json"))
+        suspend fun sync(name: String) = line.pinNext("timers sync $name", "2" to ::isUuidText)
+        val timer = Pb.text(1, "t1") + Pb.int(2, 1) + Pb.text(6, "Pasta") + Pb.bytes(101, Pb.int(1, 60_000))
+        line.ask(service, SVC_TAR, 10); line.pinNext("timers asked"); sync("none")
+        line.ask(service, SVC_TAR, 1, Pb.bytes(1, timer)); line.pinNext("timers create"); sync("one")
+        line.ask(service, SVC_TAR, 3, Pb.bytes(1, timer + Pb.text(6, "Rice"))); line.pinNext("timers update"); sync("changed")
+        line.ask(service, SVC_TAR, 3, Pb.bytes(1, Pb.text(1, "zz"))); line.pinNext("timers update, unknown")
+        line.ask(service, SVC_TAR, 7, Pb.bytes(1, Pb.int(2, 1))); line.pinNext("timers query")
+        line.ask(service, SVC_TAR, 7, Pb.bytes(1, Pb.int(2, 2))); line.pinNext("timers query, none")
+        line.ask(service, SVC_TAR, 5, Pb.bytes(1, Pb.text(1, "zz"))); line.pinNext("timers delete, unknown")
+        line.ask(service, SVC_TAR, 5, Pb.bytes(1, Pb.text(1, "t1"))); line.pinNext("timers delete"); sync("gone")
+        // With no id of its own it gets one, added at its end.
+        line.ask(service, SVC_TAR, 1, Pb.bytes(1, Pb.int(2, 2))); line.pinNext("timers create, no id", "2.1" to ::isUuidText)
+    }
+
+    @Test
+    fun `the maps app's own services`() = lineTest { line ->
+        for (type in 2..18 step 2) { line.ask(MapsSupport(), MapsSupport.SVC, type); line.pinNext("maps support $type") }
+        for ((locale, name) in listOf(Locale.US to "us", Locale.ITALY to "italy")) {
+            Locale.setDefault(locale)
+            Settings.System.putString(app.contentResolver, Settings.System.TIME_12_24, if (locale == Locale.US) "12" else "24")
+            line.ask(MapsStore(app), MapsStore.SVC, 0); line.pinNext("maps store $name")
+        }
+        val changed = Pb.bytes(1, Pb.int(1, 1) + Pb.int(3, 2) + Pb.bytes(7, ByteArray(0)))
+        line.ask(MapsStore(app), MapsStore.SVC, 1, changed); line.pinNext("maps store set")
+        line.ask(MapsStore(app), MapsStore.SVC, 0); line.pinNext("maps store changed")
+    }
+
+    // --- hearing and motion ---
+
+    @Test
+    fun `hearing, from the phone`() = lineTest { line ->
+        val (glasses, _) = connected(line)
+        val hearing = Hearing(glasses)
+        hearing.start(FocusStyle.BOOSTED)
+        // App data {1 key, 2 value} pairs: the session id is random.
+        line.next().let { m ->
+            val text = String(m.payload, Charsets.ISO_8859_1)
+            val id = Regex("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}").find(text)!!.value
+            pin("hearing start", text.replace(id, "1".repeat(36)).toByteArray(Charsets.ISO_8859_1))
+        }
+        hearing.stop(); line.pinNext("hearing stop")
+        hearing.tune(FocusStyle.STANDARD, -2); line.pinNext("hearing tune", "11" to ::isUuidText)
+        hearing.tuneCorrection(CorrectionTone(3, -3, 9, noisy = true)); line.pinNext("hearing correction, noisy")
+        hearing.tuneCorrection(CorrectionTone()); line.pinNext("hearing correction")
+        hearing.resume(); line.pinNext("hearing resume", "1" to ::isUuidText)
+        val tone = async { hearing.playTone(Ear.RIGHT, 2000, 35, on = true) }
+        line.next().let { m ->
+            val id = Pb.read(m.payload).getValue(5).single() as Long
+            assertEquals(2, m.type)
+            assertArrayEquals(Pb.int(1, 2) + Pb.int(2, 2000) + Pb.int(3, 35) + Pb.int(4, 1) + Pb.int(5, id), m.payload)
+        }
+        // Answered on the channel the glasses opened, and everything after goes there.
+        line.ask(hearing, 31337, 17, Pb.int(3, 1), channel = 0x8005)
+        assertTrue(tone.await())
+        val fit = async { hearing.fit(Thresholds(10, 20, 30), Thresholds(15, 25, 999)) }
+        line.pinNext("hearing fit", "3" to ::isUuidText)
+        line.ask(hearing, 31337, 6, Pb.int(1, 1), channel = 0x8005)
+        assertTrue(fit.await())
+    }
+
+    @Test
+    fun `speech and motion from the glasses' daemon`() = lineTest { line ->
+        val (glasses, session) = connected(line)
+        val motion = GlassesMotion(glasses, log)
+        suspend fun restart(name: String) {
+            line.next().pinned("motion $name stop"); sayIntent(session)
+            line.next().pinned("motion $name start"); sayIntent(session)
+        }
+        val said = async { motion.say(" Hello ") }
+        restart("speech")
+        line.pinNext("motion speech configure"); session.say(1027, 8, Pb.int(2, 1))
+        line.pinNext("motion speech play"); session.say(1027, 41, Pb.int(2, 1))
+        said.await()
+
+        val samples = async { withTimeoutOrNull(20_000) { motion.samples(50).first() } }
+        restart("stream")
+        line.pinNext("motion reset")
+        line.pinNext("motion configure"); session.say(1027, 8, Pb.int(2, 1))
+        line.pinNext("motion record"); session.say(1027, 2, Pb.int(2, 1))
+        line.pinNext("motion subscribe"); session.say(1027, 31, Pb.int(2, 1) + Pb.text(4, "accelerometer"))
+        val triple = ByteBuffer.allocate(24).order(ByteOrder.LITTLE_ENDIAN).putDouble(1.0).putDouble(2.0).putDouble(3.0).array()
+        val batch = Pb.bytes(1, Pb.text(1, "accelerometer") + Pb.bytes(2, byteArrayOf(7)) + Pb.bytes(3, triple) + Pb.int(4, 3))
+        val feeding = launch { while (true) { session.say(1027, 32, batch); delay(50) } }
+        assertEquals(7_000_000L, samples.await()!!.time)
+        feeding.cancel()
+        line.pinNext("motion unsubscribe"); line.pinNext("motion stop recording"); line.pinNext("motion cleanup"); line.pinNext("motion stop daemon")
+    }
+
+    private fun sayIntent(session: PretendSession) = session.say(28, com.macedonga.visor.data.glasses.connection.SnApp.MT_SNINTENT + 1, ByteArray(0))
+
+    // --- web apps ---
+
+    private fun webApps(glasses: GlassesConnection): Triple<WebApps, GlassesSettings, KitWebApps> {
+        app.getSharedPreferences("web_apps", 0).edit().putStringSet("bluetooth_origins", setOf("https://a.b")).commit()
+        val airship = AirshipReceiver(folder())
+        val bluetooth = WebAppBluetooth(app, GlassesConfig(app, glasses, airship, media(glasses, airship)), log)
+        val settings = GlassesSettings(glasses, RlDriveResponder())
+        val kit = KitWebApps(app, bluetooth, log)
+        return Triple(WebApps(app, { glasses }, { settings }, WebBleScans(app, { kit }, log), log), settings, kit)
+    }
+
+    @Test
+    fun `managing the glasses' web apps`() = lineTest { line ->
+        val (glasses, _) = connected(line)
+        val (service, settings, _) = webApps(glasses)
+        val entry = Pb.bytes(3, Pb.text(1, "k1") + Pb.bytes(2, Pb.bytes(1, Pb.text(1, "Clock") + Pb.text(2, "icon")) + Pb.text(2, "https://clock.example")))
+        assertTrue(settings.write("partner_app_settings", Base64.encodeToString(entry, Base64.NO_WRAP)))
+        suspend fun manage(action: Long, name: String, rest: ByteArray = ByteArray(0)) {
+            line.ask(service, WebApps.SVC, 15, Pb.text(1, "r1") + Pb.int(2, action) + rest, channel = 0x8077)
+            line.nextOn(0x77).pinned("web apps $name")
+        }
+        manage(3, "list"); manage(1, "create, not https", Pb.text(4, "http://a.b")); manage(1, "create, not read", Pb.text(4, "https://a.b"))
+        manage(2, "delete, unknown", Pb.text(5, "zz")); manage(4, "update, unknown", Pb.text(5, "zz")); manage(5, "open"); manage(6, "status"); manage(9, "unknown")
+        line.ask(service, WebApps.SVC, 11, Pb.text(1, "r2") + Pb.text(2, "https://a.b"), channel = 0x8077); line.nextOn(0x77).pinned("web apps cookies")
+    }
+
+    private fun seen(rssi: Int, power: Int?, record: ByteArray?): android.bluetooth.le.ScanResult {
+        val device = android.bluetooth.BluetoothAdapter.getDefaultAdapter().getRemoteDevice("00:11:22:33:44:55")
+        val parsed = record?.let { android.bluetooth.le.ScanRecord::class.java.getMethod("parseFromBytes", ByteArray::class.java).invoke(null, it) as android.bluetooth.le.ScanRecord }
+        return android.bluetooth.le.ScanResult(device, 0, 1, 0, 0, power ?: android.bluetooth.le.ScanResult.TX_POWER_NOT_PRESENT, rssi, 0, parsed, 0)
+    }
+
+    private val scanner get() = app.getSystemService(android.bluetooth.BluetoothManager::class.java).adapter.bluetoothLeScanner
+    private fun callback() = shadowOf(scanner).scanCallbacks.single()
+
+    @Test
+    fun `devices a web app scans for`() = lineTest { line ->
+        val (glasses, _) = connected(line)
+        val (service, _, _) = webApps(glasses)
+        allow(BLUETOOTH_SCAN, BLUETOOTH_CONNECT)
+        line.ask(service, WebApps.SVC, 17, Pb.text(1, "s1") + Pb.int(2, 1) + Pb.int(3, 1), channel = 0x8077)
+        line.nextOn(0x77).pinned("web scan started")
+        // No real device has a signal above 0 dBm; see the next test.
+        callback().onScanResult(1, seen(rssi = 4, power = null, record = null))
+        line.nextOn(0x77).pinned("web scan bare", "10" to isNow(1000))
+        line.ask(service, WebApps.SVC, 19, channel = 0x8077)
+
+        line.ask(service, WebApps.SVC, 17, Pb.text(1, "s2") + Pb.int(2, 1), channel = 0x8078); line.nextOn(0x78)
+        val full = bytes("0409486921") + bytes("03030d18") + bytes("05ffe000aabb") + bytes("04160f1864")
+        callback().onScanResult(1, seen(rssi = 4, power = 7, record = full))
+        line.nextOn(0x78).pinned("web scan full", "10" to isNow(1000))
+    }
+
+    private fun bytes(hex: String) = hex.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
+
+    @Test
+    fun `BUG - a real signal strength, below zero, throws in the scan's callback`() = lineTest { line ->
+        val (glasses, _) = connected(line)
+        val (service, _, _) = webApps(glasses)
+        allow(BLUETOOTH_SCAN, BLUETOOTH_CONNECT)
+        line.ask(service, WebApps.SVC, 17, Pb.text(1, "s1") + Pb.int(2, 1), channel = 0x8077)
+        assertThrows(IllegalArgumentException::class.java) { callback().onScanResult(1, seen(rssi = -60, power = null, record = null)) }
+    }
+
+    @Test
+    fun `BUG - a web app speaking to the kit through a scan never hears an answer`() = lineTest { line ->
+        val (glasses, _) = connected(line)
+        val (service, _, kit) = webApps(glasses)
+        val gate = object : Gate {
+            override fun admit(uid: Int): Caller? = null
+            override fun granted(caller: Caller): Set<Scope> = emptySet()
+            override fun grants(): Map<String, Set<Scope>> = emptyMap()
+            override fun setGranted(app: String, scopes: Set<Scope>) = false
+            override fun greeted(caller: Caller, hello: Hello) = Unit
+        }
+        kit.start(Dispatcher("1", gate, Routes()) {})
+        fun scan(id: Int, json: String): ByteArray {
+            val frame = "VDK1".toByteArray() + 0 + ByteBuffer.allocate(4).putInt(id).array() + json.toByteArray()
+            return Pb.text(1, "s1") + Pb.bytes(4, Pb.bytes(4, Pb.int(1, 0xFFFF) + Pb.bytes(2, Pb.bytes(1, frame))))
+        }
+        line.ask(service, WebApps.SVC, 17, scan(1, """{"origin":"https://a.b","session":"x","open":true}"""), channel = 0x8077)
+        line.nextOn(0x77).pinned("kit web app opened")
+        line.ask(service, WebApps.SVC, 17, scan(2, """{"origin":"https://a.b","session":"x","rpc":{"jsonrpc":"2.0","id":1,"method":"no.such"}}"""), channel = 0x8078)
+        // The answer is an advertisement with a signal of -40, which the encoder refuses; it is dropped without a word.
+        line.nextOn(0x78)
+        assertNull(withTimeoutOrNull(1_000) { line.nextOn(0x77) })
+    }
+}
