@@ -26,7 +26,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.Lifecycle
 import com.macedonga.visor.R
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.common.openAppPage
@@ -135,9 +136,8 @@ fun PhoneAccessScreen(model: PhoneAccessViewModel = hiltViewModel()) {
         tick++
     }
     val companion = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { tick++ }
-    LifecycleResumeEffect(Unit) {
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         tick++
-        onPauseOrDispose { }
     }
 
     SettingsPage(stringResource(R.string.topic_phone), light = 0.35f) {

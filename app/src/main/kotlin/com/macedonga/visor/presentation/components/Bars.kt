@@ -32,7 +32,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.Lifecycle
 import com.macedonga.visor.R
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.common.asHeading
@@ -87,9 +88,8 @@ val CARD_RADIUS = 18.dp
 @Composable
 fun <T> rememberOnResume(read: () -> T): MutableState<T> {
     val state = remember { mutableStateOf(read()) }
-    LifecycleResumeEffect(Unit) {
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         state.value = read()
-        onPauseOrDispose { }
     }
     return state
 }

@@ -47,6 +47,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -65,6 +66,8 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.macedonga.visor.R
 import com.macedonga.visor.domain.model.glasses.GlassesFacts
@@ -171,16 +174,16 @@ fun HomeScreen(
 
     var allowed by remember { mutableStateOf(context.allows(Manifest.permission.BLUETOOTH_CONNECT)) }
     val activity = LocalActivity.current
+    // Refused for good, Android asks no more: the next tap on Allow opens Visor's own page, not this answer.
+    var refused by rememberSaveable { mutableStateOf(false) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
         allowed = context.allows(Manifest.permission.BLUETOOTH_CONNECT)
-        // Refused for good, Android asks no more: Visor's own page is the way left.
         val connect = Manifest.permission.BLUETOOTH_CONNECT
-        if (!allowed && result[connect] == false && activity?.shouldShowRequestPermissionRationale(connect) == false) openAppPage(context)
+        refused = !allowed && result[connect] == false && activity?.shouldShowRequestPermissionRationale(connect) == false
     }
-    LifecycleResumeEffect(Unit) {
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         allowed = context.allows(Manifest.permission.BLUETOOTH_CONNECT)
         model.refresh()
-        onPauseOrDispose { }
     }
     // The glasses push their battery only when the percentage moves, so the home in view asks for it every minute.
     val ready = ui.glasses.link == LinkState.READY
@@ -452,7 +455,7 @@ fun HomeScreen(
                         })
                         else -> StatusPill(
                             ui.glasses, mood, ui.lastBattery, paired = ui.paired, allowed = allowed,
-                            onAllow = { ask.launch(Need.NEARBY.ask(context)) }, onSetUp = onSetUp, onChangeOwner = onChangeOwner,
+                            onAllow = { if (refused) openAppPage(context) else ask.launch(Need.NEARBY.ask(context)) }, onSetUp = onSetUp, onChangeOwner = onChangeOwner,
                             band = ui.glasses.device?.bandBattery ?: ours?.battery,
                             bandCharging = ui.glasses.device?.bandCharging ?: (ours?.charging == true),
                         )

@@ -56,7 +56,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
 import com.macedonga.visor.R
@@ -112,9 +113,8 @@ fun IntegrationsScreen(open: (NavKey) -> Unit, model: IntegrationsViewModel = hi
     val ui by model.state.collectAsStateWithLifecycle()
     var adding by rememberSaveable { mutableStateOf(false) }
     // Coming back here, a server that could not be reached is tried again.
-    LifecycleResumeEffect(Unit) {
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         ui.servers.filter { it.enabled && ui.statuses[it.id]?.phase != McpStatus.Phase.READY }.forEach { model.check(it.id) }
-        onPauseOrDispose { }
     }
     SettingsPage(stringResource(R.string.mcp_title)) {
         item(key = "servers") {
@@ -243,11 +243,11 @@ fun integrationsSummary(model: IntegrationsViewModel = hiltViewModel()): String?
 @Composable
 private fun AddServerSheet(model: IntegrationsViewModel, onDismiss: () -> Unit, onAdded: (String) -> Unit) {
     val scope = rememberCoroutineScope()
-    var url by remember { mutableStateOf("") }
-    var name by remember { mutableStateOf("") }
+    var url by rememberSaveable { mutableStateOf("") }
+    var name by rememberSaveable { mutableStateOf("") }
     var auth by remember { mutableStateOf(AuthKind.NONE) }
     var secret by remember { mutableStateOf("") }
-    var header by remember { mutableStateOf("") }
+    var header by rememberSaveable { mutableStateOf("") }
     var probing by remember { mutableStateOf(false) }
     var probe by remember { mutableStateOf<Probe?>(null) }
     val address = url.trim()
@@ -358,17 +358,18 @@ fun IntegrationScreen(id: String, onGone: () -> Unit, model: IntegrationsViewMod
     }
     val activity = LocalActivity.current
     var lanAllowed by remember { mutableStateOf(localNetworkAllowed(context)) }
+    // Refused for good, the next tap on Allow opens Visor's own page, not the answer itself.
+    var lanRefused by rememberSaveable { mutableStateOf(false) }
     val askLan = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         lanAllowed = it
         if (it) model.check(id)
-        else if (Build.VERSION.SDK_INT >= 37 && activity?.shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_LOCAL_NETWORK) == false) openAppPage(context)
+        lanRefused = !it && Build.VERSION.SDK_INT >= 37 && activity?.shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_LOCAL_NETWORK) == false
     }
     // A grant made in the system's own page counts on the way back.
-    LifecycleResumeEffect(Unit) {
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         val now = localNetworkAllowed(context)
         if (now && !lanAllowed) model.check(id)
         lanAllowed = now
-        onPauseOrDispose { }
     }
     val needsLan by produceState(false, lanAllowed, server.url) { value = !lanAllowed && reachesLocalNetwork(server.url) }
     val mine = ui.signIn.takeIf { it.id == id }
@@ -401,7 +402,7 @@ fun IntegrationScreen(id: String, onGone: () -> Unit, model: IntegrationsViewMod
                     { ToggleRow(stringResource(R.string.mcp_use), server.enabled, onChange = { on -> update { it.copy(enabled = on) } }) },
                     if (needsLan) row {
                         RowFrame(stringResource(R.string.mcp_local_network), onClick = null) {
-                            ActionPill(stringResource(R.string.allow), { if (Build.VERSION.SDK_INT >= 37) askLan.launch(Manifest.permission.ACCESS_LOCAL_NETWORK) }, modifier = Modifier.padding(start = 12.dp))
+                            ActionPill(stringResource(R.string.allow), { if (lanRefused) openAppPage(context) else if (Build.VERSION.SDK_INT >= 37) askLan.launch(Manifest.permission.ACCESS_LOCAL_NETWORK) }, modifier = Modifier.padding(start = 12.dp))
                         }
                     } else null,
                 )

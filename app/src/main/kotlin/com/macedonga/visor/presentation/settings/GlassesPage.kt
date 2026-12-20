@@ -21,7 +21,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
 import com.macedonga.visor.R
@@ -63,9 +64,8 @@ fun GlassesPage(open: (NavKey) -> Unit, model: GlassesPageViewModel = hiltViewMo
     val context = LocalContext.current
     val back = LocalBack.current
     val ui by model.state.collectAsStateWithLifecycle()
-    LifecycleResumeEffect(Unit) {
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         model.refresh()
-        onPauseOrDispose { }
     }
     val ready = ui.glasses.link == LinkState.READY
     val searching = ui.running && !ready && ui.glasses.link != LinkState.DISCONNECTED && ui.glasses.link != LinkState.LOST

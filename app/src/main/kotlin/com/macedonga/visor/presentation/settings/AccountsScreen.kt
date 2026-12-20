@@ -9,7 +9,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.macedonga.visor.R
 import com.macedonga.visor.domain.model.account.LinkOutcome
@@ -36,9 +37,8 @@ fun AccountsScreen(model: AccountsViewModel = hiltViewModel()) {
     val ready = ui.glasses.link == LinkState.READY
     LaunchedEffect(ready) { if (ready) model.refreshMeta() }
     // Read again on return: an account linked meanwhile gets its Link.
-    LifecycleResumeEffect(Unit) {
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         model.refreshAccounts()
-        onPauseOrDispose { }
     }
     val providers = AccountRow.entries.filter { it.type != null }.sortedByDescending { it.type == ui.asked }
 

@@ -66,7 +66,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.Lifecycle
 import coil3.compose.AsyncImage
 import coil3.imageLoader
 import com.macedonga.visor.R
@@ -617,9 +618,8 @@ private fun RefusedPill(onChangeOwner: () -> Unit, modifier: Modifier) {
     val context = LocalContext.current
     var metaAi by remember { mutableStateOf(metaAiInstalled(context)) }
     // Checked again on the way back, since uninstalling it happens in the system's own page.
-    LifecycleResumeEffect(Unit) {
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         metaAi = metaAiInstalled(context)
-        onPauseOrDispose { }
     }
     // Closed again whenever Meta AI comes or goes, so a reinstall never opens it by itself.
     var explaining by remember(metaAi) { mutableStateOf(false) }

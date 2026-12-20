@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -267,7 +268,7 @@ private fun DeveloperRows(model: AppsViewModel) {
 /** A name and the scopes for a new program. */
 @Composable
 private fun NewClientSheet(onDismiss: () -> Unit, onCreate: (String, Set<Scope>, String?, List<String>) -> Unit) {
-    var name by remember { mutableStateOf("") }
+    var name by rememberSaveable { mutableStateOf("") }
     var scopes by remember { mutableStateOf(setOf<Scope>()) }
     var webhook by remember { mutableStateOf("") }
     var topics by remember { mutableStateOf(setOf<String>()) }

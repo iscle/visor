@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -148,8 +149,8 @@ fun WebAppsSection(model: WebAppsViewModel = hiltViewModel()) {
         }
     }
     if (adding) {
-        var name by remember { mutableStateOf("") }
-        var url by remember { mutableStateOf("https://") }
+        var name by rememberSaveable { mutableStateOf("") }
+        var url by rememberSaveable { mutableStateOf("https://") }
         VisorSheet({ adding = false }) {
             SheetTitle(stringResource(R.string.apps_webapp_add))
             SheetField(name, { name = it }, hint = stringResource(R.string.webapps_name), focus = true)

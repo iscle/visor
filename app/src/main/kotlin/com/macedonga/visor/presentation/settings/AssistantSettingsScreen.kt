@@ -36,7 +36,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
 import com.macedonga.visor.R
@@ -112,15 +113,18 @@ fun AssistantSettingsScreen(open: (NavKey) -> Unit, model: AssistantSettingsView
     val partner = isPhoneVoice(voice)
     val activity = LocalActivity.current
     var hearing by rememberOnResume { Need.MIC.granted(context) }
+    // Refused for good, the next tap on Allow opens Visor's own page, not the answer itself.
+    var hearingRefused by rememberSaveable { mutableStateOf(false) }
     val askHearing = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         hearing = granted
-        if (!granted && activity?.shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO) == false) openAppPage(context)
+        hearingRefused = !granted && activity?.shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO) == false
     }
     // Android 17 blocks home-network addresses without the local network permission (#184).
     var lanAllowed by rememberOnResume { localNetworkAllowed(context) }
+    var lanRefused by rememberSaveable { mutableStateOf(false) }
     val askLan = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         lanAllowed = granted
-        if (!granted && Build.VERSION.SDK_INT >= 37 && activity?.shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_LOCAL_NETWORK) == false) openAppPage(context)
+        lanRefused = !granted && Build.VERSION.SDK_INT >= 37 && activity?.shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_LOCAL_NETWORK) == false
     }
     val lanUrls = listOfNotNull(
         ui.config.baseUrl.takeIf { ui.config.provider == Provider.OPENAI_COMPATIBLE },
@@ -195,16 +199,15 @@ fun AssistantSettingsScreen(open: (NavKey) -> Unit, model: AssistantSettingsView
         }
     }
     // Back from the browser without signing in: the row stops waiting.
-    LifecycleResumeEffect(Unit) {
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         model.leftBrowser()
-        onPauseOrDispose { }
     }
     val plan = ui.config.provider == Provider.CHATGPT
     LaunchedEffect(plan, ui.config.chatGpt, ui.noteShown) {
         if (plan && ui.config.chatGpt.isNotEmpty() && !ui.noteShown) sheet = "plan_note"
     }
 
-    var trial by remember { mutableStateOf("") }
+    var trial by rememberSaveable { mutableStateOf("") }
     var trialError by remember { mutableStateOf<Throwable?>(null) }
     var trying by remember { mutableStateOf(false) }
     var ttsTrying by remember { mutableStateOf(false) }
@@ -219,12 +222,12 @@ fun AssistantSettingsScreen(open: (NavKey) -> Unit, model: AssistantSettingsView
                 { VisorToggleRow(model.toggle("assistant")!!, sub = ui.phase.words()) },
                 if (!hearing) row {
                     RowFrame(stringResource(R.string.access_mic), onClick = null) {
-                        ActionPill(stringResource(R.string.allow), { askHearing.launch(Manifest.permission.RECORD_AUDIO) }, modifier = Modifier.padding(start = 12.dp))
+                        ActionPill(stringResource(R.string.allow), { if (hearingRefused) openAppPage(context) else askHearing.launch(Manifest.permission.RECORD_AUDIO) }, modifier = Modifier.padding(start = 12.dp))
                     }
                 } else null,
                 if (needsLan) row {
                     RowFrame(stringResource(R.string.mcp_local_network), onClick = null) {
-                        ActionPill(stringResource(R.string.allow), { if (Build.VERSION.SDK_INT >= 37) askLan.launch(Manifest.permission.ACCESS_LOCAL_NETWORK) }, modifier = Modifier.padding(start = 12.dp))
+                        ActionPill(stringResource(R.string.allow), { if (lanRefused) openAppPage(context) else if (Build.VERSION.SDK_INT >= 37) askLan.launch(Manifest.permission.ACCESS_LOCAL_NETWORK) }, modifier = Modifier.padding(start = 12.dp))
                     }
                 } else null,
             )
@@ -807,7 +810,7 @@ fun phoneSpeaksVoice(voice: String?, sessionVoices: Set<String>): Boolean =
 @Composable
 private fun ModelSheet(title: String, check: KeyCheck, current: String, emptyLabel: String?, onPick: (String) -> Unit, onDismiss: () -> Unit) {
     var typing by remember { mutableStateOf(false) }
-    var query by remember { mutableStateOf("") }
+    var query by rememberSaveable { mutableStateOf("") }
     if (typing) {
         TextSheet(title, current, onSave = { onPick(it.trim()) }, onDismiss = onDismiss, hint = "model-id")
         return
@@ -844,7 +847,7 @@ private fun VoiceSheet(voicesOf: suspend (AssistantConfig) -> List<String>, base
     val title = stringResource(R.string.ai_tts_voice)
     var voices by remember { mutableStateOf<List<String>?>(null) }
     var typing by remember { mutableStateOf(false) }
-    var query by remember { mutableStateOf("") }
+    var query by rememberSaveable { mutableStateOf("") }
     LaunchedEffect(baseUrl, apiKey, ttsModel) {
         voices = voicesOf(AssistantConfig(ttsBaseUrl = baseUrl, ttsApiKey = apiKey, ttsModel = ttsModel))
     }

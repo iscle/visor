@@ -83,7 +83,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.macedonga.visor.R
 import com.macedonga.visor.domain.model.account.LoginStatus
@@ -186,9 +187,8 @@ fun OnboardingScreen(
 
     val context = LocalContext.current
     var accessTick by remember { mutableIntStateOf(0) }
-    LifecycleResumeEffect(Unit) {
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         accessTick++
-        onPauseOrDispose { }
     }
     val granted = remember(accessTick) { ASKED.count { it.granted(context) } }
     val failed = page == Page.LINKING && (model.bondFailure != null || ui.status is ProvisionStatus.Failed)
