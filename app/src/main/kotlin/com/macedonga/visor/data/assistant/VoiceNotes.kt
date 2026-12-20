@@ -1,0 +1,384 @@
+package com.macedonga.visor.data.assistant
+
+import android.content.Context
+import com.macedonga.visor.data.glasses.connection.GlassesConnection
+import com.macedonga.visor.data.glasses.connection.SVC_STATUS
+import com.macedonga.visor.data.glasses.connection.SnApp
+import com.macedonga.visor.data.glasses.session.DataXConnection
+import com.macedonga.visor.data.glasses.session.DataXMessage
+import com.macedonga.visor.data.glasses.session.Responder
+import com.macedonga.visor.data.proto.meta.assistant.AudioStreamerSpec
+import com.macedonga.visor.data.proto.meta.assistant.VoiceMemoStreamHeader
+import com.macedonga.visor.data.proto.meta.smartglass.voicenotes.InviteToJoin
+import com.macedonga.visor.data.proto.meta.smartglass.voicenotes.PauseAndResumeRequest
+import com.macedonga.visor.data.proto.meta.smartglass.voicenotes.VoiceMemoDetailsRequest
+import com.macedonga.visor.data.proto.meta.smartglass.voicenotes.VoiceMemoDetailsResponse
+import com.macedonga.visor.data.proto.meta.smartglass.voicenotes.VoiceMemoHistoryRequest
+import com.macedonga.visor.data.proto.meta.smartglass.voicenotes.pauseAndResumeRequest
+import com.macedonga.visor.data.proto.meta.smartglass.voicenotes.voiceMemoDetailsResponse
+import com.macedonga.visor.data.proto.meta.smartglass.voicenotes.voiceMemoHistoryResponse
+import com.macedonga.visor.data.proto.meta.smartglass.voicenotes.voiceMemoSessionMetadata
+import com.macedonga.visor.data.proto.meta.smartglass.voicenotes.voiceNotesAck
+import com.macedonga.visor.data.proto.oculus.snappmanager.CompanionDeviceAppID
+import com.macedonga.visor.domain.model.assistant.NoteAsk
+import com.macedonga.visor.domain.model.assistant.NoteState
+import com.macedonga.visor.domain.model.assistant.NoteSummary
+import com.macedonga.visor.domain.model.assistant.VoiceNote
+import com.macedonga.visor.domain.model.glasses.LinkState
+import com.macedonga.visor.domain.model.glasses.isDisplayBuild
+import com.macedonga.visor.domain.repository.assistant.VoiceNoteRepository
+import com.macedonga.visor.domain.util.VisorJson
+import java.io.File
+import java.util.Base64
+import java.util.Locale
+import java.util.UUID
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.Serializable
+
+/** What writes a note down as it is spoken: the glasses' Opus in, one line at a time out. */
+interface NoteEars {
+    fun hear(chunk: ByteArray)
+
+    /** The last words go out, then [onDone]. */
+    fun finish(onDone: () -> Unit)
+}
+
+/** [NoteEars] on the phone's own speech recogniser, which [GlassesEars] feeds with the glasses' audio. */
+class RecognizerEars(context: Context, locale: Locale, onLine: (String) -> Unit, onProblem: (String) -> Unit) : NoteEars {
+    @Volatile
+    private var done: (() -> Unit)? = null
+    private val ears = GlassesEars(context, locale, onUtterance = { text, _, _ -> onLine(text) }, onProblem = onProblem, onDone = { done?.invoke() })
+        .also { it.start() }
+
+    override fun hear(chunk: ByteArray) = ears.hear(chunk)
+
+    override fun finish(onDone: () -> Unit) {
+        done = onDone
+        ears.finish()
+    }
+}
+
+/**
+ * The glasses' voice notes, svc201, which the glasses open. They say the note's state with InviteToJoin (type 1) and
+ * its end with type 2, and send the audio on the assistant's stream channel after a 6103 header, which [Assistant]
+ * hands to [onStream]. The phone writes it down with [ears] and, once it ends, has [summarize] (the wearer's own model)
+ * give it a title, a summary and action items. It answers the glasses' history (19) and details (21) from what it kept.
+ */
+class VoiceNotes(
+    private val connection: GlassesConnection,
+    private val file: File,
+    private val ears: (Locale, (String) -> Unit, (String) -> Unit) -> NoteEars,
+    private val summarize: suspend (String, Locale) -> NoteSummary,
+) : Responder, VoiceNoteRepository {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
+
+    private val _notes = MutableStateFlow(load())
+    override val notes: StateFlow<List<VoiceNote>> = _notes.asStateFlow()
+
+    private val _ask = MutableStateFlow(NoteAsk.IDLE)
+    override val ask: StateFlow<NoteAsk> = _ask.asStateFlow()
+
+    private val _events = MutableSharedFlow<String>(extraBufferCapacity = 16)
+    val events: SharedFlow<String> = _events.asSharedFlow()
+
+    // The note being recorded, its ears, and the glasses' channels that asked to be kept (type 6).
+    @Volatile
+    private var current: String? = null
+    @Volatile
+    private var hearing: NoteEars? = null
+    private var locale: Locale = Locale.getDefault()
+    private val kept = LinkedHashSet<Int>()
+    private var waiting: Job? = null
+    // The note was begun by its audio header, under this request id, before the glasses named the session.
+    private var fromHeader: String? = null
+    private var unsaved = 0
+
+    init {
+        // A note the app was killed in the middle of ends there, with what it had.
+        _notes.value.filter { it.state == NoteState.RECORDING || it.state == NoteState.PAUSED || it.state == NoteState.SUMMARIZING }.forEach {
+            change(it.id) { n -> n.copy(state = NoteState.FAILED, endedAt = n.endedAt ?: n.startedAt) }
+        }
+        save()
+    }
+
+    /** The assistant's stream messages a note takes: its header, and the audio after it while one is recorded. */
+    fun onStream(type: Int, payload: ByteArray): Boolean = when (type) {
+        MT_HEADER -> { scope.launch { header(payload) }; true }
+        MT_AUDIO -> current?.let { hearing?.hear(payload); true } ?: false
+        // The note ends on svc201, not with the stream: the glasses stop it to pause.
+        MT_AUDIO_END -> current != null
+        else -> false
+    }
+
+    override suspend fun respond(message: DataXMessage, connection: DataXConnection) {
+        val channel = message.info.channelId
+        val reply = DataXConnection.mirror(channel)
+        val payload = message.payload
+        when (message.info.messageType) {
+            MT_KEEP_CHANNEL -> synchronized(kept) { kept += channel }
+            // The glasses check that no other phone records before they start: anything but a no lets them.
+            MT_ACK -> if (payload.isEmpty()) connection.send(reply, ack(), messageType = MT_ACK)
+            MT_VOICE_START -> {
+                connection.send(reply, ack(), messageType = MT_ACK)
+                note("The glasses were asked for a note by voice")
+                start()
+            }
+            MT_STATE -> {
+                val invite = runCatching { InviteToJoin.parseFrom(payload) }.getOrNull() ?: return
+                scope.launch { state(invite) }
+            }
+            MT_END -> {
+                connection.send(reply, ack(), messageType = MT_ACK)
+                scope.launch { end() }
+            }
+            MT_HISTORY -> {
+                val asked = runCatching { VoiceMemoHistoryRequest.parseFrom(payload) }.getOrNull() ?: return
+                connection.send(reply, history(asked), messageType = MT_HISTORY + 1)
+            }
+            MT_DETAILS -> {
+                val asked = runCatching { VoiceMemoDetailsRequest.parseFrom(payload) }.getOrNull() ?: return
+                connection.send(reply, details(asked), messageType = MT_DETAILS + 1)
+            }
+            else -> note("svc201 type ${message.info.messageType}, ${payload.size} bytes")
+        }
+    }
+
+    override suspend fun closed(channelId: Int, connection: DataXConnection) {
+        synchronized(kept) { kept -= channelId }
+    }
+
+    override fun start() = ask(start = true)
+
+    override fun stop() = ask(start = false)
+
+    /** The app manager's start or stop of app 46, as the Meta app sends it: StartApp on the Display, an intent elsewhere. */
+    private fun ask(start: Boolean) {
+        if (connection.state.value.link != LinkState.READY) {
+            _ask.value = NoteAsk.NOT_CONNECTED
+            return
+        }
+        if (start == (current != null)) return
+        _ask.value = if (start) NoteAsk.STARTING else NoteAsk.STOPPING
+        val action = if (start) "action.speech_voice_memo.start" else "action.speech_voice_memo.stop"
+        val request = SnApp.data("action.lst_lc.request_id", UUID.randomUUID().toString())
+        val display = isDisplayBuild(connection.state.value.info?.build)
+        connection.submit {
+            when {
+                !display -> it.sendOnService(SVC_STATUS, SnApp.MT_SNINTENT, SnApp.intent(action, listOf(request)))
+                start -> it.sendOnService(SVC_STATUS, SnApp.MT_START_APP, SnApp.app(APP_VOICE_MEMOS, listOf(
+                    SnApp.data("action.lst_lc.self_lang", tag(Locale.getDefault())), SnApp.data("action.lst_lc.other_lang", tag(Locale.getDefault())),
+                    request, SnApp.data("action.lst_lc.action", action),
+                )))
+                else -> it.sendOnService(SVC_STATUS, SnApp.MT_STOP_APP, SnApp.stop(APP_VOICE_MEMOS, listOf(SnApp.data("action.lst_lc.action", action), request)))
+            }
+        }
+        waiting?.cancel()
+        waiting = scope.launch {
+            delay(ANSWER_MS)
+            if (_ask.value == NoteAsk.STARTING || _ask.value == NoteAsk.STOPPING) {
+                // Stopped and silent: what was heard is kept all the same.
+                if (_ask.value == NoteAsk.STOPPING) end()
+                _ask.value = NoteAsk.NO_ANSWER
+            }
+        }
+    }
+
+    override fun pause(paused: Boolean) {
+        val channels = synchronized(kept) { kept.toList() }
+        val body = pauseAndResumeRequest { requestType = if (paused) PauseAndResumeRequest.RequestType.PAUSE else PauseAndResumeRequest.RequestType.RESUME }.toByteArray()
+        connection.submit { mux -> for (c in channels) mux.send(DataXConnection.mirror(c), body, messageType = MT_PAUSE) }
+    }
+
+    override fun summarize(id: String) {
+        scope.launch { sumUp(id) }
+    }
+
+    override fun rename(id: String, title: String) {
+        scope.launch {
+            change(id) { it.copy(title = title.trim()) }
+            save()
+        }
+    }
+
+    override fun delete(id: String) {
+        scope.launch {
+            if (id == current) return@launch
+            _notes.value = _notes.value.filterNot { it.id == id }
+            save()
+        }
+    }
+
+    private suspend fun state(invite: InviteToJoin) {
+        val id = invite.sessionId.ifEmpty { invite.requestId }.ifEmpty { return }
+        val paused = invite.status == InviteToJoin.Status.SESSION_STATUS_PAUSED
+        // The audio came first, under the request's id: the note takes the session's.
+        val was = current
+        if (was != null && was != id && invite.requestId.isNotEmpty() && invite.requestId == fromHeader) {
+            _notes.value = _notes.value.map { if (it.id == was) it.copy(id = id) else it }
+            current = id
+        }
+        fromHeader = null
+        if (id != current) {
+            // One that ended here already: the glasses still think it runs.
+            if (_notes.value.any { it.id == id }) return note("The glasses report note $id, which has ended")
+            if (current != null) end()
+            begin(id, invite.timestampMs.takeIf { it > 0 } ?: System.currentTimeMillis())
+        }
+        change(id) { it.copy(state = if (paused) NoteState.PAUSED else NoteState.RECORDING) }
+        save()
+        _ask.value = NoteAsk.IDLE
+    }
+
+    private fun header(payload: ByteArray) {
+        val header = runCatching { VoiceMemoStreamHeader.parseFrom(payload) }.getOrNull() ?: return
+        val spec = header.audioStreamerSpec
+        // Phones decode one Opus channel; a multichannel note is heard as best it can be.
+        if (spec.channelCount > 1 || spec.audioEncoding !in OPUS) note("note audio: ${spec.audioEncoding}, ${spec.channelCount} channels at ${spec.audioSampleRate} Hz")
+        if (current == null) {
+            val id = header.requestId.ifEmpty { UUID.randomUUID().toString() }
+            begin(id, System.currentTimeMillis())
+            fromHeader = id
+        }
+        header.language.takeIf { it.isNotBlank() }?.let { locale = Locale.forLanguageTag(it.replace('_', '-')) }
+        if (hearing == null) hearing = ears(locale, ::heard) { note("note: $it") }
+    }
+
+    private fun begin(id: String, at: Long) {
+        current = id
+        hearing = null
+        _notes.value = listOf(VoiceNote(id, at)) + _notes.value
+        save()
+        note("Note $id started")
+    }
+
+    private fun heard(line: String) {
+        val id = current ?: return
+        if (line.isBlank()) return
+        scope.launch {
+            change(id) { it.copy(transcript = if (it.transcript.isEmpty()) line.trim() else it.transcript + "\n" + line.trim()) }
+            // A long note is not written to disk on every line.
+            if (++unsaved >= SAVE_EVERY) save()
+        }
+    }
+
+    private suspend fun end() {
+        val id = current ?: return
+        current = null
+        _ask.value = NoteAsk.IDLE
+        val ears = hearing
+        hearing = null
+        if (ears != null) {
+            val done = CompletableDeferred<Unit>()
+            ears.finish { done.complete(Unit) }
+            withTimeoutOrNull(LAST_WORDS_MS) { done.await() }
+        }
+        change(id) { it.copy(endedAt = System.currentTimeMillis(), state = NoteState.SUMMARIZING) }
+        save()
+        note("Note $id ended")
+        sumUp(id)
+    }
+
+    private suspend fun sumUp(id: String) {
+        val note = _notes.value.firstOrNull { it.id == id } ?: return
+        if (note.transcript.isBlank()) {
+            change(id) { it.copy(state = NoteState.DONE, problem = null) }
+            return save()
+        }
+        change(id) { it.copy(state = NoteState.SUMMARIZING, problem = null) }
+        val made = runCatching { summarize(note.transcript, locale) }
+        made.onSuccess { s -> change(id) { it.copy(title = it.title.ifBlank { s.title }, summary = s.summary, actions = s.actions, state = NoteState.DONE) } }
+            .onFailure { e -> change(id) { it.copy(state = NoteState.FAILED, problem = e.message) } }
+        save()
+    }
+
+    private fun change(id: String, edit: (VoiceNote) -> VoiceNote) {
+        _notes.value = _notes.value.map { if (it.id == id) edit(it) else it }
+    }
+
+    /** The glasses' list of notes, ten at a time, the cursor as Meta's app writes it. */
+    private fun history(asked: VoiceMemoHistoryRequest): ByteArray {
+        val done = _notes.value.filter { it.id != current }
+        val from = runCatching { VisorJson.decodeFromString<Cursor>(String(Base64.getDecoder().decode(asked.cursor))).offset }.getOrDefault(0)
+        val count = asked.limit.takeIf { it > 0 } ?: 10
+        val page = done.drop(from).take(count)
+        val more = from + page.size < done.size
+        return voiceMemoHistoryResponse {
+            requestId = asked.requestId
+            sessions += page.map { n -> voiceMemoSessionMetadata { sessionId = n.id; timestampMs = n.startedAt; title = n.title; summarySnippet = n.summary.take(100) } }
+            hasMore = more
+            if (more) nextCursor = Base64.getEncoder().encodeToString(VisorJson.encodeToString(Cursor(from + page.size)).toByteArray())
+        }.toByteArray()
+    }
+
+    private fun details(asked: VoiceMemoDetailsRequest): ByteArray {
+        val n = _notes.value.firstOrNull { it.id == asked.sessionId }
+        return voiceMemoDetailsResponse {
+            requestId = asked.requestId
+            sessionId = asked.sessionId
+            if (n != null) {
+                timestampMs = n.startedAt
+                title = n.title
+                summary = n.summary
+                actionItems = n.actions.joinToString("\n")
+                summarizationStatus = if (n.summary.isNotBlank()) VoiceMemoDetailsResponse.SummarizationStatus.SUMMARIZATION_STATUS_COMPLETE
+                else VoiceMemoDetailsResponse.SummarizationStatus.SUMMARIZATION_STATUS_PENDING
+            }
+        }.toByteArray()
+    }
+
+    private fun ack() = voiceNotesAck { requestId = ""; isSuccess = true }.toByteArray()
+
+    private fun save() {
+        unsaved = 0
+        runCatching {
+            file.parentFile?.mkdirs()
+            file.writeText(VisorJson.encodeToString(_notes.value))
+        }
+    }
+
+    private fun load(): List<VoiceNote> = runCatching { VisorJson.decodeFromString<List<VoiceNote>>(file.readText()) }.getOrDefault(emptyList())
+
+    private fun note(text: String) {
+        _events.tryEmit(text)
+    }
+
+    @Serializable
+    private class Cursor(val offset: Int)
+
+    companion object {
+        const val SVC = 201
+        const val MT_STATE = 1
+        const val MT_END = 2
+        const val MT_PAUSE = 3
+        const val MT_VOICE_START = 4
+        const val MT_ACK = 5
+        const val MT_KEEP_CHANNEL = 6
+        const val MT_HISTORY = 19
+        const val MT_DETAILS = 21
+        // On the assistant's stream channel.
+        const val MT_HEADER = 6103
+        const val MT_AUDIO = 6100
+        const val MT_AUDIO_END = 6101
+        private const val APP_VOICE_MEMOS = CompanionDeviceAppID.VOICE_MEMOS_VALUE
+        private val OPUS = setOf(AudioStreamerSpec.AudioEncoding.OPUS, AudioStreamerSpec.AudioEncoding.OPUS_4B_LE)
+        // Meta's app waits 10 s for the glasses.
+        private const val ANSWER_MS = 10_000L
+        private const val LAST_WORDS_MS = 5_000L
+        private const val SAVE_EVERY = 10
+
+        private fun tag(l: Locale) = l.toLanguageTag().replace('-', '_')
+    }
+}

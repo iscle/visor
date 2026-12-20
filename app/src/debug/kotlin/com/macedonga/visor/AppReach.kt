@@ -66,6 +66,9 @@ import com.macedonga.visor.data.notifications.TextReplies
 import com.macedonga.visor.data.pairs.Battery
 import com.macedonga.visor.data.pairs.FindMy
 import com.macedonga.visor.data.reminders.Reminders
+import com.macedonga.visor.data.assistant.VoiceNotes
+import com.macedonga.visor.data.assistant.Brain
+import com.macedonga.visor.domain.repository.assistant.VoiceNoteRepository
 import com.macedonga.visor.data.pairs.LastSeen
 import com.macedonga.visor.data.pairs.Looks
 import com.macedonga.visor.data.pairs.Pairs
@@ -202,6 +205,8 @@ interface AppReach {
     fun theFindMyRepository(): FindMyRepository
     fun theReminders(): Reminders
     fun theRemindersRepository(): ReminderRepository
+    fun theVoiceNotes(): VoiceNotes
+    fun theVoiceNotesRepository(): VoiceNoteRepository
     fun theFeatures(): Features
     fun theFeaturesRepository(): FeatureRepository
     fun theGlassesConfig(): GlassesConfig
@@ -294,6 +299,7 @@ interface AppReach {
     fun theWebAppsRepository(): WebAppRepository
 
     // Behind no interface.
+    fun theBrain(): Brain
     fun theTransportFactory(): TransportFactory
     fun theLinkMeter(): LinkMeter
     fun theAirship(): AirshipReceiver

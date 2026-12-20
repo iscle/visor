@@ -591,6 +591,13 @@ message TtsStreamConsumed {
   int32 playback_outcome = 2;  // enum, values not known
 }
 
+// Type 6103 on the stream channel: a voice note's audio follows, as 6100, in [audio_streamer_spec].
+message VoiceMemoStreamHeader {
+  string request_id = 1;
+  AudioStreamerSpec audio_streamer_spec = 2;
+  string language = 3;
+}
+
 message VoiceNotification {
   enum Type {
     UNKNOWN_NOTIFICATION = 0;

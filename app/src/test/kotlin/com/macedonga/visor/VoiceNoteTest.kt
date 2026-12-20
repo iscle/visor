@@ -1,0 +1,170 @@
+package com.macedonga.visor
+
+import com.macedonga.visor.data.assistant.NoteEars
+import com.macedonga.visor.data.assistant.VoiceNotes
+import com.macedonga.visor.data.assistant.noteSummaryOf
+import com.macedonga.visor.data.glasses.connection.GlassesConnection
+import com.macedonga.visor.data.proto.meta.assistant.voiceMemoStreamHeader
+import com.macedonga.visor.data.proto.meta.smartglass.voicenotes.InviteToJoin
+import com.macedonga.visor.data.proto.meta.smartglass.voicenotes.VoiceMemoDetailsResponse
+import com.macedonga.visor.data.proto.meta.smartglass.voicenotes.VoiceMemoHistoryResponse
+import com.macedonga.visor.data.proto.meta.smartglass.voicenotes.VoiceNotesAck
+import com.macedonga.visor.data.proto.meta.smartglass.voicenotes.inviteToJoin
+import com.macedonga.visor.data.proto.meta.smartglass.voicenotes.voiceMemoDetailsRequest
+import com.macedonga.visor.data.proto.meta.smartglass.voicenotes.voiceMemoHistoryRequest
+import com.macedonga.visor.data.proto.oculus.snappmanager.CompanionDeviceStartApp
+import com.macedonga.visor.data.proto.oculus.snappmanager.CompanionDeviceStopApp
+import com.macedonga.visor.domain.model.assistant.NoteState
+import com.macedonga.visor.domain.model.assistant.NoteSummary
+import com.macedonga.visor.domain.model.assistant.VoiceNote
+import com.macedonga.visor.domain.util.VisorJson
+import java.io.File
+import java.nio.file.Files
+import java.util.Collections
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
+import org.junit.Assert.*
+import org.junit.Test
+
+/** Voice notes on svc201: the glasses' state and end, the audio on the assistant's stream, the model's summary, and the history the glasses ask for. */
+class VoiceNoteTest {
+    /** Ears that hear each chunk as its own text. */
+    private class FakeEars(private val onLine: (String) -> Unit) : NoteEars {
+        val heard: MutableList<String> = Collections.synchronizedList(ArrayList())
+        override fun hear(chunk: ByteArray) { heard += chunk.decodeToString(); onLine(chunk.decodeToString()) }
+        override fun finish(onDone: () -> Unit) = onDone()
+    }
+
+    private val asked: MutableList<String> = Collections.synchronizedList(ArrayList())
+    private var ears: FakeEars? = null
+
+    private fun notes(connection: GlassesConnection, file: File = Files.createTempDirectory("notes").resolve("notes.json").toFile(), fails: Boolean = false) = VoiceNotes(
+        connection, file,
+        ears = { _, onLine, _ -> FakeEars(onLine).also { ears = it } },
+        summarize = { text, _ ->
+            asked += text
+            if (fails) error("no model")
+            NoteSummary("Shopping", "Milk and bread.", listOf("Buy milk"))
+        },
+    )
+
+    private suspend fun until(what: String, ok: () -> Boolean) {
+        withTimeoutOrNull(5_000) { while (!ok()) delay(10) }
+        assertTrue(what, ok())
+    }
+
+    @Test fun `a note the glasses record is written down, summed up and listed back to them`() = lineTest { line ->
+        val (glasses, _) = connected(line)
+        val notes = notes(glasses)
+        assertFalse("no note, no audio taken", notes.onStream(VoiceNotes.MT_AUDIO, "x".toByteArray()))
+
+        // The glasses check no other phone records: an empty type 5, answered with a yes.
+        line.ask(notes, VoiceNotes.SVC, 5)
+        val ok = line.next()
+        assertEquals(5, ok.type)
+        assertTrue(VoiceNotesAck.parseFrom(ok.payload).isSuccess)
+
+        line.ask(notes, VoiceNotes.SVC, 1, inviteToJoin { sessionId = "s1"; timestampMs = 1_000; status = InviteToJoin.Status.SESSION_STATUS_ACTIVE }.toByteArray())
+        until("recording") { notes.notes.value.singleOrNull()?.state == NoteState.RECORDING }
+        assertTrue(notes.onStream(VoiceNotes.MT_HEADER, voiceMemoStreamHeader { requestId = "r1"; language = "en_US" }.toByteArray()))
+        until("ears ready") { ears != null }
+        assertTrue(notes.onStream(VoiceNotes.MT_AUDIO, "buy milk".toByteArray()))
+        assertTrue(notes.onStream(VoiceNotes.MT_AUDIO, "and bread".toByteArray()))
+        until("written down") { notes.notes.value.single().transcript == "buy milk\nand bread" }
+
+        line.ask(notes, VoiceNotes.SVC, 1, inviteToJoin { sessionId = "s1"; status = InviteToJoin.Status.SESSION_STATUS_PAUSED }.toByteArray())
+        until("paused") { notes.notes.value.single().state == NoteState.PAUSED }
+
+        line.ask(notes, VoiceNotes.SVC, 2)
+        assertEquals(5, line.next().type)
+        until("summed up") { notes.notes.value.single().state == NoteState.DONE }
+        val n = notes.notes.value.single()
+        assertEquals(listOf("s1", "Shopping", "Milk and bread.", listOf("Buy milk"), 1_000L), listOf(n.id, n.title, n.summary, n.actions, n.startedAt))
+        assertEquals(listOf("buy milk\nand bread"), asked)
+        assertFalse("ended, no audio taken", notes.onStream(VoiceNotes.MT_AUDIO, "x".toByteArray()))
+
+        line.ask(notes, VoiceNotes.SVC, 19, voiceMemoHistoryRequest { requestId = "h"; limit = 10 }.toByteArray())
+        val history = line.next()
+        assertEquals(20, history.type)
+        val h = VoiceMemoHistoryResponse.parseFrom(history.payload)
+        assertEquals(listOf("h", "s1", "Shopping", false), listOf(h.requestId, h.sessionsList.single().sessionId, h.sessionsList.single().title, h.hasMore))
+
+        line.ask(notes, VoiceNotes.SVC, 21, voiceMemoDetailsRequest { requestId = "d"; sessionId = "s1" }.toByteArray())
+        val details = line.next()
+        assertEquals(22, details.type)
+        val d = VoiceMemoDetailsResponse.parseFrom(details.payload)
+        assertEquals(listOf("Milk and bread.", "Buy milk", VoiceMemoDetailsResponse.SummarizationStatus.SUMMARIZATION_STATUS_COMPLETE), listOf(d.summary, d.actionItems, d.summarizationStatus))
+    }
+
+    @Test fun `the glasses' list comes ten at a time`() = lineTest { line ->
+        val (glasses, _) = connected(line)
+        val file = Files.createTempDirectory("notes").resolve("notes.json").toFile()
+        file.writeText(VisorJson.encodeToString((1..12).map { VoiceNote("n$it", it.toLong(), endedAt = it.toLong(), state = NoteState.DONE) }))
+        val notes = notes(glasses, file)
+        line.ask(notes, VoiceNotes.SVC, 19, voiceMemoHistoryRequest { requestId = "a" }.toByteArray())
+        val first = VoiceMemoHistoryResponse.parseFrom(line.next().payload)
+        assertEquals(10, first.sessionsCount)
+        assertTrue(first.hasMore)
+        line.ask(notes, VoiceNotes.SVC, 19, voiceMemoHistoryRequest { requestId = "b"; cursor = first.nextCursor }.toByteArray())
+        val rest = VoiceMemoHistoryResponse.parseFrom(line.next().payload)
+        assertEquals(listOf("n11", "n12"), rest.sessionsList.map { it.sessionId })
+        assertFalse(rest.hasMore)
+    }
+
+    @Test fun `the phone starts and stops a note on the Display with the app manager`() = lineTest { line ->
+        val (glasses, _) = connected(line)
+        val notes = notes(glasses)
+        notes.start()
+        val start = line.nextFor(28)
+        assertEquals(2000, start.type)
+        val app = CompanionDeviceStartApp.parseFrom(start.payload)
+        assertEquals(46, app.appIDValue)
+        val data = app.dataList.associate { it.key.toStringUtf8() to it.s.toStringUtf8() }
+        assertEquals("action.speech_voice_memo.start", data["action.lst_lc.action"])
+        assertEquals(setOf("action.lst_lc.self_lang", "action.lst_lc.other_lang", "action.lst_lc.request_id", "action.lst_lc.action"), data.keys)
+
+        line.ask(notes, VoiceNotes.SVC, 1, inviteToJoin { sessionId = "s2"; status = InviteToJoin.Status.SESSION_STATUS_ACTIVE }.toByteArray())
+        until("recording") { notes.notes.value.isNotEmpty() }
+        notes.stop()
+        val stop = line.nextFor(28)
+        assertEquals(2002, stop.type)
+        assertEquals("action.speech_voice_memo.stop", CompanionDeviceStopApp.parseFrom(stop.payload).dataList.first().s.toStringUtf8())
+    }
+
+    @Test fun `a note begun by its audio takes the session's id when the glasses name it`() = lineTest { line ->
+        val (glasses, _) = connected(line)
+        val notes = notes(glasses)
+        notes.onStream(VoiceNotes.MT_HEADER, voiceMemoStreamHeader { requestId = "req" }.toByteArray())
+        until("begun") { notes.notes.value.singleOrNull()?.id == "req" }
+        line.ask(notes, VoiceNotes.SVC, 1, inviteToJoin { sessionId = "s3"; requestId = "req"; status = InviteToJoin.Status.SESSION_STATUS_ACTIVE }.toByteArray())
+        until("one note, the session's") { notes.notes.value.map { it.id } == listOf("s3") }
+    }
+
+    @Test fun `a summary that fails says why, and a note cut by a restart is kept`() = lineTest { line ->
+        val (glasses, _) = connected(line)
+        val file = Files.createTempDirectory("notes").resolve("notes.json").toFile()
+        val notes = notes(glasses, file, fails = true)
+        line.ask(notes, VoiceNotes.SVC, 1, inviteToJoin { sessionId = "s4"; status = InviteToJoin.Status.SESSION_STATUS_ACTIVE }.toByteArray())
+        notes.onStream(VoiceNotes.MT_HEADER, voiceMemoStreamHeader { requestId = "r" }.toByteArray())
+        until("ears") { ears != null }
+        notes.onStream(VoiceNotes.MT_AUDIO, "hello".toByteArray())
+        until("heard") { notes.notes.value.single().transcript == "hello" }
+        line.ask(notes, VoiceNotes.SVC, 2)
+        until("failed") { notes.notes.value.single().state == NoteState.FAILED }
+        assertEquals("no model", notes.notes.value.single().problem)
+
+        file.writeText(VisorJson.encodeToString(listOf(VoiceNote("cut", 5, transcript = "half"))))
+        val again = notes(glasses, file)
+        val cut = again.notes.value.single()
+        assertEquals(listOf(NoteState.FAILED, "half"), listOf(cut.state, cut.transcript))
+    }
+
+    @Test fun `the model's answer is read however it wraps the JSON`() {
+        assertEquals(
+            NoteSummary("Trip", "Pack bags.", listOf("Book train")),
+            noteSummaryOf("Here it is:\n```json\n{\"title\": \"Trip\", \"summary\": \"Pack bags.\", \"action_items\": [\"Book train\", \" \"]}\n```"),
+        )
+        assertEquals("not JSON, the words are the summary", NoteSummary("", "Just words.", emptyList()), noteSummaryOf(" Just words. "))
+        assertEquals("a bad list costs only itself", NoteSummary("T", "S", emptyList()), noteSummaryOf("""{"title":"T","summary":"S","action_items":"none"}"""))
+    }
+}

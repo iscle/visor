@@ -132,6 +132,8 @@ class Assistant(
     /** Apps that answer the questions naming them, through the VDK. */
     private val apps: AppVoices,
     stores: Stores,
+    /** A voice note's audio, which comes on this stream: true when the note took it. */
+    private val voiceNote: (Int, ByteArray) -> Boolean = { _, _ -> false },
 ) : Responder, AssistantRepository {
 
     // A send on a channel the glasses closed, or after the link went, throws: it is logged, not a crash.
@@ -854,7 +856,10 @@ class Assistant(
             }
             MT_STREAM_STATUS -> streamStatus(payload.decodeToString())
             // A custom wake word sample, recorded on the glasses for an enrolment.
-            CustomWakeWord.MT_ENROLLMENT_HEADER, CustomWakeWord.MT_STREAMER_DATA, CustomWakeWord.MT_STREAMER_END -> wakeWord.onStream(type, payload)
+            // A voice note's header and, while one is recorded, its audio; otherwise a custom wake word sample.
+            VoiceNotes.MT_HEADER -> voiceNote(type, payload)
+            CustomWakeWord.MT_ENROLLMENT_HEADER, CustomWakeWord.MT_STREAMER_DATA, CustomWakeWord.MT_STREAMER_END ->
+                if (!voiceNote(type, payload)) wakeWord.onStream(type, payload)
             MT_ENVELOPE -> envelope(l, payload)
             // Some glasses send the same messages bare, without the envelope.
             MT_NET_EVENT, MT_START_INTERACTION, MT_SEGMENTED_HEADER, MT_SEGMENTED_BUFFER -> inner(l, type, payload)

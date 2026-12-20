@@ -16,6 +16,8 @@ import com.macedonga.visor.data.assistant.SVC_GLASSES_PHOTO
 import com.macedonga.visor.data.assistant.SVC_HEARING
 import com.macedonga.visor.data.assistant.SVC_TAR
 import com.macedonga.visor.data.assistant.Timers
+import com.macedonga.visor.data.assistant.VoiceNotes
+import com.macedonga.visor.data.assistant.RecognizerEars
 import com.macedonga.visor.data.reminders.Reminders
 import com.macedonga.visor.data.assistant.Voice
 import com.macedonga.visor.data.assistant.mcp.McpHub
@@ -143,6 +145,7 @@ object ConnectionModule {
         // A Provider, because these need the connection this factory feeds.
         hearing: Provider<Hearing>,
         assistant: Provider<Assistant>,
+        voiceNotes: Provider<VoiceNotes>,
         lease: Provider<DeviceLease>,
         battery: Provider<Battery>,
         icons: NotifyIcons,
@@ -201,6 +204,7 @@ object ConnectionModule {
             UserLocation.SVC to userLocation,
             SVC_PEER_BUILD_INFO to peerAppInfo,
             SVC_HEARING to later(hearing),
+            VoiceNotes.SVC to later(voiceNotes),
             ServiceId.CONN_DEVICE_LEASE.value to later(lease),
             Battery.ADAPTIVE_SVC to later { battery.get().adaptive },
         ),
@@ -243,10 +247,11 @@ object ConnectionModule {
         kitTools: KitTools,
         chatGpt: ChatGptPlan,
         line: PhoneLine,
-        http: OkHttpClient,
+        brain: Brain,
         stores: Stores,
+        voiceNotes: Provider<VoiceNotes>,
     ): Assistant = Assistant(
-        context, connection, Voice(context), Brain(config, diary, hub, phone, kitTools, chatGpt, line, http), config, airship, diary,
+        context, connection, Voice(context), brain, config, airship, diary,
         liveSession = live.wifiSession,
         liveFrame = live::frameNow,
         camera = camera,
@@ -260,6 +265,29 @@ object ConnectionModule {
         cameraAction = camera::act,
         apps = kitVoices,
         stores = stores,
+        voiceNote = { type, payload -> voiceNotes.get().onStream(type, payload) },
+    )
+
+    @Provides
+    @Singleton
+    fun brain(
+        config: AssistantConfigStore,
+        diary: Diary,
+        hub: McpHub,
+        phone: PhoneActions,
+        kitTools: KitTools,
+        chatGpt: ChatGptPlan,
+        line: PhoneLine,
+        http: OkHttpClient,
+    ): Brain = Brain(config, diary, hub, phone, kitTools, chatGpt, line, http)
+
+    @Provides
+    @Singleton
+    fun voiceNotes(@ApplicationContext context: Context, connection: GlassesConnection, brain: Brain): VoiceNotes = VoiceNotes(
+        connection,
+        File(context.filesDir, "notes/notes.json"),
+        ears = { locale, onLine, onProblem -> RecognizerEars(context, locale, onLine, onProblem) },
+        summarize = brain::noteSummary,
     )
 
     @Provides

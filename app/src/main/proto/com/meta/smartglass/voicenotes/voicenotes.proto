@@ -2,6 +2,9 @@ edition = "2023";
 
 package com.meta.smartglass.voicenotes;
 
+// svc201, opened by the glasses: 1 the session's state (InviteToJoin), 2 its end, 3 pause or resume from the phone,
+// 4 a start asked by voice, 5 an ack, 6 the channel to keep (4 bytes, int32 LE 1: not protobuf), 19-22 history.
+
 option features.utf8_validation = NONE;
 option java_package = "com.macedonga.visor.data.proto.meta.smartglass.voicenotes";
 option java_multiple_files = true;

@@ -55,11 +55,13 @@ import com.macedonga.visor.domain.model.assistant.AssistantConfig
 import com.macedonga.visor.domain.model.assistant.CameraAction
 import com.macedonga.visor.domain.model.assistant.DEFAULT_CLAUDE_MODEL
 import com.macedonga.visor.domain.model.assistant.ModelRefused
+import com.macedonga.visor.domain.model.assistant.NoteSummary
 import com.macedonga.visor.domain.model.assistant.Provider
 import com.macedonga.visor.domain.model.assistant.ToolAction
 import com.macedonga.visor.domain.model.assistant.ToolResult
 import com.macedonga.visor.domain.model.assistant.WebSearch
 import com.macedonga.visor.domain.util.LooseString
+import com.macedonga.visor.domain.util.TextsField
 import com.macedonga.visor.domain.util.VisorJson
 import com.macedonga.visor.domain.util.wholeNumbers
 import java.text.Normalizer
@@ -150,6 +152,21 @@ private class Fact(@Serializable(LooseString::class) val fact: String = "", @Ser
 enum class Audience { GLASSES, PHONE }
 
 /** Why a photo was refused before the glasses were asked: the wearer has not turned on Voice photos. */
+/** What a model wrote for a note: JSON, perhaps inside a code fence or after a word of its own. */
+internal fun noteSummaryOf(answer: String): NoteSummary {
+    val json = answer.substring(answer.indexOf('{').coerceAtLeast(0), (answer.lastIndexOf('}') + 1).takeIf { it > 0 } ?: answer.length)
+    val read = runCatching { VisorJson.decodeFromString<WrittenNote>(json) }.getOrNull()
+        ?: return NoteSummary("", answer.trim(), emptyList())
+    return NoteSummary(read.title.trim(), read.summary.trim(), read.actions.orEmpty().map { it.trim() }.filter { it.isNotEmpty() })
+}
+
+@Serializable
+private class WrittenNote(
+    @Serializable(LooseString::class) val title: String = "",
+    @Serializable(LooseString::class) val summary: String = "",
+    @SerialName("action_items") val actions: TextsField = null,
+)
+
 const val VOICE_PHOTOS_OFF = "turn on Voice photos in Meta AI settings before taking photos"
 
 /** The model behind the assistant. The conversation comes with each question, from the diary; tools from [hub], [phone] and [handset]. */
@@ -279,6 +296,16 @@ class Brain(
             "naming the actual subjects, places and things looked at, in the order they came. No times, no greeting, no " +
             "judgement, no markdown. Answer with the entry only."
         write(c, c.linesModel.ifBlank { c.model }, system, exchanges, 300)
+    }
+
+    /** A voice note's title, summary and action items, in [locale]'s language, from its [transcript]. */
+    suspend fun noteSummary(transcript: String, locale: Locale): NoteSummary = withContext(Dispatchers.IO) {
+        val c = ready()
+        val system = "You sum up a voice note that a person recorded with their smart glasses, from the phone's " +
+            "transcript of it, which may have recognition mistakes. Answer in ${locale.getDisplayLanguage(Locale.ENGLISH)} " +
+            "with a JSON object only, no markdown: {\"title\": a title of a few words, \"summary\": the note's content " +
+            "in a few short sentences, \"action_items\": an array of the things to do it names, empty when none}."
+        noteSummaryOf(write(c, c.model, system, transcript, NOTE_TOKENS))
     }
 
     /** The instructions, tool declarations and runner a live audio-to-audio session shares with text answers. */
@@ -746,6 +773,8 @@ class Brain(
     private fun withoutDialect(schema: JsonObject) = JsonObject(schema - "\$schema")
 
     private companion object {
+        // A long note's summary and its list, with room to spare.
+        const val NOTE_TOKENS = 1500
         const val AUDIO_PROMPT = " The wearer's spoken question is attached as audio from the glasses' microphone. It may " +
             "begin with the wake phrase \"Hey Meta\"; ignore the wake phrase and answer what follows, in the language the wearer spoke."
         const val AUDIO_TURN_TEXT = "Answer what the wearer says in this audio."
