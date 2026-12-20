@@ -1,0 +1,26 @@
+{
+    "toolResponse": {
+        "functionResponses": [
+            {
+                "name": "remember",
+                "response": {
+                    "result": "kept / ok"
+                },
+                "id": "f1"
+            },
+            {
+                "name": "bad",
+                "response": {
+                    "error": "kept / ok"
+                }
+            },
+            {
+                "name": "remember",
+                "response": {
+                    "result": "kept / ok"
+                },
+                "id": "null"
+            }
+        ]
+    }
+}

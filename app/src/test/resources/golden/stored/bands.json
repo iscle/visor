@@ -1,0 +1,16 @@
+[
+    {
+        "serial": "B/1",
+        "address": "AA:BB:CC:DD:EE:03",
+        "glasses": "S1",
+        "public_key": "//79",
+        "key": "<key>"
+    },
+    {
+        "serial": "B2",
+        "address": "a",
+        "glasses": "",
+        "public_key": "",
+        "key": "<key>"
+    }
+]

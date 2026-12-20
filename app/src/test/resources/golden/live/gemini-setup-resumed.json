@@ -1,0 +1,43 @@
+{
+    "setup": {
+        "model": "models/gemini-3.8-live",
+        "generationConfig": {
+            "responseModalities": [
+                "AUDIO"
+            ]
+        },
+        "systemInstruction": {
+            "parts": [
+                {
+                    "text": "Be \"brief\" / kind."
+                }
+            ]
+        },
+        "inputAudioTranscription": {},
+        "outputAudioTranscription": {},
+        "contextWindowCompression": {
+            "slidingWindow": {}
+        },
+        "sessionResumption": {
+            "handle": "h/1"
+        },
+        "tools": [
+            {
+                "functionDeclarations": [
+                    {
+                        "name": "remember",
+                        "description": "Keep.",
+                        "parameters": {
+                            "type": "object",
+                            "properties": {
+                                "fact": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    }
+                ]
+            }
+        ]
+    }
+}

@@ -1,0 +1,13 @@
+{
+    "request": "POST https://tts-b.test/v1/audio/speech",
+    "headers": {
+        "Authorization": "Bearer sk-tts",
+        "Content-Type": "application/json"
+    },
+    "body": {
+        "model": "tts-1",
+        "input": "Ciao",
+        "voice": "mia",
+        "response_format": "wav"
+    }
+}

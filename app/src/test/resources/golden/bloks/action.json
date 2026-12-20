@@ -1,0 +1,33 @@
+{
+    "fb_api_req_friendly_name": "CompanionBloksAsyncActionQuery",
+    "client_doc_id": "35737516989272377596036696859",
+    "variables": {
+        "JSON in a string": {
+            "params": {
+                "app_id": "com.bloks.www.AppAction",
+                "params": {
+                    "JSON in a string": {}
+                },
+                "bloks_versioning_id": "ver/1",
+                "is_prebundled": true
+            },
+            "bk_context": {
+                "pixel_ratio": 1.75,
+                "bloks_version": "ver/1",
+                "theme_params": [
+                    {
+                        "design_system_name": "design",
+                        "value": [
+                            "dark",
+                            "a/b"
+                        ]
+                    }
+                ]
+            }
+        }
+    },
+    "method": "post",
+    "locale": "en_US",
+    "pretty": "false",
+    "format": "json"
+}

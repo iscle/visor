@@ -1,0 +1,26 @@
+[
+    {
+        "cType": "CDEntryAdd",
+        "id": "1700000000000",
+        "entry": {
+            "id": 7,
+            "cachedName": "Anna \"A\" / è",
+            "phoneNumber": "+39 1",
+            "type": "MISSED",
+            "dateEpochMilliseconds": 1700000000000,
+            "durationSeconds": 0
+        }
+    },
+    {
+        "cType": "CDEntryAdd",
+        "id": "1600000000000",
+        "entry": {
+            "id": 8,
+            "cachedName": null,
+            "phoneNumber": null,
+            "type": "UNKNOWN",
+            "dateEpochMilliseconds": 1600000000000,
+            "durationSeconds": 61
+        }
+    }
+]

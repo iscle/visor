@@ -1,0 +1,50 @@
+[
+    {
+        "id": "1",
+        "name": "Casa \"mia\" / è",
+        "url": "https://h.test/mcp",
+        "enabled": false,
+        "auth": "OAUTH",
+        "secret": "s/1",
+        "header": "X-Key",
+        "off": [
+            "a",
+            "z"
+        ],
+        "transport": "SSE",
+        "clientId": "c",
+        "clientSecret": "cs",
+        "redirect": "http://127.0.0.1:47219/callback",
+        "oauth": {
+            "issuer": "i",
+            "authorizationEndpoint": "a",
+            "tokenEndpoint": "t",
+            "registrationEndpoint": "r",
+            "clientId": "ci",
+            "clientSecret": "cs",
+            "tokenAuth": "client_secret_post",
+            "redirectUri": "ru",
+            "scope": "s1 s2",
+            "resource": "res",
+            "manualClient": true,
+            "accessToken": "at",
+            "refreshToken": "rt",
+            "expiresAt": 1800000000000,
+            "lifeMs": 3600000
+        }
+    },
+    {
+        "id": "2",
+        "name": "Plain",
+        "url": "http://10.0.0.2",
+        "enabled": true,
+        "auth": "NONE",
+        "secret": "",
+        "header": "",
+        "off": [],
+        "transport": "AUTO",
+        "clientId": "",
+        "clientSecret": "",
+        "redirect": ""
+    }
+]

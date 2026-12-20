@@ -1,0 +1,80 @@
+[
+    {
+        "name": "directions",
+        "help": "Open the route to a place in the phone's map app, ready for the wearer to start.",
+        "schema": {
+            "type": "object",
+            "properties": {
+                "destination": {
+                    "type": "string",
+                    "description": "The place as precisely as known: a name with its town, or an address."
+                },
+                "mode": {
+                    "type": "string",
+                    "description": "Only when the wearer says how they travel.",
+                    "enum": [
+                        "driving",
+                        "walking",
+                        "bicycling",
+                        "transit"
+                    ]
+                }
+            },
+            "required": [
+                "destination"
+            ]
+        }
+    },
+    {
+        "name": "play_media",
+        "help": "Play music, a podcast or radio in a phone app. A request to play or turn on music with no title is media_control resume when something is paused, else play_media with an empty query. Never say it plays without calling this tool; say only what its result says.",
+        "schema": {
+            "type": "object",
+            "properties": {
+                "query": {
+                    "type": "string",
+                    "description": "What to play as the wearer asked for it: a song, artist, album, playlist, genre, podcast or station. Empty for anything."
+                },
+                "app": {
+                    "type": "string",
+                    "description": "The app the wearer named; empty for the one they use."
+                }
+            },
+            "required": [
+                "query"
+            ]
+        }
+    },
+    {
+        "name": "media_control",
+        "help": "Pause, resume, skip or stop what plays on the phone. A request to play or turn on music with no title is resume, when music is paused. Never say it is done without calling this tool; say only what its result says.",
+        "schema": {
+            "type": "object",
+            "properties": {
+                "action": {
+                    "type": "string",
+                    "description": "What to do.",
+                    "enum": [
+                        "pause",
+                        "resume",
+                        "next",
+                        "previous",
+                        "stop",
+                        "restart"
+                    ]
+                }
+            },
+            "required": [
+                "action"
+            ]
+        }
+    },
+    {
+        "name": "now_playing",
+        "help": "What plays on the phone now.",
+        "schema": {
+            "type": "object",
+            "properties": {}
+        }
+    }
+]

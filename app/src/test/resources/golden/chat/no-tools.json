@@ -1,0 +1,29 @@
+{
+    "request": "POST http://lm.test/v1/chat/completions",
+    "headers": {
+        "content-type": "application/json"
+    },
+    "body": {
+        "model": "qwen/q 3",
+        "messages": [
+            {
+                "role": "system",
+                "content": "golden:shared/text-208a84cc"
+            },
+            {
+                "role": "user",
+                "content": "What is that?"
+            },
+            {
+                "role": "system",
+                "content": "This model cannot see what the wearer sees. If the question needs it, say so briefly."
+            },
+            {
+                "role": "system",
+                "content": "Camera commands are unavailable for this answer. If the wearer asked for a camera action, explain that this model cannot use camera tools. Otherwise answer normally. Do not claim a camera action succeeded."
+            }
+        ],
+        "max_tokens": 400,
+        "reasoning_effort": "none"
+    }
+}

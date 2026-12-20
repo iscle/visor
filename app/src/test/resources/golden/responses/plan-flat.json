@@ -1,0 +1,32 @@
+{
+    "request": "POST https://api.openai.com/v1/responses",
+    "headers": {
+        "Authorization": "Bearer at-test",
+        "accept": "text/event-stream",
+        "content-type": "application/json"
+    },
+    "body": {
+        "model": "gpt-6-codex",
+        "instructions": "golden:shared/text-208a84cc",
+        "input": [
+            {
+                "role": "user",
+                "content": [
+                    {
+                        "type": "input_text",
+                        "text": "How tall is it?"
+                    }
+                ]
+            }
+        ],
+        "store": false,
+        "tools": "golden:shared/tools-9ec5e89e",
+        "reasoning": {
+            "effort": "low"
+        },
+        "include": [
+            "reasoning.encrypted_content"
+        ],
+        "stream": true
+    }
+}

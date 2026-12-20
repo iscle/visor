@@ -1,0 +1,10 @@
+{
+    "glasses": 81,
+    "at": "<at, a number>",
+    "folded": true,
+    "in_case": true,
+    "free_mb": 9000,
+    "volume": 40,
+    "temperature": 31,
+    "product": 257
+}

@@ -1,0 +1,18 @@
+{
+    "app_key": "<app_key>",
+    "app_pub": "<app_pub>",
+    "allowed": true,
+    "pairs": {
+        "S/1": {
+            "authority": "<authority>",
+            "authority_pub": "01ff",
+            "version": 7,
+            "salt": "02",
+            "group": "03",
+            "devices": "a,b",
+            "granted": true,
+            "format": 5,
+            "manifest": ""
+        }
+    }
+}

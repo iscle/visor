@@ -1,0 +1,22 @@
+{
+    "request": "POST http://lm.test/v1/chat/completions",
+    "headers": {
+        "content-type": "application/json"
+    },
+    "body": {
+        "model": "qwen/q 3",
+        "messages": [
+            {
+                "role": "system",
+                "content": "golden:shared/text-208a84cc"
+            },
+            {
+                "role": "user",
+                "content": "What is that?"
+            }
+        ],
+        "max_tokens": 400,
+        "tools": "golden:shared/tools-afedc060",
+        "reasoning_effort": "none"
+    }
+}

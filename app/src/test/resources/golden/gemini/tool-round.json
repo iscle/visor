@@ -1,0 +1,39 @@
+{
+    "request": "POST https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent",
+    "headers": {
+        "content-type": "application/json",
+        "x-goog-api-key": "AIza-test"
+    },
+    "body": {
+        "systemInstruction": {
+            "parts": [
+                {
+                    "text": "golden:shared/text-208a84cc"
+                }
+            ]
+        },
+        "contents": [
+            {
+                "role": "user",
+                "parts": [
+                    {
+                        "text": "Remember"
+                    }
+                ]
+            }
+        ],
+        "generationConfig": {
+            "maxOutputTokens": 4400,
+            "thinkingConfig": {
+                "thinkingLevel": "low"
+            }
+        },
+        "tools": "golden:shared/tools-a648d278",
+        "toolConfig": {
+            "includeServerSideToolInvocations": true,
+            "functionCallingConfig": {
+                "mode": "VALIDATED"
+            }
+        }
+    }
+}

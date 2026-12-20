@@ -107,6 +107,8 @@ ktor-server-websockets = { module = "io.ktor:ktor-server-websockets", version.re
 junit = { module = "junit:junit", version.ref = "junit" }
 robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
 androidx-test-core = { module = "androidx.test:core", version.ref = "androidxTestCore" }
+androidx-compose-ui-test-junit4 = { module = "androidx.compose.ui:ui-test-junit4" }
+androidx-compose-ui-test-manifest = { module = "androidx.compose.ui:ui-test-manifest" }
 
 # Pins, see [versions]. The Kotlin plugin is pinned because the Android plugin brings its own, and the metadata reader
 # because Hilt's is older than this Kotlin and refuses its classes.

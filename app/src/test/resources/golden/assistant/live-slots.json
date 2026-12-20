@@ -1,0 +1,20 @@
+{
+    "OPENAI_COMPATIBLE": {
+        "key": "k",
+        "model": "omni",
+        "voice": "v",
+        "url": "http://h/v1"
+    },
+    "GROQ": {
+        "key": "gsk",
+        "model": "",
+        "voice": "",
+        "url": "https://api.groq.com/openai/v1"
+    },
+    "GEMINI": {
+        "key": "AIza",
+        "model": "",
+        "voice": "",
+        "url": "https://generativelanguage.googleapis.com/v1beta/openai"
+    }
+}

@@ -1,0 +1,14 @@
+[
+    {
+        "cfg/one.ratio": 1.5,
+        "value_source": 0
+    },
+    {
+        "web_on_hn.webapp_ble_scan_allowed_origins": {
+            "JSON in a string": [
+                "https://a.test"
+            ]
+        },
+        "value_source": 0
+    }
+]

@@ -1,0 +1,258 @@
+{
+    "visor": 1,
+    "saved": "<saved>",
+    "serial": "",
+    "read": "2027-01-15T08:00:00Z",
+    "glasses": {
+        "sg_do_not_disturb": "true",
+        "wakeword_enabled": "false",
+        "assistant_voice_id": "it_IT/\"x\""
+    },
+    "updates": true,
+    "assistant": {
+        "enabled": false,
+        "provider": "CLAUDE",
+        "model": "",
+        "linesModel": "",
+        "baseUrl": "http://lm.test/v1",
+        "webSearch": true,
+        "audioInput": true,
+        "vision": false,
+        "alwaysPhoto": true,
+        "voicePhotos": true,
+        "glassesVoice": false,
+        "quietAfterActions": true,
+        "speechLanguage": "it-IT",
+        "instructions": "Say \"ciao\" / è 🗼\nthen stop",
+        "memoryMinutes": 25,
+        "answerWaitSeconds": 55,
+        "tts": "CLOUD",
+        "ttsBaseUrl": "http://tts.test/v1",
+        "ttsModel": "tts-1",
+        "ttsVoice": "mia",
+        "liveProvider": "OPENAI_COMPATIBLE",
+        "liveBaseUrl": "http://live.test/v1",
+        "liveModel": "omni",
+        "liveVoice": "eve",
+        "phraseBaseUrl": "http://phrase.test",
+        "phraseModel": "p",
+        "apiKey": "sk-ant",
+        "ttsApiKey": "sk-tts",
+        "phraseApiKey": "sk-phrase",
+        "chatGpt": "a@b.test",
+        "slots": {
+            "GROQ": {
+                "key": "gsk/test",
+                "model": "openai/gpt",
+                "lines": "lines"
+            },
+            "CLAUDE": {
+                "key": "sk-ant",
+                "model": "",
+                "lines": ""
+            }
+        },
+        "liveApiKey": "sk-live",
+        "liveSlots": {
+            "OPENAI_COMPATIBLE": {
+                "key": "sk-live",
+                "model": "omni",
+                "voice": "eve",
+                "url": "http://live.test/v1"
+            }
+        }
+    },
+    "notifications": {
+        "enabled": false,
+        "onlyLocked": true,
+        "muted": [
+            "a.app",
+            "b.app"
+        ]
+    },
+    "import": "OFF",
+    "albums": {
+        "photos": "My photos",
+        "videos": "Vid eos",
+        "together": true
+    },
+    "live": {
+        "manual": true,
+        "quality": "FULL_HD",
+        "bitrate": 8000000,
+        "frameRate": 24,
+        "overlays": [
+            "GRID",
+            "READOUTS"
+        ],
+        "replaySeconds": 60,
+        "listen": true,
+        "rtmpUrl": "rtmp://x.test/live",
+        "rtmpCodec": "H264",
+        "wifi": "NETWORK",
+        "glassesHost": false,
+        "wifiSsid": "Casa",
+        "wifiOpen": true,
+        "rtmpKey": "key/1",
+        "wifiPassword": "wifi-test"
+    },
+    "pins": [
+        "g:a",
+        "v:b"
+    ],
+    "integrations": [
+        {
+            "id": "srv-1",
+            "name": "Home",
+            "url": "http://127.0.0.1:9/mcp",
+            "enabled": false,
+            "auth": "OAUTH",
+            "secret": "s",
+            "header": "X-Key",
+            "off": [
+                "a",
+                "z"
+            ],
+            "transport": "SSE",
+            "clientId": "c",
+            "clientSecret": "cs",
+            "redirect": "r",
+            "oauth": {
+                "issuer": "i",
+                "authorizationEndpoint": "a",
+                "tokenEndpoint": "t",
+                "registrationEndpoint": "r",
+                "clientId": "c",
+                "clientSecret": "cs",
+                "tokenAuth": "client_secret_post",
+                "redirectUri": "r",
+                "scope": "s",
+                "resource": "res",
+                "manualClient": true,
+                "accessToken": "at",
+                "refreshToken": "rt",
+                "expiresAt": 4102444800000,
+                "lifeMs": 3600000
+            }
+        },
+        {
+            "id": "srv-2",
+            "name": "Plain",
+            "url": "http://127.0.0.1:9/plain",
+            "enabled": false,
+            "auth": "NONE",
+            "secret": "",
+            "header": "",
+            "off": [],
+            "transport": "AUTO",
+            "clientId": "",
+            "clientSecret": "",
+            "redirect": ""
+        }
+    ],
+    "credentials": {
+        "identities": [
+            {
+                "private_key_pem": "LS0tLS1CRUdJTiBQUklWQVRFIEtFWS0tLS0tCk1JR0hBZ0VBTUJNR0J5cUdTTTQ5QWdFR0NDcUdTTTQ5QXdFSEJHMHdhd0lCQVFRZ0MydzJabFh4VjBPc3dEeWYKdDNPTHQ1aWRBOTlvYURieEIxQzNhaUpiTzZtaFJBTkNBQVRJQUpPV2tpUlpjbHRNS1h2SUg1Mjlpb1NZSUN5eApWSFdJWStZV0tkL3BoQzlVR21Od2cyRnVVWXlRYytVYncwWjYvWU0zUHFxaTBGa1NDVDlJV1paMgotLS0tLUVORCBQUklWQVRFIEtFWS0tLS0tCg==",
+                "glasses_address": "AA:BB:CC:DD:EE:01",
+                "serial": "SERIAL1",
+                "created_at": "2026-01-01T00:00:00Z",
+                "provenance": "change-owner",
+                "state": "owned",
+                "device_public_key": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJygpKissLS4vMDEyMzQ1Njc4OTo7PD0+Pw=="
+            },
+            {
+                "private_key_pem": "LS0tLS1CRUdJTiBQUklWQVRFIEtFWS0tLS0tCk1JR0hBZ0VBTUJNR0J5cUdTTTQ5QWdFR0NDcUdTTTQ5QXdFSEJHMHdhd0lCQVFRZ0MydzJabFh4VjBPc3dEeWYKdDNPTHQ1aWRBOTlvYURieEIxQzNhaUpiTzZtaFJBTkNBQVRJQUpPV2tpUlpjbHRNS1h2SUg1Mjlpb1NZSUN5eApWSFdJWStZV0tkL3BoQzlVR21Od2cyRnVVWXlRYytVYncwWjYvWU0zUHFxaTBGa1NDVDlJV1paMgotLS0tLUVORCBQUklWQVRFIEtFWS0tLS0tCg==",
+                "glasses_address": "AA:BB:CC:DD:EE:02",
+                "serial": "SERIAL2",
+                "created_at": "2026-02-01T00:00:00Z",
+                "provenance": "band",
+                "state": "owned"
+            }
+        ],
+        "currentSerial": "SERIAL1",
+        "metaLogin": {
+            "frla": "FRLA/test",
+            "deviceId": "11111111-2222-4333-8444-555555555555"
+        },
+        "bands": [
+            {
+                "serial": "BAND1",
+                "address": "AA:BB:CC:DD:EE:03",
+                "glasses": "SERIAL1",
+                "public_key": "//79",
+                "key": "AQID"
+            },
+            {
+                "serial": "BAND2",
+                "address": "AA:BB:CC:DD:EE:04",
+                "glasses": "",
+                "public_key": "",
+                "key": ""
+            }
+        ],
+        "toolkit": {
+            "app_key": "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgC2w2ZlXxV0OswDyft3OLt5idA99oaDbxB1C3aiJbO6mhRANCAATIAJOWkiRZcltMKXvIH529ioSYICyxVHWIY+YWKd/phC9UGmNwg2FuUYyQc+Ubw0Z6/YM3Pqqi0FkSCT9IWZZ2",
+            "app_pub": "00ff",
+            "allowed": true,
+            "pairs": {
+                "SERIAL1": {
+                    "authority": "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgC2w2ZlXxV0OswDyft3OLt5idA99oaDbxB1C3aiJbO6mhRANCAATIAJOWkiRZcltMKXvIH529ioSYICyxVHWIY+YWKd/phC9UGmNwg2FuUYyQc+Ubw0Z6/YM3Pqqi0FkSCT9IWZZ2",
+                    "authority_pub": "01",
+                    "version": 4102444800000,
+                    "salt": "02",
+                    "group": "03",
+                    "devices": "aa,bb",
+                    "granted": true,
+                    "format": 5,
+                    "manifest": "AQI="
+                }
+            }
+        },
+        "chatGptPlan": {
+            "host_id": "urn:uuid:h",
+            "client_id": "client-test",
+            "access": "at-test",
+            "refresh": "rt-test",
+            "expires_at": 4102444800000,
+            "id_token": "a.b.c",
+            "email": "a@b.test",
+            "plan_note_shown": true
+        },
+        "spotify": {
+            "clientId": "spot-id",
+            "clientSecret": "spot-secret"
+        },
+        "developer": {
+            "on": true,
+            "token": "dev-token",
+            "tokenRequired": true
+        },
+        "networkClients": {
+            "on": true,
+            "lan": true,
+            "clients": [
+                {
+                    "name": "laptop",
+                    "hash": "ab12",
+                    "scopes": [
+                        "media.read",
+                        "camera"
+                    ],
+                    "webhook": "https://hook.test/x",
+                    "topics": [
+                        "link",
+                        "media"
+                    ]
+                },
+                {
+                    "name": "bare",
+                    "hash": "cd34",
+                    "scopes": [],
+                    "webhook": "",
+                    "topics": []
+                }
+            ]
+        }
+    }
+}

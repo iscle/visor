@@ -1,0 +1,11 @@
+{
+    "client": "home/1",
+    "topic": "captures.available",
+    "event": {
+        "id": "c/1",
+        "type": "photo",
+        "time": "<time, a number>",
+        "size": 5
+    },
+    "time": "<time, a number>"
+}

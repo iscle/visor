@@ -1,0 +1,54 @@
+{
+    "setup": {
+        "model": "models/gemini-3.8-live-extended-thinking",
+        "generationConfig": {
+            "responseModalities": [
+                "AUDIO"
+            ],
+            "speechConfig": {
+                "voiceConfig": {
+                    "prebuiltVoiceConfig": {
+                        "voiceName": "Kore"
+                    }
+                }
+            },
+            "thinkingConfig": {
+                "thinkingLevel": "low"
+            }
+        },
+        "systemInstruction": {
+            "parts": [
+                {
+                    "text": "Be \"brief\" / kind."
+                }
+            ]
+        },
+        "inputAudioTranscription": {},
+        "outputAudioTranscription": {},
+        "contextWindowCompression": {
+            "slidingWindow": {}
+        },
+        "sessionResumption": {},
+        "tools": [
+            {
+                "googleSearch": {}
+            },
+            {
+                "functionDeclarations": [
+                    {
+                        "name": "remember",
+                        "description": "Keep.",
+                        "parameters": {
+                            "type": "object",
+                            "properties": {
+                                "fact": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    }
+                ]
+            }
+        ]
+    }
+}

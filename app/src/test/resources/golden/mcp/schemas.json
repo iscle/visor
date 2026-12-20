@@ -1,0 +1,31 @@
+[
+    {
+        "type": "object",
+        "properties": {
+            "z": {
+                "type": "integer",
+                "default": 1
+            },
+            "a": {}
+        },
+        "x-more": {
+            "deep": [
+                1,
+                null
+            ]
+        }
+    },
+    {
+        "type": "object",
+        "properties": {}
+    },
+    {
+        "type": "object",
+        "properties": {}
+    },
+    {
+        "type": "object",
+        "$ref": "#/x",
+        "properties": {}
+    }
+]

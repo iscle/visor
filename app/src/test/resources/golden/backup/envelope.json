@@ -1,0 +1,11 @@
+{
+    "visor": 1,
+    "encrypted": true,
+    "saved": "<saved>",
+    "kdf": "PBKDF2WithHmacSHA256",
+    "iterations": 600000,
+    "salt": "<salt>",
+    "cipher": "AES/GCM/NoPadding",
+    "iv": "<iv>",
+    "ciphertext": "<ciphertext>"
+}

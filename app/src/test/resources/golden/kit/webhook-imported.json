@@ -1,0 +1,10 @@
+{
+    "client": "home/1",
+    "topic": "captures.imported",
+    "event": {
+        "id": "c/2",
+        "type": "video",
+        "uri": "content://media/1"
+    },
+    "time": "<time, a number>"
+}

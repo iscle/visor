@@ -1,0 +1,122 @@
+{
+    "request": "POST http://lm.test/v1/chat/completions",
+    "headers": {
+        "content-type": "application/json"
+    },
+    "body": {
+        "model": "qwen/q 3",
+        "messages": [
+            {
+                "role": "system",
+                "content": "golden:shared/text-208a84cc"
+            },
+            {
+                "role": "user",
+                "content": "Remember"
+            },
+            {
+                "role": "assistant",
+                "content": null,
+                "refusal": null,
+                "reasoning_content": "r",
+                "tool_calls": [
+                    {
+                        "id": "c1",
+                        "type": "function",
+                        "function": {
+                            "name": "remember",
+                            "arguments": "{\"fact\":\"You like tea \\/ coffee.\"}"
+                        }
+                    },
+                    {
+                        "id": "c2",
+                        "type": "function",
+                        "function": {
+                            "name": "remember",
+                            "arguments": "{fact: 'loosely written', }"
+                        }
+                    },
+                    {
+                        "id": "c3",
+                        "type": "function",
+                        "function": {
+                            "name": "remember",
+                            "arguments": "{fact: 'loosely written'}"
+                        }
+                    },
+                    {
+                        "id": "c4",
+                        "type": "function",
+                        "function": {
+                            "name": "remember",
+                            "arguments": ""
+                        }
+                    },
+                    {
+                        "id": "c5",
+                        "type": "function",
+                        "function": {
+                            "name": "remember",
+                            "arguments": {
+                                "fact": "an object, not text"
+                            }
+                        }
+                    },
+                    {
+                        "id": "c6",
+                        "type": "function",
+                        "function": {
+                            "name": "remember",
+                            "arguments": "{\"fact\": 42}"
+                        }
+                    },
+                    {
+                        "id": 7,
+                        "type": "function",
+                        "function": {
+                            "name": "remember"
+                        }
+                    }
+                ]
+            },
+            {
+                "role": "tool",
+                "tool_call_id": "c1",
+                "content": "kept"
+            },
+            {
+                "role": "tool",
+                "tool_call_id": "c2",
+                "content": "nothing to remember"
+            },
+            {
+                "role": "tool",
+                "tool_call_id": "c3",
+                "content": "kept"
+            },
+            {
+                "role": "tool",
+                "tool_call_id": "c4",
+                "content": "nothing to remember"
+            },
+            {
+                "role": "tool",
+                "tool_call_id": "c5",
+                "content": "kept"
+            },
+            {
+                "role": "tool",
+                "tool_call_id": "c6",
+                "content": "kept"
+            },
+            {
+                "role": "tool",
+                "tool_call_id": "7",
+                "content": "nothing to remember"
+            }
+        ],
+        "max_tokens": 400,
+        "tools": "golden:shared/tools-d214bf48",
+        "reasoning_effort": "none"
+    }
+}

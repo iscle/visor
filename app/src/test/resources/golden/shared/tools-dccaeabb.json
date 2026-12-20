@@ -1,0 +1,287 @@
+[
+    {
+        "functionDeclarations": [
+            {
+                "name": "remember",
+                "description": "Keep a lasting fact about the wearer for later conversations.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "fact": {
+                            "type": "string",
+                            "description": "One short sentence addressed to the wearer, in their language, e.g. \"Your sister is called Giulia.\""
+                        }
+                    },
+                    "required": [
+                        "fact"
+                    ]
+                }
+            },
+            {
+                "name": "forget",
+                "description": "Drop a fact you remember that is wrong or outdated, or that the wearer asks you to forget.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "id": {
+                            "type": "string",
+                            "description": "The fact's id."
+                        }
+                    },
+                    "required": [
+                        "id"
+                    ]
+                }
+            },
+            {
+                "name": "directions",
+                "description": "Open the route to a place in the phone's map app, ready for the wearer to start.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "destination": {
+                            "type": "string",
+                            "description": "The place as precisely as known: a name with its town, or an address."
+                        },
+                        "mode": {
+                            "type": "string",
+                            "description": "Only when the wearer says how they travel.",
+                            "enum": [
+                                "driving",
+                                "walking",
+                                "bicycling",
+                                "transit"
+                            ]
+                        }
+                    },
+                    "required": [
+                        "destination"
+                    ]
+                }
+            },
+            {
+                "name": "play_media",
+                "description": "Play music, a podcast or radio in a phone app. A request to play or turn on music with no title is media_control resume when something is paused, else play_media with an empty query. Never say it plays without calling this tool; say only what its result says.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "query": {
+                            "type": "string",
+                            "description": "What to play as the wearer asked for it: a song, artist, album, playlist, genre, podcast or station. Empty for anything."
+                        },
+                        "app": {
+                            "type": "string",
+                            "description": "The app the wearer named; empty for the one they use."
+                        }
+                    },
+                    "required": [
+                        "query"
+                    ]
+                }
+            },
+            {
+                "name": "media_control",
+                "description": "Pause, resume, skip or stop what plays on the phone. A request to play or turn on music with no title is resume, when music is paused. Never say it is done without calling this tool; say only what its result says.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "action": {
+                            "type": "string",
+                            "description": "What to do.",
+                            "enum": [
+                                "pause",
+                                "resume",
+                                "next",
+                                "previous",
+                                "stop",
+                                "restart"
+                            ]
+                        }
+                    },
+                    "required": [
+                        "action"
+                    ]
+                }
+            },
+            {
+                "name": "now_playing",
+                "description": "What plays on the phone now."
+            },
+            {
+                "name": "call",
+                "description": "Call a contact or a number from the wearer's phone. When several contacts or numbers match, the result lists them: ask the wearer which, then call again. Never say a call started unless this tool says so.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "who": {
+                            "type": "string",
+                            "description": "The contact's name as the wearer said it, or a number the wearer said or a search gave."
+                        },
+                        "kind": {
+                            "type": "string",
+                            "description": "The number's kind, only when the wearer said it.",
+                            "enum": [
+                                "mobile",
+                                "home",
+                                "work",
+                                "other"
+                            ]
+                        },
+                        "app": {
+                            "type": "string",
+                            "description": "whatsapp only when the wearer asked for a WhatsApp call.",
+                            "enum": [
+                                "phone",
+                                "whatsapp"
+                            ]
+                        }
+                    },
+                    "required": [
+                        "who"
+                    ]
+                }
+            },
+            {
+                "name": "send_text",
+                "description": "Send a text message (SMS) from the wearer's phone to a contact or a number. Send the wearer's own words. When the recipient or the words are unclear, ask first. Never say it was sent unless this tool says so.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "to": {
+                            "type": "string",
+                            "description": "The contact's name as the wearer said it, or the number."
+                        },
+                        "text": {
+                            "type": "string",
+                            "description": "The message, as the wearer dictated it."
+                        },
+                        "kind": {
+                            "type": "string",
+                            "description": "The number's kind, only when the wearer said it.",
+                            "enum": [
+                                "mobile",
+                                "home",
+                                "work",
+                                "other"
+                            ]
+                        }
+                    },
+                    "required": [
+                        "to",
+                        "text"
+                    ]
+                }
+            },
+            {
+                "name": "messages",
+                "description": "Read the messages waiting in the phone's notifications (texts, WhatsApp, Telegram and other chats), newest first.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "from": {
+                            "type": "string",
+                            "description": "A person, group or app to keep only their conversations; empty for all."
+                        }
+                    }
+                }
+            },
+            {
+                "name": "reply_message",
+                "description": "Reply in a conversation from the phone's notifications, through its own app. Send the wearer's own words; ask first when they are unclear. Never say it was sent unless this tool says so.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "to": {
+                            "type": "string",
+                            "description": "The conversation's name, as messages lists it or the wearer says it."
+                        },
+                        "app": {
+                            "type": "string",
+                            "description": "The app, only when the wearer named it."
+                        },
+                        "text": {
+                            "type": "string",
+                            "description": "The reply, as the wearer dictated it."
+                        }
+                    },
+                    "required": [
+                        "to",
+                        "text"
+                    ]
+                }
+            },
+            {
+                "name": "recent_calls",
+                "description": "The calls in the phone's call log, newest first: who called the wearer, whom they called, and the missed ones.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "count": {
+                            "type": "integer",
+                            "description": "How many, 1 to 20; 5 when the wearer did not say."
+                        },
+                        "missed": {
+                            "type": "boolean",
+                            "description": "True for missed calls only."
+                        }
+                    }
+                }
+            },
+            {
+                "name": "find_phone",
+                "description": "Ring the wearer's phone loudly, even on silent, so they can find it. It stops by itself when the phone's screen turns on.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "stop": {
+                            "type": "boolean",
+                            "description": "True to stop the ringing."
+                        }
+                    }
+                }
+            },
+            {
+                "name": "location",
+                "description": "Where the wearer is now, from the phone: the street address and coordinates. Use it for questions about here, such as where am I or what is near."
+            },
+            {
+                "name": "phone_status",
+                "description": "The phone's own battery and charging, its internet connection, and whether it rings, vibrates or is silent, with Do not disturb."
+            },
+            {
+                "name": "calendar",
+                "description": "The events on the wearer's calendars, in time order, for today or the days they ask about.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "from": {
+                            "type": "integer",
+                            "description": "The first day, in days from today: 0 today, 1 tomorrow. 0 when the wearer did not say."
+                        },
+                        "days": {
+                            "type": "integer",
+                            "description": "How many days, 1 to 14. 1 when the wearer did not say."
+                        }
+                    }
+                }
+            },
+            {
+                "name": "weather",
+                "description": "The weather now, the next hours and the coming days, where the wearer is or in a place they name. Use it for any question about the weather, rain or temperature, rather than a web search.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "place": {
+                            "type": "string",
+                            "description": "A town or city the wearer named; empty for where the wearer is."
+                        },
+                        "days": {
+                            "type": "integer",
+                            "description": "How many days from today, 1 to 7: 1 for today, 2 to include tomorrow. 1 when the wearer did not say."
+                        }
+                    }
+                }
+            }
+        ]
+    }
+]

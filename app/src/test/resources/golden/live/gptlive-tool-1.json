@@ -1,0 +1,8 @@
+{
+    "type": "response.item.create",
+    "item": {
+        "type": "function_call_output",
+        "call_id": "c1",
+        "output": "kept / ok"
+    }
+}

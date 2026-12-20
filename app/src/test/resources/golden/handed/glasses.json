@@ -1,0 +1,394 @@
+[
+    {
+        "name": "glasses_setVolume",
+        "full": "com.meta.setVolume",
+        "help": "Set the glasses' volume, 0 to 100.",
+        "generic": false,
+        "schema": {
+            "type": "object",
+            "properties": {
+                "percent": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "percent"
+            ]
+        }
+    },
+    {
+        "name": "glasses_getVolume",
+        "full": "com.meta.getVolume",
+        "help": "Read the glasses' volume, 0 to 100.",
+        "generic": false,
+        "schema": {
+            "type": "object",
+            "properties": {},
+            "required": []
+        }
+    },
+    {
+        "name": "glasses_setDisplayBrightness",
+        "full": "com.meta.setDisplayBrightness",
+        "help": "Set the display brightness, 0 to 100.",
+        "generic": false,
+        "schema": {
+            "type": "object",
+            "properties": {
+                "percent": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "percent"
+            ]
+        }
+    },
+    {
+        "name": "glasses_getDisplayBrightness",
+        "full": "com.meta.getDisplayBrightness",
+        "help": "Read the display brightness, 0 to 100.",
+        "generic": false,
+        "schema": {
+            "type": "object",
+            "properties": {},
+            "required": []
+        }
+    },
+    {
+        "name": "glasses_setDoNotDisturb",
+        "full": "com.meta.setDoNotDisturb",
+        "help": "Turn do not disturb on or off.",
+        "generic": false,
+        "schema": {
+            "type": "object",
+            "properties": {
+                "enabled": {
+                    "type": "boolean"
+                }
+            },
+            "required": [
+                "enabled"
+            ]
+        }
+    },
+    {
+        "name": "glasses_getDoNotDisturbState",
+        "full": "com.meta.getDoNotDisturbState",
+        "help": "Say whether do not disturb is on.",
+        "generic": false,
+        "schema": {
+            "type": "object",
+            "properties": {},
+            "required": []
+        }
+    },
+    {
+        "name": "glasses_getBatteryLevel",
+        "full": "com.meta.getBatteryLevel",
+        "help": "Read the glasses' battery level.",
+        "generic": false,
+        "schema": {
+            "type": "object",
+            "properties": {},
+            "required": []
+        }
+    },
+    {
+        "name": "glasses_getNowPlaying",
+        "full": "com.meta.getNowPlaying",
+        "help": "Read what is playing.",
+        "generic": false,
+        "schema": {
+            "type": "object",
+            "properties": {},
+            "required": []
+        }
+    },
+    {
+        "name": "glasses_pauseMusic",
+        "full": "com.meta.pauseMusic",
+        "help": "Pause the music.",
+        "generic": false,
+        "schema": {
+            "type": "object",
+            "properties": {},
+            "required": []
+        }
+    },
+    {
+        "name": "glasses_resumeMusic",
+        "full": "com.meta.resumeMusic",
+        "help": "Resume the music.",
+        "generic": false,
+        "schema": {
+            "type": "object",
+            "properties": {},
+            "required": []
+        }
+    },
+    {
+        "name": "glasses_stopMusic",
+        "full": "com.meta.stopMusic",
+        "help": "Stop the music.",
+        "generic": false,
+        "schema": {
+            "type": "object",
+            "properties": {},
+            "required": []
+        }
+    },
+    {
+        "name": "glasses_skipNext",
+        "full": "com.meta.skipNext",
+        "help": "Skip to the next track.",
+        "generic": false,
+        "schema": {
+            "type": "object",
+            "properties": {},
+            "required": []
+        }
+    },
+    {
+        "name": "glasses_skipPrevious",
+        "full": "com.meta.skipPrevious",
+        "help": "Go back to the previous track.",
+        "generic": false,
+        "schema": {
+            "type": "object",
+            "properties": {},
+            "required": []
+        }
+    },
+    {
+        "name": "glasses_setShuffle",
+        "full": "com.meta.setShuffle",
+        "help": "Turn shuffle on or off.",
+        "generic": false,
+        "schema": {
+            "type": "object",
+            "properties": {
+                "enabled": {
+                    "type": "boolean"
+                }
+            },
+            "required": [
+                "enabled"
+            ]
+        }
+    },
+    {
+        "name": "glasses_setRepeatMode",
+        "full": "com.meta.setRepeatMode",
+        "help": "Set repeat to off, all or one.",
+        "generic": false,
+        "schema": {
+            "type": "object",
+            "properties": {
+                "mode": {
+                    "type": "string",
+                    "enum": [
+                        "off",
+                        "all",
+                        "one"
+                    ]
+                }
+            },
+            "required": [
+                "mode"
+            ]
+        }
+    },
+    {
+        "name": "glasses_likeCurrentTrack",
+        "full": "com.meta.likeCurrentTrack",
+        "help": "Like the track playing.",
+        "generic": false,
+        "schema": {
+            "type": "object",
+            "properties": {},
+            "required": []
+        }
+    },
+    {
+        "name": "glasses_startApp",
+        "full": "com.meta.startApp",
+        "help": "Open an app on the glasses by its Android package name.",
+        "generic": false,
+        "schema": {
+            "type": "object",
+            "properties": {
+                "packageName": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "packageName"
+            ]
+        }
+    },
+    {
+        "name": "glasses_openUrl",
+        "full": "com.meta.openUrl",
+        "help": "Open a web address in the glasses' browser.",
+        "generic": false,
+        "schema": {
+            "type": "object",
+            "properties": {
+                "url": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "url"
+            ]
+        }
+    },
+    {
+        "name": "glasses_openMap",
+        "full": "com.meta.openMap",
+        "help": "Show a place on the glasses' map.",
+        "generic": false,
+        "schema": {
+            "type": "object",
+            "properties": {
+                "query": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "query"
+            ]
+        }
+    },
+    {
+        "name": "glasses_searchPlaces",
+        "full": "com.meta.searchPlaces",
+        "help": "Search for places near the wearer.",
+        "generic": false,
+        "schema": {
+            "type": "object",
+            "properties": {
+                "query": {
+                    "type": "string"
+                },
+                "maxResults": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "query",
+                "maxResults"
+            ]
+        }
+    },
+    {
+        "name": "glasses_navigateTo",
+        "full": "com.meta.navigateTo",
+        "help": "Start directions to a place, by coordinates.",
+        "generic": false,
+        "schema": {
+            "type": "object",
+            "properties": {
+                "latitude": {
+                    "type": "number"
+                },
+                "longitude": {
+                    "type": "number"
+                },
+                "destinationName": {
+                    "type": "string"
+                },
+                "travelMode": {
+                    "type": "string",
+                    "enum": [
+                        "WALKING",
+                        "DRIVING",
+                        "BICYCLING",
+                        "TRANSIT"
+                    ]
+                }
+            },
+            "required": [
+                "latitude",
+                "longitude",
+                "destinationName",
+                "travelMode"
+            ]
+        }
+    },
+    {
+        "name": "glasses_stopNavigation",
+        "full": "com.meta.stopNavigation",
+        "help": "Stop the navigation.",
+        "generic": false,
+        "schema": {
+            "type": "object",
+            "properties": {},
+            "required": []
+        }
+    },
+    {
+        "name": "glasses_getNavStatus",
+        "full": "com.meta.getNavStatus",
+        "help": "Say whether navigation is running.",
+        "generic": false,
+        "schema": {
+            "type": "object",
+            "properties": {},
+            "required": []
+        }
+    },
+    {
+        "name": "glasses_getNextManeuver",
+        "full": "com.meta.getNextManeuver",
+        "help": "Read the next turn of the route.",
+        "generic": false,
+        "schema": {
+            "type": "object",
+            "properties": {},
+            "required": []
+        }
+    },
+    {
+        "name": "glasses_camera_capture",
+        "full": "com.meta.camera_capture",
+        "help": "Take a photo with the glasses' camera and return where it is.",
+        "generic": false,
+        "schema": {
+            "type": "object",
+            "properties": {
+                "width": {
+                    "type": "integer"
+                },
+                "height": {
+                    "type": "integer"
+                },
+                "airshipUpload": {
+                    "type": "boolean"
+                }
+            },
+            "required": []
+        }
+    },
+    {
+        "name": "glasses_app_do_it",
+        "full": "web.app/do it",
+        "help": "The glasses' own tool app/do it. Pass the arguments it takes.",
+        "generic": true,
+        "schema": {
+            "type": "object"
+        }
+    },
+    {
+        "name": "glasses_getVolume_26",
+        "full": "x.getVolume",
+        "help": "Read the glasses' volume, 0 to 100.",
+        "generic": false,
+        "schema": {
+            "type": "object",
+            "properties": {},
+            "required": []
+        }
+    }
+]

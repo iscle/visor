@@ -1,0 +1,105 @@
+{
+    "visor": 1,
+    "saved": "<saved>",
+    "serial": "",
+    "read": "",
+    "updates": true,
+    "assistant": {
+        "enabled": true,
+        "provider": "CLAUDE",
+        "model": "",
+        "linesModel": "",
+        "baseUrl": "https://api.openai.com/v1",
+        "webSearch": false,
+        "audioInput": false,
+        "vision": true,
+        "alwaysPhoto": false,
+        "voicePhotos": false,
+        "glassesVoice": true,
+        "quietAfterActions": false,
+        "speechLanguage": "",
+        "instructions": "short answers",
+        "memoryMinutes": 10,
+        "answerWaitSeconds": 45,
+        "tts": "GLASSES",
+        "ttsBaseUrl": "https://api.openai.com/v1",
+        "ttsModel": "",
+        "ttsVoice": "",
+        "liveProvider": "",
+        "liveBaseUrl": "https://api.openai.com/v1",
+        "liveModel": "",
+        "liveVoice": "",
+        "phraseBaseUrl": "",
+        "phraseModel": "",
+        "apiKey": "sk-test",
+        "ttsApiKey": "",
+        "phraseApiKey": "",
+        "chatGpt": "",
+        "slots": {
+            "CLAUDE": {
+                "key": "sk-test",
+                "model": "",
+                "lines": ""
+            }
+        },
+        "liveApiKey": "",
+        "liveSlots": {}
+    },
+    "notifications": {
+        "enabled": false,
+        "onlyLocked": false,
+        "muted": []
+    },
+    "import": "CHARGING",
+    "albums": {
+        "photos": "Visor",
+        "videos": "Visor",
+        "together": false
+    },
+    "live": {
+        "manual": false,
+        "quality": "FULL_HD",
+        "bitrate": 4000000,
+        "frameRate": 30,
+        "overlays": [
+            "HEAT"
+        ],
+        "replaySeconds": 120,
+        "listen": false,
+        "rtmpUrl": "",
+        "rtmpCodec": "H264",
+        "wifi": "DIRECT",
+        "glassesHost": false,
+        "wifiSsid": "",
+        "wifiOpen": false,
+        "rtmpKey": "",
+        "wifiPassword": ""
+    },
+    "pins": [
+        "g:sg_do_not_disturb",
+        "g:wakeword_enabled",
+        "v:notifications",
+        "g:battery_saver_mode_enabled",
+        "g:wear_detection_enabled"
+    ],
+    "integrations": [],
+    "credentials": {
+        "identities": [
+            {
+                "private_key_pem": "LS0tLS1CRUdJTiBQUklWQVRFIEtFWS0tLS0tCk1JR0hBZ0VBTUJNR0J5cUdTTTQ5QWdFR0NDcUdTTTQ5QXdFSEJHMHdhd0lCQVFRZ0MydzJabFh4VjBPc3dEeWYKdDNPTHQ1aWRBOTlvYURieEIxQzNhaUpiTzZtaFJBTkNBQVRJQUpPV2tpUlpjbHRNS1h2SUg1Mjlpb1NZSUN5eApWSFdJWStZV0tkL3BoQzlVR21Od2cyRnVVWXlRYytVYncwWjYvWU0zUHFxaTBGa1NDVDlJV1paMgotLS0tLUVORCBQUklWQVRFIEtFWS0tLS0tCg==",
+                "glasses_address": "AA:BB:CC:DD:EE:FF",
+                "serial": "TESTSERIAL",
+                "created_at": "2026-01-01T00:00:00Z",
+                "provenance": "change-owner",
+                "state": "owned",
+                "device_public_key": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJygpKissLS4vMDEyMzQ1Njc4OTo7PD0+Pw=="
+            }
+        ],
+        "currentSerial": "TESTSERIAL",
+        "developer": {
+            "on": false,
+            "token": "<token>",
+            "tokenRequired": false
+        }
+    }
+}

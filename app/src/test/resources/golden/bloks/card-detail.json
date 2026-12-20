@@ -1,0 +1,74 @@
+{
+    "component_query_responses": [
+        {
+            "payload": {
+                "JSON in a string": {
+                    "components": [
+                        {
+                            "id": "component",
+                            "payload": {
+                                "layout": {
+                                    "bloks_payload": {
+                                        "data": [],
+                                        "tree": {
+                                            "㐈": {
+                                                ")": "column",
+                                                ",": "flex_start",
+                                                "$": "stretch",
+                                                "*": "no_wrap",
+                                                ";": "24dp",
+                                                "6": "24dp",
+                                                ":": "24dp",
+                                                "7": "24dp",
+                                                " ": [
+                                                    {
+                                                        "㐗": {
+                                                            ")": "Inside",
+                                                            "#": "optimistic-iris-sd-400",
+                                                            "-": "28sp",
+                                                            ";": "36sp",
+                                                            "+": "#FFFFFF",
+                                                            "": {
+                                                                "庉": {
+                                                                    "A": 0
+                                                                }
+                                                            }
+                                                        }
+                                                    },
+                                                    {
+                                                        "憤": {
+                                                            "6": "Go",
+                                                            "8": true,
+                                                            "!": "go/1",
+                                                            "A": "\t(dmj \"com.bloks.www.visor.card_click\" (f6m 6 \"params\" \"{\\\"server_params\\\":{\\\"card\\\":\\\"app_e765be997bb92fba\\\",\\\"id\\\":\\\"go/1\\\"},\\\"client_input_params\\\":{}}\") (fom 16131 36 (e24 1) 35 (e24 1) 40 (e24 (f6m 6)) 38 \"current-screen\") (dkc))",
+                                                            "": {
+                                                                "庉": {
+                                                                    ")": "88dp",
+                                                                    "A": 0
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                ],
+                                                "": {
+                                                    "庉": {
+                                                        ":": "100%"
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    ]
+                }
+            },
+            "consumed_params": {
+                "data_type": "data_type",
+                "x/y": "x/y"
+            },
+            "app_id": "com.bloks.www.GlanceablesDetailQuery"
+        }
+    ]
+}

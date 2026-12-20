@@ -1,0 +1,31 @@
+{
+    "id": "i",
+    "name": "n",
+    "url": "u",
+    "enabled": true,
+    "auth": "NONE",
+    "secret": "",
+    "header": "",
+    "off": [],
+    "transport": "AUTO",
+    "clientId": "",
+    "clientSecret": "",
+    "redirect": "",
+    "oauth": {
+        "issuer": "i",
+        "authorizationEndpoint": "a",
+        "tokenEndpoint": "t",
+        "registrationEndpoint": "<registrationEndpoint>",
+        "clientId": "c/1",
+        "clientSecret": "s",
+        "tokenAuth": "client_secret_basic",
+        "redirectUri": "com.macedonga.visor:/oauth",
+        "scope": "x y",
+        "resource": "res",
+        "manualClient": false,
+        "accessToken": "",
+        "refreshToken": "",
+        "expiresAt": 0,
+        "lifeMs": 0
+    }
+}

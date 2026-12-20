@@ -1,0 +1,134 @@
+{
+    "visor": 1,
+    "saved": "<saved>",
+    "serial": "",
+    "read": "",
+    "updates": true,
+    "assistant": {
+        "enabled": false,
+        "provider": "CLAUDE",
+        "model": "",
+        "linesModel": "",
+        "baseUrl": "http://lm.test/v1",
+        "webSearch": true,
+        "audioInput": true,
+        "vision": false,
+        "alwaysPhoto": true,
+        "voicePhotos": true,
+        "glassesVoice": false,
+        "quietAfterActions": true,
+        "speechLanguage": "it-IT",
+        "instructions": "Say \"ciao\" / è 🗼\nthen stop",
+        "memoryMinutes": 25,
+        "answerWaitSeconds": 55,
+        "tts": "CLOUD",
+        "ttsBaseUrl": "http://tts.test/v1",
+        "ttsModel": "tts-1",
+        "ttsVoice": "mia",
+        "liveProvider": "OPENAI_COMPATIBLE",
+        "liveBaseUrl": "http://live.test/v1",
+        "liveModel": "omni",
+        "liveVoice": "eve",
+        "phraseBaseUrl": "http://phrase.test",
+        "phraseModel": "p",
+        "apiKey": "mine",
+        "ttsApiKey": "mine too",
+        "phraseApiKey": "",
+        "chatGpt": "",
+        "slots": {
+            "CLAUDE": {
+                "key": "mine",
+                "model": "",
+                "lines": ""
+            }
+        },
+        "liveApiKey": "",
+        "liveSlots": {
+            "OPENAI_COMPATIBLE": {
+                "key": "",
+                "model": "omni",
+                "voice": "eve",
+                "url": "http://live.test/v1"
+            }
+        }
+    },
+    "notifications": {
+        "enabled": false,
+        "onlyLocked": true,
+        "muted": [
+            "a.app",
+            "b.app"
+        ]
+    },
+    "import": "OFF",
+    "albums": {
+        "photos": "My photos",
+        "videos": "Vid eos",
+        "together": true
+    },
+    "live": {
+        "manual": true,
+        "quality": "FULL_HD",
+        "bitrate": 8000000,
+        "frameRate": 24,
+        "overlays": [
+            "GRID",
+            "READOUTS"
+        ],
+        "replaySeconds": 60,
+        "listen": true,
+        "rtmpUrl": "rtmp://x.test/live",
+        "rtmpCodec": "H264",
+        "wifi": "NETWORK",
+        "glassesHost": false,
+        "wifiSsid": "Casa",
+        "wifiOpen": true,
+        "rtmpKey": "",
+        "wifiPassword": ""
+    },
+    "pins": [
+        "g:a",
+        "v:b"
+    ],
+    "integrations": [
+        {
+            "id": "<id>",
+            "name": "Home",
+            "url": "http://127.0.0.1:9/mcp",
+            "enabled": false,
+            "auth": "OAUTH",
+            "secret": "",
+            "header": "X-Key",
+            "off": [
+                "a",
+                "z"
+            ],
+            "transport": "AUTO",
+            "clientId": "c",
+            "clientSecret": "",
+            "redirect": "r"
+        },
+        {
+            "id": "<id>",
+            "name": "Plain",
+            "url": "http://127.0.0.1:9/plain",
+            "enabled": false,
+            "auth": "NONE",
+            "secret": "",
+            "header": "",
+            "off": [],
+            "transport": "AUTO",
+            "clientId": "",
+            "clientSecret": "",
+            "redirect": ""
+        }
+    ],
+    "credentials": {
+        "identities": [],
+        "developer": {
+            "on": false,
+            "token": "<token>",
+            "tokenRequired": false
+        }
+    }
+}

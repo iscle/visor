@@ -1,0 +1,13 @@
+{
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+        "name": "com.meta.setVolume",
+        "arguments": {
+            "percent": 40,
+            "why": "a/b",
+            "n": null
+        }
+    }
+}

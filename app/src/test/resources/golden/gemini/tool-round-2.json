@@ -1,0 +1,119 @@
+{
+    "request": "POST https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent",
+    "headers": {
+        "content-type": "application/json",
+        "x-goog-api-key": "AIza-test"
+    },
+    "body": {
+        "systemInstruction": {
+            "parts": [
+                {
+                    "text": "golden:shared/text-208a84cc"
+                }
+            ]
+        },
+        "contents": [
+            {
+                "role": "user",
+                "parts": [
+                    {
+                        "text": "Remember"
+                    }
+                ]
+            },
+            {
+                "role": "model",
+                "parts": [
+                    {
+                        "text": "thinking",
+                        "thought": true
+                    },
+                    {
+                        "toolCall": {
+                            "toolType": "GOOGLE_SEARCH",
+                            "args": {
+                                "q": [
+                                    "a/b"
+                                ]
+                            }
+                        },
+                        "thoughtSignature": "x/y+=="
+                    },
+                    {
+                        "functionCall": {
+                            "id": "f1",
+                            "name": "remember",
+                            "args": {
+                                "fact": "You like tea."
+                            }
+                        },
+                        "thoughtSignature": "AAA/"
+                    },
+                    {
+                        "functionCall": {
+                            "name": "look_at_view"
+                        }
+                    },
+                    {
+                        "functionCall": {
+                            "id": "",
+                            "name": "nope",
+                            "args": {
+                                "n": 1
+                            }
+                        }
+                    }
+                ]
+            },
+            {
+                "role": "user",
+                "parts": [
+                    {
+                        "functionResponse": {
+                            "name": "remember",
+                            "response": {
+                                "result": "kept"
+                            },
+                            "id": "f1"
+                        }
+                    },
+                    {
+                        "functionResponse": {
+                            "name": "look_at_view",
+                            "response": {
+                                "result": "the glasses photo is attached"
+                            }
+                        }
+                    },
+                    {
+                        "functionResponse": {
+                            "name": "nope",
+                            "response": {
+                                "error": "unknown tool"
+                            }
+                        }
+                    },
+                    {
+                        "inlineData": {
+                            "mimeType": "image/jpeg",
+                            "data": "/9j/AQID"
+                        }
+                    }
+                ]
+            }
+        ],
+        "generationConfig": {
+            "maxOutputTokens": 4400,
+            "thinkingConfig": {
+                "thinkingLevel": "low"
+            }
+        },
+        "tools": "golden:shared/tools-a648d278",
+        "toolConfig": {
+            "includeServerSideToolInvocations": true,
+            "functionCallingConfig": {
+                "mode": "VALIDATED"
+            }
+        }
+    }
+}

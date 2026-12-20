@@ -1,0 +1,25 @@
+{
+    "request": "POST https://api.anthropic.com/v1/messages",
+    "headers": {
+        "anthropic-version": "2023-06-01",
+        "content-type": "application/json",
+        "x-api-key": "sk-ant-test"
+    },
+    "body": {
+        "model": "claude-sonnet-5-5",
+        "max_tokens": 4400,
+        "system": "golden:shared/text-dc984434",
+        "messages": [
+            {
+                "role": "user",
+                "content": [
+                    {
+                        "type": "text",
+                        "text": "What is that?"
+                    }
+                ]
+            }
+        ],
+        "tools": "golden:shared/tools-e2f00fdc"
+    }
+}

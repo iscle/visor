@@ -1,0 +1,31 @@
+{
+    "request": "POST https://api.openai.com/v1/responses",
+    "headers": {
+        "Authorization": "Bearer sk-test",
+        "content-type": "application/json"
+    },
+    "body": {
+        "model": "gpt-6",
+        "instructions": "golden:shared/text-208a84cc",
+        "input": [
+            {
+                "role": "user",
+                "content": [
+                    {
+                        "type": "input_text",
+                        "text": "Remember"
+                    }
+                ]
+            }
+        ],
+        "store": false,
+        "tools": "golden:shared/tools-76537216",
+        "max_output_tokens": 4400,
+        "reasoning": {
+            "effort": "low"
+        },
+        "include": [
+            "reasoning.encrypted_content"
+        ]
+    }
+}

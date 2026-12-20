@@ -1,0 +1,20 @@
+{
+    "request": "POST https://tts-b.test/v1/chat/completions",
+    "headers": {
+        "Authorization": "Bearer sk-tts",
+        "Content-Type": "application/json"
+    },
+    "body": {
+        "model": "tts-1",
+        "messages": [
+            {
+                "role": "assistant",
+                "content": "Ciao"
+            }
+        ],
+        "audio": {
+            "format": "wav",
+            "voice": "mia"
+        }
+    }
+}

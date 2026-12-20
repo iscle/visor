@@ -1,0 +1,54 @@
+{
+    "request": "POST http://lm.test/v1/chat/completions",
+    "headers": {
+        "content-type": "application/json"
+    },
+    "body": {
+        "model": "qwen/q 3",
+        "messages": [
+            {
+                "role": "system",
+                "content": "golden:shared/text-208a84cc"
+            },
+            {
+                "role": "user",
+                "content": "What is that?"
+            },
+            {
+                "content": "",
+                "tool_calls": [
+                    {
+                        "id": "c1",
+                        "function": {
+                            "name": "look_at_view",
+                            "arguments": "{}"
+                        }
+                    }
+                ]
+            },
+            {
+                "role": "tool",
+                "tool_call_id": "c1",
+                "content": "the glasses photo is attached"
+            },
+            {
+                "role": "user",
+                "content": [
+                    {
+                        "type": "text",
+                        "text": "The current view from the glasses."
+                    },
+                    {
+                        "type": "image_url",
+                        "image_url": {
+                            "url": "data:image/jpeg;base64,/9j/AQID"
+                        }
+                    }
+                ]
+            }
+        ],
+        "max_tokens": 400,
+        "tools": "golden:shared/tools-afedc060",
+        "reasoning_effort": "none"
+    }
+}

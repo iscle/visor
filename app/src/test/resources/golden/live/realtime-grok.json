@@ -1,0 +1,42 @@
+{
+    "type": "session.update",
+    "session": {
+        "instructions": "Be \"brief\" / kind.",
+        "turn_detection": {
+            "type": "server_vad"
+        },
+        "audio": {
+            "input": {
+                "format": {
+                    "type": "audio/pcm",
+                    "rate": 24000
+                }
+            },
+            "output": {
+                "format": {
+                    "type": "audio/pcm",
+                    "rate": 24000
+                }
+            }
+        },
+        "voice": "eve",
+        "tools": [
+            {
+                "type": "web_search"
+            },
+            {
+                "type": "function",
+                "name": "remember",
+                "description": "Keep.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "fact": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        ]
+    }
+}

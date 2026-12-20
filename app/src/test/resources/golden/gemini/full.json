@@ -1,0 +1,83 @@
+{
+    "request": "POST https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent",
+    "headers": {
+        "content-type": "application/json",
+        "x-goog-api-key": "AIza-test"
+    },
+    "body": {
+        "systemInstruction": {
+            "parts": [
+                {
+                    "text": "golden:shared/text-4693f2b2"
+                }
+            ]
+        },
+        "contents": [
+            {
+                "role": "user",
+                "parts": [
+                    {
+                        "text": "What is this?"
+                    }
+                ]
+            },
+            {
+                "role": "model",
+                "parts": [
+                    {
+                        "text": "A tower."
+                    }
+                ]
+            },
+            {
+                "role": "user",
+                "parts": [
+                    {
+                        "text": "(spoken question)"
+                    }
+                ]
+            },
+            {
+                "role": "model",
+                "parts": [
+                    {
+                        "text": "I turned it \"on\" / off. [Visor: Home · Light · Kitchen, done; Phone · Call · Anna, failed]"
+                    }
+                ]
+            },
+            {
+                "role": "user",
+                "parts": [
+                    {
+                        "inlineData": {
+                            "mimeType": "image/jpeg",
+                            "data": "/9j/AQID"
+                        }
+                    },
+                    {
+                        "inlineData": {
+                            "mimeType": "audio/wav",
+                            "data": "UklGRi4uLi5XQVZF"
+                        }
+                    },
+                    {
+                        "text": "How tall is it?"
+                    }
+                ]
+            }
+        ],
+        "generationConfig": {
+            "maxOutputTokens": 4400,
+            "thinkingConfig": {
+                "thinkingLevel": "low"
+            }
+        },
+        "tools": "golden:shared/tools-2faa44cd",
+        "toolConfig": {
+            "includeServerSideToolInvocations": true,
+            "functionCallingConfig": {
+                "mode": "VALIDATED"
+            }
+        }
+    }
+}

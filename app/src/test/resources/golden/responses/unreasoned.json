@@ -1,0 +1,25 @@
+{
+    "request": "POST https://api.x.ai/v1/responses",
+    "headers": {
+        "Authorization": "Bearer xai",
+        "content-type": "application/json"
+    },
+    "body": {
+        "model": "grok-5",
+        "instructions": "golden:shared/text-208a84cc",
+        "input": [
+            {
+                "role": "user",
+                "content": [
+                    {
+                        "type": "input_text",
+                        "text": "How tall is it?"
+                    }
+                ]
+            }
+        ],
+        "store": false,
+        "tools": "golden:shared/tools-3a8a44a6",
+        "max_output_tokens": 4400
+    }
+}

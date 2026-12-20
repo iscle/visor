@@ -1,0 +1,123 @@
+[
+    {
+        "name": "t0",
+        "description": "Help.",
+        "parameters": {
+            "type": "object",
+            "required": [
+                "a"
+            ],
+            "properties": {
+                "a": {
+                    "type": "string",
+                    "nullable": true,
+                    "pattern": "^a/b$",
+                    "format": "uri"
+                },
+                "b": {
+                    "nullable": true
+                },
+                "c": {
+                    "enum": [
+                        "5"
+                    ]
+                },
+                "c2": {
+                    "enum": [
+                        "null"
+                    ]
+                },
+                "c3": {
+                    "enum": [
+                        "{\"k\":\"a\\/b\"}"
+                    ]
+                },
+                "c4": {
+                    "enum": [
+                        "1.0"
+                    ]
+                },
+                "d": {
+                    "enum": [
+                        "1",
+                        "2.0",
+                        "true",
+                        "null",
+                        "x/y",
+                        "[1]"
+                    ],
+                    "description": "d"
+                },
+                "e": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "z": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 1
+                            }
+                        },
+                        "required": [
+                            "z"
+                        ]
+                    },
+                    "minItems": 1,
+                    "maxItems": "3"
+                },
+                "f": {
+                    "anyOf": [
+                        {
+                            "type": "string"
+                        },
+                        {
+                            "type": "null"
+                        },
+                        {}
+                    ]
+                },
+                "g": {
+                    "type": "object"
+                },
+                "h": {},
+                "k": {
+                    "type": "array"
+                },
+                "l": {
+                    "type": "number",
+                    "nullable": true
+                },
+                "m": {}
+            }
+        }
+    },
+    {
+        "name": "t1",
+        "description": "Help."
+    },
+    {
+        "name": "t2",
+        "description": "Help."
+    },
+    {
+        "name": "t3",
+        "description": "Help."
+    },
+    {
+        "name": "t4",
+        "description": "Help."
+    },
+    {
+        "name": "t5",
+        "description": "Help.",
+        "parameters": {
+            "properties": {
+                "x": {
+                    "description": null
+                }
+            },
+            "required": "x"
+        }
+    }
+]

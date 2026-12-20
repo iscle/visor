@@ -1,0 +1,32 @@
+{
+    "type": "session.update",
+    "session": {
+        "modalities": [
+            "text",
+            "audio"
+        ],
+        "instructions": "Be \"brief\" / kind.",
+        "input_audio_format": "pcm16",
+        "output_audio_format": "pcm16",
+        "turn_detection": {
+            "type": "server_vad"
+        },
+        "voice": "marin",
+        "tools": [
+            {
+                "type": "function",
+                "name": "remember",
+                "description": "Keep.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "fact": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        ],
+        "tool_choice": "auto"
+    }
+}

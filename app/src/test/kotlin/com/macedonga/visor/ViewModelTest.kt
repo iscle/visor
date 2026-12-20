@@ -1,12 +1,35 @@
 package com.macedonga.visor
 
+import android.net.Uri
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
+import androidx.test.core.app.ApplicationProvider
+import com.macedonga.visor.domain.model.account.LoginStatus
+import com.macedonga.visor.domain.model.backup.BackupFile
+import com.macedonga.visor.domain.model.backup.RestoredBackup
+import com.macedonga.visor.domain.model.backup.WrongPassphraseException
+import com.macedonga.visor.domain.model.glasses.BundleState
+import com.macedonga.visor.domain.model.glasses.IdentityBundle
+import com.macedonga.visor.domain.model.setup.ProvisionStatus
 import com.macedonga.visor.presentation.home.HomeViewModel
-import com.macedonga.visor.presentation.settings.SettingsViewModel
+import com.macedonga.visor.presentation.home.ImportView
+import com.macedonga.visor.presentation.onboarding.OnboardingUiState
 import com.macedonga.visor.presentation.onboarding.OnboardingViewModel
 import com.macedonga.visor.presentation.onboarding.Page
+import com.macedonga.visor.presentation.settings.BackupViewModel
+import com.macedonga.visor.presentation.settings.GlassesPageViewModel
+import com.macedonga.visor.presentation.settings.SettingsViewModel
+import com.macedonga.visor.presentation.settings.WifiNetworksViewModel
+import com.macedonga.visor.presentation.settings.WifiResult
+import dagger.hilt.android.EntryPointAccessors
+import java.io.File
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import org.json.JSONObject
 import org.junit.Assert.*
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -15,6 +38,13 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class ViewModelTest {
+    @Before fun keys() = FakeKeystore.install()
+    private val app by lazy { ApplicationProvider.getApplicationContext<VisorApp>() }
+    private val reach by lazy { EntryPointAccessors.fromApplication(app, AppReach::class.java) }
+
+    private inline fun <reified M : ViewModel> with(crossinline test: (M) -> Unit) {
+        ActivityScenario.launch(TestHost::class.java).use { s -> s.onActivity { test(ViewModelProvider(it)[M::class.java]) } }
+    }
     @Test fun `setup walks back to where it came from`() {
         ActivityScenario.launch(TestHost::class.java).onActivity { a ->
             val m = ViewModelProvider(a)[OnboardingViewModel::class.java]
@@ -32,5 +62,132 @@ class ViewModelTest {
             assertEquals(null, s.currentPair); assertTrue(s.shots.isEmpty())
             ViewModelProvider(a)[SettingsViewModel::class.java]
         }
+    }
+
+    /** BUG 5: begun is never taken back, so the screen, which asks `if (!begun) begin()`, shows a second visit where the first one ended. */
+    @Test fun `BUG 5 - setup stays begun after it is closed, so a second visit never begins again`() = with<OnboardingViewModel> { m ->
+        assertFalse(m.begun)
+        m.begin(welcome = true, changeOwner = false)
+        m.next()
+        while (m.back()) Unit
+        m.resetSetup()
+        assertTrue(m.begun)
+        m.go(Page.LOGIN)
+        // What a second visit does: nothing.
+        if (!m.begun) m.begin(welcome = true, changeOwner = false)
+        assertEquals(Page.LOGIN, m.page)
+    }
+
+    @Test fun `setup asks for the login and the pair before linking`() = with<OnboardingViewModel> { m ->
+        // Without Bluetooth's permission the access page comes first, also later on.
+        m.begin(welcome = false, changeOwner = false)
+        assertEquals(Page.ACCESS, m.page)
+        m.next(); assertEquals(Page.LOGIN, m.page)
+        m.next(); assertEquals(Page.PAIRING, m.page)
+        m.next(); assertEquals(Page.LINKING, m.page)
+        m.loginOpened = true
+        m.begin(welcome = false, changeOwner = false)
+        assertFalse(m.loginOpened)
+        assertFalse(m.back())
+        assertEquals(OnboardingUiState(ProvisionStatus.Idle, m.bandStatus.value), m.state.value)
+    }
+
+    private fun pair(serial: String) = IdentityBundle(ByteArray(8) { 7 }, "AA:BB:CC:00:00:01", serial, "2026-01-01T00:00:00Z", "change-owner", BundleState.VERIFIED)
+
+    @Test fun `the glasses page lists the pairs, renames and forgets them`() {
+        reach.theIdentityStore().run { save(pair("SER1")); save(pair("SER2")) }
+        with<GlassesPageViewModel> { m ->
+            assertEquals(emptyList<IdentityBundle>(), m.state.value.bundles)
+            m.refresh()
+            until("the pairs") { m.state.value.bundles.size == 2 }
+            val s = m.state.value
+            assertEquals(setOf("SER1", "SER2"), s.bundles.map { it.serial }.toSet())
+            assertEquals(LoginStatus.LoggedOut, s.loginStatus)
+            assertEquals(listOf(null, false, false), listOf(s.look, s.running, s.overLe))
+            m.rename("SER1", "Blue ones")
+            until("the name") { m.state.value.seen["SER1"]?.name == "Blue ones" }
+            assertTrue(m.state.value.seen.getValue("SER1").nameToSend)
+            var done = false
+            m.forget("SER1") { done = true }
+            until("the pair gone") { done && m.state.value.run { bundles.size == 1 && "SER1" !in seen } }
+            assertEquals(listOf("SER2"), m.state.value.bundles.map { it.serial })
+        }
+        assertEquals(listOf("SER2"), reach.theIdentityStore().all().map { it.serial })
+    }
+
+    @Test fun `a backup is saved, read back and restored`() = with<BackupViewModel> { m ->
+        assertEquals(listOf(null, null, null), m.state.value.run { listOf(last, restoring, restored) })
+        val uri = Uri.fromFile(File(app.cacheDir, "visor.json")).toString()
+        reach.theAssistantConfigStore().update { it.copy(instructions = "short") }
+        val read = run { var file: BackupFile? = null; wait { m.save(uri); file = m.read(uri) }; file as BackupFile.Plain }
+        until("its date") { m.state.value.last != null }
+        reach.theAssistantConfigStore().update { it.copy(instructions = "long") }
+        m.startRestore(read.data)
+        until("the restore") { m.state.value.restored != null && m.state.value.restoring == null }
+        assertEquals(RestoredBackup(notWritten = 0, voiceChecked = true), m.state.value.restored!!.getOrThrow())
+        assertEquals(null, m.state.value.restoring)
+        assertEquals("short", reach.theAssistantConfigStore().config.value.instructions)
+    }
+
+    @Test fun `an encrypted backup opens with its passphrase only`() = with<BackupViewModel> { m ->
+        val uri = Uri.fromFile(File(app.cacheDir, "visor-locked.json")).toString()
+        wait {
+            val passphrase = "made up words".toCharArray()
+            m.saveEncrypted(uri, passphrase)
+            assertTrue("the passphrase is wiped", passphrase.none { it.isLetter() })
+            val file = m.read(uri) as BackupFile.Encrypted
+            assertNotNull(file.savedAt)
+            assertTrue(m.decrypt(file.envelope, "made up words".toCharArray()).has("credentials"))
+            assertTrue(runCatching { m.decrypt(file.envelope, "other words".toCharArray()) }.exceptionOrNull() is WrongPassphraseException)
+        }
+    }
+
+    @Test fun `a restore that fails says so and can be tried again`() = with<BackupViewModel> { m ->
+        m.startRestore(JSONObject("""{"assistant":{"glassesVoice":"loud"}}"""))
+        until("the failure") { m.state.value.restored != null && m.state.value.restoring == null }
+        assertTrue(m.state.value.restored!!.isFailure)
+        m.startRestore(JSONObject("{}"))
+        // Cleared at once, so the page does not show the old outcome meanwhile.
+        until("the second") { m.state.value.restored?.isSuccess == true }
+    }
+
+    /** Runs [work] from the main thread, with its own work still done. */
+    private fun wait(work: suspend () -> Unit) {
+        val job = CoroutineScope(Dispatchers.Main).async { work() }
+        until("the work") { job.isCompleted }
+        job.getCompletionExceptionOrNull()?.let { throw it }
+    }
+
+    @Test fun `without glasses the Wi-Fi networks stay unknown and nothing is saved`() = with<WifiNetworksViewModel> { m ->
+        assertEquals(listOf(null, false, null, false), m.state.value.run { listOf(networks, busy, result, tried) })
+        m.refresh()
+        until("the list") { m.state.value.tried }
+        until("the end") { !m.busy.value }
+        assertEquals(null, m.state.value.networks)
+        var heard: WifiResult? = null
+        m.save("Home", "made-up-pass") { heard = it }
+        until("the save") { heard != null && !m.busy.value }
+        assertEquals(WifiResult.FAILED, heard)
+        // Said to the sheet that asked, not on the page.
+        assertEquals(null, m.state.value.result)
+        m.remove("Home")
+        until("the removal") { m.state.value.result == WifiResult.FAILED && !m.busy.value }
+        m.clearResult()
+        assertEquals(null, m.state.value.result)
+    }
+
+    @Test fun `home says there is no pair once it has looked, and shows one that is set up`() = with<HomeViewModel> { m ->
+        assertEquals(null, m.state.value.paired)
+        m.refresh()
+        until("the store read") { m.state.value.paired == false }
+        val s = m.state.value
+        assertEquals(listOf(false, false, false, null, null, false), s.run { listOf(running, live, importing, problem, peeking, starDue) })
+        assertEquals(0, s.pairs.size + s.captures.size + s.seen.size + s.bands.size)
+        assertEquals(ImportView(), s.importView)
+        reach.theIdentityStore().save(pair("SER1"))
+        m.refresh()
+        // Two flows, joined: one can arrive before the other.
+        until("the pair") { m.state.value.paired == true && m.state.value.pairs.isNotEmpty() }
+        assertEquals(listOf("SER1" to "AA:BB:CC:00:00:01"), m.state.value.pairs.map { it.serial to it.address })
     }
 }

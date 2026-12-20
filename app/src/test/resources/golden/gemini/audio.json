@@ -1,0 +1,41 @@
+{
+    "request": "POST https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+    "headers": {
+        "content-type": "application/json",
+        "x-goog-api-key": "AIza-test"
+    },
+    "body": {
+        "systemInstruction": {
+            "parts": [
+                {
+                    "text": "golden:shared/text-4693f2b2"
+                }
+            ]
+        },
+        "contents": [
+            {
+                "role": "user",
+                "parts": [
+                    {
+                        "inlineData": {
+                            "mimeType": "audio/wav",
+                            "data": "UklGRi4uLi5XQVZF"
+                        }
+                    },
+                    {
+                        "text": "Answer what the wearer says in this audio."
+                    }
+                ]
+            }
+        ],
+        "generationConfig": {
+            "maxOutputTokens": 4400
+        },
+        "tools": "golden:shared/tools-dccaeabb",
+        "toolConfig": {
+            "functionCallingConfig": {
+                "mode": "VALIDATED"
+            }
+        }
+    }
+}

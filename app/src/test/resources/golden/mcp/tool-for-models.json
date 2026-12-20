@@ -1,0 +1,71 @@
+[
+    {
+        "name": "home__do_it",
+        "description": "[Home] Do. Does.",
+        "input_schema": {
+            "$schema": "https://json-schema.org/x",
+            "type": "object",
+            "properties": {
+                "b": {
+                    "type": [
+                        "number",
+                        "null"
+                    ],
+                    "minimum": 0
+                },
+                "a": {
+                    "const": "x/y"
+                }
+            },
+            "required": [
+                "b"
+            ],
+            "additionalProperties": false
+        }
+    },
+    {
+        "name": "home__do_it",
+        "description": "[Home] Do. Does.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "b": {
+                    "type": [
+                        "number",
+                        "null"
+                    ],
+                    "minimum": 0
+                },
+                "a": {
+                    "const": "x/y"
+                }
+            },
+            "required": [
+                "b"
+            ],
+            "additionalProperties": false
+        }
+    },
+    {
+        "name": "home__do_it",
+        "description": "[Home] Do. Does.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "b": {
+                    "type": "number",
+                    "nullable": true,
+                    "minimum": 0
+                },
+                "a": {
+                    "enum": [
+                        "x/y"
+                    ]
+                }
+            },
+            "required": [
+                "b"
+            ]
+        }
+    }
+]

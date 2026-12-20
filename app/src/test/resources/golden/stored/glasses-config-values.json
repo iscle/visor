@@ -1,0 +1,30 @@
+[
+    {
+        "big": 4102444800000,
+        "value_source": 0
+    },
+    {
+        "cfg/one.count": 6,
+        "value_source": 0
+    },
+    {
+        "cfg/one.on": true,
+        "value_source": 0
+    },
+    {
+        "cfg/one.ratio": 1,
+        "value_source": 0
+    },
+    {
+        "cfg/one.text": "a/b \"q\"",
+        "value_source": 0
+    },
+    {
+        "half": 0.5,
+        "value_source": 0
+    },
+    {
+        "whole": 3,
+        "value_source": 0
+    }
+]

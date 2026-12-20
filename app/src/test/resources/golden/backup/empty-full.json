@@ -1,0 +1,94 @@
+{
+    "visor": 1,
+    "saved": "<saved>",
+    "serial": "",
+    "read": "",
+    "updates": true,
+    "assistant": {
+        "enabled": true,
+        "provider": "CLAUDE",
+        "model": "",
+        "linesModel": "",
+        "baseUrl": "https://api.openai.com/v1",
+        "webSearch": false,
+        "audioInput": false,
+        "vision": true,
+        "alwaysPhoto": false,
+        "voicePhotos": false,
+        "glassesVoice": true,
+        "quietAfterActions": false,
+        "speechLanguage": "",
+        "instructions": "",
+        "memoryMinutes": 10,
+        "answerWaitSeconds": 45,
+        "tts": "GLASSES",
+        "ttsBaseUrl": "https://api.openai.com/v1",
+        "ttsModel": "",
+        "ttsVoice": "",
+        "liveProvider": "",
+        "liveBaseUrl": "https://api.openai.com/v1",
+        "liveModel": "",
+        "liveVoice": "",
+        "phraseBaseUrl": "",
+        "phraseModel": "",
+        "apiKey": "",
+        "ttsApiKey": "",
+        "phraseApiKey": "",
+        "chatGpt": "",
+        "slots": {
+            "CLAUDE": {
+                "key": "",
+                "model": "",
+                "lines": ""
+            }
+        },
+        "liveApiKey": "",
+        "liveSlots": {}
+    },
+    "notifications": {
+        "enabled": true,
+        "onlyLocked": false,
+        "muted": []
+    },
+    "import": "CHARGING",
+    "albums": {
+        "photos": "Visor",
+        "videos": "Visor",
+        "together": false
+    },
+    "live": {
+        "manual": false,
+        "quality": "FULL_HD",
+        "bitrate": 4000000,
+        "frameRate": 30,
+        "overlays": [
+            "HEAT"
+        ],
+        "replaySeconds": 120,
+        "listen": false,
+        "rtmpUrl": "",
+        "rtmpCodec": "H264",
+        "wifi": "DIRECT",
+        "glassesHost": false,
+        "wifiSsid": "",
+        "wifiOpen": false,
+        "rtmpKey": "",
+        "wifiPassword": ""
+    },
+    "pins": [
+        "g:sg_do_not_disturb",
+        "g:wakeword_enabled",
+        "v:notifications",
+        "g:battery_saver_mode_enabled",
+        "g:wear_detection_enabled"
+    ],
+    "integrations": [],
+    "credentials": {
+        "identities": [],
+        "developer": {
+            "on": false,
+            "token": "<token>",
+            "tokenRequired": false
+        }
+    }
+}

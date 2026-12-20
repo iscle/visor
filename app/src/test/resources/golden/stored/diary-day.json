@@ -1,0 +1,50 @@
+{
+    "turns": [
+        {
+            "id": "id/1",
+            "at": "<at, a number>",
+            "question": "How \"far\"?\n",
+            "answer": "È 🗼",
+            "problem": "why / not",
+            "modelMs": 1200,
+            "sentMs": 1300,
+            "playedMs": 1400,
+            "image": "/p/1.jpg",
+            "audio": "/a/1.wav",
+            "conversation": "c1",
+            "source": "LIVE_AI",
+            "session": "s1",
+            "remembered": [
+                "likes tea"
+            ],
+            "actions": [
+                {
+                    "server": "Home",
+                    "what": "light/on",
+                    "ok": false,
+                    "kind": "kind",
+                    "subject": "lamp"
+                }
+            ]
+        },
+        {
+            "id": "id2",
+            "at": "<at, a number>",
+            "question": "Plain",
+            "answer": "",
+            "problem": "",
+            "modelMs": 0,
+            "sentMs": 0,
+            "playedMs": -1,
+            "image": "",
+            "audio": "",
+            "conversation": "",
+            "source": "GLASSES",
+            "session": "",
+            "remembered": [],
+            "actions": []
+        }
+    ],
+    "lines": "A day.\nTwo lines.",
+    "linesAt": "<linesAt, a number>"
+}

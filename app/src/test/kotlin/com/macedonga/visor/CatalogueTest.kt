@@ -1,0 +1,309 @@
+package com.macedonga.visor
+
+import androidx.test.core.app.ApplicationProvider
+import com.macedonga.visor.data.glasses.settings.encodeWrite
+import com.macedonga.visor.domain.model.settings.Control
+import com.macedonga.visor.domain.model.settings.DISPLAY_GROUPS
+import com.macedonga.visor.domain.model.settings.DisplayWords
+import com.macedonga.visor.domain.model.settings.Feature
+import com.macedonga.visor.domain.model.settings.GROUPS
+import com.macedonga.visor.domain.model.settings.Kind
+import com.macedonga.visor.domain.model.settings.SettingInfo
+import com.macedonga.visor.domain.model.settings.SettingSpec
+import com.macedonga.visor.domain.model.settings.SettingsMap
+import com.macedonga.visor.domain.model.settings.SettingsState
+import com.macedonga.visor.domain.model.settings.Topic
+import com.macedonga.visor.domain.model.settings.asBool
+import com.macedonga.visor.domain.model.settings.changed
+import com.macedonga.visor.domain.model.settings.display
+import com.macedonga.visor.domain.model.settings.isProtected
+import com.macedonga.visor.domain.model.settings.localeOf
+import com.macedonga.visor.domain.model.settings.localeValue
+import com.macedonga.visor.domain.model.settings.number
+import com.macedonga.visor.domain.model.settings.offeredOn
+import com.macedonga.visor.domain.model.settings.same
+import com.macedonga.visor.domain.model.settings.shownOn
+import com.macedonga.visor.domain.model.settings.unitSuffix
+import com.macedonga.visor.domain.model.settings.valueOf
+import com.macedonga.visor.domain.util.Wire
+import com.macedonga.visor.presentation.settings.components.boolWire
+import com.macedonga.visor.presentation.settings.components.percent
+import com.macedonga.visor.presentation.settings.components.share
+import com.macedonga.visor.presentation.settings.components.shown
+import dagger.hilt.android.EntryPointAccessors
+import java.util.Locale
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+private const val GEN2 = 266
+private const val DISPLAY = 259
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
+class CatalogueTest {
+    private val settings by lazy { EntryPointAccessors.fromApplication(ApplicationProvider.getApplicationContext<VisorApp>(), AppReach::class.java).theGlassesSettings() }
+    private val catalogue get() = settings.catalogue
+    private val specs get() = settings.specs
+
+    // The one place each extension is called from: they may become members.
+    private fun offers(spec: SettingSpec, product: Int?) = spec.offeredOn(product)
+    private fun offers(option: Control.Option, product: Int?) = option.offeredOn(product)
+    private fun reads(spec: SettingSpec, value: String) = spec.display(value, DisplayWords("On", "Off", "Not set"))
+    private fun inForce(state: SettingsState, key: String, info: SettingInfo?) = state.valueOf(key, info)
+    private fun differs(state: SettingsState, key: String, info: SettingInfo?) = state.changed(key, info)
+    private fun shows(topic: Topic, product: Int?) = topic.shownOn(product)
+    private fun percent(range: Control.Range, x: Double) = range.percent(x)
+    private fun share(range: Control.Range) = range.share
+    private fun shown(choice: Control.Choice, current: String, product: Int?, engineering: Boolean = false) = choice.shown(current, product, engineering).map { it.value }
+
+    private fun spec(control: Control, invert: Boolean = false) = SettingSpec("k", "L", null, "Sound", control, invert, "low")
+    private fun info(kind: Kind, field: Int? = 5, default: String? = "1") = SettingInfo("k", field, kind, default, "ns", true)
+
+    // ---- What is in the two files ----
+
+    @Test fun `every entry of both files is read`() {
+        assertEquals(370, catalogue.size)
+        assertEquals(mapOf(Kind.BOOL to 188, Kind.STR to 88, Kind.INT to 85, Kind.OTHER to 5, Kind.FLOAT to 4), catalogue.values.groupingBy { it.kind }.eachCount())
+        assertEquals(370, specs.size)
+        assertEquals(
+            mapOf(
+                "Toggle" to 187, "Choice" to 80, "Number" to 56, "Text" to 27, "ReadOnly" to 6, "Range" to 5, "Structured" to 4,
+                "Bits" to 1, "Locale" to 1, "PhoneList" to 1, "Schedule" to 1, "App" to 1,
+            ),
+            specs.values.groupingBy { it.control.javaClass.simpleName }.eachCount(),
+        )
+        assertEquals(emptySet<String>(), specs.values.map { it.group }.toSet() - GROUPS.toSet())
+        assertEquals(370, SettingsMap(catalogue, specs).keys(SettingsState()).size)
+    }
+
+    /** Key, svc31 field, kind, default, namespace a write goes to, through RLDrive or not, writable. */
+    @Test fun `settings keep their number, kind, default and whether they are written`() {
+        val keys = listOf(
+            "accessibility_display_daltonizer", "action_button_assistant_custom_prompt", "assistant_enabled", "audio_balance", "capture_mode",
+            "companion_app_locale", "current_media_provider", "device_custom_name", "notification_volume", "resolution_and_framerate",
+            "sg_disable_thermal_shutdown", "sg_do_not_disturb", "spatial_media_enabled", "tap_and_hold_mapping", "two_stage_eis", "wear_detection_enabled",
+        )
+        assertEquals(
+            SETTINGS.trimIndent(),
+            keys.joinToString("\n") { k -> catalogue.getValue(k).run { "$key $field $kind '$default' $driveNamespace ${if (viaDrive) "drive" else "svc31"} ${if (writable) "writable" else "kept"}" } },
+        )
+        assertEquals(5, catalogue.values.count { it.kind == Kind.OTHER })
+        assertEquals(6, catalogue.values.count { !it.writable })
+        assertTrue(isProtected("sg_disable_thermal_shutdown"))
+        assertFalse(isProtected("assistant_enabled"))
+    }
+
+    @Test fun `controls are read with their options, bounds and fields`() {
+        val daltonizer = specs.getValue("accessibility_display_daltonizer")
+        assertEquals("Color correction", daltonizer.label)
+        assertEquals("Choose a filter to adjust colors on the glasses display.", daltonizer.note)
+        assertEquals("Accessibility", daltonizer.group)
+        assertEquals("medium", daltonizer.confidence)
+        assertFalse(daltonizer.invert)
+        assertEquals(
+            listOf("-1" to "Off", "0" to "Grayscale", "11" to "Red/green filter", "12" to "Green/red filter", "13" to "Blue/yellow filter"),
+            (daltonizer.control as Control.Choice).options.map { it.value to it.label },
+        )
+        assertEquals(Control.Toggle, specs.getValue("accessibility_display_daltonizer_enabled").control)
+        assertEquals(Control.Text(100, "prompt"), specs.getValue("action_button_assistant_custom_prompt").control)
+        assertEquals(Control.Text(200, "uri"), specs.getValue("action_button_spotify_uri").control)
+        assertEquals(Control.Range(-1.0, 1.0, 0.2, ""), specs.getValue("audio_balance").control)
+        assertEquals(Control.Range(55.0, 127.0, 1.0, ""), specs.getValue("notification_volume").control)
+        assertEquals(Control.Number("", null, null), specs.getValue("assignable_action_led_mapping").control)
+        assertEquals(Control.Locale, specs.getValue("companion_app_locale").control)
+        assertEquals(Control.PhoneList(","), specs.getValue("companion_phone_numbers").control)
+        assertEquals(Control.Schedule, specs.getValue("continuous_ai_camera_calendar_and_profiles").control)
+        assertEquals(Control.App("sms", listOf(Control.Option("", "None"))), specs.getValue("default_sms_app_package_name").control)
+        assertEquals(Control.ReadOnly, specs.getValue("sg_disable_thermal_shutdown").control)
+        val apps = (specs.getValue("assistant_comms_provider_settings").control as Control.Bits).fields
+        assertEquals(Triple("Active app", 0, 8), apps[0].run { Triple(label, shift, width) })
+        assertEquals(listOf("None", "Messenger", "WhatsApp", "Phone messages", "Instagram"), apps[0].options.map { it.label })
+        assertEquals(Triple("Messenger: on", 8, 1), apps[1].run { Triple(label, shift, width) })
+        val providers = specs.getValue("default_providers").control as Control.Structured
+        assertEquals("protobuf-base64", providers.format)
+        assertEquals("Providers", providers.schema.getString("root"))
+        // The first option of these is one the Meta app does not show.
+        assertTrue((specs.getValue("assignable_action_button_long_press_mapping").control as Control.Choice).options.first().hidden)
+    }
+
+    @Test fun `a few settings and options are for some glasses only`() {
+        val limited = specs.values.filter { it.products != null || it.notProducts.isNotEmpty() }
+        assertEquals(LIMITED.trimIndent(), limited.sortedBy { it.key }.joinToString("\n") { "${it.key} only=${it.products?.sorted()} not=${it.notProducts.sorted()}" })
+        for (s in limited) {
+            assertTrue(offers(s, null))
+            s.products?.let { only -> assertTrue(offers(s, only.first())); assertFalse(offers(s, 1)) }
+            s.notProducts.firstOrNull()?.let { assertFalse(offers(s, it)) }
+        }
+        assertTrue(offers(specs.getValue("audio_balance"), 1))
+    }
+
+    @Test fun `topics name real settings, each once`() {
+        val keys = Topic.entries.flatMap { it.keys }
+        assertEquals(emptyList<String>(), keys.filter { it !in catalogue || it !in specs })
+        assertEquals(keys.size, keys.toSet().size)
+        assertEquals(63, keys.size)
+        assertEquals(Topic.CAMERA, Topic.of("eis_mode"))
+        assertEquals(null, Topic.of("metadata"))
+        assertEquals(Topic.entries.toSet(), Topic.CARDS.flatten().toSet())
+        assertEquals(setOf("Display", "Neural band gestures"), DISPLAY_GROUPS)
+    }
+
+    @Test fun `the band is the Display's, and hearing is not`() {
+        assertEquals(listOf(false, false, true), listOf(null, GEN2, DISPLAY).map { shows(Topic.BAND, it) })
+        assertEquals(listOf(true, true, false), listOf(null, GEN2, DISPLAY).map { shows(Topic.HEARING, it) })
+        assertTrue(shows(Topic.SOUND, DISPLAY))
+        assertEquals(
+            setOf(Feature.ALARMS, Feature.SPATIAL_AUDIO, Feature.FOLLOW_UPS),
+            Feature.entries.filter { it.offeredOn(DISPLAY) }.toSet(),
+        )
+    }
+
+    @Test fun `a key nothing maps still has a name`() {
+        val s = SettingsMap(catalogue, specs).spec("some_new_key")
+        assertEquals("Some new key", s.label)
+        assertEquals("Other", s.group)
+        assertEquals(Control.ReadOnly, s.control)
+        assertTrue("some_new_key" in SettingsMap(catalogue, specs).keys(SettingsState(stored = mapOf("some_new_key" to "1"))))
+    }
+
+    // ---- Values ----
+
+    @Test fun `a value is written as its kind`() {
+        fun bytes(kind: Kind, value: String) = encodeWrite(info(kind), value)?.toList()
+        assertEquals(listOf<Byte>(0x28, 1), bytes(Kind.BOOL, "true"))
+        assertEquals(listOf<Byte>(0x28, 1), bytes(Kind.BOOL, " 1 "))
+        assertEquals(listOf<Byte>(0x28, 0), bytes(Kind.BOOL, "yes"))
+        assertEquals(listOf<Byte>(0x28, 0xAC.toByte(), 2), bytes(Kind.INT, "300"))
+        // Ten bytes of two's complement, as protobuf writes a negative int.
+        assertEquals(11, bytes(Kind.INT, "-1")!!.size)
+        assertEquals(-1L, Wire.parse(encodeWrite(info(Kind.INT), "-1")!!).varint(5))
+        assertEquals("it_IT", Wire.parse(encodeWrite(info(Kind.STR), "it_IT")!!).bytes(5).decodeToString())
+        assertEquals(0.4, Wire.parse(encodeWrite(info(Kind.FLOAT), "0.4")!!).double(5), 0.0)
+        assertNull(bytes(Kind.INT, "many"))
+        assertNull(bytes(Kind.FLOAT, "loud"))
+        assertNull(bytes(Kind.OTHER, "x"))
+        assertNull(encodeWrite(info(Kind.BOOL, field = null), "true"))
+    }
+
+    @Test fun `nothing is written without glasses, and the thermal switch never`() {
+        assertFalse(settings.write("assistant_enabled", "true"))
+        assertFalse(settings.write("sg_disable_thermal_shutdown", "true"))
+        assertFalse(settings.writeDrive("sg_disable_thermal_shutdown", "true", "individual_device_settings"))
+        assertFalse(settings.write("no_such_key", "1"))
+        assertEquals(emptyMap<String, String>(), settings.state.value.pending)
+    }
+
+    @Test fun `two texts are one value by kind`() {
+        assertTrue(same(Kind.BOOL, "1", "true"))
+        assertTrue(same(Kind.BOOL, "no", "false"))
+        assertTrue(same(Kind.INT, " 7", "7"))
+        assertFalse(same(Kind.INT, "7", "8"))
+        assertTrue(same(Kind.FLOAT, "1", "1.0"))
+        assertFalse(same(Kind.STR, "1", "1.0"))
+        assertFalse(same(Kind.STR, null, ""))
+        assertEquals(listOf(true, true, false, false), listOf(" TRUE ", "1", "on", null).map(::asBool))
+    }
+
+    @Test fun `the value in force is the one being written, then the stored, then a default once read`() {
+        val i = info(Kind.BOOL, default = "false")
+        assertEquals(null, inForce(SettingsState(), "k", i))
+        assertEquals("false", inForce(SettingsState(readAt = 1), "k", i))
+        assertEquals("false", inForce(SettingsState(unserved = true), "k", i))
+        val stored = SettingsState(stored = mapOf("k" to "true"))
+        assertEquals("true", inForce(stored, "k", i))
+        assertEquals("false", inForce(stored.copy(pending = mapOf("k" to "false")), "k", i))
+        assertTrue(differs(stored, "k", i))
+        assertFalse(differs(SettingsState(stored = mapOf("k" to "0")), "k", i))
+        assertFalse(differs(SettingsState(readAt = 1), "k", i))
+        assertTrue(differs(stored, "k", null))
+    }
+
+    @Test fun `a value reads in words`() {
+        assertEquals("On", reads(spec(Control.Toggle), "1"))
+        assertEquals("Off", reads(spec(Control.Toggle, invert = true), "1"))
+        val choice = spec(Control.Choice(listOf(Control.Option("1", "High resolution", detail = "3K at 30fps"), Control.Option("2", "Low", detail = "A line much too long for a row"))))
+        assertEquals("3K at 30fps", reads(choice, " 1 "))
+        assertEquals("Low", reads(choice, "2"))
+        assertEquals("3", reads(choice, "3"))
+        assertEquals("Not set", reads(choice, ""))
+        assertEquals("55%", reads(spec(Control.Range(0.0, 100.0, 1.0, "%")), "55.0"))
+        assertEquals("1.5 s", reads(spec(Control.Number("s", null, null)), "1.50"))
+        assertEquals("12", reads(spec(Control.Number("count", null, null)), "12"))
+        assertEquals("many", reads(spec(Control.Number("s", null, null)), "many"))
+        assertEquals("English (United Kingdom)", reads(spec(Control.Locale), "en_GB"))
+        assertEquals("None", reads(spec(Control.App("sms", listOf(Control.Option("", "None")))), ""))
+        assertEquals("com.example", reads(spec(Control.App("sms", emptyList())), "com.example"))
+        assertEquals("+1, +2", reads(spec(Control.PhoneList(",")), "+1, ,+2,"))
+        assertEquals("Not set", reads(spec(Control.PhoneList(",")), ","))
+        assertEquals("Not set", reads(spec(Control.Text(5, "prompt")), " "))
+    }
+
+    @Test fun `numbers, units and locales`() {
+        assertEquals(listOf("3", "0.2", "-1.25", "0.33"), listOf(3.0, 0.2, -1.25, 1 / 3.0).map(::number))
+        assertEquals(listOf("", "%", "", " ms"), listOf("", "%", "count", "ms").map(::unitSuffix))
+        assertEquals(Locale.UK, localeOf(" en_GB "))
+        assertEquals(listOf("en_GB", "it"), listOf(Locale.UK, Locale.ITALIAN).map(::localeValue))
+    }
+
+    @Test fun `a range without a unit is a share of its span`() {
+        val volume = Control.Range(55.0, 127.0, 1.0, "")
+        assertTrue(share(volume))
+        assertEquals(listOf("0%", "50%", "100%"), listOf(55.0, 91.0, 127.0).map { percent(volume, it) })
+        assertFalse(share(Control.Range(-1.0, 1.0, 0.2, "")))
+        assertFalse(share(Control.Range(0.0, 10.0, 1.0, "ms")))
+    }
+
+    @Test fun `a row offers the options for these glasses and the one in force`() {
+        val c = Control.Choice(
+            listOf(
+                Control.Option("a", "A"), Control.Option("b", "B", hidden = true), Control.Option("c", "C", products = setOf(DISPLAY)),
+                Control.Option("d", "D", notProducts = setOf(GEN2)),
+            ),
+        )
+        assertEquals(listOf("a"), shown(c, "a", GEN2))
+        assertEquals(listOf("a", "b"), shown(c, "b", GEN2))
+        assertEquals(listOf("a", "c", "d"), shown(c, "a", null))
+        assertEquals(listOf("a", "c", "d"), shown(c, "a", DISPLAY))
+        assertEquals(listOf("a", "b", "c", "d"), shown(c, "a", GEN2, engineering = true))
+        assertFalse(offers(c.options[3], GEN2))
+    }
+
+    @Test fun `a switch goes out as its setting's kind`() {
+        assertEquals(listOf("1", "0"), listOf(true, false).map { boolWire(info(Kind.INT), it) })
+        assertEquals("true", boolWire(info(Kind.BOOL), true))
+        assertEquals("false", boolWire(null, false))
+    }
+
+    private companion object {
+        const val SETTINGS = """
+            accessibility_display_daltonizer null INT '-1' individual_device_settings drive writable
+            action_button_assistant_custom_prompt 110 STR 'what is the weather' individual_device_settings svc31 writable
+            assistant_enabled 2 BOOL 'false' individual_device_settings svc31 writable
+            audio_balance 225 FLOAT '0.0' individual_device_settings svc31 writable
+            capture_mode 105 INT '3' individual_device_settings svc31 writable
+            companion_app_locale null STR '' individual_device_settings drive writable
+            current_media_provider 96 STR '' individual_device_settings svc31 writable
+            device_custom_name 199 STR 'null' individual_device_settings svc31 writable
+            notification_volume 5 INT '90' individual_device_settings svc31 writable
+            resolution_and_framerate 109 INT '0' individual_device_settings svc31 writable
+            sg_disable_thermal_shutdown null BOOL 'false' local_device_settings drive kept
+            sg_do_not_disturb null BOOL 'false' local_device_settings drive writable
+            spatial_media_enabled 158 INT '0' individual_device_settings svc31 writable
+            tap_and_hold_mapping 29 INT '2' individual_device_settings svc31 writable
+            two_stage_eis 226 BOOL 'false' individual_device_settings svc31 writable
+            wear_detection_enabled 38 BOOL 'true' individual_device_settings svc31 writable
+        """
+        const val LIMITED = """
+            audio_playback_during_capture_enabled only=[259, 262, 263, 264] not=[]
+            captouch_enabled only=[262, 263, 264] not=[]
+            capture_aspect_ratio only=null not=[258, 259]
+            capture_auto_review only=[259] not=[]
+            eis_mode only=[259, 262, 263, 264, 265, 266] not=[]
+            landscape_mode_enabled only=null not=[258, 259]
+            music_concurrency_enabled only=[262, 263, 264, 265, 266] not=[]
+        """
+    }
+}

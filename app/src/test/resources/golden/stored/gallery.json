@@ -1,0 +1,50 @@
+[
+    {
+        "handle": "h/1",
+        "uri": "content://media/1",
+        "type": "LIVE",
+        "takenAt": 1700000000000,
+        "clipBytes": 12345,
+        "keyFrameUs": 33333,
+        "shutterNs": 9000000000,
+        "lat": 45,
+        "lon": -9.123456789012344,
+        "edit": {
+            "frameUs": 500000,
+            "angle": -1.5,
+            "crop": [
+                0.10000000149011612,
+                0,
+                1,
+                0.75
+            ]
+        }
+    },
+    {
+        "handle": "h2",
+        "uri": "content://media/2",
+        "type": "PHOTO",
+        "takenAt": 5,
+        "clipBytes": 0,
+        "keyFrameUs": -1,
+        "shutterNs": 0
+    },
+    {
+        "handle": "h3",
+        "uri": "content://media/3",
+        "type": "VIDEO",
+        "takenAt": 6,
+        "clipBytes": 0,
+        "keyFrameUs": -1,
+        "shutterNs": 0,
+        "edit": {
+            "angle": 2,
+            "crop": [
+                0,
+                0,
+                1,
+                1
+            ]
+        }
+    }
+]

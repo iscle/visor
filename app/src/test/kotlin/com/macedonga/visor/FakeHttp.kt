@@ -4,10 +4,7 @@ import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InputStream
 import java.net.HttpURLConnection
-import java.net.Proxy
 import java.net.URL
-import java.net.URLConnection
-import java.net.URLStreamHandler
 
 /** Stands in for the network: every http and https connection of the test asks [answer], and fails when that is null. */
 object FakeHttp {
@@ -19,15 +16,10 @@ object FakeHttp {
     @Volatile
     var answer: ((Request) -> Reply)? = null
 
-    private val handler = object : URLStreamHandler() {
-        override fun openConnection(url: URL): URLConnection = Connection(url)
-        override fun openConnection(url: URL, proxy: Proxy?): URLConnection = Connection(url)
+    fun install(reply: (Request) -> Reply) {
+        answer = reply
+        Urls.open(::Connection)
     }
-
-    // Java takes one factory for its whole life and keeps what it made, so tests before and after this one get it too.
-    private val installed by lazy { URL.setURLStreamHandlerFactory { if (it == "http" || it == "https") handler else null } }
-
-    fun install(reply: (Request) -> Reply) { installed; answer = reply }
 
     private class Connection(url: URL) : HttpURLConnection(url) {
         private val sent = ByteArrayOutputStream()
