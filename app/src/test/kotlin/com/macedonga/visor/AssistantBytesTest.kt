@@ -2,7 +2,16 @@ package com.macedonga.visor
 
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
-import com.macedonga.visor.data.assistant.*
+import com.macedonga.visor.data.assistant.Assistant
+import com.macedonga.visor.data.assistant.AssistantConfigStore
+import com.macedonga.visor.data.assistant.Brain
+import com.macedonga.visor.data.assistant.ChatGptPlan
+import com.macedonga.visor.data.assistant.Diary
+import com.macedonga.visor.data.assistant.GlassesPhotos
+import com.macedonga.visor.data.assistant.Hearing
+import com.macedonga.visor.data.assistant.LiveAiCamera
+import com.macedonga.visor.data.assistant.SVC_ASSISTANT
+import com.macedonga.visor.data.assistant.Voice
 import com.macedonga.visor.data.assistant.mcp.McpHub
 import com.macedonga.visor.data.assistant.mcp.McpStore
 import com.macedonga.visor.data.media.AirshipReceiver

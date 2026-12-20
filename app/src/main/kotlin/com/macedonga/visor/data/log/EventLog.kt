@@ -17,9 +17,9 @@ import com.macedonga.visor.data.glasses.transport.LeKeeper
 import com.macedonga.visor.data.internet.DataFetcher
 import com.macedonga.visor.data.internet.PhoneInternet
 import com.macedonga.visor.data.media.Albums
-import com.macedonga.visor.data.media.LiveStream
+import com.macedonga.visor.data.live.LiveStream
 import com.macedonga.visor.data.media.MediaImport
-import com.macedonga.visor.data.media.SVC_HN_SCREENCAST
+import com.macedonga.visor.data.live.SVC_HN_SCREENCAST
 import com.macedonga.visor.data.phone.PhoneActions
 import com.macedonga.visor.domain.model.glasses.GlassesState
 import com.macedonga.visor.domain.model.glasses.LinkState

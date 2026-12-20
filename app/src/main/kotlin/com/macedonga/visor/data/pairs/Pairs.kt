@@ -7,7 +7,7 @@ import com.macedonga.visor.data.glasses.transport.LeKeeper
 import com.macedonga.visor.data.identity.IdentityStore
 import com.macedonga.visor.data.link.AndroidTransportFactory
 import com.macedonga.visor.data.log.EventLog
-import com.macedonga.visor.data.media.LiveStream
+import com.macedonga.visor.data.live.LiveStream
 import com.macedonga.visor.data.media.MediaImport
 import com.macedonga.visor.domain.model.glasses.GlassesLink
 import com.macedonga.visor.domain.model.glasses.GlassesTarget

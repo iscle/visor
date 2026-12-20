@@ -7,7 +7,7 @@ import android.media.AudioManager
 import android.os.Build
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.glasses.settings.GlassesSettings
-import com.macedonga.visor.data.media.LiveStream
+import com.macedonga.visor.data.live.LiveStream
 import com.macedonga.visor.domain.model.glasses.GlassesLink
 import com.macedonga.visor.domain.model.glasses.GlassesState
 import com.macedonga.visor.domain.model.glasses.HINGE_CLOSED

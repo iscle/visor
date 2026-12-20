@@ -1,8 +1,22 @@
 package com.macedonga.visor
 
-import com.macedonga.visor.data.glasses.connection.*
+import com.macedonga.visor.data.glasses.connection.SnApp
+import com.macedonga.visor.data.glasses.connection.encodePeerAppInfo
 import com.macedonga.visor.data.glasses.firmware.Ota
-import com.macedonga.visor.data.glasses.protocol.*
+import com.macedonga.visor.data.glasses.protocol.Band
+import com.macedonga.visor.data.glasses.protocol.BtPeer
+import com.macedonga.visor.data.glasses.protocol.CamControl
+import com.macedonga.visor.data.glasses.protocol.Dat
+import com.macedonga.visor.data.glasses.protocol.EnableEncryption
+import com.macedonga.visor.data.glasses.protocol.EndLinkSetup
+import com.macedonga.visor.data.glasses.protocol.LinkSwitch
+import com.macedonga.visor.data.glasses.protocol.LinkUuid
+import com.macedonga.visor.data.glasses.protocol.NotifyLease
+import com.macedonga.visor.data.glasses.protocol.RequestEncryption
+import com.macedonga.visor.data.glasses.protocol.Thrift
+import com.macedonga.visor.data.glasses.protocol.ThriftWriter
+import com.macedonga.visor.data.glasses.protocol.toBytes
+import com.macedonga.visor.data.glasses.protocol.uuidText
 import com.macedonga.visor.domain.util.ProtocolFormatException
 import com.macedonga.visor.domain.util.Wire
 import java.nio.ByteBuffer

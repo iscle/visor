@@ -1,8 +1,22 @@
 package com.macedonga.visor
 
-import com.macedonga.visor.data.glasses.protocol.*
-import com.macedonga.visor.data.glasses.session.*
-import com.macedonga.visor.data.identity.*
+import com.macedonga.visor.data.glasses.protocol.AirShieldCipher
+import com.macedonga.visor.data.glasses.protocol.AuthenticationException
+import com.macedonga.visor.data.glasses.protocol.EndLinkSetup
+import com.macedonga.visor.data.glasses.session.ChannelRegistry
+import com.macedonga.visor.data.glasses.session.DataXConnection
+import com.macedonga.visor.data.glasses.session.GlassesSession
+import com.macedonga.visor.data.glasses.session.HandshakeException
+import com.macedonga.visor.data.glasses.session.LinkStateChanged
+import com.macedonga.visor.data.glasses.session.ProtocolError
+import com.macedonga.visor.data.glasses.session.SecureLink
+import com.macedonga.visor.data.glasses.session.ServiceData
+import com.macedonga.visor.data.glasses.session.SessionEvent
+import com.macedonga.visor.data.glasses.session.TrustResult
+import com.macedonga.visor.data.identity.BundleCredentials
+import com.macedonga.visor.data.identity.ConstellationTrustExchange
+import com.macedonga.visor.data.identity.IdentityTrustExchange
+import com.macedonga.visor.data.identity.point64
 import com.macedonga.visor.domain.model.glasses.IdentityBundle
 import com.macedonga.visor.domain.model.glasses.LinkState
 import java.security.*

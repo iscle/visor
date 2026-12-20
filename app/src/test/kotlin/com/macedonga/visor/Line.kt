@@ -1,12 +1,23 @@
 package com.macedonga.visor
 
-import com.macedonga.visor.data.glasses.connection.*
+import com.macedonga.visor.data.glasses.connection.GlassesConnection
+import com.macedonga.visor.data.glasses.connection.MT_PEER_DEVICE_INFO
+import com.macedonga.visor.data.glasses.connection.SVC_PEER_BUILD_INFO
+import com.macedonga.visor.data.glasses.connection.SessionHost
 import com.macedonga.visor.data.glasses.protocol.HeaderFlags
 import com.macedonga.visor.data.glasses.protocol.MessageInfo
-import com.macedonga.visor.data.glasses.session.*
+import com.macedonga.visor.data.glasses.session.ChannelRegistry
+import com.macedonga.visor.data.glasses.session.DataXConnection
+import com.macedonga.visor.data.glasses.session.DataXMessage
+import com.macedonga.visor.data.glasses.session.LinkStateChanged
+import com.macedonga.visor.data.glasses.session.Responder
+import com.macedonga.visor.data.glasses.session.ServiceData
+import com.macedonga.visor.data.glasses.session.SessionEvent
 import com.macedonga.visor.data.identity.IdentityStore
 import com.macedonga.visor.data.identity.KeystoreSealer
-import com.macedonga.visor.domain.model.glasses.*
+import com.macedonga.visor.domain.model.glasses.GlassesLink
+import com.macedonga.visor.domain.model.glasses.GlassesTarget
+import com.macedonga.visor.domain.model.glasses.LinkState
 import java.nio.file.Files
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel

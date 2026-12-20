@@ -26,12 +26,12 @@ import com.macedonga.visor.data.kit.KitTools
 import com.macedonga.visor.data.kit.KitWebApps
 import com.macedonga.visor.data.kit.KitWebhooks
 import com.macedonga.visor.data.kit.NetworkClients
+import com.macedonga.visor.data.live.LiveSettingsStore
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.maps.MapsConstellation
 import com.macedonga.visor.data.maps.PlaceSearch
 import com.macedonga.visor.data.media.Albums
 import com.macedonga.visor.data.media.GlassesConfig
-import com.macedonga.visor.data.media.LiveSettingsStore
 import com.macedonga.visor.data.media.MediaImport
 import com.macedonga.visor.data.notifications.NotifyApps
 import com.macedonga.visor.data.notifications.NotifyChoice

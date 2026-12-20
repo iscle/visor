@@ -13,7 +13,11 @@ import com.macedonga.visor.data.link.LinkPrompt
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.notifications.RecentChats
 import com.macedonga.visor.data.notifications.TextReplies
-import com.macedonga.visor.data.phone.*
+import com.macedonga.visor.data.phone.LocationShare
+import com.macedonga.visor.data.phone.PhoneCallControl
+import com.macedonga.visor.data.phone.PhoneCalls
+import com.macedonga.visor.data.phone.PhoneMessages
+import com.macedonga.visor.data.phone.UserLocation
 import com.macedonga.visor.domain.util.Wire
 import java.util.Locale
 import javax.inject.Provider

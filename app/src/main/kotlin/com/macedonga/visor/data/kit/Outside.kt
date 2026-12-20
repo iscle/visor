@@ -5,7 +5,7 @@ import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.glasses.transport.LeKeeper
 import com.macedonga.visor.data.identity.IdentityStore
 import com.macedonga.visor.data.media.Albums
-import com.macedonga.visor.data.media.LiveStream
+import com.macedonga.visor.data.live.LiveStream
 import com.macedonga.visor.data.media.MediaImport
 import com.macedonga.visor.data.pairs.LastSeen
 import com.macedonga.visor.data.pairs.recentShots

@@ -1,6 +1,9 @@
 package com.macedonga.visor
 
-import com.macedonga.visor.data.glasses.session.*
+import com.macedonga.visor.data.glasses.session.ChannelRefused
+import com.macedonga.visor.data.glasses.session.ChannelRegistry
+import com.macedonga.visor.data.glasses.session.DataXConnection
+import com.macedonga.visor.data.glasses.session.SecureLink
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
 import org.junit.Assert.*

@@ -47,7 +47,7 @@ import com.macedonga.visor.data.link.steadiedOnGlasses
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.maps.Navigation
 import com.macedonga.visor.data.media.GlassesConfig
-import com.macedonga.visor.data.media.LiveStream
+import com.macedonga.visor.data.live.LiveStream
 import com.macedonga.visor.data.media.MediaImport
 import com.macedonga.visor.data.notifications.PhoneContacts
 import com.macedonga.visor.data.phone.PhoneSharing

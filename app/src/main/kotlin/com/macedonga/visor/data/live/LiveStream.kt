@@ -1,4 +1,4 @@
-package com.macedonga.visor.data.media
+package com.macedonga.visor.data.live
 
 import android.content.Context
 import android.os.SystemClock
@@ -26,6 +26,28 @@ import com.macedonga.visor.data.glasses.session.Responder
 import com.macedonga.visor.data.glasses.session.ServiceData
 import com.macedonga.visor.data.glasses.transport.LinkMeter
 import com.macedonga.visor.data.identity.IdentityStore
+import com.macedonga.visor.data.media.BAND_2GHZ
+import com.macedonga.visor.data.media.BAND_AUTO
+import com.macedonga.visor.data.media.BW_20MHZ
+import com.macedonga.visor.data.media.BW_UNSPECIFIED
+import com.macedonga.visor.data.media.GlassesNetwork
+import com.macedonga.visor.data.media.JoinResult
+import com.macedonga.visor.data.media.MT_DESTROY_SOFT_AP
+import com.macedonga.visor.data.media.MT_LEAVE_ACCESS_POINT
+import com.macedonga.visor.data.media.MT_SOFT_AP_INFO
+import com.macedonga.visor.data.media.PhoneGroup
+import com.macedonga.visor.data.media.SVC_ATC
+import com.macedonga.visor.data.media.SoftApInfo
+import com.macedonga.visor.data.media.WifiUnavailable
+import com.macedonga.visor.data.media.countryCode
+import com.macedonga.visor.data.media.createSoftAp
+import com.macedonga.visor.data.media.joinGlasses
+import com.macedonga.visor.data.media.lanSocketFactory
+import com.macedonga.visor.data.media.parseSoftApInfo
+import com.macedonga.visor.data.media.phoneWifiMhz
+import com.macedonga.visor.data.media.radioTakesTurns
+import com.macedonga.visor.data.media.randomPassword
+import com.macedonga.visor.data.media.sizeWords
 import com.macedonga.visor.domain.model.glasses.DeviceState
 import com.macedonga.visor.domain.model.glasses.GlassesLink
 import com.macedonga.visor.domain.model.glasses.GlassesTarget

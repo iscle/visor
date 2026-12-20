@@ -1,7 +1,8 @@
-package com.macedonga.visor.data.media
+package com.macedonga.visor.data.live
 
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.glasses.session.ServiceData
+import com.macedonga.visor.data.media.GlassesConfig
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.media.ScreencastFault
 import com.macedonga.visor.domain.model.media.ScreencastFrame

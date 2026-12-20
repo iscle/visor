@@ -17,7 +17,7 @@ import com.macedonga.visor.data.kit.NetworkClients
 import com.macedonga.visor.data.language.LanguageInstaller
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.media.Albums
-import com.macedonga.visor.data.media.LiveSettingsStore
+import com.macedonga.visor.data.live.LiveSettingsStore
 import com.macedonga.visor.data.notifications.NotifyApps
 import com.macedonga.visor.data.notifications.NotifyChoice
 import com.macedonga.visor.data.pairs.Pairs

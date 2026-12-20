@@ -13,7 +13,7 @@ import android.os.SystemClock
 import com.macedonga.visor.data.developer.DeveloperIntents as I
 import com.macedonga.visor.data.developer.DeveloperMode
 import com.macedonga.visor.data.log.EventLog
-import com.macedonga.visor.data.media.LiveStream
+import com.macedonga.visor.data.live.LiveStream
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope

@@ -4,7 +4,7 @@ import android.content.Context
 import com.macedonga.visor.R
 import com.macedonga.visor.data.assistant.AssistantConfigStore
 import com.macedonga.visor.data.glasses.settings.GlassesSettings
-import com.macedonga.visor.data.media.LiveSettingsStore
+import com.macedonga.visor.data.live.LiveSettingsStore
 import com.macedonga.visor.data.notifications.NotifyChoice
 import com.macedonga.visor.domain.model.assistant.AssistantConfig
 import com.macedonga.visor.domain.model.assistant.TtsPath

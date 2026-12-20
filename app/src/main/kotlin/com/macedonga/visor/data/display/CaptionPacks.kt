@@ -13,7 +13,7 @@ import com.macedonga.visor.data.language.NoSpace
 import com.macedonga.visor.data.language.downloadPack
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.media.AirshipReceiver
-import com.macedonga.visor.data.media.LiveStream
+import com.macedonga.visor.data.live.LiveStream
 import com.macedonga.visor.data.pairs.pairPrefs
 import com.macedonga.visor.domain.model.display.PackStep
 import com.macedonga.visor.domain.model.display.PackTrouble

@@ -19,7 +19,7 @@ import com.macedonga.visor.data.glasses.connection.isDeviceStateType
 import com.macedonga.visor.data.glasses.protocol.Band
 import com.macedonga.visor.data.glasses.protocol.Dat
 import com.macedonga.visor.data.glasses.protocol.ServiceId
-import com.macedonga.visor.data.media.LiveStream
+import com.macedonga.visor.data.live.LiveStream
 import com.macedonga.visor.data.media.MediaImport
 import com.macedonga.visor.data.pairs.LastSeen
 import com.macedonga.visor.data.pairs.Looks

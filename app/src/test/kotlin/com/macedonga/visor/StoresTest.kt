@@ -5,7 +5,7 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.macedonga.visor.data.assistant.AssistantConfigStore
 import com.macedonga.visor.data.notifications.NotifyChoice
-import com.macedonga.visor.domain.model.assistant.*
+import com.macedonga.visor.domain.model.assistant.Provider
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith

@@ -1,4 +1,4 @@
-package com.macedonga.visor.data.media
+package com.macedonga.visor.data.live
 
 import com.macedonga.visor.domain.util.Wire
 

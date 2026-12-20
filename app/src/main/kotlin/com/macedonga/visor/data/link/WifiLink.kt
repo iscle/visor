@@ -9,10 +9,10 @@ import com.macedonga.visor.data.media.BAND_2GHZ
 import com.macedonga.visor.data.media.BW_20MHZ
 import com.macedonga.visor.data.media.BW_UNSPECIFIED
 import com.macedonga.visor.data.media.JoinResult
-import com.macedonga.visor.data.media.LiveStream
+import com.macedonga.visor.data.live.LiveStream
 import com.macedonga.visor.data.media.MediaImport
 import com.macedonga.visor.data.media.PhoneGroup
-import com.macedonga.visor.data.media.Screencast
+import com.macedonga.visor.data.live.Screencast
 import com.macedonga.visor.data.media.WifiUnavailable
 import com.macedonga.visor.data.media.joinGlasses
 import com.macedonga.visor.domain.model.glasses.GlassesLink

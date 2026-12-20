@@ -6,10 +6,10 @@ import android.content.Context
 import android.content.Intent
 import androidx.core.content.FileProvider
 import com.macedonga.visor.data.log.EventLog
-import com.macedonga.visor.data.media.GlassesApp
-import com.macedonga.visor.data.media.LiveSettingsStore
-import com.macedonga.visor.data.media.LiveStream
-import com.macedonga.visor.data.media.SessionApp
+import com.macedonga.visor.data.live.GlassesApp
+import com.macedonga.visor.data.live.LiveSettingsStore
+import com.macedonga.visor.data.live.LiveStream
+import com.macedonga.visor.data.live.SessionApp
 import com.macedonga.visor.domain.model.media.LivePhase
 import com.macedonga.visor.domain.model.media.LiveProblem
 import com.macedonga.visor.domain.model.media.LiveWifi

@@ -1,4 +1,4 @@
-package com.macedonga.visor.data.media
+package com.macedonga.visor.data.live
 
 import android.media.AudioAttributes
 import android.media.AudioFormat

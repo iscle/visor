@@ -62,12 +62,12 @@ import com.macedonga.visor.data.maps.PlaceSearch
 import com.macedonga.visor.data.media.AirshipReceiver
 import com.macedonga.visor.data.media.Albums
 import com.macedonga.visor.data.media.GlassesConfig
-import com.macedonga.visor.data.media.LiveOutputs
-import com.macedonga.visor.data.media.LiveSettingsStore
-import com.macedonga.visor.data.media.LiveStream
+import com.macedonga.visor.data.live.LiveOutputs
+import com.macedonga.visor.data.live.LiveSettingsStore
+import com.macedonga.visor.data.live.LiveStream
 import com.macedonga.visor.data.media.MediaImport
-import com.macedonga.visor.data.media.Screencast
-import com.macedonga.visor.data.media.StreamReceiver
+import com.macedonga.visor.data.live.Screencast
+import com.macedonga.visor.data.live.StreamReceiver
 import com.macedonga.visor.data.notifications.GlassesNotification
 import com.macedonga.visor.data.notifications.NotifyIcons
 import com.macedonga.visor.data.phone.LocationShare

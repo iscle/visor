@@ -1,16 +1,16 @@
 package com.macedonga.visor
 
 import androidx.test.core.app.ApplicationProvider
+import com.macedonga.visor.data.live.QualityPilot
+import com.macedonga.visor.data.live.StreamAnswer
+import com.macedonga.visor.data.live.healthThermalWords
+import com.macedonga.visor.data.live.parseHealthEvent
+import com.macedonga.visor.data.live.parseStreamAnswer
+import com.macedonga.visor.data.live.stopReasonWords
+import com.macedonga.visor.data.live.streamErrorWords
 import com.macedonga.visor.data.media.Assembly
 import com.macedonga.visor.data.media.GalleryIndex
-import com.macedonga.visor.data.media.QualityPilot
-import com.macedonga.visor.data.media.StreamAnswer
-import com.macedonga.visor.data.media.healthThermalWords
-import com.macedonga.visor.data.media.parseHealthEvent
-import com.macedonga.visor.data.media.parseStreamAnswer
 import com.macedonga.visor.data.media.readSensors
-import com.macedonga.visor.data.media.stopReasonWords
-import com.macedonga.visor.data.media.streamErrorWords
 import com.macedonga.visor.domain.model.media.CaptureType
 import com.macedonga.visor.domain.model.media.Edit
 import com.macedonga.visor.domain.model.media.Kept
