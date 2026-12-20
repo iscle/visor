@@ -51,9 +51,18 @@ class WireFormatTest {
     @Test fun `frames open in order, tampered ones do not`() {
         val keys = SessionKeys(rnd(32), rnd(32), rnd(16))
         val tx = FrameCrypto(keys); val rx = FrameCrypto(keys)
-        for (n in listOf(1, 15, 16, 17, 900)) { val p = rnd(n); assertArrayEquals(p, AirShieldCipher.stripPad(rx.unseal(tx.seal(p)))) }
+        // Aligned data goes unpadded, so it must not end like a pad: SecureLink splits off such a last byte.
+        for (n in listOf(1, 15, 16, 17, 900)) { val p = rnd(n).also { it[it.size - 1] = 7 }; assertArrayEquals(p, AirShieldCipher.stripPad(rx.unseal(tx.seal(p)))) }
         val bad = tx.seal(rnd(20)); bad[12] = (bad[12] + 1).toByte()
         assertThrows(AuthenticationException::class.java) { rx.unseal(bad) }
+    }
+
+    @Test fun `aligned data gets no pad, and a tail like one is noticed`() {
+        assertEquals(16, AirShieldCipher.pad(ByteArray(16) { 1 }).size)
+        assertEquals(32, AirShieldCipher.pad(ByteArray(17) { 1 }).size)
+        assertTrue(AirShieldCipher.endsLikePad(ByteArray(15) { 1 } + 0xC1.toByte()))
+        assertFalse(AirShieldCipher.endsLikePad(ByteArray(16) { 1 }))
+        assertFalse(AirShieldCipher.endsLikePad(ByteArray(15) { 1 } + 0xC1.toByte() + 1))
     }
 
     @Test fun `end link setup refuses uuids that are not v4`() {

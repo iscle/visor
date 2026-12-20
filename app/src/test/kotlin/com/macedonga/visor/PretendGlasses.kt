@@ -179,8 +179,8 @@ class PretendGlasses(
             assertEquals("the block count", (body[0].toInt() and 0xFF) + 1, (body.size - 1) / 16)
             assertTrue("the phone's MAC", frame.copyOfRange(1, 9).contentEquals(rx.mac(body)))
             val plain = rx.cipher.update(body, 1, body.size - 1)
-            val pad = (plain.last().toInt() and 0xFF) - 0xC0
-            assertTrue("the pad", pad in 1..16 && plain.takeLast(pad).all { it == plain.last() })
+            // As the glasses read it: a pad when the tail is one, none on aligned data that does not end like one.
+            val pad = ((plain.last().toInt() and 0xFF) - 0xC0).takeIf { n -> n in 1..16 && plain.takeLast(n).all { it == plain.last() } } ?: 0
             stream += plain.copyOfRange(0, plain.size - pad)
         }
         val n = Dx.lengthOf(stream)
