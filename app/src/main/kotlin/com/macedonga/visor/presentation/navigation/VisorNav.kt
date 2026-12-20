@@ -1,6 +1,5 @@
 package com.macedonga.visor.presentation.navigation
 
-import android.content.Context
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -16,7 +15,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
@@ -24,7 +22,6 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
 import com.macedonga.visor.MainActivity
-import com.macedonga.visor.domain.model.glasses.GlassesTarget
 import com.macedonga.visor.presentation.assistant.LiveSessionScreen
 import com.macedonga.visor.presentation.assistant.MemoriesScreen
 import com.macedonga.visor.presentation.assistant.MetaAiScreen
@@ -73,119 +70,6 @@ import com.macedonga.visor.presentation.stage.rememberStageHolder
 import com.macedonga.visor.presentation.theme.SETTLE_EASE
 import com.macedonga.visor.presentation.theme.Visor
 import kotlinx.coroutines.flow.Flow
-import kotlinx.serialization.Serializable
-
-@Serializable
-data object HomeKey : NavKey
-
-@Serializable
-data object DeviceKey : NavKey
-
-/** The setup: from the welcome on the first run, otherwise straight to what is left to do. */
-@Serializable
-data class OnboardingKey(val welcome: Boolean = false, val login: Boolean = false, val address: String? = null) : NavKey
-
-@Serializable
-data object LoginKey : NavKey
-
-@Serializable
-data object EventLogKey : NavKey
-
-@Serializable
-data object MediaKey : NavKey
-
-@Serializable
-data object SettingsKey : NavKey
-
-@Serializable
-data class SettingsGroupKey(val group: String) : NavKey
-
-@Serializable
-data object MetaAiKey : NavKey
-
-@Serializable
-data object LiveKey : NavKey
-
-@Serializable
-data object MirrorKey : NavKey
-
-@Serializable
-data object FlagsKey : NavKey
-
-@Serializable
-data object ConversationFocusKey : NavKey
-
-@Serializable
-data object HearingCorrectionKey : NavKey
-
-@Serializable
-data object HearingTestKey : NavKey
-
-@Serializable
-data object WakeWordKey : NavKey
-
-@Serializable
-data object LiveSettingsKey : NavKey
-
-@Serializable
-data object LanguageKey : NavKey
-
-@Serializable
-data object AssistantSettingsKey : NavKey
-
-@Serializable
-data object MemoriesKey : NavKey
-
-@Serializable
-data object IntegrationsKey : NavKey
-
-@Serializable
-data class IntegrationKey(val id: String) : NavKey
-
-@Serializable
-data class LiveSessionKey(val conversation: String) : NavKey
-
-@Serializable
-data class TopicKey(val name: String) : NavKey
-
-@Serializable
-data object GlassesKey : NavKey
-
-@Serializable
-data object AdvancedKey : NavKey
-
-@Serializable
-data object AppsKey : NavKey
-
-@Serializable
-data class BackupKey(val onboarding: Boolean = false) : NavKey
-
-@Serializable
-data object AboutKey : NavKey
-
-@Serializable
-data object PhoneAccessKey : NavKey
-
-@Serializable
-data object NotifyAppsKey : NavKey
-
-@Serializable
-data object PrompterKey : NavKey
-
-@Serializable
-data object GesturesKey : NavKey
-
-@Serializable
-data object CaptionsKey : NavKey
-
-@Serializable
-data object RequestLogKey : NavKey
-
-@Serializable
-data object WifiNetworksKey : NavKey
-
-@Serializable
-data object AccountsKey : NavKey
 
 /** The app's graph: the home, and every screen it opens. */
 @Composable
