@@ -11,6 +11,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.os.IBinder
+import android.util.Log
 import androidx.core.content.ContextCompat
 import com.macedonga.visor.data.assistant.Assistant
 import com.macedonga.visor.data.assistant.AssistantConfigStore
@@ -373,14 +374,14 @@ class GlassesService : Service() {
             if (!bluetoothAllowed(context)) return
             val intent = Intent(context, GlassesService::class.java)
             if (target != null) (target.link as? GlassesLink.Bluetooth)?.let { intent.putExtra(EXTRA_SERIAL, target.serial).putExtra(EXTRA_ADDRESS, it.address) }
-            context.startForegroundService(intent)
+            startInFront(context, intent)
         }
 
         /** Start the service, or have the running one try the glasses again now. */
         fun reconnect(context: Context) {
             stoppedByUser = false
             if (!bluetoothAllowed(context)) return
-            context.startForegroundService(Intent(context, GlassesService::class.java).setAction(ACTION_RECONNECT))
+            startInFront(context, Intent(context, GlassesService::class.java).setAction(ACTION_RECONNECT))
         }
 
         /** Start the service, or restart its session so newly restored keys take effect. */
@@ -389,7 +390,16 @@ class GlassesService : Service() {
             if (!bluetoothAllowed(context)) return
             val intent = Intent(context, GlassesService::class.java).setAction(ACTION_RELOAD)
             if (target != null) (target.link as? GlassesLink.Bluetooth)?.let { intent.putExtra(EXTRA_SERIAL, target.serial).putExtra(EXTRA_ADDRESS, it.address) }
-            context.startForegroundService(intent)
+            startInFront(context, intent)
+        }
+
+        /** From the background, Android may refuse a foreground start: the next start from the app tries again. */
+        private fun startInFront(context: Context, intent: Intent) {
+            try {
+                context.startForegroundService(intent)
+            } catch (e: IllegalStateException) {
+                Log.w("GlassesService", "Not started: ${e.message}")
+            }
         }
 
         // Checked before a foreground start: a service that stops before startForeground crashes the app.

@@ -12,6 +12,7 @@ import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
@@ -50,7 +51,8 @@ class MirrorViewModel @Inject constructor(private val screencast: ScreencastRepo
     fun start() = screencast.start()
 
     override fun onCleared() {
-        decoding.launch { decoder?.release(); decoder = null }
         feed.cancel()
+        // The scope goes with the model, once the decoder is let go.
+        decoding.launch { decoder?.release(); decoder = null }.invokeOnCompletion { decoding.cancel() }
     }
 }

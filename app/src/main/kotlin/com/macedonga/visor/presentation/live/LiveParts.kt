@@ -107,9 +107,6 @@ import com.macedonga.visor.domain.model.media.LivePhase
 import com.macedonga.visor.domain.model.media.LiveProblem
 import com.macedonga.visor.domain.model.media.LiveStatus
 import com.macedonga.visor.domain.model.media.LiveWifi
-import com.macedonga.visor.domain.model.media.STOP_BATTERY_LOW
-import com.macedonga.visor.domain.model.media.STOP_TEMPLES_CLOSED
-import com.macedonga.visor.domain.model.media.STOP_THERMAL
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.common.animationsOff
 import com.macedonga.visor.presentation.common.asHeading
@@ -596,15 +593,6 @@ internal fun LiveWatchers(model: LiveViewModel) {
     val broadcast by model.broadcast.collectAsStateWithLifecycle()
     val haptics = rememberHaptics()
     val health = device?.thermal?.health ?: stream.thermal
-    LaunchedEffect(model) {
-        model.stopped.collect { reason ->
-            when (reason) {
-                STOP_THERMAL -> model.say(R.string.live_stopped_heat, warning = true, icon = VisorIcons.Heat)
-                STOP_BATTERY_LOW -> model.say(R.string.live_stopped_battery, warning = true, icon = VisorIcons.Battery)
-                STOP_TEMPLES_CLOSED -> model.say(R.string.live_stopped_folded, warning = true, icon = VisorIcons.Glasses)
-            }
-        }
-    }
     // Only heat that may stop the camera is worth a word, and only once the picture is up.
     val status by model.status.collectAsStateWithLifecycle()
     val severe = health == "SEVERE" || health == "CRITICAL"

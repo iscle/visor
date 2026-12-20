@@ -9,6 +9,8 @@ import com.macedonga.visor.domain.repository.settings.SettingsRepository
 import com.macedonga.visor.presentation.settings.WakeStep
 import com.macedonga.visor.presentation.settings.WakeWordViewModel
 import java.lang.reflect.Proxy
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.*
 import org.junit.Assert.*
 import org.junit.Test
@@ -49,7 +51,7 @@ class WakeWordTest {
     private fun model() = WakeWordViewModel(
         fake<AssistantRepository>("getWakeWord" to word, "getPhase" to MutableStateFlow(AssistantPhase.entries.first())),
         fake<SettingsRepository>("getState" to MutableStateFlow(SettingsState())),
-        fake<GlassesRepository>("getPair" to pair), store,
+        fake<GlassesRepository>("getPair" to pair), store, CoroutineScope(Dispatchers.Default),
     )
 
     @Test fun `the phrase shown and kept follows the pair`() {

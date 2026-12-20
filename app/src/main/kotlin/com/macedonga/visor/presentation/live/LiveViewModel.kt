@@ -7,6 +7,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.macedonga.visor.R
+import com.macedonga.visor.domain.model.media.STOP_BATTERY_LOW
+import com.macedonga.visor.domain.model.media.STOP_TEMPLES_CLOSED
+import com.macedonga.visor.domain.model.media.STOP_THERMAL
 import com.macedonga.visor.domain.model.assistant.AssistantPhase
 import com.macedonga.visor.domain.model.assistant.TurnRecord
 import com.macedonga.visor.domain.model.glasses.DeviceState
@@ -43,7 +46,6 @@ import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
@@ -117,7 +119,6 @@ class LiveViewModel @Inject constructor(
     val rung: StateFlow<Rung?> = live.rung
     val device: StateFlow<DeviceState?> = live.device
     val health: StateFlow<StreamHealth> = live.health
-    val stopped: SharedFlow<Long> = live.stopped
     val replayHeldUs: Long get() = live.outputs.replay.heldUs
 
     private val outputs = live.outputs
@@ -231,6 +232,16 @@ class LiveViewModel @Inject constructor(
     fun setOverlay(overlay: LiveOverlay, on: Boolean) = settingsRepository.update { it.copy(overlays = if (on) it.overlays + overlay else it.overlays - overlay) }
 
     init {
+        // Said here, not by the screen: a stop while no notice is shown still leaves its word.
+        viewModelScope.launch {
+            live.stopped.collect { reason ->
+                when (reason) {
+                    STOP_THERMAL -> say(R.string.live_stopped_heat, warning = true, icon = VisorIcons.Heat)
+                    STOP_BATTERY_LOW -> say(R.string.live_stopped_battery, warning = true, icon = VisorIcons.Battery)
+                    STOP_TEMPLES_CLOSED -> say(R.string.live_stopped_folded, warning = true, icon = VisorIcons.Glasses)
+                }
+            }
+        }
         // The replay ring follows the setting, whoever changes it.
         viewModelScope.launch {
             settingsRepository.settings.collect { outputs.replay.windowUs = it.replaySeconds * 1_000_000L }

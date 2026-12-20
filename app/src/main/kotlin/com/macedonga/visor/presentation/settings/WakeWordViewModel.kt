@@ -10,12 +10,11 @@ import com.macedonga.visor.domain.repository.assistant.AssistantRepository
 import com.macedonga.visor.domain.repository.assistant.WakePhraseRepository
 import com.macedonga.visor.domain.repository.glasses.GlassesRepository
 import com.macedonga.visor.domain.repository.settings.SettingsRepository
+import com.macedonga.visor.di.ApplicationScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -28,6 +27,7 @@ class WakeWordViewModel @Inject constructor(
     private val settings: SettingsRepository,
     private val connection: GlassesRepository,
     private val phrases: WakePhraseRepository,
+    @param:ApplicationScope private val lasting: CoroutineScope,
 ) : ViewModel() {
     val settingsState: StateFlow<SettingsState> = settings.state
 
@@ -100,7 +100,7 @@ class WakeWordViewModel @Inject constructor(
         close(open)
     }
 
-    // Not on viewModelScope: leaving clears the model, and the close must still go out. One that did not stays listed,
+    // On the app's scope: leaving clears the model, and the close must still go out. One that did not stays listed,
     // as does one on a pair that is no longer the current one.
     private fun close(open: Session) {
         lasting.launch {
@@ -176,6 +176,5 @@ class WakeWordViewModel @Inject constructor(
         fun validPhrase(text: String): Boolean = text.trim().length >= MIN_LETTERS
         // A quarter second of 16 kHz 16-bit audio: anything shorter is no phrase.
         private const val MIN_BYTES = 8_000
-        private val lasting = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     }
 }
