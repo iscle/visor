@@ -46,11 +46,15 @@ class RestoreTest {
         assertFalse(r.notifyChoice().enabled.value)
     }
 
-    @Test fun `BUG 1 - a damaged band key fails the restore after the pairs are back`() {
+    @Test fun `a damaged band key costs that band only`() {
         val o = open()
-        o.getJSONObject("credentials").put("bands", JSONArray().put(JSONObject().put("serial", "B").put("address", "AA:BB:CC:DD:EE:01").put("key", "%%%")))
+        o.getJSONObject("credentials").put("bands", JSONArray()
+            .put(JSONObject().put("serial", "B").put("address", "AA:BB:CC:DD:EE:01").put("key", "%%%"))
+            .put(JSONObject().put("serial", "C").put("address", "AA:BB:CC:DD:EE:02").put("key", "AQI=")))
+        o.getJSONObject("credentials").put("spotify", JSONObject().put("clientId", "after the bands"))
         r.backups().startRestore(o, true)
-        val end = restored()
-        assertTrue(end.isFailure)
+        restored().getOrThrow()
+        assertEquals(listOf("C"), r.bands().all.value.map { it.serial })
+        assertEquals("after the bands", r.spotify().clientId)
     }
 }

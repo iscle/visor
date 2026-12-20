@@ -543,15 +543,18 @@ class Backups @Inject constructor(
                 val o = list.optJSONObject(i) ?: continue
                 val serial = o.optString("serial").takeIf { it.isNotBlank() } ?: continue
                 val address = o.optString("address").takeIf { it.isNotBlank() } ?: continue
-                bands.save(
+                // Skipped when damaged, as a pair is: what comes after it in the backup still comes back.
+                val band = runCatching {
                     BandRecord(
                         serial = serial,
                         address = address,
                         publicKey = o.optString("public_key").takeIf { it.isNotBlank() }?.let { b64.decode(it) },
                         glasses = o.optString("glasses").takeIf { it.isNotBlank() },
                         key = o.optString("key").takeIf { it.isNotBlank() }?.let { b64.decode(it) },
-                    ),
-                )
+                    )
+                }.onFailure { log.add("Backup: skipped the band $serial, its key does not read: ${it.message}") }
+                    .getOrNull() ?: continue
+                bands.save(band)
             }
         }
 
