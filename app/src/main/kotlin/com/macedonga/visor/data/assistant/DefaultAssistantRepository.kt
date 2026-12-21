@@ -37,6 +37,7 @@ import com.macedonga.visor.domain.util.runSuspendCatching
 import java.time.LocalDate
 import java.util.Locale
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -48,6 +49,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 
 /** "Hey Meta" answered by this phone: svc15 registration on each link, then every turn answered with the user's model. */
@@ -239,7 +241,8 @@ class DefaultAssistantRepository(
                 connection.state.map { it.link == LinkState.READY }.distinctUntilChanged(),
                 store.config.map { it.enabled }.distinctUntilChanged(),
             ) { ready, enabled -> ready to enabled }.collectLatest { (ready, enabled) ->
-                session.drop()
+                // Every change drops the link, as before: a newer one arriving while this waits for the owner must not skip it.
+                withContext(NonCancellable) { session.drop() }
                 // A pause is the Live view's move to Wi-Fi, which Live AI's own camera causes.
                 if (!ready && !connection.paused) liveAi.end("the glasses disconnected")
                 session.show(
