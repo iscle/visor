@@ -63,6 +63,8 @@ import androidx.navigation3.runtime.NavKey
 import com.macedonga.visor.R
 import com.macedonga.visor.domain.model.assistant.AuthKind
 import com.macedonga.visor.domain.model.assistant.McpServer
+import com.macedonga.visor.domain.model.assistant.McpCheck
+import com.macedonga.visor.domain.model.assistant.McpProblem
 import com.macedonga.visor.domain.model.assistant.McpStatus
 import com.macedonga.visor.domain.model.assistant.McpTool
 import com.macedonga.visor.domain.model.assistant.Probe
@@ -113,7 +115,7 @@ fun IntegrationsScreen(open: (NavKey) -> Unit, model: IntegrationsViewModel = hi
     var adding by rememberSaveable { mutableStateOf(false) }
     // Coming back here, a server that could not be reached is tried again.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-        ui.servers.filter { it.enabled && ui.statuses[it.id]?.phase != McpStatus.Phase.READY }.forEach { model.check(it.id) }
+        ui.servers.filter { it.enabled && ui.statuses[it.id]?.ready == null }.forEach { model.check(it.id) }
     }
     SettingsPage(stringResource(R.string.mcp_title)) {
         item(key = "servers") {
@@ -182,7 +184,7 @@ private fun ServerMark(server: McpServer, status: McpStatus?, size: Int, onCard:
         }
         val dot = when {
             !server.enabled || status == null -> null
-            status.phase == McpStatus.Phase.READY -> Color.White
+            status.ready != null -> Color.White
             status.isProblem -> colors.signal
             else -> null
         }
@@ -196,28 +198,29 @@ private fun ServerMark(server: McpServer, status: McpStatus?, size: Int, onCard:
 }
 
 @Composable
-private fun phaseWords(phase: McpStatus.Phase): String = stringResource(
-    when (phase) {
-        McpStatus.Phase.IDLE -> R.string.mcp_phase_idle
-        McpStatus.Phase.OFF -> R.string.mcp_phase_off
-        McpStatus.Phase.READY -> R.string.mcp_phase_ready
-        McpStatus.Phase.SIGN_IN -> R.string.mcp_phase_sign_in
-        McpStatus.Phase.NEEDS_KEY -> R.string.mcp_phase_needs_key
-        McpStatus.Phase.REFUSED -> R.string.mcp_phase_refused
-        McpStatus.Phase.LOCAL_NETWORK -> R.string.mcp_phase_local
-        McpStatus.Phase.UNREACHABLE -> R.string.mcp_phase_unreachable
-        McpStatus.Phase.NOT_MCP -> R.string.mcp_phase_not_mcp
-        McpStatus.Phase.FAILED -> R.string.mcp_phase_failed
+private fun problemWords(problem: McpProblem): String = stringResource(
+    when (problem) {
+        McpProblem.SIGN_IN -> R.string.mcp_phase_sign_in
+        McpProblem.NEEDS_KEY -> R.string.mcp_phase_needs_key
+        McpProblem.REFUSED -> R.string.mcp_phase_refused
+        McpProblem.LOCAL_NETWORK -> R.string.mcp_phase_local
+        McpProblem.UNREACHABLE -> R.string.mcp_phase_unreachable
+        McpProblem.NOT_MCP -> R.string.mcp_phase_not_mcp
+        McpProblem.FAILED -> R.string.mcp_phase_failed
     },
 )
 
 /** "Connected · 14 tools", "Sign in to use it", "Off". */
 @Composable
-private fun statusLine(server: McpServer, status: McpStatus?): String = when {
-    !server.enabled -> stringResource(R.string.mcp_phase_off)
-    status == null || (status.phase == McpStatus.Phase.IDLE && status.busy) -> stringResource(R.string.mcp_phase_checking)
-    status.phase == McpStatus.Phase.READY -> stringResource(R.string.mcp_works, toolsWords(status.tools.count { it.name !in server.off }))
-    else -> phaseWords(status.phase)
+private fun statusLine(server: McpServer, status: McpStatus?): String {
+    if (!server.enabled) return stringResource(R.string.mcp_phase_off)
+    if (status == null) return stringResource(R.string.mcp_phase_checking)
+    return when (val check = status.check) {
+        McpCheck.Idle -> stringResource(if (status.busy) R.string.mcp_phase_checking else R.string.mcp_phase_idle)
+        McpCheck.Off -> stringResource(R.string.mcp_phase_off)
+        is McpCheck.Ready -> stringResource(R.string.mcp_works, toolsWords(check.tools.count { it.name !in server.off }))
+        is McpCheck.Problem -> problemWords(check.kind)
+    }
 }
 
 @Composable
@@ -232,7 +235,7 @@ fun integrationsSummary(model: IntegrationsViewModel = hiltViewModel()): String?
     return when (servers.size) {
         0 -> null
         1 -> servers[0].name + " · " + statusLine(servers[0], statuses[servers[0].id])
-        else -> servers.count { it.enabled && statuses[it.id]?.phase == McpStatus.Phase.READY }.let { pluralStringResource(R.plurals.mcp_connected, it, it) }
+        else -> servers.count { it.enabled && statuses[it.id]?.ready != null }.let { pluralStringResource(R.plurals.mcp_connected, it, it) }
     }
 }
 
@@ -306,7 +309,7 @@ private fun AddServerSheet(
                         Spinner()
                         Text(stringResource(R.string.mcp_phase_checking), style = Visor.type.label, color = Visor.colors.textSecondary, modifier = Modifier.padding(start = 10.dp))
                     }
-                    found is Probe.Failed -> Text(phaseWords(found.phase), style = Visor.type.label, color = Visor.colors.signal)
+                    found is Probe.Failed -> Text(problemWords(found.problem), style = Visor.type.label, color = Visor.colors.signal)
                     found is Probe.NeedsKey && secret.isNotBlank() -> Text(stringResource(R.string.mcp_phase_refused), style = Visor.type.label, color = Visor.colors.signal)
                     else -> Unit
                 }
@@ -417,13 +420,13 @@ fun IntegrationScreen(id: String, onGone: () -> Unit, model: IntegrationsViewMod
         item(key = "access") {
             Column {
                 SectionLabel(stringResource(R.string.mcp_section_access))
-                val wantsAccount = status?.phase == McpStatus.Phase.SIGN_IN
+                val wantsAccount = (status?.check as? McpCheck.Problem)?.kind == McpProblem.SIGN_IN
                 Rows(*accessRows(server, mine, wantsAccount, onSheet = { sheet = it }, onSignIn = { model.signIn(id) }, onSignOut = { model.signOut(id) }, context).toTypedArray())
                 if ((mine as? SignIn.Failed)?.needsClient == true) Footnote(stringResource(R.string.mcp_needs_client), color = Visor.colors.signal)
             }
         }
         item(key = "tools") {
-            ToolsSection(server, status?.tools.orEmpty(), update)
+            ToolsSection(server, status?.ready?.tools.orEmpty(), update)
         }
         item(key = "server") {
             Column {
@@ -496,7 +499,7 @@ private fun ServerHead(server: McpServer, status: McpStatus?) {
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
                 Text(statusLine(server, status), style = Visor.type.heading, color = if (problem) colors.signal else colors.textPrimary)
-                val info = status?.info
+                val info = status?.ready?.info
                 val about = info?.let { "${it.name} ${it.version}".trim() }.orEmpty()
                 if (about.isNotEmpty()) Text(about, style = Visor.type.label, color = colors.textSecondary, modifier = Modifier.padding(top = 2.dp))
             }

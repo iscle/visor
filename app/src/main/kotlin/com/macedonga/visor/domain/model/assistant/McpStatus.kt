@@ -2,22 +2,27 @@ package com.macedonga.visor.domain.model.assistant
 
 import kotlinx.serialization.Serializable
 
+/** What stands between a server and the assistant. */
+enum class McpProblem { SIGN_IN, NEEDS_KEY, REFUSED, LOCAL_NETWORK, UNREACHABLE, NOT_MCP, FAILED }
+
+/** How the last check of a server went. [at] is when it ended, by the wall clock. */
+sealed interface McpCheck {
+    data object Idle : McpCheck
+    data object Off : McpCheck
+    data class Ready(val tools: List<McpTool>, val info: ServerInfo?, val latencyMs: Long, val at: Long) : McpCheck
+    data class Problem(val kind: McpProblem, val error: String, val at: Long) : McpCheck
+}
+
 /** What a server is doing, for the settings and for the assistant. */
 data class McpStatus(
-    val phase: Phase = Phase.IDLE,
-    val tools: List<McpTool> = emptyList(),
-    val info: ServerInfo? = null,
-    val error: String = "",
-    val checkedAt: Long = 0,
-    val latencyMs: Long = 0,
-    // A check is running; the rest still says how the last one went.
+    val check: McpCheck = McpCheck.Idle,
+    // A check is running; [check] still says how the last one went.
     val busy: Boolean = false,
     // The server's icon, as image bytes, when one was found.
     val icon: ByteArray? = null,
 ) {
-    enum class Phase { IDLE, OFF, READY, SIGN_IN, NEEDS_KEY, REFUSED, LOCAL_NETWORK, UNREACHABLE, NOT_MCP, FAILED }
-
-    val isProblem: Boolean get() = phase != Phase.READY && phase != Phase.IDLE && phase != Phase.OFF
+    val ready: McpCheck.Ready? get() = check as? McpCheck.Ready
+    val isProblem: Boolean get() = check is McpCheck.Problem
 }
 
 /** Something the assistant did through a tool, for the diary. [kind] and [subject] name Visor's own tools for the app to word; empty for a server's. */
@@ -46,5 +51,5 @@ sealed interface Probe {
     data object Works : Probe
     data object SignIn : Probe
     data object NeedsKey : Probe
-    data class Failed(val phase: McpStatus.Phase) : Probe
+    data class Failed(val problem: McpProblem) : Probe
 }

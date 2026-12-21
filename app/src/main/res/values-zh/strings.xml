@@ -929,7 +929,6 @@
     <string name="mcp_phase_idle">尚未检测</string>
     <string name="mcp_phase_checking">连接中…</string>
     <string name="mcp_phase_off">已关闭</string>
-    <string name="mcp_phase_ready">已连接</string>
     <string name="mcp_phase_sign_in">登录后使用</string>
     <string name="mcp_phase_needs_key">需要密钥</string>
     <string name="mcp_phase_refused">服务器拒绝了该密钥</string>

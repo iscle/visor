@@ -1013,7 +1013,6 @@
     <string name="mcp_phase_idle">Ещё не проверено</string>
     <string name="mcp_phase_checking">Подключение…</string>
     <string name="mcp_phase_off">Выключен</string>
-    <string name="mcp_phase_ready">Подключён</string>
     <string name="mcp_phase_sign_in">Войдите, чтобы использовать</string>
     <string name="mcp_phase_needs_key">Нужен ключ</string>
     <string name="mcp_phase_refused">Сервер отклонил ключ</string>

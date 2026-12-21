@@ -10,6 +10,8 @@ import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.assistant.AuthKind
 import com.macedonga.visor.domain.model.assistant.McpException
 import com.macedonga.visor.domain.model.assistant.McpServer
+import com.macedonga.visor.domain.model.assistant.McpCheck
+import com.macedonga.visor.domain.model.assistant.McpProblem
 import com.macedonga.visor.domain.model.assistant.McpStatus
 import com.macedonga.visor.domain.model.assistant.McpTool
 import com.macedonga.visor.domain.model.assistant.OAuthGrant
@@ -118,7 +120,7 @@ class DefaultMcpRepository @Inject constructor(
                     when {
                         !s.enabled -> {
                             stop(s.id)
-                            setStatus(s.id) { it.copy(phase = McpStatus.Phase.OFF, busy = false) }
+                            setStatus(s.id) { it.copy(check = McpCheck.Off, busy = false) }
                         }
                         old == null || !old.enabled || old.connectionKey != s.connectionKey -> {
                             stop(s.id)
@@ -162,17 +164,17 @@ class DefaultMcpRepository @Inject constructor(
             val tools = c.tools()
             val info = c.info
             if (info != null && info.transport != s.transport) store.update(id) { it.copy(transport = info.transport) }
-            setStatus(id) { it.copy(phase = McpStatus.Phase.READY, tools = tools, info = info, error = "", checkedAt = now(), latencyMs = now() - started, busy = false) }
+            setStatus(id) { it.copy(check = McpCheck.Ready(tools, info, latencyMs = now() - started, at = now()), busy = false) }
             findIcon(s, info)
             note("${s.name}: ${tools.size} tools, ${transportWords(info?.transport)}, MCP ${info?.protocol}, ${now() - started} ms")
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
             val e = (error as? McpException) ?: McpException(McpException.Kind.PROTOCOL, error.message ?: error.javaClass.simpleName, cause = error)
-            val phase = phaseOf(s, e)
-            setStatus(id) { it.copy(phase = phase, error = e.message.orEmpty(), checkedAt = now(), busy = false) }
+            val problem = problemOf(s, e)
+            setStatus(id) { it.copy(check = McpCheck.Problem(problem, e.message.orEmpty(), now()), busy = false) }
             // A server that wants a sign-in still has a website with an icon.
-            if (phase !in setOf(McpStatus.Phase.UNREACHABLE, McpStatus.Phase.LOCAL_NETWORK)) findIcon(s, null)
+            if (problem != McpProblem.UNREACHABLE && problem != McpProblem.LOCAL_NETWORK) findIcon(s, null)
             note("${s.name}: ${e.message}")
         }
     }
@@ -189,17 +191,17 @@ class DefaultMcpRepository @Inject constructor(
     }
 
     /** What the person has to do about [e], given how [s] signs in. */
-    private suspend fun phaseOf(s: McpServer, e: McpException): McpStatus.Phase = when (e.kind) {
+    private suspend fun problemOf(s: McpServer, e: McpException): McpProblem = when (e.kind) {
         McpException.Kind.UNAUTHORIZED -> when (s.auth) {
-            AuthKind.OAUTH -> McpStatus.Phase.SIGN_IN
-            AuthKind.NONE -> if (selfService(s.url, e.challenge) != null) McpStatus.Phase.SIGN_IN else McpStatus.Phase.NEEDS_KEY
-            else -> McpStatus.Phase.REFUSED
+            AuthKind.OAUTH -> McpProblem.SIGN_IN
+            AuthKind.NONE -> if (selfService(s.url, e.challenge) != null) McpProblem.SIGN_IN else McpProblem.NEEDS_KEY
+            else -> McpProblem.REFUSED
         }
-        McpException.Kind.FORBIDDEN -> McpStatus.Phase.REFUSED
-        McpException.Kind.LOCAL_NETWORK -> McpStatus.Phase.LOCAL_NETWORK
-        McpException.Kind.UNREACHABLE, McpException.Kind.TIMEOUT -> McpStatus.Phase.UNREACHABLE
-        McpException.Kind.NOT_MCP -> McpStatus.Phase.NOT_MCP
-        else -> McpStatus.Phase.FAILED
+        McpException.Kind.FORBIDDEN -> McpProblem.REFUSED
+        McpException.Kind.LOCAL_NETWORK -> McpProblem.LOCAL_NETWORK
+        McpException.Kind.UNREACHABLE, McpException.Kind.TIMEOUT -> McpProblem.UNREACHABLE
+        McpException.Kind.NOT_MCP -> McpProblem.NOT_MCP
+        else -> McpProblem.FAILED
     }
 
     /**
@@ -210,13 +212,14 @@ class DefaultMcpRepository @Inject constructor(
         val servers = store.servers.value.filter { it.enabled }
         if (servers.isEmpty()) return Toolbox(emptyList(), "")
         val stale = servers.filter { s ->
-            val st = _status.value[s.id] ?: return@filter true
-            val age = now() - st.checkedAt
-            when (st.phase) {
-                McpStatus.Phase.READY -> age > STALE_MS
-                McpStatus.Phase.IDLE -> true
-                McpStatus.Phase.SIGN_IN, McpStatus.Phase.NEEDS_KEY, McpStatus.Phase.REFUSED, McpStatus.Phase.OFF -> false
-                else -> age > RETRY_MS
+            when (val check = _status.value[s.id]?.check ?: return@filter true) {
+                is McpCheck.Ready -> now() - check.at > STALE_MS
+                McpCheck.Idle -> true
+                McpCheck.Off -> false
+                is McpCheck.Problem -> when (check.kind) {
+                    McpProblem.SIGN_IN, McpProblem.NEEDS_KEY, McpProblem.REFUSED -> false
+                    McpProblem.LOCAL_NETWORK, McpProblem.UNREACHABLE, McpProblem.NOT_MCP, McpProblem.FAILED -> now() - check.at > RETRY_MS
+                }
             }
         }
         stale.forEach { check(it.id) }
@@ -226,16 +229,17 @@ class DefaultMcpRepository @Inject constructor(
         val instructions = StringBuilder()
         val names = ArrayList<String>()
         for (s in servers) {
-            val st = _status.value[s.id]
-            if (st == null || st.phase != McpStatus.Phase.READY) {
-                note("${s.name}: left out of this answer, ${st?.error?.takeIf { it.isNotEmpty() } ?: "still connecting"}")
+            val check = _status.value[s.id]?.check
+            if (check !is McpCheck.Ready) {
+                val error = (check as? McpCheck.Problem)?.error?.takeIf { it.isNotEmpty() }
+                note("${s.name}: left out of this answer, ${error ?: "still connecting"}")
                 continue
             }
-            val tools = st.tools.filter { it.name !in s.off }
+            val tools = check.tools.filter { it.name !in s.off }
             if (tools.isEmpty()) continue
             names += s.name
             for (t in tools) exposed += ExposedTool(exposedName(s, t, taken), s, t)
-            st.info?.instructions?.takeIf { it.isNotBlank() }?.let { instructions.append(" Notes from ${s.name}: ${it.trim().take(MAX_INSTRUCTIONS)}") }
+            check.info?.instructions?.takeIf { it.isNotBlank() }?.let { instructions.append(" Notes from ${s.name}: ${it.trim().take(MAX_INSTRUCTIONS)}") }
         }
         if (exposed.isEmpty()) return Toolbox(emptyList(), "")
         val prompt = " You can also use tools from ${names.joinToString()}. Use them whenever the wearer asks you to do, check " +
@@ -270,7 +274,7 @@ class DefaultMcpRepository @Inject constructor(
     }
 
     override suspend fun probe(url: String, auth: AuthKind, secret: String, header: String): Probe {
-        val u = url.trim().toHttpUrlOrNull() ?: return Probe.Failed(McpStatus.Phase.NOT_MCP)
+        val u = url.trim().toHttpUrlOrNull() ?: return Probe.Failed(McpProblem.NOT_MCP)
         val trial = McpServer(name = "", url = url, auth = auth, secret = secret, header = header)
         val c = McpConnection(u, Transport.AUTO, http, stream, fixedAuth(trial), scope, version) {}
         return try {
@@ -283,7 +287,7 @@ class DefaultMcpRepository @Inject constructor(
             when {
                 e.kind == McpException.Kind.UNAUTHORIZED && auth == AuthKind.NONE ->
                     if (selfService(url, e.challenge) != null) Probe.SignIn else Probe.NeedsKey
-                else -> Probe.Failed(phaseOf(trial, e))
+                else -> Probe.Failed(problemOf(trial, e))
             }
         } finally {
             c.close()
@@ -477,7 +481,7 @@ class DefaultMcpRepository @Inject constructor(
         networkJob?.cancel()
         networkJob = scope.launch {
             delay(NETWORK_SETTLE_MS)
-            store.servers.value.filter { it.enabled && _status.value[it.id]?.phase != McpStatus.Phase.READY }.forEach { check(it.id) }
+            store.servers.value.filter { it.enabled && _status.value[it.id]?.check !is McpCheck.Ready }.forEach { check(it.id) }
         }
     }
 

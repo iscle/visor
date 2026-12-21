@@ -11,9 +11,9 @@ import com.macedonga.visor.data.assistant.mcp.OAuth
 import com.macedonga.visor.data.assistant.mcp.RedirectRefused
 import com.macedonga.visor.data.storage.Shelf
 import com.macedonga.visor.domain.model.assistant.AuthKind
+import com.macedonga.visor.domain.model.assistant.McpCheck
 import com.macedonga.visor.domain.model.assistant.McpException
 import com.macedonga.visor.domain.model.assistant.McpServer
-import com.macedonga.visor.domain.model.assistant.McpStatus
 import com.macedonga.visor.domain.model.assistant.OAuthGrant
 import com.macedonga.visor.domain.model.assistant.Provider
 import com.macedonga.visor.domain.model.assistant.ToolResult
@@ -221,7 +221,7 @@ class McpTest {
         val notes = Collections.synchronizedList(ArrayList<String>())
         scope.launch { hub.notes.collect { notes += it } }
         awaitTrue("the listener") { (Private.get(hub, "_notes") as MutableSharedFlow<*>).subscriptionCount.value > 0 }
-        awaitTrue("the tools") { hub.status.value["srv"]?.phase == McpStatus.Phase.READY }
+        awaitTrue("the tools") { hub.status.value["srv"]?.check is McpCheck.Ready }
         val box = runBlocking { hub.toolbox() }
         assertEquals(listOf("my_home_1__addPhoto", "my_home_1__get_state"), box.tools.map { it.name })
         assertTrue(box.prompt.endsWith(" Notes from My Home/1: Be \"nice\"."))

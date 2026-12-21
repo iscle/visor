@@ -77,6 +77,7 @@ import com.macedonga.visor.data.toolkit.DatLayout
 import com.macedonga.visor.data.toolkit.ToolkitStore
 import com.macedonga.visor.domain.model.assistant.AuthKind
 import com.macedonga.visor.domain.model.assistant.HearingMode
+import com.macedonga.visor.domain.model.assistant.McpCheck
 import com.macedonga.visor.domain.model.assistant.McpServer
 import com.macedonga.visor.domain.model.assistant.MediaControl
 import com.macedonga.visor.domain.model.assistant.SignIn
@@ -93,7 +94,7 @@ import com.macedonga.visor.domain.model.glasses.PairSeen
 import com.macedonga.visor.domain.model.glasses.isDisplayBuild
 import com.macedonga.visor.domain.model.media.LiveWifi
 import com.macedonga.visor.domain.model.media.RecordStart
-import com.macedonga.visor.domain.model.media.ScreencastPhase
+import com.macedonga.visor.domain.model.media.ScreencastState
 import com.macedonga.visor.domain.model.media.StreamQuality
 import com.macedonga.visor.domain.util.VisorJson
 import com.macedonga.visor.entry.GlassesService
@@ -928,7 +929,7 @@ class DebugReceiver : BroadcastReceiver() {
             "MIRROR" -> answerLater {
                 if (intent.getBooleanExtra("stop", false)) screencast.stop() else screencast.start()
                 delay(500)
-                withTimeoutOrNull(40_000) { screencast.state.first { it.phase != ScreencastPhase.STARTING } }
+                withTimeoutOrNull(40_000) { screencast.state.first { it != ScreencastState.Starting } }
                 screencast.state.value.toString()
             }
             // --es feature live_captions_en: Meta's pack installed through the glasses' OTA service.
@@ -1192,12 +1193,15 @@ class DebugReceiver : BroadcastReceiver() {
 
             "MCP_STATUS" -> resultData = mcp.store.servers.value.joinToString("\n") { s ->
                 val st = mcp.status.value[s.id]
-                "${s.id} ${s.name} ${s.url} auth=${s.auth} enabled=${s.enabled} transport=${s.transport} phase=${st?.phase} busy=${st?.busy} " +
-                        "icon=${st?.icon?.size} error=${st?.error} info=${st?.info} tools=${
-                            st?.tools?.joinToString(
-                                ","
-                            ) { it.name }
-                        }"
+                val check = when (val c = st?.check) {
+                    null -> "none"
+                    McpCheck.Idle -> "idle"
+                    McpCheck.Off -> "off"
+                    is McpCheck.Ready -> "ready info=${c.info} tools=${c.tools.joinToString(",") { it.name }}"
+                    is McpCheck.Problem -> "${c.kind} error=${c.error}"
+                }
+                "${s.id} ${s.name} ${s.url} auth=${s.auth} enabled=${s.enabled} transport=${s.transport} busy=${st?.busy} " +
+                        "icon=${st?.icon?.size} $check"
             }
             // What the model would get.
             "MCP_TOOLS" -> answerLater {
@@ -1345,8 +1349,8 @@ class DebugReceiver : BroadcastReceiver() {
             "case=" + (s.deviceState?.caseBattery?.let { "${it.level}/${it.scale}" + (if (it.charging) " charging" else "") + (if (it.present) " present" else "") }
                 ?: "?"),
             "assistant=${assistant.phase.value}",
-            "live=${if (live.running.value) "running" else "stopped"} phase=${live.status.value.phase} frames=${stats.frames} fps=${stats.fps} kbit/s=${stats.bytesPerSecond * 8 / 1000}" +
-                    " rung=${live.rung.value} thermal=${live.device.value?.thermal?.health} rec=${live.outputs.recording.value != null} air=${live.outputs.broadcast.state.value.phase}",
+            "live=${if (live.running.value) "running" else "stopped"} status=${live.status.value} frames=${stats.frames} fps=${stats.fps} kbit/s=${stats.bytesPerSecond * 8 / 1000}" +
+                    " rung=${live.rung.value} thermal=${live.device.value?.thermal?.health} rec=${live.outputs.recording.value != null} air=${live.outputs.broadcast.state.value}",
             "settings read=${settings.state.value.readAt != null} stored=${settings.state.value.stored.size}",
         ).joinToString("\n")
     }

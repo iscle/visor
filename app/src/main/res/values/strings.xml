@@ -976,7 +976,6 @@
     <string name="mcp_phase_idle">Not checked yet</string>
     <string name="mcp_phase_checking">Connecting…</string>
     <string name="mcp_phase_off">Off</string>
-    <string name="mcp_phase_ready">Connected</string>
     <string name="mcp_phase_sign_in">Sign in to use it</string>
     <string name="mcp_phase_needs_key">It needs a key</string>
     <string name="mcp_phase_refused">The server refused the key</string>
