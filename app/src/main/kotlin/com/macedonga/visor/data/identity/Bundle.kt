@@ -25,6 +25,8 @@ internal class BundleJson(
     @SerialName("provenance") val provenance: String,
     @SerialName("state") val state: String,
     @SerialName("device_public_key") val devicePublicKey: String? = null,
+    @SerialName("device_certificate") val deviceCertificate: String? = null,
+    @SerialName("device_ec_kdk") val deviceEcKdk: String? = null,
 ) {
     fun toBundle(): IdentityBundle = IdentityBundle(
         privateKeyPem = Base64.getDecoder().decode(privateKeyPem),
@@ -34,6 +36,8 @@ internal class BundleJson(
         provenance = provenance,
         state = state,
         devicePublicKey = devicePublicKey?.let { Base64.getDecoder().decode(it) },
+        deviceCertificate = deviceCertificate?.let { Base64.getDecoder().decode(it) },
+        deviceEcKdk = deviceEcKdk,
     )
 
     companion object {
@@ -47,6 +51,8 @@ internal class BundleJson(
             devicePublicKey = bundle.devicePublicKey?.let {
                 Base64.getEncoder().encodeToString(it)
             },
+            deviceCertificate = bundle.deviceCertificate?.let { Base64.getEncoder().encodeToString(it) },
+            deviceEcKdk = bundle.deviceEcKdk,
         )
     }
 }

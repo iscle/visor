@@ -977,6 +977,12 @@
     <string name="onboard_open">Открыть Visor</string>
     <string name="onboard_failed">Не настроены</string>
     <string name="onboard_wrong_owner">Эти очки принадлежат другому аккаунту Meta. Войдите в тот, через который их настраивали в приложении Meta AI, или сбросьте очки.</string>
+    <string name="onboard_defective">Meta считает эти очки неисправными, поэтому их нельзя настроить. Обратитесь в поддержку Meta.</string>
+    <string name="onboard_banned">Meta отключила эти очки, поэтому их нельзя настроить ни с одним аккаунтом.</string>
+    <string name="onboard_activation_lock">На очках включена блокировка активации. Владелец должен сначала удалить их из своего аккаунта Meta.</string>
+    <string name="onboard_key_refused">Очки не приняли ключ этого телефона. Попробуйте ещё раз; если это повторяется, сбросьте очки.</string>
+    <string name="onboard_receipt_refused">Очки отклонили квитанцию сопряжения Meta. Проверьте дату и время на телефоне и попробуйте ещё раз.</string>
+    <string name="onboard_unavailable">Очки были заняты. Подождите немного и попробуйте ещё раз.</string>
     <string name="onboard_stopped_at">Остановлено на шаге: %1$s</string>
     <string name="onboard_choose_again">Выбрать снова</string>
     <string name="onboard_bond_refused">В сопряжении отказано. Снова переведите очки в режим сопряжения.</string>

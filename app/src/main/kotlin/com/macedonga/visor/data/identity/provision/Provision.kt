@@ -18,6 +18,7 @@ import com.macedonga.visor.data.proto.meta.identity.IdentityResponse
 import com.macedonga.visor.data.proto.meta.identity.SkipChallengeResponse
 import com.macedonga.visor.data.proto.meta.identity.StartChangeOwnerRequest
 import com.macedonga.visor.data.proto.meta.identity.startChangeOwnerRequest
+import com.macedonga.visor.domain.model.setup.ProvisionFailure
 import com.macedonga.visor.domain.model.setup.ProvisionStep
 import com.macedonga.visor.domain.model.setup.ProvisioningError
 import com.macedonga.visor.domain.model.setup.WrongOwnerError
@@ -35,6 +36,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 
 // Ownership receipts come from the hardware Graph host.
@@ -44,8 +46,37 @@ private const val STEP_TIMEOUT_MILLIS = 20_000L
 private const val SLOW_MILLIS = 3_000L
 private const val PRESS_TIMEOUT_MILLIS = 90_000L
 
+/** The glasses' own trust credential, which they may push while the owner changes. */
+private val TRUST_PUSHES = setOf(IdentityMsgType.ENABLE_TRUST.value, IdentityMsgType.ENABLE_TRUST_EC.value)
+
 private fun hwAppToken(): String = BuildConfig.META_HW_TOKEN.ifEmpty {
     throw ProvisioningError("This build has no Meta app token. Add VISOR_META_HW_TOKEN to local.properties and build again.")
+}
+
+/** What svc36 [status] tells the person, as the Meta app reads it. */
+internal fun provisionFailureOf(status: Int): ProvisionFailure = when (status) {
+    IdentityStatus.INVALID_USER_ID.value -> ProvisionFailure.WrongOwner
+    IdentityStatus.INVALID_APP_IDENTITY.value, IdentityStatus.INVALID_SIGNATURE.value -> ProvisionFailure.KeyRefused
+    IdentityStatus.INVALID_RECEIPT.value, IdentityStatus.INVALID_NONCE.value, IdentityStatus.INVALID_TIME.value ->
+        ProvisionFailure.ReceiptRefused
+    IdentityStatus.UNAVAILABLE.value -> ProvisionFailure.Unavailable
+    else -> ProvisionFailure.Stopped
+}
+
+/** What Meta's pairing `error` says of the glasses themselves, by subcode or user title; null for anything else. */
+internal fun JsonObject.pairingFailure(): ProvisionFailure? {
+    val error = this["error"] as? JsonObject ?: return null
+    val title = (error["error_user_title"] as? JsonPrimitive)?.content
+    return when ((error["error_subcode"] as? JsonPrimitive)?.longOrNull) {
+        4618010L -> ProvisionFailure.Defective
+        3335018L -> ProvisionFailure.ActivationLock
+        2699019L, 3335008L -> ProvisionFailure.Banned
+        else -> when (title) {
+            "Device in Activation Lock Session" -> ProvisionFailure.ActivationLock
+            "Denylisted Serial", "Device Banned From Authentication" -> ProvisionFailure.Banned
+            else -> null
+        }
+    }
 }
 
 /** What a receipt says, or nothing when it is not JSON. */
@@ -102,7 +133,7 @@ class PairingBackend(private val token: String, private val meta: MetaPost) {
         val payload = runCatching { Json.parseToJsonElement(text).jsonObject }.getOrNull()
             ?: throw ProvisioningError("$method: HTTP ${reply.status} ${text.take(300)}")
         payload.checkSession()
-        payload.errorMessage()?.let { throw ProvisioningError("$method: $it") }
+        payload.errorMessage()?.let { throw ProvisioningError("$method: $it", payload.pairingFailure() ?: ProvisionFailure.Stopped) }
         if (reply.status >= 400) throw ProvisioningError("$method: HTTP ${reply.status} ${text.take(300)}")
         val value = payload[receiptKey] ?: throw ProvisioningError("$method: no $receiptKey in the response")
         val signature = (payload["receipt_signature"] as? JsonPrimitive)?.content
@@ -186,11 +217,21 @@ internal class ProvisioningFlow(
                 slow?.invoke()
             }
             val message = withTimeoutOrNull(if (waitingForSlow) minOf(remaining, untilSlow) else remaining) { connection.receive() } ?: continue
-            if (message.info.messageType == messageType.value) return message.payload
-            if (message.info.flags.hasError && message.info.channelId == mirror) {
-                if (message.info.errorId == IdentityStatus.INVALID_USER_ID.value) throw WrongOwnerError()
+            val info = message.info
+            if (DataXConnection.hasOriginatorBit(info.channelId) && info.serviceId == ServiceId.IDENTITY.value &&
+                info.messageType in TRUST_PUSHES
+            ) {
+                // No trust while the owner changes: the Meta app answers the glasses' push so, not with silence.
+                val status = if (info.messageType == IdentityMsgType.ENABLE_TRUST.value) IdentityStatus.INVALID_APP_IDENTITY else IdentityStatus.KEY_NOT_FOUND
+                connection.sendStatus(DataXConnection.mirror(info.channelId), status.value)
+                continue
+            }
+            if (info.messageType == messageType.value) return message.payload
+            if (info.flags.hasError && info.channelId == mirror) {
+                if (info.errorId == IdentityStatus.INVALID_USER_ID.value) throw WrongOwnerError()
                 throw ProvisioningError(
-                    "glasses answered status 0x%04x while awaiting %s".format(message.info.errorId, messageType.name),
+                    "glasses answered status 0x%04x while awaiting %s".format(info.errorId, messageType.name),
+                    provisionFailureOf(info.errorId),
                 )
             }
         }

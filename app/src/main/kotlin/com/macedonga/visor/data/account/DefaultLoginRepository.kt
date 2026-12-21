@@ -56,6 +56,7 @@ class DefaultLoginRepository @Inject constructor(
         cacheFile = File(context.filesDir, "meta_login.sealed"),
         sealer = KeystoreSealer(alias = "visor.meta.login"),
         auth = auth,
+        deviceId = { deviceId },
     )
 
     private val scope = scopes.io("MetaLogin")

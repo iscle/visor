@@ -31,6 +31,8 @@ class ProvisioningResult(
     val deviceCert: ByteArray,
     /** additional_data.device_ec_public_key in Meta's final receipt, as the Meta app stores it; lease hints name it. */
     val deviceEcPublicKey: ByteArray?,
+    /** additional_data.device_ec_kdk, as Meta sends it; the Meta app keeps it beside the key. */
+    val deviceEcKdk: String? = null,
 )
 
 /** Change owner: the glasses take a new owner key, which Meta signs for the logged-in account. */
@@ -74,17 +76,19 @@ class ChangeOwner @Inject constructor(private val meta: MetaPost, @param:IoDispa
             }
 
             val info = changed.receipt.receiptInfo()
+            // The Meta app reads it with getString, which takes a string or an object.
+            val extra = runCatching {
+                (info["additional_data"] as? JsonObject) ?: Json.parseToJsonElement(info.text("additional_data").orEmpty()).jsonObject
+            }.getOrNull()
             return ProvisioningResult(
                 serial = info.text("serial").orEmpty().ifEmpty { changed.identity.serial },
                 keyPem = key.pem,
                 reusedKey = existingKeyPem != null,
                 deviceCert = changed.identity.certificate.toByteArray(),
                 deviceEcPublicKey = runCatching {
-                    // The Meta app reads it with getString, which takes a string or an object.
-                    val extra = (info["additional_data"] as? JsonObject)
-                        ?: Json.parseToJsonElement(info.text("additional_data").orEmpty()).jsonObject
-                    (Base64.getDecoder().decode(extra.text("device_ec_public_key").orEmpty())).rawPublicKey()
+                    Base64.getDecoder().decode(extra?.text("device_ec_public_key").orEmpty()).rawPublicKey()
                 }.getOrNull(),
+                deviceEcKdk = extra?.text("device_ec_kdk")?.takeIf { it.isNotEmpty() },
             )
         } catch (ended: SessionEnded) {
             // The next setup logs in for a fresh token.

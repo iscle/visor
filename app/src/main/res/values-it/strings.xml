@@ -937,6 +937,12 @@
     <string name="onboard_open">Apri Visor</string>
     <string name="onboard_failed">Non configurati</string>
     <string name="onboard_wrong_owner">Questi occhiali appartengono a un altro account Meta. Accedi con quello che li ha configurati nell\'app Meta AI, oppure ripristina gli occhiali.</string>
+    <string name="onboard_defective">Meta segnala questi occhiali come difettosi, quindi non si possono configurare. L\'assistenza Meta può aiutarti.</string>
+    <string name="onboard_banned">Meta ha disattivato questi occhiali, quindi non si possono configurare con nessun account.</string>
+    <string name="onboard_activation_lock">Questi occhiali hanno il blocco attivazione. Il proprietario deve prima rimuoverli dal suo account Meta.</string>
+    <string name="onboard_key_refused">Gli occhiali non hanno accettato la chiave di questo telefono. Riprova; se succede ancora, ripristina gli occhiali.</string>
+    <string name="onboard_receipt_refused">Gli occhiali hanno rifiutato la ricevuta di abbinamento di Meta. Controlla data e ora del telefono, poi riprova.</string>
+    <string name="onboard_unavailable">Gli occhiali erano occupati. Attendi un momento e riprova.</string>
     <string name="onboard_stopped_at">Interrotto al passo: %1$s</string>
     <string name="onboard_choose_again">Scegli di nuovo</string>
     <string name="onboard_bond_refused">L\'accoppiamento è stato rifiutato. Rimettili in modalità di accoppiamento.</string>

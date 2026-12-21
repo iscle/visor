@@ -903,6 +903,12 @@
     <string name="onboard_open">Mở Visor</string>
     <string name="onboard_failed">Chưa thiết lập được</string>
     <string name="onboard_wrong_owner">Kính này thuộc về một tài khoản Meta khác. Hãy đăng nhập bằng tài khoản đã thiết lập kính trong ứng dụng Meta AI, hoặc đặt lại kính.</string>
+    <string name="onboard_defective">Meta báo kính này bị lỗi nên không thể thiết lập. Bộ phận hỗ trợ của Meta có thể giúp bạn.</string>
+    <string name="onboard_banned">Meta đã vô hiệu hóa kính này nên không thể thiết lập với bất kỳ tài khoản nào.</string>
+    <string name="onboard_activation_lock">Kính này đang bị Khóa kích hoạt. Chủ sở hữu phải gỡ kính khỏi tài khoản Meta của họ trước.</string>
+    <string name="onboard_key_refused">Kính không chấp nhận khóa của điện thoại này. Hãy thử lại; nếu vẫn lặp lại, hãy đặt lại kính.</string>
+    <string name="onboard_receipt_refused">Kính đã từ chối biên nhận ghép nối của Meta. Hãy kiểm tra ngày giờ trên điện thoại rồi thử lại.</string>
+    <string name="onboard_unavailable">Kính đang bận. Hãy đợi một chút rồi thử lại.</string>
     <string name="onboard_stopped_at">Dừng ở: %1$s</string>
     <string name="onboard_choose_again">Chọn lại</string>
     <string name="onboard_bond_refused">Kính từ chối ghép đôi. Hãy đưa kính vào chế độ ghép đôi lại.</string>

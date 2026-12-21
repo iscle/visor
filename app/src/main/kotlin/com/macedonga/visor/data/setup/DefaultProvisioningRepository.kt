@@ -19,7 +19,7 @@ import com.macedonga.visor.domain.model.glasses.GlassesTarget
 import com.macedonga.visor.domain.model.setup.ProvisionFailure
 import com.macedonga.visor.domain.model.setup.ProvisionStatus
 import com.macedonga.visor.domain.model.setup.ProvisionStep
-import com.macedonga.visor.domain.model.setup.WrongOwnerError
+import com.macedonga.visor.domain.model.setup.ProvisioningError
 import com.macedonga.visor.domain.repository.glasses.ConnectionControl
 import com.macedonga.visor.domain.repository.setup.ProvisioningRepository
 import java.time.Instant
@@ -92,6 +92,8 @@ class DefaultProvisioningRepository @Inject constructor(
                             state = BundleState.UNVERIFIED.value,
                             devicePublicKey = result.deviceEcPublicKey
                                 ?: result.deviceCert.devicePublicKey(),
+                            deviceCertificate = result.deviceCert.takeIf { it.isNotEmpty() },
+                            deviceEcKdk = result.deviceEcKdk,
                         ),
                     )
                 }
@@ -106,7 +108,7 @@ class DefaultProvisioningRepository @Inject constructor(
                 val reason = error.message ?: error.javaClass.simpleName
                 log.add("Setup failed: $reason")
                 if (held) keeper.release()
-                val cause = if (error is WrongOwnerError) ProvisionFailure.WrongOwner else ProvisionFailure.Stopped
+                val cause = (error as? ProvisioningError)?.failure ?: ProvisionFailure.Stopped
                 _status.value = ProvisionStatus.Failed(reached.toList(), cause)
             }
         }

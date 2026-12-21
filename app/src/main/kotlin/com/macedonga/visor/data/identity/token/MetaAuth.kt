@@ -34,7 +34,14 @@ private const val ACCOUNTS_PACKAGE = "com.meta.smartglass.app.accounts"
 
 /** Meta's auth endpoints, as the Meta app calls them: the logins and the token exchanges. */
 @Singleton
-class MetaAuth @Inject constructor(private val transport: MetaPost) {
+class MetaAuth(
+    private val transport: MetaPost,
+    // The Meta app's token, which a build without it lacks; a test hands its own.
+    private val appToken: () -> String,
+) {
+    @Inject
+    constructor(transport: MetaPost) : this(transport, ::arAppToken)
+
     /** A form POST to one of Meta's auth endpoints, the answer as JSON. */
     suspend fun post(url: String, fields: Map<String, String>, authorization: String? = null): JsonObject {
         val headers = buildMap<String, String> {
@@ -55,15 +62,15 @@ class MetaAuth @Inject constructor(private val transport: MetaPost) {
         }
     }
 
-    /** Trade an FRLA for an AR access token. */
-    suspend fun exchangeFrla(frla: String): Token {
+    /** Trade an FRLA for an AR access token, for the install whose id is [deviceId], as the Meta app keeps its own. */
+    suspend fun exchangeFrla(frla: String, deviceId: String): Token {
         val payload = post(
             "https://$AR_HOST/login",
             linkedMapOf(
-                "access_token" to arAppToken(),
+                "access_token" to appToken(),
                 "frl_access_token" to frla,
                 "logging_session_id" to UUID.randomUUID().toString(),
-                "device_id" to UUID.randomUUID().toString(),
+                "device_id" to deviceId,
                 "format" to "json",
                 "generate_session_cookies" to "1",
                 "generate_analytics_claim" to "1",

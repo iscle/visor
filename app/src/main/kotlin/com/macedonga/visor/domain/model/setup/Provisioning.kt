@@ -1,9 +1,10 @@
 package com.macedonga.visor.domain.model.setup
 
-open class ProvisioningError(message: String) : Exception(message)
+/** A setup that stopped, and what the person is told about it. */
+open class ProvisioningError(message: String, val failure: ProvisionFailure = ProvisionFailure.Stopped) : Exception(message)
 
 /** 0x1042: the glasses already have an owner, and Meta's receipt names a different account. */
-class WrongOwnerError : ProvisioningError("These glasses belong to another Meta account")
+class WrongOwnerError : ProvisioningError("These glasses belong to another Meta account", ProvisionFailure.WrongOwner)
 
 /** The steps a setup reports as it reaches each one, for the person watching it. */
 enum class ProvisionStep {

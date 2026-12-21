@@ -9,8 +9,11 @@ import androidx.test.core.app.ApplicationProvider
 import com.macedonga.visor.data.account.DefaultAccountLinkRepository
 import com.macedonga.visor.data.account.DefaultLoginRepository
 import com.macedonga.visor.data.glasses.connection.DefaultGlassesRepository
+import com.macedonga.visor.data.identity.DefaultOwnedPairsRepository
+import com.macedonga.visor.data.identity.KeystoreSealer
 import com.macedonga.visor.data.identity.MetaGraph
 import com.macedonga.visor.data.identity.MetaPost
+import com.macedonga.visor.data.identity.TrustLedger
 import com.macedonga.visor.data.identity.token.LinkedAccounts
 import com.macedonga.visor.data.identity.token.MetaAuth
 import com.macedonga.visor.data.identity.token.Token
@@ -37,6 +40,7 @@ import java.io.File
 import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.nio.file.Files
 import java.util.Locale
 import java.util.zip.GZIPInputStream
 import java.util.zip.InflaterInputStream
@@ -260,7 +264,7 @@ class OnlineBytesTest {
     @Test
     fun `the Meta account and a linked one`() = lineTest { line ->
         val (glasses, session) = connected(line)
-        val linking = DefaultAccountLinkRepository(glasses, loggedIn(), log, MetaAuth(MetaPost(FakeHttp.ktor)), LinkedAccounts(MetaGraph(MetaPost(FakeHttp.ktor))), ioDispatcher = Dispatchers.IO)
+        val linking = DefaultAccountLinkRepository(glasses, loggedIn(), log, MetaAuth(MetaPost(FakeHttp.ktor)), LinkedAccounts(MetaGraph(MetaPost(FakeHttp.ktor))), TrustLedger(log, DefaultOwnedPairsRepository(Files.createTempDirectory("pair").toFile(), KeystoreSealer(), Dispatchers.IO)), ioDispatcher = Dispatchers.IO)
         val present = async { linking.metaPresent() }
         line.pinNext("account present", "1" to ::isUuidText); session.say(DefaultAccountLinkRepository.SVC, 26, Pb.int(2, 1))
         assertEquals(true, present.await())

@@ -15,6 +15,10 @@ data class IdentityBundle(
      * key their constellation manifest lists them by. Null for pairs set up before Visor kept it.
      */
     val devicePublicKey: ByteArray? = null,
+    /** The device certificate (DER) the glasses gave at setup: its key signs their svc36 0x1000. Null for older pairs. */
+    val deviceCertificate: ByteArray? = null,
+    /** `additional_data.device_ec_kdk` in Meta's final receipt, as sent. Null when Meta sent none. */
+    val deviceEcKdk: String? = null,
 ) {
 
     override fun equals(other: Any?): Boolean {
@@ -26,7 +30,9 @@ data class IdentityBundle(
             createdAt == other.createdAt &&
             provenance == other.provenance &&
             state == other.state &&
-            devicePublicKey.contentEquals(other.devicePublicKey)
+            devicePublicKey.contentEquals(other.devicePublicKey) &&
+            deviceCertificate.contentEquals(other.deviceCertificate) &&
+            deviceEcKdk == other.deviceEcKdk
     }
 
     override fun hashCode(): Int {
@@ -37,6 +43,8 @@ data class IdentityBundle(
         result = 31 * result + provenance.hashCode()
         result = 31 * result + state.hashCode()
         result = 31 * result + devicePublicKey.contentHashCode()
+        result = 31 * result + deviceCertificate.contentHashCode()
+        result = 31 * result + deviceEcKdk.hashCode()
         return result
     }
 

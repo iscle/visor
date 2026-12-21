@@ -942,6 +942,12 @@
     <string name="onboard_open">Open Visor</string>
     <string name="onboard_failed">Not set up</string>
     <string name="onboard_wrong_owner">These glasses belong to another Meta account. Log in with the one that set them up in the Meta AI app, or reset the glasses.</string>
+    <string name="onboard_defective">Meta reports these glasses as defective, so they can\'t be set up. Meta support can help.</string>
+    <string name="onboard_banned">Meta has disabled these glasses, so they can\'t be set up with any account.</string>
+    <string name="onboard_activation_lock">These glasses are under Activation Lock. Their owner has to remove them from their Meta account first.</string>
+    <string name="onboard_key_refused">The glasses did not accept this phone\'s key. Try again; if it keeps happening, reset the glasses.</string>
+    <string name="onboard_receipt_refused">The glasses turned down Meta\'s pairing receipt. Check the phone\'s date and time, then try again.</string>
+    <string name="onboard_unavailable">The glasses were busy. Wait a moment and try again.</string>
     <string name="onboard_stopped_at">Stopped at: %1$s</string>
     <string name="onboard_choose_again">Choose again</string>
     <string name="onboard_bond_refused">The pairing was refused. Put them in pairing mode again.</string>
