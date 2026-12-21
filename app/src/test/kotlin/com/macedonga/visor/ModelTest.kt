@@ -25,15 +25,16 @@ import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.glasses.hasCamera
 import com.macedonga.visor.domain.model.glasses.isDisplayBuild
 import com.macedonga.visor.domain.model.glasses.isDisplayProduct
-import com.macedonga.visor.domain.model.glasses.status
 import com.macedonga.visor.domain.model.glasses.parseBuild
 import com.macedonga.visor.domain.model.glasses.productId
 import com.macedonga.visor.domain.model.glasses.productName
 import com.macedonga.visor.domain.model.glasses.restingStatus
 import com.macedonga.visor.domain.model.glasses.shownBattery
 import com.macedonga.visor.domain.model.glasses.stateAfter
+import com.macedonga.visor.domain.model.glasses.status
 import com.macedonga.visor.domain.model.media.AutoImport
 import com.macedonga.visor.domain.model.media.CaptureType
+import com.macedonga.visor.domain.model.media.GalleryItem
 import com.macedonga.visor.domain.model.media.PhoneItem
 import com.macedonga.visor.domain.model.media.PhoneShot
 import com.macedonga.visor.domain.model.media.exposureWords
@@ -47,7 +48,6 @@ import com.macedonga.visor.domain.model.settings.matches
 import com.macedonga.visor.domain.model.settings.ownName
 import com.macedonga.visor.domain.model.setup.ProvisionStep
 import com.macedonga.visor.presentation.assistant.awaiting
-import com.macedonga.visor.presentation.gallery.GalleryItem
 import com.macedonga.visor.presentation.gallery.durationWords
 import com.macedonga.visor.presentation.language.unavailableLanguageSettings
 import com.macedonga.visor.presentation.language.voiceLanguageName

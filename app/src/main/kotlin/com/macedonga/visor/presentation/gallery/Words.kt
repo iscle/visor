@@ -8,6 +8,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.macedonga.visor.R
 import com.macedonga.visor.domain.model.media.CaptureType
+import com.macedonga.visor.domain.model.media.GalleryItem
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId

@@ -31,6 +31,7 @@ import com.macedonga.visor.R
 import com.macedonga.visor.domain.model.assistant.Ear
 import com.macedonga.visor.domain.model.assistant.HearingState
 import com.macedonga.visor.domain.model.glasses.GlassesStatus
+import com.macedonga.visor.domain.usecase.HearingTest
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.components.ChoicePill
 import com.macedonga.visor.presentation.components.LocalBack
@@ -81,7 +82,7 @@ fun HearingTestScreen(model: HearingTestViewModel = hiltViewModel()) = SettingsH
 
     val cue = remember { StageCue() }
     val tone = step as? TestStep.Tone
-    val ear = tone?.let { if (it.index < HearingTestViewModel.TONES_PER_EAR) Ear.LEFT else Ear.RIGHT }
+    val ear = tone?.let { if (it.index < HearingTest.TONES_PER_EAR) Ear.LEFT else Ear.RIGHT }
     cue.yaw = when (ear) {
         Ear.LEFT -> LEFT_EAR_YAW
         Ear.RIGHT -> RIGHT_EAR_YAW
@@ -167,7 +168,7 @@ internal fun TestStepContent(step: TestStep, model: HearingTestActions) {
 
 @Composable
 private fun ToneControls(s: TestStep.Tone, model: HearingTestActions) {
-    val perEar = HearingTestViewModel.TONES_PER_EAR
+    val perEar = HearingTest.TONES_PER_EAR
     val last = s.index == perEar * 2 - 1
     Text(stringResource(if (s.index < perEar) R.string.hct_left else R.string.hct_right), style = Visor.type.label, color = Visor.colors.textSecondary)
     Text(stringResource(R.string.hct_tone, s.index % perEar + 1, perEar), style = Visor.type.title, color = Visor.colors.textPrimary, modifier = Modifier.padding(top = 4.dp))
@@ -189,8 +190,8 @@ private fun ToneControls(s: TestStep.Tone, model: HearingTestActions) {
 /** The tone's level as a column of steps, the lit ones up to where it is. */
 @Composable
 private fun LevelDots(level: Int, modifier: Modifier) {
-    val steps = (HearingState.MAX_DBHL - HearingState.MIN_DBHL) / HearingTestViewModel.STEP_DBHL + 1
-    val lit = (level - HearingState.MIN_DBHL) / HearingTestViewModel.STEP_DBHL + 1
+    val steps = (HearingState.MAX_DBHL - HearingState.MIN_DBHL) / HearingTest.STEP_DBHL + 1
+    val lit = (level - HearingState.MIN_DBHL) / HearingTest.STEP_DBHL + 1
     val words = stringResource(R.string.hct_level, level)
     Column(modifier.semantics { contentDescription = words },verticalArrangement = Arrangement.spacedBy(3.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         for (k in steps downTo 1) {

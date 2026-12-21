@@ -8,7 +8,7 @@ the frame style and language packs. Works on real glasses as of 2026-10-05.
 
 One module, `app`, split by package. `presentation` and `data` both depend on `domain`, never on each other.
 
-- `domain`: models, repository interfaces (`repository/`), the Bloks login engine (`login/`). No Android APIs; text is an
+- `domain`: models, repository interfaces (`repository/`), use cases (`usecase/`), the Bloks login engine (`login/`). No Android APIs; text is an
   `R.string` id at most.
 - `data`: what implements the interfaces.
   - `glasses/protocol`: wire format, ciphers, handshake messages.

@@ -7,6 +7,7 @@ import com.macedonga.visor.domain.model.settings.SettingsState
 import com.macedonga.visor.domain.repository.assistant.*
 import com.macedonga.visor.domain.repository.glasses.GlassesRepository
 import com.macedonga.visor.domain.repository.settings.GlassesSettingsRepository
+import com.macedonga.visor.domain.usecase.WakeWordEnrolment
 import com.macedonga.visor.presentation.settings.WakeStep
 import com.macedonga.visor.presentation.settings.WakeWordViewModel
 import java.lang.reflect.Proxy
@@ -51,11 +52,14 @@ class WakeWordTest {
     } as T
 
     // Watched, as a screen does: the state is kept up only then.
-    private fun model() = WakeWordViewModel(
-        fake<AssistantRepository>("getWakeWord" to word, "getPhase" to MutableStateFlow(AssistantPhase.entries.first())),
-        fake<GlassesSettingsRepository>("getState" to MutableStateFlow(SettingsState())),
-        fake<GlassesRepository>("getPairSerial" to pair), store, CoroutineScope(Dispatchers.Default),
-    ).also { m -> m.viewModelScope.launch { m.state.collect {} } }
+    private fun model(): WakeWordViewModel {
+        val assistant = fake<AssistantRepository>("getWakeWord" to word, "getPhase" to MutableStateFlow(AssistantPhase.entries.first()))
+        val glasses = fake<GlassesRepository>("getPairSerial" to pair)
+        return WakeWordViewModel(
+            assistant, fake<GlassesSettingsRepository>("getState" to MutableStateFlow(SettingsState())), glasses, store,
+            WakeWordEnrolment(assistant, glasses, store), CoroutineScope(Dispatchers.Default),
+        ).also { m -> m.viewModelScope.launch { m.state.collect {} } }
+    }
 
     @Test fun `the phrase shown and kept follows the pair`() {
         val m = model()

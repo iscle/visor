@@ -3,32 +3,26 @@ package com.macedonga.visor.presentation.gallery
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
-import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.macedonga.visor.domain.model.glasses.LinkState
-import com.macedonga.visor.domain.model.media.Capture
-import com.macedonga.visor.domain.model.media.CaptureType
 import com.macedonga.visor.domain.model.media.Edit
+import com.macedonga.visor.domain.model.media.GalleryItem
 import com.macedonga.visor.domain.model.media.ImportFailure
 import com.macedonga.visor.domain.model.media.Kept
-import com.macedonga.visor.domain.model.media.PhoneItem
 import com.macedonga.visor.domain.model.media.SensorReading
 import com.macedonga.visor.domain.repository.glasses.GlassesRepository
 import com.macedonga.visor.domain.repository.media.MediaImportRepository
 import com.macedonga.visor.domain.repository.media.PhoneLibraryRepository
 import com.macedonga.visor.domain.repository.media.PhotoEditRepository
 import com.macedonga.visor.domain.repository.media.SensorRepository
+import com.macedonga.visor.domain.usecase.GalleryTimeline
 import com.macedonga.visor.util.STOP_TIMEOUT_MS
 import com.macedonga.visor.util.contentUri
 import com.macedonga.visor.util.uiState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.File
-import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneId
 import javax.inject.Inject
-import kotlin.math.abs
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -37,28 +31,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-/** One photo, live photo or video in the timeline, wherever it is: on this phone, on the glasses, or both. */
-@Immutable
-data class GalleryItem(
-    /** The capture's handle when it is known, else the phone copy's uri. */
-    val key: String,
-    val type: CaptureType,
-    val takenAt: Long,
-    val phone: PhoneItem?,
-    val capture: Capture?,
-    val kept: Kept?,
-) {
-    val onGlassesOnly: Boolean get() = phone == null
-    val date: LocalDate get() = Instant.ofEpochMilli(takenAt).atZone(ZoneId.systemDefault()).toLocalDate()
-    val favorite: Boolean get() = phone?.favorite == true
-
-    /** Width over height: the phone copy's own, or the glasses' 3:4 portrait. */
-    val aspect: Float
-        get() = phone?.takeIf { it.width > 0 && it.height > 0 }?.let { it.width.toFloat() / it.height } ?: 0.75f
-}
-
-@Immutable
-data class Day(val date: LocalDate, val items: List<GalleryItem>)
 
 /** What the gallery screen shows. */
 data class GalleryUiState(
@@ -80,6 +52,7 @@ class GalleryViewModel @Inject constructor(
     private val library: PhoneLibraryRepository,
     private val darkroom: PhotoEditRepository<Bitmap>,
     private val sensors: SensorRepository,
+    private val timeline: GalleryTimeline,
     connection: GlassesRepository,
     /** The names of the places captures were taken at. */
     val places: PlaceNames,
@@ -87,8 +60,8 @@ class GalleryViewModel @Inject constructor(
 
     private val merged = combine(
         library.listed.filterNotNull(), library.leaving, media.index.entries, media.index.dismissed, media.captures,
-    ) { phone, leaving, kept, dismissed, captures -> merge(phone, leaving, kept, dismissed, captures) }
-        .stateIn<Merged?>(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
+    ) { phone, leaving, kept, dismissed, captures -> timeline.merge(phone, leaving, kept, dismissed, captures) }
+        .stateIn<GalleryTimeline.Merged?>(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
 
     /** Null until the phone's library is first read. */
     private val items: StateFlow<List<GalleryItem>?> = merged.map { it?.items }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
@@ -156,69 +129,6 @@ class GalleryViewModel @Inject constructor(
         send.type = type
         send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         return Intent.createChooser(send, null)
-    }
-
-    /** The timeline, and clip-only copies of live photos to drop. */
-    class Merged(val items: List<GalleryItem>, val superseded: List<String>)
-
-    companion object {
-        /** Phone copies matched to captures by index, else by time within [MATCH_MS]; then what is only on the glasses, less what was deleted. */
-        fun merge(
-            phone: List<PhoneItem>,
-            leaving: Set<String>,
-            kept: Map<String, Kept>,
-            dismissed: Set<String>,
-            captures: List<Capture>,
-        ): Merged {
-            val media = captures.filter { it.isMedia }
-            val byHandle = media.associateBy { it.handle }
-            val timed = media.filter { it.takenAtMillis != null }.sortedBy { it.takenAtMillis }
-            val stills = timed.filter { it.type != CaptureType.VIDEO }
-            val clips = timed.filter { it.type != CaptureType.PHOTO }
-            val keptByUri = kept.values.associateBy { it.uri }
-            val shown = HashSet<String>()
-            val keys = HashSet<String>()
-            val out = ArrayList<GalleryItem>(phone.size + media.size)
-            val superseded = ArrayList<String>()
-            for (p in phone) {
-                val k = keptByUri[p.uri]
-                val capture = if (k != null) byHandle[k.handle] else nearest(if (p.video) clips else stills, p.takenAt)
-                val handle = k?.handle ?: capture?.handle
-                // A live photo's clip saved alone is not a video: it goes.
-                if (k == null && p.video && capture?.type == CaptureType.LIVE && p.durationMs in 1L..3_000L) {
-                    superseded += p.uri
-                    continue
-                }
-                handle?.let(shown::add)
-                if (p.uri in leaving) continue
-                val type = when {
-                    k != null -> k.type
-                    p.video -> CaptureType.VIDEO
-                    else -> CaptureType.PHOTO
-                }
-                val key = handle?.takeIf { keys.add(it) } ?: p.uri.also(keys::add)
-                out += GalleryItem(key, type, p.takenAt, p, capture, k)
-            }
-            for (c in media) {
-                if (c.handle in shown || c.handle in dismissed || !keys.add(c.handle)) continue
-                out += GalleryItem(c.handle, c.type, c.takenAtMillis ?: 0, null, c, kept[c.handle])
-            }
-            return Merged(out.sortedByDescending { it.takenAt }, superseded)
-        }
-
-        /** The capture taken nearest [at], within [MATCH_MS]. */
-        private fun nearest(timed: List<Capture>, at: Long): Capture? {
-            var i = timed.binarySearchBy(at) { it.takenAtMillis }
-            if (i < 0) i = -i - 1
-            return listOfNotNull(timed.getOrNull(i - 1), timed.getOrNull(i))
-                .minByOrNull { abs(it.takenAtMillis!! - at) }
-                ?.takeIf { abs(it.takenAtMillis!! - at) <= MATCH_MS }
-        }
-
-        private const val MATCH_MS = 3_000L
-
-        fun days(items: List<GalleryItem>): List<Day> =
-            items.groupBy { it.date }.map { (date, list) -> Day(date, list) }
     }
 }
 

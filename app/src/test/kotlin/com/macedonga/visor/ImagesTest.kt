@@ -21,8 +21,8 @@ import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter
 import coil3.imageLoader
 import com.macedonga.visor.domain.model.media.CaptureType
+import com.macedonga.visor.domain.model.media.GalleryItem
 import com.macedonga.visor.domain.model.media.PhoneItem
-import com.macedonga.visor.presentation.gallery.GalleryItem
 import com.macedonga.visor.presentation.gallery.Images
 import com.macedonga.visor.presentation.gallery.cached
 import com.macedonga.visor.presentation.gallery.forget

@@ -55,6 +55,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.macedonga.visor.R
 import com.macedonga.visor.domain.model.media.CaptureType
+import com.macedonga.visor.domain.model.media.GalleryItem
 import com.macedonga.visor.domain.model.media.SensorReading
 import com.macedonga.visor.domain.model.media.exposureWords
 import com.macedonga.visor.presentation.common.VisorIcons

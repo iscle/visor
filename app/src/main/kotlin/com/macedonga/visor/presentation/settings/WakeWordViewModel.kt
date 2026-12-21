@@ -11,6 +11,7 @@ import com.macedonga.visor.domain.repository.assistant.AssistantRepository
 import com.macedonga.visor.domain.repository.assistant.WakePhraseRepository
 import com.macedonga.visor.domain.repository.glasses.GlassesRepository
 import com.macedonga.visor.domain.repository.settings.GlassesSettingsRepository
+import com.macedonga.visor.domain.usecase.WakeWordEnrolment
 import com.macedonga.visor.util.uiState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -39,33 +40,26 @@ class WakeWordViewModel @Inject constructor(
     private val settings: GlassesSettingsRepository,
     private val connection: GlassesRepository,
     private val phrases: WakePhraseRepository,
+    private val enrolment: WakeWordEnrolment,
     @param:ApplicationScope private val lasting: CoroutineScope,
 ) : ViewModel(), WakeWordActions {
-
     // Enrolled on the glasses: each pair has its own phrase.
-    private val _enrolled = MutableStateFlow(enrolledOn(connection.pairSerial.value))
-
-
+    private val _enrolled = MutableStateFlow(enrolment.enrolledOn())
     private val _step = MutableStateFlow<WakeStep>(WakeStep.Phrase)
-
     private val _phrase = MutableStateFlow("")
-
 
     val state: StateFlow<WakeWordUiState> = uiState(_step, _phrase, assistant.wakeWord.level, assistant.phase, settings.state, _enrolled) {
         WakeWordUiState(_step.value, _phrase.value, assistant.wakeWord.level.value, assistant.phase.value, settings.state.value, _enrolled.value)
     }
 
     private val clips = mutableListOf<ByteArray>()
-    private var session: Session? = null
+    private var session: WakeWordEnrolment.Session? = null
     private var starting: Job? = null
-
-    /** An enrolment open on [pair]: only those glasses can close it. */
-    private data class Session(val pair: String?, val id: String)
 
     init {
         // Another screen's enrolment counts here too: each screen has its own ViewModel.
-        viewModelScope.launch { connection.pairSerial.collect { _enrolled.value = enrolledOn(it) } }
-        viewModelScope.launch { phrases.kept.collect { _enrolled.value = enrolledOn(connection.pairSerial.value) } }
+        viewModelScope.launch { connection.pairSerial.collect { _enrolled.value = enrolment.enrolledOn(it) } }
+        viewModelScope.launch { phrases.kept.collect { _enrolled.value = enrolment.enrolledOn() } }
         // A success that comes after the wait gave up still counts, here and on the screen.
         viewModelScope.launch {
             assistant.wakeWord.results.collect { r ->
@@ -79,13 +73,8 @@ class WakeWordViewModel @Inject constructor(
         }
     }
 
-    private fun enrolledOn(pair: String?) = phrases.enrolled(pair)?.ifBlank { null }
-
     private fun keep(pair: String?, name: String) {
-        phrases.keep(pair, name)
-        if (pair != connection.pairSerial.value) return
-        assistant.customWakePhrase = name
-        _enrolled.value = name
+        if (enrolment.keep(pair, name)) _enrolled.value = name
     }
 
     override fun turnOff() {
@@ -96,8 +85,7 @@ class WakeWordViewModel @Inject constructor(
         clips.clear()
         _step.value = WakeStep.Phrase
         // A session left open (the app killed, a reinstall) keeps the glasses from waking on "Hey Meta".
-        val pair = connection.pairSerial.value
-        (phrases.openSessions(pair).map { Session(pair, it) } - setOfNotNull(session)).forEach(::close)
+        enrolment.leftOpen(kept = session).forEach(::close)
     }
 
     /** Leaving mid-enrolment closes the session, so the glasses wake on the phrase again. */
@@ -109,10 +97,8 @@ class WakeWordViewModel @Inject constructor(
 
     // On the app's scope: leaving clears the model, and the close must still go out. One that did not stays listed,
     // as does one on a pair that is no longer the current one.
-    private fun close(open: Session) {
-        lasting.launch {
-            if (open.pair == connection.pairSerial.value && assistant.wakeWord.end(open.id)) phrases.mark(open.pair, open.id, open = false)
-        }
+    private fun close(open: WakeWordEnrolment.Session) {
+        lasting.launch { enrolment.close(open) }
     }
 
     override fun value(key: String): String? = settings.value(key)
@@ -129,8 +115,7 @@ class WakeWordViewModel @Inject constructor(
         clips.clear()
         leave()
         starting = viewModelScope.launch {
-            val pair = connection.pairSerial.value
-            session = assistant.wakeWord.begin(text)?.let { Session(pair, it) }?.also { phrases.mark(pair, it.id, open = true) } ?: run {
+            session = enrolment.begin(text) ?: run {
                 _step.value = WakeStep.Failed(null, R.string.ww_no_link)
                 return@launch
             }
@@ -158,7 +143,7 @@ class WakeWordViewModel @Inject constructor(
         val text = _phrase.value
         val pair = session?.pair ?: connection.pairSerial.value
         // The takes are for the pair they were begun on; another that took its place meanwhile does not get them.
-        val result = if (pair == connection.pairSerial.value) assistant.wakeWord.enroll(text, clips.toList()) else null
+        val result = enrolment.enroll(pair, text, clips.toList())
         leave()
         if (result?.success == true) {
             val name = result.wakeword.ifEmpty { text }

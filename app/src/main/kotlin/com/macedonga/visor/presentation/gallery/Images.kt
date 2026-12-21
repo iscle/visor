@@ -24,6 +24,7 @@ import coil3.request.allowPartialImage
 import coil3.size.Precision
 import coil3.size.Scale
 import coil3.size.Size as CoilSize
+import com.macedonga.visor.domain.model.media.GalleryItem
 import com.macedonga.visor.util.contentUri
 import java.io.File
 

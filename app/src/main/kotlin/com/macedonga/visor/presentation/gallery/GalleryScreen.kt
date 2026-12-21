@@ -102,6 +102,8 @@ import coil3.compose.AsyncImage
 import coil3.imageLoader
 import com.macedonga.visor.R
 import com.macedonga.visor.domain.model.media.CaptureType
+import com.macedonga.visor.domain.model.media.Day
+import com.macedonga.visor.domain.model.media.GalleryItem
 import com.macedonga.visor.domain.model.media.ImportFailure
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.common.asHeading
@@ -141,7 +143,7 @@ fun GalleryScreen(model: GalleryViewModel = hiltViewModel()) {
         items,
         favoritesOnly
     ) { if (favoritesOnly) items.filter { it.favorite } else items }
-    val days = remember(shown) { GalleryViewModel.days(shown) }
+    val days = remember(shown) { Day.of(shown) }
     var stagedKey by rememberSaveable { mutableStateOf<String?>(null) }
     val staged = shown.firstOrNull { it.key == stagedKey } ?: shown.firstOrNull()
     var selection by remember { mutableStateOf(emptySet<String>()) }
