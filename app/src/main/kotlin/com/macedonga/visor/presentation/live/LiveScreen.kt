@@ -68,8 +68,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.macedonga.visor.R
 import com.macedonga.visor.domain.model.glasses.HINGE_CLOSED
 import com.macedonga.visor.domain.model.glasses.LinkState
-import com.macedonga.visor.domain.model.media.LivePhase
+import com.macedonga.visor.domain.model.media.LiveStatus
 import com.macedonga.visor.domain.model.media.LiveWifi
+import com.macedonga.visor.domain.model.media.StartStep
 import com.macedonga.visor.presentation.common.openAppPage
 import com.macedonga.visor.presentation.common.rememberHaptics
 import com.macedonga.visor.presentation.components.ConfirmSheet
@@ -124,7 +125,7 @@ fun LiveScreen(
         }
     // Coming back to a Live already running (from the notification, say), the picture is simply there.
     val alreadyLive =
-        remember { model.state.value.status.phase == LivePhase.RUNNING || model.state.value.status.phase == LivePhase.RESTARTING }
+        remember { model.state.value.status.streaming }
     // The model decides when the Live starts; the screen tells it what only the screen can see.
     LifecycleEventEffect(Lifecycle.Event.ON_START) {
         val wifi = model.state.value.settings.wifi
@@ -146,8 +147,8 @@ fun LiveScreen(
         onDispose { video.onShown = {} }
     }
     // A failed start goes back to the glasses, and a new one blooms again.
-    LaunchedEffect(ui.status.phase) {
-        if (ui.status.phase == LivePhase.WIFI && !closing) shown = false
+    LaunchedEffect(ui.status) {
+        if (ui.status == LiveStatus.Starting(StartStep.WIFI) && !closing) shown = false
     }
 
     val bloom = remember { Animatable(if (alreadyLive) 1f else 0f) }
@@ -162,14 +163,14 @@ fun LiveScreen(
             bloom.snapTo(0f)
         }
     }
-    LaunchedEffect(ui.status.phase) {
-        if (ui.status.phase == LivePhase.FAILED) {
+    LaunchedEffect(ui.status is LiveStatus.Failed) {
+        if (ui.status is LiveStatus.Failed) {
             stage.light.flicker(); haptics.error()
         }
     }
     // The temples as the glasses report them; streaming means open.
     val closed = when {
-        shown || ui.status.phase == LivePhase.RUNNING || ui.status.phase == LivePhase.RESTARTING -> false
+        shown || ui.status.streaming -> false
         ui.glasses.link == LinkState.READY -> ui.glasses.deviceState?.hinge?.let { it == HINGE_CLOSED }
             ?: stage.lastFolded
 

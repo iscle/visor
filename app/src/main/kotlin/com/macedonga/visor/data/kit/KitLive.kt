@@ -10,8 +10,8 @@ import com.macedonga.visor.data.live.DefaultLiveSettingsRepository
 import com.macedonga.visor.data.live.GlassesApp
 import com.macedonga.visor.data.live.SessionApp
 import com.macedonga.visor.data.log.DefaultEventLogRepository
-import com.macedonga.visor.domain.model.media.LivePhase
 import com.macedonga.visor.domain.model.media.LiveProblem
+import com.macedonga.visor.domain.model.media.LiveStatus
 import com.macedonga.visor.domain.model.media.LiveWifi
 import com.macedonga.visor.domain.model.media.StreamQuality
 import com.macedonga.visor.domain.model.media.videoSize
@@ -70,9 +70,8 @@ class KitLive @Inject constructor(
                 running()
                 launch { video().collect(::send) }
                 if (config.audio) launch { audio().collect(::send) }
-                val end =
-                    live.status.first { it.phase == LivePhase.FAILED || it.phase == LivePhase.IDLE }
-                throw ended(end.problem?.name?.lowercase() ?: "stopped")
+                val end = live.status.first { !it.active }
+                throw ended(if (end is LiveStatus.Failed) end.problem.name.lowercase() else "stopped")
             } finally {
                 leave(caller)
             }
@@ -102,10 +101,7 @@ class KitLive @Inject constructor(
 
     @Synchronized
     private fun join(caller: Caller, quality: StreamQuality, frameRate: Int) {
-        val runs = live.running.value || live.status.value.phase !in setOf(
-            LivePhase.IDLE,
-            LivePhase.FAILED
-        )
+        val runs = live.running.value || live.status.value.active
         if (!runs) {
             val s = settings.settings.value
             val lan = s.wifi == LiveWifi.NETWORK
@@ -142,10 +138,10 @@ class KitLive @Inject constructor(
     /** Returns once the Live runs; fails as the Live fails. */
     private suspend fun running() {
         val now = withTimeoutOrNull(START_MS) {
-            live.status.first { it.phase == LivePhase.RUNNING || it.phase == LivePhase.RESTARTING || it.phase == LivePhase.FAILED }
+            live.status.first { it.streaming || it is LiveStatus.Failed }
         } ?: throw KitException(ErrorCode.TIMEOUT, "The Live did not start in time.")
-        val problem = now.problem
-        if (now.phase == LivePhase.FAILED && problem != null) {
+        if (now is LiveStatus.Failed) {
+            val problem = now.problem
             if (problem == LiveProblem.NOT_CONNECTED) throw KitException(
                 ErrorCode.NOT_CONNECTED,
                 "The glasses are not connected."

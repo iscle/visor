@@ -2,7 +2,6 @@ package com.macedonga.visor.data.live
 
 import com.macedonga.visor.domain.model.media.AacFormat
 import com.macedonga.visor.domain.model.media.BroadcastCodec
-import com.macedonga.visor.domain.model.media.BroadcastPhase
 import com.macedonga.visor.domain.model.media.BroadcastState
 import com.macedonga.visor.domain.model.media.BroadcastTarget
 import com.macedonga.visor.domain.model.media.VideoCodec
@@ -32,7 +31,7 @@ import kotlinx.coroutines.launch
  * keyframe. A dropped connection is retried a few times before it gives up.
  */
 class Broadcast(private val scope: CoroutineScope, private val ioDispatcher: CoroutineDispatcher) : BroadcastRepository {
-    private val _state = MutableStateFlow(BroadcastState())
+    private val _state = MutableStateFlow<BroadcastState>(BroadcastState.Off)
     override val state: StateFlow<BroadcastState> = _state.asStateFlow()
 
     private sealed interface Item
@@ -46,6 +45,8 @@ class Broadcast(private val scope: CoroutineScope, private val ioDispatcher: Cor
     private val queued = AtomicLong()
     @Volatile private var current: RtmpPublisher? = null
     @Volatile private var skipToKey = false
+    // When this run first went on air; a reconnect keeps it.
+    @Volatile private var since = 0L
 
     override val running: Boolean get() = run?.job?.isActive == true
 
@@ -54,7 +55,8 @@ class Broadcast(private val scope: CoroutineScope, private val ioDispatcher: Cor
         if (running) return
         val queue = Channel<Item>(Channel.UNLIMITED)
         queued.set(0)
-        _state.value = BroadcastState(BroadcastPhase.CONNECTING)
+        since = 0
+        _state.value = BroadcastState.Connecting
         run = Run(queue, scope.launch(ioDispatcher) { send(queue, target, config, frameRate, bitrate, audio) })
     }
 
@@ -77,7 +79,7 @@ class Broadcast(private val scope: CoroutineScope, private val ioDispatcher: Cor
     override fun stop() {
         run?.let { it.job.cancel(); it.queue.close() }
         run = null
-        _state.value = BroadcastState()
+        _state.value = BroadcastState.Off
         // Blocking socket calls ignore cancel: a stalled server is cut off once the goodbye has had its chance.
         current?.let { rtmp -> scope.launch { delay(1_000); rtmp.abort() } }
         current = null
@@ -113,7 +115,8 @@ class Broadcast(private val scope: CoroutineScope, private val ioDispatcher: Cor
                         onFrame = { f -> if (headerSent && base >= 0) runCatching { rtmp.video(BroadcastCodec.H264, ms(f.ptsUs), f.key, f.data.annexBToLengthPrefixed()) } },
                     )
                 }
-                _state.update { it.copy(phase = BroadcastPhase.LIVE, since = if (it.since == 0L) System.currentTimeMillis() else it.since, problem = "") }
+                if (since == 0L) since = System.currentTimeMillis()
+                _state.value = BroadcastState.Live(since)
                 tries = 0
                 var sent = 0L
                 var windowStart = System.currentTimeMillis()
@@ -143,7 +146,7 @@ class Broadcast(private val scope: CoroutineScope, private val ioDispatcher: Cor
                     val now = System.currentTimeMillis()
                     if (now - windowStart >= 1_000) {
                         val kbps = (sent * 8 / (now - windowStart)).toInt()
-                        _state.update { it.copy(kbps = kbps) }
+                        _state.update { if (it is BroadcastState.Live) it.copy(kbps = kbps) else it }
                         sent = 0
                         windowStart = now
                     }
@@ -153,11 +156,11 @@ class Broadcast(private val scope: CoroutineScope, private val ioDispatcher: Cor
                 if (!currentCoroutineContext().isActive) return
                 val why = rtmp.failure ?: e.message ?: e.javaClass.simpleName
                 if (++tries > RETRIES) {
-                    _state.update { it.copy(phase = BroadcastPhase.FAILED, problem = why) }
+                    _state.value = BroadcastState.Failed(why)
                     queue.close()
                     return
                 }
-                _state.update { it.copy(phase = BroadcastPhase.RECONNECTING, problem = why) }
+                _state.value = BroadcastState.Reconnecting(why)
                 delay(2_000L shl (tries - 1))
                 // What piled up while away is old news; start again from a keyframe.
                 while (queue.tryReceive().isSuccess) Unit

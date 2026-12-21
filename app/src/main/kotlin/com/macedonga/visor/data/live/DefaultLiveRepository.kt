@@ -19,12 +19,12 @@ import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.glasses.DeviceState
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.media.LADDER
-import com.macedonga.visor.domain.model.media.LivePhase
 import com.macedonga.visor.domain.model.media.LiveProblem
 import com.macedonga.visor.domain.model.media.LiveSettings
 import com.macedonga.visor.domain.model.media.LiveStatus
 import com.macedonga.visor.domain.model.media.LiveWifi
 import com.macedonga.visor.domain.model.media.Rung
+import com.macedonga.visor.domain.model.media.StartStep
 import com.macedonga.visor.domain.model.media.StreamHealth
 import com.macedonga.visor.domain.model.media.StreamQuality
 import com.macedonga.visor.domain.model.media.VideoSize
@@ -94,7 +94,7 @@ class DefaultLiveRepository(
 
     override val generation: StateFlow<Int> get() = ladder.generation
 
-    private val _status = MutableStateFlow(LiveStatus())
+    private val _status = MutableStateFlow<LiveStatus>(LiveStatus.Idle)
     override val status: StateFlow<LiveStatus> = _status.asStateFlow()
 
     /** When the first frame of this Live came, by the wall clock; 0 before. Restarts do not reset it. */
@@ -250,7 +250,7 @@ class DefaultLiveRepository(
     ) {
         if (job?.isActive == true) return
         if (lent.get()) {
-            _status.value = LiveStatus(LivePhase.FAILED, LiveProblem.WIFI_BUSY)
+            _status.value = LiveStatus.Failed(LiveProblem.WIFI_BUSY)
             return
         }
         val p = Params(app, session, quality, bitrate, frameRate, overWifi, groupBand, auto, liveAi, wifi, wifiSsid, wifiPassword, wifiOpen)
@@ -259,7 +259,7 @@ class DefaultLiveRepository(
         _suggestGlassesHost.value = false
         ladder.begin(auto, Rung(quality, bitrate, frameRate), System.currentTimeMillis())
         liveDevice.begin()
-        _status.value = LiveStatus(LivePhase.WIFI)
+        _status.value = LiveStatus.Starting(StartStep.WIFI)
         _since.value = 0
         control.forgetSupported()
         outputs.onStreamStarted()
@@ -310,7 +310,7 @@ class DefaultLiveRepository(
         }
         // A Wi-Fi session has not subscribed to anything yet; the Meta app does this before it starts an app.
         wifi.onSession { it.subscribeStatus(null) }
-        phase(LivePhase.CAMERA)
+        step(StartStep.CAMERA)
 
         appStart.start(p.app, wifi::send)
 
@@ -356,11 +356,11 @@ class DefaultLiveRepository(
             }
             val now = System.currentTimeMillis()
             val last = receiver.lastFrameAt
-            if (last > startedAt && _status.value.phase != LivePhase.RUNNING && now - last < 2_000) {
-                _status.value = LiveStatus(LivePhase.RUNNING)
+            if (last > startedAt && _status.value != LiveStatus.Running && now - last < 2_000) {
+                _status.value = LiveStatus.Running
                 if (_since.value == 0L) _since.value = now
             }
-            if (params?.auto == true && _status.value.phase == LivePhase.RUNNING && job?.isActive != true) steer(now)
+            if (params?.auto == true && _status.value == LiveStatus.Running && job?.isActive != true) steer(now)
             if (!wanted || job?.isActive == true) continue
             if (last > startedAt) {
                 recovering = false
@@ -388,7 +388,7 @@ class DefaultLiveRepository(
             }
             if (params?.let { it.overWifi && it.wifi != LiveWifi.GLASSES } == true && ++groupStalls >= 2) _suggestGlassesHost.value = true
             say("Restarting the stream (attempt $attempts)")
-            _status.value = LiveStatus(LivePhase.RESTARTING)
+            _status.value = LiveStatus.Restarting
             recovering = true
             restart()
         }
@@ -408,17 +408,17 @@ class DefaultLiveRepository(
 
     private fun fail(problem: LiveProblem) {
         // A start that fails outside a restart is not retried.
-        if (_status.value.phase != LivePhase.RESTARTING) watchdog?.cancel()
+        if (_status.value != LiveStatus.Restarting) watchdog?.cancel()
         // Whatever broke, glasses put in the case while it was starting will not go on.
-        _status.value = LiveStatus(LivePhase.FAILED, if (liveDevice.inCase()) LiveProblem.IN_CASE else problem)
+        _status.value = LiveStatus.Failed(if (liveDevice.inCase()) LiveProblem.IN_CASE else problem)
     }
 
-    private fun phase(p: LivePhase) {
-        if (_status.value.phase != LivePhase.RESTARTING) _status.value = LiveStatus(p)
+    private fun step(step: StartStep) {
+        if (_status.value != LiveStatus.Restarting) _status.value = LiveStatus.Starting(step)
     }
 
     private fun failUnlessRestarting(problem: LiveProblem) {
-        if (_status.value.phase != LivePhase.RESTARTING) fail(problem)
+        if (_status.value != LiveStatus.Restarting) fail(problem)
     }
 
     // A Wi-Fi stream between sessions: its stream went with the old one, and Bluetooth has none (it answers 0xc001).
@@ -449,7 +449,7 @@ class DefaultLiveRepository(
         if (stopping?.isActive == true || (!wanted && !_running.value)) return
         wanted = false
         watchdog?.cancel()
-        _status.value = LiveStatus()
+        _status.value = LiveStatus.Idle
         outputs.onStreamEnded()
         stopping = scope.launch {
             job?.cancelAndJoin()
@@ -476,7 +476,7 @@ class DefaultLiveRepository(
         _suggestGlassesHost.value = false
         say("Switching to the glasses' own network")
         if (wanted) scope.launch {
-            _status.value = LiveStatus(LivePhase.RESTARTING)
+            _status.value = LiveStatus.Restarting
             restart()
         }
     }
@@ -532,7 +532,7 @@ class DefaultLiveRepository(
     private inner class StatusReport : LiveWifiReport {
         override fun fail(problem: LiveProblem) = this@DefaultLiveRepository.fail(problem)
         override fun failUnlessRestarting(problem: LiveProblem) = this@DefaultLiveRepository.failUnlessRestarting(problem)
-        override fun phase(phase: LivePhase) = this@DefaultLiveRepository.phase(phase)
+        override fun step(step: StartStep) = this@DefaultLiveRepository.step(step)
     }
 
     private companion object {

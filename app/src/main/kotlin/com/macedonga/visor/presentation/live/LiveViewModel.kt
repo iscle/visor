@@ -18,8 +18,6 @@ import com.macedonga.visor.domain.model.media.BroadcastState
 import com.macedonga.visor.domain.model.media.BroadcastTarget
 import com.macedonga.visor.domain.model.media.LADDER
 import com.macedonga.visor.domain.model.media.LiveOverlay
-import com.macedonga.visor.domain.model.media.LivePhase
-import com.macedonga.visor.domain.model.media.LiveProblem
 import com.macedonga.visor.domain.model.media.LiveSettings
 import com.macedonga.visor.domain.model.media.LiveStatus
 import com.macedonga.visor.domain.model.media.LiveWifi
@@ -83,18 +81,6 @@ data class LiveUiState(
 /** The stream's numbers, which change many times a second: apart, so only what shows them is drawn again. */
 data class LiveMetrics(val stats: StreamStats, val health: StreamHealth)
 
-/** A Live that failed for want of Wi-Fi or a network, now put right. */
-internal fun LiveStatus.retries(
-    cur: LiveSettings,
-    wifiOn: Boolean,
-    lanReachable: Boolean
-): Boolean = when {
-    this.phase != LivePhase.FAILED -> false
-    this.problem == LiveProblem.WIFI_OFF -> if (cur.wifi == LiveWifi.NETWORK) lanReachable else wifiOn
-    this.problem == LiveProblem.NO_NETWORK -> cur.wifi != LiveWifi.NETWORK || (cur.wifiSsid.isNotBlank() && (cur.wifiOpen || cur.wifiPassword.isNotEmpty()))
-    else -> false
-}
-
 @HiltViewModel
 class LiveViewModel @Inject constructor(
     private val phone: ThisPhoneRepository,
@@ -157,7 +143,7 @@ class LiveViewModel @Inject constructor(
      * back after the screen was off and it stopped. True when the screen should ask for the permissions.
      */
     fun opened(allowed: Boolean): Boolean {
-        if (status.value.phase != LivePhase.IDLE || running.value) return false
+        if (status.value != LiveStatus.Idle || running.value) return false
         if (allowed) {
             start()
             return false

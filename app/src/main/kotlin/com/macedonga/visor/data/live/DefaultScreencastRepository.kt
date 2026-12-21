@@ -8,7 +8,6 @@ import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.media.ScreencastFault
 import com.macedonga.visor.domain.model.media.ScreencastFrame
-import com.macedonga.visor.domain.model.media.ScreencastPhase
 import com.macedonga.visor.domain.model.media.ScreencastState
 import com.macedonga.visor.domain.repository.media.ScreencastRepository
 import java.io.ByteArrayOutputStream
@@ -46,14 +45,14 @@ const val SCREENCAST_FLAG = "hn_demos.enable_hn_screencast"
 @Singleton
 class DefaultScreencastRepository @Inject constructor(private val connection: DefaultGlassesRepository, private val config: DefaultGlassesConfigRepository, private val live: DefaultLiveRepository, scopes: CoroutineScopes) : ScreencastRepository {
     private val scope = scopes.io("Screencast")
-    private val _state = MutableStateFlow(ScreencastState())
+    private val _state = MutableStateFlow<ScreencastState>(ScreencastState.Idle)
     override val state: StateFlow<ScreencastState> = _state.asStateFlow()
 
     private val _frames = MutableSharedFlow<ScreencastFrame>(extraBufferCapacity = 8, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     override val frames: SharedFlow<ScreencastFrame> = _frames.asSharedFlow()
 
     private var job: Job? = null
-    @Volatile private var answer: CompletableDeferred<Pair<Boolean, Int>>? = null
+    @Volatile private var answer: CompletableDeferred<ManagerAnswer>? = null
     @Volatile private var stopping = CompletableDeferred<Unit>()
 
     // The frame being assembled: its time, flags and the chunks still owed.
@@ -69,9 +68,8 @@ class DefaultScreencastRepository @Inject constructor(private val connection: De
     /** Switch the glasses' screencast on and wait for their answer; the state says how it went. */
     @Synchronized
     override fun start() {
-        val phase = _state.value.phase
-        if (phase == ScreencastPhase.STARTING || phase == ScreencastPhase.LIVE) return
-        _state.value = ScreencastState(ScreencastPhase.STARTING)
+        if (_state.value.active) return
+        _state.value = ScreencastState.Starting
         // A stopped run may still be letting Wi-Fi go: this one starts after it.
         val previous = job
         val waited = previous?.isActive == true
@@ -87,16 +85,16 @@ class DefaultScreencastRepository @Inject constructor(private val connection: De
     @Synchronized
     override fun stop() {
         // Live, the run sends the stop itself and lets Wi-Fi go; still starting, it is cut short.
-        if (_state.value.phase != ScreencastPhase.LIVE) job?.cancel()
+        if (_state.value != ScreencastState.Live) job?.cancel()
         stopping.complete(Unit)
-        _state.value = ScreencastState()
+        _state.value = ScreencastState.Idle
     }
 
     private suspend fun run() {
         fun fail(fault: ScreencastFault, detail: String = "") {
-            _state.value = ScreencastState(ScreencastPhase.FAILED, fault, detail)
+            _state.value = ScreencastState.Failed(fault, detail)
         }
-        _state.value = ScreencastState(ScreencastPhase.STARTING)
+        _state.value = ScreencastState.Starting
         if (connection.state.value.link != LinkState.READY) return fail(ScreencastFault.NOT_CONNECTED)
         if (config.state.value.params.isEmpty() && !config.readNow()) return fail(ScreencastFault.NOT_READ)
         val cfg = config.state.value
@@ -113,12 +111,13 @@ class DefaultScreencastRepository @Inject constructor(private val connection: De
                     // The Meta app waits for the manager's answer to the open, then to the settings, then opens the frames.
                     // An open left unanswered goes on to the settings.
                     val opened = ask(OPEN_MS) { mux.sendOnService(SVC_HN_SCREENCAST_MANAGER, MT_CONTROL, byteArrayOf(0)) }
-                    val got = if (opened == null || opened.first) {
+                    val got = if (opened == ManagerAnswer.NoAnswer || opened == ManagerAnswer.Started) {
                         ask { mux.sendOnService(SVC_HN_SCREENCAST_MANAGER, MT_CONFIGURE, configure()) }
                     } else opened
-                    if (got?.first == true) {
+                    val fault = got.fault
+                    if (fault == null) {
                         mux.sendOnService(SVC_HN_SCREENCAST, MT_CONTROL, byteArrayOf(0))
-                        _state.value = ScreencastState(ScreencastPhase.LIVE)
+                        _state.value = ScreencastState.Live
                         // A Wi-Fi link that drops ends the mirror as a stop would.
                         val lost = launch { live.wifiLost.first { it }; stopping.complete(Unit) }
                         stopping.await()
@@ -128,10 +127,10 @@ class DefaultScreencastRepository @Inject constructor(private val connection: De
                                 mux.sendOnService(SVC_HN_SCREENCAST_MANAGER, MT_CONTROL, byteArrayOf(3))
                                 delay(STOP_MS)
                             }
-                            _state.value.phase == ScreencastPhase.LIVE -> fail(ScreencastFault.NO_ANSWER)
+                            _state.value == ScreencastState.Live -> fail(ScreencastFault.NO_ANSWER)
                             else -> Unit
                         }
-                    } else refused(got)
+                    } else fail(fault)
                 } finally {
                     listening.cancel()
                 }
@@ -142,40 +141,27 @@ class DefaultScreencastRepository @Inject constructor(private val connection: De
     }
 
     /**
-     * Send, and wait for the manager's answer: success, and why not. A 0xC001 from the glasses also answers, as
-     * "not running": the switch is on but the glasses have not started the service since it was set.
+     * Send, and wait for the manager's answer. A 0xC001 from the glasses also answers, as "not running": the switch is
+     * on but the glasses have not started the service since it was set.
      */
-    private suspend fun ask(waitMs: Long = ANSWER_MS, send: suspend () -> Unit): Pair<Boolean, Int>? = coroutineScope {
-        val reply = CompletableDeferred<Pair<Boolean, Int>>().also { answer = it }
+    private suspend fun ask(waitMs: Long = ANSWER_MS, send: suspend () -> Unit): ManagerAnswer = coroutineScope {
+        val reply = CompletableDeferred<ManagerAnswer>().also { answer = it }
         val absent = launch(start = CoroutineStart.UNDISPATCHED) {
             live.wifiErrors.first { it.serviceId == SVC_HN_SCREENCAST_MANAGER && it.errorId == NOT_RUNNING_STATUS }
-            reply.complete(Pair(false, NOT_RUNNING))
+            reply.complete(ManagerAnswer.NotRunning)
         }
         send()
-        withTimeoutOrNull(waitMs) { reply.await() }.also {
-            absent.cancel()
-            answer = null
-        }
-    }
-
-    private fun refused(got: Pair<Boolean, Int>?) {
-        _state.value = ScreencastState(
-            ScreencastPhase.FAILED,
-            when {
-                got == null -> ScreencastFault.NO_ANSWER
-                got.second == NOT_RUNNING -> ScreencastFault.NEEDS_RESTART
-                got.second == 2 -> ScreencastFault.ASLEEP
-                got.second == 3 -> ScreencastFault.GLASSES_TIMEOUT
-                else -> ScreencastFault.UNKNOWN
-            },
-        )
+        val got = withTimeoutOrNull(waitMs) { reply.await() } ?: ManagerAnswer.NoAnswer
+        absent.cancel()
+        answer = null
+        got
     }
 
     private fun onData(m: ServiceData) {
         when (m.serviceId) {
             SVC_HN_SCREENCAST_MANAGER -> {
                 val reply = runCatching { ScreencastResponseData.parseFrom(m.payload) }.getOrNull() ?: return
-                answer?.complete(Pair(reply.success, reply.failureResponseValue))
+                answer?.complete(ManagerAnswer.of(reply.success, reply.failureResponseValue))
             }
             SVC_HN_SCREENCAST -> chunk(m.payload)
         }
@@ -209,7 +195,6 @@ class DefaultScreencastRepository @Inject constructor(private val connection: De
         const val STOP_MS = 300L
         const val OPEN_MS = 3_000L
         const val RELINK_MS = 20_000L
-        const val NOT_RUNNING = -1
         const val NOT_RUNNING_STATUS = 0xC001
     }
 }

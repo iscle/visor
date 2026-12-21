@@ -47,6 +47,7 @@ import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -101,12 +102,12 @@ import com.macedonga.visor.domain.model.assistant.AssistantPhase
 import com.macedonga.visor.domain.model.assistant.TurnSource
 import com.macedonga.visor.domain.model.glasses.GlassesStatus
 import com.macedonga.visor.domain.model.media.BroadcastCodec
-import com.macedonga.visor.domain.model.media.BroadcastPhase
+import com.macedonga.visor.domain.model.media.BroadcastState
 import com.macedonga.visor.domain.model.media.LiveOverlay
-import com.macedonga.visor.domain.model.media.LivePhase
 import com.macedonga.visor.domain.model.media.LiveProblem
 import com.macedonga.visor.domain.model.media.LiveStatus
 import com.macedonga.visor.domain.model.media.LiveWifi
+import com.macedonga.visor.domain.model.media.StartStep
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.common.animationsOff
 import com.macedonga.visor.presentation.common.asHeading
@@ -314,7 +315,12 @@ internal fun Arrival(
 ) {
     val colors = Visor.colors
     val haptics = rememberHaptics()
-    val failed = status.phase == LivePhase.FAILED || !allowed
+    val problem = when {
+        !allowed -> if (wifi == LiveWifi.DIRECT) LiveProblem.WIFI_DIRECT_DENIED else LiveProblem.LOCAL_NETWORK_DENIED
+        status is LiveStatus.Failed -> status.problem
+        else -> null
+    }
+    val failed = problem != null
     StageLight(
         (if (leaving) GlassesStatus.CONNECTED else if (failed) GlassesStatus.FAR else GlassesStatus.GOING_LIVE).look(colors
         )
@@ -338,16 +344,13 @@ internal fun Arrival(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             if (!leaving) {
-                if (failed) {
+                if (problem != null) {
                     Text(
                         stringResource(R.string.live_failed),
                         style = Visor.type.heading,
                         color = colors.textPrimary,
                         modifier = Modifier.asHeading()
                     )
-                    val problem = if (!allowed) {
-                        if (wifi == LiveWifi.DIRECT) LiveProblem.WIFI_DIRECT_DENIED else LiveProblem.LOCAL_NETWORK_DENIED
-                    } else status.problem
                     Text(
                         stringResource(problemWords(problem)),
                         style = Visor.type.label,
@@ -374,7 +377,7 @@ internal fun Arrival(
                         else -> ActionPill(stringResource(R.string.try_again), onRetry)
                     }
                 } else {
-                    Steps(status.phase)
+                    Steps(status)
                 }
             }
         }
@@ -405,13 +408,17 @@ internal fun Arrival(
 
 /** "Wi-Fi · Glasses · Camera": done ones quiet, the current one breathing, the rest dim. */
 @Composable
-private fun Steps(phase: LivePhase) {
+private fun Steps(status: LiveStatus) {
     val colors = Visor.colors
-    val at = when (phase) {
-        LivePhase.IDLE, LivePhase.WIFI -> 0
-        LivePhase.GLASSES -> 1
-        LivePhase.CAMERA, LivePhase.RESTARTING -> 2
-        else -> 3
+    val at = when (status) {
+        LiveStatus.Idle -> 0
+        is LiveStatus.Starting -> when (status.step) {
+            StartStep.WIFI -> 0
+            StartStep.GLASSES -> 1
+            StartStep.CAMERA -> 2
+        }
+        LiveStatus.Restarting -> 2
+        LiveStatus.Running, is LiveStatus.Failed -> 3
     }
     val breath = rememberInfiniteTransition(label = "steps")
     val pulse by breath.animateFloat(
@@ -447,8 +454,8 @@ private fun Steps(phase: LivePhase) {
     }
 }
 
-private fun problemWords(problem: LiveProblem?): Int = when (problem) {
-    LiveProblem.NOT_CONNECTED, null -> R.string.live_problem_not_connected
+private fun problemWords(problem: LiveProblem): Int = when (problem) {
+    LiveProblem.NOT_CONNECTED -> R.string.live_problem_not_connected
     LiveProblem.IN_CASE -> R.string.live_problem_in_case
     LiveProblem.WIFI_OFF -> R.string.live_problem_wifi_off
     LiveProblem.WIFI_DIRECT_DENIED -> R.string.live_problem_wifi_direct
@@ -512,7 +519,7 @@ internal fun LiveOverlays(live: LiveReadings, visible: Rect, step: Float, bloom:
             .windowInsetsPadding(WindowInsets.safeDrawing)
             .padding(16.dp)) {
             StatusChip(live)
-            if (status.phase == LivePhase.RESTARTING) Reconnecting(Modifier.padding(top = 8.dp))
+            if (status == LiveStatus.Restarting) Reconnecting(Modifier.padding(top = 8.dp))
         }
         Column(
             Modifier
@@ -660,7 +667,7 @@ internal fun StatusChip(live: LiveReadings, modifier: Modifier = Modifier) {
     val rec = recording
     val (word, from) = when {
         rec != null -> stringResource(R.string.live_rec) to rec.since
-        broadcast.phase == BroadcastPhase.LIVE -> stringResource(R.string.live_on_air) to broadcast.since
+        broadcast is BroadcastState.Live -> stringResource(R.string.live_on_air) to broadcast.since
         else -> stringResource(R.string.live_badge) to since
     }
     val blink = rememberInfiniteTransition(label = "led")
@@ -819,37 +826,47 @@ internal fun LiveWatchers(live: LiveReadings, actions: LiveActions) {
     val severe = health == "SEVERE" || health == "CRITICAL"
     // Kept across a trip to the settings, so coming back does not say it again.
     var warned by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(severe, status.phase == LivePhase.RUNNING) {
+    LaunchedEffect(severe, status == LiveStatus.Running) {
         if (!severe) {
             warned = false
-        } else if (status.phase == LivePhase.RUNNING && !warned) {
+        } else if (status == LiveStatus.Running && !warned) {
             warned = true
             actions.say(R.string.live_heat_severe_warning, warning = true, icon = VisorIcons.Heat)
             haptics.error()
         }
     }
-    var heard by rememberSaveable { mutableStateOf(broadcast.phase) }
-    LaunchedEffect(broadcast.phase) {
-        if (broadcast.phase == heard) return@LaunchedEffect
-        heard = broadcast.phase
-        when (broadcast.phase) {
-            BroadcastPhase.RECONNECTING -> actions.say(
+    var heard by rememberSaveable { mutableIntStateOf(broadcast.kind) }
+    LaunchedEffect(broadcast.kind) {
+        if (broadcast.kind == heard) return@LaunchedEffect
+        heard = broadcast.kind
+        when (broadcast) {
+            is BroadcastState.Reconnecting -> actions.say(
                 R.string.live_broadcast_retrying,
                 warning = true,
                 icon = VisorIcons.Live
             )
 
-            BroadcastPhase.FAILED -> {
+            is BroadcastState.Failed -> {
                 actions.note("Broadcast stopped: ${broadcast.problem}")
                 actions.say(R.string.live_broadcast_failed, warning = true, icon = VisorIcons.Live)
                 haptics.error()
             }
 
-            BroadcastPhase.LIVE -> haptics.done()
-            else -> Unit
+            is BroadcastState.Live -> haptics.done()
+            BroadcastState.Off, BroadcastState.Connecting -> Unit
         }
     }
 }
+
+// Which kind of state, to tell a change of kind from new numbers: an Int, so it is saved.
+private val BroadcastState.kind: Int
+    get() = when (this) {
+        BroadcastState.Off -> 0
+        BroadcastState.Connecting -> 1
+        is BroadcastState.Live -> 2
+        is BroadcastState.Reconnecting -> 3
+        is BroadcastState.Failed -> 4
+    }
 
 /** In picture in picture: only that something is being kept. */
 @Composable
@@ -1193,7 +1210,7 @@ internal fun BroadcastSheet(live: LiveReadings, actions: LiveActions, onDismiss:
                 stringResource(R.string.live_broadcast),
                 stringResource(R.string.live_broadcast_to, host)
             )
-            if (state.phase == BroadcastPhase.LIVE) {
+            if (state is BroadcastState.Live) {
                 Text(
                     "%.1f Mbit/s".format(state.kbps / 1000f),
                     style = Visor.type.readoutSmall,

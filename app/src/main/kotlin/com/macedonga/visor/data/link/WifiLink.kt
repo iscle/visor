@@ -20,7 +20,6 @@ import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.glasses.GlassesLink
 import com.macedonga.visor.domain.model.glasses.GlassesTarget
 import com.macedonga.visor.domain.model.glasses.LinkState
-import com.macedonga.visor.domain.model.media.ScreencastPhase
 import com.macedonga.visor.util.wifiDirectAllowed
 import com.macedonga.visor.util.wifiIsOn
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -68,7 +67,7 @@ class WifiLink @Inject constructor(
         live.get().running.value -> "the Live view is using Wi-Fi"
         media.get().importing.value -> "a media import is using Wi-Fi"
         // Mirror runs its own Wi-Fi Direct session, which a lease's move would end.
-        mirror.get().state.value.phase.let { it == ScreencastPhase.STARTING || it == ScreencastPhase.LIVE } -> "the mirror is using Wi-Fi"
+        mirror.get().state.value.active -> "the mirror is using Wi-Fi"
         else -> null
     }
 

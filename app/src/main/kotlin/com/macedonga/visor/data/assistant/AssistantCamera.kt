@@ -8,7 +8,7 @@ import com.macedonga.visor.data.live.DefaultLiveRepository
 import com.macedonga.visor.data.media.DefaultGlassesConfigRepository
 import com.macedonga.visor.domain.model.assistant.CameraAction
 import com.macedonga.visor.domain.model.glasses.LinkState
-import com.macedonga.visor.domain.model.media.LivePhase
+import com.macedonga.visor.domain.model.media.LiveStatus
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
@@ -34,7 +34,7 @@ class AssistantCamera @Inject constructor(
     }
 
     override val frames: Flow<Boolean> =
-        live.status.map { it.phase == LivePhase.RUNNING }.distinctUntilChanged()
+        live.status.map { it == LiveStatus.Running }.distinctUntilChanged()
 
     suspend fun act(action: CameraAction): Boolean = when (action) {
         CameraAction.TAKE_PHOTO -> {

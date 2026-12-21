@@ -32,7 +32,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.macedonga.visor.R
 import com.macedonga.visor.domain.model.display.CaptionsPhase
 import com.macedonga.visor.domain.model.display.PrompterPhase
-import com.macedonga.visor.domain.model.media.ScreencastPhase
+import com.macedonga.visor.domain.model.media.ScreencastState
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.components.CARD_RADIUS
 import com.macedonga.visor.presentation.theme.Visor
@@ -93,7 +93,7 @@ fun DisplayShelf(
             ToolCard(
                 VisorIcons.Mirror,
                 stringResource(R.string.mirror_title),
-                if (mirror.phase == ScreencastPhase.LIVE) stringResource(R.string.mirror_live) else stringResource(
+                if (mirror == ScreencastState.Live) stringResource(R.string.mirror_live) else stringResource(
                     R.string.sum_off
                 ),
                 onClick = { onOpen(DisplayTool.MIRROR) },

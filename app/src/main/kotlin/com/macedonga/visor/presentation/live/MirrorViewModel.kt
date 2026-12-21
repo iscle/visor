@@ -3,7 +3,6 @@ package com.macedonga.visor.presentation.live
 import android.view.Surface
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.macedonga.visor.domain.model.media.ScreencastPhase
 import com.macedonga.visor.domain.model.media.ScreencastState
 import com.macedonga.visor.domain.repository.log.EventLogRepository
 import com.macedonga.visor.domain.repository.media.ScreencastRepository
@@ -33,10 +32,10 @@ class MirrorViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             screencast.state.collect { s ->
-                when (s.phase) {
-                    ScreencastPhase.FAILED -> log.add("Mirror failed: ${s.fault} ${s.detail}".trim())
-                    ScreencastPhase.LIVE -> log.add("Mirror live")
-                    else -> Unit
+                when (s) {
+                    is ScreencastState.Failed -> log.add("Mirror failed: ${s.fault} ${s.detail}".trim())
+                    ScreencastState.Live -> log.add("Mirror live")
+                    ScreencastState.Idle, ScreencastState.Starting -> Unit
                 }
             }
         }

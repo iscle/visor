@@ -20,7 +20,6 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.macedonga.visor.R
 import com.macedonga.visor.domain.model.media.ScreencastFault
-import com.macedonga.visor.domain.model.media.ScreencastPhase
 import com.macedonga.visor.domain.model.media.ScreencastState
 import com.macedonga.visor.presentation.components.ActionPill
 import com.macedonga.visor.presentation.components.SIDE
@@ -31,7 +30,7 @@ import com.macedonga.visor.presentation.theme.Visor
 @Composable
 fun MirrorScreen(model: MirrorViewModel = hiltViewModel()) {
     val state by model.state.collectAsStateWithLifecycle()
-    val active = state.phase == ScreencastPhase.STARTING || state.phase == ScreencastPhase.LIVE
+    val active = state.active
     DisposableEffect(model) { onDispose { model.stop() } }
 
     SettingsPage(title = stringResource(R.string.mirror_title)) {
@@ -76,7 +75,7 @@ fun MirrorScreen(model: MirrorViewModel = hiltViewModel()) {
             if (phrase != null) Text(
                 phrase,
                 style = Visor.type.label,
-                color = if (state.phase == ScreencastPhase.FAILED) Visor.colors.signal else Visor.colors.textSecondary,
+                color = if (state is ScreencastState.Failed) Visor.colors.signal else Visor.colors.textSecondary,
                 modifier = Modifier.padding(horizontal = SIDE),
             )
         }
@@ -84,10 +83,10 @@ fun MirrorScreen(model: MirrorViewModel = hiltViewModel()) {
 }
 
 @Composable
-private fun phraseOf(s: ScreencastState): String? = when (s.phase) {
-    ScreencastPhase.IDLE, ScreencastPhase.LIVE -> null
-    ScreencastPhase.STARTING -> stringResource(R.string.mirror_starting)
-    ScreencastPhase.FAILED -> when (s.fault) {
+private fun phraseOf(s: ScreencastState): String? = when (s) {
+    ScreencastState.Idle, ScreencastState.Live -> null
+    ScreencastState.Starting -> stringResource(R.string.mirror_starting)
+    is ScreencastState.Failed -> when (s.fault) {
         ScreencastFault.NOT_CONNECTED -> stringResource(R.string.connect_first)
         ScreencastFault.NOT_READ -> stringResource(R.string.mirror_not_read)
         ScreencastFault.NO_FLAG -> stringResource(R.string.mirror_no_flag)
@@ -97,6 +96,6 @@ private fun phraseOf(s: ScreencastState): String? = when (s.phase) {
         ScreencastFault.NO_ANSWER -> stringResource(R.string.mirror_no_answer)
         ScreencastFault.ASLEEP -> stringResource(R.string.mirror_asleep)
         ScreencastFault.GLASSES_TIMEOUT -> stringResource(R.string.mirror_timeout)
-        ScreencastFault.UNKNOWN, null -> stringResource(R.string.mirror_unknown)
+        ScreencastFault.UNKNOWN -> stringResource(R.string.mirror_unknown)
     }
 }

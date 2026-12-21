@@ -16,8 +16,7 @@ import com.macedonga.visor.data.live.DefaultLiveRepository
 import com.macedonga.visor.data.outside.WidgetSnapshot
 import com.macedonga.visor.domain.model.glasses.Diagnosis
 import com.macedonga.visor.domain.model.glasses.GlassesState
-import com.macedonga.visor.domain.model.media.BroadcastPhase
-import com.macedonga.visor.domain.model.media.LivePhase
+import com.macedonga.visor.domain.model.media.BroadcastState
 import com.macedonga.visor.domain.model.setup.Destination
 import com.macedonga.visor.presentation.home.words
 import kotlinx.coroutines.flow.combine
@@ -41,9 +40,9 @@ class SessionNotification(private val context: Context) {
 
     fun liveNow(live: DefaultLiveRepository) = combine(live.status, live.since, live.outputs.recording, live.outputs.broadcast.state) { status, since, recording, broadcast ->
         when {
-            status.phase == LivePhase.IDLE || status.phase == LivePhase.FAILED -> null
+            !status.active -> null
             recording != null -> LiveNow(R.string.live_notification_recording, recording.since, context.getString(R.string.live_rec))
-            broadcast.phase == BroadcastPhase.LIVE -> LiveNow(R.string.live_notification_on_air, broadcast.since, context.getString(R.string.live_on_air))
+            broadcast is BroadcastState.Live -> LiveNow(R.string.live_notification_on_air, broadcast.since, context.getString(R.string.live_on_air))
             else -> LiveNow(R.string.live_notification_watching, since, context.getString(R.string.live_badge))
         }
     }.distinctUntilChanged()

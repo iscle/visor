@@ -32,13 +32,36 @@ data class StreamStats(
     val maxGapMs: Long = 0,
 )
 
-/** Where starting the stream has got to. */
-enum class LivePhase { IDLE, WIFI, GLASSES, CAMERA, RUNNING, RESTARTING, FAILED }
+/** The steps a start goes through, in order. */
+enum class StartStep { WIFI, GLASSES, CAMERA }
 
 /** Why it did not start, or stopped by itself. */
 enum class LiveProblem { NOT_CONNECTED, IN_CASE, WIFI_OFF, WIFI_DIRECT_DENIED, LOCAL_NETWORK_DENIED, NO_KEY, NO_NETWORK, JOIN_FAILED, SESSION_FAILED, NO_VIDEO, GAVE_UP, VPN, WIFI_BUSY }
 
-data class LiveStatus(val phase: LivePhase = LivePhase.IDLE, val problem: LiveProblem? = null)
+/** Where the stream has got to. */
+sealed interface LiveStatus {
+    data object Idle : LiveStatus
+    data class Starting(val step: StartStep) : LiveStatus
+    data object Running : LiveStatus
+    data object Restarting : LiveStatus
+    data class Failed(val problem: LiveProblem) : LiveStatus {
+        override fun retries(settings: LiveSettings, wifiOn: Boolean, lanReachable: Boolean): Boolean = when (problem) {
+            LiveProblem.WIFI_OFF -> if (settings.wifi == LiveWifi.NETWORK) lanReachable else wifiOn
+            LiveProblem.NO_NETWORK -> settings.wifi != LiveWifi.NETWORK ||
+                (settings.wifiSsid.isNotBlank() && (settings.wifiOpen || settings.wifiPassword.isNotEmpty()))
+            else -> false
+        }
+    }
+
+    /** Starting, running or getting back on: neither idle nor given up. */
+    val active: Boolean get() = this !is Idle && this !is Failed
+
+    /** The picture is up, or coming back after a stall. */
+    val streaming: Boolean get() = this is Running || this is Restarting
+
+    /** A Live that failed for want of Wi-Fi or a network, now put right. */
+    fun retries(settings: LiveSettings, wifiOn: Boolean, lanReachable: Boolean): Boolean = false
+}
 
 /** A picture's size in pixels. */
 data class VideoSize(val width: Int, val height: Int)

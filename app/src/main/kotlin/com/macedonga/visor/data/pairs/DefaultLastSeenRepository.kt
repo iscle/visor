@@ -20,7 +20,7 @@ import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.glasses.PAIR_NAME_KEY
 import com.macedonga.visor.domain.model.glasses.PairSeen
 import com.macedonga.visor.domain.model.glasses.productId
-import com.macedonga.visor.domain.model.media.LivePhase
+import com.macedonga.visor.domain.model.media.LiveStatus
 import com.macedonga.visor.domain.repository.glasses.LastSeenRepository
 import com.macedonga.visor.domain.util.LooseMap
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -100,7 +100,7 @@ class DefaultLastSeenRepository @Inject constructor(
         scope.launch {
             live.status.collect { status ->
                 val serial = connection.pairSerial.value
-                if (status.phase == LivePhase.RUNNING && serial != null) update(serial) {
+                if (status == LiveStatus.Running && serial != null) update(serial) {
                     it.copy(
                         folded = false,
                         inCase = false

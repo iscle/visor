@@ -28,9 +28,9 @@ import com.macedonga.visor.data.proto.meta.media.stream.proto.supportedConfigura
 import com.macedonga.visor.data.proto.meta.media.stream.proto.systemHealthEvent
 import com.macedonga.visor.data.proto.oculus.snappmanager.companionDeviceStartAppResponse
 import com.macedonga.visor.domain.model.media.LADDER
-import com.macedonga.visor.domain.model.media.LivePhase
 import com.macedonga.visor.domain.model.media.LiveProblem
 import com.macedonga.visor.domain.model.media.LiveWifi
+import com.macedonga.visor.domain.model.media.StartStep
 import java.nio.file.Files
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -75,7 +75,7 @@ class LivePartsTest {
         val said = mutableListOf<String>()
         override fun fail(problem: LiveProblem) { said += "fail $problem" }
         override fun failUnlessRestarting(problem: LiveProblem) { said += "fail unless restarting $problem" }
-        override fun phase(phase: LivePhase) { said += "phase $phase" }
+        override fun step(step: StartStep) { said += "step $step" }
     }
 
     // The notes' collector runs on the test's thread: let it catch up first.

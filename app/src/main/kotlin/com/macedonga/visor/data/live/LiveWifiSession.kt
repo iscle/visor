@@ -44,9 +44,9 @@ import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.glasses.GlassesLink
 import com.macedonga.visor.domain.model.glasses.GlassesTarget
 import com.macedonga.visor.domain.model.glasses.LinkState
-import com.macedonga.visor.domain.model.media.LivePhase
 import com.macedonga.visor.domain.model.media.LiveProblem
 import com.macedonga.visor.domain.model.media.LiveWifi
+import com.macedonga.visor.domain.model.media.StartStep
 import com.macedonga.visor.domain.util.runSuspendCatching
 import com.macedonga.visor.util.lanReachable
 import com.macedonga.visor.util.localNetworkAllowed
@@ -75,7 +75,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 interface LiveWifiReport {
     fun fail(problem: LiveProblem)
     fun failUnlessRestarting(problem: LiveProblem)
-    fun phase(phase: LivePhase)
+    fun step(step: StartStep)
 }
 
 /**
@@ -221,7 +221,7 @@ class LiveWifiSession(
             activeWifi = LiveWifi.DIRECT
             activeSsid = ""
             say("The glasses joined at ${result.address}:${result.port}")
-            report?.phase(LivePhase.GLASSES)
+            report?.step(StartStep.GLASSES)
             open(target, bundle, checkNotNull(result.address), result.port, report = report)
         } catch (unavailable: WifiUnavailable) {
             say("Wi-Fi Direct: ${unavailable.message}")
@@ -286,7 +286,7 @@ class LiveWifiSession(
                 return false
             }
             say("The phone is on the glasses' network")
-            report.phase(LivePhase.GLASSES)
+            report.step(StartStep.GLASSES)
             open(target, bundle, checkNotNull(info.address), info.port, network.socketFactory, report)
         } catch (unavailable: WifiUnavailable) {
             say("Wi-Fi: ${unavailable.message}")
@@ -358,7 +358,7 @@ class LiveWifiSession(
         activeSsid = ssid
         val address = checkNotNull(result.address)
         say("The glasses joined $ssid at $address:${result.port}")
-        report.phase(LivePhase.GLASSES)
+        report.step(StartStep.GLASSES)
         return open(target, bundle, address, result.port, context.lanSocketFactory(), report)
     }
 
