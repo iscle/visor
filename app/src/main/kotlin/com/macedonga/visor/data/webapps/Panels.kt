@@ -100,7 +100,7 @@ class Panels @Inject constructor(
             val ours = apps.all.value
             // Meta's cards failing leaves the apps' ones.
             val g =
-                runCatching { metaCards(host) }.getOrElse { if (ours.isEmpty()) throw it else Glanceables() }
+                runSuspendCatching { metaCards(host) }.getOrElse { if (ours.isEmpty()) throw it else Glanceables() }
             val hashes = mutableMapOf<String, String>()
             Template.of(g.payloads)?.let { template = it }
             val template = template
@@ -185,7 +185,7 @@ class Panels @Inject constructor(
      * Meta's cards for [host], from Meta or from its last answer to the same question while that is fresh: with apps'
      * cards the Display asks every few seconds, and Meta's change far less often.
      */
-    private fun metaCards(host: HostInfo): Glanceables {
+    private suspend fun metaCards(host: HostInfo): Glanceables {
         val key = listOf(
             host.bloksVersioningId,
             host.designSystemVersion,
@@ -250,7 +250,7 @@ class Panels @Inject constructor(
     private fun enabledCards(host: HostInfo) =
         host.panelConfigList.filter { it.panelId == BRIEFING && it.enabled }
 
-    private fun fetch(host: HostInfo): Glanceables {
+    private suspend fun fetch(host: HostInfo): Glanceables {
         val locale = Locale.getDefault().toString()
         val here = here()
         val vars = Variables(

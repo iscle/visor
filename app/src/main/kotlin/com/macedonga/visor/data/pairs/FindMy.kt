@@ -14,6 +14,7 @@ import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.glasses.RingState
 import com.macedonga.visor.domain.repository.glasses.FindMyRepository
 import com.macedonga.visor.domain.util.LooseMap
+import com.macedonga.visor.domain.util.runSuspendCatching
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -115,14 +116,14 @@ class FindMy @Inject constructor(
     }
 
     /** Out of reach: only glasses with their own internet (Meta's cellular model) hear Meta's server. */
-    private fun relay(): RingState {
+    private suspend fun relay(): RingState {
         val serial = connection.pair.value ?: return RingState.NOT_CONNECTED
         if (lastSeen.seen.value[serial]?.product != CELLULAR) return RingState.NOT_CONNECTED
         val vars = buildJsonObject {
             put("device_serial", serial)
             put("client_mutation_id", UUID.randomUUID().toString())
         }
-        return runCatching {
+        return runSuspendCatching {
             val (_, json) = login.source.withToken { graph.query(it, "ARRequestCoopPlaySound", RELAY_DOC, vars) }
             val status = json["data"]?.jsonObject?.get("xar_request_consumer_mdm_play_sound")?.jsonObject?.get("request")?.jsonObject?.text("status")
             log.add("Find my: Meta took the sound request: $status")

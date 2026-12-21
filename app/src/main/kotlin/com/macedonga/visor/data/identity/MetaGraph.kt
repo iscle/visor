@@ -18,9 +18,9 @@ private const val GRAPH_URL = "https://ar-genai.graph.meta.com/graphql"
 
 /** Meta's GraphQL, as the Meta app asks it: persisted queries by doc id, over [post]. */
 @Singleton
-class MetaGraph @Inject constructor(private val post: OkHttpPost) {
+class MetaGraph @Inject constructor(private val post: MetaPost) {
     /** One persisted query as the Meta app sends it: the HTTP status and the answer's JSON. A null [locale] is left out. */
-    fun query(
+    suspend fun query(
         authorization: String,
         friendlyName: String,
         docId: String,
@@ -59,7 +59,7 @@ class MetaGraph @Inject constructor(private val post: OkHttpPost) {
     }
 
     /** [query] on Meta's AR endpoint with the user's AR token. */
-    fun query(
+    suspend fun query(
         token: Token,
         friendlyName: String,
         docId: String,
@@ -72,7 +72,7 @@ class MetaGraph @Inject constructor(private val post: OkHttpPost) {
      * One FetchConstellation query as the Meta app sends it, with [info] as its `constellation_updates_request_info`.
      * Returns the HTTP status and the answer's JSON.
      */
-    fun constellation(
+    suspend fun constellation(
         token: Token,
         friendlyName: String,
         docId: String,

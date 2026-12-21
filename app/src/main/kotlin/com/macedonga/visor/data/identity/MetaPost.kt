@@ -1,19 +1,21 @@
 package com.macedonga.visor.data.identity
 
-import com.macedonga.visor.data.http.call
-import com.macedonga.visor.data.http.within
+import com.macedonga.visor.data.http.send
 import com.macedonga.visor.domain.login.HttpPost
 import com.macedonga.visor.domain.login.HttpReply
+import io.ktor.client.HttpClient
+import io.ktor.client.statement.bodyAsBytes
 import javax.inject.Inject
 import javax.inject.Singleton
-import okhttp3.OkHttpClient
 
 /** Meta's own calls, as the Meta app makes them: 30 s to connect and to read. */
 @Singleton
-class OkHttpPost @Inject constructor(private val http: OkHttpClient) : HttpPost {
+class MetaPost @Inject constructor(private val http: HttpClient) : HttpPost {
 
-    override fun post(url: String, headers: Map<String, String>, body: ByteArray): HttpReply =
-        http.within(TIMEOUT_MS, TIMEOUT_MS).call(url, headers, body).execute().use { HttpReply(it.code, it.body.bytes()) }
+    override suspend fun post(url: String, headers: Map<String, String>, body: ByteArray): HttpReply {
+        val answer = http.send(url, TIMEOUT_MS, TIMEOUT_MS, headers, body)
+        return HttpReply(answer.status.value, answer.bodyAsBytes())
+    }
 }
 
 private const val TIMEOUT_MS = 30_000L

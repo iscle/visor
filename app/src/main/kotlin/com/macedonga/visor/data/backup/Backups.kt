@@ -54,6 +54,7 @@ import com.macedonga.visor.domain.repository.backup.BackupRepository
 import com.macedonga.visor.domain.repository.glasses.ConnectionControl
 import com.macedonga.visor.domain.util.LooseBoolean
 import com.macedonga.visor.domain.util.VisorJson
+import com.macedonga.visor.domain.util.runSuspendCatching
 import com.macedonga.visor.kit.protocol.Scope
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.time.Instant
@@ -547,7 +548,7 @@ class Backups @Inject constructor(
         // Start or reload the glasses session after restoring identities so the new keys take effect without dropping an unchanged live link mid-write.
         if (identitiesRestored > 0) {
             val chosen =
-                withContext(ioDispatcher) { runCatching { identities.chosen() }.getOrNull() }
+                withContext(ioDispatcher) { runSuspendCatching { identities.chosen() }.getOrNull() }
             if (chosen != null && (!connection.running.value || connection.state.value.link != LinkState.READY || activeIdentityChanged)) {
                 control.reload(
                     GlassesTarget(
@@ -575,9 +576,9 @@ class Backups @Inject constructor(
             val b64 = Base64.getDecoder()
 
             val beforeSerial = connection.state.value.target?.serial
-                ?: runCatching { identities.currentSerial() }.getOrNull()
+                ?: runSuspendCatching { identities.currentSerial() }.getOrNull()
             val beforeBundle =
-                beforeSerial?.let { s -> runCatching { identities.load(s) }.getOrNull() }
+                beforeSerial?.let { s -> runSuspendCatching { identities.load(s) }.getOrNull() }
 
             val parsedBundles = mutableListOf<IdentityBundle>()
             for (o in creds.identities.orEmpty()) {
@@ -604,7 +605,7 @@ class Backups @Inject constructor(
                 identities.importAll(parsedBundles, creds.currentSerial?.takeIf { it.isNotBlank() })
                 pairs.refresh()
             }
-            val afterBundle = runCatching { identities.chosen() }.getOrNull()
+            val afterBundle = runSuspendCatching { identities.chosen() }.getOrNull()
             val activeChanged =
                 parsedBundles.isNotEmpty() && (beforeBundle == null || beforeBundle != afterBundle)
 

@@ -3,6 +3,7 @@ package com.macedonga.visor
 import com.macedonga.visor.data.identity.pyUrlencode
 import com.macedonga.visor.data.identity.token.Token
 import com.macedonga.visor.data.identity.token.TokenError
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.junit.After
@@ -31,7 +32,7 @@ class MetaHttpTest {
         AppDisk.reopen()
         assertNotSame("a new graph, a new client", before, graph().httpClient())
         FakeHttp.ok("""{"data":{"ok":true}}""")
-        val (status, json) = graph().metaGraph().query(Token("t"), "Name", "123", buildJsonObject { put("a", 1) }, locale = null)
+        val (status, json) = runBlocking { graph().metaGraph().query(Token("t"), "Name", "123", buildJsonObject { put("a", 1) }, locale = null) }
         assertEquals(200 to """{"data":{"ok":true}}""", status to json.toString())
         val sent = FakeHttp.requests.single()
         assertEquals("POST https://ar-genai.graph.meta.com/graphql", sent.toString())
@@ -44,7 +45,7 @@ class MetaHttpTest {
 
     @Test fun `Meta out of reach says so`() {
         FakeHttp.stop()
-        val error = runCatching { graph().metaGraph().query(Token("t"), "Name", "1", buildJsonObject {}) }.exceptionOrNull()
+        val error = runCatching { runBlocking { graph().metaGraph().query(Token("t"), "Name", "1", buildJsonObject {}) } }.exceptionOrNull()
         assertTrue("$error", error is TokenError && error.unreachable)
     }
 }

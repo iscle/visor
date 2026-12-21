@@ -28,7 +28,7 @@ class MetaPairs @Inject constructor(private val graph: MetaGraph) {
      * WearableDeviceSKUBySerialNumber, the Meta app's own query: the look of the glasses with [serial]. Null when Meta
      * has no record of them. [token] is the AR token from the login.
      */
-    fun look(token: Token, serial: String, locale: String = "en_US"): GlassesLook? {
+    suspend fun look(token: Token, serial: String, locale: String = "en_US"): GlassesLook? {
         val (_, json) = graph.query(token, "WearableDeviceSKUBySerialNumber", SKU_BY_SERIAL_DOC, buildJsonObject { put("serial_number", serial) }, locale)
         val edges = json.path("data", "xar_ar_ent_wearable_device_sku_query_by_serial_number")?.get("edges") as? JsonArray ?: return null
         val node = (edges.firstOrNull() as? JsonObject)?.obj("node") ?: return null
@@ -50,7 +50,7 @@ class MetaPairs @Inject constructor(private val graph: MetaGraph) {
      * WearableDeviceAssetsBySerialNumbers, the Meta app's own query: each pair's picture by serial. The picture for the
      * pair's SKU comes first; the one for its device type, a stock frame, only when there is none.
      */
-    fun pictures(token: Token, serials: List<String>): Map<String, PairPicture> {
+    suspend fun pictures(token: Token, serials: List<String>): Map<String, PairPicture> {
         val variables = buildJsonObject { putJsonArray("serial_numbers") { serials.forEach { add(JsonPrimitive(it)) } } }
         val (_, json) = graph.query(token, "WearableDeviceAssetsBySerialNumbers", ASSETS_BY_SERIAL_DOC, variables, locale = null)
         val categories = json.path("data", "xar_wearable_device_assets_by_serial_numbers")?.get("data") as? JsonArray

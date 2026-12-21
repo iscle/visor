@@ -26,12 +26,12 @@ class BloksClient(
         COMPONENT("26656874278801481548161588323", "FrlBloksAsyncComponentQuery"),
     }
 
-    fun screen(appId: String, params: String): Payload = Payload.parse(query(Kind.SCREEN, appId, params))
+    suspend fun screen(appId: String, params: String): Payload = Payload.parse(query(Kind.SCREEN, appId, params))
 
-    fun action(appId: String, params: String): Payload = Payload.parse(query(Kind.ACTION, appId, params))
+    suspend fun action(appId: String, params: String): Payload = Payload.parse(query(Kind.ACTION, appId, params))
 
     /** An async component query (screen.Open, component_queries): its first component's payload. */
-    fun component(appId: String, params: String): Payload {
+    suspend fun component(appId: String, params: String): Payload {
         val bundle = Json.parseToJsonElement(query(Kind.COMPONENT, appId, params)).jsonObject
         val response = bundle["component_query_responses"]?.jsonArray?.firstOrNull()?.jsonObject
             ?: throw BloksException("$appId answered no component_query_responses")
@@ -41,7 +41,7 @@ class BloksClient(
         return Payload.of(first)
     }
 
-    private fun query(kind: Kind, appId: String, params: String): String {
+    private suspend fun query(kind: Kind, appId: String, params: String): String {
         if (token.isEmpty()) throw BloksException("This build has no Meta app token. Add VISOR_META_FRL_TOKEN to local.properties and build again.")
         val variables = buildJsonObject {
             put("params", buildJsonObject {

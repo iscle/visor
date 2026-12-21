@@ -1,5 +1,6 @@
 package com.macedonga.visor.domain.login.bloks
 
+import com.macedonga.visor.domain.util.runSuspendCatching
 import java.util.IdentityHashMap
 import java.util.UUID
 import kotlinx.coroutines.CoroutineDispatcher
@@ -252,12 +253,12 @@ class BloksSession(
         onOutcome(outcome)
     }
 
-    internal fun request(label: String, call: () -> Payload, then: (Payload) -> Unit, failed: ((Throwable) -> Unit)? = null) {
+    internal fun request(label: String, call: suspend () -> Payload, then: (Payload) -> Unit, failed: ((Throwable) -> Unit)? = null) {
         pending++
         log("asking $label")
         trace("REQUEST $label")
         scope.launch(networkDispatcher) {
-            val result = runCatching(call)
+            val result = runSuspendCatching { call() }
             post {
                 pending--
                 result.fold(

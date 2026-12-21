@@ -6,7 +6,7 @@ import com.macedonga.visor.data.glasses.session.GlassesSession
 import com.macedonga.visor.data.glasses.session.SecureLink
 import com.macedonga.visor.data.glasses.session.withLinkDeadline
 import com.macedonga.visor.data.glasses.transport.Transport
-import com.macedonga.visor.data.identity.OkHttpPost
+import com.macedonga.visor.data.identity.MetaPost
 import com.macedonga.visor.data.identity.rawPublicKey
 import com.macedonga.visor.data.identity.text
 import com.macedonga.visor.data.identity.token.SessionEnded
@@ -35,7 +35,7 @@ class ProvisioningResult(
 
 /** Change owner: the glasses take a new owner key, which Meta signs for the logged-in account. */
 @Singleton
-class ChangeOwner @Inject constructor(private val meta: OkHttpPost, @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher) {
+class ChangeOwner @Inject constructor(private val meta: MetaPost, @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher) {
     /** Run change owner over [transport] and return the key it installed. */
     suspend fun run(
         transport: Transport,

@@ -7,7 +7,7 @@ import com.macedonga.visor.data.glasses.protocol.IdentityMsgType
 import com.macedonga.visor.data.glasses.protocol.IdentityStatus
 import com.macedonga.visor.data.glasses.protocol.ServiceId
 import com.macedonga.visor.data.glasses.session.DataXConnection
-import com.macedonga.visor.data.identity.OkHttpPost
+import com.macedonga.visor.data.identity.MetaPost
 import com.macedonga.visor.data.identity.point64
 import com.macedonga.visor.data.identity.publicKeyOf
 import com.macedonga.visor.data.identity.pyUrlencode
@@ -72,7 +72,7 @@ fun generateOwnerKey(): OwnerKey {
 fun ownerKeyFromPem(pem: ByteArray): OwnerKey = OwnerKey(pem, publicKeyOf(readPrivateKeyPem(pem)))
 
 /** pair_request then pair. */
-class PairingBackend(private val token: String, private val meta: OkHttpPost) {
+class PairingBackend(private val token: String, private val meta: MetaPost) {
 
     private fun common(): LinkedHashMap<String, String> = linkedMapOf(
         "access_token" to hwAppToken(),
@@ -81,7 +81,7 @@ class PairingBackend(private val token: String, private val meta: OkHttpPost) {
         "pair_protocol_version" to PAIR_PROTOCOL_VERSION,
     )
 
-    private fun post(method: String, fields: Map<String, String>, receiptKey: String): StartChangeOwnerRequest {
+    private suspend fun post(method: String, fields: Map<String, String>, receiptKey: String): StartChangeOwnerRequest {
         val form = gzip(fields.pyUrlencode().toByteArray(Charsets.US_ASCII))
         val reply = try {
             meta.post(
@@ -112,7 +112,7 @@ class PairingBackend(private val token: String, private val meta: OkHttpPost) {
         }
     }
 
-    fun pairRequest(identity: IdentityResponse, deviceNonce: ByteString, appPubkey: ByteArray): StartChangeOwnerRequest {
+    suspend fun pairRequest(identity: IdentityResponse, deviceNonce: ByteString, appPubkey: ByteArray): StartChangeOwnerRequest {
         val fields = common()
         fields["device_cert"] = Base64.getEncoder().encodeToString(identity.certificate.toByteArray())
         fields["serial_number"] = identity.serial
@@ -127,7 +127,7 @@ class PairingBackend(private val token: String, private val meta: OkHttpPost) {
         return post("pair_request", fields, "pending_ownership_receipt")
     }
 
-    fun pair(devicePendingReceipt: StartChangeOwnerRequest): StartChangeOwnerRequest {
+    suspend fun pair(devicePendingReceipt: StartChangeOwnerRequest): StartChangeOwnerRequest {
         val fields = common()
         fields["device_pending_ownership_receipt"] = devicePendingReceipt.pendingReceipt
         fields["device_pending_ownership_receipt_signature"] =

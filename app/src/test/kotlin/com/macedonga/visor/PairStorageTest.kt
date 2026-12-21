@@ -33,6 +33,7 @@ import com.macedonga.visor.domain.model.settings.Feature
 import com.macedonga.visor.domain.model.settings.HOLD_KEY
 import com.macedonga.visor.domain.model.settings.Standing
 import com.macedonga.visor.domain.model.settings.VOICE_KEY
+import com.macedonga.visor.json.holdToken
 import java.security.MessageDigest
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
@@ -87,7 +88,7 @@ class PairStorageTest {
     /** Logged in to Meta with a session already open: a build without Meta's app token could not open one. */
     private fun logIn() {
         s.metaLogin().restoreLogin("FRL.test", null)
-        ReflectionHelpers.setField(s.metaLogin().source, "token", Token("test"))
+        s.metaLogin().source.holdToken(Token("test"))
     }
 
     private fun restart(build: String = FakeGlasses.GEN2) {

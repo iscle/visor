@@ -24,6 +24,7 @@ import com.macedonga.visor.domain.model.glasses.GlassesLink
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.settings.ToolkitProgress
 import com.macedonga.visor.domain.model.settings.ToolkitStep
+import com.macedonga.visor.domain.util.runSuspendCatching
 import com.macedonga.visor.entry.ToolkitActivity
 import com.macedonga.visor.kit.KitException
 import com.macedonga.visor.kit.protocol.ErrorCode
@@ -189,7 +190,7 @@ class Toolkit @Inject constructor(
             withContext(ioDispatcher) { entitlements.list(login.source.get(), serial, release) }
         if (held.none { it.packageName == TOOLKIT_APP }) {
             val granted = withContext(ioDispatcher) {
-                runCatching {
+                runSuspendCatching {
                     entitlements.grant(
                         login.source.get(),
                         TOOLKIT_APP_ID

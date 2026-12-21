@@ -21,6 +21,7 @@ import com.macedonga.visor.domain.model.glasses.restingMood
 import com.macedonga.visor.domain.model.glasses.shownBattery
 import com.macedonga.visor.domain.model.media.PhoneShot
 import com.macedonga.visor.domain.model.media.moments
+import com.macedonga.visor.domain.util.runSuspendCatching
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -107,7 +108,7 @@ class Outside @Inject constructor(
         unanswered = false
     }
 
-    private suspend fun readPaired() = withContext(ioDispatcher) { runCatching { store.all().isNotEmpty() }.getOrNull() }
+    private suspend fun readPaired() = withContext(ioDispatcher) { runSuspendCatching { store.all().isNotEmpty() }.getOrNull() }
 
     private suspend fun newestMoment() = moments(recentShots(context, albums), max = 1).firstOrNull().orEmpty()
 

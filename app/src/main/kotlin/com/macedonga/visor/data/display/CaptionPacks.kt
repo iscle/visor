@@ -30,6 +30,7 @@ import com.macedonga.visor.domain.model.display.PackWork
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.settings.PackOffer
 import com.macedonga.visor.domain.repository.display.CaptionPackRepository
+import com.macedonga.visor.domain.util.runSuspendCatching
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.util.UUID
@@ -96,7 +97,7 @@ class CaptionPacks @Inject constructor(
     override fun look(feature: String) {
         if (feature in _offers.value) return
         scope.launch {
-            runCatching { languages.offersFor(listOf(FEATURE + feature)) }.getOrNull()
+            runSuspendCatching { languages.offersFor(listOf(FEATURE + feature)) }.getOrNull()
                 ?.firstOrNull()
                 ?.let { offer -> _offers.update { it + (feature to offer) } }
         }

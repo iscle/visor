@@ -17,9 +17,9 @@ import kotlinx.serialization.json.put
 interface ReminderServer {
     /** There is a Meta login to ask with. */
     fun signedIn(): Boolean
-    fun create(r: Reminder): Boolean
-    fun update(r: Reminder): Boolean
-    fun delete(ids: List<String>): Boolean
+    suspend fun create(r: Reminder): Boolean
+    suspend fun update(r: Reminder): Boolean
+    suspend fun delete(ids: List<String>): Boolean
 }
 
 /**
@@ -31,14 +31,14 @@ class MetaReminders @Inject constructor(private val login: MetaLogin, private va
 
     override fun signedIn(): Boolean = login.source.cachedToken() != null
 
-    override fun create(r: Reminder): Boolean = post("ARCreateReminder", CREATE_DOC, createVariables(r))?.get("xar_create_reminder")
+    override suspend fun create(r: Reminder): Boolean = post("ARCreateReminder", CREATE_DOC, createVariables(r))?.get("xar_create_reminder")
         ?.let { it as? JsonObject }?.get("creation_timestamp_ms").let { it is JsonPrimitive && it !is JsonNull }
 
-    override fun update(r: Reminder): Boolean = post("ARUpdateReminder", UPDATE_DOC, updateVariables(r)) != null
+    override suspend fun update(r: Reminder): Boolean = post("ARUpdateReminder", UPDATE_DOC, updateVariables(r)) != null
 
-    override fun delete(ids: List<String>): Boolean = post("ARDeleteReminder", DELETE_DOC, deleteVariables(ids)) != null
+    override suspend fun delete(ids: List<String>): Boolean = post("ARDeleteReminder", DELETE_DOC, deleteVariables(ids)) != null
 
-    private fun post(name: String, doc: String, variables: JsonObject): JsonObject? {
+    private suspend fun post(name: String, doc: String, variables: JsonObject): JsonObject? {
         val (status, json) = login.source.withToken { graph.query(it, name, doc, variables) }
         if (status !in 200..299 || json["errors"] != null) return null
         return json["data"]?.jsonObject

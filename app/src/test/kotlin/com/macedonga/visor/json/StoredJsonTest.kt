@@ -456,19 +456,19 @@ class StoredJsonTest {
         m.restoreLogin("FRLA", "d")
         val token = Token("t1")
         fun ask(answer: String): String? {
-            Private.set(m.source, "token", token)
+            m.source.holdToken(token)
             // A dropped token is exchanged for a new one; a build without Meta's app token fails there instead.
             FakeHttp.start { r -> FakeHttp.Reply(200, if ("graphql" in r.url && r.header("Authorization") == "OAuth t1") answer else """{"access_token":"t2"}""") }
-            return runCatching { m.graphql("Name", "123", "{}") }.getOrNull()
+            return runCatching { runBlocking { m.graphql("Name", "123", "{}") } }.getOrNull()
         }
         // The answer goes on as it came, errors too.
         for (as_is in listOf("""{"data":{"a":"b\/c"}}""", """{"error":{"code":1}}""", """{"error":"190"}""", """{"error":null}""", """{"error":{"code":null}}""", "<html>", "")) {
             assertEquals(as_is, ask(as_is))
-            assertEquals(as_is, token, Private.get(m.source, "token"))
+            assertEquals(as_is, token, m.source.heldToken())
         }
         for (ended in listOf("""{"error":{"code":190}}""", """{"error":{"code":"190","message":"x"},"data":null}""")) {
             assertFalse(ended, ask(ended) == ended)
-            assertFalse(ended, Private.get(m.source, "token") == token)
+            assertFalse(ended, m.source.heldToken() == token)
         }
     }
 }

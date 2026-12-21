@@ -35,6 +35,7 @@ import com.macedonga.visor.domain.model.settings.VOICE_KEY
 import com.macedonga.visor.domain.model.settings.isPhoneVoice
 import com.macedonga.visor.domain.model.settings.languageOfVoice
 import com.macedonga.visor.domain.repository.settings.LanguageRepository
+import com.macedonga.visor.domain.util.runSuspendCatching
 import com.macedonga.visor.util.sizeWords
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
@@ -128,7 +129,7 @@ class LanguageInstaller @Inject constructor(
 
     override fun refreshOffers() {
         scope.launch {
-            runCatching { ask(GLASSES_LANGUAGES.mapNotNull { it.pack }) }
+            runSuspendCatching { ask(GLASSES_LANGUAGES.mapNotNull { it.pack }) }
                 .onSuccess { found ->
                     _offers.value = found.associateBy { it.feature.removePrefix(LANGUAGE_FEATURE) }
                     _offersProblem.value = ""
@@ -336,11 +337,11 @@ class LanguageInstaller @Inject constructor(
         saved.update(wearing) { _installed.value - "en_US" }
     }
 
-    private fun ask(packs: List<String>): List<PackOffer> =
+    private suspend fun ask(packs: List<String>): List<PackOffer> =
         offersFor(packs.map { LANGUAGE_FEATURE + it })
 
     /** What Meta has for these glasses under the constellation [features], named in full. */
-    fun offersFor(features: List<String>): List<PackOffer> {
+    suspend fun offersFor(features: List<String>): List<PackOffer> {
         val info = connection.state.value.info
             ?: error("connect the glasses once, so they say which they are")
         val build = parseBuild(info.build)?.takeIf { it.firmware.isNotEmpty() }
@@ -366,7 +367,7 @@ class LanguageInstaller @Inject constructor(
      * FetchConstellationFeatureUpdates, the Meta app's own query: what Meta has for [features] on the glasses
      * with [serial] running [firmware]. [token] is the AR token from the login.
      */
-    private fun packOffers(
+    private suspend fun packOffers(
         token: Token,
         serial: String,
         firmware: String,

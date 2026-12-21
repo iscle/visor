@@ -7,6 +7,9 @@ import com.macedonga.visor.domain.model.account.AuthorizeRequest
 import java.io.File
 import java.security.SecureRandom
 import java.util.Base64
+import java.util.concurrent.atomic.AtomicReference
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 // One Meta login flow: these four values only work together.
 private const val APP_ID = "934401142814369"
@@ -30,15 +33,18 @@ class WebLoginSource(private val cacheFile: File, private val sealer: KeystoreSe
 
     // One token for the run: each exchange opens a new Meta session, and Meta ends the older ones, with the
     // requests still in flight on them.
-    @Volatile private var token: Token? = null
+    private val token = AtomicReference<Token?>(null)
 
-    fun get(): Token {
-        token?.let { return it }
-        synchronized(this) {
-            token?.let { return it }
+    // One exchange at a time; who asks meanwhile waits for its token without holding a thread.
+    private val exchanging = Mutex()
+
+    suspend fun get(): Token {
+        token.get()?.let { return it }
+        exchanging.withLock {
+            token.get()?.let { return it }
             val cached = readCache() ?: throw TokenError("not logged in to Meta")
             try {
-                return auth.exchangeFrla(cached).also { token = it }
+                return auth.exchangeFrla(cached).also(token::set)
             } catch (error: TokenError) {
                 // Only an FRLA Meta turned down means log in again.
                 if (error is LoginRefused) throw TokenError("the saved Meta login no longer works (${error.message}); log in again")
@@ -49,7 +55,7 @@ class WebLoginSource(private val cacheFile: File, private val sealer: KeystoreSe
 
     /** Meta no longer takes [dropped]: the next [get] exchanges the login for a new token. */
     fun forget(dropped: Token) {
-        synchronized(this) { if (token == dropped) token = null }
+        token.compareAndSet(dropped, null)
     }
 
     fun begin(): AuthorizeRequest {
@@ -65,7 +71,7 @@ class WebLoginSource(private val cacheFile: File, private val sealer: KeystoreSe
     }
 
     /** The native login was handed a code: exchange it and cache the FRLA. */
-    fun finishCode(code: String) {
+    suspend fun finishCode(code: String) {
         writeCache(exchangeCode(code))
     }
 
@@ -79,13 +85,13 @@ class WebLoginSource(private val cacheFile: File, private val sealer: KeystoreSe
 
     /** Forget the cached login. */
     fun logOut() {
-        token = null
+        token.set(null)
         cacheFile.delete()
         loggedIn = false
     }
 
     /** The auth code for an FRLA. Returns the token; throws [TokenError] otherwise. */
-    private fun exchangeCode(code: String): String {
+    private suspend fun exchangeCode(code: String): String {
         val payload = auth.post(EXCHANGE_URL, linkedMapOf("mt_app_id" to APP_ID, "oidc_auth_code" to code, "redirect_uri" to META_REDIRECT_URI))
         val token = payload.text("access_token").orEmpty()
         val userId = payload.text("user_id").orEmpty()
@@ -113,14 +119,14 @@ class WebLoginSource(private val cacheFile: File, private val sealer: KeystoreSe
     }
 
     private fun writeCache(frla: String) {
-        token = null
+        token.set(null)
         cacheFile.parentFile?.mkdirs()
         cacheFile.writeBytes(sealer.seal(frla.toByteArray(Charsets.UTF_8)))
         loggedIn = true
     }
 
     /** Runs [block] with the token. When Meta ended its session, forgets the token and runs [block] once more with a fresh one. */
-    inline fun <T> withToken(block: (Token) -> T): T {
+    suspend inline fun <T> withToken(block: (Token) -> T): T {
         val token = get()
         return try {
             block(token)

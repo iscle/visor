@@ -110,7 +110,7 @@ class Looks @Inject constructor(
                 val missing = serials.filter { it !in _pictures.value && it !in askedPictures }
                 if (missing.isEmpty() || !login.source.hasCachedLogin) return@withLock
                 val where =
-                    runCatching { login.source.withToken { meta.pictures(it, missing) } }
+                    runSuspendCatching { login.source.withToken { meta.pictures(it, missing) } }
                         .onFailure { log.add("Pictures: ${it.message}") }.getOrNull()
                         ?: return@withLock
                 askedPictures += missing
@@ -183,7 +183,7 @@ class Looks @Inject constructor(
         // Only language and country: Android adds the regional preferences to the default locale's name.
         val locale = Locale.getDefault()
             .let { if (it.country.isEmpty()) "en_US" else "${it.language}_${it.country}" }
-        return runCatching { login.source.withToken { meta.look(it, serial, locale) } }.fold(
+        return runSuspendCatching { login.source.withToken { meta.look(it, serial, locale) } }.fold(
             onSuccess = { look ->
                 if (look == null) {
                     log.add("Look: Meta has no record of $serial")

@@ -37,7 +37,7 @@ class Entitlements @Inject constructor(private val graph: MetaGraph) {
      * GrantAppEntitlementMutation: adds the store app [appId] to the account, as the Meta app does before it installs
      * one. The package the entitlement names, or null when Meta named none.
      */
-    fun grant(token: Token, appId: String): String? {
+    suspend fun grant(token: Token, appId: String): String? {
         val (_, json) = graph.query(token, "GrantAppEntitlementMutation", GRANT_DOC, buildJsonObject { put("app", appId) })
         return json.path("data", "xar_grant_app_entitlement", "entitlement")?.nonBlank("package_name")
     }
@@ -46,7 +46,7 @@ class Entitlements @Inject constructor(private val graph: MetaGraph) {
      * WearablesAppStoreEntitlementBinaryQuery: the glasses apps the account holds for [serial] running [osVersion], the
      * glasses' wearables release. Entries without a binary (some of Meta's own apps) are left out.
      */
-    fun list(token: Token, serial: String, osVersion: String): List<Entitlement> {
+    suspend fun list(token: Token, serial: String, osVersion: String): List<Entitlement> {
         val variables = buildJsonObject {
             put("osVersion", osVersion)
             put("serial", serial)

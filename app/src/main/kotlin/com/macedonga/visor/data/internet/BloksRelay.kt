@@ -232,7 +232,7 @@ class BloksRelay @Inject constructor(
         val value: List<String>
     )
 
-    private fun fetch(r: Request, q: Query): String {
+    private suspend fun fetch(r: Request, q: Query): String {
         val variables = Variables(
             Params(
                 r.message.bloksAppID,

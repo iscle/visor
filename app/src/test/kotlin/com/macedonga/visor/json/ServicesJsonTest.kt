@@ -107,7 +107,7 @@ class ServicesJsonTest {
     /** Meta's GraphQL answers [json]; its login is taken as done. */
     private fun meta(json: String) {
         r.metaLogin().restoreLogin("FRLA", "d")
-        Private.set(r.metaLogin().source, "token", Token("ar-test"))
+        r.metaLogin().source.holdToken(Token("ar-test"))
         FakeHttp.ok(json, json)
     }
 

@@ -52,9 +52,9 @@ class ReminderTest {
             return true
         }
         override fun signedIn() = true
-        override fun create(r: Reminder) = ask("create ${r.title}")
-        override fun update(r: Reminder) = ask("update ${r.title}")
-        override fun delete(ids: List<String>) = ask("delete ${ids.size}")
+        override suspend fun create(r: Reminder) = ask("create ${r.title}")
+        override suspend fun update(r: Reminder) = ask("update ${r.title}")
+        override suspend fun delete(ids: List<String>) = ask("delete ${ids.size}")
     }
 
     private class FakeBell : ReminderBell {

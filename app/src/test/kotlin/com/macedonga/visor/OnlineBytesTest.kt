@@ -10,11 +10,10 @@ import com.macedonga.visor.data.account.AccountLinking
 import com.macedonga.visor.data.account.MetaLogin
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.identity.MetaGraph
-import com.macedonga.visor.data.identity.OkHttpPost
+import com.macedonga.visor.data.identity.MetaPost
 import com.macedonga.visor.data.identity.token.LinkedAccounts
 import com.macedonga.visor.data.identity.token.MetaAuth
 import com.macedonga.visor.data.identity.token.Token
-import com.macedonga.visor.data.identity.token.WebLoginSource
 import com.macedonga.visor.data.internet.BloksRelay
 import com.macedonga.visor.data.internet.DataFetcher
 import com.macedonga.visor.data.internet.PhoneHttpRelay
@@ -32,6 +31,7 @@ import com.macedonga.visor.data.toolkit.DatLayout
 import com.macedonga.visor.data.webapps.Panels
 import com.macedonga.visor.domain.model.account.LinkOutcome
 import com.macedonga.visor.domain.model.account.LinkedAccountType
+import com.macedonga.visor.json.holdToken
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.IOException
@@ -72,12 +72,12 @@ class OnlineBytesTest {
 
     private fun loggedIn(): MetaLogin {
         FakeKeystore.install()
-        return MetaLogin(app, OwnDisk().stores, log, OkHttpPost(FakeHttp.client), MetaAuth(OkHttpPost(FakeHttp.client)), testScopes(), Dispatchers.Default, Dispatchers.IO).also { it.source.finishToken("saved") ; token(it) }
+        return MetaLogin(app, OwnDisk().stores, log, MetaPost(FakeHttp.ktor), MetaAuth(MetaPost(FakeHttp.ktor)), testScopes(), Dispatchers.Default, Dispatchers.IO).also { it.source.finishToken("saved") ; token(it) }
     }
 
     // The token a run already holds, so no /login exchange is needed, nor the app token a build without secrets lacks.
     private fun token(login: MetaLogin) =
-        WebLoginSource::class.java.getDeclaredField("token").apply { isAccessible = true }.set(login.source, Token("T"))
+        login.source.holdToken(Token("T"))
 
     // --- web requests ---
 
@@ -260,7 +260,7 @@ class OnlineBytesTest {
     @Test
     fun `the Meta account and a linked one`() = lineTest { line ->
         val (glasses, session) = connected(line)
-        val linking = AccountLinking(glasses, loggedIn(), log, MetaAuth(OkHttpPost(FakeHttp.client)), LinkedAccounts(MetaGraph(OkHttpPost(FakeHttp.client))), ioDispatcher = Dispatchers.IO)
+        val linking = AccountLinking(glasses, loggedIn(), log, MetaAuth(MetaPost(FakeHttp.ktor)), LinkedAccounts(MetaGraph(MetaPost(FakeHttp.ktor))), ioDispatcher = Dispatchers.IO)
         val present = async { linking.metaPresent() }
         line.pinNext("account present", "1" to ::isUuidText); session.say(AccountLinking.SVC, 26, Pb.int(2, 1))
         assertEquals(true, present.await())

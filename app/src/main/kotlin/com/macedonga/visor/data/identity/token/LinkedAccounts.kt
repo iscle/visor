@@ -26,7 +26,7 @@ class LinkedAccounts @Inject constructor(private val graph: MetaGraph) {
      * The provider accounts linked to the Meta account: data.wearable_linked_accounts [{obfuscated_id, account_type,
      * display_name, is_enabled_for_wearable}].
      */
-    fun accounts(accessToken: String): List<LinkedAccountRef> {
+    suspend fun accounts(accessToken: String): List<LinkedAccountRef> {
         val json = graph.query("OAuth $accessToken", "MetaLinkedAccounts", LINKED_LIST_DOC, "{}", locale = null).second
         val list = json.obj("data")?.get("wearable_linked_accounts") as? JsonArray ?: return emptyList()
         return list.mapNotNull { element ->
@@ -39,7 +39,7 @@ class LinkedAccounts @Inject constructor(private val graph: MetaGraph) {
     }
 
     /** The tokens of one linked account, from the accounts app's token; null when Meta gives no access token for it. */
-    fun tokens(accountsToken: String, account: LinkedAccountRef, deviceId: String): LinkedTokens? {
+    suspend fun tokens(accountsToken: String, account: LinkedAccountRef, deviceId: String): LinkedTokens? {
         val variables = JsonObject(
             mapOf(
                 "obfuscated_account_id" to JsonPrimitive(account.obfuscatedId),
@@ -57,7 +57,7 @@ class LinkedAccounts @Inject constructor(private val graph: MetaGraph) {
     }
 
     /** The provider account's ids for LinkedAccountCredentials field 3, one compact JSON line; null when a required id is missing. */
-    fun metadata(type: LinkedAccountType, tokens: LinkedTokens): String? {
+    suspend fun metadata(type: LinkedAccountType, tokens: LinkedTokens): String? {
         val fields: Map<String, String> = when (type) {
             LinkedAccountType.FACEBOOK -> {
                 val json = graph.query("OAuth ${tokens.accessToken}", "FacebookAccountQuery", FACEBOOK_DOC, "{}", url = FACEBOOK_URL, locale = null).second

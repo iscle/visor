@@ -17,6 +17,7 @@ import com.macedonga.visor.domain.model.glasses.KnownPair
 import com.macedonga.visor.domain.model.glasses.PairSeen
 import com.macedonga.visor.domain.repository.glasses.ConnectionControl
 import com.macedonga.visor.domain.repository.glasses.PairRepository
+import com.macedonga.visor.domain.util.runSuspendCatching
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -68,7 +69,7 @@ class Pairs @Inject constructor(
     override fun refresh() {
         scope.launch {
             val bundles =
-                withContext(ioDispatcher) { runCatching { store.all() }.getOrDefault(emptyList()) }
+                withContext(ioDispatcher) { runSuspendCatching { store.all() }.getOrDefault(emptyList()) }
             _stored.value =
                 bundles.sortedBy { it.createdAt }.map { KnownPair(it.serial, it.glassesAddress) }
             bundles.forEach { looks.want(it.serial) }

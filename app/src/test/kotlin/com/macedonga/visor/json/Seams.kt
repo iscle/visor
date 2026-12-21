@@ -25,6 +25,8 @@ import com.macedonga.visor.data.assistant.mcp.McpConnection
 import com.macedonga.visor.data.assistant.mcp.McpHub
 import com.macedonga.visor.data.assistant.toolDescriptions
 import com.macedonga.visor.data.backup.Backups
+import com.macedonga.visor.data.identity.token.Token
+import com.macedonga.visor.data.identity.token.WebLoginSource
 import com.macedonga.visor.data.toolkit.ToolkitStore
 import com.macedonga.visor.domain.model.assistant.McpServer
 import com.macedonga.visor.domain.model.assistant.McpTool
@@ -41,6 +43,7 @@ import com.macedonga.visor.domain.util.wholeNumbers
 import com.macedonga.visor.graph
 import dagger.hilt.android.EntryPointAccessors
 import java.lang.reflect.InvocationTargetException
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.coroutines.intrinsics.suspendCoroutineUninterceptedOrReturn
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -199,6 +202,13 @@ fun <T : Any> await(what: String, done: () -> T?): T {
 }
 
 fun awaitTrue(what: String, done: () -> Boolean) { await(what) { if (done()) true else null } }
+
+/** This login's token for the run, as if Meta had handed it, with no exchange. */
+@Suppress("UNCHECKED_CAST")
+fun WebLoginSource.holdToken(token: Token?) = (Private.get(this, "token") as AtomicReference<Token?>).set(token)
+
+/** The token this login holds for the run. */
+fun WebLoginSource.heldToken(): Token? = (Private.get(this, "token") as AtomicReference<*>).get() as Token?
 
 /** What this gives, within 20 seconds: what breaks fails the test rather than hang it. */
 suspend fun <T> Deferred<T>.soon(): T = withTimeout(20_000) { await() }

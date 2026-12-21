@@ -1,7 +1,7 @@
 package com.macedonga.visor.data.identity.token
 
 import com.macedonga.visor.BuildConfig
-import com.macedonga.visor.data.identity.OkHttpPost
+import com.macedonga.visor.data.identity.MetaPost
 import com.macedonga.visor.data.identity.pyUrlencode
 import com.macedonga.visor.data.identity.text
 import java.util.UUID
@@ -34,9 +34,9 @@ private const val ACCOUNTS_PACKAGE = "com.meta.smartglass.app.accounts"
 
 /** Meta's auth endpoints, as the Meta app calls them: the logins and the token exchanges. */
 @Singleton
-class MetaAuth @Inject constructor(private val transport: OkHttpPost) {
+class MetaAuth @Inject constructor(private val transport: MetaPost) {
     /** A form POST to one of Meta's auth endpoints, the answer as JSON. */
-    fun post(url: String, fields: Map<String, String>, authorization: String? = null): JsonObject {
+    suspend fun post(url: String, fields: Map<String, String>, authorization: String? = null): JsonObject {
         val headers = buildMap<String, String> {
             authorization?.let { put("Authorization", it) }
             put("Content-Type", "application/x-www-form-urlencoded")
@@ -56,7 +56,7 @@ class MetaAuth @Inject constructor(private val transport: OkHttpPost) {
     }
 
     /** Trade an FRLA for an AR access token. */
-    fun exchangeFrla(frla: String): Token {
+    suspend fun exchangeFrla(frla: String): Token {
         val payload = post(
             "https://$AR_HOST/login",
             linkedMapOf(
@@ -81,7 +81,7 @@ class MetaAuth @Inject constructor(private val transport: OkHttpPost) {
      * POST /app_token_exchange: an access token for the glasses' accounts app, minted from the user's own Meta login. The
      * user id and the account fields come back with it.
      */
-    fun exchangeAccountToken(userToken: Token): AccountIdentity {
+    suspend fun exchangeAccountToken(userToken: Token): AccountIdentity {
         val payload = post(
             "https://$AR_HOST/app_token_exchange",
             linkedMapOf(

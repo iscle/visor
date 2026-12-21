@@ -28,7 +28,7 @@ class AppCatalogue @Inject constructor(private val login: MetaLogin, private val
      * WearablesAppStoreCatalogQuery, the store's list for [serial] running [osVersion], the glasses' wearables release
      * version. Only web apps come back: an app with a web address; the others name a package and are not listed here.
      */
-    private fun query(token: Token, serial: String, osVersion: String): List<CatalogueApp> {
+    private suspend fun query(token: Token, serial: String, osVersion: String): List<CatalogueApp> {
         val variables = buildJsonObject {
             put("osVersion", osVersion)
             put("serial", serial)

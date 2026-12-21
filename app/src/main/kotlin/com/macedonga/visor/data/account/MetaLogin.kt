@@ -4,7 +4,7 @@ import android.content.Context
 import android.os.Build
 import com.macedonga.visor.BuildConfig
 import com.macedonga.visor.data.identity.KeystoreSealer
-import com.macedonga.visor.data.identity.OkHttpPost
+import com.macedonga.visor.data.identity.MetaPost
 import com.macedonga.visor.data.identity.pyUrlencode
 import com.macedonga.visor.data.identity.token.MetaAuth
 import com.macedonga.visor.data.identity.token.SessionEnded
@@ -44,7 +44,7 @@ class MetaLogin @Inject constructor(
     @ApplicationContext private val context: Context,
     stores: Stores,
     private val log: EventLog,
-    private val transport: OkHttpPost,
+    private val transport: MetaPost,
     auth: MetaAuth,
     scopes: CoroutineScopes,
     @param:DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher,
@@ -86,7 +86,7 @@ class MetaLogin @Inject constructor(
         traceFile(context).takeIf { it.exists() && it.length() > 0 }?.readText()
 
     /** One query on Meta's ar GraphQL as the user, its answer as text. A token Meta has dropped is replaced, once. */
-    fun graphql(name: String, doc: String, variables: String): String {
+    suspend fun graphql(name: String, doc: String, variables: String): String {
         val body = linkedMapOf(
             "fb_api_req_friendly_name" to name,
             "client_doc_id" to doc,
@@ -110,7 +110,7 @@ class MetaLogin @Inject constructor(
     @Serializable
     private class GraphError(val code: IntField = null)
 
-    private fun post(token: Token, body: ByteArray): String =
+    private suspend fun post(token: Token, body: ByteArray): String =
         String(
             transport.post(
                 GRAPH_URL,
@@ -205,7 +205,7 @@ class MetaLogin @Inject constructor(
         }
     }
 
-    private fun complete(note: String, work: () -> Unit) {
+    private fun complete(note: String, work: suspend () -> Unit) {
         _status.value = LoginStatus.Working
         scope.launch {
             _status.value = try {
