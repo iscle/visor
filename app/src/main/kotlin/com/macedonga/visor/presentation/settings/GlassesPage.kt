@@ -119,7 +119,7 @@ fun GlassesPage(open: (NavKey) -> Unit, model: GlassesPageViewModel = hiltViewMo
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 // Away, the last reading the home kept, dimmed.
-                val last by model.lastBattery.collectAsStateWithLifecycle()
+                val last = ui.lastBattery
                 val glassesNow = device?.battery?.percent?.toInt()
                 val caseNow = device?.caseBattery?.levelPercent()
                 Readout(

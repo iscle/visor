@@ -44,6 +44,7 @@ data class GlassesPageUiState(
     val look: FrameStyle?,
     val lookAsking: Boolean,
     val lookProblem: FrameStyleFailure?,
+    val lastBattery: LastBattery?,
 )
 
 @HiltViewModel
@@ -59,7 +60,6 @@ class GlassesPageViewModel @Inject constructor(
     private val battery: BatteryRepository,
     private val findMy: FindMyRepository,
 ) : ViewModel() {
-    val lastBattery: StateFlow<LastBattery?> = lastSeen.battery
 
     private val _glasses = MutableStateFlow<List<KnownPair>>(emptyList())
 
@@ -77,8 +77,7 @@ class GlassesPageViewModel @Inject constructor(
         settings.state,
         lookRepository.look,
         lookRepository.asking,
-        lookRepository.problem,
-    ) {
+        lookRepository.problem, lastSeen.battery,) {
         GlassesPageUiState(
             glasses = connection.state.value,
             running = connection.running.value,
@@ -91,6 +90,7 @@ class GlassesPageViewModel @Inject constructor(
             look = lookRepository.look.value,
             lookAsking = lookRepository.asking.value,
             lookProblem = lookRepository.problem.value,
+            lastBattery = lastSeen.battery.value,
         )
     }
     fun refresh() {

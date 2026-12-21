@@ -68,7 +68,7 @@ private val DraftSaver = listSaver<Draft?, Any?>(
 @Composable
 fun RemindersScreen(model: RemindersViewModel = hiltViewModel()) {
     val ui by model.state.collectAsStateWithLifecycle()
-    val exact by model.exact.collectAsStateWithLifecycle()
+    val exact = ui.exact
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { model.refreshExact() }
     var draft by rememberSaveable(stateSaver = DraftSaver) { mutableStateOf<Draft?>(null) }
     var step by rememberSaveable { mutableStateOf(Step.TEXT) }

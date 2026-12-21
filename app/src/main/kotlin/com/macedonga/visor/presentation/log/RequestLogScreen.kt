@@ -37,7 +37,8 @@ import java.time.format.DateTimeFormatter
 /** What the glasses' apps asked the phone to fetch, newest first; a tap copies the whole link. */
 @Composable
 fun RequestLogScreen(model: RequestLogViewModel = hiltViewModel()) {
-    val items by model.items.collectAsStateWithLifecycle()
+    val ui by model.state.collectAsStateWithLifecycle()
+    val items = ui.items
     val shown = items.asReversed()
     var clearing by remember { mutableStateOf(false) }
     SettingsPage(

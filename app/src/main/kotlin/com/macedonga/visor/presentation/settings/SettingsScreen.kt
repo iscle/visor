@@ -93,7 +93,6 @@ import com.macedonga.visor.domain.model.settings.FeaturePin
 import com.macedonga.visor.domain.model.settings.GLASSES_CAMERA_KEYS
 import com.macedonga.visor.domain.model.settings.GlassesPin
 import com.macedonga.visor.domain.model.settings.SettingsMap
-import com.macedonga.visor.domain.model.settings.SettingsState
 import com.macedonga.visor.domain.model.settings.Standing
 import com.macedonga.visor.domain.model.settings.TogglePin
 import com.macedonga.visor.domain.model.settings.Topic
@@ -173,7 +172,7 @@ fun SettingsScreen(open: (NavKey) -> Unit, model: SettingsViewModel = hiltViewMo
     val ui by model.state.collectAsStateWithLifecycle()
     // So the pair's pages stay while it is away.
     var query by rememberSaveable { mutableStateOf("") }
-    val hits = if (query.isBlank()) null else searchHits(query, model, ui.settings, ui.product)
+    val hits = if (query.isBlank()) null else searchHits(query, model, ui)
     val list = rememberLazyListState()
     val focus = LocalFocusManager.current
     val stage = LocalStage.current
@@ -227,16 +226,13 @@ fun SettingsScreen(open: (NavKey) -> Unit, model: SettingsViewModel = hiltViewMo
             }
             if (hits == null) {
                 item(key = "tiles") {
-                    val pinned by model.pinned.collectAsStateWithLifecycle()
-                    val unoffered by model.unoffered.collectAsStateWithLifecycle()
-                    val features by model.featuresState.collectAsStateWithLifecycle()
-                    Tiles(TilesUi(pinned, unoffered, features), model, open)
+                    Tiles(TilesUi(ui.pinned, ui.unoffered, ui.features), model, open)
                 }
                 item(key = "glasses") {
                     Column(Modifier.padding(top = 18.dp)) {
                         NavRow(VisorIcons.Glasses, stringResource(R.string.glasses_title), null, onClick = { open(GlassesKey) })
                         // The VDK's home, up front: the apps, programs and agents that use the glasses.
-                        NavRow(VisorIcons.Apps, stringResource(R.string.apps_title), appsSummary(model), onClick = { open(AppsKey) })
+                        NavRow(VisorIcons.Apps, stringResource(R.string.apps_title), appsSummary(ui), onClick = { open(AppsKey) })
                     }
                 }
                 // The Display's own pages, up front rather than inside the Glasses page.
@@ -250,7 +246,7 @@ fun SettingsScreen(open: (NavKey) -> Unit, model: SettingsViewModel = hiltViewMo
                     item(key = "card-$i") {
                         Column(Modifier.padding(top = 14.dp)) {
                             for (topic in card.filter { it.shownOn(ui.product) }) {
-                                NavRow(topic.icon, stringResource(topic.title), summary(topic, model, ui.settings, ui.product), onClick = { open(topic.navKey()) })
+                                NavRow(topic.icon, stringResource(topic.title), summary(topic, model, ui), onClick = { open(topic.navKey()) })
                             }
                         }
                     }
@@ -261,13 +257,13 @@ fun SettingsScreen(open: (NavKey) -> Unit, model: SettingsViewModel = hiltViewMo
                     Column(Modifier.padding(top = 14.dp)) {
                         NavRow(VisorIcons.Code, stringResource(R.string.advanced_title), pluralStringResource(R.plurals.advanced_group_sum_changed, all.size, all.size, changed), onClick = { open(AdvancedKey) })
                         AppLanguageRow()
-                        val last by model.lastBackup.collectAsStateWithLifecycle()
+                        val last = ui.lastBackup
                         NavRow(
                             VisorIcons.Archive, stringResource(R.string.backup_title),
                             last?.let { stringResource(R.string.backup_sum_last, it.dateWords()) } ?: stringResource(R.string.backup_sum_never),
                             onClick = { open(BackupKey()) },
                         )
-                        val newer by model.newer.collectAsStateWithLifecycle()
+                        val newer = ui.newer
                         val version = BuildConfig.VERSION_NAME
                         NavRow(
                             VisorIcons.Info, stringResource(R.string.about_title),
@@ -300,7 +296,7 @@ fun SettingsScreen(open: (NavKey) -> Unit, model: SettingsViewModel = hiltViewMo
                     onClickLabel = stringResource(R.string.glasses_title), role = Role.Button,
                 ) { open(GlassesKey) },
         ) {
-            val remembered by model.lastBattery.collectAsStateWithLifecycle()
+            val remembered = ui.lastBattery
             StatusPill(
                 ui.glasses, mood, remembered, onChangeOwner = { open(OnboardingKey(login = true, address = it)) },
                 modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 26.dp).graphicsLayer { alpha = (1f - (scrollFold * 2.5f).coerceIn(0f, 1f)) * stage.shown(spot) },
@@ -569,7 +565,9 @@ private fun Tile(id: String, model: TileActions, open: (NavKey) -> Unit, onLift:
 
 /** A topic in a few words: where its main settings stand now. */
 @Composable
-private fun summary(topic: Topic, model: SettingsSummaries, state: SettingsState, product: Int?): String {
+private fun summary(topic: Topic, model: SettingsSummaries, ui: SettingsUiState): String {
+    val state = ui.settings
+    val product = ui.product
     val context = LocalContext.current
     val settings = model.map
     @Composable fun shown(key: String): String? = state.valueOf(key, settings.catalogue[key])?.let { settings.spec(key).words(it) }
@@ -577,8 +575,8 @@ private fun summary(topic: Topic, model: SettingsSummaries, state: SettingsState
     val changed = topic.keys.count { state.changed(it, settings.catalogue[it]) }
     val base = when (topic) {
         Topic.META_AI -> {
-            val config by model.config.collectAsStateWithLifecycle()
-            val sessionVoices by model.sessionVoices.collectAsStateWithLifecycle()
+            val config = ui.config
+            val sessionVoices = ui.sessionVoices
             assistantWords(config.copy(tts = if (config.tts == TtsPath.GLASSES && model.value(VOICE_KEY).phoneSpeaksVoice(sessionVoices)) TtsPath.PHONE else config.tts))
         }
         Topic.LANGUAGE -> {
@@ -591,8 +589,8 @@ private fun summary(topic: Topic, model: SettingsSummaries, state: SettingsState
             ).joinToString(" · ")
         }
         Topic.NOTIFICATIONS -> {
-            val on by model.notificationsOn.collectAsStateWithLifecycle()
-            val muted by model.mutedApps.collectAsStateWithLifecycle()
+            val on = ui.notificationsOn
+            val muted = ui.mutedApps
             if (!on) stringResource(R.string.sum_notify_off)
             else listOfNotNull(
                 if (muted.isEmpty()) stringResource(R.string.sum_notify_all) else pluralStringResource(R.plurals.sum_notify_muted, muted.size, muted.size),
@@ -605,8 +603,8 @@ private fun summary(topic: Topic, model: SettingsSummaries, state: SettingsState
         ).joinToString(" · ")
         Topic.BAND -> {
             // The Display reports the band it holds.
-            val glasses by model.glasses.collectAsStateWithLifecycle()
-            val paired by model.pairedBands.collectAsStateWithLifecycle()
+            val glasses = ui.glasses
+            val paired = ui.pairedBands
             val ready = glasses.link == LinkState.READY
             LaunchedEffect(ready) { if (ready) model.askBands() }
             val device = glasses.deviceState
@@ -618,7 +616,7 @@ private fun summary(topic: Topic, model: SettingsSummaries, state: SettingsState
             stringResource(R.string.sum_headphone).takeIf { isOn("sg_headphone_mode_enabled") == true },
         ).joinToString(" · ")
         Topic.HEARING -> {
-            val features by model.featuresState.collectAsStateWithLifecycle()
+            val features = ui.features
             val hearing = Feature.entries.filter { it.topic == Topic.HEARING && it.offeredOn(product) }
             // Nothing read yet says nothing rather than all off.
             val known = hearing.any { (features.standings[it] ?: Standing.UNKNOWN) != Standing.UNKNOWN }
@@ -631,12 +629,12 @@ private fun summary(topic: Topic, model: SettingsSummaries, state: SettingsState
         ).joinToString(" · ")
         Topic.CAMERA -> listOfNotNull(shown("resolution_and_framerate"), shown("video_duration_ms")).joinToString(" · ")
         Topic.PHOTOS -> {
-            val mode by model.importMode.collectAsStateWithLifecycle()
+            val mode = ui.importMode
             val places by rememberOnResume { context.placesAllowed() }
             listOf(stringResource(R.string.sum_import, stringResource(mode.title).lowercase(LocalLocale.current.platformLocale)), stringResource(if (places) R.string.sum_places_on else R.string.sum_places_off)).joinToString(" · ")
         }
         Topic.LIVE -> {
-            val live by model.liveSettings.collectAsStateWithLifecycle()
+            val live = ui.liveSettings
             listOf(
                 if (live.manual) live.quality.label else stringResource(R.string.live_auto),
                 stringResource(R.string.sum_replay, spanWords(live.replaySeconds.toLong())),
@@ -685,14 +683,16 @@ private class SearchHits(val pages: List<Triple<Int, Int?, NavKey>>, val toggles
 
 /** Search over every page, Visor's own switches and every glasses setting. */
 @Composable
-private fun searchHits(query: String, model: SettingsSummaries, state: SettingsState, product: Int?): SearchHits {
+private fun searchHits(query: String, model: SettingsSummaries, ui: SettingsUiState): SearchHits {
+    val state = ui.settings
+    val product = ui.product
     val needle = query.trim().lowercase()
     // A word may be a stem, which then also catches the whole word typed out.
     val pages = pageHits(product).filter { (title, words, _) ->
         needle in stringResource(title).lowercase() ||
             words?.let { stringResource(it).split(',') }.orEmpty().any { needle in it || (it.length >= 4 && it in needle) }
     }
-    val unoffered by model.unoffered.collectAsStateWithLifecycle()
+    val unoffered = ui.unoffered
     val toggles = model.allToggles.filter { t ->
         t.id !in unoffered && (needle in stringResource(t.label).lowercase() || (t.note?.let { needle in stringResource(it).lowercase() } ?: false))
     }

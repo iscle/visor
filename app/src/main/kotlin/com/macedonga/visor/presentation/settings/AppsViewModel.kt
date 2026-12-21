@@ -30,7 +30,7 @@ class AppsViewModel @Inject constructor(
     private val kitNetwork: KitNetworkRepository,
     private val developer: DeveloperRepository,
 ) : ViewModel(), AppsActions {
-    val grants: StateFlow<Map<String, KitGrant>> = kitGrants.all
+    private val grants: StateFlow<Map<String, KitGrant>> = kitGrants.all
     val networkOn: StateFlow<Boolean> = networkClients.on
     val lan: StateFlow<Boolean> = networkClients.lan
     val programs: StateFlow<List<NetworkClient>> = networkClients.all

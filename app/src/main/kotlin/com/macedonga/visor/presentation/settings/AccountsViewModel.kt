@@ -40,28 +40,28 @@ class AccountsViewModel @Inject constructor(
 ) : ViewModel() {
 
     /** The account the glasses asked for from one of their apps; its row leads. */
-    val asked: StateFlow<LinkedAccountType?> = prompt.asked
+    private val asked: StateFlow<LinkedAccountType?> = prompt.asked
 
     // Null until the glasses answer.
     private val _meta = MutableStateFlow<Boolean?>(null)
-    val meta: StateFlow<Boolean?> = _meta.asStateFlow()
+    private val meta: StateFlow<Boolean?> = _meta.asStateFlow()
 
     private val _busy = MutableStateFlow<AccountRow?>(null)
     val busy: StateFlow<AccountRow?> = _busy.asStateFlow()
 
     private val _metaResult = MutableStateFlow<LinkOutcome?>(null)
-    val metaResult: StateFlow<LinkOutcome?> = _metaResult.asStateFlow()
+    private val metaResult: StateFlow<LinkOutcome?> = _metaResult.asStateFlow()
 
     private val _linkedResults = MutableStateFlow<Map<LinkedAccountType, LinkOutcome>>(emptyMap())
-    val linkedResults: StateFlow<Map<LinkedAccountType, LinkOutcome>> = _linkedResults.asStateFlow()
+    private val linkedResults: StateFlow<Map<LinkedAccountType, LinkOutcome>> = _linkedResults.asStateFlow()
 
     // The provider accounts Meta lists for the user, null until read.
     private val _accounts = MutableStateFlow<Map<LinkedAccountType, LinkedAccountRef>?>(null)
-    val accounts: StateFlow<Map<LinkedAccountType, LinkedAccountRef>?> = _accounts.asStateFlow()
+    private val accounts: StateFlow<Map<LinkedAccountType, LinkedAccountRef>?> = _accounts.asStateFlow()
 
     // Rows whose last link failed without an outcome.
     private val _failed = MutableStateFlow<Set<AccountRow>>(emptySet())
-    val failed: StateFlow<Set<AccountRow>> = _failed.asStateFlow()
+    private val failed: StateFlow<Set<AccountRow>> = _failed.asStateFlow()
 
     val state: StateFlow<AccountsUiState> = uiState(connection.state, meta, busy, metaResult, linkedResults, accounts, asked, failed) {
         AccountsUiState(

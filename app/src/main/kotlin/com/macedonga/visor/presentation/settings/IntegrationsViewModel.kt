@@ -11,14 +11,8 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.StateFlow
 
-/** What the integrations screen shows. */
+/** What the integrations screen and each integration's screen show. */
 data class IntegrationsUiState(
-    val servers: List<McpServer>,
-    val statuses: Map<String, McpStatus>,
-)
-
-/** What the integration screen shows. */
-data class IntegrationUiState(
     val servers: List<McpServer>,
     val statuses: Map<String, McpStatus>,
     val signIn: SignIn,
@@ -26,16 +20,9 @@ data class IntegrationUiState(
 
 @HiltViewModel
 class IntegrationsViewModel @Inject constructor(private val hub: McpRepository) : ViewModel() {
-    val state: StateFlow<IntegrationsUiState> = uiState(hub.store.servers, hub.status) {
-        IntegrationsUiState(hub.store.servers.value, hub.status.value)
+    val state: StateFlow<IntegrationsUiState> = uiState(hub.store.servers, hub.status, hub.signIn) {
+        IntegrationsUiState(hub.store.servers.value, hub.status.value, hub.signIn.value)
     }
-
-    val serverState: StateFlow<IntegrationUiState> = uiState(hub.store.servers, hub.status, hub.signIn) {
-        IntegrationUiState(hub.store.servers.value, hub.status.value, hub.signIn.value)
-    }
-
-    val servers: StateFlow<List<McpServer>> = hub.store.servers
-    val statuses: StateFlow<Map<String, McpStatus>> = hub.status
 
     fun check(id: String) = hub.check(id)
 

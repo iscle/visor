@@ -163,7 +163,7 @@ fun LanguageScreen(model: LanguageViewModel = hiltViewModel()) {
                 if (language != current) {
                     model.use(language.voices.first())
                     // Asked on the way into phone languages, not again on each one.
-                    if (!model.assistantConfig.value.voicePhotos && current?.partner != true) askingPhotos = true
+                    if (!ui.assistantConfig.voicePhotos && current?.partner != true) askingPhotos = true
                 }
             },
             onDismiss = { pickingPhone = false },

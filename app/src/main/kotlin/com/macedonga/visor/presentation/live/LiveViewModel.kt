@@ -114,7 +114,7 @@ class LiveViewModel @Inject constructor(
     override val decodedSize: StateFlow<VideoSize?> = live.decodedSize
     override val settings: StateFlow<LiveSettings> = settingsRepository.settings
     override val status: StateFlow<LiveStatus> = live.status
-    val running: StateFlow<Boolean> = live.running
+    private val running: StateFlow<Boolean> = live.running
     val onAir: Boolean get() = live.outputs.broadcast.running
     var listening: Boolean
         get() = live.outputs.listening

@@ -12,22 +12,25 @@ import com.macedonga.visor.domain.model.assistant.HearingState
 import com.macedonga.visor.domain.model.assistant.Thresholds
 import com.macedonga.visor.domain.repository.assistant.HearingRepository
 import com.macedonga.visor.domain.repository.settings.FeatureRepository
+import com.macedonga.visor.util.uiState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /** The hearing test: four tones an ear from 40 dB HL in 5 dB steps; the last 1 kHz one counts. */
+/** What the hearing test shows: the step it is at. */
+data class HearingTestUiState(val step: TestStep)
+
 @HiltViewModel
 class HearingTestViewModel @Inject constructor(private val hearing: HearingRepository, private val features: FeatureRepository) : ViewModel(), HearingTestActions {
     private val _step = MutableStateFlow<TestStep>(TestStep.Who)
-    val step: StateFlow<TestStep> = _step.asStateFlow()
+    val state: StateFlow<HearingTestUiState> = uiState(_step) { HearingTestUiState(_step.value) }
 
     private val levels = IntArray(TONES.size) { START_DBHL }
     private var testing = false

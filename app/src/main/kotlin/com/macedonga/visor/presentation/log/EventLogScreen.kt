@@ -47,7 +47,8 @@ private val FILE_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd-HHmmss")
 @Composable
 fun EventLogScreen(model: EventLogViewModel = hiltViewModel()) {
     val context = LocalContext.current
-    val lines by model.lines.collectAsStateWithLifecycle()
+    val ui by model.state.collectAsStateWithLifecycle()
+    val lines = ui.lines
     val list = rememberLazyListState()
     val scope = rememberCoroutineScope()
     var clearing by remember { mutableStateOf(false) }

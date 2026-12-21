@@ -133,14 +133,14 @@ class HomeViewModel @Inject constructor(
     val nearby = keeper.connected
 
     /** Null until the store has been read. */
-    val paired: StateFlow<Boolean?> = pairs.saved.map { it?.isNotEmpty() }
+    private val paired: StateFlow<Boolean?> = pairs.saved.map { it?.isNotEmpty() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), pairs.saved.value?.isNotEmpty())
     private val _shots = MutableStateFlow<List<PhoneShot>>(emptyList())
-    val shots: StateFlow<List<PhoneShot>> = _shots.asStateFlow()
+    private val shots: StateFlow<List<PhoneShot>> = _shots.asStateFlow()
     private val _firstName = MutableStateFlow<String?>(null)
-    val firstName: StateFlow<String?> = _firstName.asStateFlow()
+    private val firstName: StateFlow<String?> = _firstName.asStateFlow()
     private val _importView = MutableStateFlow(ImportView())
-    val importView: StateFlow<ImportView> = _importView.asStateFlow()
+    private val importView: StateFlow<ImportView> = _importView.asStateFlow()
 
     val state: StateFlow<HomeUiState> = uiState(
         connection.state,

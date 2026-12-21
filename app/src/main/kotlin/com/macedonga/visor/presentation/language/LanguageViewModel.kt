@@ -26,6 +26,7 @@ data class LanguageUiState(
     val installed: Set<String>,
     val offers: Map<String, PackOffer>,
     val offersProblem: String,
+    val assistantConfig: AssistantConfig,
 )
 
 @HiltViewModel
@@ -41,8 +42,7 @@ class LanguageViewModel @Inject constructor(
         installer.work,
         installer.installed,
         installer.offers,
-        installer.offersProblem,
-    ) {
+        installer.offersProblem, assistant.config,) {
         LanguageUiState(
             glasses = connection.state.value,
             settings = settings.state.value,
@@ -50,11 +50,11 @@ class LanguageViewModel @Inject constructor(
             installed = installer.installed.value,
             offers = installer.offers.value,
             offersProblem = installer.offersProblem.value,
+            assistantConfig = assistant.config.value,
         )
     }
 
     val specs: Map<String, SettingSpec> get() = settings.specs
-    val assistantConfig: StateFlow<AssistantConfig> = assistant.config
 
     fun refreshOffers() = installer.refreshOffers()
 

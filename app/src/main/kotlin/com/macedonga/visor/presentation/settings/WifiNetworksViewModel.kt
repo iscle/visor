@@ -39,17 +39,17 @@ class WifiNetworksViewModel @Inject constructor(
 
     // Null until the glasses answer.
     private val _networks = MutableStateFlow<List<String>?>(null)
-    val networks: StateFlow<List<String>?> = _networks.asStateFlow()
+    private val networks: StateFlow<List<String>?> = _networks.asStateFlow()
 
     private val _busy = MutableStateFlow(false)
     val busy: StateFlow<Boolean> = _busy.asStateFlow()
 
     private val _result = MutableStateFlow<WifiResult?>(null)
-    val result: StateFlow<WifiResult?> = _result.asStateFlow()
+    private val result: StateFlow<WifiResult?> = _result.asStateFlow()
 
     // True once a read of the list has finished, so a failed one shows only after it.
     private val _tried = MutableStateFlow(false)
-    val tried: StateFlow<Boolean> = _tried.asStateFlow()
+    private val tried: StateFlow<Boolean> = _tried.asStateFlow()
 
     private val _adding = MutableStateFlow(Adding())
 

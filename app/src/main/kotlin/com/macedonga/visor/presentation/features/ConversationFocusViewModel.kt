@@ -18,6 +18,7 @@ data class ConversationFocusUiState(
     val features: FeaturesState,
     val hearing: HearingState,
     val tuning: Pair<FocusStyle, Int>,
+    val onWear: Boolean,
 )
 
 @HiltViewModel
@@ -25,11 +26,10 @@ class ConversationFocusViewModel @Inject constructor(
     private val features: FeatureRepository,
     private val hearing: HearingRepository,
 ) : ViewModel(), FocusActions {
-    val state: StateFlow<ConversationFocusUiState> = uiState(features.state, hearing.state, features.focus) {
-        ConversationFocusUiState(features.state.value, hearing.state.value, features.focus.value)
+    val state: StateFlow<ConversationFocusUiState> = uiState(features.state, hearing.state, features.focus, features.focusOnWear) {
+        ConversationFocusUiState(features.state.value, hearing.state.value, features.focus.value, onWear = features.focusOnWear.value)
     }
 
-    val onWear: StateFlow<Boolean> = features.focusOnWear
 
     override fun check() = features.check()
 

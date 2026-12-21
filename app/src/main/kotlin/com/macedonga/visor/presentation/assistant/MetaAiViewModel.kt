@@ -67,7 +67,7 @@ class MetaAiViewModel @Inject constructor(
     private val diary = assistant.diary
     var speechPace: Float by assistant::speechPace
     val turns: StateFlow<List<TurnRecord>> = diary.turns
-    val memories: StateFlow<List<Memory>> = diary.memories
+    private val memories: StateFlow<List<Memory>> = diary.memories
 
     // Built only for the screen that reads it.
     val days: StateFlow<List<DiaryDay>> by lazy {
@@ -78,16 +78,16 @@ class MetaAiViewModel @Inject constructor(
 
     private val _deleted = MutableStateFlow<List<TurnRecord>>(emptyList())
     /** What was just deleted, while it can still be brought back. */
-    val deleted: StateFlow<List<TurnRecord>> = _deleted.asStateFlow()
+    private val deleted: StateFlow<List<TurnRecord>> = _deleted.asStateFlow()
     private var finishing: Job? = null
 
     private val _forgotten = MutableStateFlow<Memory?>(null)
-    val forgotten: StateFlow<Memory?> = _forgotten.asStateFlow()
+    private val forgotten: StateFlow<Memory?> = _forgotten.asStateFlow()
     private var forgetting: Job? = null
 
     private val _asking = MutableStateFlow<Set<String>>(emptySet())
     /** Turns asked again from this page, waiting for their new answer however old they are. */
-    val asking: StateFlow<Set<String>> = _asking.asStateFlow()
+    private val asking: StateFlow<Set<String>> = _asking.asStateFlow()
 
     val memoriesState: StateFlow<MemoriesUiState> = uiState(memories, forgotten) {
         MemoriesUiState(memories.value, forgotten.value)

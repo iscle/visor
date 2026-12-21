@@ -226,8 +226,9 @@ private fun toolsWords(n: Int) = pluralStringResource(R.plurals.mcp_tools, n, n)
 /** For the assistant's settings: what the integrations come to, in a line. */
 @Composable
 fun integrationsSummary(model: IntegrationsViewModel = hiltViewModel()): String? {
-    val servers by model.servers.collectAsStateWithLifecycle()
-    val statuses by model.statuses.collectAsStateWithLifecycle()
+    val ui by model.state.collectAsStateWithLifecycle()
+    val servers = ui.servers
+    val statuses = ui.statuses
     return when (servers.size) {
         0 -> null
         1 -> servers[0].name + " · " + statusLine(servers[0], statuses[servers[0].id])
@@ -344,7 +345,7 @@ private fun FieldLabel(text: String, first: Boolean = false) {
 @Composable
 fun IntegrationScreen(id: String, onGone: () -> Unit, model: IntegrationsViewModel = hiltViewModel()) {
     val context = LocalContext.current
-    val ui by model.serverState.collectAsStateWithLifecycle()
+    val ui by model.state.collectAsStateWithLifecycle()
     val server = ui.servers.firstOrNull { it.id == id }
     if (server == null) {
         LaunchedEffect(Unit) { onGone() }

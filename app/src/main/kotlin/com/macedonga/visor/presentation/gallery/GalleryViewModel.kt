@@ -88,19 +88,19 @@ class GalleryViewModel @Inject constructor(
         .stateIn<Merged?>(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
 
     /** Null until the phone's library is first read. */
-    val items: StateFlow<List<GalleryItem>?> = merged.map { it?.items }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
+    private val items: StateFlow<List<GalleryItem>?> = merged.map { it?.items }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
 
     init {
         // Clip-only copies of live photos go.
         viewModelScope.launch { merged.collect { m -> m?.superseded?.takeIf { it.isNotEmpty() }?.let(library::remove) } }
     }
 
-    val previews: StateFlow<Map<String, File>> = media.previews
-    val inFlight: StateFlow<Set<String>> = media.inFlight
+    private val previews: StateFlow<Map<String, File>> = media.previews
+    private val inFlight: StateFlow<Set<String>> = media.inFlight
     val progress: StateFlow<Map<String, Float?>> = media.progress
     val problem: StateFlow<ImportFailure?> = media.problem
-    val overBluetooth: StateFlow<Boolean> = media.overBluetooth
-    val ready: StateFlow<Boolean> = connection.state.map { it.link == LinkState.READY }
+    private val overBluetooth: StateFlow<Boolean> = media.overBluetooth
+    private val ready: StateFlow<Boolean> = connection.state.map { it.link == LinkState.READY }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), connection.state.value.link == LinkState.READY)
 
     /** The person said later to showing where photos were taken. */
@@ -115,7 +115,7 @@ class GalleryViewModel @Inject constructor(
         library.delete(handles.keys) { uri -> handles[uri]?.let(media.index::dismiss) }
     }
 
-    val undoable: StateFlow<Int> = library.undoable
+    private val undoable: StateFlow<Int> = library.undoable
 
     val state: StateFlow<GalleryUiState> = uiState(items, previews, inFlight, problem, overBluetooth, ready, undoable) {
         GalleryUiState(items.value, previews.value, inFlight.value, problem.value, overBluetooth.value, ready.value, undoable.value)

@@ -67,7 +67,7 @@ class WebAppsViewModel @Inject constructor(
         }
     }
 
-    val apps: StateFlow<List<WebApp>> = webApps.apps
+    private val apps: StateFlow<List<WebApp>> = webApps.apps
 
     /** The VDK scopes each web app's origin holds. */
     val access: StateFlow<Map<String, Set<Scope>>> = kit.grants
@@ -123,10 +123,10 @@ class WebAppsViewModel @Inject constructor(
 
     // The words for what the last action came to, as a string id.
     private val _note = MutableStateFlow<Int?>(null)
-    val note: StateFlow<Int?> = _note.asStateFlow()
+    private val note: StateFlow<Int?> = _note.asStateFlow()
 
     private val _catalogue = MutableStateFlow<CatalogueState>(CatalogueState.Loading)
-    val catalogue: StateFlow<CatalogueState> = _catalogue.asStateFlow()
+    private val catalogue: StateFlow<CatalogueState> = _catalogue.asStateFlow()
 
     val state: StateFlow<WebAppsUiState> = uiState(connection.state, apps, note, catalogue, access, bluetoothOrigins) {
         WebAppsUiState(connection.state.value, apps.value, note.value, catalogue.value, access.value, bluetoothOrigins.value)

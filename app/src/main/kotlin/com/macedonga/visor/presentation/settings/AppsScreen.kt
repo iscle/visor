@@ -117,11 +117,11 @@ fun AppsScreen(model: AppsViewModel = hiltViewModel()) {
 
 /** What the main settings say about the apps: how many apps, web apps and programs, or that there are none yet. */
 @Composable
-fun appsSummary(model: SettingsSummaries): String {
-    val apps by model.grants.collectAsStateWithLifecycle()
-    val programs by model.programs.collectAsStateWithLifecycle()
-    val open by model.networkOn.collectAsStateWithLifecycle()
-    val web by model.webAppList.collectAsStateWithLifecycle()
+fun appsSummary(ui: SettingsUiState): String {
+    val apps = ui.grants
+    val programs = ui.programs
+    val open = ui.networkOn
+    val web = ui.webApps
     val parts = buildList {
         if (apps.isNotEmpty()) add(pluralStringResource(R.plurals.apps_count, apps.size, apps.size))
         if (web.isNotEmpty()) add(pluralStringResource(R.plurals.apps_webapps_count, web.size, web.size))

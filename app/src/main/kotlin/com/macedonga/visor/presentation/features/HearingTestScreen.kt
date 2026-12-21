@@ -69,7 +69,8 @@ sealed interface TestStep {
 /** The hearing test on the stage: the pair turns to the ear under test. */
 @Composable
 fun HearingTestScreen(model: HearingTestViewModel = hiltViewModel()) = SettingsHost(seeThrough = true) {
-    val step by model.step.collectAsStateWithLifecycle()
+    val ui by model.state.collectAsStateWithLifecycle()
+    val step = ui.step
     val stage = LocalStage.current
     val host = LocalHost.current
     val colors = Visor.colors

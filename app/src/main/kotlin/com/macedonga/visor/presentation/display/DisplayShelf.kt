@@ -68,8 +68,8 @@ fun DisplayShelf(
             )
         }
         item(key = "captions") {
-            val captions by model.captions.collectAsStateWithLifecycle()
-            val choice by model.choice.collectAsStateWithLifecycle()
+            val captions = ui.captions
+            val choice = ui.choice
             ToolCard(
                 VisorIcons.Captions,
                 stringResource(R.string.captions_title),
@@ -89,7 +89,7 @@ fun DisplayShelf(
             )
         }
         item(key = "mirror") {
-            val mirror by model.mirror.collectAsStateWithLifecycle()
+            val mirror = ui.mirror
             ToolCard(
                 VisorIcons.Mirror,
                 stringResource(R.string.mirror_title),

@@ -112,7 +112,7 @@ private fun GroupRow(group: String, keys: List<String>, state: SettingsState, ma
 /** One firmware group, every key in it. */
 @Composable
 fun SettingsGroupScreen(group: String, model: AdvancedViewModel = hiltViewModel()) {
-    val ui by model.groupState.collectAsStateWithLifecycle()
+    val ui by model.state.collectAsStateWithLifecycle()
     val dim = group in DISPLAY_GROUPS && !ui.product.isDisplayProduct()
     val keys = model.map.keys(ui.settings).filter { model.map.spec(it).group == group }.sortedBy { model.map.spec(it).label }
 

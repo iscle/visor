@@ -13,15 +13,9 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.StateFlow
 
-/** What the advanced screen shows. */
+/** What the advanced screen and its group screens show. */
 data class AdvancedUiState(
     val glasses: GlassesState,
-    val settings: SettingsState,
-    val product: Int?,
-)
-
-/** What the settings group screen shows. */
-data class SettingsGroupUiState(
     val settings: SettingsState,
     val product: Int?,
 )
@@ -33,14 +27,10 @@ class AdvancedViewModel @Inject constructor(
     private val lastSeen: LastSeenRepository,
     private val media: MediaImportRepository,
 ) : ViewModel() {
-    val product: StateFlow<Int?> = selectedProduct(settings, lastSeen)
+    private val product: StateFlow<Int?> = selectedProduct(settings, lastSeen)
 
     val state: StateFlow<AdvancedUiState> = uiState(connection.state, settings.state, product) {
         AdvancedUiState(connection.state.value, settings.state.value, product.value)
-    }
-
-    val groupState: StateFlow<SettingsGroupUiState> = uiState(settings.state, product) {
-        SettingsGroupUiState(settings.state.value, product.value)
     }
     val map: SettingsMap get() = settings.map
 

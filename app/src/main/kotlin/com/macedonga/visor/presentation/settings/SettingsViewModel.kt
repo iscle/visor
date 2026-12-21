@@ -38,11 +38,28 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.StateFlow
 
-/** What the settings screen shows. */
+/** What the settings screen shows, its summaries and search included. */
 data class SettingsUiState(
     val glasses: GlassesState,
     val settings: SettingsState,
     val product: Int?,
+    val grants: Map<String, KitGrant>,
+    val programs: List<NetworkClient>,
+    val networkOn: Boolean,
+    val webApps: List<WebApp>,
+    val lastBackup: Long?,
+    val newer: Release?,
+    val lastBattery: LastBattery?,
+    val pinned: List<String>,
+    val unoffered: Set<String>,
+    val features: FeaturesState,
+    val config: AssistantConfig,
+    val sessionVoices: Set<String>,
+    val notificationsOn: Boolean,
+    val mutedApps: Set<String>,
+    val pairedBands: List<PairedBand>?,
+    val importMode: AutoImport,
+    val liveSettings: LiveSettings,
 )
 
 @HiltViewModel
@@ -65,31 +82,39 @@ class SettingsViewModel @Inject constructor(
     private val networkClients: NetworkClientRepository,
     private val webApps: WebAppRepository,
 ) : ViewModel(), TileActions, SettingsSummaries {
-    override val grants: StateFlow<Map<String, KitGrant>> = kitGrants.all
-    override val programs: StateFlow<List<NetworkClient>> = networkClients.all
-    override val networkOn: StateFlow<Boolean> = networkClients.on
-    override val webAppList: StateFlow<List<WebApp>> = webApps.apps
-    val lastBackup: StateFlow<Long?> = backups.last
-    val newer: StateFlow<Release?> = updates.newer
-    val lastBattery: StateFlow<LastBattery?> = lastSeen.battery
-    val pinned: StateFlow<List<String>> = pins.ids
-    override val unoffered: StateFlow<Set<String>> = toggles.unoffered
-    override val featuresState: StateFlow<FeaturesState> = features.state
-    override val config: StateFlow<AssistantConfig> = assistant.config
-    override val sessionVoices: StateFlow<Set<String>> = assistant.sessionVoices
-    override val notificationsOn: StateFlow<Boolean> = notifyChoice.enabled
-    override val mutedApps: StateFlow<Set<String>> = apps.muted
-    override val glasses: StateFlow<GlassesState> = connection.state
-    override val pairedBands: StateFlow<List<PairedBand>?> = bandPeers.bands
-    override val importMode: StateFlow<AutoImport> = importChoice.mode
-    override val liveSettings: StateFlow<LiveSettings> = live.settings
+    private val product: StateFlow<Int?> = selectedProduct(settings, lastSeen)
+
+    val state: StateFlow<SettingsUiState> = uiState(
+        connection.state, settings.state, product, kitGrants.all, networkClients.all, networkClients.on, webApps.apps,
+        backups.last, updates.newer, lastSeen.battery, pins.ids, toggles.unoffered, features.state, assistant.config,
+        assistant.sessionVoices, notifyChoice.enabled, apps.muted, bandPeers.bands, importChoice.mode, live.settings,
+    ) {
+        SettingsUiState(
+            glasses = connection.state.value,
+            settings = settings.state.value,
+            product = product.value,
+            grants = kitGrants.all.value,
+            programs = networkClients.all.value,
+            networkOn = networkClients.on.value,
+            webApps = webApps.apps.value,
+            lastBackup = backups.last.value,
+            newer = updates.newer.value,
+            lastBattery = lastSeen.battery.value,
+            pinned = pins.ids.value,
+            unoffered = toggles.unoffered.value,
+            features = features.state.value,
+            config = assistant.config.value,
+            sessionVoices = assistant.sessionVoices.value,
+            notificationsOn = notifyChoice.enabled.value,
+            mutedApps = apps.muted.value,
+            pairedBands = bandPeers.bands.value,
+            importMode = importChoice.mode.value,
+            liveSettings = live.settings.value,
+        )
+    }
+
     override val allToggles: List<VisorToggle> get() = toggles.all
 
-    val product: StateFlow<Int?> = selectedProduct(settings, lastSeen)
-
-    val state: StateFlow<SettingsUiState> = uiState(connection.state, settings.state, product) {
-        SettingsUiState(connection.state.value, settings.state.value, product.value)
-    }
     override val map: SettingsMap get() = settings.map
 
     override fun toggle(id: String): VisorToggle? = toggles.byId(id)
@@ -113,24 +138,10 @@ interface TileActions {
 /** What the pinned tiles show. */
 data class TilesUi(val pinned: List<String>, val unoffered: Set<String>, val features: FeaturesState)
 
-/** What the settings' summaries and search read: each collects only what its own topic shows. */
+/** What the settings' summaries and search ask of the settings, beside what [SettingsUiState] holds. */
 interface SettingsSummaries {
     val allToggles: List<VisorToggle>
-    val config: StateFlow<AssistantConfig>
-    val featuresState: StateFlow<FeaturesState>
-    val glasses: StateFlow<GlassesState>
-    val grants: StateFlow<Map<String, KitGrant>>
-    val importMode: StateFlow<AutoImport>
-    val liveSettings: StateFlow<LiveSettings>
     val map: SettingsMap
-    val mutedApps: StateFlow<Set<String>>
-    val networkOn: StateFlow<Boolean>
-    val notificationsOn: StateFlow<Boolean>
-    val pairedBands: StateFlow<List<PairedBand>?>
-    val programs: StateFlow<List<NetworkClient>>
-    val sessionVoices: StateFlow<Set<String>>
-    val unoffered: StateFlow<Set<String>>
-    val webAppList: StateFlow<List<WebApp>>
     fun value(key: String): String?
     suspend fun askBands()
 }

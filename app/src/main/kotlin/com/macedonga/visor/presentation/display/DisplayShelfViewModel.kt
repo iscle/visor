@@ -25,6 +25,9 @@ data class DisplayShelfUiState(
     val prompter: PrompterState,
     val band: BandState,
     val glasses: GlassesState,
+    val captions: CaptionsState,
+    val choice: CaptionsChoice,
+    val mirror: ScreencastState,
 )
 
 @HiltViewModel
@@ -38,16 +41,15 @@ class DisplayShelfViewModel @Inject constructor(
     private val screencast: ScreencastRepository,
 ) : ViewModel() {
     val state: StateFlow<DisplayShelfUiState> =
-        uiState(script.text, prompterRepository.state, bandRepository.state, connection.state) {
+        uiState(script.text, prompterRepository.state, bandRepository.state, connection.state, captionsRepository.state, captionsChoices.choice, screencast.state) {
             DisplayShelfUiState(
                 script.text.value,
                 prompterRepository.state.value,
                 bandRepository.state.value,
-                connection.state.value
+                connection.state.value,
+                captions = captionsRepository.state.value,
+                choice = captionsChoices.choice.value,
+                mirror = screencast.state.value,
             )
         }
-
-    val captions: StateFlow<CaptionsState> = captionsRepository.state
-    val choice: StateFlow<CaptionsChoice> = captionsChoices.choice
-    val mirror: StateFlow<ScreencastState> = screencast.state
 }
