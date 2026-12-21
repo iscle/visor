@@ -36,6 +36,7 @@ import com.macedonga.visor.presentation.components.ValueRow
 import com.macedonga.visor.presentation.components.VisorSheet
 import com.macedonga.visor.presentation.components.row
 import com.macedonga.visor.presentation.settings.components.SettingsPage
+import com.macedonga.visor.presentation.settings.components.VisorToggleRow
 
 /** The Live view's settings. */
 @Composable
@@ -206,6 +207,10 @@ fun LiveSettingsScreen(model: LiveViewModel = hiltViewModel()) {
                             { w -> model.update { it.copy(wifi = w) } },
                         )
                     },
+                    // Tried in place of Wi-Fi Direct only, for media too.
+                    if (settings.wifi == LiveWifi.DIRECT) model.toggle("wifi_aware")?.let { aware ->
+                        row { VisorToggleRow(aware, sub = stringResource(R.string.wifi_aware_sub)) }
+                    } else null,
                     if (settings.wifi == LiveWifi.NETWORK) row {
                         ValueRow(
                             stringResource(R.string.wifi_network_name),

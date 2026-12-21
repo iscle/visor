@@ -52,7 +52,9 @@ import com.macedonga.visor.data.internet.PhoneInternet
 import com.macedonga.visor.data.kit.KitTools
 import com.macedonga.visor.data.kit.KitVoices
 import com.macedonga.visor.data.language.PROCESSING_TIMEOUT
+import com.macedonga.visor.data.link.AndroidAwareRadios
 import com.macedonga.visor.data.link.AndroidTransportFactory
+import com.macedonga.visor.data.link.AwareLink
 import com.macedonga.visor.data.link.DefaultLinkKindRepository
 import com.macedonga.visor.data.link.LeaseService
 import com.macedonga.visor.data.link.PeerAppInfo
@@ -87,6 +89,7 @@ import com.macedonga.visor.data.phone.PhoneMessages
 import com.macedonga.visor.data.phone.PhoneSensors
 import com.macedonga.visor.data.phone.PhoneSharing
 import com.macedonga.visor.data.phone.UserLocation
+import com.macedonga.visor.data.preferences.WifiAwareChoice
 import com.macedonga.visor.data.reminders.DefaultReminderRepository
 import com.macedonga.visor.data.storage.Stores
 import com.macedonga.visor.data.webapps.DefaultWebAppRepository
@@ -349,6 +352,11 @@ object ConnectionModule {
 
     @Provides
     @Singleton
+    fun awareLink(@ApplicationContext context: Context, connection: DefaultGlassesRepository, choice: WifiAwareChoice): AwareLink =
+        AwareLink(connection, choice, AndroidAwareRadios(context))
+
+    @Provides
+    @Singleton
     fun liveWifi(
         @ApplicationContext context: Context,
         connection: DefaultGlassesRepository,
@@ -362,6 +370,7 @@ object ConnectionModule {
         notes: LiveNotes,
         scopes: CoroutineScopes,
         @IoDispatcher ioDispatcher: CoroutineDispatcher,
+        aware: AwareLink,
     ): LiveWifiSession = LiveWifiSession(
         context,
         connection,
@@ -375,6 +384,7 @@ object ConnectionModule {
         notes,
         scopes,
         ioDispatcher = ioDispatcher,
+        aware = aware,
     )
 
     @Provides

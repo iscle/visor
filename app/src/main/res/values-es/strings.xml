@@ -254,6 +254,8 @@
     <string name="live_wifi_password_saved">Guardada en las gafas</string>
     <string name="live_wifi_password_hint">Contraseña (déjala en blanco si está guardada en las gafas)</string>
     <string name="live_wifi_network_note">Las gafas se conectan a esta red Wi-Fi y transmiten al móvil por la red local. Usa una red de 2,4 GHz: una de 5 GHz a 80 MHz bloquea el Wi-Fi de las gafas.</string>
+    <string name="wifi_aware">Wi-Fi Aware (experimental)</string>
+    <string name="wifi_aware_sub">Los archivos y la vista en directo prueban primero Wi-Fi Aware y luego Wi-Fi Direct, como siempre. Requiere Android 14 y un móvil con emparejamiento Wi-Fi Aware.</string>
     <string name="language_voice">Voz</string>
     <string name="voice_ai_named">%1$s (voz de IA)</string>
     <string name="voice_pitch_higher">Tono más agudo</string>

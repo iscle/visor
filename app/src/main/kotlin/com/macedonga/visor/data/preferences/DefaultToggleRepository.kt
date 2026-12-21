@@ -79,6 +79,15 @@ class CardsOnDisplay @Inject constructor(stores: Stores) {
     fun set(on: Boolean) = saved.update { on }
 }
 
+/** Whether media and the Live view try Wi-Fi Aware before Wi-Fi Direct; experimental, so off by default. */
+@Singleton
+class WifiAwareChoice @Inject constructor(stores: Stores) {
+    private val saved = stores.part(Shelf.SETTINGS, "wifi_aware", false)
+    val on: StateFlow<Boolean> get() = saved.state
+
+    fun set(on: Boolean) = saved.update { on }
+}
+
 /** Visor's own switches, the ones that live on the phone and work with the glasses away. */
 @Singleton
 class DefaultToggleRepository @Inject constructor(
@@ -89,6 +98,7 @@ class DefaultToggleRepository @Inject constructor(
     keep: KeepOnGlasses,
     confirm: ConfirmOnDisplay,
     cards: CardsOnDisplay,
+    aware: WifiAwareChoice,
     scopes: CoroutineScopes,
 ) : ToggleRepository {
     private val scope = scopes.default("VisorToggles")
@@ -142,6 +152,7 @@ class DefaultToggleRepository @Inject constructor(
         VisorToggle("keep_on_glasses", R.string.keep_on_glasses, null, Topic.PHOTOS, keep.on, keep::set),
         VisorToggle("confirm_on_display", R.string.confirm_on_display, R.string.confirm_on_display_sub, Topic.META_AI, confirm.on, confirm::set),
         VisorToggle("cards_on_display", R.string.cards_on_display, R.string.cards_on_display_sub, Topic.META_AI, cards.on, cards::set),
+        VisorToggle("wifi_aware", R.string.wifi_aware, R.string.wifi_aware_sub, Topic.LIVE, aware.on, aware::set),
     )
 
     override val unoffered: StateFlow<Set<String>> = assistant.config.map(::unofferedOf).stateIn(scope, SharingStarted.Eagerly, unofferedOf(assistant.config.value))

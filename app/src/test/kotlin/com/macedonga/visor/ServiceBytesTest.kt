@@ -408,7 +408,7 @@ class ServiceBytesTest {
 
     private fun liveStream(glasses: DefaultGlassesRepository, store: DefaultOwnedPairsRepository, hosts: SessionHostFactory, mhz: LastFrequency, albums: DefaultAlbumRepository): DefaultLiveRepository {
         val notes = LiveNotes(); val device = LiveDevice(glasses); val appStart = LiveAppStart(SnApp(), notes); val meter = LinkMeter()
-        val wifi = LiveWifiSession(app, glasses, store, hosts, meter, mhz, device = device, appStart = appStart, notes = notes, scopes = testScopes(), ioDispatcher = Dispatchers.IO)
+        val wifi = LiveWifiSession(app, glasses, store, hosts, meter, mhz, device = device, appStart = appStart, notes = notes, scopes = testScopes(), ioDispatcher = Dispatchers.IO, aware = awareOff(glasses))
         val outputs = DefaultLiveOutputRepository(app, albums, testScopes(), ioDispatcher = Dispatchers.IO)
         return DefaultLiveRepository(app, glasses, DefaultLiveFrameRepository(), outputs, meter, wifi, LiveControl(wifi, device, StreamProto(), notes), LiveLadder(), device, appStart, notes, testScopes(), ioDispatcher = Dispatchers.IO)
     }
@@ -421,7 +421,7 @@ class ServiceBytesTest {
         val notes = MediaNotes(app)
         return DefaultMediaImportRepository(
             app, albums, glasses, airship, settings, PhoneSteady(stores, settings, seen, glasses, testScopes()), KeepOnGlasses(stores),
-            CaptureList(), PreviewFetcher(app, glasses, notes), WifiImport(app, glasses, airship, store, hosts, mhz, notes, testScopes()), BluetoothImport(glasses, notes),
+            CaptureList(), PreviewFetcher(app, glasses, notes), WifiImport(app, glasses, airship, store, hosts, mhz, notes, testScopes(), awareOff(glasses)), BluetoothImport(glasses, notes),
             BugReports(app, glasses, notes), notes, testScopes(), ioDispatcher = Dispatchers.IO,
         )
     }

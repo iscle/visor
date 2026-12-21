@@ -217,7 +217,7 @@ class MediaImportTest {
         val notes = MediaNotes(app)
         val store = DefaultOwnedPairsRepository(folder(), KeystoreSealer(), Dispatchers.IO)
         fun wifi(glasses: DefaultGlassesRepository) =
-            WifiImport(app, glasses, AirshipReceiver(folder()), store, { _, _ -> error("no session") }, LastFrequency(OwnDisk().stores), notes, testScopes())
+            WifiImport(app, glasses, AirshipReceiver(folder()), store, { _, _ -> error("no session") }, LastFrequency(OwnDisk().stores), notes, testScopes(), awareOff(glasses))
         FakeKeystore.install()
         val none = wifi(unstarted())
         assertEquals("no glasses connected", failsWith<WifiUnavailable> { none.fetch(listOf(photo("a"))) }.message)
@@ -234,7 +234,7 @@ class MediaImportTest {
         val (glasses, _) = connected(line)
         val airship = AirshipReceiver(folder())
         val session = PretendSession(line)
-        val wifi = WifiImport(app, glasses, airship, DefaultOwnedPairsRepository(folder(), KeystoreSealer(), Dispatchers.IO), { _, _ -> session }, LastFrequency(OwnDisk().stores), MediaNotes(app), testScopes())
+        val wifi = WifiImport(app, glasses, airship, DefaultOwnedPairsRepository(folder(), KeystoreSealer(), Dispatchers.IO), { _, _ -> session }, LastFrequency(OwnDisk().stores), MediaNotes(app), testScopes(), awareOff(glasses))
         val got = async { wifi.receive(overWifi, key, emptyList()) }
         session.say(LinkStateChanged(LinkState.READY))
         delay(300)
@@ -247,7 +247,7 @@ class MediaImportTest {
     @Test fun `the glasses' EndWifiSession ends the Wi-Fi session at once`() = lineTest { line ->
         val (glasses, _) = connected(line)
         val session = PretendSession(line)
-        val wifi = WifiImport(app, glasses, AirshipReceiver(folder()), DefaultOwnedPairsRepository(folder(), KeystoreSealer(), Dispatchers.IO), { _, _ -> session }, LastFrequency(OwnDisk().stores), MediaNotes(app), testScopes())
+        val wifi = WifiImport(app, glasses, AirshipReceiver(folder()), DefaultOwnedPairsRepository(folder(), KeystoreSealer(), Dispatchers.IO), { _, _ -> session }, LastFrequency(OwnDisk().stores), MediaNotes(app), testScopes(), awareOff(glasses))
         val got = async { wifi.receive(overWifi, key, listOf(photo("a"))) }
         session.say(LinkStateChanged(LinkState.READY))
         session.say(SVC_ATC, MT_END_WIFI_SESSION, ByteArray(0))

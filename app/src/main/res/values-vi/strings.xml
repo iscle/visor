@@ -246,6 +246,8 @@
     <string name="live_wifi_password_saved">Đã lưu trên kính</string>
     <string name="live_wifi_password_hint">Mật khẩu (để trống nếu đã lưu trên kính)</string>
     <string name="live_wifi_network_note">Kính tham gia mạng Wi-Fi này và truyền hình ảnh tới điện thoại qua mạng cục bộ. Hãy dùng mạng 2,4 GHz: băng tần 5 GHz với độ rộng 80 MHz sẽ làm Wi-Fi của kính bị treo.</string>
+    <string name="wifi_aware">Wi-Fi Aware (thử nghiệm)</string>
+    <string name="wifi_aware_sub">Ảnh, video và chế độ xem trực tiếp thử Wi-Fi Aware trước, rồi đến Wi-Fi Direct như thường lệ. Cần Android 14 và điện thoại hỗ trợ ghép nối Wi-Fi Aware.</string>
     <string name="language_voice">Giọng</string>
     <string name="voice_ai_named">%1$s (giọng AI)</string>
     <string name="voice_pitch_higher">Giọng cao</string>

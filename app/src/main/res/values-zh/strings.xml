@@ -249,6 +249,8 @@
     <string name="live_wifi_password_saved">使用眼镜已保存的密码</string>
     <string name="live_wifi_password_hint">密码（若眼镜已保存可留空）</string>
     <string name="live_wifi_network_note">眼镜会加入此 Wi-Fi 并通过局域网向手机推流。建议使用 2.4 GHz 网络：80 MHz 频宽的 5 GHz 网络会导致眼镜 Wi-Fi 卡死。</string>
+    <string name="wifi_aware">Wi-Fi Aware（实验性）</string>
+    <string name="wifi_aware_sub">媒体和实时画面会先尝试 Wi-Fi Aware，然后照常使用 Wi-Fi 直连。需要 Android 14 及支持 Wi-Fi Aware 配对的手机。</string>
     <string name="language_voice">语音</string>
     <string name="voice_ai_named">%1$s（AI 音色）</string>
     <string name="voice_pitch_higher">音调偏高</string>

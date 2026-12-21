@@ -1,6 +1,7 @@
 package com.macedonga.visor.data.media
 
 import android.content.Context
+import com.macedonga.visor.data.glasses.connection.AwareResult
 import com.macedonga.visor.data.glasses.connection.DefaultGlassesRepository
 import com.macedonga.visor.data.glasses.connection.LINK_WIFI
 import com.macedonga.visor.data.glasses.connection.LastFrequency
@@ -10,14 +11,18 @@ import com.macedonga.visor.data.glasses.connection.SVC_ATC
 import com.macedonga.visor.data.glasses.connection.SessionHost
 import com.macedonga.visor.data.glasses.connection.SessionHostFactory
 import com.macedonga.visor.data.glasses.connection.WifiUnavailable
+import com.macedonga.visor.data.glasses.connection.destroyAware
+import com.macedonga.visor.data.glasses.connection.destroyAwareOnceBack
 import com.macedonga.visor.data.glasses.connection.joinGlasses
 import com.macedonga.visor.data.glasses.connection.leaveWifi
 import com.macedonga.visor.data.glasses.connection.leaveWifiOnceBack
+import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.LinkStateChanged
 import com.macedonga.visor.data.glasses.session.ProtocolError
 import com.macedonga.visor.data.glasses.session.ServiceData
 import com.macedonga.visor.data.identity.DefaultOwnedPairsRepository
 import com.macedonga.visor.data.identity.IdentityBundle
+import com.macedonga.visor.data.link.AwareLink
 import com.macedonga.visor.data.media.MediaNotes.Companion.now
 import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.glasses.GlassesLink
@@ -51,6 +56,7 @@ class WifiImport @Inject constructor(
     private val lastFrequency: LastFrequency,
     private val notes: MediaNotes,
     scopes: CoroutineScopes,
+    private val aware: AwareLink,
 ) {
     private val scope = scopes.io("WifiImport")
 
@@ -79,6 +85,7 @@ class WifiImport @Inject constructor(
         val target = connection.state.value.target ?: throw WifiUnavailable("no glasses connected")
         val bundle = store.load(target.serial)
             ?: throw WifiUnavailable("these glasses have no key on this phone")
+        if (aware.on) overAware(target, bundle, captures)?.let { return it }
         val group = PhoneGroup(context, lastFrequency, notes::say)
         var joined = false
         leftWifi = false
@@ -135,10 +142,68 @@ class WifiImport @Inject constructor(
     }
 
     /**
-     * One session over Wi-Fi, held until airship has been quiet for a while or the glasses end it. True when everything
-     * asked for came. The glasses are told to leave the group before it goes.
+     * [fetch] over Wi-Fi Aware, the captures asked for over Bluetooth first. Null when no session came up over it, with
+     * Bluetooth back and the glasses told to stop, for Wi-Fi Direct to be tried as ever.
      */
-    internal suspend fun receive(target: GlassesTarget, bundle: IdentityBundle, captures: List<Capture>): Boolean =
+    internal suspend fun overAware(target: GlassesTarget, bundle: IdentityBundle, captures: List<Capture>): Boolean? {
+        notes.say("Trying Wi-Fi Aware (experimental)")
+        val up = when (val result = aware.open(notes::say)) {
+            is AwareResult.Up -> result
+            is AwareResult.Failed -> {
+                notes.say("Wi-Fi Aware did not come up: ${result.failure.words}. Wi-Fi Direct instead")
+                return null
+            }
+        }
+        leftWifi = false
+        var fellBack = false
+        try {
+            awaited = captures.flatMap { c -> c.wanted.map { it.id } }.toSet()
+            onWifi = true
+            // Out before Bluetooth pauses, as before a join.
+            val asked = CompletableDeferred<Unit>()
+            connection.submit { link ->
+                for (capture in captures) {
+                    for (asset in capture.wanted) if (asset.delivered) link.requestAsset(capture.handle, asset.id)
+                    link.requestCapture(capture.handle, LINK_WIFI)
+                }
+                asked.complete(Unit)
+            }
+            withTimeoutOrNull(ASK_MILLIS) { asked.await() } ?: notes.say("Wi-Fi Aware: the capture requests did not go out over Bluetooth")
+            val path = up.path
+            return receive(GlassesTarget(GlassesLink.Wifi(path.host, path.port, path.sockets), target.serial), bundle, captures) { it.destroyAware() }
+        } catch (unavailable: WifiUnavailable) {
+            notes.say("Wi-Fi Aware: ${unavailable.message}. Wi-Fi Direct instead")
+            fellBack = true
+            return null
+        } finally {
+            awaited = emptySet()
+            withContext(NonCancellable) {
+                up.release()
+                if (onWifi) {
+                    onWifi = false
+                    receiver.abandon()
+                    connection.resume()
+                    // Before Wi-Fi Direct, so the glasses' Wi-Fi is free for the join.
+                    when {
+                        leftWifi -> Unit
+                        fellBack -> connection.destroyAwareOnceBack()
+                        else -> scope.launch { connection.destroyAwareOnceBack() }
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * One session over Wi-Fi, held until airship has been quiet for a while or the glasses end it. True when everything
+     * asked for came. The glasses are told to [leave] the group before it goes.
+     */
+    internal suspend fun receive(
+        target: GlassesTarget,
+        bundle: IdentityBundle,
+        captures: List<Capture>,
+        leave: suspend (DataXConnection) -> Unit = { it.leaveWifi(host = false) },
+    ): Boolean =
         coroutineScope {
             val host = hosts.create(target, bundle)
             val ready = CompletableDeferred<Boolean>()
@@ -201,7 +266,7 @@ class WifiImport @Inject constructor(
                 withContext(NonCancellable) {
                     if (ended) leftWifi = true
                     else if (ready.isCompleted && !lost && !cancelled) {
-                        host.submit { it.leaveWifi(host = false) }
+                        host.submit(leave)
                         leftWifi = true
                         delay(LEAVE_MILLIS)
                     }
@@ -223,6 +288,7 @@ class WifiImport @Inject constructor(
 
     private companion object {
         const val JOIN_TIMEOUT_MILLIS = 45_000L
+        const val ASK_MILLIS = 10_000L
         const val SESSION_TIMEOUT_MILLIS = 45_000L
         const val IDLE_MILLIS = 12_000L
         const val MAX_MILLIS = 30 * 60_000L

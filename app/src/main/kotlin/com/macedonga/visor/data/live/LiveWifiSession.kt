@@ -1,6 +1,7 @@
 package com.macedonga.visor.data.live
 
 import android.content.Context
+import com.macedonga.visor.data.glasses.connection.AwareResult
 import com.macedonga.visor.data.glasses.connection.BAND_AUTO
 import com.macedonga.visor.data.glasses.connection.BW_20MHZ
 import com.macedonga.visor.data.glasses.connection.BW_UNSPECIFIED
@@ -23,6 +24,8 @@ import com.macedonga.visor.data.glasses.connection.SoftApInfo
 import com.macedonga.visor.data.glasses.connection.WifiUnavailable
 import com.macedonga.visor.data.glasses.connection.countryCode
 import com.macedonga.visor.data.glasses.connection.createSoftAp
+import com.macedonga.visor.data.glasses.connection.destroyAware
+import com.macedonga.visor.data.glasses.connection.destroyAwareOnceBack
 import com.macedonga.visor.data.glasses.connection.isDeviceStateType
 import com.macedonga.visor.data.glasses.connection.joinGlasses
 import com.macedonga.visor.data.glasses.connection.lanSocketFactory
@@ -41,6 +44,7 @@ import com.macedonga.visor.data.glasses.session.ServiceData
 import com.macedonga.visor.data.glasses.transport.LinkMeter
 import com.macedonga.visor.data.identity.DefaultOwnedPairsRepository
 import com.macedonga.visor.data.identity.IdentityBundle
+import com.macedonga.visor.data.link.AwareLink
 import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.glasses.GlassesLink
 import com.macedonga.visor.domain.model.glasses.GlassesTarget
@@ -95,6 +99,7 @@ class LiveWifiSession(
     private val notes: LiveNotes,
     scopes: CoroutineScopes,
     private val ioDispatcher: CoroutineDispatcher,
+    private val aware: AwareLink,
 ) {
     private val scope = scopes.default("LiveWifi")
 
@@ -120,6 +125,8 @@ class LiveWifiSession(
     private var activeWifi = LiveWifi.DIRECT
     private var activeSsid = ""
     private var glassesNetwork: GlassesNetwork? = null
+    // The Wi-Fi Aware run the session is on, when it is.
+    private var awareUp: AwareResult.Up? = null
 
     @Volatile
     private var tearingDown = false
@@ -198,6 +205,7 @@ class LiveWifiSession(
             !context.wifiDirectAllowed() -> return false.also { say("Allow Wi-Fi Direct first"); report?.fail(LiveProblem.WIFI_DIRECT_DENIED) }
         }
         val (target, bundle) = keyed(report) ?: return false
+        if (aware.on && bringUpAware(target, bundle, band, report)) return true
         return try {
             val g = PhoneGroup(context, lastFrequency).also { group = it }
             say("Starting Wi-Fi Direct")
@@ -236,6 +244,44 @@ class LiveWifiSession(
             report?.failUnlessRestarting(LiveProblem.JOIN_FAILED)
             false
         }
+    }
+
+    /**
+     * The session over Wi-Fi Aware, where Wi-Fi Direct was asked for. False when none came up over it, with Bluetooth
+     * back and the glasses told to stop, for Wi-Fi Direct to go on as ever.
+     */
+    internal suspend fun bringUpAware(target: GlassesTarget, bundle: IdentityBundle, band: Int, report: LiveWifiReport?): Boolean {
+        say("Trying Wi-Fi Aware (experimental)")
+        val up = when (val result = aware.open(::say)) {
+            is AwareResult.Up -> result
+            is AwareResult.Failed -> {
+                say("Wi-Fi Aware did not come up: ${result.failure.words}. Wi-Fi Direct instead")
+                return false
+            }
+        }
+        awareUp = up
+        activeWifi = LiveWifi.DIRECT
+        activeSsid = ""
+        groupBand = band
+        report?.step(StartStep.GLASSES)
+        if (open(target, bundle, up.path.host, up.path.port, up.path.sockets, report, quiet = true)) return true
+        say("Wi-Fi Aware: no session over it. Wi-Fi Direct instead")
+        dropAware(up)
+        return false
+    }
+
+    // A session over Aware that never opened goes, Bluetooth comes back, and the glasses hear the stop before a join.
+    private suspend fun dropAware(up: AwareResult.Up) = withContext(NonCancellable) {
+        tearingDown = true
+        host?.stop()
+        host = null
+        events?.cancel()
+        events = null
+        up.release()
+        awareUp = null
+        connection.resume()
+        connection.destroyAwareOnceBack()
+        tearingDown = false
     }
 
     /** The glasses connected now and their key, or null once the reason is shown. */
@@ -378,6 +424,7 @@ class LiveWifiSession(
         port: Int,
         sockets: SocketFactory? = null,
         report: LiveWifiReport?,
+        quiet: Boolean = false,
     ): Boolean {
         heard.clear()
         val host = hosts.create(GlassesTarget(GlassesLink.Wifi(address, port, sockets), target.serial), bundle)
@@ -415,7 +462,7 @@ class LiveWifiSession(
         connection.pause(if (report != null) "Paused while the live view runs over Wi-Fi" else "Paused while a transfer runs over Wi-Fi")
         return if (withTimeoutOrNull(45_000) { ready.await() } != true) {
             say("The glasses did not open a session over Wi-Fi")
-            report?.failUnlessRestarting(LiveProblem.SESSION_FAILED)
+            if (!quiet) report?.failUnlessRestarting(LiveProblem.SESSION_FAILED)
             false
         } else {
             wifiReady = true
@@ -484,12 +531,14 @@ class LiveWifiSession(
         _session.value = null
         val host = this@LiveWifiSession.host
         this@LiveWifiSession.host = null
+        val awareRun = awareUp
+        awareUp = null
         var sentLeave = false
         if (host != null) {
             // Leave the network, or close their own, so the next join finds their Wi-Fi free.
             if (hadSession && !_lost.value) {
                 val hosting = onGlassesNetwork
-                host.submit { it.leaveWifi(hosting) }
+                if (awareRun != null) host.submit { it.destroyAware() } else host.submit { it.leaveWifi(hosting) }
                 sentLeave = true
                 delay(300)
             }
@@ -501,12 +550,14 @@ class LiveWifiSession(
         group = null
         glassesNetwork?.leave()
         glassesNetwork = null
+        awareRun?.release()
         if (host != null) {
             connection.resume()
             say("Back on Bluetooth")
         }
         // Over Wi-Fi they may not have heard it; ask over Bluetooth so they do not stay stuck on the AP.
         when {
+            awareRun != null -> if (!sentLeave) scope.launch { connection.destroyAwareOnceBack() }
             onGlassesNetwork -> scope.launch { connection.leaveWifiOnceBack(host = true) }
             onLanNetwork && !sentLeave -> scope.launch { connection.leaveWifiOnceBack(host = false) }
         }

@@ -247,6 +247,8 @@
     <string name="live_wifi_password_saved">안경에 저장됨</string>
     <string name="live_wifi_password_hint">비밀번호 (안경에 저장되어 있으면 비워 두세요)</string>
     <string name="live_wifi_network_note">안경이 이 Wi-Fi에 연결해 로컬 네트워크로 휴대전화에 스트리밍합니다. 2.4 GHz 네트워크를 사용하세요. 80 MHz 대역폭의 5 GHz는 안경 Wi-Fi가 멈출 수 있습니다.</string>
+    <string name="wifi_aware">Wi-Fi Aware (실험적)</string>
+    <string name="wifi_aware_sub">미디어와 라이브 보기가 먼저 Wi-Fi Aware를 시도한 뒤 평소처럼 Wi-Fi Direct를 사용합니다. Android 14와 Wi-Fi Aware 페어링을 지원하는 휴대전화가 필요합니다.</string>
     <string name="language_voice">음성</string>
     <string name="voice_ai_named">%1$s (AI 음성)</string>
     <string name="voice_pitch_higher">높은 음높이</string>

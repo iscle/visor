@@ -89,6 +89,7 @@ class LivePartsTest {
         val wifi = LiveWifiSession(
             app, glasses, store, hosts, LinkMeter(), LastFrequency(OwnDisk().stores),
             device = device, appStart = appStart, notes = notes, scopes = testScopes(), ioDispatcher = Dispatchers.IO,
+            aware = awareOff(glasses),
         )
         return Parts(notes, device, appStart, wifi, LiveControl(wifi, device, StreamProto(), notes), heard)
     }

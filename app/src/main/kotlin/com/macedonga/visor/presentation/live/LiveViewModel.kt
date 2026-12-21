@@ -36,6 +36,7 @@ import com.macedonga.visor.domain.repository.glasses.WifiNetworkRepository
 import com.macedonga.visor.domain.repository.media.LiveRepository
 import com.macedonga.visor.domain.repository.media.LiveSettingsRepository
 import com.macedonga.visor.domain.repository.settings.ThisPhoneRepository
+import com.macedonga.visor.domain.repository.settings.ToggleRepository
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.gallery.durationWords
 import com.macedonga.visor.util.uiState
@@ -89,6 +90,7 @@ class LiveViewModel @Inject constructor(
     private val settingsRepository: LiveSettingsRepository,
     private val assistant: AssistantRepository,
     private val wifi: WifiNetworkRepository,
+    private val toggles: ToggleRepository,
 ) : ViewModel(), LiveReadings, LiveActions {
     private val settings: StateFlow<LiveSettings> = settingsRepository.settings
     private val status: StateFlow<LiveStatus> = live.status
@@ -286,6 +288,9 @@ class LiveViewModel @Inject constructor(
     override fun stopBroadcast() = outputs.broadcast.stop()
 
     override fun update(change: (LiveSettings) -> LiveSettings) = settingsRepository.update(change)
+
+    /** The Live view's own Visor switches, Wi-Fi Aware's among them. */
+    fun toggle(id: String) = toggles.byId(id)
 
     override fun setOverlay(overlay: LiveOverlay, on: Boolean) =
         settingsRepository.update { it.copy(overlays = if (on) it.overlays + overlay else it.overlays - overlay) }
