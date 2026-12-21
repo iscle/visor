@@ -11,10 +11,13 @@ import org.junit.Test
 
 /** The phone's Wi-Fi Direct group: its name, and where a try goes after one failed. */
 class WifiGroupTest {
-    @Test fun `a group name is DIRECT-Vi- and four random letters`() {
+    @Test fun `a group is named and locked as the Meta app's`() {
         val names = List(20) { PhoneGroup.randomName() }
-        assertTrue(names.all { Regex("DIRECT-Vi-[a-z]{4}").matches(it) })
+        assertTrue(names.all { Regex("DIRECT-FB-[a-z]{4}").matches(it) })
         assertTrue("random", names.toSet().size > 1)
+        val passwords = List(20) { PhoneGroup.randomPassword() }
+        assertTrue(passwords.all { Regex("[a-z]{63}").matches(it) })
+        assertTrue("random", passwords.toSet().size > 1)
     }
 
     @Test fun `a try goes where it was asked, unless one failed there`() {

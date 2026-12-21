@@ -87,7 +87,8 @@ class MapsStore @Inject constructor(
     private class Choices(
         val muted: Boolean = false,
         val mapMode: Int = PERSPECTIVE,
-        val nav2: Boolean = true
+        // Meta's app sends false until the Display says otherwise.
+        val nav2: Boolean = false
     )
 
     // Routing is always REAL: SIMULATED would replay a fake trip.

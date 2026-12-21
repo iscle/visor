@@ -40,6 +40,7 @@ import com.macedonga.visor.util.sizeWords
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.io.IOException
+import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
@@ -385,9 +386,15 @@ class DefaultLanguageRepository @Inject constructor(
                 })
             })
             put("device_artifact_list", JsonArray(emptyList()))
+            // The rest as the Meta app sends them: a session of its own, no constellation device, manifest v1.
+            put("device_ota_session_id", UUID.randomUUID().toString())
             put("device_firmware_full_update_only", false)
             put("device_firmware_rollout_token", JsonNull)
             put("device_manage_mode", JsonNull)
+            put("constellation_device_type", JsonNull)
+            put("constellation_device_firmware_version", JsonNull)
+            put("constellation_device_serial", JsonNull)
+            put("supports_firmware_manifest_v1", true)
         }
         val (status, json) = graph.constellation(token, "FetchConstellationFeatureUpdates", FETCH_UPDATES_DOC, info)
         val responses = json.path("data", "xar_constellation_feature_updates")?.get("constellation_updates_response_info") as? JsonArray

@@ -16,8 +16,8 @@ import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 
-private const val SKU_BY_SERIAL_DOC = "42027378965141777947317603455"
-private const val ASSETS_BY_SERIAL_DOC = "256686669512680180239290821066"
+private const val SKU_BY_SERIAL_DOC = "4202737896304772420844801417"
+private const val ASSETS_BY_SERIAL_DOC = "25668666958136502534293903381"
 // Asset category 2 is the device image the Meta app shows for each pair.
 private const val DEVICE_IMAGE = 2
 
@@ -51,7 +51,10 @@ class MetaPairs @Inject constructor(private val graph: MetaGraph) {
      * pair's SKU comes first; the one for its device type, a stock frame, only when there is none.
      */
     suspend fun pictures(token: Token, serials: List<String>): Map<String, PairPicture> {
-        val variables = buildJsonObject { putJsonArray("serial_numbers") { serials.forEach { add(JsonPrimitive(it)) } } }
+        val variables = buildJsonObject {
+            put("include_status", true)
+            putJsonArray("serial_numbers") { serials.forEach { add(JsonPrimitive(it)) } }
+        }
         val (_, json) = graph.query(token, "WearableDeviceAssetsBySerialNumbers", ASSETS_BY_SERIAL_DOC, variables, locale = null)
         val categories = json.path("data", "xar_wearable_device_assets_by_serial_numbers")?.get("data") as? JsonArray
             ?: return emptyMap()

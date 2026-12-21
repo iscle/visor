@@ -799,21 +799,21 @@ class SettingsTest {
     private fun mapsNow() = maps(0).let { v -> Triple(v.varint(1), v.varint(3), Wire.parse(v.bytes(7)).varint(1)) }
 
     @Test fun `the Display's maps settings`() {
-        // Not muted (2), in perspective (1), nav2 on.
-        assertEquals(Triple(2L, 1L, 1L), mapsNow())
+        // Not muted (2), in perspective (1), nav2 off as in Meta's app.
+        assertEquals(Triple(2L, 1L, 0L), mapsNow())
         fun set(values: ByteArray) = maps(1, Wire.message { bytes(1, values) })
         assertEquals(1L, set(Wire.message { varint(1, 1) }).varint(1))
         set(Wire.message { varint(3, 2) })
-        set(Wire.message { bytes(7, Wire.message { varint(1, 0) }) })
-        assertEquals(Triple(1L, 2L, 0L), mapsNow())
+        set(Wire.message { bytes(7, Wire.message { varint(1, 1) }) })
+        assertEquals(Triple(1L, 2L, 1L), mapsNow())
         restart()
-        assertEquals(Triple(1L, 2L, 0L), mapsNow())
+        assertEquals(Triple(1L, 2L, 1L), mapsNow())
         // Values it does not have change nothing.
         set(Wire.message { varint(1, 9); varint(3, 9) })
-        assertEquals(Triple(1L, 2L, 0L), mapsNow())
-        set(Wire.message { varint(1, 2); varint(3, 1); bytes(7, Wire.message { varint(1, 1) }) })
+        assertEquals(Triple(1L, 2L, 1L), mapsNow())
+        set(Wire.message { varint(1, 2); varint(3, 1); bytes(7, Wire.message { varint(1, 0) }) })
         restart()
-        assertEquals(Triple(2L, 1L, 1L), mapsNow())
+        assertEquals(Triple(2L, 1L, 0L), mapsNow())
     }
 
     @Test fun `with several players, the one that played last`() = runBlocking {

@@ -258,8 +258,6 @@ fun Context.radioTakesTurns(own: Int, group: Int): Boolean {
     return Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE || this.getSystemService(WifiManager::class.java)?.isDualBandSimultaneousSupported != true
 }
 
-private const val ALPHABET = "abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-
 /** The Wi-Fi Direct group's band, as [PhoneGroup.create] takes it. */
 const val BAND_AUTO = 0
 const val BAND_2GHZ = 2
@@ -400,14 +398,15 @@ class PhoneGroup(private val context: Context, private val lastFrequency: LastFr
         private const val ATTEMPTS = 3
         private const val RETRY_MILLIS = 1_000L
         private const val LETTERS = "abcdefghijklmnopqrstuvwxyz"
+        private const val PASSWORD_LENGTH = 63
 
         // Channels 6, 1 and 11, then 149 and 36: where a try goes once one has failed.
         private val CHANNELS_2GHZ = listOf(2437, 2412, 2462)
         private val CHANNELS_5GHZ = listOf(5745, 5180)
 
-        /** A group name as the Meta app makes one, DIRECT- and four random letters, with Visor's tag. */
+        /** A group name as the Meta app makes one: DIRECT-FB- and four random letters. */
         fun randomName(): String =
-            SecureRandom().let { r -> "DIRECT-Vi-" + (1..4).map { LETTERS[r.nextInt(LETTERS.length)] }.joinToString("") }
+            SecureRandom().let { r -> "DIRECT-FB-" + (1..4).map { LETTERS[r.nextInt(LETTERS.length)] }.joinToString("") }
 
         /**
          * The frequency to ask for: [wanted] unless a try failed there, else the first channel of [band] none failed on.
@@ -424,9 +423,9 @@ class PhoneGroup(private val context: Context, private val lastFrequency: LastFr
             return channels.firstOrNull { it !in failed } ?: 0
         }
 
-        /** A Wi-Fi password of 20 random letters and digits. */
+        /** A Wi-Fi password as the Meta app makes one: 63 random lowercase letters. */
         fun randomPassword(): String =
-            SecureRandom().let { r -> (1..20).map { ALPHABET[r.nextInt(ALPHABET.length)] }.joinToString("") }
+            SecureRandom().let { r -> (1..PASSWORD_LENGTH).map { LETTERS[r.nextInt(LETTERS.length)] }.joinToString("") }
 
         private fun reason(code: Int) = when (code) {
             NO_ANSWER -> "Android did not answer"

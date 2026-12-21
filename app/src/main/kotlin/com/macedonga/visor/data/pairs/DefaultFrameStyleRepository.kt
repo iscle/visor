@@ -110,6 +110,7 @@ class DefaultFrameStyleRepository @Inject constructor(
                         .onFailure { log.add("Pictures: ${it.message}") }.getOrNull()
                         ?: return@withLock
                 askedPictures += missing
+                log.add("Pictures: Meta has ${where.size} of ${missing.size}")
                 for ((serial, picture) in where) {
                     // The app is dark: the picture made for a dark background.
                     val bitmap = runSuspendCatching { download(picture.dark ?: picture.light) }.onFailure {

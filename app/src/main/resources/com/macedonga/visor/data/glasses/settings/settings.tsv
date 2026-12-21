@@ -2,7 +2,7 @@
 accessibility_display_daltonizer		int	-1	individual_device_settings	
 accessibility_display_daltonizer_enabled		bool	false	individual_device_settings	
 accessibility_display_magnification_enabled		bool	false	individual_device_settings	
-action_button_assistant_custom_prompt	110	str	what is the weather	individual_device_settings	1
+action_button_assistant_custom_prompt	110	str		individual_device_settings	1
 action_button_assistant_custom_prompt_long_press	123	str		individual_device_settings	
 action_button_spotify_uri		str		individual_device_settings	
 active_device	31	bool	true	individual_device_settings	1
@@ -12,7 +12,7 @@ ai_lens_user_enabled	200	bool	false	individual_device_settings	1
 airship_on_c50_developer_mode	186	bool			
 amazon_music_explicit_songs_blocked	82	bool	false	individual_device_settings	
 ancs_enabled	54	bool	false	individual_device_settings	
-assignable_action_button_long_press_mapping	102	int	0	individual_device_settings	1
+assignable_action_button_long_press_mapping	102	int	2	individual_device_settings	1
 assignable_action_button_short_press_mapping	101	int	4	individual_device_settings	1
 assignable_action_led_mapping	103	int	2	individual_device_settings	1
 assistant_ai_phone_call_enabled	131	bool	false	individual_device_settings	1
@@ -24,14 +24,14 @@ assistant_comms_provider_settings_protobuf	75	str		individual_device_settings	1
 assistant_detailed_logging_enabled	18	bool	false	individual_device_settings	1
 assistant_detailed_logging_mode	68	int	0	individual_device_settings	
 assistant_display_enabled		bool	true	individual_device_settings	
-assistant_enabled	2	bool	false	individual_device_settings	1
-assistant_follow_up_enabled	52	bool	true	individual_device_settings	1
+assistant_enabled	2	bool	true	individual_device_settings	1
+assistant_follow_up_enabled	52	bool	false	individual_device_settings	1
 assistant_llm_enabled	30	bool	true	individual_device_settings	1
 assistant_multimodal_enabled	33	bool	false	individual_device_settings	
 assistant_preview_via_file_handle	12001	bool	false	individual_device_settings	1
 assistant_store_mmai_media	87	bool	false	individual_device_settings	
-assistant_store_voice_recordings	10	bool	true	individual_device_settings	1
-assistant_store_voice_transcripts	9	bool	true	individual_device_settings	1
+assistant_store_voice_recordings	10	bool	false	individual_device_settings	1
+assistant_store_voice_transcripts	9	bool	false	individual_device_settings	1
 assistant_voice_id	4	str	en_US.58	individual_device_settings	1
 assistant_voice_verification_enabled	55	bool	false	individual_device_settings	1
 assistant_wakeword	53	str		individual_device_settings	

@@ -171,6 +171,26 @@ class CatalogueTest {
         assertTrue(map.shows("wear_detection_enabled", GEN3))
     }
 
+    @Test fun `defaults are the ones Meta's app and the glasses start with`() {
+        // Meta's app's own table and the firmware's InternalSetting agree on each of these.
+        val meta = mapOf(
+            "assistant_enabled" to "true",
+            "assistant_follow_up_enabled" to "false",
+            "assignable_action_button_long_press_mapping" to "2",
+            "assistant_store_voice_recordings" to "false",
+            "assistant_store_voice_transcripts" to "false",
+            "action_button_assistant_custom_prompt" to "",
+            "user_setup_ica_toggle_enabled" to "false",
+            "tts_speak_speed" to "100",
+            "notification_volume" to "90",
+            "eis_mode" to "2",
+            "video_duration_ms" to "180000",
+            "mute_announcements_default_duration" to "3600",
+            "capture_mode" to "3",
+        )
+        assertEquals(meta, meta.mapValues { catalogue.getValue(it.key).default })
+    }
+
     @Test fun `no two rows a pair can see share a name`() {
         val map = SettingsMap(catalogue, specs)
         for (product in listOf(GEN2, GEN3, DISPLAY)) {
@@ -322,8 +342,8 @@ class CatalogueTest {
     private companion object {
         const val SETTINGS = """
             accessibility_display_daltonizer null INT '-1' individual_device_settings drive writable
-            action_button_assistant_custom_prompt 110 STR 'what is the weather' individual_device_settings svc31 writable
-            assistant_enabled 2 BOOL 'false' individual_device_settings svc31 writable
+            action_button_assistant_custom_prompt 110 STR '' individual_device_settings svc31 writable
+            assistant_enabled 2 BOOL 'true' individual_device_settings svc31 writable
             audio_balance 225 FLOAT '0.0' individual_device_settings svc31 writable
             capture_mode 105 INT '3' individual_device_settings svc31 writable
             companion_app_locale null STR '' individual_device_settings drive writable

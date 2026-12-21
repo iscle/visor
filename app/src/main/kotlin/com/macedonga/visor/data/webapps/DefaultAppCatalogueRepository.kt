@@ -18,7 +18,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
-private const val CATALOGUE_DOC = "162073133818421355301019414873"
+private const val CATALOGUE_DOC = "162073133810897320918043833139"
 
 class DefaultAppCatalogueRepository @Inject constructor(private val login: DefaultLoginRepository, private val graph: MetaGraph, @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher) : AppCatalogueRepository {
     override suspend fun fetch(serial: String, release: String): List<CatalogueApp> =
