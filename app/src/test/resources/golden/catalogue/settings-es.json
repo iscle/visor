@@ -1,11 +1,23 @@
 [
     [
+        "Custom prompt",
+        "Petición personalizada"
+    ],
+    [
         "Text sent to the assistant, without speaking, when a press of the action button runs Custom prompt.",
         "Texto que se envía al asistente, sin hablar, cuando el botón de acción ejecuta Petición personalizada."
     ],
     [
+        "Hold action button",
+        "Mantener botón de acción"
+    ],
+    [
         "What holding the action button does, such as starting Meta AI, Live AI or a capture.",
         "Qué hace mantener el botón de acción, como iniciar Meta AI, Live AI o una captura."
+    ],
+    [
+        "Press action button",
+        "Pulsar botón de acción"
     ],
     [
         "What one press of the action button does, such as Meta AI, a capture, a call or your music app.",
@@ -14,6 +26,10 @@
     [
         "Lets you ask the assistant questions, including about what you see; off turns it off on the glasses.",
         "Te deja hacer preguntas al asistente, también sobre lo que ves; desactivado, se apaga en las gafas."
+    ],
+    [
+        "Follow-up without \"Hey Meta\"",
+        "Seguir sin decir \"Hey Meta\""
     ],
     [
         "Keeps the mic open briefly after an answer so you can ask a follow-up without saying \"Hey Meta\".",
@@ -38,6 +54,10 @@
     [
         "Lets music and other audio keep playing while you record a video; it may be heard in the clip.",
         "La música y otros sonidos siguen sonando mientras grabas; pueden oírse en el vídeo."
+    ],
+    [
+        "Auto-pause",
+        "Pausa automática"
     ],
     [
         "Pauses music when you take the glasses off and resumes it when you put them back on.",
@@ -80,6 +100,10 @@
         "Envía fotos y vídeos a la nube de Meta para procesarlos con IA y guardarlos un tiempo; la captura automática lo necesita."
     ],
     [
+        "Detailed responses in Live AI",
+        "Respuestas detalladas en Live AI"
+    ],
+    [
         "Gives longer, more descriptive answers about your surroundings during Live AI sessions.",
         "Respuestas más largas y descriptivas sobre tu entorno durante Live AI."
     ],
@@ -108,6 +132,10 @@
         "Permite sesiones de Live AI, con cámara y micrófono encendidos para hablar libremente; gasta más batería."
     ],
     [
+        "Live AI without camera",
+        "Live AI sin cámara"
+    ],
+    [
         "Runs Live AI sessions with the camera off, so you talk with the assistant by voice alone.",
         "Live AI con la cámara apagada: hablas con el asistente solo por voz."
     ],
@@ -128,6 +156,10 @@
         "Un ajuste antiguo de nube; la app de Meta muestra ahora Medios en la nube, que es lo que se comprueba."
     ],
     [
+        "Crop out hat or hair",
+        "Recortar gorra o pelo"
+    ],
+    [
         "Crops out a hat brim or hair that blocks the edge of the camera, as new captures are imported.",
         "Recorta la visera de una gorra o el pelo que tapa el borde de la cámara al importar las capturas nuevas."
     ],
@@ -140,8 +172,16 @@
         "Reduce el emborronado en los vídeos cuando tú o lo que grabas os movéis rápido."
     ],
     [
+        "Keep music playing while recording",
+        "Seguir con la música al grabar"
+    ],
+    [
         "Keeps music playing while you record video instead of pausing it; the music may be picked up.",
         "La música sigue sonando mientras grabas en vez de pausarse; puede quedar grabada."
+    ],
+    [
+        "Pause announcements for",
+        "Pausar anuncios durante"
     ],
     [
         "How long announcements stay quiet when you pause them without saying for how long.",
@@ -156,8 +196,16 @@
         "El brillo de la luz de notificaciones de las gafas; Automático lo ajusta por ti."
     ],
     [
+        "System sounds volume",
+        "Volumen de sonidos del sistema"
+    ],
+    [
         "Volume of the glasses' own system sounds, such as the camera shutter and low-battery warnings.",
         "Volumen de los sonidos del sistema de las gafas, como el obturador o el aviso de batería baja."
+    ],
+    [
+        "Blocked camera warning",
+        "Aviso de cámara tapada"
     ],
     [
         "Plays a warning sound when hair, a hat or something else blocks the camera as you capture.",
@@ -168,8 +216,16 @@
         "Estas gafas no lo usan: el desbloqueo con el teléfono sigue el ajuste Sesiones verificadas."
     ],
     [
+        "Background AI photos",
+        "Fotos de IA en segundo plano"
+    ],
+    [
         "Lets the glasses' always-on AI camera take pictures in the background for Meta AI features.",
         "Permite que la cámara de IA siempre activa haga fotos en segundo plano para funciones de Meta AI."
+    ],
+    [
+        "Quick Share/Call",
+        "Quick Share/llamada"
     ],
     [
         "What the quick actions gesture does with your chosen contact: send a text, a voice message or call.",
@@ -196,6 +252,10 @@
         "Silencia en las gafas el timbre de llamadas, las notificaciones leídas, los avisos de llamada y los sonidos de alerta."
     ],
     [
+        "Display-off band gestures",
+        "Gestos del Neural Band con pantalla apagada"
+    ],
+    [
         "Lets Neural Band gestures control music, calls and volume while the glasses' display is off.",
         "Permite que los gestos del Neural Band controlen música, llamadas y volumen con la pantalla apagada."
     ],
@@ -212,8 +272,16 @@
         "Mantener pulsado el panel táctil pone selecciones de Spotify; necesita Spotify vinculado."
     ],
     [
+        "Tap and hold touchpad",
+        "Mantener pulsado el panel táctil"
+    ],
+    [
         "What touching and holding the touchpad does, such as starting Meta AI, music or a quick action.",
         "Qué hace mantener pulsado el panel táctil, como iniciar Meta AI, la música o una acción rápida."
+    ],
+    [
+        "Speaking rate",
+        "Velocidad de la voz"
     ],
     [
         "Sets how fast the assistant's voice speaks, from 0.75x to 1.75x; 1x is normal.",
@@ -232,12 +300,20 @@
         "Lo máximo que graba un vídeo antes de parar solo; más tiempo gasta más batería y espacio."
     ],
     [
+        "Hand for gestures",
+        "Mano para los gestos"
+    ],
+    [
         "Which hand the glasses' cameras watch for the wake gesture when hand gestures are on.",
         "Qué mano vigilan las cámaras para el gesto de activación, cuando los gestos con la mano están activos."
     ],
     [
         "Starts the assistant when you say \"Hey Meta\"; listening for it costs some battery.",
         "Inicia el asistente cuando dices \"Hey Meta\"; estar atento a ello gasta algo de batería."
+    ],
+    [
+        "\"Hey Meta\" sound",
+        "Sonido de \"Hey Meta\""
     ],
     [
         "Plays a short sound when the glasses hear \"Hey Meta\", so you know they're listening.",

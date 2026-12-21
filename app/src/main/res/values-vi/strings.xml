@@ -525,7 +525,6 @@
     <string name="section_video">Video</string>
     <string name="section_picture">Hình ảnh</string>
     <string name="section_audio">Âm thanh</string>
-    <string name="section_location">Vị trí</string>
     <string name="section_camera">Camera</string>
     <string name="section_data">Dữ liệu</string>
     <string name="section_phone">Điện thoại</string>
@@ -546,17 +545,14 @@
     <string name="sum_dnd">Không làm phiền</string>
     <string name="sum_controls_press">Chụp: %1$s</string>
     <string name="sum_controls_hold">Giữ: %1$s</string>
-    <string name="sum_sound_volume">Thông báo ở mức %1$s</string>
+    <string name="sum_sound_volume">Âm thanh hệ thống ở mức %1$s</string>
     <string name="sum_headphone">Chế độ tai nghe</string>
     <string name="sum_wear_detection">Nhận biết đang đeo</string>
-    <string name="sum_battery_saver">Tiết kiệm pin</string>
     <string name="sum_all_off">Tắt tất cả</string>
     <string name="sum_import">Nhập: %1$s</string>
     <string name="sum_places_on">Có ghi nhận địa điểm</string>
     <string name="sum_places_off">Không ghi nhận địa điểm</string>
     <string name="sum_replay">Phát lại %1$s</string>
-    <string name="sum_location_on">Bật vị trí</string>
-    <string name="sum_location_off">Tắt vị trí</string>
     <string name="sum_access_all">Đã cho phép tất cả</string>
     <plurals name="sum_access_missing">
         <item quantity="other">%d quyền chưa cho phép</item>
@@ -1372,4 +1368,6 @@
     <string name="live_overlay_heat_sub">Kính nóng đến đâu, và pin của kính.</string>
     <string name="live_overlay_grid_sub">Đường chia ba, giúp bố cục khung hình.</string>
     <string name="features_absent">Firmware của kính chưa có tính năng này.</string>
+    <string name="sum_cloud_media_on">Bật phương tiện đám mây</string>
+    <string name="sum_cloud_media_off">Tắt phương tiện đám mây</string>
 </resources>

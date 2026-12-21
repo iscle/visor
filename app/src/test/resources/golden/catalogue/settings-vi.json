@@ -1,11 +1,23 @@
 [
     [
+        "Custom prompt",
+        "Lời nhắc tùy chỉnh"
+    ],
+    [
         "Text sent to the assistant, without speaking, when a press of the action button runs Custom prompt.",
         "Văn bản gửi tới trợ lý mà không cần nói, khi nút tác vụ chạy Lời nhắc tùy chỉnh."
     ],
     [
+        "Hold action button",
+        "Giữ nút tác vụ"
+    ],
+    [
         "What holding the action button does, such as starting Meta AI, Live AI or a capture.",
         "Giữ nút tác vụ sẽ làm gì, như mở Meta AI, Live AI hay bắt đầu chụp."
+    ],
+    [
+        "Press action button",
+        "Nhấn nút tác vụ"
     ],
     [
         "What one press of the action button does, such as Meta AI, a capture, a call or your music app.",
@@ -14,6 +26,10 @@
     [
         "Lets you ask the assistant questions, including about what you see; off turns it off on the glasses.",
         "Cho phép hỏi trợ lý, kể cả về những gì bạn thấy; tắt thì trợ lý tắt trên kính."
+    ],
+    [
+        "Follow-up without \"Hey Meta\"",
+        "Hỏi tiếp không cần \"Hey Meta\""
     ],
     [
         "Keeps the mic open briefly after an answer so you can ask a follow-up without saying \"Hey Meta\".",
@@ -38,6 +54,10 @@
     [
         "Lets music and other audio keep playing while you record a video; it may be heard in the clip.",
         "Nhạc và âm thanh khác vẫn phát khi bạn quay; có thể lọt vào video."
+    ],
+    [
+        "Auto-pause",
+        "Tự động tạm dừng"
     ],
     [
         "Pauses music when you take the glasses off and resumes it when you put them back on.",
@@ -80,6 +100,10 @@
         "Gửi ảnh và video lên đám mây Meta để xử lý AI và lưu tạm; tự động chụp cần tính năng này."
     ],
     [
+        "Detailed responses in Live AI",
+        "Trả lời chi tiết trong Live AI"
+    ],
+    [
         "Gives longer, more descriptive answers about your surroundings during Live AI sessions.",
         "Câu trả lời dài và chi tiết hơn về xung quanh trong Live AI."
     ],
@@ -108,6 +132,10 @@
         "Cho phép phiên Live AI, giữ camera và micro bật để trò chuyện tự do; tốn pin hơn."
     ],
     [
+        "Live AI without camera",
+        "Live AI không dùng camera"
+    ],
+    [
         "Runs Live AI sessions with the camera off, so you talk with the assistant by voice alone.",
         "Live AI với camera tắt, chỉ trò chuyện bằng giọng nói."
     ],
@@ -128,6 +156,10 @@
         "Cài đặt đám mây cũ; ứng dụng Meta giờ hiện Phương tiện đám mây, là thứ được kiểm tra."
     ],
     [
+        "Crop out hat or hair",
+        "Cắt bỏ mũ hoặc tóc"
+    ],
+    [
         "Crops out a hat brim or hair that blocks the edge of the camera, as new captures are imported.",
         "Cắt bỏ vành mũ hay tóc che mép camera khi nhập ảnh mới."
     ],
@@ -140,8 +172,16 @@
         "Giảm nhòe trong video khi bạn hoặc vật được quay chuyển động nhanh."
     ],
     [
+        "Keep music playing while recording",
+        "Giữ nhạc khi quay"
+    ],
+    [
         "Keeps music playing while you record video instead of pausing it; the music may be picked up.",
         "Nhạc vẫn phát khi bạn quay video thay vì tạm dừng; có thể bị thu vào."
+    ],
+    [
+        "Pause announcements for",
+        "Tạm dừng thông báo trong"
     ],
     [
         "How long announcements stay quiet when you pause them without saying for how long.",
@@ -156,8 +196,16 @@
         "Độ sáng đèn thông báo của kính; Tự động sẽ tự điều chỉnh."
     ],
     [
+        "System sounds volume",
+        "Âm lượng âm thanh hệ thống"
+    ],
+    [
         "Volume of the glasses' own system sounds, such as the camera shutter and low-battery warnings.",
         "Âm lượng âm thanh hệ thống của kính, như tiếng chụp và cảnh báo pin yếu."
+    ],
+    [
+        "Blocked camera warning",
+        "Cảnh báo camera bị che"
     ],
     [
         "Plays a warning sound when hair, a hat or something else blocks the camera as you capture.",
@@ -168,8 +216,16 @@
         "Kính này không dùng: mở khóa bằng điện thoại theo cài đặt Phiên đã xác minh."
     ],
     [
+        "Background AI photos",
+        "Ảnh AI chạy nền"
+    ],
+    [
         "Lets the glasses' always-on AI camera take pictures in the background for Meta AI features.",
         "Cho camera AI luôn bật chụp ảnh nền cho các tính năng Meta AI."
+    ],
+    [
+        "Quick Share/Call",
+        "Chia sẻ/gọi nhanh"
     ],
     [
         "What the quick actions gesture does with your chosen contact: send a text, a voice message or call.",
@@ -196,6 +252,10 @@
         "Tắt tiếng chuông gọi, đọc thông báo, báo cuộc gọi và âm cảnh báo trên kính."
     ],
     [
+        "Display-off band gestures",
+        "Cử chỉ vòng khi tắt màn hình"
+    ],
+    [
         "Lets Neural Band gestures control music, calls and volume while the glasses' display is off.",
         "Cho phép cử chỉ Neural Band điều khiển nhạc, cuộc gọi và âm lượng khi màn hình tắt."
     ],
@@ -212,8 +272,16 @@
         "Chạm và giữ bàn cảm ứng để phát Spotify; cần liên kết Spotify."
     ],
     [
+        "Tap and hold touchpad",
+        "Chạm và giữ bàn cảm ứng"
+    ],
+    [
         "What touching and holding the touchpad does, such as starting Meta AI, music or a quick action.",
         "Chạm và giữ bàn cảm ứng sẽ làm gì, như mở Meta AI, nhạc hay tác vụ nhanh."
+    ],
+    [
+        "Speaking rate",
+        "Tốc độ nói"
     ],
     [
         "Sets how fast the assistant's voice speaks, from 0.75x to 1.75x; 1x is normal.",
@@ -232,12 +300,20 @@
         "Thời lượng tối đa trước khi video tự dừng; càng dài càng tốn pin và dung lượng."
     ],
     [
+        "Hand for gestures",
+        "Tay dùng cử chỉ"
+    ],
+    [
         "Which hand the glasses' cameras watch for the wake gesture when hand gestures are on.",
         "Camera theo dõi tay nào cho cử chỉ đánh thức, khi bật cử chỉ tay."
     ],
     [
         "Starts the assistant when you say \"Hey Meta\"; listening for it costs some battery.",
         "Bật trợ lý khi bạn nói \"Hey Meta\"; việc lắng nghe tốn một ít pin."
+    ],
+    [
+        "\"Hey Meta\" sound",
+        "Âm \"Hey Meta\""
     ],
     [
         "Plays a short sound when the glasses hear \"Hey Meta\", so you know they're listening.",

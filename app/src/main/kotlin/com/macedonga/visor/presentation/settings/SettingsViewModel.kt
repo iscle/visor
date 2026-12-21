@@ -130,13 +130,14 @@ class SettingsViewModel @Inject constructor(
 
 /** What the pinned tiles can do. */
 interface TileActions {
+    val map: SettingsMap
     fun toggle(id: String): VisorToggle?
     fun checkFeatures()
     fun movePin(from: Int, to: Int)
 }
 
 /** What the pinned tiles show. */
-data class TilesUi(val pinned: List<String>, val unoffered: Set<String>, val features: FeaturesState)
+data class TilesUi(val pinned: List<String>, val unoffered: Set<String>, val features: FeaturesState, val product: Int?)
 
 /** What the settings' summaries and search ask of the settings, beside what [SettingsUiState] holds. */
 interface SettingsSummaries {

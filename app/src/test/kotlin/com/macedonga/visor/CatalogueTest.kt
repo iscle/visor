@@ -31,6 +31,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 private const val GEN2 = 266
+private const val GEN3 = 262
 private const val DISPLAY = 259
 
 @RunWith(RobolectricTestRunner::class)
@@ -136,11 +137,46 @@ class CatalogueTest {
         val keys = Topic.entries.flatMap { it.keys }
         assertEquals(emptyList<String>(), keys.filter { it !in catalogue || it !in specs })
         assertEquals(keys.size, keys.toSet().size)
-        assertEquals(63, keys.size)
+        assertEquals(55, keys.size)
         assertEquals(Topic.CAMERA, Topic.of("eis_mode"))
         assertEquals(null, Topic.of("metadata"))
         assertEquals(Topic.entries.toSet(), Topic.CARDS.flatten().toSet())
         assertEquals(setOf("Display", "Neural band gestures"), DISPLAY_GROUPS)
+    }
+
+    @Test fun `what nothing acts on, or the glasses do not have, is never shown`() {
+        val map = SettingsMap(catalogue, specs)
+        val inert = specs.values.filter { it.inert }.map { it.key }.sorted()
+        assertEquals(
+            listOf(
+                "audio_noise_reduction_enabled", "battery_saver_mode_enabled", "enable_calling_with_meta_ai", "location_chatbot_enabled",
+                "location_global_enabled", "media_cloud_enabled", "passive_phone_unlock_enabled", "water_eject_enabled",
+            ),
+            inert,
+        )
+        // Not on any page, in any search or list, for any glasses or none known.
+        for (product in listOf(null, GEN2, GEN3, DISPLAY)) {
+            val shown = map.shown(SettingsState(), product)
+            assertEquals(emptyList<String>(), inert.filter { it in shown })
+        }
+        assertEquals(emptyList<String>(), Topic.entries.flatMap { it.keys }.filter { it in inert })
+        // A Gen 3's firmware reads "Playback while recording" only; the Display's switches are its own.
+        val gen3 = map.shown(SettingsState(), GEN3)
+        assertFalse("audio_playback_during_capture_enabled" in gen3)
+        assertTrue("music_concurrency_enabled" in gen3)
+        assertEquals(emptyList<String>(), listOf("smart_reply_enabled", "sg_headphone_mode_enabled", "sg_captouch_invert_swipe_direction_vertical").filter { it in gen3 })
+        assertTrue("smart_reply_enabled" in map.shown(SettingsState(), DISPLAY))
+        // Another model's groups are left out too.
+        assertEquals(emptyList<String>(), gen3.filter { map.spec(it).group in DISPLAY_GROUPS })
+        assertTrue(map.shows("wear_detection_enabled", GEN3))
+    }
+
+    @Test fun `no two rows a pair can see share a name`() {
+        val map = SettingsMap(catalogue, specs)
+        for (product in listOf(GEN2, GEN3, DISPLAY)) {
+            val labels = Topic.entries.flatMap { it.keys }.filter { map.shows(it, product) }.groupBy { specs.getValue(it).label.lowercase() }
+            assertEquals("product $product", emptyMap<String, List<String>>(), labels.filterValues { it.size > 1 })
+        }
     }
 
     @Test fun `every row on a topic page and every Visor switch says what it does`() {
@@ -303,13 +339,17 @@ class CatalogueTest {
             wear_detection_enabled 38 BOOL 'true' individual_device_settings svc31 writable
         """
         const val LIMITED = """
-            audio_playback_during_capture_enabled only=[259, 262, 263, 264] not=[]
+            audio_playback_during_capture_enabled only=[259, 263, 264] not=[]
             captouch_enabled only=[262, 263, 264] not=[]
             capture_aspect_ratio only=null not=[258, 259]
             capture_auto_review only=[259] not=[]
             eis_mode only=[259, 262, 263, 264, 265, 266] not=[]
             landscape_mode_enabled only=null not=[258, 259]
             music_concurrency_enabled only=[262, 263, 264, 265, 266] not=[]
+            sg_captouch_invert_swipe_direction_horizontal only=[259, 270, 271] not=[]
+            sg_captouch_invert_swipe_direction_vertical only=[259, 270, 271] not=[]
+            sg_headphone_mode_enabled only=[259, 270, 271] not=[]
+            smart_reply_enabled only=[259, 270, 271] not=[]
         """
     }
 }

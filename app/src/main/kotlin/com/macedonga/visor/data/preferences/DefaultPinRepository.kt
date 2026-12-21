@@ -29,7 +29,7 @@ class DefaultPinRepository @Inject constructor(stores: Stores) : PinRepository {
             "g:sg_do_not_disturb",
             "g:wakeword_enabled",
             "v:notifications",
-            "g:battery_saver_mode_enabled",
+            "g:avc_enabled",
             "g:wear_detection_enabled"
         )
     }

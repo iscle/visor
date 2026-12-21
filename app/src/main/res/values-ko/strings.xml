@@ -530,7 +530,6 @@
     <string name="section_video">동영상</string>
     <string name="section_picture">사진</string>
     <string name="section_audio">오디오</string>
-    <string name="section_location">위치</string>
     <string name="section_camera">카메라</string>
     <string name="section_data">데이터</string>
     <string name="section_phone">휴대전화</string>
@@ -552,17 +551,14 @@
     <string name="sum_dnd">방해 금지</string>
     <string name="sum_controls_press">촬영 버튼: %1$s</string>
     <string name="sum_controls_hold">길게 누르기: %1$s</string>
-    <string name="sum_sound_volume">알림 볼륨 %1$s</string>
+    <string name="sum_sound_volume">시스템 소리 %1$s</string>
     <string name="sum_headphone">헤드폰 모드</string>
     <string name="sum_wear_detection">착용 감지</string>
-    <string name="sum_battery_saver">배터리 절약</string>
     <string name="sum_all_off">모두 꺼짐</string>
     <string name="sum_import">가져오기: %1$s</string>
     <string name="sum_places_on">장소 기록 켜짐</string>
     <string name="sum_places_off">장소 기록 꺼짐</string>
     <string name="sum_replay">리플레이 %1$s</string>
-    <string name="sum_location_on">위치 켜짐</string>
-    <string name="sum_location_off">위치 꺼짐</string>
     <string name="sum_access_all">모두 허용됨</string>
     <plurals name="sum_access_missing">
         <item quantity="other">%d개 허용되지 않음</item>
@@ -1391,4 +1387,6 @@
     <string name="live_overlay_heat_sub">안경이 얼마나 뜨거운지와 배터리를 보여 줍니다.</string>
     <string name="live_overlay_grid_sub">구도를 잡기 쉽도록 화면을 삼등분하는 선입니다.</string>
     <string name="features_absent">안경 펌웨어에 아직 이 기능이 없습니다.</string>
+    <string name="sum_cloud_media_on">클라우드 미디어 켜짐</string>
+    <string name="sum_cloud_media_off">클라우드 미디어 꺼짐</string>
 </resources>

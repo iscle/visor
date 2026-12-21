@@ -73,7 +73,7 @@ class CatalogueJsonTest {
 
     private fun spec(s: SettingSpec) = row(
         "key" to s.key, "label" to s.label, "note" to s.note, "group" to s.group, "control" to s.control,
-        "invert" to s.invert, "confidence" to s.confidence, "products" to s.products, "notProducts" to s.notProducts, "about" to s.about,
+        "invert" to s.invert, "confidence" to s.confidence, "products" to s.products, "notProducts" to s.notProducts, "about" to s.about, "inert" to s.inert.takeIf { it },
     )
 
     @Test fun `every setting in the catalogue`() {

@@ -526,7 +526,6 @@
     <string name="section_video">视频</string>
     <string name="section_picture">图片</string>
     <string name="section_audio">音频</string>
-    <string name="section_location">位置</string>
     <string name="section_camera">相机</string>
     <string name="section_data">数据</string>
     <string name="section_phone">手机</string>
@@ -547,17 +546,14 @@
     <string name="sum_dnd">免打扰</string>
     <string name="sum_controls_press">拍摄：%1$s</string>
     <string name="sum_controls_hold">长按：%1$s</string>
-    <string name="sum_sound_volume">通知音量 %1$s</string>
+    <string name="sum_sound_volume">系统提示音 %1$s</string>
     <string name="sum_headphone">耳机模式</string>
     <string name="sum_wear_detection">佩戴检测</string>
-    <string name="sum_battery_saver">省电模式</string>
     <string name="sum_all_off">全部关闭</string>
     <string name="sum_import">导入 %1$s</string>
     <string name="sum_places_on">已记录地点</string>
     <string name="sum_places_off">无地点</string>
     <string name="sum_replay">回放 %1$s</string>
-    <string name="sum_location_on">位置已开启</string>
-    <string name="sum_location_off">位置已关闭</string>
     <string name="sum_access_all">全部已允许</string>
     <plurals name="sum_access_missing">
         <item quantity="other">%d 项未获允许</item>
@@ -1369,4 +1365,6 @@
     <string name="live_overlay_heat_sub">眼镜的温度和电量。</string>
     <string name="live_overlay_grid_sub">三分线，帮助构图。</string>
     <string name="features_absent">你的眼镜固件尚未提供此功能。</string>
+    <string name="sum_cloud_media_on">云端媒体已开启</string>
+    <string name="sum_cloud_media_off">云端媒体已关闭</string>
 </resources>

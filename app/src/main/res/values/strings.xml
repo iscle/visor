@@ -541,7 +541,6 @@
     <string name="section_video">Video</string>
     <string name="section_picture">Picture</string>
     <string name="section_audio">Audio</string>
-    <string name="section_location">Location</string>
     <string name="section_camera">Camera</string>
     <string name="section_data">Data</string>
     <string name="section_phone">Phone</string>
@@ -565,17 +564,14 @@
     <string name="sum_dnd">Do not disturb</string>
     <string name="sum_controls_press">Capture: %1$s</string>
     <string name="sum_controls_hold">Hold: %1$s</string>
-    <string name="sum_sound_volume">Notifications at %1$s</string>
+    <string name="sum_sound_volume">System sounds at %1$s</string>
     <string name="sum_headphone">Headphone mode</string>
     <string name="sum_wear_detection">Wear detection</string>
-    <string name="sum_battery_saver">Battery saver</string>
     <string name="sum_all_off">All off</string>
     <string name="sum_import">Import: %1$s</string>
     <string name="sum_places_on">Places noted</string>
     <string name="sum_places_off">No places</string>
     <string name="sum_replay">Replay %1$s</string>
-    <string name="sum_location_on">Location on</string>
-    <string name="sum_location_off">Location off</string>
     <string name="sum_access_all">Everything allowed</string>
     <plurals name="sum_access_missing">
         <item quantity="one">%d not allowed</item>
@@ -1428,4 +1424,6 @@
     <string name="live_overlay_heat_sub">How warm the glasses are, and their battery.</string>
     <string name="live_overlay_grid_sub">Lines in thirds, to help frame the shot.</string>
     <string name="features_absent">Your glasses\' firmware doesn\'t have this yet.</string>
+    <string name="sum_cloud_media_on">Cloud media on</string>
+    <string name="sum_cloud_media_off">Cloud media off</string>
 </resources>

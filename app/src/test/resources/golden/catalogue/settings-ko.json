@@ -1,11 +1,23 @@
 [
     [
+        "Custom prompt",
+        "사용자 지정 프롬프트"
+    ],
+    [
         "Text sent to the assistant, without speaking, when a press of the action button runs Custom prompt.",
         "동작 버튼이 사용자 지정 프롬프트를 실행할 때 말없이 어시스턴트에게 보내는 글입니다."
     ],
     [
+        "Hold action button",
+        "동작 버튼 길게 누르기"
+    ],
+    [
         "What holding the action button does, such as starting Meta AI, Live AI or a capture.",
         "동작 버튼을 길게 누르면 할 일입니다. Meta AI, Live AI, 촬영 시작 등."
+    ],
+    [
+        "Press action button",
+        "동작 버튼 누르기"
     ],
     [
         "What one press of the action button does, such as Meta AI, a capture, a call or your music app.",
@@ -14,6 +26,10 @@
     [
         "Lets you ask the assistant questions, including about what you see; off turns it off on the glasses.",
         "보고 있는 것을 포함해 어시스턴트에게 질문할 수 있습니다. 끄면 안경에서 꺼집니다."
+    ],
+    [
+        "Follow-up without \"Hey Meta\"",
+        "\"Hey Meta\" 없이 이어서 묻기"
     ],
     [
         "Keeps the mic open briefly after an answer so you can ask a follow-up without saying \"Hey Meta\".",
@@ -38,6 +54,10 @@
     [
         "Lets music and other audio keep playing while you record a video; it may be heard in the clip.",
         "동영상을 찍는 동안 음악 등 소리가 계속 나옵니다. 영상에 담길 수 있습니다."
+    ],
+    [
+        "Auto-pause",
+        "자동 일시 정지"
     ],
     [
         "Pauses music when you take the glasses off and resumes it when you put them back on.",
@@ -80,6 +100,10 @@
         "사진과 동영상을 Meta 클라우드로 보내 AI 처리와 잠시 보관을 합니다. 자동 촬영에 필요합니다."
     ],
     [
+        "Detailed responses in Live AI",
+        "Live AI 자세한 응답"
+    ],
+    [
         "Gives longer, more descriptive answers about your surroundings during Live AI sessions.",
         "Live AI 중 주변에 대해 더 길고 자세히 답합니다."
     ],
@@ -108,6 +132,10 @@
         "카메라와 마이크를 켠 채 자유롭게 대화하는 Live AI를 허용합니다. 배터리를 더 씁니다."
     ],
     [
+        "Live AI without camera",
+        "카메라 없이 Live AI"
+    ],
+    [
         "Runs Live AI sessions with the camera off, so you talk with the assistant by voice alone.",
         "카메라를 끈 채 음성만으로 Live AI를 씁니다."
     ],
@@ -128,6 +156,10 @@
         "예전 클라우드 미디어 설정입니다. 지금은 Meta 앱의 클라우드 미디어가 기준입니다."
     ],
     [
+        "Crop out hat or hair",
+        "모자나 머리카락 잘라내기"
+    ],
+    [
         "Crops out a hat brim or hair that blocks the edge of the camera, as new captures are imported.",
         "새 사진을 가져올 때 카메라 가장자리를 가린 모자 챙이나 머리카락을 잘라 냅니다."
     ],
@@ -140,8 +172,16 @@
         "본인이나 찍는 대상이 빠르게 움직일 때 동영상의 번짐을 줄입니다."
     ],
     [
+        "Keep music playing while recording",
+        "녹화 중 음악 계속 재생"
+    ],
+    [
         "Keeps music playing while you record video instead of pausing it; the music may be picked up.",
         "녹화 중에도 음악을 멈추지 않고 계속 재생합니다. 녹음될 수 있습니다."
+    ],
+    [
+        "Pause announcements for",
+        "안내 일시 중지 시간"
     ],
     [
         "How long announcements stay quiet when you pause them without saying for how long.",
@@ -156,8 +196,16 @@
         "안경 알림 표시등의 밝기입니다. 자동이면 알아서 조절합니다."
     ],
     [
+        "System sounds volume",
+        "시스템 소리 음량"
+    ],
+    [
         "Volume of the glasses' own system sounds, such as the camera shutter and low-battery warnings.",
         "카메라 셔터음, 배터리 부족 경고 같은 안경 시스템 소리의 음량입니다."
+    ],
+    [
+        "Blocked camera warning",
+        "카메라 가림 경고"
     ],
     [
         "Plays a warning sound when hair, a hat or something else blocks the camera as you capture.",
@@ -168,8 +216,16 @@
         "이 안경은 쓰지 않습니다. 휴대전화 잠금 해제는 확인된 세션 설정을 따릅니다."
     ],
     [
+        "Background AI photos",
+        "백그라운드 AI 사진"
+    ],
+    [
         "Lets the glasses' always-on AI camera take pictures in the background for Meta AI features.",
         "항상 켜진 AI 카메라가 Meta AI 기능을 위해 백그라운드에서 사진을 찍도록 허용합니다."
+    ],
+    [
+        "Quick Share/Call",
+        "빠른 공유/전화"
     ],
     [
         "What the quick actions gesture does with your chosen contact: send a text, a voice message or call.",
@@ -196,6 +252,10 @@
         "안경의 전화 벨, 읽어 주는 알림, 전화 안내, 알림음을 끕니다."
     ],
     [
+        "Display-off band gestures",
+        "디스플레이 꺼짐 시 밴드 동작"
+    ],
+    [
         "Lets Neural Band gestures control music, calls and volume while the glasses' display is off.",
         "디스플레이가 꺼져 있어도 Neural Band 동작으로 음악, 전화, 음량을 조절합니다."
     ],
@@ -212,8 +272,16 @@
         "터치패드를 길게 누르면 Spotify 추천을 재생합니다. Spotify 연결이 필요합니다."
     ],
     [
+        "Tap and hold touchpad",
+        "터치패드 길게 누르기"
+    ],
+    [
         "What touching and holding the touchpad does, such as starting Meta AI, music or a quick action.",
         "터치패드를 길게 누르면 할 일입니다. Meta AI, 음악, 빠른 작업 등."
+    ],
+    [
+        "Speaking rate",
+        "말하기 속도"
     ],
     [
         "Sets how fast the assistant's voice speaks, from 0.75x to 1.75x; 1x is normal.",
@@ -232,12 +300,20 @@
         "동영상이 저절로 멈추기 전까지의 최대 길이입니다. 길수록 배터리와 공간을 더 씁니다."
     ],
     [
+        "Hand for gestures",
+        "동작에 쓸 손"
+    ],
+    [
         "Which hand the glasses' cameras watch for the wake gesture when hand gestures are on.",
         "손 동작이 켜져 있을 때 깨우기 동작을 위해 카메라가 지켜볼 손입니다."
     ],
     [
         "Starts the assistant when you say \"Hey Meta\"; listening for it costs some battery.",
         "\"Hey Meta\"라고 말하면 어시스턴트가 시작됩니다. 듣고 있는 동안 배터리가 조금 듭니다."
+    ],
+    [
+        "\"Hey Meta\" sound",
+        "\"Hey Meta\" 소리"
     ],
     [
         "Plays a short sound when the glasses hear \"Hey Meta\", so you know they're listening.",

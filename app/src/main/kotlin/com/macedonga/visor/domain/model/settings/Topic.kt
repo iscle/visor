@@ -20,7 +20,7 @@ enum class Topic(val title: Int, val sections: List<Pair<Int?, List<String>>> = 
         R.string.topic_notifications,
         listOf(
             R.string.section_on_glasses to listOf("sg_do_not_disturb", "attention_deferral_user_enabled", "notification_led_brightness", "smart_reply_enabled"),
-            R.string.section_calls to listOf("user_setup_ica_toggle_enabled", "enable_calling_with_meta_ai", "mute_announcements_default_duration"),
+            R.string.section_calls to listOf("user_setup_ica_toggle_enabled", "mute_announcements_default_duration"),
             R.string.section_calendar to listOf("enable_calendar_event_alert", "enable_calendar_event_alert_announce_details"),
         ),
     ),
@@ -48,7 +48,7 @@ enum class Topic(val title: Int, val sections: List<Pair<Int?, List<String>>> = 
     HEARING(R.string.topic_hearing),
     WEAR(
         R.string.topic_wear,
-        listOf(null to listOf("battery_saver_mode_enabled", "wear_detection_enabled", "auto_play_pause_on_don_doff", "water_eject_enabled")),
+        listOf(null to listOf("wear_detection_enabled", "auto_play_pause_on_don_doff")),
     ),
     CAMERA(
         R.string.topic_camera,
@@ -59,7 +59,7 @@ enum class Topic(val title: Int, val sections: List<Pair<Int?, List<String>>> = 
             R.string.section_picture to listOf(
                 "quick_clips_photo_capture_enabled", "media_auto_leveling_enabled", "media_occlusion_removal_enabled", "occlusion_detection_enabled", "capture_auto_review",
             ),
-            R.string.section_audio to listOf("audio_playback_during_capture_enabled", "music_concurrency_enabled", "audio_noise_reduction_enabled"),
+            R.string.section_audio to listOf("audio_playback_during_capture_enabled", "music_concurrency_enabled"),
         ),
     ),
     PHOTOS(R.string.topic_photos),
@@ -67,13 +67,12 @@ enum class Topic(val title: Int, val sections: List<Pair<Int?, List<String>>> = 
     PRIVACY(
         R.string.topic_privacy,
         listOf(
-            R.string.section_location to listOf("location_global_enabled", "location_chatbot_enabled"),
             R.string.section_camera to listOf("passive_visual_capture_enabled"),
             R.string.section_data to listOf(
                 "assistant_store_voice_recordings", "assistant_store_voice_transcripts", "cloud_media_processing_enabled",
-                "media_cloud_enabled", "device_share_additional_data_enabled",
+                "device_share_additional_data_enabled",
             ),
-            R.string.section_phone to listOf("passive_phone_unlock_enabled", "verified_session_enabled"),
+            R.string.section_phone to listOf("verified_session_enabled"),
         ),
     ),
     PHONE(R.string.topic_phone),

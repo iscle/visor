@@ -558,7 +558,6 @@
     <string name="section_video">Видео</string>
     <string name="section_picture">Изображение</string>
     <string name="section_audio">Звук</string>
-    <string name="section_location">Местоположение</string>
     <string name="section_camera">Камера</string>
     <string name="section_data">Данные</string>
     <string name="section_phone">Телефон</string>
@@ -586,17 +585,14 @@
     <string name="sum_dnd">Не беспокоить</string>
     <string name="sum_controls_press">Съёмка: %1$s</string>
     <string name="sum_controls_hold">Удержание: %1$s</string>
-    <string name="sum_sound_volume">Громкость уведомлений: %1$s</string>
+    <string name="sum_sound_volume">Системные звуки: %1$s</string>
     <string name="sum_headphone">Режим наушников</string>
     <string name="sum_wear_detection">Определение ношения</string>
-    <string name="sum_battery_saver">Экономия батареи</string>
     <string name="sum_all_off">Всё выключено</string>
     <string name="sum_import">Импорт: %1$s</string>
     <string name="sum_places_on">Места отмечаются</string>
     <string name="sum_places_off">Без мест</string>
     <string name="sum_replay">Повтор %1$s</string>
-    <string name="sum_location_on">Местоположение включено</string>
-    <string name="sum_location_off">Местоположение выключено</string>
     <string name="sum_access_all">Всё разрешено</string>
     <plurals name="sum_access_missing">
         <item quantity="one">Не разрешено: %d</item>
@@ -1461,4 +1457,6 @@
     <string name="live_overlay_heat_sub">Насколько нагрелись очки и сколько у них заряда.</string>
     <string name="live_overlay_grid_sub">Линии по третям, чтобы проще выстроить кадр.</string>
     <string name="features_absent">В прошивке ваших очков этого пока нет.</string>
+    <string name="sum_cloud_media_on">Облачные медиа включены</string>
+    <string name="sum_cloud_media_off">Облачные медиа выключены</string>
 </resources>

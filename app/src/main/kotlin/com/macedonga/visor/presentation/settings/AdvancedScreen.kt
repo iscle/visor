@@ -42,7 +42,7 @@ import com.macedonga.visor.presentation.components.Spinner
 fun AdvancedScreen(open: (NavKey) -> Unit, model: AdvancedViewModel = hiltViewModel()) {
     val ui by model.state.collectAsStateWithLifecycle()
     val display = ui.product.isDisplayProduct()
-    val byGroup = model.map.keys(ui.settings).groupBy { model.map.spec(it).group }
+    val byGroup = model.map.shown(ui.settings, ui.product).groupBy { model.map.spec(it).group }
     val (own, others) = ALL_GROUPS.filter { byGroup[it] != null }.partition { display || it !in DISPLAY_GROUPS }
 
     SettingsPage(
@@ -114,7 +114,7 @@ private fun GroupRow(group: String, keys: List<String>, state: SettingsState, ma
 fun SettingsGroupScreen(group: String, model: AdvancedViewModel = hiltViewModel()) {
     val ui by model.state.collectAsStateWithLifecycle()
     val dim = group in DISPLAY_GROUPS && !ui.product.isDisplayProduct()
-    val keys = model.map.keys(ui.settings).filter { model.map.spec(it).group == group }.sortedBy { model.map.spec(it).label }
+    val keys = model.map.shown(ui.settings, ui.product).filter { model.map.spec(it).group == group }.sortedBy { model.map.spec(it).label }
 
     SettingsPage(groupTitle(group), light = 0.3f, engineering = true) {
         item(key = "keys") {

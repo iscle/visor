@@ -26,9 +26,11 @@ data class SettingSpec(
     @SerialName("not_products") val notProducts: Set<Int> = emptySet(),
     /** What the setting does, in a line for the wearer: shown under its row. [note] is the engineering page's. */
     val about: String? = null,
+    /** Nothing on the glasses or in Visor acts on it, as the firmware and Meta's app show: never offered. */
+    val inert: Boolean = false,
 ) {
-    /** Whether the Meta app offers this on [product]; anything goes while the product is unknown. */
-    fun offeredOn(product: Int?) = offered(products, notProducts, product)
+    /** Whether the Meta app offers this on [product] and something acts on it; anything goes while the product is unknown. */
+    fun offeredOn(product: Int?) = !inert && offered(products, notProducts, product)
 
     /** The value as a person reads it: the option's name, or a number with its unit. */
     fun display(value: String, words: DisplayWords): String {

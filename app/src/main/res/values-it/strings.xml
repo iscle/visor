@@ -538,7 +538,6 @@
     <string name="section_video">Video</string>
     <string name="section_picture">Immagine</string>
     <string name="section_audio">Audio</string>
-    <string name="section_location">Posizione</string>
     <string name="section_camera">Fotocamera</string>
     <string name="section_data">Dati</string>
     <string name="section_phone">Telefono</string>
@@ -562,17 +561,14 @@
     <string name="sum_dnd">Non disturbare</string>
     <string name="sum_controls_press">Acquisizione: %1$s</string>
     <string name="sum_controls_hold">Pressione lunga: %1$s</string>
-    <string name="sum_sound_volume">Notifiche al %1$s</string>
+    <string name="sum_sound_volume">Suoni di sistema al %1$s</string>
     <string name="sum_headphone">Modalità cuffie</string>
     <string name="sum_wear_detection">Rilevamento indosso</string>
-    <string name="sum_battery_saver">Risparmio batteria</string>
     <string name="sum_all_off">Tutto spento</string>
     <string name="sum_import">Importazione: %1$s</string>
     <string name="sum_places_on">Luoghi annotati</string>
     <string name="sum_places_off">Niente luoghi</string>
     <string name="sum_replay">Replay %1$s</string>
-    <string name="sum_location_on">Posizione attiva</string>
-    <string name="sum_location_off">Posizione spenta</string>
     <string name="sum_access_all">Tutto concesso</string>
     <plurals name="sum_access_missing">
         <item quantity="one">%d non concesso</item>
@@ -1413,4 +1409,6 @@
     <string name="live_overlay_heat_sub">Quanto sono caldi gli occhiali, e la loro batteria.</string>
     <string name="live_overlay_grid_sub">Linee in terzi, per aiutarti a inquadrare.</string>
     <string name="features_absent">Il firmware dei tuoi occhiali non ha ancora questa funzione.</string>
+    <string name="sum_cloud_media_on">Contenuti nel cloud attivi</string>
+    <string name="sum_cloud_media_off">Contenuti nel cloud disattivati</string>
 </resources>

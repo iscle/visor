@@ -229,7 +229,7 @@ fun SettingsScreen(open: (NavKey) -> Unit, model: SettingsViewModel = hiltViewMo
             }
             if (hits == null) {
                 item(key = "tiles") {
-                    Tiles(TilesUi(ui.pinned, ui.unoffered, ui.features), model, open)
+                    Tiles(TilesUi(ui.pinned, ui.unoffered, ui.features, ui.product), model, open)
                 }
                 item(key = "glasses") {
                     Column(Modifier.padding(top = 18.dp)) {
@@ -255,7 +255,7 @@ fun SettingsScreen(open: (NavKey) -> Unit, model: SettingsViewModel = hiltViewMo
                     }
                 }
                 item(key = "advanced") {
-                    val all = model.map.keys(ui.settings)
+                    val all = model.map.shown(ui.settings, ui.product)
                     val changed = all.count { ui.settings.changed(it, model.map.catalogue[it]) }
                     Column(Modifier.padding(top = 14.dp)) {
                         NavRow(VisorIcons.Code, stringResource(R.string.advanced_title), pluralStringResource(R.plurals.advanced_group_sum_changed, all.size, all.size, changed), onClick = { open(AdvancedKey) })
@@ -328,9 +328,9 @@ private fun Tiles(ui: TilesUi, model: TileActions, open: (NavKey) -> Unit) {
     val unoffered = ui.unoffered
     val shown = ids.filter {
         when (val p = it.toPin()) {
-            is GlassesPin -> true
+            is GlassesPin -> model.map.shows(p.key, ui.product)
             is TogglePin -> model.toggle(p.id) != null && p.id !in unoffered
-            is FeaturePin -> Feature.byId(p.id) != null
+            is FeaturePin -> Feature.byId(p.id)?.let { f -> ui.features.standings[f] != Standing.ABSENT } == true
             null -> false
         }
     }
@@ -686,7 +686,6 @@ private fun summary(topic: Topic, model: SettingsSummaries, ui: SettingsUiState)
         }
         Topic.WEAR -> listOfNotNull(
             stringResource(R.string.sum_wear_detection).takeIf { isOn("wear_detection_enabled") == true },
-            stringResource(R.string.sum_battery_saver).takeIf { isOn("battery_saver_mode_enabled") == true },
         ).joinToString(" · ")
         Topic.CAMERA -> listOfNotNull(shown("resolution_and_framerate"), shown("video_duration_ms")).joinToString(" · ")
         Topic.PHOTOS -> {
@@ -701,9 +700,9 @@ private fun summary(topic: Topic, model: SettingsSummaries, ui: SettingsUiState)
                 stringResource(R.string.sum_replay, spanWords(live.replaySeconds.toLong())),
             ).joinToString(" · ")
         }
-        Topic.PRIVACY -> when (isOn("location_global_enabled")) {
-            true -> stringResource(R.string.sum_location_on)
-            false -> stringResource(R.string.sum_location_off)
+        Topic.PRIVACY -> when (isOn("cloud_media_processing_enabled")) {
+            true -> stringResource(R.string.sum_cloud_media_on)
+            false -> stringResource(R.string.sum_cloud_media_off)
             null -> ""
         }
         Topic.PHONE -> {
@@ -760,7 +759,8 @@ private fun searchHits(query: String, model: SettingsSummaries, ui: SettingsUiSt
     val display = product.isDisplayProduct()
     val keys = remember(needle, state.stored.keys, product) {
         // The glasses' camera switches follow Visor's own, which the toggles above find.
-        model.map.keys(state).filter { key ->
+        // What these glasses lack, or nothing acts on, is not found at all.
+        model.map.shown(state, product).filter { key ->
             val spec = model.map.spec(key)
             key !in GLASSES_CAMERA_KEYS &&
                 (needle in spec.label.lowercase() || needle.replace(' ', '_') in key || needle in spec.note.orEmpty().lowercase() || needle in spec.group.lowercase())

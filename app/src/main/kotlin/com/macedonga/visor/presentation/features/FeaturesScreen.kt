@@ -77,7 +77,8 @@ fun LazyListScope.featureSection(features: List<Feature>, open: (NavKey) -> Unit
 @Composable
 private fun FeatureSection(all: List<Feature>, open: (NavKey) -> Unit, heading: Boolean, model: FeaturesViewModel = hiltViewModel()) {
     val ui by model.state.collectAsStateWithLifecycle()
-    val features = all.filter { it.offeredOn(ui.features.product) }
+    // What the glasses' firmware lacks is not offered at all.
+    val features = all.filter { it.offeredOn(ui.features.product) && ui.features.standings[it] != Standing.ABSENT }
     if (features.isEmpty()) return
     val host = LocalHost.current
     var details by remember { mutableStateOf<Feature?>(null) }
