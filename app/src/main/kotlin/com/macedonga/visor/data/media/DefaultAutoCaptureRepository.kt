@@ -15,9 +15,10 @@ import com.macedonga.visor.data.proto.oculus.autocapture.autoCaptureSessionContr
 import com.macedonga.visor.data.proto.oculus.snappmanager.SNIntentResp
 import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.glasses.LinkState
+import com.macedonga.visor.domain.model.media.AutoCapture
 import com.macedonga.visor.domain.model.media.AutoCaptureMode
-import com.macedonga.visor.domain.model.media.AutoCapturePhase
 import com.macedonga.visor.domain.model.media.AutoCaptureProblem
+import com.macedonga.visor.domain.model.media.AutoCaptureRequest
 import com.macedonga.visor.domain.model.media.AutoCaptureState
 import com.macedonga.visor.domain.repository.media.AutoCaptureRepository
 import javax.inject.Inject
@@ -56,19 +57,19 @@ class DefaultAutoCaptureRepository @Inject constructor(private val connection: D
     private val _notes = MutableSharedFlow<String>(extraBufferCapacity = 16)
     val notes: SharedFlow<String> = _notes.asSharedFlow()
 
-    override fun start(mode: AutoCaptureMode) = ask(START, mode) { it.copy(phase = AutoCapturePhase.ON, mode = mode) }
+    override fun start(mode: AutoCaptureMode) = ask(START, mode) { AutoCapture.On(mode) }
 
-    override fun stop() = ask(STOP, null) { it.copy(phase = AutoCapturePhase.OFF, mode = null) }
+    override fun stop() = ask(STOP, null) { AutoCapture.Off }
 
     override fun pause(paused: Boolean) =
-        if (paused) ask(PAUSE, null) { it.copy(phase = AutoCapturePhase.PAUSED) }
-        else ask(RESUME, _state.value.mode) { it.copy(phase = AutoCapturePhase.ON) }
+        if (paused) ask(PAUSE, null) { AutoCapture.Paused(it.mode) }
+        else ask(RESUME, _state.value.session.mode) { AutoCapture.On(it.mode) }
 
-    private fun ask(action: String, mode: AutoCaptureMode?, then: (AutoCaptureState) -> AutoCaptureState) {
-        if (connection.state.value.link != LinkState.READY) return _state.update { it.copy(problem = AutoCaptureProblem.NOT_CONNECTED) }
+    private fun ask(action: String, mode: AutoCaptureMode?, then: (AutoCapture) -> AutoCapture) {
+        if (connection.state.value.link != LinkState.READY) return failed(AutoCaptureProblem.NotConnected)
         scope.launch {
             asking.withLock {
-                _state.update { it.copy(busy = true, problem = null, refusal = null) }
+                _state.update { it.copy(request = AutoCaptureRequest.Busy) }
                 val data = listOfNotNull(snApp.data("trigger", "mwa_request"), mode?.let { snApp.data("sessionMode", it.wire) })
                 val answer = withTimeoutOrNull(ANSWER_MS) {
                     coroutineScope {
@@ -81,17 +82,20 @@ class DefaultAutoCaptureRepository @Inject constructor(private val connection: D
                     }
                 }?.let { runCatching { SNIntentResp.parseFrom(it.payload) }.getOrNull() }
                 when {
-                    answer == null -> _state.update { it.copy(busy = false, problem = AutoCaptureProblem.NO_ANSWER) }
-                    answer.code == SNIntentResp.SNIntentStatus.SUCCESS -> _state.update { then(it).copy(busy = false) }
+                    answer == null -> failed(AutoCaptureProblem.NoAnswer)
+                    answer.code == SNIntentResp.SNIntentStatus.SUCCESS ->
+                        _state.update { AutoCaptureState(then(it.session), AutoCaptureRequest.Idle) }
                     else -> {
                         val why = answer.failureReason.errorCodeValue.takeIf { it > 0 }?.let(snApp::words) ?: answer.message.toStringUtf8().ifBlank { "refused" }
                         note("$action refused: $why")
-                        _state.update { it.copy(busy = false, problem = AutoCaptureProblem.REFUSED, refusal = why) }
+                        failed(AutoCaptureProblem.Refused(why))
                     }
                 }
             }
         }
     }
+
+    private fun failed(problem: AutoCaptureProblem) = _state.update { it.copy(request = AutoCaptureRequest.Failed(problem)) }
 
     override suspend fun respond(message: DataXMessage, connection: DataXConnection) {
         val reply = DataXConnection.mirror(message.info.channelId)
@@ -130,13 +134,16 @@ class DefaultAutoCaptureRepository @Inject constructor(private val connection: D
 
     // What the glasses say they do now; the mode stays what the phone asked for.
     private fun seen(s: SessionState) {
-        val phase = when (s) {
-            SessionState.AUTO_CAPTURE_SESSION_DEVICE_STATE_STARTED, SessionState.AUTO_CAPTURE_SESSION_DEVICE_STATE_RESUME -> AutoCapturePhase.ON
-            SessionState.AUTO_CAPTURE_SESSION_DEVICE_STATE_PAUSE -> AutoCapturePhase.PAUSED
-            SessionState.AUTO_CAPTURE_SESSION_DEVICE_STATE_STOPPED, SessionState.AUTO_CAPTURE_SESSION_DEVICE_STATE_STOP -> AutoCapturePhase.OFF
-            else -> return
+        _state.update {
+            val mode = it.session.mode
+            val session = when (s) {
+                SessionState.AUTO_CAPTURE_SESSION_DEVICE_STATE_STARTED, SessionState.AUTO_CAPTURE_SESSION_DEVICE_STATE_RESUME -> AutoCapture.On(mode)
+                SessionState.AUTO_CAPTURE_SESSION_DEVICE_STATE_PAUSE -> AutoCapture.Paused(mode)
+                SessionState.AUTO_CAPTURE_SESSION_DEVICE_STATE_STOPPED, SessionState.AUTO_CAPTURE_SESSION_DEVICE_STATE_STOP -> AutoCapture.Off
+                else -> return
+            }
+            it.copy(session = session)
         }
-        _state.update { it.copy(phase = phase, mode = it.mode.takeIf { phase != AutoCapturePhase.OFF }) }
     }
 
     private fun note(text: String) {

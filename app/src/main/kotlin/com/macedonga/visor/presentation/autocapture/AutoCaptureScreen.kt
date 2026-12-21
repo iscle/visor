@@ -12,9 +12,10 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.macedonga.visor.R
+import com.macedonga.visor.domain.model.media.AutoCapture
 import com.macedonga.visor.domain.model.media.AutoCaptureMode
-import com.macedonga.visor.domain.model.media.AutoCapturePhase
 import com.macedonga.visor.domain.model.media.AutoCaptureProblem
+import com.macedonga.visor.domain.model.media.AutoCaptureRequest
 import com.macedonga.visor.presentation.components.Footnote
 import com.macedonga.visor.presentation.components.Rows
 import com.macedonga.visor.presentation.components.SIDE
@@ -29,25 +30,27 @@ fun AutoCaptureScreen(model: AutoCaptureViewModel = hiltViewModel()) {
     SettingsPage(stringResource(R.string.autocapture_title)) {
         item(key = "state") {
             Column {
-                if (ui.phase == AutoCapturePhase.OFF) {
+                val session = ui.session
+                if (session == AutoCapture.Off) {
                     Rows(
                         { ValueRow(stringResource(R.string.autocapture_lifestyle), null, onClick = { model.start(AutoCaptureMode.LIFESTYLE) }, sub = stringResource(R.string.autocapture_lifestyle_sub), busy = ui.busy) },
                         { ValueRow(stringResource(R.string.autocapture_workout), null, onClick = { model.start(AutoCaptureMode.WORKOUT) }, sub = stringResource(R.string.autocapture_workout_sub), busy = ui.busy) },
                     )
                 } else {
-                    val paused = ui.phase == AutoCapturePhase.PAUSED
+                    val paused = session is AutoCapture.Paused
                     Footnote(stringResource(if (paused) R.string.autocapture_paused else R.string.autocapture_on))
                     Row(Modifier.padding(horizontal = SIDE).padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         WidePill(stringResource(if (paused) R.string.notes_resume else R.string.notes_pause), { model.pause(!paused) }, Modifier.weight(1f), quiet = true, enabled = !ui.busy)
                         WidePill(stringResource(R.string.notes_stop), model::stop, Modifier.weight(1f), enabled = !ui.busy)
                     }
                 }
-                ui.problem?.let { p ->
-                    Footnote(
-                        when (p) {
-                            AutoCaptureProblem.NOT_CONNECTED -> stringResource(R.string.autocapture_not_connected)
-                            AutoCaptureProblem.NO_ANSWER -> stringResource(R.string.autocapture_no_answer)
-                            AutoCaptureProblem.REFUSED -> stringResource(R.string.autocapture_refused, ui.refusal.orEmpty())
+                when (val request = ui.request) {
+                    AutoCaptureRequest.Idle, AutoCaptureRequest.Busy -> Unit
+                    is AutoCaptureRequest.Failed -> Footnote(
+                        when (val p = request.problem) {
+                            AutoCaptureProblem.NotConnected -> stringResource(R.string.autocapture_not_connected)
+                            AutoCaptureProblem.NoAnswer -> stringResource(R.string.autocapture_no_answer)
+                            is AutoCaptureProblem.Refused -> stringResource(R.string.autocapture_refused, p.why)
                         },
                     )
                 }

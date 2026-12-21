@@ -1,6 +1,9 @@
 package com.macedonga.visor
 
+import com.macedonga.visor.data.glasses.connection.DefaultGlassesRepository
 import com.macedonga.visor.data.glasses.connection.SnApp
+import com.macedonga.visor.data.identity.DefaultOwnedPairsRepository
+import com.macedonga.visor.data.identity.KeystoreSealer
 import com.macedonga.visor.data.media.DefaultAutoCaptureRepository
 import com.macedonga.visor.data.proto.oculus.autocapture.AutoCaptureSessionControlFromDevice
 import com.macedonga.visor.data.proto.oculus.autocapture.AutoCaptureSessionControlFromMWA
@@ -11,9 +14,13 @@ import com.macedonga.visor.data.proto.oculus.snappmanager.CompanionDeviceErrorCo
 import com.macedonga.visor.data.proto.oculus.snappmanager.SNIntent
 import com.macedonga.visor.data.proto.oculus.snappmanager.SNIntentResp
 import com.macedonga.visor.data.proto.oculus.snappmanager.sNIntentResp
+import com.macedonga.visor.domain.model.media.AutoCapture
 import com.macedonga.visor.domain.model.media.AutoCaptureMode
-import com.macedonga.visor.domain.model.media.AutoCapturePhase
 import com.macedonga.visor.domain.model.media.AutoCaptureProblem
+import com.macedonga.visor.domain.model.media.AutoCaptureRequest
+import com.macedonga.visor.domain.model.media.AutoCaptureState
+import java.nio.file.Files
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.Assert.*
@@ -37,8 +44,8 @@ class AutoCaptureTest {
         assertEquals(listOf("trigger" to "mwa_request", "sessionMode" to "workout"), intent.dataList.map { it.key.toStringUtf8() to it.s.toStringUtf8() })
         assertTrue(capture.state.value.busy)
         session.say(28, 2301, sNIntentResp { code = SNIntentResp.SNIntentStatus.SUCCESS }.toByteArray())
-        until("on") { capture.state.value.phase == AutoCapturePhase.ON && !capture.state.value.busy }
-        assertEquals(AutoCaptureMode.WORKOUT, capture.state.value.mode)
+        until("on") { !capture.state.value.busy }
+        assertEquals(AutoCaptureState(AutoCapture.On(AutoCaptureMode.WORKOUT), AutoCaptureRequest.Idle), capture.state.value)
 
         capture.pause(true)
         assertEquals("action.autocapture.pause", SNIntent.parseFrom(line.nextFor(28).payload).action.toStringUtf8())
@@ -46,8 +53,11 @@ class AutoCaptureTest {
             code = SNIntentResp.SNIntentStatus.FAILURE
             failureReason = SNIntentResp.FailureReason.newBuilder().setErrorCode(CompanionDeviceErrorCode.forNumber(6)).build()
         }.toByteArray())
-        until("refused") { capture.state.value.problem == AutoCaptureProblem.REFUSED }
-        assertEquals(listOf(AutoCapturePhase.ON, "not enough battery"), listOf(capture.state.value.phase, capture.state.value.refusal))
+        until("refused") { capture.state.value.request is AutoCaptureRequest.Failed }
+        assertEquals(
+            AutoCaptureState(AutoCapture.On(AutoCaptureMode.WORKOUT), AutoCaptureRequest.Failed(AutoCaptureProblem.Refused("not enough battery"))),
+            capture.state.value,
+        )
     }
 
     @Test fun `on svc1998 the phone asks the glasses' state and turns down the sessions it would run`() = lineTest { line ->
@@ -59,7 +69,7 @@ class AutoCaptureTest {
         assertEquals(AutoCaptureSessionControlFromMWA.SessionState.AUTO_CAPTURE_SESSION_MWA_STATE_QUERY, AutoCaptureSessionControlFromMWA.parseFrom(query.payload).sessionState)
 
         line.ask(capture, DefaultAutoCaptureRepository.SVC, 7, autoCaptureSessionStateResponse { overallState = AutoCaptureSessionControlFromDevice.SessionState.AUTO_CAPTURE_SESSION_DEVICE_STATE_STARTED }.toByteArray())
-        assertEquals(AutoCapturePhase.ON, capture.state.value.phase)
+        assertEquals(AutoCapture.On(null), capture.state.value.session)
 
         line.ask(capture, DefaultAutoCaptureRepository.SVC, 4, autoCaptureSessionControlFromDevice {
             sessionState = AutoCaptureSessionControlFromDevice.SessionState.AUTO_CAPTURE_SESSION_DEVICE_STATE_START
@@ -71,6 +81,15 @@ class AutoCaptureTest {
         assertEquals(listOf(AutoCaptureSessionControlFromDevice.Experience.AUTO_CAPTURE_SESSION_EXPERIENCE_ACTIVITY, "w1"), listOf(no.experience, no.metadata.sessionId))
 
         line.ask(capture, DefaultAutoCaptureRepository.SVC, 4, autoCaptureSessionControlFromDevice { sessionState = AutoCaptureSessionControlFromDevice.SessionState.AUTO_CAPTURE_SESSION_DEVICE_STATE_STOPPED }.toByteArray())
-        assertEquals(AutoCapturePhase.OFF, capture.state.value.phase)
+        assertEquals(AutoCapture.Off, capture.state.value.session)
+    }
+
+    @Test fun `with no link the ask fails at once`() {
+        FakeKeystore.install()
+        val pairs = DefaultOwnedPairsRepository(Files.createTempDirectory("pair").toFile(), KeystoreSealer(), Dispatchers.IO)
+        val glasses = DefaultGlassesRepository(pairs, { _, _ -> throw IllegalStateException("no link in this test") }, ioDispatcher = Dispatchers.IO)
+        val capture = DefaultAutoCaptureRepository(glasses, testScopes(), snApp = SnApp())
+        capture.start(AutoCaptureMode.LIFESTYLE)
+        assertEquals(AutoCaptureState(AutoCapture.Off, AutoCaptureRequest.Failed(AutoCaptureProblem.NotConnected)), capture.state.value)
     }
 }
