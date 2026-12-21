@@ -340,8 +340,8 @@ private fun Tiles(ui: TilesUi, model: TileActions, open: (NavKey) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
         val gap = 10.dp
         val cellW = (maxWidth - gap * (COLUMNS - 1)) / COLUMNS
-        // A large font gets taller tiles, so a tile's name and state still fit.
-        val cellH = cellW * 0.86f * LocalDensity.current.fontScale.coerceIn(1f, 1.8f)
+        // Square tiles hold a two-line name and its state; a large font makes them taller still.
+        val cellH = cellW * LocalDensity.current.fontScale.coerceIn(1f, 1.8f)
         val density = LocalDensity.current
         val stepX = with(density) { (cellW + gap).toPx() }
         val stepY = with(density) { (cellH + gap).toPx() }
