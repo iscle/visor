@@ -47,7 +47,8 @@ data class Thermal(
     /** As pushed. The unit has not been pinned down on hardware, so it is not converted. */
     val temperature: Long,
     val throttling: Boolean,
-    val throttleReason: Long,
+    /** ThrottleReason by name: UNAVAILABLE, BATTERY, HIGH_TEMPERATURE or NONE. */
+    val throttleReason: String,
 )
 
 data class Storage(val freeMb: Long, val totalMb: Long)

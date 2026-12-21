@@ -4,14 +4,12 @@ import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.proto.oculus.snappmanager.CompanionDeviceSubscriptions
 import com.macedonga.visor.data.proto.oculus.snappmanager.DeviceState as StateMessage
 import com.macedonga.visor.data.proto.oculus.snappmanager.DeviceState.CaseBatteryState
+import com.macedonga.visor.data.proto.oculus.snappmanager.DeviceState.ThermalState.ThrottleReason
 import com.macedonga.visor.data.proto.oculus.snappmanager.HNDeviceState
 import com.macedonga.visor.data.proto.oculus.snappmanager.companionDeviceInit
-import com.macedonga.visor.domain.model.glasses.CAMERA_PHOTO_STARTED
-import com.macedonga.visor.domain.model.glasses.CAMERA_VIDEO_STARTED
 import com.macedonga.visor.domain.model.glasses.CaseBattery
 import com.macedonga.visor.domain.model.glasses.DeviceState
 import com.macedonga.visor.domain.model.glasses.GlassesBattery
-import com.macedonga.visor.domain.model.glasses.HINGE_CLOSED
 import com.macedonga.visor.domain.model.glasses.Led
 import com.macedonga.visor.domain.model.glasses.Storage
 import com.macedonga.visor.domain.model.glasses.Thermal
@@ -21,7 +19,6 @@ import java.util.UUID
 /** svc28, smartglasses_appmanager: device state pushes, and [SnApp]'s StartApp, StopApp and SNIntent. */
 const val SVC_STATUS: Int = 28
 const val MT_INIT: Int = 1000
-
 
 /** Every svc28 type the Display knows. Any other non-zero type kills its system process (an NPE in the svc28 parser). */
 val DISPLAY_STATUS_TYPES: Set<Int> = (
@@ -33,56 +30,22 @@ val DISPLAY_STATUS_TYPES: Set<Int> = (
 private val DEVICE_STATE_TYPES: Set<Int> = (2005..2037).toSet() + (2039..2044)
 private const val MT_DEVICE_STATE_START = 2005
 
-private val CHARGE_STATE: Map<Int, String> = mapOf(
-    0 to "NO_DATA", 1 to "CHARGING", 2 to "CHARGING_FULL", 3 to "CHARGING_LOW", 4 to "NOT_CHARGING",
-)
 private val CHARGING_STATES = setOf("CHARGING", "CHARGING_FULL", "CHARGING_LOW")
-private val BATTERY_HEALTH: Map<Int, String> = mapOf(
-    0 to "UNKNOWN", 1 to "NORMAL", 2 to "WARNING", 3 to "CRITICAL", 4 to "SHUTDOWN",
-    5 to "EMERGENCY_SHUTDOWN",
-)
-private val MOUNT_STATE: Map<Int, String> = mapOf(0 to "NONE", 1 to "DON", 2 to "DOFF")
 
-private val CAMERA_STATE: Map<Int, String> = mapOf(
-    0 to "NO_STATE", 1 to CAMERA_PHOTO_STARTED, 2 to CAMERA_VIDEO_STARTED,
-    3 to "CAPTURE_COMPLETED", 4 to "CAPTURE_FAILED", 5 to "CAPTURE_READY", 6 to "CAMERA_FAILING",
-    7 to "CAPTURE_PREVIEW_STARTED", 8 to "CAPTURE_PREVIEW_PHOTO_STARTED",
-    9 to "CAPTURE_PREVIEW_VIDEO_STARTED", 10 to "CAPTURE_READY_PREVIEW_ON",
-)
-private val HINGE: Map<Int, String> = mapOf(0 to "UNKNOWN", 1 to "OPEN", 2 to HINGE_CLOSED)
-private val THERMAL_HEALTH: Map<Int, String> = mapOf(
-    0 to "UNKNOWN", 1 to "NORMAL", 2 to "LIGHT", 3 to "MODERATE", 4 to "SEVERE", 5 to "CRITICAL",
-    6 to "SHUTDOWN",
-)
-private val VOLUME_STREAM: Map<Int, String> = mapOf(0 to "UNKNOWN", 1 to "MEDIA", 2 to "TELEPHONY", 3 to "CURRENT")
-private val ASSISTANT_ATTENTION: Map<Int, String> = mapOf(
-    0 to "UNKNOWN", 1 to "IDLE", 2 to "WAKE", 3 to "LISTENING", 4 to "PROCESSING", 5 to "RESPONDING",
-    6 to "LONG_RUNNING_SESSION_ACTIVATED",
-)
-private val CASE_PLATFORM: Map<Int, String> = mapOf(
-    0 to "UNKNOWN", 1 to "CABO", 2 to "LYNX", 3 to "BORA", 4 to "RIO", 5 to "BORACAY", 6 to "BATAN",
-    7 to "ORCA", 8 to "TIGERFISH", 9 to "BRANZINO", 10 to "BORA_ULC", 11 to "ORCA_ULC", 16 to "SHALE",
-    17 to "FUJI", 18 to "RAPTOR", 19 to "TOPAZ", 20 to "BLUEFIN", 21 to "BIGEYE", 253 to "COCOS",
-)
-
-private fun name(table: Map<Int, String>, value: Int): String = table[value] ?: "UNKNOWN_$value"
+/**
+ * A proto enum value by its own name, less [prefix], and a zero that names itself unknown as plain UNKNOWN: the words
+ * Visor's screens and the kit have always used. A value this build does not know is UNKNOWN_[number].
+ */
+private fun Enum<*>.word(number: Int, prefix: String = ""): String {
+    if (name == "UNRECOGNIZED") return "UNKNOWN_$number"
+    val word = name.removePrefix(prefix)
+    return if (number == 0 && word.startsWith("UNKNOWN")) "UNKNOWN" else word
+}
 
 fun Int.isDeviceStateType(): Boolean = this in DEVICE_STATE_TYPES
 
 /** A touch of the touchpad or a press of a button: [source] `captouch`, `capture_button` or `action_button`. */
 data class GlassesInput(val source: String, val action: String)
-
-// The Meta app's CaptouchState, CaptureButtonState and ActionButtonState.
-private val CAPTOUCH: Map<Int, String> = mapOf(
-    1 to "SINGLE_TAP", 2 to "DOUBLE_TAP", 3 to "TAP_HOLD", 4 to "SWIPE_BACKWARD", 5 to "SWIPE_FORWARD",
-    6 to "SLIDE_BACKWARD", 7 to "SLIDE_FORWARD", 8 to "TRIPLE_TAP", 9 to "PRESENCE_TOUCHED", 10 to "PRESENCE_CLEAR",
-    11 to "PALM_TAP", 12 to "PALM_HOLD",
-)
-private val CAPTURE_BUTTON: Map<Int, String> = mapOf(
-    1 to "SHORT_PRESS_DOWN", 2 to "LONG_PRESS", 3 to "VERY_LONG_PRESS", 4 to "VERY_VERY_LONG_PRESS",
-    5 to "SHORT_PRESS_UP", 6 to "EXTREMELY_LONG_PRESS", 7 to "VERY_VERY_LONG_PRESS_UP", 8 to "DOUBLE_PRESS",
-)
-private val ACTION_BUTTON: Map<Int, String> = mapOf(1 to "SHORT_PRESS_DOWN", 2 to "SHORT_PRESS_UP", 3 to "LONG_PRESS_UP")
 
 /**
  * The touches and presses one svc28 push carries, each an event of its own: the merged
@@ -92,13 +55,18 @@ fun ByteArray.decodeInputs(messageType: Int, display: Boolean): List<GlassesInpu
     if (messageType == MT_DEVICE_STATE_START) return emptyList()
     val state = deviceState(this, display)
     return listOfNotNull(
-        if (state.hasCaptouchState()) input("captouch", CAPTOUCH, state.captouchStateValue) else null,
-        if (state.hasCaptureButton()) input("capture_button", CAPTURE_BUTTON, state.captureButtonValue) else null,
-        if (state.hasActionButton()) input("action_button", ACTION_BUTTON, state.actionButtonValue) else null,
+        if (state.hasCaptouchState()) input("captouch", state.captouchState, state.captouchStateValue) else null,
+        if (state.hasCaptureButton()) input("capture_button", state.captureButton, state.captureButtonValue) else null,
+        if (state.hasActionButton()) input("action_button", state.actionButton, state.actionButtonValue) else null,
     )
 }
 
-private fun input(source: String, table: Map<Int, String>, value: Int): GlassesInput? = table[value]?.let { GlassesInput(source, it) }
+// The Meta app's CaptouchState, CaptureButtonState and ActionButtonState; the kit hands these words to other apps, so
+// they keep Visor's spelling where the proto's differs (PRESENSE, ACTION_BUTTON_).
+private fun input(source: String, state: Enum<*>, number: Int): GlassesInput? {
+    if (number == 0 || state.name == "UNRECOGNIZED") return null
+    return GlassesInput(source, state.name.removePrefix("ACTION_BUTTON_").replace("PRESENSE", "PRESENCE"))
+}
 
 // The Display sends it wrapped, and Meta's app unwraps it by device type.
 private fun deviceState(payload: ByteArray, display: Boolean): StateMessage =
@@ -112,9 +80,6 @@ fun ByteArray.decodeDeviceStatePush(display: Boolean, base: DeviceState?): Devic
 private const val DEFAULT_CASE_SCALE = 4
 private const val EMG_CHARGING = 1
 
-private val BAND_FIT = mapOf(0 to "OFF", 1 to "LOOSE", 2 to "TIGHT", 3 to "UNKNOWN")
-private val BAND_ORIENTATION = mapOf(0 to "UNKNOWN", 1 to "INCONCLUSIVE", 2 to "CORRECT", 3 to "INCORRECT")
-
 private fun decodeCase(c: CaseBatteryState): CaseBattery {
     val firmware = c.fwVersion.toStringUtf8()
     val scale = c.scale.takeIf { it != 0 } ?: DEFAULT_CASE_SCALE
@@ -122,10 +87,10 @@ private fun decodeCase(c: CaseBatteryState): CaseBattery {
     return CaseBattery(
         known = known, present = c.casePresent, level = c.level, scale = scale.toLong(),
         percent = if (known && scale == 100) c.level else null,
-        charging = c.isCharging, health = name(BATTERY_HEALTH, c.healthValue),
+        charging = c.isCharging, health = c.health.word(c.healthValue),
         serial = c.serialNumber.toStringUtf8().ifEmpty { null },
         firmware = firmware.takeIf { it != "" && it != "0.0.0" },
-        platform = name(CASE_PLATFORM, c.platformIdValue),
+        platform = c.platformId.word(c.platformIdValue, prefix = "CASE_PLATFORM_ID_"),
         incompatibleCharger = c.incompatibleChargerDetected, liquidDetected = c.caseLiquidDetected,
     )
 }
@@ -135,16 +100,16 @@ private fun merge(base: DeviceState, push: StateMessage): DeviceState {
 
     if (push.hasBattery()) {
         val b = push.battery
-        val charge = name(CHARGE_STATE, b.chargeValue)
+        val charge = b.charge.word(b.chargeValue)
         state = state.copy(battery = GlassesBattery(
             percent = b.level.toLong(), charging = charge in CHARGING_STATES, chargeState = charge,
-            health = name(BATTERY_HEALTH, b.healthValue),
+            health = b.health.word(b.healthValue),
             volts = b.voltage / 1000.0, temperatureC = b.temperature / 1000.0,
         ))
     }
     if (push.hasCaseBattery()) state = state.copy(caseBattery = decodeCase(push.caseBattery))
-    if (push.hasCamera()) state = state.copy(camera = name(CAMERA_STATE, push.cameraValue))
-    if (push.hasHinge()) state = state.copy(hinge = name(HINGE, push.hingeValue))
+    if (push.hasCamera()) state = state.copy(camera = push.camera.word(push.cameraValue))
+    if (push.hasHinge()) state = state.copy(hinge = push.hinge.word(push.hingeValue))
     if (push.hasLed()) {
         val led = push.led
         state = state.copy(led = Led(
@@ -152,25 +117,25 @@ private fun merge(base: DeviceState, push: StateMessage): DeviceState {
             ledActive = led.ledActive, privacyLedActive = led.privacyLedActive,
         ))
     }
-    if (push.hasMount()) state = state.copy(mount = name(MOUNT_STATE, push.mountValue))
+    if (push.hasMount()) state = state.copy(mount = push.mount.word(push.mountValue))
     if (push.hasPower()) state = state.copy(deepSleepPending = push.power.deepSleepPending, inDeepSleep = push.power.inDeepSleep)
     if (push.hasThermal()) {
         val t = push.thermal
         state = state.copy(thermal = Thermal(
-            health = name(THERMAL_HEALTH, t.healthValue), temperature = t.temperature.toLong(),
-            throttling = t.thermalThrottlingOn, throttleReason = t.throttleReason.toLong(),
+            health = t.health.word(t.healthValue), temperature = t.temperature.toLong(),
+            throttling = t.thermalThrottlingOn, throttleReason = ThrottleReason.forNumber(t.throttleReason)?.name ?: "UNKNOWN_${t.throttleReason}",
         ))
     }
     if (push.hasIsStreamingActive()) state = state.copy(streamingActive = push.isStreamingActive)
     if (push.hasStorageDetails()) state = state.copy(storage = Storage(freeMb = push.storageDetails.freeStorageInMb, totalMb = push.storageDetails.totalStorageInMb))
     if (push.hasEmgBattery()) state = state.copy(bandBattery = push.emgBattery.level, bandCharging = push.emgBattery.chargeValue == EMG_CHARGING)
-    if (push.hasEmgBandTightnessState()) state = state.copy(bandFit = name(BAND_FIT, push.emgBandTightnessState.stateValue))
-    if (push.hasEmgBandOrientationState()) state = state.copy(bandOrientation = name(BAND_ORIENTATION, push.emgBandOrientationState.stateValue))
+    if (push.hasEmgBandTightnessState()) state = state.copy(bandFit = push.emgBandTightnessState.let { it.state.word(it.stateValue, prefix = "BTS_") })
+    if (push.hasEmgBandOrientationState()) state = state.copy(bandOrientation = push.emgBandOrientationState.let { it.state.word(it.stateValue) })
     if (push.hasVolume()) {
         val v = push.volume
-        state = state.copy(volume = Volume(level = v.level.toLong(), percent = v.percentage.toLong(), stream = name(VOLUME_STREAM, v.streamValue)))
+        state = state.copy(volume = Volume(level = v.level.toLong(), percent = v.percentage.toLong(), stream = v.stream.word(v.streamValue)))
     }
-    if (push.hasAssistantState()) state = state.copy(assistantAttention = name(ASSISTANT_ATTENTION, push.assistantState.assistantAttentionStateValue))
+    if (push.hasAssistantState()) state = state.copy(assistantAttention = push.assistantState.let { it.assistantAttentionState.word(it.assistantAttentionStateValue) })
     return state
 }
 

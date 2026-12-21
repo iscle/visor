@@ -4,6 +4,7 @@ import android.content.Context
 import com.macedonga.visor.R
 import com.macedonga.visor.data.http.fetchText
 import com.macedonga.visor.data.http.text
+import com.macedonga.visor.data.proto.meta.wearable.companion.navigation.Maneuver.Direction
 import com.macedonga.visor.domain.util.LooseString
 import com.macedonga.visor.domain.util.VisorJson
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -27,6 +28,7 @@ data class LatLng(val lat: Double, val lng: Double)
  * [index] the point of the line it starts at. [action] is [text] without the street.
  */
 class Step(
+    /** A [Direction] value: the Display's maneuver arrow. */
     val direction: Int,
     val street: String,
     val metres: Int,
@@ -35,26 +37,7 @@ class Step(
     val text: String,
     val action: String,
     val index: Int,
-) {
-    // The Display's maneuver directions.
-    companion object {
-        const val DEPART = 0
-        const val ARRIVE = 1
-        const val SHARP_LEFT = 2
-        const val LEFT = 3
-        const val SLIGHT_LEFT = 4
-        const val CONTINUE = 5
-        const val SLIGHT_RIGHT = 6
-        const val RIGHT = 7
-        const val SHARP_RIGHT = 8
-        const val LEFT_FORK = 9
-        const val MIDDLE_FORK = 10
-        const val RIGHT_FORK = 11
-        const val U_TURN = 12
-        const val ARRIVE_LEFT = 13
-        const val ARRIVE_RIGHT = 14
-    }
-}
+)
 
 /** A snapped point on the line: where it is, the index of its segment, and metres from the start. */
 class Snap(val at: LatLng, val index: Int, val along: Double, val off: Double) {
@@ -216,36 +199,36 @@ class OsrmRouter @Inject constructor(@ApplicationContext private val context: Co
 
     private fun direction(type: String, modifier: String): Int {
         val side = when (modifier) {
-            "sharp left" -> Step.SHARP_LEFT
-            "left" -> Step.LEFT
-            "slight left" -> Step.SLIGHT_LEFT
-            "slight right" -> Step.SLIGHT_RIGHT
-            "right" -> Step.RIGHT
-            "sharp right" -> Step.SHARP_RIGHT
-            "uturn" -> Step.U_TURN
-            else -> Step.CONTINUE
+            "sharp left" -> Direction.SHARP_LEFT_TURN_VALUE
+            "left" -> Direction.LEFT_TURN_VALUE
+            "slight left" -> Direction.SLIGHT_LEFT_TURN_VALUE
+            "slight right" -> Direction.SLIGHT_RIGHT_TURN_VALUE
+            "right" -> Direction.RIGHT_TURN_VALUE
+            "sharp right" -> Direction.SHARP_RIGHT_TURN_VALUE
+            "uturn" -> Direction.U_TURN_VALUE
+            else -> Direction.CONTINUE_ON_VALUE
         }
         val leftish = modifier.contains("left")
         val rightish = modifier.contains("right")
         return when (type) {
-            "depart" -> Step.DEPART
+            "depart" -> Direction.DEPART_VALUE
             "arrive" -> when {
-                leftish -> Step.ARRIVE_LEFT
-                rightish -> Step.ARRIVE_RIGHT
-                else -> Step.ARRIVE
+                leftish -> Direction.ARRIVE_LEFT_VALUE
+                rightish -> Direction.ARRIVE_RIGHT_VALUE
+                else -> Direction.ARRIVE_VALUE
             }
 
             "fork", "end of road" -> when {
-                leftish -> Step.LEFT_FORK
-                rightish -> Step.RIGHT_FORK
-                else -> if (type == "fork") Step.MIDDLE_FORK else side
+                leftish -> Direction.LEFT_FORK_VALUE
+                rightish -> Direction.RIGHT_FORK_VALUE
+                else -> if (type == "fork") Direction.MIDDLE_FORK_VALUE else side
             }
 
-            "merge", "roundabout", "rotary", "roundabout turn", "exit roundabout", "exit rotary" -> Step.MIDDLE_FORK
+            "merge", "roundabout", "rotary", "roundabout turn", "exit roundabout", "exit rotary" -> Direction.MIDDLE_FORK_VALUE
             "on ramp", "off ramp" -> when {
-                leftish -> Step.LEFT_FORK
-                rightish -> Step.RIGHT_FORK
-                else -> Step.CONTINUE
+                leftish -> Direction.LEFT_FORK_VALUE
+                rightish -> Direction.RIGHT_FORK_VALUE
+                else -> Direction.CONTINUE_ON_VALUE
             }
 
             else -> side
@@ -254,20 +237,20 @@ class OsrmRouter @Inject constructor(@ApplicationContext private val context: Co
 
     private fun words(dir: Int, street: String): String {
         val (bare, named) = when (dir) {
-            Step.DEPART -> R.string.nav_start to R.string.nav_start_on
-            Step.ARRIVE -> return context.getString(R.string.nav_arrived)
-            Step.ARRIVE_LEFT -> return context.getString(R.string.nav_arrived_left)
-            Step.ARRIVE_RIGHT -> return context.getString(R.string.nav_arrived_right)
-            Step.SHARP_LEFT -> R.string.nav_sharp_left to R.string.nav_sharp_left_onto
-            Step.LEFT -> R.string.nav_left to R.string.nav_left_onto
-            Step.SLIGHT_LEFT -> R.string.nav_slight_left to R.string.nav_slight_left_onto
-            Step.SLIGHT_RIGHT -> R.string.nav_slight_right to R.string.nav_slight_right_onto
-            Step.RIGHT -> R.string.nav_right to R.string.nav_right_onto
-            Step.SHARP_RIGHT -> R.string.nav_sharp_right to R.string.nav_sharp_right_onto
-            Step.U_TURN -> return context.getString(R.string.nav_u_turn)
-            Step.LEFT_FORK -> R.string.nav_keep_left to R.string.nav_keep_left_onto
-            Step.RIGHT_FORK -> R.string.nav_keep_right to R.string.nav_keep_right_onto
-            Step.MIDDLE_FORK -> R.string.nav_junction to R.string.nav_junction_onto
+            Direction.DEPART_VALUE -> R.string.nav_start to R.string.nav_start_on
+            Direction.ARRIVE_VALUE -> return context.getString(R.string.nav_arrived)
+            Direction.ARRIVE_LEFT_VALUE -> return context.getString(R.string.nav_arrived_left)
+            Direction.ARRIVE_RIGHT_VALUE -> return context.getString(R.string.nav_arrived_right)
+            Direction.SHARP_LEFT_TURN_VALUE -> R.string.nav_sharp_left to R.string.nav_sharp_left_onto
+            Direction.LEFT_TURN_VALUE -> R.string.nav_left to R.string.nav_left_onto
+            Direction.SLIGHT_LEFT_TURN_VALUE -> R.string.nav_slight_left to R.string.nav_slight_left_onto
+            Direction.SLIGHT_RIGHT_TURN_VALUE -> R.string.nav_slight_right to R.string.nav_slight_right_onto
+            Direction.RIGHT_TURN_VALUE -> R.string.nav_right to R.string.nav_right_onto
+            Direction.SHARP_RIGHT_TURN_VALUE -> R.string.nav_sharp_right to R.string.nav_sharp_right_onto
+            Direction.U_TURN_VALUE -> return context.getString(R.string.nav_u_turn)
+            Direction.LEFT_FORK_VALUE -> R.string.nav_keep_left to R.string.nav_keep_left_onto
+            Direction.RIGHT_FORK_VALUE -> R.string.nav_keep_right to R.string.nav_keep_right_onto
+            Direction.MIDDLE_FORK_VALUE -> R.string.nav_junction to R.string.nav_junction_onto
             else -> R.string.nav_continue to R.string.nav_continue_on
         }
         return if (street.isBlank()) context.getString(bare) else context.getString(named, street)

@@ -49,6 +49,8 @@ import com.macedonga.visor.data.identity.IdentityBundle
 import com.macedonga.visor.data.media.sizeWords
 import com.macedonga.visor.data.proto.meta.media.stream.proto.CodecConfigurationUpdateRequest
 import com.macedonga.visor.data.proto.meta.media.stream.proto.ConfigureAudioStreamResponse
+import com.macedonga.visor.data.proto.meta.media.stream.proto.ControlStreamRequest.Action.CONTROL_STREAM_ACTION_START
+import com.macedonga.visor.data.proto.meta.media.stream.proto.ControlStreamRequest.Action.CONTROL_STREAM_ACTION_STOP
 import com.macedonga.visor.data.proto.meta.media.stream.proto.ControlStreamStopped
 import com.macedonga.visor.data.proto.meta.media.stream.proto.SupportedConfiguration
 import com.macedonga.visor.data.proto.meta.media.stream.proto.SystemHealthEvent
@@ -463,7 +465,7 @@ class DefaultLiveRepository(
         val audio = ask(DefaultLiveFrameRepository.CONFIGURE_AUDIO_STREAM_REQUEST) { streamProto.configureAudio(it, LIVE_AUDIO, enabled = !p.liveAi) }
         say("Configure audio ${if (p.liveAi) "off" else "48 kHz stereo AAC"}: ${audio.words()}")
 
-        val control = ask(DefaultLiveFrameRepository.CONTROL_STREAM_REQUEST) { streamProto.controlStream(it, DefaultLiveRepository.START) }
+        val control = ask(DefaultLiveFrameRepository.CONTROL_STREAM_REQUEST) { streamProto.controlStream(it, CONTROL_STREAM_ACTION_START) }
         commandedAt = System.currentTimeMillis()
         say("Start: ${control.words()}")
     }
@@ -601,7 +603,7 @@ class DefaultLiveRepository(
         stopping = scope.launch {
             job?.cancelAndJoin()
             if (wifi != null || (!noSession && connection.state.value.link == LinkState.READY)) {
-                val answer = ask(DefaultLiveFrameRepository.CONTROL_STREAM_REQUEST) { streamProto.controlStream(it, DefaultLiveRepository.STOP) }
+                val answer = ask(DefaultLiveFrameRepository.CONTROL_STREAM_REQUEST) { streamProto.controlStream(it, CONTROL_STREAM_ACTION_STOP) }
                 say("Stop: ${answer.words()}")
             }
             finish()
@@ -1059,11 +1061,6 @@ class DefaultLiveRepository(
 
     private fun say(text: String) {
         _notes.tryEmit(text)
-    }
-
-    companion object {
-        const val START = 1
-        const val STOP = 2
     }
 }
 

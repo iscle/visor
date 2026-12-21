@@ -5,6 +5,8 @@ import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.Responder
 import com.macedonga.visor.data.proto.meta.media.stream.proto.CodecConfigurationUpdateRequest
+import com.macedonga.visor.data.proto.meta.media.stream.proto.CodecConfigurationUpdateRequest.Type.CODEC_TYPE_AUDIO_VALUE
+import com.macedonga.visor.data.proto.meta.media.stream.proto.CodecConfigurationUpdateRequest.Type.CODEC_TYPE_VIDEO_VALUE
 import com.macedonga.visor.domain.model.media.AacFormat
 import com.macedonga.visor.domain.model.media.StreamStats
 import com.macedonga.visor.domain.model.media.VideoCodec
@@ -132,7 +134,7 @@ class DefaultLiveFrameRepository @Inject constructor() : Responder, LiveFrameRep
                 val config = update.config.toByteArray()
                 val type = update.typeValue
                 // The type says which; failing that, video parameter sets are Annex-B and an AudioSpecificConfig is not.
-                if (type == CODEC_VIDEO || (type != CODEC_AUDIO && config.annexBUnits().isNotEmpty())) {
+                if (type == CODEC_TYPE_VIDEO_VALUE || (type != CODEC_TYPE_AUDIO_VALUE && config.annexBUnits().isNotEmpty())) {
                     _codecConfig.value = config
                     noteCodec(config)
                 } else {
@@ -212,10 +214,6 @@ class DefaultLiveFrameRepository @Inject constructor() : Responder, LiveFrameRep
     }
 
     companion object {
-        // The codec a CodecConfigurationUpdate names.
-        private const val CODEC_AUDIO = 1
-        private const val CODEC_VIDEO = 2
-
         const val CODEC_CONFIGURATION_UPDATE_REQUEST = 1
         const val CODEC_CONFIGURATION_UPDATE_RESPONSE = 2
         const val CONFIGURE_AUDIO_STREAM_REQUEST = 3

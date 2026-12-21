@@ -57,14 +57,14 @@ internal fun ToolBar(line: String?, bad: Boolean, busy: Boolean, actions: @Compo
 @Composable
 internal fun refusalWords(code: Int): String = stringResource(
     when (code) {
-        NOT_ENOUGH_BATTERY -> R.string.prompter_refused_battery
-        THERMAL_THROTTLING -> R.string.prompter_refused_heat
-        DENIED_BY_PEAK_POWER -> R.string.prompter_refused_power
+        SNAPP_NOT_ENOUGH_BATTERY -> R.string.prompter_refused_battery
+        SNAPP_THERMAL_THROTTLING -> R.string.prompter_refused_heat
+        SNAPP_DENIED_BY_PEAK_POWER -> R.string.prompter_refused_power
         else -> R.string.prompter_refused
     },
 )
 
-// The glasses' codes for an app they would not start, where the reason is the wearer's to know.
-private const val NOT_ENOUGH_BATTERY = 6
-private const val THERMAL_THROTTLING = 7
-private const val DENIED_BY_PEAK_POWER = 15
+// The glasses' codes for an app they would not start, where the reason is the wearer's to know: CompanionDeviceErrorCode's.
+private const val SNAPP_NOT_ENOUGH_BATTERY = 6
+private const val SNAPP_THERMAL_THROTTLING = 7
+private const val SNAPP_DENIED_BY_PEAK_POWER = 15

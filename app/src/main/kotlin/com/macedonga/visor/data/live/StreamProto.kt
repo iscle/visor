@@ -1,7 +1,7 @@
 package com.macedonga.visor.data.live
 
-import javax.inject.Inject
 import com.macedonga.visor.data.proto.meta.media.stream.proto.AudioConfig
+import com.macedonga.visor.data.proto.meta.media.stream.proto.ControlStreamRequest
 import com.macedonga.visor.data.proto.meta.media.stream.proto.VideoConfig
 import com.macedonga.visor.data.proto.meta.media.stream.proto.configureAudioStreamRequest
 import com.macedonga.visor.data.proto.meta.media.stream.proto.configureVideoStreamRequest
@@ -11,6 +11,7 @@ import com.macedonga.visor.data.proto.meta.media.stream.proto.sessionSettings
 import com.macedonga.visor.data.proto.meta.media.stream.proto.timerSettings
 import com.macedonga.visor.data.proto.meta.media.stream.proto.userEventNotification
 import com.macedonga.visor.data.proto.meta.media.stream.proto.videoConfig
+import javax.inject.Inject
 
 /** CodecConfigurationUpdateRequest field 2. */
 
@@ -75,9 +76,9 @@ class StreamProto @Inject constructor() {
         enabled = true
     }.toByteArray()
 
-    fun controlStream(nonce: Int, action: Int): ByteArray = controlStreamRequest {
+    fun controlStream(nonce: Int, action: ControlStreamRequest.Action): ByteArray = controlStreamRequest {
         this.nonce = nonce
-        this.actionValue = action
+        this.action = action
     }.toByteArray()
 
     /** ControlStreamStopped's reason, as the firmware names it. */

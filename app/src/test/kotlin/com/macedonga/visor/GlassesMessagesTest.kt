@@ -34,7 +34,7 @@ class GlassesMessagesTest {
         battery = GlassesBattery(81, true, "CHARGING_FULL", "NORMAL", 4.2, 31.5),
         caseBattery = CaseBattery(true, true, 3, 4, null, true, "WARNING", "C1", "1.2", "COCOS", incompatibleCharger = true, liquidDetected = true),
         camera = "VIDEO_STARTED", hinge = "CLOSED", led = Led(true, false, true, false), mount = "DON",
-        deepSleepPending = false, inDeepSleep = true, thermal = Thermal("MODERATE", 41, true, 7), streamingActive = true,
+        deepSleepPending = false, inDeepSleep = true, thermal = Thermal("MODERATE", 41, true, "UNKNOWN_7"), streamingActive = true,
         storage = Storage(100, 32_000), volume = Volume(5, 33, "MEDIA"), assistantAttention = "LISTENING",
         bandBattery = 64, bandCharging = true, bandFit = "TIGHT", bandOrientation = "UNKNOWN_99",
     )
