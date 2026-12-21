@@ -4,15 +4,22 @@ import android.content.Context
 import com.macedonga.visor.data.glasses.connection.DefaultGlassesRepository
 import com.macedonga.visor.data.glasses.connection.LINK_WIFI
 import com.macedonga.visor.data.glasses.connection.LastFrequency
+import com.macedonga.visor.data.glasses.connection.MT_END_WIFI_SESSION
 import com.macedonga.visor.data.glasses.connection.PhoneGroup
+import com.macedonga.visor.data.glasses.connection.SVC_ATC
+import com.macedonga.visor.data.glasses.connection.SessionHost
 import com.macedonga.visor.data.glasses.connection.SessionHostFactory
 import com.macedonga.visor.data.glasses.connection.WifiUnavailable
 import com.macedonga.visor.data.glasses.connection.joinGlasses
+import com.macedonga.visor.data.glasses.connection.leaveWifi
+import com.macedonga.visor.data.glasses.connection.leaveWifiOnceBack
 import com.macedonga.visor.data.glasses.session.LinkStateChanged
 import com.macedonga.visor.data.glasses.session.ProtocolError
+import com.macedonga.visor.data.glasses.session.ServiceData
 import com.macedonga.visor.data.identity.DefaultOwnedPairsRepository
 import com.macedonga.visor.data.identity.IdentityBundle
 import com.macedonga.visor.data.media.MediaNotes.Companion.now
+import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.glasses.GlassesLink
 import com.macedonga.visor.domain.model.glasses.GlassesTarget
 import com.macedonga.visor.domain.model.glasses.LinkState
@@ -25,6 +32,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -42,7 +50,10 @@ class WifiImport @Inject constructor(
     private val hosts: SessionHostFactory,
     private val lastFrequency: LastFrequency,
     private val notes: MediaNotes,
+    scopes: CoroutineScopes,
 ) {
+    private val scope = scopes.io("WifiImport")
+
     // The main files asked for over Wi-Fi and not saved yet: once none are left, Wi-Fi is let go at once.
     @Volatile
     private var awaited: Set<String> = emptySet()
@@ -51,6 +62,12 @@ class WifiImport @Inject constructor(
     @Volatile
     var onWifi = false
         private set
+
+    private val redelivery = Redelivery()
+
+    // The glasses were told to leave the group over Wi-Fi, or ended the session themselves.
+    @Volatile
+    private var leftWifi = false
 
     /** Airship has handed over [assetId], saved or not. */
     fun arrived(assetId: String) {
@@ -63,6 +80,8 @@ class WifiImport @Inject constructor(
         val bundle = store.load(target.serial)
             ?: throw WifiUnavailable("these glasses have no key on this phone")
         val group = PhoneGroup(context, lastFrequency, notes::say)
+        var joined = false
+        leftWifi = false
         try {
             notes.say("Starting Wi-Fi Direct")
             awaited = captures.flatMap { c -> c.wanted.map { it.id } }.toSet()
@@ -89,6 +108,7 @@ class WifiImport @Inject constructor(
                 "the glasses could not join Wi-Fi Direct (${result.statusName})",
                 ImportFailure.Kind.GLASSES_DID_NOT_JOIN
             )
+            joined = true
             notes.say("The glasses joined at ${result.address}")
             return receive(
                 GlassesTarget(
@@ -96,7 +116,7 @@ class WifiImport @Inject constructor(
                         checkNotNull(result.address),
                         result.port
                     ), target.serial
-                ), bundle
+                ), bundle, captures
             )
         } finally {
             awaited = emptySet()
@@ -107,17 +127,23 @@ class WifiImport @Inject constructor(
                     onWifi = false
                     receiver.abandon()
                     connection.resume()
+                    // Not heard over Wi-Fi: over Bluetooth, so they do not stay on a group that is gone.
+                    if (joined && !leftWifi) scope.launch { connection.leaveWifiOnceBack(host = false) }
                 }
             }
         }
     }
 
-    /** One session over Wi-Fi, held until airship has been quiet for a while. True when everything asked for came. */
-    private suspend fun receive(target: GlassesTarget, bundle: IdentityBundle): Boolean =
+    /**
+     * One session over Wi-Fi, held until airship has been quiet for a while or the glasses end it. True when everything
+     * asked for came. The glasses are told to leave the group before it goes.
+     */
+    internal suspend fun receive(target: GlassesTarget, bundle: IdentityBundle, captures: List<Capture>): Boolean =
         coroutineScope {
             val host = hosts.create(target, bundle)
             val ready = CompletableDeferred<Boolean>()
             var lost = false
+            var ended = false
             // Connect first and let go of Bluetooth after: the window to connect is short.
             host.start(this)
             val watcher = launch {
@@ -131,6 +157,11 @@ class WifiImport @Inject constructor(
                             else -> Unit
                         }
 
+                        is ServiceData -> if (event.serviceId == SVC_ATC && event.messageType == MT_END_WIFI_SESSION) {
+                            notes.say("The glasses ended the Wi-Fi session")
+                            ended = true
+                            lost = true
+                        }
                         is ProtocolError -> notes.note("Wi-Fi: ${event.detail}")
                         else -> Unit
                     }
@@ -147,6 +178,7 @@ class WifiImport @Inject constructor(
                 }
                 notes.say("Connected over Wi-Fi")
                 val readyAt = now()
+                var askedAt = readyAt
                 val expecting = awaited.isNotEmpty()
                 while (!lost) {
                     delay(250)
@@ -154,21 +186,47 @@ class WifiImport @Inject constructor(
                     // Done once every named file is saved or the glasses report an empty queue.
                     if (idle && expecting && awaited.isEmpty()) break
                     if (idle && !expecting && receiver.queueEmptyAt > readyAt) break
-                    val quiet = now() - maxOf(receiver.lastActivity, readyAt)
-                    if (quiet > IDLE_MILLIS || now() - readyAt > MAX_MILLIS) break
+                    val quiet = now() - maxOf(receiver.lastActivity, askedAt)
+                    if (now() - readyAt > MAX_MILLIS) break
+                    if (quiet <= IDLE_MILLIS) continue
+                    // Quiet with files still owed: asked for again, a few times a capture, before giving up.
+                    if (!idle || !expecting || !redeliver(host, captures)) break
+                    askedAt = now()
                 }
-                notes.say(if (lost) "The Wi-Fi link dropped" else "Done over Wi-Fi")
+                if (!ended) notes.say(if (lost) "The Wi-Fi link dropped" else "Done over Wi-Fi")
                 !expecting || awaited.isEmpty()
             } finally {
-                host.stop()
+                // Cancelled, the session goes with this scope and nothing more gets out: the leave goes over Bluetooth.
+                val cancelled = !isActive
+                withContext(NonCancellable) {
+                    if (ended) leftWifi = true
+                    else if (ready.isCompleted && !lost && !cancelled) {
+                        host.submit { it.leaveWifi(host = false) }
+                        leftWifi = true
+                        delay(LEAVE_MILLIS)
+                    }
+                    host.stop()
+                }
                 watcher.cancel()
             }
         }
+
+    /** Asks again on [host] for what of [captures] is still owed; false when there is nothing more to ask. */
+    private fun redeliver(host: SessionHost, captures: List<Capture>): Boolean {
+        val owed = awaited
+        val asks = captures.mapNotNull { redelivery.next(it, owed) }
+        if (asks.isEmpty()) return false
+        notes.say("Asking again for ${asks.size} of them")
+        host.submit { link -> for (ask in asks) ask(link) }
+        return true
+    }
 
     private companion object {
         const val JOIN_TIMEOUT_MILLIS = 45_000L
         const val SESSION_TIMEOUT_MILLIS = 45_000L
         const val IDLE_MILLIS = 12_000L
         const val MAX_MILLIS = 30 * 60_000L
+        // Time for the leave to go out before the session does.
+        const val LEAVE_MILLIS = 300L
     }
 }

@@ -93,7 +93,7 @@ public final class MobileConfigTable extends Table {
   public int unknown11Length() { int o = __offset(26); return o != 0 ? __vector_len(o) : 0; }
   public StringVector unknown11Vector() { return unknown11Vector(new StringVector()); }
   public StringVector unknown11Vector(StringVector obj) { int o = __offset(26); return o != 0 ? obj.__assign(__vector(o), 4, bb) : null; }
-  public int unknown12() { int o = __offset(28); return o != 0 ? bb.getInt(o + bb_pos) : 0; }
+  public int tableMagic() { int o = __offset(28); return o != 0 ? bb.getInt(o + bb_pos) : 0; }
   public com.macedonga.visor.data.flat.MobileConfigRow unknown14(int j) { return unknown14(new com.macedonga.visor.data.flat.MobileConfigRow(), j); }
   public com.macedonga.visor.data.flat.MobileConfigRow unknown14(com.macedonga.visor.data.flat.MobileConfigRow obj, int j) { int o = __offset(32); return o != 0 ? obj.__assign(__indirect(__vector(o) + j * 4), bb) : null; }
   public int unknown14Length() { int o = __offset(32); return o != 0 ? __vector_len(o) : 0; }
@@ -165,7 +165,7 @@ public final class MobileConfigTable extends Table {
       int stringValuesOffset,
       int stringMetasOffset,
       int unknown11Offset,
-      int unknown12,
+      int tableMagic,
       int unknown14Offset,
       int magic,
       long unknown16,
@@ -197,7 +197,7 @@ public final class MobileConfigTable extends Table {
     MobileConfigTable.addUnknown17(builder, unknown17Offset);
     MobileConfigTable.addMagic(builder, magic);
     MobileConfigTable.addUnknown14(builder, unknown14Offset);
-    MobileConfigTable.addUnknown12(builder, unknown12);
+    MobileConfigTable.addTableMagic(builder, tableMagic);
     MobileConfigTable.addUnknown11(builder, unknown11Offset);
     MobileConfigTable.addStringMetas(builder, stringMetasOffset);
     MobileConfigTable.addStringValues(builder, stringValuesOffset);
@@ -249,7 +249,7 @@ public final class MobileConfigTable extends Table {
   public static void addUnknown11(FlatBufferBuilder builder, int unknown11Offset) { builder.addOffset(11, unknown11Offset, 0); }
   public static int createUnknown11Vector(FlatBufferBuilder builder, int[] data) { builder.startVector(4, data.length, 4); for (int i = data.length - 1; i >= 0; i--) builder.addOffset(data[i]); return builder.endVector(); }
   public static void startUnknown11Vector(FlatBufferBuilder builder, int numElems) { builder.startVector(4, numElems, 4); }
-  public static void addUnknown12(FlatBufferBuilder builder, int unknown12) { builder.addInt(12, unknown12, 0); }
+  public static void addTableMagic(FlatBufferBuilder builder, int tableMagic) { builder.addInt(12, tableMagic, 0); }
   public static void addUnknown14(FlatBufferBuilder builder, int unknown14Offset) { builder.addOffset(14, unknown14Offset, 0); }
   public static int createUnknown14Vector(FlatBufferBuilder builder, int[] data) { builder.startVector(4, data.length, 4); for (int i = data.length - 1; i >= 0; i--) builder.addOffset(data[i]); return builder.endVector(); }
   public static void startUnknown14Vector(FlatBufferBuilder builder, int numElems) { builder.startVector(4, numElems, 4); }

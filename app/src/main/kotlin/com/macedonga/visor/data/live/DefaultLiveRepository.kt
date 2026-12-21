@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Log
 import com.macedonga.visor.data.glasses.connection.BAND_2GHZ
 import com.macedonga.visor.data.glasses.connection.DefaultGlassesRepository
+import com.macedonga.visor.data.glasses.connection.MT_END_WIFI_SESSION
 import com.macedonga.visor.data.glasses.connection.MT_SOFT_AP_INFO
 import com.macedonga.visor.data.glasses.connection.SVC_ATC
 import com.macedonga.visor.data.glasses.connection.SVC_STATUS
@@ -18,7 +19,9 @@ import com.macedonga.visor.data.media.sizeWords
 import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.glasses.DeviceState
 import com.macedonga.visor.domain.model.glasses.LinkState
+import com.macedonga.visor.domain.model.media.FINAL_STOPS
 import com.macedonga.visor.domain.model.media.LADDER
+import com.macedonga.visor.domain.model.media.LADDER_KEYFRAME_S
 import com.macedonga.visor.domain.model.media.LiveProblem
 import com.macedonga.visor.domain.model.media.LiveSettings
 import com.macedonga.visor.domain.model.media.LiveStatus
@@ -151,7 +154,14 @@ class DefaultLiveRepository(
         val wifiSsid: String = "",
         val wifiPassword: String = "",
         val wifiOpen: Boolean = false,
-    )
+    ) {
+        /** Live AI's every frame is a keyframe; the ladder's come every 3 s, as the Meta app's do. */
+        val keyframeS: Int get() = when {
+            liveAi -> 0
+            auto -> LADDER_KEYFRAME_S
+            else -> 1
+        }
+    }
 
     // What the user asked for, kept so the watchdog can start the same stream again.
     private var params: Params? = null
@@ -183,6 +193,15 @@ class DefaultLiveRepository(
                 runCatching { control.onControl(message) }.onFailure { say("Could not read type ${message.info.messageType}: ${it.message}") }
             }
         }
+        // Stopped for heat, battery, folding or by the wearer: the glasses' word is final, as in the Meta app.
+        scope.launch {
+            control.stopped.collect { reason ->
+                if (reason in FINAL_STOPS && wanted) {
+                    say("Not starting it again")
+                    end(tellGlasses = false)
+                }
+            }
+        }
         scope.launch { receiver.frames.collect(outputs::onVideo) }
         scope.launch { receiver.codecConfig.collect { if (it != null) outputs.onConfig(it) } }
         scope.launch { receiver.videoCodec.filterNotNull().collect { say("Video codec: ${it.label}") } }
@@ -194,6 +213,7 @@ class DefaultLiveRepository(
                     when {
                         data.serviceId == SVC_STATUS && data.messageType == SnApp.MT_START_APP_RESPONSE -> appStart.onAnswer(data.payload)
                         data.serviceId == SVC_ATC && data.messageType == MT_SOFT_AP_INFO -> wifi.onSoftApInfo(data.payload)
+                        data.serviceId == SVC_ATC && data.messageType == MT_END_WIFI_SESSION -> wifi.onEndWifiSession()
                     }
                 }.onFailure { say("Could not read svc${data.serviceId} type ${data.messageType}: ${it.message}") }
             }
@@ -319,12 +339,12 @@ class DefaultLiveRepository(
 
         // A restart asks for what the pilot had reached, not what the stream began with.
         val r = ladder.rung.value ?: Rung(p.quality, p.bitrate, p.frameRate)
-        var configured = control.configure(r, if (p.liveAi) 0 else 1)
+        var configured = control.configure(r, p.keyframeS)
         say("Configure video ${r.words}: ${control.words(configured)}")
         // Too much for these glasses: the pilot walks down until they take one.
         while (p.auto && configured != null && configured.error.code != 0) {
             val next = ladder.refused(System.currentTimeMillis()) ?: break
-            configured = control.configure(next)
+            configured = control.configure(next, p.keyframeS)
             say("Configure video ${next.words}: ${control.words(configured)}")
         }
 
@@ -398,10 +418,11 @@ class DefaultLiveRepository(
     private fun steer(now: Long) {
         val holdSize = outputs.recording.value != null || outputs.broadcast.running
         val next = ladder.step(now, receiver.stats.value, liveDevice.thermal, control.supported, holdSize) ?: return
+        val keyframeS = params?.keyframeS ?: LADDER_KEYFRAME_S
         scope.launch {
             // A stall can tear the session down first; the restart asks for the new rung itself.
             if (noSession) return@launch
-            val answer = control.configure(next)
+            val answer = control.configure(next, keyframeS)
             say("Quality to ${next.words}: ${control.words(answer)}")
         }
     }
@@ -444,7 +465,10 @@ class DefaultLiveRepository(
         }
     }
 
-    override fun stop() {
+    override fun stop() = end(tellGlasses = true)
+
+    /** [tellGlasses] unless they stopped the stream themselves. */
+    private fun end(tellGlasses: Boolean) {
         // Once is enough: a second call while the first tears down, or after, does nothing.
         if (stopping?.isActive == true || (!wanted && !_running.value)) return
         wanted = false
@@ -453,7 +477,7 @@ class DefaultLiveRepository(
         outputs.onStreamEnded()
         stopping = scope.launch {
             job?.cancelAndJoin()
-            if (wifi.up || (!noSession && connection.state.value.link == LinkState.READY)) {
+            if (tellGlasses && (wifi.up || (!noSession && connection.state.value.link == LinkState.READY))) {
                 val answer = control.stop()
                 say("Stop: ${control.words(answer)}")
             }

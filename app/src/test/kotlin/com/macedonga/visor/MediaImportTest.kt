@@ -4,8 +4,14 @@ import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import com.macedonga.visor.data.glasses.connection.DefaultGlassesRepository
 import com.macedonga.visor.data.glasses.connection.LastFrequency
+import com.macedonga.visor.data.glasses.connection.MT_END_WIFI_SESSION
+import com.macedonga.visor.data.glasses.connection.MT_LEAVE_ACCESS_POINT
+import com.macedonga.visor.data.glasses.connection.SVC_ATC
 import com.macedonga.visor.data.glasses.connection.WifiUnavailable
+import com.macedonga.visor.data.glasses.protocol.SVC_AIRSHIP
+import com.macedonga.visor.data.glasses.session.LinkStateChanged
 import com.macedonga.visor.data.glasses.session.ServiceData
+import com.macedonga.visor.data.identity.IdentityBundle
 import com.macedonga.visor.data.identity.DefaultOwnedPairsRepository
 import com.macedonga.visor.data.identity.KeystoreSealer
 import com.macedonga.visor.data.media.AirshipReceiver
@@ -19,10 +25,14 @@ import com.macedonga.visor.data.media.NAMESPACE_MEDIA
 import com.macedonga.visor.data.media.Offer
 import com.macedonga.visor.data.media.PreviewFetcher
 import com.macedonga.visor.data.media.Received
+import com.macedonga.visor.data.media.Redelivery
 import com.macedonga.visor.data.media.SVC_MEDIA
 import com.macedonga.visor.data.media.WifiImport
 import com.macedonga.visor.data.proto.meta.wearable.bugreporter.RequestBugReportResponse
 import com.macedonga.visor.data.proto.meta.wearable.bugreporter.requestBugReportResponse
+import com.macedonga.visor.domain.model.glasses.GlassesLink
+import com.macedonga.visor.domain.model.glasses.GlassesTarget
+import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.media.Asset
 import com.macedonga.visor.domain.model.media.Capture
 import com.macedonga.visor.domain.model.media.Transfer
@@ -31,10 +41,13 @@ import java.nio.file.Files
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -204,7 +217,7 @@ class MediaImportTest {
         val notes = MediaNotes(app)
         val store = DefaultOwnedPairsRepository(folder(), KeystoreSealer(), Dispatchers.IO)
         fun wifi(glasses: DefaultGlassesRepository) =
-            WifiImport(app, glasses, AirshipReceiver(folder()), store, { _, _ -> error("no session") }, LastFrequency(OwnDisk().stores), notes)
+            WifiImport(app, glasses, AirshipReceiver(folder()), store, { _, _ -> error("no session") }, LastFrequency(OwnDisk().stores), notes, testScopes())
         FakeKeystore.install()
         val none = wifi(unstarted())
         assertEquals("no glasses connected", failsWith<WifiUnavailable> { none.fetch(listOf(photo("a"))) }.message)
@@ -212,6 +225,51 @@ class MediaImportTest {
         val keyless = wifi(glasses)
         assertEquals("these glasses have no key on this phone", failsWith<WifiUnavailable> { keyless.fetch(listOf(photo("a"))) }.message)
         assertFalse(keyless.onWifi)
+    }
+
+    private val overWifi = GlassesTarget(GlassesLink.Wifi("192.168.49.20", 20203), "S1")
+    private val key = IdentityBundle(ByteArray(8) { 7 }, "AA:BB:CC:DD:EE:FF", "S1", "2026-01-01T00:00:00Z", "change-owner", "owned")
+
+    @Test fun `a Wi-Fi session that ends tells the glasses to leave the group`() = lineTest { line ->
+        val (glasses, _) = connected(line)
+        val airship = AirshipReceiver(folder())
+        val session = PretendSession(line)
+        val wifi = WifiImport(app, glasses, airship, DefaultOwnedPairsRepository(folder(), KeystoreSealer(), Dispatchers.IO), { _, _ -> session }, LastFrequency(OwnDisk().stores), MediaNotes(app), testScopes())
+        val got = async { wifi.receive(overWifi, key, emptyList()) }
+        session.say(LinkStateChanged(LinkState.READY))
+        delay(300)
+        // Their queue is empty: done.
+        line.ask(airship, SVC_AIRSHIP, 10)
+        assertTrue(withTimeout(5_000) { got.await() })
+        assertEquals(MT_LEAVE_ACCESS_POINT, withTimeout(5_000) { line.nextFor(SVC_ATC) }.type)
+    }
+
+    @Test fun `the glasses' EndWifiSession ends the Wi-Fi session at once`() = lineTest { line ->
+        val (glasses, _) = connected(line)
+        val session = PretendSession(line)
+        val wifi = WifiImport(app, glasses, AirshipReceiver(folder()), DefaultOwnedPairsRepository(folder(), KeystoreSealer(), Dispatchers.IO), { _, _ -> session }, LastFrequency(OwnDisk().stores), MediaNotes(app), testScopes())
+        val got = async { wifi.receive(overWifi, key, listOf(photo("a"))) }
+        session.say(LinkStateChanged(LinkState.READY))
+        session.say(SVC_ATC, MT_END_WIFI_SESSION, ByteArray(0))
+        withTimeout(5_000) { got.await() }
+        assertNull("they ended it: no leave", withTimeoutOrNull(500) { line.nextFor(SVC_ATC) })
+    }
+
+    @Test fun `what did not come is asked for again, the whole capture when none of it did, three times at most`() = lineTest { line ->
+        val again = Redelivery()
+        val c = photo("a")
+        val all = c.wanted.map { it.id }.toSet()
+        again.next(c, all)!!(line.mux)
+        val whole = line.nextFor(SVC_MEDIA)
+        assertEquals(0x80, whole.type)
+        assertEquals("a", String(whole.payload))
+        again.next(c, setOf("a-imu", "elsewhere"))!!(line.mux)
+        val one = line.nextFor(SVC_MEDIA)
+        assertEquals(0x83, one.type)
+        assertEquals("a:a-imu", String(one.payload))
+        assertNotNull(again.next(c, all))
+        assertNull("three tries a capture", again.next(c, all))
+        assertNull("nothing of it owed", Redelivery().next(c, setOf("elsewhere")))
     }
 
     @Test fun `over Bluetooth each capture is asked for on link 1, until none is in flight`() = lineTest { line ->

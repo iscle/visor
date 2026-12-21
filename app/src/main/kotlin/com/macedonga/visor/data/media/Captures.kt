@@ -10,6 +10,7 @@ import java.nio.ByteBuffer
 const val SVC_MEDIA = 18
 
 private const val MT_ENUMERATE = 1
+private const val MT_RETRY_REQUEST = 0x80
 const val MT_CAPTURE = 6
 const val MT_LIST_DONE = 2
 private const val MT_DELETE = 3
@@ -34,6 +35,10 @@ suspend fun DataXConnection.requestCapture(
     linkType: Int = LINK_BLUETOOTH
 ) =
     request(this, MT_LINK_CHANGE, "$handle:$linkType".toByteArray())
+
+/** Send a whole capture again, as the Meta app asks when none of it came: payload `<handle>`. */
+suspend fun DataXConnection.requestRedelivery(handle: String) =
+    request(this, MT_RETRY_REQUEST, handle.toByteArray())
 
 /** Queue one asset of a capture: payload `<handle>:<assetId>`. Used for previews, which ride on Bluetooth. */
 suspend fun DataXConnection.requestAsset(handle: String, assetId: String) =

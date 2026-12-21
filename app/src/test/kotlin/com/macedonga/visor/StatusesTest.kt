@@ -1,6 +1,7 @@
 package com.macedonga.visor
 
 import com.macedonga.visor.data.live.ManagerAnswer
+import com.macedonga.visor.data.proto.meta.wearable.screencast.screencastResponseData
 import com.macedonga.visor.domain.model.assistant.McpCheck
 import com.macedonga.visor.domain.model.assistant.McpProblem
 import com.macedonga.visor.domain.model.assistant.McpStatus
@@ -21,6 +22,14 @@ class StatusesTest {
         assertEquals(ManagerAnswer.Refused(1), ManagerAnswer.of(false, 1))
         assertEquals(ManagerAnswer.Refused(0), ManagerAnswer.of(false, 0))
         assertEquals(ManagerAnswer.Refused(99), ManagerAnswer.of(false, 99))
+    }
+
+    @Test fun `only type 1 on the manager's service is an answer`() {
+        val no = screencastResponseData { success = false; failureResponseValue = 2 }.toByteArray()
+        assertEquals(ManagerAnswer.Asleep, ManagerAnswer.read(1, no))
+        assertNull("another type, even one that would parse", ManagerAnswer.read(129, no))
+        assertNull(ManagerAnswer.read(2, ByteArray(0)))
+        assertNull("broken", ManagerAnswer.read(1, byteArrayOf(0x7f)))
     }
 
     @Test fun `what each answer does to the mirror`() {

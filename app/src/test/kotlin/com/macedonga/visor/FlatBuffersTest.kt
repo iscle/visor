@@ -63,6 +63,8 @@ class FlatBuffersTest {
         assertTrue(MobileConfigTable.MobileConfigTableBufferHasIdentifier(buffer))
         val t = MobileConfigTable.getRootAsMobileConfigTable(buffer)
         assertEquals("hash", t.schemaHash()); assertEquals(123456, t.magic())
+        // The Meta app's own reader wants it in slot 12 too.
+        assertEquals(123456, t.tableMagic())
         assertEquals(listOf(-128, 0, 0), List(t.boolValuesLength()) { t.boolValues(it).toInt() }); assertEquals(listOf(0, 1, 0), List(t.boolMetasLength(), t::boolMetas))
         assertEquals(listOf(0L, -5L), List(t.intValuesLength(), t::intValues)); assertEquals(listOf(1, 0), List(t.intMetasLength(), t::intMetas))
         assertEquals(listOf(0.5, 0.0), List(t.doubleValuesLength(), t::doubleValues)); assertEquals(listOf(0, 1), List(t.doubleMetasLength(), t::doubleMetas))

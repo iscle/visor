@@ -115,26 +115,28 @@ class MediaTest {
     @Test fun `while recording, heat that lasts keeps the bitrate down`() {
         val good = StreamStats(fps = 30, delayMs = 100)
         val p = QualityPilot().apply { reset(0) }
-        val low = listOf(5_000L, 10_000, 15_000).map { p.step(it, good, "SEVERE", null, holdSize = true)!!.bitrate }
-        assertEquals(listOf(2_800_000, 2_000_000, 1_400_000), low)
+        val low = listOf(5_000L, 10_000).map { p.step(it, good, "SEVERE", null, holdSize = true)!!.bitrate }
+        assertEquals(listOf(700_000, 500_000), low)
+        // No lower than the rung the heat allows would send.
+        assertEquals(null, p.step(15_000, good, "SEVERE", null, holdSize = true))
         assertEquals(null, p.step(56_000, good, "SEVERE", null, holdSize = true))
         // The calm is counted from when it cooled.
         assertEquals(null, p.step(57_000, good, "NORMAL", null, holdSize = true))
-        assertEquals(2_000_000, p.step(96_001, good, "NORMAL", null, holdSize = true)!!.bitrate)
+        assertEquals(700_000, p.step(96_001, good, "NORMAL", null, holdSize = true)!!.bitrate)
     }
 
-    @Test fun `while recording, mild heat takes the bitrate no lower than it must`() {
+    @Test fun `while recording, mild heat leaves the ladder's top alone`() {
         val good = StreamStats(fps = 30, delayMs = 100)
         val p = QualityPilot().apply { reset(0) }
         val seen = (1..30).mapNotNull { p.step(it * 5_000L, good, "MODERATE", null, holdSize = true)?.bitrate }
-        assertEquals(listOf(2_800_000, 2_000_000), seen)
+        assertEquals(emptyList<Int>(), seen)
     }
 
     @Test fun `while recording, once cool the bitrate comes all the way back`() {
         val good = StreamStats(fps = 30, delayMs = 100)
         val p = QualityPilot().apply { reset(0) }
         val full = p.rung.bitrate
-        assertEquals(2_800_000, p.step(5_000, good, "SEVERE", null, holdSize = true)!!.bitrate)
+        assertEquals(700_000, p.step(5_000, good, "SEVERE", null, holdSize = true)!!.bitrate)
         assertEquals(null, p.step(45_000, good, "NORMAL", null, holdSize = true))
         assertEquals(full, p.step(45_001, good, "NORMAL", null, holdSize = true)!!.bitrate)
     }

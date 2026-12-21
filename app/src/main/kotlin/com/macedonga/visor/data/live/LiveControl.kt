@@ -55,8 +55,11 @@ class LiveControl @Inject constructor(
         supported = null
     }
 
+    /** The doff and inactivity timers: Live AI's are the Meta app's, 15 s and eight hours. */
     fun sessionSettings(session: SessionApp, liveAi: Boolean) {
-        wifi.send { it.sendOnService(SVC_MEDIA_STREAMING_CONTROL, DefaultLiveFrameRepository.SESSION_SETTINGS, streamProto.sessionSettings(session.id, 30, 600, bypassDonCheck = true, allowOcr = liveAi)) }
+        val doff = if (liveAi) LIVE_AI_DOFF_S else DOFF_S
+        val inactivity = if (liveAi) LIVE_AI_INACTIVITY_S else INACTIVITY_S
+        wifi.send { it.sendOnService(SVC_MEDIA_STREAMING_CONTROL, DefaultLiveFrameRepository.SESSION_SETTINGS, streamProto.sessionSettings(session.id, doff, inactivity, bypassDonCheck = true, allowOcr = liveAi)) }
     }
 
     suspend fun configure(r: Rung, iFrameInterval: Int = 1): ConfigureAudioStreamResponse? {
@@ -138,6 +141,10 @@ class LiveControl @Inject constructor(
 
     private companion object {
         const val ANSWER_MS = 5_000L
+        const val DOFF_S = 30
+        const val INACTIVITY_S = 600
+        const val LIVE_AI_DOFF_S = 15
+        const val LIVE_AI_INACTIVITY_S = 28_800
     }
 }
 

@@ -1,5 +1,6 @@
 package com.macedonga.visor.data.live
 
+import com.macedonga.visor.data.proto.meta.wearable.screencast.ScreencastResponseData
 import com.macedonga.visor.domain.model.media.ScreencastFault
 
 /** What the screencast manager (svc23464) said to an open or to the encoder settings. */
@@ -35,6 +36,14 @@ sealed interface ManagerAnswer {
             else -> Refused(code)
         }
 
+        /** A svc23464 message as an answer: only type 1 is one, as the Meta app reads it. Null for anything else. */
+        fun read(type: Int, payload: ByteArray): ManagerAnswer? {
+            if (type != MT_RESPONSE) return null
+            val reply = runCatching { ScreencastResponseData.parseFrom(payload) }.getOrNull() ?: return null
+            return of(reply.success, reply.failureResponseValue)
+        }
+
+        private const val MT_RESPONSE = 1
         private const val ASLEEP = 2
         private const val TIMEOUT = 3
     }

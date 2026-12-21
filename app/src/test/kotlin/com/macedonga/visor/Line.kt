@@ -66,8 +66,10 @@ class PretendSession(private val line: Line) : SessionHost {
     override val trustComplete = true
     override val credentialReceived = true
     override val handshake: String? = null
-    override fun start(scope: CoroutineScope) { scope.launch { for (w in work) w(line.mux) } }
-    override suspend fun stop() = Unit
+    private var worker: Job? = null
+    override fun start(scope: CoroutineScope) { worker = scope.launch { for (w in work) w(line.mux) } }
+    // As a real one: stopped, it sends nothing more and holds up no scope.
+    override suspend fun stop() { worker?.cancel() }
     override fun submit(work: suspend (DataXConnection) -> Unit) { this.work.trySend(work) }
     fun say(event: SessionEvent) { heard.trySend(event) }
     fun say(service: Int, type: Int, payload: ByteArray) = say(ServiceData(service, type, payload))
