@@ -178,12 +178,15 @@ class ViewModelTest {
         until("the list") { m.state.value.tried }
         until("the end") { !m.busy.value }
         assertEquals(null, m.state.value.networks)
-        var heard: WifiResult? = null
-        m.save("Home", "made-up-pass") { heard = it }
-        until("the save") { heard != null && !m.busy.value }
-        assertEquals(WifiResult.FAILED, heard)
-        // Said to the sheet that asked, not on the page.
-        assertEquals(null, m.state.value.result)
+        m.startAdding()
+        m.save("Home", "made-up-pass")
+        until("the save") { m.state.value.addFailure != null && !m.busy.value }
+        // Said to the sheet that asked, which stays open, not on the page.
+        assertEquals(listOf(true, WifiResult.FAILED, null), m.state.value.run { listOf(adding, addFailure, result) })
+        m.clearAddFailure()
+        until("the failure cleared") { m.state.value.addFailure == null }
+        m.stopAdding()
+        until("the sheet closed") { !m.state.value.adding }
         m.remove("Home")
         until("the removal") { m.state.value.result == WifiResult.FAILED && !m.busy.value }
         m.clearResult()

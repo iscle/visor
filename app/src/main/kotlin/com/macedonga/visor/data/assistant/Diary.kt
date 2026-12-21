@@ -1,5 +1,6 @@
 package com.macedonga.visor.data.assistant
 
+import com.macedonga.visor.data.coroutines.Debounce
 import com.macedonga.visor.domain.model.assistant.DayLines
 import com.macedonga.visor.domain.model.assistant.Memory
 import com.macedonga.visor.domain.model.assistant.TurnRecord
@@ -7,20 +8,18 @@ import com.macedonga.visor.domain.model.assistant.TurnSource
 import com.macedonga.visor.domain.repository.assistant.DiaryRepository
 import com.macedonga.visor.domain.util.LooseList
 import com.macedonga.visor.domain.util.VisorJson
+import java.io.File
+import java.time.LocalDate
+import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
-import java.io.File
-import java.time.LocalDate
-import java.util.UUID
 
 /**
  * Everything asked of the assistant, kept on the phone by day until it is deleted: one file per day with its turns
@@ -46,7 +45,7 @@ class Diary(private val dir: File) : DiaryRepository {
     override val memories: StateFlow<List<Memory>> = _memories.asStateFlow()
 
     private val dirty = HashSet<LocalDate>()
-    private var saving: Job? = null
+    private val saving = Debounce(scope, SAVE_DELAY_MS) { flush() }
 
     init {
         days.mkdirs()
@@ -170,11 +169,7 @@ class Diary(private val dir: File) : DiaryRepository {
 
     private fun touch(date: LocalDate) {
         synchronized(dirty) { dirty += date }
-        saving?.cancel()
-        saving = scope.launch {
-            delay(SAVE_DELAY_MS)
-            flush()
-        }
+        saving.poke()
     }
 
     private fun flush() {

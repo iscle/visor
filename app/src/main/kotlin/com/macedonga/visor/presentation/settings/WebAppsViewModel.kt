@@ -86,9 +86,9 @@ class WebAppsViewModel @Inject constructor(
 
     /**
      * Saves what [app] may do: Visor access reaches Visor through Bluetooth scans, so any scope turns Bluetooth on too.
-     * [onSaved] hears when the glasses have it. It runs on in the model, so a sheet closed meanwhile cuts no write short.
+     * [saved] names the app once the glasses have it. It runs on in the model, so a sheet closed meanwhile cuts no write short.
      */
-    fun save(app: WebApp, scan: Boolean, scopes: Set<Scope>, onSaved: () -> Unit) {
+    fun save(app: WebApp, scan: Boolean, scopes: Set<Scope>) {
         val origin = webOriginOf(app.url) ?: return
         if (_saving.value) return
         _saving.value = true
@@ -101,11 +101,19 @@ class WebAppsViewModel @Inject constructor(
                     return@launch
                 }
                 kit.setScopes(origin, scopes)
-                onSaved()
+                _saved.value = app.key
             } finally {
                 _saving.value = false
             }
         }
+    }
+
+    // The key of the app whose save last reached the glasses: state, so a screen made again after rotation still closes its sheet.
+    private val _saved = MutableStateFlow<String?>(null)
+    val saved: StateFlow<String?> = _saved.asStateFlow()
+
+    fun savedSeen() {
+        _saved.value = null
     }
 
     fun clearProblem() {

@@ -1,6 +1,7 @@
 package com.macedonga.visor.data.features
 
 import com.macedonga.visor.data.assistant.Hearing
+import com.macedonga.visor.data.coroutines.Debounce
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.glasses.settings.GlassesSettings
 import com.macedonga.visor.data.media.GlassesConfig
@@ -21,11 +22,11 @@ import com.macedonga.visor.domain.model.settings.Standing
 import com.macedonga.visor.domain.model.settings.matches
 import com.macedonga.visor.domain.model.settings.same
 import com.macedonga.visor.domain.repository.settings.FeatureRepository
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -38,8 +39,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /** Turns hidden features on and off; MobileConfig flips go out as one table and count once the glasses report them. */
 @Singleton
@@ -64,7 +63,8 @@ class Features @Inject constructor(
     private val refused = MutableStateFlow(named(mine.refused))
     private val restart = MutableStateFlow(loadRestart())
     private val problem = MutableStateFlow<FeatureProblem?>(null)
-    private var flush: Job? = null
+    // Only the gather is dropped: a table already going out is left to finish.
+    private val flush = Debounce(scope, GATHER_MS) { scope.launch { sending.withLock { send() } } }
     private val sending = Mutex()
 
     private val _focus = MutableStateFlow(loadFocus())
@@ -88,7 +88,7 @@ class Features @Inject constructor(
             connection.pair.filterNotNull().distinctUntilChanged().collect { serial ->
                 if (serial == wearing) return@collect
                 wearing = serial
-                flush?.cancel()
+                flush.drop()
                 synchronized(turning) { turning.clear() }
                 queued.value = emptyMap()
                 problem.value = null
@@ -181,12 +181,7 @@ class Features @Inject constructor(
         if (!on) restart.update { it - feature }
         if (feature.needsConfig) {
             synchronized(turning) { turning[feature] = on }
-            // Only the gather is cancelled: a table already going out is left to finish.
-            flush?.cancel()
-            flush = scope.launch {
-                delay(GATHER_MS)
-                scope.launch { sending.withLock { send() } }
-            }
+            flush.poke()
         }
         save()
         return true

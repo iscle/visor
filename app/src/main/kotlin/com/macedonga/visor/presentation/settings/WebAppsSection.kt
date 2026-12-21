@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,7 +41,6 @@ import com.macedonga.visor.domain.model.settings.ConfigBusy
 import com.macedonga.visor.kit.protocol.Scope
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.common.lineLimit
-import com.macedonga.visor.presentation.kit.KitScopes
 import com.macedonga.visor.presentation.components.ActionPill
 import com.macedonga.visor.presentation.components.ConfirmSheet
 import com.macedonga.visor.presentation.components.Footnote
@@ -56,6 +56,7 @@ import com.macedonga.visor.presentation.components.SheetTitle
 import com.macedonga.visor.presentation.components.Spinner
 import com.macedonga.visor.presentation.components.ToggleRow
 import com.macedonga.visor.presentation.components.VisorSheet
+import com.macedonga.visor.presentation.kit.KitScopes
 import com.macedonga.visor.presentation.theme.Visor
 import com.macedonga.visor.util.webOriginOf
 
@@ -120,6 +121,13 @@ fun WebAppsSection(model: WebAppsViewModel = hiltViewModel()) {
         val saving by model.saving.collectAsStateWithLifecycle()
         val busy by model.configBusy.collectAsStateWithLifecycle()
         val problem by model.problem.collectAsStateWithLifecycle()
+        val saved by model.saved.collectAsStateWithLifecycle()
+        LaunchedEffect(saved) {
+            if (saved == app.key) {
+                selected = null
+                model.savedSeen()
+            }
+        }
         AppSheet(
             app, AppSheetUi(access, scanning, saving, busy, problem), ready, model::save,
             onRemove = {
@@ -223,7 +231,7 @@ private fun ToolsRow(on: Boolean?, saving: Boolean, busy: ConfigBusy?, problem: 
 @Composable
 private fun AppSheet(
     app: WebApp, sheet: AppSheetUi, ready: Boolean,
-    save: (WebApp, Boolean, Set<Scope>, () -> Unit) -> Unit, onRemove: () -> Unit, onDismiss: () -> Unit,
+    save: (WebApp, Boolean, Set<Scope>) -> Unit, onRemove: () -> Unit, onDismiss: () -> Unit,
 ) {
     val origin = webOriginOf(app.url)
     val (access, scanning, saving, busy, problem) = sheet
@@ -259,7 +267,7 @@ private fun AppSheet(
         problem?.let { Footnote(stringResource(R.string.webapps_bluetooth_failed, it), color = Visor.colors.signal) }
         SheetAnswers(
             stringResource(R.string.settings_save),
-            { save(app, scan, scopes, onDismiss) },
+            { save(app, scan, scopes) },
             stringResource(R.string.webapps_remove),
             onRemove,
             enabled = ready && origin != null && !saving,

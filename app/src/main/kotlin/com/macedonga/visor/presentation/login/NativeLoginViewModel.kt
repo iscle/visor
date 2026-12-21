@@ -1,8 +1,6 @@
 package com.macedonga.visor.presentation.login
 
 import android.os.Build
-import android.os.Handler
-import android.os.Looper
 import androidx.lifecycle.ViewModel
 import com.macedonga.visor.domain.login.bloks.BloksHost
 import com.macedonga.visor.domain.login.bloks.BloksSession
@@ -32,6 +30,10 @@ class NativeLoginViewModel @Inject constructor(
     val keepOn: StateFlow<Boolean> = _keepOn.asStateFlow()
     private val _dateAsk = MutableStateFlow<DateAsk?>(null)
     val dateAsk: StateFlow<DateAsk?> = _dateAsk.asStateFlow()
+
+    /** The login ended: state, not a callback, so a screen made again after rotation still hears it. */
+    private val _finished = MutableStateFlow(false)
+    val finished: StateFlow<Boolean> = _finished.asStateFlow()
 
     class DateAsk(val initialSeconds: Long?, val done: (Long?) -> Unit)
 
@@ -66,7 +68,7 @@ class NativeLoginViewModel @Inject constructor(
     }
 
     /** Starts once per login request; the session outlives recomposition and rotation with this model. */
-    fun start(onDone: () -> Unit): BloksSession? {
+    fun start(): BloksSession? {
         val request = login.pending ?: return null
         session?.takeIf { startedFor === request }?.let { return it }
         session?.close()
@@ -75,12 +77,13 @@ class NativeLoginViewModel @Inject constructor(
         _secure.value = false
         _keepOn.value = false
         _dateAsk.value = null
+        _finished.value = false
         return login.nativeSession(darkMode = true, host = host).also { s ->
             session = s
             s.onState = { _state.value = it }
             s.onOutcome = { outcome ->
                 login.finishNative(outcome)
-                Handler(Looper.getMainLooper()).post(onDone)
+                _finished.value = true
             }
             s.start(request.url)
         }

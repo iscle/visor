@@ -45,28 +45,26 @@ enum class WifiResult { SAVED, WRONG_PASSWORD, REMOVED, FAILED }
 fun WifiNetworksScreen(model: WifiNetworksViewModel = hiltViewModel()) {
     val ui by model.state.collectAsStateWithLifecycle()
     val ready = ui.glasses.link == LinkState.READY
-    var adding by remember { mutableStateOf(false) }
     var removing by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(ready) { if (ready) model.refresh() }
 
     SettingsPage(stringResource(R.string.wifi_networks_title), light = 0f, sheet = {
-        if (adding) {
+        if (ui.adding) {
             val phone = remember { model.phoneNetwork().orEmpty() }
             val nameFirst = remember { phone.isEmpty() }
             var name by remember { mutableStateOf(phone) }
             var password by remember { mutableStateOf("") }
             var open by remember { mutableStateOf(false) }
-            var failed by remember { mutableStateOf<WifiResult?>(null) }
-            VisorSheet({ adding = false }) {
+            VisorSheet(model::stopAdding) {
                 SheetTitle(stringResource(R.string.wifi_add))
-                SheetField(name, { name = it; failed = null }, hint = stringResource(R.string.wifi_network_name), focus = nameFirst)
+                SheetField(name, { name = it; model.clearAddFailure() }, hint = stringResource(R.string.wifi_network_name), focus = nameFirst)
                 Box(Modifier.padding(horizontal = 16.dp).padding(top = 12.dp, bottom = 10.dp)) {
-                    Pills(listOf(false to stringResource(R.string.wifi_password), true to stringResource(R.string.wifi_open)), open) { open = it; failed = null }
+                    Pills(listOf(false to stringResource(R.string.wifi_password), true to stringResource(R.string.wifi_open)), open) { open = it; model.clearAddFailure() }
                 }
                 if (!open) {
-                    SheetField(password, { password = it; failed = null }, hint = stringResource(R.string.wifi_password_hint), secret = true, focus = !nameFirst)
+                    SheetField(password, { password = it; model.clearAddFailure() }, hint = stringResource(R.string.wifi_password_hint), secret = true, focus = !nameFirst)
                 }
-                failed?.let { r ->
+                ui.addFailure?.let { r ->
                     Text(
                         stringResource(if (r == WifiResult.WRONG_PASSWORD) R.string.wifi_wrong_password else R.string.wifi_failed),
                         style = Visor.type.label,
@@ -81,7 +79,7 @@ fun WifiNetworksScreen(model: WifiNetworksViewModel = hiltViewModel()) {
                 ) {
                     if (ui.busy) Spinner(Modifier.padding(end = 12.dp))
                     ActionPill(stringResource(R.string.settings_save), {
-                        model.save(name.trim(), if (open) "" else password) { r -> if (r == WifiResult.SAVED) adding = false else failed = r }
+                        model.save(name.trim(), if (open) "" else password)
                     }, enabled = name.isNotBlank() && (open || password.length >= 8) && !ui.busy)
                 }
             }
@@ -117,7 +115,7 @@ fun WifiNetworksScreen(model: WifiNetworksViewModel = hiltViewModel()) {
                             }
                         }
                     }.toTypedArray(),
-                    { ValueRow(stringResource(R.string.wifi_add), null, onClick = { adding = true }, locked = !ready, busy = ui.busy) },
+                    { ValueRow(stringResource(R.string.wifi_add), null, onClick = model::startAdding, locked = !ready, busy = ui.busy) },
                 )
                 if (ui.result == WifiResult.FAILED) Footnote(stringResource(R.string.wifi_failed), color = Visor.colors.signal)
                 if (ui.networks != null && saved.isEmpty()) Footnote(stringResource(R.string.wifi_none))

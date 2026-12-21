@@ -9,8 +9,8 @@ import com.macedonga.visor.domain.model.media.VideoCodec
 import com.macedonga.visor.domain.model.media.VideoFrame
 import java.nio.ByteBuffer
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.LinkedBlockingQueue
-import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Hardware HEVC or H.264 decoding onto a Surface, one decoder per stream, asynchronous so a decoded frame is
@@ -27,7 +27,8 @@ class LiveDecoder(
 
     private var codec: MediaCodec? = null
     private var thread: HandlerThread? = null
-    private val freeInputs = LinkedBlockingQueue<Int>()
+    // Filled on the codec's thread, taken by the feeder with a suspending wait: no worker is held while it waits.
+    private val freeInputs = Channel<Int>(Channel.UNLIMITED)
 
     // Frames decoded only to keep the reference chain whole, by presentation time; not shown.
     private val hidden = ConcurrentHashMap.newKeySet<Long>()
@@ -48,7 +49,7 @@ class LiveDecoder(
      * Decode one frame, and show it only if [show]. False when it was not used, and the caller should
      * wait for a keyframe.
      */
-    fun feed(frame: VideoFrame, config: ByteArray?, show: Boolean = true): Boolean {
+    suspend fun feed(frame: VideoFrame, config: ByteArray?, show: Boolean = true): Boolean {
         val c = codec ?: run {
             if (!frame.isKey) return false
             start(config, frame.codec)
@@ -63,13 +64,13 @@ class LiveDecoder(
     }
 
     /** New parameter sets mid-stream, as the glasses send them when their encoder is reconfigured. */
-    fun feedConfig(config: ByteArray): Boolean {
+    suspend fun feedConfig(config: ByteArray): Boolean {
         val c = codec ?: return false
         return queue(c, config, 0, MediaCodec.BUFFER_FLAG_CODEC_CONFIG)
     }
 
-    private fun queue(c: MediaCodec, data: ByteArray, ptsUs: Long, flags: Int): Boolean = try {
-        val index = freeInputs.poll(500, TimeUnit.MILLISECONDS)
+    private suspend fun queue(c: MediaCodec, data: ByteArray, ptsUs: Long, flags: Int): Boolean = try {
+        val index = withTimeoutOrNull(INPUT_WAIT_MS) { freeInputs.receive() }
         val buffer = index?.let { c.getInputBuffer(it) }
         when {
             index == null || buffer == null -> false
@@ -106,7 +107,7 @@ class LiveDecoder(
             made = c
             c.setCallback(object : MediaCodec.Callback() {
                 override fun onInputBufferAvailable(codec: MediaCodec, index: Int) {
-                    freeInputs.offer(index)
+                    freeInputs.trySend(index)
                 }
 
                 // Shown now, not at the presentation time: that is on the glasses' clock, and a
@@ -161,12 +162,13 @@ class LiveDecoder(
         codec = null
         thread?.quitSafely()
         thread = null
-        freeInputs.clear()
+        while (freeInputs.tryReceive().isSuccess) Unit
         hidden.clear()
     }
 
     private companion object {
         const val MAX_SIDE = 1920
         const val MAX_INPUT = 4 shl 20
+        const val INPUT_WAIT_MS = 500L
     }
 }

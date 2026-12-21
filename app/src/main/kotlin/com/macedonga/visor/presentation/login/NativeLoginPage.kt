@@ -99,8 +99,9 @@ import kotlinx.coroutines.delay
 /** Meta's login screens, each reduced to its title, lines, fields and buttons. */
 @Composable
 fun NativeLoginPage(onDone: () -> Unit, model: NativeLoginViewModel = hiltViewModel()) {
-    val session = remember { model.start(onDone) }
-    if (session == null) {
+    val session = remember { model.start() }
+    val finished by model.finished.collectAsStateWithLifecycle()
+    if (session == null || finished) {
         LaunchedEffect(Unit) { onDone() }
         return
     }

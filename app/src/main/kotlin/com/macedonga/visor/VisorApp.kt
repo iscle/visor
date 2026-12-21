@@ -10,10 +10,15 @@ import com.macedonga.visor.data.glasses.transport.FileTrace
 import com.macedonga.visor.data.http.Http
 import com.macedonga.visor.data.kit.KitHost
 import com.macedonga.visor.data.update.Updates
+import com.macedonga.visor.di.ApplicationScope
 import com.macedonga.visor.presentation.gallery.Images
+import dagger.Lazy
 import dagger.hilt.android.HiltAndroidApp
 import java.io.File
 import javax.inject.Inject
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 /** Starts the log feed, so the event log records from the first moment, the update check, and the VDK. */
 @HiltAndroidApp
@@ -22,11 +27,16 @@ class VisorApp : Application(), SingletonImageLoader.Factory {
     @Inject
     lateinit var logFeed: LogFeed
 
+    // Built off the main thread: making them reads saved settings, which waits on the disk.
     @Inject
-    lateinit var updates: Updates
+    lateinit var updates: Lazy<Updates>
 
     @Inject
-    lateinit var kit: KitHost
+    lateinit var kit: Lazy<KitHost>
+
+    @Inject
+    @ApplicationScope
+    lateinit var lasting: CoroutineScope
 
     @Inject
     lateinit var http: Http
@@ -36,8 +46,10 @@ class VisorApp : Application(), SingletonImageLoader.Factory {
         // Debug builds keep every DataX message in files/datax.log.
         if (BuildConfig.DEBUG) DataXConnection.trace = FileTrace(File(filesDir, "datax.log"))
         http.followNetwork()
-        updates.start()
-        kit.start()
+        lasting.launch(Dispatchers.IO) {
+            updates.get().start()
+            kit.get().start()
+        }
     }
 
     override fun newImageLoader(context: Context): ImageLoader = Images.loader(context)

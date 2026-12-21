@@ -43,9 +43,10 @@ import com.macedonga.visor.data.notifications.PhoneContacts
 import com.macedonga.visor.data.outside.Outside
 import com.macedonga.visor.data.pairs.Battery
 import com.macedonga.visor.data.pairs.FindMy
-import com.macedonga.visor.data.reminders.Reminders
 import com.macedonga.visor.data.phone.PhoneSharing
+import com.macedonga.visor.data.reminders.Reminders
 import com.macedonga.visor.data.toolkit.ManifestSync
+import com.macedonga.visor.di.ApplicationScope
 import com.macedonga.visor.domain.model.glasses.GlassesLink
 import com.macedonga.visor.domain.model.glasses.GlassesTarget
 import com.macedonga.visor.domain.model.glasses.LinkState
@@ -59,14 +60,13 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 
 /** The foreground service holding the one session with the glasses. */
 @AndroidEntryPoint
@@ -74,6 +74,10 @@ class GlassesService : Service() {
 
     @Inject
     lateinit var connection: GlassesConnection
+
+    @Inject
+    @ApplicationScope
+    lateinit var lasting: CoroutineScope
 
     // Injected so it exists from the first link: it registers as the glasses' assistant on READY.
     @Inject
@@ -272,16 +276,20 @@ class GlassesService : Service() {
     override fun onDestroy() {
         running = false
         closing.value = true
-        // Blocking: a new session must not open while the glasses still hold this one.
-        runBlocking {
-            // The collector stops first, so nothing is posted once the connection ends.
-            notifications?.cancelAndJoin()
-            connection.stop()
-        }
         if (watchingBluetooth) runCatching { unregisterReceiver(bluetoothBack) }
-        keeper.release()
-        closing.value = false
-        scope.cancel()
+        // Off the main thread, as an open in progress can take seconds to give up. A new session waits on
+        // awaitClosed() instead, so it does not open while the glasses still hold this one.
+        lasting.launch {
+            try {
+                // The collector stops first, so nothing is posted once the connection ends.
+                notifications?.cancelAndJoin()
+                connection.stop()
+            } finally {
+                keeper.release()
+                scope.cancel()
+                closing.value = false
+            }
+        }
         super.onDestroy()
     }
 

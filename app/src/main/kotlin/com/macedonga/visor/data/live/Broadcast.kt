@@ -39,48 +39,51 @@ class Broadcast(private val scope: CoroutineScope) : BroadcastRepository {
     private class Video(val frame: VideoFrame) : Item
     private class Audio(val packet: AudioPacket) : Item
 
-    private var queue = Channel<Item>(Channel.UNLIMITED)
+    /** One run's queue and sender, swapped as one so a frame never goes to a closed run's queue. */
+    private class Run(val queue: Channel<Item>, val job: Job)
+
+    @Volatile private var run: Run? = null
     private val queued = AtomicLong()
-    private var job: Job? = null
     @Volatile private var current: RtmpPublisher? = null
     @Volatile private var skipToKey = false
 
-    override val running: Boolean get() = job?.isActive == true
+    override val running: Boolean get() = run?.job?.isActive == true
 
+    @Synchronized
     override fun start(target: BroadcastTarget, config: ByteArray, frameRate: Int, bitrate: Int, audio: () -> AacFormat?) {
         if (running) return
-        queue = Channel(Channel.UNLIMITED)
+        val queue = Channel<Item>(Channel.UNLIMITED)
         queued.set(0)
         _state.value = BroadcastState(BroadcastPhase.CONNECTING)
-        job = scope.launch(Dispatchers.IO) { run(target, config, frameRate, bitrate, audio) }
+        run = Run(queue, scope.launch(Dispatchers.IO) { send(queue, target, config, frameRate, bitrate, audio) })
     }
 
     fun video(frame: VideoFrame) {
-        if (!running) return
+        val run = run?.takeIf { it.job.isActive } ?: return
         if (queued.get() > BEHIND_BYTES) skipToKey = true
         if (skipToKey) {
             if (!frame.isKey || queued.get() > BEHIND_BYTES / 2) return
             skipToKey = false
         }
         queued.addAndGet(frame.data.size.toLong())
-        queue.trySend(Video(frame))
+        run.queue.trySend(Video(frame))
     }
 
     fun audio(packet: AudioPacket) {
-        if (running) queue.trySend(Audio(packet))
+        run?.takeIf { it.job.isActive }?.queue?.trySend(Audio(packet))
     }
 
+    @Synchronized
     override fun stop() {
-        job?.cancel()
-        job = null
-        queue.close()
+        run?.let { it.job.cancel(); it.queue.close() }
+        run = null
         _state.value = BroadcastState()
         // Blocking socket calls ignore cancel: a stalled server is cut off once the goodbye has had its chance.
         current?.let { rtmp -> scope.launch { delay(1_000); rtmp.abort() } }
         current = null
     }
 
-    private suspend fun run(target: BroadcastTarget, config: ByteArray, frameRate: Int, bitrate: Int, audioFormat: () -> AacFormat?) {
+    private suspend fun send(queue: Channel<Item>, target: BroadcastTarget, config: ByteArray, frameRate: Int, bitrate: Int, audioFormat: () -> AacFormat?) {
         var tries = 0
         while (currentCoroutineContext().isActive) {
             val rtmp = RtmpPublisher(target.url, target.key).also { current = it }

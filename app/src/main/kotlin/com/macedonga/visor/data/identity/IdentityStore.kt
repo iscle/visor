@@ -61,10 +61,11 @@ class IdentityStore(directory: File, private val sealer: KeystoreSealer) : Ident
         return true
     }
 
-    /** Forget the glasses with [serial]: their bundle goes, the others stay. */
     @Synchronized
     override fun pairs(): List<KnownPair> = all().map { KnownPair(it.serial, it.glassesAddress) }
 
+    /** Forget the glasses with [serial]: their bundle goes, the others stay. Under the lock, as every write. */
+    @Synchronized
     override fun remove(serial: String) {
         write(all().filter { it.serial != serial })
         if (currentSerial() == serial) currentPath.delete()

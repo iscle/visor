@@ -143,6 +143,9 @@ internal class LiveModelSession(
 
     @Volatile
     private var ws: WebSocket? = null
+
+    // Completed on OkHttp's thread, replaced on a resume: swapped with [ready] under [micLock].
+    @Volatile
     private var readyDeferred = CompletableDeferred<Unit>()
 
     @Volatile
@@ -242,7 +245,7 @@ internal class LiveModelSession(
 
     private fun connect(resuming: Boolean) {
         if (closed.get()) return
-        if (resuming) {
+        if (resuming) synchronized(micLock) {
             ready = false
             readyDeferred = CompletableDeferred()
         }
@@ -834,14 +837,17 @@ internal class LiveModelSession(
 
     private fun scheduleGptLiveTurnEnd() {
         lastAudioDeltaMs = System.nanoTime() / 1_000_000
-        if (idleTurnJob?.isActive == true) return
-        idleTurnJob = scope.launch {
-            while (isActive && !closed.get()) {
-                delay(150)
-                val idleMs = System.nanoTime() / 1_000_000 - lastAudioDeltaMs
-                if (idleMs >= GPT_LIVE_AUDIO_IDLE_MS && activeToolCalls.get() == 0) {
-                    finishModelTurn()
-                    return@launch
+        // Checked and set together: two deltas at once start one wait, not two.
+        synchronized(stateLock) {
+            if (idleTurnJob?.isActive == true) return
+            idleTurnJob = scope.launch {
+                while (isActive && !closed.get()) {
+                    delay(150)
+                    val idleMs = System.nanoTime() / 1_000_000 - lastAudioDeltaMs
+                    if (idleMs >= GPT_LIVE_AUDIO_IDLE_MS && activeToolCalls.get() == 0) {
+                        finishModelTurn()
+                        return@launch
+                    }
                 }
             }
         }
