@@ -25,6 +25,7 @@ import com.macedonga.visor.data.language.DefaultLanguageRepository
 import com.macedonga.visor.data.link.DefaultClassicBondRepository
 import com.macedonga.visor.data.live.DefaultLiveRepository
 import com.macedonga.visor.data.live.DefaultLiveSettingsRepository
+import com.macedonga.visor.data.live.LiveWifiSession
 import com.macedonga.visor.data.log.DefaultEventLogRepository
 import com.macedonga.visor.data.maps.MapsStore
 import com.macedonga.visor.data.media.AirshipReceiver
@@ -94,6 +95,7 @@ interface StoreReach {
     fun languages(): DefaultLanguageRepository
     fun lastSeen(): DefaultLastSeenRepository
     fun live(): DefaultLiveRepository
+    fun liveWifi(): LiveWifiSession
     fun liveSettings(): DefaultLiveSettingsRepository
     fun log(): DefaultEventLogRepository
     fun looks(): DefaultFrameStyleRepository

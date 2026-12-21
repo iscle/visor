@@ -23,7 +23,7 @@ import com.macedonga.visor.data.glasses.session.SessionEvent
 import com.macedonga.visor.data.glasses.settings.SVC_RLDRIVE
 import com.macedonga.visor.data.glasses.transport.Transport
 import com.macedonga.visor.data.identity.IdentityBundle
-import com.macedonga.visor.data.live.DefaultLiveRepository
+import com.macedonga.visor.data.live.LiveWifiSession
 import com.macedonga.visor.domain.model.glasses.GlassesLink
 import com.macedonga.visor.domain.model.glasses.GlassesTarget
 import com.macedonga.visor.domain.model.glasses.LinkState
@@ -93,7 +93,7 @@ class FakeGlasses(private val reach: StoreReach, private val build: String = GEN
 
     init {
         val hosts = SessionHostFactory { target, _ -> Host(target) }
-        for ((type, owner) in listOf(DefaultGlassesRepository::class.java to reach.connection(), DefaultLiveRepository::class.java to reach.live())) {
+        for ((type, owner) in listOf(DefaultGlassesRepository::class.java to reach.connection(), LiveWifiSession::class.java to reach.liveWifi())) {
             type.getDeclaredField("hosts").apply { isAccessible = true }.set(owner, hosts)
         }
     }
