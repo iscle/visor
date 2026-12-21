@@ -40,7 +40,7 @@ data class SettingSpec(
             Control.Locale -> v.takeIf { it.isNotEmpty() }?.let { it.toLocale().displayName } ?: words.notSet
             is Control.App -> c.extra.firstOrNull { it.value == v }?.label ?: v.ifEmpty { words.notSet }
             is Control.PhoneList -> v.split(c.separator).map { it.trim() }.filter { it.isNotEmpty() }.joinToString(", ").ifEmpty { words.notSet }
-            else -> v.ifEmpty { words.notSet }
+            is Control.Text, is Control.Bits, Control.Schedule, is Control.Structured, Control.ReadOnly -> v.ifEmpty { words.notSet }
         }
     }
 }

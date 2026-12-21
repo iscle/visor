@@ -1,16 +1,23 @@
 package com.macedonga.visor
 
+import com.macedonga.visor.data.media.AirshipSend
 import com.macedonga.visor.domain.model.account.LinkOutcome
+import com.macedonga.visor.domain.model.assistant.ModelsError
+import com.macedonga.visor.domain.model.assistant.ModelsFailure
+import com.macedonga.visor.domain.model.assistant.Refusal
 import com.macedonga.visor.domain.model.glasses.GlassesLink
 import com.macedonga.visor.domain.model.glasses.GlassesTarget
 import com.macedonga.visor.domain.model.glasses.WifiAnswer
+import com.macedonga.visor.domain.model.settings.Topic
 import com.macedonga.visor.domain.model.setup.BondFailed
 import com.macedonga.visor.domain.model.setup.ProvisionFailure
 import com.macedonga.visor.domain.model.setup.ProvisionStatus
 import com.macedonga.visor.domain.model.setup.ProvisionStep
+import com.macedonga.visor.presentation.navigation.TopicKey
 import com.macedonga.visor.presentation.onboarding.BondState
 import com.macedonga.visor.presentation.onboarding.LinkStep
 import com.macedonga.visor.presentation.settings.RowState
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -49,10 +56,32 @@ class SealedStatesTest {
         assertEquals(WifiAnswer.NoAnswer, WifiAnswer.of(null))
     }
 
+    @Test fun `an airship send says why it did not go in the words the log has always had`() {
+        assertEquals(null, AirshipSend.Sent.why)
+        assertEquals("no answer to the offer", AirshipSend.NoAnswer.why)
+        assertEquals("refused", AirshipSend.Refused.why)
+        assertEquals("unexpected answer type 3", AirshipSend.Unexpected(3).why)
+        assertEquals("dropped mid-transfer", AirshipSend.Dropped.why)
+        assertEquals("no answer to the complete", AirshipSend.NoEnd.why)
+    }
+
+    @Test fun `a refused key is told from any other failure`() {
+        assertEquals(ModelsFailure.KeyRefused(Refusal.KEY), ModelsError(refused = true, message = "no", why = Refusal.KEY).failure)
+        assertEquals(ModelsFailure.KeyRefused(null), ModelsError(refused = true, message = "no").failure)
+        // Gemini's 400 for a wrong key is no refusal by status: only its reason says so.
+        assertEquals(ModelsFailure.Other(Refusal.KEY), ModelsError(refused = false, message = "bad", why = Refusal.KEY).failure)
+        assertEquals("bad", ModelsError(refused = false, message = "bad").message)
+    }
+
     @Test fun `an account row shows the outcome before it while it links again`() {
         assertEquals(null, RowState.Idle.outcome)
         assertEquals(null, RowState.Failed.outcome)
         assertEquals(LinkOutcome.REFUSED, RowState.Working(LinkOutcome.REFUSED).outcome)
         assertEquals(LinkOutcome.LINKED, RowState.Done(LinkOutcome.LINKED).outcome)
+    }
+
+    @Test fun `a topic's key is saved in the back stack as it always was`() {
+        assertEquals("""{"name":"BAND"}""", Json.encodeToString(TopicKey.serializer(), TopicKey(Topic.BAND)))
+        assertEquals(TopicKey(Topic.CAMERA), Json.decodeFromString(TopicKey.serializer(), """{"name":"CAMERA"}"""))
     }
 }

@@ -7,6 +7,7 @@ import com.macedonga.visor.domain.model.settings.SettingsState
 import com.macedonga.visor.domain.repository.assistant.*
 import com.macedonga.visor.domain.repository.glasses.GlassesRepository
 import com.macedonga.visor.domain.repository.settings.GlassesSettingsRepository
+import com.macedonga.visor.domain.usecase.Enrolment
 import com.macedonga.visor.domain.usecase.WakeWordEnrolment
 import com.macedonga.visor.presentation.settings.WakeStep
 import com.macedonga.visor.presentation.settings.WakeWordViewModel
@@ -15,6 +16,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -37,12 +39,14 @@ class WakeWordTest {
         override fun openSessions(pair: String?) = open[pair].orEmpty()
         override fun mark(pair: String?, session: String, open: Boolean) { synchronized(this.open) { this.open[pair] = if (open) openSessions(pair) + session else openSessions(pair) - session } }
     }
+    // What the glasses answer the takes with: a success by default.
+    private var answer: (String) -> WakeWordResult? = { phrase -> WakeWordResult(true, "", phrase, "", "") }
     private val word = object : WakeWordRepository {
         override val results = MutableSharedFlow<WakeWordResult>(extraBufferCapacity = 1)
         override val level = MutableStateFlow(0f)
         override suspend fun begin(phrase: String) = "session"
         override suspend fun record(ms: Long): ByteArray? = ByteArray(8_000)
-        override suspend fun enroll(phrase: String, clips: List<ByteArray>): WakeWordResult? = WakeWordResult(true, "", phrase, "", "").also { sent += phrase }
+        override suspend fun enroll(phrase: String, clips: List<ByteArray>): WakeWordResult? = answer(phrase).also { sent += phrase }
         override suspend fun end(session: String): Boolean { synchronized(closed) { closed += session }; return true }
     }
     private var heard: String? = null
@@ -51,10 +55,13 @@ class WakeWordTest {
         if (m.name == "setCustomWakePhrase") { heard = a[0] as String?; null } else values.toMap().let { if (m.name in it) it[m.name] else error("not faked: ${m.name}") }
     } as T
 
+    private val assistant get() = fake<AssistantRepository>("getWakeWord" to word, "getPhase" to MutableStateFlow(AssistantPhase.entries.first()))
+    private val glasses get() = fake<GlassesRepository>("getPairSerial" to pair)
+
     // Watched, as a screen does: the state is kept up only then.
     private fun model(): WakeWordViewModel {
-        val assistant = fake<AssistantRepository>("getWakeWord" to word, "getPhase" to MutableStateFlow(AssistantPhase.entries.first()))
-        val glasses = fake<GlassesRepository>("getPairSerial" to pair)
+        val assistant = assistant
+        val glasses = glasses
         return WakeWordViewModel(
             assistant, fake<GlassesSettingsRepository>("getState" to MutableStateFlow(SettingsState())), glasses, store,
             WakeWordEnrolment(assistant, glasses, store), CoroutineScope(Dispatchers.Default),
@@ -107,5 +114,30 @@ class WakeWordTest {
         repeat(3) { m.record() }
         assertEquals(listOf("Hey Eve"), sent)
         assertEquals("Hey Eve", store.phrases["B"])
+    }
+
+    @Test fun `the takes' answer becomes an enrolment`() = runBlocking {
+        val enrolment = WakeWordEnrolment(assistant, glasses, store)
+        val takes = listOf(ByteArray(8_000))
+        assertEquals(Enrolment.Enrolled("Hey Ada"), enrolment.enroll("A", "Hey Ada", takes))
+        answer = { WakeWordResult(true, "", "", "", "") }
+        assertEquals("the phrase, when the glasses name none", Enrolment.Enrolled("Hey Ada"), enrolment.enroll("A", "Hey Ada", takes))
+        answer = { WakeWordResult(false, "too quiet", "", "", "") }
+        assertEquals(Enrolment.Rejected("too quiet"), enrolment.enroll("A", "Hey Ada", takes))
+        answer = { null }
+        assertEquals(Enrolment.NoAnswer, enrolment.enroll("A", "Hey Ada", takes))
+        sent.clear()
+        assertEquals(Enrolment.PairChanged, enrolment.enroll("B", "Hey Ada", takes))
+        assertEquals(emptyList<String>(), sent)
+    }
+
+    @Test fun `a refusal says the glasses' words, and nothing is kept`() {
+        answer = { WakeWordResult(false, "too quiet", "", "", "") }
+        val m = model()
+        m.setPhrase("Hey Eve"); m.begin()
+        repeat(3) { m.record() }
+        until("the failure") { m.state.value.step is WakeStep.Failed }
+        assertEquals("too quiet", (m.state.value.step as WakeStep.Failed).why)
+        assertEquals(mapOf("A" to "Hey Ada"), store.phrases)
     }
 }

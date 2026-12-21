@@ -23,6 +23,7 @@ import com.macedonga.visor.data.webapps.DefaultWebAppBluetoothRepository
 import com.macedonga.visor.domain.model.apps.NetworkClient
 import com.macedonga.visor.domain.model.assistant.AssistantConfig
 import com.macedonga.visor.domain.model.assistant.AuthKind
+import com.macedonga.visor.domain.model.settings.ConfigWrite
 import com.macedonga.visor.domain.model.assistant.ChatGptSignIn
 import com.macedonga.visor.domain.model.assistant.McpServer
 import com.macedonga.visor.domain.model.assistant.OAuthGrant
@@ -767,19 +768,19 @@ class SettingsTest {
     @Test fun `web apps that may scan, once the glasses took it`() = runBlocking {
         assertEquals(emptySet<String>(), s.webApps().allowed.value)
         FakeGlasses(s).apply { params[DefaultWebAppBluetoothRepository.PARAM] = "[]" }.connect("S1")
-        assertNull(s.webApps().allow("https://a.test/page", true))
-        assertNull(s.webApps().allow("https://b.test", true))
+        assertEquals(ConfigWrite.Sent, s.webApps().allow("https://a.test/page", true))
+        assertEquals(ConfigWrite.Sent, s.webApps().allow("https://b.test", true))
         assertEquals(setOf("https://a.test", "https://b.test"), s.webApps().allowed.value)
         restart()
         assertEquals(setOf("https://a.test", "https://b.test"), s.webApps().allowed.value)
         assertTrue(s.webApps().isAllowed("https://a.test/other"))
         FakeGlasses(s).apply { params[DefaultWebAppBluetoothRepository.PARAM] = "[]" }.connect("S1")
-        assertNull(s.webApps().allow("https://a.test", false))
+        assertEquals(ConfigWrite.Sent, s.webApps().allow("https://a.test", false))
         restart()
         assertEquals(setOf("https://b.test"), s.webApps().allowed.value)
         // Refused by the glasses, it is not kept here either.
         FakeGlasses(s).apply { params["other.param"] = true }.connect("S2")
-        assertNotNull(s.webApps().allow("https://c.test", true))
+        assertEquals(ConfigWrite.Failed("these glasses' software does not let web apps scan"), s.webApps().allow("https://c.test", true))
         assertEquals(setOf("https://b.test"), s.webApps().allowed.value)
     }
 

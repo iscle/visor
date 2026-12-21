@@ -68,7 +68,7 @@ class AppInstall(private val connection: DefaultGlassesRepository, private val a
                         "$packageName.apk",
                         apk.readBytes(),
                         uuid = uuid
-                    )
+                    ).why
                 )
             }
             val why = withTimeoutOrNull(TRANSFER_MS) { sent.await() }

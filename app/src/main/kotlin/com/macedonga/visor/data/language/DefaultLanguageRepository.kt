@@ -187,7 +187,7 @@ class DefaultLanguageRepository @Inject constructor(
                         done,
                         zip.length()
                     )
-                }
+                }.why
             }
             if (why != null) throw LanguageError(why, R.string.language_err_wifi)
             markInstalled(language.locale)

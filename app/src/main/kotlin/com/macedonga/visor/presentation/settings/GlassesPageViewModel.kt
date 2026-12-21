@@ -5,7 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.macedonga.visor.domain.model.account.LoginStatus
 import com.macedonga.visor.domain.model.glasses.FrameStyle
-import com.macedonga.visor.domain.model.glasses.FrameStyleFailure
+import com.macedonga.visor.domain.model.glasses.LookState
 import com.macedonga.visor.domain.model.glasses.GlassesState
 import com.macedonga.visor.domain.model.glasses.GlassesTarget
 import com.macedonga.visor.domain.model.glasses.KnownPair
@@ -41,11 +41,11 @@ data class GlassesPageUiState(
     val loginStatus: LoginStatus,
     val overLe: Boolean,
     val settings: SettingsState,
-    val look: FrameStyle?,
-    val lookAsking: Boolean,
-    val lookProblem: FrameStyleFailure?,
+    val lookState: LookState,
     val lastBattery: LastBattery?,
-)
+) {
+    val look: FrameStyle? get() = (lookState as? LookState.Known)?.look
+}
 
 @HiltViewModel
 class GlassesPageViewModel @Inject constructor(
@@ -76,8 +76,8 @@ class GlassesPageViewModel @Inject constructor(
         kind.overLe,
         settings.state,
         lookRepository.look,
-        lookRepository.asking,
-        lookRepository.problem, lastSeen.battery,) {
+        lastSeen.battery,
+    ) {
         GlassesPageUiState(
             glasses = connection.state.value,
             running = connection.running.value,
@@ -87,16 +87,17 @@ class GlassesPageViewModel @Inject constructor(
             loginStatus = loginRepository.status.value,
             overLe = kind.overLe.value,
             settings = settings.state.value,
-            look = lookRepository.look.value,
-            lookAsking = lookRepository.asking.value,
-            lookProblem = lookRepository.problem.value,
+            lookState = lookRepository.look.value,
             lastBattery = lastSeen.battery.value,
         )
     }
     fun refresh() {
         loginRepository.refresh()
         // The page asks Meta again for a look it does not have yet.
-        if (lookRepository.look.value == null && !lookRepository.asking.value) lookRepository.retry()
+        when (lookRepository.look.value) {
+            LookState.Unasked, is LookState.Failed -> lookRepository.retry()
+            LookState.Asking, is LookState.Known -> Unit
+        }
         viewModelScope.launch { reload() }
     }
 

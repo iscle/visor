@@ -68,6 +68,7 @@ import com.macedonga.visor.data.live.StreamProto
 import com.macedonga.visor.data.log.DefaultEventLogRepository
 import com.macedonga.visor.data.maps.MapsStore
 import com.macedonga.visor.data.maps.MapsSupport
+import com.macedonga.visor.data.media.AirshipSend
 import com.macedonga.visor.data.media.AirshipReceiver
 import com.macedonga.visor.data.media.AppInstall
 import com.macedonga.visor.data.media.BluetoothImport
@@ -318,7 +319,7 @@ class ServiceBytesTest {
         }
         assertArrayEquals(data, got)
         line.ask(airship, SVC_AIRSHIP, 7, channel = offer.channel and 0x7FFF)
-        assertNull(sent.await())
+        assertEquals(AirshipSend.Sent, sent.await())
     }
 
     @Test

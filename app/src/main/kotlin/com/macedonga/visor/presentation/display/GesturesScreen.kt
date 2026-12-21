@@ -150,7 +150,7 @@ fun GesturesScreen(open: (NavKey) -> Unit, model: GesturesViewModel = hiltViewMo
                     ValueRow(
                         stringResource(R.string.onboard_band_pair),
                         null,
-                        onClick = { open(TopicKey(Topic.BAND.name)) })
+                        onClick = { open(TopicKey(Topic.BAND)) })
                 })
                 Spacer(Modifier.height(16.dp))
             }

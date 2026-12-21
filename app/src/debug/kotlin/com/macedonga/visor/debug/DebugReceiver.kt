@@ -738,7 +738,7 @@ class DebugReceiver : BroadcastReceiver() {
                                 namespace,
                                 file.name,
                                 file.readBytes()
-                            )
+                            ).why
                         )
                     }
                     val why = withTimeoutOrNull(60_000) { done.await() }
@@ -763,7 +763,7 @@ class DebugReceiver : BroadcastReceiver() {
                                 namespace,
                                 name,
                                 file
-                            )
+                            ).why
                         }
                     }.getOrElse { it.toString() }
                     log.add("Push Wi-Fi: " + if (why == null) "sent $name in $namespace in ${(System.currentTimeMillis() - started) / 1000} s" else "failed: $why")

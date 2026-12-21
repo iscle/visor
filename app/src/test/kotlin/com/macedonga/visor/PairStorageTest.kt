@@ -26,6 +26,7 @@ import com.macedonga.visor.domain.model.glasses.GlassesTarget
 import com.macedonga.visor.domain.model.glasses.LastBattery
 import com.macedonga.visor.domain.model.glasses.LastPosture
 import com.macedonga.visor.domain.model.glasses.LinkState
+import com.macedonga.visor.domain.model.glasses.LookState
 import com.macedonga.visor.domain.model.glasses.PairSeen
 import com.macedonga.visor.domain.model.glasses.Storage
 import com.macedonga.visor.domain.model.glasses.Volume
@@ -438,7 +439,7 @@ class PairStorageTest {
         assertEquals("CLEAR" to "BLUE", s.looks().lensChoice("S1") to s.looks().lensChoice("S2"))
         assertEquals(look.copy(lens = "CLEAR", lensName = visor.getString(R.string.glasses_lens_clear)), s.looks().all.value.getValue("S1"))
         wear("S1")
-        s.looks().look.await { it?.lens == "CLEAR" }
+        s.looks().look.await { (it as? LookState.Known)?.look?.lens == "CLEAR" }
         // Back to Meta's own.
         s.looks().setLens("S1", null)
         assertNull(s.looks().lensChoice("S1"))
@@ -452,15 +453,15 @@ class PairStorageTest {
         metaKnows("CLEAR")
         logIn()
         wear("S9")
-        s.looks().problem.await { it == FrameStyleFailure.NO_RECORD }
+        s.looks().look.await { it == LookState.Failed(FrameStyleFailure.NO_RECORD) }
         val asked = web.askedFor("graphql")
         assertTrue(asked > 0)
         restart()
         // The same answer, and not one from Meta: offline it would be a failure.
         web.offline()
         wear("S9")
-        s.looks().problem.await { it != null }
-        assertEquals(FrameStyleFailure.NO_RECORD, s.looks().problem.value)
+        s.looks().look.await { it is LookState.Failed }
+        assertEquals(LookState.Failed(FrameStyleFailure.NO_RECORD), s.looks().look.value)
         assertEquals(asked, web.askedFor("graphql"))
     }
 

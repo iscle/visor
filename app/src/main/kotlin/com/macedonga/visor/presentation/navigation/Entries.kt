@@ -150,7 +150,7 @@ internal fun EntryProviderScope<NavKey>.featureEntries(nav: Navigator) {
 /** The settings and their pages. */
 internal fun EntryProviderScope<NavKey>.settingsEntries(nav: Navigator) {
     entry<SettingsKey>(metadata = crossFade(SETTINGS_FADE_MS)) { SettingsScreen(nav::open) }
-    entry<TopicKey> { TopicScreen(it.name, nav::open) }
+    entry<TopicKey> { TopicScreen(it.topic, nav::open) }
     entry<SettingsGroupKey> { SettingsGroupScreen(it.group) }
     entry<GlassesKey> { GlassesPage(nav::open) }
     entry<BatteryKey> { BatteryScreen(nav::open) }

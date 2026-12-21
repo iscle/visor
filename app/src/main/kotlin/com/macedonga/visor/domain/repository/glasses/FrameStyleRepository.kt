@@ -1,15 +1,13 @@
 package com.macedonga.visor.domain.repository.glasses
 
 import com.macedonga.visor.domain.model.glasses.FrameStyle
-import com.macedonga.visor.domain.model.glasses.FrameStyleFailure
+import com.macedonga.visor.domain.model.glasses.LookState
 import kotlinx.coroutines.flow.StateFlow
 
 /** Each pair's look from Meta's records. [Image] is the platform's picture. */
 interface FrameStyleRepository<Image> {
-    /** The look of the glasses Visor is set up for, once known. */
-    val look: StateFlow<FrameStyle?>
-    val asking: StateFlow<Boolean>
-    val problem: StateFlow<FrameStyleFailure?>
+    /** The look of the glasses Visor is set up for. */
+    val look: StateFlow<LookState>
 
     /** Every pair's look known so far, by serial: the home shows each pair as it is. */
     val all: StateFlow<Map<String, FrameStyle>>

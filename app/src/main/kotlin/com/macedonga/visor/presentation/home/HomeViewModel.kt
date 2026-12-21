@@ -12,6 +12,7 @@ import com.macedonga.visor.domain.model.glasses.KnownPair
 import com.macedonga.visor.domain.model.glasses.LastBattery
 import com.macedonga.visor.domain.model.glasses.LastPosture
 import com.macedonga.visor.domain.model.glasses.LinkState
+import com.macedonga.visor.domain.model.glasses.LookState
 import com.macedonga.visor.domain.model.glasses.PairSeen
 import com.macedonga.visor.domain.model.media.Capture
 import com.macedonga.visor.domain.model.media.ImportFailure
@@ -204,7 +205,7 @@ class HomeViewModel @Inject constructor(
             band = band.state.value,
             bands = bands.known.value,
             importShown = _importShown.value,
-            look = looks.look.value,
+            look = (looks.look.value as? LookState.Known)?.look,
             starDue = star.due.value,
             stoppedByUser = control.stoppedByUser.value,
             forcedMood = forcedMood.value,

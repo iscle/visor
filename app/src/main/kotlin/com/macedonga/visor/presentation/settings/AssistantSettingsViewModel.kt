@@ -6,6 +6,7 @@ import com.macedonga.visor.domain.model.assistant.AssistantPhase
 import com.macedonga.visor.domain.model.assistant.ChatGptSignIn
 import com.macedonga.visor.domain.model.assistant.ModelInfo
 import com.macedonga.visor.domain.model.assistant.ModelsError
+import com.macedonga.visor.domain.model.assistant.ModelsFailure
 import com.macedonga.visor.domain.model.assistant.Provider
 import com.macedonga.visor.domain.model.assistant.Refusal
 import com.macedonga.visor.domain.model.settings.SettingSpec
@@ -88,9 +89,10 @@ class AssistantSettingsViewModel @Inject constructor(
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
+        val failure = (e as? ModelsError)?.failure
+        val why = failure?.why?.takeIf { explain }
         // Gemini refuses a wrong key with 400, not 401.
-        val why = (e as? ModelsError)?.why?.takeIf { explain }
-        if ((e as? ModelsError)?.refused == true || why == Refusal.KEY) KeyCheck.Refused(e.message.orEmpty(), why)
+        if (failure is ModelsFailure.KeyRefused || why == Refusal.KEY) KeyCheck.Refused(e.message.orEmpty(), why)
         else KeyCheck.Failed(e.message ?: e.javaClass.simpleName, why)
     }
 

@@ -1,6 +1,8 @@
 package com.macedonga.visor.presentation.navigation
 
 import androidx.navigation3.runtime.NavKey
+import com.macedonga.visor.domain.model.settings.Topic
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /** A screen that shows the pair on the one stage under all screens. */
@@ -91,8 +93,9 @@ data class IntegrationKey(val id: String) : NavKey
 @Serializable
 data class LiveSessionKey(val conversation: String) : NavKey
 
+/** Saved in the back stack as the topic's name, under the name it always had. */
 @Serializable
-data class TopicKey(val name: String) : NavKey
+data class TopicKey(@SerialName("name") val topic: Topic) : NavKey
 
 @Serializable
 data object GlassesKey : NavKey

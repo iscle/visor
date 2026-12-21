@@ -312,7 +312,8 @@ fun Topic.navKey(): NavKey = when (this) {
     Topic.LANGUAGE -> LanguageKey
     Topic.LIVE -> LiveSettingsKey
     Topic.PHONE -> PhoneAccessKey
-    else -> TopicKey(name)
+    Topic.NOTIFICATIONS, Topic.CONTROLS, Topic.BAND, Topic.SOUND, Topic.HEARING, Topic.WEAR, Topic.CAMERA, Topic.PHOTOS,
+    Topic.PRIVACY -> TopicKey(this)
 }
 
 /** The pinned tiles, three to a row: a tap acts, a hold opens details, a hold and drag reorders. */

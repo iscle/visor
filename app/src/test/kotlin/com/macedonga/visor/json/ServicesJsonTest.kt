@@ -35,6 +35,7 @@ import com.macedonga.visor.data.webapps.Panels
 import com.macedonga.visor.domain.model.assistant.ToolResult
 import com.macedonga.visor.domain.model.band.BandMotion
 import com.macedonga.visor.domain.model.settings.ConfigNote
+import com.macedonga.visor.domain.model.settings.ConfigWrite
 import com.macedonga.visor.kit.protocol.GlassesSetting
 import com.macedonga.visor.kit.protocol.Hello
 import com.macedonga.visor.kit.protocol.KitInternal
@@ -515,7 +516,7 @@ class ServicesJsonTest {
         suspend fun allow(url: String, on: Boolean): String {
             val done = async(Dispatchers.Default) { r.webAppBluetooth().allow(url, on) }
             val zip = airship(r)
-            assertNull(done.soon())
+            assertEquals(ConfigWrite.Sent, done.soon())
             assertEquals(ConfigNote.Kind.SENT, config.state.value.note!!.kind)
             val value = config.state.value.values.getValue(param) as String
             val tables = ZipInputStream(zip.inputStream()).use { z -> generateSequence { z.nextEntry }.map { z.readBytes().toString(Charsets.ISO_8859_1) }.toList() }
