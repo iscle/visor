@@ -11,6 +11,8 @@ import com.macedonga.visor.domain.model.settings.ConfigNote
 import com.macedonga.visor.domain.model.settings.ConfigState
 import com.macedonga.visor.domain.model.settings.FlagNote
 import com.macedonga.visor.domain.model.settings.McParam
+import com.macedonga.visor.domain.model.settings.McType
+import com.macedonga.visor.domain.model.settings.McValue
 import com.macedonga.visor.domain.repository.settings.GlassesConfigRepository
 import com.macedonga.visor.domain.util.LooseInt
 import com.macedonga.visor.domain.util.LooseString
@@ -189,14 +191,14 @@ class DefaultGlassesConfigRepository @Inject constructor(
             got
         }.also { reading = it }
 
-    override fun apply(changes: Map<String, Any>) {
+    override fun apply(changes: Map<String, McValue>) {
         scope.launch { send(changes) }
     }
 
     /** [apply], waited for: null once the glasses have the table, else why it did not go. */
-    suspend fun send(changes: Map<String, Any>): String? = write(changes, ConfigNote.Kind.SENT)
+    suspend fun send(changes: Map<String, McValue>): String? = write(changes, ConfigNote.Kind.SENT)
 
-    override fun preview(changes: Map<String, Any>): Pair<String, ByteArray> =
+    override fun preview(changes: Map<String, McValue>): Pair<String, ByteArray> =
         tables(state.value.values + changes)
 
     override fun restore() {
@@ -204,7 +206,7 @@ class DefaultGlassesConfigRepository @Inject constructor(
         scope.launch { write(base, ConfigNote.Kind.SENT) }
     }
 
-    private suspend fun write(changes: Map<String, Any>, done: ConfigNote.Kind): String? {
+    private suspend fun write(changes: Map<String, McValue>, done: ConfigNote.Kind): String? {
         // A read on its way finishes first: the table goes over what it brings.
         reading?.takeIf { it.isActive }?.await()
         return writes.withLock {
@@ -333,7 +335,7 @@ class DefaultGlassesConfigRepository @Inject constructor(
             val name = names[((x ushr 44) shl 12) or ((x ushr 32) and 0xfff)] ?: continue
             out[name] = McParam(
                 name,
-                ((x ushr 11) and 7).toInt(),
+                McType.of(((x ushr 11) and 7).toInt()),
                 ((x ushr 16) and 0xffff).toInt(),
                 x and 0x400L != 0L
             )
@@ -363,27 +365,31 @@ class DefaultGlassesConfigRepository @Inject constructor(
     }
 
     /** Both tables for [values] and the zip the glasses take them in. */
-    private fun tables(values: Map<String, Any>): Pair<String, ByteArray> {
-        // Per table (sessionless, sessioned): bools, int64s, doubles, strings by slot.
-        val t =
-            mapOf(true to List(4) { HashMap<Int, Any>() }, false to List(4) { HashMap<Int, Any>() })
+    private fun tables(values: Map<String, McValue>): Pair<String, ByteArray> {
+        // Per table: sessionless, sessioned.
+        val t = mapOf(true to Slots(), false to Slots())
         for ((name, v) in values) {
             val p = state.value.params[name] ?: continue
-            val kind = when (p.type) {
-                1 -> 0.takeIf { v is Boolean }
-                2 -> 1.takeIf { v is Long || v is Int }
-                4 -> 2.takeIf { v is Number }
-                3 -> 3.takeIf { v is String }
-                else -> null
-            } ?: continue
-            t.getValue(p.sessionless)[kind][p.slot] = v
+            val table = t.getValue(p.sessionless)
+            // A value of another type than its param's is left out, as it always was; a double param takes a whole number.
+            when (p.type) {
+                McType.BOOL -> if (v is McValue.Bool) table.bools[p.slot] = v.value
+                McType.INT64 -> if (v is McValue.Int64) table.ints[p.slot] = v.value
+                McType.DOUBLE -> when (v) {
+                    is McValue.Real -> table.doubles[p.slot] = v.value
+                    is McValue.Int64 -> table.doubles[p.slot] = v.value.toDouble()
+                    is McValue.Bool, is McValue.Text, is McValue.Raw -> Unit
+                }
+                McType.STRING -> if (v is McValue.Text) table.strings[p.slot] = v.value
+                McType.UNKNOWN -> Unit
+            }
         }
         // The glasses drop a table with no value in it. One Meta never filled gets a test param nothing reads, at the
         // value both the firmware and Meta's server give it.
         for ((filler, value) in FILLERS) {
-            val p = state.value.params[filler]?.takeIf { it.type == 1 } ?: continue
+            val p = state.value.params[filler]?.takeIf { it.type == McType.BOOL } ?: continue
             val table = t.getValue(p.sessionless)
-            if (table.all { it.isEmpty() }) table[0][p.slot] = value
+            if (table.isEmpty()) table.bools[p.slot] = value
         }
         // The name must be 88 characters, so it needs a session uuid; a pair Meta never synced has none to report.
         if (sessionId.length != 36) {
@@ -399,17 +405,17 @@ class DefaultGlassesConfigRepository @Inject constructor(
                     true to "sessionless.data/0.mctable",
                     false to "params.data/0.mctable"
                 )) {
-                    val (bools, ints, doubles, strings) = t.getValue(sessionless)
+                    val table = t.getValue(sessionless)
                     z.putNextEntry(ZipEntry(path))
                     z.write(
                         McTable().container(
                             McTable().build(
                                 schemaHash,
                                 counts,
-                                bools,
-                                ints,
-                                doubles,
-                                strings
+                                table.bools,
+                                table.ints,
+                                table.doubles,
+                                table.strings
                             )
                         )
                     )
@@ -420,8 +426,8 @@ class DefaultGlassesConfigRepository @Inject constructor(
         return name to zip
     }
 
-    private fun parseValues(json: String): Map<String, Any> {
-        val out = HashMap<String, Any>()
+    private fun parseValues(json: String): Map<String, McValue> {
+        val out = HashMap<String, McValue>()
         // Each entry is named after its param.
         for (e in VisorJson.decodeFromString<List<JsonObject>>(json)) {
             if ((e["value_source"] as? JsonPrimitive)?.let { LooseInt.read(it.content) } != 0) continue
@@ -431,14 +437,14 @@ class DefaultGlassesConfigRepository @Inject constructor(
     }
 
     /** A whole number as a Long, any other as a Double: 1.0 is no Long, so that a double param stays one. */
-    private fun value(v: JsonElement): Any = when {
-        v !is JsonPrimitive -> v
-        v.isString -> v.content
-        else -> v.booleanOrNull ?: v.content.toLongOrNull() ?: v.content.toDoubleOrNull()
-        ?: v.content
+    private fun value(v: JsonElement): McValue = when {
+        v !is JsonPrimitive -> McValue.Raw(v)
+        v.isString -> McValue.Text(v.content)
+        else -> v.booleanOrNull?.let(McValue::Bool) ?: v.content.toLongOrNull()?.let(McValue::Int64)
+        ?: v.content.toDoubleOrNull()?.let(McValue::Real) ?: McValue.Text(v.content)
     }
 
-    private fun valuesJson(values: Map<String, Any>): String =
+    private fun valuesJson(values: Map<String, McValue>): String =
         VisorJson.encodeToString(values.map { (k, v) ->
             mapOf(
                 k to element(v),
@@ -446,12 +452,22 @@ class DefaultGlassesConfigRepository @Inject constructor(
             )
         })
 
-    private fun element(v: Any): JsonElement = when (v) {
-        is JsonElement -> v
-        is Boolean -> JsonPrimitive(v)
-        is Double -> VisorJson.encodeToJsonElement(PlainDouble, v)
-        is Number -> JsonPrimitive(v)
-        else -> JsonPrimitive(v.toString())
+    private fun element(v: McValue): JsonElement = when (v) {
+        is McValue.Raw -> v.json
+        is McValue.Bool -> JsonPrimitive(v.value)
+        is McValue.Real -> VisorJson.encodeToJsonElement(PlainDouble, v.value)
+        is McValue.Int64 -> JsonPrimitive(v.value)
+        is McValue.Text -> JsonPrimitive(v.value)
+    }
+
+    /** One table's values by slot, a map for each type. */
+    private class Slots {
+        val bools = HashMap<Int, Boolean>()
+        val ints = HashMap<Int, Long>()
+        val doubles = HashMap<Int, Double>()
+        val strings = HashMap<Int, String>()
+
+        fun isEmpty() = bools.isEmpty() && ints.isEmpty() && doubles.isEmpty() && strings.isEmpty()
     }
 
     @Serializable
@@ -509,16 +525,16 @@ internal class McTable @Inject constructor() {
     fun build(
         hash: String,
         counts: IntArray,
-        bools: Map<Int, Any>,
-        ints: Map<Int, Any>,
-        doubles: Map<Int, Any>,
-        strings: Map<Int, Any>
+        bools: Map<Int, Boolean>,
+        ints: Map<Int, Long>,
+        doubles: Map<Int, Double>,
+        strings: Map<Int, String>
     ): ByteArray {
         val (nb, ni, nd, ns) = counts.toList()
         val b = FlatBufferBuilder(1 shl 16)
         // The zeros too: the glasses' readers get every field.
         b.forceDefaults(true)
-        fun metas(count: Int, values: Map<Int, Any>) =
+        fun metas(count: Int, values: Map<Int, *>) =
             IntArray(count) { if (it in values) 0 else NULL_META }
 
         val none = IntArray(0)
@@ -531,13 +547,13 @@ internal class McTable @Inject constructor() {
         val boolMetas = MobileConfigTable.createBoolMetasVector(b, metas(nb, bools))
         val intValues = MobileConfigTable.createIntValuesVector(
             b,
-            LongArray(ni) { (ints[it] as? Number)?.toLong() ?: 0 })
+            LongArray(ni) { ints[it] ?: 0 })
         val intMetas = MobileConfigTable.createIntMetasVector(b, metas(ni, ints))
         val doubleValues = MobileConfigTable.createDoubleValuesVector(
             b,
-            DoubleArray(nd) { (doubles[it] as? Number)?.toDouble() ?: 0.0 })
+            DoubleArray(nd) { doubles[it] ?: 0.0 })
         val doubleMetas = MobileConfigTable.createDoubleMetasVector(b, metas(nd, doubles))
-        val texts = IntArray(ns) { (strings[it] as? String)?.let(b::createString) ?: empty }
+        val texts = IntArray(ns) { strings[it]?.let(b::createString) ?: empty }
         val stringValues = MobileConfigTable.createStringValuesVector(b, texts)
         val stringMetas = MobileConfigTable.createStringMetasVector(b, metas(ns, strings))
         // An empty vector is the same bytes whatever it would hold.

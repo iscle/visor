@@ -13,6 +13,7 @@ import com.macedonga.visor.data.glasses.session.ServiceData
 import com.macedonga.visor.data.glasses.session.SessionEvent
 import com.macedonga.visor.data.identity.DefaultOwnedPairsRepository
 import com.macedonga.visor.data.identity.IdentityBundle
+import com.macedonga.visor.domain.model.glasses.BundleState
 import com.macedonga.visor.domain.model.glasses.Diagnosis
 import com.macedonga.visor.domain.model.glasses.GlassesLink
 import com.macedonga.visor.domain.model.glasses.GlassesState
@@ -334,8 +335,6 @@ class DefaultGlassesRepository(
             is ProtocolError -> _warnings.tryEmit(event.detail)
 
             is DataXError -> _errors.tryEmit(event)
-
-            else -> Unit
         }
     }
 
@@ -417,7 +416,12 @@ class DefaultGlassesRepository(
         val diagnosis = Diagnosis.of(host.trustComplete, canaryAnswered, host.credentialReceived)
         // Against what is stored now: a pair forgotten meanwhile stays gone.
         if (bundle != null) withContext(ioDispatcher) {
-            store.update(bundle.serial) { it.copy(state = it.state.stateAfter(diagnosis)) }
+            store.update(bundle.serial) { b ->
+                // A stored state this build does not know is read as unverified, and kept where the check settles nothing.
+                val now = BundleState.of(b.state) ?: BundleState.UNVERIFIED
+                val after = now.stateAfter(diagnosis)
+                b.copy(state = if (after == now) b.state else after.value)
+            }
         }
         _state.update { it.copy(diagnosis = diagnosis) }
     }

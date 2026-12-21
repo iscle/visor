@@ -8,7 +8,7 @@ sealed interface Gate {
     /** A MobileConfig param. [live]: applies without a restart. [device]: that build only. [floor]: a minimum build, sent only where none is set. */
     data class Config(
         val name: String,
-        val on: Any,
+        val on: McValue,
         val live: Boolean = false,
         val device: String? = null,
         val floor: Boolean = false,
@@ -16,9 +16,9 @@ sealed interface Gate {
         fun needsRestart(params: Map<String, McParam>) = !live && params[name]?.sessionless == false
 
         /** Whether [value] has this switch on. */
-        fun holds(value: Any?): Boolean = when {
+        fun holds(value: McValue?): Boolean = when {
             value == null -> false
-            floor -> value.toString().trim().toLongOrNull()?.let { it != -1L } == true
+            floor -> value.text.trim().toLongOrNull()?.let { it != -1L } == true
             else -> value.matches(on)
         }
     }
@@ -35,9 +35,9 @@ private val FOCUS_FLOORS =
     listOf(
         "hammerhead" to "min_rbm_soc_version", "mako" to "min_paloma_soc_version",
         "greathammerhead" to "min_rbm2_soc_version", "pylades" to "min_paloma_lifestyle_soc_version",
-    ).map { (device, param) -> Gate.Config("hearing_on_sn.$param", "0", live = true, device = device, floor = true) } +
+    ).map { (device, param) -> Gate.Config("hearing_on_sn.$param", McValue.Text("0"), live = true, device = device, floor = true) } +
         listOf("zebra", "silvertip", "lager").map {
-            Gate.Config("hearing_on_sn.cf_min_${it}_soc_version", 0L, live = true, device = it, floor = true)
+            Gate.Config("hearing_on_sn.cf_min_${it}_soc_version", McValue.Int64(0), live = true, device = it, floor = true)
         }
 
 /** A feature Meta keeps off: its words, switches, topic and the products it cannot run on. */
@@ -62,7 +62,7 @@ enum class Feature(
     // Without cf_enabled the glasses answer NO_ACCESS and ask for early access.
     CONVERSATION_FOCUS(
         "conversation_focus", R.string.feature_cf, R.string.feature_cf_about, R.string.feature_cf_use,
-        listOf(Gate.Setting("hearing_boost_nux_completed", "true"), Gate.Config("hearing_on_sn.cf_enabled", true, live = true)) + FOCUS_FLOORS,
+        listOf(Gate.Setting("hearing_boost_nux_completed", "true"), Gate.Config("hearing_on_sn.cf_enabled", McValue.Bool(true), live = true)) + FOCUS_FLOORS,
         Topic.HEARING,
         page = true,
         onDisplay = false,
@@ -71,8 +71,8 @@ enum class Feature(
     HEARING_CORRECTION(
         "hearing_correction", R.string.feature_hc, R.string.feature_hc_about, R.string.feature_hc_use,
         listOf(
-            Gate.Config("hearing_on_sn.hc_device_supported", true, live = true),
-            Gate.Config("hearing_on_sn.hc_device_version_passed", true, live = true),
+            Gate.Config("hearing_on_sn.hc_device_supported", McValue.Bool(true), live = true),
+            Gate.Config("hearing_on_sn.hc_device_version_passed", McValue.Bool(true), live = true),
         ),
         Topic.HEARING,
         page = true,
@@ -83,9 +83,9 @@ enum class Feature(
     GROUP_CONVERSATIONS(
         "group_conversations", R.string.feature_gc, R.string.feature_gc_about, R.string.feature_gc_use,
         listOf(
-            Gate.Config("wearables_group_conversations.enabled", true),
-            Gate.Config("wearables_group_conversations.min_device_version_passed", true),
-            Gate.Config("wearable_connectivity_device_features.enable_aurachat", true),
+            Gate.Config("wearables_group_conversations.enabled", McValue.Bool(true)),
+            Gate.Config("wearables_group_conversations.min_device_version_passed", McValue.Bool(true)),
+            Gate.Config("wearable_connectivity_device_features.enable_aurachat", McValue.Bool(true)),
         ),
         Topic.HEARING,
         // The Display ships neither aurachat nor the group app.
@@ -95,20 +95,20 @@ enum class Feature(
     // The glasses' alarms gate; Visor's timer service keeps the alarms.
     ALARMS(
         "alarms", R.string.feature_alarms, R.string.feature_alarms_about, R.string.feature_alarms_use,
-        listOf(Gate.Config("assistant_on_sn.sg_alarms_enabled", true)),
+        listOf(Gate.Config("assistant_on_sn.sg_alarms_enabled", McValue.Bool(true))),
         Topic.META_AI,
     ),
     // spatial_media_enabled works only while xn_spatial_media is on.
     SPATIAL_AUDIO(
         "spatial_audio", R.string.feature_spatial, R.string.feature_spatial_about, R.string.feature_spatial_use,
-        listOf(Gate.Config("audio_on_xn.xn_spatial_media", true, live = true), Gate.Setting("spatial_media_enabled", "1", off = "0")),
+        listOf(Gate.Config("audio_on_xn.xn_spatial_media", McValue.Bool(true), live = true), Gate.Setting("spatial_media_enabled", "1", off = "0")),
         Topic.SOUND,
     ),
     FOLLOW_UPS(
         "follow_ups", R.string.feature_follow_ups, R.string.feature_follow_ups_about, R.string.feature_follow_ups_use,
         listOf(
-            Gate.Config("assistant_on_sn.follow_up_chatty_domains_enabled", true),
-            Gate.Config("assistant_on_sn.follow_up_inactive_earcon_enabled", true),
+            Gate.Config("assistant_on_sn.follow_up_chatty_domains_enabled", McValue.Bool(true)),
+            Gate.Config("assistant_on_sn.follow_up_inactive_earcon_enabled", McValue.Bool(true)),
         ),
         Topic.META_AI,
     ),
@@ -116,15 +116,15 @@ enum class Feature(
     BATTERY_HISTORY(
         "battery_history", R.string.feature_battery, R.string.feature_battery_about, R.string.feature_battery_use,
         listOf(
-            Gate.Config("rl_battery_home_features.enable_battery_home_provider_wearable", true),
-            Gate.Config("rl_battery_home_features.enable_battery_history_wearable", true),
+            Gate.Config("rl_battery_home_features.enable_battery_home_provider_wearable", McValue.Bool(true)),
+            Gate.Config("rl_battery_home_features.enable_battery_history_wearable", McValue.Bool(true)),
         ),
         Topic.WEAR,
     ),
     // The glasses ask the phone when the day starts (svc11038).
     ADAPTIVE_CHARGING(
         "adaptive_charging", R.string.feature_adaptive, R.string.feature_adaptive_about, R.string.feature_adaptive_use,
-        listOf(Gate.Config("power_state_hn.onc_enabled", true)),
+        listOf(Gate.Config("power_state_hn.onc_enabled", McValue.Bool(true))),
         Topic.WEAR,
     ),
     ;

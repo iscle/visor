@@ -18,9 +18,9 @@ import com.macedonga.visor.domain.model.settings.FeatureFailure
 import com.macedonga.visor.domain.model.settings.FeaturesState
 import com.macedonga.visor.domain.model.settings.Gate
 import com.macedonga.visor.domain.model.settings.HOLD_KEY
+import com.macedonga.visor.domain.model.settings.McValue
 import com.macedonga.visor.domain.model.settings.SettingsState
 import com.macedonga.visor.domain.model.settings.Standing
-import com.macedonga.visor.domain.model.settings.matches
 import com.macedonga.visor.domain.model.settings.same
 import com.macedonga.visor.domain.repository.settings.FeatureRepository
 import javax.inject.Inject
@@ -56,7 +56,7 @@ class DefaultFeatureRepository @Inject constructor(
     private val mine get() = saved[wearing]
 
     // MobileConfig values waiting for the next table, and the features they are for.
-    private val queued = MutableStateFlow<Map<String, Any>>(emptyMap())
+    private val queued = MutableStateFlow<Map<String, McValue>>(emptyMap())
     private val turning = mutableMapOf<Feature, Boolean>()
     private val checking = MutableStateFlow(false)
     private val refused = MutableStateFlow(named(mine.refused))
@@ -292,17 +292,17 @@ class DefaultFeatureRepository @Inject constructor(
         Feature.entries.any { other -> other != feature && gate in other.gates && state.value.standings[other] == Standing.ON }
 
     /** What a switch goes back to: Meta's own value from before Visor's first write, else the opposite. */
-    private fun offValue(gate: Gate.Config): Any? {
+    private fun offValue(gate: Gate.Config): McValue? {
         config.state.value.baseline?.get(gate.name)?.takeIf { !it.matches(gate.on) }
             ?.let { return it }
-        return (gate.on as? Boolean)?.not()
+        return (gate.on as? McValue.Bool)?.let { McValue.Bool(!it.value) }
     }
 
     private fun standing(
         gates: List<Gate>,
         c: ConfigState,
         s: SettingsState,
-        q: Map<String, Any>,
+        q: Map<String, McValue>,
         m: Marks,
         refused: Boolean
     ): Standing {
@@ -342,7 +342,7 @@ class DefaultFeatureRepository @Inject constructor(
         gates: List<Gate>,
         c: ConfigState,
         s: SettingsState,
-        q: Map<String, Any>
+        q: Map<String, McValue>
     ): Boolean =
         gates.all { g ->
             when (g) {

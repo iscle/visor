@@ -10,8 +10,7 @@ import com.macedonga.visor.data.glasses.connection.DefaultGlassesRepository
 import com.macedonga.visor.data.glasses.connection.SessionWatcher
 import com.macedonga.visor.data.media.DefaultMediaImportRepository
 import com.macedonga.visor.data.media.PlaceLog
-import com.macedonga.visor.domain.model.glasses.CAMERA_PHOTO_STARTED
-import com.macedonga.visor.domain.model.glasses.CAMERA_VIDEO_STARTED
+import com.macedonga.visor.domain.model.glasses.CameraState
 import com.macedonga.visor.domain.model.media.LocationFix
 import com.macedonga.visor.util.allows
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -35,7 +34,7 @@ class PlaceNotes @Inject constructor(
     override fun start(scope: CoroutineScope) {
     scope.launch {
         connection.state.map { it.deviceState?.camera }.distinctUntilChanged().collect { camera ->
-            if (camera != CAMERA_PHOTO_STARTED && camera != CAMERA_VIDEO_STARTED) return@collect
+            if (camera != CameraState.CapturePhotoStarted && camera != CameraState.CaptureVideoStarted) return@collect
             val at = System.currentTimeMillis()
             here(context)?.let { log.record(LocationFix(at, it.latitude, it.longitude, it.accuracy)) }
         }

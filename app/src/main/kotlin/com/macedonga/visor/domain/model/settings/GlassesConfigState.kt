@@ -1,7 +1,7 @@
 package com.macedonga.visor.domain.model.settings
 
-/** One MobileConfig param from the glasses' params map. type: 1 bool, 2 int64, 3 string, 4 double. */
-class McParam(val name: String, val type: Int, val slot: Int, val sessionless: Boolean)
+/** One MobileConfig param from the glasses' params map. */
+class McParam(val name: String, val type: McType, val slot: Int, val sessionless: Boolean)
 
 enum class ConfigBusy { READING, READING_FULL, SENDING }
 
@@ -12,13 +12,13 @@ data class ConfigNote(val kind: Kind, val why: String = "") {
 
 data class ConfigState(
     // The glasses' own values by param name, from their last bug report or from the last write.
-    val values: Map<String, Any> = emptyMap(),
+    val values: Map<String, McValue> = emptyMap(),
     // What the last bug report showed, so a write is only taken as landed once a report says so.
-    val reported: Map<String, Any> = emptyMap(),
+    val reported: Map<String, McValue> = emptyMap(),
     val reportedAt: Long? = null,
     val params: Map<String, McParam> = emptyMap(),
     // The values from before Visor's first write, the way back.
-    val baseline: Map<String, Any>? = null,
+    val baseline: Map<String, McValue>? = null,
     val readAt: Long? = null,
     // The glasses' boot as the last report named it: a new one means they restarted since.
     val boot: String? = null,
@@ -26,4 +26,7 @@ data class ConfigState(
     val note: ConfigNote? = null,
     // No lite bug report to read the configuration from (svc7006 refused, or AirShield 16), and nothing read before.
     val unserved: Boolean = false,
-)
+) {
+    /** Whether the glasses' own value of [name] is a bool that is on. */
+    fun isOn(name: String): Boolean = values[name] == McValue.Bool(true)
+}

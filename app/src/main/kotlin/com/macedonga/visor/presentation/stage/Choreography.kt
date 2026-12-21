@@ -11,10 +11,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import com.macedonga.visor.domain.model.glasses.CAMERA_PHOTO_STARTED
+import com.macedonga.visor.domain.model.glasses.CameraState
 import com.macedonga.visor.domain.model.glasses.GlassesState
 import com.macedonga.visor.domain.model.glasses.GlassesStatus
-import com.macedonga.visor.domain.model.glasses.HINGE_CLOSED
+import com.macedonga.visor.domain.model.glasses.Hinge
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.glasses.status
 import kotlin.math.PI
@@ -24,7 +24,7 @@ import kotlinx.coroutines.launch
 
 /** Folded unless connected with the hinge open; while Bluetooth is paused the last reading holds. */
 fun GlassesState.closed(mood: GlassesStatus, lastFolded: Boolean): Boolean = when (mood) {
-    GlassesStatus.CONNECTED, GlassesStatus.RECORDING, GlassesStatus.LOW_BATTERY, GlassesStatus.IMPORTING -> this.deviceState?.hinge?.let { it == HINGE_CLOSED }
+    GlassesStatus.CONNECTED, GlassesStatus.RECORDING, GlassesStatus.LOW_BATTERY, GlassesStatus.IMPORTING -> this.deviceState?.hinge?.let { it == Hinge.Closed }
         ?: lastFolded
 
     else -> true
@@ -49,7 +49,7 @@ fun Choreography(
     val camera = state.deviceState?.camera
     var primed by remember { mutableStateOf(false) }
     LaunchedEffect(camera) {
-        if (primed && camera == CAMERA_PHOTO_STARTED) {
+        if (primed && camera == CameraState.CapturePhotoStarted) {
             light.flash()
             onShutter()
         }

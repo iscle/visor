@@ -366,6 +366,6 @@ private fun FeatureSheet(
 /** One switch in a line: where it lives, what the glasses hold, and what turns the feature on. */
 private fun gateWords(gate: Gate, config: ConfigState, value: (String) -> String?): String = when (gate) {
     // A floor holds at any build but -1.
-    is Gate.Config -> "${gate.name}  ${config.reported[gate.name] ?: "–"} ${if (gate.floor) "≠ -1" else "→ ${gate.on}"}"
+    is Gate.Config -> "${gate.name}  ${config.reported[gate.name]?.text ?: "–"} ${if (gate.floor) "≠ -1" else "→ ${gate.on.text}"}"
     is Gate.Setting -> "${gate.key}  ${value(gate.key) ?: "–"} → ${gate.on}"
 }

@@ -8,7 +8,7 @@ import com.macedonga.visor.domain.model.glasses.GlassesLink
 import com.macedonga.visor.domain.model.glasses.GlassesState
 import com.macedonga.visor.domain.model.glasses.GlassesStatus
 import com.macedonga.visor.domain.model.glasses.GlassesTarget
-import com.macedonga.visor.domain.model.glasses.HINGE_CLOSED
+import com.macedonga.visor.domain.model.glasses.Hinge
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.presentation.stage.GlassesPose
 import com.macedonga.visor.presentation.stage.LightFrame
@@ -85,8 +85,8 @@ class StageTest {
         assertEquals(GlassesStatus.CHARGING.look(colors), GlassesStatus.IN_CASE.look(colors))
         assertEquals(GlassesStatus.CONNECTED, GlassesStatus.entries.maxBy { it.look(colors).level })
         assertEquals(GlassesStatus.SEARCHING, GlassesStatus.entries.maxBy { it.liveliness() })
-        val open = GlassesState(deviceState = DeviceState(hinge = "OPEN"))
-        val closed = GlassesState(deviceState = DeviceState(hinge = HINGE_CLOSED))
+        val open = GlassesState(deviceState = DeviceState(hinge = Hinge.Open))
+        val closed = GlassesState(deviceState = DeviceState(hinge = Hinge.Closed))
         assertEquals(listOf(false, true, true, false), listOf(open to true, closed to false, GlassesState() to true, GlassesState() to false).map { (s, last) -> s.closed(GlassesStatus.CONNECTED, last) })
         assertTrue(open.closed(GlassesStatus.CHARGING, lastFolded = false))
     }

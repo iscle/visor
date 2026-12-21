@@ -8,7 +8,7 @@ import com.macedonga.visor.domain.model.assistant.ToolAction
 import com.macedonga.visor.domain.model.assistant.TurnRecord
 import com.macedonga.visor.domain.model.assistant.asAnswer
 import com.macedonga.visor.domain.model.glasses.BundleState
-import com.macedonga.visor.domain.model.glasses.CAMERA_VIDEO_STARTED
+import com.macedonga.visor.domain.model.glasses.CameraState
 import com.macedonga.visor.domain.model.glasses.CaseBattery
 import com.macedonga.visor.domain.model.glasses.ConnectFailure
 import com.macedonga.visor.domain.model.glasses.DeviceState
@@ -43,10 +43,10 @@ import com.macedonga.visor.domain.model.media.exposureWords
 import com.macedonga.visor.domain.model.media.moments
 import com.macedonga.visor.domain.model.settings.Feature
 import com.macedonga.visor.domain.model.settings.GLASSES_LANGUAGES
+import com.macedonga.visor.domain.model.settings.McValue
 import com.macedonga.visor.domain.model.settings.PARTNER_LANGUAGES
 import com.macedonga.visor.domain.model.settings.isPhoneVoice
 import com.macedonga.visor.domain.model.settings.languageOfVoice
-import com.macedonga.visor.domain.model.settings.matches
 import com.macedonga.visor.domain.model.settings.ownName
 import com.macedonga.visor.domain.model.setup.ProvisionStep
 import com.macedonga.visor.presentation.assistant.awaiting
@@ -92,7 +92,7 @@ class ModelTest {
         )
         assertEquals(GlassesStatus.RECORDING, ready().status(live = true))
         assertEquals(GlassesStatus.RECORDING, (ready(DeviceState(streamingActive = true))).status(live = false))
-        assertEquals(GlassesStatus.RECORDING, (ready(DeviceState(camera = CAMERA_VIDEO_STARTED, battery = battery(5, charging = true)))).status(live = false))
+        assertEquals(GlassesStatus.RECORDING, (ready(DeviceState(camera = CameraState.CaptureVideoStarted, battery = battery(5, charging = true)))).status(live = false))
         assertEquals(GlassesStatus.CHARGING, (ready(DeviceState(battery = battery(5, charging = true)))).status(live = false))
         assertEquals(listOf(GlassesStatus.LOW_BATTERY, GlassesStatus.CONNECTED), listOf(10L, 11L).map { (ready(DeviceState(battery = battery(it)))).status(live = false) })
     }
@@ -144,7 +144,7 @@ class ModelTest {
             ),
             verdicts,
         )
-        assertEquals(listOf("verified", "evicted", "unverified", "unverified"), Diagnosis.entries.map { BundleState.UNVERIFIED.value.stateAfter(it) })
+        assertEquals(listOf("verified", "evicted", "unverified", "unverified"), Diagnosis.entries.map { BundleState.UNVERIFIED.stateAfter(it).value })
     }
 
     @Test fun `a build names the model`() {
@@ -178,9 +178,9 @@ class ModelTest {
     }
 
     @Test fun `a feature's value matches however the glasses write it`() {
-        assertEquals(listOf(true, true, false), listOf(true, "TRUE", false).map { it.matches(true) })
-        assertEquals(listOf(true, true, true, false), listOf(1L, 1.0, "1", 2).map { it.matches(1) })
-        assertEquals(listOf(true, false), listOf("a", "b").map { it.matches("a") })
+        assertEquals(listOf(true, true, false), listOf(McValue.Bool(true), McValue.Text("TRUE"), McValue.Bool(false)).map { it.matches(McValue.Bool(true)) })
+        assertEquals(listOf(true, true, true, false), listOf(McValue.Int64(1), McValue.Real(1.0), McValue.Text("1"), McValue.Int64(2)).map { it.matches(McValue.Int64(1)) })
+        assertEquals(listOf(true, false), listOf(McValue.Text("a"), McValue.Text("b")).map { it.matches(McValue.Text("a")) })
     }
 
     @Test fun `the hearing app runs one mode at a time`() {

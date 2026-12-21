@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.macedonga.visor.domain.model.glasses.GlassesState
 import com.macedonga.visor.domain.model.settings.ConfigState
+import com.macedonga.visor.domain.model.settings.McValue
 import com.macedonga.visor.domain.repository.glasses.GlassesRepository
 import com.macedonga.visor.domain.repository.settings.GlassesConfigRepository
 import com.macedonga.visor.util.uiState
@@ -41,7 +42,7 @@ class FlagsViewModel @Inject constructor(
 
     fun read(asked: Boolean = false) = config.read(asked)
 
-    fun apply(changes: Map<String, Any>) = config.apply(changes)
+    fun apply(changes: Map<String, McValue>) = config.apply(changes)
 
     fun restore() = config.restore()
 }

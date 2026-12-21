@@ -3,6 +3,7 @@ package com.macedonga.visor.data.live
 import com.macedonga.visor.data.glasses.connection.DefaultGlassesRepository
 import com.macedonga.visor.data.glasses.connection.decodeDeviceStatePush
 import com.macedonga.visor.domain.model.glasses.DeviceState
+import com.macedonga.visor.domain.model.glasses.Hinge
 import com.macedonga.visor.domain.model.glasses.isDisplayBuild
 import com.macedonga.visor.domain.model.media.StreamHealth
 import javax.inject.Inject
@@ -42,5 +43,5 @@ class LiveDevice @Inject constructor(private val connection: DefaultGlassesRepos
     fun onThermal(words: String?) = _health.update { it.copy(thermal = words) }
 
     /** Charging folded means docked in the case, and there the glasses keep the camera off. Open, it is a cable. */
-    fun inCase() = connection.state.value.deviceState?.let { it.battery?.charging == true && it.hinge != "OPEN" } == true
+    fun inCase() = connection.state.value.deviceState?.let { it.battery?.charging == true && it.hinge != Hinge.Open } == true
 }

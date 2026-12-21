@@ -13,7 +13,7 @@ import com.macedonga.visor.data.storage.Stores
 import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.glasses.GlassesLink
 import com.macedonga.visor.domain.model.glasses.GlassesState
-import com.macedonga.visor.domain.model.glasses.HINGE_CLOSED
+import com.macedonga.visor.domain.model.glasses.Hinge
 import com.macedonga.visor.domain.model.glasses.LastBattery
 import com.macedonga.visor.domain.model.glasses.LastPosture
 import com.macedonga.visor.domain.model.glasses.LinkState
@@ -133,8 +133,8 @@ class DefaultLastSeenRepository @Inject constructor(
             }
             // The case's "present" only says the case is known; charging folded is what says they sit in it.
             if (state.link == LinkState.READY) {
-                val inCase = battery?.charging?.let { it && device.hinge != "OPEN" }
-                now = now.copy(folded = device.hinge?.let { it == HINGE_CLOSED } ?: was.folded,
+                val inCase = battery?.charging?.let { it && device.hinge != Hinge.Open }
+                now = now.copy(folded = device.hinge?.let { it == Hinge.Closed } ?: was.folded,
                     inCase = inCase ?: was.inCase)
             }
             // A volume the glasses have not reported comes as -1: until they do, the one Android holds for them.

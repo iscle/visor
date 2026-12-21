@@ -7,10 +7,14 @@ import com.macedonga.visor.data.proto.oculus.snappmanager.DeviceState.CaseBatter
 import com.macedonga.visor.data.proto.oculus.snappmanager.DeviceState.ThermalState.ThrottleReason
 import com.macedonga.visor.data.proto.oculus.snappmanager.HNDeviceState
 import com.macedonga.visor.data.proto.oculus.snappmanager.companionDeviceInit
+import com.macedonga.visor.domain.model.glasses.BandOrientation
+import com.macedonga.visor.domain.model.glasses.CameraState
 import com.macedonga.visor.domain.model.glasses.CaseBattery
 import com.macedonga.visor.domain.model.glasses.DeviceState
 import com.macedonga.visor.domain.model.glasses.GlassesBattery
+import com.macedonga.visor.domain.model.glasses.Hinge
 import com.macedonga.visor.domain.model.glasses.Led
+import com.macedonga.visor.domain.model.glasses.Mount
 import com.macedonga.visor.domain.model.glasses.Storage
 import com.macedonga.visor.domain.model.glasses.Thermal
 import com.macedonga.visor.domain.model.glasses.Volume
@@ -108,8 +112,8 @@ private fun merge(base: DeviceState, push: StateMessage): DeviceState {
         ))
     }
     if (push.hasCaseBattery()) state = state.copy(caseBattery = decodeCase(push.caseBattery))
-    if (push.hasCamera()) state = state.copy(camera = push.camera.word(push.cameraValue))
-    if (push.hasHinge()) state = state.copy(hinge = push.hinge.word(push.hingeValue))
+    if (push.hasCamera()) state = state.copy(camera = CameraState.of(push.camera.word(push.cameraValue)))
+    if (push.hasHinge()) state = state.copy(hinge = Hinge.of(push.hinge.word(push.hingeValue)))
     if (push.hasLed()) {
         val led = push.led
         state = state.copy(led = Led(
@@ -117,7 +121,7 @@ private fun merge(base: DeviceState, push: StateMessage): DeviceState {
             ledActive = led.ledActive, privacyLedActive = led.privacyLedActive,
         ))
     }
-    if (push.hasMount()) state = state.copy(mount = push.mount.word(push.mountValue))
+    if (push.hasMount()) state = state.copy(mount = Mount.of(push.mount.word(push.mountValue)))
     if (push.hasPower()) state = state.copy(deepSleepPending = push.power.deepSleepPending, inDeepSleep = push.power.inDeepSleep)
     if (push.hasThermal()) {
         val t = push.thermal
@@ -130,7 +134,7 @@ private fun merge(base: DeviceState, push: StateMessage): DeviceState {
     if (push.hasStorageDetails()) state = state.copy(storage = Storage(freeMb = push.storageDetails.freeStorageInMb, totalMb = push.storageDetails.totalStorageInMb))
     if (push.hasEmgBattery()) state = state.copy(bandBattery = push.emgBattery.level, bandCharging = push.emgBattery.chargeValue == EMG_CHARGING)
     if (push.hasEmgBandTightnessState()) state = state.copy(bandFit = push.emgBandTightnessState.let { it.state.word(it.stateValue, prefix = "BTS_") })
-    if (push.hasEmgBandOrientationState()) state = state.copy(bandOrientation = push.emgBandOrientationState.let { it.state.word(it.stateValue) })
+    if (push.hasEmgBandOrientationState()) state = state.copy(bandOrientation = push.emgBandOrientationState.let { BandOrientation.of(it.state.word(it.stateValue)) })
     if (push.hasVolume()) {
         val v = push.volume
         state = state.copy(volume = Volume(level = v.level.toLong(), percent = v.percentage.toLong(), stream = v.stream.word(v.streamValue)))

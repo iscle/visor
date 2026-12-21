@@ -9,6 +9,7 @@ import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.media.ScreencastFault
 import com.macedonga.visor.domain.model.media.ScreencastFrame
 import com.macedonga.visor.domain.model.media.ScreencastState
+import com.macedonga.visor.domain.model.settings.McValue
 import com.macedonga.visor.domain.repository.media.ScreencastRepository
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
@@ -99,8 +100,8 @@ class DefaultScreencastRepository @Inject constructor(private val connection: De
         if (config.state.value.params.isEmpty() && !config.readNow()) return fail(ScreencastFault.NOT_READ)
         val cfg = config.state.value
         if (SCREENCAST_FLAG !in cfg.params) return fail(ScreencastFault.NO_FLAG)
-        if (cfg.values[SCREENCAST_FLAG] != true) {
-            config.send(mapOf(SCREENCAST_FLAG to true))?.let { return fail(ScreencastFault.FLAG_NOT_SENT, it) }
+        if (!cfg.isOn(SCREENCAST_FLAG)) {
+            config.send(mapOf(SCREENCAST_FLAG to McValue.Bool(true)))?.let { return fail(ScreencastFault.FLAG_NOT_SENT, it) }
             return fail(ScreencastFault.NEEDS_RESTART)
         }
         stopping = CompletableDeferred()

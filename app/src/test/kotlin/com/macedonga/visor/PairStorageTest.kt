@@ -16,6 +16,7 @@ import com.macedonga.visor.domain.model.assistant.FocusStyle
 import com.macedonga.visor.domain.model.display.PackWork
 import com.macedonga.visor.domain.model.glasses.BondAction
 import com.macedonga.visor.domain.model.glasses.CaseBattery
+import com.macedonga.visor.domain.model.glasses.Hinge
 import com.macedonga.visor.domain.model.glasses.PeerBuildInfo
 import com.macedonga.visor.domain.model.glasses.DeviceState
 import com.macedonga.visor.domain.model.glasses.FrameStyleFailure
@@ -365,7 +366,7 @@ class PairStorageTest {
             known = true, present = true, level = 80, scale = 100, percent = 80, charging = true, health = "",
             serial = null, firmware = null, platform = "", incompatibleCharger = false, liquidDetected = false,
         )
-        s.lastSeen().record(heard("S1", 55, DeviceState(caseBattery = case, hinge = "CLOSED", storage = Storage(1234, 30_000), volume = Volume(3, 40, "MUSIC"))))
+        s.lastSeen().record(heard("S1", 55, DeviceState(caseBattery = case, hinge = Hinge.Closed, storage = Storage(1234, 30_000), volume = Volume(3, 40, "MUSIC"))))
         s.lastSeen().record(heard("S2", 70))
         val one = s.lastSeen().seen.value["S1"]!!
         val want = PairSeen(

@@ -27,6 +27,7 @@ import com.macedonga.visor.domain.model.assistant.TurnSource
 import com.macedonga.visor.domain.model.display.CaptionLine
 import com.macedonga.visor.domain.model.display.CaptionsState
 import com.macedonga.visor.domain.model.display.SavedCaptions
+import com.macedonga.visor.domain.model.glasses.Hinge
 import com.macedonga.visor.domain.model.glasses.PeerBuildInfo
 import com.macedonga.visor.domain.model.glasses.DeviceState
 import com.macedonga.visor.domain.model.glasses.FrameStyle
@@ -44,6 +45,7 @@ import com.macedonga.visor.domain.model.media.CaptureType
 import com.macedonga.visor.domain.model.media.Edit
 import com.macedonga.visor.domain.model.media.Kept
 import com.macedonga.visor.domain.model.media.LocationFix
+import com.macedonga.visor.domain.model.settings.McValue
 import com.macedonga.visor.kit.protocol.Scope
 import com.macedonga.visor.testScopes
 import java.io.File
@@ -55,6 +57,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -269,27 +272,33 @@ class StoredJsonTest {
         reach().mediaImport().bugReportReader!!(report(VALUES))
         val s = c.state.value
         assertEquals(setOf("cfg/one.on", "cfg/one.count", "cfg/one.ratio", "cfg/one.text", "cfg/one.none", "smartglasses_test_config.test_1"), s.params.keys)
-        assertEquals(mapOf("cfg/one.on" to true, "cfg/one.count" to 5L, "cfg/one.ratio" to 1.0, "cfg/one.text" to "a/b \"q\"", "big" to 4_102_444_800_000, "half" to 0.5), s.values - "list")
-        assertEquals("[1]", s.values["list"].toString())
+        assertEquals(
+            mapOf(
+                "cfg/one.on" to McValue.Bool(true), "cfg/one.count" to McValue.Int64(5), "cfg/one.ratio" to McValue.Real(1.0),
+                "cfg/one.text" to McValue.Text("a/b \"q\""), "big" to McValue.Int64(4_102_444_800_000), "half" to McValue.Real(0.5),
+            ),
+            s.values - "list",
+        )
+        assertEquals(McValue.Raw(JsonArray(listOf(JsonPrimitive(1)))), s.values["list"])
         assertNull(s.baseline)
         assertTrue(c.preview(emptyMap()).first.contains("_11111111-2222-4333-8444-555555555555_"))
 
-        val text = Private.call(c, "valuesJson", s.values - "list" + mapOf("cfg/one.count" to 6L, "whole" to 3.0)) as String
+        val text = Private.call(c, "valuesJson", s.values - "list" + mapOf("cfg/one.count" to McValue.Int64(6), "whole" to McValue.Real(3.0))) as String
         // A name per object, in any order of the objects.
         Golden.check("stored/glasses-config-values", text) { all -> JsonArray((all as JsonArray).sortedBy { it.toString() }) }
         File(context.filesDir, "mobileconfig/none/baseline.json").writeText(text)
         reach().mediaImport().bugReportReader!!(report(null, session = null))
         val again = c.state.value
         // A whole number comes back as a Long, whatever it was.
-        assertEquals(3L, again.baseline!!["whole"])
-        assertEquals(listOf(6L, 1L, 0.5), listOf("cfg/one.count", "cfg/one.ratio", "half").map { again.baseline[it] })
-        assertEquals("a report without values keeps the last", 5L, again.values["cfg/one.count"])
+        assertEquals(McValue.Int64(3), again.baseline!!["whole"])
+        assertEquals(listOf(McValue.Int64(6), McValue.Int64(1), McValue.Real(0.5)), listOf("cfg/one.count", "cfg/one.ratio", "half").map { again.baseline[it] })
+        assertEquals("a report without values keeps the last", McValue.Int64(5), again.values["cfg/one.count"])
     }
 
     @Test fun `glasses configuration - a pair without a session gets one, and damaged reports`() {
         val c = reach().glassesConfig()
         reach().mediaImport().bugReportReader!!(report("[]", session = """{"session_id":null}"""))
-        val name = c.preview(mapOf("cfg/one.on" to true)).first
+        val name = c.preview(mapOf("cfg/one.on" to McValue.Bool(true))).first
         Golden.check("stored/glasses-config-session", File(context.filesDir, "mobileconfig/none/session_info.json").readText()) { Golden.hide(it, "session_id", Golden.UUID) }
         assertEquals(88, name.length)
         assertTrue(runCatching { reach().mediaImport().bugReportReader!!(report("[5]")) }.isFailure)
@@ -413,7 +422,7 @@ class StoredJsonTest {
         l.record(
             GlassesState(
                 GlassesTarget(GlassesLink.Bluetooth("AA:BB:CC:DD:EE:01"), "S1"), link = LinkState.READY, buildInfo = PeerBuildInfo("Meta/x/stella:14/i/1:user/release-keys", "S1"),
-                deviceState = DeviceState(battery = GlassesBattery(81, true, "", "", 4.0, 31.0), hinge = "CLOSED", storage = Storage(9_000, 30_000), volume = Volume(3, 40, "")),
+                deviceState = DeviceState(battery = GlassesBattery(81, true, "", "", 4.0, 31.0), hinge = Hinge.Closed, storage = Storage(9_000, 30_000), volume = Volume(3, 40, "")),
             ),
         )
         Golden.check("stored/last-seen", AppDisk.saved(Shelf.PAIRS, "pairs_seen")) { Golden.hide(it, "at", Golden.MILLIS) }

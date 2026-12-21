@@ -66,7 +66,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.macedonga.visor.R
-import com.macedonga.visor.domain.model.glasses.HINGE_CLOSED
+import com.macedonga.visor.domain.model.glasses.Hinge
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.media.LiveStatus
 import com.macedonga.visor.domain.model.media.LiveWifi
@@ -171,7 +171,7 @@ fun LiveScreen(
     // The temples as the glasses report them; streaming means open.
     val closed = when {
         shown || ui.status.streaming -> false
-        ui.glasses.link == LinkState.READY -> ui.glasses.deviceState?.hinge?.let { it == HINGE_CLOSED }
+        ui.glasses.link == LinkState.READY -> ui.glasses.deviceState?.hinge?.let { it == Hinge.Closed }
             ?: stage.lastFolded
 
         else -> stage.lastFolded

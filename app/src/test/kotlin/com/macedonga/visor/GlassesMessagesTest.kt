@@ -7,12 +7,14 @@ import com.macedonga.visor.data.glasses.connection.decodeInputs
 import com.macedonga.visor.data.glasses.connection.decodePeerDeviceInfo
 import com.macedonga.visor.data.glasses.connection.parseSoftApInfo
 import com.macedonga.visor.data.glasses.settings.toSyncReply
-import com.macedonga.visor.domain.model.glasses.CAMERA_VIDEO_STARTED
+import com.macedonga.visor.domain.model.glasses.BandOrientation
+import com.macedonga.visor.domain.model.glasses.CameraState
 import com.macedonga.visor.domain.model.glasses.CaseBattery
 import com.macedonga.visor.domain.model.glasses.DeviceState
 import com.macedonga.visor.domain.model.glasses.GlassesBattery
-import com.macedonga.visor.domain.model.glasses.HINGE_CLOSED
+import com.macedonga.visor.domain.model.glasses.Hinge
 import com.macedonga.visor.domain.model.glasses.Led
+import com.macedonga.visor.domain.model.glasses.Mount
 import com.macedonga.visor.domain.model.glasses.Storage
 import com.macedonga.visor.domain.model.glasses.Thermal
 import com.macedonga.visor.domain.model.glasses.Volume
@@ -33,23 +35,23 @@ class GlassesMessagesTest {
     private val state = DeviceState(
         battery = GlassesBattery(81, true, "CHARGING_FULL", "NORMAL", 4.2, 31.5),
         caseBattery = CaseBattery(true, true, 3, 4, null, true, "WARNING", "C1", "1.2", "COCOS", incompatibleCharger = true, liquidDetected = true),
-        camera = "VIDEO_STARTED", hinge = "CLOSED", led = Led(true, false, true, false), mount = "DON",
+        camera = CameraState.Other("VIDEO_STARTED"), hinge = Hinge.Closed, led = Led(true, false, true, false), mount = Mount.Don,
         deepSleepPending = false, inDeepSleep = true, thermal = Thermal("MODERATE", 41, true, "UNKNOWN_7"), streamingActive = true,
         storage = Storage(100, 32_000), volume = Volume(5, 33, "MEDIA"), assistantAttention = "LISTENING",
-        bandBattery = 64, bandCharging = true, bandFit = "TIGHT", bandOrientation = "UNKNOWN_99",
+        bandBattery = 64, bandCharging = true, bandFit = "TIGHT", bandOrientation = BandOrientation.Other("UNKNOWN_99"),
     )
 
     @Test
     fun `the device state, plain, and wrapped as the Display sends it`() {
         val camera = full.decodeDeviceStatePush(display = false, base = null).camera
-        val expected = state.copy(camera = camera, hinge = HINGE_CLOSED)
-        assertEquals(CAMERA_VIDEO_STARTED, camera)
+        val expected = state.copy(camera = camera, hinge = Hinge.Closed)
+        assertEquals(CameraState.CaptureVideoStarted, camera)
         assertEquals(expected, full.decodeDeviceStatePush(display = false, base = null))
         assertEquals(expected, (Pb.bytes(1, full) + Pb.int(2, 1)).decodeDeviceStatePush(display = true, base = null))
         assertEquals(expected, (Pb.bytes(1, full) + Pb.bytes(2, Pb.int(1, 1))).decodeDeviceStatePush(display = true, base = null))
         assertEquals("only the lock: nothing changes", expected, Pb.int(2, 1).decodeDeviceStatePush(display = true, base = expected))
-        assertEquals("a push of one field keeps the rest", expected.copy(mount = "DOFF"), Pb.int(9, 2).decodeDeviceStatePush(display = false, base = expected))
-        assertEquals("a field set to 0 counts", "NONE", Pb.int(9, 0).decodeDeviceStatePush(display = false, base = expected).mount)
+        assertEquals("a push of one field keeps the rest", expected.copy(mount = Mount.Doff), Pb.int(9, 2).decodeDeviceStatePush(display = false, base = expected))
+        assertEquals("a field set to 0 counts", Mount.None, Pb.int(9, 0).decodeDeviceStatePush(display = false, base = expected).mount)
         assertEquals("an empty battery is there, at 0", GlassesBattery(0, false, "NO_DATA", "UNKNOWN", 0.0, 0.0), (Pb.bytes(1, ByteArray(0))).decodeDeviceStatePush(display = false, base = null).battery)
         val cold = (Pb.bytes(1, ints(4 to -2_500)) + Pb.bytes(2, ints(3 to -1, 7 to 100))).decodeDeviceStatePush(display = false, base = null)
         assertEquals(-2.5, cold.battery!!.temperatureC, 0.0); assertEquals(false to -1, cold.caseBattery!!.run { known to level })

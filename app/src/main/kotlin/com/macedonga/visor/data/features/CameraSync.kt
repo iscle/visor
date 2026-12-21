@@ -8,6 +8,7 @@ import com.macedonga.visor.data.log.DefaultEventLogRepository
 import com.macedonga.visor.data.media.DefaultGlassesConfigRepository
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.settings.GLASSES_CAMERA_KEYS
+import com.macedonga.visor.domain.model.settings.McValue
 import com.macedonga.visor.domain.model.settings.SettingKind
 import com.macedonga.visor.domain.model.settings.same
 import javax.inject.Inject
@@ -77,9 +78,9 @@ class LandscapeKeeper @Inject constructor(
             if (!on) return@collectLatest
             if (!config.readOnce(READ_MS) { log.add("Camera: reading the glasses' configuration for landscape") }) return@collectLatest
             val state = config.state.first { it.busy == null }
-            if (LANDSCAPE_FLAG !in state.params || state.values[LANDSCAPE_FLAG] == true) return@collectLatest
+            if (LANDSCAPE_FLAG !in state.params || state.isOn(LANDSCAPE_FLAG)) return@collectLatest
             log.add("Camera: turning on Meta's landscape switch")
-            val why = config.send(mapOf(LANDSCAPE_FLAG to true))
+            val why = config.send(mapOf(LANDSCAPE_FLAG to McValue.Bool(true)))
             log.add(if (why == null) "Camera: Meta's landscape switch is on; it applies once the glasses restart" else "Camera: Meta's landscape switch did not go: $why")
         }
     }
