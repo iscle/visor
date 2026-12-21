@@ -96,6 +96,7 @@ import com.macedonga.visor.data.webapps.DefaultWebAppRepository
 import com.macedonga.visor.data.webapps.Panels
 import com.macedonga.visor.domain.model.glasses.isDisplayBuild
 import com.macedonga.visor.domain.model.settings.asBool
+import com.macedonga.visor.domain.repository.media.LiveSettingsRepository
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -401,6 +402,7 @@ object ConnectionModule {
         device: LiveDevice,
         appStart: LiveAppStart,
         notes: LiveNotes,
+        liveSettings: LiveSettingsRepository,
         scopes: CoroutineScopes,
         @IoDispatcher ioDispatcher: CoroutineDispatcher,
     ): DefaultLiveRepository = DefaultLiveRepository(
@@ -415,6 +417,7 @@ object ConnectionModule {
         device,
         appStart,
         notes,
+        liveSettings,
         scopes,
         ioDispatcher = ioDispatcher,
     )

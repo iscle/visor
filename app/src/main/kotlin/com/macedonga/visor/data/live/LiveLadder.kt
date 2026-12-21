@@ -35,6 +35,21 @@ class LiveLadder @Inject constructor() {
         _rung.value = rung
     }
 
+    /**
+     * A quality picked while the stream runs: [rung] when the person chose one, the top of the ladder for auto. The
+     * rung to configure now, or null when nothing changes. A new size is a new generation, as with the pilot's.
+     */
+    fun retune(auto: Boolean, rung: Rung, now: Long): Rung? {
+        val before = _rung.value
+        if (auto == _auto.value && (auto || rung == before)) return null
+        _auto.value = auto
+        pilot.reset(now)
+        _rung.value = rung
+        requested = rung.quality
+        if (before?.quality != rung.quality) _generation.value += 1
+        return rung
+    }
+
     /** A run of the stream asks for the rung reached so far, or [fallback] before there is one. */
     fun ask(fallback: StreamQuality) {
         requested = _rung.value?.quality ?: fallback

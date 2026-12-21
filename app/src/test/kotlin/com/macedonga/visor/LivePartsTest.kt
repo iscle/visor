@@ -20,6 +20,7 @@ import com.macedonga.visor.data.glasses.session.LinkStateChanged
 import com.macedonga.visor.data.live.DefaultLiveFrameRepository
 import com.macedonga.visor.data.live.DefaultLiveOutputRepository
 import com.macedonga.visor.data.live.DefaultLiveRepository
+import com.macedonga.visor.data.live.DefaultLiveSettingsRepository
 import com.macedonga.visor.data.live.GlassesApp
 import com.macedonga.visor.data.live.LiveAppStart
 import com.macedonga.visor.data.live.LiveControl
@@ -217,7 +218,7 @@ class LivePartsTest {
         val (glasses, _) = connected(line)
         val p = parts(glasses)
         val outputs = DefaultLiveOutputRepository(app, DefaultAlbumRepository(app, OwnDisk().stores, testScopes()), testScopes(), ioDispatcher = Dispatchers.IO)
-        val live = DefaultLiveRepository(app, glasses, DefaultLiveFrameRepository(), outputs, LinkMeter(), p.wifi, p.control, LiveLadder(), p.device, p.appStart, p.notes, testScopes(), ioDispatcher = Dispatchers.IO)
+        val live = DefaultLiveRepository(app, glasses, DefaultLiveFrameRepository(), outputs, LinkMeter(), p.wifi, p.control, LiveLadder(), p.device, p.appStart, p.notes, DefaultLiveSettingsRepository(OwnDisk().stores), testScopes(), ioDispatcher = Dispatchers.IO)
         fun stopped(reason: Int) = p.control.onControl(message(1, SVC_MEDIA_STREAMING_CONTROL, DefaultLiveFrameRepository.CONTROL_STREAM_STOPPED, controlStreamStopped { reasonValue = reason }.toByteArray()))
 
         live.startLiveAi()

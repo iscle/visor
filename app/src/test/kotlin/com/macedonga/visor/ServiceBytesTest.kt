@@ -59,6 +59,7 @@ import com.macedonga.visor.data.link.WifiLink
 import com.macedonga.visor.data.live.DefaultLiveFrameRepository
 import com.macedonga.visor.data.live.DefaultLiveOutputRepository
 import com.macedonga.visor.data.live.DefaultLiveRepository
+import com.macedonga.visor.data.live.DefaultLiveSettingsRepository
 import com.macedonga.visor.data.live.DefaultScreencastRepository
 import com.macedonga.visor.data.live.LiveAppStart
 import com.macedonga.visor.data.live.LiveControl
@@ -410,7 +411,7 @@ class ServiceBytesTest {
         val notes = LiveNotes(); val device = LiveDevice(glasses); val appStart = LiveAppStart(SnApp(), notes); val meter = LinkMeter()
         val wifi = LiveWifiSession(app, glasses, store, hosts, meter, mhz, device = device, appStart = appStart, notes = notes, scopes = testScopes(), ioDispatcher = Dispatchers.IO, aware = awareOff(glasses))
         val outputs = DefaultLiveOutputRepository(app, albums, testScopes(), ioDispatcher = Dispatchers.IO)
-        return DefaultLiveRepository(app, glasses, DefaultLiveFrameRepository(), outputs, meter, wifi, LiveControl(wifi, device, StreamProto(), notes), LiveLadder(), device, appStart, notes, testScopes(), ioDispatcher = Dispatchers.IO)
+        return DefaultLiveRepository(app, glasses, DefaultLiveFrameRepository(), outputs, meter, wifi, LiveControl(wifi, device, StreamProto(), notes), LiveLadder(), device, appStart, notes, DefaultLiveSettingsRepository(OwnDisk().stores), testScopes(), ioDispatcher = Dispatchers.IO)
     }
 
     private fun media(glasses: DefaultGlassesRepository, airship: AirshipReceiver): DefaultMediaImportRepository {

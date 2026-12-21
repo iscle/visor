@@ -415,6 +415,20 @@ class DebugReceiver : BroadcastReceiver() {
                     "subscribed again; battery temperature was ${connection.state.value.deviceState?.battery?.temperatureC}"
             }
 
+            // As the Live settings page picks it: auto, or a quality, bitrate and frame rate of one's own.
+            "LIVE_PICK" -> {
+                val auto = intent.getBooleanExtra("auto", false)
+                liveSettings.update {
+                    if (auto) it.copy(manual = false) else it.copy(
+                        manual = true,
+                        quality = intent.getStringExtra("quality")?.let(StreamQuality::valueOf) ?: it.quality,
+                        bitrate = intent.getIntExtra("bitrate", it.bitrate),
+                        frameRate = intent.getIntExtra("fps", it.frameRate),
+                    )
+                }
+                resultData = liveSettings.settings.value.run { "manual=$manual $quality $bitrate $frameRate fps" }
+            }
+
             "LIVE_STOP" -> {
                 live.stop()
                 resultData = "stopping"
@@ -1345,7 +1359,7 @@ class DebugReceiver : BroadcastReceiver() {
         val stats = stream.stats.value
         return listOf(
             "link=${s.link}" + if (s.reason.isNotBlank()) " (${s.reason})" else "",
-            "glasses=${s.target?.serial ?: "none"} build=${s.buildInfo?.build ?: "?"}",
+            "glasses=${s.target?.serial ?: "none"} build=${s.buildInfo?.build ?: "?"} release=${s.buildInfo?.wearablesRelease ?: "?"}",
             "battery=" + (b?.let { "${it.percent}%" + (if (it.charging) " charging" else "") + " ${it.temperatureC} C" }
                 ?: "?"),
             "thermal=${s.deviceState?.thermal}",

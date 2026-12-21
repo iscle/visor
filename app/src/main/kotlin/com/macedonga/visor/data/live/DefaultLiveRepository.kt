@@ -32,6 +32,7 @@ import com.macedonga.visor.domain.model.media.StreamHealth
 import com.macedonga.visor.domain.model.media.StreamQuality
 import com.macedonga.visor.domain.model.media.VideoSize
 import com.macedonga.visor.domain.repository.media.LiveRepository
+import com.macedonga.visor.domain.repository.media.LiveSettingsRepository
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CoroutineDispatcher
@@ -74,6 +75,7 @@ class DefaultLiveRepository(
     private val liveDevice: LiveDevice,
     private val appStart: LiveAppStart,
     private val liveNotes: LiveNotes,
+    private val liveSettings: LiveSettingsRepository,
     scopes: CoroutineScopes,
     private val ioDispatcher: CoroutineDispatcher,
 ) : LiveRepository {
@@ -202,6 +204,7 @@ class DefaultLiveRepository(
                 }
             }
         }
+        scope.launch { liveSettings.settings.collect(::retune) }
         scope.launch { receiver.frames.collect(outputs::onVideo) }
         scope.launch { receiver.codecConfig.collect { if (it != null) outputs.onConfig(it) } }
         scope.launch { receiver.videoCodec.filterNotNull().collect { say("Video codec: ${it.label}") } }
@@ -424,6 +427,23 @@ class DefaultLiveRepository(
             if (noSession) return@launch
             val answer = control.configure(next, keyframeS)
             say("Quality to ${next.words}: ${control.words(answer)}")
+        }
+    }
+
+    /** A quality picked while the Live view streams goes to the glasses at once, as the pilot's own changes do. */
+    private fun retune(settings: LiveSettings) {
+        val p = params ?: return
+        if (p.liveAi || !_running.value) return
+        val auto = !settings.manual
+        val picked = if (auto) LADDER.first() else Rung(settings.quality, settings.bitrate, settings.frameRate)
+        val next = ladder.retune(auto, picked, System.currentTimeMillis()) ?: return
+        val now = p.copy(auto = auto, quality = next.quality, bitrate = next.bitrate, frameRate = next.frameRate)
+        params = now
+        scope.launch {
+            // Between sessions the restart asks for the new rung itself.
+            if (noSession) return@launch
+            val answer = control.configure(next, now.keyframeS)
+            say("Quality picked: ${if (auto) "auto from " else ""}${next.words}: ${control.words(answer)}")
         }
     }
 
