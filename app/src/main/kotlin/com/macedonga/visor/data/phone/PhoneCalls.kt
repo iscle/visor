@@ -51,7 +51,9 @@ class PhoneCalls @Inject constructor(
         val type: Int,
         val date: Long,
         val duration: Long,
-        val video: Boolean
+        val video: Boolean,
+        // The SIM's phone account, which Meta's app sends as the call's thread.
+        val account: String? = null,
     )
 
     @Serializable
@@ -121,7 +123,7 @@ class PhoneCalls @Inject constructor(
                 val native = provider == GlassesNotification.PROVIDER_NATIVE
                 val allowed = context.allows(Manifest.permission.READ_CALL_LOG)
                 val calls =
-                    if (native && allowed) recent(count).filter { it.type != CallLog.Calls.VOICEMAIL_TYPE } else emptyList()
+                    if (native && allowed) recent(count) else emptyList()
                 val body = loadCallLogResponse {
                     requestId = request.requestId
                     for (c in calls) callLogs += callLog {
@@ -129,6 +131,7 @@ class PhoneCalls @Inject constructor(
                         callTimestampMs = c.date
                         callTypeValue = wireType(c.type)
                         if (!c.number.isNullOrEmpty()) phoneNumber = c.number
+                        if (!c.account.isNullOrEmpty()) threadId = c.account
                         if (c.video) isVideo = true
                     }
                 }.toByteArray()
@@ -160,6 +163,7 @@ class PhoneCalls @Inject constructor(
             CallLog.Calls.DATE,
             CallLog.Calls.DURATION,
             CallLog.Calls.FEATURES,
+            CallLog.Calls.PHONE_ACCOUNT_ID,
         )
         val uri = CallLog.Calls.CONTENT_URI.buildUpon()
             .appendQueryParameter(CallLog.Calls.LIMIT_PARAM_KEY, count.toString()).build()
@@ -174,6 +178,7 @@ class PhoneCalls @Inject constructor(
                         c.getLong(4),
                         c.getLong(5),
                         c.getInt(6) and CallLog.Calls.FEATURES_VIDEO != 0,
+                        c.getString(7),
                     )
                 }
             }
@@ -191,11 +196,11 @@ class PhoneCalls @Inject constructor(
         else -> "UNKNOWN"
     }
 
-    // A rejected call shows as missed, as the Meta app sends it.
+    // A voicemail or rejected call shows as missed, as the Meta app sends it.
     private fun wireType(type: Int): Int = when (type) {
         CallLog.Calls.INCOMING_TYPE -> 1
         CallLog.Calls.OUTGOING_TYPE -> 2
-        CallLog.Calls.MISSED_TYPE, CallLog.Calls.REJECTED_TYPE -> 3
+        CallLog.Calls.MISSED_TYPE, CallLog.Calls.VOICEMAIL_TYPE, CallLog.Calls.REJECTED_TYPE -> 3
         else -> 0
     }
 

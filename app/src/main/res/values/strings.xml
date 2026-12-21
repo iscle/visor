@@ -1076,6 +1076,8 @@
     <string name="battery_wake">Usual time you get up</string>
     <string name="battery_wake_sub">For nights without an alarm</string>
     <string name="battery_wake_clear">Clear</string>
+    <string name="battery_adaptive">Adaptive charging</string>
+    <string name="battery_adaptive_sub">Overnight, holds the battery short of full and finishes before you get up</string>
     <string name="battery_hours">%1$d h %2$d min</string>
     <string name="battery_minutes">%1$d min</string>
     <string name="findmy_title">Find my glasses</string>

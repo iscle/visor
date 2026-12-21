@@ -3,6 +3,8 @@ package com.macedonga.visor.data.glasses.settings
 import com.google.protobuf.WireFormat
 import com.macedonga.visor.data.glasses.connection.DefaultGlassesRepository
 import com.macedonga.visor.data.glasses.session.DataXConnection
+import com.macedonga.visor.data.proto.oculus.settings.SettingsAck
+import com.macedonga.visor.data.proto.oculus.settings.settingsSyncMetadata
 import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.glasses.isDisplayBuild
@@ -52,10 +54,12 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.decodeFromJsonElement
 
-/** svc31, smartglasses_settings: write-only. Its ack is always SUCCESS, so a write is checked by reading back. */
+/** svc31, smartglasses_settings: write-only. Its ack says SUCCESS for most writes, so a write is still checked by reading back. */
 const val SVC_SETTINGS = 31
 private const val MT_SYNC_DATA = 2
 private const val MT_ACK = 3
+private const val ACK_SUCCESS = 2
+private const val METADATA_FIELD = 250
 
 /** The glasses' settings: read over RLDrive (in full at connect, a delta after each write), written on svc31 or into RLDrive. */
 @Singleton
@@ -92,6 +96,9 @@ class DefaultGlassesSettingsRepository @Inject constructor(private val connectio
 
     @Volatile
     private var sync: Sync? = null
+
+    // Writes on svc31 by their sync id, to the key written: an ack that echoes the id names the write.
+    private val acks = ConcurrentHashMap<String, String>()
     private val writtenAt = ConcurrentHashMap<String, Long>()
 
     // Keys already sent again over RLDrive after svc31 left them as they were.
@@ -120,6 +127,7 @@ class DefaultGlassesSettingsRepository @Inject constructor(private val connectio
         // The catalogue parses off the main thread.
         scope.launch { catalogue.size + specs.size }
         drive.handler = ::onReply
+        drive.note = ::say
         // Another pair's settings are not these: what was read goes, and the next read is a full one.
         scope.launch {
             connection.pairSerial.filterNotNull().distinctUntilChanged().collect { serial ->
@@ -142,7 +150,11 @@ class DefaultGlassesSettingsRepository @Inject constructor(private val connectio
         }
         // These two listen before the first read can ask anything.
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
-            connection.serviceData.collect { if (it.serviceId == SVC_SETTINGS && it.messageType == MT_ACK) read() }
+            connection.serviceData.collect {
+                if (it.serviceId != SVC_SETTINGS || it.messageType != MT_ACK) return@collect
+                acked(it.payload)
+                read()
+            }
         }
         // Glasses without RLDrive (audio-only ones, #80) refuse it: the read ends then, not at its timeout.
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
@@ -177,8 +189,10 @@ class DefaultGlassesSettingsRepository @Inject constructor(private val connectio
         val info = catalogue[key] ?: return false
         if (!info.writable) return false
         if (info.viaDrive) return writeDrive(key, value)
-        val payload = info.encodeWrite(value) ?: return false
+        val syncId = UUID.randomUUID().toString()
+        val payload = info.encodeWrite(value, syncId) ?: return false
         if (connection.state.value.link != LinkState.READY) return false
+        acks[syncId] = key
         writtenAt[key] = System.currentTimeMillis()
         retried.remove(key)
         // Without RLDrive there is no read-back: the value is taken as written, on the ack alone.
@@ -191,6 +205,7 @@ class DefaultGlassesSettingsRepository @Inject constructor(private val connectio
         // The ack starts a read too; this one settles the write if the ack never comes.
         scope.launch {
             delay(SETTLE_MILLIS + 500)
+            acks.remove(syncId)
             read()
         }
         return true
@@ -391,6 +406,20 @@ class DefaultGlassesSettingsRepository @Inject constructor(private val connectio
         }
     }
 
+    /** The glasses' SettingsAck: anything but SUCCESS goes to the log; the read-back still settles the write. */
+    private fun acked(payload: ByteArray) {
+        val ack = runCatching { SettingsAck.parseFrom(payload) }.getOrNull() ?: return say("Settings: an ack that could not be read")
+        val key = ack.metadata.syncId.takeIf { it.isNotEmpty() }?.let { acks.remove(it) }
+        if (ack.status == ACK_SUCCESS) return
+        val status = when (ack.status) {
+            1 -> "UNKNOWN"
+            3 -> "FAIL"
+            4 -> "SOFT_DEFAULT_NEEDED"
+            else -> "status ${ack.status}"
+        }
+        say(if (key != null) "The glasses did not take $key: $status" else "The glasses did not take a setting: $status")
+    }
+
     private fun say(text: String) {
         _notes.tryEmit(text)
     }
@@ -439,8 +468,11 @@ class DefaultGlassesSettingsRepository @Inject constructor(private val connectio
     }
 }
 
-/** SettingsSyncData with one field: the setting's number, and its value as the app encodes it. */
-fun SettingInfo.encodeWrite(value: String): ByteArray? {
+/**
+ * SettingsSyncData with one field: the setting's number, and its value as the app encodes it. [syncId], as Meta's app
+ * sends one with each write, goes in its metadata (field 250).
+ */
+fun SettingInfo.encodeWrite(value: String, syncId: String? = null): ByteArray? {
     val field = this.field ?: return null
     val written = when (this.kind) {
         SettingKind.BOOL -> ProtoField(field, WireFormat.WIRETYPE_VARINT, varint = if (value.asBool()) 1 else 0)
@@ -452,7 +484,10 @@ fun SettingInfo.encodeWrite(value: String): ByteArray? {
         }
         else -> null
     }
-    return written?.let { listOf(it).encodeProto() }
+    val metadata = syncId?.let {
+        ProtoField(METADATA_FIELD, WireFormat.WIRETYPE_LENGTH_DELIMITED, bytes = settingsSyncMetadata { this.syncId = it }.toByteArray())
+    }
+    return written?.let { listOfNotNull(it, metadata).encodeProto() }
 }
 
 private fun loadCatalogue(): Map<String, SettingInfo> {

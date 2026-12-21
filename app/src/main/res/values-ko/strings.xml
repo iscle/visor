@@ -1049,6 +1049,8 @@
     <string name="battery_wake">평소 일어나는 시간</string>
     <string name="battery_wake_sub">알람이 없는 밤에 사용</string>
     <string name="battery_wake_clear">지우기</string>
+    <string name="battery_adaptive">적응형 충전</string>
+    <string name="battery_adaptive_sub">밤에는 배터리를 완충 직전으로 유지하고 일어나기 전에 충전을 마칩니다</string>
     <string name="battery_hours">%1$d시간 %2$d분</string>
     <string name="battery_minutes">%1$d분</string>
     <string name="findmy_title">내 안경 찾기</string>

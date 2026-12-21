@@ -7,10 +7,12 @@ import com.macedonga.visor.data.glasses.session.Responder
 import com.macedonga.visor.data.proto.meta.smartglasses.tar.CreateTARRequest
 import com.macedonga.visor.data.proto.meta.smartglasses.tar.DeleteTARRequest
 import com.macedonga.visor.data.proto.meta.smartglasses.tar.QueryTARRequest
+import com.macedonga.visor.data.proto.meta.smartglasses.tar.Result
 import com.macedonga.visor.data.proto.meta.smartglasses.tar.ResultSuccess
 import com.macedonga.visor.data.proto.meta.smartglasses.tar.TAR
 import com.macedonga.visor.data.proto.meta.smartglasses.tar.TARAlertResponse
 import com.macedonga.visor.data.proto.meta.smartglasses.tar.TARQuery
+import com.macedonga.visor.data.proto.meta.smartglasses.tar.TARSyncOnDemandRequest
 import com.macedonga.visor.data.proto.meta.smartglasses.tar.UpdateTARRequest
 import com.macedonga.visor.data.proto.meta.smartglasses.tar.copy
 import com.macedonga.visor.data.proto.meta.smartglasses.tar.createTARResponse
@@ -104,9 +106,9 @@ class Timers(
         val reply = DataXConnection.mirror(message.info.channelId)
         when (message.info.messageType) {
             MT_CREATE -> {
-                val request =
-                    runCatching { CreateTARRequest.parseFrom(message.payload) }.getOrNull()
-                        ?: return
+                val request = runCatching { CreateTARRequest.parseFrom(message.payload) }.getOrElse { e ->
+                    return unreadable(connection, reply, MT_CREATE, ERROR_CREATE, e) { createTARResponse { result = it }.toByteArray() }
+                }
                 if (request.`object`.isReminder()) return refuse(
                     connection,
                     reply,
@@ -126,9 +128,9 @@ class Timers(
             }
 
             MT_UPDATE -> {
-                val request =
-                    runCatching { UpdateTARRequest.parseFrom(message.payload) }.getOrNull()
-                        ?: return
+                val request = runCatching { UpdateTARRequest.parseFrom(message.payload) }.getOrElse { e ->
+                    return unreadable(connection, reply, MT_UPDATE, ERROR_UPDATE, e) { updateTARResponse { result = it }.toByteArray() }
+                }
                 if (request.`object`.isReminder()) return refuse(
                     connection,
                     reply,
@@ -150,9 +152,9 @@ class Timers(
             }
 
             MT_DELETE -> {
-                val request =
-                    runCatching { DeleteTARRequest.parseFrom(message.payload) }.getOrNull()
-                        ?: return
+                val request = runCatching { DeleteTARRequest.parseFrom(message.payload) }.getOrElse { e ->
+                    return unreadable(connection, reply, MT_DELETE, ERROR_DELETE, e) { deleteTARResponse { result = it }.toByteArray() }
+                }
                 if (request.query.hasType() && request.query.type == TAR.Type.REMINDER) return refuse(
                     connection,
                     reply,
@@ -176,8 +178,9 @@ class Timers(
             }
 
             MT_QUERY -> {
-                val request =
-                    runCatching { QueryTARRequest.parseFrom(message.payload) }.getOrNull() ?: return
+                val request = runCatching { QueryTARRequest.parseFrom(message.payload) }.getOrElse { e ->
+                    return unreadable(connection, reply, MT_QUERY, ERROR_QUERY, e) { queryTARResponse { result = it }.toByteArray() }
+                }
                 if (request.query.hasType() && request.query.type == TAR.Type.REMINDER) return refuse(
                     connection,
                     reply,
@@ -197,8 +200,10 @@ class Timers(
 
             MT_ALERT -> {
                 // It rang: a timer or a one-off alarm is done with; a weekly alarm stays. A reminder is the phone's own.
-                val alert = runCatching { TARAlertResponse.parseFrom(message.payload) }.getOrNull()
-                    ?: return
+                // Meta's app answers no alert it cannot read either.
+                val alert = runCatching { TARAlertResponse.parseFrom(message.payload) }.getOrElse { e ->
+                    return note("Glasses sent an alert that could not be read: ${e.message}")
+                }
                 val id = alert.tarId
                 // A timer of the glasses' own is theirs whatever the type says: REMINDER is also type 0, the default.
                 if (alert.hasType() && alert.type == TAR.Type.REMINDER && kept.none { it.id == id }) {
@@ -214,6 +219,9 @@ class Timers(
             }
 
             MT_SYNC_ON_DEMAND -> {
+                runCatching { TARSyncOnDemandRequest.parseFrom(message.payload) }.getOrElse { e ->
+                    return unreadable(connection, reply, MT_SYNC_ON_DEMAND, ERROR_UNSPECIFIED, e) { tARSyncOnDemandResponse { result = it }.toByteArray() }
+                }
                 connection.send(
                     reply,
                     tARSyncOnDemandResponse { result = done }.toByteArray(),
@@ -237,6 +245,20 @@ class Timers(
         note("Glasses asked for a reminder change, which only the phone makes")
     }
 
+    /** As Meta's app answers a request it cannot read: an error with the parser's words. */
+    private suspend fun unreadable(
+        connection: DataXConnection,
+        reply: Int,
+        type: Int,
+        code: Int,
+        e: Throwable,
+        body: (Result) -> ByteArray
+    ) {
+        val why = e.message ?: "Unknown error"
+        connection.send(reply, body(failed(code, why)), messageType = type + 1)
+        note("Glasses sent a request (type $type) that could not be read: $why")
+    }
+
     // REMINDER is type 0: a TAR that names no type is no reminder.
     private fun TAR.isReminder() = hasType() && type == TAR.Type.REMINDER
 
@@ -246,17 +268,33 @@ class Timers(
             "Reminders not supported on this code path"
         )
 
-    /** The whole list to the glasses, the phone's reminders with it, without what has long rung. */
+    /** The whole list to the glasses, the phone's reminders with it, without what rang over a minute ago. */
     suspend fun sync(connection: DataXConnection) = lock.withLock { syncNow(connection) }
 
     private suspend fun syncNow(connection: DataXConnection) {
         val now = System.currentTimeMillis()
         keep(kept.filterNot { t -> t.completed || (t.fireAt != null && !t.repeats && t.fireAt < now - STALE_MS) })
         val body = tARSyncRequest {
-            tars += kept.map { it.tar } + reminders().tars(now)
+            tars += (kept.map { it.tar } + reminders().tars(now)).map { it.fitted() }
             syncSessionId = UUID.randomUUID().toString()
         }.toByteArray()
         connection.sendOnService(SVC_TAR, MT_SYNC_TO_GLASSES, body)
+    }
+
+    /** As Meta's app sends a TAR: its id cut to 127 bytes and its title to 255, where a character starts. */
+    private fun TAR.fitted(): TAR {
+        val shortId = id.cut(MAX_ID_BYTES)
+        val shortTitle = title.cut(MAX_TITLE_BYTES)
+        if (shortId === id && shortTitle === title) return this
+        return copy { id = shortId; title = shortTitle }
+    }
+
+    private fun String.cut(max: Int): String {
+        val bytes = toByteArray(Charsets.UTF_8)
+        if (bytes.size <= max) return this
+        var end = max
+        while (end > 0 && (bytes[end].toInt() and 0xC0) == 0x80) end--
+        return String(bytes, 0, end, Charsets.UTF_8)
     }
 
     /** What [q] picks out. */
@@ -312,9 +350,16 @@ class Timers(
         const val MT_ALERT = 9
         const val MT_SYNC_ON_DEMAND = 10
         const val MT_SYNC_TO_GLASSES = 1100
+        const val ERROR_UNSPECIFIED = 0
+        const val ERROR_CREATE = 3
         const val ERROR_UPDATE = 4
+        const val ERROR_QUERY = 5
         const val ERROR_NO_MATCHES = 7
+        const val ERROR_DELETE = 8
         const val ERROR_REMINDERS_NOT_ENABLED = 10
-        const val STALE_MS = 60 * 60_000L
+        // A TAR that rang a minute ago is let go, as in Meta's app.
+        const val STALE_MS = 60_000L
+        const val MAX_ID_BYTES = 127
+        const val MAX_TITLE_BYTES = 255
     }
 }

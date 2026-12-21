@@ -1027,6 +1027,8 @@
     <string name="battery_wake">平时起床时间</string>
     <string name="battery_wake_sub">用于没有设闹钟的夜晚</string>
     <string name="battery_wake_clear">清除</string>
+    <string name="battery_adaptive">自适应充电</string>
+    <string name="battery_adaptive_sub">夜间让电池保持在充满之前，并在你起床前充满</string>
     <string name="battery_hours">%1$d 小时 %2$d 分钟</string>
     <string name="battery_minutes">%1$d 分钟</string>
     <string name="findmy_title">查找我的眼镜</string>

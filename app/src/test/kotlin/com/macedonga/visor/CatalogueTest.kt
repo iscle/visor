@@ -180,6 +180,12 @@ class CatalogueTest {
         assertNull(info(SettingKind.BOOL, field = null).encodeWrite("true"))
     }
 
+    @Test fun `a write carries its sync id in the metadata, as Meta's app sends it`() {
+        val written = Wire.parse(info(SettingKind.BOOL).encodeWrite("true", "s-1")!!)
+        assertEquals(1L, written.varint(5))
+        assertEquals("s-1", Wire.parse(written.bytes(250)).bytes(1).decodeToString())
+    }
+
     @Test fun `nothing is written without glasses, and the thermal switch never`() {
         assertFalse(settings.write("assistant_enabled", "true"))
         assertFalse(settings.write("sg_disable_thermal_shutdown", "true"))

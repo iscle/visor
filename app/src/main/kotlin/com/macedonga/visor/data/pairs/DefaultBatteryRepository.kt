@@ -67,6 +67,9 @@ class DefaultBatteryRepository @Inject constructor(
     private val _wakeAt = MutableStateFlow(night.value.wakeAt)
     override val wakeAt: StateFlow<Int?> = _wakeAt.asStateFlow()
 
+    private val _adaptiveCharging = MutableStateFlow(night.value.adaptive)
+    override val adaptiveCharging: StateFlow<Boolean> = _adaptiveCharging.asStateFlow()
+
     init {
         scope.launch {
             connection.pairSerial.collect { pair ->
@@ -104,6 +107,11 @@ class DefaultBatteryRepository @Inject constructor(
     override fun setWakeAt(minute: Int?) {
         night.update { it.copy(wakeAt = minute) }
         _wakeAt.value = minute
+    }
+
+    override fun setAdaptiveCharging(on: Boolean) {
+        night.update { it.copy(adaptive = on) }
+        _adaptiveCharging.value = on
     }
 
     override fun forget(serial: String) {
@@ -148,12 +156,18 @@ class DefaultBatteryRepository @Inject constructor(
 
     /**
      * Adaptive charging (svc11038): overnight, the glasses ask when the day starts, hold the battery short of full, and
-     * finish shortly before. The phone's next alarm answers, or the usual time.
+     * finish shortly before. The phone's next alarm answers, or the usual time. Turned off, the answer is DISABLED.
      */
     val adaptive = object : Responder {
         override suspend fun respond(message: DataXMessage, connection: DataXConnection) {
             if (message.info.messageType != ADAPTIVE_QUERY) return
             val now = System.currentTimeMillis()
+            if (!_adaptiveCharging.value) {
+                val off = adaptiveChargingAnswer { type = AdaptiveChargingAnswerType.ADAPTIVE_CHARGING_ANSWER_TYPE_DISABLED; phoneTimeMs = now }
+                connection.send(DataXConnection.mirror(message.info.channelId), off.toByteArray(), messageType = ADAPTIVE_ANSWER)
+                log.add("Battery: the glasses asked when to be full: adaptive charging is off")
+                return
+            }
             val wake = now.wakeTime(alarms.nextAlarmClock?.triggerTime, _wakeAt.value?.let { DefaultBatteryRepository.nextAt(it, now, ZoneId.systemDefault()) })
             val answer = adaptiveChargingAnswer {
                 type = if (wake != null) AdaptiveChargingAnswerType.ADAPTIVE_CHARGING_ANSWER_TYPE_WAKE_TIME
@@ -168,7 +182,7 @@ class DefaultBatteryRepository @Inject constructor(
 
     /** What the person set for the night. */
     @Serializable
-    data class Night(val wakeAt: Int? = null)
+    data class Night(val wakeAt: Int? = null, val adaptive: Boolean = true)
 
     companion object {
         const val SVC = 69

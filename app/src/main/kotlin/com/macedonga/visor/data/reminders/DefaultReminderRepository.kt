@@ -106,7 +106,11 @@ class DefaultReminderRepository @Inject constructor(
     /** The reminder to show now that its alarm went, or null when it was done or let go meanwhile. */
     fun rang(id: String): Reminder? = kept.value.list.firstOrNull { it.id == id && !it.done && !it.deleted && it.dismissedAt == null }
 
-    override fun tars(now: Long): List<TAR> = kept.value.list.filter { it.ahead(now) }.map(Reminder::toTar)
+    // As Meta's app: those due from a minute ago to a week ahead.
+    override fun tars(now: Long): List<TAR> = kept.value.list.filter { r ->
+        val at = r.at
+        !r.done && !r.deleted && at != null && at in now - RECENT_MS..now + AHEAD_MS
+    }.map(Reminder::toTar)
 
     // The glasses rang it and the wearer let it go: as in Meta's app, that stays on the phone.
     override fun dismissed(id: String) = change(id, toMeta = false) { it.copy(dismissedAt = System.currentTimeMillis()) }
@@ -181,6 +185,9 @@ class DefaultReminderRepository @Inject constructor(
 
     private companion object {
         const val REFUSALS = 3
+        const val RECENT_MS = 60_000L
+        // Meta's server sets how far ahead; a week is Visor's pick.
+        const val AHEAD_MS = 7 * 24 * 3_600_000L
         // The next to ring first, then those with no time, then those done or past, the newest first.
         val ORDER = compareBy<Reminder>({ if (it.done) 2 else if (it.at == null) 1 else 0 }, { if (it.done) -it.modifiedAt else it.at ?: -it.createdAt })
     }

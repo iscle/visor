@@ -65,6 +65,12 @@ class AssistantAndDisplayMessagesTest {
         assertEquals("code 7, OMAHA_REQUEST_ERROR", DefaultCaptionPackRepository.errorWords(Pb.int(3, 7) + Pb.int(5, 2)))
         assertEquals("code -1", DefaultCaptionPackRepository.errorWords(Pb.int(3, -1)))
         assertEquals("08ff", DefaultCaptionPackRepository.errorWords(broken))
+        // The feature change's answer, an OTAFeature, and the glasses' check of the pack.
+        assertEquals("feature.x, update result 2", DefaultCaptionPackRepository.featureWords(Pb.int(1, 1) + Pb.text(2, "feature.x") + Pb.int(4, 2)))
+        assertEquals("08ff", DefaultCaptionPackRepository.featureWords(broken))
+        assertNull(DefaultCaptionPackRepository.verified(Pb.text(3, "feature.x") + Pb.int(4, 1)))
+        assertEquals("the glasses could not verify feature.x: bad hash", DefaultCaptionPackRepository.verified(Pb.text(3, "feature.x") + Pb.text(5, "bad hash")))
+        assertEquals("the glasses could not verify a1: no reason given", DefaultCaptionPackRepository.verified(Pb.text(1, "a1")))
     }
 
     @Test

@@ -44,6 +44,7 @@ import com.macedonga.visor.data.glasses.connection.joinGlasses
 import com.macedonga.visor.data.glasses.protocol.SVC_AIRSHIP
 import com.macedonga.visor.data.glasses.settings.DefaultGlassesSettingsRepository
 import com.macedonga.visor.data.glasses.settings.RlDriveResponder
+import com.macedonga.visor.data.glasses.settings.SVC_SETTINGS
 import com.macedonga.visor.data.glasses.transport.LinkMeter
 import com.macedonga.visor.data.identity.DefaultOwnedPairsRepository
 import com.macedonga.visor.data.identity.KeystoreSealer
@@ -126,6 +127,7 @@ import java.net.InetAddress
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.file.Files
+import java.util.Collections
 import java.util.Locale
 import java.util.TimeZone
 import javax.inject.Provider
@@ -240,6 +242,32 @@ class ServiceBytesTest {
         line.ask(service, InternetSwitch.SVC, 6)
         line.pinNext("internet asked, on"); line.next()
         line.ask(service.ping, InternetSwitch.PING_SVC, 1); line.pinNext("ping on")
+    }
+
+    @Test
+    fun `the phone's internet state goes to a Display on connect, unasked`() = lineTest { line ->
+        val (glasses, _) = connected(line)
+        val service = InternetSwitch(app, { glasses }, log)
+        val watching = Job()
+        service.start(CoroutineScope(coroutineContext + watching))
+        line.pinNext("internet on connect")
+        watching.cancel()
+    }
+
+    @Test
+    fun `a setting the glasses' ack refuses is told, by the write's sync id`() = lineTest { line ->
+        val (glasses, session) = connected(line)
+        val settings = DefaultGlassesSettingsRepository(glasses, RlDriveResponder(), testScopes())
+        val notes = Collections.synchronizedList(ArrayList<String>())
+        val listening = launch(start = CoroutineStart.UNDISPATCHED) { settings.notes.collect { notes += it } }
+        assertTrue(settings.write("ai_lens_user_enabled", "true"))
+        val sent = Pb.read(line.nextFor(SVC_SETTINGS).payload)
+        assertEquals(listOf<Any>(1L), sent.getValue(200))
+        val syncId = (Pb.read(sent.getValue(250).single() as ByteArray).getValue(1).single() as ByteArray).decodeToString()
+        assertTrue(isUuidText(syncId.toByteArray()))
+        session.say(SVC_SETTINGS, 3, Pb.int(1, 4) + Pb.bytes(2, Pb.text(1, syncId)))
+        withTimeout(5_000) { while (notes.none { "did not take ai_lens_user_enabled: SOFT_DEFAULT_NEEDED" in it }) delay(10) }
+        listening.cancel()
     }
 
     @Test
@@ -441,7 +469,7 @@ class ServiceBytesTest {
         line.ask(fresh, PhoneMedia.SVC, 5, channel = 0x8002); idle()
         // The first one hears of the player too, on its own channel.
         line.nextOn(2).pinned("media player, spotify")
-        val jpeg = ByteArrayOutputStream().also { cover.compress(Bitmap.CompressFormat.JPEG, 70, it) }.toByteArray()
+        val jpeg = ByteArrayOutputStream().also { cover.compress(Bitmap.CompressFormat.JPEG, 40, it) }.toByteArray()
         var got = ByteArray(0)
         do {
             val m = line.nextOn(2); val piece = jpeg.copyOfRange(got.size, minOf(jpeg.size, got.size + 1024)); got += piece
@@ -621,7 +649,7 @@ class ServiceBytesTest {
     fun `managing the glasses' web apps`() = lineTest { line ->
         val (glasses, _) = connected(line)
         val (service, settings, _) = webApps(glasses)
-        val entry = Pb.bytes(3, Pb.text(1, "k1") + Pb.bytes(2, Pb.bytes(1, Pb.text(1, "Clock") + Pb.text(2, "icon")) + Pb.text(2, "https://clock.example")))
+        val entry = Pb.bytes(3, Pb.text(1, "k1") + Pb.bytes(2, Pb.bytes(1, Pb.text(1, "Clock") + Pb.bytes(2, Pb.text(1, "https://clock.example/icon.png") + Pb.int(2, 64))) + Pb.text(2, "https://clock.example")))
         assertTrue(settings.write("partner_app_settings", Base64.encodeToString(entry, Base64.NO_WRAP)))
         suspend fun manage(action: Long, name: String, rest: ByteArray = ByteArray(0)) {
             line.ask(service, DefaultWebAppRepository.SVC, 15, Pb.text(1, "r1") + Pb.int(2, action) + rest, channel = 0x8077)

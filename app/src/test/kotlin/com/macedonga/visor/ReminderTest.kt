@@ -5,12 +5,14 @@ import androidx.test.core.app.ApplicationProvider
 import com.macedonga.visor.data.assistant.Timers
 import com.macedonga.visor.data.log.DefaultEventLogRepository
 import com.macedonga.visor.data.proto.meta.smartglasses.tar.CreateTARResponse
+import com.macedonga.visor.data.proto.meta.smartglasses.tar.Result
 import com.macedonga.visor.data.proto.meta.smartglasses.tar.TAR
 import com.macedonga.visor.data.proto.meta.smartglasses.tar.TARAlertResponse
 import com.macedonga.visor.data.proto.meta.smartglasses.tar.TARSyncRequest
 import com.macedonga.visor.data.proto.meta.smartglasses.tar.createTARRequest
 import com.macedonga.visor.data.proto.meta.smartglasses.tar.tAR
 import com.macedonga.visor.data.proto.meta.smartglasses.tar.tARAlertResponse
+import com.macedonga.visor.data.proto.meta.smartglasses.tar.tARDateTrigger
 import com.macedonga.visor.data.reminders.DefaultReminderRepository
 import com.macedonga.visor.data.reminders.MetaReminders
 import com.macedonga.visor.data.reminders.ReminderBell
@@ -191,5 +193,56 @@ class ReminderTest {
         bell.set.clear()
         reminders.ring()
         assertEquals(setOf(ahead.id), bell.set)
+    }
+
+    @Test fun `only reminders due from a minute ago to a week ahead go to the glasses`() = lineTest { line ->
+        val (glasses, _) = connected(line)
+        val reminders = DefaultReminderRepository(glasses, FakeMeta(), FakeBell(), timers(), log, OwnDisk().stores, testScopes())
+        val now = System.currentTimeMillis()
+        val soon = reminders.add("soon", now + 3_600_000L)
+        val justRang = reminders.add("just rang", now - 30_000)
+        reminders.add("long rang", now - 120_000)
+        reminders.add("next week", now + 8 * 24 * 3_600_000L)
+        reminders.add("no time", null)
+        assertEquals(setOf(soon.id, justRang.id), reminders.tars(now).map { it.id }.toSet())
+    }
+
+    @Test fun `a timer that rang over a minute ago is let go, one that just rang is kept`() = lineTest { line ->
+        connected(line)
+        val timers = timers()
+        val now = System.currentTimeMillis()
+        for ((id, at) in listOf("old" to now - 120_000, "new" to now - 30_000)) {
+            line.ask(timers, 53210, 1, createTARRequest { object_ = tAR { this.id = id; type = TAR.Type.ALARM; date = tARDateTrigger { triggerTimestampMs = at } } }.toByteArray())
+            line.next(); line.nextFor(53210)
+        }
+        line.ask(timers, 53210, 10)
+        line.next()
+        assertEquals(listOf("new"), TARSyncRequest.parseFrom(line.nextFor(53210).payload).tarsList.map { it.id })
+    }
+
+    @Test fun `ids and titles are cut as Meta's app cuts them, where a character starts`() = lineTest { line ->
+        connected(line)
+        val timers = timers()
+        val id = "a" + "é".repeat(70)
+        line.ask(timers, 53210, 1, createTARRequest { object_ = tAR { this.id = id; type = TAR.Type.TIMER; title = "x" + "€".repeat(100) } }.toByteArray())
+        line.next()
+        val sent = TARSyncRequest.parseFrom(line.nextFor(53210).payload).tarsList.single()
+        assertEquals("a" + "é".repeat(63), sent.id)
+        assertEquals("x" + "€".repeat(84), sent.title)
+    }
+
+    @Test fun `a request the glasses' service cannot read is answered with its error, as Meta's app does`() = lineTest { line ->
+        connected(line)
+        val timers = timers()
+        val broken = byteArrayOf(0x0a, 0x05, 0x01)
+        // Create, update, delete and query, then a sync on demand: the answer type and the error code.
+        for ((type, code) in listOf(1 to 3, 3 to 4, 5 to 8, 7 to 5, 10 to 0)) {
+            line.ask(timers, 53210, type, broken)
+            val answer = line.next()
+            assertEquals(type + 1, answer.type)
+            val result = Result.parseFrom(Pb.read(answer.payload).getValue(1).single() as ByteArray)
+            assertTrue(result.hasFailure())
+            assertEquals("type $type", code, result.failure.codeValue)
+        }
     }
 }

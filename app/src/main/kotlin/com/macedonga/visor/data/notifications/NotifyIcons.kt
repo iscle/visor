@@ -57,14 +57,16 @@ class NotifyIcons @Inject constructor(
         else -> APP_PACKAGES[appId].orEmpty()
     }
 
-    private companion object {
-        val APP_PACKAGES = mapOf(
+    companion object {
+        private val APP_PACKAGES = mapOf(
             "com.facebook.messenger" to listOf("com.facebook.orca", "com.facebook.mlite"),
             "com.whatsapp" to listOf("com.whatsapp.w4b"),
             "com.instagram" to listOf("com.instagram.android"),
         )
-        const val MT_ICON_REQUEST = 9
-        const val MT_ICON_RESPONSE = 10
+        private const val MT_ICON_REQUEST = 9
+        private const val MT_ICON_RESPONSE = 10
+
+        /** An icon's side in pixels, as Meta's app draws them, for svc46 answers and mirrored notifications alike. */
         const val ICON = 78
     }
 }

@@ -1113,6 +1113,8 @@
     <string name="battery_wake">Обычное время подъёма</string>
     <string name="battery_wake_sub">Для ночей без будильника</string>
     <string name="battery_wake_clear">Сбросить</string>
+    <string name="battery_adaptive">Адаптивная зарядка</string>
+    <string name="battery_adaptive_sub">Ночью держит батарею чуть ниже полного заряда и дозаряжает перед тем, как вы встанете</string>
     <string name="battery_hours">%1$d ч %2$d мин</string>
     <string name="battery_minutes">%1$d мин</string>
     <string name="findmy_title">Найти очки</string>

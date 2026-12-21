@@ -49,7 +49,7 @@ class PhoneBytesTest {
 
     private fun call(id: Long, name: String?, number: String?, type: Int, video: Boolean = false) = mapOf(
         Calls._ID to id, Calls.CACHED_NAME to name, Calls.NUMBER to number, Calls.TYPE to type, Calls.DATE to 1_700_000_000_000 + id, Calls.DURATION to 60L + id,
-        Calls.FEATURES to if (video) Calls.FEATURES_VIDEO else 0,
+        Calls.FEATURES to if (video) Calls.FEATURES_VIDEO else 0, Calls.PHONE_ACCOUNT_ID to if (id == 7L) "sim1" else null,
     )
 
     private fun callLog() = Table.at("call_log") { _, _ ->

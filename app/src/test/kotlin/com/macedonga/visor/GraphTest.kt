@@ -70,7 +70,7 @@ class GraphTest {
         assertEquals(
             listOf(
                 "AssistantConfigKeeper", "AutoImporter", "CameraKeeper", "CustomWakePhraseKeeper", "DefaultDeveloperRepository", "FocusOnWear",
-                "LandscapeKeeper", "MuseWakeWordKeeper", "Navigation", "PhoneContacts", "PhoneSharing", "PlaceNotes",
+                "InternetSwitch", "LandscapeKeeper", "MuseWakeWordKeeper", "Navigation", "PhoneContacts", "PhoneSharing", "PlaceNotes",
             ),
             watchers.map { it::class.java.simpleName }.sorted(),
         )

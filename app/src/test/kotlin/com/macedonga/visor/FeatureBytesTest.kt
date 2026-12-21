@@ -101,6 +101,14 @@ class FeatureBytesTest {
             val at = wake.getValue(2).single() as Long
             assertTrue("about two hours on", at - now in 60 * 60_000L..121 * 60_000L)
             assertTrue((wake.getValue(3).single() as Long) >= now)
+
+            // Turned off, the glasses hear DISABLED and no time.
+            battery.setAdaptiveCharging(false)
+            line.ask(battery.adaptive, 11038, 1)
+            val off = Pb.read(line.next().payload)
+            assertEquals(3L, off.getValue(1).single())
+            assertFalse(2 in off)
+            assertFalse(battery.adaptiveCharging.value)
         } finally {
             TimeZone.setDefault(zone)
         }

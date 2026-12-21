@@ -16,6 +16,7 @@ import com.macedonga.visor.data.proto.meta.rldrive.core.message.RLDriveMessage
 import com.macedonga.visor.data.proto.meta.rldrive.core.message.rLDriveMessage
 import java.nio.ByteBuffer
 import java.util.UUID
+import java.util.zip.Inflater
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -133,15 +134,38 @@ fun ByteArray.rlDriveChunks(max: Int = 1024): List<ByteArray> {
             namespace = outer.namespace
             totalChunksCount = starts.count()
             currentChunkIndex = i
+            if (outer.compressed) {
+                compressed = true
+                uncompressedDataSize = outer.uncompressedDataSize
+            }
         }.toByteArray()
     }
 }
 
 fun ByteArray.toSyncReply(): SyncReply = RLDriveMessage.parseFrom(this).toSyncReply()
 
+/** The SyncMessage's bytes: inflated (zlib, as Meta's app reads them) when [RLDriveMessage.getCompressed] says so. */
+private fun RLDriveMessage.syncBytes(): ByteArray {
+    if (!compressed) return data.toByteArray()
+    val size = uncompressedDataSize
+    require(size in 0..MAX_INFLATED) { "a compressed sync of $size bytes" }
+    val out = ByteArray(size.toInt())
+    val inflater = Inflater()
+    try {
+        inflater.setInput(data.toByteArray())
+        val got = inflater.inflate(out)
+        require(inflater.finished() && got == out.size) { "inflated $got of $size bytes" }
+    } finally {
+        inflater.end()
+    }
+    return out
+}
+
+private const val MAX_INFLATED = 16L shl 20
+
 private fun RLDriveMessage.toSyncReply(): SyncReply {
     val outer = this
-    val sync = SyncMessage.parseFrom(outer.data)
+    val sync = SyncMessage.parseFrom(outer.syncBytes())
     val versions = HashMap<String, Map<String, Long>>()
     val objects = ArrayList<DriveObject>()
     for (typeData in sync.dataList) {
@@ -173,12 +197,25 @@ class RlDriveResponder @Inject constructor() : Responder {
     @Volatile
     var handler: (suspend (SyncReply, DataXConnection) -> Unit)? = null
 
+    /** For the event log: what came that Visor does not take. */
+    @Volatile
+    var note: ((String) -> Unit)? = null
+
     private val parts = HashMap<String, MutableMap<Int, ByteString>>()
 
     override suspend fun respond(message: DataXMessage, connection: DataXConnection) {
         if (message.info.messageType != MT_SYNC_MESSAGE) return
-        val whole = assemble(RLDriveMessage.parseFrom(message.payload)) ?: return
-        handler?.invoke(whole.toSyncReply(), connection)
+        val part = RLDriveMessage.parseFrom(message.payload)
+        if (part.typeValue != TYPE_SYNC_MESSAGE && part.typeValue != TYPE_CHUNKED_SYNC_MESSAGE) {
+            note?.invoke("RLDrive: a ${part.type} message (type ${part.typeValue}) for \"${part.namespace}\", not taken")
+            return
+        }
+        val whole = assemble(part) ?: return
+        val reply = runCatching { whole.toSyncReply() }.getOrElse { e ->
+            note?.invoke("RLDrive: a sync for \"${whole.namespace}\" that could not be read: ${e.message}")
+            return
+        }
+        handler?.invoke(reply, connection)
     }
 
     private fun assemble(part: RLDriveMessage): RLDriveMessage? {
@@ -191,6 +228,9 @@ class RlDriveResponder @Inject constructor() : Responder {
             typeValue = TYPE_SYNC_MESSAGE
             data = ByteString.copyFrom(chunks.toSortedMap().values)
             namespace = part.namespace
+            // The whole is compressed, not each slice: the last says so for all.
+            compressed = part.compressed
+            uncompressedDataSize = part.uncompressedDataSize
         }
     }
 }

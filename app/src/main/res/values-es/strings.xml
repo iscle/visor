@@ -1027,6 +1027,8 @@
     <string name="battery_wake">Hora habitual de levantarte</string>
     <string name="battery_wake_sub">Para las noches sin alarma</string>
     <string name="battery_wake_clear">Borrar</string>
+    <string name="battery_adaptive">Carga adaptativa</string>
+    <string name="battery_adaptive_sub">Por la noche, mantiene la batería por debajo del máximo y termina antes de que te levantes</string>
     <string name="battery_hours">%1$d h %2$d min</string>
     <string name="battery_minutes">%1$d min</string>
     <string name="findmy_title">Buscar mis gafas</string>

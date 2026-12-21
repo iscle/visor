@@ -1069,6 +1069,8 @@
     <string name="battery_wake">Ora in cui ti alzi di solito</string>
     <string name="battery_wake_sub">Per le notti senza sveglia</string>
     <string name="battery_wake_clear">Cancella</string>
+    <string name="battery_adaptive">Ricarica adattiva</string>
+    <string name="battery_adaptive_sub">Di notte tiene la batteria sotto il massimo e finisce prima che ti alzi</string>
     <string name="battery_hours">%1$d h %2$d min</string>
     <string name="battery_minutes">%1$d min</string>
     <string name="findmy_title">Trova i miei occhiali</string>
