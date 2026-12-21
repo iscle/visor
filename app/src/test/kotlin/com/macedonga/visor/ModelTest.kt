@@ -142,7 +142,7 @@ class ModelTest {
             ),
             verdicts,
         )
-        assertEquals(listOf("verified", "evicted", "unverified", "unverified"), Diagnosis.entries.map { BundleState.UNVERIFIED.value.stateAfter(it) })
+        assertEquals(listOf("verified", "evicted", "unverified", "unverified"), Diagnosis.entries.map { BundleState.UNVERIFIED.stateAfter(it).value })
     }
 
     @Test fun `a build names the model`() {

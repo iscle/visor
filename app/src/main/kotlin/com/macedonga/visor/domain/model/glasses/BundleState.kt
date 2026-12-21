@@ -5,4 +5,9 @@ enum class BundleState(val value: String) {
     UNVERIFIED("unverified"),
     VERIFIED("verified"),
     EVICTED("evicted"),
+    ;
+
+    companion object {
+        fun of(value: String): BundleState? = entries.firstOrNull { it.value == value }
+    }
 }
