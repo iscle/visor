@@ -674,6 +674,12 @@ private fun LinkingPage(chosen: String?, step: LinkStep, model: OnboardingAction
                     }
                     is LinkStep.NotOwned -> when (step.cause) {
                         ProvisionFailure.WrongOwner -> stringResource(R.string.onboard_wrong_owner)
+                        ProvisionFailure.Defective -> stringResource(R.string.onboard_defective)
+                        ProvisionFailure.Banned -> stringResource(R.string.onboard_banned)
+                        ProvisionFailure.ActivationLock -> stringResource(R.string.onboard_activation_lock)
+                        ProvisionFailure.KeyRefused -> stringResource(R.string.onboard_key_refused)
+                        ProvisionFailure.ReceiptRefused -> stringResource(R.string.onboard_receipt_refused)
+                        ProvisionFailure.Unavailable -> stringResource(R.string.onboard_unavailable)
                         ProvisionFailure.Stopped ->
                             step.reached.lastOrNull()?.let { stringResource(R.string.onboard_stopped_at, stringResource(it.label())) }.orEmpty()
                     }

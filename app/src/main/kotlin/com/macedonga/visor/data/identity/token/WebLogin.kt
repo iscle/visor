@@ -24,7 +24,13 @@ private fun tokenUrlsafe(bytes: Int): String =
     Base64.getUrlEncoder().withoutPadding().encodeToString(ByteArray(bytes).also(random::nextBytes))
 
 /** Browser login to FRLA to ARAe, with the FRLA cached between runs. */
-class WebLoginSource(private val cacheFile: File, private val sealer: KeystoreSealer, private val auth: MetaAuth) {
+class WebLoginSource(
+    private val cacheFile: File,
+    private val sealer: KeystoreSealer,
+    private val auth: MetaAuth,
+    /** This install's id, the one every /login sends. */
+    private val deviceId: () -> String,
+) {
 
     /** True when an FRLA is cached. Says nothing about whether Meta still accepts it. */
     val hasCachedLogin: Boolean get() = loggedIn ?: (readCache() != null).also { loggedIn = it }
@@ -44,7 +50,7 @@ class WebLoginSource(private val cacheFile: File, private val sealer: KeystoreSe
             token.get()?.let { return it }
             val cached = readCache() ?: throw TokenError("not logged in to Meta")
             try {
-                return auth.exchangeFrla(cached).also(token::set)
+                return auth.exchangeFrla(cached, deviceId()).also(token::set)
             } catch (error: TokenError) {
                 // Only an FRLA Meta turned down means log in again.
                 if (error is LoginRefused) throw TokenError("the saved Meta login no longer works (${error.message}); log in again")

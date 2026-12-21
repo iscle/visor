@@ -895,6 +895,12 @@
     <string name="onboard_open">Abrir Visor</string>
     <string name="onboard_failed">Sin configurar</string>
     <string name="onboard_wrong_owner">Estas gafas pertenecen a otra cuenta de Meta. Inicia sesión con la que las configuró en la app Meta AI o restablece las gafas.</string>
+    <string name="onboard_defective">Meta indica que estas gafas están defectuosas, así que no se pueden configurar. El soporte de Meta puede ayudarte.</string>
+    <string name="onboard_banned">Meta ha desactivado estas gafas, así que no se pueden configurar con ninguna cuenta.</string>
+    <string name="onboard_activation_lock">Estas gafas tienen el bloqueo de activación. Su propietario debe quitarlas antes de su cuenta de Meta.</string>
+    <string name="onboard_key_refused">Las gafas no aceptaron la clave de este teléfono. Inténtalo de nuevo; si sigue pasando, restablece las gafas.</string>
+    <string name="onboard_receipt_refused">Las gafas rechazaron el recibo de emparejamiento de Meta. Revisa la fecha y la hora del teléfono e inténtalo de nuevo.</string>
+    <string name="onboard_unavailable">Las gafas estaban ocupadas. Espera un momento e inténtalo de nuevo.</string>
     <string name="onboard_stopped_at">Se detuvo en: %1$s</string>
     <string name="onboard_choose_again">Elegir de nuevo</string>
     <string name="onboard_bond_refused">Se rechazó el emparejamiento. Vuelve a ponerlas en modo de emparejamiento.</string>

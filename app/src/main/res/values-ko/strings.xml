@@ -919,6 +919,12 @@
     <string name="onboard_open">Visor 열기</string>
     <string name="onboard_failed">설정되지 않음</string>
     <string name="onboard_wrong_owner">이 안경은 다른 Meta 계정에 등록되어 있습니다. Meta AI 앱에서 설정했던 계정으로 로그인하거나 안경을 초기화하세요.</string>
+    <string name="onboard_defective">Meta에서 이 안경을 결함 제품으로 확인해 설정할 수 없습니다. Meta 지원팀에 문의하세요.</string>
+    <string name="onboard_banned">Meta에서 이 안경을 비활성화해 어떤 계정으로도 설정할 수 없습니다.</string>
+    <string name="onboard_activation_lock">이 안경에 활성화 잠금이 걸려 있습니다. 소유자가 먼저 Meta 계정에서 안경을 삭제해야 합니다.</string>
+    <string name="onboard_key_refused">안경이 이 휴대폰의 키를 받아들이지 않았습니다. 다시 시도하고, 계속 이러면 안경을 초기화하세요.</string>
+    <string name="onboard_receipt_refused">안경이 Meta의 페어링 영수증을 거부했습니다. 휴대폰의 날짜와 시간을 확인한 뒤 다시 시도하세요.</string>
+    <string name="onboard_unavailable">안경이 사용 중이었습니다. 잠시 후 다시 시도하세요.</string>
     <string name="onboard_stopped_at">중단된 단계: %1$s</string>
     <string name="onboard_choose_again">다시 선택</string>
     <string name="onboard_bond_refused">페어링이 거부되었습니다. 다시 페어링 모드로 전환하세요.</string>

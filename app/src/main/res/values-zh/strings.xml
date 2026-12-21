@@ -903,6 +903,12 @@
     <string name="onboard_open">打开 Visor</string>
     <string name="onboard_failed">未完成设置</string>
     <string name="onboard_wrong_owner">这副眼镜属于另一个 Meta 账户。请使用在 Meta AI 应用中完成设置的账户登录，或重置眼镜。</string>
+    <string name="onboard_defective">Meta 报告这副眼镜有缺陷，因此无法设置。Meta 支持团队可以提供帮助。</string>
+    <string name="onboard_banned">Meta 已停用这副眼镜，因此无法用任何账户设置。</string>
+    <string name="onboard_activation_lock">这副眼镜处于激活锁状态。其所有者需要先将其从自己的 Meta 账户中移除。</string>
+    <string name="onboard_key_refused">眼镜未接受这台手机的密钥。请重试；如果反复出现，请重置眼镜。</string>
+    <string name="onboard_receipt_refused">眼镜拒绝了 Meta 的配对凭证。请检查手机的日期和时间，然后重试。</string>
+    <string name="onboard_unavailable">眼镜正忙。请稍等片刻后重试。</string>
     <string name="onboard_stopped_at">中断于：%1$s</string>
     <string name="onboard_choose_again">重新选择</string>
     <string name="onboard_bond_refused">配对被拒绝。请让眼镜重新进入配对模式。</string>

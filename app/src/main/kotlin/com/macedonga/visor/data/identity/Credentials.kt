@@ -21,6 +21,14 @@ class BundleCredentials(private val bundle: IdentityBundle) {
     /** The public key as 64 raw bytes, x then y. */
     val appPublicKey: ByteArray by lazy { appEcKey.publicKey64() }
 
+    val serial: String get() = bundle.serial
+
+    /** The glasses' certificate, whose key signs their 0x1000. */
+    val deviceCertificate: ByteArray? get() = bundle.deviceCertificate
+
+    /** The glasses' EC key, 64 raw bytes, whose hint and signature their 0x1001 carries. */
+    val deviceEcKey: ByteArray? get() = bundle.devicePublicKey
+
     /** Says which identity, never anything about the key. */
     override fun toString(): String = "BundleCredentials(serial=${bundle.serial})"
 }

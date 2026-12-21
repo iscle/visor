@@ -3,6 +3,7 @@ package com.macedonga.visor.data.account
 import com.google.protobuf.MessageLite
 import com.macedonga.visor.data.glasses.connection.DefaultGlassesRepository
 import com.macedonga.visor.data.glasses.session.ServiceData
+import com.macedonga.visor.data.identity.TrustLedger
 import com.macedonga.visor.data.identity.token.LinkedAccounts
 import com.macedonga.visor.data.identity.token.MetaAuth
 import com.macedonga.visor.data.identity.token.TokenError
@@ -46,6 +47,7 @@ class DefaultAccountLinkRepository @Inject constructor(
     private val log: DefaultEventLogRepository,
     private val auth: MetaAuth,
     private val linked: LinkedAccounts,
+    private val trust: TrustLedger,
     @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher,
 ) : AccountLinkRepository {
     // One exchange at a time: each answer is taken as the next one of its type.
@@ -65,6 +67,7 @@ class DefaultAccountLinkRepository @Inject constructor(
 
     override suspend fun syncMeta(): LinkOutcome {
         if (!login.source.hasCachedLogin) return LinkOutcome.LOGGED_OUT
+        if (!trust.mayCarrySecrets(connection.pairSerial.value, "the Meta account")) return LinkOutcome.REFUSED
         val identity = try {
             withContext(ioDispatcher) { login.source.withToken { auth.exchangeAccountToken(it) } }
         } catch (error: TokenError) {
@@ -123,6 +126,7 @@ class DefaultAccountLinkRepository @Inject constructor(
     override suspend fun syncLinked(type: LinkedAccountType): LinkOutcome {
         val name = type.name.lowercase()
         if (!login.source.hasCachedLogin) return LinkOutcome.LOGGED_OUT
+        if (!trust.mayCarrySecrets(connection.pairSerial.value, "the $name account")) return LinkOutcome.REFUSED
         val found = try {
             withContext(ioDispatcher) {
                 val accountsToken = login.source.withToken { auth.exchangeAccountToken(it) }.accessToken
