@@ -301,7 +301,7 @@ object ConnectionModule {
         glassesVoice = { settings.value("assistant_voice_id") },
         liveAiDetailed = { settings.value("detailed_responses_live_ai_enabled").asBool() },
         hearing = hearing,
-        processingTimeoutS = { (glassesConfig.state.value.values[PROCESSING_TIMEOUT] as? Number)?.toLong() },
+        processingTimeoutS = { glassesConfig.state.value.values[PROCESSING_TIMEOUT]?.long },
         phone = phone,
         display = { (connection.state.value.buildInfo?.build).isDisplayBuild() },
         cameraAction = camera::act,

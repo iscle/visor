@@ -29,6 +29,7 @@ import com.macedonga.visor.domain.model.glasses.CameraState
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.media.CaptureType
 import com.macedonga.visor.domain.model.media.Kept
+import com.macedonga.visor.domain.model.settings.McValue
 import com.macedonga.visor.domain.repository.apps.DeveloperRepository
 import com.macedonga.visor.domain.repository.glasses.ConnectionControl
 import com.macedonga.visor.kit.protocol.Scope
@@ -385,10 +386,10 @@ class DefaultDeveloperRepository @Inject constructor(
             if (!config.readOnce(READ_MS) { log.add("Developer mode: reading the glasses' configuration once") }) return
         }
         val state = config.state.first { it.busy == null }
-        if (ROBUSTA !in state.params || (state.values[ROBUSTA] == true) == on) return
+        if (ROBUSTA !in state.params || state.isOn(ROBUSTA) == on) return
         log.add(if (on) "Developer mode: letting the glasses take photos for the phone" else "Developer mode: the glasses no longer take photos for the phone")
-        config.apply(mapOf(ROBUSTA to on))
-        withTimeoutOrNull(WRITE_MS) { config.state.first { s -> s.busy == null && s.values[ROBUSTA] == on } }
+        config.apply(mapOf(ROBUSTA to McValue.Bool(on)))
+        withTimeoutOrNull(WRITE_MS) { config.state.first { s -> s.busy == null && s.values[ROBUSTA] == McValue.Bool(on) } }
             ?: log.add("Developer mode: the glasses did not take the change: ${config.state.value.note?.why.orEmpty()}")
     }
 

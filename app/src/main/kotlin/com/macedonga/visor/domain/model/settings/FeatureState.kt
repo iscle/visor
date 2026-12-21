@@ -50,10 +50,3 @@ data class FeaturesState(
 
 /** The touchpad's tap and hold setting. */
 internal const val HOLD_KEY = "tap_and_hold_mapping"
-
-/** A value as the glasses report it against the one a feature wants: 1 and 1L, "true" and true. */
-internal fun Any.matches(want: Any): Boolean = when (want) {
-    is Boolean -> this == want || this.toString().equals(want.toString(), ignoreCase = true)
-    is Number -> (this as? Number)?.toDouble() == want.toDouble() || this.toString() == want.toString()
-    else -> this.toString() == want.toString()
-}

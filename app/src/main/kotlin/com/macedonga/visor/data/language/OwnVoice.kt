@@ -8,6 +8,7 @@ import com.macedonga.visor.data.log.DefaultEventLogRepository
 import com.macedonga.visor.data.media.DefaultGlassesConfigRepository
 import com.macedonga.visor.domain.model.assistant.TtsPath
 import com.macedonga.visor.domain.model.glasses.LinkState
+import com.macedonga.visor.domain.model.settings.McValue
 import com.macedonga.visor.domain.model.settings.VOICE_KEY
 import com.macedonga.visor.domain.model.settings.isPhoneVoice
 import javax.inject.Inject
@@ -59,18 +60,18 @@ class AssistantConfigKeeper @Inject constructor(
             delay(SETTLE_MS)
             if (!config.readOnce(READ_MS) { log.add("Assistant: reading the glasses' configuration once") }) return@collectLatest
             val state = config.state.first { it.busy == null }
-            val changes = buildMap<String, Any> {
-                if (enabled && PROCESSING_TIMEOUT in state.params && (state.values[PROCESSING_TIMEOUT] as? Number)?.toLong() != wait) put(
+            val changes = buildMap<String, McValue> {
+                if (enabled && PROCESSING_TIMEOUT in state.params && state.values[PROCESSING_TIMEOUT]?.long != wait) put(
                     PROCESSING_TIMEOUT,
-                    wait
+                    McValue.Int64(wait)
                 )
-                if (own && SESSION_PATH_FLAG in state.params && state.values[SESSION_PATH_FLAG] == true) put(
+                if (own && SESSION_PATH_FLAG in state.params && state.isOn(SESSION_PATH_FLAG)) put(
                     SESSION_PATH_FLAG,
-                    false
+                    McValue.Bool(false)
                 )
             }
             if (changes.isEmpty()) return@collectLatest
-            if (PROCESSING_TIMEOUT in changes) log.add("Assistant: letting the glasses wait $wait s for an answer, not ${state.values[PROCESSING_TIMEOUT]}")
+            if (PROCESSING_TIMEOUT in changes) log.add("Assistant: letting the glasses wait $wait s for an answer, not ${state.values[PROCESSING_TIMEOUT]?.text}")
             if (SESSION_PATH_FLAG in changes) log.add("Own voice: turning Meta's session path off, so the glasses speak answers in every language")
             config.apply(changes)
             val written = withTimeoutOrNull(WRITE_MS) {

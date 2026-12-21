@@ -23,6 +23,8 @@ import com.macedonga.visor.R
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.settings.ConfigBusy
 import com.macedonga.visor.domain.model.settings.ConfigNote
+import com.macedonga.visor.domain.model.settings.McType
+import com.macedonga.visor.domain.model.settings.McValue
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.components.ActionPill
 import com.macedonga.visor.presentation.components.Footnote
@@ -47,17 +49,17 @@ fun FlagsScreen(model: FlagsViewModel = hiltViewModel()) {
     val context = LocalContext.current
     val ready = ui.glasses.link == LinkState.READY
     val idle = ready && ui.config.busy == null
-    var pending by remember { mutableStateOf(mapOf<String, Any>()) }
+    var pending by remember { mutableStateOf(mapOf<String, McValue>()) }
     var query by rememberSaveable { mutableStateOf("") }
     var details by remember { mutableStateOf<String?>(null) }
     // Whatever the glasses already hold is not a change.
     val changes = pending.filter { (k, v) -> ui.config.values[k] != v }
     fun value(name: String) = changes[name] ?: ui.config.values[name]
-    val checked = ui.notes.keys.filter { ui.config.params[it]?.type == 1 }
+    val checked = ui.notes.keys.filter { ui.config.params[it]?.type == McType.BOOL }
         .groupBy { ui.notes.getValue(it).product }
         .toSortedMap(compareBy<String>({ PRODUCT_ORDER.indexOf(it).let { i -> if (i < 0) PRODUCT_ORDER.size else i } }, { it }))
     val needle = query.trim().lowercase().replace(' ', '_')
-    val found = if (needle.length >= 2) ui.config.params.values.filter { it.type == 1 && needle in it.name }.map { it.name }.sorted() else null
+    val found = if (needle.length >= 2) ui.config.params.values.filter { it.type == McType.BOOL && needle in it.name }.map { it.name }.sorted() else null
 
     SettingsPage(
         stringResource(R.string.settings_flags),
@@ -93,7 +95,7 @@ fun FlagsScreen(model: FlagsViewModel = hiltViewModel()) {
             for ((product, names) in checked) {
                 item(key = "product:$product") { SectionLabel(product.replaceFirstChar { it.titlecase(LocalLocale.current.platformLocale) }) }
                 cardItems(names.sorted(), { "c:$it" }) { n ->
-                    ToggleRow(n.substringAfter('.'), value(n) == true, { on -> pending = pending + (n to on) }, onLongClick = { details = n }, keyLine = n, dense = true)
+                    ToggleRow(n.substringAfter('.'), value(n) == McValue.Bool(true), { on -> pending = pending + (n to McValue.Bool(on)) }, onLongClick = { details = n }, keyLine = n, dense = true)
                 }
             }
             item(key = "all") {
@@ -103,7 +105,7 @@ fun FlagsScreen(model: FlagsViewModel = hiltViewModel()) {
                     if (found != null) {
                         if (found.isEmpty()) Footnote(stringResource(R.string.nothing_found))
                         Rows(found.take(SHOWN)) { n ->
-                            ToggleRow(n.substringAfter('.'), value(n) == true, { on -> pending = pending + (n to on) }, onLongClick = { details = n }, keyLine = n, dense = true)
+                            ToggleRow(n.substringAfter('.'), value(n) == McValue.Bool(true), { on -> pending = pending + (n to McValue.Bool(on)) }, onLongClick = { details = n }, keyLine = n, dense = true)
                         }
                         if (found.size > SHOWN) Footnote(pluralStringResource(R.plurals.flags_more, found.size - SHOWN, found.size - SHOWN))
                     }
@@ -114,7 +116,7 @@ fun FlagsScreen(model: FlagsViewModel = hiltViewModel()) {
                     Column {
                         SectionLabel(stringResource(R.string.flags_to_send))
                         Rows(changes.keys.toList()) { k ->
-                            ValueRow(k, stringResource(if (changes[k] == true) R.string.sum_on else R.string.sum_off), onClick = null, dense = true)
+                            ValueRow(k, stringResource(if (changes[k] == McValue.Bool(true)) R.string.sum_on else R.string.sum_off), onClick = null, dense = true)
                         }
                         Row(Modifier.padding(horizontal = SIDE).padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             ActionPill(stringResource(R.string.flags_send), { model.apply(changes) }, enabled = idle)

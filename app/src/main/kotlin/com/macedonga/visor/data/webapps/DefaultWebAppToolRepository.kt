@@ -2,6 +2,7 @@ package com.macedonga.visor.data.webapps
 
 import com.macedonga.visor.data.log.DefaultEventLogRepository
 import com.macedonga.visor.data.media.DefaultGlassesConfigRepository
+import com.macedonga.visor.domain.model.settings.McValue
 import com.macedonga.visor.domain.repository.apps.WebAppToolRepository
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -20,13 +21,13 @@ class DefaultWebAppToolRepository @Inject constructor(
     private val log: DefaultEventLogRepository,
 ) : WebAppToolRepository {
     override val on: Flow<Boolean?> = config.state.map { s ->
-        if (s.params.isEmpty()) null else FLAGS.all { s.values[it] == true }
+        if (s.params.isEmpty()) null else FLAGS.all { s.isOn(it) }
     }.distinctUntilChanged()
 
     override suspend fun set(on: Boolean): String? {
         if (!config.readOnce(READ_MS) {}) return "the glasses' configuration could not be read"
         if (FLAGS.any { it !in config.state.value.params }) return "these glasses' software has no web app tools"
-        val why = config.send(FLAGS.associateWith { on })
+        val why = config.send(FLAGS.associateWith { McValue.Bool(on) })
         if (why == null) log.add("Web apps: tools for the assistant ${if (on) "on" else "off"}")
         return why
     }

@@ -41,10 +41,10 @@ import com.macedonga.visor.domain.model.media.exposureWords
 import com.macedonga.visor.domain.model.media.moments
 import com.macedonga.visor.domain.model.settings.Feature
 import com.macedonga.visor.domain.model.settings.GLASSES_LANGUAGES
+import com.macedonga.visor.domain.model.settings.McValue
 import com.macedonga.visor.domain.model.settings.PARTNER_LANGUAGES
 import com.macedonga.visor.domain.model.settings.isPhoneVoice
 import com.macedonga.visor.domain.model.settings.languageOfVoice
-import com.macedonga.visor.domain.model.settings.matches
 import com.macedonga.visor.domain.model.settings.ownName
 import com.macedonga.visor.domain.model.setup.ProvisionStep
 import com.macedonga.visor.presentation.assistant.awaiting
@@ -176,9 +176,9 @@ class ModelTest {
     }
 
     @Test fun `a feature's value matches however the glasses write it`() {
-        assertEquals(listOf(true, true, false), listOf(true, "TRUE", false).map { it.matches(true) })
-        assertEquals(listOf(true, true, true, false), listOf(1L, 1.0, "1", 2).map { it.matches(1) })
-        assertEquals(listOf(true, false), listOf("a", "b").map { it.matches("a") })
+        assertEquals(listOf(true, true, false), listOf(McValue.Bool(true), McValue.Text("TRUE"), McValue.Bool(false)).map { it.matches(McValue.Bool(true)) })
+        assertEquals(listOf(true, true, true, false), listOf(McValue.Int64(1), McValue.Real(1.0), McValue.Text("1"), McValue.Int64(2)).map { it.matches(McValue.Int64(1)) })
+        assertEquals(listOf(true, false), listOf(McValue.Text("a"), McValue.Text("b")).map { it.matches(McValue.Text("a")) })
     }
 
     @Test fun `the hearing app runs one mode at a time`() {

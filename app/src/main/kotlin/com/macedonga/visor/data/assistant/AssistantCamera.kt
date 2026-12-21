@@ -40,7 +40,7 @@ class AssistantCamera @Inject constructor(
         CameraAction.TAKE_PHOTO -> {
             // The switch as the wearer left it, and the glasses told so: a value from before it went off does not count.
             check(config.config.value.voicePhotos) { VOICE_PHOTOS_OFF }
-            check(glassesConfig.state.value.values[ROBUSTA] == true) { "the glasses are not set up for voice photos yet; try again in a minute" }
+            check(glassesConfig.state.value.isOn(ROBUSTA)) { "the glasses are not set up for voice photos yet; try again in a minute" }
             shutter.photo()
         }
 

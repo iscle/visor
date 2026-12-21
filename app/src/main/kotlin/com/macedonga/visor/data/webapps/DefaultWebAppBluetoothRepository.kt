@@ -5,6 +5,7 @@ import com.macedonga.visor.data.media.DefaultGlassesConfigRepository
 import com.macedonga.visor.data.storage.Shelf
 import com.macedonga.visor.data.storage.Stores
 import com.macedonga.visor.domain.model.settings.ConfigBusy
+import com.macedonga.visor.domain.model.settings.McValue
 import com.macedonga.visor.domain.repository.apps.WebAppBluetoothRepository
 import com.macedonga.visor.domain.util.VisorJson
 import com.macedonga.visor.util.webOrigin
@@ -37,7 +38,7 @@ class DefaultWebAppBluetoothRepository @Inject constructor(
         val next = if (on) saved.value + origin else saved.value - origin
         if (!config.readOnce(READ_MS) {}) return "the glasses' configuration could not be read"
         if (PARAM !in config.state.value.params) return "these glasses' software does not let web apps scan"
-        val why = config.send(mapOf(PARAM to VisorJson.encodeToString(next.sorted())))
+        val why = config.send(mapOf(PARAM to McValue.Text(VisorJson.encodeToString(next.sorted()))))
         if (why == null) {
             saved.update { next }
             log.add("Web apps: Bluetooth ${if (on) "allowed for" else "taken from"} $origin")

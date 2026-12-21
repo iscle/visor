@@ -12,7 +12,7 @@ import kotlinx.serialization.json.JsonPrimitive
 object MobileConfig {
     const val SESSION = """{"session_id":"11111111-2222-4333-8444-555555555555","x":1}"""
 
-    /** [names] as the glasses list them, "config:name:param:name:...", and [params] as {config, param, type, slot}. */
+    /** [names] as the glasses list them, "config:name:param:name:...", and [params] as {config, param, type, slot}, and a 0 after for a sessioned one. */
     fun report(values: String?, names: List<String>, params: List<LongArray>, session: String? = SESSION): File =
         report(values, JsonArray(names.map(::JsonPrimitive)).toString(), params, session)
 
@@ -31,7 +31,11 @@ object MobileConfig {
         // Slots per type: bools, longs, doubles, strings.
         repeat(4) { b.putShort(4 + 2 * (3 + it), 4) }
         "0123456789abcdef0123456789abcdef".toByteArray().forEachIndexed { i, c -> b.put(30 + i, c) }
-        params.forEachIndexed { i, (config, param, type, slot) -> b.putLong(62 + 8 * i, (config shl 44) or (param shl 32) or (slot shl 16) or (type shl 11) or 0x400) }
+        params.forEachIndexed { i, p ->
+            val (config, param, type, slot) = p
+            val sessionless = if (p.getOrElse(4) { 1 } != 0L) 0x400L else 0
+            b.putLong(62 + 8 * i, (config shl 44) or (param shl 32) or (slot shl 16) or (type shl 11) or sessionless)
+        }
         return b.array()
     }
 }

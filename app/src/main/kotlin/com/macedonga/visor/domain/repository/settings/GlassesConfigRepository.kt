@@ -2,6 +2,7 @@ package com.macedonga.visor.domain.repository.settings
 
 import com.macedonga.visor.domain.model.settings.FlagNote
 import com.macedonga.visor.domain.model.settings.ConfigState
+import com.macedonga.visor.domain.model.settings.McValue
 import kotlinx.coroutines.flow.StateFlow
 
 /** The glasses' configuration flags. */
@@ -15,10 +16,10 @@ interface GlassesConfigRepository {
     fun read(asked: Boolean = false)
 
     /** Write [changes] (param name to value) over the glasses' current values. */
-    fun apply(changes: Map<String, Any>)
+    fun apply(changes: Map<String, McValue>)
 
     /** The zip [apply] would send for [changes], for checking it by hand. */
-    fun preview(changes: Map<String, Any>): Pair<String, ByteArray>
+    fun preview(changes: Map<String, McValue>): Pair<String, ByteArray>
 
     /** Put back the values from before Visor's first write. */
     fun restore()

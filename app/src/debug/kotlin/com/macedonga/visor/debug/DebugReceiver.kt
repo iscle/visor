@@ -95,6 +95,7 @@ import com.macedonga.visor.domain.model.media.LiveWifi
 import com.macedonga.visor.domain.model.media.RecordStart
 import com.macedonga.visor.domain.model.media.ScreencastPhase
 import com.macedonga.visor.domain.model.media.StreamQuality
+import com.macedonga.visor.domain.model.settings.McValue
 import com.macedonga.visor.domain.util.VisorJson
 import com.macedonga.visor.entry.GlassesService
 import com.macedonga.visor.kit.protocol.BriefingCard
@@ -609,19 +610,19 @@ class DebugReceiver : BroadcastReceiver() {
                 val s = config.state.value
                 resultData = "params=${s.params.size} readAt=${s.readAt}\n" +
                         s.params.keys.filter { key in it }
-                            .joinToString("\n") { "$it=${s.values[it]} slot=${s.params[it]?.slot} sessionless=${s.params[it]?.sessionless}" }
+                            .joinToString("\n") { "$it=${s.values[it]?.text} slot=${s.params[it]?.slot} sessionless=${s.params[it]?.sessionless}" }
             }
 
             "MC_BUILD", "MC_APPLY" -> {
                 // --es on "a.b,c.d" sets them true, --es off "e.f" false, --es set "g.h=60,i.j=1.5" numbers.
                 val on = intent.getStringExtra("on").orEmpty().split(',').filter { it.isNotBlank() }
-                    .associateWith { true as Any } +
+                    .associateWith { McValue.Bool(true) } +
                         intent.getStringExtra("off").orEmpty().split(',').filter { it.isNotBlank() }
-                            .associateWith { false as Any } +
+                            .associateWith { McValue.Bool(false) } +
                         intent.getStringExtra("set").orEmpty().split(',').filter { '=' in it }
                             .associate { pair ->
                                 val (k, v) = pair.split('=', limit = 2)
-                                k.trim() to (v.trim().toLongOrNull() ?: v.trim().toDouble())
+                                k.trim() to (v.trim().toLongOrNull()?.let(McValue::Int64) ?: McValue.Real(v.trim().toDouble()))
                             }
                 if (action == "MC_APPLY") {
                     config.apply(on)
@@ -917,10 +918,10 @@ class DebugReceiver : BroadcastReceiver() {
             "MC_SET" -> answerLater {
                 config.send(
                     mapOf(
-                        intent.getStringExtra("key").orEmpty() to intent.getBooleanExtra(
+                        intent.getStringExtra("key").orEmpty() to McValue.Bool(intent.getBooleanExtra(
                             "value",
                             false
-                        )
+                        ))
                     )
                 ) ?: "sent"
             }
