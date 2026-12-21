@@ -35,8 +35,8 @@ class TrustLedger @Inject constructor(
     fun note(text: String) = log.add("Trust: $text")
 
     /**
-     * Whether the link to [serial] may carry the user's tokens: once trust completed there. With no trust recorded
-     * (a link that does not report it) it may, as before.
+     * Whether the link to [serial] may carry the user's tokens: once the glasses took our credential there. Their own
+     * credential is not required yet: its check is untried on hardware. With no trust recorded it may, as before.
      */
     fun mayCarrySecrets(serial: String?, what: String): Boolean {
         val trust = last?.takeIf { it.serial == serial }
@@ -46,13 +46,13 @@ class TrustLedger @Inject constructor(
                 true
             }
 
-            !trust.complete -> {
+            !trust.txOk -> {
                 note("trust did not complete (txOk=${trust.txOk} rxOk=${trust.rxOk}); $what not sent")
                 false
             }
 
             else -> {
-                if (!trust.rxVerified) note("the glasses' own credential is not verified; sending $what")
+                if (!trust.rxOk || !trust.rxVerified) note("the glasses' own credential is not verified; sending $what")
                 true
             }
         }

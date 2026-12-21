@@ -44,6 +44,7 @@ import com.macedonga.visor.data.glasses.transport.LinkMeter
 import com.macedonga.visor.data.http.Http
 import com.macedonga.visor.data.identity.DefaultOwnedPairsRepository
 import com.macedonga.visor.data.identity.KeystoreSealer
+import com.macedonga.visor.data.identity.TrustLedger
 import com.macedonga.visor.data.internet.BloksRelay
 import com.macedonga.visor.data.internet.DataFetcher
 import com.macedonga.visor.data.internet.InternetSwitch
@@ -202,6 +203,7 @@ object ConnectionModule {
         userLocation: UserLocation,
         peerAppInfo: PeerAppInfo,
         motionActivity: MotionActivityResponder,
+        ledger: TrustLedger,
     ): SessionHostFactory = RealSessionHostFactory(
         transports,
         responders = mapOf(
@@ -241,6 +243,7 @@ object ConnectionModule {
             ServiceId.CONN_DEVICE_LEASE.value to later(lease),
             DefaultBatteryRepository.ADAPTIVE_SVC to later { battery.get().adaptive },
         ),
+        ledger = ledger,
     )
 
     /** [p]'s responder, fetched when a message comes; closes reach it too. */

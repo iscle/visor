@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import com.google.protobuf.kotlin.toByteString
 import com.macedonga.visor.data.account.DefaultLoginRepository
+import com.macedonga.visor.data.glasses.protocol.HandshakeBinding
 import com.macedonga.visor.data.glasses.protocol.IdentityStatus
 import com.macedonga.visor.data.glasses.session.ChannelRegistry
 import com.macedonga.visor.data.glasses.session.DataXConnection
@@ -221,16 +222,30 @@ class TrustTest {
         assertEquals(TrustResult(txOk = true, rxOk = true), result.await())
     }
 
-    @Test fun `tokens go only over a link whose trust completed`() {
+    @Test fun `tokens go only over a link whose glasses took our credential`() {
         val ledger = TrustLedger(log, store())
         assertTrue("nothing recorded, as before", ledger.mayCarrySecrets("S1", "it"))
         ledger.record(TrustRecord("S1", txOk = false, rxOk = true, rxVerified = true))
         assertFalse(ledger.mayCarrySecrets("S1", "it"))
         assertTrue("another pair's trust says nothing", ledger.mayCarrySecrets("S2", "it"))
+        ledger.record(TrustRecord("S1", txOk = true, rxOk = false, rxVerified = false))
+        assertTrue("theirs is not required yet", ledger.mayCarrySecrets("S1", "it"))
         ledger.record(TrustRecord("S1", txOk = true, rxOk = true, rxVerified = false))
         log.clear()
         assertTrue(ledger.mayCarrySecrets("S1", "it"))
         assertTrue(log.lines.value.single().endsWith("Trust: the glasses' own credential is not verified; sending it"))
+    }
+
+    @Test fun `the glasses sign the phone's challenge with the sides swapped`() {
+        val gl = ByteArray(16) { 1 }
+        val mine = ByteArray(16) { 2 }
+        val glPub = ByteArray(64) { 3 }
+        val myPub = ByteArray(64) { 4 }
+        val ours = HandshakeBinding(gl, mine, glPub, myPub)
+        val theirs = HandshakeBinding(mine, gl, myPub, glPub)
+        assertArrayEquals(ours.txChallenge(), theirs.rxChallenge())
+        assertArrayEquals(ours.rxChallenge(), theirs.txChallenge())
+        assertFalse(ours.txChallenge().contentEquals(ours.rxChallenge()))
     }
 
     @Test fun `setup answers the glasses' credential with a refusal and names their statuses`() = linkTest {
