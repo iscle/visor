@@ -35,6 +35,15 @@ internal const val MT_MMAI_ENABLED = 1036
 internal const val MT_ASSISTANT_READY = 1037
 internal const val MT_LIVE_MODE_AIR_RESOURCES_UNAVAILABLE = 1038
 internal const val MT_LIVE_MODE_AIR_RESOURCES_AVAILABLE = 1039
+
+// ActiveDeviceStateRequest, answered with ActiveDeviceStateResponse {1 isActive}.
+internal const val MT_ACTIVE_DEVICE_STATE_REQUEST = 1046
+internal const val MT_ACTIVE_DEVICE_STATE_RESPONSE = 1047
+
+// MwaResourceSnapshotRequest {1 requestId}: the glasses ask for the resources again; each 1031/1032/1038/1039
+// (MwaResourceSyncRequest {1 syncId, 2 requestId}) is acknowledged with MwaResourceSyncAck {1 syncId}.
+internal const val MT_RESOURCE_SNAPSHOT_REQUEST = 1049
+internal const val MT_RESOURCE_SYNC_ACK = 1050
 internal const val MT_INIT_STREAM_REQUEST = 5000
 internal const val MT_INIT_STREAM_RESPONSE = 5001
 internal const val MT_STREAM_HEADER = 5002
@@ -99,6 +108,8 @@ private val EVENT_NAMES: Map<Int, String> by lazy {
     }
 }
 
+// The intent of the captured VARM (its fields 16 productDomain "WEATHER" and 21 intent), and of ev342 with it. Both
+// are free strings in Meta's schema with no neutral value known; the glasses accepted this pair. Changing it wants hardware.
 internal const val REPLY_INTENT = "IN:GET_WEATHER"
 
 private const val TEXT_QUERY_ACTION =
@@ -186,7 +197,9 @@ internal class Svc15Codec @Inject constructor() {
     /**
      * The answer struct: a real VARM the glasses accepted, with our strings spliced in. The capture's place and its
      * request and interaction ids were replaced in the file with neutral ones of the same shape.
-     * Splicing keeps every other byte; re-encoding it would change integer widths.
+     * Splicing keeps every other byte; re-encoding it would change integer widths. Its CuResponseHeader says what
+     * ev60 says for the turn: [requiresAnswer] (4), [followUp] (15, shouldSmartFollowUp), [endSession] (22). The
+     * defaults are the capture's own.
      */
     fun varm(
         interactionId: String,
@@ -195,6 +208,9 @@ internal class Svc15Codec @Inject constructor() {
         onGlasses: Boolean = false,
         voiceId: String? = null,
         card: Boolean = false,
+        requiresAnswer: Boolean = false,
+        followUp: Boolean = true,
+        endSession: Boolean = false,
     ): ByteArray {
         val raw =
             checkNotNull(DefaultAssistantRepository::class.java.getResourceAsStream("varm_template.bin")) { "varm_template.bin is missing" }
@@ -210,12 +226,33 @@ internal class Svc15Codec @Inject constructor() {
         // Field 13 is speakRequestVoiceId ("en_US.58" when captured).
         if (onGlasses && !voiceId.isNullOrEmpty()) old[13].asText().takeIf { it.isNotEmpty() }
             ?.let { mapping[it] = voiceId.toByteArray() }
-        val spliced = Thrift().replaceStrings(raw, mapping)
+        val spliced = header(
+            Thrift().replaceStrings(raw, mapping),
+            mapOf(CU_REQUIRES_ANSWER to requiresAnswer, CU_SMART_FOLLOW_UP to followUp, CU_END_SESSION to endSession),
+        )
         if (!onGlasses) return if (card) Thrift().setBool(spliced, 24, true) else spliced
         // No audio follows: streamingBackTts (6) and isUsingPartialResponseStreaming (14) go false; ev60 then carries the text.
         val quiet = listOf(6, 14).fold(spliced) { b, field -> Thrift().setBool(b, field, false) }
         // expectedUxTemplate (24) tells the glasses a card is coming in ev60.
         return if (card) Thrift().setBool(quiet, 24, true) else quiet
+    }
+
+    /**
+     * [varm] with the booleans of its CuResponseHeader (1.2) set. A boolean lives in its field's header byte, so the
+     * sizes stay and each struct goes back where it was.
+     */
+    private fun header(varm: ByteArray, bools: Map<Int, Boolean>): ByteArray {
+        val thrift = Thrift()
+        val server = checkNotNull(thrift.rawStruct(varm, 1)) { "the VARM has no assistantServerResponse" }
+        val cu = checkNotNull(thrift.rawStruct(server, 2)) { "the VARM has no cuResponseHeader" }
+        val set = bools.entries.fold(cu) { b, (field, value) -> thrift.setBool(b, field, value) }
+        return varm.splice(server, server.splice(cu, set))
+    }
+
+    /** This with the first [part] replaced by [by], of the same size. */
+    private fun ByteArray.splice(part: ByteArray, by: ByteArray): ByteArray {
+        val at = (0..size - part.size).first { i -> part.indices.all { this[i + it] == part[it] } }
+        return copyOf().also { by.copyInto(it, at) }
     }
 
     /**
@@ -254,5 +291,12 @@ internal class Svc15Codec @Inject constructor() {
         }
         return ThriftWriter().str(1, interactionId).i32(2, 1000).str(3, "").struct(4, result.done())
             .done()
+    }
+
+    companion object {
+        // CuResponseHeader's requiresAnswer, shouldSmartFollowUp and shouldEndSession.
+        private const val CU_REQUIRES_ANSWER = 4
+        private const val CU_SMART_FOLLOW_UP = 15
+        private const val CU_END_SESSION = 22
     }
 }

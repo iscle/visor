@@ -2,6 +2,7 @@ package com.macedonga.visor.data.assistant
 
 import android.media.MediaCodec
 import com.macedonga.visor.data.glasses.protocol.ThriftWriter
+import com.macedonga.visor.data.proto.meta.assistant.CustomWakewordEnrollmentStreamHeader
 import com.macedonga.visor.domain.model.assistant.WakeWordResult
 import com.macedonga.visor.domain.repository.assistant.WakeWordRepository
 import java.io.ByteArrayOutputStream
@@ -30,6 +31,9 @@ class CustomWakeWord internal constructor(
     private val send: suspend (Int, ByteArray) -> Boolean,
     // The glasses' mic as a Bluetooth headset, for when they send no audio over the link.
     private val headset: suspend (Long, (String) -> Unit, (Int) -> Unit) -> ByteArray?,
+    // How long the glasses' result is waited for, after the batch and after it is sent again.
+    private val firstReplyMs: Long = FIRST_REPLY_MS,
+    private val resentReplyMs: Long = RESENT_REPLY_MS,
 ) : WakeWordRepository {
     private val _notes = MutableSharedFlow<String>(extraBufferCapacity = 16)
     val notes: SharedFlow<String> = _notes.asSharedFlow()
@@ -87,6 +91,7 @@ class CustomWakeWord internal constructor(
     private suspend fun ownTake(ms: Long): ByteArray? {
         val request = UUID.randomUUID().toString()
         val t = Take(
+            request,
             _level,
             runCatching { MicOpusDecoder.newCodec() }.getOrElse { note("no Opus decoder: ${it.message}"); return null })
         take = t
@@ -103,6 +108,10 @@ class CustomWakeWord internal constructor(
             _level.value = 0f
             t.close()
         }
+        t.refused?.let {
+            note("the glasses record $it; the decoder takes mono 16 kHz only")
+            return null
+        }
         note("recorded ${t.pcm.size() / BYTES_PER_MS} ms in ${t.packets} packets" + (t.header?.let { ", header $it" }
             ?: ""))
         // Under half its time in audio is a starved stream, as the Meta app counts it.
@@ -116,18 +125,46 @@ class CustomWakeWord internal constructor(
     internal fun onStream(type: Int, payload: ByteArray) {
         val t = take ?: return
         when (type) {
-            MT_ENROLLMENT_HEADER -> t.header = payload.toHexString(0, minOf(48, payload.size))
-            MT_STREAMER_DATA -> for (packet in payload.opusPackets()) t.decode(packet)
+            MT_ENROLLMENT_HEADER -> header(t, payload)
+            MT_STREAMER_DATA -> if (t.refused == null) for (packet in payload.opusPackets()) t.decode(packet)
             // The glasses send an empty 6101 right after the header, as the stream opens: only one after audio ends the take.
             MT_STREAMER_END -> if (t.packets > 0) t.ended.complete(Unit)
         }
     }
 
+    /**
+     * 6106 CustomWakewordEnrollmentStreamHeader {1 request_id, 2 audio_streamer_spec}: one for another capture is not
+     * this one's, and audio other than mono 16 kHz fails the take, as in the Meta app.
+     */
+    private fun header(t: Take, payload: ByteArray) {
+        when (val read = readHeader(t.request, payload)) {
+            is TakeHeader.Other -> note("a stream header for capture ${read.request}, not ${t.request}; ignored")
+            is TakeHeader.Refused -> {
+                t.header = payload.toHexString(0, minOf(48, payload.size))
+                t.refused = read.why
+                t.ended.complete(Unit)
+            }
+
+            TakeHeader.Fine -> t.header = payload.toHexString(0, minOf(48, payload.size))
+        }
+    }
+
+    /** What a 6106 means for the take of [request]. */
+    internal sealed interface TakeHeader {
+        class Other(val request: String) : TakeHeader
+        class Refused(val why: String) : TakeHeader
+        data object Fine : TakeHeader
+    }
+
     /** One recording on its way in: the decoder, and the 16 kHz PCM so far. */
-    private class Take(val level: MutableStateFlow<Float>, val codec: MediaCodec) {
+    private class Take(val request: String, val level: MutableStateFlow<Float>, val codec: MediaCodec) {
         val pcm = ByteArrayOutputStream()
         val ended = CompletableDeferred<Unit>()
         var header: String? = null
+
+        // What the header says the glasses record, when the decoder cannot take it.
+        @Volatile
+        var refused: String? = null
         var packets = 0
         private val info = MediaCodec.BufferInfo()
 
@@ -156,13 +193,14 @@ class CustomWakeWord internal constructor(
         val id = UUID.randomUUID().toString()
         val waiting = CompletableDeferred<WakeWordResult>()
         answer = waiting
-        if (!send(
-                EV_BATCH_ENROLLMENT,
-                ThriftWriter().str(1, phrase).listOfBinaries(2, clips).str(3, id).done()
-            )
-        ) return null
+        val batch = ThriftWriter().str(1, phrase).listOfBinaries(2, clips).str(3, id).done()
+        if (!send(EV_BATCH_ENROLLMENT, batch)) return null
         note("sent \"$phrase\" with ${clips.size} recordings (${clips.sumOf { it.size }} bytes)")
-        return withTimeoutOrNull(ENROLL_MS) { waiting.await() }
+        withTimeoutOrNull(firstReplyMs) { waiting.await() }?.let { return it }
+        // As the Meta app: no reply to the first send, so the same batch once more, with a longer wait.
+        note("no reply in ${firstReplyMs / 1000} s; sending the recordings again")
+        if (!send(EV_BATCH_ENROLLMENT, batch)) return null
+        return withTimeoutOrNull(resentReplyMs) { waiting.await() }
     }
 
     /** Delete the enrolled phrase, as the Meta app does: an empty utterance under a new id. The glasses answer with a result. */
@@ -194,6 +232,18 @@ class CustomWakeWord internal constructor(
     }
 
     companion object {
+        /** The 6106 [payload] for the take of [request]; one that does not read is taken as fine, as before. */
+        internal fun readHeader(request: String, payload: ByteArray): TakeHeader {
+            val header = runCatching { CustomWakewordEnrollmentStreamHeader.parseFrom(payload) }.getOrNull()
+                ?: return TakeHeader.Fine
+            if (header.requestId.isNotEmpty() && header.requestId != request) return TakeHeader.Other(header.requestId)
+            val spec = header.takeIf { it.hasAudioStreamerSpec() }?.audioStreamerSpec ?: return TakeHeader.Fine
+            if (spec.channelCount != 1 || spec.audioSampleRate != SAMPLE_RATE) {
+                return TakeHeader.Refused("${spec.channelCount} channels at ${spec.audioSampleRate} Hz")
+            }
+            return TakeHeader.Fine
+        }
+
         internal const val MT_STREAMER_DATA = 6100
         internal const val MT_STREAMER_END = 6101
         internal const val MT_ENROLLMENT_HEADER = 6106
@@ -209,8 +259,10 @@ class CustomWakeWord internal constructor(
         private const val EV_SESSION_END = 391
         private const val EV_CAPTURE_CONTROL = 394
 
-        // The Meta app waits 60 s; these glasses answered after 61.
-        private const val ENROLL_MS = 180_000L
+        // The Meta app waits 30 s for the glasses' result, then sends the batch again and waits 90 s.
+        private const val FIRST_REPLY_MS = 30_000L
+        private const val RESENT_REPLY_MS = 90_000L
+        private const val SAMPLE_RATE = 16_000
     }
 }
 

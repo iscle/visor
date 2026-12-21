@@ -3,7 +3,6 @@ package com.macedonga.visor.data.assistant.svc15
 import com.macedonga.visor.data.assistant.GlassesMicRecognizer
 import com.macedonga.visor.data.assistant.ToolDescription
 import com.macedonga.visor.data.glasses.session.DataXConnection
-import java.io.ByteArrayOutputStream
 import java.util.Collections
 import java.util.Locale
 import java.util.UUID
@@ -114,11 +113,16 @@ internal class Svc15Link(
     // A partner (3p_) voice: the phone hears and speaks for the glasses.
     val foreign: Boolean get() = glassesVoice()?.startsWith("3p_") == true
 
-    // Segmented messages being put back together, by id: their type, size and bytes so far.
-    val segments = ConcurrentHashMap<String, Triple<Int, Int, ByteArrayOutputStream>>()
+    // Segmented messages being put back together.
+    val segments = Segments()
 
-    // The text the glasses read in each question's photo, from their ev65.
+    // The microphone's last header named audio the decoder cannot take: its stream is not listened to.
+    @Volatile
+    var micRefused = false
+
+    // The text the glasses read in each question's photo, from their ev65; and the questions whose ev74 said it comes.
     private val ocr = ConcurrentHashMap<String, CompletableDeferred<String>>()
+    val ocrComing: MutableSet<String> = Collections.newSetFromMap(ConcurrentHashMap())
     fun ocrOf(interaction: String): CompletableDeferred<String> =
         ocr.getOrPut(interaction) { CompletableDeferred() }
 

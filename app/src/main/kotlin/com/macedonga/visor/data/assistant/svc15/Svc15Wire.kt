@@ -114,7 +114,8 @@ internal class Svc15Wire(
             } else {
                 oxide.netEvent(
                     EV_KEEP_AIR_SESSION_ALIVE,
-                    ThriftWriter().str(1, "AwaitingResponse").i32(2, 20_000).i32(3, seq++).done()
+                    ThriftWriter().str(1, "AwaitingResponse").i32(2, KEEP_ALIVE_MS).i32(3, seq++)
+                        .str(4, interaction).done()
                 )
             }
             // m0 closed or the link gone: nothing is waiting any more.
@@ -147,14 +148,15 @@ internal class Svc15Wire(
 
     /**
      * The answer in the glasses' own voice: a VARM that streams nothing, then ev60 with the text, which is what makes
-     * them speak it with their own TTS.
+     * them speak it with their own TTS. [speaking] runs just before the answer goes.
      */
     suspend fun speakOnGlasses(
         l: Svc15Link,
         interaction: String,
         transcript: String,
         text: String,
-        listen: Boolean = true
+        listen: Boolean = true,
+        speaking: () -> Unit = {},
     ) {
         val m0 = checkNotNull(l.m0)
         val partner = interaction in l.partnerTurns
@@ -163,6 +165,7 @@ internal class Svc15Wire(
         session.show(l, AssistantPhase.SPEAKING)
         val voiceId = glassesVoice()
         val card = if (display() && text.isNotEmpty()) oxide.answerCard(text) else null
+        val end = TurnEnd(text, listen)
         val answer = oxide.netEvent(
             EV_VOICE_ACTION_RESPONSE,
             oxide.varm(
@@ -171,7 +174,10 @@ internal class Svc15Wire(
                 text,
                 onGlasses = true,
                 voiceId = voiceId,
-                card = card != null
+                card = card != null,
+                requiresAnswer = end.requiresAnswer,
+                followUp = end.followUp,
+                endSession = end.endSession,
             )
         )
         val complete = voiceComplete(interaction, text, listen, card)
@@ -181,11 +187,12 @@ internal class Svc15Wire(
             l.simplified -> listOf(answer, complete)
             else -> listOf(complete, answer)
         }
+        speaking()
         for (event in events) {
             sendNetEvent(l, m0, event)
             delay(20)
         }
-        l.mux.send(m0, answerAlive(System.nanoTime() / 1_000_000), messageType = MT_NET_EVENT)
+        l.mux.send(m0, answerAlive(interaction), messageType = MT_NET_EVENT)
         say(
             if (text.isEmpty()) "Ended the turn without a word: every tool did what was asked" else "Answered in the glasses' voice${
                 voiceId?.let { " ($it)" }.orEmpty()
@@ -193,7 +200,10 @@ internal class Svc15Wire(
         )
     }
 
-    /** Stream phone speech; partner turns with simplified forwarding send the VARM before audio. */
+    /**
+     * Stream phone speech; partner turns with simplified forwarding send the VARM before audio. [speaking] runs just
+     * before ev388, as the audio starts.
+     */
     suspend fun stream(
         l: Svc15Link,
         interaction: String,
@@ -203,19 +213,25 @@ internal class Svc15Wire(
         complete: Boolean,
         listen: Boolean,
         card: String? = null,
+        speaking: () -> Unit = {},
     ) {
         val mux = l.mux
         val m0 = checkNotNull(l.m0)
         val s0 = checkNotNull(l.s0)
         check(interaction !in l.partnerTurns || (session.link === l && l.partnerCanAnswer(interaction))) { "The glasses closed this 3p turn before playback" }
         if (interaction !in l.partnerTurns) preamble(l, interaction, transcript, text)
+        val end = TurnEnd(text, listen)
         val answer = oxide.netEvent(
             EV_VOICE_ACTION_RESPONSE,
-            oxide.varm(interaction, transcript, text, card = card != null)
+            oxide.varm(
+                interaction, transcript, text, card = card != null,
+                requiresAnswer = end.requiresAnswer, followUp = end.followUp, endSession = end.endSession,
+            )
         )
         val answerBeforeAudio = l.simplified && interaction in l.partnerTurns
         if (answerBeforeAudio) sendNetEvent(l, m0, answer)
         val mono = System.nanoTime() / 1_000_000
+        speaking()
         val e388 =
             ThriftWriter().i64(1, System.currentTimeMillis()).i64(2, mono).str(3, interaction)
                 .done()
@@ -259,9 +275,8 @@ internal class Svc15Wire(
             voiceComplete(interaction, text, listen, card, streamed = true)
         )
 
-        val e389 = ThriftWriter().i64(1, System.currentTimeMillis()).i64(2, mono).i64(3, 7000)
-            .str(4, interaction).done()
-        for (event in listOf(oxide.netEvent(EV_TTS_END_INFO, e389), answerAlive(mono))) {
+        val e389 = ttsEnd(interaction, mono, packets.sumOf { it.durationUs } / 1000)
+        for (event in listOf(oxide.netEvent(EV_TTS_END_INFO, e389), answerAlive(interaction))) {
             mux.send(m0, event, messageType = MT_NET_EVENT)
             delay(20)
         }
@@ -278,28 +293,50 @@ internal class Svc15Wire(
         listen: Boolean,
         card: String?,
         streamed: Boolean = false
-    ) = oxide.netEvent(
-        EV_MWA_VOICE_INTERACTION_COMPLETE,
-        oxide.interactionComplete(
-            interaction,
-            text,
-            expectsAnswer = listen && ASKS.containsMatchIn(text),
-            followUp = listen && text.isNotEmpty(),
-            card = card,
-            streamed = streamed,
-        ),
-    )
+    ) = TurnEnd(text, listen).let { end ->
+        oxide.netEvent(
+            EV_MWA_VOICE_INTERACTION_COMPLETE,
+            oxide.interactionComplete(
+                interaction,
+                text,
+                expectsAnswer = end.requiresAnswer,
+                followUp = end.followUp,
+                card = card,
+                streamed = streamed,
+            ),
+        )
+    }
 
-    /** ev392 VoiceActionResponseMessage: the answer has gone. */
-    fun answerAlive(mono: Long) =
+    /** ev389 TtsEndInfo {1 serverTsMs, 2 lastFrameTs, 3 ttsDurationMs, 4 interactionId}: [ms] of audio played. */
+    fun ttsEnd(interaction: String, mono: Long, ms: Long): ByteArray =
+        ThriftWriter().i64(1, System.currentTimeMillis()).i64(2, mono).i64(3, ms).str(4, interaction).done()
+
+    /**
+     * ev392 KeepWearableAirSessionAlive {1 reason, 2 durationMs, 3 sequenceNumber, 4 interactionId}: the answer has
+     * gone; the glasses wait as long again as while it was made.
+     */
+    fun answerAlive(interaction: String) =
         oxide.netEvent(
             EV_KEEP_AIR_SESSION_ALIVE,
-            ThriftWriter().str(1, "VoiceActionResponseMessage").i32(2, (mono and 0xFFFF).toInt())
-                .i32(3, 1).done()
+            ThriftWriter().str(1, "VoiceActionResponseMessage").i32(2, KEEP_ALIVE_MS)
+                .i32(3, 1).str(4, interaction).done()
         )
+
+    /**
+     * How a turn ends, said alike in ev60 and in the VARM's CuResponseHeader. An answer that asks something has the
+     * glasses listen for the reply; any other offers a follow-up; one that may not listen ends the session.
+     */
+    internal class TurnEnd(text: String, listen: Boolean) {
+        val requiresAnswer = listen && ASKS.containsMatchIn(text)
+        val followUp = listen && text.isNotEmpty()
+        val endSession = !listen
+    }
 
     companion object {
         private const val HOLD_ON_MS = 3_000L
+
+        // ev392's durationMs: how much longer the glasses wait, each time it is sent.
+        private const val KEEP_ALIVE_MS = 20_000
 
         /** The most a NetEvent goes as in one piece, and the size of each piece of a bigger one, as the Meta app sends them. */
         private const val SEGMENT_BYTES = 1_024

@@ -25,7 +25,8 @@ class ModelConversation(
     phone: Phone,
     private val appTools: AppTools,
     chatGpt: DefaultChatGptRepository,
-    handset: Handset,
+    /** The phone's own things, also for the actions the glasses leave to the phone. */
+    internal val handset: Handset,
     http: HttpClient,
     private val ioDispatcher: CoroutineDispatcher,
 ) {

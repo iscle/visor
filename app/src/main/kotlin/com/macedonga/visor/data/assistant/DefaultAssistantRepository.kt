@@ -1,6 +1,7 @@
 package com.macedonga.visor.data.assistant
 
 import android.content.Context
+import com.macedonga.visor.data.assistant.svc15.ActionFulfilment
 import com.macedonga.visor.data.assistant.svc15.Answering
 import com.macedonga.visor.data.assistant.svc15.AssistantLanguage
 import com.macedonga.visor.data.assistant.svc15.GlassesToolCalls
@@ -9,6 +10,7 @@ import com.macedonga.visor.data.assistant.svc15.LiveTurns
 import com.macedonga.visor.data.assistant.svc15.MicListener
 import com.macedonga.visor.data.assistant.svc15.PhoneQuestions
 import com.macedonga.visor.data.assistant.svc15.QuestionPhotos
+import com.macedonga.visor.data.assistant.svc15.ResourceSync
 import com.macedonga.visor.data.assistant.svc15.Svc15Inbound
 import com.macedonga.visor.data.assistant.svc15.Svc15Registration
 import com.macedonga.visor.data.assistant.svc15.Svc15Session
@@ -224,7 +226,8 @@ class DefaultAssistantRepository(
     private val questions = PhoneQuestions(connection, diary, brain, session, book, language, oxide, liveTurns::note, display, scope, ::say)
     private val inbound = Svc15Inbound(
         store, diary, session, language, wake, wire, photos, tools, book, answering, actions, listener, questions,
-        liveAi, wakeWord, voiceNote, display, oxide, thrift, scope, ::say,
+        liveAi, wakeWord, ActionFulfilment({ brain.handset }, ::say), ResourceSync(::say), voiceNote, display, oxide, thrift,
+        scope, ::say,
     )
 
     /** The phone's messaging, for replies by voice and the model's message tools; set by the notification listener. */

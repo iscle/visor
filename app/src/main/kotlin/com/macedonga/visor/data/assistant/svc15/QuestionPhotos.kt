@@ -31,8 +31,16 @@ internal class QuestionPhotos(
     private val say: (String) -> Unit,
 ) {
     /** A photo this side is waiting for, for one interaction. */
-    private class PendingImage(val interaction: String) {
+    private class PendingImage(val interaction: String, clock: Long) {
         val image = CompletableDeferred<ByteArray>()
+
+        // When the wait began, or began again on the glasses' ev74.
+        @Volatile
+        var since = clock
+
+        // The photo's id, from the question or the ev74 for it: a photo with another is not this one.
+        @Volatile
+        var uuid = ""
 
         // What came while the photo was awaited, by source, for the log when none did.
         private val seen = ConcurrentHashMap<String, Int>()
@@ -90,9 +98,27 @@ internal class QuestionPhotos(
 
     /** A photo [id] on svc53. */
     fun arrived(id: String, bytes: ByteArray) {
-        pending?.saw("svc53")
-        if (pending != null && offerImage(bytes, "svc53 photo $id")) glassesPhotos.take(id)
+        val waiting = pending ?: return
+        waiting.saw("svc53")
+        if (!waiting.matches(id)) return say("svc53 photo $id is not ${waiting.uuid}, the one awaited")
+        if (offerImage(bytes, "svc53 photo $id")) glassesPhotos.take(id)
     }
+
+    /**
+     * ev74 for [interaction]: the glasses took photo [uuid] and send it next. The wait for it starts again, and a photo
+     * with another id is no longer taken for it.
+     */
+    fun captured(interaction: String, uuid: String) {
+        val waiting = pending ?: return
+        waiting.saw("ev74")
+        if (interaction.isNotEmpty() && interaction != waiting.interaction) return
+        waiting.since = System.currentTimeMillis()
+        if (uuid.isEmpty()) return
+        waiting.uuid = uuid
+        glassesPhotos.take(uuid)?.let { offerImage(it, "svc53 photo $uuid") }
+    }
+
+    private fun PendingImage.matches(id: String) = uuid.isEmpty() || id.isEmpty() || id.equals(uuid, ignoreCase = true)
 
     /**
      * The photo for a visual question: inline in the request, or the file the glasses send over
@@ -122,7 +148,8 @@ internal class QuestionPhotos(
                 return it
             }
         }
-        val waiting = PendingImage(interaction)
+        val waiting = PendingImage(interaction, System.currentTimeMillis())
+        waiting.uuid = visual.imageUuid
         pending = waiting
         try {
             early?.let { offerEarly(it) }
@@ -147,7 +174,7 @@ internal class QuestionPhotos(
             } else {
                 say("The glasses took a photo (${visual.imageUuid.ifEmpty { visual.captureHandle }}); waiting for it")
             }
-            val image = withTimeoutOrNull(PHOTO_WAIT_MS) { waiting.image.await() }
+            val image = awaitPhoto(waiting)
             if (image == null) {
                 // The flag may block the photo, but it is no proof: say so on the line that reports the miss, not only
                 // in the code.
@@ -172,6 +199,15 @@ internal class QuestionPhotos(
             return image
         } finally {
             if (pending === waiting) pending = null
+        }
+    }
+
+    /** The photo, or null once [PHOTO_WAIT_MS] have gone by since the wait began or last began again. */
+    private suspend fun awaitPhoto(waiting: PendingImage): ByteArray? {
+        while (true) {
+            val left = waiting.since + PHOTO_WAIT_MS - System.currentTimeMillis()
+            if (left <= 0) return null
+            withTimeoutOrNull(left) { waiting.image.await() }?.let { return it }
         }
     }
 

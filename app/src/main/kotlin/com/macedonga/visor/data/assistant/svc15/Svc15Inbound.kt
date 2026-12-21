@@ -24,7 +24,10 @@ import com.macedonga.visor.data.assistant.EV_SESSION_STATE_UPDATE
 import com.macedonga.visor.data.assistant.EV_START_OF_USER_SPEECH
 import com.macedonga.visor.data.assistant.EV_START_REMOTE_INTERACTION
 import com.macedonga.visor.data.assistant.EV_WW_VERIFICATION_COMPLETE
+import com.macedonga.visor.data.assistant.GlassesOcr
 import com.macedonga.visor.data.assistant.LiveAi
+import com.macedonga.visor.data.assistant.MT_ACTIVE_DEVICE_STATE_REQUEST
+import com.macedonga.visor.data.assistant.MT_ACTIVE_DEVICE_STATE_RESPONSE
 import com.macedonga.visor.data.assistant.MT_ASSISTANT_READY
 import com.macedonga.visor.data.assistant.MT_ENVELOPE
 import com.macedonga.visor.data.assistant.MT_ENVELOPE_ACK
@@ -33,6 +36,8 @@ import com.macedonga.visor.data.assistant.MT_INIT_MESSAGE_RESPONSE
 import com.macedonga.visor.data.assistant.MT_INIT_STREAM_RESPONSE
 import com.macedonga.visor.data.assistant.MT_MMAI_ENABLED
 import com.macedonga.visor.data.assistant.MT_NET_EVENT
+import com.macedonga.visor.data.assistant.MT_RESOURCE_SNAPSHOT_REQUEST
+import com.macedonga.visor.data.assistant.MT_RESOURCE_SYNC_ACK
 import com.macedonga.visor.data.assistant.MT_RUNNING_LOCALE
 import com.macedonga.visor.data.assistant.MT_SEGMENTED_BUFFER
 import com.macedonga.visor.data.assistant.MT_SEGMENTED_HEADER
@@ -57,21 +62,22 @@ import com.macedonga.visor.data.glasses.protocol.Thrift
 import com.macedonga.visor.data.glasses.protocol.ThriftWriter
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.DataXMessage
+import com.macedonga.visor.data.proto.meta.assistant.AudioStreamerSpec
 import com.macedonga.visor.data.proto.meta.assistant.InitChannelResponse
 import com.macedonga.visor.data.proto.meta.assistant.MessageEnvelope
+import com.macedonga.visor.data.proto.meta.assistant.MwaResourceSnapshotRequest
+import com.macedonga.visor.data.proto.meta.assistant.MwaResourceSyncAck
 import com.macedonga.visor.data.proto.meta.assistant.SegmentedMessageBuffer
 import com.macedonga.visor.data.proto.meta.assistant.SegmentedMessageHeader
 import com.macedonga.visor.data.proto.meta.assistant.VoiceStreamHeader
+import com.macedonga.visor.data.proto.meta.assistant.activeDeviceStateResponse
 import com.macedonga.visor.data.proto.meta.assistant.messageAck
 import com.macedonga.visor.domain.model.assistant.LiveAiPhase
 import com.macedonga.visor.domain.model.assistant.TurnProblem
 import com.macedonga.visor.domain.model.assistant.TurnRecord
-import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import java.util.Base64
 import java.util.Locale
-import java.util.zip.GZIPInputStream
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -94,6 +100,8 @@ internal class Svc15Inbound(
     private val questions: PhoneQuestions,
     private val liveAi: LiveAi,
     private val wakeWord: CustomWakeWord,
+    private val fulfilment: ActionFulfilment,
+    private val resources: ResourceSync,
     /** A voice note's audio, which comes on this stream: true when the note took it. */
     private val voiceNote: (Int, ByteArray) -> Boolean,
     /** The connected glasses have a display. */
@@ -145,10 +153,14 @@ internal class Svc15Inbound(
                 val interaction = header.interactionId
                 // Short ids are real: Orca sends "2" (#145).
                 if (stream.isNotBlank()) session.stream(l, interaction, stream)
+                // Audio of another kind than the decoder's would be noise to the recogniser and the model.
+                val refused = micRefusal(header)
+                l.micRefused = refused != null
+                if (refused != null) return say("The microphone for $interaction sends $refused; not listening to it")
                 if (liveAi.active) liveAi.onMicHeader(payload.hexHead()) else listener.listen(l, interaction)
             }
             // The microphone: Live AI's, or one turn's, which the server may have to recognise itself.
-            MT_STREAM_AUDIO, 0 -> if (liveAi.active) liveAi.onMic(payload) else session.ears?.hear(payload)
+            MT_STREAM_AUDIO, 0 -> if (l.micRefused) Unit else if (liveAi.active) liveAi.onMic(payload) else session.ears?.hear(payload)
             MT_STREAM_END -> session.streamEnded(l)
 
             MT_STREAM_STATUS -> streamStatus(payload.decodeToString())
@@ -159,6 +171,25 @@ internal class Svc15Inbound(
                 if (!voiceNote(type, payload)) wakeWord.onStream(type, payload)
 
             MT_ENVELOPE -> envelope(l, payload)
+            MT_ACTIVE_DEVICE_STATE_REQUEST -> l.m0?.let { m0 ->
+                l.mux.send(
+                    m0,
+                    activeDeviceStateResponse { isActive = true }.toByteArray(),
+                    messageType = MT_ACTIVE_DEVICE_STATE_RESPONSE
+                )
+            }
+
+            MT_RESOURCE_SNAPSHOT_REQUEST -> {
+                val m0 = l.m0 ?: return
+                val request = runCatching { MwaResourceSnapshotRequest.parseFrom(payload) }.getOrNull()
+                    ?: return say("An unreadable resource snapshot request")
+                scope.launch { resources.snapshot(l, m0, request.requestId) }
+            }
+
+            MT_RESOURCE_SYNC_ACK -> {
+                val sync = runCatching { MwaResourceSyncAck.parseFrom(payload).syncId }.getOrDefault("")
+                say("The glasses acknowledged resource sync $sync${if (resources.acked(sync)) "" else ", which nothing waited for"}")
+            }
             // Some glasses send the same messages bare, without the envelope.
             MT_NET_EVENT, MT_START_INTERACTION, MT_SEGMENTED_HEADER, MT_SEGMENTED_BUFFER -> inner(
                 l,
@@ -176,10 +207,11 @@ internal class Svc15Inbound(
     private suspend fun envelope(l: Svc15Link, payload: ByteArray) {
         val m0 = l.m0 ?: return
         val env = MessageEnvelope.parseFrom(payload)
-        // Unacked, the glasses resend the same envelope for minutes.
-        if (env.hasMessageId()) l.mux.send(
+        // Unacked, the glasses resend the same envelope for minutes. Id 0 is left out of the envelope, and out of its
+        // ack as the Meta app writes it, but acked all the same.
+        l.mux.send(
             m0,
-            messageAck { messageId = env.messageId }.toByteArray(),
+            messageAck { if (env.messageId != 0) messageId = env.messageId }.toByteArray(),
             messageType = MT_ENVELOPE_ACK
         )
         inner(l, env.messageType, env.buffer.toByteArray())
@@ -263,30 +295,25 @@ internal class Svc15Inbound(
             }
 
             EV_FRAME_KEEP_ALIVE_RESPONSE, EV_KEEP_MWA_ALIVE -> Unit
-            // The answer's display action, passed on to the phone; the glasses wait for the phone to take it.
+            // An action the glasses leave to the phone; they wait for its outcome, a refusal included.
             EV_ACTION_FULFILLMENT_REQUEST -> {
-                val id =
-                    runCatching { thrift.loads(event.body)[1].asStruct()[1].asText() }.getOrDefault(
-                        ""
+                val request = runCatching { thrift.loads(event.body) }.getOrDefault(emptyMap())
+                scope.launch {
+                    val outcome = fulfilment.fulfil(request)
+                    say("Action for ${outcome.interaction} (contract \"${outcome.contract}\"): ${if (outcome.success) "done" else "refused, ${outcome.error}"}")
+                    l.mux.send(
+                        m0,
+                        oxide.netEvent(EV_ACTION_FULFILLMENT_RESPONSE, fulfilment.response(outcome)),
+                        messageType = MT_NET_EVENT
                     )
-                l.mux.send(
-                    m0,
-                    oxide.netEvent(
-                        EV_ACTION_FULFILLMENT_RESPONSE,
-                        ThriftWriter().str(1, id).bool(2, true).done()
-                    ),
-                    messageType = MT_NET_EVENT
-                )
+                }
             }
 
             EV_MWA_VOICE_INTERACTION_CLOSE_REQUEST -> voiceInteractionClosed(l, event.body)
             EV_FULFILLMENT_REQUEST -> fulfillmentRequest(l, event.body)
             EV_MMAI_INTERACTION_REQUEST -> mmaiRequest(l, event.body)
             EV_DEVICE_VOICE_STATE -> voiceState(event.body)
-            EV_REMOTE_IMAGE_CAPTURE_RESPONSE -> {
-                photos.saw("ev74")
-                say("The glasses took the photo: ${event.body.protoText()}")
-            }
+            EV_REMOTE_IMAGE_CAPTURE_RESPONSE -> imageCaptured(l, event.body)
 
             CustomWakeWord.EV_RESULT -> wakeWord.onResult(
                 runCatching { thrift.loads(event.body) }.getOrDefault(
@@ -416,41 +443,42 @@ internal class Svc15Inbound(
     private suspend fun segment(l: Svc15Link, type: Int, blob: ByteArray) {
         if (type == MT_SEGMENTED_HEADER) {
             val header = SegmentedMessageHeader.parseFrom(blob)
-            l.segments[header.messageId] =
-                Triple(header.type, header.totalSize, ByteArrayOutputStream())
+            if (!l.segments.header(header.messageId, header.type, header.totalSize)) say("Segmented message ${header.messageId} opened twice")
             return
         }
         val piece = SegmentedMessageBuffer.parseFrom(blob)
         val id = piece.messageId
-        val (kind, size, bytes) = l.segments[id] ?: return say("A segment of unknown message $id")
-        piece.buffer.writeTo(bytes)
-        if (!piece.eom) return
-        l.segments.remove(id)
-        if (bytes.size() != size) return say("Segmented message $id came to ${bytes.size()} bytes of $size")
-        inner(l, kind, bytes.toByteArray())
+        when (val made = l.segments.piece(id, piece.buffer.toByteArray(), piece.eom)) {
+            is Segments.Piece.Whole -> inner(l, made.type, made.bytes)
+            is Segments.Piece.Truncated -> say("Segmented message $id came to ${made.got} bytes of ${made.size}")
+            Segments.Piece.Unknown -> say("A segment of unknown message $id")
+            Segments.Piece.More -> Unit
+        }
+    }
+
+    /**
+     * ev74 RemoteImageCaptureResponse {1 interactionId, 2 imageUuid, 3 requiresOcr, 4 qrCodes, 5 captureHandle}: the
+     * glasses took the photo asked for, which comes next; with requiresOcr their OCR of it follows as ev65.
+     */
+    private fun imageCaptured(l: Svc15Link, body: ByteArray) {
+        val f = runCatching { thrift.loads(body) }.getOrDefault(emptyMap())
+        val interaction = f[1].asText()
+        if (f[3] == true && interaction.isNotEmpty()) l.ocrComing.add(interaction)
+        photos.captured(interaction, f[2].asText())
+        say("The glasses took the photo: ${body.protoText()}")
     }
 
     /**
      * ev65 MmaiInteractionRequest {1 interactionId, 2 ocrResult, 3 ocrPatchUuids}: the text the glasses' own OCR read in
-     * the photo for a visual question. ocrResult is base64 of a gzipped struct: {1 lines, each {1 box, 2 word indices},
-     * 2 words, each {2 text}}, lines top to bottom.
+     * the photo for a visual question.
      */
     private fun mmaiRequest(l: Svc15Link, body: ByteArray) {
         val f = runCatching { thrift.loads(body) }.getOrNull()
             ?: return say("An unreadable MmaiInteractionRequest")
         val interaction = f[1].asText()
         photos.saw("ev65")
-        val text = runCatching {
-            val ocr = thrift.loads(
-                GZIPInputStream(
-                    Base64.getDecoder().decode(f[2].asText()).inputStream()
-                ).use { it.readBytes() })
-            val words = (ocr[2] as? List<*>).orEmpty().map { it.asStruct()[2].asText() }
-            (ocr[1] as? List<*>).orEmpty().map { line ->
-                (line.asStruct()[2] as? List<*>).orEmpty()
-                    .mapNotNull { words.getOrNull((it as? Long)?.toInt() ?: -1) }.joinToString(" ")
-            }.filter { it.isNotBlank() }.joinToString("\n")
-        }.getOrElse { return say("Unreadable OCR from the glasses (${it.message})") }
+        val text = runCatching { GlassesOcr(thrift).read(f[2].asText()) }
+            .getOrElse { return say("Unreadable OCR from the glasses (${it.message})") }
         say("The glasses read ${text.lines().size} lines of text in the photo")
         l.ocrOf(interaction).complete(text)
     }
@@ -645,6 +673,25 @@ internal class Svc15Inbound(
         ((fields[18].asStruct()[41] as? Map<*, *>)?.get("MMAI_ONFRAME_KILLSWITCH")) as? Boolean
 
     companion object {
+        /**
+         * Why the microphone [header] names audio the decoder cannot take, or null: it takes Opus in its framings, at
+         * any of Opus' rates. A header that names none is Opus, as the glasses have always sent.
+         */
+        fun micRefusal(header: VoiceStreamHeader): String? {
+            val encoding = header.audioEncoding
+            if (header.hasAudioEncoding() && encoding !in OPUS) return "audio encoded as $encoding"
+            val rate = header.audioSampleRate
+            if (rate != 0 && rate !in OPUS_RATES) return "audio at $rate Hz"
+            return null
+        }
+
+        private val OPUS = setOf(
+            AudioStreamerSpec.AudioEncoding.OPUS,
+            AudioStreamerSpec.AudioEncoding.OPUS_METADATA,
+            AudioStreamerSpec.AudioEncoding.OPUS_4B_LE,
+        )
+        private val OPUS_RATES = setOf(8_000, 12_000, 16_000, 24_000, 48_000)
+
         // 5005 counts the PCM played at 96 bytes per millisecond.
         private const val PCM_BYTES_PER_MS = 96L
 

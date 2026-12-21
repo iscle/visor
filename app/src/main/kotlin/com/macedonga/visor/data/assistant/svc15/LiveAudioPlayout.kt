@@ -257,7 +257,7 @@ internal class LiveAudioPlayout(
                     val l = openedLink
                     if (headerSent && l != null) {
                         withContext(NonCancellable) {
-                            runSuspendCatching { closeSubStream(l, sub, question, answer, openedMono) }
+                            runSuspendCatching { closeSubStream(l, sub, question, answer, openedMono, sentUs / 1000) }
                             turns.update(turnId) { it.copy(sentMs = it.sentMs + sentUs / 1000) }
                             session.show(l, AssistantPhase.LISTENING)
                             if (answer.isNotBlank()) say("Live AI answered${if (interrupted) " (interrupted)" else ""}: \"$answer\"")
@@ -322,7 +322,8 @@ internal class LiveAudioPlayout(
         }
     }
 
-    private suspend fun closeSubStream(l: Svc15Link, sub: String, q: String, a: String, mono: Long) {
+    /** The stream's end, the VARM if it has not gone, and ev389 with the [playedMs] sent. */
+    private suspend fun closeSubStream(l: Svc15Link, sub: String, q: String, a: String, mono: Long, playedMs: Long) {
         val s0 = l.s0 ?: return
         val m0 = l.m0 ?: return
         l.mux.send(s0, ByteArray(0), messageType = MT_STREAM_END)
@@ -336,9 +337,8 @@ internal class LiveAudioPlayout(
                 )
             )
         }
-        val e389 = ThriftWriter().i64(1, System.currentTimeMillis()).i64(2, mono).i64(3, 7000)
-            .str(4, sub).done()
-        for (event in listOf(oxide.netEvent(EV_TTS_END_INFO, e389), wire.answerAlive(mono))) {
+        val e389 = wire.ttsEnd(sub, mono, playedMs)
+        for (event in listOf(oxide.netEvent(EV_TTS_END_INFO, e389), wire.answerAlive(sub))) {
             l.mux.send(m0, event, messageType = MT_NET_EVENT)
             delay(20)
         }
