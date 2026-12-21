@@ -228,7 +228,7 @@ class McpTest {
         val (result, action) = runBlocking { Seams.call(hub, box.tools[0], """{"image":"visor:photo","deep":{"l":["visor:photo-url",1,null,true]},"n":2.0,"title":" ","yes":true}""", JPEG) }
         assertEquals("added", result.text)
         assertEquals("Add photo · visor:photo, 2, true", action!!.what)
-        assertNull(runBlocking { Seams.call(hub, box.tools[1], "{}") }.second)
+        assertNull(runBlocking { Seams.call(hub, box.tools[1], "{}") }.action)
         val call = s.requests.first { method(it) == "tools/call" }
         Golden.same("""{"name":"addPhoto","arguments":{"image":"/9j/AQID","deep":{"l":["data:image/jpeg;base64,/9j/AQID",1,null,true]},"n":2,"title":" ","yes":true}}""", obj(call)["params"].toString())
         // The log shows what the server sent.

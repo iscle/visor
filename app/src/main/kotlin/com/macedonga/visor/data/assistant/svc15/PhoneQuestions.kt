@@ -9,6 +9,7 @@ import com.macedonga.visor.data.assistant.why
 import com.macedonga.visor.data.glasses.connection.DefaultGlassesRepository
 import com.macedonga.visor.data.glasses.connection.SVC_STATUS
 import com.macedonga.visor.data.glasses.connection.SnApp
+import com.macedonga.visor.domain.model.assistant.TurnProblem
 import com.macedonga.visor.domain.model.assistant.TurnRecord
 import com.macedonga.visor.domain.model.assistant.TurnSource
 import java.io.File
@@ -124,7 +125,7 @@ internal class PhoneQuestions(
         diary.update(id) {
             it.copy(
                 answer = "",
-                problem = "",
+                problem = TurnProblem.None,
                 remembered = emptyList(),
                 actions = emptyList(),
                 modelMs = 0
@@ -159,7 +160,7 @@ internal class PhoneQuestions(
             diary.update(id) {
                 it.copy(
                     answer = reply.text,
-                    problem = "",
+                    problem = TurnProblem.None,
                     remembered = reply.remembered,
                     actions = reply.actions,
                     modelMs = System.currentTimeMillis() - started
@@ -173,7 +174,7 @@ internal class PhoneQuestions(
             say("The model did not answer in the app: $why")
             diary.update(id) {
                 it.copy(
-                    problem = why,
+                    problem = TurnProblem.Failed(why),
                     modelMs = System.currentTimeMillis() - started
                 )
             }

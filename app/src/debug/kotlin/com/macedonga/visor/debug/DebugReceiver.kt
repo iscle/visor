@@ -81,6 +81,7 @@ import com.macedonga.visor.domain.model.assistant.McpCheck
 import com.macedonga.visor.domain.model.assistant.McpServer
 import com.macedonga.visor.domain.model.assistant.MediaControl
 import com.macedonga.visor.domain.model.assistant.SignIn
+import com.macedonga.visor.domain.model.assistant.TurnProblem
 import com.macedonga.visor.domain.model.display.CaptionsMode
 import com.macedonga.visor.domain.model.display.CaptionsPhase
 import com.macedonga.visor.domain.model.display.PrompterLook
@@ -1163,11 +1164,11 @@ class DebugReceiver : BroadcastReceiver() {
                     ?: return@answerLater "not sent: not a Display, or its assistant is not registered"
                 withTimeoutOrNull(25_000) {
                     var turn = assistant.diary.turn(id)
-                    while (turn != null && turn.answer.isEmpty() && turn.problem.isEmpty()) {
+                    while (turn != null && turn.answer.isEmpty() && turn.problem == TurnProblem.None) {
                         delay(250)
                         turn = assistant.diary.turn(id)
                     }
-                    turn?.let { it.answer.ifEmpty { it.problem } }
+                    turn?.let { it.answer.ifEmpty { it.problem.text } }
                 } ?: "no answer in 25 s"
             }
             // MCP_PROBE, MCP_ADD: --es url --es name --es auth NONE|TOKEN|HEADER --es secret --es header.

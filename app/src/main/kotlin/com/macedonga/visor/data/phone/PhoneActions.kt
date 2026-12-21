@@ -104,7 +104,7 @@ class PhoneActions @Inject constructor(
     override suspend fun play(query: String, app: String): PhoneDone {
         val sessions = sessions()
         val pkg = (if (app.isNotEmpty()) named(app, sessions) else chosen(sessions))
-            ?: return PhoneDone(
+            ?: return PhoneDone.Failed(
                 "",
                 if (app.isNotEmpty()) "there is no app called $app on the phone" else "no app was named and none played lately; ask which one"
             )
@@ -119,10 +119,10 @@ class PhoneActions @Inject constructor(
                     context.getString(R.string.phone_play, query),
                     label
                 )
-                if (!done.opened) return done
+                if (done !is PhoneDone.Opened) return done
                 lastPlayer.update { pkg }
                 note("Playing ${track.name} in $label")
-                return PhoneDone(label, playing = track.name)
+                return PhoneDone.Played(label, track.name)
             }
         // The step that did not play it, for the answer.
         var gaveUp = ""
@@ -157,7 +157,7 @@ class PhoneActions @Inject constructor(
                 if (query.isEmpty()) "vnd.android.cursor.item/*" else "vnd.android.cursor.item/audio"
             )
         if (query.isNotEmpty()) search.putExtra(MediaStore.EXTRA_MEDIA_TITLE, query)
-        if (pm.resolveActivity(search, 0) == null) return PhoneDone(
+        if (pm.resolveActivity(search, 0) == null) return PhoneDone.Failed(
             label,
             "$label does not take searches from other apps",
             gaveUp = gaveUp
@@ -168,7 +168,7 @@ class PhoneActions @Inject constructor(
             PLAY_ID,
             context.getString(R.string.phone_play, query.ifEmpty { label }),
             label
-        ).copy(gaveUp = gaveUp)
+        ).after(gaveUp)
     }
 
     override suspend fun control(control: MediaControl): PhoneDone {
@@ -176,7 +176,7 @@ class PhoneActions @Inject constructor(
         val c = sessions?.let { s -> s.firstOrNull { it.playing() } ?: s.firstOrNull() }
         if (c == null) {
             // Without a session to see, the phone still sends media keys to the app that played last.
-            val key = KEYS[control] ?: return PhoneDone(
+            val key = KEYS[control] ?: return PhoneDone.Failed(
                 "",
                 if (sessions == null) "Visor has no notification access" else "nothing is playing"
             )
@@ -184,7 +184,7 @@ class PhoneActions @Inject constructor(
             audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, key))
             audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, key))
             note("${control.what}: media key sent")
-            return PhoneDone("")
+            return PhoneDone.Played("")
         }
         val t = c.transportControls
         when (control) {
@@ -203,20 +203,18 @@ class PhoneActions @Inject constructor(
                 )
             } == null) {
             note("${c.packageName} took play and stayed ${c.playbackState?.state}")
-            return PhoneDone(label(c.packageName), "${label(c.packageName)} did not start playing")
+            return PhoneDone.Failed(label(c.packageName), "${label(c.packageName)} did not start playing")
         }
-        return PhoneDone(label(c.packageName))
+        return PhoneDone.Played(label(c.packageName))
     }
 
     override fun nowPlaying(): NowPlaying {
         val sessions = sessions()
-            ?: return NowPlaying(unknown = "Visor has no notification access, so it cannot see what plays")
+            ?: return NowPlaying.Unknown("Visor has no notification access, so it cannot see what plays")
         val c =
-            sessions.firstOrNull { it.playing() } ?: sessions.firstOrNull() ?: return NowPlaying(
-                unknown = "nothing is playing"
-            )
+            sessions.firstOrNull { it.playing() } ?: sessions.firstOrNull() ?: return NowPlaying.Unknown("nothing is playing")
         val m = c.metadata
-        return NowPlaying(
+        return NowPlaying.Known(
             label(c.packageName),
             m?.getString(MediaMetadata.METADATA_KEY_TITLE).orEmpty(),
             (m?.getString(MediaMetadata.METADATA_KEY_ARTIST)
@@ -231,7 +229,7 @@ class PhoneActions @Inject constructor(
         val what =
             listOfNotNull(d?.title, d?.subtitle).filter { it.isNotBlank() }.joinToString(" · ")
         note("$label plays ${what.ifEmpty { "something" }}")
-        return PhoneDone(label, playing = what)
+        return PhoneDone.Played(label, what)
     }
 
     private suspend fun playIn(c: MediaController, query: String): Boolean {
@@ -375,17 +373,14 @@ class PhoneActions @Inject constructor(
         val pkg = implicit.`package` ?: handler(implicit)
         ?: pm.queryIntentActivities(implicit, PackageManager.MATCH_DEFAULT_ONLY)
             .firstOrNull()?.activityInfo?.packageName
-        ?: return PhoneDone(named, "no app on the phone opens it")
+        ?: return PhoneDone.Failed(named, "no app on the phone opens it")
         val intent = Intent(implicit).setPackage(pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         val app = named.ifEmpty { label(pkg) }
         val started =
             companion.mayOpenApps() && runCatching { context.startActivity(intent) }.isSuccess
-        if (started && !context.getSystemService(KeyguardManager::class.java).isKeyguardLocked) return PhoneDone(
-            app,
-            opened = true
-        )
+        if (started && !context.getSystemService(KeyguardManager::class.java).isKeyguardLocked) return PhoneDone.Opened(app)
         val manager = context.getSystemService(NotificationManager::class.java)
-        if (!manager.areNotificationsEnabled()) return PhoneDone(
+        if (!manager.areNotificationsEnabled()) return PhoneDone.Failed(
             app,
             "Visor may not post notifications, and it cannot open $app from the background"
         )
@@ -413,7 +408,7 @@ class PhoneActions @Inject constructor(
                 .build(),
         )
         note("Waiting in a notification: $title")
-        return PhoneDone(app, tapToOpen = true)
+        return PhoneDone.TapToOpen(app)
     }
 
     /** The app [intent] opens; null when the phone would ask which one. */
@@ -439,6 +434,14 @@ class PhoneActions @Inject constructor(
 
     private fun note(text: String) {
         _notes.tryEmit(text)
+    }
+
+    /** What [open] did, after [gaveUp]: the step that did not play it. */
+    private fun PhoneDone.after(gaveUp: String): PhoneDone = when (this) {
+        is PhoneDone.Opened -> copy(gaveUp = gaveUp)
+        is PhoneDone.TapToOpen -> copy(gaveUp = gaveUp)
+        is PhoneDone.Failed -> copy(gaveUp = gaveUp)
+        is PhoneDone.Played -> this
     }
 
     private companion object {

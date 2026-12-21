@@ -4,6 +4,7 @@ import com.macedonga.visor.data.coroutines.Debounce
 import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.assistant.DayLines
 import com.macedonga.visor.domain.model.assistant.Memory
+import com.macedonga.visor.domain.model.assistant.TurnProblem
 import com.macedonga.visor.domain.model.assistant.TurnRecord
 import com.macedonga.visor.domain.model.assistant.TurnSource
 import com.macedonga.visor.domain.repository.assistant.DiaryRepository
@@ -128,7 +129,7 @@ class DefaultDiaryRepository(private val dir: File, scopes: CoroutineScopes) : D
         val upTo =
             before?.let { id -> all.indexOfFirst { it.interactionId == id }.takeIf { it >= 0 } }
                 ?: all.size
-        return all.take(upTo).filter { it.answer.isNotBlank() && it.problem.isEmpty() }
+        return all.take(upTo).filter { it.answer.isNotBlank() && it.problem == TurnProblem.None }
     }
 
     // --- a day's lines -------------------------------------------------------

@@ -1,6 +1,7 @@
 package com.macedonga.visor.data.assistant
 
 import com.macedonga.visor.data.assistant.InputSchema.Companion.text
+import com.macedonga.visor.domain.model.assistant.ActionKind
 import com.macedonga.visor.domain.model.assistant.MediaControl
 import com.macedonga.visor.domain.model.assistant.ToolAction
 import com.macedonga.visor.domain.model.assistant.ToolResult
@@ -26,32 +27,30 @@ interface Phone {
     fun nowPlaying(): NowPlaying
 }
 
-/**
- * The app an action used, and why it did not work if it did not. [opened]: the app is open on the phone for it;
- * [tapToOpen]: it waits in a notification. [playing]: what plays now, when known. [gaveUp]: the step that did not work
- * before the app was opened instead, as a clause.
- */
-data class PhoneDone(
-    val app: String,
-    val failure: String? = null,
-    val opened: Boolean = false,
-    val tapToOpen: Boolean = false,
-    val playing: String = "",
-    val gaveUp: String = "",
-) {
+/** What an action did, in [app], the app it used. [gaveUp]: the step that did not work before the app was opened instead, as a clause. */
+sealed interface PhoneDone {
+    val app: String
+
+    /** Done without opening the app; [playing] is what plays now, when known. */
+    data class Played(override val app: String, val playing: String = "") : PhoneDone
+
+    /** The app is open on the phone for it. */
+    data class Opened(override val app: String, val gaveUp: String = "") : PhoneDone
+
+    /** It waits in a notification that opens the app. */
+    data class TapToOpen(override val app: String, val gaveUp: String = "") : PhoneDone
+
+    data class Failed(override val app: String, val why: String, val gaveUp: String = "") : PhoneDone
+
     /** The line in the diary for [control] done in this app. */
-    fun action(control: MediaControl) =
-        ToolAction(app, control.what, failure == null, kind = control.name.lowercase())
+    fun action(control: MediaControl) = ToolAction(app, control.what, this !is Failed, kind = ActionKind.Media(control))
 }
 
-/** What plays on the phone, or [unknown] with the reason nothing is known. */
-data class NowPlaying(
-    val app: String = "",
-    val title: String = "",
-    val artist: String = "",
-    val playing: Boolean = false,
-    val unknown: String? = null
-)
+/** What plays on the phone, or why nothing is known. */
+sealed interface NowPlaying {
+    data class Known(val app: String, val title: String, val artist: String, val playing: Boolean) : NowPlaying
+    data class Unknown(val reason: String) : NowPlaying
+}
 
 /** [Phone] as tools for the model. */
 internal class PhoneTools(private val phone: Phone) {
@@ -100,22 +99,31 @@ internal class PhoneTools(private val phone: Phone) {
         ToolSpec("now_playing", "What plays on the phone now.", InputSchema.of()),
     )
 
-    /** Runs [name] when it is one of these tools: what the model is told, and the diary's line for it. Null for another tool. */
-    suspend fun run(name: String, input: JsonObject): Pair<ToolResult, ToolAction?>? = when (name) {
+    /** Runs [name] when it is one of these tools. Null for another tool. */
+    suspend fun run(name: String, input: JsonObject): ToolRun? = when (name) {
         "directions" -> {
             val asked = VisorJson.decodeFromJsonElement<Directions>(input)
             val to = asked.destination.trim()
-            if (to.isEmpty()) ToolResult("no destination", true) to null
+            if (to.isEmpty()) ToolRun(ToolResult("no destination", true))
             else phone.directions(to, asked.mode.trim()).let { done ->
-                told(done) {
-                    if (it.tapToOpen) "The route to $to waits in a notification on the phone; tapping it opens ${it.app.ifEmpty { "the map app" }}."
-                    else "The route to $to is open in ${it.app.ifEmpty { "the map app" }} on the phone; the wearer starts it there."
-                } to ToolAction(
-                    done.app,
-                    "Directions · $to",
-                    done.failure == null && !done.tapToOpen,
-                    kind = "directions",
-                    subject = to
+                val maps = done.app.ifEmpty { "the map app" }
+                ToolRun(
+                    when (done) {
+                        is PhoneDone.Failed -> told(done)
+                        is PhoneDone.TapToOpen -> ToolResult("The route to $to waits in a notification on the phone; tapping it opens $maps.", false)
+                        is PhoneDone.Opened, is PhoneDone.Played ->
+                            ToolResult("The route to $to is open in $maps on the phone; the wearer starts it there.", false)
+                    },
+                    ToolAction(
+                        done.app,
+                        "Directions · $to",
+                        when (done) {
+                            is PhoneDone.Opened, is PhoneDone.Played -> true
+                            is PhoneDone.TapToOpen, is PhoneDone.Failed -> false
+                        },
+                        kind = ActionKind.Directions,
+                        subject = to
+                    ),
                 )
             }
         }
@@ -124,22 +132,30 @@ internal class PhoneTools(private val phone: Phone) {
             val asked = VisorJson.decodeFromJsonElement<Play>(input)
             val query = asked.query.trim()
             phone.play(query, asked.app.trim()).let { done ->
-                // Which step gave up, for the answer to say.
-                val why = done.gaveUp.takeIf { it.isNotEmpty() }?.let { ": $it" }.orEmpty()
-                told(done) {
-                    when {
+                ToolRun(
+                    when (done) {
+                        is PhoneDone.Failed -> told(done)
                         // The negative first: a small model reads "open on the search" as "playing".
-                        it.tapToOpen -> "Nothing is playing yet$why. ${it.app} needs a tap: a notification on the phone opens it on the search."
-                        it.opened -> "Nothing is playing yet$why. ${it.app} is open on the phone on the search; the wearer picks the song there."
-                        it.playing.isNotEmpty() -> "Playing in ${it.app}: ${it.playing}."
-                        else -> "Playing in ${it.app}."
-                    }
-                } to ToolAction(
-                    done.app,
-                    if (query.isEmpty()) "Play" else "Play · $query",
-                    done.failure == null && !done.opened && !done.tapToOpen,
-                    kind = "play_media",
-                    subject = query,
+                        is PhoneDone.TapToOpen -> ToolResult(
+                            "Nothing is playing yet${because(done.gaveUp)}. ${done.app} needs a tap: a notification on the phone opens it on the search.",
+                            false
+                        )
+                        is PhoneDone.Opened -> ToolResult(
+                            "Nothing is playing yet${because(done.gaveUp)}. ${done.app} is open on the phone on the search; the wearer picks the song there.",
+                            false
+                        )
+                        is PhoneDone.Played -> ToolResult(
+                            if (done.playing.isNotEmpty()) "Playing in ${done.app}: ${done.playing}." else "Playing in ${done.app}.",
+                            false
+                        )
+                    },
+                    ToolAction(
+                        done.app,
+                        if (query.isEmpty()) "Play" else "Play · $query",
+                        done is PhoneDone.Played,
+                        kind = ActionKind.PlayMedia,
+                        subject = query,
+                    ),
                 )
             }
         }
@@ -148,31 +164,37 @@ internal class PhoneTools(private val phone: Phone) {
             val action = VisorJson.decodeFromJsonElement<Control>(input).action.trim()
             val control =
                 MediaControl.entries.firstOrNull { it.name.equals(action, ignoreCase = true) }
-            if (control == null) ToolResult("unknown action", true) to null
-            else phone.control(control)
-                .let { done -> told(done) { "Done: ${control.done}." } to done.action(control) }
+            if (control == null) ToolRun(ToolResult("unknown action", true))
+            else phone.control(control).let { done ->
+                ToolRun(
+                    when (done) {
+                        is PhoneDone.Failed -> told(done)
+                        is PhoneDone.Played, is PhoneDone.Opened, is PhoneDone.TapToOpen -> ToolResult("Done: ${control.done}.", false)
+                    },
+                    done.action(control),
+                )
+            }
         }
 
-        "now_playing" -> phone.nowPlaying().let { now ->
-            val text =
-                now.unknown ?: (if (now.playing) "Playing" else "Paused") + " in ${now.app}: " +
-                now.title.ifEmpty { "an untitled item" } + if (now.artist.isNotEmpty()) " by ${now.artist}" else ""
-            ToolResult(text, false) to null
-        }
+        "now_playing" -> ToolRun(
+            ToolResult(
+                when (val now = phone.nowPlaying()) {
+                    is NowPlaying.Unknown -> now.reason
+                    is NowPlaying.Known -> (if (now.playing) "Playing" else "Paused") + " in ${now.app}: " +
+                        now.title.ifEmpty { "an untitled item" } + if (now.artist.isNotEmpty()) " by ${now.artist}" else ""
+                },
+                false
+            )
+        )
 
         else -> null
     }
 
-    private fun told(done: PhoneDone, ok: (PhoneDone) -> String) =
-        if (done.failure != null) ToolResult(
-            "It did not work: ${
-                listOf(
-                    done.gaveUp,
-                    done.failure
-                ).filter { it.isNotEmpty() }.joinToString("; ")
-            }.", true
-        )
-        else ToolResult(ok(done), false)
+    private fun told(done: PhoneDone.Failed) =
+        ToolResult("It did not work: ${listOf(done.gaveUp, done.why).filter { it.isNotEmpty() }.joinToString("; ")}.", true)
+
+    /** Which step gave up, for the answer to say. */
+    private fun because(gaveUp: String) = if (gaveUp.isEmpty()) "" else ": $gaveUp"
 
     // What the model writes for each tool.
     @Serializable

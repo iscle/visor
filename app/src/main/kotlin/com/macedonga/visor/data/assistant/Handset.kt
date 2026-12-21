@@ -2,6 +2,7 @@ package com.macedonga.visor.data.assistant
 
 import com.macedonga.visor.data.assistant.InputSchema.Companion.text
 import com.macedonga.visor.data.assistant.InputSchema.Property
+import com.macedonga.visor.domain.model.assistant.ActionKind
 import com.macedonga.visor.domain.model.assistant.ToolAction
 import com.macedonga.visor.domain.model.assistant.ToolResult
 import com.macedonga.visor.domain.util.IntField
@@ -215,17 +216,17 @@ internal class HandsetTools(private val handset: Handset, private val messaging:
     )
 
     /** Runs [name] when it is one of these tools: what the model is told, and the diary's line for it. Null for another tool. */
-    suspend fun run(name: String, input: JsonObject): Pair<ToolResult, ToolAction?>? = when (name) {
+    suspend fun run(name: String, input: JsonObject): ToolRun? = when (name) {
         "call" -> {
             val asked = VisorJson.decodeFromJsonElement<Call>(input)
             val who = asked.who.trim()
-            if (who.isEmpty()) ToolResult("no one to call", true) to null
+            if (who.isEmpty()) ToolRun(ToolResult("no one to call", true))
             else acted(
                 handset.call(
                     who,
                     asked.kind.trim(),
                     asked.app.trim().equals("whatsapp", true)
-                ), "Call", "call", who
+                ), "Call", ActionKind.Call, who
             )
         }
 
@@ -234,47 +235,45 @@ internal class HandsetTools(private val handset: Handset, private val messaging:
             val to = asked.to.trim()
             val message = asked.text.trim()
             when {
-                to.isEmpty() -> ToolResult("no one to text", true) to null
-                message.isEmpty() -> ToolResult(
+                to.isEmpty() -> ToolRun(ToolResult("no one to text", true))
+                message.isEmpty() -> ToolRun(ToolResult(
                     "no message; ask the wearer what to say",
                     true
-                ) to null
+                ))
 
-                else -> acted(handset.text(to, asked.kind.trim(), message), "Text", "send_text", to)
+                else -> acted(handset.text(to, asked.kind.trim(), message), "Text", ActionKind.SendText, to)
             }
         }
 
-        "messages" -> messages(VisorJson.decodeFromJsonElement<From>(input).from.trim()) to null
-        "location" -> handset.location().let { ToolResult(it.text, it.failed) to null }
-        "phone_status" -> handset.status().let { ToolResult(it.text, it.failed) to null }
+        "messages" -> ToolRun(messages(VisorJson.decodeFromJsonElement<From>(input).from.trim()))
+        "location" -> handset.location().let { ToolRun(ToolResult(it.text, it.failed)) }
+        "phone_status" -> handset.status().let { ToolRun(ToolResult(it.text, it.failed)) }
         "calendar" -> VisorJson.decodeFromJsonElement<Days>(input).let {
             handset.calendar(
                 (it.from ?: 0).coerceIn(-7, 365),
                 (it.days ?: 1).coerceIn(1, 14)
             )
         }.let {
-            ToolResult(it.text, it.failed) to null
+            ToolRun(ToolResult(it.text, it.failed))
         }
 
         "weather" -> VisorJson.decodeFromJsonElement<Weather>(input)
             .let { handset.weather(it.place.trim(), (it.days ?: 1).coerceIn(1, 7)) }.let {
-            ToolResult(it.text, it.failed) to null
+            ToolRun(ToolResult(it.text, it.failed))
         }
 
         "find_phone" -> {
             val stop = VisorJson.decodeFromJsonElement<Find>(input).stop
             val done = handset.findPhone(stop)
-            ToolResult(done.text, done.failed) to if (stop) null else ToolAction(
-                "",
-                "Ring the phone",
-                !done.failed,
-                kind = "find_phone"
+            ToolRun(
+                ToolResult(done.text, done.failed),
+                if (stop) null else ToolAction("", "Ring the phone", !done.failed, kind = ActionKind.FindPhone),
             )
         }
 
         "recent_calls" -> VisorJson.decodeFromJsonElement<Calls>(input)
             .let { handset.recentCalls((it.count ?: 5).coerceIn(1, 20), it.missed) }.let {
-            ToolResult(it.text, it.failed) to null
+            ToolRun(ToolResult(it.text, it.failed))
         }
 
         "reply_message" -> {
@@ -282,11 +281,11 @@ internal class HandsetTools(private val handset: Handset, private val messaging:
             val to = asked.to.trim()
             val message = asked.text.trim()
             when {
-                to.isEmpty() -> ToolResult("no conversation named", true) to null
-                message.isEmpty() -> ToolResult(
+                to.isEmpty() -> ToolRun(ToolResult("no conversation named", true))
+                message.isEmpty() -> ToolRun(ToolResult(
                     "no reply; ask the wearer what to say",
                     true
-                ) to null
+                ))
 
                 else -> reply(to, asked.app.trim(), message)
             }
@@ -298,30 +297,30 @@ internal class HandsetTools(private val handset: Handset, private val messaging:
             val time = asked.time.trim()
             val at = if (time.isEmpty()) null else wallClock(time)
             when {
-                what.isEmpty() -> ToolResult(
+                what.isEmpty() -> ToolRun(ToolResult(
                     "nothing to remind of; ask the wearer what",
                     true
-                ) to null
+                ))
 
-                time.isNotEmpty() && at == null -> ToolResult(
+                time.isNotEmpty() && at == null -> ToolRun(ToolResult(
                     "the time \"$time\" is not understood; give it as 2026-12-20T18:30",
                     true
-                ) to null
+                ))
 
-                at != null && at <= System.currentTimeMillis() -> ToolResult(
+                at != null && at <= System.currentTimeMillis() -> ToolRun(ToolResult(
                     "that time has passed; ask the wearer when",
                     true
-                ) to null
+                ))
 
-                else -> acted(handset.remind(what, at), "Reminder", "set_reminder", what)
+                else -> acted(handset.remind(what, at), "Reminder", ActionKind.SetReminder, what)
             }
         }
 
-        "reminders" -> handset.reminders().let { ToolResult(it.text, it.failed) to null }
+        "reminders" -> handset.reminders().let { ToolRun(ToolResult(it.text, it.failed)) }
         "delete_reminder" -> {
             val what = VisorJson.decodeFromJsonElement<Remind>(input).text.trim()
-            if (what.isEmpty()) ToolResult("no reminder named", true) to null
-            else acted(handset.forgetReminder(what), "Deleted reminder", "delete_reminder", what)
+            if (what.isEmpty()) ToolRun(ToolResult("no reminder named", true))
+            else acted(handset.forgetReminder(what), "Deleted reminder", ActionKind.DeleteReminder, what)
         }
 
         else -> null
@@ -343,8 +342,8 @@ internal class HandsetTools(private val handset: Handset, private val messaging:
         }, false)
     }
 
-    private fun reply(to: String, app: String, message: String): Pair<ToolResult, ToolAction?> {
-        val phone = messaging() ?: return ToolResult(NO_LISTENER, true) to null
+    private fun reply(to: String, app: String, message: String): ToolRun {
+        val phone = messaging() ?: return ToolRun(ToolResult(NO_LISTENER, true))
         val found = phone.chats().filter {
             matches(
                 it,
@@ -354,34 +353,30 @@ internal class HandsetTools(private val handset: Handset, private val messaging:
         val chat = found.singleOrNull()
             ?: found.singleOrNull { plain(it.conversation.sender) == plain(to) }
             ?: return if (found.isEmpty()) {
-                ToolResult(
+                ToolRun(ToolResult(
                     "No conversation with $to in the phone's notifications. For a text message, use send_text.",
                     false
-                ) to null
+                ))
             } else {
-                ToolResult(
+                ToolRun(ToolResult(
                     "Several conversations match: ${found.joinToString("; ") { "${it.conversation.sender} on ${it.conversation.app}" }}. Ask the wearer which one.",
                     false
-                ) to null
+                ))
             }
         val c = chat.conversation
-        if (!chat.canReply) return ToolResult(
+        if (!chat.canReply) return ToolRun(ToolResult(
             "${c.app} takes no reply from its notification.",
             true
-        ) to null
+        ))
         val why = phone.reply(c, message)
         val ok = why == null
-        return ToolResult(
-            if (ok) "Sent to ${c.sender} on ${c.app}: \"$message\"." else "The reply to ${c.sender} did not go: $why.",
-            !ok
-        ) to
-                ToolAction(
-                    "",
-                    "Reply · ${c.sender}",
-                    ok,
-                    kind = "reply_message",
-                    subject = c.sender
-                )
+        return ToolRun(
+            ToolResult(
+                if (ok) "Sent to ${c.sender} on ${c.app}: \"$message\"." else "The reply to ${c.sender} did not go: $why.",
+                !ok
+            ),
+            ToolAction("", "Reply · ${c.sender}", ok, kind = ActionKind.ReplyMessage, subject = c.sender),
+        )
     }
 
     /** A conversation named [what]: by its name, a sender in it, or its app. */
@@ -397,18 +392,12 @@ internal class HandsetTools(private val handset: Handset, private val messaging:
     private fun acted(
         done: HandsetDone,
         what: String,
-        kind: String,
+        kind: ActionKind,
         asked: String
-    ): Pair<ToolResult, ToolAction?> {
-        if (done.asked) return ToolResult(done.text, false) to null
+    ): ToolRun {
+        if (done.asked) return ToolRun(ToolResult(done.text, false))
         val whom = done.subject.ifEmpty { asked }
-        return ToolResult(done.text, done.failed) to ToolAction(
-            "",
-            "$what · $whom",
-            !done.failed,
-            kind = kind,
-            subject = whom
-        )
+        return ToolRun(ToolResult(done.text, done.failed), ToolAction("", "$what · $whom", !done.failed, kind = kind, subject = whom))
     }
 
     private companion object {

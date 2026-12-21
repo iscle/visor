@@ -4,6 +4,7 @@ import com.macedonga.visor.data.assistant.mcp.DefaultMcpRepository
 import com.macedonga.visor.data.assistant.mcp.ExposedTool
 import com.macedonga.visor.data.assistant.mcp.Toolbox
 import com.macedonga.visor.domain.model.assistant.AssistantConfig
+import com.macedonga.visor.domain.model.assistant.ActionKind
 import com.macedonga.visor.domain.model.assistant.CameraAction
 import com.macedonga.visor.domain.model.assistant.ToolAction
 import com.macedonga.visor.domain.model.assistant.ToolResult
@@ -92,7 +93,7 @@ internal class TurnTools(
                 "Glasses",
                 cameraAction.title,
                 !result.isError,
-                kind = cameraAction.tool
+                kind = ActionKind.Camera(cameraAction)
             )
             return result
         }
@@ -101,17 +102,17 @@ internal class TurnTools(
             return ToolResult("the glasses stop listening after your answer", false)
         }
         memory.run(name, input, turn.remembered)?.let { return it }
-        (phoneTools.run(name, input) ?: handsetTools.run(name, input))?.let { (result, action) ->
-            action?.let(turn.actions::add)
-            return result
+        (phoneTools.run(name, input) ?: handsetTools.run(name, input))?.let { run ->
+            run.action?.let(turn.actions::add)
+            return run.result
         }
         val glasses = turn.glasses
         if (glasses != null) glasses.tools.find { it.short == name }
             ?.let { return glasses.call(it.full, input) }
         turn.box.find(name)?.let { tool ->
-            val (result, action) = hub.call(tool, input, turn.photo)
-            action?.let(turn.actions::add)
-            return result
+            val run = hub.call(tool, input, turn.photo)
+            run.action?.let(turn.actions::add)
+            return run.result
         }
         val app = turn.appNames[name] ?: return ToolResult("unknown tool", true)
         val result = app.run(input)

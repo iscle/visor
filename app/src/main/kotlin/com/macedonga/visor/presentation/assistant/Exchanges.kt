@@ -57,11 +57,11 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import coil3.compose.AsyncImage
 import com.macedonga.visor.R
-import com.macedonga.visor.domain.model.assistant.ANSWER_TOO_LATE
+import com.macedonga.visor.domain.model.assistant.ActionKind
 import com.macedonga.visor.domain.model.assistant.CameraAction
 import com.macedonga.visor.domain.model.assistant.MediaControl
-import com.macedonga.visor.domain.model.assistant.ON_GLASSES
 import com.macedonga.visor.domain.model.assistant.ToolAction
+import com.macedonga.visor.domain.model.assistant.TurnProblem
 import com.macedonga.visor.domain.model.assistant.TurnRecord
 import com.macedonga.visor.domain.model.assistant.TurnSource
 import com.macedonga.visor.presentation.common.VisorIcons
@@ -84,7 +84,7 @@ private const val WAITING_MS = 120_000L
 
 /** Still waiting for its answer: asked moments ago, or asked again ([asking]). */
 internal fun TurnRecord.awaiting(asking: Set<String> = emptySet(), now: Long = System.currentTimeMillis()) =
-    answer.isEmpty() && problem.isEmpty() && (now - at < WAITING_MS || interactionId in asking)
+    answer.isEmpty() && problem == TurnProblem.None && (now - at < WAITING_MS || interactionId in asking)
 
 /** As tall as the parent and [amount] more above and below it. */
 private fun Modifier.overhang(amount: Dp) = layout { measurable, constraints ->
@@ -260,9 +260,10 @@ internal fun Exchange(
 @Composable
 private fun Answer(turn: TurnRecord, shown: Int, waiting: Boolean) {
     val colors = Visor.colors
+    val problem = turn.problem
     when {
-        turn.problem == ON_GLASSES -> Text(stringResource(R.string.meta_ai_on_glasses), style = Visor.type.label, color = colors.textTertiary)
-        (turn.problem.isNotEmpty() && turn.problem != ANSWER_TOO_LATE) || (turn.answer.isEmpty() && !waiting) ->
+        problem == TurnProblem.OnGlasses -> Text(stringResource(R.string.meta_ai_on_glasses), style = Visor.type.label, color = colors.textTertiary)
+        problem is TurnProblem.Failed || (turn.answer.isEmpty() && !waiting) ->
             Text(stringResource(R.string.meta_ai_unanswered), style = Visor.type.label, color = colors.textTertiary)
         turn.answer.isEmpty() -> Thinking()
         else -> {
@@ -275,7 +276,7 @@ private fun Answer(turn: TurnRecord, shown: Int, waiting: Boolean) {
                 withStyle(SpanStyle(color = Color.Transparent)) { append(text.substring(shown)) }
             }
             Text(annotated, style = Visor.type.body, color = colors.textPrimary)
-            if (turn.problem == ANSWER_TOO_LATE) {
+            if (problem == TurnProblem.TooLate) {
                 Text(stringResource(R.string.meta_ai_too_late), style = Visor.type.label, color = colors.textTertiary, modifier = Modifier.padding(top = 6.dp))
             }
         }
@@ -285,18 +286,17 @@ private fun Answer(turn: TurnRecord, shown: Int, waiting: Boolean) {
 /** Who did [ToolAction] and what, in the app's language for Visor's own tools; a server's words as it gave them. */
 @Composable
 private fun ToolAction.words(): Pair<String, String> {
-    val camera = CameraAction.entries.firstOrNull { it.tool == kind }
-    val control = MediaControl.entries.firstOrNull { it.name.lowercase() == kind }
-    val by = if (camera != null) stringResource(R.string.glasses_title) else server.ifEmpty { stringResource(R.string.meta_ai_phone) }
-    val did = when {
-        kind == "directions" -> stringResource(R.string.phone_directions, subject)
-        kind == "play_media" -> if (subject.isEmpty()) stringResource(R.string.gallery_play) else stringResource(R.string.phone_play, subject)
-        kind == "call" -> stringResource(R.string.meta_ai_call, subject)
-        kind == "send_text" -> stringResource(R.string.meta_ai_text, subject)
-        kind == "reply_message" -> stringResource(R.string.meta_ai_reply, subject)
-        kind == "find_phone" -> stringResource(R.string.meta_ai_find_phone)
-        control != null -> stringResource(
-            when (control) {
+    val kind = kind
+    val by = if (kind is ActionKind.Camera) stringResource(R.string.glasses_title) else server.ifEmpty { stringResource(R.string.meta_ai_phone) }
+    val did = when (kind) {
+        ActionKind.Directions -> stringResource(R.string.phone_directions, subject)
+        ActionKind.PlayMedia -> if (subject.isEmpty()) stringResource(R.string.gallery_play) else stringResource(R.string.phone_play, subject)
+        ActionKind.Call -> stringResource(R.string.meta_ai_call, subject)
+        ActionKind.SendText -> stringResource(R.string.meta_ai_text, subject)
+        ActionKind.ReplyMessage -> stringResource(R.string.meta_ai_reply, subject)
+        ActionKind.FindPhone -> stringResource(R.string.meta_ai_find_phone)
+        is ActionKind.Media -> stringResource(
+            when (kind.control) {
                 MediaControl.PAUSE -> R.string.meta_ai_pause
                 MediaControl.RESUME -> R.string.meta_ai_resume
                 MediaControl.NEXT -> R.string.meta_ai_next
@@ -305,15 +305,15 @@ private fun ToolAction.words(): Pair<String, String> {
                 MediaControl.RESTART -> R.string.meta_ai_restart
             },
         )
-        camera != null -> stringResource(
-            when (camera) {
+        is ActionKind.Camera -> stringResource(
+            when (kind.action) {
                 CameraAction.TAKE_PHOTO -> R.string.shutter_take_photo
                 CameraAction.RECORD_VIDEO -> R.string.shutter_record_video
                 CameraAction.RECORD_HYPERLAPSE -> R.string.meta_ai_hyperlapse
                 CameraAction.STOP_RECORDING -> R.string.live_stop_recording
             },
         )
-        else -> what
+        ActionKind.SetReminder, ActionKind.DeleteReminder, ActionKind.Server, is ActionKind.Other -> what
     }
     return by to did
 }

@@ -9,6 +9,7 @@ import com.macedonga.visor.data.assistant.liveProtocol
 import com.macedonga.visor.data.assistant.toModelJpeg
 import com.macedonga.visor.data.assistant.why
 import com.macedonga.visor.domain.model.assistant.Provider
+import com.macedonga.visor.domain.model.assistant.TurnProblem
 import com.macedonga.visor.domain.model.assistant.TurnRecord
 import com.macedonga.visor.domain.model.assistant.TurnSource
 import com.macedonga.visor.domain.util.runSuspendCatching
@@ -59,7 +60,7 @@ internal class LiveTurns(
         if (audio != null) turns.keepAudio(sub, audio)
         val image = runSuspendCatching { liveFrame() }.getOrNull()?.let { it.toModelJpeg() }
         if (image != null) turns.keepPhoto(sub, image)
-        var problem = ""
+        var problem: TurnProblem = TurnProblem.None
         val reply = try {
             brain.answer(
                 initialQuestion,
@@ -71,7 +72,7 @@ internal class LiveTurns(
                 fallbackQuestion = question
             )
         } catch (error: Exception) {
-            problem = error.why() + turns.lanHint(error)
+            problem = TurnProblem.Failed(error.why() + turns.lanHint(error))
             Reply(turns.fallback(language.spoken(l)))
         }
         val text = reply.text
@@ -90,7 +91,7 @@ internal class LiveTurns(
             answering.deliver(l, sub, shownQuestion, text, live = true, heardAudio = reply.heardAudio)
         } catch (error: Exception) {
             say("Live AI: the answer did not reach the glasses: ${error.message}")
-            turns.update(sub) { it.copy(problem = error.why()) }
+            turns.update(sub) { it.copy(problem = TurnProblem.Failed(error.why())) }
         }
     }
 

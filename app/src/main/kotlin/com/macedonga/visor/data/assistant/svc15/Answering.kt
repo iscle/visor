@@ -16,10 +16,10 @@ import com.macedonga.visor.data.assistant.Voice
 import com.macedonga.visor.data.assistant.soundsVisual
 import com.macedonga.visor.data.assistant.toModelJpeg
 import com.macedonga.visor.data.assistant.why
-import com.macedonga.visor.domain.model.assistant.ANSWER_TOO_LATE
 import com.macedonga.visor.domain.model.assistant.AssistantPhase
 import com.macedonga.visor.domain.model.assistant.CameraAction
 import com.macedonga.visor.domain.model.assistant.TtsPath
+import com.macedonga.visor.domain.model.assistant.TurnProblem
 import com.macedonga.visor.domain.model.assistant.TurnRecord
 import com.macedonga.visor.domain.model.assistant.asAnswer
 import com.macedonga.visor.domain.util.runSuspendCatching
@@ -80,7 +80,7 @@ internal class Answering(
                 l,
                 interaction
             )
-        ) return turns.update(interaction) { it.copy(problem = "the glasses closed this question") }
+        ) return turns.update(interaction) { it.copy(problem = TurnProblem.Failed("the glasses closed this question")) }
         session.show(l, AssistantPhase.THINKING)
         try {
             val text = brain.phrase(what, language.spoken(l))
@@ -88,7 +88,7 @@ internal class Answering(
             deliver(l, interaction, transcript, text)
         } catch (error: Exception) {
             say("Could not answer: ${error.message}")
-            turns.update(interaction) { it.copy(problem = error.why()) }
+            turns.update(interaction) { it.copy(problem = TurnProblem.Failed(error.why())) }
         } finally {
             session.show(l, AssistantPhase.LISTENING)
         }
@@ -117,12 +117,12 @@ internal class Answering(
             } catch (error: Exception) {
                 l.partnerSession(interaction)?.let(l::end)
                 say("Could not finish the 3p question: ${error.message}")
-                turns.update(turn) { it.copy(problem = error.why()) }
+                turns.update(turn) { it.copy(problem = TurnProblem.Failed(error.why())) }
                 return
             }
         }
         session.show(l, AssistantPhase.THINKING)
-        var problem = ""
+        var problem: TurnProblem = TurnProblem.None
         // During the Live every question comes with the picture: the wearer is showing it.
         val live = if (store.config.value.vision) runSuspendCatching { liveFrame() }.getOrNull()
             ?.let { it.toModelJpeg() } else null
@@ -203,18 +203,18 @@ internal class Answering(
                 )
             }
         } catch (error: Exception) {
-            problem = error.why() + turns.lanHint(error)
+            problem = TurnProblem.Failed(error.why() + turns.lanHint(error))
             Reply(turns.fallback(language.spoken(l)))
         }
         val text = reply.text
         val diaryText = text.ifEmpty { reply.actions.asAnswer() }
         val shownQuestion =
             if (audio != null && !reply.heardAudio && fallbackTranscript.isNotBlank()) fallbackTranscript else transcript
-        if (audio != null && !reply.heardAudio && problem.isEmpty()) say("This model refused audio; answered from the transcript")
+        if (audio != null && !reply.heardAudio && problem == TurnProblem.None) say("This model refused audio; answered from the transcript")
         // Without simplified forwarding the VARM follows the audio, and the glasses keep waiting for it until then.
         if (l.simplified && interaction !in l.partnerTurns) waiting.cancel()
         val modelMs = System.currentTimeMillis() - started
-        if (problem.isNotEmpty()) say("The model did not answer: $problem")
+        if (problem != TurnProblem.None) say("The model did not answer: ${problem.text}")
         if (interaction in l.closed || (interaction in l.partnerTurns && (session.link !== l || !l.partnerCanAnswer(
                 interaction
             )))
@@ -223,12 +223,12 @@ internal class Answering(
             say("The glasses closed this turn before the answer was ready (${modelMs / 1000} s); not sending it")
             // A turn whose every action worked and that has nothing to say lost nothing to the close.
             val done =
-                text.isEmpty() && problem.isEmpty() && reply.actions.isNotEmpty() && reply.actions.all { it.ok }
+                text.isEmpty() && problem == TurnProblem.None && reply.actions.isNotEmpty() && reply.actions.all { it.ok }
             turns.update(turn) {
                 it.copy(
                     question = shownQuestion.ifEmpty { it.question },
                     answer = diaryText,
-                    problem = if (done) "" else ANSWER_TOO_LATE,
+                    problem = if (done) TurnProblem.None else TurnProblem.TooLate,
                     modelMs = modelMs,
                     remembered = reply.remembered,
                     actions = reply.actions
@@ -250,7 +250,7 @@ internal class Answering(
         if (reply.ends) say("The model ended the conversation: the glasses stop listening after this answer")
         // Every tool did what was asked and that is the answer, such as music that now plays: the turn ends without a word.
         val quiet =
-            store.config.value.quietAfterActions && problem.isEmpty() && (!l.sessionTurn || interaction in l.partnerTurns) &&
+            store.config.value.quietAfterActions && problem == TurnProblem.None && (!l.sessionTurn || interaction in l.partnerTurns) &&
                     reply.actions.isNotEmpty() && reply.actions.all { it.ok } && !ASKS.containsMatchIn(
                 text
             )
@@ -274,7 +274,7 @@ internal class Answering(
         } catch (error: Exception) {
             l.partnerSession(interaction)?.let(l::end)
             say("The answer did not reach the glasses: ${error.message}")
-            turns.update(turn) { it.copy(problem = error.why()) }
+            turns.update(turn) { it.copy(problem = TurnProblem.Failed(error.why())) }
         } finally {
             waiting.cancel()
             session.show(l, AssistantPhase.LISTENING)

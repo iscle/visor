@@ -9,6 +9,7 @@ import com.macedonga.visor.data.assistant.GlassesToolbox
 import com.macedonga.visor.data.assistant.Messaging
 import com.macedonga.visor.data.assistant.ModelConversation
 import com.macedonga.visor.data.assistant.Phone
+import com.macedonga.visor.data.assistant.PhoneDone
 import com.macedonga.visor.data.assistant.Visual
 import com.macedonga.visor.data.assistant.slot
 import com.macedonga.visor.data.assistant.why
@@ -19,6 +20,7 @@ import com.macedonga.visor.data.proto.oculus.snappmanager.CompanionDeviceAppID
 import com.macedonga.visor.domain.model.assistant.AssistantPhase
 import com.macedonga.visor.domain.model.assistant.MediaControl
 import com.macedonga.visor.domain.model.assistant.ToolAction
+import com.macedonga.visor.domain.model.assistant.TurnProblem
 import com.macedonga.visor.domain.model.assistant.TurnRecord
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -202,7 +204,7 @@ internal class VoiceActions(
         }
         if (reply == null) {
             waiting.cancel()
-            turns.update(interaction) { it.copy(problem = "${claim.app} did not answer") }
+            turns.update(interaction) { it.copy(problem = TurnProblem.Failed("${claim.app} did not answer")) }
             return answering.speakTurn(
                 l,
                 interaction,
@@ -225,7 +227,7 @@ internal class VoiceActions(
             turns.update(interaction) { it.copy(sentMs = sentMs) }
         } catch (error: Exception) {
             say("${claim.app}'s answer did not reach the glasses: ${error.message}")
-            turns.update(interaction) { it.copy(problem = error.why()) }
+            turns.update(interaction) { it.copy(problem = TurnProblem.Failed(error.why())) }
         } finally {
             waiting.cancel()
             session.show(l, AssistantPhase.LISTENING)
@@ -302,11 +304,15 @@ internal class VoiceActions(
                 actions = listOf(done.action(control))
             )
         )
-        say(if (done.failure == null) "${control.what}: done in ${done.app.ifEmpty { "the phone's player" }}" else "${control.what} did not work: ${done.failure}")
+        val failure = when (done) {
+            is PhoneDone.Failed -> done.why
+            is PhoneDone.Played, is PhoneDone.Opened, is PhoneDone.TapToOpen -> null
+        }
+        say(if (failure == null) "${control.what}: done in ${done.app.ifEmpty { "the phone's player" }}" else "${control.what} did not work: $failure")
         answering.speakTurn(
             l, interaction, transcript,
-            if (done.failure == null) "Tell the wearer in two or three words that ${control.done}."
-            else "Tell the wearer briefly that it did not work: ${done.failure}.",
+            if (failure == null) "Tell the wearer in two or three words that ${control.done}."
+            else "Tell the wearer briefly that it did not work: $failure.",
         )
     }
 

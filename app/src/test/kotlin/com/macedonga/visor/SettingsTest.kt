@@ -17,6 +17,7 @@ import android.speech.RecognitionSupport
 import android.speech.SpeechRecognizer
 import androidx.core.net.toUri
 import com.macedonga.visor.data.assistant.Fields
+import com.macedonga.visor.data.assistant.PhoneDone
 import com.macedonga.visor.data.assistant.api.ResponsesRequest
 import com.macedonga.visor.data.preferences.DefaultPinRepository
 import com.macedonga.visor.data.webapps.DefaultWebAppBluetoothRepository
@@ -820,7 +821,7 @@ class SettingsTest {
         val launch = Intent.ACTION_MAIN to Intent.CATEGORY_LAUNCHER
         install("play.alpha", "aa", play, launch)
         install("play.beta", "bb", play, launch)
-        assertNotNull(s.phone().play("", "").failure)
+        assertTrue(s.phone().play("", "") is PhoneDone.Failed)
         assertEquals("beta", s.phone().play("", "beta").app)
         assertEquals("beta", s.phone().play("", "").app)
         restart()

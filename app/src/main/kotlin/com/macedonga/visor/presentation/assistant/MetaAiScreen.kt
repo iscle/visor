@@ -54,7 +54,7 @@ import androidx.core.content.FileProvider
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.macedonga.visor.R
-import com.macedonga.visor.domain.model.assistant.ON_GLASSES
+import com.macedonga.visor.domain.model.assistant.TurnProblem
 import com.macedonga.visor.domain.model.assistant.TurnRecord
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.common.asHeading
@@ -356,7 +356,7 @@ private fun Actions(
                     val answered = turn.answer.isNotEmpty()
                     if (answered) ActionRow(VisorIcons.Copy, stringResource(R.string.meta_ai_copy)) { then { onCopy(turn) } }
                     if (answered) ActionRow(VisorIcons.Share, stringResource(R.string.meta_ai_share)) { then { onShare(turn) } }
-                    if (turn.problem != ON_GLASSES && !turn.awaiting(asking)) ActionRow(VisorIcons.Replay, stringResource(R.string.meta_ai_again)) { then { onAgain(turn) } }
+                    if (turn.problem != TurnProblem.OnGlasses && !turn.awaiting(asking)) ActionRow(VisorIcons.Replay, stringResource(R.string.meta_ai_again)) { then { onAgain(turn) } }
                     ActionRow(VisorIcons.Reply, stringResource(R.string.meta_ai_continue)) { then { onContinue(pressed.conversation) } }
                     ActionRow(VisorIcons.Trash, stringResource(R.string.meta_ai_delete)) { then { onDelete(setOf(turn.interactionId)) } }
                     val all = whole(pressed.conversation)

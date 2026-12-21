@@ -5,6 +5,7 @@ import com.macedonga.visor.domain.model.assistant.HearingAppState
 import com.macedonga.visor.domain.model.assistant.HearingMode
 import com.macedonga.visor.domain.model.assistant.HearingState
 import com.macedonga.visor.domain.model.assistant.ToolAction
+import com.macedonga.visor.domain.model.assistant.TurnProblem
 import com.macedonga.visor.domain.model.assistant.TurnRecord
 import com.macedonga.visor.domain.model.assistant.asAnswer
 import com.macedonga.visor.domain.model.glasses.BundleState
@@ -208,7 +209,7 @@ class ModelTest {
         assertEquals(listOf(true, false), listOf(120_999L, 121_000L).map { turn.awaiting(now = it) })
         assertTrue(turn.awaiting(setOf("1"), now = 999_999))
         assertFalse(turn.copy(answer = "a").awaiting(setOf("1"), now = 1_000))
-        assertFalse(turn.copy(problem = "p").awaiting(now = 1_000))
+        assertFalse(turn.copy(problem = TurnProblem.Failed("p")).awaiting(now = 1_000))
         val day = LocalDate.of(2026, 3, 4)
         assertEquals(day, turn.copy(at = day.atTime(23, 59).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()).date)
     }
