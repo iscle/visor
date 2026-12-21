@@ -29,6 +29,7 @@ import com.macedonga.visor.presentation.components.RowFrame
 import com.macedonga.visor.presentation.components.Rows
 import com.macedonga.visor.presentation.components.SIDE
 import com.macedonga.visor.presentation.components.TimeSheet
+import com.macedonga.visor.presentation.components.ToggleRow
 import com.macedonga.visor.presentation.components.ValueRow
 import com.macedonga.visor.presentation.components.row
 import com.macedonga.visor.presentation.features.featureSection
@@ -86,6 +87,7 @@ fun BatteryScreen(open: (NavKey) -> Unit, model: BatteryViewModel = hiltViewMode
         featureSection(listOf(Feature.BATTERY_HISTORY, Feature.ADAPTIVE_CHARGING), open)
         item(key = "wake") {
             Rows(
+                row { ToggleRow(stringResource(R.string.battery_adaptive), ui.adaptiveCharging, model::setAdaptiveCharging, sub = stringResource(R.string.battery_adaptive_sub)) },
                 row {
                     RowFrame(
                         stringResource(R.string.battery_wake), onClick = { picking = true },

@@ -23,6 +23,7 @@ data class BatteryUiState(
     /** On charge right now, as the glasses say themselves. */
     val charging: Boolean,
     val wakeAt: Int?,
+    val adaptiveCharging: Boolean,
     /** The chart's right edge, moved on each minute even when the level holds. */
     val now: Long,
 )
@@ -35,12 +36,13 @@ class BatteryViewModel @Inject constructor(
 ) : ViewModel() {
     private val clock = flow { while (true) { emit(System.currentTimeMillis()); delay(60_000) } }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), System.currentTimeMillis())
 
-    val state: StateFlow<BatteryUiState> = uiState(battery.history, lastSeen.battery, connection.state, battery.wakeAt, clock) {
+    val state: StateFlow<BatteryUiState> = uiState(battery.history, lastSeen.battery, connection.state, battery.wakeAt, battery.adaptiveCharging, clock) {
         BatteryUiState(
             history = battery.history.value,
             last = lastSeen.battery.value,
             charging = connection.state.value.deviceState?.battery?.charging == true,
             wakeAt = battery.wakeAt.value,
+            adaptiveCharging = battery.adaptiveCharging.value,
             now = clock.value,
         )
     }
@@ -48,4 +50,6 @@ class BatteryViewModel @Inject constructor(
     fun refresh() = battery.refresh()
 
     fun setWakeAt(minute: Int?) = battery.setWakeAt(minute)
+
+    fun setAdaptiveCharging(on: Boolean) = battery.setAdaptiveCharging(on)
 }

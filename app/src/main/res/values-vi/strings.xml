@@ -1024,6 +1024,8 @@
     <string name="battery_wake">Giờ thường thức dậy</string>
     <string name="battery_wake_sub">Cho những đêm không đặt báo thức</string>
     <string name="battery_wake_clear">Xóa</string>
+    <string name="battery_adaptive">Sạc thích ứng</string>
+    <string name="battery_adaptive_sub">Ban đêm giữ pin dưới mức đầy và sạc xong trước khi bạn thức dậy</string>
     <string name="battery_hours">%1$d giờ %2$d phút</string>
     <string name="battery_minutes">%1$d phút</string>
     <string name="findmy_title">Tìm kính của tôi</string>
