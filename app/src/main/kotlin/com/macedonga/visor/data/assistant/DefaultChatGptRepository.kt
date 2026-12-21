@@ -23,6 +23,7 @@ import com.macedonga.visor.domain.model.assistant.ChatGptSignIn
 import com.macedonga.visor.domain.model.assistant.ModelInfo
 import com.macedonga.visor.domain.model.assistant.ModelRefused
 import com.macedonga.visor.domain.model.assistant.ModelsError
+import com.macedonga.visor.domain.model.assistant.ModelsFailure
 import com.macedonga.visor.domain.model.assistant.OPENAI_API
 import com.macedonga.visor.domain.model.assistant.Refusal
 import com.macedonga.visor.domain.repository.assistant.ChatGptRepository
@@ -282,7 +283,7 @@ class DefaultChatGptRepository @Inject constructor(
         val text = answer.text()
         if (code !in 200..299) {
             note("the model list answered $code: ${text.take(200)}")
-            throw ModelsError(refused = code == 401 || code == 403, message = problem(code, text))
+            throw ModelsError(ModelsFailure.of(code), problem(code, text))
         }
         // {"models": [{slug, display_name, visibility}]}: the ones to show are "list", in the server's order.
         val models = VisorJson.decodeFromString<PlanModels>(text).models

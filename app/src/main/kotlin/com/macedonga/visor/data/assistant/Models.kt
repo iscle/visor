@@ -7,6 +7,7 @@ import com.macedonga.visor.domain.model.assistant.ANTHROPIC_API
 import com.macedonga.visor.domain.model.assistant.AssistantConfig
 import com.macedonga.visor.domain.model.assistant.ModelInfo
 import com.macedonga.visor.domain.model.assistant.ModelsError
+import com.macedonga.visor.domain.model.assistant.ModelsFailure
 import com.macedonga.visor.domain.model.assistant.Provider
 import com.macedonga.visor.domain.util.LooseBoolean
 import com.macedonga.visor.domain.util.LooseList
@@ -30,7 +31,7 @@ internal fun String.bearerHeaders() =
 class ModelList @Inject constructor(private val http: HttpClient) {
     /**
      * The models the configured provider offers, newest first. Asking also proves the key: a refused key throws
-     * [ModelsError] with [ModelsError.refused] set. The ChatGPT plan lists its own, through [plan].
+     * [ModelsError] whose failure is [ModelsFailure.KeyRefused]. The ChatGPT plan lists its own, through [plan].
      */
     suspend fun list(config: AssistantConfig, plan: DefaultChatGptRepository? = null): List<ModelInfo> =
         when (config.provider) {
@@ -80,11 +81,7 @@ class ModelList @Inject constructor(private val http: HttpClient) {
         val text = answer.text()
         if (code !in 200..299) {
             val message = text.errorMessage() ?: text.take(200)
-            throw ModelsError(
-                refused = code == 401 || code == 403,
-                message = message.ifEmpty { "HTTP $code" },
-                why = code.refusal(text)
-            )
+            throw ModelsError(ModelsFailure.of(code, code.refusal(text)), message.ifEmpty { "HTTP $code" })
         }
         return text
     }

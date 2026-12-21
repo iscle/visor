@@ -66,11 +66,12 @@ class SealedStatesTest {
     }
 
     @Test fun `a refused key is told from any other failure`() {
-        assertEquals(ModelsFailure.KeyRefused(Refusal.KEY), ModelsError(refused = true, message = "no", why = Refusal.KEY).failure)
-        assertEquals(ModelsFailure.KeyRefused(null), ModelsError(refused = true, message = "no").failure)
+        assertEquals(ModelsFailure.KeyRefused(Refusal.KEY), ModelsFailure.of(401, Refusal.KEY))
+        assertEquals(ModelsFailure.KeyRefused(null), ModelsFailure.of(403))
         // Gemini's 400 for a wrong key is no refusal by status: only its reason says so.
-        assertEquals(ModelsFailure.Other(Refusal.KEY), ModelsError(refused = false, message = "bad", why = Refusal.KEY).failure)
-        assertEquals("bad", ModelsError(refused = false, message = "bad").message)
+        assertEquals(ModelsFailure.Other(Refusal.KEY), ModelsFailure.of(400, Refusal.KEY))
+        assertEquals(ModelsFailure.Other(null), ModelsFailure.of(500))
+        assertEquals("bad", ModelsError(ModelsFailure.of(500), "bad").message)
     }
 
     @Test fun `an account row shows the outcome before it while it links again`() {
