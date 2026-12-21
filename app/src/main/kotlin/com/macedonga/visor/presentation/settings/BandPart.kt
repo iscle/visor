@@ -19,6 +19,7 @@ import com.macedonga.visor.domain.model.band.BandSetupFailure
 import com.macedonga.visor.domain.model.band.BandSetupStatus
 import com.macedonga.visor.domain.model.band.ShareFailure
 import com.macedonga.visor.domain.model.band.ShareState
+import com.macedonga.visor.domain.model.glasses.BandOrientation
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.presentation.components.PillsRow
 import com.macedonga.visor.presentation.components.RowFrame
@@ -85,7 +86,7 @@ internal fun BandPart(model: BandViewModel = hiltViewModel()) {
             row {
                 ValueRow(
                     stringResource(R.string.band_fit), fit, onClick = null,
-                    problem = if (device?.bandOrientation == "INCORRECT") stringResource(R.string.band_wrong_way) else null,
+                    problem = if (device?.bandOrientation == BandOrientation.Incorrect) stringResource(R.string.band_wrong_way) else null,
                 )
             }
         },

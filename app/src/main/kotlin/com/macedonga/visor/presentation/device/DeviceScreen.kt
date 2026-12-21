@@ -84,7 +84,7 @@ fun DeviceScreen(model: DeviceViewModel = hiltViewModel()) {
                             row {
                                 ValueRow(
                                     stringResource(R.string.diag_hinge),
-                                    h.lowercase(),
+                                    h.word.lowercase(),
                                     onClick = null
                                 )
                             }

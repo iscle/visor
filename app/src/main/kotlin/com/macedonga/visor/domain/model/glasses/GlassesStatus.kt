@@ -17,7 +17,7 @@ fun GlassesState.status(live: Boolean): GlassesStatus {
     return when {
         this.link == LinkState.DISCONNECTED || this.link == LinkState.LOST -> GlassesStatus.FAR
         this.link != LinkState.READY -> GlassesStatus.SEARCHING
-        live || device?.streamingActive == true || device?.camera == CAMERA_VIDEO_STARTED -> GlassesStatus.RECORDING
+        live || device?.streamingActive == true || device?.camera == CameraState.CaptureVideoStarted -> GlassesStatus.RECORDING
         device?.battery?.charging == true -> GlassesStatus.CHARGING
         (device?.battery?.percent ?: 100L) <= CRITICAL_PERCENT -> GlassesStatus.LOW_BATTERY
         else -> GlassesStatus.CONNECTED

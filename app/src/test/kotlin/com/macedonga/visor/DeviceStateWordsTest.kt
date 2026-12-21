@@ -25,15 +25,15 @@ class DeviceStateWordsTest {
         check("battery health", BATTERY_HEALTH) { n -> decode { setBattery(StateMessage.BatteryState.newBuilder().setHealthValue(n)) }.battery?.health }
         check("case health", BATTERY_HEALTH) { n -> decode { setCaseBattery(StateMessage.CaseBatteryState.newBuilder().setHealthValue(n)) }.caseBattery?.health }
         check("case platform", CASE_PLATFORM) { n -> decode { setCaseBattery(StateMessage.CaseBatteryState.newBuilder().setPlatformIdValue(n)) }.caseBattery?.platform }
-        check("mount", MOUNT_STATE) { n -> decode { setMountValue(n) }.mount }
-        check("camera", CAMERA_STATE) { n -> decode { setCameraValue(n) }.camera }
-        check("hinge", HINGE) { n -> decode { setHingeValue(n) }.hinge }
+        check("mount", MOUNT_STATE) { n -> decode { setMountValue(n) }.mount?.word }
+        check("camera", CAMERA_STATE) { n -> decode { setCameraValue(n) }.camera?.word }
+        check("hinge", HINGE) { n -> decode { setHingeValue(n) }.hinge?.word }
         check("thermal", THERMAL_HEALTH) { n -> decode { setThermal(StateMessage.ThermalState.newBuilder().setHealthValue(n)) }.thermal?.health }
         check("throttle reason", THROTTLE_REASON) { n -> decode { setThermal(StateMessage.ThermalState.newBuilder().setThrottleReason(n)) }.thermal?.throttleReason }
         check("volume", VOLUME_STREAM) { n -> decode { setVolume(StateMessage.VolumeState.newBuilder().setStreamValue(n)) }.volume?.stream }
         check("assistant", ASSISTANT_ATTENTION) { n -> decode { setAssistantState(StateMessage.AssistantState.newBuilder().setAssistantAttentionStateValue(n)) }.assistantAttention }
         check("band fit", BAND_FIT) { n -> decode { setEmgBandTightnessState(StateMessage.EmgBandTightnessState.newBuilder().setStateValue(n)) }.bandFit }
-        check("band orientation", BAND_ORIENTATION) { n -> decode { setEmgBandOrientationState(StateMessage.EmgBandOrientationState.newBuilder().setStateValue(n)) }.bandOrientation }
+        check("band orientation", BAND_ORIENTATION) { n -> decode { setEmgBandOrientationState(StateMessage.EmgBandOrientationState.newBuilder().setStateValue(n)) }.bandOrientation?.word }
     }
 
     @Test fun `each touch and press reads as it always has, and an unknown one is none`() {

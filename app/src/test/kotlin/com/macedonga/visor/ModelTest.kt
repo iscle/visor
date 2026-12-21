@@ -8,7 +8,7 @@ import com.macedonga.visor.domain.model.assistant.ToolAction
 import com.macedonga.visor.domain.model.assistant.TurnRecord
 import com.macedonga.visor.domain.model.assistant.asAnswer
 import com.macedonga.visor.domain.model.glasses.BundleState
-import com.macedonga.visor.domain.model.glasses.CAMERA_VIDEO_STARTED
+import com.macedonga.visor.domain.model.glasses.CameraState
 import com.macedonga.visor.domain.model.glasses.CaseBattery
 import com.macedonga.visor.domain.model.glasses.ConnectFailure
 import com.macedonga.visor.domain.model.glasses.DeviceState
@@ -90,7 +90,7 @@ class ModelTest {
         )
         assertEquals(GlassesStatus.RECORDING, ready().status(live = true))
         assertEquals(GlassesStatus.RECORDING, (ready(DeviceState(streamingActive = true))).status(live = false))
-        assertEquals(GlassesStatus.RECORDING, (ready(DeviceState(camera = CAMERA_VIDEO_STARTED, battery = battery(5, charging = true)))).status(live = false))
+        assertEquals(GlassesStatus.RECORDING, (ready(DeviceState(camera = CameraState.CaptureVideoStarted, battery = battery(5, charging = true)))).status(live = false))
         assertEquals(GlassesStatus.CHARGING, (ready(DeviceState(battery = battery(5, charging = true)))).status(live = false))
         assertEquals(listOf(GlassesStatus.LOW_BATTERY, GlassesStatus.CONNECTED), listOf(10L, 11L).map { (ready(DeviceState(battery = battery(it)))).status(live = false) })
     }

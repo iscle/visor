@@ -25,7 +25,7 @@ import com.macedonga.visor.data.media.DefaultMediaImportRepository
 import com.macedonga.visor.data.storage.Shelf
 import com.macedonga.visor.data.storage.Stores
 import com.macedonga.visor.di.CoroutineScopes
-import com.macedonga.visor.domain.model.glasses.CAMERA_VIDEO_STARTED
+import com.macedonga.visor.domain.model.glasses.CameraState
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.media.CaptureType
 import com.macedonga.visor.domain.model.media.Kept
@@ -173,7 +173,7 @@ class DefaultDeveloperRepository @Inject constructor(
 
     /** The video shortcut toggles: it says Stop recording while a video runs. */
     private fun videoShortcut(): ShortcutInfo {
-        stopShown = connection.state.value.deviceState?.camera == CAMERA_VIDEO_STARTED
+        stopShown = connection.state.value.deviceState?.camera == CameraState.CaptureVideoStarted
         val label = if (stopShown) R.string.live_stop_recording else R.string.shutter_record_video
         return shortcut(VIDEO, label, R.mipmap.ic_shortcut_video, TOGGLE_VIDEO)
     }
@@ -260,16 +260,16 @@ class DefaultDeveloperRepository @Inject constructor(
             }
         }
         scope.launch {
-            var was: String? = null
+            var was: CameraState? = null
             connection.state.map { it.deviceState?.camera }.distinctUntilChanged().collect { camera ->
                 val event = when {
-                    camera == CAMERA_VIDEO_STARTED -> VIDEO_STARTED.takeIf { was != CAMERA_VIDEO_STARTED }
+                    camera == CameraState.CaptureVideoStarted -> VIDEO_STARTED.takeIf { was != CameraState.CaptureVideoStarted }
                     // No state at all is a link gone, not a video ended.
-                    was == CAMERA_VIDEO_STARTED && camera != null -> VIDEO_STOPPED
+                    was == CameraState.CaptureVideoStarted && camera != null -> VIDEO_STOPPED
                     else -> null
                 }
                 if (camera != null) was = camera
-                if (camera != null && on.value && (camera == CAMERA_VIDEO_STARTED) != stopShown) {
+                if (camera != null && on.value && (camera == CameraState.CaptureVideoStarted) != stopShown) {
                     runCatching {
                         context.getSystemService(ShortcutManager::class.java)
                             ?.updateShortcuts(listOf(videoShortcut()))

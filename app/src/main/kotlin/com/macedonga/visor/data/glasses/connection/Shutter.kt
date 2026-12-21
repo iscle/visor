@@ -1,7 +1,6 @@
 package com.macedonga.visor.data.glasses.connection
 
-import com.macedonga.visor.domain.model.glasses.CAMERA_PHOTO_STARTED
-import com.macedonga.visor.domain.model.glasses.CAMERA_VIDEO_STARTED
+import com.macedonga.visor.domain.model.glasses.CameraState
 import com.macedonga.visor.domain.model.glasses.LinkState
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -40,10 +39,10 @@ class Shutter @Inject constructor(private val connection: DefaultGlassesReposito
     private val _notes = MutableSharedFlow<String>(extraBufferCapacity = 16)
     val notes: SharedFlow<String> = _notes.asSharedFlow()
 
-    val recording: Flow<Boolean> = connection.state.map { it.deviceState?.camera == CAMERA_VIDEO_STARTED }.distinctUntilChanged()
+    val recording: Flow<Boolean> = connection.state.map { it.deviceState?.camera == CameraState.CaptureVideoStarted }.distinctUntilChanged()
 
     /** Take a photo. True once the glasses say the capture started. */
-    suspend fun photo(): Boolean = ask("photo", { it == CAMERA_PHOTO_STARTED }) {
+    suspend fun photo(): Boolean = ask("photo", { it == CameraState.CapturePhotoStarted }) {
         snApp.intent(
             ROBUSTA_CAPTURE,
             listOf(snApp.data(LAUNCH_TYPE, "CAPTURE_EXTRA_LAUNCH_TYPE_PHOTO"), snApp.data(REFERRER, "SHORT_BUTTON"), snApp.data(IS_MODAL, true)),
@@ -51,21 +50,21 @@ class Shutter @Inject constructor(private val connection: DefaultGlassesReposito
     }
 
     /** Start filming. True once the glasses say the video started. */
-    suspend fun video(kind: VideoKind = VideoKind.VIDEO): Boolean = ask(kind.wire, { it == CAMERA_VIDEO_STARTED }) {
+    suspend fun video(kind: VideoKind = VideoKind.VIDEO): Boolean = ask(kind.wire, { it == CameraState.CaptureVideoStarted }) {
         snApp.intent(AGENTIC_START_RECORDING, listOf(snApp.data(CAPTURE_TYPE, kind.wire)))
     }
 
     /** Stop the video. True once the glasses say it stopped, or at once when none is running. */
     suspend fun stop(): Boolean {
-        if (connection.state.value.deviceState?.camera != CAMERA_VIDEO_STARTED) return true
-        return ask("stop", { it != CAMERA_VIDEO_STARTED }) { snApp.intent(CLOSE_APP_CAPTURE) }
+        if (connection.state.value.deviceState?.camera != CameraState.CaptureVideoStarted) return true
+        return ask("stop", { it != CameraState.CaptureVideoStarted }) { snApp.intent(CLOSE_APP_CAPTURE) }
     }
 
     /** Stop a running video, or start one. */
     suspend fun toggle(kind: VideoKind = VideoKind.VIDEO): Boolean =
-        if (connection.state.value.deviceState?.camera == CAMERA_VIDEO_STARTED) stop() else video(kind)
+        if (connection.state.value.deviceState?.camera == CameraState.CaptureVideoStarted) stop() else video(kind)
 
-    private suspend fun ask(what: String, done: (String?) -> Boolean, intent: () -> ByteArray): Boolean {
+    private suspend fun ask(what: String, done: (CameraState?) -> Boolean, intent: () -> ByteArray): Boolean {
         if (connection.state.value.link != LinkState.READY) {
             _notes.tryEmit("$what: not connected")
             return false
@@ -76,7 +75,7 @@ class Shutter @Inject constructor(private val connection: DefaultGlassesReposito
             connection.submit { it.sendOnService(SVC_STATUS, SnApp.MT_SNINTENT, intent()) }
             seen.await()
         }
-        _notes.tryEmit(if (answered != null) "$what: $answered" else "$what: no answer from the glasses")
+        _notes.tryEmit(if (answered != null) "$what: ${answered.word}" else "$what: no answer from the glasses")
         return answered != null
     }
 

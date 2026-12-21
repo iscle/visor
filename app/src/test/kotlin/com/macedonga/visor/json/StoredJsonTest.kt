@@ -27,6 +27,7 @@ import com.macedonga.visor.domain.model.assistant.TurnSource
 import com.macedonga.visor.domain.model.display.CaptionLine
 import com.macedonga.visor.domain.model.display.CaptionsState
 import com.macedonga.visor.domain.model.display.SavedCaptions
+import com.macedonga.visor.domain.model.glasses.Hinge
 import com.macedonga.visor.domain.model.glasses.PeerBuildInfo
 import com.macedonga.visor.domain.model.glasses.DeviceState
 import com.macedonga.visor.domain.model.glasses.FrameStyle
@@ -413,7 +414,7 @@ class StoredJsonTest {
         l.record(
             GlassesState(
                 GlassesTarget(GlassesLink.Bluetooth("AA:BB:CC:DD:EE:01"), "S1"), link = LinkState.READY, buildInfo = PeerBuildInfo("Meta/x/stella:14/i/1:user/release-keys", "S1"),
-                deviceState = DeviceState(battery = GlassesBattery(81, true, "", "", 4.0, 31.0), hinge = "CLOSED", storage = Storage(9_000, 30_000), volume = Volume(3, 40, "")),
+                deviceState = DeviceState(battery = GlassesBattery(81, true, "", "", 4.0, 31.0), hinge = Hinge.Closed, storage = Storage(9_000, 30_000), volume = Volume(3, 40, "")),
             ),
         )
         Golden.check("stored/last-seen", AppDisk.saved(Shelf.PAIRS, "pairs_seen")) { Golden.hide(it, "at", Golden.MILLIS) }

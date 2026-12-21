@@ -1,9 +1,5 @@
 package com.macedonga.visor.domain.model.glasses
 
-const val CAMERA_PHOTO_STARTED = "CAPTURE_PHOTO_STARTED"
-const val CAMERA_VIDEO_STARTED = "CAPTURE_VIDEO_STARTED"
-const val HINGE_CLOSED = "CLOSED"
-
 data class GlassesBattery(
     val percent: Long,
     val charging: Boolean,
@@ -59,10 +55,10 @@ data class Volume(val level: Long, val percent: Long, val stream: String)
 data class DeviceState(
     val battery: GlassesBattery? = null,
     val caseBattery: CaseBattery? = null,
-    val camera: String? = null,
-    val hinge: String? = null,
+    val camera: CameraState? = null,
+    val hinge: Hinge? = null,
     val led: Led? = null,
-    val mount: String? = null,
+    val mount: Mount? = null,
     val deepSleepPending: Boolean? = null,
     val inDeepSleep: Boolean? = null,
     val thermal: Thermal? = null,
@@ -74,7 +70,7 @@ data class DeviceState(
     val bandBattery: Int? = null,
     val bandCharging: Boolean? = null,
     val bandFit: String? = null,
-    val bandOrientation: String? = null,
+    val bandOrientation: BandOrientation? = null,
 ) {
-    val worn: Boolean? get() = mount?.let { it == "DON" }
+    val worn: Boolean? get() = mount?.let { it == Mount.Don }
 }

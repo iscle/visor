@@ -34,6 +34,7 @@ import com.macedonga.visor.di.ApplicationScope
 import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.glasses.GlassesLink
 import com.macedonga.visor.domain.model.glasses.GlassesTarget
+import com.macedonga.visor.domain.model.glasses.Hinge
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.util.allows
 import dagger.hilt.android.AndroidEntryPoint
@@ -286,7 +287,7 @@ class GlassesService : Service() {
         }
         // Fast while they are open and talking, relaxed while folded.
         scope.launch {
-            connection.state.map { it.link == LinkState.READY && it.deviceState?.hinge == "OPEN" }.distinctUntilChanged().collect(keeper::fast)
+            connection.state.map { it.link == LinkState.READY && it.deviceState?.hinge == Hinge.Open }.distinctUntilChanged().collect(keeper::fast)
         }
     }
 

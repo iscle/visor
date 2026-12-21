@@ -34,10 +34,10 @@ import com.macedonga.visor.domain.model.band.BandOutcome
 import com.macedonga.visor.domain.model.band.BandState
 import com.macedonga.visor.domain.model.display.PrompterLook
 import com.macedonga.visor.domain.model.display.PrompterPhase
-import com.macedonga.visor.domain.model.glasses.CAMERA_VIDEO_STARTED
+import com.macedonga.visor.domain.model.glasses.CameraState
 import com.macedonga.visor.domain.model.glasses.FrameStyle as MetaLook
 import com.macedonga.visor.domain.model.glasses.GlassesState
-import com.macedonga.visor.domain.model.glasses.HINGE_CLOSED
+import com.macedonga.visor.domain.model.glasses.Hinge
 import com.macedonga.visor.domain.model.glasses.KnownPair
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.glasses.PairSeen
@@ -443,8 +443,8 @@ class KitRoutes @Inject constructor(
             battery = battery?.percent?.toInt(),
             charging = battery?.charging,
             worn = device?.worn,
-            folded = device?.hinge?.let { it == HINGE_CLOSED },
-            recording = device?.camera?.let { it == CAMERA_VIDEO_STARTED },
+            folded = device?.hinge?.let { it == Hinge.Closed },
+            recording = device?.camera?.let { it == CameraState.CaptureVideoStarted },
             caseBattery = device?.caseBattery?.takeIf { it.known && it.present }?.percent,
             thermal = device?.thermal?.health?.takeIf { it != "UNKNOWN" }
                 ?.let { ThermalLevel(it.lowercase()) },
@@ -562,7 +562,7 @@ class KitRoutes @Inject constructor(
 
     private suspend fun photo(caller: Caller, import: Boolean): Capture {
         ready()
-        if (connection.state.value.deviceState?.camera == CAMERA_VIDEO_STARTED) throw KitException(
+        if (connection.state.value.deviceState?.camera == CameraState.CaptureVideoStarted) throw KitException(
             ErrorCode.BUSY,
             "The glasses are recording a video."
         )
