@@ -21,12 +21,12 @@ import com.macedonga.visor.data.assistant.api.MessageItem
 import com.macedonga.visor.data.assistant.api.PcmFormat
 import com.macedonga.visor.data.assistant.api.RealtimeEvent
 import com.macedonga.visor.data.assistant.api.RealtimeSession
-import com.macedonga.visor.data.assistant.api.ResponseItem
 import com.macedonga.visor.data.assistant.api.SessionMessage
 import com.macedonga.visor.data.assistant.api.Typed
 import com.macedonga.visor.data.assistant.api.toArguments
 import com.macedonga.visor.data.assistant.api.toElement
 import com.macedonga.visor.data.assistant.api.liveError
+import com.macedonga.visor.data.coroutines.Owner
 import com.macedonga.visor.domain.model.assistant.AssistantConfig
 import com.macedonga.visor.domain.model.assistant.Provider
 import com.macedonga.visor.domain.model.assistant.ToolAction
@@ -35,13 +35,9 @@ import com.macedonga.visor.domain.util.VisorJson
 import com.macedonga.visor.domain.util.runSuspendCatching
 import java.net.URLEncoder
 import java.util.Base64
-import java.util.Collections
 import java.util.Locale
-import java.util.UUID
-import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
-import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -50,6 +46,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonElement
@@ -133,73 +130,52 @@ internal class LiveModelSession(
         CoroutineScope(SupervisorJob(parentScope.coroutineContext[Job]) + parentScope.coroutineContext)
     private val client = httpClient
     private val inputRate = if (protocol == LiveProtocol.GEMINI) 16_000 else 24_000
+    private val minSendBytes = inputRate / 25 * 2
+
+    // Set once, by close(); read anywhere.
+    private val closed = AtomicBoolean(false)
+
+    // The first handshake, which start() waits for; a resume waits on a fresh one.
+    private val handshake = CompletableDeferred<Unit>()
+
+    // Everything below is touched only on [owner]: OkHttp's listener, the microphone, the timers and the tool calls
+    // each hand it their part, so they apply in the order they came and never interleave.
     private val micResampler = PcmResampler(16_000, inputRate)
 
     // Coalesce microphone audio to ~40 ms frames and hold early speech while the handshake finishes.
-    private val micLock = Any()
-    private val minSendBytes = inputRate / 25 * 2
     private var micStaging = ByteArray(0)
     private val earlyAudio = ArrayDeque<ByteArray>()
     private var earlyBytes = 0
-
-    @Volatile
     private var ws: WebSocket? = null
-
-    // Completed on OkHttp's thread, replaced on a resume: swapped with [ready] under [micLock].
-    @Volatile
-    private var readyDeferred = CompletableDeferred<Unit>()
-
-    @Volatile
+    private var readyDeferred = handshake
     private var ready = false
-    private val closed = AtomicBoolean(false)
     private var videoJob: Job? = null
     private var idleTurnJob: Job? = null
-
-    @Volatile
     private var lastAudioDeltaMs = 0L
-    private val activeToolCalls = AtomicInteger(0)
-
-    @Volatile
+    private var activeToolCalls = 0
     private var resumptionHandle: String? = null
-
-    @Volatile
     private var latestFrame: ByteArray? = null
     private var legacyRealtimeRetried = false
-    private var carryByte = -1
-
-    @Volatile
     private var lastVisionSentMs = 0L
 
-    private class TurnState(
-        val id: String = UUID.randomUUID().toString(),
-        val startedAt: Long = System.currentTimeMillis(),
-        var photo: ByteArray? = null,
-    ) {
-        val question = StringBuilder()
-        val answer = StringBuilder()
-        val remembered = ArrayList<String>()
-        val actions = ArrayList<ToolAction>()
-        var lastItemId = ""
-        var itemStart = 0
-        var audioSent = false
-        var done = false
-    }
+    // The socket a session.update went out on, by the server's word or the wait for it.
+    private var updateSentOn: WebSocket? = null
 
-    private data class CallSpec(val id: String, val name: String, val arguments: String)
+    // A socket whose event threw: it failed then, as OkHttp fails one whose listener throws.
+    private var failedSocket: WebSocket? = null
+    private val turns = LiveTurns(playout) { if (vision) latestFrame else null }
 
-    private val stateLock = Any()
-    private var currentTurn: TurnState? = null
-    private val pendingCalls = LinkedHashMap<String, CallSpec>()
-    private val handledCallIds: MutableSet<String> =
-        Collections.newSetFromMap(ConcurrentHashMap())
+    // An actor, not a Mutex: OkHttp's thread and the microphone's hand over events and must not wait. Last, so all
+    // it touches exists when it starts.
+    private val owner = Owner(scope, onEnd = ::shutDown)
 
     /** Opens the WebSocket and waits for the session handshake (`setupComplete`, `session.started`, or `session.updated`). */
     suspend fun start() {
-        connect(resuming = false)
+        own { connect(resuming = false) }
         // A plain error, not a cancellation: the caller falls back to speech recognition on it.
-        withTimeoutOrNull(HANDSHAKE_TIMEOUT_MS) { readyDeferred.await() }
+        withTimeoutOrNull(HANDSHAKE_TIMEOUT_MS) { handshake.await() }
             ?: throw IllegalStateException("no handshake in ${HANDSHAKE_TIMEOUT_MS / 1000} s")
-        if (vision) {
+        if (vision) own {
             videoJob = scope.launch { refreshFrames() }
         }
     }
@@ -207,28 +183,38 @@ internal class LiveModelSession(
     /** 16 kHz mono PCM from the glasses' s0 Opus microphone stream. */
     fun hearPcm16k(samples: ShortArray) {
         if (closed.get() || samples.isEmpty()) return
-        val bytes = synchronized(micLock) {
-            val resampled = micResampler.push(samples)
-            if (resampled.isEmpty()) return
-            micStaging += resampled.toPcmBytes()
-            if (micStaging.size < minSendBytes) return
-            val chunk = micStaging
-            micStaging = ByteArray(0)
-            if (!ready) {
-                while (earlyBytes + chunk.size > MAX_EARLY_BYTES && earlyAudio.isNotEmpty()) {
-                    earlyBytes -= earlyAudio.removeFirst().size
-                }
-                earlyAudio.addLast(chunk)
-                earlyBytes += chunk.size
-                return
-            }
-            chunk
-        }
-        sendAudioChunk(bytes)
+        // Read after this returns: a copy, in case the caller reuses its buffer.
+        val heard = samples.copyOf()
+        own { stage(heard) }
     }
 
+    /** Ends the session: the owner runs out what it was given, unanswered, then shuts the socket and ends. */
     fun close() {
         if (!closed.compareAndSet(false, true)) return
+        playout.interrupt()
+        owner.close()
+    }
+
+    /** [block] on the owner, unless the session has closed by then. */
+    private fun own(block: () -> Unit) {
+        owner.post { if (!closed.get()) block() }
+    }
+
+    /** An event from [socket], on the owner; a throw fails the socket, as OkHttp does with a listener's. */
+    private fun fromSocket(socket: WebSocket, block: () -> Unit) = own {
+        if (socket === failedSocket) return@own
+        try {
+            block()
+        } catch (e: Exception) {
+            failedSocket = socket
+            socket.cancel()
+            failed(socket, e, null)
+        }
+    }
+
+    // On the owner, last: after close(), or once the scope has gone.
+    private fun shutDown() {
+        closed.set(true)
         ready = false
         videoJob?.cancel()
         idleTurnJob?.cancel()
@@ -240,13 +226,29 @@ internal class LiveModelSession(
             }
             runCatching { socket.close(1000, null) }
         }
-        playout.interrupt()
         scope.cancel()
     }
 
+    private fun stage(samples: ShortArray) {
+        val resampled = micResampler.push(samples)
+        if (resampled.isEmpty()) return
+        micStaging += resampled.toPcmBytes()
+        if (micStaging.size < minSendBytes) return
+        val chunk = micStaging
+        micStaging = ByteArray(0)
+        if (!ready) {
+            while (earlyBytes + chunk.size > MAX_EARLY_BYTES && earlyAudio.isNotEmpty()) {
+                earlyBytes -= earlyAudio.removeFirst().size
+            }
+            earlyAudio.addLast(chunk)
+            earlyBytes += chunk.size
+            return
+        }
+        sendAudioChunk(chunk)
+    }
+
     private fun connect(resuming: Boolean) {
-        if (closed.get()) return
-        if (resuming) synchronized(micLock) {
+        if (resuming) {
             ready = false
             readyDeferred = CompletableDeferred()
         }
@@ -271,76 +273,84 @@ internal class LiveModelSession(
         ws = client.newWebSocket(req, Listener())
     }
 
+    // OkHttp's thread only hands over: the owner does the rest, in the order the events came.
     private inner class Listener : WebSocketListener() {
-        private var updateSent = false
+        override fun onOpen(webSocket: WebSocket, response: Response) = fromSocket(webSocket) { opened(webSocket) }
 
-        override fun onOpen(webSocket: WebSocket, response: Response) {
-            if (closed.get()) return
-            when (protocol) {
-                LiveProtocol.GEMINI -> sendGeminiSetup(webSocket)
-                LiveProtocol.OPENAI_GPT_LIVE -> sendGptLiveStart(webSocket)
-                LiveProtocol.OPENAI_REALTIME -> {
-                    // OpenAI and Grok send session.created first; if a compatible server stays quiet, send session.update anyway.
-                    scope.launch {
-                        delay(700)
-                        if (!closed.get() && ws === webSocket && !updateSent) {
-                            updateSent = true
+        override fun onMessage(webSocket: WebSocket, text: String) =
+            fromSocket(webSocket) { handleMessage(webSocket, text) }
+
+        // Gemini BidiGenerateContent delivers UTF-8 JSON inside binary WebSocket frames.
+        override fun onMessage(webSocket: WebSocket, bytes: ByteString) {
+            val text = bytes.utf8()
+            fromSocket(webSocket) { handleMessage(webSocket, text) }
+        }
+
+        override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
+            runCatching { webSocket.close(code, null) }
+        }
+
+        override fun onClosed(webSocket: WebSocket, code: Int, reason: String) = own {
+            if (webSocket !== failedSocket) closedBy(webSocket, code, reason)
+        }
+
+        override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) = own {
+            if (webSocket !== failedSocket) failed(webSocket, t, response)
+        }
+    }
+
+    private fun opened(webSocket: WebSocket) {
+        when (protocol) {
+            LiveProtocol.GEMINI -> sendGeminiSetup(webSocket)
+            LiveProtocol.OPENAI_GPT_LIVE -> sendGptLiveStart(webSocket)
+            LiveProtocol.OPENAI_REALTIME -> {
+                // OpenAI and Grok send session.created first; if a compatible server stays quiet, send session.update anyway.
+                scope.launch {
+                    delay(700)
+                    own {
+                        if (ws === webSocket && updateSentOn !== webSocket) {
+                            updateSentOn = webSocket
                             sendRealtimeUpdate(webSocket, legacy = false)
                         }
                     }
                 }
             }
         }
+    }
 
-        override fun onMessage(webSocket: WebSocket, text: String) =
-            handleMessage(webSocket, text) { updateSent = true }
-
-        // Gemini BidiGenerateContent delivers UTF-8 JSON inside binary WebSocket frames.
-        override fun onMessage(webSocket: WebSocket, bytes: ByteString) =
-            handleMessage(webSocket, bytes.utf8()) { updateSent = true }
-
-        override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
-            runCatching { webSocket.close(code, null) }
+    private fun closedBy(webSocket: WebSocket, code: Int, reason: String) {
+        if (ws !== webSocket) return
+        val detail = reason.ifBlank { "code $code" }
+        if (!readyDeferred.isCompleted) {
+            readyDeferred.completeExceptionally(IllegalStateException("connection closed ($detail)"))
+            return
         }
-
-        override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
-            if (closed.get() || ws !== webSocket) return
-            val detail = reason.ifBlank { "code $code" }
-            if (!readyDeferred.isCompleted) {
-                readyDeferred.completeExceptionally(IllegalStateException("connection closed ($detail)"))
-                return
-            }
-            if (protocol == LiveProtocol.GEMINI && resumptionHandle != null) {
-                playout.note("Live AI: reconnecting Gemini session ($detail)")
-                connect(resuming = true)
-            } else {
-                playout.note("Live AI: live connection closed ($detail)")
-                onSessionFailed(detail)
-            }
-        }
-
-        override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
-            if (closed.get() || ws !== webSocket) return
-            val detail =
-                response?.let { "HTTP ${it.code}" } ?: (t.message ?: t.javaClass.simpleName)
-            if (!readyDeferred.isCompleted) {
-                readyDeferred.completeExceptionally(IllegalStateException(detail, t))
-                return
-            }
-            playout.note("Live AI: live connection failed ($detail)")
+        if (protocol == LiveProtocol.GEMINI && resumptionHandle != null) {
+            playout.note("Live AI: reconnecting Gemini session ($detail)")
+            connect(resuming = true)
+        } else {
+            playout.note("Live AI: live connection closed ($detail)")
             onSessionFailed(detail)
         }
     }
 
-    private fun markReady() {
-        if (closed.get()) return
-        val pending = synchronized(micLock) {
-            ready = true
-            val copy = earlyAudio.toList()
-            earlyAudio.clear()
-            earlyBytes = 0
-            copy
+    private fun failed(webSocket: WebSocket, t: Throwable, response: Response?) {
+        if (ws !== webSocket) return
+        val detail =
+            response?.let { "HTTP ${it.code}" } ?: (t.message ?: t.javaClass.simpleName)
+        if (!readyDeferred.isCompleted) {
+            readyDeferred.completeExceptionally(IllegalStateException(detail, t))
+            return
         }
+        playout.note("Live AI: live connection failed ($detail)")
+        onSessionFailed(detail)
+    }
+
+    private fun markReady() {
+        ready = true
+        val pending = earlyAudio.toList()
+        earlyAudio.clear()
+        earlyBytes = 0
         readyDeferred.complete(Unit)
         playout.note("Live AI: $model is listening")
         for (chunk in pending) sendAudioChunk(chunk)
@@ -348,7 +358,7 @@ internal class LiveModelSession(
 
     private fun sendAudioChunk(pcmBytes: ByteArray) {
         val socket = ws ?: return
-        if (!ready || closed.get() || pcmBytes.isEmpty()) return
+        if (!ready || pcmBytes.isEmpty()) return
         val b64 = Base64.getEncoder().encodeToString(pcmBytes)
         val msg = when (protocol) {
             LiveProtocol.GEMINI ->
@@ -380,7 +390,7 @@ internal class LiveModelSession(
     private suspend fun refreshFrames() {
         while (scope.isActive && !closed.get()) {
             val jpeg = runSuspendCatching { frameProvider() }.getOrNull()
-            if (jpeg != null) {
+            if (jpeg != null) own {
                 latestFrame = jpeg
                 val socket = ws
                 if (protocol == LiveProtocol.GEMINI && ready && socket != null) {
@@ -486,8 +496,8 @@ internal class LiveModelSession(
 
     // --- Incoming events -----------------------------------------------------
 
-    private fun handleMessage(socket: WebSocket, raw: String, markUpdateSent: () -> Unit) {
-        if (closed.get() || raw.isBlank()) return
+    private fun handleMessage(socket: WebSocket, raw: String) {
+        if (raw.isBlank()) return
         when (protocol) {
             LiveProtocol.GEMINI -> handleGemini(
                 socket,
@@ -503,7 +513,7 @@ internal class LiveModelSession(
                     socket,
                     event,
                     raw
-                ) else handleRealtime(socket, event, raw, markUpdateSent)
+                ) else handleRealtime(socket, event, raw)
             }
         }
     }
@@ -534,23 +544,23 @@ internal class LiveModelSession(
                 interruptTurn()
             }
             sc.inputTranscription?.text?.takeIf { it.isNotEmpty() }?.let { delta ->
-                appendUserTranscript(delta, replace = false)
+                turns.appendUser(delta, replace = false)
             }
             sc.outputTranscription?.text?.takeIf { it.isNotEmpty() }?.let { delta ->
-                appendAssistantTranscript(delta, replace = false)
+                turns.appendAssistant(delta, replace = false)
             }
             for (inline in sc.modelTurn?.parts.orEmpty().mapNotNull { it.inlineData }) {
-                if (inline.mimeType.startsWith("audio/pcm") && inline.data.isNotEmpty()) emitPcmBytes(
+                if (inline.mimeType.startsWith("audio/pcm") && inline.data.isNotEmpty()) turns.pushPcm(
                     Base64.getDecoder().decode(inline.data),
                     24_000
                 )
             }
             if (sc.turnComplete) {
-                finishModelTurn()
+                turns.finish()
             }
         }
         event.toolCall?.functionCalls?.takeIf { it.isNotEmpty() }?.let { calls ->
-            activeToolCalls.incrementAndGet()
+            activeToolCalls++
             scope.launch {
                 try {
                     val results = calls.map {
@@ -559,21 +569,17 @@ internal class LiveModelSession(
                             runToolAndRecord(it.name, it.arguments).result
                         )
                     }
-                    ws?.send(
-                        VisorJson.encodeToString(
-                            GeminiLiveMessage(
-                                toolResponse = GeminiLiveMessage.ToolResponse(
-                                    results
-                                )
-                            )
-                        )
+                    val response = VisorJson.encodeToString(
+                        GeminiLiveMessage(toolResponse = GeminiLiveMessage.ToolResponse(results))
                     )
+                    // The socket as it is now: a resume may have replaced the one that asked.
+                    own { ws?.send(response) }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
                     playout.note("Live AI: tool execution failed: ${e.message}")
                 } finally {
-                    activeToolCalls.decrementAndGet()
+                    own { activeToolCalls-- }
                 }
             }
         }
@@ -585,22 +591,22 @@ internal class LiveModelSession(
             "session.input_transcript.delta" -> {
                 val delta = event.delta
                 if (delta.isNotEmpty()) {
-                    val wasNew = isFreshUserTurn()
+                    val wasNew = turns.isFreshUserTurn()
                     if (wasNew && playout.isSpeaking) interruptTurn()
-                    appendUserTranscript(delta, replace = false)
+                    turns.appendUser(delta, replace = false)
                     if (wasNew && vision) sendVisionFrame(socket, "response.item.create")
                 }
             }
 
             "session.output_transcript.delta" -> {
                 val delta = event.delta
-                if (delta.isNotEmpty()) appendAssistantTranscript(delta, replace = false)
+                if (delta.isNotEmpty()) turns.appendAssistant(delta, replace = false)
             }
 
             "session.output_audio.delta" -> {
                 val b64 = event.audio.ifEmpty { event.delta }
                 if (b64.isNotEmpty()) {
-                    emitPcmBytes(Base64.getDecoder().decode(b64), 24_000)
+                    turns.pushPcm(Base64.getDecoder().decode(b64), 24_000)
                     scheduleGptLiveTurnEnd()
                 }
             }
@@ -608,10 +614,10 @@ internal class LiveModelSession(
             "response.event" -> {
                 val inner = event.event ?: return
                 when (inner.type) {
-                    "response.output_item.done" -> inner.item?.let(::collectFunctionCall)
+                    "response.output_item.done" -> inner.item?.let(turns::collect)
                     "response.done" -> {
-                        inner.response?.output?.forEach(::collectFunctionCall)
-                        val calls = drainPendingCalls()
+                        inner.response?.output?.forEach(turns::collect)
+                        val calls = turns.drainCalls()
                         if (calls.isNotEmpty()) {
                             runOpenAiToolCalls(
                                 socket,
@@ -633,20 +639,15 @@ internal class LiveModelSession(
         }
     }
 
-    private fun handleRealtime(
-        socket: WebSocket,
-        event: RealtimeEvent,
-        raw: String,
-        markUpdateSent: () -> Unit
-    ) {
+    private fun handleRealtime(socket: WebSocket, event: RealtimeEvent, raw: String) {
         when (event.type) {
             "session.created" -> {
-                markUpdateSent()
+                updateSentOn = socket
                 sendRealtimeUpdate(socket, legacy = false)
                 // Minimal compatible servers may not emit session.updated; mark ready shortly if no error came.
                 scope.launch {
                     delay(1_200)
-                    if (!closed.get() && ws === socket && !readyDeferred.isCompleted) markReady()
+                    own { if (ws === socket && !readyDeferred.isCompleted) markReady() }
                 }
             }
 
@@ -655,13 +656,13 @@ internal class LiveModelSession(
                 val wasSpeaking = playout.isSpeaking
                 interruptTurn()
                 if (wasSpeaking) socket.send(VisorJson.encodeToString(Typed("response.cancel")))
-                startNewUserTurn()
+                turns.startNewUserTurn()
                 if (vision) sendVisionFrame(socket, "conversation.item.create")
             }
 
             "conversation.item.input_audio_transcription.delta" -> {
                 val delta = event.delta
-                if (delta.isNotEmpty()) appendUserTranscript(
+                if (delta.isNotEmpty()) turns.appendUser(
                     delta,
                     replace = false,
                     itemId = event.itemId
@@ -670,7 +671,7 @@ internal class LiveModelSession(
 
             "conversation.item.input_audio_transcription.completed" -> {
                 val text = event.transcript.trim()
-                if (text.isNotEmpty()) appendUserTranscript(
+                if (text.isNotEmpty()) turns.appendUser(
                     text,
                     replace = true,
                     itemId = event.itemId
@@ -679,42 +680,37 @@ internal class LiveModelSession(
 
             "response.output_audio_transcript.delta", "response.audio_transcript.delta" -> {
                 val delta = event.delta
-                if (delta.isNotEmpty()) appendAssistantTranscript(delta, replace = false)
+                if (delta.isNotEmpty()) turns.appendAssistant(delta, replace = false)
             }
 
             "response.output_audio_transcript.done", "response.audio_transcript.done" -> {
                 val text = event.transcript.trim()
-                if (text.isNotEmpty()) appendAssistantTranscript(text, replace = true)
+                if (text.isNotEmpty()) turns.appendAssistant(text, replace = true)
             }
 
             "response.output_audio.delta", "response.audio.delta" -> {
                 val b64 = event.delta
-                if (b64.isNotEmpty()) emitPcmBytes(Base64.getDecoder().decode(b64), 24_000)
+                if (b64.isNotEmpty()) turns.pushPcm(Base64.getDecoder().decode(b64), 24_000)
             }
 
             "response.output_audio.done", "response.audio.done" -> {
-                synchronized(stateLock) { currentTurn?.id }?.let(playout::finishAudio)
+                turns.currentId?.let(playout::finishAudio)
             }
 
-            "response.output_item.done" -> event.item?.let(::collectFunctionCall)
+            "response.output_item.done" -> event.item?.let(turns::collect)
             "response.function_call_arguments.done" -> {
                 val callId = event.callId
                 val name = event.name
-                if (callId.isNotEmpty() && name.isNotEmpty()) {
-                    synchronized(stateLock) {
-                        if (callId !in handledCallIds) pendingCalls[callId] =
-                            CallSpec(callId, name, event.arguments)
-                    }
-                }
+                if (callId.isNotEmpty() && name.isNotEmpty()) turns.call(callId, name, event.arguments)
             }
 
             "response.done" -> {
-                event.response?.output?.forEach(::collectFunctionCall)
-                val calls = drainPendingCalls()
+                event.response?.output?.forEach(turns::collect)
+                val calls = turns.drainCalls()
                 if (calls.isNotEmpty()) {
                     runOpenAiToolCalls(socket, calls, itemCreateType = "conversation.item.create")
                 } else {
-                    finishModelTurn()
+                    turns.finish()
                 }
             }
 
@@ -739,31 +735,12 @@ internal class LiveModelSession(
 
     // --- Turn, vision & tool helpers -----------------------------------------
 
-    private fun collectFunctionCall(item: ResponseItem) {
-        if (item.type != "function_call") return
-        val callId = item.callId.ifEmpty { item.id }
-        if (callId.isEmpty() || item.name.isEmpty()) return
-        synchronized(stateLock) {
-            if (callId !in handledCallIds) {
-                pendingCalls[callId] = CallSpec(callId, item.name, item.arguments)
-            }
-        }
-    }
-
-    private fun drainPendingCalls(): List<CallSpec> = synchronized(stateLock) {
-        if (pendingCalls.isEmpty()) return emptyList()
-        val list = pendingCalls.values.toList()
-        pendingCalls.clear()
-        list.forEach { handledCallIds += it.id }
-        list
-    }
-
     private fun runOpenAiToolCalls(
         socket: WebSocket,
-        calls: List<CallSpec>,
+        calls: List<LiveTurns.CallSpec>,
         itemCreateType: String
     ) {
-        activeToolCalls.incrementAndGet()
+        activeToolCalls++
         scope.launch {
             try {
                 var attachedPhoto: ByteArray? = null
@@ -789,23 +766,23 @@ internal class LiveModelSession(
             } catch (e: Exception) {
                 playout.note("Live AI: tool execution failed: ${e.message}")
             } finally {
-                activeToolCalls.decrementAndGet()
+                own { activeToolCalls-- }
             }
         }
     }
 
+    // Off the owner: the tool and the camera take their time, and the owner is asked only for its part.
     private suspend fun runToolAndRecord(name: String, args: JsonObject): LiveToolOutcome {
-        val latest =
-            if (vision) runSuspendCatching { frameProvider() }.getOrNull()?.also { latestFrame = it }
-                ?: latestFrame else null
+        val latest = if (vision) {
+            val fresh = runSuspendCatching { frameProvider() }.getOrNull()
+            owner.ask {
+                if (fresh != null) latestFrame = fresh
+                latestFrame
+            }
+        } else null
         val outcome = toolset.call(name, args, latest)
-        synchronized(stateLock) {
-            val turn = ensureTurnLocked()
-            if (outcome.photo != null) turn.photo = outcome.photo
-            turn.remembered += outcome.remembered
-            turn.actions += outcome.actions
-            syncTurnLocked(turn)
-        }
+        // Recorded before the caller sends the result.
+        owner.ask { if (!closed.get()) turns.record(outcome) }
         return outcome
     }
 
@@ -814,14 +791,13 @@ internal class LiveModelSession(
         if (now - lastVisionSentMs < MIN_VISION_GAP_MS) return
         lastVisionSentMs = now
         scope.launch {
-            val jpeg = runSuspendCatching { frameProvider() }.getOrNull()?.also { latestFrame = it }
-                ?: latestFrame ?: return@launch
-            synchronized(stateLock) {
-                val turn = ensureTurnLocked()
-                if (turn.photo == null) turn.photo = jpeg
-                syncTurnLocked(turn)
+            val fresh = runSuspendCatching { frameProvider() }.getOrNull()
+            own {
+                if (fresh != null) latestFrame = fresh
+                val jpeg = latestFrame ?: return@own
+                turns.seen(jpeg)
+                sendImageItem(socket, itemCreateType, jpeg)
             }
-            sendImageItem(socket, itemCreateType, jpeg)
         }
     }
 
@@ -838,151 +814,27 @@ internal class LiveModelSession(
 
     private fun scheduleGptLiveTurnEnd() {
         lastAudioDeltaMs = System.nanoTime() / 1_000_000
-        // Checked and set together: two deltas at once start one wait, not two.
-        synchronized(stateLock) {
-            if (idleTurnJob?.isActive == true) return
-            idleTurnJob = scope.launch {
-                while (isActive && !closed.get()) {
-                    delay(150)
+        // Two deltas start one wait, not two.
+        if (idleTurnJob?.isActive == true) return
+        idleTurnJob = scope.launch {
+            val wait = coroutineContext.job
+            while (isActive && !closed.get()) {
+                delay(150)
+                // Asked on the owner, which may have cancelled this wait since: then it does nothing.
+                val ended = owner.ask {
                     val idleMs = System.nanoTime() / 1_000_000 - lastAudioDeltaMs
-                    if (idleMs >= GPT_LIVE_AUDIO_IDLE_MS && activeToolCalls.get() == 0) {
-                        finishModelTurn()
-                        return@launch
-                    }
+                    val quiet = wait.isActive && !closed.get() && idleMs >= GPT_LIVE_AUDIO_IDLE_MS && activeToolCalls == 0
+                    if (quiet) turns.finish()
+                    quiet
                 }
+                if (ended) return@launch
             }
         }
-    }
-
-    private fun isFreshUserTurn(): Boolean = synchronized(stateLock) {
-        val t = currentTurn
-        t == null || t.done || t.audioSent
-    }
-
-    private fun startNewUserTurn() = synchronized(stateLock) {
-        carryByte = -1
-        val cur = currentTurn
-        if (cur == null || cur.done || cur.audioSent || cur.answer.isNotEmpty() || cur.actions.isNotEmpty()) {
-            currentTurn = TurnState(photo = if (vision) latestFrame else null)
-        }
-    }
-
-    private fun appendUserTranscript(text: String, replace: Boolean, itemId: String = "") =
-        synchronized(stateLock) {
-            val cur = currentTurn
-            val turn = when {
-                cur == null -> TurnState(photo = if (vision) latestFrame else null).also {
-                    currentTurn = it
-                }
-                // An async completed transcript arriving right after a fast answer fills that turn's question.
-                replace && cur.question.isEmpty() -> cur
-                cur.done -> TurnState(photo = if (vision) latestFrame else null).also {
-                    currentTurn = it
-                }
-
-                else -> cur
-            }
-            if (itemId.isNotEmpty() && itemId != turn.lastItemId) {
-                if (turn.question.isNotEmpty() && !turn.question.endsWith(' ')) turn.question.append(
-                    ' '
-                )
-                turn.lastItemId = itemId
-                turn.itemStart = turn.question.length
-            }
-            if (replace) {
-                turn.question.setLength(turn.itemStart)
-                turn.question.append(text)
-            } else {
-                turn.question.append(text)
-            }
-            syncTurnLocked(turn)
-        }
-
-    private fun appendAssistantTranscript(text: String, replace: Boolean) =
-        synchronized(stateLock) {
-            val cur = currentTurn
-            val turn = if (cur == null || cur.done) {
-                TurnState(photo = if (vision) latestFrame else null).also { currentTurn = it }
-            } else cur
-            if (replace) {
-                if (turn.answer.isEmpty()) turn.answer.append(text)
-            } else {
-                turn.answer.append(text)
-            }
-            syncTurnLocked(turn)
-        }
-
-    private fun emitPcmBytes(raw: ByteArray, rate: Int) {
-        if (raw.isEmpty() || closed.get()) return
-        val samples: ShortArray
-        val turnId: String
-        val q: String
-        val a: String
-        synchronized(stateLock) {
-            val combined = if (carryByte >= 0) {
-                ByteArray(raw.size + 1).also {
-                    it[0] = carryByte.toByte()
-                    System.arraycopy(raw, 0, it, 1, raw.size)
-                }
-            } else raw
-            val even = combined.size and 1.inv()
-            carryByte = if (combined.size > even) combined[even].toInt() and 0xFF else -1
-            if (even == 0) return
-            samples = combined.toPcm(even)
-            val turn = if (currentTurn == null || currentTurn!!.done) {
-                TurnState(photo = if (vision) latestFrame else null).also { currentTurn = it }
-            } else currentTurn!!
-            turn.audioSent = true
-            syncTurnLocked(turn)
-            turnId = turn.id
-            q = turn.question.toString().trim()
-            a = turn.answer.toString().trim()
-        }
-        playout.pushAudio(turnId, samples, rate, q, a)
-    }
-
-    private fun finishModelTurn() {
-        val turnId = synchronized(stateLock) {
-            carryByte = -1
-            val turn = currentTurn ?: return
-            turn.done = true
-            syncTurnLocked(turn)
-            turn.id
-        }
-        playout.finishAudio(turnId)
     }
 
     private fun interruptTurn() {
         idleTurnJob?.cancel()
-        synchronized(stateLock) {
-            carryByte = -1
-            val cur = currentTurn
-            if (cur != null && (cur.audioSent || cur.answer.isNotEmpty() || cur.actions.isNotEmpty())) {
-                cur.done = true
-            }
-        }
-        playout.interrupt()
-    }
-
-    private fun ensureTurnLocked(): TurnState {
-        val cur = currentTurn
-        if (cur != null && !cur.done) return cur
-        return TurnState(photo = if (vision) latestFrame else null).also { currentTurn = it }
-    }
-
-    private fun syncTurnLocked(turn: TurnState) {
-        val q = turn.question.toString().trim()
-        val a = turn.answer.toString().trim()
-        if (q.isEmpty() && a.isEmpty() && turn.actions.isEmpty() && !turn.audioSent) return
-        playout.recordTurn(
-            turnId = turn.id,
-            startedAt = turn.startedAt,
-            question = q.ifEmpty { "…" },
-            answer = a,
-            photo = turn.photo,
-            remembered = turn.remembered.toList(),
-            actions = turn.actions.toList(),
-        )
+        turns.interrupt()
     }
 
     private companion object {

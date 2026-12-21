@@ -12,16 +12,27 @@ import com.macedonga.visor.domain.model.assistant.ToolAction
 import com.macedonga.visor.domain.model.assistant.ToolResult
 import com.macedonga.visor.json.BrainRig.Companion.JPEG
 import java.io.IOException
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.util.Base64
 import java.util.Collections
 import java.util.Locale
+import kotlin.concurrent.thread
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.job
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -41,6 +52,9 @@ class LiveModelSessionTest {
     private lateinit var session: LiveModelSession
     private lateinit var started: Deferred<Unit>
     @Volatile private var frame: ByteArray? = null
+
+    // A tool waits on this, when set, as a slow one would.
+    @Volatile private var hold: CompletableDeferred<Unit>? = null
 
     private class Sink : LivePlayout {
         val log: MutableList<String> = Collections.synchronizedList(ArrayList())
@@ -69,6 +83,12 @@ class LiveModelSessionTest {
             """[{"name":"remember","description":"Keep.","parameters":{"type":"object","properties":{"fact":{"type":"string"}}}}]""",
         ) { name, input, _ ->
             calls += "$name ${Golden.parse(input)}"
+            try {
+                hold?.await()
+            } catch (e: CancellationException) {
+                sink.log += "tool cancelled"
+                throw e
+            }
             LiveToolOutcome(ToolResult("kept / ok", name == "bad"), if (name == "look_at_view") JPEG else null, emptyList(), listOf(ToolAction("", name, true)))
         }
         session = LiveModelSession(
@@ -139,6 +159,52 @@ class LiveModelSessionTest {
         for (noise in listOf("", "{", "[]", "null", "{}", """{"serverContent":null,"toolCall":[]}""")) ws.say(noise)
         ws.say("""{"error":{"message":"bad key"}}""")
         assertEquals("bad key", refused())
+    }
+
+    @Test fun `audio from several threads and the server's words at once each keep their order and never mix`() {
+        val ws = gemini()
+        ws.next()
+        ws.say(complete)
+        ready()
+        // 640 samples a call: one 40 ms frame each, so each frame sent must be one call's, whole.
+        val mics = (1..4).map { t -> thread { repeat(50) { i -> session.hearPcm16k(ShortArray(640) { (t * 1000 + i).toShort() }) } } }
+        val server = thread { repeat(100) { ws.say("""{"serverContent":{"inputTranscription":{"text":"w$it "}}}""") } }
+        (mics + server).forEach(Thread::join)
+        val frames = List(200) { pcm(ws.next()) }
+        assertTrue("one call's audio, whole", frames.all { it.size == 640 && it.distinct().size == 1 })
+        val byThread = frames.map { it[0].toInt() }.groupBy { it / 1000 }
+        assertEquals(setOf(1, 2, 3, 4), byThread.keys)
+        for ((t, sent) in byThread) assertEquals("thread $t in order", List(50) { t * 1000 + it }, sent)
+        ws.say("""{"serverContent":{"turnComplete":true}}""")
+        sink.has("finish")
+        sink.has("turn ${List(100) { "w$it" }.joinToString(" ")} |  | null | [] | []")
+    }
+
+    @Test fun `closing ends the owner, cancels a tool in flight, and takes nothing more`() {
+        hold = CompletableDeferred()
+        val ws = gptLive()
+        ws.next()
+        ws.say("""{"type":"session.started"}""")
+        ready()
+        ws.say("""{"type":"response.event","event":{"type":"response.done","response":{"output":[{"type":"function_call","call_id":"c1","name":"remember","arguments":"{}"}]}}}""")
+        awaitTrue("the tool runs") { calls.isNotEmpty() }
+        session.close()
+        Golden.same("""{"type":"session.close"}""", generateSequence { ws.next() }.first { "close" in it })
+        sink.has("tool cancelled")
+        // The session's own jobs, the owner among them, all end.
+        runBlocking { withTimeout(5_000) { scope.coroutineContext.job.children.toList().joinAll() } }
+        assertTrue(scope.coroutineContext.job.children.none { it.isActive })
+        session.hearPcm16k(ShortArray(1280) { 1 })
+        session.close()
+        assertEquals("closed once", 1, sink.log.count { it == "interrupt" })
+        assertTrue("no tool result after the close", sink.log.none { it.startsWith("turn") })
+    }
+
+    /** The PCM in a Gemini audio message. */
+    private fun pcm(message: String): List<Short> {
+        val data = Golden.parse(message).jsonObject["realtimeInput"]!!.jsonObject["audio"]!!.jsonObject["data"]!!.jsonPrimitive.content
+        val b = ByteBuffer.wrap(Base64.getDecoder().decode(data)).order(ByteOrder.LITTLE_ENDIAN)
+        return List(b.remaining() / 2) { b.short }
     }
 
     // --- GPT-Live ------------------------------------------------------------

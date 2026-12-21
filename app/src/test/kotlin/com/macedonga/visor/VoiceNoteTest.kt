@@ -23,7 +23,11 @@ import com.macedonga.visor.domain.util.VisorJson
 import java.io.File
 import java.nio.file.Files
 import java.util.Collections
+import kotlin.concurrent.thread
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.Assert.*
 import org.junit.Test
@@ -147,6 +151,19 @@ class VoiceNoteTest {
         until("one note, the session's") { notes.notes.value.map { it.id } == listOf("s3") }
     }
 
+    @Test fun `lines heard after the glasses rename a note begun by its audio land on the renamed note`() = lineTest { line ->
+        val (glasses, _) = connected(line)
+        val notes = notes(glasses)
+        notes.onStream(DefaultVoiceNoteRepository.MT_HEADER, voiceMemoStreamHeader { requestId = "req" }.toByteArray())
+        until("begun by its audio") { notes.notes.value.singleOrNull()?.id == "req" && ears != null }
+        assertTrue(notes.onStream(DefaultVoiceNoteRepository.MT_AUDIO, "before".toByteArray()))
+        line.ask(notes, DefaultVoiceNoteRepository.SVC, 1, inviteToJoin { sessionId = "s6"; requestId = "req"; status = InviteToJoin.Status.SESSION_STATUS_ACTIVE }.toByteArray())
+        until("renamed") { notes.notes.value.map { it.id } == listOf("s6") }
+        assertTrue(notes.onStream(DefaultVoiceNoteRepository.MT_AUDIO, "after".toByteArray()))
+        assertTrue(notes.onStream(DefaultVoiceNoteRepository.MT_AUDIO, "and more".toByteArray()))
+        until("every line on the renamed note") { notes.notes.value.map { it.id to it.transcript } == listOf("s6" to "before\nafter\nand more") }
+    }
+
     @Test fun `a summary that fails says why, and a note cut by a restart is kept`() = lineTest { line ->
         val (glasses, _) = connected(line)
         val file = Files.createTempDirectory("notes").resolve("notes.json").toFile()
@@ -206,6 +223,39 @@ class VoiceNoteTest {
         notes.onStream(DefaultVoiceNoteRepository.MT_HEADER, voiceMemoStreamHeader { requestId = "new" }.toByteArray())
         notes.onStream(DefaultVoiceNoteRepository.MT_AUDIO, "after".toByteArray())
         until("a note of its own") { notes.notes.value.map { it.id to it.transcript } == listOf("new" to "after", "old" to "before") }
+    }
+
+    @Test fun `the stream, svc201 and the screen at once keep one note, its words in order`() = lineTest { line ->
+        val (glasses, _) = connected(line)
+        val notes = notes(glasses)
+        val taken: MutableList<Boolean> = Collections.synchronizedList(ArrayList())
+        fun invite(status: InviteToJoin.Status) = inviteToJoin { sessionId = "s"; this.status = status }.toByteArray()
+        line.ask(notes, DefaultVoiceNoteRepository.SVC, 1, invite(InviteToJoin.Status.SESSION_STATUS_ACTIVE))
+        val stream = thread {
+            notes.onStream(DefaultVoiceNoteRepository.MT_HEADER, voiceMemoStreamHeader { requestId = "r" }.toByteArray())
+            repeat(200) { taken += notes.onStream(DefaultVoiceNoteRepository.MT_AUDIO, "c$it".toByteArray()) }
+        }
+        val screen = thread {
+            repeat(50) {
+                notes.rename("s", "t$it")
+                notes.delete("s")
+            }
+        }
+        val states = launch(Dispatchers.Default) {
+            repeat(50) {
+                val status = if (it % 2 == 1) InviteToJoin.Status.SESSION_STATUS_PAUSED else InviteToJoin.Status.SESSION_STATUS_ACTIVE
+                line.ask(notes, DefaultVoiceNoteRepository.SVC, 1, invite(status))
+            }
+        }
+        withContext(Dispatchers.IO) {
+            stream.join()
+            screen.join()
+        }
+        states.join()
+        assertEquals("every chunk found its note", List(200) { true }, taken.toList())
+        val words = List(200) { "c$it" }.joinToString("\n")
+        until("one note, every word in order") { notes.notes.value.map { it.id to it.transcript } == listOf("s" to words) }
+        assertEquals(NotePhase.PAUSED, notes.notes.value.single().state)
     }
 
     @Test fun `a notes file that does not read is put aside, not written over`() = lineTest { line ->
