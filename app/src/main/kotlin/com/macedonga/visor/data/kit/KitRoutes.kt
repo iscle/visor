@@ -140,9 +140,10 @@ class KitRoutes @Inject constructor(
     fun routes(): Routes = Routes().apply {
         answer(Methods.GLASSES_STATUS) { _, _ -> glassesStatus(known()) }
         // Not before Visor has read its store: until then, no pair reads the same as none set up.
+        // The name and the product are read from the store, not from the state: a rename tells on its own.
         stream(Topics.GLASSES_STATUS) { _, _ ->
-            connection.state.filter { it.target != null || it.noGlasses }.map(::glassesStatus)
-                .distinctUntilChanged()
+            connection.state.filter { it.target != null || it.noGlasses }
+                .rereadOn(lastSeen.seen, lastSeen.product, read = ::glassesStatus)
         }
         answer(Methods.GLASSES_PAIRS) { _, _ -> pairsNow() }
         stream(Topics.GLASSES_PAIRS) { _, _ ->
@@ -963,3 +964,10 @@ class KitRoutes @Inject constructor(
         )
     }
 }
+
+/** [read] on every value, and again when [store] changes, for what [read] takes from the store itself. */
+internal fun <S, R> Flow<S>.rereadOn(vararg store: Flow<*>, read: (S) -> R): Flow<R> =
+    combine(listOf<Flow<Any?>>(this) + store) { values ->
+        @Suppress("UNCHECKED_CAST")
+        read(values[0] as S)
+    }.distinctUntilChanged()
