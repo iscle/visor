@@ -19,11 +19,15 @@ import com.macedonga.visor.data.assistant.ProviderSlot
 import com.macedonga.visor.data.assistant.ToolDescription
 import com.macedonga.visor.data.assistant.ToolSpec
 import com.macedonga.visor.data.assistant.mcp.Authorizer
+import com.macedonga.visor.data.assistant.svc15.GlassesToolCalls
+import com.macedonga.visor.data.assistant.svc15.Svc15Link
+import com.macedonga.visor.data.assistant.svc15.Svc15Session
 import com.macedonga.visor.data.assistant.mcp.DefaultMcpRepository
 import com.macedonga.visor.data.assistant.mcp.ExposedTool
 import com.macedonga.visor.data.assistant.mcp.McpConnection
 import com.macedonga.visor.data.assistant.toToolDescriptions
 import com.macedonga.visor.data.backup.DefaultBackupRepository
+import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.settings.DefaultGlassesSettingsRepository
 import com.macedonga.visor.data.identity.token.Token
 import com.macedonga.visor.data.identity.token.WebLoginSource
@@ -135,11 +139,15 @@ object Seams {
     fun schema(t: AppTool) = t.schema.toString()
     suspend fun run(t: AppTool, input: String) = t.run(given(input))
 
+    /** The assistant's calls to the glasses' own tools, and a link of its own for them on [mux]'s [m0]. */
+    internal fun glassesTools(a: DefaultAssistantRepository) = Private.get(a, "tools") as GlassesToolCalls
+    internal suspend fun link(a: DefaultAssistantRepository, mux: DataXConnection, m0: Int): Svc15Link =
+        (Private.get(a, "session") as Svc15Session).let { s -> s.newLink(mux).also { s.messages(it, m0) } }
+
     /** A tool call the assistant makes over the glasses' own link. */
-    suspend fun glassesCall(a: DefaultAssistantRepository, link: Any, full: String, input: String) = Private.suspending(a, "glassesCall", link, full, given(input)) as ToolResult
-    @Suppress("UNCHECKED_CAST")
-    suspend fun describeTools(a: DefaultAssistantRepository, link: Any, names: List<String>) =
-        (Private.suspending(a, "describeTools", link, names) as Map<String, ToolDescription>).mapValues { it.value.help to it.value.schema.toString() }
+    internal suspend fun glassesCall(t: GlassesToolCalls, link: Svc15Link, full: String, input: String) = t.glassesCall(link, full, given(input))
+    internal suspend fun describeTools(t: GlassesToolCalls, link: Svc15Link, names: List<String>) =
+        t.describeTools(link, names).mapValues { it.value.help to it.value.schema.toString() }
 
     fun spec(json: String) = Private.call(DefaultGlassesSettingsRepository.Companion, "parseSpec", VisorJson.parseToJsonElement(json)) as SettingSpec
     fun protoSchema(json: String) = k(json).toProtoSchema()
