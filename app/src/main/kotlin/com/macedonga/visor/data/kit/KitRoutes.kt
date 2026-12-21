@@ -165,7 +165,7 @@ class KitRoutes @Inject constructor(
         // a toolkit session instead, which needs no toolkit app: the Display does not push their gestures on svc28.
         stream(Topics.GLASSES_INPUTS) { caller, request ->
             val pushed = merge(connection.serviceData, live.wifiData)
-                .filter { it.serviceId == SVC_STATUS && isDeviceStateType(it.messageType) }
+                .filter { it.serviceId == SVC_STATUS && it.messageType.isDeviceStateType() }
                 .transform { push ->
                     val display = isDisplayBuild(connection.state.value.info?.build)
                     runCatching {

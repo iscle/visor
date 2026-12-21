@@ -159,17 +159,17 @@ class Hearing @Inject constructor(private val connection: GlassesConnection) : R
 
     private fun startApp(mode: HearingMode, preset: Int?) {
         val data = listOfNotNull(
-            SnApp.data("requestedMode", mode.number.toInt()),
-            SnApp.data("hearingTrigger", TRIGGER_PHONE),
-            SnApp.data("hearingSessionId", UUID.randomUUID().toString()),
-            preset?.let { SnApp.data("enhancementPreset", it) },
+            SnApp().data("requestedMode", mode.number.toInt()),
+            SnApp().data("hearingTrigger", TRIGGER_PHONE),
+            SnApp().data("hearingSessionId", UUID.randomUUID().toString()),
+            preset?.let { SnApp().data("enhancementPreset", it) },
         )
         _state.update { it.copy(refusal = null) }
         connection.submit {
             it.sendOnService(
                 SVC_STATUS,
                 SnApp.MT_START_APP,
-                SnApp.app(APP_HEARING, data)
+                SnApp().app(APP_HEARING, data)
             )
         }
         note("Starting ${mode.name.lowercase()}")
@@ -180,7 +180,7 @@ class Hearing @Inject constructor(private val connection: GlassesConnection) : R
             it.sendOnService(
                 SVC_STATUS,
                 SnApp.MT_STOP_APP,
-                SnApp.stop(APP_HEARING)
+                SnApp().stop(APP_HEARING)
             )
         }
         note("Stopping the hearing app")

@@ -63,6 +63,7 @@ class GlassesMotion @Inject constructor(
     private val connection: GlassesConnection,
     private val log: EventLog,
     scopes: CoroutineScopes,
+    private val snApp: SnApp,
 ) {
     private val scope = scopes.default("GlassesMotion")
     private val gate = Mutex()
@@ -125,7 +126,7 @@ class GlassesMotion @Inject constructor(
                         it.sendOnService(
                             SVC_STATUS,
                             SnApp.MT_SNINTENT,
-                            SnApp.intent(STOP_DAEMON)
+                            snApp.intent(STOP_DAEMON)
                         )
                     }
                 }
@@ -256,7 +257,7 @@ class GlassesMotion @Inject constructor(
                     it.sendOnService(
                         SVC_STATUS,
                         SnApp.MT_SNINTENT,
-                        SnApp.intent(action)
+                        snApp.intent(action)
                     )
                 }
             }
@@ -292,7 +293,7 @@ class GlassesMotion @Inject constructor(
             it.sendOnService(
                 SVC_STATUS,
                 SnApp.MT_SNINTENT,
-                SnApp.intent(STOP_DAEMON)
+                snApp.intent(STOP_DAEMON)
             )
         }
         log.add("Motion: stopped the glasses' data collection")

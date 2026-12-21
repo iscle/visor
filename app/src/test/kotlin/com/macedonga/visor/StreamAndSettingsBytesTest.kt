@@ -7,7 +7,7 @@ import com.macedonga.visor.data.glasses.settings.RlDriveResponder
 import com.macedonga.visor.data.glasses.settings.SVC_RLDRIVE
 import com.macedonga.visor.data.glasses.settings.SyncReply
 import com.macedonga.visor.data.glasses.settings.buildSync
-import com.macedonga.visor.data.glasses.settings.chunks
+import com.macedonga.visor.data.glasses.settings.rlDriveChunks
 import com.macedonga.visor.data.glasses.settings.decodeSync
 import com.macedonga.visor.data.glasses.settings.encodeWrite
 import com.macedonga.visor.data.live.LIVE_AUDIO
@@ -78,13 +78,13 @@ class StreamAndSettingsBytesTest {
     @Test
     fun `over a kilobyte it goes in numbered pieces`() {
         val small = buildSync("ns", "r1", 0)
-        assertArrayEquals(small, chunks(small).single())
-        val pieces = chunks(big)
+        assertArrayEquals(small, small.rlDriveChunks().single())
+        val pieces = big.rlDriveChunks()
         assertEquals("one id for all", 1, pieces.map { (Pb.read(it).getValue(5).single() as ByteArray).decodeToString() }.distinct().size)
         pieces.forEachIndexed { i, p -> pin("rldrive piece $i", still(p, "5", ::isUuidText)) }
-        pin("rldrive piece of one byte", still(chunks(small, 1).last(), "5", ::isUuidText))
+        pin("rldrive piece of one byte", still(small.rlDriveChunks(1).last(), "5", ::isUuidText))
         val size = RLDriveMessage.parseFrom(small).data.size()
-        assertEquals("the limit itself still goes whole", 1, chunks(small, size).size); assertEquals(2, chunks(small, size - 1).size)
+        assertEquals("the limit itself still goes whole", 1, small.rlDriveChunks(size).size); assertEquals(2, small.rlDriveChunks(size - 1).size)
     }
 
     @Test
@@ -92,7 +92,7 @@ class StreamAndSettingsBytesTest {
         val responder = RlDriveResponder(); val got = ArrayList<SyncReply>()
         responder.handler = { reply, _ -> got += reply }
         suspend fun give(payload: ByteArray, type: Int = MT_SYNC_MESSAGE) = line.ask(responder, SVC_RLDRIVE, type, payload)
-        val pieces = chunks(big)
+        val pieces = big.rlDriveChunks()
         give(pieces[0], type = 2)
         pieces.reversed().forEach { assertEquals(0, got.size); give(it) }
         assertEquals(60, got.single().objects.size); assertEquals("ns", got.single().namespace)
@@ -102,7 +102,7 @@ class StreamAndSettingsBytesTest {
 
     @Test
     fun `a setting's value as the glasses take it`() {
-        fun write(kind: Kind, value: String, field: Int? = 12) = encodeWrite(SettingInfo("k", field, kind, null, null, true), value)
+        fun write(kind: Kind, value: String, field: Int? = 12) = SettingInfo("k", field, kind, null, null, true).encodeWrite(value)
         pin("setting true", write(Kind.BOOL, "true")!!); pin("setting false", write(Kind.BOOL, "false")!!)
         pin("setting int", write(Kind.INT, " 300 ")!!); pin("setting negative int", write(Kind.INT, "-1")!!)
         pin("setting text", write(Kind.STR, "\u00e9 ")!!); pin("setting float", write(Kind.FLOAT, "-0.5")!!)

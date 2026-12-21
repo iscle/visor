@@ -163,13 +163,13 @@ class BluetoothLeTransport(
             }
 
             override fun onCharacteristicRead(g: BluetoothGatt, characteristic: BluetoothGattCharacteristic, value: ByteArray, status: Int) {
-                result.complete(if (status == BluetoothGatt.GATT_SUCCESS) parsePsm(value) else null)
+                result.complete(if (status == BluetoothGatt.GATT_SUCCESS) value.psm() else null)
             }
 
             @Deprecated("Before Android 13 the value comes on the characteristic.")
             @Suppress("DEPRECATION")
             override fun onCharacteristicRead(g: BluetoothGatt, characteristic: BluetoothGattCharacteristic, status: Int) {
-                result.complete(if (status == BluetoothGatt.GATT_SUCCESS) characteristic.value?.let(::parsePsm) else null)
+                result.complete(if (status == BluetoothGatt.GATT_SUCCESS) characteristic.value?.let(ByteArray::psm) else null)
             }
         }
         gatt = device.connectGatt(context, false, callback, BluetoothDevice.TRANSPORT_LE)
@@ -186,8 +186,8 @@ class BluetoothLeTransport(
  * The PSM characteristic is 16-bit little-endian words, e.g. `00 00 81 00`; the channel's PSM is the word in the LE
  * dynamic range, else the fixed one.
  */
-internal fun parsePsm(value: ByteArray): Int? {
-    val words = (0 until value.size / 2).map { (value[it * 2].toInt() and 0xFF) or ((value[it * 2 + 1].toInt() and 0xFF) shl 8) }
+internal fun ByteArray.psm(): Int? {
+    val words = (0 until this.size / 2).map { (this[it * 2].toInt() and 0xFF) or ((this[it * 2 + 1].toInt() and 0xFF) shl 8) }
     return words.firstOrNull { it in 0x80..0xFF } ?: words.firstOrNull { it in 0x01..0x7F }
 }
 

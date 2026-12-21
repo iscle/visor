@@ -6,7 +6,7 @@ import android.content.Context
 import com.macedonga.visor.data.band.BandLink
 import com.macedonga.visor.data.band.Bands
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
-import com.macedonga.visor.data.glasses.protocol.Ecdh
+import com.macedonga.visor.data.glasses.protocol.EphemeralKeyPair
 import com.macedonga.visor.data.identity.ConstellationManifest
 import com.macedonga.visor.data.identity.IdentityStore
 import com.macedonga.visor.data.identity.rawPublicKey
@@ -103,7 +103,7 @@ class Manifests @Inject constructor(
         )
         val before = store.pair(serial)
         val authority = before?.let { ToolkitStore.pkcs8(it.authority) to it.authorityPublic }
-            ?: Ecdh.generateEphemeral().let { it.privateKey to it.publicKey64 }
+            ?: EphemeralKeyPair.generate().let { it.privateKey to it.publicKey64 }
         val group = before?.groupId ?: ByteArray(16).also(SecureRandom()::nextBytes)
         val installed = sync.version() ?: throw KitException(
             ErrorCode.FAILED,

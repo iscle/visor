@@ -67,7 +67,7 @@ private val CASE_PLATFORM: Map<Int, String> = mapOf(
 
 private fun name(table: Map<Int, String>, value: Int): String = table[value] ?: "UNKNOWN_$value"
 
-fun isDeviceStateType(messageType: Int): Boolean = messageType in DEVICE_STATE_TYPES
+fun Int.isDeviceStateType(): Boolean = this in DEVICE_STATE_TYPES
 
 /** A touch of the touchpad or a press of a button: [source] `captouch`, `capture_button` or `action_button`. */
 data class GlassesInput(val source: String, val action: String)
@@ -184,14 +184,14 @@ private fun subscribePayload(): ByteArray = companionDeviceInit {
  * Subscribe on [channel], or on a new one when null or no longer open for svc28, and return it. Every new channel is a
  * subscription of its own and gets every push again; asking again on the same one only brings a fresh snapshot.
  */
-suspend fun subscribeOn(connection: DataXConnection, channel: Int?): Int {
+suspend fun DataXConnection.subscribeStatus(channel: Int?): Int {
     val payload = subscribePayload()
     // Only a channel's first frame carries the service tag.
-    if (channel != null && connection.localService(channel) == SVC_STATUS) {
-        connection.send(channel, payload, messageType = MT_INIT)
+    if (channel != null && this.localService(channel) == SVC_STATUS) {
+        this.send(channel, payload, messageType = MT_INIT)
         return channel
     }
-    val on = connection.openChannel(SVC_STATUS)
-    connection.send(on, payload, messageType = MT_INIT, serviceId = SVC_STATUS)
+    val on = this.openChannel(SVC_STATUS)
+    this.send(on, payload, messageType = MT_INIT, serviceId = SVC_STATUS)
     return on
 }

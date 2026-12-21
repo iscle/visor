@@ -232,7 +232,7 @@ class GlassesConnection(
         submit { mux ->
             // Only on the connection that opened it: on the next one that id belongs to another service.
             val (owner, channel) = statusChannel ?: return@submit
-            if (owner === mux) statusChannel = mux to subscribeOn(mux, channel)
+            if (owner === mux) statusChannel = mux to mux.subscribeStatus(channel)
         }
     }
 
@@ -316,11 +316,11 @@ class GlassesConnection(
                     event.messageType == MT_PEER_DEVICE_INFO
                 ) {
                     canaryAnswered = true
-                    decodeInto(event) { copy(info = decodePeerDeviceInfo(it.payload)) }
+                    decodeInto(event) { copy(info = it.payload.decodePeerDeviceInfo()) }
                     releaseHeld()
                     judge(host, bundle)
                 }
-                if (event.serviceId == SVC_STATUS && isDeviceStateType(event.messageType)) {
+                if (event.serviceId == SVC_STATUS && event.messageType.isDeviceStateType()) {
                     // How it is framed depends on the model, which svc100 names: what comes first waits for it.
                     val held = synchronized(heldStatus) {
                         holdingStatus && _state.value.info == null && heldStatus.size < HELD_STATUS && heldStatus.add(event)
@@ -386,9 +386,9 @@ class GlassesConnection(
     private suspend fun onReady(host: SessionHost, bundle: IdentityBundle?, scope: CoroutineScope) {
         // One piece of work, so they go out in this order.
         host.submit { connection ->
-            askPeerDeviceInfo(connection)
-            statusChannel = connection to subscribeOn(connection, null)
-            syncClock(connection)
+            connection.askPeerDeviceInfo()
+            statusChannel = connection to connection.subscribeStatus(null)
+            connection.syncClock()
         }
         statusTimer = scope.launch {
             delay(STATUS_HOLD_MILLIS)

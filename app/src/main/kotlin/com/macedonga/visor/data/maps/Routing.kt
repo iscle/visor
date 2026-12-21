@@ -279,7 +279,7 @@ class OsrmRouter @Inject constructor(@ApplicationContext private val context: Co
 }
 
 /** Google's encoded polyline, precision 5. */
-fun decodePolyline(s: String): List<LatLng> {
+private fun decodePolyline(s: String): List<LatLng> {
     val out = ArrayList<LatLng>()
     var i = 0
     var lat = 0

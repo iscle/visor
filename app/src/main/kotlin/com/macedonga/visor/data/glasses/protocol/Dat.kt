@@ -1,5 +1,6 @@
 package com.macedonga.visor.data.glasses.protocol
 
+import javax.inject.Inject
 import com.google.protobuf.ByteString
 import com.google.protobuf.kotlin.toByteString
 import com.macedonga.visor.data.proto.dat.CapabilityQuery
@@ -33,31 +34,78 @@ import com.macedonga.visor.data.proto.meta.coreux.session.proto.sessionStopReque
  * Meta's device access toolkit, as a phone app speaks it on an app-scope link: the session on svc7009, then the
  * toolkit app on the glasses (com.meta.wearable.dat.developer in developer mode) on svc6500.
  */
-object Dat {
-    const val SESSION_SERVICE = 7009
-    const val DWA_SERVICE = 6500
+class Dat @Inject constructor() {
+    companion object {
+        const val SESSION_SERVICE = 7009
+        const val DWA_SERVICE = 6500
 
-    // svc7009 message types.
-    const val SESSION_START_REQUEST = 1
-    const val SESSION_START_RESPONSE = 2
-    const val SESSION_STOP_REQUEST = 3
-    const val SESSION_STOP_RESPONSE = 4
-    const val SESSION_STOP = 5
-    const val SESSION_PAUSE = 6
-    const val SESSION_RESUME = 7
+        // svc7009 message types.
+        const val SESSION_START_REQUEST = 1
+        const val SESSION_START_RESPONSE = 2
+        const val SESSION_STOP_REQUEST = 3
+        const val SESSION_STOP_RESPONSE = 4
+        const val SESSION_STOP = 5
+        const val SESSION_PAUSE = 6
+        const val SESSION_RESUME = 7
 
-    // SessionStartResponse status.
-    const val START_OK = 0
-    const val START_UNAUTHORIZED = 1
-    const val START_DEVICE_UNAVAILABLE = 2
-    const val START_SDK_TOO_OLD = 3
+        // SessionStartResponse status.
+        const val START_OK = 0
+        const val START_UNAUTHORIZED = 1
+        const val START_DEVICE_UNAVAILABLE = 2
+        const val START_SDK_TOO_OLD = 3
 
-    // SessionStartResponse launch status of the toolkit app.
-    const val DWA_LAUNCHED = 1
-    const val DWA_NOT_REQUESTED = 2
-    const val DWA_LAUNCH_FAILED = 4
+        // SessionStartResponse launch status of the toolkit app.
+        const val DWA_LAUNCHED = 1
+        const val DWA_NOT_REQUESTED = 2
+        const val DWA_LAUNCH_FAILED = 4
 
-    private const val PLATFORM_ANDROID = 2
+        private const val PLATFORM_ANDROID = 2
+
+        /** From the glasses, where the phone's is [SESSION_START_REQUEST]: a gesture they forward. */
+        const val SESSION_INPUT = 1
+
+        // SessionInput's source.
+        const val INPUT_EMG = 1
+        const val INPUT_CAPTOUCH = 2
+
+        // svc6500 message types.
+        const val REQUEST = 1
+        const val RESPONSE = 2
+        const val EVENT = 3
+
+        // Capabilities.
+        const val DISPLAY = 1
+        const val STREAM = 2
+        const val CAPTURE = 3
+        const val SPEECH = 4
+        const val IMU = 5
+        const val INPUT = 6
+
+        // DwaApiResponse status.
+        const val STATUS_OK = 1
+        const val STATUS_ERROR = 2
+        const val STATUS_UNSUPPORTED = 3
+
+        private const val PROTOCOL_VERSION = 1
+
+        // A capability payload over this goes in pieces: fragments first, then the request with the last piece.
+        private const val FRAGMENT_BYTES = 15_000
+
+        const val VIDEO_STARTED = 1
+        const val VIDEO_ENDED = 2
+        const val VIDEO_STOPPED = 3
+        const val VIDEO_ERROR = 4
+
+        // The input capability's sources.
+        const val NAV_TOUCHPAD = 1
+        const val NAV_BAND = 2
+        const val NAV_BAND_DRAG = 5
+
+        private const val LEGACY_COMPLETION = -2
+
+        /** The IMU's rates, in Hz, in the order of their enum: 5 Hz is 1. */
+        val MOTION_RATES = listOf(5, 10, 15, 24, 30, 60)
+    }
 
     /** Starts a session in developer mode, which names no toolkit app: the glasses run the developer one. */
     fun sessionStart(appId: String, sessionId: String, name: String, sdkVersion: String, usesDam: Boolean = true): ByteArray = sessionStartRequest {
@@ -71,36 +119,6 @@ object Dat {
     }.toByteArray()
 
     fun sessionStop(sessionId: String): ByteArray = sessionStopRequest { this.sessionId = sessionId; isDevMode = true }.toByteArray()
-
-    /** From the glasses, where the phone's is [SESSION_START_REQUEST]: a gesture they forward. */
-    const val SESSION_INPUT = 1
-
-    // SessionInput's source.
-    const val INPUT_EMG = 1
-    const val INPUT_CAPTOUCH = 2
-
-    // svc6500 message types.
-    const val REQUEST = 1
-    const val RESPONSE = 2
-    const val EVENT = 3
-
-    // Capabilities.
-    const val DISPLAY = 1
-    const val STREAM = 2
-    const val CAPTURE = 3
-    const val SPEECH = 4
-    const val IMU = 5
-    const val INPUT = 6
-
-    // DwaApiResponse status.
-    const val STATUS_OK = 1
-    const val STATUS_ERROR = 2
-    const val STATUS_UNSUPPORTED = 3
-
-    private const val PROTOCOL_VERSION = 1
-
-    // A capability payload over this goes in pieces: fragments first, then the request with the last piece.
-    private const val FRAGMENT_BYTES = 15_000
 
     fun capabilityQuery(): DwaRequestBody = dwaRequestBody { capabilityQuery = CapabilityQuery.getDefaultInstance() }
 
@@ -142,16 +160,6 @@ object Dat {
     fun videoStop(): ByteArray = displayRequestPayload { videoStop = VideoStop.getDefaultInstance() }.toByteArray()
 
     // VideoPlaybackEvent types and errors.
-    const val VIDEO_STARTED = 1
-    const val VIDEO_ENDED = 2
-    const val VIDEO_STOPPED = 3
-    const val VIDEO_ERROR = 4
-
-    // The input capability's sources.
-    const val NAV_TOUCHPAD = 1
-    const val NAV_BAND = 2
-    const val NAV_BAND_DRAG = 5
-
     /** With [consumeBack], back is the app's. */
     fun inputStart(sources: List<Int>, consumeBack: Boolean): ByteArray = inputRequestPayload {
         inputStart = inputStart {
@@ -173,8 +181,6 @@ object Dat {
      */
     class Speech(val text: String?, val final: Boolean, val confidence: Float, val error: String?, val done: Boolean)
 
-    private const val LEGACY_COMPLETION = -2
-
     fun speech(eventPayload: ByteString): Speech? {
         val event = SpeechEventPayload.parseFrom(eventPayload).speechEvent
         return when {
@@ -186,9 +192,6 @@ object Dat {
             else -> null
         }
     }
-
-    /** The IMU's rates, in Hz, in the order of their enum: 5 Hz is 1. */
-    val MOTION_RATES = listOf(5, 10, 15, 24, 30, 60)
 
     fun motionStart(rateHz: Int): ByteArray {
         val rate = MOTION_RATES.indexOf(rateHz) + 1

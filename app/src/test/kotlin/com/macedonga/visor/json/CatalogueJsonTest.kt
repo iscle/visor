@@ -1,7 +1,7 @@
 package com.macedonga.visor.json
 
 import com.macedonga.visor.FakeKeystore
-import com.macedonga.visor.data.glasses.settings.loadSpecs
+import com.macedonga.visor.data.glasses.settings.GlassesSettings
 import com.macedonga.visor.domain.model.settings.Control
 import com.macedonga.visor.domain.model.settings.ProtoSchema
 import com.macedonga.visor.domain.model.settings.SettingSpec
@@ -74,7 +74,7 @@ class CatalogueJsonTest {
     )
 
     @Test fun `every setting in the catalogue`() {
-        val specs = loadSpecs()
+        val specs = GlassesSettings.loadSpecs()
         assertEquals(370, specs.size)
         assertTrue(specs.all { (k, v) -> k == v.key })
         Golden.check("catalogue/settings", JsonArray(specs.values.map(::spec)))
@@ -85,7 +85,7 @@ class CatalogueJsonTest {
         val before = Locale.getDefault()
         Locale.setDefault(Locale.forLanguageTag(language))
         try {
-            return loadSpecs().values.toList()
+            return GlassesSettings.loadSpecs().values.toList()
         } finally {
             Locale.setDefault(before)
         }
@@ -99,7 +99,7 @@ class CatalogueJsonTest {
 
     @Test fun `the catalogue's translations`() {
         val english = catalogue("en").map(::spec)
-        assertEquals(loadSpecs().values.map(::spec), english)
+        assertEquals(GlassesSettings.loadSpecs().values.map(::spec), english)
         for (language in listOf("it", "ru", "zh")) {
             val there = catalogue(language).map(::spec)
             val pairs = english.zip(there).flatMap { (e, t) ->

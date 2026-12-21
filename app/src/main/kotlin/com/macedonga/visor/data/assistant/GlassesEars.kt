@@ -428,7 +428,7 @@ class GlassesEars(
 }
 
 /** 16-bit mono PCM at 16 kHz in a RIFF WAVE container, for providers that take WAV audio input. */
-internal fun wav16k(samples: ShortArray): ByteArray {
+private fun wav16k(samples: ShortArray): ByteArray {
     val dataBytes = samples.size * 2
     val b = ByteBuffer.allocate(44 + dataBytes).order(ByteOrder.LITTLE_ENDIAN)
     b.put("RIFF".toByteArray()).putInt(36 + dataBytes).put("WAVE".toByteArray())
@@ -682,7 +682,7 @@ internal fun MediaCodec.pcm16k(o: Int, info: MediaCodec.BufferInfo): ShortArray?
 }
 
 /** A decoder output format in words, for the log. */
-internal fun pcmWords(f: MediaFormat): String {
+private fun pcmWords(f: MediaFormat): String {
     val encoding =
         when (f.getInteger(MediaFormat.KEY_PCM_ENCODING, AudioFormat.ENCODING_PCM_16BIT)) {
             AudioFormat.ENCODING_PCM_FLOAT -> "float"

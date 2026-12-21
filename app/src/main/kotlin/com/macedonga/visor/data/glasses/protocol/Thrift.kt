@@ -1,5 +1,6 @@
 package com.macedonga.visor.data.glasses.protocol
 
+import javax.inject.Inject
 import java.io.ByteArrayOutputStream
 import java.nio.BufferUnderflowException
 import java.nio.ByteBuffer
@@ -8,25 +9,26 @@ import java.nio.charset.CharacterCodingException
 import java.nio.charset.CodingErrorAction
 
 /** Thrift compact protocol reader and writer. */
-object Thrift {
+class Thrift @Inject constructor() {
+    companion object {
+        const val STOP = 0
+        const val TRUE = 1
+        const val FALSE = 2
+        const val I8 = 3
+        const val I16 = 4
+        const val I32 = 5
+        const val I64 = 6
+        const val DOUBLE = 7
+        const val BIN = 8
+        const val LIST = 9
+        const val SET = 10
+        const val MAP = 11
+        const val STRUCT = 12
+        // fbthrift's compact protocol only: 4 bytes, big-endian.
+        const val FLOAT = 13
 
-    const val STOP = 0
-    const val TRUE = 1
-    const val FALSE = 2
-    const val I8 = 3
-    const val I16 = 4
-    const val I32 = 5
-    const val I64 = 6
-    const val DOUBLE = 7
-    const val BIN = 8
-    const val LIST = 9
-    const val SET = 10
-    const val MAP = 11
-    const val STRUCT = 12
-    // fbthrift's compact protocol only: 4 bytes, big-endian.
-    const val FLOAT = 13
-
-    // --- read --------------------------------------------------------------
+        // --- read --------------------------------------------------------------
+    }
 
     /** Zigzag decode. The varint is unsigned, so the shift is logical, not arithmetic. */
     private fun zz(n: Long): Long = (n ushr 1) xor -(n and 1L)
@@ -41,7 +43,7 @@ object Thrift {
         val delta = h shr 4
         val type = h and 0x0F
         if (delta != 0) return FieldHead(lastFid + delta, type, at + 1)
-        val v = Varint.decode(b, at + 1)
+        val v = b.varintAt(at + 1)
         return FieldHead(zz(v.value).toInt(), type, v.offset)
     }
 
@@ -53,7 +55,7 @@ object Thrift {
         val etype = b[i].toInt() and 0x0F
         i += 1
         if (size == 15) {
-            val v = Varint.decode(b, i)
+            val v = b.varintAt(i)
             // A count above 2^31 narrows to a negative Int, and `repeat` on a negative count
             // silently does nothing, which would read a malformed frame as an empty collection.
             if (v.value !in 0..Int.MAX_VALUE.toLong()) {
@@ -68,7 +70,7 @@ object Thrift {
     private class MapHeader(val size: Int, val ktype: Int, val vtype: Int, val offset: Int)
 
     private fun mapHeader(b: ByteArray, start: Int): MapHeader {
-        val v = Varint.decode(b, start)
+        val v = b.varintAt(start)
         if (v.value !in 0..Int.MAX_VALUE.toLong()) {
             throw ProtocolFormatException("map size ${v.value} out of range at ${v.offset}")
         }
@@ -100,7 +102,7 @@ object Thrift {
             // I8 reads unsigned, 0 to 255.
             I8 -> return Read(b[i].toInt() and 0xFF, i + 1)
             I16, I32, I64 -> {
-                val v = Varint.decode(b, i)
+                val v = b.varintAt(i)
                 return Read(zz(v.value), v.offset)
             }
 
@@ -112,7 +114,7 @@ object Thrift {
             FLOAT -> return Read(ByteBuffer.wrap(b, i, 4).order(ByteOrder.BIG_ENDIAN).float.toDouble(), i + 4)
 
             BIN -> {
-                val len = Varint.decode(b, i)
+                val len = b.varintAt(i)
                 i = len.offset
                 // A length past the end takes what is there.
                 val remaining = (b.size - i).toLong()
@@ -220,18 +222,6 @@ object Thrift {
 
     // --- write -------------------------------------------------------------
 
-    /** Zigzag a 32-bit value and write it as a varint. */
-    internal fun zigzagVarint32(value: Int): ByteArray =
-        Varint.encode((value.toLong() shl 1) xor (value.toLong() shr 31))
-
-    /** Zigzag a 64-bit value and write it as a varint. */
-    internal fun zigzagVarint64(value: Long): ByteArray =
-        Varint.encode((value shl 1) xor (value shr 63))
-
-    /** Zigzag a 16-bit value, used only for the long-form field header. */
-    internal fun zigzagVarint16(value: Int): ByteArray =
-        Varint.encode((value.toLong() shl 1) xor (value.toLong() shr 15))
-
     // --- patching ----------------------------------------------------------
 
     private class Span(val lengthStart: Int, val dataEnd: Int, val value: ByteArray)
@@ -258,12 +248,12 @@ object Thrift {
         when (t) {
             TRUE, FALSE -> return i
             I8 -> return i + 1
-            I16, I32, I64 -> return Varint.decode(b, i).offset
+            I16, I32, I64 -> return b.varintAt(i).offset
             DOUBLE -> return i + 8
             FLOAT -> return i + 4
             BIN -> {
                 val lengthStart = i
-                val len = Varint.decode(b, i)
+                val len = b.varintAt(i)
                 i = len.offset
                 // Clamped for the same reason as the reader, and so the scan cursor cannot move
                 // backwards.
@@ -309,7 +299,7 @@ object Thrift {
             val key = String(span.value, Charsets.UTF_8)
             val replacement = mapping[key] ?: continue
             out = out.copyOfRange(0, span.lengthStart) +
-                Varint.encode(replacement.size.toLong()) +
+                replacement.size.toLong().toVarint() +
                 replacement +
                 out.copyOfRange(minOf(span.dataEnd, out.size), out.size)
         }
@@ -351,7 +341,7 @@ class ThriftWriter {
             out.write((delta shl 4) or t)
         } else {
             out.write(t)
-            put(Thrift.zigzagVarint16(fid))
+            put(zigzag16(fid))
         }
         last = fid
     }
@@ -363,13 +353,13 @@ class ThriftWriter {
 
     fun i32(fid: Int, v: Int): ThriftWriter {
         header(fid, Thrift.I32)
-        put(Thrift.zigzagVarint32(v))
+        put(v.zigzagVarint())
         return this
     }
 
     fun i64(fid: Int, v: Long): ThriftWriter {
         header(fid, Thrift.I64)
-        put(Thrift.zigzagVarint64(v))
+        put(v.zigzagVarint())
         return this
     }
 
@@ -395,7 +385,7 @@ class ThriftWriter {
             out.write((n shl 4) or Thrift.BIN)
         } else {
             out.write(0xF0 or Thrift.BIN)
-            put(Varint.encode(n.toLong()))
+            put(n.toLong().toVarint())
         }
         items.forEach(::binary)
         return this
@@ -409,7 +399,15 @@ class ThriftWriter {
     private fun put(bytes: ByteArray) = out.write(bytes, 0, bytes.size)
 
     private fun binary(v: ByteArray) {
-        put(Varint.encode(v.size.toLong()))
+        put(v.size.toLong().toVarint())
         put(v)
     }
 }
+
+/** This value zigzagged and written as a varint. */
+private fun Int.zigzagVarint(): ByteArray = ((toLong() shl 1) xor (toLong() shr 31)).toVarint()
+
+private fun Long.zigzagVarint(): ByteArray = ((this shl 1) xor (this shr 63)).toVarint()
+
+/** A 16-bit value zigzagged, as the long-form field header has it. */
+private fun zigzag16(value: Int): ByteArray = ((value.toLong() shl 1) xor (value.toLong() shr 15)).toVarint()

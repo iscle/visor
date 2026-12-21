@@ -59,6 +59,8 @@ class BandPair @Inject constructor(
     private val lease: DeviceLease,
     private val log: EventLog,
     scopes: CoroutineScopes,
+    private val camControl: CamControl,
+    private val btPeer: BtPeer,
 ) : BandPairingRepository {
 
     private class Stop(
@@ -171,7 +173,7 @@ class BandPair @Inject constructor(
             }
             if (!toDisplay(
                     CamControl.OVERRIDE_RULE,
-                    CamControl.bandRule(keyHint(key)),
+                    camControl.bandRule(keyHint(key)),
                     service = CamControl.SERVICE
                 )
             ) {
@@ -244,13 +246,13 @@ class BandPair @Inject constructor(
         if (!link.startPairing()) throw Stop(BandPairReason.NO_ANSWER, "band", unreached = true)
         var band = bandInfo(fromBand)
         val session = UUID.randomUUID()
-        val known = BtPeer.lists(band, display.bleIdentityAddr) && BtPeer.lists(
+        val known = btPeer.lists(band, display.bleIdentityAddr) && btPeer.lists(
             display,
             band.bleIdentityAddr
         )
         toDisplay(
             BtPeer.TOPOLOGY_EVENT,
-            BtPeer.topologyEvent(
+            btPeer.topologyEvent(
                 band.bleIdentityAddr,
                 hint,
                 session,
@@ -271,7 +273,7 @@ class BandPair @Inject constructor(
             ) {
                 link.sendPeer(
                     BtPeer.ENABLE_PAIRING_MODE,
-                    BtPeer.enablePairingMode(
+                    btPeer.enablePairingMode(
                         display.bleIdentityAddr,
                         force,
                         display.bleResolvablePrivateAddr
@@ -283,7 +285,7 @@ class BandPair @Inject constructor(
                     if (answer.errorId != BtPeer.ALREADY_PAIRED || force) throw refused(answer)
                     log.add("Band pairing: the band is already paired")
                     band = bandInfo(fromBand)
-                    if (BtPeer.lists(band, display.bleIdentityAddr) && BtPeer.lists(
+                    if (btPeer.lists(band, display.bleIdentityAddr) && btPeer.lists(
                             display,
                             band.bleIdentityAddr
                         )
@@ -309,18 +311,18 @@ class BandPair @Inject constructor(
             fromDisplay, BtPeer.PAIRING_EVENT, BOND_MS,
             accept = { payload ->
                 PairingEvent.parseFrom(payload).let {
-                    it.eventValue == BtPeer.PAIRED && BtPeer.sameAddress(
+                    it.eventValue == BtPeer.PAIRED && btPeer.sameAddress(
                         it.peerIdentityAddr,
                         mode.bleIdentityAddr
                     )
                 }
             },
-        ) { toDisplay(BtPeer.PAIR, BtPeer.pair(mode.bleIdentityAddr, mode.bleAdvAddr, hint)) }
+        ) { toDisplay(BtPeer.PAIR, btPeer.pair(mode.bleIdentityAddr, mode.bleAdvAddr, hint)) }
         if (paired is DataXError) throw refused(paired)
         if (paired == null) throw noAnswer("glasses")
         toDisplay(
             BtPeer.TOPOLOGY_EVENT,
-            BtPeer.topologyEvent(
+            btPeer.topologyEvent(
                 band.bleIdentityAddr,
                 hint,
                 session,
@@ -345,18 +347,18 @@ class BandPair @Inject constructor(
             fromDisplay, BtPeer.CONNECTION_EVENT, BOND_MS,
             accept = { payload ->
                 ConnectionEvent.parseFrom(payload).let {
-                    it.eventValue == BtPeer.CONNECTED && BtPeer.sameAddress(
+                    it.eventValue == BtPeer.CONNECTED && btPeer.sameAddress(
                         it.peerIdentityAddr,
                         band.bleIdentityAddr
                     )
                 }
             },
-        ) { toDisplay(BtPeer.CONNECT, BtPeer.connect(band.bleIdentityAddr, hint)) }
+        ) { toDisplay(BtPeer.CONNECT, btPeer.connect(band.bleIdentityAddr, hint)) }
         if (connected is DataXError) throw refused(connected)
         if (connected == null) throw noAnswer("glasses")
         toDisplay(
             BtPeer.TOPOLOGY_EVENT,
-            BtPeer.topologyEvent(
+            btPeer.topologyEvent(
                 band.bleIdentityAddr,
                 hint,
                 session,

@@ -1,6 +1,6 @@
 package com.macedonga.visor
 
-import com.macedonga.visor.data.glasses.protocol.AirShieldCipher
+import com.macedonga.visor.data.glasses.protocol.FrameCrypto
 import com.macedonga.visor.data.glasses.protocol.AuthenticationException
 import com.macedonga.visor.data.glasses.session.ChannelRegistry
 import com.macedonga.visor.data.glasses.session.DataXConnection
@@ -46,7 +46,7 @@ class HandshakeTest {
         assertArrayEquals(byteArrayOf(1, i.toByte()), glasses.hearMessage().payload)
         val reply = Dx(0x0002, byteArrayOf(2, i.toByte()), type = 8)
         glasses.say(reply)
-        assertArrayEquals(reply.encode(), AirShieldCipher.stripPad(link.receive()))
+        assertArrayEquals(reply.encode(), FrameCrypto.stripPad(link.receive()))
     }
 
     @Test fun `the link opens and a frame goes each way`() = linkTest {
@@ -147,8 +147,8 @@ class HandshakeTest {
         val link = SecureLink(glasses.transport).also { it.open() }
         assertTrue(link.handshake, link.handshake.endsWith("queuedDuringHandshake=1"))
         glasses.say(Dx(0x8005, byteArrayOf(10)))
-        assertArrayEquals(Dx(0x8005, byteArrayOf(9), service = 46, type = 3).encode(), AirShieldCipher.stripPad(link.receive()))
-        assertArrayEquals(Dx(0x8005, byteArrayOf(10)).encode(), AirShieldCipher.stripPad(link.receive()))
+        assertArrayEquals(Dx(0x8005, byteArrayOf(9), service = 46, type = 3).encode(), FrameCrypto.stripPad(link.receive()))
+        assertArrayEquals(Dx(0x8005, byteArrayOf(10)).encode(), FrameCrypto.stripPad(link.receive()))
     }
 
     @Test fun `commands are passed over, sub-streams handed on whole`() = linkTest {
@@ -158,7 +158,7 @@ class HandshakeTest {
         glasses.give(byteArrayOf(0x80.toByte(), 1))
         glasses.give(byteArrayOf(0x43, 1, 2, 3))
         glasses.give(glasses.seal(byteArrayOf(7)))
-        assertArrayEquals(byteArrayOf(7), AirShieldCipher.stripPad(link.receive()))
+        assertArrayEquals(byteArrayOf(7), FrameCrypto.stripPad(link.receive()))
         assertEquals(1, link.lastCommand)
         assertArrayEquals(byteArrayOf(0x43, 1, 2, 3), relayed.single())
     }

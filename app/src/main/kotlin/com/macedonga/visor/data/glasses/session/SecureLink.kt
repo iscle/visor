@@ -1,19 +1,19 @@
 package com.macedonga.visor.data.glasses.session
 
 import com.google.protobuf.kotlin.toByteString
-import com.macedonga.visor.data.glasses.protocol.AirShieldCipher
 import com.macedonga.visor.data.glasses.protocol.AuthenticationException
-import com.macedonga.visor.data.glasses.protocol.Ecdh
+import com.macedonga.visor.data.glasses.protocol.EphemeralKeyPair
+import com.macedonga.visor.data.glasses.protocol.Frame
 import com.macedonga.visor.data.glasses.protocol.FrameCrypto
 import com.macedonga.visor.data.glasses.protocol.FrameType
-import com.macedonga.visor.data.glasses.protocol.Framing
 import com.macedonga.visor.data.glasses.protocol.HandshakeBinding
-import com.macedonga.visor.data.glasses.protocol.Header
-import com.macedonga.visor.data.glasses.protocol.Kdf
 import com.macedonga.visor.data.glasses.protocol.LinkSetupMsgType
-import com.macedonga.visor.data.glasses.protocol.LinkUuid
+import com.macedonga.visor.data.glasses.protocol.MessageInfo
 import com.macedonga.visor.data.glasses.protocol.ServiceId
-import com.macedonga.visor.data.glasses.protocol.endLinkSetupOf
+import com.macedonga.visor.data.glasses.protocol.SessionKeys
+import com.macedonga.visor.data.glasses.protocol.sharedSecret
+import com.macedonga.visor.data.glasses.protocol.toBytes
+import com.macedonga.visor.data.glasses.protocol.toEndLinkSetup
 import com.macedonga.visor.data.glasses.transport.Transport
 import com.macedonga.visor.data.proto.oculus.atc.EnableEncryption
 import com.macedonga.visor.data.proto.oculus.atc.EndLinkSetup
@@ -23,6 +23,7 @@ import com.macedonga.visor.data.proto.oculus.atc.requestEncryption
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.security.SecureRandom
+import java.util.UUID
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -81,7 +82,7 @@ class SecureLink(private val transport: Transport) {
 
     /** Run the AirShield handshake and install the per-direction frame ciphers. */
     suspend fun open() {
-        val keyPair = Ecdh.generateEphemeral()
+        val keyPair = EphemeralKeyPair.generate()
         val myPublic = keyPair.publicKey64
         val myChallenge = bytes(16)
         val mySeed = bytes(32)
@@ -118,13 +119,13 @@ class SecureLink(private val transport: Transport) {
         for (attempt in 0 until HANDSHAKE_READS) {
             val sdu = transport.receive()
             if (sdu.isNotEmpty() &&
-                (sdu[0].toInt() and Framing.TYPE_MASK) == FrameType.DATA.value
+                (sdu[0].toInt() and Frame.TYPE_MASK) == FrameType.DATA.value
             ) {
                 // An early encrypted frame. Handle it after open() returns.
                 pending.addLast(sdu)
                 continue
             }
-            val info = Header.parse(sdu)
+            val info = MessageInfo.parse(sdu)
             val payload = sdu.copyOfRange(info.headerLen, sdu.size)
             when (info.messageType) {
                 LinkSetupMsgType.REQUEST_ENCRYPTION.value ->
@@ -147,7 +148,7 @@ class SecureLink(private val transport: Transport) {
         // Only DATA and COMMAND frames follow, and a COMMAND shares DataX's bit 7: a relay's commands would unframe the link.
         transport.handshakeDone()
 
-        val secret = Ecdh.computeSharedSecret(keyPair.privateKey, enable.publicKey.toByteArray())
+        val secret = keyPair.privateKey.sharedSecret(enable.publicKey.toByteArray())
 
         binding = HandshakeBinding(
             glChallenge = request.challenge.toByteArray(),
@@ -157,12 +158,12 @@ class SecureLink(private val transport: Transport) {
         )
 
         // What both ends support is what the link uses: the band offers 27, no Multikey.
-        val multikey = (OUR_PARAMETERS and request.supportedParameters and enable.parameters and Kdf.MULTIKEY) != 0
+        val multikey = (OUR_PARAMETERS and request.supportedParameters and enable.parameters and SessionKeys.MULTIKEY) != 0
         // Keep exactly as measured: TX takes the peer's RequestEncryption challenge as nonce and
         // our seed.
         // The quirks of each peer message pick its direction's HKDF info and MAC word, as libairshield does (#80).
-        val rxKeys = Kdf.deriveDirectionKeys(secret, myChallenge, enable.seed.toByteArray(), enable.iv.toByteArray(), multikey = multikey, quirks = enable.quirks)
-        val txKeys = Kdf.deriveDirectionKeys(secret, request.challenge.toByteArray(), mySeed, myIv, multikey = multikey, quirks = request.quirks)
+        val rxKeys = SessionKeys.deriveDirectionKeys(secret, myChallenge, enable.seed.toByteArray(), enable.iv.toByteArray(), multikey = multikey, quirks = enable.quirks)
+        val txKeys = SessionKeys.deriveDirectionKeys(secret, request.challenge.toByteArray(), mySeed, myIv, multikey = multikey, quirks = request.quirks)
         rxCrypto = FrameCrypto(rxKeys, enable.base.toInt(), quirks = enable.quirks)
         txCrypto = FrameCrypto(txKeys, mySeq.toInt(), quirks = request.quirks)
         handshake = describe(request, enable, multikey)
@@ -185,13 +186,13 @@ class SecureLink(private val transport: Transport) {
     }
 
     /** The link uuid this side's EndLinkSetup gave the link: a switch to it names it. */
-    val linkUuid: ByteArray = LinkUuid.random()
+    val linkUuid: ByteArray = UUID.randomUUID().toBytes()
 
     /** Send EndLinkSetup as the first encrypted DATA frame: as the main link, or as one kept ready for a switch. */
     suspend fun finishLinkSetup(main: Boolean = true) {
         val state = if (main) EndLinkSetup.State.MAIN else EndLinkSetup.State.READY
-        val body = endLinkSetupOf(state, streamUuid = LinkUuid.random(), linkUuid = linkUuid).toByteArray()
-        val sdu = Header.build(
+        val body = state.toEndLinkSetup(streamUuid = UUID.randomUUID().toBytes(), linkUuid = linkUuid).toByteArray()
+        val sdu = MessageInfo.header(
             channelId = LINK_SETUP_CHANNEL,
             dataLen = body.size,
             serviceId = null,
@@ -222,7 +223,7 @@ class SecureLink(private val transport: Transport) {
     /** The plaintext of [sdu] under this link's cipher, from whichever transport carried it; null for a COMMAND frame. */
     fun open(sdu: ByteArray): ByteArray? {
         val crypto = checkNotNull(rxCrypto) { "link not open" }
-        val frame = Framing.unpack(sdu)
+        val frame = Frame.unpack(sdu)
         if (frame.streamId != 0) {
             substreams?.invoke(sdu)
             return null
@@ -260,7 +261,7 @@ class SecureLink(private val transport: Transport) {
         val serviceId =
             if (messageType == LinkSetupMsgType.REQUEST_ENCRYPTION) ServiceId.LINK_SETUP.value
             else null
-        val sdu = Header.build(
+        val sdu = MessageInfo.header(
             channelId = channelId,
             dataLen = protobuf.size,
             serviceId = serviceId,
@@ -281,9 +282,9 @@ class SecureLink(private val transport: Transport) {
                 do {
                     var end = minOf(plaintext.size, at + FRAME_PLAINTEXT)
                     // As the glasses do: a last byte that would be taken for a pad goes in a frame of its own.
-                    if (AirShieldCipher.endsLikePad(plaintext.copyOfRange(at, end))) end--
-                    // Framing.pack adds the 0x40 type byte: [0x40][8B tag][1B blockCount][ct].
-                    txTransport.send(Framing.pack(FrameType.DATA, 0, crypto.seal(plaintext.copyOfRange(at, end))))
+                    if (FrameCrypto.endsLikePad(plaintext.copyOfRange(at, end))) end--
+                    // Frame.pack adds the 0x40 type byte: [0x40][8B tag][1B blockCount][ct].
+                    txTransport.send(Frame.pack(FrameType.DATA, 0, crypto.seal(plaintext.copyOfRange(at, end))))
                     at = end
                 } while (at < plaintext.size)
             }

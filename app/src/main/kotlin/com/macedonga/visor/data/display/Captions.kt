@@ -35,7 +35,7 @@ import kotlinx.coroutines.launch
  * TwoWayTranslation; they say so when the wearer stops it there.
  */
 @Singleton
-class Captions @Inject constructor(private val connection: GlassesConnection, scopes: CoroutineScopes) : CaptionsRepository {
+class Captions @Inject constructor(private val connection: GlassesConnection, scopes: CoroutineScopes, private val snApp: SnApp) : CaptionsRepository {
     private val scope = scopes.default("Captions")
     private val _state = MutableStateFlow(CaptionsState())
     override val state: StateFlow<CaptionsState> = _state.asStateFlow()
@@ -60,11 +60,11 @@ class Captions @Inject constructor(private val connection: GlassesConnection, sc
     override fun start(mode: CaptionsMode, self: String, other: String) {
         if (connection.state.value.link != LinkState.READY) return
         val data = listOf(
-            SnApp.data("action.lst_lc.self_lang", self), SnApp.data("action.lst_lc.other_lang", other),
-            SnApp.data("action.lst_lc.request_id", UUID.randomUUID().toString()), SnApp.data("action.lst_lc.action", action(mode, "start")),
+            snApp.data("action.lst_lc.self_lang", self), snApp.data("action.lst_lc.other_lang", other),
+            snApp.data("action.lst_lc.request_id", UUID.randomUUID().toString()), snApp.data("action.lst_lc.action", action(mode, "start")),
         )
         _state.value = _state.value.restart(CaptionsPhase.STARTING, mode)
-        connection.submit { it.sendOnService(SVC_STATUS, SnApp.MT_START_APP, SnApp.app(APP_TRANSLATION, data)) }
+        connection.submit { it.sendOnService(SVC_STATUS, SnApp.MT_START_APP, snApp.app(APP_TRANSLATION, data)) }
         settleAfter { if (it.phase == CaptionsPhase.STARTING) it.copy(phase = CaptionsPhase.LIVE) else it }
     }
 
@@ -72,8 +72,8 @@ class Captions @Inject constructor(private val connection: GlassesConnection, sc
         val now = _state.value
         if (now.phase == CaptionsPhase.IDLE) return
         _state.update { it.copy(phase = CaptionsPhase.STOPPING) }
-        val data = listOf(SnApp.data("action.lst_lc.action", action(now.mode, "stop")), SnApp.data("action.lst_lc.request_id", UUID.randomUUID().toString()))
-        connection.submit { it.sendOnService(SVC_STATUS, SnApp.MT_STOP_APP, SnApp.stop(APP_TRANSLATION, data)) }
+        val data = listOf(snApp.data("action.lst_lc.action", action(now.mode, "stop")), snApp.data("action.lst_lc.request_id", UUID.randomUUID().toString()))
+        connection.submit { it.sendOnService(SVC_STATUS, SnApp.MT_STOP_APP, snApp.stop(APP_TRANSLATION, data)) }
         settleAfter { if (it.phase == CaptionsPhase.STOPPING) it.copy(phase = CaptionsPhase.IDLE) else it }
     }
 
@@ -84,7 +84,7 @@ class Captions @Inject constructor(private val connection: GlassesConnection, sc
             val code = runCatching { CompanionDeviceStartAppResponse.parseFrom(payload).errorCodeValue }.getOrDefault(0)
             wait?.cancel()
             _state.update {
-                if (SnApp.started(code)) it.copy(phase = CaptionsPhase.LIVE)
+                if (snApp.started(code)) it.copy(phase = CaptionsPhase.LIVE)
                 else it.copy(phase = CaptionsPhase.IDLE, refusal = code)
             }
         } else if (type == SnApp.MT_STOP_APP_RESPONSE && phase == CaptionsPhase.STOPPING) {

@@ -248,7 +248,7 @@ internal fun packetsOf(chunk: ByteArray): List<ByteArray> {
 }
 
 /** [pcm] (16 kHz 16-bit LE) cut to where the voice is, with a little room each side; null when it never rises. */
-internal fun speechOf(pcm: ByteArray): ByteArray? {
+private fun speechOf(pcm: ByteArray): ByteArray? {
     val frame = 320 // 10 ms
     val frames = pcm.size / frame
     if (frames == 0) return null

@@ -1,5 +1,6 @@
 package com.macedonga.visor.data.glasses.protocol
 
+import javax.inject.Inject
 import com.google.protobuf.kotlin.toByteString
 import com.macedonga.visor.data.proto.meta.btpeerconnection.ActiveLink.Link
 import com.macedonga.visor.data.proto.meta.btpeerconnection.BleAddr
@@ -13,34 +14,36 @@ import com.macedonga.visor.data.proto.meta.btpeerconnection.topologyEvent
 import java.util.UUID
 
 /** svc41109, bt_peer_connection, on a channel the phone opens on the Display and on the band. */
-object BtPeer {
-    const val SERVICE = 41109
+class BtPeer @Inject constructor() {
+    companion object {
+        const val SERVICE = 41109
 
-    const val GET_BLE_PAIRING_INFO = 1
-    const val BLE_PAIRING_INFO = 2
-    const val ENABLE_PAIRING_MODE = 3
-    const val PAIRING_MODE_READY = 4
-    const val PAIR = 5
-    const val PAIRING_EVENT = 6
-    const val CONNECT = 7
-    const val CONNECTION_EVENT = 8
-    const val DISCONNECT = 9
-    const val ACTIVE_LINK = 11
-    const val SET_PREFERRED_LINK = 12
-    const val TOPOLOGY_EVENT = 13
+        const val GET_BLE_PAIRING_INFO = 1
+        const val BLE_PAIRING_INFO = 2
+        const val ENABLE_PAIRING_MODE = 3
+        const val PAIRING_MODE_READY = 4
+        const val PAIR = 5
+        const val PAIRING_EVENT = 6
+        const val CONNECT = 7
+        const val CONNECTION_EVENT = 8
+        const val DISCONNECT = 9
+        const val ACTIVE_LINK = 11
+        const val SET_PREFERRED_LINK = 12
+        const val TOPOLOGY_EVENT = 13
 
-    // A DataX error id on this service.
-    const val ALREADY_PAIRED = 0xEF01
+        // A DataX error id on this service.
+        const val ALREADY_PAIRED = 0xEF01
 
-    const val JUST_WORKS = 0
-    const val TOPOLOGY_SWITCHING = 0
-    const val PAIRED = 0
-    const val CONNECTED = 3
-    const val DISCONNECTED = 5
-    const val TOPOLOGY_START = 1
-    const val TOPOLOGY_END = 2
-    const val TOPOLOGY_PAIR_AND_CONNECT = 1
-    const val TOPOLOGY_CONNECT = 2
+        const val JUST_WORKS = 0
+        const val TOPOLOGY_SWITCHING = 0
+        const val PAIRED = 0
+        const val CONNECTED = 3
+        const val DISCONNECTED = 5
+        const val TOPOLOGY_START = 1
+        const val TOPOLOGY_END = 2
+        const val TOPOLOGY_PAIR_AND_CONNECT = 1
+        const val TOPOLOGY_CONNECT = 2
+    }
 
     /** ENABLE_PAIRING_MODE: both addresses always go, empty or not. */
     fun enablePairingMode(peerIdentity: BleAddr, force: Boolean, peerRpa: BleAddr): ByteArray = enablePairingMode {

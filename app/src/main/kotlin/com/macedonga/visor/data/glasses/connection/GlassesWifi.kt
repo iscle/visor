@@ -45,7 +45,7 @@ private const val ANSWER_MS = 15_000L
 
 /** Lists, saves and removes the Wi-Fi networks the glasses keep. One request at a time. */
 @Singleton
-class GlassesWifi @Inject constructor(private val connection: GlassesConnection, scopes: CoroutineScopes) : WifiNetworkRepository {
+class GlassesWifi @Inject constructor(private val connection: GlassesConnection, scopes: CoroutineScopes, private val snApp: SnApp) : WifiNetworkRepository {
 
     private val lock = Mutex()
     private val scope = scopes.default("GlassesWifi")
@@ -130,12 +130,12 @@ class GlassesWifi @Inject constructor(private val connection: GlassesConnection,
         val code = withTimeoutOrNull(ANSWER_MS) {
             connection.serviceData
                 .onSubscription {
-                    connection.submit { it.sendOnService(SVC_STATUS, SnApp.MT_START_APP, SnApp.app(APP_CLOUD_CONFIGURATION)) }
+                    connection.submit { it.sendOnService(SVC_STATUS, SnApp.MT_START_APP, snApp.app(APP_CLOUD_CONFIGURATION)) }
                 }
                 .first { it.serviceId == SVC_STATUS && it.messageType == SnApp.MT_START_APP_RESPONSE }
                 .let { CompanionDeviceStartAppResponse.parseFrom(it.payload).errorCodeValue }
         }
-        started = SnApp.started(code)
+        started = snApp.started(code)
         if (!started) note("cloud configuration did not start, code ${code ?: "none"}")
         return started
     }

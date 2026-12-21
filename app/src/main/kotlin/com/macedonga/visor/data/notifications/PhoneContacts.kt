@@ -14,7 +14,7 @@ import com.macedonga.visor.data.glasses.settings.GlassesContact
 import com.macedonga.visor.data.glasses.settings.GlassesSettings
 import com.macedonga.visor.data.glasses.settings.PushObject
 import com.macedonga.visor.data.glasses.settings.TYPE_CONTACT
-import com.macedonga.visor.data.glasses.settings.contactObject
+import com.macedonga.visor.data.glasses.settings.toPushObject
 import com.macedonga.visor.data.glasses.settings.contactsNamespace
 import com.macedonga.visor.di.IoDispatcher
 import com.macedonga.visor.domain.model.glasses.LinkState
@@ -88,11 +88,11 @@ class PhoneContacts @Inject constructor(
         if (!context.allows(Manifest.permission.READ_CONTACTS)) return "no contacts permission"
         if (connection.state.value.link != LinkState.READY) return "not connected"
         val mine = withContext(ioDispatcher) { read() }
-        val namespace = contactsNamespace("native")
+        val namespace = ("native").contactsNamespace()
         val held = (settings.readNamespace(namespace)
             ?: return "no answer from the glasses").filter { it.type == TYPE_CONTACT && !it.deleted }
             .associate { it.uri to it.bytes }
-        val changed = mine.map(::contactObject).filter { !held[it.uri].contentEquals(it.data) }
+        val changed = mine.map(GlassesContact::toPushObject).filter { !held[it.uri].contentEquals(it.data) }
         val gone = held.keys - mine.map { it.id }.toSet()
         val push = changed + gone.map { PushObject(it, TYPE_CONTACT, ByteArray(0), deleted = true) }
         push.chunked(BATCH).forEach { settings.readNamespace(namespace, it) }

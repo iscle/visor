@@ -94,7 +94,7 @@ internal fun liveProtocolFor(provider: Provider, model: String): LiveProtocol = 
     else -> LiveProtocol.OPENAI_REALTIME
 }
 
-internal fun toWsBase(httpBase: String): String {
+private fun toWsBase(httpBase: String): String {
     val s = httpBase.trim().trimEnd('/')
     return when {
         s.startsWith("wss://", ignoreCase = true) || s.startsWith("ws://", ignoreCase = true) -> s

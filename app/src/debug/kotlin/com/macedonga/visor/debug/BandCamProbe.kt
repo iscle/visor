@@ -28,7 +28,7 @@ import kotlinx.coroutines.withTimeoutOrNull
  * back with svc41109 CONNECT when the Display did not take it. Every step goes to the event log.
  */
 @Singleton
-class BandCamProbe @Inject constructor() {
+class BandCamProbe @Inject constructor(private val camControl: CamControl, private val btPeer: BtPeer) {
     suspend fun run(
         connection: GlassesConnection,
         bands: Bands,
@@ -59,7 +59,7 @@ class BandCamProbe @Inject constructor() {
                         it.sendOnService(
                             BtPeer.SERVICE,
                             BtPeer.DISCONNECT,
-                            BtPeer.disconnect(held.peerIdentityAddr, hint)
+                            btPeer.disconnect(held.peerIdentityAddr, hint)
                         )
                     }
                 }
@@ -74,7 +74,7 @@ class BandCamProbe @Inject constructor() {
                 it.sendOnService(
                     CamControl.SERVICE,
                     CamControl.OVERRIDE_RULE,
-                    CamControl.bandRule(keyHint(key))
+                    camControl.bandRule(keyHint(key))
                 )
             }
             note("band rule sent on svc151")
@@ -98,7 +98,7 @@ class BandCamProbe @Inject constructor() {
             it.sendOnService(
                 BtPeer.SERVICE,
                 BtPeer.CONNECT,
-                BtPeer.connect(held.peerIdentityAddr, hint)
+                btPeer.connect(held.peerIdentityAddr, hint)
             )
         }
     }
@@ -162,7 +162,7 @@ class BandCamProbe @Inject constructor() {
             it.sendOnService(
                 BtPeer.SERVICE,
                 BtPeer.SET_PREFERRED_LINK,
-                BtPeer.setPreferredLink(Link.RELAY, held.peerIdentityAddr, hint)
+                btPeer.setPreferredLink(Link.RELAY, held.peerIdentityAddr, hint)
             )
         }
         delay(3_000)
@@ -171,7 +171,7 @@ class BandCamProbe @Inject constructor() {
             it.sendOnService(
                 BtPeer.SERVICE,
                 BtPeer.DISCONNECT,
-                BtPeer.disconnect(held.peerIdentityAddr, hint)
+                btPeer.disconnect(held.peerIdentityAddr, hint)
             )
         }
         val retook = watch("after RELAY + DISCONNECT")
@@ -181,7 +181,7 @@ class BandCamProbe @Inject constructor() {
             it.sendOnService(
                 BtPeer.SERVICE,
                 BtPeer.SET_PREFERRED_LINK,
-                BtPeer.setPreferredLink(Link.DIRECT, held.peerIdentityAddr, hint)
+                btPeer.setPreferredLink(Link.DIRECT, held.peerIdentityAddr, hint)
             )
         }
         if (!retook && !watch("after DIRECT")) {
@@ -190,7 +190,7 @@ class BandCamProbe @Inject constructor() {
                 it.sendOnService(
                     BtPeer.SERVICE,
                     BtPeer.CONNECT,
-                    BtPeer.connect(held.peerIdentityAddr, hint)
+                    btPeer.connect(held.peerIdentityAddr, hint)
                 )
             }
             watch("after CONNECT")
@@ -260,7 +260,7 @@ class BandCamProbe @Inject constructor() {
             it.sendOnService(
                 CamControl.SERVICE,
                 CamControl.OVERRIDE_RULE,
-                CamControl.bandRule(
+                camControl.bandRule(
                     keyHint(key),
                     scope,
                     onBody,
@@ -275,7 +275,7 @@ class BandCamProbe @Inject constructor() {
                 it.sendOnService(
                     BtPeer.SERVICE,
                     BtPeer.DISCONNECT,
-                    BtPeer.disconnect(held.peerIdentityAddr, keyHint(key))
+                    btPeer.disconnect(held.peerIdentityAddr, keyHint(key))
                 )
             }
         }
@@ -290,7 +290,7 @@ class BandCamProbe @Inject constructor() {
             it.sendOnService(
                 CamControl.SERVICE,
                 CamControl.OVERRIDE_RULE,
-                CamControl.bandRule(
+                camControl.bandRule(
                     keyHint(key),
                     onBody = onBody,
                     glassesFamily = Family.forNumber(family) ?: Family.DEVICE_FAMILY_UNKNOWN
@@ -303,7 +303,7 @@ class BandCamProbe @Inject constructor() {
                 it.sendOnService(
                     BtPeer.SERVICE,
                     BtPeer.CONNECT,
-                    BtPeer.connect(held.peerIdentityAddr, keyHint(key))
+                    btPeer.connect(held.peerIdentityAddr, keyHint(key))
                 )
             }
             watch("after CONNECT", until = true)

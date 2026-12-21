@@ -96,7 +96,7 @@ class PhoneSharing @Inject constructor(
             MT_MEDIA_OFFER, MT_MEDIA_OFFER_LAST -> {
                 val offer =
                     runCatching { MediaOffer.parseFrom(message.payload) }.getOrNull() ?: return
-                files.getOrPut(uuidText(offer.uuid.toByteArray())) { CompletableDeferred() }
+                files.getOrPut(offer.uuid.toByteArray().uuidText()) { CompletableDeferred() }
                 val response = mediaOfferResponse {
                     uuid = offer.uuid
                     response = MediaOfferResponse.Response.ACCEPT
@@ -142,7 +142,7 @@ class PhoneSharing @Inject constructor(
     ) {
         // A share of a photo just offered names no media uuid: the intent's own uuid is the offer's.
         val media =
-            uuidText((if (intent.hasMediaUuid()) intent.mediaUuid else intent.uuid).toByteArray())
+            ((if (intent.hasMediaUuid()) intent.mediaUuid else intent.uuid).toByteArray()).uuidText()
         try {
             when {
                 intent.hasShare() -> {

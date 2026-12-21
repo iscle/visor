@@ -36,7 +36,7 @@ enum class VideoKind(val wire: String) {
  * Each answer is the camera state the glasses push on svc28.
  */
 @Singleton
-class Shutter @Inject constructor(private val connection: GlassesConnection) {
+class Shutter @Inject constructor(private val connection: GlassesConnection, private val snApp: SnApp) {
     private val _notes = MutableSharedFlow<String>(extraBufferCapacity = 16)
     val notes: SharedFlow<String> = _notes.asSharedFlow()
 
@@ -44,21 +44,21 @@ class Shutter @Inject constructor(private val connection: GlassesConnection) {
 
     /** Take a photo. True once the glasses say the capture started. */
     suspend fun photo(): Boolean = ask("photo", { it == CAMERA_PHOTO_STARTED }) {
-        SnApp.intent(
+        snApp.intent(
             ROBUSTA_CAPTURE,
-            listOf(SnApp.data(LAUNCH_TYPE, "CAPTURE_EXTRA_LAUNCH_TYPE_PHOTO"), SnApp.data(REFERRER, "SHORT_BUTTON"), SnApp.data(IS_MODAL, true)),
+            listOf(snApp.data(LAUNCH_TYPE, "CAPTURE_EXTRA_LAUNCH_TYPE_PHOTO"), snApp.data(REFERRER, "SHORT_BUTTON"), snApp.data(IS_MODAL, true)),
         )
     }
 
     /** Start filming. True once the glasses say the video started. */
     suspend fun video(kind: VideoKind = VideoKind.VIDEO): Boolean = ask(kind.wire, { it == CAMERA_VIDEO_STARTED }) {
-        SnApp.intent(AGENTIC_START_RECORDING, listOf(SnApp.data(CAPTURE_TYPE, kind.wire)))
+        snApp.intent(AGENTIC_START_RECORDING, listOf(snApp.data(CAPTURE_TYPE, kind.wire)))
     }
 
     /** Stop the video. True once the glasses say it stopped, or at once when none is running. */
     suspend fun stop(): Boolean {
         if (connection.state.value.device?.camera != CAMERA_VIDEO_STARTED) return true
-        return ask("stop", { it != CAMERA_VIDEO_STARTED }) { SnApp.intent(CLOSE_APP_CAPTURE) }
+        return ask("stop", { it != CAMERA_VIDEO_STARTED }) { snApp.intent(CLOSE_APP_CAPTURE) }
     }
 
     /** Stop a running video, or start one. */

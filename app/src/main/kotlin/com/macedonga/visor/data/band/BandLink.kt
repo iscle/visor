@@ -92,6 +92,9 @@ class BandLink @Inject constructor(
     private val log: EventLog,
     scopes: CoroutineScopes,
     @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher,
+    private val camControl: CamControl,
+    private val btPeer: BtPeer,
+    private val band: Band,
 ) : BandRepository {
     // The band the Display let go of for this phone, by its address as the Display names it and its key hint.
     @Volatile
@@ -192,7 +195,7 @@ class BandLink @Inject constructor(
                     it.sendOnService(
                         CamControl.SERVICE,
                         CamControl.OVERRIDE_RULE,
-                        CamControl.bandRule(hint)
+                        camControl.bandRule(hint)
                     )
                 }
             }
@@ -280,7 +283,7 @@ class BandLink @Inject constructor(
             it.sendOnService(
                 BtPeer.SERVICE,
                 BtPeer.SET_PREFERRED_LINK,
-                BtPeer.setPreferredLink(link, identity, hint)
+                btPeer.setPreferredLink(link, identity, hint)
             )
         }
     }
@@ -364,7 +367,7 @@ class BandLink @Inject constructor(
     override suspend fun vibrate(millis: Long, amplitude: Int): BandErrand =
         errand("a buzz") {
             haptic(
-                call(BUZZ_REPLY_MS, { Band.vibrate(it, millis, amplitude) }),
+                call(BUZZ_REPLY_MS, { band.vibrate(it, millis, amplitude) }),
                 "buzz"
             )
         }
@@ -384,7 +387,7 @@ class BandLink @Inject constructor(
         var outcome = BandErrand.NO_ANSWER
         for (attempt in 1..WRIST_TRIES) {
             if (attempt > 1) delay(RETRY_MS)
-            val back = call(REPLY_MS, { Band.configRequest(it, left) }, { Band.configRequest(it) })
+            val back = call(REPLY_MS, { band.configRequest(it, left) }, { band.configRequest(it) })
             if (back != null && back.configResp.hasIsLeftHanded() && back.configResp.isLeftHanded == left) return@errand BandErrand.DONE
             if (back != null) outcome = BandErrand.NOT_CHANGED
         }
@@ -554,7 +557,7 @@ class BandLink @Inject constructor(
         val motion = motionUsers.value > 0
         val wanted = if (motion || motionOn) motion else null
         val sent =
-            send { listOf(Band.streams(seq.getAndIncrement(), on, wanted, _state.value.protocol)) }
+            send { listOf(band.streams(seq.getAndIncrement(), on, wanted, _state.value.protocol)) }
         if (sent) {
             if (_state.value.gestures != on) log.add("Band: gestures ${if (on) "on" else "off"} (protocol ${_state.value.protocol ?: "not read"})")
             if (motionOn != motion) log.add("Band: motion ${if (motion) "on" else "off"}")
@@ -679,7 +682,7 @@ class BandLink @Inject constructor(
             it.sendOnService(
                 CamControl.SERVICE,
                 CamControl.OVERRIDE_RULE,
-                CamControl.bandRule(hint, CamControl.SCOPE_RELAY)
+                camControl.bandRule(hint, CamControl.SCOPE_RELAY)
             )
         }
         log.add("Band: asking the Display to let go of the band")
@@ -690,14 +693,14 @@ class BandLink @Inject constructor(
                         it.sendOnService(
                             BtPeer.SERVICE,
                             BtPeer.DISCONNECT,
-                            BtPeer.disconnect(held.peerIdentityAddr, hint)
+                            btPeer.disconnect(held.peerIdentityAddr, hint)
                         )
                     }
                 }
                 .first {
                     it.serviceId == BtPeer.SERVICE && it.messageType == BtPeer.CONNECTION_EVENT &&
                             ConnectionEvent.parseFrom(it.payload).let { e ->
-                                e.eventValue == BtPeer.DISCONNECTED && BtPeer.sameAddress(
+                                e.eventValue == BtPeer.DISCONNECTED && btPeer.sameAddress(
                                     e.peerIdentityAddr,
                                     held.peerIdentityAddr
                                 )
@@ -725,14 +728,14 @@ class BandLink @Inject constructor(
             it.sendOnService(
                 CamControl.SERVICE,
                 CamControl.OVERRIDE_RULE,
-                CamControl.bandRule(hint)
+                camControl.bandRule(hint)
             )
         }
         connection.submit {
             it.sendOnService(
                 BtPeer.SERVICE,
                 BtPeer.CONNECT,
-                BtPeer.connect(identity, hint)
+                btPeer.connect(identity, hint)
             )
         }
     }
@@ -761,31 +764,31 @@ class BandLink @Inject constructor(
             if (info) mux.sendOnService(
                 ServiceId.WIRELESS_INPUT.value,
                 Band.REQUEST_TYPE,
-                Band.deviceInfoRequest(seq.getAndIncrement())
+                band.deviceInfoRequest(seq.getAndIncrement())
             )
             if (info) mux.sendOnService(
                 ServiceId.WIRELESS_INPUT.value,
                 Band.REQUEST_TYPE,
-                Band.otaDeviceInfo(seq.getAndIncrement())
+                band.otaDeviceInfo(seq.getAndIncrement())
             )
             mux.sendOnService(
                 ServiceId.WIRELESS_INPUT.value,
                 Band.REQUEST_TYPE,
-                Band.batteryRequest(seq.getAndIncrement())
+                band.batteryRequest(seq.getAndIncrement())
             )
             mux.sendOnService(
                 ServiceId.WIRELESS_INPUT.value,
                 Band.REQUEST_TYPE,
-                Band.configRequest(seq.getAndIncrement())
+                band.configRequest(seq.getAndIncrement())
             )
         },
     )
 
     private fun onBand(event: ServiceData) {
         val type = event.messageType and 0xFF
-        if (Band.isGesture(type)) return onGesture(type, event.payload)
-        if (Band.isMotion(type)) {
-            runCatching { Band.motion(type, event.payload) }.getOrNull()
+        if (band.isGesture(type)) return onGesture(type, event.payload)
+        if (band.isMotion(type)) {
+            runCatching { band.motion(type, event.payload) }.getOrNull()
                 ?.let { _motion.tryEmit(it) }
             return
         }
@@ -808,7 +811,7 @@ class BandLink @Inject constructor(
     /** The battery it carries, empty when it is another answer. */
     private fun onResponse(r: RpcResponse): BatteryData {
         replies.remove(r.seq)?.complete(r)
-        if (r.otaResp.hasDeviceInfoResponse()) _state.update { it.copy(firmware = Band.firmware(r.otaResp.deviceInfoResponse)) }
+        if (r.otaResp.hasDeviceInfoResponse()) _state.update { it.copy(firmware = band.firmware(r.otaResp.deviceInfoResponse)) }
         if (r.configResp.hasIsLeftHanded()) _state.update { it.copy(leftHanded = r.configResp.isLeftHanded) }
         if (r.deviceInfoResp.hasProtocolVersion()) {
             _state.update { it.copy(protocol = r.deviceInfoResp.protocolVersion) }
@@ -821,11 +824,11 @@ class BandLink @Inject constructor(
 
     // Every gesture is acked.
     private fun onGesture(type: Int, payload: ByteArray) {
-        val g = runCatching { Band.gesture(type, payload) }.getOrElse {
+        val g = runCatching { band.gesture(type, payload) }.getOrElse {
             log.add("Band: unreadable gesture type $type: ${it.message}")
             return
         }
-        send { listOf(Band.gestureAck(seq.getAndIncrement(), g.seq)) }
+        send { listOf(band.gestureAck(seq.getAndIncrement(), g.seq)) }
         _gestures.tryEmit(g)
     }
 

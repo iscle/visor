@@ -13,7 +13,7 @@ import com.macedonga.visor.data.components.AppComponents
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.glasses.settings.GlassesSettings
 import com.macedonga.visor.data.glasses.settings.PERMISSIONS_NAMESPACE
-import com.macedonga.visor.data.glasses.settings.permissionObject
+import com.macedonga.visor.data.glasses.settings.PushObject
 import com.macedonga.visor.data.http.stream
 import com.macedonga.visor.data.http.within
 import com.macedonga.visor.data.log.EventLog
@@ -169,7 +169,7 @@ class Toolkit @Inject constructor(
 
         step(ToolkitStep.PERMISSIONS)
         val grants =
-            GRANTS.map { permissionObject(context.packageName, "android.permission.$it", "ALWAYS") }
+            GRANTS.map { PushObject.permission(context.packageName, "android.permission.$it", "ALWAYS") }
         settings.readNamespace(PERMISSIONS_NAMESPACE, grants) ?: throw KitException(
             ErrorCode.FAILED,
             "The glasses did not take the toolkit's permissions."

@@ -1,5 +1,6 @@
 package com.macedonga.visor
 
+import com.macedonga.visor.data.glasses.connection.SnApp
 import com.macedonga.visor.data.media.AutoCapture
 import com.macedonga.visor.data.proto.oculus.autocapture.AutoCaptureSessionControlFromDevice
 import com.macedonga.visor.data.proto.oculus.autocapture.AutoCaptureSessionControlFromMWA
@@ -27,7 +28,7 @@ class AutoCaptureTest {
 
     @Test fun `the phone starts and pauses autocapture as Meta's app does, and the glasses' no is shown`() = lineTest { line ->
         val (glasses, session) = connected(line)
-        val capture = AutoCapture(glasses, testScopes())
+        val capture = AutoCapture(glasses, testScopes(), snApp = SnApp())
         capture.start(AutoCaptureMode.WORKOUT)
         val sent = line.nextFor(28)
         assertEquals(2300, sent.type)
@@ -51,7 +52,7 @@ class AutoCaptureTest {
 
     @Test fun `on svc1998 the phone asks the glasses' state and turns down the sessions it would run`() = lineTest { line ->
         val (glasses, _) = connected(line)
-        val capture = AutoCapture(glasses, testScopes())
+        val capture = AutoCapture(glasses, testScopes(), snApp = SnApp())
         line.ask(capture, AutoCapture.SVC, 4)
         val query = line.next()
         assertEquals(5, query.type)

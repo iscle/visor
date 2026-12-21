@@ -24,10 +24,10 @@ data class GlassesContact(
 
 const val TYPE_CONTACT = "contact"
 
-fun contactsNamespace(provider: String) = "contacts_$provider"
+fun String.contactsNamespace() = "contacts_$this"
 
 /** One contact as a FlexBuffers map: name, phoneNumbers ("type,cc,number,,label" joined by ";"), ... */
-fun encodeContact(c: GlassesContact): ByteArray {
+private fun encodeContact(c: GlassesContact): ByteArray {
     val b = FlexBuffersBuilder(ByteBuffer.allocate(512), FlexBuffersBuilder.BUILDER_FLAG_SHARE_KEYS)
     val start = b.startMap()
     b.putString("name", c.name)
@@ -52,4 +52,4 @@ private fun typeName(type: Int) = when (type) { 0 -> "WORK"; 1 -> "HOME"; 2 -> "
 private fun csv(s: String) = if (s.any { it == ',' || it == ';' || it == '"' }) "\"" + s.replace("\"", "\"\"") + "\"" else s
 
 /** A contact object for [readNamespace]'s push. */
-fun contactObject(c: GlassesContact) = PushObject(c.id, TYPE_CONTACT, encodeContact(c))
+fun GlassesContact.toPushObject() = PushObject(this.id, TYPE_CONTACT, encodeContact(this))

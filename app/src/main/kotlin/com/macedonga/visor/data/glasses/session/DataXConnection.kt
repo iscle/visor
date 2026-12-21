@@ -1,7 +1,6 @@
 package com.macedonga.visor.data.glasses.session
 
-import com.macedonga.visor.data.glasses.protocol.AirShieldCipher
-import com.macedonga.visor.data.glasses.protocol.Header
+import com.macedonga.visor.data.glasses.protocol.FrameCrypto
 import com.macedonga.visor.data.glasses.protocol.MessageInfo
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -125,7 +124,7 @@ class DataXConnection(
             trace?.invoke("TX %08x %s".format(System.identityHashCode(this), why))
             throw ChannelRefused(why)
         }
-        val header = Header.build(
+        val header = MessageInfo.header(
             channelId = channelId,
             dataLen = payload.size,
             serviceId = serviceId,
@@ -167,7 +166,7 @@ class DataXConnection(
     ): Boolean = writeLock.withLock {
         val done = CompletableDeferred<FrameSource>()
         rxMove = RxMove(next, answer, done)
-        val header = Header.build(channelId = openChannel(serviceId), dataLen = payload.size, serviceId = serviceId, messageType = messageType)
+        val header = MessageInfo.header(channelId = openChannel(serviceId), dataLen = payload.size, serviceId = serviceId, messageType = messageType)
         writeNow(header + payload)
         if (withTimeoutOrNull(waitMillis) { done.await() } == null && done.completeExceptionally(CancellationException("no answer to the switch"))) {
             rxMove = null
@@ -216,7 +215,7 @@ class DataXConnection(
 
     /** Send a bare DataX status frame: an error id tag, zero payload, on [channelId]. */
     suspend fun sendStatus(channelId: Int, errorId: Int) {
-        write(Header.build(channelId, 0, errorId = errorId))
+        write(MessageInfo.header(channelId, 0, errorId = errorId))
     }
 
     /** The next DataX message, decrypting more link frames as needed. */
@@ -258,7 +257,7 @@ class DataXConnection(
 
     private fun traceLines(plaintext: ByteArray, messages: List<DataXMessage>): String = buildString {
         append("FRAME %08x %d pad=%d head=%s tail=%s".format(
-            System.identityHashCode(this@DataXConnection), plaintext.size, plaintext.size - AirShieldCipher.stripPad(plaintext).size,
+            System.identityHashCode(this@DataXConnection), plaintext.size, plaintext.size - FrameCrypto.stripPad(plaintext).size,
             plaintext.toHexString(0, minOf(16, plaintext.size)), plaintext.toHexString(maxOf(0, plaintext.size - 8), plaintext.size),
         ))
         for (m in messages) {
@@ -288,14 +287,14 @@ class DataXConnection(
 
     /** Pad off first (the glasses never end a frame's data in pad-like bytes), then messages of `4 + length`, which may run across frames. */
     private fun splitMessages(plaintext: ByteArray): List<DataXMessage> {
-        val stream = carry + AirShieldCipher.stripPad(plaintext)
+        val stream = carry + FrameCrypto.stripPad(plaintext)
         val messages = mutableListOf<DataXMessage>()
         var pos = 0
         while (stream.size - pos >= 4) {
-            val wireTotal = Header.parse(stream.copyOfRange(pos, pos + 4)).wireTotal
+            val wireTotal = MessageInfo.parse(stream.copyOfRange(pos, pos + 4)).wireTotal
             if (stream.size - pos < wireTotal) break
             val whole = stream.copyOfRange(pos, pos + wireTotal)
-            val info = Header.parse(whole)
+            val info = MessageInfo.parse(whole)
             messages += DataXMessage(info, whole.copyOfRange(info.headerLen, wireTotal))
             pos += wireTotal
         }

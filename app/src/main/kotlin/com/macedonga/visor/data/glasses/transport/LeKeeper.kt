@@ -110,14 +110,14 @@ class LeKeeper @Inject constructor(@ApplicationContext private val context: Cont
         }
 
         override fun onCharacteristicRead(g: BluetoothGatt, characteristic: BluetoothGattCharacteristic, value: ByteArray, status: Int) {
-            psm = parsePsm(value)
+            psm = value.psm()
             note("psm $psm (status $status)")
         }
 
         @Deprecated("Before Android 13 the value comes on the characteristic.")
         @Suppress("DEPRECATION")
         override fun onCharacteristicRead(g: BluetoothGatt, characteristic: BluetoothGattCharacteristic, status: Int) {
-            psm = characteristic.value?.let(::parsePsm)
+            psm = characteristic.value?.let(ByteArray::psm)
             note("psm $psm (status $status)")
         }
     }

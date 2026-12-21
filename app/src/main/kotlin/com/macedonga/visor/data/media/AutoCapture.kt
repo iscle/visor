@@ -45,7 +45,7 @@ import kotlinx.coroutines.withTimeoutOrNull
  * workout's or Live AI's; Visor runs neither and says so, and asks there for the state the glasses keep.
  */
 @Singleton
-class AutoCapture @Inject constructor(private val connection: GlassesConnection, scopes: CoroutineScopes) : Responder, AutoCaptureRepository {
+class AutoCapture @Inject constructor(private val connection: GlassesConnection, scopes: CoroutineScopes, private val snApp: SnApp) : Responder, AutoCaptureRepository {
     private val scope = scopes.default("AutoCapture")
     // One intent at a time: the answer that comes next is its own.
     private val asking = Mutex()
@@ -69,14 +69,14 @@ class AutoCapture @Inject constructor(private val connection: GlassesConnection,
         scope.launch {
             asking.withLock {
                 _state.update { it.copy(busy = true, problem = null, refusal = null) }
-                val data = listOfNotNull(SnApp.data("trigger", "mwa_request"), mode?.let { SnApp.data("sessionMode", it.wire) })
+                val data = listOfNotNull(snApp.data("trigger", "mwa_request"), mode?.let { snApp.data("sessionMode", it.wire) })
                 val answer = withTimeoutOrNull(ANSWER_MS) {
                     coroutineScope {
                         // Listening before it goes, so a quick answer is not missed.
                         val heard = async(start = CoroutineStart.UNDISPATCHED) {
                             connection.serviceData.first { it.serviceId == SVC_STATUS && it.messageType == MT_SNINTENT_RESPONSE }
                         }
-                        connection.submit { it.sendOnService(SVC_STATUS, SnApp.MT_SNINTENT, SnApp.intent(action, data)) }
+                        connection.submit { it.sendOnService(SVC_STATUS, SnApp.MT_SNINTENT, snApp.intent(action, data)) }
                         heard.await()
                     }
                 }?.let { runCatching { SNIntentResp.parseFrom(it.payload) }.getOrNull() }
@@ -84,7 +84,7 @@ class AutoCapture @Inject constructor(private val connection: GlassesConnection,
                     answer == null -> _state.update { it.copy(busy = false, problem = AutoCaptureProblem.NO_ANSWER) }
                     answer.code == SNIntentResp.SNIntentStatus.SUCCESS -> _state.update { then(it).copy(busy = false) }
                     else -> {
-                        val why = answer.failureReason.errorCodeValue.takeIf { it > 0 }?.let(SnApp::words) ?: answer.message.toStringUtf8().ifBlank { "refused" }
+                        val why = answer.failureReason.errorCodeValue.takeIf { it > 0 }?.let(snApp::words) ?: answer.message.toStringUtf8().ifBlank { "refused" }
                         note("$action refused: $why")
                         _state.update { it.copy(busy = false, problem = AutoCaptureProblem.REFUSED, refusal = why) }
                     }

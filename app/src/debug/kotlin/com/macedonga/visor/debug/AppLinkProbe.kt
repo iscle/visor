@@ -39,7 +39,7 @@ import kotlinx.coroutines.runBlocking
  * Every step goes to the event log as "AppLink:".
  */
 @Singleton
-class AppLinkProbe @Inject constructor(scopes: CoroutineScopes, @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher) {
+class AppLinkProbe @Inject constructor(scopes: CoroutineScopes, @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher, private val dat: Dat) {
     private val scope = scopes.default("AppLinkProbe")
     private var session: GlassesSession? = null
     private var job: Job? = null
@@ -117,7 +117,7 @@ class AppLinkProbe @Inject constructor(scopes: CoroutineScopes, @param:IoDispatc
                             send(
                                 Dat.SESSION_SERVICE,
                                 Dat.SESSION_START_REQUEST,
-                                Dat.sessionStart(
+                                dat.sessionStart(
                                     "com.macedonga.visor",
                                     UUID.randomUUID().toString(),
                                     "Visor",
@@ -155,15 +155,15 @@ class AppLinkProbe @Inject constructor(scopes: CoroutineScopes, @param:IoDispatc
         send(
             Dat.DWA_SERVICE,
             Dat.REQUEST,
-            Dat.request(
+            dat.request(
                 "add-${ids.incrementAndGet()}",
                 capability,
-                Dat.addCapability(capability),
+                dat.addCapability(capability),
                 now
             )
         )
         if (payload != null) {
-            Dat.requests("req-${ids.incrementAndGet()}", capability, payload, now)
+            dat.requests("req-${ids.incrementAndGet()}", capability, payload, now)
                 .forEach { send(Dat.DWA_SERVICE, Dat.REQUEST, it) }
         }
         return "sent to capability $capability"
@@ -211,7 +211,7 @@ class AppLinkProbe @Inject constructor(scopes: CoroutineScopes, @param:IoDispatc
                 // The toolkit app needs about a second to come up after the launch before it hears svc6500.
                 if (started.statusValue == Dat.START_OK && started.dwaLaunchStatusValue == 1) scope.launch {
                     delay(2_000)
-                    log.add("AppLink: ${capability(Dat.IMU, Dat.motionStart(10))}")
+                    log.add("AppLink: ${capability(Dat.IMU, dat.motionStart(10))}")
                 }
             } else {
                 log.add("AppLink: svc7009 type ${event.messageType} ${event.payload.toHexString()}")

@@ -1,5 +1,6 @@
 package com.macedonga.visor.data.glasses.connection
 
+import javax.inject.Inject
 import com.google.protobuf.kotlin.toByteStringUtf8
 import com.macedonga.visor.data.proto.oculus.snappmanager.CompanionDeviceStartApp.CompanionDeviceAppLaunchPolicy
 import com.macedonga.visor.data.proto.oculus.snappmanager.SNIntentData
@@ -9,21 +10,23 @@ import com.macedonga.visor.data.proto.oculus.snappmanager.sNIntent
 import com.macedonga.visor.data.proto.oculus.snappmanager.sNIntentData
 
 /** The app manager's StartApp, StopApp and SNIntent, on svc28 ([SVC_STATUS]) and svc29, and its result codes. */
-object SnApp {
-    const val MT_START_APP = 2000
-    const val MT_START_APP_RESPONSE = 2001
-    const val MT_STOP_APP = 2002
-    const val MT_STOP_APP_RESPONSE = 2003
-    const val MT_SNINTENT = 2300
+class SnApp @Inject constructor() {
+    companion object {
+        const val MT_START_APP = 2000
+        const val MT_START_APP_RESPONSE = 2001
+        const val MT_STOP_APP = 2002
+        const val MT_STOP_APP_RESPONSE = 2003
+        const val MT_SNINTENT = 2300
 
-    const val SUCCESS = 1
-    const val ALREADY_STARTED = 12
+        const val SUCCESS = 1
+        const val ALREADY_STARTED = 12
 
-    private val WORDS = listOf(
-        "unknown", "success", "unknown message", "unhandled message", "payload corrupted", "unsupported app",
-        "not enough battery", "thermal throttling", "not enough storage", "start failed", "stop failed",
-        "not running", "already started", "not enough priority", "charger not connected", "denied by peak power", "power down",
-    )
+        private val WORDS = listOf(
+            "unknown", "success", "unknown message", "unhandled message", "payload corrupted", "unsupported app",
+            "not enough battery", "thermal throttling", "not enough storage", "start failed", "stop failed",
+            "not running", "already started", "not enough priority", "charger not connected", "denied by peak power", "power down",
+        )
+    }
 
     /** A start answered [code]: the app runs. */
     fun started(code: Int?): Boolean = code == SUCCESS || code == ALREADY_STARTED

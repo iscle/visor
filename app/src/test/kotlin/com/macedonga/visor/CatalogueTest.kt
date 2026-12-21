@@ -164,20 +164,20 @@ class CatalogueTest {
     // ---- Values ----
 
     @Test fun `a value is written as its kind`() {
-        fun bytes(kind: Kind, value: String) = encodeWrite(info(kind), value)?.toList()
+        fun bytes(kind: Kind, value: String) = info(kind).encodeWrite(value)?.toList()
         assertEquals(listOf<Byte>(0x28, 1), bytes(Kind.BOOL, "true"))
         assertEquals(listOf<Byte>(0x28, 1), bytes(Kind.BOOL, " 1 "))
         assertEquals(listOf<Byte>(0x28, 0), bytes(Kind.BOOL, "yes"))
         assertEquals(listOf<Byte>(0x28, 0xAC.toByte(), 2), bytes(Kind.INT, "300"))
         // Ten bytes of two's complement, as protobuf writes a negative int.
         assertEquals(11, bytes(Kind.INT, "-1")!!.size)
-        assertEquals(-1L, Wire.parse(encodeWrite(info(Kind.INT), "-1")!!).varint(5))
-        assertEquals("it_IT", Wire.parse(encodeWrite(info(Kind.STR), "it_IT")!!).bytes(5).decodeToString())
-        assertEquals(0.4, Wire.parse(encodeWrite(info(Kind.FLOAT), "0.4")!!).double(5), 0.0)
+        assertEquals(-1L, Wire.parse(info(Kind.INT).encodeWrite("-1")!!).varint(5))
+        assertEquals("it_IT", Wire.parse(info(Kind.STR).encodeWrite("it_IT")!!).bytes(5).decodeToString())
+        assertEquals(0.4, Wire.parse(info(Kind.FLOAT).encodeWrite("0.4")!!).double(5), 0.0)
         assertNull(bytes(Kind.INT, "many"))
         assertNull(bytes(Kind.FLOAT, "loud"))
         assertNull(bytes(Kind.OTHER, "x"))
-        assertNull(encodeWrite(info(Kind.BOOL, field = null), "true"))
+        assertNull(info(Kind.BOOL, field = null).encodeWrite("true"))
     }
 
     @Test fun `nothing is written without glasses, and the thermal switch never`() {

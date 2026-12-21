@@ -2,7 +2,7 @@ package com.macedonga.visor.data.toolkit
 
 import android.content.Context
 import android.util.Base64
-import com.macedonga.visor.data.glasses.protocol.Ecdh
+import com.macedonga.visor.data.glasses.protocol.EphemeralKeyPair
 import com.macedonga.visor.data.identity.KeystoreSealer
 import com.macedonga.visor.domain.util.BooleanField
 import com.macedonga.visor.domain.util.IntField
@@ -11,6 +11,12 @@ import com.macedonga.visor.domain.util.SureLong
 import com.macedonga.visor.domain.util.TextField
 import com.macedonga.visor.domain.util.VisorJson
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.io.File
+import java.security.KeyFactory
+import java.security.PrivateKey
+import java.security.spec.PKCS8EncodedKeySpec
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.MapSerializer
@@ -19,12 +25,6 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonTransformingSerializer
 import kotlinx.serialization.json.decodeFromJsonElement
-import java.io.File
-import java.security.KeyFactory
-import java.security.PrivateKey
-import java.security.spec.PKCS8EncodedKeySpec
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /** What Visor set up on one pair for Meta's toolkit: the manifest it signs, and whether the grants went in. */
 data class ToolkitPair(
@@ -68,7 +68,7 @@ class ToolkitStore @Inject constructor(@ApplicationContext context: Context) {
                 Base64.NO_WRAP
             )
         ) to checkNotNull(state.appPublic) { "no public half" }.hexToByteArray()
-        val made = Ecdh.generateEphemeral()
+        val made = EphemeralKeyPair.generate()
         write(
             state.copy(
                 appKey = Base64.encodeToString(made.privateKey.encoded, Base64.NO_WRAP),

@@ -487,9 +487,7 @@ class MediaImport @Inject constructor(
             onWifi = true
             say("Asking the glasses to join ${group.ssid}")
             // Ask before the join: on Wi-Fi the glasses stop reading Bluetooth.
-            val result = joinGlasses(
-                connection,
-                group.ssid,
+            val result = connection.joinGlasses(group.ssid,
                 group.passphrase,
                 timeoutMs = JOIN_TIMEOUT_MILLIS
             ) { link ->

@@ -19,9 +19,11 @@ import com.macedonga.visor.domain.model.settings.asBool
 import com.macedonga.visor.domain.model.settings.encodeProto
 import com.macedonga.visor.domain.model.settings.same
 import com.macedonga.visor.domain.repository.settings.SettingsRepository
+import com.macedonga.visor.domain.util.VisorJson
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.Collections
+import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
@@ -43,6 +45,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.decodeFromJsonElement
 
 /** svc31, smartglasses_settings: write-only. Its ack is always SUCCESS, so a write is checked by reading back. */
 const val SVC_SETTINGS = 31
@@ -55,7 +63,7 @@ class GlassesSettings @Inject constructor(private val connection: GlassesConnect
 
     override val catalogue: Map<String, SettingInfo> by lazy { loadCatalogue() }
 
-    override val specs: Map<String, SettingSpec> by lazy { loadSpecs() }
+    override val specs: Map<String, SettingSpec> by lazy { GlassesSettings.loadSpecs() }
     override val map: SettingsMap by lazy { SettingsMap(catalogue, specs) }
 
     private val scope = scopes.default("GlassesSettings")
@@ -169,7 +177,7 @@ class GlassesSettings @Inject constructor(private val connection: GlassesConnect
         val info = catalogue[key] ?: return false
         if (!info.writable) return false
         if (info.viaDrive) return writeDrive(key, value)
-        val payload = encodeWrite(info, value) ?: return false
+        val payload = info.encodeWrite(value) ?: return false
         if (connection.state.value.link != LinkState.READY) return false
         writtenAt[key] = System.currentTimeMillis()
         retried.remove(key)
@@ -332,7 +340,7 @@ class GlassesSettings @Inject constructor(private val connection: GlassesConnect
                 (LOCAL_WRITER to (theirs[LOCAL_WRITER] ?: 0L))
         }
         val round1 = buildSync(namespace, round0.requestId, 1, claim, round0.versions.keys, usecaseTag = round0.usecaseTag)
-        chunks(round1).forEach { link.sendOnService(SVC_RLDRIVE, MT_SYNC_MESSAGE, it) }
+        round1.rlDriveChunks().forEach { link.sendOnService(SVC_RLDRIVE, MT_SYNC_MESSAGE, it) }
         say("Answered the glasses' sync of $namespace")
     }
 
@@ -341,7 +349,7 @@ class GlassesSettings @Inject constructor(private val connection: GlassesConnect
         if (!round2.terminated) {
             val types = round2.versions.keys.ifEmpty { peer.types }
             val round3 = buildSync(peer.namespace, round2.requestId, 3, round2.versions, types, terminated = true, usecaseTag = peer.tag)
-            chunks(round3).forEach { link.sendOnService(SVC_RLDRIVE, MT_SYNC_MESSAGE, it) }
+            round3.rlDriveChunks().forEach { link.sendOnService(SVC_RLDRIVE, MT_SYNC_MESSAGE, it) }
         }
         scope.launch { reads.withLock { mergePeer(peer.namespace, round2) } }
     }
@@ -375,7 +383,7 @@ class GlassesSettings @Inject constructor(private val connection: GlassesConnect
                 namespace, reply.requestId, 2, reply.versions, (reply.versions.keys + TYPE_KV).distinct(),
                 objects = s.push[namespace].orEmpty(),
             )
-            chunks(round2).forEach { link.sendOnService(SVC_RLDRIVE, MT_SYNC_MESSAGE, it) }
+            round2.rlDriveChunks().forEach { link.sendOnService(SVC_RLDRIVE, MT_SYNC_MESSAGE, it) }
         } else if (reply.terminated && reply.versions.isNotEmpty()) {
             s.versions[namespace] = reply.versions
         }
@@ -405,13 +413,38 @@ class GlassesSettings @Inject constructor(private val connection: GlassesConnect
 
         private val SCOPED_NAMESPACES = listOf("individual_device_settings", "individual_device_sensitive_settings")
         private val DEVICE_NAMESPACES = listOf("local_device_settings", "shared_settings_namespace_1")
+
+        fun loadSpecs(): Map<String, SettingSpec> {
+            val stream = GlassesSettings::class.java.getResourceAsStream("settings_ui.json") ?: return emptyMap()
+            val catalogue = VisorJson.decodeFromString<List<JsonElement>>(stream.bufferedReader().use { it.readText() })
+            return catalogue.map(::parseSpec).associateBy { it.key }
+        }
+
+        private fun parseSpec(json: JsonElement): SettingSpec = VisorJson.decodeFromJsonElement(translated(json, Locale.getDefault().language))
+
+        /** What the catalogue has once per language. */
+        private val TEXTS = listOf("label", "note", "detail")
+
+        /**
+         * [json] with its texts as the phone's language has them: the Meta app's own translation where the catalogue has one
+         * ("label_it"), else the English. An empty text is none.
+         */
+        private fun translated(json: JsonElement, language: String): JsonElement = when (json) {
+            is JsonObject -> JsonObject(
+                json.filterKeys { it !in TEXTS }.mapValues { translated(it.value, language) } + TEXTS.mapNotNull { name ->
+                    listOf("${name}_$language", name).firstOrNull { !(json[it] as? JsonPrimitive)?.contentOrNull.isNullOrEmpty() }?.let { name to json.getValue(it) }
+                },
+            )
+            is JsonArray -> JsonArray(json.map { translated(it, language) })
+            is JsonPrimitive -> json
+        }
     }
 }
 
 /** SettingsSyncData with one field: the setting's number, and its value as the app encodes it. */
-fun encodeWrite(info: SettingInfo, value: String): ByteArray? {
-    val field = info.field ?: return null
-    val written = when (info.kind) {
+fun SettingInfo.encodeWrite(value: String): ByteArray? {
+    val field = this.field ?: return null
+    val written = when (this.kind) {
         Kind.BOOL -> ProtoField(field, WireFormat.WIRETYPE_VARINT, varint = if (asBool(value)) 1 else 0)
         Kind.INT -> value.trim().toLongOrNull()?.let { ProtoField(field, WireFormat.WIRETYPE_VARINT, varint = it) }
         Kind.STR -> ProtoField(field, WireFormat.WIRETYPE_LENGTH_DELIMITED, bytes = value.encodeToByteArray())

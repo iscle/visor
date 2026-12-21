@@ -143,6 +143,10 @@ class Assistant(
     private val scopes: CoroutineScopes,
     private val defaultDispatcher: CoroutineDispatcher,
 ) : Responder, AssistantRepository {
+    private val thrift = Thrift()
+
+    private val snApp = SnApp()
+
 
     private val liveSocket by lazy { http.liveSocket() }
 
@@ -1089,14 +1093,14 @@ class Assistant(
         }
         when (event.id) {
             EV_WW_VERIFICATION_COMPLETE -> {
-                val fields = runCatching { Thrift.loads(event.body) }.getOrDefault(emptyMap())
+                val fields = runCatching { thrift.loads(event.body) }.getOrDefault(emptyMap())
                 val session = l.partnerSessions[fields[1].asText()] ?: return
                 if (!l.ended(session)) session.wake.complete(true)
                 if (l.verified(session)) say("3p: wake verified for session ${session.id}")
             }
 
             EV_SESSION_MODE_UPDATE_RESPONSE -> {
-                val fields = runCatching { Thrift.loads(event.body) }.getOrDefault(emptyMap())
+                val fields = runCatching { thrift.loads(event.body) }.getOrDefault(emptyMap())
                 val id = fields[1].asText()
                 // Mode 2 is LIVE_AI: no speech confirmation, the session is the server's to serve.
                 if (fields[2] == MODE_LIVE_AI) {
@@ -1122,7 +1126,7 @@ class Assistant(
 
             EV_SESSION_STATE_UPDATE -> {
                 mirrorState(l, m0, event.body)
-                val state = runCatching { Thrift.loads(event.body) }.getOrDefault(emptyMap())
+                val state = runCatching { thrift.loads(event.body) }.getOrDefault(emptyMap())
                 if (state[1] in PARTNER_END_STATES) {
                     l.partnerSessions.values.forEach(l::end)
                 }
@@ -1130,7 +1134,7 @@ class Assistant(
             }
 
             EV_REMOTE_INTERACTION_COMPLETE -> {
-                val fields = runCatching { Thrift.loads(event.body) }.getOrDefault(emptyMap())
+                val fields = runCatching { thrift.loads(event.body) }.getOrDefault(emptyMap())
                 fields[1].asText().takeIf { it.isNotEmpty() }?.let {
                     val interaction = l.partnerInteraction(it)
                     l.closed.add(interaction)
@@ -1149,7 +1153,7 @@ class Assistant(
             // The answer's display action, passed on to the phone; the glasses wait for the phone to take it.
             EV_ACTION_FULFILLMENT_REQUEST -> {
                 val id =
-                    runCatching { Thrift.loads(event.body)[1].asStruct()[1].asText() }.getOrDefault(
+                    runCatching { thrift.loads(event.body)[1].asStruct()[1].asText() }.getOrDefault(
                         ""
                     )
                 l.mux.send(
@@ -1172,7 +1176,7 @@ class Assistant(
             }
 
             CustomWakeWord.EV_RESULT -> wakeWord.onResult(
-                runCatching { Thrift.loads(event.body) }.getOrDefault(
+                runCatching { thrift.loads(event.body) }.getOrDefault(
                     emptyMap()
                 )
             )
@@ -1193,7 +1197,7 @@ class Assistant(
 
     /** 1023 StartInteraction: Live AI's, a typed question's, a 3p session's, or a plain turn. */
     private suspend fun startInteraction(l: Link, m0: Int, blob: ByteArray) {
-        val fields = runCatching { Thrift.loads(blob) }.getOrDefault(emptyMap())
+        val fields = runCatching { thrift.loads(blob) }.getOrDefault(emptyMap())
         // After a switch to LIVE_AI the next interaction is the session's.
         if (fields[5] == LIVE_AI_USE_CASE || liveAi.phase.value == LiveAiPhase.STARTING) {
             l.currentPartner?.let(l::end)
@@ -1261,7 +1265,7 @@ class Assistant(
 
     /** A tool call's answer, ev312 {1 jsonContent}: handed to the call waiting for its JSON-RPC id. */
     private fun glassesReply(l: Link, body: ByteArray) {
-        val json = runCatching { Thrift.loads(body)[1].asText() }.getOrDefault("")
+        val json = runCatching { thrift.loads(body)[1].asText() }.getOrDefault("")
         val id = runCatching { VisorJson.decodeFromString<RpcMessage>(json).idText }.getOrNull()
             ?: return say("An unreadable tool answer")
         l.calls[id]?.complete(json)
@@ -1269,7 +1273,7 @@ class Assistant(
 
     /** ev381 {1 requestId, 2 success, 3 message}: the glasses' answer to a device intent they were asked to run. */
     private fun handoverReply(l: Link, body: ByteArray) {
-        val f = runCatching { Thrift.loads(body) }.getOrNull() ?: return
+        val f = runCatching { thrift.loads(body) }.getOrNull() ?: return
         l.handovers[f[1].asText()]?.complete((f[2] == true) to f[3].asText())
     }
 
@@ -1278,7 +1282,7 @@ class Assistant(
      * they never asked about they did themselves, as "play something": it goes in the diary with its words.
      */
     private fun voiceInteractionClosed(l: Link, body: ByteArray) {
-        val f = runCatching { Thrift.loads(body) }.getOrNull() ?: return
+        val f = runCatching { thrift.loads(body) }.getOrNull() ?: return
         val id = f[1].asText().takeIf { it.isNotEmpty() } ?: return
         val interaction = l.partnerInteraction(id)
         l.closed.add(interaction)
@@ -1319,7 +1323,7 @@ class Assistant(
             }"
         )
         if (l.m0 == null || l.s0 == null) return say("A question came before the assistant channels were up; dropped")
-        val f = runCatching { Thrift.loads(body) }.getOrNull()
+        val f = runCatching { thrift.loads(body) }.getOrNull()
             ?: return say("An unreadable transcription request, ${body.size} bytes ${hex(body)}")
         val interaction = f[1].asText()
         val words = f[2].asText().trim()
@@ -1356,12 +1360,12 @@ class Assistant(
      * 2 words, each {2 text}}, lines top to bottom.
      */
     private fun mmaiRequest(l: Link, body: ByteArray) {
-        val f = runCatching { Thrift.loads(body) }.getOrNull()
+        val f = runCatching { thrift.loads(body) }.getOrNull()
             ?: return say("An unreadable MmaiInteractionRequest")
         val interaction = f[1].asText()
         pending?.saw("ev65")
         val text = runCatching {
-            val ocr = Thrift.loads(
+            val ocr = thrift.loads(
                 GZIPInputStream(
                     Base64.getDecoder().decode(f[2].asText()).inputStream()
                 ).use { it.readBytes() })
@@ -1377,7 +1381,7 @@ class Assistant(
 
     /** ev339 echoed straight back as ev333, field for field. */
     private suspend fun mirrorState(l: Link, m0: Int, body: ByteArray) {
-        val state = runCatching { Thrift.loads(body) }.getOrNull() ?: return
+        val state = runCatching { thrift.loads(body) }.getOrNull() ?: return
         val w = ThriftWriter()
         for (f in state.keys.sorted()) {
             val v = state[f]
@@ -1388,7 +1392,7 @@ class Assistant(
 
     /** ev307: the live transcript, or what the glasses are about to say themselves. */
     private fun voiceState(body: ByteArray) {
-        val f = runCatching { Thrift.loads(body) }.getOrNull() ?: return
+        val f = runCatching { thrift.loads(body) }.getOrNull() ?: return
         val words =
             f.values.filterIsInstance<String>().firstOrNull { it.isNotBlank() && !isUuid(it) }
                 ?: return
@@ -1397,7 +1401,7 @@ class Assistant(
 
     private fun fulfillmentRequest(l: Link, body: ByteArray) {
         if (l.m0 == null || l.s0 == null) return say("A question came before the assistant channels were up; dropped")
-        val m = runCatching { Thrift.loads(body) }.getOrNull()
+        val m = runCatching { thrift.loads(body) }.getOrNull()
             ?: return say("An unreadable question, ${body.size} bytes ${hex(body)}")
         val interaction = l.partnerInteraction(m[1].asText())
         val partner = l.partnerSession(interaction) ?: l.currentPartner
@@ -1565,14 +1569,14 @@ class Assistant(
                     it.sendOnService(
                         SVC_STATUS,
                         SnApp.MT_STOP_APP,
-                        SnApp.stop(APP_GROUP_CONVERSATIONS)
+                        snApp.stop(APP_GROUP_CONVERSATIONS)
                     )
                 }
                 else connection.submit {
                     it.sendOnService(
                         SVC_STATUS,
                         SnApp.MT_START_APP,
-                        SnApp.app(APP_GROUP_CONVERSATIONS)
+                        snApp.app(APP_GROUP_CONVERSATIONS)
                     )
                 }
                 say("Group conversation: $intent")
@@ -1866,7 +1870,7 @@ class Assistant(
         intent: String
     ): Boolean {
         val m0 = l.m0 ?: return false
-        val raw = Thrift.rawStruct(body, 55) ?: return false
+        val raw = thrift.rawStruct(body, 55) ?: return false
         val requestId = UUID.randomUUID().toString()
         val answer = CompletableDeferred<Pair<Boolean, String>>()
         l.handovers[requestId] = answer
@@ -3348,7 +3352,7 @@ private const val LOCAL_NETWORK = "android.permission.ACCESS_LOCAL_NETWORK"
 
 /** A Thrift struct in one line: scalars and short strings shown, structs by their field ids. */
 internal fun describe(body: ByteArray): String {
-    val f = runCatching { Thrift.loads(body) }.getOrNull() ?: return hex(body)
+    val f = runCatching { Thrift().loads(body) }.getOrNull() ?: return hex(body)
     return describeRead(f)
 }
 
@@ -3368,7 +3372,7 @@ internal fun deep(value: Any?, depth: Int = 0): String = when {
     value is String -> "\"" + value.take(120) + "\""
     value is ByteArray -> runCatching {
         deep(
-            Thrift.loads(value),
+            Thrift().loads(value),
             depth + 1
         )
     }.getOrElse { "${value.size}B" }
@@ -3393,7 +3397,7 @@ private fun describeRead(value: Any?): String {
  * The named MMAI_ONFRAME_KILLSWITCH from a StartInteraction's server ASR context (18.41), not the bare top-level
  * 41: the two can disagree, and only the named one says whether the glasses mean to stop sending frames.
  */
-internal fun namedKillswitch(fields: Map<Int, Any?>): Boolean? =
+private fun namedKillswitch(fields: Map<Int, Any?>): Boolean? =
     ((fields[18].asStruct()[41] as? Map<*, *>)?.get("MMAI_ONFRAME_KILLSWITCH")) as? Boolean
 
 /** An answer that ends on a question. */

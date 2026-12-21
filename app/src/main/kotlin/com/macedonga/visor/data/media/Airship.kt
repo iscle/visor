@@ -64,7 +64,7 @@ private const val CHECK_BYTES = 65_536
 
 /** A file the glasses offered. [uuid] matches the capture list's asset id. */
 class Offer(val idBytes: ByteArray, val size: Long, val namespace: String) {
-    val uuid: String = uuidText(idBytes)
+    val uuid: String = idBytes.uuidText()
 }
 
 /** A whole file. [verified] is true when our adler32 matches the glasses'. */

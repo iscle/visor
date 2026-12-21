@@ -39,9 +39,9 @@ import com.macedonga.visor.data.glasses.protocol.Dat
 import com.macedonga.visor.data.glasses.settings.GlassesContact
 import com.macedonga.visor.data.glasses.settings.GlassesSettings
 import com.macedonga.visor.data.glasses.settings.PERMISSIONS_NAMESPACE
-import com.macedonga.visor.data.glasses.settings.contactObject
+import com.macedonga.visor.data.glasses.settings.toPushObject
 import com.macedonga.visor.data.glasses.settings.contactsNamespace
-import com.macedonga.visor.data.glasses.settings.permissionObject
+import com.macedonga.visor.data.glasses.settings.PushObject
 import com.macedonga.visor.data.identity.IdentityStore
 import com.macedonga.visor.data.internet.InternetSwitch
 import com.macedonga.visor.data.internet.RequestLog
@@ -140,6 +140,8 @@ import kotlinx.serialization.json.jsonObject
  */
 @AndroidEntryPoint
 class DebugReceiver : BroadcastReceiver() {
+    private val dat = Dat()
+
 
     @Inject
     lateinit var connection: GlassesConnection
@@ -296,11 +298,11 @@ class DebugReceiver : BroadcastReceiver() {
             } ?: "no pair over Bluetooth"
 
             "APP_MOTION" -> resultData =
-                appLinkProbe.capability(Dat.IMU, Dat.motionStart(intent.getIntExtra("rate", 10)))
+                appLinkProbe.capability(Dat.IMU, dat.motionStart(intent.getIntExtra("rate", 10)))
 
             "APP_LAYOUT" -> resultData = appLinkProbe.capability(
                 Dat.DISPLAY,
-                Dat.displayContent(
+                dat.displayContent(
                     DatLayout.payload(
                         Layout {
                             padding = 24
@@ -346,7 +348,7 @@ class DebugReceiver : BroadcastReceiver() {
                 val app = intent.getStringExtra("pkg") ?: context.packageName
                 val grants =
                     intent.getStringExtra("perms").orEmpty().split(',').filter { it.isNotBlank() }
-                        .map { permissionObject(app, "android.permission.${it.trim()}", "ALWAYS") }
+                        .map { PushObject.permission(app, "android.permission.${it.trim()}", "ALWAYS") }
                 settings.readNamespace(PERMISSIONS_NAMESPACE, grants)
                     ?.joinToString("\n") { "${it.uri} ${it.type} ${it.data}" }
                     ?: "the glasses did not answer"
@@ -497,8 +499,8 @@ class DebugReceiver : BroadcastReceiver() {
                         )
                     ),
                 )
-                val ns = contactsNamespace(intent.getStringExtra("ns") ?: "native")
-                val after = settings.readNamespace(ns, listOf(contactObject(c)))
+                val ns = (intent.getStringExtra("ns") ?: "native").contactsNamespace()
+                val after = settings.readNamespace(ns, listOf(c.toPushObject()))
                     ?: return@answerLater "no answer from the glasses; ${c.name} may not be in $ns"
                 "pushed ${c.name} to $ns; the glasses had ${after.size} objects before"
             }

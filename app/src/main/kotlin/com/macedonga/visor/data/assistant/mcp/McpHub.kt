@@ -548,7 +548,7 @@ const val PHOTO_BASE64 = "visor:photo"
 const val PHOTO_DATA_URL = "visor:photo-url"
 
 /** [arguments] with every placeholder value, however deep, swapped for [photo]; the placeholders stay in the log. */
-internal fun withPhoto(arguments: JsonObject, photo: ByteArray?): JsonObject {
+private fun withPhoto(arguments: JsonObject, photo: ByteArray?): JsonObject {
     if (photo == null) return arguments
     val base64 by lazy { Base64.encodeToString(photo, Base64.NO_WRAP) }
     fun swap(value: JsonElement): JsonElement = when (value) {

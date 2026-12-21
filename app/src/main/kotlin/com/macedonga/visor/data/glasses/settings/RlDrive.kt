@@ -1,5 +1,6 @@
 package com.macedonga.visor.data.glasses.settings
 
+import com.google.flatbuffers.FlexBuffersBuilder
 import com.google.protobuf.ByteString
 import com.google.protobuf.kotlin.toByteString
 import com.macedonga.visor.data.glasses.session.DataXConnection
@@ -13,6 +14,7 @@ import com.macedonga.visor.data.proto.facebook.rldrive.core.syncMessage
 import com.macedonga.visor.data.proto.facebook.rldrive.core.typeData
 import com.macedonga.visor.data.proto.meta.rldrive.core.message.RLDriveMessage
 import com.macedonga.visor.data.proto.meta.rldrive.core.message.rLDriveMessage
+import java.nio.ByteBuffer
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -35,7 +37,20 @@ const val LOCAL_WRITER = "5f1c0de0-7615-4a0e-9d1e-000000000001"
 typealias Versions = Map<String, Map<String, Long>>
 
 /** An object to hand the glasses as another replica of a namespace would: [data] is the type's own encoding. */
-class PushObject(val uri: String, val type: String, val data: ByteArray, val deleted: Boolean = false)
+class PushObject(val uri: String, val type: String, val data: ByteArray, val deleted: Boolean = false) {
+    companion object {
+        /** A grant of [permission], such as `android.permission.DEV_MODE`, to [app], for [readNamespace]'s push. */
+        fun permission(app: String, permission: String, consent: String): PushObject {
+            val b = FlexBuffersBuilder(ByteBuffer.allocate(256), FlexBuffersBuilder.BUILDER_FLAG_SHARE_KEYS)
+            val start = b.startMap()
+            b.putString("app_package", app)
+            b.putString("permission", permission)
+            b.putString("user_consent", consent)
+            b.endMap(null, start)
+            val out = b.finish()
+            return PushObject("${app}_$permission", "permission_manifest", ByteArray(out.remaining()).also { out.get(it) })
+        }
+    }}
 
 /** [raw] is the whole InternalObject as it came, for looking at what this code does not decode. */
 class DriveObject(val uri: String, val type: String, val data: String, val deleted: Boolean, val raw: ByteArray = ByteArray(0), val bytes: ByteArray = ByteArray(0))
@@ -99,16 +114,17 @@ fun buildSync(
         if (usecaseTag.isNotEmpty()) this.usecaseTag = usecaseTag
     }
     return rLDriveMessage { typeValue = TYPE_SYNC_MESSAGE; data = sync.toByteString(); this.namespace = namespace }.toByteArray()
+
 }
 
 /**
  * [message] as the glasses send theirs: whole up to a kilobyte of SyncMessage, beyond that
  * CHUNKED_SYNC_MESSAGE slices tied by an id and counted from 0.
  */
-fun chunks(message: ByteArray, max: Int = 1024): List<ByteArray> {
-    val outer = RLDriveMessage.parseFrom(message)
+fun ByteArray.rlDriveChunks(max: Int = 1024): List<ByteArray> {
+    val outer = RLDriveMessage.parseFrom(this)
     val size = outer.data.size()
-    if (size <= max) return listOf(message)
+    if (size <= max) return listOf(this)
     val id = UUID.randomUUID().toString()
     val starts = 0 until size step max
     return starts.mapIndexed { i, start ->

@@ -10,6 +10,8 @@ import org.junit.Test
 
 /** The maps messages of svc11004: what goes out against recorded.txt, what comes in built by hand. */
 class ConstellationTest {
+    private val constellation = Constellation()
+
     private val clock = 1_700_000_000_123
     private val stamp = Stamp(5, -1)
     private val trip = Stamp(6, 7)
@@ -23,34 +25,34 @@ class ConstellationTest {
     fun `the init is JSON`() = assertEquals(
         """{"min_version":1,"current_version":26,"channel_options":{"receiveLocation":false,"receiveRouteOptions":true,"receiveRouteResult":false,""" +
             """"receiveNavigationOptions":true,"receiveNavigatorState":false,"receiveActiveRoute":false,"receiveRouteProgress":false,"receiveNotification":false,"receiveDebugOptions":false}}""",
-        Constellation.init().decodeToString(),
+        constellation.init().decodeToString(),
     )
 
     @Test
     fun `a location, every optional there or none`() {
-        pin("constellation location full", Constellation.location(clock, stamp, fullFix))
-        pin("constellation location bare", Constellation.location(clock, stamp, bareFix))
-        assertEquals(stamp, Constellation.stampOf(Constellation.location(clock, stamp, bareFix)))
+        pin("constellation location full", constellation.location(clock, stamp, fullFix))
+        pin("constellation location bare", constellation.location(clock, stamp, bareFix))
+        assertEquals(stamp, constellation.stampOf(constellation.location(clock, stamp, bareFix)))
     }
 
     @Test
     fun `routes and their absence`() {
-        pin("constellation route", Constellation.routeResult(clock, stamp, trip, route(listOf(turn("X"), turn(null))), null))
-        pin("constellation route, no turns", Constellation.routeResult(clock, stamp, trip, route(emptyList()), null))
-        pin("constellation no route", Constellation.routeResult(clock, stamp, trip, null, "no way \u00e9"))
-        pin("constellation active route", Constellation.activeRoute(clock, stamp, trip, route(listOf(turn("X")))))
-        pin("constellation active route over", Constellation.activeRoute(clock, stamp, trip, null))
+        pin("constellation route", constellation.routeResult(clock, stamp, trip, route(listOf(turn("X"), turn(null))), null))
+        pin("constellation route, no turns", constellation.routeResult(clock, stamp, trip, route(emptyList()), null))
+        pin("constellation no route", constellation.routeResult(clock, stamp, trip, null, "no way \u00e9"))
+        pin("constellation active route", constellation.activeRoute(clock, stamp, trip, route(listOf(turn("X")))))
+        pin("constellation active route over", constellation.activeRoute(clock, stamp, trip, null))
         // A count over 127 takes a second byte.
-        pin("constellation long text", sha256(Constellation.routeResult(clock, stamp, trip, route(List(130) { turn("X".repeat(200)) }), null)))
+        pin("constellation long text", sha256(constellation.routeResult(clock, stamp, trip, route(List(130) { turn("X".repeat(200)) }), null)))
     }
 
     @Test
     fun `trip messages`() {
-        pin("constellation navigator state", Constellation.navigatorState(clock, stamp, trip, Constellation.REROUTING))
+        pin("constellation navigator state", constellation.navigatorState(clock, stamp, trip, Constellation.REROUTING))
         val progress = Constellation.Progress("r1", Constellation.Metrics(.25, 1.0, 2.0, 3.0), 2, Constellation.Metrics(.5, 4.0, 5.0, 6.0), bareFix, 9)
-        pin("constellation progress", Constellation.routeProgress(clock, stamp, trip, progress))
-        pin("constellation notice", Constellation.maneuverNotice(clock, stamp, trip, turn("X"), "n1"))
-        pin("constellation notice, no street", Constellation.maneuverNotice(clock, stamp, trip, turn(null), "n1"))
+        pin("constellation progress", constellation.routeProgress(clock, stamp, trip, progress))
+        pin("constellation notice", constellation.maneuverNotice(clock, stamp, trip, turn("X"), "n1"))
+        pin("constellation notice, no street", constellation.maneuverNotice(clock, stamp, trip, turn(null), "n1"))
     }
 
     /** The Display's writer, by hand: little endian, a presence byte before an optional, counts as varints. */
@@ -101,28 +103,28 @@ class ConstellationTest {
             val options = Body().options(full).bytes()
             for (place in listOf(null, true, false)) {
                 val body = Body().head().apply { if (place == null) u8(0) else u8(1).place(place) }.u8(1).apply { out.write(options) }.bytes()
-                val r = Constellation.routeRequest(body + byteArrayOf(1, 2, 3))
+                val r = constellation.routeRequest(body + byteArrayOf(1, 2, 3))
                 assertEquals(stamp, r.stamp)
                 assertArrayEquals("full=$full place=$place", options, r.options)
                 assertEquals(listOf(45.5 to -9.25, 45.6 to -9.35), r.waypoints.map { it.lat to it.lng })
                 assertEquals(Constellation.BICYCLING, r.travelMode)
                 // Cut anywhere, it is refused and not half read.
-                for (n in 0 until body.size) assertThrows("$n", ProtocolFormatException::class.java) { Constellation.routeRequest(body.copyOf(n)) }
+                for (n in 0 until body.size) assertThrows("$n", ProtocolFormatException::class.java) { constellation.routeRequest(body.copyOf(n)) }
             }
         }
-        val cleared = Constellation.routeRequest(Body().head().u8(0, 0).bytes())
+        val cleared = constellation.routeRequest(Body().head().u8(0, 0).bytes())
         assertNull(cleared.options); assertEquals(0, cleared.waypoints.size); assertEquals(Constellation.WALKING, cleared.travelMode)
     }
 
     @Test
     fun `a count larger than the message is refused`() {
-        assertThrows(ProtocolFormatException::class.java) { Constellation.routeRequest(Body().head().u8(0, 1, 0x7f).bytes()) }
-        assertThrows(ProtocolFormatException::class.java) { Constellation.routeRequest(Body().head().u8(0, 1, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 1).bytes()) }
+        assertThrows(ProtocolFormatException::class.java) { constellation.routeRequest(Body().head().u8(0, 1, 0x7f).bytes()) }
+        assertThrows(ProtocolFormatException::class.java) { constellation.routeRequest(Body().head().u8(0, 1, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 1).bytes()) }
     }
 
     @Test
     fun `a start or a stop of the trip`() {
-        fun read(tail: Body.() -> Unit) = Constellation.navigationRequest(Body().head().apply(tail).bytes()).run { listOf(stamp, start, routeId) }
+        fun read(tail: Body.() -> Unit) = constellation.navigationRequest(Body().head().apply(tail).bytes()).run { listOf(stamp, start, routeId) }
         assertEquals(listOf(stamp, false, null), read { u8(0) })
         assertEquals(listOf(stamp, true, null), read { u8(1, 0, 0) })
         assertEquals(listOf(stamp, true, "r1"), read { u8(1, 0, 1).str("r1") })

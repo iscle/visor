@@ -46,7 +46,7 @@ private fun avcNalType(unit: ByteArray): Int = unit[0].toInt() and 0x1F
 private val HIGH_PROFILES = setOf(100, 110, 122, 244, 44, 83, 86, 118, 128, 138, 139, 134, 135)
 
 /** Width and height of an H.264 SPS, cropping applied. Streams with scaling matrices are not read. */
-fun parseAvcSps(unit: ByteArray): Pair<Int, Int>? = runCatching {
+private fun parseAvcSps(unit: ByteArray): Pair<Int, Int>? = runCatching {
     val r = BitReader(unescape(unit), 1)
     val profile = r.bits(8)
     r.bits(16) // constraint flags and level

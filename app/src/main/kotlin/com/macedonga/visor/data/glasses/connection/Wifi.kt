@@ -101,16 +101,15 @@ private fun pickAddress(addresses: List<NetworkAddress>): String? {
 }
 
 /** JoinAccessPoint and its answer; null if none came in [timeoutMs]. [before] runs first, on the same turn. */
-suspend fun joinGlasses(
-    connection: GlassesConnection,
+suspend fun GlassesConnection.joinGlasses(
     ssid: String,
     passphrase: String,
     bandwidth: Int = BW_UNSPECIFIED,
     timeoutMs: Long,
     before: suspend (DataXConnection) -> Unit = {},
 ): JoinResult? = withTimeoutOrNull(timeoutMs) {
-    connection.serviceData
-        .onSubscription { connection.submit { before(it); joinAccessPoint(it, ssid, passphrase, bandwidth) } }
+    serviceData
+        .onSubscription { submit { before(it); joinAccessPoint(it, ssid, passphrase, bandwidth) } }
         .first { it.serviceId == SVC_ATC && it.messageType == MT_JOIN_ACCESS_POINT_RESULT }
         .let { JoinAccessPointResult.parseFrom(it.payload) }
         .let { JoinResult(it.statusValue, pickAddress(it.addressesList), it.portNumber) }
@@ -136,7 +135,7 @@ private val SOFT_AP_STATUS = listOf("UNKNOWN", "SUCCESS", "INTERNAL_ERROR", "STA
  * CreateSoftApNetwork: the glasses host a network of their own, 2.4 GHz on channel 6 at 20 MHz. It is the one
  * mode where they take the width they are asked for; joining a network they take its width.
  */
-suspend fun createSoftAp(connection: DataXConnection, ssid: String, password: String, country: String) {
+suspend fun DataXConnection.createSoftAp(ssid: String, password: String, country: String) {
     val create = createSoftApNetwork {
         bandValue = BAND_SOFT_AP_2GHZ
         channel = SOFT_AP_CHANNEL
@@ -145,12 +144,12 @@ suspend fun createSoftAp(connection: DataXConnection, ssid: String, password: St
         credentials = softApCredentials { this.ssid = ssid; this.password = password }
         bandwidthValue = BW_20MHZ
     }
-    connection.sendOnService(SVC_ATC, MT_CREATE_SOFT_AP, create.toByteArray())
+    this.sendOnService(SVC_ATC, MT_CREATE_SOFT_AP, create.toByteArray())
 }
 
 /** Their reply; the credentials they used, else [ssid] and [password], and port 20203 when they leave it out. */
-fun parseSoftApInfo(payload: ByteArray, ssid: String, password: String): SoftApInfo {
-    val info = SoftApNetworkInfo.parseFrom(payload)
+fun ByteArray.parseSoftApInfo(ssid: String, password: String): SoftApInfo {
+    val info = SoftApNetworkInfo.parseFrom(this)
     return SoftApInfo(
         info.statusValue, pickAddress(info.addressesList), info.portNumber.takeIf { it > 0 } ?: GLASSES_PORT,
         info.credentials.ssid.ifEmpty { ssid }, info.credentials.password.ifEmpty { password },
@@ -195,8 +194,8 @@ class GlassesNetwork(private val context: Context) {
 }
 
 /** The country code the glasses' network starts with: the mobile network's, else the phone's region. */
-fun countryCode(context: Context): String =
-    context.getSystemService(TelephonyManager::class.java)?.networkCountryIso?.uppercase()?.takeIf { it.length == 2 }
+fun Context.countryCode(): String =
+    this.getSystemService(TelephonyManager::class.java)?.networkCountryIso?.uppercase()?.takeIf { it.length == 2 }
         ?: Locale.getDefault().country.takeIf { it.length == 2 } ?: "US"
 
 /**
@@ -205,8 +204,8 @@ fun countryCode(context: Context): String =
  * this binds to the Wi-Fi network so local addresses stay reachable.
  */
 @Suppress("DEPRECATION")
-fun lanSocketFactory(context: Context): SocketFactory? {
-    val cm = context.getSystemService(ConnectivityManager::class.java) ?: return null
+fun Context.lanSocketFactory(): SocketFactory? {
+    val cm = this.getSystemService(ConnectivityManager::class.java) ?: return null
     val active = cm.activeNetwork?.let(cm::getNetworkCapabilities)
     if (active != null && (
             active.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
@@ -225,23 +224,20 @@ fun lanSocketFactory(context: Context): SocketFactory? {
 
 /** The frequency of the network the phone itself is on, or 0. */
 @Suppress("DEPRECATION")
-fun phoneWifiMhz(context: Context): Int = context.getSystemService(WifiManager::class.java)?.connectionInfo?.frequency?.takeIf { it > 0 } ?: 0
+fun Context.phoneWifiMhz(): Int = this.getSystemService(WifiManager::class.java)?.connectionInfo?.frequency?.takeIf { it > 0 } ?: 0
 
 /**
  * Whether the phone's radio takes turns between its own network on [own] and a group on [group] MHz: two channels
  * of one band always, and of two bands on a phone that cannot use both at once. The group then misses the glasses'
  * frames whenever the radio is away, and a moving pair loses the link.
  */
-fun radioTakesTurns(context: Context, own: Int, group: Int): Boolean {
+fun Context.radioTakesTurns(own: Int, group: Int): Boolean {
     if (own <= 0 || own == group) return false
     if ((own < 3000) == (group < 3000)) return true
-    return Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE || context.getSystemService(WifiManager::class.java)?.isDualBandSimultaneousSupported != true
+    return Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE || this.getSystemService(WifiManager::class.java)?.isDualBandSimultaneousSupported != true
 }
 
 private const val ALPHABET = "abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-
-internal fun randomPassword(): String =
-    SecureRandom().let { r -> (1..20).map { ALPHABET[r.nextInt(ALPHABET.length)] }.joinToString("") }
 
 /** The Wi-Fi Direct group's band, as [PhoneGroup.create] takes it. */
 const val BAND_AUTO = 0
@@ -280,7 +276,7 @@ class PhoneGroup(private val context: Context, private val lastFrequency: LastFr
     @SuppressLint("MissingPermission")
     suspend fun create(band: Int = BAND_AUTO): Int {
         val m = manager ?: throw WifiUnavailable("this phone has no Wi-Fi Direct")
-        val last = phoneWifiMhz(context).takeIf { inBand(it, band) } ?: lastFrequency.mhz.takeIf { inBand(it, band) } ?: 0
+        val last = context.phoneWifiMhz().takeIf { inBand(it, band) } ?: lastFrequency.mhz.takeIf { inBand(it, band) } ?: 0
         var why = ""
         var answered = false
         for (attempt in 0 until ATTEMPTS) {
@@ -376,11 +372,15 @@ class PhoneGroup(private val context: Context, private val lastFrequency: LastFr
         channel = null
     }
 
-    private companion object {
-        const val ATTEMPTS = 3
-        const val RETRY_MILLIS = 1_000L
+    companion object {
+        private const val ATTEMPTS = 3
+        private const val RETRY_MILLIS = 1_000L
 
-        fun reason(code: Int) = when (code) {
+        /** A Wi-Fi password of 20 random letters and digits. */
+        fun randomPassword(): String =
+            SecureRandom().let { r -> (1..20).map { ALPHABET[r.nextInt(ALPHABET.length)] }.joinToString("") }
+
+        private fun reason(code: Int) = when (code) {
             NO_ANSWER -> "Android did not answer"
             WifiP2pManager.P2P_UNSUPPORTED -> "unsupported"
             WifiP2pManager.BUSY -> "busy"

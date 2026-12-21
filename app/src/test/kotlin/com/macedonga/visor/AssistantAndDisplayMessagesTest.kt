@@ -114,7 +114,7 @@ class AssistantAndDisplayMessagesTest {
     @Test
     fun `captions, as the glasses send them`() = lineTest { line ->
         val (glasses, session) = connected(line)
-        val captions = Captions(glasses, testScopes())
+        val captions = Captions(glasses, testScopes(), snApp = SnApp())
         suspend fun line(id: String) = captions.state.first { s -> s.lines.any { it.id == id } }.lines.first { it.id == id }
         captions.start(CaptionsMode.TRANSLATION, "en", "it")
         line.next()
@@ -137,7 +137,7 @@ class AssistantAndDisplayMessagesTest {
     @Test
     fun `the teleprompter's start, answered`() = lineTest { line ->
         val (glasses, session) = connected(line)
-        val prompter = Teleprompter(glasses, testScopes())
+        val prompter = Teleprompter(glasses, testScopes(), snApp = SnApp())
         for ((answer, refusal) in listOf(Pb.int(1, 5) to 5, broken to 0)) {
             prompter.show("text", PrompterLook())
             line.next()

@@ -94,6 +94,8 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class ServicesJsonTest {
+    private val thrift = Thrift()
+
     @Before fun keys() = FakeKeystore.install()
 
     private val glasses = FakeGlasses()
@@ -398,9 +400,9 @@ class ServicesJsonTest {
 
         /** What the glasses were asked, and [answer] given back. */
         suspend fun asked(answer: String): String {
-            val event = Thrift.loads(glasses.next().payload)
+            val event = thrift.loads(glasses.next().payload)
             assertEquals(311L, event[1])
-            val json = (Thrift.loads(event[2].asBytes())[1]).asText()
+            val json = (thrift.loads(event[2].asBytes())[1]).asText()
             Private.call(a, "glassesReply", link, ThriftWriter().str(1, answer).done())
             return json
         }

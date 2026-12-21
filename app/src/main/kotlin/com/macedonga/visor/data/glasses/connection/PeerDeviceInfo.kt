@@ -7,8 +7,8 @@ private fun uuidShaped(text: String): Boolean =
     text.length == 36 && text.split("-").map { it.length } == listOf(8, 4, 4, 4, 12)
 
 /** Decode a svc100/3 DeviceInfo push. */
-fun decodePeerDeviceInfo(payload: ByteArray): DeviceInfo {
-    val info = PeerDeviceInfo.parseFrom(payload)
+fun ByteArray.decodePeerDeviceInfo(): DeviceInfo {
+    val info = PeerDeviceInfo.parseFrom(this)
     return DeviceInfo(
         build = info.socBuildNumber,
         serial = info.deviceSerial,

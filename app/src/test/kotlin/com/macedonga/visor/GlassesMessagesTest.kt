@@ -67,16 +67,16 @@ class GlassesMessagesTest {
     @Test
     fun `the glasses' build info`() {
         val uuid = "00112233-4455-4677-8899-aabbccddeeff"
-        val info = decodePeerDeviceInfo(Pb.text(1, "Meta/x") + Pb.text(2, "S1") + Pb.int(3, 1) + Pb.text(4, uuid) + Pb.text(6, "AA:BB") + Pb.text(8, "M") + Pb.text(9, "129.0"))
+        val info = (Pb.text(1, "Meta/x") + Pb.text(2, "S1") + Pb.int(3, 1) + Pb.text(4, uuid) + Pb.text(6, "AA:BB") + Pb.text(8, "M") + Pb.text(9, "129.0")).decodePeerDeviceInfo()
         assertEquals(listOf("Meta/x", "S1", uuid, "AA:BB", "M", "129.0"), info.run { listOf(build, serial, deviceUuid, btcAddress, model, wearablesRelease) })
-        assertEquals("not a uuid", "", decodePeerDeviceInfo(Pb.text(4, "x")).deviceUuid)
+        assertEquals("not a uuid", "", Pb.text(4, "x").decodePeerDeviceInfo().deviceUuid)
     }
 
     @Test
     fun `the glasses' own network, with what they leave out`() {
-        val said = parseSoftApInfo(Pb.int(1, 1) + Pb.bytes(2, Pb.text(3, "10.0.0.1/24")) + Pb.bytes(3, Pb.text(1, "N") + Pb.text(2, "p")) + Pb.int(4, 99), "ask", "asked")
+        val said = (Pb.int(1, 1) + Pb.bytes(2, Pb.text(3, "10.0.0.1/24")) + Pb.bytes(3, Pb.text(1, "N") + Pb.text(2, "p")) + Pb.int(4, 99)).parseSoftApInfo("ask", "asked")
         assertEquals(listOf<Any?>(1, "10.0.0.1", 99, "N", "p", true), said.run { listOf(status, address, port, ssid, password, ok) })
-        assertEquals(listOf<Any?>(3, null, 20203, "ask", "asked", false), parseSoftApInfo(Pb.int(1, 3), "ask", "asked").run { listOf(status, address, port, ssid, password, ok) })
+        assertEquals(listOf<Any?>(3, null, 20203, "ask", "asked", false), Pb.int(1, 3).parseSoftApInfo("ask", "asked").run { listOf(status, address, port, ssid, password, ok) })
     }
 
     @Test

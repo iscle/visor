@@ -25,6 +25,7 @@ import com.macedonga.visor.data.assistant.mcp.McpConnection
 import com.macedonga.visor.data.assistant.mcp.McpHub
 import com.macedonga.visor.data.assistant.toolDescriptions
 import com.macedonga.visor.data.backup.Backups
+import com.macedonga.visor.data.glasses.settings.GlassesSettings
 import com.macedonga.visor.data.identity.token.Token
 import com.macedonga.visor.data.identity.token.WebLoginSource
 import com.macedonga.visor.data.toolkit.ToolkitStore
@@ -141,7 +142,7 @@ object Seams {
     suspend fun describeTools(a: Assistant, link: Any, names: List<String>) =
         (Private.suspending(a, "describeTools", link, names) as Map<String, ToolDescription>).mapValues { it.value.help to it.value.schema.toString() }
 
-    fun spec(json: String) = Private.call(Class.forName("com.macedonga.visor.data.glasses.settings.SettingSpecKt"), "parseSpec", VisorJson.parseToJsonElement(json)) as SettingSpec
+    fun spec(json: String) = Private.call(GlassesSettings.Companion, "parseSpec", VisorJson.parseToJsonElement(json)) as SettingSpec
     fun protoSchema(json: String) = parseSchema(k(json))
     fun protoSchema(c: Control.Structured) = parseSchema(c.schema)
 

@@ -31,7 +31,7 @@ import kotlinx.coroutines.launch
  * logs what it accepts and what comes back. Motion channels only.
  */
 @Singleton
-class MirandaProbe @Inject constructor() {
+class MirandaProbe @Inject constructor(private val snApp: SnApp) {
 
     // The daemon's own names for its motion sources; its answer lists the ones it streams.
     val candidates = listOf(
@@ -85,7 +85,7 @@ class MirandaProbe @Inject constructor() {
                 it.sendOnService(
                     SVC_STATUS,
                     SnApp.MT_SNINTENT,
-                    SnApp.intent(START)
+                    snApp.intent(START)
                 )
             }
             log.add("Miranda: asked the glasses to start data collection")
@@ -153,7 +153,7 @@ class MirandaProbe @Inject constructor() {
                 it.sendOnService(
                     SVC_STATUS,
                     SnApp.MT_SNINTENT,
-                    SnApp.intent(STOP)
+                    snApp.intent(STOP)
                 )
             }
         }

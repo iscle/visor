@@ -108,7 +108,7 @@ internal const val REPLY_INTENT = "IN:GET_WEATHER"
  * svc28 sends an action it does not name on as a broadcast, the data as its extras.
  */
 internal fun textQueryIntent(text: String): ByteArray =
-    SnApp.intent(TEXT_QUERY_ACTION, listOf(SnApp.data(TEXT_QUERY_KEY, text)))
+    SnApp().intent(TEXT_QUERY_ACTION, listOf(SnApp().data(TEXT_QUERY_KEY, text)))
 
 private const val TEXT_QUERY_ACTION =
     "com.meta.smartglass.app.systemui.assistant.ACTION_TEXT_QUERY_OVERLAY"
@@ -140,7 +140,7 @@ internal class NetEvent(val id: Int, val body: ByteArray)
 
 /** A NetEvent's id and body, inflating a compressed body. */
 internal fun parseNetEvent(blob: ByteArray): NetEvent {
-    val f = Thrift.loads(blob)
+    val f = Thrift().loads(blob)
     var body = f[2].asBytes()
     if (f[3] == true && body.isNotEmpty()) {
         body = runCatching { inflate(body) }.getOrDefault(body)
@@ -197,7 +197,7 @@ internal fun varm(
     val raw =
         checkNotNull(Assistant::class.java.getResourceAsStream("varm_template.bin")) { "varm_template.bin is missing" }
             .use { it.readBytes() }
-    val old = Thrift.loads(raw)
+    val old = Thrift().loads(raw)
     val server = old[1].asStruct()
     val mapping = HashMap<String, ByteArray>()
     mapping[old[8].asText()] = interactionId.toByteArray()
@@ -208,12 +208,12 @@ internal fun varm(
     // Field 13 is speakRequestVoiceId ("en_US.58" when captured).
     if (onGlasses && !voiceId.isNullOrEmpty()) old[13].asText().takeIf { it.isNotEmpty() }
         ?.let { mapping[it] = voiceId.toByteArray() }
-    val spliced = Thrift.replaceStrings(raw, mapping)
-    if (!onGlasses) return if (card) Thrift.setBool(spliced, 24, true) else spliced
+    val spliced = Thrift().replaceStrings(raw, mapping)
+    if (!onGlasses) return if (card) Thrift().setBool(spliced, 24, true) else spliced
     // No audio follows: streamingBackTts (6) and isUsingPartialResponseStreaming (14) go false; ev60 then carries the text.
-    val quiet = listOf(6, 14).fold(spliced) { b, field -> Thrift.setBool(b, field, false) }
+    val quiet = listOf(6, 14).fold(spliced) { b, field -> Thrift().setBool(b, field, false) }
     // expectedUxTemplate (24) tells the glasses a card is coming in ev60.
-    return if (card) Thrift.setBool(quiet, 24, true) else quiet
+    return if (card) Thrift().setBool(quiet, 24, true) else quiet
 }
 
 /**

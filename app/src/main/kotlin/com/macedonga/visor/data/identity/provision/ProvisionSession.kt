@@ -55,11 +55,8 @@ class ChangeOwner @Inject constructor(private val meta: MetaPost, @param:IoDispa
                 coroutineScope {
                     onStep(ProvisionStep.SECURE_LINK)
                     val link = SecureLink(transport)
-                    withLinkDeadline(
-                        transport,
-                        GlassesSession.LINK_SETUP_READ_TIMEOUT_MILLIS,
-                        "the glasses stopped answering during link setup",
-                    ) { link.open() }
+                    transport.withLinkDeadline(GlassesSession.LINK_SETUP_READ_TIMEOUT_MILLIS,
+                        "the glasses stopped answering during link setup") { link.open() }
                     onLink(link.handshake)
                     val connection = DataXConnection(link, ChannelRegistry())
                     val reader = connection.startReader(this)

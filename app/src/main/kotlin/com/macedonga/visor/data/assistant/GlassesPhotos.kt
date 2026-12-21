@@ -32,7 +32,7 @@ class GlassesPhotos @Inject constructor() : Responder {
             1 -> {
                 id =
                     runCatching { PhotoStart.parseFrom(message.payload).id.toByteArray() }.getOrNull()
-                        ?.takeIf { it.size == 16 }?.let(::uuidText).orEmpty()
+                        ?.takeIf { it.size == 16 }?.let(ByteArray::uuidText).orEmpty()
                 parts.reset()
             }
 

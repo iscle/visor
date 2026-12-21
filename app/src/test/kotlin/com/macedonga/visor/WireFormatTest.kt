@@ -1,15 +1,13 @@
 package com.macedonga.visor
 
-import com.macedonga.visor.data.glasses.protocol.AirShieldCipher
-import com.macedonga.visor.data.glasses.protocol.AuthenticationException
 import com.macedonga.visor.data.glasses.protocol.FrameCrypto
-import com.macedonga.visor.data.glasses.protocol.Header
-import com.macedonga.visor.data.glasses.protocol.Kdf
+import com.macedonga.visor.data.glasses.protocol.AuthenticationException
+import com.macedonga.visor.data.glasses.protocol.MessageInfo
 import com.macedonga.visor.data.glasses.protocol.SessionKeys
-import com.macedonga.visor.data.glasses.protocol.endLinkSetupOf
+import com.macedonga.visor.data.glasses.protocol.toEndLinkSetup
 import com.macedonga.visor.data.glasses.session.ChannelRegistry
 import com.macedonga.visor.data.glasses.session.DataXConnection
-import com.macedonga.visor.data.glasses.transport.Sdu
+import com.macedonga.visor.data.glasses.transport.SduStream
 import com.macedonga.visor.data.identity.keyHint
 import com.macedonga.visor.data.identity.keyHintMatches
 import com.macedonga.visor.data.identity.signDigest
@@ -32,14 +30,14 @@ class WireFormatTest {
 
     @Test fun `total is four plus length, extension included`() {
         // ext bit set, length 10, channel 8002; tag 1 (more) = 26, tag 2 = 3; two bytes of data
-        val m = Header.parse(hex("80 0a 80 02  81 00 00 1a  02 00 00 03  aa bb").let { it[0] = (0x80).toByte(); it })
+        val m = MessageInfo.parse(hex("80 0a 80 02  81 00 00 1a  02 00 00 03  aa bb").let { it[0] = (0x80).toByte(); it })
         assertEquals(14, m.wireTotal)
         assertEquals(0x8002, m.channelId)
     }
 
     @Test fun `key schedule equals RFC 5869 from BouncyCastle`() {
         val secret = rnd(32); val nonce = rnd(16); val seed = rnd(32); val iv = rnd(16)
-        val k = Kdf.deriveDirectionKeys(secret, nonce, seed, iv)
+        val k = SessionKeys.deriveDirectionKeys(secret, nonce, seed, iv)
         fun hkdf(salt: ByteArray) = ByteArray(32).also { out ->
             HKDFBytesGenerator(SHA256Digest()).run { init(HKDFParameters(secret, salt, "AirShield".toByteArray())); generateBytes(out, 0, 32) }
         }
@@ -52,25 +50,25 @@ class WireFormatTest {
         val keys = SessionKeys(rnd(32), rnd(32), rnd(16))
         val tx = FrameCrypto(keys); val rx = FrameCrypto(keys)
         // Aligned data goes unpadded, so it must not end like a pad: SecureLink splits off such a last byte.
-        for (n in listOf(1, 15, 16, 17, 900)) { val p = rnd(n).also { it[it.size - 1] = 7 }; assertArrayEquals(p, AirShieldCipher.stripPad(rx.unseal(tx.seal(p)))) }
+        for (n in listOf(1, 15, 16, 17, 900)) { val p = rnd(n).also { it[it.size - 1] = 7 }; assertArrayEquals(p, FrameCrypto.stripPad(rx.unseal(tx.seal(p)))) }
         val bad = tx.seal(rnd(20)); bad[12] = (bad[12] + 1).toByte()
         assertThrows(AuthenticationException::class.java) { rx.unseal(bad) }
     }
 
     @Test fun `aligned data gets no pad, and a tail like one is noticed`() {
-        assertEquals(16, AirShieldCipher.pad(ByteArray(16) { 1 }).size)
-        assertEquals(32, AirShieldCipher.pad(ByteArray(17) { 1 }).size)
-        assertTrue(AirShieldCipher.endsLikePad(ByteArray(15) { 1 } + 0xC1.toByte()))
-        assertFalse(AirShieldCipher.endsLikePad(ByteArray(16) { 1 }))
-        assertFalse(AirShieldCipher.endsLikePad(ByteArray(15) { 1 } + 0xC1.toByte() + 1))
+        assertEquals(16, FrameCrypto.pad(ByteArray(16) { 1 }).size)
+        assertEquals(32, FrameCrypto.pad(ByteArray(17) { 1 }).size)
+        assertTrue(FrameCrypto.endsLikePad(ByteArray(15) { 1 } + 0xC1.toByte()))
+        assertFalse(FrameCrypto.endsLikePad(ByteArray(16) { 1 }))
+        assertFalse(FrameCrypto.endsLikePad(ByteArray(15) { 1 } + 0xC1.toByte() + 1))
     }
 
     @Test fun `end link setup refuses uuids that are not v4`() {
         val ok = ByteArray(16).also { it[6] = 0x40; it[8] = 0x80.toByte() }
-        endLinkSetupOf(EndLinkSetup.State.MAIN, ok, ok)
+        EndLinkSetup.State.MAIN.toEndLinkSetup(ok, ok)
         val bad = ok.copyOf().also { it[6] = 0x10 }
-        assertThrows(IllegalArgumentException::class.java) { endLinkSetupOf(EndLinkSetup.State.MAIN, bad, ok) }
-        assertThrows(IllegalArgumentException::class.java) { endLinkSetupOf(EndLinkSetup.State.MAIN, ok, ok.copyOf().also { it[8] = 0x00 }) }
+        assertThrows(IllegalArgumentException::class.java) { EndLinkSetup.State.MAIN.toEndLinkSetup(bad, ok) }
+        assertThrows(IllegalArgumentException::class.java) { EndLinkSetup.State.MAIN.toEndLinkSetup(ok, ok.copyOf().also { it[8] = 0x00 }) }
     }
 
     @Test fun `registry keeps the two sides apart by the high bit`() {
@@ -96,19 +94,19 @@ class WireFormatTest {
     }
 
     @Test fun `only the opening frame carries service and type`() {
-        assertArrayEquals(hex("80 0a 80 02  81 00 00 1a  02 00 00 03"), Header.build(0x8002, 2, serviceId = 26, messageType = 3))
-        assertArrayEquals(hex("00 02 80 02"), Header.build(0x8002, 2))
-        Header.parse(hex("80 0a 80 02  81 00 00 1a  02 00 00 03  aa bb")).let { assertEquals(26, it.serviceId); assertEquals(3, it.messageType); assertEquals(12, it.headerLen) }
-        Header.parse(hex("00 02 80 02  aa bb")).let { assertEquals(0, it.serviceId); assertEquals(0, it.messageType); assertEquals(4, it.headerLen); assertFalse(it.flags.setType) }
+        assertArrayEquals(hex("80 0a 80 02  81 00 00 1a  02 00 00 03"), MessageInfo.header(0x8002, 2, serviceId = 26, messageType = 3))
+        assertArrayEquals(hex("00 02 80 02"), MessageInfo.header(0x8002, 2))
+        MessageInfo.parse(hex("80 0a 80 02  81 00 00 1a  02 00 00 03  aa bb")).let { assertEquals(26, it.serviceId); assertEquals(3, it.messageType); assertEquals(12, it.headerLen) }
+        MessageInfo.parse(hex("00 02 80 02  aa bb")).let { assertEquals(0, it.serviceId); assertEquals(0, it.messageType); assertEquals(4, it.headerLen); assertFalse(it.flags.setType) }
     }
 
     @Test fun `status and close frames`() {
-        assertArrayEquals(hex("80 04 00 05  03 00 c0 01"), Header.build(5, 0, errorId = 0xC001))
-        Header.parse(hex("80 04 00 05  03 00 00 00")).let { assertTrue(it.flags.hasError); assertEquals(0, it.errorId); assertFalse(it.flags.isClosed) }
-        assertTrue(Header.parse(hex("80 04 00 05  01 00 00 00")).flags.isClosed)
-        Header.parse(hex("80 04 00 05  04 00 00 07")).let { assertTrue(it.flags.isClosed); assertEquals(7, it.messageType) }
-        assertEquals(4 + 16383, Header.build(5, 16383).size + 16383)
-        assertThrows(IllegalArgumentException::class.java) { Header.build(5, 16380, messageType = 1) }
+        assertArrayEquals(hex("80 04 00 05  03 00 c0 01"), MessageInfo.header(5, 0, errorId = 0xC001))
+        MessageInfo.parse(hex("80 04 00 05  03 00 00 00")).let { assertTrue(it.flags.hasError); assertEquals(0, it.errorId); assertFalse(it.flags.isClosed) }
+        assertTrue(MessageInfo.parse(hex("80 04 00 05  01 00 00 00")).flags.isClosed)
+        MessageInfo.parse(hex("80 04 00 05  04 00 00 07")).let { assertTrue(it.flags.isClosed); assertEquals(7, it.messageType) }
+        assertEquals(4 + 16383, MessageInfo.header(5, 16383).size + 16383)
+        assertThrows(IllegalArgumentException::class.java) { MessageInfo.header(5, 16380, messageType = 1) }
     }
 
     @Test fun `mirror clears the originator bit, own flips it`() {
@@ -126,9 +124,9 @@ class WireFormatTest {
         val qcs7 = plain + ByteArray(119) + hex("20 00 00 00 00 01 00 00")
         val aesSalt = sha256(nonce, seed); val macSalt = sha256(seed, nonce, "hmac_derive".toByteArray())
         for ((quirks, info) in listOf(0 to plain, 1 to qcs7, 2 to plain)) {
-            val one = Kdf.deriveDirectionKeys(secret, nonce, seed, iv, multikey = false, quirks = quirks)
+            val one = SessionKeys.deriveDirectionKeys(secret, nonce, seed, iv, multikey = false, quirks = quirks)
             assertArrayEquals(hkdf(aesSalt, info), one.aesKey); assertArrayEquals(one.aesKey, one.hmacKey); assertArrayEquals(iv, one.iv)
-            val two = Kdf.deriveDirectionKeys(secret, nonce, seed, iv, quirks = quirks)
+            val two = SessionKeys.deriveDirectionKeys(secret, nonce, seed, iv, quirks = quirks)
             assertArrayEquals(one.aesKey, two.aesKey); assertArrayEquals(hkdf(macSalt, info), two.hmacKey)
         }
     }
@@ -142,12 +140,12 @@ class WireFormatTest {
     }
 
     @Test fun `how long a frame is, from its head`() {
-        assertEquals(4 + 0x0102, Sdu.length(hex("81 02")))
-        assertEquals(2, Sdu.length(hex("80 01"), encrypted = true))
-        assertNull(Sdu.length(hex("80 80"), encrypted = true))
-        assertEquals(5 + 0x0102, Sdu.length(hex("80 80 01 02 00"), encrypted = true))
-        assertEquals(3 + 0x10, Sdu.length(hex("03 10")))
-        assertNull(Sdu.length(hex("40 00")))
-        assertEquals(10 + 16 * 3, Sdu.length(hex("40 0000000000000000 02")))
+        assertEquals(4 + 0x0102, SduStream.length(hex("81 02")))
+        assertEquals(2, SduStream.length(hex("80 01"), encrypted = true))
+        assertNull(SduStream.length(hex("80 80"), encrypted = true))
+        assertEquals(5 + 0x0102, SduStream.length(hex("80 80 01 02 00"), encrypted = true))
+        assertEquals(3 + 0x10, SduStream.length(hex("03 10")))
+        assertNull(SduStream.length(hex("40 00")))
+        assertEquals(10 + 16 * 3, SduStream.length(hex("40 0000000000000000 02")))
     }
 }

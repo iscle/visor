@@ -1,7 +1,7 @@
 package com.macedonga.visor.data.glasses.session
 
 import com.macedonga.visor.data.glasses.protocol.FrameType
-import com.macedonga.visor.data.glasses.protocol.Framing
+import com.macedonga.visor.data.glasses.protocol.Frame
 import com.macedonga.visor.data.glasses.protocol.StreamCommand
 import com.macedonga.visor.domain.util.runSuspendCatching
 import java.util.concurrent.atomic.AtomicInteger
@@ -138,8 +138,8 @@ class SubstreamRelay(
     private suspend fun pass(from: Side, to: Side, lost: Channel<Unit>) {
         for (sdu in from.frames) {
             val header = sdu[0].toInt() and 0xFF
-            if (header and Framing.STREAM_MASK != STREAM) continue
-            if (header and Framing.TYPE_MASK == FrameType.COMMAND.value && sdu.size > 1) {
+            if (header and Frame.STREAM_MASK != STREAM) continue
+            if (header and Frame.TYPE_MASK == FrameType.COMMAND.value && sdu.size > 1) {
                 val code = sdu[1].toInt() and 0xFF
                 if (code in CLOSING) {
                     log("Relay: the ${from.name} closed its sub-stream (${StreamCommand.entries.firstOrNull { it.value == code }?.name ?: code})")

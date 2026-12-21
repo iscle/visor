@@ -34,8 +34,7 @@ import com.macedonga.visor.data.glasses.connection.lanSocketFactory
 import com.macedonga.visor.data.glasses.connection.parseSoftApInfo
 import com.macedonga.visor.data.glasses.connection.phoneWifiMhz
 import com.macedonga.visor.data.glasses.connection.radioTakesTurns
-import com.macedonga.visor.data.glasses.connection.randomPassword
-import com.macedonga.visor.data.glasses.connection.subscribeOn
+import com.macedonga.visor.data.glasses.connection.subscribeStatus
 import com.macedonga.visor.data.glasses.protocol.SVC_AIRSHIP
 import com.macedonga.visor.data.glasses.protocol.SVC_MEDIA_STREAMING_CONTROL
 import com.macedonga.visor.data.glasses.session.DataXConnection
@@ -131,6 +130,8 @@ class LiveStream(
     scopes: CoroutineScopes,
     private val ioDispatcher: CoroutineDispatcher,
 ) : LiveRepository {
+    private val snApp = SnApp()
+
     private val scope = scopes.default("LiveStream")
 
     private val _running = MutableStateFlow(false)
@@ -307,7 +308,7 @@ class LiveStream(
                     when {
                         data.serviceId == SVC_STATUS && data.messageType == SnApp.MT_START_APP_RESPONSE -> startAnswer?.complete(CompanionDeviceStartAppResponse.parseFrom(data.payload).errorCodeValue)
                         data.serviceId == SVC_ATC && data.messageType == MT_SOFT_AP_INFO -> hosted?.let { ask ->
-                            ask.answer.complete(parseSoftApInfo(data.payload, ask.ssid, ask.password))
+                            ask.answer.complete(data.payload.parseSoftApInfo(ask.ssid, ask.password))
                         }
                     }
                 }.onFailure { say("Could not read svc${data.serviceId} type ${data.messageType}: ${it.message}") }
@@ -431,14 +432,14 @@ class LiveStream(
             }
         }
         // A Wi-Fi session has not subscribed to anything yet; the Meta app does this before it starts an app.
-        wifi?.submit { subscribeOn(it, null) }
+        wifi?.submit { it.subscribeStatus(null) }
         phase(LivePhase.CAMERA)
 
         say("Starting ${p.app.label} (app ${p.app.id}) on the glasses")
         val started = CompletableDeferred<Int>().also { startAnswer = it }
-        send { it.sendOnService(SVC_STATUS, SnApp.MT_START_APP, SnApp.app(p.app.id)) }
+        send { it.sendOnService(SVC_STATUS, SnApp.MT_START_APP, snApp.app(p.app.id)) }
         val code = withTimeoutOrNull(APP_START_MS) { started.await() }
-        say(if (code == null) "No answer from the app manager in ${APP_START_MS / 1000} s, going on" else "App manager: ${SnApp.words(code)}")
+        say(if (code == null) "No answer from the app manager in ${APP_START_MS / 1000} s, going on" else "App manager: ${snApp.words(code)}")
 
         say("Session settings: ${p.session.label}")
         send { it.sendOnService(SVC_MEDIA_STREAMING_CONTROL, StreamType.SESSION_SETTINGS, sessionSettings(p.session.id, 30, 600, bypassDonCheck = true, allowOcr = p.liveAi)) }
@@ -626,14 +627,14 @@ class LiveStream(
             val mhz = g.create(band)
             groupBand = band
             say("The phone's group is up on $mhz MHz")
-            val own = phoneWifiMhz(context)
-            if (radioTakesTurns(context, own, mhz)) say("The phone's own Wi-Fi is on $own MHz: its radio takes turns between that and the group")
+            val own = context.phoneWifiMhz()
+            if (context.radioTakesTurns(own, mhz)) say("The phone's own Wi-Fi is on $own MHz: its radio takes turns between that and the group")
             var result: JoinResult? = null
             // Fresh out of a group, or of a Wi-Fi firmware restart, they answer INTERNAL_ERROR for up to half a minute.
             for (attempt in 1..JOIN_TRIES) {
                 if (attempt > 1) delay(4_000)
                 say("Asking the glasses to join ${g.ssid}" + if (attempt > 1) " (try $attempt)" else "")
-                val r = joinGlasses(connection, g.ssid, g.passphrase, BW_20MHZ, 45_000)
+                val r = connection.joinGlasses(g.ssid, g.passphrase, BW_20MHZ, 45_000)
                 if (r == null) {
                     say("The glasses did not answer the Wi-Fi join")
                     break
@@ -687,10 +688,10 @@ class LiveStream(
         }
         val (target, bundle) = keyed(live = true) ?: return false
         val ssid = "Visor-%04x".format(SecureRandom().nextInt(0x10000))
-        val password = randomPassword()
+        val password = PhoneGroup.randomPassword()
         return try {
             val answer = CompletableDeferred<SoftApInfo>().also { hosted = SoftApAsk(it, ssid, password) }
-            connection.submit { createSoftAp(it, ssid, password, countryCode(context)) }
+            connection.submit { it.createSoftAp(ssid, password, context.countryCode()) }
             say("Asking the glasses to host a network")
             val info = withTimeoutOrNull(30_000) { answer.await() }
             if (info == null) {
@@ -756,7 +757,7 @@ class LiveStream(
                 }
             }
         }
-        val ownMhz = phoneWifiMhz(context)
+        val ownMhz = context.phoneWifiMhz()
         if (ownMhz >= 4900 && (phoneSsid == null || phoneSsid == ssid)) {
             say("The phone's Wi-Fi is on $ownMhz MHz; 5 GHz channels 80 MHz wide can stall the glasses' Wi-Fi")
         }
@@ -765,7 +766,7 @@ class LiveStream(
         for (attempt in 1..JOIN_TRIES) {
             if (attempt > 1) delay(4_000)
             say("Asking the glasses to join $ssid" + if (attempt > 1) " (try $attempt)" else "")
-            val r = joinGlasses(connection, ssid, passphrase, BW_UNSPECIFIED, 45_000)
+            val r = connection.joinGlasses(ssid, passphrase, BW_UNSPECIFIED, 45_000)
             if (r == null) {
                 say("The glasses did not answer the Wi-Fi join")
                 break
@@ -789,7 +790,7 @@ class LiveStream(
         val address = checkNotNull(result.address)
         say("The glasses joined $ssid at $address:${result.port}")
         phase(LivePhase.GLASSES)
-        return openWifiSession(target, bundle, address, result.port, lanSocketFactory(context), live = true)
+        return openWifiSession(target, bundle, address, result.port, context.lanSocketFactory(), live = true)
     }
 
     override fun useGlassesHost() {
@@ -867,7 +868,7 @@ class LiveStream(
                 keepaliveAnsweredAt = System.currentTimeMillis()
             event.serviceId == SVC_STATUS && event.messageType == SnApp.MT_START_APP_RESPONSE ->
                 startAnswer?.complete(CompanionDeviceStartAppResponse.parseFrom(event.payload).errorCodeValue)
-            event.serviceId == SVC_STATUS && isDeviceStateType(event.messageType) -> runCatching {
+            event.serviceId == SVC_STATUS && event.messageType.isDeviceStateType() -> runCatching {
                 val display = isDisplayBuild(connection.state.value.info?.build)
                 _device.update { decodeDeviceStatePush(event.payload, display, it ?: DeviceState()) }
             }

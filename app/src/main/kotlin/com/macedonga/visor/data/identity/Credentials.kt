@@ -1,13 +1,13 @@
 package com.macedonga.visor.data.identity
 
-import com.macedonga.visor.data.glasses.protocol.Ecdh
-import org.bouncycastle.asn1.x9.ECNamedCurveTable
+import com.macedonga.visor.data.glasses.protocol.toP256PrivateKey
 import java.security.KeyFactory
 import java.security.PrivateKey
 import java.security.interfaces.ECPrivateKey
 import java.security.spec.PKCS8EncodedKeySpec
 import java.util.Base64
 import org.bouncycastle.asn1.sec.ECPrivateKey as Sec1PrivateKey
+import org.bouncycastle.asn1.x9.ECNamedCurveTable
 
 /** The PEM is not a key, or not a key of the right kind. */
 class CredentialsException(message: String, cause: Throwable? = null) :
@@ -42,7 +42,7 @@ fun readPrivateKeyPem(pem: ByteArray): PrivateKey {
         text.contains(ENCRYPTED_HEADER) -> throw CredentialsException("the owner key is encrypted")
 
         text.contains(SEC1_HEADER) ->
-            Ecdh.privateKeyFromScalar(sec1Scalar(derBody(text, SEC1_HEADER, SEC1_FOOTER)))
+            (sec1Scalar(derBody(text, SEC1_HEADER, SEC1_FOOTER))).toP256PrivateKey()
 
         text.contains(PKCS8_HEADER) -> {
             val der = derBody(text, PKCS8_HEADER, PKCS8_FOOTER)

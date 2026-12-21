@@ -17,7 +17,7 @@ const val MT_DEVICE_INFO_REQUEST: Int = 1
  * Set the glasses' clock and time zone to the phone's, as the Meta app does on every connect. Nothing else sets it,
  * and every capture is stamped with it: a pair whose clock fell back after a reboot files new photos weeks ago.
  */
-suspend fun syncClock(connection: DataXConnection) {
+suspend fun DataXConnection.syncClock() {
     val nowMillis = System.currentTimeMillis()
     val request = deviceInfoRequest {
         timestamp = timestamp {
@@ -27,5 +27,5 @@ suspend fun syncClock(connection: DataXConnection) {
         timezone = TimeZone.getDefault().id
         requestUuid = UUID.randomUUID().toBytes().toByteString()
     }
-    connection.send(connection.openChannel(SVC_DEVICE_INFO), request.toByteArray(), messageType = MT_DEVICE_INFO_REQUEST, serviceId = SVC_DEVICE_INFO)
+    this.send(this.openChannel(SVC_DEVICE_INFO), request.toByteArray(), messageType = MT_DEVICE_INFO_REQUEST, serviceId = SVC_DEVICE_INFO)
 }

@@ -66,6 +66,7 @@ class CaptionPacks @Inject constructor(
     private val log: EventLog,
     private val download: PackDownload,
     scopes: CoroutineScopes,
+    private val ota: Ota,
 ) : CaptionPackRepository {
     private val scope = scopes.io("CaptionPacks")
 
@@ -206,11 +207,11 @@ class CaptionPacks @Inject constructor(
             mux.sendOnService(
                 SVC_OTA,
                 SnApp.MT_START_APP,
-                Ota.start("resource", artifact.toString(), megabytes, autoTransfer = true)
+                ota.start("resource", artifact.toString(), megabytes, autoTransfer = true)
             )
             val started = next(SnApp.MT_START_APP_RESPONSE, ANSWER_MS)
                 ?: error("the glasses' OTA service did not answer")
-            Ota.checkStarted(started)
+            ota.checkStarted(started)
 
             val request =
                 installRequest(UUID.randomUUID().toString(), session, artifact, offer, zip.length())

@@ -7,11 +7,12 @@ import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.glasses.connection.MT_PEER_APP_INFO
 import com.macedonga.visor.data.glasses.connection.MT_PEER_GET_INFO
 import com.macedonga.visor.data.glasses.connection.SVC_PEER_BUILD_INFO
-import com.macedonga.visor.data.glasses.connection.encodePeerAppInfo
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.Responder
+import com.macedonga.visor.data.link.PeerAppInfo
 import com.macedonga.visor.data.log.EventLog
+import com.macedonga.visor.data.proto.meta.peerbuildinfo.appInfo
 import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.glasses.isDisplayBuild
 import javax.inject.Inject
@@ -36,7 +37,7 @@ class PeerAppInfo @Inject constructor(
     private val scope = scopes.io("Peer info") { log.add("Peer info: failed: $it") }
 
     private val body: ByteArray by lazy {
-        encodePeerAppInfo(
+        encode(
             BuildConfig.VERSION_NAME,
             Build.VERSION.SDK_INT.toString(),
             Build.MANUFACTURER.orEmpty(),
@@ -60,7 +61,18 @@ class PeerAppInfo @Inject constructor(
         }
     }
 
-    private companion object {
-        const val MODEL_WAIT_MS = 4_000L
+    companion object {
+        private const val MODEL_WAIT_MS = 4_000L
+        private const val PLATFORM_ANDROID = 2
+
+        /** The phone's answer; empty strings left out. */
+        fun encode(appVersion: String, osVersion: String, manufacturer: String, phoneId: String, model: String): ByteArray = appInfo {
+            platformValue = PLATFORM_ANDROID
+            if (appVersion.isNotEmpty()) this.appVersion = appVersion
+            if (osVersion.isNotEmpty()) this.osVersion = osVersion
+            if (manufacturer.isNotEmpty()) this.manufacturer = manufacturer
+            if (phoneId.isNotEmpty()) this.phoneId = phoneId
+            if (model.isNotEmpty()) this.model = model
+        }.toByteArray()
     }
 }

@@ -113,6 +113,8 @@ class VoiceNotes(
     private val graceMs: Long = GRACE_MS,
     scopes: CoroutineScopes,
 ) : Responder, VoiceNoteRepository {
+    private val snApp = SnApp()
+
     private val scope = scopes.serialIo("VoiceNotes")
 
     private val _events = MutableSharedFlow<String>(extraBufferCapacity = 16)
@@ -240,23 +242,23 @@ class VoiceNotes(
         _ask.value = if (start) NoteAsk.STARTING else NoteAsk.STOPPING
         val action =
             if (start) "action.speech_voice_memo.start" else "action.speech_voice_memo.stop"
-        val request = SnApp.data("action.lst_lc.request_id", UUID.randomUUID().toString())
+        val request = snApp.data("action.lst_lc.request_id", UUID.randomUUID().toString())
         val display = isDisplayBuild(connection.state.value.info?.build)
         connection.submit {
             when {
                 !display -> it.sendOnService(
                     SVC_STATUS,
                     SnApp.MT_SNINTENT,
-                    SnApp.intent(action, listOf(request))
+                    snApp.intent(action, listOf(request))
                 )
 
                 start -> it.sendOnService(
-                    SVC_STATUS, SnApp.MT_START_APP, SnApp.app(
+                    SVC_STATUS, SnApp.MT_START_APP, snApp.app(
                         APP_VOICE_MEMOS, listOf(
-                            SnApp.data("action.lst_lc.self_lang", tag(Locale.getDefault())),
-                            SnApp.data("action.lst_lc.other_lang", tag(Locale.getDefault())),
+                            snApp.data("action.lst_lc.self_lang", tag(Locale.getDefault())),
+                            snApp.data("action.lst_lc.other_lang", tag(Locale.getDefault())),
                             request,
-                            SnApp.data("action.lst_lc.action", action),
+                            snApp.data("action.lst_lc.action", action),
                         )
                     )
                 )
@@ -264,9 +266,9 @@ class VoiceNotes(
                 else -> it.sendOnService(
                     SVC_STATUS,
                     SnApp.MT_STOP_APP,
-                    SnApp.stop(
+                    snApp.stop(
                         APP_VOICE_MEMOS,
-                        listOf(SnApp.data("action.lst_lc.action", action), request)
+                        listOf(snApp.data("action.lst_lc.action", action), request)
                     )
                 )
             }

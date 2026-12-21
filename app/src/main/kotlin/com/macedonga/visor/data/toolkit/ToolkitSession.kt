@@ -82,6 +82,7 @@ class ToolkitSession @Inject constructor(
     private val log: EventLog,
     scopes: CoroutineScopes,
     @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher,
+    private val dat: Dat,
 ) {
     private val scope = scopes.default("ToolkitSession")
     private val opening = Mutex()
@@ -160,7 +161,7 @@ class ToolkitSession @Inject constructor(
             if (Dat.INPUT !in session.capabilities) session.add(Dat.INPUT)
             session.request(
                 Dat.INPUT,
-                Dat.inputStart(listOf(Dat.NAV_TOUCHPAD, Dat.NAV_BAND, Dat.NAV_BAND_DRAG), keep)
+                dat.inputStart(listOf(Dat.NAV_TOUCHPAD, Dat.NAV_BAND, Dat.NAV_BAND_DRAG), keep)
             )
             session.navigation = keep
         }.onFailure { log.add("Toolkit: no navigation from the toolkit app: ${it.message}") }
@@ -181,7 +182,7 @@ class ToolkitSession @Inject constructor(
                 if (Dat.DISPLAY !in session.capabilities) session.add(Dat.DISPLAY)
                 session.request(
                     Dat.DISPLAY,
-                    Dat.displayContent(DatLayout.payload(listeningScreen(label)))
+                    dat.displayContent(DatLayout.payload(listeningScreen(label)))
                 )
                 listening = true
             }
@@ -192,7 +193,7 @@ class ToolkitSession @Inject constructor(
             // One recognition serves every app that listens: the first starts it, the last stops it.
             val first = opening.withLock { session.listeners++ == 0 }
             if (first) session.locale =
-                Dat.speechLocale(session.request(Dat.SPEECH, Dat.speechStart()))
+                dat.speechLocale(session.request(Dat.SPEECH, dat.speechStart()))
             send(SpeechHeard.Language(session.locale))
             log.add(
                 "Toolkit: $label hears the Display's speech${
@@ -209,11 +210,11 @@ class ToolkitSession @Inject constructor(
             withContext(NonCancellable) {
                 val last = opening.withLock { session.listeners > 0 && --session.listeners == 0 }
                 if (!session.ended.isCompleted) {
-                    if (last) runSuspendCatching { session.request(Dat.SPEECH, Dat.speechStop()) }
+                    if (last) runSuspendCatching { session.request(Dat.SPEECH, dat.speechStop()) }
                     if (listening && last && owner.value == null) runSuspendCatching {
                         session.request(
                             Dat.DISPLAY,
-                            Dat.displayClear()
+                            dat.displayClear()
                         )
                     }
                 }
@@ -291,10 +292,10 @@ class ToolkitSession @Inject constructor(
         val session = acquire(app)
         try {
             if (Dat.DISPLAY !in session.capabilities) session.add(Dat.DISPLAY)
-            if (showingVideo && video == null) session.request(Dat.DISPLAY, Dat.videoStop())
+            if (showingVideo && video == null) session.request(Dat.DISPLAY, dat.videoStop())
             session.request(
                 Dat.DISPLAY,
-                if (video != null) Dat.videoView(video) else Dat.displayContent(
+                if (video != null) dat.videoView(video) else dat.displayContent(
                     DatLayout.payload(layout)
                 )
             )
@@ -336,8 +337,8 @@ class ToolkitSession @Inject constructor(
         val session = layoutSession ?: return
         layoutSession = null
         if (!session.ended.isCompleted) {
-            if (showingVideo) runSuspendCatching { session.request(Dat.DISPLAY, Dat.videoStop()) }
-            runSuspendCatching { session.request(Dat.DISPLAY, Dat.displayClear()) }
+            if (showingVideo) runSuspendCatching { session.request(Dat.DISPLAY, dat.videoStop()) }
+            runSuspendCatching { session.request(Dat.DISPLAY, dat.displayClear()) }
         }
         showingVideo = false
         release(session)
@@ -414,6 +415,8 @@ class ToolkitSession @Inject constructor(
 
     /** One open session: the link, the toolkit app's channel ([dam]: launched), and the requests waiting for answers. */
     private inner class Live(val link: GlassesSession, val dam: Boolean) {
+        private val dat = Dat()
+
         var users = 0
         val capabilities: MutableSet<Int> = ConcurrentHashMap.newKeySet()
 
@@ -455,7 +458,7 @@ class ToolkitSession @Inject constructor(
         suspend fun add(capability: Int) {
             var last: Throwable? = null
             repeat(ADD_TRIES) {
-                val outcome = runSuspendCatching { request(capability, Dat.addCapability(capability)) }
+                val outcome = runSuspendCatching { request(capability, dat.addCapability(capability)) }
                 if (outcome.isSuccess) {
                     capabilities += capability
                     return
@@ -472,15 +475,15 @@ class ToolkitSession @Inject constructor(
 
         /** Removes [capability] once nothing uses it. */
         suspend fun remove(capability: Int) {
-            request(capability, Dat.removeCapability(capability))
+            request(capability, dat.removeCapability(capability))
             capabilities -= capability
         }
 
         suspend fun request(capability: Int, payload: ByteArray): DwaApiResponse =
-            ask { id -> Dat.requests(id, capability, payload, System.currentTimeMillis()) }
+            ask { id -> dat.requests(id, capability, payload, System.currentTimeMillis()) }
 
         private suspend fun request(capability: Int, body: DwaRequestBody): DwaApiResponse =
-            ask { id -> listOf(Dat.request(id, capability, body, System.currentTimeMillis())) }
+            ask { id -> listOf(dat.request(id, capability, body, System.currentTimeMillis())) }
 
         private suspend fun ask(frames: (String) -> List<ByteArray>): DwaApiResponse {
             if (ended.isCompleted) throw KitException(
@@ -541,7 +544,7 @@ class ToolkitSession @Inject constructor(
                         .also {
                             send7009(
                                 Dat.SESSION_START_REQUEST,
-                                Dat.sessionStart(
+                                dat.sessionStart(
                                     context.packageName,
                                     sessionId,
                                     "Visor",
@@ -603,7 +606,7 @@ class ToolkitSession @Inject constructor(
                     )
                 }
 
-                Dat.SPEECH -> Dat.speech(payload)?.let { heard ->
+                Dat.SPEECH -> dat.speech(payload)?.let { heard ->
                     // The toolkit app hears one utterance a start, as DAT's: while apps listen, Visor starts the next.
                     if (heard.done && listeners > 0) {
                         scope.launch {
@@ -611,7 +614,7 @@ class ToolkitSession @Inject constructor(
                             if (listeners > 0 && !ended.isCompleted) runSuspendCatching {
                                 request(
                                     Dat.SPEECH,
-                                    Dat.speechStart()
+                                    dat.speechStart()
                                 )
                             }
                         }
@@ -660,7 +663,7 @@ class ToolkitSession @Inject constructor(
 
         fun stop() {
             ended.complete("closed")
-            send7009(Dat.SESSION_STOP_REQUEST, Dat.sessionStop(sessionId))
+            send7009(Dat.SESSION_STOP_REQUEST, dat.sessionStop(sessionId))
             close()
         }
 

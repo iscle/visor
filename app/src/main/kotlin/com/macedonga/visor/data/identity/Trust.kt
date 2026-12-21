@@ -47,7 +47,7 @@ private fun buildEnableTrust(credentials: BundleCredentials, txChallenge: ByteAr
 }
 
 /** The link's channel binding signed as the glasses check it. */
-internal fun signChallenge(credentials: BundleCredentials, challenge: ByteArray): ByteArray =
+private fun signChallenge(credentials: BundleCredentials, challenge: ByteArray): ByteArray =
     signDigest(credentials.appEcKey, challenge)
 
 /** A SHA-256 [digest] signed as the glasses check signatures: NONEwithECDSA, r then low s, 64 bytes. */

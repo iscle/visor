@@ -170,7 +170,7 @@ class ServiceBytesTest {
     fun `internet and link leases`() = lineTest { line ->
         val (glasses, _) = connected(line)
         val mhz = LastFrequency(OwnDisk().stores)
-        val wifi = WifiLink(app, glasses, GlassesWifi(glasses, testScopes()), mhz, { error("no") }, { error("no") }, { error("no") }, log, testScopes())
+        val wifi = WifiLink(app, glasses, GlassesWifi(glasses, testScopes(), snApp = SnApp()), mhz, { error("no") }, { error("no") }, { error("no") }, log, testScopes())
         app.getSystemService(WifiManager::class.java).let { @Suppress("DEPRECATION") it.isWifiEnabled = false }
         val service = LeaseService(log) { wifi }
         val id = Pb.bytes(1, byteArrayOf(1, 2))
@@ -188,7 +188,7 @@ class ServiceBytesTest {
         val albums = Albums(app, OwnDisk().stores, testScopes()); val airship = AirshipReceiver(folder())
         val live = LiveStream(app, glasses, StreamReceiver(), store, { _, _ -> error("no other link") }, LinkMeter(), LiveOutputs(app, albums, testScopes(), ioDispatcher = Dispatchers.IO), mhz, scopes = testScopes(), ioDispatcher = Dispatchers.IO)
         val media = media(glasses, airship)
-        val able = WifiLink(app, glasses, GlassesWifi(glasses, testScopes()), mhz, { live }, { media }, { Screencast(glasses, GlassesConfig(app, glasses, airship, media, testScopes(), ioDispatcher = Dispatchers.IO), live, testScopes()) }, log, testScopes())
+        val able = WifiLink(app, glasses, GlassesWifi(glasses, testScopes(), snApp = SnApp()), mhz, { live }, { media }, { Screencast(glasses, GlassesConfig(app, glasses, airship, media, testScopes(), ioDispatcher = Dispatchers.IO), live, testScopes()) }, log, testScopes())
         val other = LeaseService(log) { able }
         line.ask(other, LeaseService.SVC, 4, id + Pb.int(7, 2))
         // The import asks for the glasses' list meanwhile.
@@ -229,7 +229,7 @@ class ServiceBytesTest {
     @Test
     fun `the glasses' saved networks`() = lineTest { line ->
         val (glasses, session) = connected(line)
-        val wifi = GlassesWifi(glasses, testScopes())
+        val wifi = GlassesWifi(glasses, testScopes(), snApp = SnApp())
         val open = async { wifi.save("Cafe", "", open = true) }
         line.nextFor(28).pinned("wifi start the app"); session.say(28, 2001, Pb.int(1, 1))
         line.nextFor(SVC_CLOUD_CONFIG).pinned("wifi save, open"); session.say(SVC_CLOUD_CONFIG, 2, Pb.int(1, 7))
@@ -263,12 +263,12 @@ class ServiceBytesTest {
     fun `joining a network, and a network of the glasses' own`() = lineTest { line ->
         val (glasses, session) = connected(line)
         for ((i, net) in listOf("open" to "", "closed" to "secret").withIndex()) {
-            val joined = async { joinGlasses(glasses, "Net ${net.first}", net.second, bandwidth = if (i == 0) BW_UNSPECIFIED else BW_40MHZ, timeoutMs = 10_000) }
+            val joined = async { glasses.joinGlasses("Net ${net.first}", net.second, bandwidth = if (i == 0) BW_UNSPECIFIED else BW_40MHZ, timeoutMs = 10_000) }
             line.nextFor(SVC_ATC).pinned("join ${net.first}", "3" to ::isUuidBytes)
             session.say(SVC_ATC, 0x1011, Pb.int(1, 1) + Pb.bytes(2, Pb.text(3, "fe80::1/64")) + Pb.bytes(2, Pb.text(3, "192.168.1.5/24")) + Pb.int(3, 20203))
             joined.await()!!.let { assertTrue(it.ok); assertEquals("192.168.1.5", it.address) }
         }
-        createSoftAp(line.mux, "Glasses", "secret", "IT")
+        line.mux.createSoftAp("Glasses", "secret", "IT")
         line.nextFor(SVC_ATC).pinned("soft ap", "7" to ::isUuidBytes)
     }
 
@@ -548,7 +548,7 @@ class ServiceBytesTest {
     @Test
     fun `speech and motion from the glasses' daemon`() = lineTest { line ->
         val (glasses, session) = connected(line)
-        val motion = GlassesMotion(glasses, log, testScopes())
+        val motion = GlassesMotion(glasses, log, testScopes(), snApp = SnApp())
         suspend fun restart(name: String) {
             line.next().pinned("motion $name stop"); sayIntent(session)
             line.next().pinned("motion $name start"); sayIntent(session)

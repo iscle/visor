@@ -199,7 +199,7 @@ class WifiLink @Inject constructor(
     private suspend fun join(ssid: String, passphrase: String, bandwidth: Int): JoinResult? {
         for (attempt in 1..JOIN_TRIES) {
             if (attempt > 1) delay(RETRY_MS)
-            val result = joinGlasses(connection, ssid, passphrase, bandwidth, JOIN_MS)
+            val result = connection.joinGlasses(ssid, passphrase, bandwidth, JOIN_MS)
             if (result?.ok == true) return result
             say(if (result == null) "the glasses did not answer the join to $ssid" else "the glasses could not join $ssid (${result.statusName})")
         }

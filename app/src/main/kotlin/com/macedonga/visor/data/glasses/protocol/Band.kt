@@ -1,5 +1,6 @@
 package com.macedonga.visor.data.glasses.protocol
 
+import javax.inject.Inject
 import com.macedonga.visor.data.proto.oculus.wearableinputservice.BatteryInfoReq
 import com.macedonga.visor.data.proto.oculus.wearableinputservice.DeviceInfoReq
 import com.macedonga.visor.data.proto.oculus.wearableinputservice.DeviceInfoRequest
@@ -23,16 +24,32 @@ import java.nio.ByteOrder
  * The Neural Band's RPC on svc52822. A request goes out as DataX type 0x0314, whose low byte is the band's REQUEST;
  * what the band sends carries its own type in the low byte.
  */
-object Band {
-    const val REQUEST_TYPE = 0x0314
-    const val RESPONSE = 21
-    const val STREAM_UPDATE = 22
+class Band @Inject constructor() {
+    companion object {
+        const val REQUEST_TYPE = 0x0314
+        const val RESPONSE = 21
+        const val STREAM_UPDATE = 22
 
-    /** The answer's code when the band did what it was asked. */
-    const val OK = 0
+        /** The answer's code when the band did what it was asked. */
+        const val OK = 0
 
-    /** The PSM the band's GATT names; the glasses' is 128. */
-    const val PSM = 129
+        /** The PSM the band's GATT names; the glasses' is 128. */
+        const val PSM = 129
+
+        const val IMU_GYRO = 15
+        const val IMU_ACCEL = 16
+        const val IMU_MAG = 17
+        const val IMU_QUAT = 18
+
+        private val GESTURE_STREAMS = (60..70) + (100..109) + (150..156) + 200
+        private val MOTION_STREAMS = listOf(IMU_GYRO, IMU_ACCEL, IMU_MAG, IMU_QUAT)
+        private const val GYRO_RAD_S = 0.0012217305f
+        private const val ACCEL_M_S2 = 0.0023928226f
+        private const val PRIORITY_GENERIC_C50 = 90
+        private const val SOURCE_MWA_ANDROID = 2
+        private const val TOPOLOGY_DIRECT = 0
+        private const val OTA_ITEM_FIRMWARE = 0
+    }
 
     fun batteryRequest(seq: Int): ByteArray = request(seq) { batteryInfoReq = BatteryInfoReq.getDefaultInstance() }
 
@@ -102,11 +119,6 @@ object Band {
         return BandMotion(type, sample.sequenceNumber, sample.timestamp, values)
     }
 
-    const val IMU_GYRO = 15
-    const val IMU_ACCEL = 16
-    const val IMU_MAG = 17
-    const val IMU_QUAT = 18
-
     /** One per gesture. */
     fun gestureAck(seq: Int, gesture: Int): ByteArray = request(seq) {
         gestureAckReq = gestureAckReq {
@@ -149,12 +161,4 @@ object Band {
     }.toByteArray()
 
     // Every gesture stream the Meta app turns on: 60-70, 100-109, 150-156 and 200.
-    private val GESTURE_STREAMS = (60..70) + (100..109) + (150..156) + 200
-    private val MOTION_STREAMS = listOf(IMU_GYRO, IMU_ACCEL, IMU_MAG, IMU_QUAT)
-    private const val GYRO_RAD_S = 0.0012217305f
-    private const val ACCEL_M_S2 = 0.0023928226f
-    private const val PRIORITY_GENERIC_C50 = 90
-    private const val SOURCE_MWA_ANDROID = 2
-    private const val TOPOLOGY_DIRECT = 0
-    private const val OTA_ITEM_FIRMWARE = 0
 }

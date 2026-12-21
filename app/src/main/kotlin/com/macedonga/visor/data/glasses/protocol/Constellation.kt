@@ -1,45 +1,48 @@
 package com.macedonga.visor.data.glasses.protocol
 
+import javax.inject.Inject
 import java.io.ByteArrayOutputStream
 
 /** svc11004 messages before compression, version 26, little-endian: 1 and 11 JSON, 2 to 10 syncers led by clock and Timestamp, 0 a piece. */
-object Constellation {
-    const val VERSION = 26
-    const val TYPE_PIECE = 0
-    const val TYPE_INIT = 1
-    const val TYPE_ROUTE_OPTIONS = 2
-    const val TYPE_ROUTE_RESULT = 3
-    const val TYPE_LOCATION = 4
-    const val TYPE_NAVIGATION_OPTIONS = 5
-    const val TYPE_ROUTE_PROGRESS = 6
-    const val TYPE_NOTIFICATION = 7
-    const val TYPE_ACTIVE_ROUTE = 8
-    const val TYPE_NAVIGATOR_STATE = 9
-    const val TYPE_OPTIONS = 11
-    const val SOURCE_PHONE = 9
+class Constellation @Inject constructor() {
+    companion object {
+        const val VERSION = 26
+        const val TYPE_PIECE = 0
+        const val TYPE_INIT = 1
+        const val TYPE_ROUTE_OPTIONS = 2
+        const val TYPE_ROUTE_RESULT = 3
+        const val TYPE_LOCATION = 4
+        const val TYPE_NAVIGATION_OPTIONS = 5
+        const val TYPE_ROUTE_PROGRESS = 6
+        const val TYPE_NOTIFICATION = 7
+        const val TYPE_ACTIVE_ROUTE = 8
+        const val TYPE_NAVIGATOR_STATE = 9
+        const val TYPE_OPTIONS = 11
+        const val SOURCE_PHONE = 9
 
-    // NavigatorState.
-    const val STARTED = 0
-    const val ON_ROUTE = 1
-    const val OFF_ROUTE = 2
-    const val REROUTING = 4
-    const val ARRIVED = 5
-    const val STOPPED = 6
+        // NavigatorState.
+        const val STARTED = 0
+        const val ON_ROUTE = 1
+        const val OFF_ROUTE = 2
+        const val REROUTING = 4
+        const val ARRIVED = 5
+        const val STOPPED = 6
 
-    // TravelMode.
-    const val DRIVING = 0
-    const val WALKING = 1
-    const val BICYCLING = 2
+        // TravelMode.
+        const val DRIVING = 0
+        const val WALKING = 1
+        const val BICYCLING = 2
 
-    private const val NOTIFICATION_MANEUVER = 1
-    private const val PRIORITY_HIGH = 1
-    private const val ERROR_NO_ROUTE = 1
+        private const val NOTIFICATION_MANEUVER = 1
+        private const val PRIORITY_HIGH = 1
+        private const val ERROR_NO_ROUTE = 1
 
-    private val OPTIONS = listOf(
-        "receiveLocation", "receiveRouteOptions", "receiveRouteResult", "receiveNavigationOptions", "receiveNavigatorState",
-        "receiveActiveRoute", "receiveRouteProgress", "receiveNotification", "receiveDebugOptions",
-    )
-    private val WANTED = setOf("receiveRouteOptions", "receiveNavigationOptions")
+        private val OPTIONS = listOf(
+            "receiveLocation", "receiveRouteOptions", "receiveRouteResult", "receiveNavigationOptions", "receiveNavigatorState",
+            "receiveActiveRoute", "receiveRouteProgress", "receiveNotification", "receiveDebugOptions",
+        )
+        private val WANTED = setOf("receiveRouteOptions", "receiveNavigationOptions")
+    }
 
     data class Stamp(val value: Long, val sub: Long)
 

@@ -1,7 +1,8 @@
 package com.macedonga.visor
 
 import com.google.protobuf.kotlin.toByteString
-import com.macedonga.visor.data.glasses.protocol.Ecdh
+import com.macedonga.visor.data.glasses.protocol.toP256PrivateKey
+import com.macedonga.visor.data.glasses.protocol.toP256PublicKey
 import com.macedonga.visor.data.identity.ConstellationManifest
 import com.macedonga.visor.data.identity.CredentialsException
 import com.macedonga.visor.data.identity.IdentityBundle
@@ -38,7 +39,7 @@ class IdentityBytesTest {
 
     /** Private key [k] and its 64-byte public key, worked out by BouncyCastle. */
     private fun pair(k: Long) = CustomNamedCurves.getByName("secp256r1").g.multiply(BigInteger.valueOf(k)).normalize().let {
-        Ecdh.privateKeyFromScalar(pad32(BigInteger.valueOf(k))) to pad32(it.affineXCoord.toBigInteger()) + pad32(it.affineYCoord.toBigInteger())
+        (pad32(BigInteger.valueOf(k))).toP256PrivateKey() to pad32(it.affineXCoord.toBigInteger()) + pad32(it.affineYCoord.toBigInteger())
     }
 
     private fun hmac(key: ByteArray, data: ByteArray) = Mac.getInstance("HmacSHA256").run { init(SecretKeySpec(key, "HmacSHA256")); doFinal(data) }
@@ -65,13 +66,13 @@ class IdentityBytesTest {
         val outer = Pb.read(manifest); val rawBody = outer.raw(3); val body = Pb.read(rawBody)
         val sig = outer.raw(1).also { assertEquals(64, it.size) }
         val der = DERSequence(arrayOf(ASN1Integer(BigInteger(1, sig.copyOf(32))), ASN1Integer(BigInteger(1, sig.copyOfRange(32, 64))))).encoded
-        assertTrue("the authority's signature", Signature.getInstance("SHA256withECDSA").run { initVerify(Ecdh.publicKeyFromRaw(authority.second)); update(rawBody); verify(der) })
+        assertTrue("the authority's signature", Signature.getInstance("SHA256withECDSA").run { initVerify(authority.second.toP256PublicKey()); update(rawBody); verify(der) })
 
         val salt = body.raw(2)
         val contentKeys = listOf(glasses, band, app).mapIndexed { i, peer ->
             val wrap = Pb.read(body.getValue(3)[i] as ByteArray)
             assertArrayEquals("the key's tag", sha256(sha256(peer.second), salt).copyOf(10), wrap.raw(3))
-            val secret = KeyAgreement.getInstance("ECDH").run { init(peer.first); doPhase(Ecdh.publicKeyFromRaw(authority.second), true); generateSecret() }
+            val secret = KeyAgreement.getInstance("ECDH").run { init(peer.first); doPhase(authority.second.toP256PublicKey(), true); generateSecret() }
             open(hkdf(secret, sha256(salt)), wrap)
         }
         val key = contentKeys[0]
@@ -129,7 +130,7 @@ class IdentityBytesTest {
         fun first(short: (BigInteger, BigInteger) -> Boolean) = (1L..5000).first { k -> g.multiply(BigInteger.valueOf(k)).normalize().let { short(it.affineXCoord.toBigInteger(), it.affineYCoord.toBigInteger()) } }
         for (k in listOf(1L, first { x, _ -> x < small }, first { _, y -> y < small })) {
             val raw = pair(k).second
-            val der = Ecdh.publicKeyFromRaw(raw).encoded
+            val der = raw.toP256PublicKey().encoded
             assertArrayEquals("$k", raw, rawPublicKey(der))
             assertArrayEquals(raw, rawPublicKey(byteArrayOf(4) + raw))
             assertArrayEquals(raw, rawPublicKey(raw))

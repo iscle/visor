@@ -1,13 +1,15 @@
 package com.macedonga.visor.data.identity
 
 import com.google.protobuf.kotlin.toByteString
-import com.macedonga.visor.data.glasses.protocol.Ecdh
+import com.macedonga.visor.data.glasses.protocol.sharedSecret
 import com.macedonga.visor.data.proto.facebook.wearable.constellation.data.ConstellationManifest.EncryptedData
+import com.macedonga.visor.data.proto.facebook.wearable.constellation.data.ConstellationManifest.EncryptedData as WrappedKey
 import com.macedonga.visor.data.proto.facebook.wearable.constellation.data.ConstellationManifestKt.app
 import com.macedonga.visor.data.proto.facebook.wearable.constellation.data.ConstellationManifestKt.appList
 import com.macedonga.visor.data.proto.facebook.wearable.constellation.data.ConstellationManifestKt.device
 import com.macedonga.visor.data.proto.facebook.wearable.constellation.data.ConstellationManifestKt.deviceList
 import com.macedonga.visor.data.proto.facebook.wearable.constellation.data.ConstellationManifestKt.encryptedData
+import com.macedonga.visor.data.proto.facebook.wearable.constellation.data.ConstellationManifestKt.encryptedData as wrappedKey
 import com.macedonga.visor.data.proto.facebook.wearable.constellation.data.ConstellationManifestKt.publicKey
 import com.macedonga.visor.data.proto.facebook.wearable.constellation.data.constellationManifest
 import com.macedonga.visor.data.proto.facebook.wearable.constellation.data.constellationSignedContent
@@ -20,8 +22,6 @@ import javax.crypto.Cipher
 import javax.crypto.Mac
 import javax.crypto.spec.IvParameterSpec
 import javax.crypto.spec.SecretKeySpec
-import com.macedonga.visor.data.proto.facebook.wearable.constellation.data.ConstellationManifest.EncryptedData as WrappedKey
-import com.macedonga.visor.data.proto.facebook.wearable.constellation.data.ConstellationManifestKt.encryptedData as wrappedKey
 
 /**
  * The glasses' constellation manifest: the peers they trust, signed by an authority key the phone installs. Built as
@@ -83,7 +83,7 @@ object ConstellationManifest {
         val listKey = hkdf(contentKey, sha(contentKey, sha(contentKey)))
 
         fun wrap(publicKey: ByteArray): WrappedKey {
-            val wrapKey = hkdf(Ecdh.computeSharedSecret(authority, publicKey), sha(salt))
+            val wrapKey = hkdf(authority.sharedSecret(publicKey), sha(salt))
             val iv = ByteArray(16).also(random::nextBytes)
             return wrappedKey {
                 this.iv = iv.toByteString()

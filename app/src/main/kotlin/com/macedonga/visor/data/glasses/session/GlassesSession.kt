@@ -2,9 +2,8 @@ package com.macedonga.visor.data.glasses.session
 
 import com.google.protobuf.kotlin.toByteString
 import com.macedonga.visor.data.glasses.protocol.LinkSetupMsgType
-import com.macedonga.visor.data.glasses.protocol.LinkSwitch
 import com.macedonga.visor.data.glasses.protocol.StreamCommand
-import com.macedonga.visor.data.glasses.protocol.linkUuidIn
+import com.macedonga.visor.data.glasses.protocol.linkUuid
 import com.macedonga.visor.data.glasses.protocol.uuidText
 import com.macedonga.visor.data.glasses.transport.Transport
 import com.macedonga.visor.data.glasses.transport.TransportConnectException
@@ -48,8 +47,7 @@ class LinkMove(val ok: Boolean, val detail: String)
 class LinkTimeoutException(what: String) : Exception(what)
 
 /** Run [body], closing [transport] if it waits on the peer longer than [millis]. */
-suspend fun <T> withLinkDeadline(
-    transport: Transport,
+suspend fun <T> Transport.withLinkDeadline(
     millis: Long,
     what: String,
     body: suspend () -> T,
@@ -58,7 +56,7 @@ suspend fun <T> withLinkDeadline(
     val settled = AtomicBoolean(false)
     val watchdog = launch {
         delay(millis)
-        if (settled.compareAndSet(false, true)) transport.close()
+        if (settled.compareAndSet(false, true)) this@withLinkDeadline.close()
     }
     try {
         val result = body()
@@ -191,7 +189,7 @@ class GlassesSession(
             // Each phase has its own deadline.
             val link = SecureLink(transport)
             secureLink = link
-            withLinkDeadline(transport, LINK_SETUP_READ_TIMEOUT_MILLIS, "the glasses stopped answering during link setup") {
+            transport.withLinkDeadline(LINK_SETUP_READ_TIMEOUT_MILLIS, "the glasses stopped answering during link setup") {
                 link.open()
             }
 
@@ -267,7 +265,7 @@ class GlassesSession(
      * session moves there, then fail under the session's cipher.
      */
     private suspend fun answerTheirEndLinkSetup(mux: DataXConnection, on: Transport, channels: ChannelRegistry, ack: Boolean = true): DataXMessage =
-        withLinkDeadline(on, END_LINK_SETUP_TIMEOUT_MILLIS, "the glasses did not send their EndLinkSetup") {
+        on.withLinkDeadline(END_LINK_SETUP_TIMEOUT_MILLIS, "the glasses did not send their EndLinkSetup") {
             while (true) {
                 val message = mux.receive()
                 if (isTheirEndLinkSetup(message, channels)) {
@@ -302,7 +300,7 @@ class GlassesSession(
         try {
             next.connect()
             val link = SecureLink(next)
-            withLinkDeadline(next, LINK_SETUP_READ_TIMEOUT_MILLIS, "the glasses stopped answering on the new link") { link.open() }
+            next.withLinkDeadline(LINK_SETUP_READ_TIMEOUT_MILLIS, "the glasses stopped answering on the new link") { link.open() }
             val frames = LinkFrames(link)
             pump = frames.start(scope)
             // The new link's own trust and EndLinkSetup run on a mux of its own, before it joins the session.
@@ -322,7 +320,7 @@ class GlassesSession(
                 }
             }
             extra = Extra(next, pump)
-            val ready = "the new link is ready (ours ${uuidText(link.linkUuid)}, theirs ${linkUuidIn(theirs.payload)?.let(::uuidText)})"
+            val ready = "the new link is ready (ours ${link.linkUuid.uuidText()}, theirs ${theirs.payload.linkUuid()?.let(ByteArray::uuidText)})"
             val main = checkNotNull(secureLink)
             val named = move(mux, { main.moveTx(next) }, frames, link.linkUuid)
             if (named == null) {
@@ -377,7 +375,7 @@ class GlassesSession(
                 transport.close()
                 return
             }
-            runSuspendCatching { mux.sendOnService(LinkSwitch.SERVICE, LinkSwitch.GET_MANIFEST_VERSION, ByteArray(0)) }
+            runSuspendCatching { mux.sendOnService(GlassesSession.SERVICE, GlassesSession.GET_MANIFEST_VERSION, ByteArray(0)) }
         }
     }
 
@@ -398,13 +396,13 @@ class GlassesSession(
         val answered: (DataXMessage) -> Boolean = { message ->
             val info = message.info
             val theirs = !info.flags.hasError && DataXConnection.hasOriginatorBit(info.channelId) &&
-                (info.messageType == LinkSwitch.SWITCH_LINK || info.messageType == LinkSwitch.SWITCH_TRANSPORT_LINK) &&
-                (info.serviceId == LinkSwitch.SERVICE || registry.serviceForInbound(info.channelId) == LinkSwitch.SERVICE)
-            if (theirs) runCatching { SwitchLink.parseFrom(message.payload) }.getOrNull()?.let { named = uuidText(it.target.toByteArray()) }
+                (info.messageType == GlassesSession.SWITCH_LINK || info.messageType == GlassesSession.SWITCH_TRANSPORT_LINK) &&
+                (info.serviceId == GlassesSession.SERVICE || registry.serviceForInbound(info.channelId) == GlassesSession.SERVICE)
+            if (theirs) runCatching { SwitchLink.parseFrom(message.payload) }.getOrNull()?.let { named = it.target.toByteArray().uuidText() }
             theirs
         }
         val switched = mux.switchLinks(
-            LinkSwitch.SERVICE, LinkSwitch.SWITCH_TRANSPORT_LINK, switchLink { target = ours.toByteString() }.toByteArray(), frames, answered, SWITCH_TIMEOUT_MILLIS, sendThere,
+            GlassesSession.SERVICE, GlassesSession.SWITCH_TRANSPORT_LINK, switchLink { target = ours.toByteString() }.toByteArray(), frames, answered, SWITCH_TIMEOUT_MILLIS, sendThere,
         )
         return if (switched) named else null
     }
@@ -555,5 +553,11 @@ class GlassesSession(
         private const val OK = 0
 
         private const val CONNECTION_MONITOR = 4
+            const val SERVICE = 10
+        const val SWITCH_LINK = 4117
+        const val SWITCH_TRANSPORT_LINK = 4128
+
+        /** GET_MANIFEST_VERSION, which the glasses always answer: a cheap sign of life. */
+        const val GET_MANIFEST_VERSION = 4144
     }
 }

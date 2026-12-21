@@ -32,7 +32,7 @@ import kotlinx.coroutines.launch
  * The glasses do not say when the wearer closes it there; captions opening is seen, on svc72.
  */
 @Singleton
-class Teleprompter @Inject constructor(private val connection: GlassesConnection, scopes: CoroutineScopes) : TeleprompterRepository {
+class Teleprompter @Inject constructor(private val connection: GlassesConnection, scopes: CoroutineScopes, private val snApp: SnApp) : TeleprompterRepository {
     private val scope = scopes.default("Teleprompter")
     private val _state = MutableStateFlow(PrompterState())
     override val state: StateFlow<PrompterState> = _state.asStateFlow()
@@ -53,7 +53,7 @@ class Teleprompter @Inject constructor(private val connection: GlassesConnection
                         val code = runCatching { CompanionDeviceStartAppResponse.parseFrom(data.payload).errorCodeValue }.getOrDefault(0)
                         wait?.cancel()
                         _state.update {
-                            if (SnApp.started(code)) it.copy(phase = PrompterPhase.SHOWING, refusal = null)
+                            if (snApp.started(code)) it.copy(phase = PrompterPhase.SHOWING, refusal = null)
                             else PrompterState(refusal = code)
                         }
                     }
@@ -72,13 +72,13 @@ class Teleprompter @Inject constructor(private val connection: GlassesConnection
     override fun show(text: String, look: PrompterLook) {
         if (connection.state.value.link != LinkState.READY) return
         val data = listOfNotNull(
-            SnApp.data("text", text), SnApp.data("layout_type", if (look.paged) LAYOUT_PAGED else LAYOUT_SCROLL),
-            SnApp.data("text_size_sp", look.sizeSp), SnApp.data("scroll_speed", look.speed),
-            SnApp.data("session_id", UUID.randomUUID().toString()), SnApp.data("app_type", APP_TYPE_NATIVE),
-            if (look.followVoice) SnApp.data("asr_enabled", 1) else null,
+            snApp.data("text", text), snApp.data("layout_type", if (look.paged) LAYOUT_PAGED else LAYOUT_SCROLL),
+            snApp.data("text_size_sp", look.sizeSp), snApp.data("scroll_speed", look.speed),
+            snApp.data("session_id", UUID.randomUUID().toString()), snApp.data("app_type", APP_TYPE_NATIVE),
+            if (look.followVoice) snApp.data("asr_enabled", 1) else null,
         )
         _state.update { it.copy(phase = PrompterPhase.STARTING, refusal = null, shown = text, look = look) }
-        connection.submit { it.sendOnService(SVC_STATUS, SnApp.MT_START_APP, SnApp.app(APP_TELEPROMPTER, data)) }
+        connection.submit { it.sendOnService(SVC_STATUS, SnApp.MT_START_APP, snApp.app(APP_TELEPROMPTER, data)) }
         // No answer: the start went out, and the glasses may still be drawing it.
         settleAfter { if (it.phase == PrompterPhase.STARTING) it.copy(phase = PrompterPhase.SHOWING) else it }
     }
@@ -86,7 +86,7 @@ class Teleprompter @Inject constructor(private val connection: GlassesConnection
     override fun close() {
         if (_state.value.phase == PrompterPhase.IDLE) return
         _state.update { it.copy(phase = PrompterPhase.CLOSING) }
-        connection.submit { it.sendOnService(SVC_STATUS, SnApp.MT_STOP_APP, SnApp.stop(APP_TELEPROMPTER)) }
+        connection.submit { it.sendOnService(SVC_STATUS, SnApp.MT_STOP_APP, snApp.stop(APP_TELEPROMPTER)) }
         settleAfter { if (it.phase == PrompterPhase.CLOSING) PrompterState() else it }
     }
 

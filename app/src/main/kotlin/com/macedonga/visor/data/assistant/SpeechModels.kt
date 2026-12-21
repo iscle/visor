@@ -179,7 +179,7 @@ class SpeechModels @Inject constructor() {
     }
 }
 
-internal fun matchesSpeechLanguage(tag: String, locale: Locale): Boolean {
+private fun matchesSpeechLanguage(tag: String, locale: Locale): Boolean {
     val available = Locale.forLanguageTag(tag)
     return available.language == locale.language && (locale.language != "zh" || available.country == locale.country)
 }

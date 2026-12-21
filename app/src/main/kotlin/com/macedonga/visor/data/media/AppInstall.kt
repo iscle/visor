@@ -31,6 +31,8 @@ import java.util.UUID
 
 /** Installs an APK through the glasses' app manager: a svc56 lease, an APP_MANAGER start on svc66, the APK on airship "appmanager". */
 class AppInstall(private val connection: GlassesConnection, private val airship: AirshipReceiver) {
+    private val snApp = SnApp()
+
 
     /** Install [apk] as [packageName]; [note] hears every step. Returns how it ended. */
     suspend fun install(
@@ -146,7 +148,7 @@ class AppInstall(private val connection: GlassesConnection, private val airship:
             }
             if (bound != true) return@coroutineScope "the app manager was not bound (${if (bound == null) "no answer" else "lease refused"})"
 
-            val start = SnApp.app(
+            val start = snApp.app(
                 APP_MANAGER,
                 policy = companionDeviceAppLaunchPolicy {
                     requiredSpace = requiredStorage { this.requiredSpaceMB = megabytes }
@@ -171,7 +173,7 @@ class AppInstall(private val connection: GlassesConnection, private val airship:
 
     private fun describe(m: ServiceData): String = when (m.messageType) {
         SnApp.MT_START_APP_RESPONSE -> CompanionDeviceStartAppResponse.parseFrom(m.payload)
-            .let { "app manager start: ${SnApp.words(it.errorCodeValue)}" }
+            .let { "app manager start: ${snApp.words(it.errorCodeValue)}" }
 
         MT_ANSWER -> AppInstallResponse.parseFrom(m.payload)
             .let { "answer: file action ${it.fileActionValue}, error ${it.errorCodeValue} ${it.errorMessage}".trim() }
@@ -180,7 +182,7 @@ class AppInstall(private val connection: GlassesConnection, private val airship:
             .let { "stage ${STAGES.getOrElse(it.stageValue) { n -> n.toString() }}" }
 
         MT_ERROR -> AppInstallError.parseFrom(m.payload)
-            .let { "${SnApp.words(it.errorCodeValue)} at stage ${it.stageValue}: ${it.errorMessage}" }
+            .let { "${snApp.words(it.errorCodeValue)} at stage ${it.stageValue}: ${it.errorMessage}" }
 
         else -> "message ${m.messageType}, ${m.payload.size} bytes"
     }
