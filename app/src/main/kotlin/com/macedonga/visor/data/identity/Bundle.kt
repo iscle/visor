@@ -9,8 +9,8 @@ import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Base64
 
-/** UTC now, as yyyy-MM-ddTHH:mm:ssZ. */
-fun nowIso(): String = ISO_SECONDS_Z.format(Instant.now().atOffset(ZoneOffset.UTC))
+/** This moment in UTC, as yyyy-MM-ddTHH:mm:ssZ. */
+fun Instant.isoSeconds(): String = ISO_SECONDS_Z.format(atOffset(ZoneOffset.UTC))
 
 private val ISO_SECONDS_Z: DateTimeFormatter =
     DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss'Z'")
@@ -54,12 +54,12 @@ internal class BundleJson(
 internal val BundleFormat = Json { ignoreUnknownKeys = true }
 
 /** The store's contents: a JSON array of bundles. */
-internal fun bundlesToJson(bundles: List<IdentityBundle>): String =
+internal fun List<IdentityBundle>.toBundleJson(): String =
     BundleFormat.encodeToString(
         ListSerializer(BundleJson.serializer()),
-        bundles.map(BundleJson::of)
+        this.map(BundleJson::of)
     )
 
-internal fun bundlesFromJson(text: String): List<IdentityBundle> =
-    BundleFormat.decodeFromString(ListSerializer(BundleJson.serializer()), text)
+internal fun String.toBundles(): List<IdentityBundle> =
+    BundleFormat.decodeFromString(ListSerializer(BundleJson.serializer()), this)
         .map { it.toBundle() }

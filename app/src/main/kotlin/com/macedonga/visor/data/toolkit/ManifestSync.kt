@@ -28,6 +28,7 @@ class ManifestSync @Inject constructor(
     private val store: ToolkitStore,
     private val log: EventLog,
     scopes: CoroutineScopes,
+    private val constellationManifest: ConstellationManifest,
 ) {
     private val scope = scopes.default("ManifestSync")
 
@@ -56,10 +57,10 @@ class ManifestSync @Inject constructor(
             it.sendOnService(
                 ConstellationManifest.SERVICE,
                 ConstellationManifest.SET_AUTHORITY_KEY,
-                ConstellationManifest.authorityKey(authority)
+                constellationManifest.authorityKey(authority)
             )
         }
-        ConstellationManifest.chunks(manifest).forEach { (type, chunk) ->
+        constellationManifest.chunks(manifest).forEach { (type, chunk) ->
             connection.submit {
                 it.sendOnService(
                     ConstellationManifest.SERVICE,
@@ -85,6 +86,6 @@ class ManifestSync @Inject constructor(
                 ByteArray(0)
             )
         }
-        reply.await()?.let { ConstellationManifest.version(it.payload) }
+        reply.await()?.let { constellationManifest.version(it.payload) }
     }
 }

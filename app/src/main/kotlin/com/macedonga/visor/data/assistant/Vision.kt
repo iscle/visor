@@ -39,8 +39,8 @@ internal class Visual(
 }
 
 /** A question that is about what the wearer is looking at. */
-internal fun soundsVisual(transcript: String): Boolean =
-    VISUAL.containsMatchIn(transcript.lowercase())
+internal fun String.soundsVisual(): Boolean =
+    VISUAL.containsMatchIn(this.lowercase())
 
 private val VISUAL_WORDS = listOf(
     "look",
@@ -101,16 +101,16 @@ private val VISUAL =
  * Whatever the glasses sent, as a JPEG a model takes: the file may be a bare JPEG or HEIC, or
  * packed behind the assistant's event data, so it is searched for an image and re-encoded.
  */
-internal fun toModelJpeg(bytes: ByteArray, maxSide: Int = 1568): ByteArray? {
-    val (decoded, at) = decodeAt(bytes, 0, maxSide)?.let { it to 0 }
+internal fun ByteArray.toModelJpeg(maxSide: Int = 1568): ByteArray? {
+    val (decoded, at) = decodeAt(this, 0, maxSide)?.let { it to 0 }
         ?: indexOf(
-            bytes,
+            this,
             byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte())
-        )?.let { i -> decodeAt(bytes, i, maxSide)?.let { it to i } }
-        ?: indexOf(bytes, "ftyp".toByteArray())?.takeIf { it >= 4 }
-            ?.let { i -> decodeAt(bytes, i - 4, maxSide)?.let { it to i - 4 } }
+        )?.let { i -> decodeAt(this@toModelJpeg, i, maxSide)?.let { it to i } }
+        ?: indexOf(this, "ftyp".toByteArray())?.takeIf { it >= 4 }
+            ?.let { i -> decodeAt(this@toModelJpeg, i - 4, maxSide)?.let { it to i - 4 } }
         ?: return null
-    val bitmap = upright(decoded, bytes, at)
+    val bitmap = upright(decoded, this, at)
     val scale = maxSide.toFloat() / maxOf(bitmap.width, bitmap.height)
     val sized = if (scale < 1f) Bitmap.createScaledBitmap(
         bitmap,

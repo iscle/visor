@@ -102,12 +102,12 @@ class Broadcast(private val scope: CoroutineScope, private val ioDispatcher: Cor
                 if (out == BroadcastCodec.HEVC) {
                     rtmp.videoHeader(BroadcastCodec.HEVC, checkNotNull(hvcC(config)) { "the stream's parameter sets do not parse" })
                 } else if (input == VideoCodec.AVC) {
-                    rtmp.videoHeader(BroadcastCodec.H264, checkNotNull(avcC(config)) { "the stream's parameter sets do not parse" })
+                    rtmp.videoHeader(BroadcastCodec.H264, checkNotNull(config.avcC()) { "the stream's parameter sets do not parse" })
                 } else {
                     var headerSent = false
                     transcoder = AvcTranscoder(width, height, config, bitrate, frameRate,
                         onConfig = { csd ->
-                            avcC(csd)?.let { rtmp.videoHeader(BroadcastCodec.H264, it) }
+                            csd.avcC()?.let { rtmp.videoHeader(BroadcastCodec.H264, it) }
                             headerSent = true
                         },
                         onFrame = { f -> if (headerSent && base >= 0) runCatching { rtmp.video(BroadcastCodec.H264, ms(f.ptsUs), f.key, annexBToLengthPrefixed(f.data)) } },

@@ -87,10 +87,10 @@ class LandscapeKeeper @Inject constructor(
 }
 
 /** Whether a video this size was steadied on the glasses: one of their two-stage EIS output sizes. */
-fun steadiedOnGlasses(settings: GlassesSettings): (Int, Int) -> Boolean = { w, h ->
+fun GlassesSettings.steadiedOnGlasses(): (Int, Int) -> Boolean = { w, h ->
     listOf("", "_3k", "_60fps").any { suffix ->
-        val ow = settings.value("two_stage_eis_output_width$suffix")?.trim()?.toIntOrNull()
-        val oh = settings.value("two_stage_eis_output_height$suffix")?.trim()?.toIntOrNull()
+        val ow = this@steadiedOnGlasses.value("two_stage_eis_output_width$suffix")?.trim()?.toIntOrNull()
+        val oh = this@steadiedOnGlasses.value("two_stage_eis_output_height$suffix")?.trim()?.toIntOrNull()
         ow != null && oh != null && minOf(w, h) == minOf(ow, oh) && maxOf(w, h) == maxOf(ow, oh)
     }
 }

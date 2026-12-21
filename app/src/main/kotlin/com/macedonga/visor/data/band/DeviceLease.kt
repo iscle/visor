@@ -39,9 +39,7 @@ class DeviceLease @Inject constructor(
         val band = lease?.let { l ->
             bands.all.value.firstOrNull { b ->
                 b.publicKey?.let {
-                    keyHintMatches(
-                        l.peerKeyHint.toByteArray(),
-                        it
+                    l.peerKeyHint.toByteArray().keyHintMatches(it
                     )
                 } == true
             }

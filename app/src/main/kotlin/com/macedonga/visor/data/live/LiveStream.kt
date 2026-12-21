@@ -130,6 +130,8 @@ class LiveStream(
     scopes: CoroutineScopes,
     private val ioDispatcher: CoroutineDispatcher,
 ) : LiveRepository {
+    private val streamProto = StreamProto()
+
     private val snApp = SnApp()
 
     private val scope = scopes.default("LiveStream")
@@ -199,7 +201,7 @@ class LiveStream(
     val wifiLost: StateFlow<Boolean> = _wifiLost.asStateFlow()
 
     /** The picture now as a JPEG, decoded from the replay ring; null when no Live runs. */
-    suspend fun frameNow(): ByteArray? = if (_running.value) outputs.replay.lastPicture()?.let { grabJpeg(it, quality = 88) } else null
+    suspend fun frameNow(): ByteArray? = if (_running.value) outputs.replay.lastPicture()?.let { it.grabJpeg(quality = 88) } else null
 
     // The glasses' own ceiling, from their SupportedConfiguration: 0 LOW, 1 MEDIUM, 2 HIGH.
     @Volatile
@@ -442,7 +444,7 @@ class LiveStream(
         say(if (code == null) "No answer from the app manager in ${APP_START_MS / 1000} s, going on" else "App manager: ${snApp.words(code)}")
 
         say("Session settings: ${p.session.label}")
-        send { it.sendOnService(SVC_MEDIA_STREAMING_CONTROL, StreamType.SESSION_SETTINGS, sessionSettings(p.session.id, 30, 600, bypassDonCheck = true, allowOcr = p.liveAi)) }
+        send { it.sendOnService(SVC_MEDIA_STREAMING_CONTROL, StreamReceiver.SESSION_SETTINGS, streamProto.sessionSettings(p.session.id, 30, 600, bypassDonCheck = true, allowOcr = p.liveAi)) }
 
         // A restart asks for what the pilot had reached, not what the stream began with.
         val r = _rung.value ?: Rung(p.quality, p.bitrate, p.frameRate)
@@ -458,10 +460,10 @@ class LiveStream(
         }
 
         // The glasses' microphones, as the Meta app asks for them: 48 kHz stereo AAC-LC. Live AI hears on svc15 instead.
-        val audio = ask(StreamType.CONFIGURE_AUDIO_STREAM_REQUEST) { configureAudio(it, LIVE_AUDIO, enabled = !p.liveAi) }
+        val audio = ask(StreamReceiver.CONFIGURE_AUDIO_STREAM_REQUEST) { streamProto.configureAudio(it, LIVE_AUDIO, enabled = !p.liveAi) }
         say("Configure audio ${if (p.liveAi) "off" else "48 kHz stereo AAC"}: ${audio.words()}")
 
-        val control = ask(StreamType.CONTROL_STREAM_REQUEST) { controlStream(it, StreamAction.START) }
+        val control = ask(StreamReceiver.CONTROL_STREAM_REQUEST) { streamProto.controlStream(it, LiveStream.START) }
         commandedAt = System.currentTimeMillis()
         say("Start: ${control.words()}")
     }
@@ -542,9 +544,9 @@ class LiveStream(
     }
 
     private suspend fun configure(r: Rung, iFrameInterval: Int = 1): ConfigureAudioStreamResponse? {
-        val config = hevcVideo(width = r.quality.width, height = r.quality.height, bitrate = r.bitrate, frameRate = r.frameRate, iFrameInterval = iFrameInterval)
+        val config = streamProto.hevcVideo(width = r.quality.width, height = r.quality.height, bitrate = r.bitrate, frameRate = r.frameRate, iFrameInterval = iFrameInterval)
         lastConfig = config
-        return ask(StreamType.CONFIGURE_VIDEO_STREAM_REQUEST) { configureVideo(it, config) }
+        return ask(StreamReceiver.CONFIGURE_VIDEO_STREAM_REQUEST) { streamProto.configureVideo(it, config) }
     }
 
     private fun fail(problem: LiveProblem) {
@@ -599,7 +601,7 @@ class LiveStream(
         stopping = scope.launch {
             job?.cancelAndJoin()
             if (wifi != null || (!noSession && connection.state.value.link == LinkState.READY)) {
-                val answer = ask(StreamType.CONTROL_STREAM_REQUEST) { controlStream(it, StreamAction.STOP) }
+                val answer = ask(StreamReceiver.CONTROL_STREAM_REQUEST) { streamProto.controlStream(it, LiveStream.STOP) }
                 say("Stop: ${answer.words()}")
             }
             finish()
@@ -611,7 +613,7 @@ class LiveStream(
         tearDownWifi()
         _running.value = false
         val stats = receiver.stats.value
-        say("Stopped after ${stats.frames} frames, ${sizeWords(stats.bytes)}")
+        say("Stopped after ${stats.frames} frames, ${stats.bytes.sizeWords()}")
     }
 
     /** Put the glasses on this phone's Wi-Fi Direct group and open a session there. False if it did not work; only [live] sets the status. */
@@ -870,7 +872,7 @@ class LiveStream(
                 startAnswer?.complete(CompanionDeviceStartAppResponse.parseFrom(event.payload).errorCodeValue)
             event.serviceId == SVC_STATUS && event.messageType.isDeviceStateType() -> runCatching {
                 val display = isDisplayBuild(connection.state.value.info?.build)
-                _device.update { decodeDeviceStatePush(event.payload, display, it ?: DeviceState()) }
+                _device.update { event.payload.decodeDeviceStatePush(display, it ?: DeviceState()) }
             }
             // Airship, whose receiver reports for itself; everything else goes in the log, once per service.
             event.serviceId == SVC_STATUS || event.serviceId == SVC_AIRSHIP -> Unit
@@ -961,7 +963,7 @@ class LiveStream(
         if (!_running.value || noSession || now - keyframeAskedAt < 2_000) return
         keyframeAskedAt = now
         scope.launch {
-            val answer = ask(StreamType.CONFIGURE_VIDEO_STREAM_REQUEST) { configureVideo(it, config) }
+            val answer = ask(StreamReceiver.CONFIGURE_VIDEO_STREAM_REQUEST) { streamProto.configureVideo(it, config) }
             say("No keyframe for a while; configured again: ${answer.words()}")
         }
     }
@@ -970,7 +972,7 @@ class LiveStream(
         if (!_running.value || noSession) return null
         return coroutineScope {
             val photo = async(start = CoroutineStart.UNDISPATCHED) { receiver.photos.first() }
-            send { it.sendOnService(SVC_MEDIA_STREAMING_CONTROL, StreamType.USER_EVENT_NOTIFICATION, requestPhotoCapture()) }
+            send { it.sendOnService(SVC_MEDIA_STREAMING_CONTROL, StreamReceiver.USER_EVENT_NOTIFICATION, streamProto.requestPhotoCapture()) }
             say("Asked the glasses for a photo")
             withTimeoutOrNull(PHOTO_WAIT_MS) { photo.await() }.also {
                 photo.cancel()
@@ -1017,31 +1019,31 @@ class LiveStream(
     private fun onControl(message: DataXMessage) {
         val type = message.info.messageType
         when (type) {
-            StreamType.CONFIGURE_VIDEO_STREAM_RESPONSE, StreamType.CONTROL_STREAM_RESPONSE,
-            StreamType.CONFIGURE_AUDIO_STREAM_RESPONSE -> {
+            StreamReceiver.CONFIGURE_VIDEO_STREAM_RESPONSE, StreamReceiver.CONTROL_STREAM_RESPONSE,
+            StreamReceiver.CONFIGURE_AUDIO_STREAM_RESPONSE -> {
                 val answer = ConfigureAudioStreamResponse.parseFrom(message.payload)
                 answers[answer.nonce]?.complete(answer) ?: say("Answer type $type for nonce ${answer.nonce}: ${answer.words()}")
             }
-            StreamType.CONTROL_STREAM_STOPPED -> {
+            StreamReceiver.CONTROL_STREAM_STOPPED -> {
                 val reason = ControlStreamStopped.parseFrom(message.payload).reasonValue.toLong()
-                say("The glasses stopped the stream: ${stopReasonWords(reason)}")
+                say("The glasses stopped the stream: ${streamProto.stopReasonWords(reason)}")
                 _stopped.tryEmit(reason)
             }
-            StreamType.SYSTEM_HEALTH_EVENT -> {
+            StreamReceiver.SYSTEM_HEALTH_EVENT -> {
                 val h = SystemHealthEvent.parseFrom(message.payload)
                 when (h.type) {
                     SystemHealthEvent.Type.Battery -> _health.update { it.copy(battery = h.level.toInt()) }
-                    SystemHealthEvent.Type.Thermal -> _health.update { it.copy(thermal = healthThermalWords(h.statusValue)) }
+                    SystemHealthEvent.Type.Thermal -> _health.update { it.copy(thermal = streamProto.healthThermalWords(h.statusValue)) }
                     else -> {}
                 }
                 say("Health: type ${h.typeValue}, status ${h.statusValue}, level ${h.level}")
             }
-            StreamType.SUPPORTED_CONFIGURATION_UPDATE_REQUEST -> {
+            StreamReceiver.SUPPORTED_CONFIGURATION_UPDATE_REQUEST -> {
                 val q = SupportedConfiguration.parseFrom(message.payload).videoQualityValue
                 supported = q
                 say("The glasses support up to ${listOf("LOW", "MEDIUM", "HIGH").getOrElse(q) { "quality $q" }}")
             }
-            StreamType.CODEC_CONFIGURATION_UPDATE_REQUEST -> {
+            StreamReceiver.CODEC_CONFIGURATION_UPDATE_REQUEST -> {
                 val update = CodecConfigurationUpdateRequest.parseFrom(message.payload)
                 say("Codec config, type ${update.typeValue}, ${update.config.size()} bytes, NAL types ${nalTypes(update.config.toByteArray())}")
             }
@@ -1052,11 +1054,16 @@ class LiveStream(
     private fun ConfigureAudioStreamResponse?.words(): String = when {
         this == null -> "no answer in ${ANSWER_MS / 1000} s"
         error.code == 0 -> "ok"
-        else -> streamErrorWords(error.code) + if (error.reason.isNotEmpty()) " (${error.reason})" else ""
+        else -> streamProto.streamErrorWords(error.code) + if (error.reason.isNotEmpty()) " (${error.reason})" else ""
     }
 
     private fun say(text: String) {
         _notes.tryEmit(text)
+    }
+
+    companion object {
+        const val START = 1
+        const val STOP = 2
     }
 }
 

@@ -8,5 +8,5 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 
 class RecentShots @Inject constructor(@ApplicationContext private val context: Context, private val albums: Albums) : PhoneShotRepository {
-    override suspend fun newest(): List<PhoneShot> = recentShots(context, albums)
+    override suspend fun newest(): List<PhoneShot> = context.recentShots(albums)
 }

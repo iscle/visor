@@ -52,7 +52,7 @@ class AppInstall(private val connection: GlassesConnection, private val airship:
                 this.packageName = packageName
             }
             send(MT_INSTALL, request.toByteArray())
-            note("App install: asked to install $packageName (${sizeWords(apk.length())})")
+            note("App install: asked to install $packageName (${apk.length().sizeWords()})")
             val answer = next(ANSWER_MS) ?: return@withAppManager "no answer to the install request"
             note("App install: ${describe(answer)}")
             val go = answer.messageType == MT_ANSWER && AppInstallResponse.parseFrom(answer.payload)

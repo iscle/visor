@@ -53,7 +53,7 @@ class MetaGraph @Inject constructor(private val post: MetaPost) {
         val json =
             runCatching { Json.parseToJsonElement(String(reply.body, Charsets.UTF_8)).jsonObject }
                 .getOrElse { throw TokenError("Meta answered ${reply.status} with no JSON") }
-        checkSession(json)
+        json.checkSession()
         json["errors"]?.let { throw TokenError("Meta refused: ${it.toString().take(200)}") }
         return reply.status to json
     }

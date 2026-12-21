@@ -2,9 +2,7 @@ package com.macedonga.visor
 
 import androidx.test.core.app.ApplicationProvider
 import com.macedonga.visor.data.live.QualityPilot
-import com.macedonga.visor.data.live.healthThermalWords
-import com.macedonga.visor.data.live.stopReasonWords
-import com.macedonga.visor.data.live.streamErrorWords
+import com.macedonga.visor.data.live.StreamProto
 import com.macedonga.visor.data.media.Assembly
 import com.macedonga.visor.data.media.GalleryIndex
 import com.macedonga.visor.data.media.readSensors
@@ -143,11 +141,11 @@ class MediaTest {
     }
 
     @Test fun `the stream's answers`() {
-        assertEquals(listOf("success", "glasses not worn", "error 9"), listOf(0, 4, 9).map { streamErrorWords(it) })
-        assertEquals(listOf("unknown", "doff", "service destroyed", "reason 24"), listOf(0L, 8L, 23L, 24L).map { stopReasonWords(it) })
+        assertEquals(listOf("success", "glasses not worn", "error 9"), listOf(0, 4, 9).map { StreamProto().streamErrorWords(it) })
+        assertEquals(listOf("unknown", "doff", "service destroyed", "reason 24"), listOf(0L, 8L, 23L, 24L).map { StreamProto().stopReasonWords(it) })
         // The level is zigzag: 3 is -2, 4 is 2.
         assertEquals(listOf(-2L, 2L), listOf(3L, 4L).map { SystemHealthEvent.parseFrom(Pb.int(3, it)).level })
-        assertEquals(listOf(null, "CRITICAL", "SEVERE", "MODERATE", "NORMAL", "NORMAL"), (0..5).map { healthThermalWords(it) })
+        assertEquals(listOf(null, "CRITICAL", "SEVERE", "MODERATE", "NORMAL", "NORMAL"), (0..5).map { StreamProto().healthThermalWords(it) })
     }
 
     // ---- Photos ----
@@ -211,7 +209,7 @@ class MediaTest {
         val dir = File(app.filesDir, "captures/s").apply { mkdirs() }
         File(dir, Assembly.IMU).writeBytes(imu(101) { if (it == 50) Math.PI.toFloat() else 0f })
         File(dir, Assembly.FRAMES).writeBytes(log("SF", 18, 2) { i -> putShort(i.toShort()).putLong(1_250_000_000L + i * 500_000_000L).putLong(if (i == 0) 16_000_000 else 0) })
-        val r = readSensors(dir, shutterNs = 1_500_000_000)!!
+        val r = dir.readSensors(shutterNs = 1_500_000_000)!!
         assertEquals(101, r.samples)
         assertEquals(100f, r.rateHz, 0.01f)
         assertEquals(1f, r.spanS, 1e-6f)
@@ -223,18 +221,18 @@ class MediaTest {
         assertEquals(0.25f to 0.75f, r.clip!!.run { start to endInclusive })
         assertEquals(listOf(16_000_000L), r.exposuresNs)
         assertEquals(1, r.motion.count { it > 0f })
-        assertEquals(null, readSensors(dir, shutterNs = 5)!!.shutterAt)
+        assertEquals(null, dir.readSensors(shutterNs = 5)!!.shutterAt)
     }
 
     @Test fun `a log that is not whole records is refused`() {
         val dir = File(app.filesDir, "captures/t").apply { mkdirs() }
-        assertEquals(null, readSensors(dir, 0))
+        assertEquals(null, dir.readSensors(0))
         for (bad in listOf(imu(3).copyOf(100), imu(1), "SX".toByteArray() + imu(3).drop(2), ByteArray(2))) {
             File(dir, Assembly.IMU).writeBytes(bad)
-            assertEquals(null, readSensors(dir, 0))
+            assertEquals(null, dir.readSensors(0))
         }
         File(dir, Assembly.IMU).writeBytes(imu(3))
         File(dir, Assembly.FRAMES).writeBytes(ByteArray(7))
-        assertEquals(null to 0, readSensors(dir, 0)!!.run { clip to exposuresNs.size })
+        assertEquals(null to 0, dir.readSensors(0)!!.run { clip to exposuresNs.size })
     }
 }

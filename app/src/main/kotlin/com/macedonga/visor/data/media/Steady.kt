@@ -1,5 +1,6 @@
 package com.macedonga.visor.data.media
 
+import javax.inject.Inject
 import com.macedonga.visor.domain.model.media.FrameRecord
 import com.macedonga.visor.domain.model.media.ImuSample
 import kotlin.math.atan2
@@ -44,13 +45,63 @@ internal class Warps(
 }
 
 /** Stabilization on the phone from the motion log: the head's path smoothed, each frame turned by the difference inside a crop margin. */
-internal object Steady {
-    // Focal length as a share of the video's width.
-    private const val FOCAL_SHARE = 0.78125
+internal class Steady @Inject constructor() {
+    companion object {
+        // Focal length as a share of the video's width.
+        private const val FOCAL_SHARE = 0.78125
 
-    // A frame's moment is its mid-exposure plus this.
-    private const val LAG_NS = 10_000_000L
-    private const val ROUNDS = 8
+        // A frame's moment is its mid-exposure plus this.
+        private const val LAG_NS = 10_000_000L
+        private const val ROUNDS = 8
+
+        private fun scale(r: DoubleArray, s: Double) = doubleArrayOf(r[0] * s, r[1] * s, r[2] * s)
+
+        private fun multiply(a: DoubleArray, b: DoubleArray) = doubleArrayOf(
+            a[0] * b[0] - a[1] * b[1] - a[2] * b[2] - a[3] * b[3],
+            a[0] * b[1] + a[1] * b[0] + a[2] * b[3] - a[3] * b[2],
+            a[0] * b[2] - a[1] * b[3] + a[2] * b[0] + a[3] * b[1],
+            a[0] * b[3] + a[1] * b[2] - a[2] * b[1] + a[3] * b[0],
+        )
+
+        private fun conjugate(q: DoubleArray) = doubleArrayOf(q[0], -q[1], -q[2], -q[3])
+
+        private fun normalize(q: DoubleArray): DoubleArray {
+            val n = sqrt(q.sumOf { it * it })
+            return DoubleArray(4) { q[it] / n }
+        }
+
+        /** [q], or its negative, whichever is on [reference]'s side: the same rotation, fit to average with it. */
+        private fun aligned(reference: DoubleArray, q: DoubleArray): DoubleArray =
+            if ((0 until 4).sumOf { reference[it] * q[it] } < 0) DoubleArray(4) { -q[it] } else q
+
+        /** The unit quaternion turning by rotation vector [r]. */
+        private fun quaternionOf(r: DoubleArray): DoubleArray {
+            val angle = sqrt(r[0] * r[0] + r[1] * r[1] + r[2] * r[2])
+            if (angle < 1e-12) return doubleArrayOf(1.0, r[0] / 2, r[1] / 2, r[2] / 2)
+            val s = sin(angle / 2) / angle
+            return doubleArrayOf(cos(angle / 2), r[0] * s, r[1] * s, r[2] * s)
+        }
+
+        /** The rotation vector of unit quaternion [q], the shorter way round. */
+        private fun vectorOf(q: DoubleArray): DoubleArray {
+            val p = if (q[0] < 0) DoubleArray(4) { -q[it] } else q
+            val v = sqrt(p[1] * p[1] + p[2] * p[2] + p[3] * p[3])
+            if (v < 1e-12) return doubleArrayOf(2 * p[1], 2 * p[2], 2 * p[3])
+            val angle = 2 * atan2(v, p[0])
+            return doubleArrayOf(p[1] / v * angle, p[2] / v * angle, p[3] / v * angle)
+        }
+
+        /** The rotation matrix of rotation vector [r], rows first. */
+        private fun rotation(r: DoubleArray): Array<DoubleArray> {
+            val q = quaternionOf(r)
+            val (w, x, y, z) = q.toList()
+            return arrayOf(
+                doubleArrayOf(1 - 2 * (y * y + z * z), 2 * (x * y - w * z), 2 * (x * z + w * y)),
+                doubleArrayOf(2 * (x * y + w * z), 1 - 2 * (x * x + z * z), 2 * (y * z - w * x)),
+                doubleArrayOf(2 * (x * z - w * y), 2 * (y * z + w * x), 1 - 2 * (x * x + y * y)),
+            )
+        }
+    }
 
     /**
      * The warps for a [width] x [height] video whose frames show at [ptsUs]: steadied when [steady] and the logs cover it
@@ -235,53 +286,5 @@ internal object Steady {
             }
             return low
         }
-    }
-
-    private fun scale(r: DoubleArray, s: Double) = doubleArrayOf(r[0] * s, r[1] * s, r[2] * s)
-
-    private fun multiply(a: DoubleArray, b: DoubleArray) = doubleArrayOf(
-        a[0] * b[0] - a[1] * b[1] - a[2] * b[2] - a[3] * b[3],
-        a[0] * b[1] + a[1] * b[0] + a[2] * b[3] - a[3] * b[2],
-        a[0] * b[2] - a[1] * b[3] + a[2] * b[0] + a[3] * b[1],
-        a[0] * b[3] + a[1] * b[2] - a[2] * b[1] + a[3] * b[0],
-    )
-
-    private fun conjugate(q: DoubleArray) = doubleArrayOf(q[0], -q[1], -q[2], -q[3])
-
-    private fun normalize(q: DoubleArray): DoubleArray {
-        val n = sqrt(q.sumOf { it * it })
-        return DoubleArray(4) { q[it] / n }
-    }
-
-    /** [q], or its negative, whichever is on [reference]'s side: the same rotation, fit to average with it. */
-    private fun aligned(reference: DoubleArray, q: DoubleArray): DoubleArray =
-        if ((0 until 4).sumOf { reference[it] * q[it] } < 0) DoubleArray(4) { -q[it] } else q
-
-    /** The unit quaternion turning by rotation vector [r]. */
-    private fun quaternionOf(r: DoubleArray): DoubleArray {
-        val angle = sqrt(r[0] * r[0] + r[1] * r[1] + r[2] * r[2])
-        if (angle < 1e-12) return doubleArrayOf(1.0, r[0] / 2, r[1] / 2, r[2] / 2)
-        val s = sin(angle / 2) / angle
-        return doubleArrayOf(cos(angle / 2), r[0] * s, r[1] * s, r[2] * s)
-    }
-
-    /** The rotation vector of unit quaternion [q], the shorter way round. */
-    private fun vectorOf(q: DoubleArray): DoubleArray {
-        val p = if (q[0] < 0) DoubleArray(4) { -q[it] } else q
-        val v = sqrt(p[1] * p[1] + p[2] * p[2] + p[3] * p[3])
-        if (v < 1e-12) return doubleArrayOf(2 * p[1], 2 * p[2], 2 * p[3])
-        val angle = 2 * atan2(v, p[0])
-        return doubleArrayOf(p[1] / v * angle, p[2] / v * angle, p[3] / v * angle)
-    }
-
-    /** The rotation matrix of rotation vector [r], rows first. */
-    private fun rotation(r: DoubleArray): Array<DoubleArray> {
-        val q = quaternionOf(r)
-        val (w, x, y, z) = q.toList()
-        return arrayOf(
-            doubleArrayOf(1 - 2 * (y * y + z * z), 2 * (x * y - w * z), 2 * (x * z + w * y)),
-            doubleArrayOf(2 * (x * y + w * z), 1 - 2 * (x * x + z * z), 2 * (y * z - w * x)),
-            doubleArrayOf(2 * (x * z - w * y), 2 * (y * z + w * x), 1 - 2 * (x * x + y * y)),
-        )
     }
 }

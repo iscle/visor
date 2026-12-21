@@ -14,20 +14,20 @@ import java.nio.ByteOrder
 class AudioPacket(val ptsUs: Long, val data: ByteArray)
 
 /** An AAC AudioSpecificConfig read for what a decoder and a container need. Null if it is not one. */
-fun aacFormatOf(asc: ByteArray): AacFormat? {
-    if (asc.size < 2) return null
-    val type = (asc[0].toInt() and 0xFF) shr 3
+fun ByteArray.aacFormat(): AacFormat? {
+    if (this.size < 2) return null
+    val type = (this[0].toInt() and 0xFF) shr 3
     if (type !in 1..4) return null
-    val index = ((asc[0].toInt() and 0x07) shl 1) or ((asc[1].toInt() and 0x80) shr 7)
+    val index = ((this[0].toInt() and 0x07) shl 1) or ((this[1].toInt() and 0x80) shr 7)
     val rate = AAC_RATES.getOrNull(index) ?: return null
-    val channels = (asc[1].toInt() shr 3) and 0x0F
-    return AacFormat(rate, channels.coerceAtLeast(1), asc)
+    val channels = (this[1].toInt() shr 3) and 0x0F
+    return AacFormat(rate, channels.coerceAtLeast(1), this)
 }
 
 /** The AAC-LC AudioSpecificConfig for what [config] asks for: 11 90 for 48 kHz stereo. */
-fun aacFormatFor(config: AudioConfig): AacFormat? {
-    val index = AAC_RATES.indexOf(config.sampleRateHz).takeIf { it >= 0 } ?: return null
-    return aacFormatOf(byteArrayOf(((2 shl 3) or (index shr 1)).toByte(), (((index and 1) shl 7) or (config.numberOfChannels shl 3)).toByte()))
+fun AudioConfig.aacFormat(): AacFormat? {
+    val index = AAC_RATES.indexOf(this.sampleRateHz).takeIf { it >= 0 } ?: return null
+    return (byteArrayOf(((2 shl 3) or (index shr 1)).toByte(), (((index and 1) shl 7) or (this.numberOfChannels shl 3)).toByte())).aacFormat()
 }
 
 private val AAC_RATES = intArrayOf(96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000, 7350)

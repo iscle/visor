@@ -88,7 +88,7 @@ class BandSetup @Inject constructor(
                 }
                 // The key Meta's final receipt names is the one the Display's lease hints use; the certificate's is a fallback.
                 val publicKey =
-                    result.deviceEcPublicKey ?: result.deviceCert?.let(::devicePublicKey)
+                    result.deviceEcPublicKey ?: result.deviceCert?.let(ByteArray::devicePublicKey)
                 bands.save(
                     BandRecord(
                         result.serial,

@@ -18,12 +18,11 @@ import com.macedonga.visor.data.assistant.PhoneTools
 import com.macedonga.visor.data.assistant.ProviderSlot
 import com.macedonga.visor.data.assistant.ToolDescription
 import com.macedonga.visor.data.assistant.ToolSpec
-import com.macedonga.visor.data.assistant.glassesToolbox
 import com.macedonga.visor.data.assistant.mcp.Authorizer
 import com.macedonga.visor.data.assistant.mcp.ExposedTool
 import com.macedonga.visor.data.assistant.mcp.McpConnection
 import com.macedonga.visor.data.assistant.mcp.McpHub
-import com.macedonga.visor.data.assistant.toolDescriptions
+import com.macedonga.visor.data.assistant.toToolDescriptions
 import com.macedonga.visor.data.backup.Backups
 import com.macedonga.visor.data.glasses.settings.GlassesSettings
 import com.macedonga.visor.data.identity.token.Token
@@ -72,7 +71,7 @@ object Seams {
 
     fun glassesTools(
         advertised: List<String>, descriptions: Map<String, Pair<String, String>>? = null, call: suspend (String, String) -> ToolResult,
-    ): GlassesToolbox? = glassesToolbox(
+    ): GlassesToolbox? = GlassesToolbox.of(
         advertised, { full, input -> call(full, input.toString()) },
         descriptions?.let { d -> { _ -> d.mapValues { ToolDescription(it.value.first, k(it.value.second)) } } },
     )
@@ -121,7 +120,7 @@ object Seams {
     fun exportToolkit(t: ToolkitStore) = t.exportState()?.let { VisorJson.encodeToString(it) }
 
     /** Help and schema by name, as the glasses described them; null schema text never happens. */
-    fun described(json: String): Map<String, Pair<String, String>> = toolDescriptions(json).mapValues { it.value.help to it.value.schema.toString() }
+    fun described(json: String): Map<String, Pair<String, String>> = json.toToolDescriptions().mapValues { it.value.help to it.value.schema.toString() }
     fun schema(t: GlassesTool) = t.schema.toString()
     suspend fun call(b: GlassesToolbox, full: String, input: String) = b.call(full, given(input))
 

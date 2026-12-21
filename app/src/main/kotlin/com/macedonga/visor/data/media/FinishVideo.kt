@@ -53,8 +53,7 @@ private fun isHyperlapse(ptsUs: LongArray): Boolean {
  * hyperlapse, kept as it was otherwise. Null when there is nothing to do; throws when it cannot be done.
  */
 @OptIn(UnstableApi::class)
-internal suspend fun finishVideo(
-    context: Context,
+internal suspend fun Context.finishVideo(
     input: File,
     output: File,
     imu: File,
@@ -81,16 +80,16 @@ internal suspend fun finishVideo(
     check(width > 0 && height > 0) { "no video track" }
     val cut = landscape && width < height
     val steady = steadyOnPhone() && !steadiedOnGlasses(width, height)
-    val ptsUs = frameTimesUs(input).toLongArray()
+    val ptsUs = input.frameTimesUs().toLongArray()
     val hyperlapse = isHyperlapse(ptsUs)
     if (!cut && !steady && !hyperlapse) return null
     val warps = (cut || steady).let {
-        if (it) Steady.plan(
+        if (it) Steady().plan(
             width,
             height,
             ptsUs,
-            readImu(imu),
-            readFrames(frames),
+            imu.readImu(),
+            frames.readFrames(),
             steadiness,
             steady,
             cut
@@ -108,7 +107,7 @@ internal suspend fun finishVideo(
     val outWidth = warps?.outWidth ?: width
     val outHeight = warps?.outHeight ?: height
     val share = outWidth.toDouble() * outHeight / (width.toDouble() * height)
-    val encoders = DefaultEncoderFactory.Builder(context)
+    val encoders = DefaultEncoderFactory.Builder(this)
         .apply {
             if (bitrate > 0) setRequestedVideoEncoderSettings(
                 VideoEncoderSettings.Builder().setBitrate((bitrate * share).toInt()).build()
@@ -125,7 +124,7 @@ internal suspend fun finishVideo(
                 // Cancelled or out of time: the export stops, on its own thread, before that thread quits.
                 done.invokeOnCancellation { handler.post { transformer?.cancel() } }
                 handler.post {
-                    transformer = Transformer.Builder(context)
+                    transformer = Transformer.Builder(this@finishVideo)
                         .setLooper(thread.looper)
                         .setVideoMimeType(MimeTypes.VIDEO_H265)
                         .setEncoderFactory(encoders)

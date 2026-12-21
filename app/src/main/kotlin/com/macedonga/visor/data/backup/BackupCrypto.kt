@@ -1,5 +1,6 @@
 package com.macedonga.visor.data.backup
 
+import javax.inject.Inject
 import com.macedonga.visor.domain.model.backup.InvalidBackupException
 import com.macedonga.visor.domain.model.backup.MIN_PASSPHRASE_LENGTH
 import com.macedonga.visor.domain.model.backup.WrongPassphraseException
@@ -30,20 +31,22 @@ import javax.crypto.spec.SecretKeySpec
  * Passphrase-based encryption for backups that carry keys and credentials.
  * Uses PBKDF2-HMAC-SHA256 (600,000 iterations) and AES-256-GCM with the envelope parameters bound as AAD.
  */
-internal object BackupCrypto {
-    private const val VERSION = 1
-    private const val KDF = "PBKDF2WithHmacSHA256"
-    private const val CIPHER = "AES/GCM/NoPadding"
-    private const val ITERATIONS = 600_000
-    private const val MIN_ITERATIONS = 10_000
-    private const val MAX_ITERATIONS = 5_000_000
-    private const val KEY_BITS = 256
-    private const val SALT_BYTES = 16
-    private const val IV_BYTES = 12
-    private const val TAG_BITS = 128
-    private const val TAG_BYTES = TAG_BITS / 8
+class BackupCrypto @Inject constructor() {
+    companion object {
+        private const val VERSION = 1
+        private const val KDF = "PBKDF2WithHmacSHA256"
+        private const val CIPHER = "AES/GCM/NoPadding"
+        private const val ITERATIONS = 600_000
+        private const val MIN_ITERATIONS = 10_000
+        private const val MAX_ITERATIONS = 5_000_000
+        private const val KEY_BITS = 256
+        private const val SALT_BYTES = 16
+        private const val IV_BYTES = 12
+        private const val TAG_BITS = 128
+        private const val TAG_BYTES = TAG_BITS / 8
 
-    private val random = SecureRandom()
+        private val random = SecureRandom()
+    }
 
     fun isEncrypted(json: JsonObject): Boolean =
         VisorJson.decodeFromJsonElement<Envelope>(json).encrypted

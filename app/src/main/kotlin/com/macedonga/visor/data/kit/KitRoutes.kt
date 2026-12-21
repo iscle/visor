@@ -169,11 +169,7 @@ class KitRoutes @Inject constructor(
                 .transform { push ->
                     val display = isDisplayBuild(connection.state.value.info?.build)
                     runCatching {
-                        decodeInputs(
-                            push.messageType,
-                            push.payload,
-                            display
-                        )
+                        push.payload.decodeInputs(push.messageType, display)
                     }.getOrDefault(emptyList()).forEach { emit(kitInput(it)) }
                 }
             val wanted = request.sources

@@ -47,7 +47,7 @@ class Voice(private val context: Context, private val defaultDispatcher: Corouti
         val wav = File(context.cacheDir, "assistant-tts.wav")
         synthesize(text, locale, wav)
         withContext(defaultDispatcher) {
-            val pcm = parseWav(wav.readBytes())
+            val pcm = wav.readBytes().parseWav()
             encodeOpus(resample(pcm.samples, pcm.rate, 48_000))
         }
     }
@@ -194,7 +194,7 @@ class Voice(private val context: Context, private val defaultDispatcher: Corouti
                         val data = ByteArray(info.size)
                         buffer.position(info.offset)
                         buffer.get(data)
-                        packets += OpusPacket(data, opusDurationUs(data))
+                        packets += OpusPacket(data, data.opusDurationUs())
                     }
                     codec.releaseOutputBuffer(out, false)
                     if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) {
@@ -212,9 +212,9 @@ class Voice(private val context: Context, private val defaultDispatcher: Corouti
 }
 
 /** How long an Opus packet plays, from its TOC byte (RFC 6716, 3.1). */
-internal fun opusDurationUs(packet: ByteArray): Long {
-    if (packet.isEmpty()) return 0
-    val toc = packet[0].toInt() and 0xFF
+internal fun ByteArray.opusDurationUs(): Long {
+    if (this.isEmpty()) return 0
+    val toc = this[0].toInt() and 0xFF
     val config = toc shr 3
     val frameUs = when {
         config < 12 -> longArrayOf(10_000, 20_000, 40_000, 60_000)[config and 3]
@@ -224,7 +224,7 @@ internal fun opusDurationUs(packet: ByteArray): Long {
     val frames = when (toc and 3) {
         0 -> 1
         1, 2 -> 2
-        else -> if (packet.size > 1) packet[1].toInt() and 0x3F else 1
+        else -> if (this.size > 1) this[1].toInt() and 0x3F else 1
     }
     return frameUs * frames
 }
@@ -233,11 +233,11 @@ internal fun opusDurationUs(packet: ByteArray): Long {
 class SpeechPcm(val samples: ShortArray, val rate: Int)
 
 /** 16-bit PCM WAV, mixed down to mono. Some engines and services leave the data size unset, so it runs to the end. */
-internal fun parseWav(bytes: ByteArray): SpeechPcm {
-    val b = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
+internal fun ByteArray.parseWav(): SpeechPcm {
+    val b = ByteBuffer.wrap(this).order(ByteOrder.LITTLE_ENDIAN)
     check(
-        bytes.size > 12 && String(bytes, 0, 4) == "RIFF" && String(
-            bytes,
+        this.size > 12 && String(this, 0, 4) == "RIFF" && String(
+            this,
             8,
             4
         ) == "WAVE"
@@ -246,17 +246,17 @@ internal fun parseWav(bytes: ByteArray): SpeechPcm {
     var rate = 0
     var channels = 1
     var bits = 16
-    while (at + 8 <= bytes.size) {
-        val id = String(bytes, at, 4)
+    while (at + 8 <= this.size) {
+        val id = String(this, at, 4)
         val size = b.getInt(at + 4)
         val body = at + 8
-        if (id == "fmt " && body + 16 <= bytes.size) {
+        if (id == "fmt " && body + 16 <= this.size) {
             channels = b.getShort(body + 2).toInt().coerceAtLeast(1)
             rate = b.getInt(body + 4)
             bits = b.getShort(body + 14).toInt()
         } else if (id == "data") {
             check(bits == 16 && rate > 0) { "the speech is $bits-bit at $rate Hz" }
-            val end = if (size <= 0 || body + size > bytes.size) bytes.size else body + size
+            val end = if (size <= 0 || body + size > this.size) this.size else body + size
             val frames = (end - body) / (2 * channels)
             val out = ShortArray(frames)
             for (i in 0 until frames) {
@@ -273,8 +273,8 @@ internal fun parseWav(bytes: ByteArray): SpeechPcm {
 }
 
 /** [pcm] on this phone's own speaker, until it has played. */
-suspend fun playAloud(pcm: SpeechPcm) {
-    check(pcm.samples.isNotEmpty()) { "the speech is empty" }
+suspend fun SpeechPcm.playAloud() {
+    check(this.samples.isNotEmpty()) { "the speech is empty" }
     val track = AudioTrack.Builder()
         .setAudioAttributes(
             AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
@@ -282,31 +282,31 @@ suspend fun playAloud(pcm: SpeechPcm) {
         )
         .setAudioFormat(
             AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                .setSampleRate(pcm.rate)
+                .setSampleRate(this.rate)
                 .setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build(),
         )
         .setTransferMode(AudioTrack.MODE_STATIC)
-        .setBufferSizeInBytes(pcm.samples.size * 2)
+        .setBufferSizeInBytes(this.samples.size * 2)
         .build()
     try {
-        track.write(pcm.samples, 0, pcm.samples.size)
+        track.write(this.samples, 0, this.samples.size)
         track.play()
-        delay(pcm.samples.size * 1000L / pcm.rate + 300)
+        delay(this.samples.size * 1000L / this.rate + 300)
     } finally {
         runCatching { track.stop() }
         track.release()
     }
 }
 
-internal fun pcmToBytes(samples: ShortArray): ByteArray {
-    val out = ByteArray(samples.size * 2)
-    ByteBuffer.wrap(out).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().put(samples)
+internal fun ShortArray.toPcmBytes(): ByteArray {
+    val out = ByteArray(this.size * 2)
+    ByteBuffer.wrap(out).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().put(this)
     return out
 }
 
-internal fun bytesToPcm(bytes: ByteArray, length: Int = bytes.size): ShortArray {
+internal fun ByteArray.toPcm(length: Int = size): ShortArray {
     val out = ShortArray(length / 2)
-    ByteBuffer.wrap(bytes, 0, out.size * 2).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(out)
+    ByteBuffer.wrap(this, 0, out.size * 2).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(out)
     return out
 }
 
@@ -377,7 +377,7 @@ internal class StreamingOpusEncoder(fromRate: Int) {
         if (closed || samples.isEmpty()) return emptyList()
         val resampled = resampler.push(samples)
         if (resampled.isEmpty()) return emptyList()
-        pending += pcmToBytes(resampled)
+        pending += resampled.toPcmBytes()
         val packets = ArrayList<OpusPacket>()
         var offset = 0
         while (pending.size - offset >= FRAME_BYTES) {
@@ -393,7 +393,7 @@ internal class StreamingOpusEncoder(fromRate: Int) {
     fun finish(): List<OpusPacket> {
         if (closed) return emptyList()
         val tail = resampler.flush()
-        if (tail.isNotEmpty()) pending += pcmToBytes(tail)
+        if (tail.isNotEmpty()) pending += tail.toPcmBytes()
         val packets = ArrayList<OpusPacket>()
         var offset = 0
         while (offset < pending.size) {
@@ -452,7 +452,7 @@ internal class StreamingOpusEncoder(fromRate: Int) {
                 val data = ByteArray(info.size)
                 buffer.position(info.offset)
                 buffer.get(data)
-                packets += OpusPacket(data, opusDurationUs(data))
+                packets += OpusPacket(data, data.opusDurationUs())
             }
             val done = info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0
             codec.releaseOutputBuffer(out, false)

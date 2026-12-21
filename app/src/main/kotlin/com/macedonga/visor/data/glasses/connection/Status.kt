@@ -88,9 +88,9 @@ private val ACTION_BUTTON: Map<Int, String> = mapOf(1 to "SHORT_PRESS_DOWN", 2 t
  * The touches and presses one svc28 push carries, each an event of its own: the merged
  * [DeviceState] would hide a second tap like the first. The opening snapshot only repeats the last ones, so it has none.
  */
-fun decodeInputs(messageType: Int, payload: ByteArray, display: Boolean): List<GlassesInput> {
+fun ByteArray.decodeInputs(messageType: Int, display: Boolean): List<GlassesInput> {
     if (messageType == MT_DEVICE_STATE_START) return emptyList()
-    val state = deviceState(payload, display)
+    val state = deviceState(this, display)
     return listOfNotNull(
         if (state.hasCaptouchState()) input("captouch", CAPTOUCH, state.captouchStateValue) else null,
         if (state.hasCaptureButton()) input("capture_button", CAPTURE_BUTTON, state.captureButtonValue) else null,
@@ -105,8 +105,8 @@ private fun deviceState(payload: ByteArray, display: Boolean): StateMessage =
     if (display) HNDeviceState.parseFrom(payload).stateCommon else StateMessage.parseFrom(payload)
 
 /** [base] with what a svc28 DeviceState message, full or partial, carries; from a [display] it comes wrapped. */
-fun decodeDeviceStatePush(payload: ByteArray, display: Boolean, base: DeviceState?): DeviceState =
-    merge(base ?: DeviceState(), deviceState(payload, display))
+fun ByteArray.decodeDeviceStatePush(display: Boolean, base: DeviceState?): DeviceState =
+    merge(base ?: DeviceState(), deviceState(this, display))
 
 // The Meta app's when the scale is left out.
 private const val DEFAULT_CASE_SCALE = 4

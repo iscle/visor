@@ -19,7 +19,7 @@ import kotlinx.coroutines.withContext
 
 /** The phone lacks the [bytes] of free space a download needs. */
 internal class NoSpace(val bytes: Long) :
-    IllegalStateException("the phone needs ${sizeWords(bytes)} free")
+    IllegalStateException("the phone needs ${bytes.sizeWords()} free")
 
 /** Meta's language packs, fetched over [http]. */
 class PackDownload @Inject constructor(private val http: HttpClient, @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher) {

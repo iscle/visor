@@ -41,7 +41,7 @@ class SpeechModels @Inject constructor() {
                 PhoneSpeech.OLD_ANDROID,
                 "hearing the glasses needs Android 13 or newer"
             )
-            val wanted = speechTag(locale)
+            val wanted = locale.speechTag()
             val services = buildList {
                 if (SpeechRecognizer.isOnDeviceRecognitionAvailable(context)) add(true)
                 if (SpeechRecognizer.isRecognitionAvailable(context)) add(false)
@@ -50,7 +50,7 @@ class SpeechModels @Inject constructor() {
                 PhoneSpeech.NO_RECOGNITION,
                 "the phone has no speech recognition service"
             )
-            val intent = recognizeIntent(wanted)
+            val intent = wanted.recognizeIntent()
             var unknown = false
             for (onDevice in services) {
                 val r =
@@ -98,8 +98,8 @@ class SpeechModels @Inject constructor() {
         // Asking which models the phone holds came with Android 13.
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return@post note("this Android cannot list its speech models")
         if (!SpeechRecognizer.isOnDeviceRecognitionAvailable(context)) return@post note("this phone has no on-device speech recognition")
-        val wanted = speechTag(locale)
-        val intent = recognizeIntent(wanted)
+        val wanted = locale.speechTag()
+        val intent = wanted.recognizeIntent()
         val r = SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
         r.checkRecognitionSupport(
             intent,
@@ -172,7 +172,7 @@ class SpeechModels @Inject constructor() {
 
     /** The model to hear [locale] with: its own if held, else a held one of the same language, else its own. */
     fun pick(locale: Locale): String {
-        val wanted = speechTag(locale)
+        val wanted = locale.speechTag()
         return installed.firstOrNull { it.equals(wanted, ignoreCase = true) }
             ?: installed.firstOrNull { matchesSpeechLanguage(it, locale) }
             ?: wanted

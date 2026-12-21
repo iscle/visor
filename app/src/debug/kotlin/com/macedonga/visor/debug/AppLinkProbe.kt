@@ -11,7 +11,7 @@ import com.macedonga.visor.data.glasses.session.SessionCommand
 import com.macedonga.visor.data.glasses.transport.BluetoothLeTransport
 import com.macedonga.visor.data.identity.BundleCredentials
 import com.macedonga.visor.data.identity.IdentityBundle
-import com.macedonga.visor.data.identity.nowIso
+import com.macedonga.visor.data.identity.isoSeconds
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.proto.dat.DwaApiResponse
 import com.macedonga.visor.data.proto.dat.DwaEvent
@@ -22,6 +22,7 @@ import com.macedonga.visor.di.IoDispatcher
 import com.macedonga.visor.domain.model.glasses.BundleState
 import com.macedonga.visor.domain.model.glasses.LinkState
 import java.security.PrivateKey
+import java.time.Instant
 import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicInteger
@@ -65,7 +66,7 @@ class AppLinkProbe @Inject constructor(scopes: CoroutineScopes, @param:IoDispatc
                 pem,
                 address,
                 "visor-app",
-                nowIso(),
+                Instant.now().isoSeconds(),
                 "app",
                 BundleState.VERIFIED
             )

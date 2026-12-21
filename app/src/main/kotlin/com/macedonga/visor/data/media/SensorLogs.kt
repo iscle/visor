@@ -12,9 +12,7 @@ class SensorLogs @Inject constructor(@param:IoDispatcher private val ioDispatche
     override suspend fun read(originals: File, shutterNs: Long): SensorReading? =
         withContext(ioDispatcher) {
             runCatching {
-                readSensors(
-                    originals,
-                    shutterNs
+                originals.readSensors(shutterNs
                 )
             }.getOrNull()
         }

@@ -11,8 +11,8 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 
 /** The words of an [error] object from a live service, or [raw] when it has none. */
-internal fun liveError(error: JsonElement?, raw: String): String =
-    ((error as? JsonObject)?.get("message") as? JsonPrimitive)?.contentOrNull.orEmpty().ifEmpty { raw }
+internal fun JsonElement?.liveError(raw: String): String =
+    ((this as? JsonObject)?.get("message") as? JsonPrimitive)?.contentOrNull.orEmpty().ifEmpty { raw }
 
 // --- Gemini Live: what is sent, one of these at a time ------------------------
 

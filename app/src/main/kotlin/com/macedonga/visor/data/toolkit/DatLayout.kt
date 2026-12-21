@@ -2,6 +2,7 @@
 
 package com.macedonga.visor.data.toolkit
 
+import javax.inject.Inject
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
@@ -36,7 +37,147 @@ import java.util.zip.GZIPOutputStream
  * here is DAT's own builder's (its FlexBoxScope, FlexboxKt and NovaRendererProfile), checked against its output; a
  * click comes back with the node's id. A video is not a tree: [video] finds it, and it goes to the app another way.
  */
-object DatLayout {
+class DatLayout @Inject constructor() {
+    companion object {
+        /** The app id of a click in a card's detail, which Visor answers itself. */
+        const val CARD_CLICK = "com.bloks.www.visor.card_click"
+
+        private const val PRIMARY = "#FFFFFF"
+        private const val SECONDARY = "#CFD3D9"
+        private const val ICON_SIZE = 32
+        private const val BLUE = "#4DA3FF"
+        private const val SCREEN = 600
+        private const val IMAGE_SIDE = 600
+        private const val JPEG_QUALITY = 85
+
+        // About a Briefing card's width: the screen less 24 px each side. Not measured.
+        private const val BRIEFING_CARD = 552
+        private const val CHART_HEIGHT = 120
+        private const val CHART_MIN = 16
+        private const val BAR_SHARE = 0.6f
+        private const val BAR_RADIUS = 6f
+        private const val LINE_WIDTH = 4f
+        private const val WASH_ALPHA = 0x55
+        private const val ILLUSTRATION = "bks_"
+        private const val ICON_CDN = "https://static.xx.fbcdn.net/assets/?set=wearables_icons&name="
+        private val DAT_GLYPHS = LayoutIconName.dat.map { it.id }.toSet()
+        private const val CORNERS_SMALL = "small"
+        private const val CORNERS_MEDIUM = "medium"
+
+        // Components (style ids) and their attribute keys, from the toolkit's generated Bloks constants.
+        private const val FLEXBOX = 13320
+        private const val TEXT = 13335
+        private const val IMAGE = 13323
+        private const val BASE = 24201
+        private const val BUTTON = 24996
+        private const val BUTTON_GROUP = 24998
+        private const val CONTAINER = 22655
+        private const val STATIC_CONTAINER = 17256
+        private const val MATERIAL = 23457
+        private const val ON_CLICK_EXTENSION = 23426
+        private const val RENDER_EXTENSION = 16529
+        private const val DAT_CLICK = 25389
+        private const val REQUEST_FOCUS = 17776
+        private const val FIND = 17679
+
+        private const val CHILDREN = 32
+        private const val ID = 33
+        private const val STYLE = 132
+        private const val EXTENSIONS = 133
+
+        private const val FLEX_DIRECTION = 41
+        private const val FLEX_WRAP = 42
+        private const val JUSTIFY_CONTENT = 44
+        private const val ALIGN_ITEMS = 36
+        private const val FLEXBOX_ON_CLICK = 45
+        private const val CARD_PADDING = 24
+        private const val PADDING_TOP = 59
+        private const val PADDING_BOTTOM = 54
+        private const val PADDING_START = 58
+        private const val PADDING_END = 55
+
+        private val HEX = Regex("#[0-9A-Fa-f]{6}")
+
+        // From Meta's Briefing screens: a flexbox's background, the pager of the Stocks detail.
+        private const val BACKGROUND = 38
+        private const val DECORATION = 13314
+        private const val DECORATION_DRAWABLE = 35
+        private const val SOLID = 13340
+        private const val SOLID_COLOR = 35
+        private const val PAGER = 17259
+        private const val PAGER_ORIENTATION = 35
+        private const val PAGER_SNAP = 36
+        private const val PAGER_INDICATOR = 38
+        private const val PAGER_INDICATOR_PLACE = 40
+        private const val PAGER_ALIGN = 42
+        private const val PAGE_INSET = 24
+        private const val PAGE_INSET_START = 56
+        private const val PAGE_INSET_END = 57
+        private const val BIND_EXTENSION = 13914
+        private const val BIND_SCRIPT = 42
+        private const val CALL = 18212
+        private const val ASYNC_ACTION = 17659
+        private const val CALL_RUNTIME = 19678
+        private const val TREE_MAKE = 20326
+        private const val ARRAY_MAKE = 17580
+        private const val SHOW_TOAST = 23898
+        private const val ACTION_CALLBACKS = 16131
+        private const val FUNC = 18220
+        private const val DELAY = 18219
+
+        private const val COLOR = 13365
+        private const val COLOR_LIGHT = 35
+        private const val COLOR_DARK = 36
+
+        private const val TEXT_TEXT = 41
+        private const val TEXT_ALIGN = 42
+        private const val MAX_LINES = 38
+        private const val TEXT_SIZE = 45
+        private const val TEXT_COLOR = 43
+        private const val FONT_FAMILY = 35
+        private const val LINE_HEIGHT = 59
+
+        private const val IMAGE_URL = 41
+        private const val SCALE_TYPE = 40
+        private const val IMAGE_TINT = 35
+
+        // Base style keys.
+        private const val HEIGHT = 41
+        private const val WIDTH = 58
+        private const val MARGIN_TOP = 49
+        private const val MARGIN_BOTTOM = 43
+        private const val MARGIN_START = 48
+        private const val MARGIN_END = 44
+        private const val ALIGN_SELF = 61
+        private const val FLEX_GROW = 63
+        private const val FLEX_SHRINK = 65
+        private const val POSITION = 54
+        private const val TOP = 57
+        private const val BOTTOM = 36
+        private const val START = 42
+        private const val END = 55
+
+        private val GAP_MARGIN = mapOf(
+            "column" to MARGIN_TOP,
+            "column_reverse" to MARGIN_BOTTOM,
+            "row" to MARGIN_START,
+            "row_reverse" to MARGIN_END,
+        )
+
+        private const val BUTTON_TITLE = 54
+        private const val ALWAYS_SHOW_TEXT = 56
+        private const val BUTTON_ICON = 45
+        private const val BUTTON_ON_CLICK = 65
+        private const val GROUP_ALIGNMENT = 35
+
+        private const val CONTAINER_MATERIAL = 41
+        private const val FOCUSABLE = 43
+        private const val BACKGROUND_STATE = 35
+        private const val MATERIAL_KIND = 38
+        private const val MATERIAL_CORNERS = 40
+        private const val EXTENSION_SCRIPT = 35
+    }
+
     fun payload(layout: Layout): ByteArray {
         val envelope = buildJsonObject {
             put(
@@ -78,9 +219,6 @@ object DatLayout {
         }
         return tree.toString()
     }
-
-    /** The app id of a click in a card's detail, which Visor answers itself. */
-    const val CARD_CLICK = "com.bloks.www.visor.card_click"
 
     /**
      * A card for the Display home's Briefing panel, framed as Meta's own cards: the layout in a container of the
@@ -799,139 +937,4 @@ object DatLayout {
         val merged = JsonObject(before + style.entries.associate { (k, v) -> key(k) to v })
         return JsonObject(mapOf(name to JsonObject(attrs + (key(STYLE) to JsonObject(mapOf(key(BASE) to merged))))))
     }
-
-    private const val PRIMARY = "#FFFFFF"
-    private const val SECONDARY = "#CFD3D9"
-    private const val ICON_SIZE = 32
-    private const val BLUE = "#4DA3FF"
-    private const val SCREEN = 600
-    private const val IMAGE_SIDE = 600
-    private const val JPEG_QUALITY = 85
-
-    // About a Briefing card's width: the screen less 24 px each side. Not measured.
-    private const val BRIEFING_CARD = 552
-    private const val CHART_HEIGHT = 120
-    private const val CHART_MIN = 16
-    private const val BAR_SHARE = 0.6f
-    private const val BAR_RADIUS = 6f
-    private const val LINE_WIDTH = 4f
-    private const val WASH_ALPHA = 0x55
-    private const val ILLUSTRATION = "bks_"
-    private const val ICON_CDN = "https://static.xx.fbcdn.net/assets/?set=wearables_icons&name="
-    private val DAT_GLYPHS = LayoutIconName.dat.map { it.id }.toSet()
-    private const val CORNERS_SMALL = "small"
-    private const val CORNERS_MEDIUM = "medium"
-
-    // Components (style ids) and their attribute keys, from the toolkit's generated Bloks constants.
-    private const val FLEXBOX = 13320
-    private const val TEXT = 13335
-    private const val IMAGE = 13323
-    private const val BASE = 24201
-    private const val BUTTON = 24996
-    private const val BUTTON_GROUP = 24998
-    private const val CONTAINER = 22655
-    private const val STATIC_CONTAINER = 17256
-    private const val MATERIAL = 23457
-    private const val ON_CLICK_EXTENSION = 23426
-    private const val RENDER_EXTENSION = 16529
-    private const val DAT_CLICK = 25389
-    private const val REQUEST_FOCUS = 17776
-    private const val FIND = 17679
-
-    private const val CHILDREN = 32
-    private const val ID = 33
-    private const val STYLE = 132
-    private const val EXTENSIONS = 133
-
-    private const val FLEX_DIRECTION = 41
-    private const val FLEX_WRAP = 42
-    private const val JUSTIFY_CONTENT = 44
-    private const val ALIGN_ITEMS = 36
-    private const val FLEXBOX_ON_CLICK = 45
-    private const val CARD_PADDING = 24
-    private const val PADDING_TOP = 59
-    private const val PADDING_BOTTOM = 54
-    private const val PADDING_START = 58
-    private const val PADDING_END = 55
-
-    private val HEX = Regex("#[0-9A-Fa-f]{6}")
-
-    // From Meta's Briefing screens: a flexbox's background, the pager of the Stocks detail.
-    private const val BACKGROUND = 38
-    private const val DECORATION = 13314
-    private const val DECORATION_DRAWABLE = 35
-    private const val SOLID = 13340
-    private const val SOLID_COLOR = 35
-    private const val PAGER = 17259
-    private const val PAGER_ORIENTATION = 35
-    private const val PAGER_SNAP = 36
-    private const val PAGER_INDICATOR = 38
-    private const val PAGER_INDICATOR_PLACE = 40
-    private const val PAGER_ALIGN = 42
-    private const val PAGE_INSET = 24
-    private const val PAGE_INSET_START = 56
-    private const val PAGE_INSET_END = 57
-    private const val BIND_EXTENSION = 13914
-    private const val BIND_SCRIPT = 42
-    private const val CALL = 18212
-    private const val ASYNC_ACTION = 17659
-    private const val CALL_RUNTIME = 19678
-    private const val TREE_MAKE = 20326
-    private const val ARRAY_MAKE = 17580
-    private const val SHOW_TOAST = 23898
-    private const val ACTION_CALLBACKS = 16131
-    private const val FUNC = 18220
-    private const val DELAY = 18219
-
-    private const val COLOR = 13365
-    private const val COLOR_LIGHT = 35
-    private const val COLOR_DARK = 36
-
-    private const val TEXT_TEXT = 41
-    private const val TEXT_ALIGN = 42
-    private const val MAX_LINES = 38
-    private const val TEXT_SIZE = 45
-    private const val TEXT_COLOR = 43
-    private const val FONT_FAMILY = 35
-    private const val LINE_HEIGHT = 59
-
-    private const val IMAGE_URL = 41
-    private const val SCALE_TYPE = 40
-    private const val IMAGE_TINT = 35
-
-    // Base style keys.
-    private const val HEIGHT = 41
-    private const val WIDTH = 58
-    private const val MARGIN_TOP = 49
-    private const val MARGIN_BOTTOM = 43
-    private const val MARGIN_START = 48
-    private const val MARGIN_END = 44
-    private const val ALIGN_SELF = 61
-    private const val FLEX_GROW = 63
-    private const val FLEX_SHRINK = 65
-    private const val POSITION = 54
-    private const val TOP = 57
-    private const val BOTTOM = 36
-    private const val START = 42
-    private const val END = 55
-
-    private val GAP_MARGIN = mapOf(
-        "column" to MARGIN_TOP,
-        "column_reverse" to MARGIN_BOTTOM,
-        "row" to MARGIN_START,
-        "row_reverse" to MARGIN_END,
-    )
-
-    private const val BUTTON_TITLE = 54
-    private const val ALWAYS_SHOW_TEXT = 56
-    private const val BUTTON_ICON = 45
-    private const val BUTTON_ON_CLICK = 65
-    private const val GROUP_ALIGNMENT = 35
-
-    private const val CONTAINER_MATERIAL = 41
-    private const val FOCUSABLE = 43
-    private const val BACKGROUND_STATE = 35
-    private const val MATERIAL_KIND = 38
-    private const val MATERIAL_CORNERS = 40
-    private const val EXTENSION_SCRIPT = 35
 }

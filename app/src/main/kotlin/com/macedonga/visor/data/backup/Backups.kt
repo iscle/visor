@@ -14,7 +14,7 @@ import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.glasses.settings.GlassesSettings
 import com.macedonga.visor.data.identity.IdentityBundle
 import com.macedonga.visor.data.identity.IdentityStore
-import com.macedonga.visor.data.identity.readPrivateKeyPem
+import com.macedonga.visor.data.identity.pemToPrivateKey
 import com.macedonga.visor.data.kit.NetworkClients
 import com.macedonga.visor.data.language.LanguageInstaller
 import com.macedonga.visor.data.live.LiveSettingsStore
@@ -108,6 +108,7 @@ class Backups @Inject constructor(
     scopes: CoroutineScopes,
     @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher,
     @param:DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher,
+    private val backupCrypto: BackupCrypto,
 ) : BackupRepository {
     private val savedAt = stores.part(Shelf.SETTINGS, "backup_saved_at", 0L)
     private val scope = scopes.main("Backups")
@@ -299,7 +300,7 @@ class Backups @Inject constructor(
         try {
             val payload = withContext(ioDispatcher) { build(includeKeys = true) }
             val envelope =
-                withContext(defaultDispatcher) { BackupCrypto.encrypt(payload, passphrase) }
+                withContext(defaultDispatcher) { backupCrypto.encrypt(payload, passphrase) }
             withContext(ioDispatcher) {
                 (context.contentResolver.openOutputStream(Uri.parse(uri), "wt")
                     ?: error("no stream")).use {
@@ -319,7 +320,7 @@ class Backups @Inject constructor(
             ?: error("no stream")).use { it.readBytes().decodeToString() }
         val json = VisorJson.decodeFromString<JsonObject>(tidy(text))
         if ("visor" !in json) return@withContext null
-        if (BackupCrypto.isEncrypted(json)) {
+        if (backupCrypto.isEncrypted(json)) {
             val savedAt = runCatching {
                 Instant.parse(json.getValue("saved").jsonPrimitive.content).toEpochMilli()
             }.getOrNull()
@@ -332,7 +333,7 @@ class Backups @Inject constructor(
     override suspend fun decrypt(envelope: JsonObject, passphrase: CharArray): JsonObject =
         withContext(defaultDispatcher) {
             try {
-                BackupCrypto.decrypt(envelope, passphrase)
+                backupCrypto.decrypt(envelope, passphrase)
             } finally {
                 passphrase.fill('\u0000')
             }
@@ -586,7 +587,7 @@ class Backups @Inject constructor(
                 val address = o.glassesAddress?.takeIf { it.isNotBlank() } ?: continue
                 val pemB64 = o.privateKeyPem?.takeIf { it.isNotBlank() } ?: continue
                 // A damaged entry is skipped, not the whole restore: Visor's own settings are already back by now.
-                val pem = runCatching { b64.decode(pemB64).also(::readPrivateKeyPem) }
+                val pem = runCatching { b64.decode(pemB64).also(ByteArray::pemToPrivateKey) }
                     .onFailure { log.add("Backup: skipped the key for $serial, it does not read: ${it.message}") }
                     .getOrNull() ?: continue
                 val deviceKey = o.devicePublicKey?.takeIf { it.isNotBlank() }

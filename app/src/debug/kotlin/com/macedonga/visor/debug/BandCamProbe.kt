@@ -41,12 +41,12 @@ class BandCamProbe @Inject constructor(private val camControl: CamControl, priva
         fun note(text: String) = log.add("CAM probe: $text")
         val glasses = connection.pair.value ?: return note("no glasses")
         val band = bands.forGlasses(glasses) ?: return note("no band set up with $glasses")
-        val key = band.publicKey?.let(::rawPublicKey) ?: return note("no key for ${band.serial}")
+        val key = band.publicKey?.let(ByteArray::rawPublicKey) ?: return note("no key for ${band.serial}")
         val listed =
             peers.refresh()?.pairedPeersList ?: return note("the Display did not list its bands")
         val held = listed.firstOrNull { it.isConnected }
             ?: return note("the Display holds no band now (${listed.size} listed)")
-        val hint = keyHint(key)
+        val hint = key.keyHint()
         note(
             "the Display holds ${
                 held.peerIdentityAddr.toByteArray().toHexString()
@@ -74,7 +74,7 @@ class BandCamProbe @Inject constructor(private val camControl: CamControl, priva
                 it.sendOnService(
                     CamControl.SERVICE,
                     CamControl.OVERRIDE_RULE,
-                    camControl.bandRule(keyHint(key))
+                    camControl.bandRule(key.keyHint())
                 )
             }
             note("band rule sent on svc151")
@@ -119,13 +119,13 @@ class BandCamProbe @Inject constructor(private val camControl: CamControl, priva
         val glasses = connection.pair.value ?: return@coroutineScope note("no glasses")
         val band =
             bands.forGlasses(glasses) ?: return@coroutineScope note("no band set up with $glasses")
-        val key = band.publicKey?.let(::rawPublicKey)
+        val key = band.publicKey?.let(ByteArray::rawPublicKey)
             ?: return@coroutineScope note("no key for ${band.serial}")
         val listed = peers.refresh()?.pairedPeersList
             ?: return@coroutineScope note("the Display did not list its bands")
         val held = listed.firstOrNull { it.isConnected } ?: listed.firstOrNull()
         ?: return@coroutineScope note("the Display lists no band")
-        val hint = keyHint(key)
+        val hint = key.keyHint()
         val heard = launch {
             connection.serviceData.collect {
                 if (it.serviceId == BtPeer.SERVICE && it.messageType != BtPeer.BLE_PAIRING_INFO) note(
@@ -220,7 +220,7 @@ class BandCamProbe @Inject constructor(private val camControl: CamControl, priva
         val glasses = connection.pair.value ?: return@coroutineScope note("no glasses")
         val band =
             bands.forGlasses(glasses) ?: return@coroutineScope note("no band set up with $glasses")
-        val key = band.publicKey?.let(::rawPublicKey)
+        val key = band.publicKey?.let(ByteArray::rawPublicKey)
             ?: return@coroutineScope note("no key for ${band.serial}")
         val listed = peers.refresh()?.pairedPeersList
             ?: return@coroutineScope note("the Display did not list its bands")
@@ -261,7 +261,7 @@ class BandCamProbe @Inject constructor(private val camControl: CamControl, priva
                 CamControl.SERVICE,
                 CamControl.OVERRIDE_RULE,
                 camControl.bandRule(
-                    keyHint(key),
+                    key.keyHint(),
                     scope,
                     onBody,
                     Family.forNumber(family) ?: Family.DEVICE_FAMILY_UNKNOWN
@@ -275,7 +275,7 @@ class BandCamProbe @Inject constructor(private val camControl: CamControl, priva
                 it.sendOnService(
                     BtPeer.SERVICE,
                     BtPeer.DISCONNECT,
-                    btPeer.disconnect(held.peerIdentityAddr, keyHint(key))
+                    btPeer.disconnect(held.peerIdentityAddr, key.keyHint())
                 )
             }
         }
@@ -291,7 +291,7 @@ class BandCamProbe @Inject constructor(private val camControl: CamControl, priva
                 CamControl.SERVICE,
                 CamControl.OVERRIDE_RULE,
                 camControl.bandRule(
-                    keyHint(key),
+                    key.keyHint(),
                     onBody = onBody,
                     glassesFamily = Family.forNumber(family) ?: Family.DEVICE_FAMILY_UNKNOWN
                 )
@@ -303,7 +303,7 @@ class BandCamProbe @Inject constructor(private val camControl: CamControl, priva
                 it.sendOnService(
                     BtPeer.SERVICE,
                     BtPeer.CONNECT,
-                    btPeer.connect(held.peerIdentityAddr, keyHint(key))
+                    btPeer.connect(held.peerIdentityAddr, key.keyHint())
                 )
             }
             watch("after CONNECT", until = true)

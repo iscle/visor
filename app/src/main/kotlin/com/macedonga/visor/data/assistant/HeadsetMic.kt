@@ -19,15 +19,14 @@ import kotlinx.coroutines.withContext
  * or it stays silent. Never the phone's own microphone.
  */
 @SuppressLint("MissingPermission")
-internal suspend fun headsetTake(
-    context: Context,
+internal suspend fun Context.headsetTake(
     address: String?,
     ms: Long,
     say: (String) -> Unit,
     peak: (Int) -> Unit
 ): ByteArray? = withContext(Dispatchers.IO) {
     if (address == null) return@withContext null
-    val am = context.getSystemService(AudioManager::class.java)
+    val am = this@headsetTake.getSystemService(AudioManager::class.java)
     val glasses = am.availableCommunicationDevices.firstOrNull {
         it.isHeadset() && it.address.equals(
             address,
@@ -163,10 +162,10 @@ internal suspend fun headsetTake(
  * from elsewhere reaches [onPcm]. Returns why it could not start or go on.
  */
 @SuppressLint("MissingPermission")
-suspend fun headsetListen(context: Context, address: String?, onPcm: (ShortArray) -> Unit): String =
+suspend fun Context.headsetListen(address: String?, onPcm: (ShortArray) -> Unit): String =
     withContext(Dispatchers.IO) {
         if (address == null) return@withContext "the glasses are not connected over Bluetooth"
-        val am = context.getSystemService(AudioManager::class.java)
+        val am = this@headsetListen.getSystemService(AudioManager::class.java)
         val glasses = am.availableCommunicationDevices.firstOrNull {
             it.isHeadset() && it.address.equals(
                 address,

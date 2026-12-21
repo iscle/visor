@@ -11,6 +11,8 @@ import org.junit.Test
 
 /** The glasses' flatbuffers, built and read here by slot, as the format lays them out. */
 class FlatBuffersTest {
+    private val mcTable = McTable()
+
     private fun FlatBufferBuilder.table(slots: Int, fill: FlatBufferBuilder.() -> Unit): Int { startTable(slots); fill(); return endTable() }
 
     private fun capture(id: String = "a1", timestamp: Long = 1_700_000_000_123, assets: Int = 2, meta: Boolean = true, handle: String? = "h é", videoAsNumber: Boolean = false): ByteArray =
@@ -31,30 +33,30 @@ class FlatBuffersTest {
         }
 
     @Test fun `a capture, with everything in it and with less`() {
-        val c = parseCapture(capture())!!
+        val c = capture().parseCapture()!!
         assertEquals(listOf("h é", 5L, 1_700_000_000_123, true, 2), listOf(c.handle, c.kindCode, c.timestampNs, c.landscape, c.steadiness))
         assertEquals(listOf(listOf("a1", 3L, 0xFFFFFFFFL), listOf("id1", 4L, 77L)), c.assets.map { listOf(it.id, it.typeCode, it.size) })
-        val least = parseCapture(capture(meta = false, assets = 0))!!
+        val least = capture(meta = false, assets = 0).parseCapture()!!
         assertEquals(listOf(0L, false, 0, 0), listOf(least.timestampNs, least.landscape, least.steadiness, least.assets.size))
-        assertEquals("an asset without an id is left out", listOf("id1"), parseCapture(capture(id = ""))!!.assets.map { it.id })
-        assertNull("no handle", parseCapture(capture(handle = null)))
-        assertNull(parseCapture(capture(handle = "")))
+        assertEquals("an asset without an id is left out", listOf("id1"), capture(id = "").parseCapture()!!.assets.map { it.id })
+        assertNull("no handle", capture(handle = null).parseCapture())
+        assertNull(capture(handle = "").parseCapture())
     }
 
     @Test fun `a capture whose video settings are something else keeps the rest`() {
-        val c = parseCapture(capture(videoAsNumber = true))!!
+        val c = capture(videoAsNumber = true).parseCapture()!!
         assertEquals(listOf("h é", 1_700_000_000_123, true, 0, 2), listOf(c.handle, c.timestampNs, c.landscape, c.steadiness, c.assets.size))
     }
 
     @Test fun `bytes that are no capture never throw`() {
         val whole = capture()
-        for (n in 0..whole.size) parseCapture(whole.copyOf(n).copyOf(n))
-        for (i in whole.indices) for (v in listOf(0, 1, 0x7f, 0x80, 0xff)) parseCapture(whole.copyOf().also { it[i] = v.toByte() })
-        assertNull(parseCapture(ByteArray(0))); assertNull(parseCapture(ByteArray(64))); assertNull(parseCapture(ByteArray(64) { -1 }))
+        for (n in 0..whole.size) (whole.copyOf(n).copyOf(n)).parseCapture()
+        for (i in whole.indices) for (v in listOf(0, 1, 0x7f, 0x80, 0xff)) (whole.copyOf().also { it[i] = v.toByte() }).parseCapture()
+        assertNull(ByteArray(0).parseCapture()); assertNull(ByteArray(64).parseCapture()); assertNull((ByteArray(64) { -1 }).parseCapture())
     }
 
     @Test fun `the config table has every field, and a meta of 1 where there is no value`() {
-        val b = McTable.build(
+        val b = mcTable.build(
             "hash", intArrayOf(3, 2, 2, 3), bools = mapOf(0 to true, 2 to false), ints = mapOf(1 to -5L), doubles = mapOf(0 to 0.5), strings = mapOf(1 to "é", 2 to ""),
         )
         val buffer = ByteBuffer.wrap(b)

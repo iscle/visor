@@ -137,7 +137,7 @@ class MapsConstellation @Inject constructor(
             destination = route.line.last().geo(),
             metres = route.metres,
             seconds = route.seconds,
-            geometry = encodePolyline(route.line, 1e6),
+            geometry = route.line.encodePolyline(1e6),
             createdMs = System.currentTimeMillis(),
         )
         return Hosted(route, record, to, mode, travelMode)

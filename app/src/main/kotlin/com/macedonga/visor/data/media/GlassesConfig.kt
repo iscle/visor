@@ -402,8 +402,8 @@ class GlassesConfig @Inject constructor(
                     val (bools, ints, doubles, strings) = t.getValue(sessionless)
                     z.putNextEntry(ZipEntry(path))
                     z.write(
-                        McTable.container(
-                            McTable.build(
+                        McTable().container(
+                            McTable().build(
                                 schemaHash,
                                 counts,
                                 bools,
@@ -494,10 +494,12 @@ class GlassesConfig @Inject constructor(
 }
 
 /** MobileConfig values as the mctable the glasses read: each kind's values by slot, and a meta for each that says whether there is one. */
-internal object McTable {
-    private const val NULL_META = 1
-    private const val MAGIC = 123456
-    private const val TRUE: Byte = -128
+internal class McTable @Inject constructor() {
+    companion object {
+        private const val NULL_META = 1
+        private const val MAGIC = 123456
+        private const val TRUE: Byte = -128
+    }
 
     fun container(body: ByteArray): ByteArray =
         byteArrayOf(0x3c, 0xf1.toByte(), 1, 8) +

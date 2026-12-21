@@ -12,7 +12,7 @@ import kotlinx.serialization.json.encodeToJsonElement
  * from its class by [element]: the model's own turns go back among them exactly as they came.
  */
 
-internal inline fun <reified T> element(value: T): JsonElement = VisorJson.encodeToJsonElement(value)
+internal inline fun <reified T> T.toElement(): JsonElement = VisorJson.encodeToJsonElement(this)
 
 @Serializable
 internal class TextMessage(val role: String, val content: String)
@@ -36,8 +36,8 @@ private class Refused(val error: Detail) {
 }
 
 /** What a refusal says, when it is worded as these services word theirs: {"error": {"message"}}. */
-internal fun errorMessage(body: String): String? = runCatching { VisorJson.decodeFromString<Refused>(body).error.message }.getOrNull()
+internal fun String.errorMessage(): String? = runCatching { VisorJson.decodeFromString<Refused>(this@errorMessage).error.message }.getOrNull()
 
 /** A tool's arguments from the text a model wrote them as; none when that is no object. */
-internal fun argumentsOf(text: String): JsonObject =
-    runCatching { VisorJson.parseToJsonElement(text) as JsonObject }.getOrDefault(JsonObject(emptyMap()))
+internal fun String.toArguments(): JsonObject =
+    runCatching { VisorJson.parseToJsonElement(this@toArguments) as JsonObject }.getOrDefault(JsonObject(emptyMap()))

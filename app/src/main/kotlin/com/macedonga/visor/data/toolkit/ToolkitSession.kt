@@ -83,6 +83,7 @@ class ToolkitSession @Inject constructor(
     scopes: CoroutineScopes,
     @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher,
     private val dat: Dat,
+    private val datLayout: DatLayout,
 ) {
     private val scope = scopes.default("ToolkitSession")
     private val opening = Mutex()
@@ -182,7 +183,7 @@ class ToolkitSession @Inject constructor(
                 if (Dat.DISPLAY !in session.capabilities) session.add(Dat.DISPLAY)
                 session.request(
                     Dat.DISPLAY,
-                    dat.displayContent(DatLayout.payload(listeningScreen(label)))
+                    dat.displayContent(datLayout.payload(listeningScreen(label)))
                 )
                 listening = true
             }
@@ -296,7 +297,7 @@ class ToolkitSession @Inject constructor(
             session.request(
                 Dat.DISPLAY,
                 if (video != null) dat.videoView(video) else dat.displayContent(
-                    DatLayout.payload(layout)
+                    datLayout.payload(layout)
                 )
             )
         } catch (e: KitException) {

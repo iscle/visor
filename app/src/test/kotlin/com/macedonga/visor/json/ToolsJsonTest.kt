@@ -4,7 +4,7 @@ import com.macedonga.visor.FakeHttp
 import com.macedonga.visor.FakeKeystore
 import com.macedonga.visor.data.assistant.HandsetTools
 import com.macedonga.visor.data.assistant.PhoneTools
-import com.macedonga.visor.data.assistant.glassesResult
+import com.macedonga.visor.data.assistant.toGlassesResult
 import com.macedonga.visor.domain.model.apps.NetworkClient
 import com.macedonga.visor.domain.model.assistant.ToolResult
 import com.macedonga.visor.kit.protocol.Capture
@@ -115,7 +115,7 @@ class ToolsJsonTest {
     }
 
     @Test fun `the glasses' answers`() {
-        fun read(json: String) = glassesResult(json).let { (if (it.isError) "! " else "") + it.text }
+        fun read(json: String) = json.toGlassesResult().let { (if (it.isError) "! " else "") + it.text }
         assertEquals("a / b\nc", read("""{"jsonrpc":"2.0","id":1,"result":{"content":[{"type":"text","text":"a \/ b"},{"type":"image"},5,{"text":""},{"text":"c"}]}}"""))
         assertEquals("! boom", read("""{"error":{"code":-1,"message":"boom"},"result":{"content":[]}}"""))
         assertEquals("! failed", read("""{"error":{}}"""))

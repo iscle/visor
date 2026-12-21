@@ -76,6 +76,7 @@ import com.macedonga.visor.data.notifications.TextReplies
 import com.macedonga.visor.data.notifications.iconBytes
 import com.macedonga.visor.data.pairs.LastSeen
 import com.macedonga.visor.data.phone.CompanionDevice
+import com.macedonga.visor.data.phone.Mms
 import com.macedonga.visor.data.phone.MotionActivity
 import com.macedonga.visor.data.phone.PhoneCallControl
 import com.macedonga.visor.data.phone.PhoneCalls
@@ -357,7 +358,7 @@ class ServiceBytesTest {
     fun `a photo shared from the glasses`() = lineTest { line ->
         val kind = LinkKind()
         val messages = PhoneMessages(app, requests, log, TextReplies(), PhoneCalls(app, requests, log, testScopes()), PhoneCallControl(app, CompanionDevice(app), requests, log), RecentChats(), LinkPrompt(app, EntryComponents(app), log), none, testScopes())
-        val service = PhoneSharing(app, none, AirshipReceiver(folder()), messages, kind, requests, log, testScopes())
+        val service = PhoneSharing(app, none, AirshipReceiver(folder()), messages, kind, requests, log, testScopes(), mms = Mms())
         val uuid = Pb.bytes(1, ByteArray(16) { 3 })
         line.ask(service, PhoneSharing.SVC, 12); line.pinNext("sharing link, classic")
         kind.set(true)
@@ -428,13 +429,13 @@ class ServiceBytesTest {
         val service = NotifyIcons(app, defaultDispatcher = Dispatchers.Default)
         line.ask(service, 46, 9, Pb.text(1, "no.such")); line.pinNext("icon unknown")
         line.ask(service, 46, 9, Pb.text(1, "a.b"))
-        val jpeg = iconBytes(icon, 78, Bitmap.CompressFormat.JPEG)
+        val jpeg = icon.iconBytes(78, Bitmap.CompressFormat.JPEG)
         line.next().let { assertEquals(10, it.type); assertArrayEquals(Pb.text(1, "a.b") + Pb.int(2, 1) + Pb.bytes(3, jpeg), it.payload) }
     }
 
     @Test
     fun `motion activity is never on`() = lineTest { line ->
-        line.ask(MotionActivity, MotionActivity.SVC, 1); line.pinNext("motion activity")
+        line.ask(MotionActivity(), MotionActivity.SVC, 1); line.pinNext("motion activity")
     }
 
     // --- sensors ---

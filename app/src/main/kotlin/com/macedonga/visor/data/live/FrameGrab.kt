@@ -18,12 +18,12 @@ import kotlinx.coroutines.withContext
  * The picture at the end of [picture] as a JPEG, decoded on a decoder of its own from the keyframe before it, so
  * it works with no screen showing the stream. Null if the decoder gave nothing.
  */
-suspend fun grabJpeg(picture: Replay, quality: Int): ByteArray? = withContext(Dispatchers.Default) {
-    val (width, height) = videoSize(picture.config) ?: return@withContext null
-    val lastPts = picture.video.maxOfOrNull { it.ptsUs } ?: return@withContext null
-    val videoCodec = picture.video.firstOrNull()?.codec ?: configCodec(picture.config)
+suspend fun Replay.grabJpeg(quality: Int): ByteArray? = withContext(Dispatchers.Default) {
+    val (width, height) = videoSize(this@grabJpeg.config) ?: return@withContext null
+    val lastPts = this@grabJpeg.video.maxOfOrNull { it.ptsUs } ?: return@withContext null
+    val videoCodec = this@grabJpeg.video.firstOrNull()?.codec ?: configCodec(this@grabJpeg.config)
     val format = MediaFormat.createVideoFormat(videoCodec.mime, width, height).apply {
-        setByteBuffer("csd-0", ByteBuffer.wrap(picture.config))
+        setByteBuffer("csd-0", ByteBuffer.wrap(this@grabJpeg.config))
         setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible)
     }
     val codec = MediaCodec.createDecoderByType(videoCodec.mime)
@@ -36,13 +36,13 @@ suspend fun grabJpeg(picture: Replay, quality: Int): ByteArray? = withContext(Di
         var ended = false
         val deadline = System.currentTimeMillis() + 4_000
         while (!ended && System.currentTimeMillis() < deadline) {
-            if (next <= picture.video.size) {
+            if (next <= this@grabJpeg.video.size) {
                 val i = codec.dequeueInputBuffer(5_000)
                 if (i >= 0) {
-                    if (next == picture.video.size) {
+                    if (next == this@grabJpeg.video.size) {
                         codec.queueInputBuffer(i, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
                     } else {
-                        val f = picture.video[next]
+                        val f = this@grabJpeg.video[next]
                         val buffer = codec.getInputBuffer(i)!!
                         buffer.clear()
                         buffer.put(f.data)

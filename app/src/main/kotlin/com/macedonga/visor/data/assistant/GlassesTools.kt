@@ -56,6 +56,39 @@ class GlassesToolbox(
             } ?: t
         }, call)
     }
+
+    companion object {
+        /**
+         * The glasses' tools named in [advertised] (the full names from ev57 field 54), with short names the model can send.
+         * Null when the glasses advertise none.
+         */
+        fun of(
+            advertised: List<String>,
+            call: suspend (String, JsonObject) -> ToolResult,
+            describe: (suspend (List<String>) -> Map<String, ToolDescription>)? = null,
+        ): GlassesToolbox? {
+            if (advertised.isEmpty()) return null
+            val tools = mutableListOf<GlassesTool>()
+            for (full in advertised.distinct()) {
+                val method = full.substringAfterLast('.')
+                val base = "glasses_" + method.replace(Regex("[^A-Za-z0-9_-]"), "_").take(50)
+                val short = if (tools.any { it.short == base }) "${base}_${tools.size}" else base
+                val known = KNOWN[method]
+                tools += if (known == null) {
+                    GlassesTool(
+                        short,
+                        full,
+                        "The glasses' own tool $method. Pass the arguments it takes.",
+                        InputSchema.ANY,
+                        generic = true
+                    )
+                } else {
+                    GlassesTool(short, full, known.help, schema(known))
+                }
+            }
+            return GlassesToolbox(tools, call, describe)
+        }
+    }
 }
 
 private class Known(
@@ -140,44 +173,13 @@ private val KNOWN: Map<String, Known> = mapOf(
 )
 
 /**
- * The glasses' tools named in [advertised] (the full names from ev57 field 54), with short names the model can send.
- * Null when the glasses advertise none.
- */
-internal fun glassesToolbox(
-    advertised: List<String>,
-    call: suspend (String, JsonObject) -> ToolResult,
-    describe: (suspend (List<String>) -> Map<String, ToolDescription>)? = null,
-): GlassesToolbox? {
-    if (advertised.isEmpty()) return null
-    val tools = mutableListOf<GlassesTool>()
-    for (full in advertised.distinct()) {
-        val method = full.substringAfterLast('.')
-        val base = "glasses_" + method.replace(Regex("[^A-Za-z0-9_-]"), "_").take(50)
-        val short = if (tools.any { it.short == base }) "${base}_${tools.size}" else base
-        val known = KNOWN[method]
-        tools += if (known == null) {
-            GlassesTool(
-                short,
-                full,
-                "The glasses' own tool $method. Pass the arguments it takes.",
-                InputSchema.ANY,
-                generic = true
-            )
-        } else {
-            GlassesTool(short, full, known.help, schema(known))
-        }
-    }
-    return GlassesToolbox(tools, call, describe)
-}
-
-/**
  * A tools/list answer: each tool's description and input schema, by the name the glasses gave, and by its last part
  * too, as field 54 may name it in full.
  */
-internal fun toolDescriptions(json: String): Map<String, ToolDescription> {
+internal fun String.toToolDescriptions(): Map<String, ToolDescription> {
     val out = HashMap<String, ToolDescription>()
     val result =
-        runCatching { VisorJson.decodeFromString<RpcMessage>(json).result as JsonObject }.getOrNull()
+        runCatching { VisorJson.decodeFromString<RpcMessage>(this@toToolDescriptions).result as JsonObject }.getOrNull()
             ?: return emptyMap()
     for (t in VisorJson.decodeFromJsonElement<ListToolsResult>(result).tools) {
         if (t.name.isEmpty()) continue
@@ -198,8 +200,8 @@ private fun schema(known: Known): JsonObject = InputSchema.of(
 )
 
 /** A tools/call answer (ev312): a JSON-RPC error, or a result whose text the model reads. */
-internal fun glassesResult(json: String): ToolResult {
-    val reply = runCatching { VisorJson.decodeFromString<RpcMessage>(json) }.getOrNull()
+internal fun String.toGlassesResult(): ToolResult {
+    val reply = runCatching { VisorJson.decodeFromString<RpcMessage>(this@toGlassesResult) }.getOrNull()
         ?: return ToolResult("unreadable answer from the glasses", true)
     reply.error?.let { return ToolResult(it.message.ifEmpty { "failed" }, true) }
     val result =

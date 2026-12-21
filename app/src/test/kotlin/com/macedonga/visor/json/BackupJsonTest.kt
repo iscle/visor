@@ -5,7 +5,7 @@ import com.macedonga.visor.FakeKeystore
 import com.macedonga.visor.JsonReach
 import com.macedonga.visor.data.band.BandRecord
 import com.macedonga.visor.data.identity.IdentityBundle
-import com.macedonga.visor.data.identity.readPrivateKeyPem
+import com.macedonga.visor.data.identity.pemToPrivateKey
 import com.macedonga.visor.domain.model.apps.NetworkClient
 import com.macedonga.visor.domain.model.assistant.AuthKind
 import com.macedonga.visor.domain.model.assistant.McpServer
@@ -51,7 +51,7 @@ class BackupJsonTest {
 
     private val r: JsonReach by lazy { reach() }
     private val pem = javaClass.classLoader!!.getResource("backup-v3.6.1.key.txt")!!.readBytes()
-    private val pkcs8 = Base64.getEncoder().encodeToString(readPrivateKeyPem(pem).encoded)
+    private val pkcs8 = Base64.getEncoder().encodeToString(pem.pemToPrivateKey().encoded)
 
     /** Everything a backup holds, set through the stores. */
     private fun fill() {

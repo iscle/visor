@@ -12,8 +12,8 @@ private const val IMU_RECORD = 38
 private const val FRAME_RECORD = 18
 
 /** `SI`, asset kind 3: 38-byte records. */
-fun readImu(file: File): List<ImuSample>? {
-    val b = records(file, "SI", IMU_RECORD) ?: return null
+fun File.readImu(): List<ImuSample>? {
+    val b = records(this, "SI", IMU_RECORD) ?: return null
     return List((b.limit() - HEADER) / IMU_RECORD) { i ->
         val o = HEADER + i * IMU_RECORD
         ImuSample(
@@ -26,8 +26,8 @@ fun readImu(file: File): List<ImuSample>? {
 }
 
 /** `SF`, asset kind 4: 18-byte records, one per frame. A still's log holds exactly one. */
-fun readFrames(file: File): List<FrameRecord>? {
-    val b = records(file, "SF", FRAME_RECORD) ?: return null
+fun File.readFrames(): List<FrameRecord>? {
+    val b = records(this, "SF", FRAME_RECORD) ?: return null
     return List((b.limit() - HEADER) / FRAME_RECORD) { i ->
         val o = HEADER + i * FRAME_RECORD
         FrameRecord(b.getShort(o).toInt() and 0xFFFF, b.getLong(o + 2), b.getLong(o + 10))

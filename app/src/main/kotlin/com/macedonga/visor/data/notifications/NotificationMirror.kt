@@ -414,7 +414,7 @@ class NotificationMirror @Inject constructor(
 
     /** The app's icon as a 32x32 PNG. */
     private fun icon(pkg: String): ByteArray? =
-        runCatching { iconBytes(context.packageManager.getApplicationIcon(pkg), 32, Bitmap.CompressFormat.PNG) }.getOrNull()
+        runCatching { context.packageManager.getApplicationIcon(pkg).iconBytes(32, Bitmap.CompressFormat.PNG) }.getOrNull()
 
     /** Sets current_media_provider to the playing session's package, or "" when none plays. */
     private fun reportMedia(controllers: List<MediaController>) {

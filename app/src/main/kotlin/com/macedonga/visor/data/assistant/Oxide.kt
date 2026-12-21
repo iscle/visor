@@ -1,5 +1,6 @@
 package com.macedonga.visor.data.assistant
 
+import javax.inject.Inject
 import com.macedonga.visor.data.glasses.connection.SnApp
 import com.macedonga.visor.data.glasses.protocol.Thrift
 import com.macedonga.visor.data.glasses.protocol.ThriftWriter
@@ -89,9 +90,6 @@ internal const val EV_MCP_REQUEST = 311
 internal const val EV_MCP_RESPONSE = 312
 internal const val EV_MCP_REQUEST_ACK = 387
 
-/** The glasses' name for a NetEvent id. */
-internal fun eventName(id: Int): String = EVENT_NAMES[id] ?: "event $id"
-
 private val EVENT_NAMES: Map<Int, String> by lazy {
     val stream = Assistant::class.java.getResourceAsStream("events.tsv") ?: return@lazy emptyMap()
     stream.bufferedReader().useLines { lines ->
@@ -103,50 +101,13 @@ private val EVENT_NAMES: Map<Int, String> by lazy {
 
 internal const val REPLY_INTENT = "IN:GET_WEATHER"
 
-/**
- * svc28 SNIntent (2300) for the Display's typed-question receiver in SystemUI: {1 action, 2 {1 "text_query", 5 text}}.
- * svc28 sends an action it does not name on as a broadcast, the data as its extras.
- */
-internal fun textQueryIntent(text: String): ByteArray =
-    SnApp().intent(TEXT_QUERY_ACTION, listOf(SnApp().data(TEXT_QUERY_KEY, text)))
-
 private const val TEXT_QUERY_ACTION =
     "com.meta.smartglass.app.systemui.assistant.ACTION_TEXT_QUERY_OVERLAY"
 private const val TEXT_QUERY_KEY = "text_query"
 
-/**
- * The svc15 carrier. Field 4 must be I64: written as I32 the glasses discard the whole event
- * without a word.
- */
-internal fun netEvent(eventId: Int, body: ByteArray): ByteArray =
-    ThriftWriter().i32(1, eventId).str(2, body).bool(3, false).i64(4, body.size.toLong())
-        .bool(11, false).done()
-
 internal const val SERVER_HOST = "prod.facebookvirtualassistant.com"
 
-/** How the server answers a new interaction: created, then connected twice. */
-internal fun serverHello(id: String): List<Pair<Int, ByteArray>> = listOf(
-    EV_MWA_INTERACTION_CREATION_SUCCESS to ThriftWriter().str(1, id).bool(2, true).bool(3, false)
-        .str(4, UUID.randomUUID().toString().uppercase()).str(5, SERVER_HOST)
-        .str(6, "ble").str(10, "${System.currentTimeMillis()}-${UUID.randomUUID()}").bool(11, false)
-        .bool(13, true).bool(14, false).done(),
-    EV_SERVER_CONNECTION_STATUS to ThriftWriter().str(1, id).bool(2, false).bool(3, false).i32(4, 1)
-        .bool(7, false).done(),
-    EV_SERVER_CONNECTION_STATUS to ThriftWriter().str(1, id).bool(2, true).bool(3, false).i32(4, 2)
-        .done(),
-)
-
 internal class NetEvent(val id: Int, val body: ByteArray)
-
-/** A NetEvent's id and body, inflating a compressed body. */
-internal fun parseNetEvent(blob: ByteArray): NetEvent {
-    val f = Thrift().loads(blob)
-    var body = f[2].asBytes()
-    if (f[3] == true && body.isNotEmpty()) {
-        body = runCatching { inflate(body) }.getOrDefault(body)
-    }
-    return NetEvent((f[1] as? Long)?.toInt() ?: -1, body)
-}
 
 /** The Thrift reader turns valid UTF-8 into a String; a valid string re-encodes to the same bytes. */
 internal fun Any?.asBytes(): ByteArray = when (this) {
@@ -181,75 +142,117 @@ private fun inflate(data: ByteArray): ByteArray {
     return out.toByteArray()
 }
 
-/**
- * The answer struct: a real VARM the glasses accepted, with our strings spliced in. The capture's place and its
- * request and interaction ids were replaced in the file with neutral ones of the same shape.
- * Splicing keeps every other byte; re-encoding it would change integer widths.
- */
-internal fun varm(
-    interactionId: String,
-    transcript: String,
-    text: String,
-    onGlasses: Boolean = false,
-    voiceId: String? = null,
-    card: Boolean = false,
-): ByteArray {
-    val raw =
-        checkNotNull(Assistant::class.java.getResourceAsStream("varm_template.bin")) { "varm_template.bin is missing" }
-            .use { it.readBytes() }
-    val old = Thrift().loads(raw)
-    val server = old[1].asStruct()
-    val mapping = HashMap<String, ByteArray>()
-    mapping[old[8].asText()] = interactionId.toByteArray()
-    server[2].asStruct()[1].asText().takeIf { it.isNotEmpty() }
-        ?.let { mapping[it] = (transcript.ifEmpty { text }).toByteArray() }
-    val answer = (server[3] as? List<*>)?.firstOrNull().asStruct()[2].asStruct()[1].asText()
-    if (answer.isNotEmpty()) mapping[answer] = text.toByteArray()
-    // Field 13 is speakRequestVoiceId ("en_US.58" when captured).
-    if (onGlasses && !voiceId.isNullOrEmpty()) old[13].asText().takeIf { it.isNotEmpty() }
-        ?.let { mapping[it] = voiceId.toByteArray() }
-    val spliced = Thrift().replaceStrings(raw, mapping)
-    if (!onGlasses) return if (card) Thrift().setBool(spliced, 24, true) else spliced
-    // No audio follows: streamingBackTts (6) and isUsingPartialResponseStreaming (14) go false; ev60 then carries the text.
-    val quiet = listOf(6, 14).fold(spliced) { b, field -> Thrift().setBool(b, field, false) }
-    // expectedUxTemplate (24) tells the glasses a card is coming in ev60.
-    return if (card) Thrift().setBool(quiet, 24, true) else quiet
-}
+internal class Oxide @Inject constructor() {
+    /** The glasses' name for a NetEvent id. */
+    fun eventName(id: Int): String = EVENT_NAMES[id] ?: "event $id"
 
-/**
- * A simple card for a Display, as ev60's onDeviceUxMessage carries it: base64 of a compact AssistantTemplate
- * (type 0, a SimpleTemplate inside). The Display throws on a template without hideAfterMs.
- */
-internal fun answerCard(text: String): String {
-    // The dialog card shows its title only, in a scrolling block: the answer. The Display shows the question itself.
-    val simple = ThriftWriter().str(1, text).done()
-    val hideAfterMs = (8_000L + 60L * text.length).coerceAtMost(30_000L)
-    val template = ThriftWriter().i32(1, 0).str(2, simple).str(9, text).i64(10, hideAfterMs).done()
-    return Base64.getEncoder().encodeToString(template)
-}
+    /**
+     * svc28 SNIntent (2300) for the Display's typed-question receiver in SystemUI: {1 action, 2 {1 "text_query", 5 text}}.
+     * svc28 sends an action it does not name on as a broadcast, the data as its extras.
+     */
+    fun textQueryIntent(text: String): ByteArray =
+        SnApp().intent(TEXT_QUERY_ACTION, listOf(SnApp().data(TEXT_QUERY_KEY, text)))
 
-/**
- * ev60 MwaVoiceInteractionComplete, which ends the turn: ttsMessage, fulfillment type 1 (server), requiresAnswer when
- * they should listen for a reply, shouldSmartFollowUp (11) when they may listen for another question. With [streamed]
- * false the glasses speak the text themselves; true marks it as already played from the stream (7 and 8).
- * Status 1000 is success. A [card] goes in onDeviceUxMessage (field 27) for the Display to draw.
- */
-internal fun interactionComplete(
-    interactionId: String,
-    text: String,
-    expectsAnswer: Boolean = false,
-    followUp: Boolean = false,
-    card: String? = null,
-    streamed: Boolean = false,
-): ByteArray {
-    var result = ThriftWriter().str(1, text).i32(2, 1).bool(3, expectsAnswer).bool(4, false)
-        .bool(7, streamed).bool(8, streamed)
-        .bool(11, followUp)
-    if (card != null) {
-        val ux = ThriftWriter().listOfBinaries(1, listOf(card.toByteArray(Charsets.UTF_8)))
-            .str(2, interactionId).done()
-        result = result.struct(27, ux)
+    /**
+     * The svc15 carrier. Field 4 must be I64: written as I32 the glasses discard the whole event
+     * without a word.
+     */
+    fun netEvent(eventId: Int, body: ByteArray): ByteArray =
+        ThriftWriter().i32(1, eventId).str(2, body).bool(3, false).i64(4, body.size.toLong())
+            .bool(11, false).done()
+
+    /** How the server answers a new interaction: created, then connected twice. */
+    fun serverHello(id: String): List<Pair<Int, ByteArray>> = listOf(
+        EV_MWA_INTERACTION_CREATION_SUCCESS to ThriftWriter().str(1, id).bool(2, true).bool(3, false)
+            .str(4, UUID.randomUUID().toString().uppercase()).str(5, SERVER_HOST)
+            .str(6, "ble").str(10, "${System.currentTimeMillis()}-${UUID.randomUUID()}").bool(11, false)
+            .bool(13, true).bool(14, false).done(),
+        EV_SERVER_CONNECTION_STATUS to ThriftWriter().str(1, id).bool(2, false).bool(3, false).i32(4, 1)
+            .bool(7, false).done(),
+        EV_SERVER_CONNECTION_STATUS to ThriftWriter().str(1, id).bool(2, true).bool(3, false).i32(4, 2)
+            .done(),
+    )
+
+    /** A NetEvent's id and body, inflating a compressed body. */
+    fun parseNetEvent(blob: ByteArray): NetEvent {
+        val f = Thrift().loads(blob)
+        var body = f[2].asBytes()
+        if (f[3] == true && body.isNotEmpty()) {
+            body = runCatching { inflate(body) }.getOrDefault(body)
+        }
+        return NetEvent((f[1] as? Long)?.toInt() ?: -1, body)
     }
-    return ThriftWriter().str(1, interactionId).i32(2, 1000).str(3, "").struct(4, result.done())
-        .done()
+
+    /**
+     * The answer struct: a real VARM the glasses accepted, with our strings spliced in. The capture's place and its
+     * request and interaction ids were replaced in the file with neutral ones of the same shape.
+     * Splicing keeps every other byte; re-encoding it would change integer widths.
+     */
+    fun varm(
+        interactionId: String,
+        transcript: String,
+        text: String,
+        onGlasses: Boolean = false,
+        voiceId: String? = null,
+        card: Boolean = false,
+    ): ByteArray {
+        val raw =
+            checkNotNull(Assistant::class.java.getResourceAsStream("varm_template.bin")) { "varm_template.bin is missing" }
+                .use { it.readBytes() }
+        val old = Thrift().loads(raw)
+        val server = old[1].asStruct()
+        val mapping = HashMap<String, ByteArray>()
+        mapping[old[8].asText()] = interactionId.toByteArray()
+        server[2].asStruct()[1].asText().takeIf { it.isNotEmpty() }
+            ?.let { mapping[it] = (transcript.ifEmpty { text }).toByteArray() }
+        val answer = (server[3] as? List<*>)?.firstOrNull().asStruct()[2].asStruct()[1].asText()
+        if (answer.isNotEmpty()) mapping[answer] = text.toByteArray()
+        // Field 13 is speakRequestVoiceId ("en_US.58" when captured).
+        if (onGlasses && !voiceId.isNullOrEmpty()) old[13].asText().takeIf { it.isNotEmpty() }
+            ?.let { mapping[it] = voiceId.toByteArray() }
+        val spliced = Thrift().replaceStrings(raw, mapping)
+        if (!onGlasses) return if (card) Thrift().setBool(spliced, 24, true) else spliced
+        // No audio follows: streamingBackTts (6) and isUsingPartialResponseStreaming (14) go false; ev60 then carries the text.
+        val quiet = listOf(6, 14).fold(spliced) { b, field -> Thrift().setBool(b, field, false) }
+        // expectedUxTemplate (24) tells the glasses a card is coming in ev60.
+        return if (card) Thrift().setBool(quiet, 24, true) else quiet
+    }
+
+    /**
+     * A simple card for a Display, as ev60's onDeviceUxMessage carries it: base64 of a compact AssistantTemplate
+     * (type 0, a SimpleTemplate inside). The Display throws on a template without hideAfterMs.
+     */
+    fun answerCard(text: String): String {
+        // The dialog card shows its title only, in a scrolling block: the answer. The Display shows the question itself.
+        val simple = ThriftWriter().str(1, text).done()
+        val hideAfterMs = (8_000L + 60L * text.length).coerceAtMost(30_000L)
+        val template = ThriftWriter().i32(1, 0).str(2, simple).str(9, text).i64(10, hideAfterMs).done()
+        return Base64.getEncoder().encodeToString(template)
+    }
+
+    /**
+     * ev60 MwaVoiceInteractionComplete, which ends the turn: ttsMessage, fulfillment type 1 (server), requiresAnswer when
+     * they should listen for a reply, shouldSmartFollowUp (11) when they may listen for another question. With [streamed]
+     * false the glasses speak the text themselves; true marks it as already played from the stream (7 and 8).
+     * Status 1000 is success. A [card] goes in onDeviceUxMessage (field 27) for the Display to draw.
+     */
+    fun interactionComplete(
+        interactionId: String,
+        text: String,
+        expectsAnswer: Boolean = false,
+        followUp: Boolean = false,
+        card: String? = null,
+        streamed: Boolean = false,
+    ): ByteArray {
+        var result = ThriftWriter().str(1, text).i32(2, 1).bool(3, expectsAnswer).bool(4, false)
+            .bool(7, streamed).bool(8, streamed)
+            .bool(11, followUp)
+        if (card != null) {
+            val ux = ThriftWriter().listOfBinaries(1, listOf(card.toByteArray(Charsets.UTF_8)))
+                .str(2, interactionId).done()
+            result = result.struct(27, ux)
+        }
+        return ThriftWriter().str(1, interactionId).i32(2, 1000).str(3, "").struct(4, result.done())
+            .done()
+    }
 }

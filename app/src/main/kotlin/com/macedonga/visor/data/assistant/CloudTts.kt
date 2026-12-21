@@ -52,7 +52,7 @@ class CloudSpeech @Inject constructor(private val http: HttpClient, @param:Stayi
             try {
                 val wav = request(config, base, text, shape)
                 shapes[base] = shape
-                return parseWav(wav)
+                return wav.parseWav()
             } catch (_: NotHere) {
             }
         }
@@ -71,7 +71,7 @@ class CloudSpeech @Inject constructor(private val http: HttpClient, @param:Stayi
             ?.let { "?model=" + URLEncoder.encode(it, "UTF-8") }.orEmpty()
         // The key goes to the service the wearer typed, never where a redirect points.
         return try {
-            val reply = staying.send("$base/audio/voices$model", 8_000, 10_000, bearerHeaders(config.ttsApiKey.trim()))
+            val reply = staying.send("$base/audio/voices$model", 8_000, 10_000, config.ttsApiKey.trim().bearerHeaders())
             val code = reply.status.value
             val text = reply.text()
             if (code !in 200..299) return emptyList()
@@ -102,7 +102,7 @@ class CloudSpeech @Inject constructor(private val http: HttpClient, @param:Stayi
 
     /** Says [line] in the cloud voice on this phone's speaker: no model and no glasses. */
     suspend fun preview(config: AssistantConfig, line: String) =
-        playAloud(speak(config, line))
+        speak(config, line).playAloud()
 
     // WAV, not raw PCM: its header carries the rate, whatever the service samples at.
     private fun body(config: AssistantConfig, text: String, shape: SpeechShape): String = when (shape) {
@@ -134,13 +134,13 @@ class CloudSpeech @Inject constructor(private val http: HttpClient, @param:Stayi
         val chat = shape == SpeechShape.CHAT_AUDIO
         val reply = http.send(
             if (chat) "$base/chat/completions" else "$base/audio/speech", 8_000, 20_000,
-            bearerHeaders(config.ttsApiKey.trim()) + ("Content-Type" to "application/json"),
+            config.ttsApiKey.trim().bearerHeaders() + ("Content-Type" to "application/json"),
             body(config, text, shape).toByteArray(),
         )
         val code = reply.status.value
         val answer = if (code in 200..299) reply.bodyAsBytes() else {
             val words = reply.text()
-            val message = errorMessage(words)
+            val message = words.errorMessage()
             // A 404 with the API's own error is an answer (an unknown model); a bare one is a missing path.
             if (code == 404 && message == null) throw NotHere()
             throw SpeechError(message ?: words.take(200).ifBlank { "HTTP $code" })

@@ -175,7 +175,7 @@ class PlaceSearch @Inject constructor(
                 if (near.size >= MAX_RESULTS) break
             }
             near.values.ifEmpty { search(query, box(here, radius), bounded = false) }
-                .sortedBy { haversine(here, it.at) }
+                .sortedBy { here.distanceTo(it.at) }
                 .take(MAX_RESULTS)
         }
 
@@ -284,7 +284,7 @@ class PlaceSearch @Inject constructor(
         }
         if (p.category.isNotEmpty()) category = p.category
         if (here != null) walkingInfo = placeSearchWalkingInfo {
-            val distance = haversine(here, p.at)
+            val distance = here.distanceTo(p.at)
             distanceInMeters = distance.roundToInt()
             durationInSeconds = (distance / WALK_MPS).roundToInt()
         }

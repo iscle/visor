@@ -4,10 +4,10 @@ import android.net.Uri
 import android.util.Base64
 import com.macedonga.visor.data.assistant.api.ResponsesAnswer
 import com.macedonga.visor.data.assistant.api.ResponsesRequest
-import com.macedonga.visor.data.assistant.api.element
+import com.macedonga.visor.data.assistant.api.toElement
 import com.macedonga.visor.data.assistant.mcp.OAuth
 import com.macedonga.visor.data.assistant.mcp.OAuthError
-import com.macedonga.visor.data.assistant.mcp.awaitLoopback
+import com.macedonga.visor.data.assistant.mcp.awaitRedirect
 import com.macedonga.visor.data.assistant.mcp.loopbackSocket
 import com.macedonga.visor.data.http.call
 import com.macedonga.visor.data.http.read
@@ -127,7 +127,7 @@ class ChatGptPlan @Inject constructor(
 
     /** One pass through the browser and the token endpoint. */
     private suspend fun authorize() {
-        val socket = runCatching { loopbackSocket(PORT) }.getOrElse { loopbackSocket(0) }
+        val socket = runCatching { PORT.loopbackSocket() }.getOrElse { 0.loopbackSocket() }
         try {
             val redirect = "http://127.0.0.1:${socket.localPort}$CALLBACK"
             val known = saved.value.client
@@ -150,7 +150,7 @@ class ChatGptPlan @Inject constructor(
                 .build().toString()
             note("signing in " + (if (known == null) "as a new app" else "as app $known") + ", back on port ${socket.localPort}")
             _signIn.value = ChatGptSignIn.Waiting(page)
-            val back = withTimeoutOrNull(SIGN_IN_MS) { awaitLoopback(socket, CALLBACK) }
+            val back = withTimeoutOrNull(SIGN_IN_MS) { socket.awaitRedirect(CALLBACK) }
             if (back == null) {
                 note("no answer from the browser in ${SIGN_IN_MS / 60_000} minutes")
                 _signIn.value = ChatGptSignIn.Idle
@@ -453,7 +453,7 @@ class ChatGptPlan @Inject constructor(
             when {
                 items.isNotEmpty() -> answer = answer.copy(output = items)
                 deltas.isNotEmpty() -> answer =
-                    answer.copy(output = listOf(element(OutputMessage(deltas.toString())).jsonObject))
+                    answer.copy(output = listOf((OutputMessage(deltas.toString())).toElement().jsonObject))
 
                 else -> note("an answer came back with no output (${answer.status}; events ${seen.entries.joinToString { "${it.key} x${it.value}" }})")
             }

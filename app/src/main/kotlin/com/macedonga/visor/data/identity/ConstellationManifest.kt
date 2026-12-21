@@ -1,5 +1,6 @@
 package com.macedonga.visor.data.identity
 
+import javax.inject.Inject
 import com.google.protobuf.kotlin.toByteString
 import com.macedonga.visor.data.glasses.protocol.sharedSecret
 import com.macedonga.visor.data.proto.facebook.wearable.constellation.data.ConstellationManifest.EncryptedData
@@ -33,15 +34,17 @@ import javax.crypto.spec.SecretKeySpec
  * public half too. A wrap the glasses cannot open fails their loadDevices, and svc79 then refuses every app with
  * status 1.
  */
-object ConstellationManifest {
-    /** svc10, the link manager, carries the install. */
-    const val SERVICE = 10
-    const val GET_VERSION = 4144
-    const val VERSION_INFO = 4145
-    const val SET_AUTHORITY_KEY = 4127
-    const val FILE_DATA = 4122
-    const val FILE_COMPLETE = 4126
-    private const val CHUNK = 1024
+class ConstellationManifest @Inject constructor() {
+    companion object {
+        /** svc10, the link manager, carries the install. */
+        const val SERVICE = 10
+        const val GET_VERSION = 4144
+        const val VERSION_INFO = 4145
+        const val SET_AUTHORITY_KEY = 4127
+        const val FILE_DATA = 4122
+        const val FILE_COMPLETE = 4126
+        private const val CHUNK = 1024
+    }
 
     /** A device: its receipt key (64 raw bytes), vendor data (see [vendorData]) and Bluetooth addresses. */
     class Device(
@@ -127,7 +130,7 @@ object ConstellationManifest {
             if (apps.isNotEmpty()) appList = seal(contentKey, appEntries.toByteArray())
         }.toByteArray()
         return constellationSignedContent {
-            signature = signDigest(authority, sha(signed)).toByteString()
+            signature = authority.signDigest(sha(signed)).toByteString()
             enum2 = 0
             content = signed.toByteString()
         }.toByteArray()

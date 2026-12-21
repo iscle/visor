@@ -65,6 +65,8 @@ internal class LiveAi(
     private val display: () -> Boolean,
     private val scopes: CoroutineScopes,
 ) {
+    private val oxide = Oxide()
+
     private val _phase = MutableStateFlow(LiveAiPhase.OFF)
     val phase: StateFlow<LiveAiPhase> = _phase.asStateFlow()
 
@@ -94,7 +96,7 @@ internal class LiveAi(
 
     /** ev289 with mode LIVE_AI: the glasses are switching; the camera stream is the phone's to open. */
     fun onModeLiveAi(session: String, fields: Map<Int, Any?>) {
-        host.note("Live AI: session mode LIVE_AI for $session (${deep(fields)})")
+        host.note("Live AI: session mode LIVE_AI for $session (${fields.deepText()})")
         if (active && session == sessionId) return
         sessionId = session
         _phase.value = LiveAiPhase.STARTING
@@ -106,9 +108,7 @@ internal class LiveAi(
         val id = fields[1].asText()
         host.note(
             "Live AI: start interaction $id, use case ${fields[5]}, method ${fields[3]} (${
-                deep(
-                    fields
-                )
+                fields.deepText()
             })"
         )
         if (id.isEmpty()) return
@@ -116,7 +116,7 @@ internal class LiveAi(
         heardAudio = false
         micChunks = 0
         _phase.value = LiveAiPhase.STARTING
-        for ((event, body) in serverHello(id)) {
+        for ((event, body) in oxide.serverHello(id)) {
             host.event(event, body)
             delay(20)
         }

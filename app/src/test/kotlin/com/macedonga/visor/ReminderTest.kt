@@ -15,7 +15,7 @@ import com.macedonga.visor.data.reminders.MetaReminders
 import com.macedonga.visor.data.reminders.ReminderBell
 import com.macedonga.visor.data.reminders.ReminderServer
 import com.macedonga.visor.data.reminders.Reminders
-import com.macedonga.visor.data.reminders.reminderTar
+import com.macedonga.visor.data.reminders.toTar
 import com.macedonga.visor.domain.model.assistant.Reminder
 import com.macedonga.visor.domain.model.assistant.ReminderSync
 import java.io.IOException
@@ -77,9 +77,9 @@ class ReminderTest {
         assertEquals(
             "0a2436663063316532612d303030302d343030302d383030302d303030303030303030303031" + "1000" + "188090d0aab733" + "208190d0aab733" + "2a021200" +
                 "320943616c6c20416e6e61" + "a206070880d0eab6b733",
-            reminderTar(r).toByteArray().toHexString(),
+            r.toTar().toByteArray().toHexString(),
         )
-        assertFalse("no time, no trigger", reminderTar(r.copy(at = null)).hasDate())
+        assertFalse("no time, no trigger", r.copy(at = null).toTar().hasDate())
     }
 
     @Test fun `Meta's variables, as its app sends them`() {

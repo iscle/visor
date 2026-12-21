@@ -10,7 +10,7 @@ import com.macedonga.visor.data.assistant.api.ListToolsParams
 import com.macedonga.visor.data.assistant.api.ListToolsResult
 import com.macedonga.visor.data.assistant.api.RpcError
 import com.macedonga.visor.data.assistant.api.RpcMessage
-import com.macedonga.visor.data.assistant.api.element
+import com.macedonga.visor.data.assistant.api.toElement
 import com.macedonga.visor.domain.model.assistant.McpException
 import com.macedonga.visor.domain.model.assistant.McpTool
 import com.macedonga.visor.domain.model.assistant.ServerInfo
@@ -101,7 +101,7 @@ internal class McpConnection(
         val out = ArrayList<McpTool>()
         var cursor: String? = null
         repeat(MAX_PAGES) {
-            val page = VisorJson.decodeFromJsonElement<ListToolsResult>(request("tools/list", cursor?.let { element(ListToolsParams(it)) }, LIST_MS))
+            val page = VisorJson.decodeFromJsonElement<ListToolsResult>(request("tools/list", cursor?.let { ListToolsParams(it).toElement() }, LIST_MS))
             page.tools.mapNotNullTo(out, ::toolOf)
             cursor = page.nextCursor.ifEmpty { return out }
         }
@@ -110,7 +110,7 @@ internal class McpConnection(
 
     suspend fun call(name: String, arguments: JsonObject, timeoutMs: Long): ToolResult {
         val result = try {
-            VisorJson.decodeFromJsonElement<CallToolResult>(request("tools/call", element(CallToolParams(name, arguments)), timeoutMs))
+            VisorJson.decodeFromJsonElement<CallToolResult>(request("tools/call", CallToolParams(name, arguments).toElement(), timeoutMs))
         } catch (error: McpException) {
             // Bad arguments or an unknown tool: the model can read that and try again.
             if (error.kind == McpException.Kind.ERROR) return ToolResult("Error: ${error.message}", true)
@@ -186,7 +186,7 @@ internal class McpConnection(
             withTimeout(timeoutMs) { t.request(id, RpcMessage(method, params, id)) }
         } catch (late: TimeoutCancellationException) {
             // Tell the server to stop working on it; nothing waits for that.
-            scope.launch { runSuspendCatching { t.send(RpcMessage("notifications/cancelled", element(CancelledParams(id, "timed out")))) } }
+            scope.launch { runSuspendCatching { t.send(RpcMessage("notifications/cancelled", CancelledParams(id, "timed out").toElement())) } }
             throw McpException(McpException.Kind.TIMEOUT, "no answer to $method in ${timeoutMs / 1000} s")
         }
         response.error?.let { throw McpException(McpException.Kind.ERROR, it.message.ifEmpty { "error ${it.code}" }) }
@@ -199,7 +199,7 @@ internal class McpConnection(
             onNotice(message)
             return null
         }
-        return if (message.method == "ping") RpcMessage(message.id, result = element(Empty()))
+        return if (message.method == "ping") RpcMessage(message.id, result = Empty().toElement())
         else RpcMessage(message.id, error = RpcError(-32601, "Visor does not offer ${message.method.orEmpty()}"))
     }
 
@@ -239,6 +239,6 @@ internal class McpConnection(
         fun now() = System.currentTimeMillis()
 
         fun initializeParams(version: String): JsonElement =
-            element(InitializeParams(LATEST, InitializeParams.Client(name = "visor", title = "Visor", version = version)))
+            (InitializeParams(LATEST, InitializeParams.Client(name = "visor", title = "Visor", version = version))).toElement()
     }
 }

@@ -202,20 +202,20 @@ class UdpDatagram(val srcPort: Int, val dstPort: Int, val data: ByteArray) {
 }
 
 /** The server name a TLS ClientHello asks for, if [hello] is one. */
-fun tlsServerName(hello: ByteArray): String? = runCatching {
-    if (hello.size < 43 || hello[0].toInt() != 0x16 || hello[5].toInt() != 0x01) return null
+fun ByteArray.tlsServerName(): String? = runCatching {
+    if (this@tlsServerName.size < 43 || this@tlsServerName[0].toInt() != 0x16 || this@tlsServerName[5].toInt() != 0x01) return null
     var i = 43
-    i += 1 + (hello[i].toInt() and 0xFF)
-    i += 2 + IpPacket.u16(hello, i)
-    i += 1 + (hello[i].toInt() and 0xFF)
-    val end = i + 2 + IpPacket.u16(hello, i)
+    i += 1 + (this@tlsServerName[i].toInt() and 0xFF)
+    i += 2 + IpPacket.u16(this@tlsServerName, i)
+    i += 1 + (this@tlsServerName[i].toInt() and 0xFF)
+    val end = i + 2 + IpPacket.u16(this@tlsServerName, i)
     i += 2
-    while (i + 4 <= end && i + 4 <= hello.size) {
-        val type = IpPacket.u16(hello, i)
-        val len = IpPacket.u16(hello, i + 2)
+    while (i + 4 <= end && i + 4 <= this@tlsServerName.size) {
+        val type = IpPacket.u16(this@tlsServerName, i)
+        val len = IpPacket.u16(this@tlsServerName, i + 2)
         if (type == 0) {
-            val nameLen = IpPacket.u16(hello, i + 7)
-            return String(hello, i + 9, nameLen, Charsets.US_ASCII)
+            val nameLen = IpPacket.u16(this@tlsServerName, i + 7)
+            return String(this@tlsServerName, i + 9, nameLen, Charsets.US_ASCII)
         }
         i += 4 + len
     }

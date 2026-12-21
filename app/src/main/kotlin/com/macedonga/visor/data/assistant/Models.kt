@@ -20,11 +20,11 @@ import javax.inject.Inject
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-internal fun anthropicHeaders(key: String) =
-    mapOf("x-api-key" to key, "anthropic-version" to "2023-06-01")
+internal fun String.anthropicHeaders() =
+    mapOf("x-api-key" to this, "anthropic-version" to "2023-06-01")
 
-internal fun bearerHeaders(key: String) =
-    if (key.isBlank()) emptyMap() else mapOf("Authorization" to "Bearer $key")
+internal fun String.bearerHeaders() =
+    if (this.isBlank()) emptyMap() else mapOf("Authorization" to "Bearer $this")
 
 /** The models a provider offers, asked of it over [http]. */
 class ModelList @Inject constructor(private val http: HttpClient) {
@@ -36,7 +36,7 @@ class ModelList @Inject constructor(private val http: HttpClient) {
         when (config.provider) {
             Provider.CHATGPT -> checkNotNull(plan) { "no ChatGPT sign-in" }.models()
             Provider.CLAUDE -> {
-                val headers = anthropicHeaders(config.apiKey)
+                val headers = config.apiKey.anthropicHeaders()
                 val all = mutableListOf<ModelInfo>()
                 var after: String? = null
                 do {
@@ -63,7 +63,7 @@ class ModelList @Inject constructor(private val http: HttpClient) {
                 val page = VisorJson.decodeFromString<ModelPage>(
                     get(
                         config.api.trimEnd('/') + "/models",
-                        bearerHeaders(config.apiKey)
+                        config.apiKey.bearerHeaders()
                     )
                 )
                 page.data.map { ModelInfo(it.id, it.id, it.created) }
@@ -79,11 +79,11 @@ class ModelList @Inject constructor(private val http: HttpClient) {
         val code = answer.status.value
         val text = answer.text()
         if (code !in 200..299) {
-            val message = errorMessage(text) ?: text.take(200)
+            val message = text.errorMessage() ?: text.take(200)
             throw ModelsError(
                 refused = code == 401 || code == 403,
                 message = message.ifEmpty { "HTTP $code" },
-                why = refusalOf(code, text)
+                why = code.refusal(text)
             )
         }
         return text

@@ -88,7 +88,7 @@ class RecognizerEars(
         scopes = scopes,).also { it.start() }
 
     // 6100 says its framing: a 4-byte LE length before each packet, or one bare packet.
-    override fun hear(chunk: ByteArray) = ears.hearPackets(packetsOf(chunk))
+    override fun hear(chunk: ByteArray) = ears.hearPackets(chunk.opusPackets())
 
     override fun finish(onDone: () -> Unit) {
         done = onDone

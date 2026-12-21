@@ -78,7 +78,7 @@ class AssistantConfigKeeper @Inject constructor(
             }
             if (written == null) return@collectLatest log.add("Assistant: the glasses did not take the change: ${config.state.value.note?.why.orEmpty()}")
             if (SESSION_PATH_FLAG !in changes) return@collectLatest
-            log.add(if (restartGlassesAssistant(settings)) "Own voice: restarting the glasses' assistant to apply it" else "Own voice: restart the glasses to apply it")
+            log.add(if (settings.restartGlassesAssistant()) "Own voice: restarting the glasses' assistant to apply it" else "Own voice: restart the glasses to apply it")
         }
     }
     }
@@ -88,18 +88,18 @@ class AssistantConfigKeeper @Inject constructor(
  * Restart only the glasses' assistant, which reads MobileConfig afresh when it starts. It exits on any change of
  * live_caption_voice_id, so that voice goes to another value and straight back.
  */
-suspend fun restartGlassesAssistant(settings: GlassesSettings): Boolean {
+suspend fun GlassesSettings.restartGlassesAssistant(): Boolean {
     // The value to put back must be the glasses' own, so read them first if this run has not.
-    if (CAPTION_VOICE !in settings.state.value.stored) {
-        settings.read()
-        withTimeoutOrNull(SETTINGS_MS) { settings.state.first { CAPTION_VOICE in it.stored } }
+    if (CAPTION_VOICE !in this.state.value.stored) {
+        this.read()
+        withTimeoutOrNull(SETTINGS_MS) { this@restartGlassesAssistant.state.first { CAPTION_VOICE in it.stored } }
             ?: return false
     }
-    val was = settings.state.value.stored[CAPTION_VOICE].orEmpty()
+    val was = this.state.value.stored[CAPTION_VOICE].orEmpty()
     val other = if (was == "en_US.mai_03") "en_US.mai_01" else "en_US.mai_03"
-    if (!settings.writeQuietly(CAPTION_VOICE, other)) return false
+    if (!this.writeQuietly(CAPTION_VOICE, other)) return false
     delay(1_500)
-    return settings.writeQuietly(CAPTION_VOICE, was)
+    return this.writeQuietly(CAPTION_VOICE, was)
 }
 
 private const val SETTLE_MS = 20_000L

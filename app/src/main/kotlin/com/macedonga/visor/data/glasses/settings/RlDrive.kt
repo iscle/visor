@@ -70,8 +70,7 @@ data class SyncReply(
  * One SYNC_MESSAGE. We claim [known] (their writers at the versions last seen) plus ourselves at 0:
  * nothing known asks for everything, the versions from last time ask for what changed since.
  */
-fun buildSync(
-    namespace: String,
+fun String.syncRequest(
     requestId: String,
     round: Long,
     known: Versions = emptyMap(),
@@ -79,8 +78,7 @@ fun buildSync(
     // Objects to hand the glasses in round 2, as another replica of the namespace would.
     objects: List<PushObject> = emptyList(),
     terminated: Boolean = false,
-    usecaseTag: String = "",
-): ByteArray {
+    usecaseTag: String = ""): ByteArray {
     val sync = syncMessage {
         for (type in (types + objects.map { it.type }).distinct()) {
             val theirs = known[type].orEmpty()
@@ -108,12 +106,12 @@ fun buildSync(
         this.round = round.toInt()
         this.requestid = requestId
         apiVersion = API_VERSION
-        this.namespace = namespace
+        this.namespace = this@syncRequest
         fromPeerID = LOCAL_WRITER
         if (terminated) this.terminated = true
         if (usecaseTag.isNotEmpty()) this.usecaseTag = usecaseTag
     }
-    return rLDriveMessage { typeValue = TYPE_SYNC_MESSAGE; data = sync.toByteString(); this.namespace = namespace }.toByteArray()
+    return rLDriveMessage { typeValue = TYPE_SYNC_MESSAGE; data = sync.toByteString(); this.namespace = this@syncRequest }.toByteArray()
 
 }
 
@@ -139,9 +137,10 @@ fun ByteArray.rlDriveChunks(max: Int = 1024): List<ByteArray> {
     }
 }
 
-fun decodeSync(payload: ByteArray): SyncReply = decodeSync(RLDriveMessage.parseFrom(payload))
+fun ByteArray.toSyncReply(): SyncReply = RLDriveMessage.parseFrom(this).toSyncReply()
 
-private fun decodeSync(outer: RLDriveMessage): SyncReply {
+private fun RLDriveMessage.toSyncReply(): SyncReply {
+    val outer = this
     val sync = SyncMessage.parseFrom(outer.data)
     val versions = HashMap<String, Map<String, Long>>()
     val objects = ArrayList<DriveObject>()
@@ -179,7 +178,7 @@ class RlDriveResponder @Inject constructor() : Responder {
     override suspend fun respond(message: DataXMessage, connection: DataXConnection) {
         if (message.info.messageType != MT_SYNC_MESSAGE) return
         val whole = assemble(RLDriveMessage.parseFrom(message.payload)) ?: return
-        handler?.invoke(decodeSync(whole), connection)
+        handler?.invoke(whole.toSyncReply(), connection)
     }
 
     private fun assemble(part: RLDriveMessage): RLDriveMessage? {

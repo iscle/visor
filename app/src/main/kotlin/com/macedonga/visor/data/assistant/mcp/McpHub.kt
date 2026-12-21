@@ -330,7 +330,7 @@ class McpHub @Inject constructor(
             val state = OAuth.secret(32)
             val verifier = OAuth.secret(64)
             val loopback = if (grant.redirectUri == OAuthRedirects.LOOPBACK) {
-                scope.launch { withTimeoutOrNull(SIGN_IN_MS) { runSuspendCatching { awaitLoopback(OAuthRedirects.LOOPBACK_PORT) }.getOrNull() }?.let(::complete) }
+                scope.launch { withTimeoutOrNull(SIGN_IN_MS) { runSuspendCatching { OAuthRedirects.LOOPBACK_PORT.awaitLoopback() }.getOrNull() }?.let(::complete) }
             } else null
             pending = Pending(id, state, verifier, grant, loopback)
             val page = oauth.authorizeUrl(grant, state, verifier)

@@ -7,7 +7,7 @@ import com.macedonga.visor.data.glasses.transport.LeKeeper
 import com.macedonga.visor.data.identity.IdentityBundle
 import com.macedonga.visor.data.identity.IdentityStore
 import com.macedonga.visor.data.identity.devicePublicKey
-import com.macedonga.visor.data.identity.nowIso
+import com.macedonga.visor.data.identity.isoSeconds
 import com.macedonga.visor.data.identity.provision.ChangeOwner
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.media.MediaImport
@@ -21,6 +21,7 @@ import com.macedonga.visor.domain.model.setup.ProvisionStep
 import com.macedonga.visor.domain.model.setup.WrongOwnerError
 import com.macedonga.visor.domain.repository.glasses.ConnectionControl
 import com.macedonga.visor.domain.repository.setup.ProvisioningRepository
+import java.time.Instant
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineDispatcher
@@ -85,11 +86,11 @@ class Provisioner @Inject constructor(
                             privateKeyPem = result.keyPem,
                             glassesAddress = address,
                             serial = result.serial,
-                            createdAt = nowIso(),
+                            createdAt = Instant.now().isoSeconds(),
                             provenance = "change-owner",
                             state = BundleState.UNVERIFIED,
                             devicePublicKey = result.deviceEcPublicKey
-                                ?: devicePublicKey(result.deviceCert),
+                                ?: result.deviceCert.devicePublicKey(),
                         ),
                     )
                 }

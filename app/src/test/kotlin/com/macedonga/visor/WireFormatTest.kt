@@ -79,15 +79,15 @@ class WireFormatTest {
     }
 
     @Test fun `key hint says its salt length`() = repeat(200) {
-        val key = rnd(64); val h = keyHint(key)
-        assertEquals(3, (h[0].toInt() and 0xF0) shr 4); assertEquals(12, h.size); assertTrue(keyHintMatches(h, key))
+        val key = rnd(64); val h = key.keyHint()
+        assertEquals(3, (h[0].toInt() and 0xF0) shr 4); assertEquals(12, h.size); assertTrue(h.keyHintMatches(key))
     }
 
     @Test fun `trust signature is raw, low s, over the digest itself`() {
         val pair = KeyPairGenerator.getInstance("EC").run { initialize(ECGenParameterSpec("secp256r1")); generateKeyPair() }
         val half = (pair.public as ECPublicKey).params.order.shiftRight(1)
         repeat(300) {
-            val digest = rnd(32); val sig = signDigest(pair.private, digest)
+            val digest = rnd(32); val sig = pair.private.signDigest(digest)
             assertEquals(64, sig.size); assertTrue(BigInteger(1, sig.copyOfRange(32, 64)) <= half)
             assertTrue(Signature.getInstance("NONEwithECDSAinP1363Format").run { initVerify(pair.public); update(digest); verify(sig) })
         }

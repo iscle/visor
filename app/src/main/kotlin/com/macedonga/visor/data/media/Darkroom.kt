@@ -65,16 +65,14 @@ class Darkroom(private val context: Context, private val index: GalleryIndex, pr
     override suspend fun source(kept: Kept, frameUs: Long?): Bitmap? = withContext(ioDispatcher) {
         runCatching {
             if (frameUs != null) readClip(kept) { fd, offset, length ->
-                clipFrame(
-                    fd,
-                    offset,
+                fd.clipFrame(offset,
                     length,
                     frameUs
                 )
             }
             else {
                 val heic = File(index.originals(kept.handle), Assembly.STILL)
-                if (heic.isFile) decodeStill(heic)
+                if (heic.isFile) heic.decodeStill()
                 else ImageDecoder.decodeBitmap(
                     ImageDecoder.createSource(
                         context.contentResolver,
@@ -87,11 +85,7 @@ class Darkroom(private val context: Context, private val index: GalleryIndex, pr
 
     override suspend fun frameTimes(kept: Kept): List<Long> = withContext(ioDispatcher) {
         readClip(kept) { fd, offset, length ->
-            frameTimesUs(
-                fd,
-                offset,
-                length
-            )
+            fd.frameTimesUs(offset, length)
         }
     }.orEmpty()
 
@@ -102,7 +96,7 @@ class Darkroom(private val context: Context, private val index: GalleryIndex, pr
     }
 
     private fun stripFrames(fd: FileDescriptor, offset: Long, length: Long): List<Bitmap> {
-        val count = frameTimesUs(fd, offset, length).size
+        val count = fd.frameTimesUs(offset, length).size
         val retriever = MediaMetadataRetriever()
         return try {
             retriever.setDataSource(fd, offset, length)
@@ -136,7 +130,7 @@ class Darkroom(private val context: Context, private val index: GalleryIndex, pr
             if (kept.clipBytes > 0) checkNotNull(clipBytes(kept)) { "the live photo's clip could not be read" } else null
         val source =
             checkNotNull(source(kept, edit.frameUs)) { "the photo's source could not be read" }
-        val developed = develop(source, edit)
+        val developed = source.develop(edit)
         val heic = File(index.originals(kept.handle), Assembly.STILL).takeIf { it.isFile }
         val place = if (kept.lat != null && kept.lon != null) Place(
             kept.takenAt,
@@ -145,13 +139,13 @@ class Darkroom(private val context: Context, private val index: GalleryIndex, pr
             0f
         ) else null
         val jpeg = try {
-            jpegWithExif(developed, heic, kept.takenAt, place, File(scratch, kept.handle + ".jpg"))
+            developed.jpegWithExif(heic, kept.takenAt, place, File(scratch, kept.handle + ".jpg"))
         } finally {
             if (developed !== source) developed.recycle()
             source.recycle()
         }
         val bytes =
-            if (clip != null) motionPhoto(jpeg, clip, edit.frameUs ?: kept.keyFrameUs) else jpeg
+            if (clip != null) jpeg.motionPhoto(clip, edit.frameUs ?: kept.keyFrameUs) else jpeg
         checkNotNull(
             context.contentResolver.openOutputStream(
                 Uri.parse(kept.uri),

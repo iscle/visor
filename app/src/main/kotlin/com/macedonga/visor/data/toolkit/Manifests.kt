@@ -43,6 +43,7 @@ class Manifests @Inject constructor(
     private val bandLink: BandLink,
     private val sync: ManifestSync,
     private val log: EventLog,
+    private val constellationManifest: ConstellationManifest,
 ) {
     /** The glasses, and each band Visor set up with them, as the manifest lists them by their receipt keys. */
     suspend fun devices(
@@ -58,15 +59,15 @@ class Manifests @Inject constructor(
         )
         val glasses = ConstellationManifest.Device(
             key,
-            ConstellationManifest.vendorData(product),
+            constellationManifest.vendorData(product),
             address,
             address
         )
         val withBands = bands.all.value.filter { it.glasses == serial }.mapNotNull { band ->
-            val bandKey = band.publicKey?.let(::rawPublicKey) ?: return@mapNotNull null
+            val bandKey = band.publicKey?.let(ByteArray::rawPublicKey) ?: return@mapNotNull null
             ConstellationManifest.Device(
                 bandKey,
-                ConstellationManifest.vendorData(BAND_PRODUCT),
+                constellationManifest.vendorData(BAND_PRODUCT),
                 "",
                 band.address
             )
@@ -111,7 +112,7 @@ class Manifests @Inject constructor(
         )
         val version = installed.version + 1
         val app = ConstellationManifest.App(store.appKey().second, context.packageName)
-        val manifest = ConstellationManifest.build(
+        val manifest = constellationManifest.build(
             authority.first,
             authority.second,
             devices,

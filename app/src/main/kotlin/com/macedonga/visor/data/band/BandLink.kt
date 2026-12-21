@@ -21,8 +21,8 @@ import com.macedonga.visor.data.identity.ConstellationManifest
 import com.macedonga.visor.data.identity.IdentityBundle
 import com.macedonga.visor.data.identity.IdentityStore
 import com.macedonga.visor.data.identity.IdentityTrustExchange
+import com.macedonga.visor.data.identity.isoSeconds
 import com.macedonga.visor.data.identity.keyHint
-import com.macedonga.visor.data.identity.nowIso
 import com.macedonga.visor.data.identity.rawPublicKey
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.proto.meta.btpeerconnection.ActiveLink.Link
@@ -49,6 +49,7 @@ import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.repository.band.BandRepository
 import com.macedonga.visor.domain.util.runSuspendCatching
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
@@ -95,6 +96,7 @@ class BandLink @Inject constructor(
     private val camControl: CamControl,
     private val btPeer: BtPeer,
     private val band: Band,
+    private val constellationManifest: ConstellationManifest,
 ) : BandRepository {
     // The band the Display let go of for this phone, by its address as the Display names it and its key hint.
     @Volatile
@@ -189,7 +191,7 @@ class BandLink @Inject constructor(
                 val listed = peers.refresh()?.pairedPeersList ?: return@collectLatest
                 if (listed.any { it.isConnected }) return@collectLatest
                 val hint =
-                    band.publicKey?.let(::rawPublicKey)?.let(::keyHint) ?: return@collectLatest
+                    band.publicKey?.let(ByteArray::rawPublicKey)?.let(ByteArray::keyHint) ?: return@collectLatest
                 log.add("Band: the Display does not hold the band; sending it the band rule")
                 connection.submit {
                     it.sendOnService(
@@ -451,9 +453,9 @@ class BandLink @Inject constructor(
             sendOn(
                 service,
                 ConstellationManifest.SET_AUTHORITY_KEY,
-                ConstellationManifest.authorityKey(authority)
+                constellationManifest.authorityKey(authority)
             )
-            ConstellationManifest.chunks(manifest)
+            constellationManifest.chunks(manifest)
                 .forEach { (type, chunk) -> sendOn(service, type, chunk) }
             return when (val after = manifestVersion(service)) {
                 is ManifestAnswer.Held -> {
@@ -491,7 +493,7 @@ class BandLink @Inject constructor(
             when (event) {
                 is ServiceData -> runCatching {
                     ManifestAnswer.Held(
-                        ConstellationManifest.version(
+                        constellationManifest.version(
                             event.payload
                         )
                     )
@@ -605,7 +607,7 @@ class BandLink @Inject constructor(
                 ?: band.address
         }
         val identity =
-            IdentityBundle(key, address, band.serial, nowIso(), "band", BundleState.VERIFIED)
+            IdentityBundle(key, address, band.serial, Instant.now().isoSeconds(), "band", BundleState.VERIFIED)
         val opened = GlassesSession(
             transport = BluetoothLeTransport(
                 context,
@@ -672,7 +674,7 @@ class BandLink @Inject constructor(
         val listed = peers.refresh()?.pairedPeersList.orEmpty()
         val held = listed.firstOrNull { it.isConnected } ?: listed.firstOrNull()
         ?: return log.add("Band: the Display lists no band")
-        val hint = band.publicKey?.let(::rawPublicKey)?.let(::keyHint)
+        val hint = band.publicKey?.let(ByteArray::rawPublicKey)?.let(ByteArray::keyHint)
             ?: return log.add("Band: no key to name the band to the Display")
         lent = held.peerIdentityAddr to hint
         if (!held.isConnected) return log.add("Band: the Display does not hold the band now")
@@ -744,7 +746,7 @@ class BandLink @Inject constructor(
     // here the Display is not asked: glasses without svc41109 answer 0xc001.
     private suspend fun listedBand(): Pair<BleAddr, ByteArray>? {
         val band = bands.all.value.firstOrNull { it.serial == _state.value.serial } ?: return null
-        val hint = band.publicKey?.let(::rawPublicKey)?.let(::keyHint) ?: return null
+        val hint = band.publicKey?.let(ByteArray::rawPublicKey)?.let(ByteArray::keyHint) ?: return null
         val peer = peers.refresh()?.pairedPeersList?.firstOrNull()?.takeIf { !it.isConnected }
             ?: return null
         return peer.peerIdentityAddr to hint

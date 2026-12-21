@@ -230,7 +230,7 @@ class GlassesSettings @Inject constructor(private val connection: GlassesConnect
         val id = UUID.randomUUID().toString()
         val s = Sync(ConcurrentHashMap(mapOf(id to namespace)), push = mapOf(namespace to objects))
         sync = s
-        connection.submit { it.sendOnService(SVC_RLDRIVE, MT_SYNC_MESSAGE, buildSync(namespace, id, 0, types = listOf(TYPE_KV, TYPE_CONTACT, "contact_ranks", "sync_metadata"))) }
+        connection.submit { it.sendOnService(SVC_RLDRIVE, MT_SYNC_MESSAGE, namespace.syncRequest(id, 0, types = listOf(TYPE_KV, TYPE_CONTACT, "contact_ranks", "sync_metadata"))) }
         val finished = withTimeoutOrNull(READ_TIMEOUT_MILLIS) { s.done.await() } != null && !s.refused
         sync = null
         // Round 1 holds every object; without it what they hold is not known.
@@ -250,7 +250,7 @@ class GlassesSettings @Inject constructor(private val connection: GlassesConnect
         _state.update { it.copy(reading = true) }
         connection.submit { link ->
             for ((id, namespace) in requests) {
-                link.sendOnService(SVC_RLDRIVE, MT_SYNC_MESSAGE, buildSync(namespace, id, 0, known[namespace].orEmpty()))
+                link.sendOnService(SVC_RLDRIVE, MT_SYNC_MESSAGE, namespace.syncRequest(id, 0, known[namespace].orEmpty()))
             }
         }
         val finished = withTimeoutOrNull(READ_TIMEOUT_MILLIS) { s.done.await() } != null
@@ -339,7 +339,7 @@ class GlassesSettings @Inject constructor(private val connection: GlassesConnect
             seen[type].orEmpty().mapNotNull { (writer, n) -> theirs[writer]?.let { writer to minOf(n, it) } }.toMap() +
                 (LOCAL_WRITER to (theirs[LOCAL_WRITER] ?: 0L))
         }
-        val round1 = buildSync(namespace, round0.requestId, 1, claim, round0.versions.keys, usecaseTag = round0.usecaseTag)
+        val round1 = namespace.syncRequest(round0.requestId, 1, claim, round0.versions.keys, usecaseTag = round0.usecaseTag)
         round1.rlDriveChunks().forEach { link.sendOnService(SVC_RLDRIVE, MT_SYNC_MESSAGE, it) }
         say("Answered the glasses' sync of $namespace")
     }
@@ -348,7 +348,7 @@ class GlassesSettings @Inject constructor(private val connection: GlassesConnect
     private suspend fun finishPeer(peer: PeerSync, round2: SyncReply, link: DataXConnection) {
         if (!round2.terminated) {
             val types = round2.versions.keys.ifEmpty { peer.types }
-            val round3 = buildSync(peer.namespace, round2.requestId, 3, round2.versions, types, terminated = true, usecaseTag = peer.tag)
+            val round3 = peer.namespace.syncRequest(round2.requestId, 3, round2.versions, types, terminated = true, usecaseTag = peer.tag)
             round3.rlDriveChunks().forEach { link.sendOnService(SVC_RLDRIVE, MT_SYNC_MESSAGE, it) }
         }
         scope.launch { reads.withLock { mergePeer(peer.namespace, round2) } }
@@ -379,10 +379,8 @@ class GlassesSettings @Inject constructor(private val connection: GlassesConnect
             s.objects.getOrPut(namespace) { Collections.synchronizedList(ArrayList()) }.addAll(reply.objects)
             s.versions[namespace] = reply.versions
             // Round 2 echoes their versions back. Stopping at round 1 leaves the sync open on their side.
-            val round2 = buildSync(
-                namespace, reply.requestId, 2, reply.versions, (reply.versions.keys + TYPE_KV).distinct(),
-                objects = s.push[namespace].orEmpty(),
-            )
+            val round2 = namespace.syncRequest(reply.requestId, 2, reply.versions, (reply.versions.keys + TYPE_KV).distinct(),
+                objects = s.push[namespace].orEmpty())
             round2.rlDriveChunks().forEach { link.sendOnService(SVC_RLDRIVE, MT_SYNC_MESSAGE, it) }
         } else if (reply.terminated && reply.versions.isNotEmpty()) {
             s.versions[namespace] = reply.versions

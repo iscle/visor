@@ -13,12 +13,12 @@ import java.time.format.DateTimeFormatter
  * and the system deletes it within a week, so that is an error, not a save. Returns where the file is, its size and
  * its date as MediaStore keeps them, for the log.
  */
-internal fun publish(resolver: ContentResolver, uri: Uri): String {
+internal fun ContentResolver.publish(uri: Uri): String {
     val done = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
     repeat(2) {
-        resolver.update(uri, done, null, null)
+        this@publish.update(uri, done, null, null)
         // A plain query leaves pending rows out.
-        resolver.query(uri, ROW, null, null, null)?.use { c ->
+        this@publish.query(uri, ROW, null, null, null)?.use { c ->
             if (c.moveToFirst()) {
                 val taken = c.getLong(3).takeIf { it > 0 }?.let {
                     " taken " + TAKEN.format(
@@ -27,7 +27,7 @@ internal fun publish(resolver: ContentResolver, uri: Uri): String {
                 } ?: ", no date"
                 return "${c.getString(0).orEmpty()}${
                     c.getString(1).orEmpty()
-                }, ${sizeWords(c.getLong(2))}$taken"
+                }, ${c.getLong(2).sizeWords()}$taken"
             }
         }
     }

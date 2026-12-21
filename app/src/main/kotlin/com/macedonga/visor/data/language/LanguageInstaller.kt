@@ -157,7 +157,7 @@ class LanguageInstaller @Inject constructor(
             }
                 ?.forEach { it.delete() }
             if (!zip.exists()) {
-                log.add("Language: downloading ${offer.resource} ${offer.version}, ${sizeWords(offer.size)}")
+                log.add("Language: downloading ${offer.resource} ${offer.version}, ${offer.size.sizeWords()}")
                 download.fetch(offer, zip, SPARE_BYTES) { done ->
                     _work.value = LanguageWork.Working(
                         language,

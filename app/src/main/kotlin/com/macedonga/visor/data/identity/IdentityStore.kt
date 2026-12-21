@@ -93,7 +93,7 @@ class IdentityStore(
     // The unlocked parts, for use under [lock] only.
     private fun read(): List<IdentityBundle> {
         if (!path.exists()) return emptyList()
-        return bundlesFromJson(String(sealer.unseal(path.readBytes()), Charsets.UTF_8))
+        return (String(sealer.unseal(path.readBytes()), Charsets.UTF_8)).toBundles()
     }
 
     private fun readCurrent(): String? = currentPath.takeIf { it.isFile }?.readText()?.trim()?.takeIf { it.isNotEmpty() }
@@ -106,7 +106,7 @@ class IdentityStore(
 
     private fun write(bundles: List<IdentityBundle>) {
         directory.mkdirs()
-        writeAtomically(sealer.seal(bundlesToJson(bundles).toByteArray(Charsets.UTF_8)))
+        writeAtomically(sealer.seal(bundles.toBundleJson().toByteArray(Charsets.UTF_8)))
     }
 
     /** Write to a temporary file, then rename it over the store. */

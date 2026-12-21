@@ -27,11 +27,11 @@ import kotlin.math.sqrt
  * landscape image with Exif orientation 6 and no HEIF rotation. ImageDecoder applies neither, and ExifInterface
  * reports the HEIF rotation over the Exif one, so the Exif block is read here and the image turned by it.
  */
-fun decodeStill(file: File): Bitmap {
-    val bitmap = ImageDecoder.decodeBitmap(ImageDecoder.createSource(file)) { decoder, _, _ ->
+fun File.decodeStill(): Bitmap {
+    val bitmap = ImageDecoder.decodeBitmap(ImageDecoder.createSource(this)) { decoder, _, _ ->
         decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
     }
-    val degrees = when (exifOrientation(file)) {
+    val degrees = when (exifOrientation(this)) {
         ExifInterface.ORIENTATION_ROTATE_90 -> 90
         ExifInterface.ORIENTATION_ROTATE_180 -> 180
         ExifInterface.ORIENTATION_ROTATE_270 -> 270
@@ -53,10 +53,10 @@ fun decodeStill(file: File): Bitmap {
 }
 
 /** A landscape capture's picture: the middle 4:3 band of the portrait frame, the whole width across. */
-internal fun landscapeCrop(bitmap: Bitmap): Bitmap {
-    if (bitmap.width >= bitmap.height) return bitmap
-    val band = bitmap.width * 3 / 4
-    return Bitmap.createBitmap(bitmap, 0, (bitmap.height - band) / 2, bitmap.width, band)
+internal fun Bitmap.landscapeCrop(): Bitmap {
+    if (this.width >= this.height) return this
+    val band = this.width * 3 / 4
+    return Bitmap.createBitmap(this, 0, (this.height - band) / 2, this.width, band)
 }
 
 /** The Orientation tag of the first Exif block in [file], whatever holds it (HEIF item, JPEG APP1), or 1. */
@@ -98,13 +98,13 @@ private const val EXIF_SEARCH_BYTES = 256L * 1024
  * The clip's frame that looks most like [still], compared as small grey images with their brightness evened
  * out: where in the clip the photo was taken, as the frame's index and time.
  */
-fun matchFrame(clip: File, still: Bitmap): Pair<Int, Long>? {
-    val times = frameTimesUs(clip)
+fun File.matchFrame(still: Bitmap): Pair<Int, Long>? {
+    val times = frameTimesUs()
     if (times.isEmpty()) return null
     val target = grey(still)
     val retriever = MediaMetadataRetriever()
     return try {
-        retriever.setDataSource(clip.path)
+        retriever.setDataSource(this.path)
         // The still is one of the clip's first frames: decode only those, in one pass.
         val count = minOf(times.size, MATCH_FRAMES)
         val params =
@@ -131,13 +131,13 @@ fun matchFrame(clip: File, still: Bitmap): Pair<Int, Long>? {
 }
 
 /** Every frame's presentation time in the clip, in order. */
-fun frameTimesUs(clip: File): List<Long> = frameTimesUs { setDataSource(clip.path) }
+fun File.frameTimesUs(): List<Long> = frameTimes { setDataSource(path) }
 
 /** The same for a clip that sits [length] bytes long at [offset] in [fd], as the MP4 at the end of a Motion Photo. */
-fun frameTimesUs(fd: FileDescriptor, offset: Long, length: Long): List<Long> =
-    frameTimesUs { setDataSource(fd, offset, length) }
+fun FileDescriptor.frameTimesUs(offset: Long, length: Long): List<Long> =
+    frameTimes { setDataSource(this@frameTimesUs, offset, length) }
 
-private fun frameTimesUs(open: MediaExtractor.() -> Unit): List<Long> {
+private fun frameTimes(open: MediaExtractor.() -> Unit): List<Long> {
     val extractor = MediaExtractor()
     return try {
         extractor.open()
@@ -180,10 +180,10 @@ private fun grey(bitmap: Bitmap): DoubleArray {
 }
 
 /** The frame nearest [us], full size, of the clip that sits [length] bytes long at [offset] in [fd]. */
-fun clipFrame(fd: FileDescriptor, offset: Long, length: Long, us: Long): Bitmap? {
+fun FileDescriptor.clipFrame(offset: Long, length: Long, us: Long): Bitmap? {
     val retriever = MediaMetadataRetriever()
     return try {
-        retriever.setDataSource(fd, offset, length)
+        retriever.setDataSource(this, offset, length)
         retriever.getFrameAtTime(us, MediaMetadataRetriever.OPTION_CLOSEST)?.let { f ->
             if (f.config == Bitmap.Config.ARGB_8888) f else f.copy(Bitmap.Config.ARGB_8888, false)
                 .also { f.recycle() }
@@ -194,10 +194,10 @@ fun clipFrame(fd: FileDescriptor, offset: Long, length: Long, us: Long): Bitmap?
 }
 
 /** [source] straightened by the edit's angle and cut to its crop, at the source's own resolution. */
-fun develop(source: Bitmap, edit: Edit): Bitmap {
-    if (edit.angle == 0f && edit.crop == Edit.FULL) return source
-    val w = source.width.toFloat()
-    val h = source.height.toFloat()
+fun Bitmap.develop(edit: Edit): Bitmap {
+    if (edit.angle == 0f && edit.crop == Edit.FULL) return this
+    val w = this.width.toFloat()
+    val h = this.height.toFloat()
     val (l, t, r, b) = edit.crop
     val out = Bitmap.createBitmap(
         ((r - l) * w).roundToInt().coerceAtLeast(1),
@@ -210,7 +210,7 @@ fun develop(source: Bitmap, edit: Edit): Bitmap {
         postScale(scale, scale, w / 2, h / 2)
         postTranslate(-l * w, -t * h)
     }
-    Canvas(out).drawBitmap(source, matrix, Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG))
+    Canvas(out).drawBitmap(this, matrix, Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG))
     return out
 }
 
@@ -218,8 +218,7 @@ fun develop(source: Bitmap, edit: Edit): Bitmap {
  * [bitmap] as a JPEG carrying the camera's Exif from [exifFrom] (the glasses' HEIC), upright, with the time it
  * was taken and, when known, where.
  */
-fun jpegWithExif(
-    bitmap: Bitmap,
+fun Bitmap.jpegWithExif(
     exifFrom: File?,
     takenAt: Long,
     place: Place?,
@@ -227,7 +226,7 @@ fun jpegWithExif(
 ): ByteArray {
     scratch.parentFile?.mkdirs()
     try {
-        scratch.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, it) }
+        scratch.outputStream().use { this@jpegWithExif.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, it) }
         val exif = ExifInterface(scratch.path)
         val source = exifFrom?.let { runCatching { ExifInterface(it.path) }.getOrNull() }
         if (source != null) for (tag in COPIED) source.getAttribute(tag)
@@ -252,8 +251,8 @@ fun jpegWithExif(
             ExifInterface.TAG_ORIENTATION,
             ExifInterface.ORIENTATION_NORMAL.toString()
         )
-        exif.setAttribute(ExifInterface.TAG_PIXEL_X_DIMENSION, bitmap.width.toString())
-        exif.setAttribute(ExifInterface.TAG_PIXEL_Y_DIMENSION, bitmap.height.toString())
+        exif.setAttribute(ExifInterface.TAG_PIXEL_X_DIMENSION, this.width.toString())
+        exif.setAttribute(ExifInterface.TAG_PIXEL_Y_DIMENSION, this.height.toString())
         exif.setAttribute(ExifInterface.TAG_SOFTWARE, "Visor")
         if (place != null) writeGps(exif, place)
         exif.saveAttributes()
@@ -281,7 +280,7 @@ private fun writeGps(exif: ExifInterface, place: Place) {
  * A Google Motion Photo (format 1.0): the JPEG with an XMP packet that says a [clipLength]-byte MP4 follows it,
  * then the MP4. [presentationUs] is the clip's instant the photo shows, or -1.
  */
-fun motionPhoto(jpeg: ByteArray, clip: ByteArray, presentationUs: Long): ByteArray {
+fun ByteArray.motionPhoto(clip: ByteArray, presentationUs: Long): ByteArray {
     val xmp = """<x:xmpmeta xmlns:x="adobe:ns:meta/" x:xmptk="Visor">
  <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
   <rdf:Description rdf:about=""
@@ -304,8 +303,8 @@ fun motionPhoto(jpeg: ByteArray, clip: ByteArray, presentationUs: Long): ByteArr
   </rdf:Description>
  </rdf:RDF>
 </x:xmpmeta>"""
-    val out = ByteArrayOutputStream(jpeg.size + clip.size + 2048)
-    out.write(withXmp(jpeg, xmp))
+    val out = ByteArrayOutputStream(this.size + clip.size + 2048)
+    out.write(withXmp(this, xmp))
     out.write(clip)
     return out.toByteArray()
 }

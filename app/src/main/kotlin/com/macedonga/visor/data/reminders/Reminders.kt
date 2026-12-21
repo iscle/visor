@@ -106,7 +106,7 @@ class Reminders @Inject constructor(
     /** The reminder to show now that its alarm went, or null when it was done or let go meanwhile. */
     fun rang(id: String): Reminder? = kept.value.list.firstOrNull { it.id == id && !it.done && !it.deleted && it.dismissedAt == null }
 
-    override fun tars(now: Long): List<TAR> = kept.value.list.filter { it.ahead(now) }.map(::reminderTar)
+    override fun tars(now: Long): List<TAR> = kept.value.list.filter { it.ahead(now) }.map(Reminder::toTar)
 
     // The glasses rang it and the wearer let it go: as in Meta's app, that stays on the phone.
     override fun dismissed(id: String) = change(id, toMeta = false) { it.copy(dismissedAt = System.currentTimeMillis()) }
@@ -187,13 +187,13 @@ class Reminders @Inject constructor(
 }
 
 /** [r] as the glasses keep a reminder, the way Meta's app hands them over. */
-internal fun reminderTar(r: Reminder): TAR = tAR {
-    id = r.id
+internal fun Reminder.toTar(): TAR = tAR {
+    id = this@toTar.id
     type = TAR.Type.REMINDER
-    createdTimestampMs = r.createdAt
-    modifiedTimestampMs = r.modifiedAt
+    createdTimestampMs = this@toTar.createdAt
+    modifiedTimestampMs = this@toTar.modifiedAt
     source = tARSource { tarSourceApp = TARSourceApp.getDefaultInstance() }
-    title = r.title
-    r.dismissedAt?.let { dismissedTimestampMs = it }
-    r.at?.let { date = tARDateTrigger { triggerTimestampMs = it } }
+    title = this@toTar.title
+    this@toTar.dismissedAt?.let { dismissedTimestampMs = it }
+    this@toTar.at?.let { date = tARDateTrigger { triggerTimestampMs = it } }
 }

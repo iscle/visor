@@ -231,7 +231,7 @@ class KitTranscripts @Inject constructor(
         )
         ears.start()
         val mic = launch {
-            val why = headsetListen(context, address, ears::hearPcm)
+            val why = context.headsetListen(address, ears::hearPcm)
             fail(
                 KitException(
                     ErrorCode.FAILED,

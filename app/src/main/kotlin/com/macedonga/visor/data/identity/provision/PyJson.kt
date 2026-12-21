@@ -7,7 +7,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
 /** Python's `json.dumps(value)` with its defaults: `, ` and `: ` separators, ensure_ascii. */
-internal fun pyJsonDumps(element: JsonElement): String = StringBuilder().also { write(element, it) }.toString()
+internal fun JsonElement.pyJsonDumps(): String = StringBuilder().also { write(this@pyJsonDumps, it) }.toString()
 
 private fun write(element: JsonElement, out: StringBuilder) {
     when (element) {

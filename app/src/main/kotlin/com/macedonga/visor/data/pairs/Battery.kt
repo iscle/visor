@@ -127,7 +127,7 @@ class Battery @Inject constructor(
 
     private fun took(payload: ByteArray) {
         val pair = connection.state.value.target?.serial ?: return
-        val theirs = runCatching { glassesBattery(BatteryHomeResponse.parseFrom(payload)) }.getOrElse { e ->
+        val theirs = runCatching { BatteryHomeResponse.parseFrom(payload).glassesBattery() }.getOrElse { e ->
             log.add("Battery: the glasses' history does not read: ${e.message}")
             return
         }
@@ -154,7 +154,7 @@ class Battery @Inject constructor(
         override suspend fun respond(message: DataXMessage, connection: DataXConnection) {
             if (message.info.messageType != ADAPTIVE_QUERY) return
             val now = System.currentTimeMillis()
-            val wake = wakeTime(now, alarms.nextAlarmClock?.triggerTime, _wakeAt.value?.let { nextAt(it, now, ZoneId.systemDefault()) })
+            val wake = wakeTime(now, alarms.nextAlarmClock?.triggerTime, _wakeAt.value?.let { Battery.nextAt(it, now, ZoneId.systemDefault()) })
             val answer = adaptiveChargingAnswer {
                 type = if (wake != null) AdaptiveChargingAnswerType.ADAPTIVE_CHARGING_ANSWER_TYPE_WAKE_TIME
                 else AdaptiveChargingAnswerType.ADAPTIVE_CHARGING_ANSWER_TYPE_NOT_TONIGHT
@@ -176,12 +176,20 @@ class Battery @Inject constructor(
         private const val ADAPTIVE_QUERY = 1
         private const val ADAPTIVE_ANSWER = 2
         private const val AGAIN_MS = 60_000L
+
+        /** The next time the clock shows [minute] of the day. */
+        fun nextAt(minute: Int, now: Long, zone: ZoneId): Long {
+            val time = LocalTime.of(minute / 60 % 24, minute % 60)
+            val here = Instant.ofEpochMilli(now).atZone(zone)
+            val today = here.toLocalDate().atTime(time).atZone(zone)
+            return (if (today.isAfter(here)) today else here.toLocalDate().plusDays(1).atTime(time).atZone(zone)).toInstant().toEpochMilli()
+        }
     }
 }
 
 /** The glasses' own history as readings: levels, with the charger going on and off in between. */
-internal fun glassesBattery(response: BatteryHomeResponse): List<BatteryPoint> {
-    val events = response.events.eventsList.sortedBy { it.timestampMs }
+internal fun BatteryHomeResponse.glassesBattery(): List<BatteryPoint> {
+    val events = this.events.eventsList.sortedBy { it.timestampMs }
     // Nothing says how the first levels were taken, unless the charger is taken off before it is put on.
     var charging = events.firstOrNull { it.hasChargingEvent() }?.chargingEvent?.type == ChargingEventType.CHARGING_END
     return events.mapNotNull { e ->
@@ -198,10 +206,3 @@ internal fun glassesBattery(response: BatteryHomeResponse): List<BatteryPoint> {
     }
 }
 
-/** The next time the clock shows [minute] of the day. */
-internal fun nextAt(minute: Int, now: Long, zone: ZoneId): Long {
-    val time = LocalTime.of(minute / 60 % 24, minute % 60)
-    val here = Instant.ofEpochMilli(now).atZone(zone)
-    val today = here.toLocalDate().atTime(time).atZone(zone)
-    return (if (today.isAfter(here)) today else here.toLocalDate().plusDays(1).atTime(time).atZone(zone)).toInstant().toEpochMilli()
-}

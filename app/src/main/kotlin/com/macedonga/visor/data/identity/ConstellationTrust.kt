@@ -27,8 +27,8 @@ class ConstellationTrustExchange(
         require(connection.hasReader) { "the trust exchange bounds its wait, which needs the session's reader" }
         val ours = connection.openChannel(SERVICE)
         val trust = enableTrust {
-            keyTag = hintHash(publicKey, keySalt).toByteString()
-            signature = signDigest(key, binding.txChallenge()).toByteString()
+            keyTag = publicKey.hintHash(keySalt).toByteString()
+            signature = key.signDigest(binding.txChallenge()).toByteString()
             manifestVersion = this@ConstellationTrustExchange.manifestVersion
             clientVersion = CLIENT_VERSION
         }

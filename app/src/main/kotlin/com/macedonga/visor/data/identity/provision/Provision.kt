@@ -9,9 +9,9 @@ import com.macedonga.visor.data.glasses.protocol.ServiceId
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.identity.MetaPost
 import com.macedonga.visor.data.identity.point64
-import com.macedonga.visor.data.identity.publicKeyOf
+import com.macedonga.visor.data.identity.publicKey64
 import com.macedonga.visor.data.identity.pyUrlencode
-import com.macedonga.visor.data.identity.readPrivateKeyPem
+import com.macedonga.visor.data.identity.pemToPrivateKey
 import com.macedonga.visor.data.identity.token.checkSession
 import com.macedonga.visor.data.identity.token.errorMessage
 import com.macedonga.visor.data.proto.meta.identity.IdentityResponse
@@ -49,27 +49,30 @@ private fun hwAppToken(): String = BuildConfig.META_HW_TOKEN.ifEmpty {
 }
 
 /** What a receipt says, or nothing when it is not JSON. */
-internal fun receiptInfo(receipt: StartChangeOwnerRequest): JsonObject = try {
-    Json.parseToJsonElement(receipt.pendingReceipt).jsonObject
+internal fun StartChangeOwnerRequest.receiptInfo(): JsonObject = try {
+    Json.parseToJsonElement(this.pendingReceipt).jsonObject
 } catch (error: Exception) {
     JsonObject(emptyMap())
 }
 
 /** An owner key in the two forms the flow and the store need. */
 class OwnerKey(val pem: ByteArray, val publicKey64: ByteArray)
+ {
+    companion object {
+        /** A fresh EC P-256 owner key, as a PKCS#8 PEM. */
+        fun generate(): OwnerKey {
+            val generator = KeyPairGenerator.getInstance("EC")
+            generator.initialize(ECGenParameterSpec("secp256r1"))
+            val pair = generator.generateKeyPair()
+            val body = Base64.getMimeEncoder(64, "\n".toByteArray()).encodeToString(pair.private.encoded)
+            val pem = "-----BEGIN PRIVATE KEY-----\n$body\n-----END PRIVATE KEY-----\n".toByteArray(Charsets.US_ASCII)
+            return OwnerKey(pem, (pair.public as ECPublicKey).point64())
+        }
 
-/** A fresh EC P-256 owner key, as a PKCS#8 PEM. */
-fun generateOwnerKey(): OwnerKey {
-    val generator = KeyPairGenerator.getInstance("EC")
-    generator.initialize(ECGenParameterSpec("secp256r1"))
-    val pair = generator.generateKeyPair()
-    val body = Base64.getMimeEncoder(64, "\n".toByteArray()).encodeToString(pair.private.encoded)
-    val pem = "-----BEGIN PRIVATE KEY-----\n$body\n-----END PRIVATE KEY-----\n".toByteArray(Charsets.US_ASCII)
-    return OwnerKey(pem, point64(pair.public as ECPublicKey))
+        /** Load an existing owner key in the same shape [generateOwnerKey] returns. */
+        fun fromPem(pem: ByteArray): OwnerKey = OwnerKey(pem, pem.pemToPrivateKey().publicKey64())
+    }
 }
-
-/** Load an existing owner key in the same shape [generateOwnerKey] returns. */
-fun ownerKeyFromPem(pem: ByteArray): OwnerKey = OwnerKey(pem, publicKeyOf(readPrivateKeyPem(pem)))
 
 /** pair_request then pair. */
 class PairingBackend(private val token: String, private val meta: MetaPost) {
@@ -98,13 +101,13 @@ class PairingBackend(private val token: String, private val meta: MetaPost) {
         val text = String(reply.body, Charsets.UTF_8)
         val payload = runCatching { Json.parseToJsonElement(text).jsonObject }.getOrNull()
             ?: throw ProvisioningError("$method: HTTP ${reply.status} ${text.take(300)}")
-        checkSession(payload)
+        payload.checkSession()
         payload.errorMessage()?.let { throw ProvisioningError("$method: $it") }
         if (reply.status >= 400) throw ProvisioningError("$method: HTTP ${reply.status} ${text.take(300)}")
         val value = payload[receiptKey] ?: throw ProvisioningError("$method: no $receiptKey in the response")
         val signature = (payload["receipt_signature"] as? JsonPrimitive)?.content
             ?: throw ProvisioningError("$method: no receipt_signature in the response")
-        val json = if (value is JsonPrimitive && value.isString) value.content else pyJsonDumps(value)
+        val json = if (value is JsonPrimitive && value.isString) value.content else value.pyJsonDumps()
         return startChangeOwnerRequest {
             // The MIME decoder skips characters outside the base64 alphabet.
             this.pendingReceiptSignature = Base64.getMimeDecoder().decode(signature).toByteString()
@@ -116,14 +119,12 @@ class PairingBackend(private val token: String, private val meta: MetaPost) {
         val fields = common()
         fields["device_cert"] = Base64.getEncoder().encodeToString(identity.certificate.toByteArray())
         fields["serial_number"] = identity.serial
-        fields["additional_data"] = pyJsonDumps(
-            buildJsonObject {
+        fields["additional_data"] = (buildJsonObject {
                 put("device_nonce", Base64.getEncoder().encodeToString(deviceNonce.toByteArray()))
                 put("app_pubkey", Base64.getEncoder().encodeToString(appPubkey))
                 // As the Meta app sends it, empty or not.
                 put("secondary_cert", Base64.getEncoder().encodeToString(identity.secondaryCertificate.toByteArray()))
-            },
-        )
+            }).pyJsonDumps()
         return post("pair_request", fields, "pending_ownership_receipt")
     }
 

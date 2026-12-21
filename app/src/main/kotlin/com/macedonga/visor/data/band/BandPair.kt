@@ -147,7 +147,7 @@ class BandPair @Inject constructor(
      */
     private suspend fun viaManifest(glasses: String): Linked {
         val band = bands.forGlasses(glasses) ?: return Linked.NO
-        val key = band.publicKey?.let(::rawPublicKey) ?: return Linked.NO
+        val key = band.publicKey?.let(ByteArray::rawPublicKey) ?: return Linked.NO
         val state = connection.state.value
         val address = (state.target?.link as? GlassesLink.Bluetooth)?.address ?: return Linked.NO
         val build = state.info?.build ?: return Linked.NO
@@ -173,7 +173,7 @@ class BandPair @Inject constructor(
             }
             if (!toDisplay(
                     CamControl.OVERRIDE_RULE,
-                    camControl.bandRule(keyHint(key)),
+                    camControl.bandRule(key.keyHint()),
                     service = CamControl.SERVICE
                 )
             ) {
@@ -197,8 +197,8 @@ class BandPair @Inject constructor(
         val band = bands.forGlasses(glasses) ?: throw Stop(BandPairReason.FAILED, "no band set up")
         // The key the Display's lease hints name; the PAIR hint must name it too.
         val key =
-            band.publicKey?.let(::rawPublicKey) ?: throw Stop(BandPairReason.FAILED, "no band key")
-        val hint = keyHint(key)
+            band.publicKey?.let(ByteArray::rawPublicKey) ?: throw Stop(BandPairReason.FAILED, "no band key")
+        val hint = key.keyHint()
         _status.value = BandPairStatus.Running(BandPairStep.BAND)
         val display = peers.refresh() ?: throw noAnswer("glasses")
         if (BtPeer.JUST_WORKS !in display.supportedPairingMethodsValueList || BtPeer.TOPOLOGY_SWITCHING !in display.supportedCapabilitiesValueList) {

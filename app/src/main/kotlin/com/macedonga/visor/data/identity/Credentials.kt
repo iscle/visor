@@ -16,18 +16,18 @@ class CredentialsException(message: String, cause: Throwable? = null) :
 /** The owner key of an [IdentityBundle]. */
 class BundleCredentials(private val bundle: IdentityBundle) {
 
-    val appEcKey: PrivateKey by lazy { readPrivateKeyPem(bundle.privateKeyPem) }
+    val appEcKey: PrivateKey by lazy { bundle.privateKeyPem.pemToPrivateKey() }
 
     /** The public key as 64 raw bytes, x then y. */
-    val appPublicKey: ByteArray by lazy { publicKeyOf(appEcKey) }
+    val appPublicKey: ByteArray by lazy { appEcKey.publicKey64() }
 
     /** Says which identity, never anything about the key. */
     override fun toString(): String = "BundleCredentials(serial=${bundle.serial})"
 }
 
 /** The 64 raw bytes of a private key's public half. */
-internal fun publicKeyOf(key: PrivateKey): ByteArray {
-    val ec = key as? ECPrivateKey
+internal fun PrivateKey.publicKey64(): ByteArray {
+    val ec = this as? ECPrivateKey
         ?: throw CredentialsException("the owner key is not an elliptic curve key")
     val point = SECP256R1.g.multiply(ec.s).normalize()
     return point.affineXCoord.encoded + point.affineYCoord.encoded
@@ -36,8 +36,8 @@ internal fun publicKeyOf(key: PrivateKey): ByteArray {
 private val SECP256R1 = ECNamedCurveTable.getByName("secp256r1")
 
 /** The EC private key in a PKCS#8 or SEC1 PEM. */
-fun readPrivateKeyPem(pem: ByteArray): PrivateKey {
-    val text = String(pem, Charsets.US_ASCII)
+fun ByteArray.pemToPrivateKey(): PrivateKey {
+    val text = String(this, Charsets.US_ASCII)
     return when {
         text.contains(ENCRYPTED_HEADER) -> throw CredentialsException("the owner key is encrypted")
 

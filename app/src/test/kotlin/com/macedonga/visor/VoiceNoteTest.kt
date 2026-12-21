@@ -2,7 +2,7 @@ package com.macedonga.visor
 
 import com.macedonga.visor.data.assistant.NoteEars
 import com.macedonga.visor.data.assistant.VoiceNotes
-import com.macedonga.visor.data.assistant.noteSummaryOf
+import com.macedonga.visor.data.assistant.toNoteSummary
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.proto.meta.assistant.voiceMemoStreamHeader
 import com.macedonga.visor.data.proto.meta.smartglass.voicenotes.InviteToJoin
@@ -169,10 +169,10 @@ class VoiceNoteTest {
     @Test fun `the model's answer is read however it wraps the JSON`() {
         assertEquals(
             NoteSummary("Trip", "Pack bags.", listOf("Book train")),
-            noteSummaryOf("Here it is:\n```json\n{\"title\": \"Trip\", \"summary\": \"Pack bags.\", \"action_items\": [\"Book train\", \" \"]}\n```"),
+            ("Here it is:\n```json\n{\"title\": \"Trip\", \"summary\": \"Pack bags.\", \"action_items\": [\"Book train\", \" \"]}\n```").toNoteSummary(),
         )
-        assertEquals("not JSON, the words are the summary", NoteSummary("", "Just words.", emptyList()), noteSummaryOf(" Just words. "))
-        assertEquals("a bad list costs only itself", NoteSummary("T", "S", emptyList()), noteSummaryOf("""{"title":"T","summary":"S","action_items":"none"}"""))
+        assertEquals("not JSON, the words are the summary", NoteSummary("", "Just words.", emptyList()), (" Just words. ").toNoteSummary())
+        assertEquals("a bad list costs only itself", NoteSummary("T", "S", emptyList()), ("""{"title":"T","summary":"S","action_items":"none"}""").toNoteSummary())
     }
 
     @Test fun `the last words, heard after the end, are kept`() = lineTest { line ->

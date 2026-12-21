@@ -24,8 +24,8 @@ import com.macedonga.visor.data.assistant.api.RealtimeSession
 import com.macedonga.visor.data.assistant.api.ResponseItem
 import com.macedonga.visor.data.assistant.api.SessionMessage
 import com.macedonga.visor.data.assistant.api.Typed
-import com.macedonga.visor.data.assistant.api.argumentsOf
-import com.macedonga.visor.data.assistant.api.element
+import com.macedonga.visor.data.assistant.api.toArguments
+import com.macedonga.visor.data.assistant.api.toElement
 import com.macedonga.visor.data.assistant.api.liveError
 import com.macedonga.visor.domain.model.assistant.AssistantConfig
 import com.macedonga.visor.domain.model.assistant.Provider
@@ -88,8 +88,8 @@ internal interface LivePlayout {
 
 internal enum class LiveProtocol { GEMINI, OPENAI_GPT_LIVE, OPENAI_REALTIME }
 
-internal fun liveProtocolFor(provider: Provider, model: String): LiveProtocol = when {
-    provider == Provider.GEMINI -> LiveProtocol.GEMINI
+internal fun Provider.liveProtocol(model: String): LiveProtocol = when {
+    this == Provider.GEMINI -> LiveProtocol.GEMINI
     model.trim().lowercase().startsWith("gpt-live") -> LiveProtocol.OPENAI_GPT_LIVE
     else -> LiveProtocol.OPENAI_REALTIME
 }
@@ -124,7 +124,7 @@ internal class LiveModelSession(
     private val voice = config.effectiveLiveVoice
     private val key = config.effectiveLiveKey
     private val api = config.effectiveLiveApi
-    private val protocol = liveProtocolFor(provider, model)
+    private val protocol = provider.liveProtocol(model)
     private val vision = config.vision && provider != Provider.GROK
     private val webSearch =
         config.webSearch && (provider == Provider.GEMINI || provider == Provider.OPENAI || provider == Provider.GROK)
@@ -210,7 +210,7 @@ internal class LiveModelSession(
         val bytes = synchronized(micLock) {
             val resampled = micResampler.push(samples)
             if (resampled.isEmpty()) return
-            micStaging += pcmToBytes(resampled)
+            micStaging += resampled.toPcmBytes()
             if (micStaging.size < minSendBytes) return
             val chunk = micStaging
             micStaging = ByteArray(0)
@@ -427,7 +427,7 @@ internal class LiveModelSession(
             config.provider == Provider.OPENAI && it.isNotBlank() && !isLiveModelId(it)
         }
             ?: DEFAULT_GPT_LIVE_BACKEND
-        val tools = serverTools() + toolset.functions.map { element(it) }
+        val tools = serverTools() + toolset.functions.map { it.toElement() }
         val backend = GptLiveSession.Backend(
             delegationModel,
             toolset.instructions,
@@ -440,10 +440,10 @@ internal class LiveModelSession(
 
     /** The search the service runs itself, when it is on. */
     private fun serverTools(): List<JsonElement> =
-        if (webSearch) listOf(element(Typed("web_search"))) else emptyList()
+        if (webSearch) listOf(Typed("web_search").toElement()) else emptyList()
 
     private fun sendRealtimeUpdate(socket: WebSocket, legacy: Boolean) {
-        val functions = toolset.functions.map { element(it) }.ifEmpty { null }
+        val functions = toolset.functions.map { it.toElement() }.ifEmpty { null }
         val toolChoice = if (functions == null) null else "auto"
         val session = when {
             provider == Provider.GROK -> RealtimeSession(
@@ -514,7 +514,7 @@ internal class LiveModelSession(
             return
         }
         if (event.error is JsonObject) {
-            val msg = liveError(event.error, event.error.toString())
+            val msg = event.error.liveError(event.error.toString())
             if (!readyDeferred.isCompleted) readyDeferred.completeExceptionally(
                 IllegalStateException(msg)
             )
@@ -624,7 +624,7 @@ internal class LiveModelSession(
             }
 
             "error" -> {
-                val msg = liveError(event.error, raw)
+                val msg = event.error.liveError(raw)
                 if (!readyDeferred.isCompleted) readyDeferred.completeExceptionally(
                     IllegalStateException(msg)
                 )
@@ -719,7 +719,7 @@ internal class LiveModelSession(
             }
 
             "error" -> {
-                val msg = liveError(event.error, raw)
+                val msg = event.error.liveError(raw)
                 if (!ready && !legacyRealtimeRetried && provider != Provider.GROK &&
                     ("session.type" in msg || "output_modalities" in msg || "unknown_parameter" in msg.lowercase())
                 ) {
@@ -768,12 +768,12 @@ internal class LiveModelSession(
             try {
                 var attachedPhoto: ByteArray? = null
                 for (call in calls) {
-                    val outcome = runToolAndRecord(call.name, argumentsOf(call.arguments))
+                    val outcome = runToolAndRecord(call.name, call.arguments.toArguments())
                     socket.send(
                         VisorJson.encodeToString(
                             ItemCreate(
                                 itemCreateType,
-                                element(FunctionOutput(call.id, outcome.result.text))
+                                FunctionOutput(call.id, outcome.result.text).toElement()
                             )
                         )
                     )
@@ -829,11 +829,11 @@ internal class LiveModelSession(
         val dataUrl = "data:image/jpeg;base64," + Base64.getEncoder().encodeToString(jpeg)
         val item = MessageItem(
             listOf(
-                element(InputText("Current view from the wearer's glasses.")),
-                element(InputImage(dataUrl))
+                InputText("Current view from the wearer's glasses.").toElement(),
+                InputImage(dataUrl).toElement()
             )
         )
-        socket.send(VisorJson.encodeToString(ItemCreate(itemCreateType, element(item))))
+        socket.send(VisorJson.encodeToString(ItemCreate(itemCreateType, item.toElement())))
     }
 
     private fun scheduleGptLiveTurnEnd() {
@@ -928,7 +928,7 @@ internal class LiveModelSession(
             val even = combined.size and 1.inv()
             carryByte = if (combined.size > even) combined[even].toInt() and 0xFF else -1
             if (even == 0) return
-            samples = bytesToPcm(combined, even)
+            samples = combined.toPcm(even)
             val turn = if (currentTurn == null || currentTurn!!.done) {
                 TurnState(photo = if (vision) latestFrame else null).also { currentTurn = it }
             } else currentTurn!!

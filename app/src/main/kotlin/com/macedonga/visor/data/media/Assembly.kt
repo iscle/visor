@@ -205,15 +205,15 @@ class Assembly(
         landscape: Boolean
     ): Kept {
         val main = File(dir, MAIN)
-        val whole = decodeStill(main)
+        val whole = main.decodeStill()
         val motion = File(dir, MOTION).takeIf { type == CaptureType.LIVE && it.exists() }
-        val frames = readFrames(File(dir, FRAMES)).orEmpty()
+        val frames = File(dir, FRAMES).readFrames().orEmpty()
         // The clip is matched against the whole frame, which it shows.
-        val key = motion?.let { matchFrame(it, whole) }
+        val key = motion?.let { it.matchFrame(whole) }
         val bitmap =
-            if (landscape) landscapeCrop(whole).also { if (it !== whole) whole.recycle() } else whole
+            if (landscape) whole.landscapeCrop().also { if (it !== whole) whole.recycle() } else whole
         val jpeg = try {
-            jpegWithExif(bitmap, main, takenAt, place, File(scratch, "$handle.jpg"))
+            bitmap.jpegWithExif(main, takenAt, place, File(scratch, "$handle.jpg"))
         } finally {
             bitmap.recycle()
         }
@@ -224,7 +224,7 @@ class Assembly(
             frames.size == 1 -> frames[0].timeNs
             else -> 0
         }
-        val bytes = if (motion != null) motionPhoto(jpeg, motion.readBytes(), keyUs) else jpeg
+        val bytes = if (motion != null) jpeg.motionPhoto(motion.readBytes(), keyUs) else jpeg
         val (uri, where) = insert(Format.JPEG, takenAt) { it.write(bytes) }
         val what = if (motion != null) "live photo" else "photo"
         say(if (landscape) "Saved a landscape $what: $where" else "Saved a $what: $where")
@@ -252,9 +252,7 @@ class Assembly(
         steadiness: Int
     ): Finished? =
         runSuspendCatching {
-            finishVideo(
-                context,
-                main,
+            context.finishVideo(main,
                 made,
                 File(dir, IMU),
                 File(dir, FRAMES),
@@ -296,7 +294,7 @@ class Assembly(
         val uri = resolver.insert(collection, values) ?: error("the gallery would not take it")
         try {
             checkNotNull(resolver.openOutputStream(uri)).use(write)
-            val where = publish(resolver, uri)
+            val where = resolver.publish(uri)
             albums.follow(uri, album, video)
             return uri to where
         } catch (error: Exception) {

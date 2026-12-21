@@ -1,5 +1,6 @@
 package com.macedonga.visor.data.phone
 
+import javax.inject.Inject
 import android.app.Activity
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
@@ -22,7 +23,14 @@ import kotlinx.coroutines.withTimeoutOrNull
  * One picture, with an optional caption, as an MMS through Android's MMS service: an M-Send.req (OMA MMS 1.2) with a
  * multipart/related body of SMIL, the JPEG and the text. Android files what a non-default app sends in the SMS store.
  */
-object Mms {
+class Mms @Inject constructor() {
+    companion object {
+        private const val DEFAULT_MAX_BYTES = 300 * 1024
+        private const val PDU_ROOM = 8 * 1024
+        private const val MAX_SIDE = 1600
+        private const val SEND_TIMEOUT_MS = 120_000L
+    }
+
     /** Sends [image] to [to]; null when the carrier took it, else why not. */
     suspend fun send(context: Context, to: String, image: ByteArray, caption: String): String? {
         val jpeg = fit(image, maxBytes(context)) ?: return "The picture could not be read"
@@ -198,9 +206,4 @@ object Mms {
         } while (n > 0)
         return ByteArray(groups.size) { i -> (groups[groups.size - 1 - i] or if (i < groups.size - 1) 0x80 else 0).toByte() }
     }
-
-    private const val DEFAULT_MAX_BYTES = 300 * 1024
-    private const val PDU_ROOM = 8 * 1024
-    private const val MAX_SIDE = 1600
-    private const val SEND_TIMEOUT_MS = 120_000L
 }

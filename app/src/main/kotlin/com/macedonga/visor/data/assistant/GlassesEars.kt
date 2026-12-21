@@ -57,7 +57,7 @@ class GlassesEars(
     private val scope = scopes.io("GlassesEars")
 
     // On-device models go by language and region: the glasses say "en", the phone may hold "en-GB" only.
-    private var tag = speechTag(locale)
+    private var tag = locale.speechTag()
     private var recognizer: SpeechRecognizer? = null
     private var pipe: Array<ParcelFileDescriptor>? = null
     // The open pipe's audio, its own for each pipe, so the writer of an old one never takes the new one's. Full, the
@@ -230,7 +230,7 @@ class GlassesEars(
                 usingOnDevice = onDevice
                 it.setRecognitionListener(Listener())
             }
-        val intent = recognizeIntent(tag).apply {
+        val intent = tag.recognizeIntent().apply {
             putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE, read)
             putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_ENCODING, AudioFormat.ENCODING_PCM_16BIT)
             putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_CHANNEL_COUNT, 1)
@@ -446,7 +446,7 @@ private fun wav16k(samples: ShortArray): ByteArray {
  * `[u32 LE len][u32 LE ms][5 bytes]`, then `[u32 LE opus len][opus]` up to len (#80).
  */
 internal class MicOpusDecoder(private val onProblem: (String) -> Unit) {
-    private val codec = opusDecoder()
+    private val codec = MicOpusDecoder.newCodec()
     private val info = MediaCodec.BufferInfo()
     private var odd: ByteArray? = null
     private var formatSaid = false
@@ -473,7 +473,7 @@ internal class MicOpusDecoder(private val onProblem: (String) -> Unit) {
                 }
                 val packet = ByteArray(n).also { b.get(it) }
                 decodePacket(packet, clockMs, onSamples)
-                clockMs += opusDurationUs(packet) / 1000
+                clockMs += packet.opusDurationUs() / 1000
             }
             return
         }
@@ -517,7 +517,7 @@ internal class MicOpusDecoder(private val onProblem: (String) -> Unit) {
         for (packet in packets) {
             clockMs = t
             decodePacket(packet, t, onSamples)
-            t += opusDurationUs(packet) / 1000
+            t += packet.opusDurationUs() / 1000
         }
         return true
     }
@@ -530,7 +530,7 @@ internal class MicOpusDecoder(private val onProblem: (String) -> Unit) {
         if (closed) return
         for (packet in packets) {
             decodePacket(packet, clockMs, onSamples)
-            clockMs += opusDurationUs(packet) / 1000
+            clockMs += packet.opusDurationUs() / 1000
         }
     }
 
@@ -605,22 +605,44 @@ internal class MicOpusDecoder(private val onProblem: (String) -> Unit) {
         codec.release()
     }
 
-    private companion object {
+    companion object {
         // A grouped record's head after its length: the time and five bytes not decoded yet.
-        const val GROUP_HEAD = 9
+        private const val GROUP_HEAD = 9
+
+        /** SILK wideband in an Opus decoder: an OpusHead for one channel at 16 kHz, no pre-skip, the usual pre-roll. */
+        fun newCodec(): MediaCodec {
+            val head = ByteBuffer.allocate(19).order(ByteOrder.LITTLE_ENDIAN)
+                .put("OpusHead".toByteArray()).put(1).put(1).putShort(0).putInt(16_000).putShort(0).put(0)
+            head.flip()
+            val format = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_OPUS, 48_000, 1).apply {
+                setByteBuffer("csd-0", head)
+                setByteBuffer(
+                    "csd-1",
+                    ByteBuffer.allocate(8).order(ByteOrder.nativeOrder()).putLong(0).apply { flip() })
+                setByteBuffer(
+                    "csd-2",
+                    ByteBuffer.allocate(8).order(ByteOrder.nativeOrder()).putLong(80_000_000)
+                        .apply { flip() })
+                setInteger(MediaFormat.KEY_PCM_ENCODING, AudioFormat.ENCODING_PCM_16BIT)
+            }
+            return MediaCodec.createDecoderByType(MediaFormat.MIMETYPE_AUDIO_OPUS).apply {
+                configure(format, null, null, 0)
+                start()
+            }
+        }
     }
 }
 
 /** A recogniser language tag with a region, which the on-device models need. */
-fun speechTag(locale: Locale): String = when {
-    locale.country.isNotEmpty() -> locale.toLanguageTag()
-    locale.language.isEmpty() -> "en-US"
-    else -> ULocale.addLikelySubtags(ULocale.forLocale(locale)).country.let { if (it.isEmpty()) locale.language else "${locale.language}-$it" }
+fun Locale.speechTag(): String = when {
+    this.country.isNotEmpty() -> this.toLanguageTag()
+    this.language.isEmpty() -> "en-US"
+    else -> ULocale.addLikelySubtags(ULocale.forLocale(this)).country.let { if (it.isEmpty()) this@speechTag.language else "${this@speechTag.language}-$it" }
 }
 
-internal fun recognizeIntent(tag: String): Intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+internal fun String.recognizeIntent(): Intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
     .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-    .putExtra(RecognizerIntent.EXTRA_LANGUAGE, tag)
+    .putExtra(RecognizerIntent.EXTRA_LANGUAGE, this)
 
 /** One Opus packet through [opusDecoder], out as 16 kHz mono. A packet with no free input buffer is dropped: [onDropped]. */
 internal fun MediaCodec.decode16k(
@@ -697,24 +719,3 @@ private fun pcmWords(f: MediaFormat): String {
     } Hz, ${f.getInteger(MediaFormat.KEY_CHANNEL_COUNT, 0)} ch, $encoding"
 }
 
-/** SILK wideband in an Opus decoder: an OpusHead for one channel at 16 kHz, no pre-skip, the usual pre-roll. */
-internal fun opusDecoder(): MediaCodec {
-    val head = ByteBuffer.allocate(19).order(ByteOrder.LITTLE_ENDIAN)
-        .put("OpusHead".toByteArray()).put(1).put(1).putShort(0).putInt(16_000).putShort(0).put(0)
-    head.flip()
-    val format = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_OPUS, 48_000, 1).apply {
-        setByteBuffer("csd-0", head)
-        setByteBuffer(
-            "csd-1",
-            ByteBuffer.allocate(8).order(ByteOrder.nativeOrder()).putLong(0).apply { flip() })
-        setByteBuffer(
-            "csd-2",
-            ByteBuffer.allocate(8).order(ByteOrder.nativeOrder()).putLong(80_000_000)
-                .apply { flip() })
-        setInteger(MediaFormat.KEY_PCM_ENCODING, AudioFormat.ENCODING_PCM_16BIT)
-    }
-    return MediaCodec.createDecoderByType(MediaFormat.MIMETYPE_AUDIO_OPUS).apply {
-        configure(format, null, null, 0)
-        start()
-    }
-}

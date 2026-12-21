@@ -48,12 +48,12 @@ private fun buildEnableTrust(credentials: BundleCredentials, txChallenge: ByteAr
 
 /** The link's channel binding signed as the glasses check it. */
 private fun signChallenge(credentials: BundleCredentials, challenge: ByteArray): ByteArray =
-    signDigest(credentials.appEcKey, challenge)
+    credentials.appEcKey.signDigest(challenge)
 
 /** A SHA-256 [digest] signed as the glasses check signatures: NONEwithECDSA, r then low s, 64 bytes. */
-internal fun signDigest(key: PrivateKey, digest: ByteArray): ByteArray {
+internal fun PrivateKey.signDigest(digest: ByteArray): ByteArray {
     val signer = Signature.getInstance("NONEwithECDSA")
-    signer.initSign(key)
+    signer.initSign(this)
     signer.update(digest)
     val (r, s) = StandardDSAEncoding.INSTANCE.decode(SECP256R1_ORDER, signer.sign())
     val canonical = if (s > HALF_ORDER) SECP256R1_ORDER.subtract(s) else s

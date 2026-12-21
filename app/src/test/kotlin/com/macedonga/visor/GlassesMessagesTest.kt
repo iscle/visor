@@ -6,7 +6,8 @@ import com.macedonga.visor.data.glasses.connection.decodeDeviceStatePush
 import com.macedonga.visor.data.glasses.connection.decodeInputs
 import com.macedonga.visor.data.glasses.connection.decodePeerDeviceInfo
 import com.macedonga.visor.data.glasses.connection.parseSoftApInfo
-import com.macedonga.visor.data.glasses.settings.decodeSync
+
+import com.macedonga.visor.data.glasses.settings.toSyncReply
 import com.macedonga.visor.domain.model.glasses.Battery
 import com.macedonga.visor.domain.model.glasses.CAMERA_VIDEO_STARTED
 import com.macedonga.visor.domain.model.glasses.CaseBattery
@@ -41,27 +42,27 @@ class GlassesMessagesTest {
 
     @Test
     fun `the device state, plain, and wrapped as the Display sends it`() {
-        val camera = decodeDeviceStatePush(full, display = false, base = null).camera
+        val camera = full.decodeDeviceStatePush(display = false, base = null).camera
         val expected = state.copy(camera = camera, hinge = HINGE_CLOSED)
         assertEquals(CAMERA_VIDEO_STARTED, camera)
-        assertEquals(expected, decodeDeviceStatePush(full, display = false, base = null))
-        assertEquals(expected, decodeDeviceStatePush(Pb.bytes(1, full) + Pb.int(2, 1), display = true, base = null))
-        assertEquals(expected, decodeDeviceStatePush(Pb.bytes(1, full) + Pb.bytes(2, Pb.int(1, 1)), display = true, base = null))
-        assertEquals("only the lock: nothing changes", expected, decodeDeviceStatePush(Pb.int(2, 1), display = true, base = expected))
-        assertEquals("a push of one field keeps the rest", expected.copy(mount = "DOFF"), decodeDeviceStatePush(Pb.int(9, 2), display = false, base = expected))
-        assertEquals("a field set to 0 counts", "NONE", decodeDeviceStatePush(Pb.int(9, 0), display = false, base = expected).mount)
-        assertEquals("an empty battery is there, at 0", Battery(0, false, "NO_DATA", "UNKNOWN", 0.0, 0.0), decodeDeviceStatePush(Pb.bytes(1, ByteArray(0)), display = false, base = null).battery)
-        val cold = decodeDeviceStatePush(Pb.bytes(1, ints(4 to -2_500)) + Pb.bytes(2, ints(3 to -1, 7 to 100)), display = false, base = null)
+        assertEquals(expected, full.decodeDeviceStatePush(display = false, base = null))
+        assertEquals(expected, (Pb.bytes(1, full) + Pb.int(2, 1)).decodeDeviceStatePush(display = true, base = null))
+        assertEquals(expected, (Pb.bytes(1, full) + Pb.bytes(2, Pb.int(1, 1))).decodeDeviceStatePush(display = true, base = null))
+        assertEquals("only the lock: nothing changes", expected, Pb.int(2, 1).decodeDeviceStatePush(display = true, base = expected))
+        assertEquals("a push of one field keeps the rest", expected.copy(mount = "DOFF"), Pb.int(9, 2).decodeDeviceStatePush(display = false, base = expected))
+        assertEquals("a field set to 0 counts", "NONE", Pb.int(9, 0).decodeDeviceStatePush(display = false, base = expected).mount)
+        assertEquals("an empty battery is there, at 0", Battery(0, false, "NO_DATA", "UNKNOWN", 0.0, 0.0), (Pb.bytes(1, ByteArray(0))).decodeDeviceStatePush(display = false, base = null).battery)
+        val cold = (Pb.bytes(1, ints(4 to -2_500)) + Pb.bytes(2, ints(3 to -1, 7 to 100))).decodeDeviceStatePush(display = false, base = null)
         assertEquals(-2.5, cold.battery!!.temperatureC, 0.0); assertEquals(false to -1, cold.case!!.run { known to level })
-        assertEquals(40, decodeDeviceStatePush(Pb.bytes(2, ints(3 to 40, 7 to 100) + Pb.text(5, "0.0.0")), display = false, base = null).case!!.percent)
+        assertEquals(40, (Pb.bytes(2, ints(3 to 40, 7 to 100) + Pb.text(5, "0.0.0"))).decodeDeviceStatePush(display = false, base = null).case!!.percent)
     }
 
     @Test
     fun `touches and presses`() {
         val all = listOf(GlassesInput("captouch", "DOUBLE_TAP"), GlassesInput("capture_button", "SHORT_PRESS_DOWN"), GlassesInput("action_button", "LONG_PRESS_UP"))
-        assertEquals(all, decodeInputs(2008, full, display = false)); assertEquals(all, decodeInputs(2008, Pb.bytes(1, full), display = true))
-        assertEquals("the snapshot repeats old ones", 0, decodeInputs(2005, full, display = false).size)
-        assertEquals(0, decodeInputs(2008, ints(4 to 0, 5 to 77), display = false).size)
+        assertEquals(all, full.decodeInputs(2008, display = false)); assertEquals(all, Pb.bytes(1, full).decodeInputs(2008, display = true))
+        assertEquals("the snapshot repeats old ones", 0, full.decodeInputs(2005, display = false).size)
+        assertEquals(0, (ints(4 to 0, 5 to 77)).decodeInputs(2008, display = false).size)
     }
 
     @Test
@@ -90,7 +91,7 @@ class GlassesMessagesTest {
     fun `an object of the settings store keeps what nobody knows`() {
         val raw = Pb.bytes(6, Pb.text(1, "u") + Pb.text(2, "kv") + Pb.bytes(3, byteArrayOf(-1, 65)) + Pb.int(8, 1)) + Pb.int(9, 1) + Pb.text(99, "x")
         val sync = Pb.bytes(16, Pb.text(12, "kv") + Pb.bytes(11, Pb.text(1, "w") + Pb.int(2, 7)) + Pb.bytes(13, raw) + Pb.bytes(13, Pb.bytes(6, ByteArray(0)))) + Pb.int(17, 1) + Pb.text(20, "inner")
-        val reply = decodeSync(Pb.int(1, 1) + Pb.bytes(2, sync))
+        val reply = (Pb.int(1, 1) + Pb.bytes(2, sync)).toSyncReply()
         val o = reply.objects.single()
         assertArrayEquals(raw, o.raw); assertArrayEquals(byteArrayOf(-1, 65), o.bytes)
         assertEquals(listOf<Any>("u", "kv", "\uFFFDA", true), listOf(o.uri, o.type, o.data, o.deleted))

@@ -48,7 +48,7 @@ class NotifyIcons @Inject constructor(
         val d = runCatching { pm.getApplicationIcon(pkg) }.getOrNull()
             ?: installed(pkg).firstNotNullOfOrNull { runCatching { pm.getApplicationIcon(it) }.getOrNull() }
             ?: return null
-        iconBytes(d, ICON, Bitmap.CompressFormat.JPEG)
+        d.iconBytes(ICON, Bitmap.CompressFormat.JPEG)
     }.getOrNull()
 
     // Chat notifications carry the app ids the glasses gate on, not the phone's packages.
@@ -70,9 +70,9 @@ class NotifyIcons @Inject constructor(
 }
 
 /** [d] drawn on a [px] x [px] square, compressed as [format]. */
-internal fun iconBytes(d: Drawable, px: Int, format: Bitmap.CompressFormat): ByteArray {
+internal fun Drawable.iconBytes(px: Int, format: Bitmap.CompressFormat): ByteArray {
     val bmp = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
-    d.setBounds(0, 0, px, px)
-    d.draw(Canvas(bmp))
+    this.setBounds(0, 0, px, px)
+    this.draw(Canvas(bmp))
     return ByteArrayOutputStream().also { bmp.compress(format, 100, it) }.toByteArray()
 }

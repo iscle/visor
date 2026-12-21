@@ -185,7 +185,7 @@ class MediaImport @Inject constructor(
     /** Each capture as it lands in the gallery, by handle; [index] says where. */
     val imported: SharedFlow<String> = _imported.asSharedFlow()
 
-    private val steadiedOnGlasses = steadiedOnGlasses(settings)
+    private val steadiedOnGlasses = settings.steadiedOnGlasses()
 
     private val assembly = Assembly(
         context, albums, index, places, ::say,
@@ -286,7 +286,7 @@ class MediaImport @Inject constructor(
     override fun refresh() {
         // Glasses with no camera keep no captures.
         if (!hasCamera(productId(connection.state.value.info?.build))) return
-        connection.submit { enumerateCaptures(it) }
+        connection.submit { it.enumerateCaptures() }
     }
 
     /** Ask over Bluetooth for every preview this phone does not have yet. */
@@ -294,7 +294,7 @@ class MediaImport @Inject constructor(
         val missing = captures.value.mapNotNull { c -> c.preview?.let { c.handle to it.id } }
             .filter { (_, id) -> id !in _previews.value && previewsAsked.add(id) }
         if (missing.isEmpty()) return
-        connection.submit { link -> for ((handle, id) in missing) requestAsset(link, handle, id) }
+        connection.submit { link -> for ((handle, id) in missing) link.requestAsset(handle, id) }
         say("Asked the glasses for ${missing.size} previews")
     }
 
@@ -310,7 +310,7 @@ class MediaImport @Inject constructor(
             capture.frames?.id -> "frame log"
             else -> "kind ${asset.kind}"
         }
-        return " ($what of ${capture.handle.take(8)}, listed as ${sizeWords(asset.size)})"
+        return " ($what of ${capture.handle.take(8)}, listed as ${asset.size.sizeWords()})"
     }
 
     // Handles asked for since the person last chose "import all new": what is taken meanwhile follows on its own.
@@ -337,7 +337,7 @@ class MediaImport @Inject constructor(
      */
     private fun deleteFromGlasses(handle: String) {
         if (keepOnGlasses.on.value || !deleteAsked.add(handle)) return
-        connection.submit { deleteCapture(it, handle) }
+        connection.submit { it.deleteCapture(handle) }
     }
 
     /** The glasses no longer have [handle]: it leaves the list, and its preview this phone. */
@@ -493,12 +493,10 @@ class MediaImport @Inject constructor(
             ) { link ->
                 for (capture in captures) {
                     // The capture request skips a delivered asset, so that one is asked for by itself.
-                    for (asset in capture.wanted) if (asset.delivered) requestAsset(
-                        link,
-                        capture.handle,
+                    for (asset in capture.wanted) if (asset.delivered) link.requestAsset(capture.handle,
                         asset.id
                     )
-                    requestCapture(link, capture.handle, LINK_WIFI)
+                    link.requestCapture(capture.handle, LINK_WIFI)
                 }
             } ?: throw WifiUnavailable(
                 "the glasses did not answer the Wi-Fi join",
@@ -595,9 +593,7 @@ class MediaImport @Inject constructor(
         _overBluetooth.value = true
         val handles = captures.map { it.handle }.toSet()
         connection.submit { link ->
-            for (capture in captures) requestCapture(
-                link,
-                capture.handle,
+            for (capture in captures) link.requestCapture(capture.handle,
                 LINK_BLUETOOTH
             )
         }
@@ -621,7 +617,7 @@ class MediaImport @Inject constructor(
 
     private fun onMedia(data: ServiceData) {
         when (data.messageType) {
-            MT_CAPTURE -> parseCapture(data.payload)?.let { capture ->
+            MT_CAPTURE -> data.payload.parseCapture()?.let { capture ->
                 if (!capture.isMedia && noticed.add(capture.handle)) {
                     say("Skipped a capture of kind ${capture.kindCode}: no photo or video in it, assets ${capture.assets.map { it.kind }}")
                 }
@@ -676,9 +672,7 @@ class MediaImport @Inject constructor(
         steadiness: Int
     ): String {
         val logs = index.originals(handle)
-        val done = finishVideo(
-            context,
-            input,
+        val done = context.finishVideo(input,
             output,
             File(logs, Assembly.IMU),
             File(logs, Assembly.FRAMES),
@@ -757,7 +751,7 @@ class MediaImport @Inject constructor(
             resolver.delete(uri, null, null)
             throw error
         }
-        say("Saved the glasses' bug report, ${sizeWords(received.offer.size)}, to Download/Visor/$name" + if (received.verified) "" else " (checksum did not match)")
+        say("Saved the glasses' bug report, ${received.offer.size.sizeWords()}, to Download/Visor/$name" + if (received.verified) "" else " (checksum did not match)")
     }
 
     private fun keep(received: Received) {
@@ -809,7 +803,7 @@ class MediaImport @Inject constructor(
                     say(if (ext == "mp4") "Saved a video: $where" else "Saved a photo: $where")
                 }
 
-                ext == null -> say("Skipped a ${sizeWords(received.offer.size)} file nothing asked for")
+                ext == null -> say("Skipped a ${received.offer.size.sizeWords()} file nothing asked for")
             }
         } catch (error: Exception) {
             say("Could not save a file: ${error.message}")

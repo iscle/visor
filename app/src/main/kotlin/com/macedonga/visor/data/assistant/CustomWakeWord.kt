@@ -88,7 +88,7 @@ class CustomWakeWord internal constructor(
         val request = UUID.randomUUID().toString()
         val t = Take(
             _level,
-            runCatching { opusDecoder() }.getOrElse { note("no Opus decoder: ${it.message}"); return null })
+            runCatching { MicOpusDecoder.newCodec() }.getOrElse { note("no Opus decoder: ${it.message}"); return null })
         take = t
         val started = System.currentTimeMillis()
         var elapsed = 0L
@@ -117,7 +117,7 @@ class CustomWakeWord internal constructor(
         val t = take ?: return
         when (type) {
             MT_ENROLLMENT_HEADER -> t.header = payload.toHexString(0, minOf(48, payload.size))
-            MT_STREAMER_DATA -> for (packet in packetsOf(payload)) t.decode(packet)
+            MT_STREAMER_DATA -> for (packet in payload.opusPackets()) t.decode(packet)
             // The glasses send an empty 6101 right after the header, as the stream opens: only one after audio ends the take.
             MT_STREAMER_END -> if (t.packets > 0) t.ended.complete(Unit)
         }
@@ -219,9 +219,9 @@ class CustomWakeWord internal constructor(
  * its last byte is the one: a 4-byte little-endian length per packet, a big-endian one, the 16-byte record of the
  * assistant's own stream (see [GlassesEars.hear]), or one bare packet.
  */
-internal fun packetsOf(chunk: ByteArray): List<ByteArray> {
+internal fun ByteArray.opusPackets(): List<ByteArray> {
     fun lengthPrefixed(order: ByteOrder): List<ByteArray>? {
-        val b = ByteBuffer.wrap(chunk).order(order)
+        val b = ByteBuffer.wrap(this@opusPackets).order(order)
         val out = mutableListOf<ByteArray>()
         while (b.remaining() >= 5) {
             val n = b.int
@@ -232,7 +232,7 @@ internal fun packetsOf(chunk: ByteArray): List<ByteArray> {
     }
 
     fun records(): List<ByteArray>? {
-        val b = ByteBuffer.wrap(chunk)
+        val b = ByteBuffer.wrap(this@opusPackets)
         val out = mutableListOf<ByteArray>()
         while (b.remaining() >= 16) {
             b.position(b.position() + 8)
@@ -244,7 +244,7 @@ internal fun packetsOf(chunk: ByteArray): List<ByteArray> {
         return out.takeIf { b.remaining() == 0 && it.isNotEmpty() }
     }
     return lengthPrefixed(ByteOrder.LITTLE_ENDIAN) ?: lengthPrefixed(ByteOrder.BIG_ENDIAN)
-    ?: records() ?: listOf(chunk)
+    ?: records() ?: listOf(this)
 }
 
 /** [pcm] (16 kHz 16-bit LE) cut to where the voice is, with a little room each side; null when it never rises. */

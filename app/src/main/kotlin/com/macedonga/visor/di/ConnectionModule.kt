@@ -195,6 +195,7 @@ object ConnectionModule {
         phoneSensors: PhoneSensors,
         userLocation: UserLocation,
         peerAppInfo: PeerAppInfo,
+        motionActivity: MotionActivity,
     ): SessionHostFactory = RealSessionHostFactory(
         transports,
         responders = mapOf(
@@ -207,7 +208,7 @@ object ConnectionModule {
             GlassesNotification.SVC to icons,
             InternetSwitch.SVC to internet,
             InternetSwitch.PING_SVC to internet.ping,
-            MotionActivity.SVC to MotionActivity,
+            MotionActivity.SVC to motionActivity,
             DataFetcher.SVC to fetcher,
             PhoneInternet.SVC to tunnel,
             Panels.SVC to panels,

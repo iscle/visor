@@ -29,7 +29,7 @@ import org.junit.Test
 
 class HandshakeTest {
     private val owner = KeyPairGenerator.getInstance("EC").run { initialize(ECGenParameterSpec("secp256r1")); generateKeyPair() }
-    private val owner64 = (owner.public as ECPublicKey).let { point64(it) }
+    private val owner64 = (owner.public as ECPublicKey).let { it.point64() }
     private val credentials = BundleCredentials(
         IdentityBundle(
             "-----BEGIN PRIVATE KEY-----\n${Base64.getMimeEncoder().encodeToString(owner.private.encoded)}\n-----END PRIVATE KEY-----\n".toByteArray(),

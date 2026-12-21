@@ -44,7 +44,7 @@ class ChangeOwner @Inject constructor(private val meta: MetaPost, @param:IoDispa
         onLink: (String) -> Unit = {},
         onStep: (ProvisionStep) -> Unit = {},
     ): ProvisioningResult {
-        val key = if (existingKeyPem != null) ownerKeyFromPem(existingKeyPem) else generateOwnerKey()
+        val key = if (existingKeyPem != null) OwnerKey.fromPem(existingKeyPem) else OwnerKey.generate()
         onStep(ProvisionStep.TOKEN)
         val token = withContext(ioDispatcher) { source.get() }
         val backend = PairingBackend(token.value, meta)
@@ -73,7 +73,7 @@ class ChangeOwner @Inject constructor(private val meta: MetaPost, @param:IoDispa
                 transport.close()
             }
 
-            val info = receiptInfo(changed.receipt)
+            val info = changed.receipt.receiptInfo()
             return ProvisioningResult(
                 serial = info.text("serial").orEmpty().ifEmpty { changed.identity.serial },
                 keyPem = key.pem,
@@ -83,7 +83,7 @@ class ChangeOwner @Inject constructor(private val meta: MetaPost, @param:IoDispa
                     // The Meta app reads it with getString, which takes a string or an object.
                     val extra = (info["additional_data"] as? JsonObject)
                         ?: Json.parseToJsonElement(info.text("additional_data").orEmpty()).jsonObject
-                    rawPublicKey(Base64.getDecoder().decode(extra.text("device_ec_public_key").orEmpty()))
+                    (Base64.getDecoder().decode(extra.text("device_ec_public_key").orEmpty())).rawPublicKey()
                 }.getOrNull(),
             )
         } catch (ended: SessionEnded) {

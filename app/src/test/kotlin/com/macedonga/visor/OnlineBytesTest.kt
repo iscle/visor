@@ -165,7 +165,7 @@ class OnlineBytesTest {
     }
 
     // Three points north along 9.0 east, about 111 m apart.
-    private val route = """{"code":"Ok","routes":[{"distance":222.0,"duration":160.0,"geometry":"${encodePolyline(listOf(LatLng(45.0, 9.0), LatLng(45.001, 9.0), LatLng(45.002, 9.0)), 1e5).replace("\\", "\\\\")}",
+    private val route = """{"code":"Ok","routes":[{"distance":222.0,"duration":160.0,"geometry":"${(listOf(LatLng(45.0, 9.0), LatLng(45.001, 9.0), LatLng(45.002, 9.0))).encodePolyline(1e5).replace("\\", "\\\\")}",
         "legs":[{"steps":[
         {"name":"Via Roma","distance":111.0,"duration":80.0,"maneuver":{"type":"depart","location":[9.0,45.0]}},
         {"name":"","distance":111.0,"duration":80.0,"maneuver":{"type":"turn","modifier":"left","location":[9.0,45.001]}},
@@ -285,7 +285,7 @@ class OnlineBytesTest {
 
     private fun cards(vararg card: String): BriefingCards {
         File(app.filesDir, "briefing_cards.json").writeText(card.joinToString(",", "[", "]"))
-        return BriefingCards(app)
+        return BriefingCards(app, DatLayout())
     }
 
     @Test

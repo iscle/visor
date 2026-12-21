@@ -330,8 +330,8 @@ class RtmpPublisher(private val url: String, private val key: String, private va
 }
 
 /** An AVCDecoderConfigurationRecord from Annex-B SPS and PPS. */
-fun avcC(config: ByteArray): ByteArray? {
-    val units = annexBUnits(config)
+fun ByteArray.avcC(): ByteArray? {
+    val units = annexBUnits(this)
     val sps = units.firstOrNull { (it[0].toInt() and 0x1F) == 7 } ?: return null
     val pps = units.filter { (it[0].toInt() and 0x1F) == 8 }
     if (pps.isEmpty() || sps.size < 4) return null

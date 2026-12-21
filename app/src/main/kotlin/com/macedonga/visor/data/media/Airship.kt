@@ -319,12 +319,12 @@ class AirshipReceiver(private val spool: File) : Responder {
                     false
                 // Refusing still needs the drop, or the glasses' queue stalls behind this offer.
                 if (offer.namespace !in ACCEPTED && taker == null) {
-                    if (offer.namespace !in QUIET) _notes.trySend("Refused ${sizeWords(offer.size)} in namespace \"${offer.namespace}\"")
+                    if (offer.namespace !in QUIET) _notes.trySend("Refused ${offer.size.sizeWords()} in namespace \"${offer.namespace}\"")
                     return Reply(MT_DROP, fileId(offer.idBytes))
                 }
                 spool.mkdirs()
                 incoming[channel] = Incoming(offer, File(spool, offer.uuid), taker)
-                _notes.trySend("Receiving ${sizeWords(offer.size)}${describe(offer.uuid)}")
+                _notes.trySend("Receiving ${offer.size.sizeWords()}${describe(offer.uuid)}")
                 publish()
                 // Offset 0 with the adler32 of nothing: what FileReceiver::acceptOffer sends.
                 return Reply(MT_CURSOR, cursor(0, 1))
@@ -337,7 +337,7 @@ class AirshipReceiver(private val spool: File) : Responder {
                     t.percent = percent
                     publish()
                     if (t.offer.size > 5_000_000 && percent % 25 == 0L && percent in 1..99) {
-                        _notes.trySend("$percent% of ${sizeWords(t.offer.size)}")
+                        _notes.trySend("$percent% of ${t.offer.size.sizeWords()}")
                     }
                 }
             }
@@ -380,7 +380,7 @@ class AirshipReceiver(private val spool: File) : Responder {
 
             MT_REMOVED -> incoming.remove(channel)?.let {
                 it.discard()
-                _notes.trySend("The glasses withdrew a file of ${sizeWords(it.offer.size)}")
+                _notes.trySend("The glasses withdrew a file of ${it.offer.size.sizeWords()}")
                 publish()
             }
 
@@ -390,7 +390,7 @@ class AirshipReceiver(private val spool: File) : Responder {
                 incoming.remove(channel)?.let {
                     it.discard()
                     _notes.trySend(
-                        "The glasses paused a file of ${sizeWords(it.offer.size)} (reason $reason). " +
+                        "The glasses paused a file of ${it.offer.size.sizeWords()} (reason $reason). " +
                                 "Over Bluetooth they usually send it again in about five minutes.",
                     )
                     publish()
@@ -431,8 +431,8 @@ private fun cursorIn(payload: ByteArray): Cursor =
     parsed(Cursor.getDefaultInstance()) { Cursor.parseFrom(payload) }
 
 /** 14.9 MB, 380 KB, 22 B. */
-fun sizeWords(bytes: Long): String = when {
-    bytes >= 1_000_000 -> "%.1f MB".format(bytes / 1_000_000.0)
-    bytes >= 1_000 -> "${bytes / 1_000} KB"
-    else -> "$bytes B"
+fun Long.sizeWords(): String = when {
+    this >= 1_000_000 -> "%.1f MB".format(this / 1_000_000.0)
+    this >= 1_000 -> "${this / 1_000} KB"
+    else -> "$this B"
 }

@@ -63,6 +63,7 @@ class PhoneSharing @Inject constructor(
     private val requests: RequestLog,
     private val log: EventLog,
     scopes: CoroutineScopes,
+    private val mms: Mms,
 ) : Responder, ExtraFiles, SessionWatcher {
     private val scope = scopes.io("Sharing") { log.add("Sharing: failed: $it") }
     private val files = ConcurrentHashMap<String, CompletableDeferred<File>>()
@@ -196,7 +197,7 @@ class PhoneSharing @Inject constructor(
                     to.isEmpty() -> SHARE_ERROR_APP to "No recipient"
                     to.size > 1 -> SHARE_ERROR_APP to "Group messages are not supported"
                     file == null -> SHARE_ERROR_MEDIA_PROCESSING to "The picture did not arrive"
-                    else -> Mms.send(context, to.single(), file.readBytes(), share.text)
+                    else -> mms.send(context, to.single(), file.readBytes(), share.text)
                         ?.let { SHARE_ERROR_APP to it } ?: (SHARE_SUCCESS to null)
                 }
             }

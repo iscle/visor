@@ -22,25 +22,6 @@ import kotlinx.serialization.Serializable
 
 data class LatLng(val lat: Double, val lng: Double)
 
-/** The Display's maneuver directions. */
-object Dir {
-    const val DEPART = 0
-    const val ARRIVE = 1
-    const val SHARP_LEFT = 2
-    const val LEFT = 3
-    const val SLIGHT_LEFT = 4
-    const val CONTINUE = 5
-    const val SLIGHT_RIGHT = 6
-    const val RIGHT = 7
-    const val SHARP_RIGHT = 8
-    const val LEFT_FORK = 9
-    const val MIDDLE_FORK = 10
-    const val RIGHT_FORK = 11
-    const val U_TURN = 12
-    const val ARRIVE_LEFT = 13
-    const val ARRIVE_RIGHT = 14
-}
-
 /**
  * One maneuver. [metres] and [seconds] are the leg that leads into it; [along] is where it starts, in metres, and
  * [index] the point of the line it starts at. [action] is [text] without the street.
@@ -54,7 +35,26 @@ class Step(
     val text: String,
     val action: String,
     val index: Int,
-)
+) {
+    // The Display's maneuver directions.
+    companion object {
+        const val DEPART = 0
+        const val ARRIVE = 1
+        const val SHARP_LEFT = 2
+        const val LEFT = 3
+        const val SLIGHT_LEFT = 4
+        const val CONTINUE = 5
+        const val SLIGHT_RIGHT = 6
+        const val RIGHT = 7
+        const val SHARP_RIGHT = 8
+        const val LEFT_FORK = 9
+        const val MIDDLE_FORK = 10
+        const val RIGHT_FORK = 11
+        const val U_TURN = 12
+        const val ARRIVE_LEFT = 13
+        const val ARRIVE_RIGHT = 14
+    }
+}
 
 /** A snapped point on the line: where it is, the index of its segment, and metres from the start. */
 class Snap(val at: LatLng, val index: Int, val along: Double, val off: Double) {
@@ -71,7 +71,7 @@ class Route(
 ) {
     /** Metres from the start to each point of [line], scaled to the route total OSRM gives. */
     private val along = DoubleArray(line.size).also { a ->
-        for (i in 1 until line.size) a[i] = a[i - 1] + haversine(line[i - 1], line[i])
+        for (i in 1 until line.size) a[i] = a[i - 1] + line[i - 1].distanceTo(line[i])
         val total = a.lastOrNull() ?: 0.0
         if (total > 0) for (i in a.indices) a[i] *= metres / total
     }
@@ -203,9 +203,9 @@ class OsrmRouter @Inject constructor(@ApplicationContext private val context: Co
         var bestOff = Double.MAX_VALUE
         var walked = 0.0
         for (j in from until line.size) {
-            if (j > from) walked += haversine(line[j - 1], line[j])
+            if (j > from) walked += line[j - 1].distanceTo(line[j])
             if (walked > metres * 1.1 + 50) break
-            val off = haversine(line[j], p)
+            val off = line[j].distanceTo(p)
             if (off < bestOff) {
                 bestOff = off
                 best = j
@@ -216,36 +216,36 @@ class OsrmRouter @Inject constructor(@ApplicationContext private val context: Co
 
     private fun direction(type: String, modifier: String): Int {
         val side = when (modifier) {
-            "sharp left" -> Dir.SHARP_LEFT
-            "left" -> Dir.LEFT
-            "slight left" -> Dir.SLIGHT_LEFT
-            "slight right" -> Dir.SLIGHT_RIGHT
-            "right" -> Dir.RIGHT
-            "sharp right" -> Dir.SHARP_RIGHT
-            "uturn" -> Dir.U_TURN
-            else -> Dir.CONTINUE
+            "sharp left" -> Step.SHARP_LEFT
+            "left" -> Step.LEFT
+            "slight left" -> Step.SLIGHT_LEFT
+            "slight right" -> Step.SLIGHT_RIGHT
+            "right" -> Step.RIGHT
+            "sharp right" -> Step.SHARP_RIGHT
+            "uturn" -> Step.U_TURN
+            else -> Step.CONTINUE
         }
         val leftish = modifier.contains("left")
         val rightish = modifier.contains("right")
         return when (type) {
-            "depart" -> Dir.DEPART
+            "depart" -> Step.DEPART
             "arrive" -> when {
-                leftish -> Dir.ARRIVE_LEFT
-                rightish -> Dir.ARRIVE_RIGHT
-                else -> Dir.ARRIVE
+                leftish -> Step.ARRIVE_LEFT
+                rightish -> Step.ARRIVE_RIGHT
+                else -> Step.ARRIVE
             }
 
             "fork", "end of road" -> when {
-                leftish -> Dir.LEFT_FORK
-                rightish -> Dir.RIGHT_FORK
-                else -> if (type == "fork") Dir.MIDDLE_FORK else side
+                leftish -> Step.LEFT_FORK
+                rightish -> Step.RIGHT_FORK
+                else -> if (type == "fork") Step.MIDDLE_FORK else side
             }
 
-            "merge", "roundabout", "rotary", "roundabout turn", "exit roundabout", "exit rotary" -> Dir.MIDDLE_FORK
+            "merge", "roundabout", "rotary", "roundabout turn", "exit roundabout", "exit rotary" -> Step.MIDDLE_FORK
             "on ramp", "off ramp" -> when {
-                leftish -> Dir.LEFT_FORK
-                rightish -> Dir.RIGHT_FORK
-                else -> Dir.CONTINUE
+                leftish -> Step.LEFT_FORK
+                rightish -> Step.RIGHT_FORK
+                else -> Step.CONTINUE
             }
 
             else -> side
@@ -254,20 +254,20 @@ class OsrmRouter @Inject constructor(@ApplicationContext private val context: Co
 
     private fun words(dir: Int, street: String): String {
         val (bare, named) = when (dir) {
-            Dir.DEPART -> R.string.nav_start to R.string.nav_start_on
-            Dir.ARRIVE -> return context.getString(R.string.nav_arrived)
-            Dir.ARRIVE_LEFT -> return context.getString(R.string.nav_arrived_left)
-            Dir.ARRIVE_RIGHT -> return context.getString(R.string.nav_arrived_right)
-            Dir.SHARP_LEFT -> R.string.nav_sharp_left to R.string.nav_sharp_left_onto
-            Dir.LEFT -> R.string.nav_left to R.string.nav_left_onto
-            Dir.SLIGHT_LEFT -> R.string.nav_slight_left to R.string.nav_slight_left_onto
-            Dir.SLIGHT_RIGHT -> R.string.nav_slight_right to R.string.nav_slight_right_onto
-            Dir.RIGHT -> R.string.nav_right to R.string.nav_right_onto
-            Dir.SHARP_RIGHT -> R.string.nav_sharp_right to R.string.nav_sharp_right_onto
-            Dir.U_TURN -> return context.getString(R.string.nav_u_turn)
-            Dir.LEFT_FORK -> R.string.nav_keep_left to R.string.nav_keep_left_onto
-            Dir.RIGHT_FORK -> R.string.nav_keep_right to R.string.nav_keep_right_onto
-            Dir.MIDDLE_FORK -> R.string.nav_junction to R.string.nav_junction_onto
+            Step.DEPART -> R.string.nav_start to R.string.nav_start_on
+            Step.ARRIVE -> return context.getString(R.string.nav_arrived)
+            Step.ARRIVE_LEFT -> return context.getString(R.string.nav_arrived_left)
+            Step.ARRIVE_RIGHT -> return context.getString(R.string.nav_arrived_right)
+            Step.SHARP_LEFT -> R.string.nav_sharp_left to R.string.nav_sharp_left_onto
+            Step.LEFT -> R.string.nav_left to R.string.nav_left_onto
+            Step.SLIGHT_LEFT -> R.string.nav_slight_left to R.string.nav_slight_left_onto
+            Step.SLIGHT_RIGHT -> R.string.nav_slight_right to R.string.nav_slight_right_onto
+            Step.RIGHT -> R.string.nav_right to R.string.nav_right_onto
+            Step.SHARP_RIGHT -> R.string.nav_sharp_right to R.string.nav_sharp_right_onto
+            Step.U_TURN -> return context.getString(R.string.nav_u_turn)
+            Step.LEFT_FORK -> R.string.nav_keep_left to R.string.nav_keep_left_onto
+            Step.RIGHT_FORK -> R.string.nav_keep_right to R.string.nav_keep_right_onto
+            Step.MIDDLE_FORK -> R.string.nav_junction to R.string.nav_junction_onto
             else -> R.string.nav_continue to R.string.nav_continue_on
         }
         return if (street.isBlank()) context.getString(bare) else context.getString(named, street)
@@ -304,7 +304,7 @@ private fun decodePolyline(s: String): List<LatLng> {
 }
 
 /** Google's encoded polyline at [precision], 1e5 or 1e6. */
-fun encodePolyline(points: List<LatLng>, precision: Double): String {
+fun List<LatLng>.encodePolyline(precision: Double): String {
     val out = StringBuilder()
     var lastLat = 0L
     var lastLng = 0L
@@ -316,7 +316,7 @@ fun encodePolyline(points: List<LatLng>, precision: Double): String {
         }
         out.append((v.toInt() + 63).toChar())
     }
-    for (p in points) {
+    for (p in this) {
         val lat = Math.round(p.lat * precision)
         val lng = Math.round(p.lng * precision)
         put(lat - lastLat)
@@ -327,11 +327,11 @@ fun encodePolyline(points: List<LatLng>, precision: Double): String {
     return out.toString()
 }
 
-fun haversine(a: LatLng, b: LatLng): Double {
-    val dLat = Math.toRadians(b.lat - a.lat)
-    val dLng = Math.toRadians(b.lng - a.lng)
+fun LatLng.distanceTo(b: LatLng): Double {
+    val dLat = Math.toRadians(b.lat - this.lat)
+    val dLng = Math.toRadians(b.lng - this.lng)
     val h =
-        sin(dLat / 2) * sin(dLat / 2) + cos(Math.toRadians(a.lat)) * cos(Math.toRadians(b.lat)) * sin(
+        sin(dLat / 2) * sin(dLat / 2) + cos(Math.toRadians(this.lat)) * cos(Math.toRadians(b.lat)) * sin(
             dLng / 2
         ) * sin(dLng / 2)
     return 2 * EARTH_RADIUS_M * asin(sqrt(h))

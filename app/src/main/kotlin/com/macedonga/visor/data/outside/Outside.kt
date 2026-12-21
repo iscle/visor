@@ -110,7 +110,7 @@ class Outside @Inject constructor(
 
     private suspend fun readPaired() = withContext(ioDispatcher) { runSuspendCatching { store.all().isNotEmpty() }.getOrNull() }
 
-    private suspend fun newestMoment() = moments(recentShots(context, albums), max = 1).firstOrNull().orEmpty()
+    private suspend fun newestMoment() = moments(context.recentShots(albums), max = 1).firstOrNull().orEmpty()
 
     private fun glimpseOf(
         state: GlassesState,

@@ -16,8 +16,8 @@ class Token(val value: String) {
 class SessionEnded : TokenError("Meta ended the login session; log in again if this repeats")
 
 /** Throws [SessionEnded] when a Meta answer carries error 190. */
-fun checkSession(json: JsonObject) {
-    val code = (json["error"] as? JsonObject)?.get("code") as? JsonPrimitive
+fun JsonObject.checkSession() {
+    val code = (this["error"] as? JsonObject)?.get("code") as? JsonPrimitive
     if (code?.intOrNull == 190) throw SessionEnded()
 }
 

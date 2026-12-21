@@ -2,7 +2,7 @@ package com.macedonga.visor
 
 import com.macedonga.visor.data.pairs.BatteryLog
 import com.macedonga.visor.data.pairs.glassesBattery
-import com.macedonga.visor.data.pairs.nextAt
+import com.macedonga.visor.data.pairs.Battery
 import com.macedonga.visor.data.proto.meta.batteryhome.BatteryHomeResponse
 import com.macedonga.visor.data.proto.meta.batteryhome.ChargingEventType
 import com.macedonga.visor.data.proto.meta.batteryhome.batteryEvent
@@ -97,9 +97,9 @@ class BatteryTest {
         }
         assertEquals(
             listOf(BatteryPoint(t0, 40, true), BatteryPoint(t0 + 2, 42, true), BatteryPoint(t0 + 3, 44, false), BatteryPoint(t0 + 4, 43, false)),
-            glassesBattery(BatteryHomeResponse.parseFrom(r.toByteArray())),
+            (BatteryHomeResponse.parseFrom(r.toByteArray())).glassesBattery(),
         )
-        assertEquals(emptyList<BatteryPoint>(), glassesBattery(BatteryHomeResponse.getDefaultInstance()))
+        assertEquals(emptyList<BatteryPoint>(), BatteryHomeResponse.getDefaultInstance().glassesBattery())
     }
 
     @Test fun `the log keeps a week and survives a bad line`() {
@@ -120,13 +120,13 @@ class BatteryTest {
     @Test fun `the day starts at the first of the alarm and the usual time, within the night`() {
         val zone = ZoneId.of("Europe/Rome")
         val night = ZonedDateTime.of(2026, 3, 28, 23, 30, 0, 0, zone).toInstant().toEpochMilli()
-        val seven = nextAt(7 * 60, night, zone)
+        val seven = Battery.nextAt(7 * 60, night, zone)
         // Over the clock change: 7:00 is 6 h 30 away, not 7 h 30.
         assertEquals(ZonedDateTime.of(2026, 3, 29, 7, 0, 0, 0, zone).toInstant().toEpochMilli(), seven)
         assertEquals(seven, wakeTime(night, null, seven))
         assertEquals(seven - 3_600_000, wakeTime(night, seven - 3_600_000, seven))
         assertEquals(seven, wakeTime(night, night + 20 * 3_600_000L, seven))
         assertNull(wakeTime(night, night - 1, null))
-        assertEquals(nextAt(0, night, zone), ZonedDateTime.of(2026, 3, 29, 0, 0, 0, 0, zone).toInstant().toEpochMilli())
+        assertEquals(Battery.nextAt(0, night, zone), ZonedDateTime.of(2026, 3, 29, 0, 0, 0, 0, zone).toInstant().toEpochMilli())
     }
 }

@@ -13,8 +13,6 @@ import android.provider.MediaStore
 import com.macedonga.visor.R
 import com.macedonga.visor.data.assistant.AssistantConfigStore
 import com.macedonga.visor.data.components.AppComponents
-import com.macedonga.visor.data.developer.DeveloperIntents
-import com.macedonga.visor.data.developer.DeveloperIntents as I
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.glasses.connection.Shutter
 import com.macedonga.visor.data.glasses.connection.VideoKind
@@ -58,7 +56,7 @@ import kotlinx.serialization.Serializable
 const val ROBUSTA = "wearables_robusta.demo_enabled"
 
 /**
- * Developer mode: other apps work the glasses' camera and import through [DeveloperIntents] and hear of each capture,
+ * Developer mode: other apps work the glasses' camera and import through the intents in its companion and hear of each capture,
  * and the VDK's adb socket opens. The glasses take a photo for the phone only with Meta's Robusta demo switch on, so
  * the mode turns it on and, when it ends, off. Voice photos and VDK apps holding the camera scope need the same
  * switch, so it stays on while any of them wants it.
@@ -165,7 +163,7 @@ class DeveloperMode @Inject constructor(
                         PHOTO,
                         R.string.shutter_take_photo,
                         R.mipmap.ic_shortcut_photo,
-                        I.TAKE_PHOTO
+                        TAKE_PHOTO
                     ),
                     videoShortcut(),
                 ),
@@ -177,7 +175,7 @@ class DeveloperMode @Inject constructor(
     private fun videoShortcut(): ShortcutInfo {
         stopShown = connection.state.value.device?.camera == CAMERA_VIDEO_STARTED
         val label = if (stopShown) R.string.live_stop_recording else R.string.shutter_record_video
-        return shortcut(VIDEO, label, R.mipmap.ic_shortcut_video, I.TOGGLE_VIDEO)
+        return shortcut(VIDEO, label, R.mipmap.ic_shortcut_video, TOGGLE_VIDEO)
     }
 
     private fun shortcut(id: String, label: Int, icon: Int, action: String) =
@@ -185,15 +183,15 @@ class DeveloperMode @Inject constructor(
             .setShortLabel(context.getString(label))
             .setIcon(Icon.createWithResource(context, icon))
             .setIntent(
-                components.developerIntent(action).putExtra(I.EXTRA_TOKEN, token.value)
+                components.developerIntent(action).putExtra(EXTRA_TOKEN, token.value)
             )
             .build()
 
     /** Do what [intent] asks, waking the connection first when the glasses are not there yet. */
     suspend fun handle(intent: Intent) {
         val action = intent.action ?: return
-        if (!on.value || action !in I.ACTIONS) return
-        if (tokenRequired.value && !holds(intent.getStringExtra(I.EXTRA_TOKEN))) {
+        if (!on.value || action !in ACTIONS) return
+        if (tokenRequired.value && !holds(intent.getStringExtra(EXTRA_TOKEN))) {
             log.add("Developer mode: ignored ${action.substringAfterLast('.')} without the token")
             return
         }
@@ -201,13 +199,13 @@ class DeveloperMode @Inject constructor(
             runCatching { control.reconnect() }
             withTimeoutOrNull(WAKE_MS) { connection.state.first { it.link == LinkState.READY } }
         }
-        val kind = VideoKind.of(intent.getStringExtra(I.EXTRA_CAPTURE_TYPE))
+        val kind = VideoKind.of(intent.getStringExtra(EXTRA_CAPTURE_TYPE))
         when (action) {
-            I.TAKE_PHOTO -> shutter.photo()
-            I.START_VIDEO -> shutter.video(kind)
-            I.STOP_VIDEO -> shutter.stop()
-            I.TOGGLE_VIDEO -> shutter.toggle(kind)
-            I.IMPORT_MEDIA -> import(intent.getStringExtra(I.EXTRA_ID) ?: return)
+            TAKE_PHOTO -> shutter.photo()
+            START_VIDEO -> shutter.video(kind)
+            STOP_VIDEO -> shutter.stop()
+            TOGGLE_VIDEO -> shutter.toggle(kind)
+            IMPORT_MEDIA -> import(intent.getStringExtra(EXTRA_ID) ?: return)
         }
     }
 
@@ -224,9 +222,9 @@ class DeveloperMode @Inject constructor(
         // Already here: say where again.
         if (kept != null && listed?.isNew != true) return newMedia(kept)
         if (listed == null || !listed.isMedia) return tell(
-            I.IMPORT_FAILED,
-            I.EXTRA_ID to id,
-            I.EXTRA_REASON to NOT_FOUND
+            IMPORT_FAILED,
+            EXTRA_ID to id,
+            EXTRA_REASON to NOT_FOUND
         )
         failed -= id
         log.add("Developer mode: importing ${id.take(8)}")
@@ -235,7 +233,7 @@ class DeveloperMode @Inject constructor(
 
     /**
      * For the glasses' service: puts the demo switch where the mode wants it each time the glasses connect or the mode
-     * changes, and while the mode is on, broadcasts the events [DeveloperIntents] lists.
+     * changes, and while the mode is on, broadcasts the events its companion lists.
      */
     override fun start(scope: CoroutineScope) {
         scope.launch {
@@ -265,9 +263,9 @@ class DeveloperMode @Inject constructor(
             var was: String? = null
             connection.state.map { it.device?.camera }.distinctUntilChanged().collect { camera ->
                 val event = when {
-                    camera == CAMERA_VIDEO_STARTED -> I.VIDEO_STARTED.takeIf { was != CAMERA_VIDEO_STARTED }
+                    camera == CAMERA_VIDEO_STARTED -> VIDEO_STARTED.takeIf { was != CAMERA_VIDEO_STARTED }
                     // No state at all is a link gone, not a video ended.
-                    was == CAMERA_VIDEO_STARTED && camera != null -> I.VIDEO_STOPPED
+                    was == CAMERA_VIDEO_STARTED && camera != null -> VIDEO_STOPPED
                     else -> null
                 }
                 if (camera != null) was = camera
@@ -279,7 +277,7 @@ class DeveloperMode @Inject constructor(
                 }
                 if (event != null && on.value) tell(
                     event,
-                    I.EXTRA_TIME to System.currentTimeMillis()
+                    EXTRA_TIME to System.currentTimeMillis()
                 )
             }
         }
@@ -289,11 +287,11 @@ class DeveloperMode @Inject constructor(
                 for (c in list ?: return@collect) {
                     if (!c.isNew || !c.isMedia || !told.add(c.handle)) continue
                     tell(
-                        I.MEDIA_AVAILABLE,
-                        I.EXTRA_ID to c.handle,
-                        I.EXTRA_TYPE to word(c.type),
-                        I.EXTRA_TIME to (c.takenAtMillis ?: 0L),
-                        I.EXTRA_SIZE to (c.main?.size ?: 0L),
+                        MEDIA_AVAILABLE,
+                        EXTRA_ID to c.handle,
+                        EXTRA_TYPE to word(c.type),
+                        EXTRA_TIME to (c.takenAtMillis ?: 0L),
+                        EXTRA_SIZE to (c.main?.size ?: 0L),
                     )
                 }
             }
@@ -312,11 +310,11 @@ class DeveloperMode @Inject constructor(
                     val before = shown.put(capture.handle, percent)
                     if (before == percent) continue
                     tell(
-                        I.IMPORT_PROGRESS,
-                        I.EXTRA_ID to capture.handle,
-                        I.EXTRA_RECEIVED to t.received,
-                        I.EXTRA_SIZE to t.size,
-                        I.EXTRA_PERCENT to percent,
+                        IMPORT_PROGRESS,
+                        EXTRA_ID to capture.handle,
+                        EXTRA_RECEIVED to t.received,
+                        EXTRA_SIZE to t.size,
+                        EXTRA_PERCENT to percent,
                         // Every step would fill the log: a line each quarter.
                         logged = before == null || before / 25 != percent / 25,
                     )
@@ -336,9 +334,9 @@ class DeveloperMode @Inject constructor(
                 if (problem == null) return@collect failed.clear()
                 for (handle in problem.handles) {
                     if (failed.add(handle)) tell(
-                        I.IMPORT_FAILED,
-                        I.EXTRA_ID to handle,
-                        I.EXTRA_REASON to problem.kind.name
+                        IMPORT_FAILED,
+                        EXTRA_ID to handle,
+                        EXTRA_REASON to problem.kind.name
                     )
                 }
             }
@@ -346,12 +344,12 @@ class DeveloperMode @Inject constructor(
     }
 
     private fun newMedia(kept: Kept) = tell(
-        I.NEW_MEDIA,
-        I.EXTRA_ID to kept.handle,
-        I.EXTRA_TYPE to word(kept.type),
-        I.EXTRA_TIME to kept.takenAt,
-        I.EXTRA_URI to kept.uri,
-        I.EXTRA_PATH to pathOf(Uri.parse(kept.uri)),
+        NEW_MEDIA,
+        EXTRA_ID to kept.handle,
+        EXTRA_TYPE to word(kept.type),
+        EXTRA_TIME to kept.takenAt,
+        EXTRA_URI to kept.uri,
+        EXTRA_PATH to pathOf(Uri.parse(kept.uri)),
     )
 
     /** Broadcast [event] with [extras] (strings, longs and ints; nulls are left out), and say so in the log. */
@@ -394,15 +392,70 @@ class DeveloperMode @Inject constructor(
             ?: log.add("Developer mode: the glasses did not take the change: ${config.state.value.note?.why.orEmpty()}")
     }
 
-    private companion object {
-        const val PHOTO = "shutter_photo"
-        const val VIDEO = "shutter_video"
-        val SHORTCUTS = listOf(PHOTO, VIDEO)
-        const val NOT_FOUND = "NOT_FOUND"
-        const val WAKE_MS = 20_000L
-        const val LIST_MS = 15_000L
-        const val SETTLE_MS = 20_000L
-        const val READ_MS = 5 * 60_000L
-        const val WRITE_MS = 2 * 60_000L
+    companion object {
+        private const val PHOTO = "shutter_photo"
+        private const val VIDEO = "shutter_video"
+        private val SHORTCUTS = listOf(PHOTO, VIDEO)
+        private const val NOT_FOUND = "NOT_FOUND"
+        private const val WAKE_MS = 20_000L
+        private const val LIST_MS = 15_000L
+        private const val SETTLE_MS = 20_000L
+        private const val READ_MS = 5 * 60_000L
+        private const val WRITE_MS = 2 * 60_000L
+
+        /**
+         * Visor for other apps, automations and the launcher, while [DeveloperMode] is on.
+         *
+         * In, as a broadcast to [DeveloperReceiver] or an activity start of [DeveloperActivity]: TAKE_PHOTO; START_VIDEO and
+         * TOGGLE_VIDEO, both with an optional capture_type video|hyperlapse; STOP_VIDEO; IMPORT_MEDIA with the id a
+         * MEDIA_AVAILABLE gave. With the token required, each carries token.
+         *
+         *     adb shell am broadcast -p com.macedonga.visor -a com.macedonga.visor.action.TAKE_PHOTO
+         *     adb shell am broadcast -p com.macedonga.visor -a com.macedonga.visor.action.IMPORT_MEDIA --es id <id>
+         *
+         * Out, as broadcasts:
+         * - MEDIA_AVAILABLE (id, type, time, size): a capture on the glasses this phone does not have yet.
+         * - IMPORT_PROGRESS (id, received, size, percent), then NEW_MEDIA (id, type, time, uri, path) once it is in the
+         *   gallery, or IMPORT_FAILED (id, reason).
+         * - VIDEO_STARTED and VIDEO_STOPPED (time).
+         *
+         * type is photo, live or video; time is in milliseconds since the epoch, when the capture was taken.
+         *
+         * Live frames: bind [FrameService] with LIVE_FRAMES and send FRAMES_SUBSCRIBE (token, interval_ms) with a replyTo;
+         * FRAMES_FRAME (jpeg, time) comes back while a Live runs, or FRAMES_REFUSED (reason OFF or TOKEN).
+         */
+        const val TAKE_PHOTO = "com.macedonga.visor.action.TAKE_PHOTO"
+        const val START_VIDEO = "com.macedonga.visor.action.START_VIDEO"
+        const val STOP_VIDEO = "com.macedonga.visor.action.STOP_VIDEO"
+        const val TOGGLE_VIDEO = "com.macedonga.visor.action.TOGGLE_VIDEO"
+        const val IMPORT_MEDIA = "com.macedonga.visor.action.IMPORT_MEDIA"
+        val ACTIONS = setOf(TAKE_PHOTO, START_VIDEO, STOP_VIDEO, TOGGLE_VIDEO, IMPORT_MEDIA)
+
+        const val MEDIA_AVAILABLE = "com.macedonga.visor.event.MEDIA_AVAILABLE"
+        const val IMPORT_PROGRESS = "com.macedonga.visor.event.IMPORT_PROGRESS"
+        const val IMPORT_FAILED = "com.macedonga.visor.event.IMPORT_FAILED"
+        const val NEW_MEDIA = "com.macedonga.visor.event.NEW_MEDIA"
+        const val VIDEO_STARTED = "com.macedonga.visor.event.VIDEO_STARTED"
+        const val VIDEO_STOPPED = "com.macedonga.visor.event.VIDEO_STOPPED"
+
+        const val LIVE_FRAMES = "com.macedonga.visor.action.LIVE_FRAMES"
+        const val FRAMES_SUBSCRIBE = 1
+        const val FRAMES_UNSUBSCRIBE = 2
+        const val FRAMES_FRAME = 3
+        const val FRAMES_REFUSED = 4
+
+        const val EXTRA_TOKEN = "token"
+        const val EXTRA_INTERVAL_MS = "interval_ms"
+        const val EXTRA_JPEG = "jpeg"
+        const val EXTRA_CAPTURE_TYPE = "capture_type"
+        const val EXTRA_ID = "id"
+        const val EXTRA_TYPE = "type"
+        const val EXTRA_TIME = "time"
+        const val EXTRA_SIZE = "size"
+        const val EXTRA_RECEIVED = "received"
+        const val EXTRA_PERCENT = "percent"
+        const val EXTRA_URI = "uri"
+        const val EXTRA_PATH = "path"
+        const val EXTRA_REASON = "reason"
     }
 }

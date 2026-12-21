@@ -30,7 +30,7 @@ import javax.inject.Singleton
  * the Briefing shows them whether or not the app runs. [com.macedonga.visor.data.webapps.Panels] serves them.
  */
 @Singleton
-class BriefingCards @Inject constructor(@ApplicationContext context: Context) {
+class BriefingCards @Inject constructor(@ApplicationContext context: Context, private val datLayout: DatLayout) {
 
     /**
      * One card: [payload] is its Bloks JSON, [icon] its icon in the Briefing's list of cards, [detail] the Bloks tree of
@@ -80,8 +80,8 @@ class BriefingCards @Inject constructor(@ApplicationContext context: Context) {
             id,
             name,
             icon,
-            DatLayout.briefing(layout),
-            detail?.let { DatLayout.detail(it, keyOf(app, id)) })
+            datLayout.briefing(layout),
+            detail?.let { datLayout.detail(it, keyOf(app, id)) })
         _all.update { cards -> cards.filterNot { it.app == app && it.id == id } + card }
         write()
     }

@@ -6,7 +6,7 @@ import com.macedonga.visor.data.assistant.Hearing
 import com.macedonga.visor.data.assistant.SVC_HEARING
 import com.macedonga.visor.data.assistant.SVC_TAR
 import com.macedonga.visor.data.assistant.Timers
-import com.macedonga.visor.data.assistant.streamHeader
+import com.macedonga.visor.data.assistant.Assistant
 import com.macedonga.visor.data.display.CaptionPacks
 import com.macedonga.visor.data.display.Captions
 import com.macedonga.visor.data.display.Teleprompter
@@ -52,8 +52,8 @@ class AssistantAndDisplayMessagesTest {
 
     @Test
     fun `an answer's stream header`() {
-        pin("assistant stream header", streamHeader("2", "i-1"))
-        pin("assistant stream header, no stream", streamHeader("", "i-1"))
+        pin("assistant stream header", Assistant.streamHeader("2", "i-1"))
+        pin("assistant stream header, no stream", Assistant.streamHeader("", "i-1"))
     }
 
     @Test

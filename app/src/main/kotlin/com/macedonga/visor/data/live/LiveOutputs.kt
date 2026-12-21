@@ -145,7 +145,7 @@ class LiveOutputs @Inject constructor(@ApplicationContext private val context: C
     }
 
     override suspend fun saveFrame(): String? = withContext(ioDispatcher) {
-        val jpeg = replay.lastPicture()?.let { grabJpeg(it, quality = 95) } ?: return@withContext null
+        val jpeg = replay.lastPicture()?.let { it.grabJpeg(quality = 95) } ?: return@withContext null
         savePhoto(jpeg, System.currentTimeMillis())
     }
 

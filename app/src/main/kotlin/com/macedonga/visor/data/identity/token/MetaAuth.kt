@@ -91,7 +91,7 @@ class MetaAuth @Inject constructor(private val transport: MetaPost) {
             ),
             "OAuth ${userToken.value}",
         )
-        checkSession(payload)
+        payload.checkSession()
         payload.errorMessage()?.let { throw TokenError("token exchange refused: $it") }
         val token = payload.text("access_token")
         val userId = payload.text("user_id")

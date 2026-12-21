@@ -9,10 +9,10 @@ import kotlin.math.atan2
 import kotlin.math.sqrt
 
 /** The logs a capture kept in [originals], read around its shutter; null without a usable one. */
-fun readSensors(originals: File, shutterNs: Long): SensorReading? {
-    val imu = readImu(File(originals, Assembly.IMU)) ?: return null
+fun File.readSensors(shutterNs: Long): SensorReading? {
+    val imu = File(this, Assembly.IMU).readImu() ?: return null
     if (imu.size < 2) return null
-    val frames = readFrames(File(originals, Assembly.FRAMES)).orEmpty()
+    val frames = File(this, Assembly.FRAMES).readFrames().orEmpty()
     val t0 = imu.first().timeNs
     val t1 = imu.last().timeNs
     val span = (t1 - t0).coerceAtLeast(1)

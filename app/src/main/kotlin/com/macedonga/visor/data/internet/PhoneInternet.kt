@@ -291,7 +291,7 @@ class PhoneInternet @Inject constructor(
             if (seg.data.isNotEmpty()) {
                 if (!named) {
                     named = true
-                    tlsServerName(seg.data)?.let { requests.rename(logId, "tls://$it:$remotePort") }
+                    seg.data.tlsServerName()?.let { requests.rename(logId, "tls://$it:$remotePort") }
                 }
                 val ok =
                     runSuspendCatching { runInterruptible { output?.write(seg.data); output?.flush() } }.isSuccess

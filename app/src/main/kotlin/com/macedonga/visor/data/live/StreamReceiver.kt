@@ -122,38 +122,38 @@ class StreamReceiver @Inject constructor() : Responder, LiveFrameRepository {
     override suspend fun respond(message: DataXMessage, connection: DataXConnection) {
         val payload = message.payload
         when (message.info.messageType) {
-            StreamType.VIDEO_CAST_BUFFER -> chunk(payload)
-            StreamType.VIDEO_CAST_BUFFER_END -> {
+            StreamReceiver.VIDEO_CAST_BUFFER -> chunk(payload)
+            StreamReceiver.VIDEO_CAST_BUFFER_END -> {
                 chunk(payload)
                 finishFrame()
             }
-            StreamType.CODEC_CONFIGURATION_UPDATE_REQUEST -> {
+            StreamReceiver.CODEC_CONFIGURATION_UPDATE_REQUEST -> {
                 val update = CodecConfigurationUpdateRequest.parseFrom(payload)
                 val config = update.config.toByteArray()
                 val type = update.typeValue
                 // The type says which; failing that, video parameter sets are Annex-B and an AudioSpecificConfig is not.
-                if (type == CodecType.VIDEO || (type != CodecType.AUDIO && annexBUnits(config).isNotEmpty())) {
+                if (type == CODEC_VIDEO || (type != CODEC_AUDIO && annexBUnits(config).isNotEmpty())) {
                     _codecConfig.value = config
                     noteCodec(config)
                 } else {
-                    aacFormatOf(config)?.let { _aac.value = it }
+                    config.aacFormat()?.let { _aac.value = it }
                 }
                 _control.emit(message)
             }
-            StreamType.AUDIO_CAST_BUFFER -> audioChunks.write(payload)
-            StreamType.AUDIO_CAST_BUFFER_END -> {
+            StreamReceiver.AUDIO_CAST_BUFFER -> audioChunks.write(payload)
+            StreamReceiver.AUDIO_CAST_BUFFER_END -> {
                 audioChunks.write(payload)
                 val whole = audioChunks.toByteArray()
                 audioChunks.reset()
                 if (whole.size > 8) {
                     val pts = ByteBuffer.wrap(whole, 0, 8).order(ByteOrder.LITTLE_ENDIAN).long
                     // Some glasses never send an AudioSpecificConfig: the format asked for stands in until one comes.
-                    if (_aac.value == null) _aac.value = aacFormatFor(LIVE_AUDIO)
+                    if (_aac.value == null) _aac.value = LIVE_AUDIO.aacFormat()
                     _audio.tryEmit(AudioPacket(pts, whole.copyOfRange(8, whole.size)))
                 }
             }
-            StreamType.PHOTO_CAST_BUFFER -> photoChunks.write(payload)
-            StreamType.PHOTO_CAST_BUFFER_END -> {
+            StreamReceiver.PHOTO_CAST_BUFFER -> photoChunks.write(payload)
+            StreamReceiver.PHOTO_CAST_BUFFER_END -> {
                 photoChunks.write(payload)
                 val whole = photoChunks.toByteArray()
                 photoChunks.reset()
@@ -209,5 +209,36 @@ class StreamReceiver @Inject constructor() : Responder, LiveFrameRepository {
         }
         noteCodec(data)
         _frames.tryEmit(VideoFrame(seq++, pts, data, codec = codec))
+    }
+
+    companion object {
+        // The codec a CodecConfigurationUpdate names.
+        private const val CODEC_AUDIO = 1
+        private const val CODEC_VIDEO = 2
+
+        const val CODEC_CONFIGURATION_UPDATE_REQUEST = 1
+        const val CODEC_CONFIGURATION_UPDATE_RESPONSE = 2
+        const val CONFIGURE_AUDIO_STREAM_REQUEST = 3
+        const val CONFIGURE_AUDIO_STREAM_RESPONSE = 4
+        const val CONFIGURE_VIDEO_STREAM_REQUEST = 5
+        const val CONFIGURE_VIDEO_STREAM_RESPONSE = 6
+        const val CONTROL_STREAM_REQUEST = 7
+        const val CONTROL_STREAM_RESPONSE = 8
+        const val AUDIO_CAST_BUFFER = 9
+        const val VIDEO_CAST_BUFFER = 10
+        const val AUDIO_CAST_BUFFER_END = 11
+        const val VIDEO_CAST_BUFFER_END = 12
+        const val CONTROL_STREAM_STOPPED = 13
+        const val STREAMING_LIFECYCLE_NOTIFICATION = 19
+        const val SYSTEM_HEALTH_EVENT = 21
+        const val SUPPORTED_CONFIGURATION_UPDATE_REQUEST = 22
+        const val USER_EVENT_NOTIFICATION = 23
+        const val STREAM_TELEMETRY_EVENT = 25
+        const val SESSION_SETTINGS = 27
+        const val UPDATE_CLIENT_APP_SETTINGS = 28
+        const val PHOTO_CAST_BUFFER = 34
+        const val PHOTO_CAST_BUFFER_END = 35
+        const val METADATA_CAST_BUFFER = 36
+        const val CONFIGURE_MEDIA_STREAM_FEATURES = 40
     }
 }

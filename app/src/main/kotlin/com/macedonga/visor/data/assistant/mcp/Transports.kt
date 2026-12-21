@@ -58,7 +58,7 @@ internal fun IOException.asMcp(): McpException = when {
 internal fun Response.requireSuccess(session: Boolean) {
     if (isSuccessful) return
     val body = runCatching { peekBody(4096).string() }.getOrDefault("")
-    val said = (errorMessage(body) ?: OAuthError.of(body)?.let { it.description.ifEmpty { it.error } })?.takeIf { it.isNotBlank() } ?: body.take(160).takeIf { it.isNotBlank() && !it.trimStart().startsWith("<") }
+    val said = (body.errorMessage() ?: OAuthError.of(body)?.let { it.description.ifEmpty { it.error } })?.takeIf { it.isNotBlank() } ?: body.take(160).takeIf { it.isNotBlank() && !it.trimStart().startsWith("<") }
     val detail = "HTTP $code" + (said?.let { ": $it" } ?: "")
     throw when (code) {
         401 -> McpException(McpException.Kind.UNAUTHORIZED, detail, challenge = header("WWW-Authenticate"))
@@ -71,8 +71,8 @@ internal fun Response.requireSuccess(session: Boolean) {
 }
 
 /** One JSON-RPC message or a batch of them, as a list; anything else is no messages. */
-internal fun messages(text: String): List<RpcMessage> = runCatching {
-    if (text.trimStart().startsWith("[")) VisorJson.decodeFromString(LooseList(RpcMessage.serializer()), text) else listOf(VisorJson.decodeFromString<RpcMessage>(text))
+internal fun String.rpcMessages(): List<RpcMessage> = runCatching {
+    if (this@rpcMessages.trimStart().startsWith("[")) VisorJson.decodeFromString(LooseList(RpcMessage.serializer()), this@rpcMessages) else listOf(VisorJson.decodeFromString<RpcMessage>(this@rpcMessages))
 }.getOrDefault(emptyList())
 
 /** How the messages go back and forth. Server requests and notifications go to the session's handler. */
@@ -143,10 +143,10 @@ internal class StreamableHttp(
                 var reply: RpcMessage? = null
                 when (type) {
                     "text/event-stream" -> response.readEvents { _, data ->
-                        for (m in messages(data)) if (m.isResponseTo(id)) reply = m else aside.trySend(m)
+                        for (m in data.rpcMessages()) if (m.isResponseTo(id)) reply = m else aside.trySend(m)
                         reply == null
                     }
-                    "application/json" -> for (m in messages(response.body.string())) if (m.isResponseTo(id)) reply = m else aside.trySend(m)
+                    "application/json" -> for (m in response.body.string().rpcMessages()) if (m.isResponseTo(id)) reply = m else aside.trySend(m)
                     else -> throw McpException(McpException.Kind.NOT_MCP, "the server answered with ${type.ifEmpty { "nothing" }}, not JSON")
                 }
                 reply ?: throw McpException(McpException.Kind.PROTOCOL, "the server ended its answer without a result")
@@ -228,7 +228,7 @@ internal class LegacySse(
                         if (event == "endpoint") {
                             url.resolve(data.trim())?.let(ready::complete)
                         } else {
-                            for (m in messages(data)) {
+                            for (m in data.rpcMessages()) {
                                 if (m.method != null) aside.trySend(m) else m.idText?.let { pending.remove(it) }?.complete(m)
                             }
                         }

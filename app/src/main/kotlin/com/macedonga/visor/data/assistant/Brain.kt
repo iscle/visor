@@ -38,8 +38,8 @@ import com.macedonga.visor.data.assistant.api.TextMessage
 import com.macedonga.visor.data.assistant.api.TextPart
 import com.macedonga.visor.data.assistant.api.ToolNamespace
 import com.macedonga.visor.data.assistant.api.Typed
-import com.macedonga.visor.data.assistant.api.argumentsOf
-import com.macedonga.visor.data.assistant.api.element
+import com.macedonga.visor.data.assistant.api.toArguments
+import com.macedonga.visor.data.assistant.api.toElement
 import com.macedonga.visor.data.assistant.api.errorMessage
 import com.macedonga.visor.data.assistant.mcp.ExposedTool
 import com.macedonga.visor.data.assistant.mcp.McpHub
@@ -99,8 +99,8 @@ data class Exchange(
 private fun messagesOf(past: List<Exchange>): MutableList<JsonElement> =
     past.flatMapTo(ArrayList()) {
         listOf(
-            element(TextMessage("user", it.asked())),
-            element(TextMessage("assistant", it.told()))
+            (TextMessage("user", it.asked())).toElement(),
+            (TextMessage("assistant", it.told())).toElement()
         )
     }
 
@@ -178,12 +178,12 @@ private class Fact(
 enum class Audience { GLASSES, PHONE }
 
 /** What a model wrote for a note: JSON, perhaps inside a code fence or after a word of its own. */
-internal fun noteSummaryOf(answer: String): NoteSummary {
-    val from = answer.indexOf('{')
-    val to = answer.lastIndexOf('}')
-    val read = (if (from >= 0 && to > from) answer.substring(from, to + 1) else null)
+internal fun String.toNoteSummary(): NoteSummary {
+    val from = this.indexOf('{')
+    val to = this@toNoteSummary.lastIndexOf('}')
+    val read = (if (from >= 0 && to > from) this.substring(from, to + 1) else null)
         ?.let { runCatching { VisorJson.decodeFromString<WrittenNote>(it) }.getOrNull() }
-        ?: return NoteSummary("", answer.trim(), emptyList())
+        ?: return NoteSummary("", this.trim(), emptyList())
     return NoteSummary(
         read.title.trim(),
         read.summary.trim(),
@@ -395,7 +395,7 @@ class Brain(
                         } " +
                         "with a JSON object only, no markdown: {\"title\": a title of a few words, \"summary\": the note's content " +
                         "in a few short sentences, \"action_items\": an array of the things to do it names, empty when none}."
-            noteSummaryOf(write(c, c.model, system, transcript, NOTE_TOKENS))
+            write(c, c.model, system, transcript, NOTE_TOKENS).toNoteSummary()
         }
 
     /** The instructions, tool declarations and runner a live audio-to-audio session shares with text answers. */
@@ -734,19 +734,17 @@ class Brain(
         turn: Turn?,
     ): String {
         val messages = messagesOf(past)
-        messages += element(
-            PartsMessage(
+        messages += (PartsMessage(
                 "user",
                 listOfNotNull(
-                    image?.let { element(ClaudeImage(base64(it))) },
-                    element(TextPart(question))
+                    image?.let { ClaudeImage(base64(it)).toElement() },
+                    TextPart(question).toElement()
                 )
-            )
-        )
+            )).toElement()
         val tools = buildList {
-            if (webSearch) add(element(ClaudeSearch(maxUses = 2)))
+            if (webSearch) add(ClaudeSearch(maxUses = 2).toElement())
             turn?.let { specs(c, it) }.orEmpty()
-                .mapTo(this) { element(ClaudeTool(it.name, it.help, it.schema)) }
+                .mapTo(this) { ClaudeTool(it.name, it.help, it.schema).toElement() }
         }
         var said = ""
         repeat(MAX_TOOL_ROUNDS) {
@@ -760,7 +758,7 @@ class Brain(
             val answer = VisorJson.decodeFromString<ClaudeAnswer>(
                 post(
                     "$ANTHROPIC_API/messages",
-                    anthropicHeaders(c.apiKey),
+                    c.apiKey.anthropicHeaders(),
                     VisorJson.encodeToString(body)
                 )
             )
@@ -771,21 +769,21 @@ class Brain(
             val uses = blocks.filter { it.type == "tool_use" }
             check(said.isNotBlank() || answer.stopReason != "max_tokens") { "the model used its whole answer thinking" }
             if (answer.stopReason != "tool_use" || uses.isEmpty() || turn == null) return said
-            messages += element(PartsMessage("assistant", answer.content))
+            messages += PartsMessage("assistant", answer.content).toElement()
             val results = uses.map { use ->
                 val out =
                     runTool(use.name, use.input as? JsonObject ?: JsonObject(emptyMap()), turn)
                 val result = if (use.name == PHOTO_TOOL && !out.isError) {
                     JsonArray(
                         listOf(
-                            element(TextPart(out.text)),
-                            element(ClaudeImage(base64(checkNotNull(turn.photo))))
+                            TextPart(out.text).toElement(),
+                            (ClaudeImage(base64(checkNotNull(turn.photo)))).toElement()
                         )
                     )
                 } else JsonPrimitive(out.text)
-                element(ClaudeToolResult(use.id, result, if (out.isError) true else null))
+                (ClaudeToolResult(use.id, result, if (out.isError) true else null)).toElement()
             }
-            messages += element(PartsMessage("user", results))
+            messages += PartsMessage("user", results).toElement()
         }
         return said
     }
@@ -802,36 +800,30 @@ class Brain(
         turn: Turn?,
         searchTool: String? = null,
     ): String {
-        val messages = messagesOf(past).apply { add(0, element(TextMessage("system", system))) }
-        messages += if (image == null && audio == null) element(
-            TextMessage(
+        val messages = messagesOf(past).apply { add(0, TextMessage("system", system).toElement()) }
+        messages += if (image == null && audio == null) TextMessage(
                 "user",
                 question
-            )
-        ) else element(
-            PartsMessage(
+            ).toElement() else (PartsMessage(
                 "user",
                 listOfNotNull(
-                    element(TextPart(question)),
-                    audio?.let { element(InputAudio(base64(it))) },
-                    image?.let { element(ChatImage(dataUrl(it))) })
-            ),
-        )
+                    TextPart(question).toElement(),
+                    audio?.let { InputAudio(base64(it)).toElement() },
+                    image?.let { ChatImage(dataUrl(it)).toElement() })
+            )).toElement()
         val headers =
             if (c.apiKey.isBlank()) emptyMap() else mapOf("Authorization" to "Bearer ${c.apiKey}")
         val url = c.api.trimEnd('/') + "/chat/completions"
         var tools: List<JsonElement>? = buildList {
-            searchTool?.let { add(element(Typed(it))) }
+            searchTool?.let { add(Typed(it).toElement()) }
             turn?.let { specs(c, it) }.orEmpty().mapTo(this) {
-                element(
-                    ChatTool(
+                (ChatTool(
                         ChatTool.Function(
                             it.name,
                             it.help,
                             withoutDialect(it.schema)
                         )
-                    )
-                )
+                    )).toElement()
             }
         }.ifEmpty { null }
         var said = ""
@@ -846,14 +838,12 @@ class Brain(
                         .isNotEmpty() || !TOOLS_REFUSED.containsMatchIn(error.message.orEmpty())
                 ) throw error
                 tools = null
-                if (turn?.capturePhoto != null) messages += element(TextMessage("system", NO_PHOTO))
-                if (turn?.cameraAction != null) messages += element(
-                    TextMessage(
+                if (turn?.capturePhoto != null) messages += TextMessage("system", NO_PHOTO).toElement()
+                if (turn?.cameraAction != null) messages += TextMessage(
                         "system",
                         "Camera commands are unavailable for this answer. If the wearer asked for a camera action, explain " +
                                 "that this model cannot use camera tools. Otherwise answer normally. Do not claim a camera action succeeded."
-                    )
-                )
+                    ).toElement()
                 send(url, headers, ChatRequest(model, messages, null, tokens))
             }
             val choice = answer.choices.first()
@@ -868,20 +858,18 @@ class Brain(
             messages += message
             var photo: ByteArray? = null
             for (call in reply.toolCalls) {
-                val out = runTool(call.function.name, argumentsOf(call.function.arguments), turn)
-                messages += element(ChatToolResult(call.id, out.text))
+                val out = runTool(call.function.name, call.function.arguments.toArguments(), turn)
+                messages += ChatToolResult(call.id, out.text).toElement()
                 if (call.function.name == PHOTO_TOOL && !out.isError) photo = turn.photo
             }
             photo?.let {
-                messages += element(
-                    PartsMessage(
+                messages += (PartsMessage(
                         "user",
                         listOf(
-                            element(TextPart("The current view from the glasses.")),
-                            element(ChatImage(dataUrl(it)))
+                            TextPart("The current view from the glasses.").toElement(),
+                            ChatImage(dataUrl(it)).toElement()
                         )
-                    )
-                )
+                    )).toElement()
             }
         }
         return said
@@ -904,23 +892,21 @@ class Brain(
         turn: Turn?,
     ): String {
         val input = messagesOf(past)
-        input += element(PartsMessage("user", inputContent(question, image, audio)))
+        input += (PartsMessage("user", inputContent(question, image, audio))).toElement()
         val functions = turn?.let { specs(c, it) }.orEmpty().map(::functionTool)
         // The plan takes functions grouped in a namespace; should it refuse that, they go as a plain list.
         val plan = c.provider == Provider.CHATGPT
         fun tools() = buildList {
-            if (search) add(element(Typed("web_search")))
+            if (search) add(Typed("web_search").toElement())
             if (functions.isEmpty()) return@buildList
             if (plan && PLAN_FLAT !in refused) add(
-                element(
-                    ToolNamespace(
+                ToolNamespace(
                         NAMESPACE,
                         "Visor's tools on the glasses and the phone.",
                         functions
-                    )
-                )
+                    ).toElement()
             )
-            else functions.mapTo(this) { element(it) }
+            else functions.mapTo(this) { it.toElement() }
         }
 
         fun body() = ResponsesRequest(model, system, input, tools().ifEmpty { null })
@@ -949,17 +935,15 @@ class Brain(
             for (call in calls) {
                 // A function from the namespace may come back named with it.
                 val name = call.name.removePrefix("$NAMESPACE.").removePrefix("${NAMESPACE}__")
-                val out = runTool(name, argumentsOf(call.arguments), turn)
-                input += element(FunctionOutput(call.callId, out.text))
+                val out = runTool(name, call.arguments.toArguments(), turn)
+                input += FunctionOutput(call.callId, out.text).toElement()
                 if (name == PHOTO_TOOL && !out.isError) photo = turn.photo
             }
             photo?.let {
-                input += element(
-                    PartsMessage(
+                input += (PartsMessage(
                         "user",
                         inputContent("The current view from the glasses.", it)
-                    )
-                )
+                    )).toElement()
             }
         }
         return said
@@ -983,7 +967,7 @@ class Brain(
                 VisorJson.decodeFromString(
                     post(
                         url,
-                        bearerHeaders(c.apiKey),
+                        c.apiKey.bearerHeaders(),
                         VisorJson.encodeToString(b)
                     )
                 )
@@ -1011,9 +995,9 @@ class Brain(
         image: ByteArray?,
         audio: ByteArray? = null
     ): List<JsonElement> = listOfNotNull(
-        element(InputText(text)),
-        audio?.let { element(InputAudio(base64(it))) },
-        image?.let { element(InputImage(dataUrl(it))) },
+        InputText(text).toElement(),
+        audio?.let { (InputAudio(base64(it))).toElement() },
+        image?.let { (InputImage(dataUrl(it))).toElement() },
     )
 
     /**
@@ -1038,19 +1022,17 @@ class Brain(
         val headers = mapOf("x-goog-api-key" to c.apiKey)
         val contents = past.flatMapTo(ArrayList<JsonElement>()) {
             listOf(
-                element(GeminiTurn(listOf(GeminiPart(it.asked())), "user")),
-                element(GeminiTurn(listOf(GeminiPart(it.told())), "model"))
+                (GeminiTurn(listOf(GeminiPart(it.asked())), "user")).toElement(),
+                (GeminiTurn(listOf(GeminiPart(it.told())), "model")).toElement()
             )
         }
-        contents += element(
-            GeminiTurn(
+        contents += (GeminiTurn(
                 listOfNotNull(
                     image?.let(::geminiImage),
                     audio?.let { GeminiPart(inlineData = GeminiData("audio/wav", base64(it))) },
                     GeminiPart(question)
                 ), "user"
-            )
-        )
+            )).toElement()
         val functions = turn?.let { specs(c, it) }.orEmpty().map(::geminiFunction)
         val tools = listOfNotNull(
             if (search) GeminiTool(googleSearch = Empty()) else null,
@@ -1113,7 +1095,7 @@ class Brain(
                 if (call.name == PHOTO_TOOL && !out.isError) photo = turn.photo
             }
             photo?.let { results += geminiImage(it) }
-            contents += element(GeminiTurn(results, "user"))
+            contents += GeminiTurn(results, "user").toElement()
         }
         return said
     }
@@ -1196,8 +1178,8 @@ class Brain(
         val text = answer.text()
         if (code !in 200..299) throw ModelRefused(
             code,
-            errorMessage(text) ?: text.take(200),
-            refusalOf(code, text)
+            text.errorMessage() ?: text.take(200),
+            code.refusal(text)
         )
         return text
     }

@@ -140,6 +140,8 @@ import kotlinx.serialization.json.jsonObject
  */
 @AndroidEntryPoint
 class DebugReceiver : BroadcastReceiver() {
+    private val datLayout = DatLayout()
+
     private val dat = Dat()
 
 
@@ -303,7 +305,7 @@ class DebugReceiver : BroadcastReceiver() {
             "APP_LAYOUT" -> resultData = appLinkProbe.capability(
                 Dat.DISPLAY,
                 dat.displayContent(
-                    DatLayout.payload(
+                    datLayout.payload(
                         Layout {
                             padding = 24
                             gap = 16
@@ -590,7 +592,7 @@ class DebugReceiver : BroadcastReceiver() {
                 }
             }
             // Restart only the glasses' assistant (it re-reads MobileConfig): live_caption_voice_id away and back.
-            "ASSISTANT_RESTART" -> answerLater { if (restartGlassesAssistant(settings)) "restarting the glasses' assistant" else "not connected" }
+            "ASSISTANT_RESTART" -> answerLater { if (settings.restartGlassesAssistant()) "restarting the glasses' assistant" else "not connected" }
             // Developer mode on or off: --ez on false.
             "DEVELOPER" -> {
                 developer.set(intent.getBooleanExtra("on", true))
@@ -795,7 +797,7 @@ class DebugReceiver : BroadcastReceiver() {
                 val id = capture?.assets?.firstOrNull { it.id.startsWith(asset) }?.id
                 if (capture == null || id == null) resultData = "no such capture or asset"
                 else {
-                    connection.submit { requestAsset(it, capture.handle, id) }
+                    connection.submit { it.requestAsset(capture.handle, id) }
                     resultData = "asked for $id"
                 }
             }
