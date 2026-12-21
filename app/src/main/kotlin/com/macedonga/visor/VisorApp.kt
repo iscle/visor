@@ -9,7 +9,7 @@ import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.transport.FileTrace
 import com.macedonga.visor.data.http.Http
 import com.macedonga.visor.data.kit.KitHost
-import com.macedonga.visor.data.update.Updates
+import com.macedonga.visor.data.update.DefaultUpdateRepository
 import com.macedonga.visor.di.ApplicationScope
 import com.macedonga.visor.presentation.gallery.Images
 import dagger.Lazy
@@ -29,7 +29,7 @@ class VisorApp : Application(), SingletonImageLoader.Factory {
 
     // Built off the main thread: making them reads saved settings, which waits on the disk.
     @Inject
-    lateinit var updates: Lazy<Updates>
+    lateinit var updates: Lazy<DefaultUpdateRepository>
 
     @Inject
     lateinit var kit: Lazy<KitHost>

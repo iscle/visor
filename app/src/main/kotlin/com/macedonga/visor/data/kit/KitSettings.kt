@@ -2,8 +2,8 @@
 
 package com.macedonga.visor.data.kit
 
-import com.macedonga.visor.data.glasses.connection.GlassesConnection
-import com.macedonga.visor.data.glasses.settings.GlassesSettings
+import com.macedonga.visor.data.glasses.connection.DefaultGlassesRepository
+import com.macedonga.visor.data.glasses.settings.DefaultGlassesSettingsRepository
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.settings.Control
 import com.macedonga.visor.domain.model.settings.GROUPS
@@ -17,16 +17,16 @@ import com.macedonga.visor.kit.protocol.SettingKind
 import com.macedonga.visor.kit.protocol.SettingOption
 import com.macedonga.visor.kit.protocol.SettingRange
 import com.macedonga.visor.kit.protocol.SettingsQuery
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flow
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 
 /** The glasses' settings for VDK apps, from Visor's catalogue: all readable, the everyday ones writable. */
 @Singleton
 class KitSettings @Inject constructor(
-    private val connection: GlassesConnection,
-    private val settings: GlassesSettings,
+    private val connection: DefaultGlassesRepository,
+    private val settings: DefaultGlassesSettingsRepository,
 ) {
     fun list(query: SettingsQuery): List<GlassesSetting> {
         val state = settings.state.value

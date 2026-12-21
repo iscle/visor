@@ -4,9 +4,9 @@ import android.net.Uri
 import android.util.Base64
 import com.macedonga.visor.FakeHttp
 import com.macedonga.visor.OwnDisk
-import com.macedonga.visor.data.assistant.AssistantConfigStore
-import com.macedonga.visor.data.assistant.ChatGptPlan
 import com.macedonga.visor.data.assistant.CloudSpeech
+import com.macedonga.visor.data.assistant.DefaultAssistantConfigRepository
+import com.macedonga.visor.data.assistant.DefaultChatGptRepository
 import com.macedonga.visor.data.assistant.ModelList
 import com.macedonga.visor.data.assistant.SpeechError
 import com.macedonga.visor.data.storage.Shelf
@@ -133,8 +133,8 @@ class ModelServicesTest {
     // --- The ChatGPT plan ----------------------------------------------------
 
     private val disk = OwnDisk()
-    private val store by lazy { AssistantConfigStore(disk.stores).apply { update { it.copy(provider = Provider.CHATGPT) } } }
-    private val plan by lazy { ChatGptPlan(disk.stores, store, FakeHttp.ktor, FakeHttp.client, testScopes()) }
+    private val store by lazy { DefaultAssistantConfigRepository(disk.stores).apply { update { it.copy(provider = Provider.CHATGPT) } } }
+    private val plan by lazy { DefaultChatGptRepository(disk.stores, store, FakeHttp.ktor, FakeHttp.client, testScopes()) }
     private val state = """{"host_id":"urn:uuid:h","client_id":"client-test","access":"at-test","refresh":"rt/test","expires_at":4102444800000,"id_token":"a.b.c","email":"a@b.test","plan_note_shown":true}"""
 
     @Test fun `the plan's sign-in, kept and given back`() {
@@ -143,7 +143,7 @@ class ModelServicesTest {
         assertEquals("a@b.test", store.config.value.chatGpt)
         Golden.same(state, Seams.exportPlan(plan)!!)
         // After a restart, what is missing or empty changes nothing.
-        val plan = disk.reopen().let { ChatGptPlan(it, AssistantConfigStore(it), FakeHttp.ktor, FakeHttp.client, testScopes()) }
+        val plan = disk.reopen().let { DefaultChatGptRepository(it, DefaultAssistantConfigRepository(it), FakeHttp.ktor, FakeHttp.client, testScopes()) }
         Golden.same(state, Seams.exportPlan(plan)!!)
         Seams.importPlan(plan, """{"access":"","refresh":"rt-2","expires_at":"12","unknown":{}}""")
         Golden.same(state.replace("rt\\/test", "rt-2").replace("rt/test", "rt-2").replace("4102444800000", "12"), Seams.exportPlan(plan)!!)
@@ -246,7 +246,7 @@ class ModelServicesTest {
     private fun saved(field: String) = Json.parseToJsonElement(disk.saved(Shelf.SECRETS, "assistant")).jsonObject.getValue(field).toString()
 
     @Test fun `each provider's key and models are kept while another is in use`() {
-        val s = AssistantConfigStore(disk.stores)
+        val s = DefaultAssistantConfigRepository(disk.stores)
         s.update { it.copy(apiKey = "sk-ant", model = "claude / x", linesModel = "l") }
         s.switchProvider(Provider.GROQ)
         Golden.same("""{"CLAUDE":{"key":"sk-ant","model":"claude / x","lines":"l"}}""", saved("slots"))
@@ -269,7 +269,7 @@ class ModelServicesTest {
     }
 
     @Test fun `slots from a backup`() {
-        val s = AssistantConfigStore(disk.stores)
+        val s = DefaultAssistantConfigRepository(disk.stores)
         Seams.importSlots(s, """{"CLAUDE":{"key":"a","extra":1},"NOBODY":{"key":"b"},"GROQ":"x","OPENAI":{"key":null,"model":7}}""")
         Golden.same("""{"CLAUDE":{"key":"a","model":"","lines":""},"OPENAI":{"key":"","model":"7","lines":""}}""", saved("slots"))
         Seams.importLiveSlots(s, """{"OPENAI":{"key":"a","url":"u"},"CLAUDE":{"key":"not live"}}""")

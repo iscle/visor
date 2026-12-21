@@ -2,8 +2,8 @@ package com.macedonga.visor.data.link
 
 import android.os.Build
 import com.macedonga.visor.BuildConfig
-import com.macedonga.visor.data.account.MetaLogin
-import com.macedonga.visor.data.glasses.connection.GlassesConnection
+import com.macedonga.visor.data.account.DefaultLoginRepository
+import com.macedonga.visor.data.glasses.connection.DefaultGlassesRepository
 import com.macedonga.visor.data.glasses.connection.MT_PEER_APP_INFO
 import com.macedonga.visor.data.glasses.connection.MT_PEER_GET_INFO
 import com.macedonga.visor.data.glasses.connection.SVC_PEER_BUILD_INFO
@@ -11,7 +11,7 @@ import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.Responder
 import com.macedonga.visor.data.link.PeerAppInfo
-import com.macedonga.visor.data.log.EventLog
+import com.macedonga.visor.data.log.DefaultEventLogRepository
 import com.macedonga.visor.data.proto.meta.peerbuildinfo.appInfo
 import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.glasses.isDisplayBuild
@@ -29,9 +29,9 @@ import kotlinx.coroutines.withTimeoutOrNull
  */
 @Singleton
 class PeerAppInfo @Inject constructor(
-    private val glasses: Provider<GlassesConnection>,
-    private val login: Provider<MetaLogin>,
-    log: EventLog,
+    private val glasses: Provider<DefaultGlassesRepository>,
+    private val login: Provider<DefaultLoginRepository>,
+    log: DefaultEventLogRepository,
     scopes: CoroutineScopes,
 ) : Responder {
     private val scope = scopes.io("Peer info") { log.add("Peer info: failed: $it") }

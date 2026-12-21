@@ -14,7 +14,7 @@ import com.macedonga.visor.domain.repository.assistant.AssistantConfigRepository
 import com.macedonga.visor.domain.repository.assistant.AssistantRepository
 import com.macedonga.visor.domain.repository.assistant.ChatGptRepository
 import com.macedonga.visor.domain.repository.assistant.ModelServiceRepository
-import com.macedonga.visor.domain.repository.settings.SettingsRepository
+import com.macedonga.visor.domain.repository.settings.GlassesSettingsRepository
 import com.macedonga.visor.domain.repository.settings.ToggleRepository
 import com.macedonga.visor.presentation.settings.components.words
 import com.macedonga.visor.util.uiState
@@ -42,7 +42,7 @@ class AssistantSettingsViewModel @Inject constructor(
     private val assistant: AssistantRepository,
     private val store: AssistantConfigRepository,
     private val toggles: ToggleRepository,
-    private val settings: SettingsRepository,
+    private val settings: GlassesSettingsRepository,
     private val chatGpt: ChatGptRepository,
     private val services: ModelServiceRepository,
 ) : ViewModel() {

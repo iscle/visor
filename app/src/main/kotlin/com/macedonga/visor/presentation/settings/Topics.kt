@@ -1,14 +1,14 @@
 package com.macedonga.visor.presentation.settings
 
-import androidx.lifecycle.ViewModel
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.lifecycle.ViewModel
 import com.macedonga.visor.domain.model.settings.Feature
 import com.macedonga.visor.domain.model.settings.FeaturePin
 import com.macedonga.visor.domain.model.settings.GlassesPin
 import com.macedonga.visor.domain.model.settings.Topic
 import com.macedonga.visor.domain.model.settings.toPin
 import com.macedonga.visor.domain.repository.glasses.LastSeenRepository
-import com.macedonga.visor.domain.repository.settings.SettingsRepository
+import com.macedonga.visor.domain.repository.settings.GlassesSettingsRepository
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.util.uiState
 import kotlinx.coroutines.flow.StateFlow
@@ -59,5 +59,5 @@ fun String.tileIcon(): ImageVector = when (this) {
 }
 
 /** The selected pair's model: as read now, else as it last said. */
-internal fun ViewModel.selectedProduct(settings: SettingsRepository, lastSeen: LastSeenRepository): StateFlow<Int?> =
+internal fun ViewModel.selectedProduct(settings: GlassesSettingsRepository, lastSeen: LastSeenRepository): StateFlow<Int?> =
     uiState(settings.state, lastSeen.product) { settings.state.value.product ?: lastSeen.product.value }

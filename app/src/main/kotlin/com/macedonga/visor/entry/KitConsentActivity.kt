@@ -5,7 +5,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import com.macedonga.visor.data.kit.KitGrants
+import com.macedonga.visor.data.kit.DefaultKitGrantRepository
 import com.macedonga.visor.kit.protocol.KitProtocol
 import com.macedonga.visor.kit.protocol.Scope
 import com.macedonga.visor.presentation.kit.KitConsentSheet
@@ -21,7 +21,7 @@ import javax.inject.Inject
  */
 @AndroidEntryPoint
 class KitConsentActivity : ComponentActivity() {
-    @Inject lateinit var grants: KitGrants
+    @Inject lateinit var grants: DefaultKitGrantRepository
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

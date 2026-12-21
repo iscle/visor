@@ -7,10 +7,10 @@ import android.location.LocationManager
 import android.provider.CallLog.Calls
 import android.telephony.TelephonyManager
 import androidx.test.core.app.ApplicationProvider
-import com.macedonga.visor.data.account.LinkPrompt
-import com.macedonga.visor.data.glasses.connection.GlassesConnection
-import com.macedonga.visor.data.internet.RequestLog
-import com.macedonga.visor.data.log.EventLog
+import com.macedonga.visor.data.account.DefaultLinkPromptRepository
+import com.macedonga.visor.data.glasses.connection.DefaultGlassesRepository
+import com.macedonga.visor.data.internet.DefaultRequestLogRepository
+import com.macedonga.visor.data.log.DefaultEventLogRepository
 import com.macedonga.visor.data.notifications.RecentChats
 import com.macedonga.visor.data.notifications.TextReplies
 import com.macedonga.visor.data.phone.CompanionDevice
@@ -37,9 +37,9 @@ import org.robolectric.annotation.Config
 @Config(sdk = [36], application = Application::class)
 class PhoneBytesTest {
     private val app: Application get() = ApplicationProvider.getApplicationContext()
-    private val log by lazy { EventLog(app) }
-    private val requests = RequestLog()
-    private val none = Provider<GlassesConnection> { error("no glasses in this test") }
+    private val log by lazy { DefaultEventLogRepository(app) }
+    private val requests = DefaultRequestLogRepository()
+    private val none = Provider<DefaultGlassesRepository> { error("no glasses in this test") }
     private fun allow(vararg p: String) = shadowOf(app).grantPermissions(*p)
 
     @Before
@@ -99,8 +99,8 @@ class PhoneBytesTest {
 
     // --- texts ---
 
-    private fun messages(glasses: Provider<GlassesConnection> = none, recent: RecentChats = RecentChats()) =
-        PhoneMessages(app, requests, log, TextReplies(), PhoneCalls(app, requests, log, testScopes()), PhoneCallControl(app, CompanionDevice(app), requests, log), recent, LinkPrompt(app, EntryComponents(app), log), glasses, testScopes())
+    private fun messages(glasses: Provider<DefaultGlassesRepository> = none, recent: RecentChats = RecentChats()) =
+        PhoneMessages(app, requests, log, TextReplies(), PhoneCalls(app, requests, log, testScopes()), PhoneCallControl(app, CompanionDevice(app), requests, log), recent, DefaultLinkPromptRepository(app, EntryComponents(app), log), glasses, testScopes())
 
     private fun threads(chunked: Boolean = false, count: Int = 0) = Pb.int(1, 3) + Pb.text(2, "r1") + Pb.int(3, count.toLong()) + Pb.int(5, if (chunked) 1 else 0)
     private fun thread(key: String, chunked: Boolean = false, vararg numbers: String) =

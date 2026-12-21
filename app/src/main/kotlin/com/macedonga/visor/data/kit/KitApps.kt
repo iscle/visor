@@ -13,7 +13,7 @@ import com.macedonga.visor.data.assistant.AppClaim
 import com.macedonga.visor.data.assistant.AppTool
 import com.macedonga.visor.data.assistant.AppTools
 import com.macedonga.visor.data.assistant.AppVoices
-import com.macedonga.visor.data.glasses.connection.GlassesConnection
+import com.macedonga.visor.data.glasses.connection.DefaultGlassesRepository
 import com.macedonga.visor.data.notifications.GlassesNotification
 import com.macedonga.visor.domain.model.assistant.ToolResult
 import com.macedonga.visor.domain.model.glasses.LinkState
@@ -32,6 +32,11 @@ import com.macedonga.visor.kit.protocol.VoiceReply
 import com.macedonga.visor.kit.protocol.VoiceRequest
 import com.macedonga.visor.kit.server.Phrases
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CopyOnWriteArrayList
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.channels.SendChannel
 import kotlinx.coroutines.channels.awaitClose
@@ -41,11 +46,6 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
-import java.util.UUID
-import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.CopyOnWriteArrayList
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /**
  * The questions VDK apps answer: each app's phrases while it listens, and the answers it gives. An app that is not
@@ -54,7 +54,7 @@ import javax.inject.Singleton
 @Singleton
 class KitVoices @Inject constructor(
     @ApplicationContext private val context: Context,
-    private val grants: KitGrants,
+    private val grants: DefaultKitGrantRepository,
 ) : AppVoices {
     private class Offer(
         val app: String,
@@ -216,7 +216,7 @@ class KitVoices @Inject constructor(
 
 /** The tools VDK apps offer the assistant's model, while they offer them, and the answers to their calls. */
 @Singleton
-class KitTools @Inject constructor(private val grants: KitGrants) : AppTools {
+class KitTools @Inject constructor(private val grants: DefaultKitGrantRepository) : AppTools {
     private class Offer(
         val app: String,
         val label: String,
@@ -307,8 +307,8 @@ class KitTools @Inject constructor(private val grants: KitGrants) : AppTools {
 /** VDK apps' notifications on the Display; glasses without a display show none of an app's. */
 @Singleton
 class KitNotices @Inject constructor(
-    private val connection: GlassesConnection,
-    private val grants: KitGrants
+    private val connection: DefaultGlassesRepository,
+    private val grants: DefaultKitGrantRepository
 ) {
     // What each shown notification was sent with, which its removal must name.
     private val shown = ConcurrentHashMap<String, String>()

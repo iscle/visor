@@ -7,8 +7,8 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import com.macedonga.visor.data.components.AppComponents
 import com.macedonga.visor.R
+import com.macedonga.visor.data.components.AppComponents
 import com.macedonga.visor.domain.model.assistant.Reminder
 import com.macedonga.visor.domain.model.setup.Place
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -17,7 +17,7 @@ import javax.inject.Singleton
 
 /**
  * The phone's own ring for a reminder, as Meta's app has it: an alarm at its time, exact when Android allows it, and a
- * notification with a Done button. The alarm goes to [RECEIVER], which asks [Reminders.rang] before it shows anything.
+ * notification with a Done button. The alarm goes to [RECEIVER], which asks [DefaultReminderRepository.rang] before it shows anything.
  */
 @Singleton
 class ReminderAlarms @Inject constructor(

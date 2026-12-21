@@ -10,7 +10,7 @@ import android.os.HandlerThread
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.Responder
-import com.macedonga.visor.data.log.EventLog
+import com.macedonga.visor.data.log.DefaultEventLogRepository
 import com.macedonga.visor.data.proto.phoneimu.SensorReading
 import com.macedonga.visor.data.proto.phoneimu.StartSensors
 import com.macedonga.visor.data.proto.phoneimu.StopSensors
@@ -36,7 +36,7 @@ import kotlinx.coroutines.launch
 @Singleton
 class PhoneSensors @Inject constructor(
     @ApplicationContext private val context: Context,
-    private val log: EventLog,
+    private val log: DefaultEventLogRepository,
     scopes: CoroutineScopes,
 ) : Responder {
     private val scope = scopes.io("Phone sensors") { log.add("Phone sensors: failed: $it") }

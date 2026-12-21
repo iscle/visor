@@ -2,15 +2,15 @@ package com.macedonga.visor.data.phone
 
 import android.Manifest
 import android.content.Context
-import com.macedonga.visor.data.glasses.connection.GlassesConnection
+import com.macedonga.visor.data.glasses.connection.DefaultGlassesRepository
 import com.macedonga.visor.data.glasses.connection.SessionWatcher
 import com.macedonga.visor.data.glasses.protocol.uuidText
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.Responder
-import com.macedonga.visor.data.internet.RequestLog
-import com.macedonga.visor.data.link.LinkKind
-import com.macedonga.visor.data.log.EventLog
+import com.macedonga.visor.data.internet.DefaultRequestLogRepository
+import com.macedonga.visor.data.link.DefaultLinkKindRepository
+import com.macedonga.visor.data.log.DefaultEventLogRepository
 import com.macedonga.visor.data.media.AirshipReceiver
 import com.macedonga.visor.data.media.ExtraFiles
 import com.macedonga.visor.data.media.NAMESPACE_SHARING
@@ -56,12 +56,12 @@ import kotlinx.coroutines.withTimeoutOrNull
 @Singleton
 class PhoneSharing @Inject constructor(
     @ApplicationContext private val context: Context,
-    private val glasses: Provider<GlassesConnection>,
+    private val glasses: Provider<DefaultGlassesRepository>,
     private val airship: AirshipReceiver,
     private val messages: PhoneMessages,
-    private val kind: LinkKind,
-    private val requests: RequestLog,
-    private val log: EventLog,
+    private val kind: DefaultLinkKindRepository,
+    private val requests: DefaultRequestLogRepository,
+    private val log: DefaultEventLogRepository,
     scopes: CoroutineScopes,
     private val mms: Mms,
 ) : Responder, ExtraFiles, SessionWatcher {

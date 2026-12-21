@@ -6,29 +6,29 @@ import android.content.Context
 import android.location.Location
 import android.location.LocationManager
 import android.os.CancellationSignal
-import com.macedonga.visor.data.glasses.connection.GlassesConnection
+import com.macedonga.visor.data.glasses.connection.DefaultGlassesRepository
+import com.macedonga.visor.data.glasses.connection.SessionWatcher
+import com.macedonga.visor.data.media.DefaultMediaImportRepository
 import com.macedonga.visor.data.media.PlaceLog
 import com.macedonga.visor.domain.model.glasses.CAMERA_PHOTO_STARTED
 import com.macedonga.visor.domain.model.glasses.CAMERA_VIDEO_STARTED
 import com.macedonga.visor.domain.model.media.Place
 import com.macedonga.visor.util.allows
-import com.macedonga.visor.data.glasses.connection.SessionWatcher
-import com.macedonga.visor.data.media.MediaImport
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
+import kotlin.coroutines.resume
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlin.coroutines.resume
 
 /** Logs the phone's position each time the glasses start a capture. */
 class PlaceNotes @Inject constructor(
     @ApplicationContext private val context: Context,
-    private val connection: GlassesConnection,
-    private val media: MediaImport,
+    private val connection: DefaultGlassesRepository,
+    private val media: DefaultMediaImportRepository,
 ) : SessionWatcher {
     private val log: PlaceLog get() = media.places
 

@@ -27,10 +27,10 @@ import com.macedonga.visor.domain.repository.glasses.LastSeenRepository
 import com.macedonga.visor.domain.repository.media.ImportChoiceRepository
 import com.macedonga.visor.domain.repository.media.LiveSettingsRepository
 import com.macedonga.visor.domain.repository.settings.FeatureRepository
+import com.macedonga.visor.domain.repository.settings.GlassesSettingsRepository
 import com.macedonga.visor.domain.repository.settings.NotifyAppRepository
 import com.macedonga.visor.domain.repository.settings.NotifyChoiceRepository
 import com.macedonga.visor.domain.repository.settings.PinRepository
-import com.macedonga.visor.domain.repository.settings.SettingsRepository
 import com.macedonga.visor.domain.repository.settings.ToggleRepository
 import com.macedonga.visor.domain.repository.update.UpdateRepository
 import com.macedonga.visor.util.uiState
@@ -47,7 +47,7 @@ data class SettingsUiState(
 
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
-    private val settings: SettingsRepository,
+    private val settings: GlassesSettingsRepository,
     private val connection: GlassesRepository,
     private val importChoice: ImportChoiceRepository,
     private val notifyChoice: NotifyChoiceRepository,

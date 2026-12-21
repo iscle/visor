@@ -25,7 +25,7 @@ import androidx.core.text.util.LocalePreferences.TemperatureUnit
 import com.macedonga.visor.R
 import com.macedonga.visor.data.assistant.Handset
 import com.macedonga.visor.data.assistant.HandsetDone
-import com.macedonga.visor.data.log.EventLog
+import com.macedonga.visor.data.log.DefaultEventLogRepository
 import com.macedonga.visor.di.IoDispatcher
 import com.macedonga.visor.domain.repository.assistant.ReminderRepository
 import com.macedonga.visor.domain.util.runSuspendCatching
@@ -56,7 +56,7 @@ class PhoneLine @Inject constructor(
     private val messages: PhoneMessages,
     private val ringer: PhoneRinger,
     private val position: PhonePosition,
-    private val log: EventLog,
+    private val log: DefaultEventLogRepository,
     private val confirm: DisplayConfirm,
     private val cards: DisplayCards,
     private val reminders: ReminderRepository,

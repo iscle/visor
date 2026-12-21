@@ -40,7 +40,7 @@ class BluetoothLeTransport(
     private val context: Context,
     private val address: String,
     private val wireLog: WireLog? = null,
-    private val keeper: LeKeeper? = null,
+    private val keeper: DefaultLePresenceRepository? = null,
     // The Neural Band's is 129.
     private val defaultPsm: Int = META_LE_DEFAULT_PSM,
     // The band's address is a random one. Dialled without its type, Android takes it for a public address and never
@@ -199,7 +199,7 @@ internal fun ByteArray.psm(): Int? {
 class LeFirstTransport(
     private val le: Transport,
     private val rfcomm: Transport,
-    private val keeper: LeKeeper,
+    private val keeper: DefaultLePresenceRepository,
     private val onLe: (Boolean) -> Unit = {},
 ) : Transport {
     @Volatile private var active: Transport? = null

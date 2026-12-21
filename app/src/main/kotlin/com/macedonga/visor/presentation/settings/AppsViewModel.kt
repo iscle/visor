@@ -8,7 +8,7 @@ import com.macedonga.visor.domain.repository.apps.KitGrantRepository
 import com.macedonga.visor.domain.repository.apps.KitNetworkRepository
 import com.macedonga.visor.domain.repository.apps.NetworkClientRepository
 import com.macedonga.visor.domain.repository.glasses.LastSeenRepository
-import com.macedonga.visor.domain.repository.settings.SettingsRepository
+import com.macedonga.visor.domain.repository.settings.GlassesSettingsRepository
 import com.macedonga.visor.kit.protocol.Scope
 import com.macedonga.visor.util.uiState
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -23,7 +23,7 @@ data class AppsUiState(
 
 @HiltViewModel
 class AppsViewModel @Inject constructor(
-    private val settings: SettingsRepository,
+    private val settings: GlassesSettingsRepository,
     private val lastSeen: LastSeenRepository,
     private val kitGrants: KitGrantRepository,
     private val networkClients: NetworkClientRepository,

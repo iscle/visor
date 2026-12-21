@@ -26,14 +26,14 @@ import android.provider.Settings
 import android.telephony.SmsManager
 import android.util.Base64
 import androidx.test.core.app.ApplicationProvider
-import com.macedonga.visor.data.account.LinkPrompt
-import com.macedonga.visor.data.assistant.Hearing
+import com.macedonga.visor.data.account.DefaultLinkPromptRepository
+import com.macedonga.visor.data.assistant.DefaultHearingRepository
 import com.macedonga.visor.data.assistant.SVC_TAR
 import com.macedonga.visor.data.assistant.Timers
 import com.macedonga.visor.data.glasses.connection.BW_40MHZ
 import com.macedonga.visor.data.glasses.connection.BW_UNSPECIFIED
-import com.macedonga.visor.data.glasses.connection.GlassesConnection
-import com.macedonga.visor.data.glasses.connection.GlassesWifi
+import com.macedonga.visor.data.glasses.connection.DefaultGlassesRepository
+import com.macedonga.visor.data.glasses.connection.DefaultWifiNetworkRepository
 import com.macedonga.visor.data.glasses.connection.LastFrequency
 import com.macedonga.visor.data.glasses.connection.SVC_ATC
 import com.macedonga.visor.data.glasses.connection.SVC_CLOUD_CONFIG
@@ -42,30 +42,30 @@ import com.macedonga.visor.data.glasses.connection.SnApp
 import com.macedonga.visor.data.glasses.connection.createSoftAp
 import com.macedonga.visor.data.glasses.connection.joinGlasses
 import com.macedonga.visor.data.glasses.protocol.SVC_AIRSHIP
-import com.macedonga.visor.data.glasses.settings.GlassesSettings
+import com.macedonga.visor.data.glasses.settings.DefaultGlassesSettingsRepository
 import com.macedonga.visor.data.glasses.settings.RlDriveResponder
 import com.macedonga.visor.data.glasses.transport.LinkMeter
-import com.macedonga.visor.data.identity.IdentityStore
+import com.macedonga.visor.data.identity.DefaultOwnedPairsRepository
 import com.macedonga.visor.data.identity.KeystoreSealer
+import com.macedonga.visor.data.internet.DefaultRequestLogRepository
 import com.macedonga.visor.data.internet.InternetSwitch
-import com.macedonga.visor.data.internet.RequestLog
+import com.macedonga.visor.data.kit.DefaultWebAppGrantRepository
 import com.macedonga.visor.data.kit.GlassesMotion
-import com.macedonga.visor.data.kit.KitWebApps
+import com.macedonga.visor.data.link.DefaultLinkKindRepository
 import com.macedonga.visor.data.link.LeaseService
-import com.macedonga.visor.data.link.LinkKind
 import com.macedonga.visor.data.link.WifiLink
-import com.macedonga.visor.data.live.LiveOutputs
-import com.macedonga.visor.data.live.LiveStream
-import com.macedonga.visor.data.live.Screencast
-import com.macedonga.visor.data.live.StreamReceiver
-import com.macedonga.visor.data.log.EventLog
+import com.macedonga.visor.data.live.DefaultLiveFrameRepository
+import com.macedonga.visor.data.live.DefaultLiveOutputRepository
+import com.macedonga.visor.data.live.DefaultLiveRepository
+import com.macedonga.visor.data.live.DefaultScreencastRepository
+import com.macedonga.visor.data.log.DefaultEventLogRepository
 import com.macedonga.visor.data.maps.MapsStore
 import com.macedonga.visor.data.maps.MapsSupport
 import com.macedonga.visor.data.media.AirshipReceiver
-import com.macedonga.visor.data.media.Albums
 import com.macedonga.visor.data.media.AppInstall
-import com.macedonga.visor.data.media.GlassesConfig
-import com.macedonga.visor.data.media.MediaImport
+import com.macedonga.visor.data.media.DefaultAlbumRepository
+import com.macedonga.visor.data.media.DefaultGlassesConfigRepository
+import com.macedonga.visor.data.media.DefaultMediaImportRepository
 import com.macedonga.visor.data.media.NAMESPACE_MEDIA
 import com.macedonga.visor.data.media.NAMESPACE_SHARING
 import com.macedonga.visor.data.media.Offer
@@ -74,7 +74,7 @@ import com.macedonga.visor.data.notifications.NotifyIcons
 import com.macedonga.visor.data.notifications.RecentChats
 import com.macedonga.visor.data.notifications.TextReplies
 import com.macedonga.visor.data.notifications.iconBytes
-import com.macedonga.visor.data.pairs.LastSeen
+import com.macedonga.visor.data.pairs.DefaultLastSeenRepository
 import com.macedonga.visor.data.phone.CompanionDevice
 import com.macedonga.visor.data.phone.Mms
 import com.macedonga.visor.data.phone.MotionActivity
@@ -90,8 +90,8 @@ import com.macedonga.visor.data.proto.kitwebapps.KitAdvertisement
 import com.macedonga.visor.data.proto.meta.communicate.TriggerProviderLinking
 import com.macedonga.visor.data.proto.phoneimu.SensorData
 import com.macedonga.visor.data.storage.Shelf
-import com.macedonga.visor.data.webapps.WebAppBluetooth
-import com.macedonga.visor.data.webapps.WebApps
+import com.macedonga.visor.data.webapps.DefaultWebAppBluetoothRepository
+import com.macedonga.visor.data.webapps.DefaultWebAppRepository
 import com.macedonga.visor.data.webapps.WebBleScans
 import com.macedonga.visor.domain.model.assistant.CorrectionTone
 import com.macedonga.visor.domain.model.assistant.Ear
@@ -135,9 +135,9 @@ import org.robolectric.shadows.ShadowSensor
 @Config(sdk = [36], application = Application::class)
 class ServiceBytesTest {
     private val app: Application get() = ApplicationProvider.getApplicationContext()
-    private val log by lazy { EventLog(app) }
-    private val requests = RequestLog()
-    private val none = Provider<GlassesConnection> { error("no glasses in this test") }
+    private val log by lazy { DefaultEventLogRepository(app) }
+    private val requests = DefaultRequestLogRepository()
+    private val none = Provider<DefaultGlassesRepository> { error("no glasses in this test") }
     private fun allow(vararg p: String) = shadowOf(app).grantPermissions(*p)
     private fun folder(): File = Files.createTempDirectory("test").toFile()
     private fun text(payload: ByteArray, field: Int) = String(Pb.read(payload).getValue(field).single() as ByteArray)
@@ -171,7 +171,7 @@ class ServiceBytesTest {
     fun `internet and link leases`() = lineTest { line ->
         val (glasses, _) = connected(line)
         val mhz = LastFrequency(OwnDisk().stores)
-        val wifi = WifiLink(app, glasses, GlassesWifi(glasses, testScopes(), snApp = SnApp()), mhz, { error("no") }, { error("no") }, { error("no") }, log, testScopes())
+        val wifi = WifiLink(app, glasses, DefaultWifiNetworkRepository(glasses, testScopes(), snApp = SnApp()), mhz, { error("no") }, { error("no") }, { error("no") }, log, testScopes())
         app.getSystemService(WifiManager::class.java).let { @Suppress("DEPRECATION") it.isWifiEnabled = false }
         val service = LeaseService(log) { wifi }
         val id = Pb.bytes(1, byteArrayOf(1, 2))
@@ -185,11 +185,11 @@ class ServiceBytesTest {
         line.ask(service, LeaseService.SVC, 4, id + Pb.int(6, 0)); line.pinNext("lease link, no need")
         @Suppress("DEPRECATION")
         app.getSystemService(WifiManager::class.java).isWifiEnabled = true
-        val store = IdentityStore(folder(), KeystoreSealer(), Dispatchers.IO)
-        val albums = Albums(app, OwnDisk().stores, testScopes()); val airship = AirshipReceiver(folder())
-        val live = LiveStream(app, glasses, StreamReceiver(), store, { _, _ -> error("no other link") }, LinkMeter(), LiveOutputs(app, albums, testScopes(), ioDispatcher = Dispatchers.IO), mhz, scopes = testScopes(), ioDispatcher = Dispatchers.IO)
+        val store = DefaultOwnedPairsRepository(folder(), KeystoreSealer(), Dispatchers.IO)
+        val albums = DefaultAlbumRepository(app, OwnDisk().stores, testScopes()); val airship = AirshipReceiver(folder())
+        val live = DefaultLiveRepository(app, glasses, DefaultLiveFrameRepository(), store, { _, _ -> error("no other link") }, LinkMeter(), DefaultLiveOutputRepository(app, albums, testScopes(), ioDispatcher = Dispatchers.IO), mhz, scopes = testScopes(), ioDispatcher = Dispatchers.IO)
         val media = media(glasses, airship)
-        val able = WifiLink(app, glasses, GlassesWifi(glasses, testScopes(), snApp = SnApp()), mhz, { live }, { media }, { Screencast(glasses, GlassesConfig(app, glasses, airship, media, testScopes(), ioDispatcher = Dispatchers.IO), live, testScopes()) }, log, testScopes())
+        val able = WifiLink(app, glasses, DefaultWifiNetworkRepository(glasses, testScopes(), snApp = SnApp()), mhz, { live }, { media }, { DefaultScreencastRepository(glasses, DefaultGlassesConfigRepository(app, glasses, airship, media, testScopes(), ioDispatcher = Dispatchers.IO), live, testScopes()) }, log, testScopes())
         val other = LeaseService(log) { able }
         line.ask(other, LeaseService.SVC, 4, id + Pb.int(7, 2))
         // The import asks for the glasses' list meanwhile.
@@ -199,7 +199,7 @@ class ServiceBytesTest {
 
     @Test
     fun `an account to link`() = lineTest { line ->
-        val prompt = LinkPrompt(app, EntryComponents(app), log)
+        val prompt = DefaultLinkPromptRepository(app, EntryComponents(app), log)
         fun ask(provider: Long) = TriggerProviderLinking.parseFrom(Pb.int(1, provider) + Pb.text(2, "r1") + Pb.int(4, 1))
         prompt.trigger(ask(6), 1, line.mux); line.pinNext("link prompt facebook")
         prompt.trigger(ask(2), 1, line.mux); line.pinNext("link prompt whatsapp")
@@ -230,7 +230,7 @@ class ServiceBytesTest {
     @Test
     fun `the glasses' saved networks`() = lineTest { line ->
         val (glasses, session) = connected(line)
-        val wifi = GlassesWifi(glasses, testScopes(), snApp = SnApp())
+        val wifi = DefaultWifiNetworkRepository(glasses, testScopes(), snApp = SnApp())
         val open = async { wifi.save("Cafe", "", open = true) }
         line.nextFor(28).pinned("wifi start the app"); session.say(28, 2001, Pb.int(1, 1))
         line.nextFor(SVC_CLOUD_CONFIG).pinned("wifi save, open"); session.say(SVC_CLOUD_CONFIG, 2, Pb.int(1, 7))
@@ -344,20 +344,20 @@ class ServiceBytesTest {
         }
     }
 
-    private fun media(glasses: GlassesConnection, airship: AirshipReceiver): MediaImport {
+    private fun media(glasses: DefaultGlassesRepository, airship: AirshipReceiver): DefaultMediaImportRepository {
         val stores = OwnDisk().stores; val mhz = LastFrequency(stores)
-        val store = IdentityStore(folder(), KeystoreSealer(), Dispatchers.IO); val albums = Albums(app, stores, testScopes()); val hosts = SessionHostFactory { _, _ -> error("no other link") }
-        val settings = GlassesSettings(glasses, RlDriveResponder(), testScopes())
-        val seen = LastSeen(app, glasses, settings, LiveStream(app, glasses, StreamReceiver(), store, hosts, LinkMeter(), LiveOutputs(app, albums, testScopes(), ioDispatcher = Dispatchers.IO), mhz, scopes = testScopes(), ioDispatcher = Dispatchers.IO), stores, testScopes())
-        return MediaImport(app, albums, glasses, airship, store, hosts, settings, PhoneSteady(stores, settings, seen, glasses, testScopes()), KeepOnGlasses(stores), mhz, testScopes(), ioDispatcher = Dispatchers.IO)
+        val store = DefaultOwnedPairsRepository(folder(), KeystoreSealer(), Dispatchers.IO); val albums = DefaultAlbumRepository(app, stores, testScopes()); val hosts = SessionHostFactory { _, _ -> error("no other link") }
+        val settings = DefaultGlassesSettingsRepository(glasses, RlDriveResponder(), testScopes())
+        val seen = DefaultLastSeenRepository(app, glasses, settings, DefaultLiveRepository(app, glasses, DefaultLiveFrameRepository(), store, hosts, LinkMeter(), DefaultLiveOutputRepository(app, albums, testScopes(), ioDispatcher = Dispatchers.IO), mhz, scopes = testScopes(), ioDispatcher = Dispatchers.IO), stores, testScopes())
+        return DefaultMediaImportRepository(app, albums, glasses, airship, store, hosts, settings, PhoneSteady(stores, settings, seen, glasses, testScopes()), KeepOnGlasses(stores), mhz, testScopes(), ioDispatcher = Dispatchers.IO)
     }
 
     // --- sharing, media, icons ---
 
     @Test
     fun `a photo shared from the glasses`() = lineTest { line ->
-        val kind = LinkKind()
-        val messages = PhoneMessages(app, requests, log, TextReplies(), PhoneCalls(app, requests, log, testScopes()), PhoneCallControl(app, CompanionDevice(app), requests, log), RecentChats(), LinkPrompt(app, EntryComponents(app), log), none, testScopes())
+        val kind = DefaultLinkKindRepository()
+        val messages = PhoneMessages(app, requests, log, TextReplies(), PhoneCalls(app, requests, log, testScopes()), PhoneCallControl(app, CompanionDevice(app), requests, log), RecentChats(), DefaultLinkPromptRepository(app, EntryComponents(app), log), none, testScopes())
         val service = PhoneSharing(app, none, AirshipReceiver(folder()), messages, kind, requests, log, testScopes(), mms = Mms())
         val uuid = Pb.bytes(1, ByteArray(16) { 3 })
         line.ask(service, PhoneSharing.SVC, 12); line.pinNext("sharing link, classic")
@@ -518,7 +518,7 @@ class ServiceBytesTest {
     @Test
     fun `hearing, from the phone`() = lineTest { line ->
         val (glasses, _) = connected(line)
-        val hearing = Hearing(glasses)
+        val hearing = DefaultHearingRepository(glasses)
         hearing.start(FocusStyle.BOOSTED)
         // App data {1 key, 2 value} pairs: the session id is random.
         line.next().let { m ->
@@ -578,13 +578,13 @@ class ServiceBytesTest {
 
     // --- web apps ---
 
-    private fun webApps(glasses: GlassesConnection): Triple<WebApps, GlassesSettings, KitWebApps> {
+    private fun webApps(glasses: DefaultGlassesRepository): Triple<DefaultWebAppRepository, DefaultGlassesSettingsRepository, DefaultWebAppGrantRepository> {
         val stores = OwnDisk().leave(Shelf.SETTINGS, "web_app_bluetooth", """["https://a.b"]""")
         val airship = AirshipReceiver(folder())
-        val bluetooth = WebAppBluetooth(stores, GlassesConfig(app, glasses, airship, media(glasses, airship), testScopes(), ioDispatcher = Dispatchers.IO), log)
-        val settings = GlassesSettings(glasses, RlDriveResponder(), testScopes())
-        val kit = KitWebApps(stores, bluetooth, log, testScopes())
-        return Triple(WebApps(app, { glasses }, { settings }, WebBleScans(app, { kit }, log, testScopes()), log, testScopes()), settings, kit)
+        val bluetooth = DefaultWebAppBluetoothRepository(stores, DefaultGlassesConfigRepository(app, glasses, airship, media(glasses, airship), testScopes(), ioDispatcher = Dispatchers.IO), log)
+        val settings = DefaultGlassesSettingsRepository(glasses, RlDriveResponder(), testScopes())
+        val kit = DefaultWebAppGrantRepository(stores, bluetooth, log, testScopes())
+        return Triple(DefaultWebAppRepository(app, { glasses }, { settings }, WebBleScans(app, { kit }, log, testScopes()), log, testScopes()), settings, kit)
     }
 
     @Test
@@ -594,12 +594,12 @@ class ServiceBytesTest {
         val entry = Pb.bytes(3, Pb.text(1, "k1") + Pb.bytes(2, Pb.bytes(1, Pb.text(1, "Clock") + Pb.text(2, "icon")) + Pb.text(2, "https://clock.example")))
         assertTrue(settings.write("partner_app_settings", Base64.encodeToString(entry, Base64.NO_WRAP)))
         suspend fun manage(action: Long, name: String, rest: ByteArray = ByteArray(0)) {
-            line.ask(service, WebApps.SVC, 15, Pb.text(1, "r1") + Pb.int(2, action) + rest, channel = 0x8077)
+            line.ask(service, DefaultWebAppRepository.SVC, 15, Pb.text(1, "r1") + Pb.int(2, action) + rest, channel = 0x8077)
             line.nextOn(0x77).pinned("web apps $name")
         }
         manage(3, "list"); manage(1, "create, not https", Pb.text(4, "http://a.b")); manage(1, "create, not read", Pb.text(4, "https://a.b"))
         manage(2, "delete, unknown", Pb.text(5, "zz")); manage(4, "update, unknown", Pb.text(5, "zz")); manage(5, "open"); manage(6, "status"); manage(9, "unknown")
-        line.ask(service, WebApps.SVC, 11, Pb.text(1, "r2") + Pb.text(2, "https://a.b"), channel = 0x8077); line.nextOn(0x77).pinned("web apps cookies")
+        line.ask(service, DefaultWebAppRepository.SVC, 11, Pb.text(1, "r2") + Pb.text(2, "https://a.b"), channel = 0x8077); line.nextOn(0x77).pinned("web apps cookies")
     }
 
     private fun seen(rssi: Int, power: Int?, record: ByteArray?): ScanResult {
@@ -616,13 +616,13 @@ class ServiceBytesTest {
         val (glasses, _) = connected(line)
         val (service, _, _) = webApps(glasses)
         allow(BLUETOOTH_SCAN, BLUETOOTH_CONNECT)
-        line.ask(service, WebApps.SVC, 17, Pb.text(1, "s1") + Pb.int(2, 1) + Pb.int(3, 1), channel = 0x8077)
+        line.ask(service, DefaultWebAppRepository.SVC, 17, Pb.text(1, "s1") + Pb.int(2, 1) + Pb.int(3, 1), channel = 0x8077)
         line.nextOn(0x77).pinned("web scan started")
         callback().onScanResult(1, seen(rssi = 4, power = null, record = null))
         line.nextOn(0x77).pinned("web scan bare", "10" to isNow(1000))
-        line.ask(service, WebApps.SVC, 19, channel = 0x8077)
+        line.ask(service, DefaultWebAppRepository.SVC, 19, channel = 0x8077)
 
-        line.ask(service, WebApps.SVC, 17, Pb.text(1, "s2") + Pb.int(2, 1), channel = 0x8078); line.nextOn(0x78)
+        line.ask(service, DefaultWebAppRepository.SVC, 17, Pb.text(1, "s2") + Pb.int(2, 1), channel = 0x8078); line.nextOn(0x78)
         val full = bytes("0409486921") + bytes("03030d18") + bytes("05ffe000aabb") + bytes("04160f1864")
         callback().onScanResult(1, seen(rssi = 4, power = 7, record = full))
         line.nextOn(0x78).pinned("web scan full", "10" to isNow(1000))
@@ -635,7 +635,7 @@ class ServiceBytesTest {
         val (glasses, _) = connected(line)
         val (service, _, _) = webApps(glasses)
         allow(BLUETOOTH_SCAN, BLUETOOTH_CONNECT)
-        line.ask(service, WebApps.SVC, 17, Pb.text(1, "s1") + Pb.int(2, 1), channel = 0x8077); line.nextOn(0x77)
+        line.ask(service, DefaultWebAppRepository.SVC, 17, Pb.text(1, "s1") + Pb.int(2, 1), channel = 0x8077); line.nextOn(0x77)
         callback().onScanResult(1, seen(rssi = -60, power = -7, record = null))
         val sent = Wire.parse(line.nextOn(0x77).payload)
         assertEquals(listOf(-60L, -7L), listOf(sent.varint(4), sent.varint(5)))
@@ -657,9 +657,9 @@ class ServiceBytesTest {
             val frame = "VDK1".toByteArray() + 0 + ByteBuffer.allocate(4).putInt(id).array() + json.toByteArray()
             return Pb.text(1, "s1") + Pb.bytes(4, Pb.bytes(4, Pb.int(1, 0xFFFF) + Pb.bytes(2, Pb.bytes(1, frame))))
         }
-        line.ask(service, WebApps.SVC, 17, scan(1, """{"origin":"https://a.b","session":"x","open":true}"""), channel = 0x8077)
+        line.ask(service, DefaultWebAppRepository.SVC, 17, scan(1, """{"origin":"https://a.b","session":"x","open":true}"""), channel = 0x8077)
         line.nextOn(0x77).pinned("kit web app opened")
-        line.ask(service, WebApps.SVC, 17, scan(2, """{"origin":"https://a.b","session":"x","rpc":{"jsonrpc":"2.0","id":1,"method":"no.such"}}"""), channel = 0x8078)
+        line.ask(service, DefaultWebAppRepository.SVC, 17, scan(2, """{"origin":"https://a.b","session":"x","rpc":{"jsonrpc":"2.0","id":1,"method":"no.such"}}"""), channel = 0x8078)
         line.nextOn(0x78)
         val sent = KitAdvertisement.parseFrom(line.nextOn(0x77).payload)
         assertEquals(listOf(-40, 1), listOf(sent.rssi, sent.unknown11))

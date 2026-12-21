@@ -1,11 +1,11 @@
 package com.macedonga.visor.data.assistant
 
-import com.macedonga.visor.data.glasses.connection.GlassesConnection
-import com.macedonga.visor.data.glasses.settings.GlassesSettings
-import com.macedonga.visor.data.log.EventLog
+import com.macedonga.visor.data.glasses.connection.DefaultGlassesRepository
+import com.macedonga.visor.data.glasses.connection.SessionWatcher
+import com.macedonga.visor.data.glasses.settings.DefaultGlassesSettingsRepository
+import com.macedonga.visor.data.log.DefaultEventLogRepository
 import com.macedonga.visor.domain.model.settings.CWW_KEY
 import com.macedonga.visor.domain.model.settings.asBool
-import com.macedonga.visor.data.glasses.connection.SessionWatcher
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -14,9 +14,9 @@ import kotlinx.coroutines.launch
 
 /** Tells the assistant the phrase enrolled on the connected pair, so the phone hears it as a wake word too. */
 class CustomWakePhraseKeeper @Inject constructor(
-    private val phrases: WakePhrases,
-    private val connection: GlassesConnection,
-    private val assistant: Assistant,
+    private val phrases: DefaultWakePhraseRepository,
+    private val connection: DefaultGlassesRepository,
+    private val assistant: DefaultAssistantRepository,
 ) : SessionWatcher {
     override fun start(scope: CoroutineScope) {
         scope.launch {
@@ -28,7 +28,7 @@ class CustomWakePhraseKeeper @Inject constructor(
 }
 
 /** With a custom phrase on the glasses, turns hatch_enabled on after each read: newer firmware wakes on the phrase only with it. */
-class MuseWakeWordKeeper @Inject constructor(private val settings: GlassesSettings, private val log: EventLog) : SessionWatcher {
+class MuseWakeWordKeeper @Inject constructor(private val settings: DefaultGlassesSettingsRepository, private val log: DefaultEventLogRepository) : SessionWatcher {
     override fun start(scope: CoroutineScope) {
     scope.launch {
         settings.state.map { it.readAt }.distinctUntilChanged().collect { readAt ->

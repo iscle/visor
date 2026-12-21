@@ -2,20 +2,20 @@ package com.macedonga.visor
 
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
-import com.macedonga.visor.data.assistant.Assistant
-import com.macedonga.visor.data.assistant.AssistantConfigStore
 import com.macedonga.visor.data.assistant.Brain
-import com.macedonga.visor.data.assistant.ChatGptPlan
 import com.macedonga.visor.data.assistant.CloudSpeech
-import com.macedonga.visor.data.assistant.Diary
+import com.macedonga.visor.data.assistant.DefaultAssistantConfigRepository
+import com.macedonga.visor.data.assistant.DefaultAssistantRepository
+import com.macedonga.visor.data.assistant.DefaultChatGptRepository
+import com.macedonga.visor.data.assistant.DefaultDiaryRepository
+import com.macedonga.visor.data.assistant.DefaultHearingRepository
 import com.macedonga.visor.data.assistant.GlassesPhotos
-import com.macedonga.visor.data.assistant.Hearing
 import com.macedonga.visor.data.assistant.LiveAiCamera
 import com.macedonga.visor.data.assistant.SVC_ASSISTANT
 import com.macedonga.visor.data.assistant.SpeechModels
 import com.macedonga.visor.data.assistant.Voice
-import com.macedonga.visor.data.assistant.mcp.McpHub
-import com.macedonga.visor.data.assistant.mcp.McpStore
+import com.macedonga.visor.data.assistant.mcp.DefaultMcpRepository
+import com.macedonga.visor.data.assistant.mcp.DefaultMcpServerRepository
 import com.macedonga.visor.data.media.AirshipReceiver
 import java.lang.reflect.Proxy
 import java.nio.file.Files
@@ -49,17 +49,17 @@ class AssistantBytesTest {
         val (glasses, _) = connected(line)
         val dir = Files.createTempDirectory("assistant").toFile()
         val stores = OwnDisk().stores
-        val store = AssistantConfigStore(stores)
-        val diary = Diary(dir, testScopes())
+        val store = DefaultAssistantConfigRepository(stores)
+        val diary = DefaultDiaryRepository(dir, testScopes())
         val camera = object : LiveAiCamera {
             override fun on() = Unit
             override fun off() = Unit
             override val frames = emptyFlow<Boolean>()
         }
-        val assistant = Assistant(
-            app, glasses, Voice(app, defaultDispatcher = Dispatchers.Default), Brain(store, diary, McpHub(app, McpStore(stores), FakeHttp.client, testScopes()), unused(), unused(), ChatGptPlan(stores, store, FakeHttp.ktor, FakeHttp.client, testScopes()), unused(), FakeHttp.ktor, ioDispatcher = Dispatchers.IO),
+        val assistant = DefaultAssistantRepository(
+            app, glasses, Voice(app, defaultDispatcher = Dispatchers.Default), Brain(store, diary, DefaultMcpRepository(app, DefaultMcpServerRepository(stores), FakeHttp.client, testScopes()), unused(), unused(), DefaultChatGptRepository(stores, store, FakeHttp.ktor, FakeHttp.client, testScopes()), unused(), FakeHttp.ktor, ioDispatcher = Dispatchers.IO),
             store, AirshipReceiver(dir), diary, liveSession = emptyFlow(), liveFrame = { null }, camera = camera, glassesPhotos = GlassesPhotos(),
-            glassesVoice = { null }, liveAiDetailed = { false }, hearing = Hearing(glasses), processingTimeoutS = { null }, phone = unused(),
+            glassesVoice = { null }, liveAiDetailed = { false }, hearing = DefaultHearingRepository(glasses), processingTimeoutS = { null }, phone = unused(),
             display = { true }, cameraAction = { false }, apps = unused(), stores = stores,
             speech = CloudSpeech(FakeHttp.ktor, FakeHttp.ktorStaying), models = SpeechModels(), http = FakeHttp.client,
             scopes = testScopes(),

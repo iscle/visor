@@ -5,11 +5,11 @@ package com.macedonga.visor.data.kit
 import android.content.Context
 import android.content.Intent
 import androidx.core.content.FileProvider
+import com.macedonga.visor.data.live.DefaultLiveRepository
+import com.macedonga.visor.data.live.DefaultLiveSettingsRepository
 import com.macedonga.visor.data.live.GlassesApp
-import com.macedonga.visor.data.live.LiveSettingsStore
-import com.macedonga.visor.data.live.LiveStream
 import com.macedonga.visor.data.live.SessionApp
-import com.macedonga.visor.data.log.EventLog
+import com.macedonga.visor.data.log.DefaultEventLogRepository
 import com.macedonga.visor.domain.model.media.LivePhase
 import com.macedonga.visor.domain.model.media.LiveProblem
 import com.macedonga.visor.domain.model.media.LiveWifi
@@ -25,6 +25,10 @@ import com.macedonga.visor.kit.protocol.LivePhoto
 import com.macedonga.visor.kit.protocol.LiveQuality
 import com.macedonga.visor.kit.server.Caller
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.io.File
+import java.util.Base64
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.buffer
@@ -33,10 +37,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
-import java.io.File
-import java.util.Base64
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /**
  * The Live for VDK apps. The first app to watch starts it, unless it runs already for Visor's own Live view; it stops
@@ -45,9 +45,9 @@ import javax.inject.Singleton
 @Singleton
 class KitLive @Inject constructor(
     @ApplicationContext private val context: Context,
-    private val live: LiveStream,
-    private val settings: LiveSettingsStore,
-    private val log: EventLog,
+    private val live: DefaultLiveRepository,
+    private val settings: DefaultLiveSettingsRepository,
+    private val log: DefaultEventLogRepository,
 ) {
     private var watchers = 0
     private var startedHere = false

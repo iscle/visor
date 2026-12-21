@@ -13,22 +13,22 @@ import android.content.pm.ServiceInfo
 import android.os.IBinder
 import android.util.Log
 import androidx.core.content.ContextCompat
-import com.macedonga.visor.data.assistant.Assistant
-import com.macedonga.visor.data.band.BandLink
-import com.macedonga.visor.data.developer.DeveloperMode
-import com.macedonga.visor.data.display.CaptionTranscripts
-import com.macedonga.visor.data.features.Features
-import com.macedonga.visor.data.glasses.connection.GlassesConnection
+import com.macedonga.visor.data.assistant.DefaultAssistantRepository
+import com.macedonga.visor.data.band.DefaultBandRepository
+import com.macedonga.visor.data.developer.DefaultDeveloperRepository
+import com.macedonga.visor.data.display.DefaultTranscriptRepository
+import com.macedonga.visor.data.features.DefaultFeatureRepository
+import com.macedonga.visor.data.glasses.connection.DefaultGlassesRepository
 import com.macedonga.visor.data.glasses.connection.SessionWatcher
-import com.macedonga.visor.data.glasses.transport.LeKeeper
-import com.macedonga.visor.data.link.LinkKind
-import com.macedonga.visor.data.live.LiveStream
-import com.macedonga.visor.data.log.EventLog
-import com.macedonga.visor.data.media.MediaImport
+import com.macedonga.visor.data.glasses.transport.DefaultLePresenceRepository
+import com.macedonga.visor.data.link.DefaultLinkKindRepository
+import com.macedonga.visor.data.live.DefaultLiveRepository
+import com.macedonga.visor.data.log.DefaultEventLogRepository
+import com.macedonga.visor.data.media.DefaultMediaImportRepository
 import com.macedonga.visor.data.outside.Outside
-import com.macedonga.visor.data.pairs.Battery
-import com.macedonga.visor.data.pairs.FindMy
-import com.macedonga.visor.data.reminders.Reminders
+import com.macedonga.visor.data.pairs.DefaultBatteryRepository
+import com.macedonga.visor.data.pairs.DefaultFindMyRepository
+import com.macedonga.visor.data.reminders.DefaultReminderRepository
 import com.macedonga.visor.data.toolkit.ManifestSync
 import com.macedonga.visor.di.ApplicationScope
 import com.macedonga.visor.di.CoroutineScopes
@@ -56,7 +56,7 @@ import kotlinx.coroutines.launch
 class GlassesService : Service() {
 
     @Inject
-    lateinit var connection: GlassesConnection
+    lateinit var connection: DefaultGlassesRepository
 
     @Inject
     @ApplicationScope
@@ -64,25 +64,25 @@ class GlassesService : Service() {
 
     // Injected so it exists from the first link: it registers as the glasses' assistant on READY.
     @Inject
-    lateinit var assistant: Assistant
+    lateinit var assistant: DefaultAssistantRepository
 
     @Inject
-    lateinit var kind: LinkKind
+    lateinit var kind: DefaultLinkKindRepository
 
     @Inject
-    lateinit var keeper: LeKeeper
+    lateinit var keeper: DefaultLePresenceRepository
 
     @Inject
-    lateinit var media: MediaImport
+    lateinit var media: DefaultMediaImportRepository
 
     @Inject
-    lateinit var live: LiveStream
+    lateinit var live: DefaultLiveRepository
 
     @Inject
-    lateinit var log: EventLog
+    lateinit var log: DefaultEventLogRepository
 
     @Inject
-    lateinit var developer: DeveloperMode
+    lateinit var developer: DefaultDeveloperRepository
 
     // Injected so the widget and the Quick Settings tile follow the glasses while no screen is open.
     @Inject
@@ -90,18 +90,18 @@ class GlassesService : Service() {
 
     // Injected so a Display's band is linked while the service runs.
     @Inject
-    lateinit var band: BandLink
+    lateinit var band: DefaultBandRepository
 
     // Injected so the battery is noted while no screen is open.
     @Inject
-    lateinit var battery: Battery
+    lateinit var battery: DefaultBatteryRepository
 
     // Injected so a reminder set while the glasses were away goes to them when they come.
     @Inject
-    lateinit var reminders: Reminders
+    lateinit var reminders: DefaultReminderRepository
 
     @Inject
-    lateinit var features: Features
+    lateinit var features: DefaultFeatureRepository
 
     @Inject
     lateinit var scopes: CoroutineScopes
@@ -115,11 +115,11 @@ class GlassesService : Service() {
 
     // Injected so captions started from the glasses are kept while no screen is open.
     @Inject
-    lateinit var captionTranscripts: CaptionTranscripts
+    lateinit var captionTranscripts: DefaultTranscriptRepository
 
     // Injected so the place is noted each time the glasses come and go.
     @Inject
-    lateinit var findMy: FindMy
+    lateinit var findMy: DefaultFindMyRepository
 
     // Made once Hilt has injected, in onCreate; cancelled when the service ends.
     private val scope by lazy { scopes.default("GlassesService") }

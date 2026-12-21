@@ -9,7 +9,7 @@ import android.os.CancellationSignal
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.Responder
-import com.macedonga.visor.data.log.EventLog
+import com.macedonga.visor.data.log.DefaultEventLogRepository
 import com.macedonga.visor.data.proto.meta.wearable.companion.navigation.geoCoordinate
 import com.macedonga.visor.data.proto.meta.wearable.companion.navigation.userLocationResponse
 import com.macedonga.visor.domain.util.runSuspendCatching
@@ -29,7 +29,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 @Singleton
 class UserLocation @Inject constructor(
     @ApplicationContext private val context: Context,
-    private val log: EventLog,
+    private val log: DefaultEventLogRepository,
 ) : Responder {
 
     override suspend fun respond(message: DataXMessage, connection: DataXConnection) {

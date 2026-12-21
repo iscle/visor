@@ -1,7 +1,7 @@
 package com.macedonga.visor
 
 import com.macedonga.visor.data.glasses.connection.SnApp
-import com.macedonga.visor.data.media.AutoCapture
+import com.macedonga.visor.data.media.DefaultAutoCaptureRepository
 import com.macedonga.visor.data.proto.oculus.autocapture.AutoCaptureSessionControlFromDevice
 import com.macedonga.visor.data.proto.oculus.autocapture.AutoCaptureSessionControlFromMWA
 import com.macedonga.visor.data.proto.oculus.autocapture.autoCaptureSessionControlFromDevice
@@ -28,7 +28,7 @@ class AutoCaptureTest {
 
     @Test fun `the phone starts and pauses autocapture as Meta's app does, and the glasses' no is shown`() = lineTest { line ->
         val (glasses, session) = connected(line)
-        val capture = AutoCapture(glasses, testScopes(), snApp = SnApp())
+        val capture = DefaultAutoCaptureRepository(glasses, testScopes(), snApp = SnApp())
         capture.start(AutoCaptureMode.WORKOUT)
         val sent = line.nextFor(28)
         assertEquals(2300, sent.type)
@@ -52,16 +52,16 @@ class AutoCaptureTest {
 
     @Test fun `on svc1998 the phone asks the glasses' state and turns down the sessions it would run`() = lineTest { line ->
         val (glasses, _) = connected(line)
-        val capture = AutoCapture(glasses, testScopes(), snApp = SnApp())
-        line.ask(capture, AutoCapture.SVC, 4)
+        val capture = DefaultAutoCaptureRepository(glasses, testScopes(), snApp = SnApp())
+        line.ask(capture, DefaultAutoCaptureRepository.SVC, 4)
         val query = line.next()
         assertEquals(5, query.type)
         assertEquals(AutoCaptureSessionControlFromMWA.SessionState.AUTO_CAPTURE_SESSION_MWA_STATE_QUERY, AutoCaptureSessionControlFromMWA.parseFrom(query.payload).sessionState)
 
-        line.ask(capture, AutoCapture.SVC, 7, autoCaptureSessionStateResponse { overallState = AutoCaptureSessionControlFromDevice.SessionState.AUTO_CAPTURE_SESSION_DEVICE_STATE_STARTED }.toByteArray())
+        line.ask(capture, DefaultAutoCaptureRepository.SVC, 7, autoCaptureSessionStateResponse { overallState = AutoCaptureSessionControlFromDevice.SessionState.AUTO_CAPTURE_SESSION_DEVICE_STATE_STARTED }.toByteArray())
         assertEquals(AutoCapturePhase.ON, capture.state.value.phase)
 
-        line.ask(capture, AutoCapture.SVC, 4, autoCaptureSessionControlFromDevice {
+        line.ask(capture, DefaultAutoCaptureRepository.SVC, 4, autoCaptureSessionControlFromDevice {
             sessionState = AutoCaptureSessionControlFromDevice.SessionState.AUTO_CAPTURE_SESSION_DEVICE_STATE_START
             experience = AutoCaptureSessionControlFromDevice.Experience.AUTO_CAPTURE_SESSION_EXPERIENCE_ACTIVITY
             metadata = autoCaptureSessionMetadata { sessionId = "w1" }
@@ -70,7 +70,7 @@ class AutoCaptureTest {
         assertEquals(AutoCaptureSessionControlFromMWA.Result.AUTO_CAPTURE_SESSION_CONTROL_RESULT_ERROR_SMART_WATCH_UNAVAILABLE, no.result)
         assertEquals(listOf(AutoCaptureSessionControlFromDevice.Experience.AUTO_CAPTURE_SESSION_EXPERIENCE_ACTIVITY, "w1"), listOf(no.experience, no.metadata.sessionId))
 
-        line.ask(capture, AutoCapture.SVC, 4, autoCaptureSessionControlFromDevice { sessionState = AutoCaptureSessionControlFromDevice.SessionState.AUTO_CAPTURE_SESSION_DEVICE_STATE_STOPPED }.toByteArray())
+        line.ask(capture, DefaultAutoCaptureRepository.SVC, 4, autoCaptureSessionControlFromDevice { sessionState = AutoCaptureSessionControlFromDevice.SessionState.AUTO_CAPTURE_SESSION_DEVICE_STATE_STOPPED }.toByteArray())
         assertEquals(AutoCapturePhase.OFF, capture.state.value.phase)
     }
 }

@@ -1,29 +1,29 @@
 package com.macedonga.visor.data.assistant
 
 import com.macedonga.visor.data.developer.ROBUSTA
-import com.macedonga.visor.data.glasses.connection.GlassesConnection
+import com.macedonga.visor.data.glasses.connection.DefaultGlassesRepository
 import com.macedonga.visor.data.glasses.connection.Shutter
 import com.macedonga.visor.data.glasses.connection.VideoKind
-import com.macedonga.visor.data.live.LiveStream
-import com.macedonga.visor.data.media.GlassesConfig
+import com.macedonga.visor.data.live.DefaultLiveRepository
+import com.macedonga.visor.data.media.DefaultGlassesConfigRepository
 import com.macedonga.visor.domain.model.assistant.CameraAction
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.media.LivePhase
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /** The glasses' camera for the assistant: the Live AI stream, and the photos and videos asked by voice. */
 @Singleton
 class AssistantCamera @Inject constructor(
-    private val live: LiveStream,
+    private val live: DefaultLiveRepository,
     private val shutter: Shutter,
-    private val config: AssistantConfigStore,
-    private val glassesConfig: GlassesConfig,
-    private val connection: GlassesConnection,
+    private val config: DefaultAssistantConfigRepository,
+    private val glassesConfig: DefaultGlassesConfigRepository,
+    private val connection: DefaultGlassesRepository,
 ) : LiveAiCamera {
 
     // A Live view already running is the camera; only a stream Live AI opened is Live AI's to close.

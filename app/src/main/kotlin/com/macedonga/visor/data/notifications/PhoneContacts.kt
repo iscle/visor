@@ -1,6 +1,5 @@
 package com.macedonga.visor.data.notifications
 
-import com.macedonga.visor.data.glasses.connection.SessionWatcher
 import android.Manifest
 import android.content.Context
 import android.database.ContentObserver
@@ -9,13 +8,14 @@ import android.os.Looper
 import android.provider.ContactsContract
 import android.provider.ContactsContract.CommonDataKinds.Phone
 import android.util.Log
-import com.macedonga.visor.data.glasses.connection.GlassesConnection
+import com.macedonga.visor.data.glasses.connection.DefaultGlassesRepository
+import com.macedonga.visor.data.glasses.connection.SessionWatcher
+import com.macedonga.visor.data.glasses.settings.DefaultGlassesSettingsRepository
 import com.macedonga.visor.data.glasses.settings.GlassesContact
-import com.macedonga.visor.data.glasses.settings.GlassesSettings
 import com.macedonga.visor.data.glasses.settings.PushObject
 import com.macedonga.visor.data.glasses.settings.TYPE_CONTACT
-import com.macedonga.visor.data.glasses.settings.toPushObject
 import com.macedonga.visor.data.glasses.settings.contactsNamespace
+import com.macedonga.visor.data.glasses.settings.toPushObject
 import com.macedonga.visor.di.IoDispatcher
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.util.allows
@@ -42,8 +42,8 @@ import kotlinx.coroutines.withContext
 @Singleton
 class PhoneContacts @Inject constructor(
     @ApplicationContext private val context: Context,
-    private val connection: GlassesConnection,
-    private val settings: GlassesSettings,
+    private val connection: DefaultGlassesRepository,
+    private val settings: DefaultGlassesSettingsRepository,
     @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher,
 ) : SessionWatcher {
     private val running = Mutex()

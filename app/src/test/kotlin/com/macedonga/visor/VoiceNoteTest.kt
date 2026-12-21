@@ -1,9 +1,10 @@
 package com.macedonga.visor
 
+import com.macedonga.visor.data.assistant.DefaultVoiceNoteRepository
 import com.macedonga.visor.data.assistant.NoteEars
-import com.macedonga.visor.data.assistant.VoiceNotes
 import com.macedonga.visor.data.assistant.toNoteSummary
-import com.macedonga.visor.data.glasses.connection.GlassesConnection
+import com.macedonga.visor.data.glasses.connection.DefaultGlassesRepository
+import com.macedonga.visor.data.glasses.session.LinkStateChanged
 import com.macedonga.visor.data.proto.meta.assistant.voiceMemoStreamHeader
 import com.macedonga.visor.data.proto.meta.smartglass.voicenotes.InviteToJoin
 import com.macedonga.visor.data.proto.meta.smartglass.voicenotes.VoiceMemoDetailsResponse
@@ -17,9 +18,8 @@ import com.macedonga.visor.data.proto.oculus.snappmanager.CompanionDeviceStopApp
 import com.macedonga.visor.domain.model.assistant.NoteState
 import com.macedonga.visor.domain.model.assistant.NoteSummary
 import com.macedonga.visor.domain.model.assistant.VoiceNote
-import com.macedonga.visor.domain.util.VisorJson
-import com.macedonga.visor.data.glasses.session.LinkStateChanged
 import com.macedonga.visor.domain.model.glasses.LinkState
+import com.macedonga.visor.domain.util.VisorJson
 import java.io.File
 import java.nio.file.Files
 import java.util.Collections
@@ -43,7 +43,7 @@ class VoiceNoteTest {
     private val asked: MutableList<String> = Collections.synchronizedList(ArrayList())
     private var ears: FakeEars? = null
 
-    private fun notes(connection: GlassesConnection, file: File = Files.createTempDirectory("notes").resolve("notes.json").toFile(), fails: Boolean = false, graceMs: Long = 60_000) = VoiceNotes(
+    private fun notes(connection: DefaultGlassesRepository, file: File = Files.createTempDirectory("notes").resolve("notes.json").toFile(), fails: Boolean = false, graceMs: Long = 60_000) = DefaultVoiceNoteRepository(
         connection, file,
         ears = { _, onLine, _ -> FakeEars(onLine).also { ears = it } },
         summarize = { text, _ ->
@@ -63,40 +63,40 @@ class VoiceNoteTest {
     @Test fun `a note the glasses record is written down, summed up and listed back to them`() = lineTest { line ->
         val (glasses, _) = connected(line)
         val notes = notes(glasses)
-        assertFalse("no note, no audio taken", notes.onStream(VoiceNotes.MT_AUDIO, "x".toByteArray()))
+        assertFalse("no note, no audio taken", notes.onStream(DefaultVoiceNoteRepository.MT_AUDIO, "x".toByteArray()))
 
         // The glasses check no other phone records: an empty type 5, answered with a yes.
-        line.ask(notes, VoiceNotes.SVC, 5)
+        line.ask(notes, DefaultVoiceNoteRepository.SVC, 5)
         val ok = line.next()
         assertEquals(5, ok.type)
         assertTrue(VoiceNotesAck.parseFrom(ok.payload).isSuccess)
 
-        line.ask(notes, VoiceNotes.SVC, 1, inviteToJoin { sessionId = "s1"; timestampMs = 1_000; status = InviteToJoin.Status.SESSION_STATUS_ACTIVE }.toByteArray())
+        line.ask(notes, DefaultVoiceNoteRepository.SVC, 1, inviteToJoin { sessionId = "s1"; timestampMs = 1_000; status = InviteToJoin.Status.SESSION_STATUS_ACTIVE }.toByteArray())
         until("recording") { notes.notes.value.singleOrNull()?.state == NoteState.RECORDING }
-        assertTrue(notes.onStream(VoiceNotes.MT_HEADER, voiceMemoStreamHeader { requestId = "r1"; language = "en_US" }.toByteArray()))
+        assertTrue(notes.onStream(DefaultVoiceNoteRepository.MT_HEADER, voiceMemoStreamHeader { requestId = "r1"; language = "en_US" }.toByteArray()))
         until("ears ready") { ears != null }
-        assertTrue(notes.onStream(VoiceNotes.MT_AUDIO, "buy milk".toByteArray()))
-        assertTrue(notes.onStream(VoiceNotes.MT_AUDIO, "and bread".toByteArray()))
+        assertTrue(notes.onStream(DefaultVoiceNoteRepository.MT_AUDIO, "buy milk".toByteArray()))
+        assertTrue(notes.onStream(DefaultVoiceNoteRepository.MT_AUDIO, "and bread".toByteArray()))
         until("written down") { notes.notes.value.single().transcript == "buy milk\nand bread" }
 
-        line.ask(notes, VoiceNotes.SVC, 1, inviteToJoin { sessionId = "s1"; status = InviteToJoin.Status.SESSION_STATUS_PAUSED }.toByteArray())
+        line.ask(notes, DefaultVoiceNoteRepository.SVC, 1, inviteToJoin { sessionId = "s1"; status = InviteToJoin.Status.SESSION_STATUS_PAUSED }.toByteArray())
         until("paused") { notes.notes.value.single().state == NoteState.PAUSED }
 
-        line.ask(notes, VoiceNotes.SVC, 2)
+        line.ask(notes, DefaultVoiceNoteRepository.SVC, 2)
         assertEquals(5, line.next().type)
         until("summed up") { notes.notes.value.single().state == NoteState.DONE }
         val n = notes.notes.value.single()
         assertEquals(listOf("s1", "Shopping", "Milk and bread.", listOf("Buy milk"), 1_000L), listOf(n.id, n.title, n.summary, n.actions, n.startedAt))
         assertEquals(listOf("buy milk\nand bread"), asked)
-        assertFalse("ended, no audio taken", notes.onStream(VoiceNotes.MT_AUDIO, "x".toByteArray()))
+        assertFalse("ended, no audio taken", notes.onStream(DefaultVoiceNoteRepository.MT_AUDIO, "x".toByteArray()))
 
-        line.ask(notes, VoiceNotes.SVC, 19, voiceMemoHistoryRequest { requestId = "h"; limit = 10 }.toByteArray())
+        line.ask(notes, DefaultVoiceNoteRepository.SVC, 19, voiceMemoHistoryRequest { requestId = "h"; limit = 10 }.toByteArray())
         val history = line.next()
         assertEquals(20, history.type)
         val h = VoiceMemoHistoryResponse.parseFrom(history.payload)
         assertEquals(listOf("h", "s1", "Shopping", false), listOf(h.requestId, h.sessionsList.single().sessionId, h.sessionsList.single().title, h.hasMore))
 
-        line.ask(notes, VoiceNotes.SVC, 21, voiceMemoDetailsRequest { requestId = "d"; sessionId = "s1" }.toByteArray())
+        line.ask(notes, DefaultVoiceNoteRepository.SVC, 21, voiceMemoDetailsRequest { requestId = "d"; sessionId = "s1" }.toByteArray())
         val details = line.next()
         assertEquals(22, details.type)
         val d = VoiceMemoDetailsResponse.parseFrom(details.payload)
@@ -108,11 +108,11 @@ class VoiceNoteTest {
         val file = Files.createTempDirectory("notes").resolve("notes.json").toFile()
         file.writeText(VisorJson.encodeToString((1..12).map { VoiceNote("n$it", it.toLong(), endedAt = it.toLong(), state = NoteState.DONE) }))
         val notes = notes(glasses, file)
-        line.ask(notes, VoiceNotes.SVC, 19, voiceMemoHistoryRequest { requestId = "a" }.toByteArray())
+        line.ask(notes, DefaultVoiceNoteRepository.SVC, 19, voiceMemoHistoryRequest { requestId = "a" }.toByteArray())
         val first = VoiceMemoHistoryResponse.parseFrom(line.next().payload)
         assertEquals(10, first.sessionsCount)
         assertTrue(first.hasMore)
-        line.ask(notes, VoiceNotes.SVC, 19, voiceMemoHistoryRequest { requestId = "b"; cursor = first.nextCursor }.toByteArray())
+        line.ask(notes, DefaultVoiceNoteRepository.SVC, 19, voiceMemoHistoryRequest { requestId = "b"; cursor = first.nextCursor }.toByteArray())
         val rest = VoiceMemoHistoryResponse.parseFrom(line.next().payload)
         assertEquals(listOf("n11", "n12"), rest.sessionsList.map { it.sessionId })
         assertFalse(rest.hasMore)
@@ -130,7 +130,7 @@ class VoiceNoteTest {
         assertEquals("action.speech_voice_memo.start", data["action.lst_lc.action"])
         assertEquals(setOf("action.lst_lc.self_lang", "action.lst_lc.other_lang", "action.lst_lc.request_id", "action.lst_lc.action"), data.keys)
 
-        line.ask(notes, VoiceNotes.SVC, 1, inviteToJoin { sessionId = "s2"; status = InviteToJoin.Status.SESSION_STATUS_ACTIVE }.toByteArray())
+        line.ask(notes, DefaultVoiceNoteRepository.SVC, 1, inviteToJoin { sessionId = "s2"; status = InviteToJoin.Status.SESSION_STATUS_ACTIVE }.toByteArray())
         until("recording") { notes.notes.value.isNotEmpty() }
         notes.stop()
         val stop = line.nextFor(28)
@@ -141,9 +141,9 @@ class VoiceNoteTest {
     @Test fun `a note begun by its audio takes the session's id when the glasses name it`() = lineTest { line ->
         val (glasses, _) = connected(line)
         val notes = notes(glasses)
-        notes.onStream(VoiceNotes.MT_HEADER, voiceMemoStreamHeader { requestId = "req" }.toByteArray())
+        notes.onStream(DefaultVoiceNoteRepository.MT_HEADER, voiceMemoStreamHeader { requestId = "req" }.toByteArray())
         until("begun") { notes.notes.value.singleOrNull()?.id == "req" }
-        line.ask(notes, VoiceNotes.SVC, 1, inviteToJoin { sessionId = "s3"; requestId = "req"; status = InviteToJoin.Status.SESSION_STATUS_ACTIVE }.toByteArray())
+        line.ask(notes, DefaultVoiceNoteRepository.SVC, 1, inviteToJoin { sessionId = "s3"; requestId = "req"; status = InviteToJoin.Status.SESSION_STATUS_ACTIVE }.toByteArray())
         until("one note, the session's") { notes.notes.value.map { it.id } == listOf("s3") }
     }
 
@@ -151,12 +151,12 @@ class VoiceNoteTest {
         val (glasses, _) = connected(line)
         val file = Files.createTempDirectory("notes").resolve("notes.json").toFile()
         val notes = notes(glasses, file, fails = true)
-        line.ask(notes, VoiceNotes.SVC, 1, inviteToJoin { sessionId = "s4"; status = InviteToJoin.Status.SESSION_STATUS_ACTIVE }.toByteArray())
-        notes.onStream(VoiceNotes.MT_HEADER, voiceMemoStreamHeader { requestId = "r" }.toByteArray())
+        line.ask(notes, DefaultVoiceNoteRepository.SVC, 1, inviteToJoin { sessionId = "s4"; status = InviteToJoin.Status.SESSION_STATUS_ACTIVE }.toByteArray())
+        notes.onStream(DefaultVoiceNoteRepository.MT_HEADER, voiceMemoStreamHeader { requestId = "r" }.toByteArray())
         until("ears") { ears != null }
-        notes.onStream(VoiceNotes.MT_AUDIO, "hello".toByteArray())
+        notes.onStream(DefaultVoiceNoteRepository.MT_AUDIO, "hello".toByteArray())
         until("heard") { notes.notes.value.single().transcript == "hello" }
-        line.ask(notes, VoiceNotes.SVC, 2)
+        line.ask(notes, DefaultVoiceNoteRepository.SVC, 2)
         until("failed") { notes.notes.value.single().state == NoteState.FAILED }
         assertEquals("no model", notes.notes.value.single().problem)
 
@@ -178,12 +178,12 @@ class VoiceNoteTest {
     @Test fun `the last words, heard after the end, are kept`() = lineTest { line ->
         val (glasses, _) = connected(line)
         val notes = notes(glasses)
-        line.ask(notes, VoiceNotes.SVC, 1, inviteToJoin { sessionId = "s5"; status = InviteToJoin.Status.SESSION_STATUS_ACTIVE }.toByteArray())
+        line.ask(notes, DefaultVoiceNoteRepository.SVC, 1, inviteToJoin { sessionId = "s5"; status = InviteToJoin.Status.SESSION_STATUS_ACTIVE }.toByteArray())
         until("recording") { notes.notes.value.isNotEmpty() }
-        notes.onStream(VoiceNotes.MT_HEADER, voiceMemoStreamHeader { requestId = "r"; language = "it_IT" }.toByteArray())
-        notes.onStream(VoiceNotes.MT_AUDIO, "first".toByteArray())
+        notes.onStream(DefaultVoiceNoteRepository.MT_HEADER, voiceMemoStreamHeader { requestId = "r"; language = "it_IT" }.toByteArray())
+        notes.onStream(DefaultVoiceNoteRepository.MT_AUDIO, "first".toByteArray())
         ears!!.last = "and the last"
-        line.ask(notes, VoiceNotes.SVC, 2)
+        line.ask(notes, DefaultVoiceNoteRepository.SVC, 2)
         until("summed up") { notes.notes.value.single().state == NoteState.DONE }
         assertEquals("first\nand the last", notes.notes.value.single().transcript)
         assertEquals("it-IT", notes.notes.value.single().language)
@@ -192,17 +192,17 @@ class VoiceNoteTest {
     @Test fun `a note the link cut ends after a while, and the next one is its own`() = lineTest { line ->
         val (glasses, session) = connected(line)
         val notes = notes(glasses, graceMs = 300)
-        line.ask(notes, VoiceNotes.SVC, 1, inviteToJoin { sessionId = "old"; status = InviteToJoin.Status.SESSION_STATUS_ACTIVE }.toByteArray())
-        notes.onStream(VoiceNotes.MT_HEADER, voiceMemoStreamHeader { requestId = "r" }.toByteArray())
-        notes.onStream(VoiceNotes.MT_AUDIO, "before".toByteArray())
+        line.ask(notes, DefaultVoiceNoteRepository.SVC, 1, inviteToJoin { sessionId = "old"; status = InviteToJoin.Status.SESSION_STATUS_ACTIVE }.toByteArray())
+        notes.onStream(DefaultVoiceNoteRepository.MT_HEADER, voiceMemoStreamHeader { requestId = "r" }.toByteArray())
+        notes.onStream(DefaultVoiceNoteRepository.MT_AUDIO, "before".toByteArray())
         until("heard") { notes.notes.value.single().transcript == "before" }
         session.say(LinkStateChanged(LinkState.CONNECTING))
         until("ended on its own") { notes.notes.value.single().state == NoteState.DONE }
-        assertFalse("ended, no audio taken", notes.onStream(VoiceNotes.MT_AUDIO, "x".toByteArray()))
+        assertFalse("ended, no audio taken", notes.onStream(DefaultVoiceNoteRepository.MT_AUDIO, "x".toByteArray()))
 
         session.say(LinkStateChanged(LinkState.READY))
-        notes.onStream(VoiceNotes.MT_HEADER, voiceMemoStreamHeader { requestId = "new" }.toByteArray())
-        notes.onStream(VoiceNotes.MT_AUDIO, "after".toByteArray())
+        notes.onStream(DefaultVoiceNoteRepository.MT_HEADER, voiceMemoStreamHeader { requestId = "new" }.toByteArray())
+        notes.onStream(DefaultVoiceNoteRepository.MT_AUDIO, "after".toByteArray())
         until("a note of its own") { notes.notes.value.map { it.id to it.transcript } == listOf("new" to "after", "old" to "before") }
     }
 

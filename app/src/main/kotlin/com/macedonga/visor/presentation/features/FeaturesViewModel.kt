@@ -8,7 +8,7 @@ import com.macedonga.visor.domain.model.settings.FeaturesState
 import com.macedonga.visor.domain.repository.assistant.HearingRepository
 import com.macedonga.visor.domain.repository.settings.FeatureRepository
 import com.macedonga.visor.domain.repository.settings.GlassesConfigRepository
-import com.macedonga.visor.domain.repository.settings.SettingsRepository
+import com.macedonga.visor.domain.repository.settings.GlassesSettingsRepository
 import com.macedonga.visor.util.uiState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -30,7 +30,7 @@ data class FeatureDetailsUiState(
 class FeaturesViewModel @Inject constructor(
     private val features: FeatureRepository,
     private val config: GlassesConfigRepository,
-    private val settings: SettingsRepository,
+    private val settings: GlassesSettingsRepository,
     private val hearing: HearingRepository,
 ) : ViewModel() {
     val section: StateFlow<FeatureSectionUiState> = uiState(features.state, hearing.state) {

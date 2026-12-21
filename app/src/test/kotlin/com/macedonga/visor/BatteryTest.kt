@@ -1,8 +1,8 @@
 package com.macedonga.visor
 
 import com.macedonga.visor.data.pairs.BatteryLog
+import com.macedonga.visor.data.pairs.DefaultBatteryRepository
 import com.macedonga.visor.data.pairs.glassesBattery
-import com.macedonga.visor.data.pairs.Battery
 import com.macedonga.visor.data.proto.meta.batteryhome.BatteryHomeResponse
 import com.macedonga.visor.data.proto.meta.batteryhome.ChargingEventType
 import com.macedonga.visor.data.proto.meta.batteryhome.batteryEvent
@@ -120,13 +120,13 @@ class BatteryTest {
     @Test fun `the day starts at the first of the alarm and the usual time, within the night`() {
         val zone = ZoneId.of("Europe/Rome")
         val night = ZonedDateTime.of(2026, 3, 28, 23, 30, 0, 0, zone).toInstant().toEpochMilli()
-        val seven = Battery.nextAt(7 * 60, night, zone)
+        val seven = DefaultBatteryRepository.nextAt(7 * 60, night, zone)
         // Over the clock change: 7:00 is 6 h 30 away, not 7 h 30.
         assertEquals(ZonedDateTime.of(2026, 3, 29, 7, 0, 0, 0, zone).toInstant().toEpochMilli(), seven)
         assertEquals(seven, night.wakeTime(null, seven))
         assertEquals(seven - 3_600_000, night.wakeTime(seven - 3_600_000, seven))
         assertEquals(seven, night.wakeTime(night + 20 * 3_600_000L, seven))
         assertNull(night.wakeTime(night - 1, null))
-        assertEquals(Battery.nextAt(0, night, zone), ZonedDateTime.of(2026, 3, 29, 0, 0, 0, 0, zone).toInstant().toEpochMilli())
+        assertEquals(DefaultBatteryRepository.nextAt(0, night, zone), ZonedDateTime.of(2026, 3, 29, 0, 0, 0, 0, zone).toInstant().toEpochMilli())
     }
 }

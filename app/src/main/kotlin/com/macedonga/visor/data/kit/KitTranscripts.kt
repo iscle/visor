@@ -10,8 +10,8 @@ import android.speech.SpeechRecognizer
 import com.macedonga.visor.data.assistant.GlassesEars
 import com.macedonga.visor.data.assistant.SpeechModels
 import com.macedonga.visor.data.assistant.headsetListen
-import com.macedonga.visor.data.glasses.connection.GlassesConnection
-import com.macedonga.visor.data.log.EventLog
+import com.macedonga.visor.data.glasses.connection.DefaultGlassesRepository
+import com.macedonga.visor.data.log.DefaultEventLogRepository
 import com.macedonga.visor.data.toolkit.ToolkitSession
 import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.glasses.GlassesLink
@@ -44,10 +44,10 @@ import kotlinx.coroutines.launch
 @Singleton
 class KitTranscripts @Inject constructor(
     @ApplicationContext private val context: Context,
-    private val connection: GlassesConnection,
+    private val connection: DefaultGlassesRepository,
     private val toolkit: ToolkitSession,
-    private val grants: KitGrants,
-    private val log: EventLog,
+    private val grants: DefaultKitGrantRepository,
+    private val log: DefaultEventLogRepository,
     private val models: SpeechModels,
     private val scopes: CoroutineScopes,
 ) {

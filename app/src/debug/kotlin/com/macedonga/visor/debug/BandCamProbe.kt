@@ -1,15 +1,15 @@
 package com.macedonga.visor.debug
 
-import com.macedonga.visor.data.band.BandLink
-import com.macedonga.visor.data.band.BandPeers
-import com.macedonga.visor.data.band.Bands
+import com.macedonga.visor.data.band.DefaultBandRecordRepository
+import com.macedonga.visor.data.band.DefaultBandRepository
+import com.macedonga.visor.data.band.DefaultPairedBandsRepository
 import com.macedonga.visor.data.band.DeviceLease
-import com.macedonga.visor.data.glasses.connection.GlassesConnection
+import com.macedonga.visor.data.glasses.connection.DefaultGlassesRepository
 import com.macedonga.visor.data.glasses.protocol.BtPeer
 import com.macedonga.visor.data.glasses.protocol.CamControl
 import com.macedonga.visor.data.identity.keyHint
 import com.macedonga.visor.data.identity.rawPublicKey
-import com.macedonga.visor.data.log.EventLog
+import com.macedonga.visor.data.log.DefaultEventLogRepository
 import com.macedonga.visor.data.proto.facebook.wearable.common.constellation.datax.proto.DeviceMatch.Family
 import com.macedonga.visor.data.proto.meta.btpeerconnection.ActiveLink.Link
 import com.macedonga.visor.data.proto.meta.btpeerconnection.ConnectionEvent
@@ -30,11 +30,11 @@ import kotlinx.coroutines.withTimeoutOrNull
 @Singleton
 class BandCamProbe @Inject constructor(private val camControl: CamControl, private val btPeer: BtPeer) {
     suspend fun run(
-        connection: GlassesConnection,
-        bands: Bands,
-        peers: BandPeers,
+        connection: DefaultGlassesRepository,
+        bands: DefaultBandRecordRepository,
+        peers: DefaultPairedBandsRepository,
         lease: DeviceLease,
-        log: EventLog,
+        log: DefaultEventLogRepository,
         watchMs: Long,
         rule: Boolean
     ) {
@@ -109,10 +109,10 @@ class BandCamProbe @Inject constructor(private val camControl: CamControl, priva
      * Every svc41109 message from the Display goes to the log.
      */
     suspend fun topology(
-        connection: GlassesConnection,
-        bands: Bands,
-        peers: BandPeers,
-        log: EventLog,
+        connection: DefaultGlassesRepository,
+        bands: DefaultBandRecordRepository,
+        peers: DefaultPairedBandsRepository,
+        log: DefaultEventLogRepository,
         watchMs: Long
     ) = coroutineScope {
         fun note(text: String) = log.add("Topology probe: $text")
@@ -206,10 +206,10 @@ class BandCamProbe @Inject constructor(private val camControl: CamControl, priva
      * Display go to the log.
      */
     suspend fun rule(
-        connection: GlassesConnection,
-        bands: Bands,
-        peers: BandPeers,
-        log: EventLog,
+        connection: DefaultGlassesRepository,
+        bands: DefaultBandRecordRepository,
+        peers: DefaultPairedBandsRepository,
+        log: DefaultEventLogRepository,
         scope: Int,
         watchMs: Long,
         onBody: Boolean,
@@ -314,14 +314,14 @@ class BandCamProbe @Inject constructor(private val camControl: CamControl, priva
     }
 
     /**
-     * Whether the band takes the phone while the Display holds it: BandLink reaches the band without asking the Display
+     * Whether the band takes the phone while the Display holds it: DefaultBandRepository reaches the band without asking the Display
      * to let go (its pairing hold), the link is kept for a few seconds, and the Display's own link is read before and
      * after.
      */
     suspend fun direct(
-        link: BandLink,
-        peers: BandPeers,
-        log: EventLog
+        link: DefaultBandRepository,
+        peers: DefaultPairedBandsRepository,
+        log: DefaultEventLogRepository
     ) {
         fun note(text: String) = log.add("Direct probe: $text")
         note("before: the Display ${if (peers.refresh()?.pairedPeersList?.any { it.isConnected } == true) "holds" else "does not hold"} the band")

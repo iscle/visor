@@ -34,7 +34,7 @@ import kotlinx.serialization.Serializable
  */
 class Assembly(
     private val context: Context,
-    private val albums: Albums,
+    private val albums: DefaultAlbumRepository,
     private val index: GalleryIndex,
     private val places: PlaceLog,
     private val say: (String) -> Unit,

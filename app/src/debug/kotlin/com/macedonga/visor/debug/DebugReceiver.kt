@@ -18,60 +18,60 @@ import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.util.Base64
 import android.util.Log
-import com.macedonga.visor.data.account.MetaLogin
-import com.macedonga.visor.data.assistant.Assistant
-import com.macedonga.visor.data.assistant.Hearing
-import com.macedonga.visor.data.assistant.mcp.McpHub
-import com.macedonga.visor.data.band.BandLink
-import com.macedonga.visor.data.band.BandPair
-import com.macedonga.visor.data.band.BandPeers
-import com.macedonga.visor.data.band.Bands
+import com.macedonga.visor.data.account.DefaultLoginRepository
+import com.macedonga.visor.data.assistant.DefaultAssistantRepository
+import com.macedonga.visor.data.assistant.DefaultHearingRepository
+import com.macedonga.visor.data.assistant.mcp.DefaultMcpRepository
+import com.macedonga.visor.data.band.DefaultBandPairingRepository
+import com.macedonga.visor.data.band.DefaultBandRecordRepository
+import com.macedonga.visor.data.band.DefaultBandRepository
+import com.macedonga.visor.data.band.DefaultPairedBandsRepository
 import com.macedonga.visor.data.band.DeviceLease
-import com.macedonga.visor.data.developer.DeveloperMode
-import com.macedonga.visor.data.display.CaptionPacks
-import com.macedonga.visor.data.display.Captions
-import com.macedonga.visor.data.display.Teleprompter
-import com.macedonga.visor.data.gallery.PhoneLibrary
+import com.macedonga.visor.data.developer.DefaultDeveloperRepository
+import com.macedonga.visor.data.display.DefaultCaptionPackRepository
+import com.macedonga.visor.data.display.DefaultCaptionsRepository
+import com.macedonga.visor.data.display.DefaultTeleprompterRepository
+import com.macedonga.visor.data.gallery.DefaultPhoneLibraryRepository
 import com.macedonga.visor.data.glasses.connection.DISPLAY_STATUS_TYPES
-import com.macedonga.visor.data.glasses.connection.GlassesConnection
+import com.macedonga.visor.data.glasses.connection.DefaultGlassesRepository
 import com.macedonga.visor.data.glasses.connection.SVC_STATUS
 import com.macedonga.visor.data.glasses.protocol.Dat
+import com.macedonga.visor.data.glasses.settings.DefaultGlassesSettingsRepository
 import com.macedonga.visor.data.glasses.settings.GlassesContact
-import com.macedonga.visor.data.glasses.settings.GlassesSettings
 import com.macedonga.visor.data.glasses.settings.PERMISSIONS_NAMESPACE
-import com.macedonga.visor.data.glasses.settings.toPushObject
-import com.macedonga.visor.data.glasses.settings.contactsNamespace
 import com.macedonga.visor.data.glasses.settings.PushObject
-import com.macedonga.visor.data.identity.IdentityStore
+import com.macedonga.visor.data.glasses.settings.contactsNamespace
+import com.macedonga.visor.data.glasses.settings.toPushObject
+import com.macedonga.visor.data.identity.DefaultOwnedPairsRepository
+import com.macedonga.visor.data.internet.DefaultRequestLogRepository
 import com.macedonga.visor.data.internet.InternetSwitch
-import com.macedonga.visor.data.internet.RequestLog
+import com.macedonga.visor.data.kit.DefaultNetworkClientRepository
 import com.macedonga.visor.data.kit.GlassesMotion
-import com.macedonga.visor.data.kit.NetworkClients
-import com.macedonga.visor.data.language.LanguageInstaller
+import com.macedonga.visor.data.language.DefaultLanguageRepository
 import com.macedonga.visor.data.language.restartGlassesAssistant
-import com.macedonga.visor.data.link.ClassicBond
+import com.macedonga.visor.data.link.DefaultClassicBondRepository
 import com.macedonga.visor.data.link.WifiLink
+import com.macedonga.visor.data.live.DefaultLiveFrameRepository
+import com.macedonga.visor.data.live.DefaultLiveRepository
+import com.macedonga.visor.data.live.DefaultLiveSettingsRepository
+import com.macedonga.visor.data.live.DefaultScreencastRepository
 import com.macedonga.visor.data.live.GlassesApp
-import com.macedonga.visor.data.live.LiveSettingsStore
-import com.macedonga.visor.data.live.LiveStream
-import com.macedonga.visor.data.live.Screencast
 import com.macedonga.visor.data.live.SessionApp
-import com.macedonga.visor.data.live.StreamReceiver
-import com.macedonga.visor.data.log.EventLog
+import com.macedonga.visor.data.log.DefaultEventLogRepository
 import com.macedonga.visor.data.media.AirshipReceiver
-import com.macedonga.visor.data.media.Albums
 import com.macedonga.visor.data.media.AppInstall
-import com.macedonga.visor.data.media.GlassesConfig
-import com.macedonga.visor.data.media.MediaImport
+import com.macedonga.visor.data.media.DefaultAlbumRepository
+import com.macedonga.visor.data.media.DefaultGlassesConfigRepository
+import com.macedonga.visor.data.media.DefaultMediaImportRepository
 import com.macedonga.visor.data.media.requestAsset
 import com.macedonga.visor.data.notifications.GlassesNotification
 import com.macedonga.visor.data.notifications.PhoneContacts
-import com.macedonga.visor.data.pairs.Looks
-import com.macedonga.visor.data.pairs.Pairs
+import com.macedonga.visor.data.pairs.DefaultLookRepository
+import com.macedonga.visor.data.pairs.DefaultPairRepository
 import com.macedonga.visor.data.phone.PhoneActions
 import com.macedonga.visor.data.phone.PhoneLine
 import com.macedonga.visor.data.phone.PhoneMessages
-import com.macedonga.visor.data.setup.Provisioner
+import com.macedonga.visor.data.setup.DefaultProvisioningRepository
 import com.macedonga.visor.data.toolkit.BriefingCards
 import com.macedonga.visor.data.toolkit.DatLayout
 import com.macedonga.visor.data.toolkit.ToolkitStore
@@ -146,7 +146,7 @@ class DebugReceiver : BroadcastReceiver() {
 
 
     @Inject
-    lateinit var connection: GlassesConnection
+    lateinit var connection: DefaultGlassesRepository
     @Inject
     lateinit var stageDebug: StageDebug
     @Inject
@@ -156,83 +156,83 @@ class DebugReceiver : BroadcastReceiver() {
     @Inject
     lateinit var bandCamProbe: BandCamProbe
     @Inject
-    lateinit var provisioner: Provisioner
+    lateinit var provisioner: DefaultProvisioningRepository
     @Inject
-    lateinit var identities: IdentityStore
+    lateinit var identities: DefaultOwnedPairsRepository
     @Inject
-    lateinit var live: LiveStream
+    lateinit var live: DefaultLiveRepository
     @Inject
-    lateinit var stream: StreamReceiver
+    lateinit var stream: DefaultLiveFrameRepository
     @Inject
-    lateinit var media: MediaImport
+    lateinit var media: DefaultMediaImportRepository
     @Inject
-    lateinit var settings: GlassesSettings
+    lateinit var settings: DefaultGlassesSettingsRepository
     @Inject
-    lateinit var assistant: Assistant
+    lateinit var assistant: DefaultAssistantRepository
     @Inject
-    lateinit var log: EventLog
+    lateinit var log: DefaultEventLogRepository
     @Inject
     lateinit var airship: AirshipReceiver
     @Inject
     lateinit var contacts: PhoneContacts
     @Inject
-    lateinit var config: GlassesConfig
+    lateinit var config: DefaultGlassesConfigRepository
     @Inject
-    lateinit var liveSettings: LiveSettingsStore
+    lateinit var liveSettings: DefaultLiveSettingsRepository
     @Inject
-    lateinit var mcp: McpHub
+    lateinit var mcp: DefaultMcpRepository
     @Inject
-    lateinit var pairs: Pairs
+    lateinit var pairs: DefaultPairRepository
     @Inject
-    lateinit var looks: Looks
+    lateinit var looks: DefaultLookRepository
     @Inject
     lateinit var phone: PhoneActions
     @Inject
     lateinit var line: PhoneLine
     @Inject
-    lateinit var prompter: Teleprompter
+    lateinit var prompter: DefaultTeleprompterRepository
     @Inject
-    lateinit var captions: Captions
+    lateinit var captions: DefaultCaptionsRepository
     @Inject
-    lateinit var languages: LanguageInstaller
+    lateinit var languages: DefaultLanguageRepository
     @Inject
-    lateinit var captionPacks: CaptionPacks
+    lateinit var captionPacks: DefaultCaptionPackRepository
     @Inject
-    lateinit var screencast: Screencast
+    lateinit var screencast: DefaultScreencastRepository
     @Inject
-    lateinit var requests: RequestLog
+    lateinit var requests: DefaultRequestLogRepository
     @Inject
-    lateinit var login: MetaLogin
+    lateinit var login: DefaultLoginRepository
     @Inject
     lateinit var internet: InternetSwitch
     @Inject
-    lateinit var developer: DeveloperMode
+    lateinit var developer: DefaultDeveloperRepository
     @Inject
     lateinit var texts: PhoneMessages
     @Inject
     lateinit var wifiLink: WifiLink
     @Inject
-    lateinit var hearing: Hearing
+    lateinit var hearing: DefaultHearingRepository
     @Inject
-    lateinit var bandPair: BandPair
+    lateinit var bandPair: DefaultBandPairingRepository
     @Inject
-    lateinit var bandLink: BandLink
+    lateinit var bandLink: DefaultBandRepository
     @Inject
-    lateinit var bandPeers: BandPeers
+    lateinit var bandPeers: DefaultPairedBandsRepository
     @Inject
-    lateinit var bands: Bands
+    lateinit var bands: DefaultBandRecordRepository
     @Inject
     lateinit var deviceLease: DeviceLease
     @Inject
-    lateinit var classicBond: ClassicBond
+    lateinit var classicBond: DefaultClassicBondRepository
     @Inject
-    lateinit var albums: Albums
+    lateinit var albums: DefaultAlbumRepository
     @Inject
-    lateinit var library: PhoneLibrary
+    lateinit var library: DefaultPhoneLibraryRepository
     @Inject
     lateinit var toolkit: ToolkitStore
     @Inject
-    lateinit var networkClients: NetworkClients
+    lateinit var networkClients: DefaultNetworkClientRepository
     @Inject
     lateinit var glassesMotion: GlassesMotion
     @Inject
@@ -575,7 +575,7 @@ class DebugReceiver : BroadcastReceiver() {
             }
             // Delete the enrolled custom wake word from the glasses.
             "CWW_CLEAR" -> answerLater { if (assistant.wakeWord.clear()) "sent; the glasses answer with a result in the log" else "not sent" }
-            // Hearing correction: --es do correction (start, waited for) | stop | state.
+            // DefaultHearingRepository correction: --es do correction (start, waited for) | stop | state.
             "HEARING" -> answerLater {
                 when (intent.getStringExtra("do") ?: "state") {
                     "correction" -> {
@@ -1025,7 +1025,7 @@ class DebugReceiver : BroadcastReceiver() {
                 }
                 resultData = "started; LOG for the steps"
             }
-            // Whether the band takes the phone while the Display holds it (BandLink's pairing hold, no DISCONNECT). LOG.
+            // Whether the band takes the phone while the Display holds it (DefaultBandRepository's pairing hold, no DISCONNECT). LOG.
             "BAND_DIRECT_TEST" -> {
                 scope.launch {
                     runCatching {

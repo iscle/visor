@@ -3,15 +3,15 @@
 package com.macedonga.visor.data.toolkit
 
 import android.content.Context
-import com.macedonga.visor.data.band.BandLink
-import com.macedonga.visor.data.band.Bands
-import com.macedonga.visor.data.glasses.connection.GlassesConnection
+import com.macedonga.visor.data.band.DefaultBandRecordRepository
+import com.macedonga.visor.data.band.DefaultBandRepository
+import com.macedonga.visor.data.glasses.connection.DefaultGlassesRepository
 import com.macedonga.visor.data.glasses.protocol.EphemeralKeyPair
 import com.macedonga.visor.data.identity.ConstellationManifest
-import com.macedonga.visor.data.identity.IdentityStore
+import com.macedonga.visor.data.identity.DefaultOwnedPairsRepository
 import com.macedonga.visor.data.identity.rawPublicKey
-import com.macedonga.visor.data.log.EventLog
-import com.macedonga.visor.data.setup.Provisioner
+import com.macedonga.visor.data.log.DefaultEventLogRepository
+import com.macedonga.visor.data.setup.DefaultProvisioningRepository
 import com.macedonga.visor.domain.model.band.ManifestInstall
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.glasses.productId
@@ -35,14 +35,14 @@ import kotlinx.coroutines.withTimeoutOrNull
 @Singleton
 class Manifests @Inject constructor(
     @ApplicationContext private val context: Context,
-    private val connection: GlassesConnection,
+    private val connection: DefaultGlassesRepository,
     private val store: ToolkitStore,
-    private val identities: IdentityStore,
-    private val provisioner: Provisioner,
-    private val bands: Bands,
-    private val bandLink: BandLink,
+    private val identities: DefaultOwnedPairsRepository,
+    private val provisioner: DefaultProvisioningRepository,
+    private val bands: DefaultBandRecordRepository,
+    private val bandLink: DefaultBandRepository,
     private val sync: ManifestSync,
-    private val log: EventLog,
+    private val log: DefaultEventLogRepository,
     private val constellationManifest: ConstellationManifest,
 ) {
     /** The glasses, and each band Visor set up with them, as the manifest lists them by their receipt keys. */

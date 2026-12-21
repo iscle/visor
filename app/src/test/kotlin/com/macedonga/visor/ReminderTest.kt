@@ -3,7 +3,7 @@ package com.macedonga.visor
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import com.macedonga.visor.data.assistant.Timers
-import com.macedonga.visor.data.log.EventLog
+import com.macedonga.visor.data.log.DefaultEventLogRepository
 import com.macedonga.visor.data.proto.meta.smartglasses.tar.CreateTARResponse
 import com.macedonga.visor.data.proto.meta.smartglasses.tar.TAR
 import com.macedonga.visor.data.proto.meta.smartglasses.tar.TARAlertResponse
@@ -11,10 +11,10 @@ import com.macedonga.visor.data.proto.meta.smartglasses.tar.TARSyncRequest
 import com.macedonga.visor.data.proto.meta.smartglasses.tar.createTARRequest
 import com.macedonga.visor.data.proto.meta.smartglasses.tar.tAR
 import com.macedonga.visor.data.proto.meta.smartglasses.tar.tARAlertResponse
+import com.macedonga.visor.data.reminders.DefaultReminderRepository
 import com.macedonga.visor.data.reminders.MetaReminders
 import com.macedonga.visor.data.reminders.ReminderBell
 import com.macedonga.visor.data.reminders.ReminderServer
-import com.macedonga.visor.data.reminders.Reminders
 import com.macedonga.visor.data.reminders.toTar
 import com.macedonga.visor.domain.model.assistant.Reminder
 import com.macedonga.visor.domain.model.assistant.ReminderSync
@@ -30,13 +30,13 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** Reminders: what goes to the glasses with the timers, what the glasses may do with them, and Meta's copy. */
+/** DefaultReminderRepository: what goes to the glasses with the timers, what the glasses may do with them, and Meta's copy. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], application = Application::class)
 @OptIn(ExperimentalStdlibApi::class)
 class ReminderTest {
     private val app: Application get() = ApplicationProvider.getApplicationContext()
-    private val log by lazy { EventLog(app) }
+    private val log by lazy { DefaultEventLogRepository(app) }
     private val soon = System.currentTimeMillis() + 3_600_000L
 
     /** Meta, writing down what it was asked; [down] while it cannot be reached. */
@@ -92,10 +92,10 @@ class ReminderTest {
 
     @Test fun `a reminder set goes to the glasses with their timers, and rings on the phone`() = lineTest { line ->
         val (glasses, _) = connected(line)
-        var reminders: Reminders? = null
+        var reminders: DefaultReminderRepository? = null
         val timers = Timers(Files.createTempDirectory("tar").resolve("timers.json").toFile()) { reminders!! }
         val bell = FakeBell()
-        reminders = Reminders(glasses, FakeMeta(), bell, timers, log, OwnDisk().stores, testScopes())
+        reminders = DefaultReminderRepository(glasses, FakeMeta(), bell, timers, log, OwnDisk().stores, testScopes())
         val r = reminders.add(" Call Anna ", soon)
         val sync = line.nextFor(53210)
         assertEquals(1100, sync.type)
@@ -128,7 +128,7 @@ class ReminderTest {
     @Test fun `Meta's copy follows each change, and waits while Meta is away`() = lineTest { line ->
         val (glasses, _) = connected(line)
         val meta = FakeMeta()
-        val reminders = Reminders(glasses, meta, FakeBell(), timers(), log, OwnDisk().stores, testScopes())
+        val reminders = DefaultReminderRepository(glasses, meta, FakeBell(), timers(), log, OwnDisk().stores, testScopes())
         val a = reminders.add("A", soon)
         until("made on Meta") { meta.asked == listOf("create A") }
         reminders.edit(a.id, "A2", null)
@@ -163,7 +163,7 @@ class ReminderTest {
     @Test fun `a reminder deleted while Meta makes it is deleted there too`() = lineTest { line ->
         val (glasses, _) = connected(line)
         val meta = FakeMeta().apply { hold = CountDownLatch(1) }
-        val reminders = Reminders(glasses, meta, FakeBell(), timers(), log, OwnDisk().stores, testScopes())
+        val reminders = DefaultReminderRepository(glasses, meta, FakeBell(), timers(), log, OwnDisk().stores, testScopes())
         val d = reminders.add("D", soon)
         delay(100)
         reminders.delete(d.id)
@@ -176,7 +176,7 @@ class ReminderTest {
     @Test fun `with no Meta login nothing is sent`() = lineTest { line ->
         val (glasses, _) = connected(line)
         val meta = object : ReminderServer by FakeMeta() { override fun signedIn() = false }
-        val reminders = Reminders(glasses, meta, FakeBell(), timers(), log, OwnDisk().stores, testScopes())
+        val reminders = DefaultReminderRepository(glasses, meta, FakeBell(), timers(), log, OwnDisk().stores, testScopes())
         reminders.add("E", soon)
         until("asks to sign in") { reminders.sync.value == ReminderSync.NO_ACCOUNT }
         assertTrue(reminders.reminders.value.single().unsent)
@@ -185,7 +185,7 @@ class ReminderTest {
     @Test fun `allowed to ring on the minute, every alarm to come is set again`() = lineTest { line ->
         val (glasses, _) = connected(line)
         val bell = FakeBell()
-        val reminders = Reminders(glasses, FakeMeta(), bell, timers(), log, OwnDisk().stores, testScopes())
+        val reminders = DefaultReminderRepository(glasses, FakeMeta(), bell, timers(), log, OwnDisk().stores, testScopes())
         val ahead = reminders.add("ahead", soon)
         reminders.add("past", System.currentTimeMillis() - 60_000)
         bell.set.clear()

@@ -13,7 +13,7 @@ import com.macedonga.visor.data.glasses.session.Responder
 import com.macedonga.visor.data.http.call
 import com.macedonga.visor.data.http.read
 import com.macedonga.visor.data.http.within
-import com.macedonga.visor.data.log.EventLog
+import com.macedonga.visor.data.log.DefaultEventLogRepository
 import com.macedonga.visor.data.proto.meta.wearable.companion.datafetcher.ImageScaleTransformation
 import com.macedonga.visor.data.proto.meta.wearable.companion.datafetcher.ImageScaleTransformation.ImageFormat
 import com.macedonga.visor.data.proto.meta.wearable.companion.datafetcher.RequestQuery
@@ -58,8 +58,8 @@ import okhttp3.OkHttpClient
 @Singleton
 class DataFetcher @Inject constructor(
     @ApplicationContext private val context: Context,
-    private val log: EventLog,
-    private val requests: RequestLog,
+    private val log: DefaultEventLogRepository,
+    private val requests: DefaultRequestLogRepository,
     private val http: OkHttpClient,
     scopes: CoroutineScopes,
 ) : Responder {

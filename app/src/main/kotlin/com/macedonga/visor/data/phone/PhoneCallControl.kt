@@ -18,8 +18,8 @@ import android.telecom.TelecomManager
 import android.telephony.TelephonyManager
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.DataXMessage
-import com.macedonga.visor.data.internet.RequestLog
-import com.macedonga.visor.data.log.EventLog
+import com.macedonga.visor.data.internet.DefaultRequestLogRepository
+import com.macedonga.visor.data.log.DefaultEventLogRepository
 import com.macedonga.visor.data.notifications.GlassesNotification
 import com.macedonga.visor.data.proto.meta.communicate.AnswerIncomingCallRequest
 import com.macedonga.visor.data.proto.meta.communicate.CallState
@@ -47,8 +47,8 @@ import javax.inject.Singleton
 class PhoneCallControl @Inject constructor(
     @ApplicationContext private val context: Context,
     private val companion: CompanionDevice,
-    private val requests: RequestLog,
-    private val log: EventLog,
+    private val requests: DefaultRequestLogRepository,
+    private val log: DefaultEventLogRepository,
 ) {
     suspend fun respond(message: DataXMessage, connection: DataXConnection) {
         if (message.info.flags.isClosed) return

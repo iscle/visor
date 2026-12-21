@@ -3,7 +3,7 @@ package com.macedonga.visor.data.internet
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.Responder
-import com.macedonga.visor.data.log.EventLog
+import com.macedonga.visor.data.log.DefaultEventLogRepository
 import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.log.GlassesRequest
 import com.macedonga.visor.domain.util.runSuspendCatching
@@ -43,8 +43,8 @@ import kotlinx.coroutines.withTimeoutOrNull
  */
 @Singleton
 class PhoneInternet @Inject constructor(
-    private val requests: RequestLog,
-    private val log: EventLog,
+    private val requests: DefaultRequestLogRepository,
+    private val log: DefaultEventLogRepository,
     private val relay: PhoneHttpRelay,
     scopes: CoroutineScopes,
 ) : Responder {

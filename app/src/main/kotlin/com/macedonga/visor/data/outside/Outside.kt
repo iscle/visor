@@ -2,13 +2,13 @@ package com.macedonga.visor.data.outside
 
 import android.content.Context
 import com.macedonga.visor.data.gallery.recentShots
-import com.macedonga.visor.data.glasses.connection.GlassesConnection
-import com.macedonga.visor.data.glasses.transport.LeKeeper
-import com.macedonga.visor.data.identity.IdentityStore
-import com.macedonga.visor.data.live.LiveStream
-import com.macedonga.visor.data.media.Albums
-import com.macedonga.visor.data.media.MediaImport
-import com.macedonga.visor.data.pairs.LastSeen
+import com.macedonga.visor.data.glasses.connection.DefaultGlassesRepository
+import com.macedonga.visor.data.glasses.transport.DefaultLePresenceRepository
+import com.macedonga.visor.data.identity.DefaultOwnedPairsRepository
+import com.macedonga.visor.data.live.DefaultLiveRepository
+import com.macedonga.visor.data.media.DefaultAlbumRepository
+import com.macedonga.visor.data.media.DefaultMediaImportRepository
+import com.macedonga.visor.data.pairs.DefaultLastSeenRepository
 import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.di.IoDispatcher
 import com.macedonga.visor.domain.model.glasses.GlassesState
@@ -57,13 +57,13 @@ interface OutsideSurfaces {
 @Singleton
 class Outside @Inject constructor(
     @ApplicationContext private val context: Context,
-    private val albums: Albums,
-    private val connection: GlassesConnection,
-    private val store: IdentityStore,
-    lastSeen: LastSeen,
-    keeper: LeKeeper,
-    live: LiveStream,
-    private val media: MediaImport,
+    private val albums: DefaultAlbumRepository,
+    private val connection: DefaultGlassesRepository,
+    private val store: DefaultOwnedPairsRepository,
+    lastSeen: DefaultLastSeenRepository,
+    keeper: DefaultLePresenceRepository,
+    live: DefaultLiveRepository,
+    private val media: DefaultMediaImportRepository,
     private val surfaces: OutsideSurfaces,
     scopes: CoroutineScopes,
     @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher,

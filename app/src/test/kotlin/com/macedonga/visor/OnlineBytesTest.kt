@@ -6,9 +6,9 @@ import android.location.Location
 import android.location.LocationManager
 import android.os.SystemClock
 import androidx.test.core.app.ApplicationProvider
-import com.macedonga.visor.data.account.AccountLinking
-import com.macedonga.visor.data.account.MetaLogin
-import com.macedonga.visor.data.glasses.connection.GlassesConnection
+import com.macedonga.visor.data.account.DefaultAccountLinkRepository
+import com.macedonga.visor.data.account.DefaultLoginRepository
+import com.macedonga.visor.data.glasses.connection.DefaultGlassesRepository
 import com.macedonga.visor.data.identity.MetaGraph
 import com.macedonga.visor.data.identity.MetaPost
 import com.macedonga.visor.data.identity.token.LinkedAccounts
@@ -16,9 +16,9 @@ import com.macedonga.visor.data.identity.token.MetaAuth
 import com.macedonga.visor.data.identity.token.Token
 import com.macedonga.visor.data.internet.BloksRelay
 import com.macedonga.visor.data.internet.DataFetcher
+import com.macedonga.visor.data.internet.DefaultRequestLogRepository
 import com.macedonga.visor.data.internet.PhoneHttpRelay
-import com.macedonga.visor.data.internet.RequestLog
-import com.macedonga.visor.data.log.EventLog
+import com.macedonga.visor.data.log.DefaultEventLogRepository
 import com.macedonga.visor.data.maps.LatLng
 import com.macedonga.visor.data.maps.MapsConstellation
 import com.macedonga.visor.data.maps.Navigation
@@ -56,8 +56,8 @@ import org.robolectric.annotation.Config
 @Config(sdk = [36], application = Application::class)
 class OnlineBytesTest {
     private val app: Application get() = ApplicationProvider.getApplicationContext()
-    private val log by lazy { EventLog(app) }
-    private val requests = RequestLog()
+    private val log by lazy { DefaultEventLogRepository(app) }
+    private val requests = DefaultRequestLogRepository()
     private fun online(reply: (FakeHttp.Request) -> FakeHttp.Reply) = FakeHttp.start(reply)
     private fun offline() = online { throw IOException("offline") }
     private fun allow(vararg p: String) = shadowOf(app).grantPermissions(*p)
@@ -70,13 +70,13 @@ class OnlineBytesTest {
     @After
     fun tearDown() = FakeHttp.stop()
 
-    private fun loggedIn(): MetaLogin {
+    private fun loggedIn(): DefaultLoginRepository {
         FakeKeystore.install()
-        return MetaLogin(app, OwnDisk().stores, log, MetaPost(FakeHttp.ktor), MetaAuth(MetaPost(FakeHttp.ktor)), testScopes(), Dispatchers.Default, Dispatchers.IO).also { it.source.finishToken("saved") ; token(it) }
+        return DefaultLoginRepository(app, OwnDisk().stores, log, MetaPost(FakeHttp.ktor), MetaAuth(MetaPost(FakeHttp.ktor)), testScopes(), Dispatchers.Default, Dispatchers.IO).also { it.source.finishToken("saved") ; token(it) }
     }
 
     // The token a run already holds, so no /login exchange is needed, nor the app token a build without secrets lacks.
-    private fun token(login: MetaLogin) =
+    private fun token(login: DefaultLoginRepository) =
         login.source.holdToken(Token("T"))
 
     // --- web requests ---
@@ -171,7 +171,7 @@ class OnlineBytesTest {
         {"name":"","distance":111.0,"duration":80.0,"maneuver":{"type":"turn","modifier":"left","location":[9.0,45.001]}},
         {"name":"","distance":0.0,"duration":0.0,"maneuver":{"type":"arrive","modifier":"right","location":[9.0,45.002]}}]}]}]}"""
 
-    private fun navigation(glasses: GlassesConnection): Navigation {
+    private fun navigation(glasses: DefaultGlassesRepository): Navigation {
         val position = PhonePosition(app); val router = OsrmRouter(app, FakeHttp.ktor)
         return Navigation(app, { glasses }, position, router, requests, { MapsConstellation(app, position, router, log, testScopes()) }, log, testScopes())
     }
@@ -260,19 +260,19 @@ class OnlineBytesTest {
     @Test
     fun `the Meta account and a linked one`() = lineTest { line ->
         val (glasses, session) = connected(line)
-        val linking = AccountLinking(glasses, loggedIn(), log, MetaAuth(MetaPost(FakeHttp.ktor)), LinkedAccounts(MetaGraph(MetaPost(FakeHttp.ktor))), ioDispatcher = Dispatchers.IO)
+        val linking = DefaultAccountLinkRepository(glasses, loggedIn(), log, MetaAuth(MetaPost(FakeHttp.ktor)), LinkedAccounts(MetaGraph(MetaPost(FakeHttp.ktor))), ioDispatcher = Dispatchers.IO)
         val present = async { linking.metaPresent() }
-        line.pinNext("account present", "1" to ::isUuidText); session.say(AccountLinking.SVC, 26, Pb.int(2, 1))
+        line.pinNext("account present", "1" to ::isUuidText); session.say(DefaultAccountLinkRepository.SVC, 26, Pb.int(2, 1))
         assertEquals(true, present.await())
 
         online(meta("""{"token":"FB","first_party_token":"FP"}""", """{"data":{"viewer":{"actor":{"id":"5","name":"Ann"}}}}"""))
         val sync = async { linking.syncMeta() }
-        line.pinNext("account sync", "1" to ::isUuidText, "12" to ::isUuidText); session.say(AccountLinking.SVC, 13, Pb.int(2, 1))
+        line.pinNext("account sync", "1" to ::isUuidText, "12" to ::isUuidText); session.say(DefaultAccountLinkRepository.SVC, 13, Pb.int(2, 1))
         assertEquals(LinkOutcome.LINKED, sync.await())
 
         suspend fun linked(name: String) {
             val done = async { linking.syncLinked(LinkedAccountType.FACEBOOK) }
-            line.pinNext("account linked, $name", "1" to ::isUuidText); session.say(AccountLinking.SVC, 14, Pb.int(2, 1))
+            line.pinNext("account linked, $name", "1" to ::isUuidText); session.say(DefaultAccountLinkRepository.SVC, 14, Pb.int(2, 1))
             assertEquals(LinkOutcome.LINKED, done.await())
         }
         linked("both tokens")

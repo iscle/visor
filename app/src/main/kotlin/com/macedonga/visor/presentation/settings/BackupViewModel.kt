@@ -6,7 +6,7 @@ import com.macedonga.visor.domain.model.glasses.GlassesState
 import com.macedonga.visor.domain.model.settings.SettingsState
 import com.macedonga.visor.domain.repository.backup.BackupRepository
 import com.macedonga.visor.domain.repository.glasses.GlassesRepository
-import com.macedonga.visor.domain.repository.settings.SettingsRepository
+import com.macedonga.visor.domain.repository.settings.GlassesSettingsRepository
 import com.macedonga.visor.util.uiState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -23,7 +23,7 @@ data class BackupUiState(
 )
 
 @HiltViewModel
-class BackupViewModel @Inject constructor(private val backups: BackupRepository, private val connection: GlassesRepository, private val settings: SettingsRepository) : ViewModel() {
+class BackupViewModel @Inject constructor(private val backups: BackupRepository, private val connection: GlassesRepository, private val settings: GlassesSettingsRepository) : ViewModel() {
     val state: StateFlow<BackupUiState> = uiState(connection.state, settings.state, backups.last, backups.restoring, backups.restored) {
         BackupUiState(connection.state.value, settings.state.value, backups.last.value, backups.restoring.value, backups.restored.value)
     }

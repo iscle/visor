@@ -24,7 +24,7 @@ import com.macedonga.visor.data.components.AppComponents
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.Responder
-import com.macedonga.visor.data.log.EventLog
+import com.macedonga.visor.data.log.DefaultEventLogRepository
 import com.macedonga.visor.data.proto.meta.smartglasses.partnerecosystem.AIActionsLaunchApp
 import com.macedonga.visor.data.proto.meta.smartglasses.partnerecosystem.LikeCurrentTrackRequest
 import com.macedonga.visor.data.proto.meta.smartglasses.partnerecosystem.MediaPlayerInfo
@@ -61,7 +61,7 @@ class PhoneMedia @Inject constructor(
     @ApplicationContext private val context: Context,
     private val companion: CompanionDevice,
     private val components: AppComponents,
-    private val log: EventLog,
+    private val log: DefaultEventLogRepository,
     scopes: CoroutineScopes,
     @param:DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher
 ) : Responder {

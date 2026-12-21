@@ -1,12 +1,12 @@
 package com.macedonga.visor.data.features
 
-import com.macedonga.visor.data.assistant.Hearing
-import com.macedonga.visor.data.glasses.connection.GlassesConnection
-import com.macedonga.visor.data.log.EventLog
+import com.macedonga.visor.data.assistant.DefaultHearingRepository
+import com.macedonga.visor.data.glasses.connection.DefaultGlassesRepository
+import com.macedonga.visor.data.glasses.connection.SessionWatcher
+import com.macedonga.visor.data.log.DefaultEventLogRepository
 import com.macedonga.visor.domain.model.assistant.HearingRun
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.settings.Feature
-import com.macedonga.visor.data.glasses.connection.SessionWatcher
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
@@ -21,10 +21,10 @@ import kotlinx.coroutines.launch
  * Focus already on or paused, as reported since the link came back, is left alone.
  */
 class FocusOnWear @Inject constructor(
-    private val connection: GlassesConnection,
-    private val features: Features,
-    private val hearing: Hearing,
-    private val log: EventLog,
+    private val connection: DefaultGlassesRepository,
+    private val features: DefaultFeatureRepository,
+    private val hearing: DefaultHearingRepository,
+    private val log: DefaultEventLogRepository,
 ) : SessionWatcher {
     override fun start(scope: CoroutineScope) {
     scope.launch {

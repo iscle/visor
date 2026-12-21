@@ -7,12 +7,12 @@ import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
 import android.os.Looper
-import com.macedonga.visor.data.glasses.connection.GlassesConnection
+import com.macedonga.visor.data.glasses.connection.DefaultGlassesRepository
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.Responder
-import com.macedonga.visor.data.internet.RequestLog
-import com.macedonga.visor.data.log.EventLog
+import com.macedonga.visor.data.internet.DefaultRequestLogRepository
+import com.macedonga.visor.data.log.DefaultEventLogRepository
 import com.macedonga.visor.data.proto.meta.location.service.LocationRequest
 import com.macedonga.visor.data.proto.meta.location.service.LocationResult
 import com.macedonga.visor.data.proto.meta.location.service.location
@@ -34,9 +34,9 @@ import kotlinx.coroutines.launch
 @Singleton
 class LocationShare @Inject constructor(
     @ApplicationContext private val context: Context,
-    private val requests: RequestLog,
-    private val glasses: Provider<GlassesConnection>,
-    log: EventLog,
+    private val requests: DefaultRequestLogRepository,
+    private val glasses: Provider<DefaultGlassesRepository>,
+    log: DefaultEventLogRepository,
     scopes: CoroutineScopes,
 ) : Responder {
     private val scope = scopes.io("Location") { log.add("Location: failed: $it") }

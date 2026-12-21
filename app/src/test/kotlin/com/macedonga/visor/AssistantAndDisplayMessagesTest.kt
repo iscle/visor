@@ -1,15 +1,15 @@
 package com.macedonga.visor
 
 import android.app.Application
+import com.macedonga.visor.data.assistant.DefaultAssistantRepository
+import com.macedonga.visor.data.assistant.DefaultHearingRepository
 import com.macedonga.visor.data.assistant.GlassesPhotos
-import com.macedonga.visor.data.assistant.Hearing
 import com.macedonga.visor.data.assistant.SVC_HEARING
 import com.macedonga.visor.data.assistant.SVC_TAR
 import com.macedonga.visor.data.assistant.Timers
-import com.macedonga.visor.data.assistant.Assistant
-import com.macedonga.visor.data.display.CaptionPacks
-import com.macedonga.visor.data.display.Captions
-import com.macedonga.visor.data.display.Teleprompter
+import com.macedonga.visor.data.display.DefaultCaptionPackRepository
+import com.macedonga.visor.data.display.DefaultCaptionsRepository
+import com.macedonga.visor.data.display.DefaultTeleprompterRepository
 import com.macedonga.visor.data.glasses.connection.SVC_STATUS
 import com.macedonga.visor.data.glasses.connection.SnApp
 import com.macedonga.visor.data.glasses.protocol.SVC_TRANSLATION
@@ -52,25 +52,25 @@ class AssistantAndDisplayMessagesTest {
 
     @Test
     fun `an answer's stream header`() {
-        pin("assistant stream header", Assistant.streamHeader("2", "i-1"))
-        pin("assistant stream header, no stream", Assistant.streamHeader("", "i-1"))
+        pin("assistant stream header", DefaultAssistantRepository.streamHeader("2", "i-1"))
+        pin("assistant stream header, no stream", DefaultAssistantRepository.streamHeader("", "i-1"))
     }
 
     @Test
     fun `a caption pack's install`() {
         val artifact = UUID.fromString(PAIR_UUID)
         val offer = PackOffer("feature.x", "x-resource", "12", "https://x", 5, "00", appId = "750")
-        pin("caption pack install", CaptionPacks.installRequest("id", "session", artifact, offer, 5_000_000_000))
-        pin("caption pack feature change", CaptionPacks.featureChange("session", "feature.x"))
-        assertEquals("code 7, OMAHA_REQUEST_ERROR", CaptionPacks.errorWords(Pb.int(3, 7) + Pb.int(5, 2)))
-        assertEquals("code -1", CaptionPacks.errorWords(Pb.int(3, -1)))
-        assertEquals("08ff", CaptionPacks.errorWords(broken))
+        pin("caption pack install", DefaultCaptionPackRepository.installRequest("id", "session", artifact, offer, 5_000_000_000))
+        pin("caption pack feature change", DefaultCaptionPackRepository.featureChange("session", "feature.x"))
+        assertEquals("code 7, OMAHA_REQUEST_ERROR", DefaultCaptionPackRepository.errorWords(Pb.int(3, 7) + Pb.int(5, 2)))
+        assertEquals("code -1", DefaultCaptionPackRepository.errorWords(Pb.int(3, -1)))
+        assertEquals("08ff", DefaultCaptionPackRepository.errorWords(broken))
     }
 
     @Test
     fun `hearing, as the glasses report it`() = lineTest { line ->
         val (glasses, _) = connected(line)
-        val hearing = Hearing(glasses)
+        val hearing = DefaultHearingRepository(glasses)
         suspend fun heard(type: Int, payload: ByteArray) = line.ask(hearing, SVC_HEARING, type, payload).let { hearing.state.value }
         heard(1, Pb.int(1, 2) + Pb.int(2, 5) + Pb.int(3, 10) + Pb.bytes(4, Pb.int(1, 3) + Pb.int(2, -3) + Pb.int(4, 2)) + Pb.bytes(5, Pb.int(2, -2) + Pb.int(13, 2)) + Pb.bytes(8, Pb.int(1, 1))).let {
             assertEquals(listOf(HearingRun.PAUSED, HearingCause.CAPTURING_VIDEO, HearingMode.CORRECTION_NARROW), listOf(it.run, it.cause, it.mode))
@@ -114,7 +114,7 @@ class AssistantAndDisplayMessagesTest {
     @Test
     fun `captions, as the glasses send them`() = lineTest { line ->
         val (glasses, session) = connected(line)
-        val captions = Captions(glasses, testScopes(), snApp = SnApp())
+        val captions = DefaultCaptionsRepository(glasses, testScopes(), snApp = SnApp())
         suspend fun line(id: String) = captions.state.first { s -> s.lines.any { it.id == id } }.lines.first { it.id == id }
         captions.start(CaptionsMode.TRANSLATION, "en", "it")
         line.next()
@@ -137,7 +137,7 @@ class AssistantAndDisplayMessagesTest {
     @Test
     fun `the teleprompter's start, answered`() = lineTest { line ->
         val (glasses, session) = connected(line)
-        val prompter = Teleprompter(glasses, testScopes(), snApp = SnApp())
+        val prompter = DefaultTeleprompterRepository(glasses, testScopes(), snApp = SnApp())
         for ((answer, refusal) in listOf(Pb.int(1, 5) to 5, broken to 0)) {
             prompter.show("text", PrompterLook())
             line.next()

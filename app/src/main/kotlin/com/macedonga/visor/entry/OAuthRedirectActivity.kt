@@ -4,7 +4,7 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import com.macedonga.visor.MainActivity
-import com.macedonga.visor.data.assistant.mcp.McpHub
+import com.macedonga.visor.data.assistant.mcp.DefaultMcpRepository
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 
@@ -12,7 +12,7 @@ import javax.inject.Inject
 @AndroidEntryPoint
 class OAuthRedirectActivity : ComponentActivity() {
     @Inject
-    lateinit var hub: McpHub
+    lateinit var hub: DefaultMcpRepository
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

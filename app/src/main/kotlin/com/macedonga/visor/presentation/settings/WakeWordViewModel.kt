@@ -3,14 +3,14 @@ package com.macedonga.visor.presentation.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.macedonga.visor.R
+import com.macedonga.visor.di.ApplicationScope
 import com.macedonga.visor.domain.model.assistant.AssistantPhase
 import com.macedonga.visor.domain.model.settings.CWW_KEY
 import com.macedonga.visor.domain.model.settings.SettingsState
 import com.macedonga.visor.domain.repository.assistant.AssistantRepository
 import com.macedonga.visor.domain.repository.assistant.WakePhraseRepository
 import com.macedonga.visor.domain.repository.glasses.GlassesRepository
-import com.macedonga.visor.domain.repository.settings.SettingsRepository
-import com.macedonga.visor.di.ApplicationScope
+import com.macedonga.visor.domain.repository.settings.GlassesSettingsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
@@ -24,7 +24,7 @@ import kotlinx.coroutines.launch
 @HiltViewModel
 class WakeWordViewModel @Inject constructor(
     private val assistant: AssistantRepository,
-    private val settings: SettingsRepository,
+    private val settings: GlassesSettingsRepository,
     private val connection: GlassesRepository,
     private val phrases: WakePhraseRepository,
     @param:ApplicationScope private val lasting: CoroutineScope,

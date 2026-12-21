@@ -16,14 +16,14 @@ import com.macedonga.visor.domain.model.glasses.PairSeen
 import com.macedonga.visor.domain.model.media.Capture
 import com.macedonga.visor.domain.model.media.ImportProblem
 import com.macedonga.visor.domain.model.media.PhoneShot
-import com.macedonga.visor.domain.repository.account.OwnerRepository
+import com.macedonga.visor.domain.repository.account.PhoneUserRepository
 import com.macedonga.visor.domain.repository.band.BandRecordRepository
 import com.macedonga.visor.domain.repository.band.BandRepository
 import com.macedonga.visor.domain.repository.glasses.ConnectionControl
 import com.macedonga.visor.domain.repository.glasses.GlassesRepository
 import com.macedonga.visor.domain.repository.glasses.LastSeenRepository
+import com.macedonga.visor.domain.repository.glasses.LePresenceRepository
 import com.macedonga.visor.domain.repository.glasses.LookRepository
-import com.macedonga.visor.domain.repository.glasses.NearbyRepository
 import com.macedonga.visor.domain.repository.glasses.PairRepository
 import com.macedonga.visor.domain.repository.media.LiveRepository
 import com.macedonga.visor.domain.repository.media.MediaImportRepository
@@ -93,12 +93,12 @@ data class HomeUiState(
 @HiltViewModel
 class HomeViewModel @Inject constructor(
     private val recent: PhoneShotRepository,
-    private val owner: OwnerRepository,
+    private val owner: PhoneUserRepository,
     private val connection: GlassesRepository,
     private val control: ConnectionControl,
     private val live: LiveRepository,
     private val media: MediaImportRepository,
-    keeper: NearbyRepository,
+    keeper: LePresenceRepository,
     private val looks: LookRepository<Bitmap>,
     private val lastSeen: LastSeenRepository,
     private val pairs: PairRepository,

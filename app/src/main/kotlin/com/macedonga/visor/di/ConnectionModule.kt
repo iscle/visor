@@ -2,15 +2,16 @@ package com.macedonga.visor.di
 
 import android.content.Context
 import com.macedonga.visor.BuildConfig
-import com.macedonga.visor.data.assistant.Assistant
 import com.macedonga.visor.data.assistant.AssistantCamera
-import com.macedonga.visor.data.assistant.AssistantConfigStore
 import com.macedonga.visor.data.assistant.Brain
-import com.macedonga.visor.data.assistant.ChatGptPlan
 import com.macedonga.visor.data.assistant.CloudSpeech
-import com.macedonga.visor.data.assistant.Diary
+import com.macedonga.visor.data.assistant.DefaultAssistantConfigRepository
+import com.macedonga.visor.data.assistant.DefaultAssistantRepository
+import com.macedonga.visor.data.assistant.DefaultChatGptRepository
+import com.macedonga.visor.data.assistant.DefaultDiaryRepository
+import com.macedonga.visor.data.assistant.DefaultHearingRepository
+import com.macedonga.visor.data.assistant.DefaultVoiceNoteRepository
 import com.macedonga.visor.data.assistant.GlassesPhotos
-import com.macedonga.visor.data.assistant.Hearing
 import com.macedonga.visor.data.assistant.RecognizerEars
 import com.macedonga.visor.data.assistant.SVC_ASSISTANT
 import com.macedonga.visor.data.assistant.SVC_GLASSES_PHOTO
@@ -19,11 +20,10 @@ import com.macedonga.visor.data.assistant.SVC_TAR
 import com.macedonga.visor.data.assistant.SpeechModels
 import com.macedonga.visor.data.assistant.Timers
 import com.macedonga.visor.data.assistant.Voice
-import com.macedonga.visor.data.assistant.VoiceNotes
-import com.macedonga.visor.data.assistant.mcp.McpHub
+import com.macedonga.visor.data.assistant.mcp.DefaultMcpRepository
 import com.macedonga.visor.data.band.DeviceLease
-import com.macedonga.visor.data.glasses.connection.GlassesConnection
-import com.macedonga.visor.data.glasses.connection.GlassesWifi
+import com.macedonga.visor.data.glasses.connection.DefaultGlassesRepository
+import com.macedonga.visor.data.glasses.connection.DefaultWifiNetworkRepository
 import com.macedonga.visor.data.glasses.connection.LastFrequency
 import com.macedonga.visor.data.glasses.connection.RealSessionHostFactory
 import com.macedonga.visor.data.glasses.connection.SVC_PEER_BUILD_INFO
@@ -35,14 +35,14 @@ import com.macedonga.visor.data.glasses.protocol.ServiceId
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.Responder
-import com.macedonga.visor.data.glasses.settings.GlassesSettings
+import com.macedonga.visor.data.glasses.settings.DefaultGlassesSettingsRepository
 import com.macedonga.visor.data.glasses.settings.RlDriveResponder
 import com.macedonga.visor.data.glasses.settings.SVC_RLDRIVE
+import com.macedonga.visor.data.glasses.transport.DefaultLePresenceRepository
 import com.macedonga.visor.data.glasses.transport.FileWireLog
-import com.macedonga.visor.data.glasses.transport.LeKeeper
 import com.macedonga.visor.data.glasses.transport.LinkMeter
 import com.macedonga.visor.data.http.Http
-import com.macedonga.visor.data.identity.IdentityStore
+import com.macedonga.visor.data.identity.DefaultOwnedPairsRepository
 import com.macedonga.visor.data.identity.KeystoreSealer
 import com.macedonga.visor.data.internet.BloksRelay
 import com.macedonga.visor.data.internet.DataFetcher
@@ -52,24 +52,24 @@ import com.macedonga.visor.data.kit.KitTools
 import com.macedonga.visor.data.kit.KitVoices
 import com.macedonga.visor.data.language.PROCESSING_TIMEOUT
 import com.macedonga.visor.data.link.AndroidTransportFactory
+import com.macedonga.visor.data.link.DefaultLinkKindRepository
 import com.macedonga.visor.data.link.LeaseService
-import com.macedonga.visor.data.link.LinkKind
 import com.macedonga.visor.data.link.PeerAppInfo
-import com.macedonga.visor.data.live.LiveOutputs
-import com.macedonga.visor.data.live.LiveStream
-import com.macedonga.visor.data.live.StreamReceiver
+import com.macedonga.visor.data.live.DefaultLiveFrameRepository
+import com.macedonga.visor.data.live.DefaultLiveOutputRepository
+import com.macedonga.visor.data.live.DefaultLiveRepository
 import com.macedonga.visor.data.maps.MapsConstellation
 import com.macedonga.visor.data.maps.MapsStore
 import com.macedonga.visor.data.maps.MapsSupport
 import com.macedonga.visor.data.maps.Navigation
 import com.macedonga.visor.data.maps.PlaceSearch
 import com.macedonga.visor.data.media.AirshipReceiver
-import com.macedonga.visor.data.media.AutoCapture
 import com.macedonga.visor.data.media.CaptureState
-import com.macedonga.visor.data.media.GlassesConfig
+import com.macedonga.visor.data.media.DefaultAutoCaptureRepository
+import com.macedonga.visor.data.media.DefaultGlassesConfigRepository
 import com.macedonga.visor.data.notifications.GlassesNotification
 import com.macedonga.visor.data.notifications.NotifyIcons
-import com.macedonga.visor.data.pairs.Battery
+import com.macedonga.visor.data.pairs.DefaultBatteryRepository
 import com.macedonga.visor.data.phone.LocationShare
 import com.macedonga.visor.data.phone.MotionActivity
 import com.macedonga.visor.data.phone.PhoneActions
@@ -80,10 +80,10 @@ import com.macedonga.visor.data.phone.PhoneMessages
 import com.macedonga.visor.data.phone.PhoneSensors
 import com.macedonga.visor.data.phone.PhoneSharing
 import com.macedonga.visor.data.phone.UserLocation
-import com.macedonga.visor.data.reminders.Reminders
+import com.macedonga.visor.data.reminders.DefaultReminderRepository
 import com.macedonga.visor.data.storage.Stores
+import com.macedonga.visor.data.webapps.DefaultWebAppRepository
 import com.macedonga.visor.data.webapps.Panels
-import com.macedonga.visor.data.webapps.WebApps
 import com.macedonga.visor.domain.model.glasses.isDisplayBuild
 import com.macedonga.visor.domain.model.settings.asBool
 import dagger.Module
@@ -122,8 +122,8 @@ object ConnectionModule {
     /** The sealed store, in the app's own files directory. */
     @Provides
     @Singleton
-    fun identityStore(@ApplicationContext context: Context, @IoDispatcher ioDispatcher: CoroutineDispatcher): IdentityStore =
-        IdentityStore(File(context.filesDir, IdentityStore.DIRECTORY), KeystoreSealer(), ioDispatcher)
+    fun identityStore(@ApplicationContext context: Context, @IoDispatcher ioDispatcher: CoroutineDispatcher): DefaultOwnedPairsRepository =
+        DefaultOwnedPairsRepository(File(context.filesDir, DefaultOwnedPairsRepository.DIRECTORY), KeystoreSealer(), ioDispatcher)
 
     /**
      * Debug builds append every SDU to `files/wire.log`, in the desktop's format, so a phone run
@@ -134,8 +134,8 @@ object ConnectionModule {
     fun transportFactory(
         @ApplicationContext context: Context,
         meter: LinkMeter,
-        kind: LinkKind,
-        keeper: LeKeeper,
+        kind: DefaultLinkKindRepository,
+        keeper: DefaultLePresenceRepository,
         @IoDispatcher ioDispatcher: CoroutineDispatcher,
     ): TransportFactory =
         AndroidTransportFactory(
@@ -163,16 +163,16 @@ object ConnectionModule {
         transports: TransportFactory,
         airship: AirshipReceiver,
         drive: RlDriveResponder,
-        stream: StreamReceiver,
+        stream: DefaultLiveFrameRepository,
         photos: GlassesPhotos,
         timers: Timers,
         // A Provider, because these need the connection this factory feeds.
-        hearing: Provider<Hearing>,
-        assistant: Provider<Assistant>,
-        voiceNotes: Provider<VoiceNotes>,
-        autoCapture: Provider<AutoCapture>,
+        hearing: Provider<DefaultHearingRepository>,
+        assistant: Provider<DefaultAssistantRepository>,
+        voiceNotes: Provider<DefaultVoiceNoteRepository>,
+        autoCapture: Provider<DefaultAutoCaptureRepository>,
         lease: Provider<DeviceLease>,
-        battery: Provider<Battery>,
+        battery: Provider<DefaultBatteryRepository>,
         icons: NotifyIcons,
         internet: InternetSwitch,
         fetcher: DataFetcher,
@@ -191,7 +191,7 @@ object ConnectionModule {
         mapsSupport: MapsSupport,
         mapsStore: MapsStore,
         mapsConstellation: MapsConstellation,
-        webApps: WebApps,
+        webApps: DefaultWebAppRepository,
         phoneSensors: PhoneSensors,
         userLocation: UserLocation,
         peerAppInfo: PeerAppInfo,
@@ -225,15 +225,15 @@ object ConnectionModule {
             MapsSupport.SVC to mapsSupport,
             MapsStore.SVC to mapsStore,
             MapsConstellation.SVC to mapsConstellation,
-            WebApps.SVC to webApps,
+            DefaultWebAppRepository.SVC to webApps,
             PhoneSensors.SVC to phoneSensors,
             UserLocation.SVC to userLocation,
             SVC_PEER_BUILD_INFO to peerAppInfo,
             SVC_HEARING to later(hearing),
-            VoiceNotes.SVC to later(voiceNotes),
-            AutoCapture.SVC to later(autoCapture),
+            DefaultVoiceNoteRepository.SVC to later(voiceNotes),
+            DefaultAutoCaptureRepository.SVC to later(autoCapture),
             ServiceId.CONN_DEVICE_LEASE.value to later(lease),
-            Battery.ADAPTIVE_SVC to later { battery.get().adaptive },
+            DefaultBatteryRepository.ADAPTIVE_SVC to later { battery.get().adaptive },
         ),
     )
 
@@ -249,43 +249,43 @@ object ConnectionModule {
     @Provides
     @Singleton
     // The reminders need the connection this feeds, so they are fetched when the glasses first ask.
-    fun timers(@ApplicationContext context: Context, reminders: Provider<Reminders>): Timers =
+    fun timers(@ApplicationContext context: Context, reminders: Provider<DefaultReminderRepository>): Timers =
         Timers(File(context.filesDir, "timers.json")) { reminders.get() }
 
     @Provides
     @Singleton
-    fun diary(@ApplicationContext context: Context, scopes: CoroutineScopes): Diary =
-        Diary(File(context.filesDir, "assistant"), scopes)
+    fun diary(@ApplicationContext context: Context, scopes: CoroutineScopes): DefaultDiaryRepository =
+        DefaultDiaryRepository(File(context.filesDir, "assistant"), scopes)
 
     @Provides
     @Singleton
     fun assistant(
         @ApplicationContext context: Context,
-        connection: GlassesConnection,
-        config: AssistantConfigStore,
+        connection: DefaultGlassesRepository,
+        config: DefaultAssistantConfigRepository,
         airship: AirshipReceiver,
-        live: LiveStream,
+        live: DefaultLiveRepository,
         photos: GlassesPhotos,
-        settings: GlassesSettings,
-        diary: Diary,
-        hub: McpHub,
-        hearing: Hearing,
-        glassesConfig: GlassesConfig,
+        settings: DefaultGlassesSettingsRepository,
+        diary: DefaultDiaryRepository,
+        hub: DefaultMcpRepository,
+        hearing: DefaultHearingRepository,
+        glassesConfig: DefaultGlassesConfigRepository,
         phone: PhoneActions,
         camera: AssistantCamera,
         kitVoices: KitVoices,
         kitTools: KitTools,
-        chatGpt: ChatGptPlan,
+        chatGpt: DefaultChatGptRepository,
         line: PhoneLine,
         brain: Brain,
         stores: Stores,
-        voiceNotes: Provider<VoiceNotes>,
+        voiceNotes: Provider<DefaultVoiceNoteRepository>,
         speech: CloudSpeech,
         models: SpeechModels,
         http: OkHttpClient,
         scopes: CoroutineScopes,
         @DefaultDispatcher defaultDispatcher: CoroutineDispatcher,
-    ): Assistant = Assistant(
+    ): DefaultAssistantRepository = DefaultAssistantRepository(
         context, connection, Voice(context, defaultDispatcher), brain, config, airship, diary,
         defaultDispatcher = defaultDispatcher,
         liveSession = live.wifiSession,
@@ -311,12 +311,12 @@ object ConnectionModule {
     @Provides
     @Singleton
     fun brain(
-        config: AssistantConfigStore,
-        diary: Diary,
-        hub: McpHub,
+        config: DefaultAssistantConfigRepository,
+        diary: DefaultDiaryRepository,
+        hub: DefaultMcpRepository,
         phone: PhoneActions,
         kitTools: KitTools,
-        chatGpt: ChatGptPlan,
+        chatGpt: DefaultChatGptRepository,
         line: PhoneLine,
         http: HttpClient,
         @IoDispatcher ioDispatcher: CoroutineDispatcher,
@@ -326,11 +326,11 @@ object ConnectionModule {
     @Singleton
     fun voiceNotes(
         @ApplicationContext context: Context,
-        connection: GlassesConnection,
+        connection: DefaultGlassesRepository,
         brain: Brain,
         models: SpeechModels,
         scopes: CoroutineScopes,
-    ): VoiceNotes = VoiceNotes(
+    ): DefaultVoiceNoteRepository = DefaultVoiceNoteRepository(
         connection,
         File(context.filesDir, "notes/notes.json"),
         ears = { locale, onLine, onProblem -> RecognizerEars(context, models, locale, onLine, onProblem, scopes) },
@@ -342,17 +342,17 @@ object ConnectionModule {
     @Singleton
     fun liveStream(
         @ApplicationContext context: Context,
-        connection: GlassesConnection,
-        receiver: StreamReceiver,
-        store: IdentityStore,
+        connection: DefaultGlassesRepository,
+        receiver: DefaultLiveFrameRepository,
+        store: DefaultOwnedPairsRepository,
         hosts: SessionHostFactory,
         meter: LinkMeter,
-        outputs: LiveOutputs,
+        outputs: DefaultLiveOutputRepository,
         lastFrequency: LastFrequency,
-        networks: GlassesWifi,
+        networks: DefaultWifiNetworkRepository,
         scopes: CoroutineScopes,
         @IoDispatcher ioDispatcher: CoroutineDispatcher,
-    ): LiveStream = LiveStream(
+    ): DefaultLiveRepository = DefaultLiveRepository(
         context,
         connection,
         receiver,
@@ -369,9 +369,9 @@ object ConnectionModule {
     @Provides
     @Singleton
     fun glassesConnection(
-        store: IdentityStore,
+        store: DefaultOwnedPairsRepository,
         hosts: SessionHostFactory,
         @IoDispatcher ioDispatcher: CoroutineDispatcher,
-    ): GlassesConnection = GlassesConnection(store, hosts, ioDispatcher = ioDispatcher)
+    ): DefaultGlassesRepository = DefaultGlassesRepository(store, hosts, ioDispatcher = ioDispatcher)
 
 }

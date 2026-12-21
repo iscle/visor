@@ -19,7 +19,7 @@ import com.macedonga.visor.domain.repository.band.BandPairingRepository
 import com.macedonga.visor.domain.repository.band.BandRepository
 import com.macedonga.visor.domain.repository.glasses.ConnectionControl
 import com.macedonga.visor.domain.repository.glasses.GlassesRepository
-import com.macedonga.visor.domain.repository.glasses.IdentityRepository
+import com.macedonga.visor.domain.repository.glasses.OwnedPairsRepository
 import com.macedonga.visor.domain.repository.log.EventLogRepository
 import com.macedonga.visor.domain.repository.settings.ThisPhoneRepository
 import com.macedonga.visor.domain.repository.setup.GlassesScanRepository
@@ -54,7 +54,7 @@ class OnboardingViewModel @Inject constructor(
     private val login: LoginRepository,
     private val provisioner: ProvisioningRepository,
     private val nearby: GlassesScanRepository,
-    private val store: IdentityRepository,
+    private val store: OwnedPairsRepository,
     private val connection: GlassesRepository,
     private val bandPair: BandPairingRepository,
     private val bandLink: BandRepository,

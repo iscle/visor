@@ -17,7 +17,7 @@ import kotlinx.coroutines.withTimeoutOrNull
  * svc78, nexus: the Display's connectivity service. A request is one message on a channel of its own, its DataX type
  * naming the request; the answer comes back on that channel, a typed message or a bare status (0 is OK).
  */
-class Nexus(private val connection: GlassesConnection) {
+class Nexus(private val connection: DefaultGlassesRepository) {
 
     sealed interface Reply
 

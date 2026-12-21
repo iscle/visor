@@ -17,9 +17,9 @@ import android.service.notification.NotificationListenerService.Ranking
 import android.service.notification.NotificationListenerService.RankingMap
 import android.service.notification.StatusBarNotification
 import androidx.test.core.app.ApplicationProvider
+import com.macedonga.visor.data.notifications.DefaultNotifyAppRepository
 import com.macedonga.visor.data.notifications.GlassesNotification
 import com.macedonga.visor.data.notifications.NotificationMirror
-import com.macedonga.visor.data.notifications.NotifyApps
 import com.macedonga.visor.data.notifications.RecentChats
 import com.macedonga.visor.data.notifications.TextReplies
 import com.macedonga.visor.entry.MirrorListener
@@ -285,7 +285,7 @@ class NotificationTest {
         val first = apps.seen.value.getValue("x")
         apps.saw("x")
         assertEquals(first, apps.seen.value.getValue("x"))
-        val again = NotifyApps(AppDisk.reopen())
+        val again = DefaultNotifyAppRepository(AppDisk.reopen())
         assertEquals(setOf("a", "c"), again.muted.value)
         assertEquals(mapOf("x" to first), again.seen.value)
     }

@@ -1,9 +1,9 @@
 package com.macedonga.visor.data.pairs
 
-import com.macedonga.visor.data.glasses.connection.GlassesConnection
+import com.macedonga.visor.data.glasses.connection.DefaultGlassesRepository
 import com.macedonga.visor.data.glasses.protocol.SVC_LEASE
 import com.macedonga.visor.data.glasses.session.ServiceData
-import com.macedonga.visor.data.log.EventLog
+import com.macedonga.visor.data.log.DefaultEventLogRepository
 import com.macedonga.visor.data.proto.meta.wearable.findmy.FindMyResponse
 import com.macedonga.visor.data.proto.meta.wearable.findmy.findMyRequest
 import com.macedonga.visor.data.proto.meta.wearable.findmy.startFindMy
@@ -23,7 +23,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 internal const val SOUND_S = 15
 
 /** The glasses' find-my service (svc11029), reached behind a svc56 lease of its feature, one lease per request. */
-internal class FindMySound(private val connection: GlassesConnection, private val log: EventLog) {
+internal class FindMySound(private val connection: DefaultGlassesRepository, private val log: DefaultEventLogRepository) {
     // A stop names the start it ends.
     private var requestId: String? = null
 

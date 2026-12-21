@@ -8,15 +8,15 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import com.macedonga.visor.R
-import com.macedonga.visor.data.account.MetaLogin
+import com.macedonga.visor.data.account.DefaultLoginRepository
 import com.macedonga.visor.data.components.AppComponents
-import com.macedonga.visor.data.glasses.connection.GlassesConnection
-import com.macedonga.visor.data.glasses.settings.GlassesSettings
+import com.macedonga.visor.data.glasses.connection.DefaultGlassesRepository
+import com.macedonga.visor.data.glasses.settings.DefaultGlassesSettingsRepository
 import com.macedonga.visor.data.glasses.settings.PERMISSIONS_NAMESPACE
 import com.macedonga.visor.data.glasses.settings.PushObject
 import com.macedonga.visor.data.http.stream
 import com.macedonga.visor.data.http.within
-import com.macedonga.visor.data.log.EventLog
+import com.macedonga.visor.data.log.DefaultEventLogRepository
 import com.macedonga.visor.data.media.AirshipReceiver
 import com.macedonga.visor.data.media.AppInstall
 import com.macedonga.visor.di.IoDispatcher
@@ -67,14 +67,14 @@ class ToolkitReady(
 class Toolkit @Inject constructor(
     @ApplicationContext private val context: Context,
     private val components: AppComponents,
-    private val connection: GlassesConnection,
+    private val connection: DefaultGlassesRepository,
     private val store: ToolkitStore,
     private val manifests: Manifests,
-    private val settings: GlassesSettings,
-    private val login: MetaLogin,
+    private val settings: DefaultGlassesSettingsRepository,
+    private val login: DefaultLoginRepository,
     private val entitlements: Entitlements,
     private val airship: AirshipReceiver,
-    private val log: EventLog,
+    private val log: DefaultEventLogRepository,
     private val http: HttpClient,
     @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher,
 ) {

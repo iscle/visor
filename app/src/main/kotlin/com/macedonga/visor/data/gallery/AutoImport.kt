@@ -8,12 +8,11 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.util.Size
-import com.macedonga.visor.data.components.AppComponents
-import com.macedonga.visor.data.glasses.connection.SessionWatcher
-import dagger.hilt.android.qualifiers.ApplicationContext
 import com.macedonga.visor.R
-import com.macedonga.visor.data.glasses.connection.GlassesConnection
-import com.macedonga.visor.data.media.MediaImport
+import com.macedonga.visor.data.components.AppComponents
+import com.macedonga.visor.data.glasses.connection.DefaultGlassesRepository
+import com.macedonga.visor.data.glasses.connection.SessionWatcher
+import com.macedonga.visor.data.media.DefaultMediaImportRepository
 import com.macedonga.visor.data.storage.Shelf
 import com.macedonga.visor.data.storage.Stores
 import com.macedonga.visor.domain.model.glasses.LinkState
@@ -22,6 +21,9 @@ import com.macedonga.visor.domain.model.setup.Place
 import com.macedonga.visor.domain.repository.media.ImportChoiceRepository
 import com.macedonga.visor.util.wifiDirectAllowed
 import com.macedonga.visor.util.wifiIsOn
+import dagger.hilt.android.qualifiers.ApplicationContext
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.delay
@@ -30,25 +32,23 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /** The person's choice, kept on the phone. Charging is the default: the glasses are idle and on power then. */
 @Singleton
-class ImportChoice @Inject constructor(stores: Stores) : ImportChoiceRepository {
+class DefaultImportChoiceRepository @Inject constructor(stores: Stores) : ImportChoiceRepository {
     private val saved = stores.part(Shelf.SETTINGS, "import", AutoImport.CHARGING)
     override val mode: StateFlow<AutoImport> get() = saved.state
 
     override fun set(mode: AutoImport) = saved.update { mode }
 }
 
-/** Imports what is new on the glasses as [ImportChoice] says, then posts how many came. */
+/** Imports what is new on the glasses as [DefaultImportChoiceRepository] says, then posts how many came. */
 class AutoImporter @Inject constructor(
     @ApplicationContext private val context: Context,
     private val components: AppComponents,
-    private val connection: GlassesConnection,
-    private val media: MediaImport,
-    private val choice: ImportChoice,
+    private val connection: DefaultGlassesRepository,
+    private val media: DefaultMediaImportRepository,
+    private val choice: DefaultImportChoiceRepository,
 ) : SessionWatcher {
     override fun start(scope: CoroutineScope) {
     scope.launch {

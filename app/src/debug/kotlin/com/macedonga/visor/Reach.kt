@@ -1,14 +1,14 @@
 package com.macedonga.visor
 
-import com.macedonga.visor.data.assistant.AssistantConfigStore
-import com.macedonga.visor.data.backup.Backups
-import com.macedonga.visor.data.band.Bands
-import com.macedonga.visor.data.glasses.connection.GlassesConnection
-import com.macedonga.visor.data.glasses.settings.GlassesSettings
-import com.macedonga.visor.data.identity.IdentityStore
-import com.macedonga.visor.data.notifications.NotifyChoice
-import com.macedonga.visor.data.pairs.LastSeen
-import com.macedonga.visor.data.phone.SpotifySearch
+import com.macedonga.visor.data.assistant.DefaultAssistantConfigRepository
+import com.macedonga.visor.data.backup.DefaultBackupRepository
+import com.macedonga.visor.data.band.DefaultBandRecordRepository
+import com.macedonga.visor.data.glasses.connection.DefaultGlassesRepository
+import com.macedonga.visor.data.glasses.settings.DefaultGlassesSettingsRepository
+import com.macedonga.visor.data.identity.DefaultOwnedPairsRepository
+import com.macedonga.visor.data.notifications.DefaultNotifyChoiceRepository
+import com.macedonga.visor.data.pairs.DefaultLastSeenRepository
+import com.macedonga.visor.data.phone.DefaultSpotifyRepository
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
@@ -17,13 +17,13 @@ import dagger.hilt.components.SingletonComponent
 @EntryPoint
 @InstallIn(SingletonComponent::class)
 interface Reach {
-    fun backups(): Backups
-    fun assistant(): AssistantConfigStore
-    fun identities(): IdentityStore
-    fun bands(): Bands
-    fun spotify(): SpotifySearch
-    fun notifyChoice(): NotifyChoice
-    fun connection(): GlassesConnection
-    fun glassesSettings(): GlassesSettings
-    fun lastSeen(): LastSeen
+    fun backups(): DefaultBackupRepository
+    fun assistant(): DefaultAssistantConfigRepository
+    fun identities(): DefaultOwnedPairsRepository
+    fun bands(): DefaultBandRecordRepository
+    fun spotify(): DefaultSpotifyRepository
+    fun notifyChoice(): DefaultNotifyChoiceRepository
+    fun connection(): DefaultGlassesRepository
+    fun glassesSettings(): DefaultGlassesSettingsRepository
+    fun lastSeen(): DefaultLastSeenRepository
 }

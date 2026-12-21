@@ -5,11 +5,11 @@ import android.net.ConnectivityManager
 import android.net.LinkProperties
 import android.net.Network
 import android.net.NetworkCapabilities
-import com.macedonga.visor.data.glasses.connection.GlassesConnection
+import com.macedonga.visor.data.glasses.connection.DefaultGlassesRepository
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.Responder
-import com.macedonga.visor.data.log.EventLog
+import com.macedonga.visor.data.log.DefaultEventLogRepository
 import com.macedonga.visor.data.proto.meta.internetswitch.CompanionInternetState
 import com.macedonga.visor.data.proto.meta.internetswitch.companionDnsConfiguration
 import com.macedonga.visor.data.proto.meta.internetswitch.companionInternetState
@@ -30,8 +30,8 @@ import javax.inject.Singleton
 @Singleton
 class InternetSwitch @Inject constructor(
     @ApplicationContext private val context: Context,
-    private val connection: Provider<GlassesConnection>,
-    private val log: EventLog,
+    private val connection: Provider<DefaultGlassesRepository>,
+    private val log: DefaultEventLogRepository,
 ) : Responder {
     private val watching = AtomicBoolean(false)
 

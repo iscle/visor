@@ -38,11 +38,11 @@ import com.macedonga.visor.data.assistant.api.TextMessage
 import com.macedonga.visor.data.assistant.api.TextPart
 import com.macedonga.visor.data.assistant.api.ToolNamespace
 import com.macedonga.visor.data.assistant.api.Typed
+import com.macedonga.visor.data.assistant.api.errorMessage
 import com.macedonga.visor.data.assistant.api.toArguments
 import com.macedonga.visor.data.assistant.api.toElement
-import com.macedonga.visor.data.assistant.api.errorMessage
+import com.macedonga.visor.data.assistant.mcp.DefaultMcpRepository
 import com.macedonga.visor.data.assistant.mcp.ExposedTool
-import com.macedonga.visor.data.assistant.mcp.McpHub
 import com.macedonga.visor.data.assistant.mcp.PHOTO_BASE64
 import com.macedonga.visor.data.assistant.mcp.PHOTO_DATA_URL
 import com.macedonga.visor.data.assistant.mcp.Toolbox
@@ -202,12 +202,12 @@ const val VOICE_PHOTOS_OFF = "turn on Voice photos in Meta AI settings before ta
 
 /** The model behind the assistant. The conversation comes with each question, from the diary; tools from [hub], [phone] and [handset]. */
 class Brain(
-    private val store: AssistantConfigStore,
-    private val diary: Diary,
-    private val hub: McpHub,
+    private val store: DefaultAssistantConfigRepository,
+    private val diary: DefaultDiaryRepository,
+    private val hub: DefaultMcpRepository,
     phone: Phone,
     private val appTools: AppTools,
-    private val chatGpt: ChatGptPlan,
+    private val chatGpt: DefaultChatGptRepository,
     handset: Handset,
     private val http: HttpClient,
     private val ioDispatcher: CoroutineDispatcher,
@@ -1379,7 +1379,7 @@ class Brain(
     }
 }
 
-// A tool takes the glasses' photo by a placeholder; McpHub puts the photo in its place.
+// A tool takes the glasses' photo by a placeholder; DefaultMcpRepository puts the photo in its place.
 private val PHOTO_PROMPT =
     " When a glasses photo is available, hand it to a tool by writing \"$PHOTO_BASE64\" as " +
             "that argument's value for the JPEG as base64, or \"$PHOTO_DATA_URL\" for it as a data URL; Visor puts the photo there."

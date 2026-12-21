@@ -2,8 +2,8 @@ package com.macedonga.visor
 
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
-import com.macedonga.visor.data.log.EventLog
-import com.macedonga.visor.data.pairs.Battery
+import com.macedonga.visor.data.log.DefaultEventLogRepository
+import com.macedonga.visor.data.pairs.DefaultBatteryRepository
 import com.macedonga.visor.data.pairs.FindMySound
 import com.macedonga.visor.data.proto.meta.batteryhome.batteryEvent
 import com.macedonga.visor.data.proto.meta.batteryhome.batteryEvents
@@ -26,7 +26,7 @@ import org.robolectric.annotation.Config
 @Config(sdk = [36], application = Application::class)
 class FeatureBytesTest {
     private val app: Application get() = ApplicationProvider.getApplicationContext()
-    private val log by lazy { EventLog(app) }
+    private val log by lazy { DefaultEventLogRepository(app) }
     private fun bound(feature: Int) = Pb.int(1, feature.toLong()) + Pb.int(2, 1)
 
     @Test
@@ -73,7 +73,7 @@ class FeatureBytesTest {
         TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
         try {
             val (glasses, session) = connected(line)
-            val battery = Battery(app, glasses, log, OwnDisk().stores, testScopes())
+            val battery = DefaultBatteryRepository(app, glasses, log, OwnDisk().stores, testScopes())
             battery.refresh()
             line.pinNext("battery history request")
             val now = System.currentTimeMillis()

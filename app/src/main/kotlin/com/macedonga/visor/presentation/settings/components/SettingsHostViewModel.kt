@@ -7,8 +7,8 @@ import com.macedonga.visor.domain.model.settings.SettingsMap
 import com.macedonga.visor.domain.model.settings.SettingsState
 import com.macedonga.visor.domain.repository.glasses.GlassesRepository
 import com.macedonga.visor.domain.repository.glasses.LastSeenRepository
+import com.macedonga.visor.domain.repository.settings.GlassesSettingsRepository
 import com.macedonga.visor.domain.repository.settings.PinRepository
-import com.macedonga.visor.domain.repository.settings.SettingsRepository
 import com.macedonga.visor.domain.repository.settings.ToggleRepository
 import com.macedonga.visor.util.uiState
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -25,7 +25,7 @@ data class SettingsHostUiState(
 @HiltViewModel
 class SettingsHostViewModel @Inject constructor(
     private val connection: GlassesRepository,
-    private val settings: SettingsRepository,
+    private val settings: GlassesSettingsRepository,
     private val pins: PinRepository,
     private val toggles: ToggleRepository,
     private val lastSeen: LastSeenRepository,

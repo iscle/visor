@@ -1,8 +1,8 @@
 package com.macedonga.visor.data.toolkit
 
-import com.macedonga.visor.data.glasses.connection.GlassesConnection
+import com.macedonga.visor.data.glasses.connection.DefaultGlassesRepository
 import com.macedonga.visor.data.identity.ConstellationManifest
-import com.macedonga.visor.data.log.EventLog
+import com.macedonga.visor.data.log.DefaultEventLogRepository
 import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.util.runSuspendCatching
@@ -24,9 +24,9 @@ import kotlinx.coroutines.withTimeoutOrNull
  */
 @Singleton
 class ManifestSync @Inject constructor(
-    private val connection: GlassesConnection,
+    private val connection: DefaultGlassesRepository,
     private val store: ToolkitStore,
-    private val log: EventLog,
+    private val log: DefaultEventLogRepository,
     scopes: CoroutineScopes,
     private val constellationManifest: ConstellationManifest,
 ) {

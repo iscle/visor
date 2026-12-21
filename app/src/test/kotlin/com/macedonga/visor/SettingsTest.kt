@@ -18,8 +18,8 @@ import android.speech.SpeechRecognizer
 import androidx.core.net.toUri
 import com.macedonga.visor.data.assistant.Fields
 import com.macedonga.visor.data.assistant.api.ResponsesRequest
-import com.macedonga.visor.data.preferences.Pins
-import com.macedonga.visor.data.webapps.WebAppBluetooth
+import com.macedonga.visor.data.preferences.DefaultPinRepository
+import com.macedonga.visor.data.webapps.DefaultWebAppBluetoothRepository
 import com.macedonga.visor.domain.model.apps.NetworkClient
 import com.macedonga.visor.domain.model.assistant.AssistantConfig
 import com.macedonga.visor.domain.model.assistant.AuthKind
@@ -159,13 +159,13 @@ class SettingsTest {
 
     @Test fun `pins start with the default ones, and none is not unset`() {
         val pins = { s.pins() }
-        assertEquals(Pins.DEFAULT, pins().ids.value)
+        assertEquals(DefaultPinRepository.DEFAULT, pins().ids.value)
         pins().toggle("v:web")
-        assertEquals(Pins.DEFAULT + "v:web", pins().ids.value)
+        assertEquals(DefaultPinRepository.DEFAULT + "v:web", pins().ids.value)
         assertTrue(pins().has("v:web"))
-        pins().toggle(Pins.DEFAULT[1])
+        pins().toggle(DefaultPinRepository.DEFAULT[1])
         pins().move(0, 1)
-        val want = listOf(Pins.DEFAULT[2], Pins.DEFAULT[0]) + Pins.DEFAULT.drop(3) + "v:web"
+        val want = listOf(DefaultPinRepository.DEFAULT[2], DefaultPinRepository.DEFAULT[0]) + DefaultPinRepository.DEFAULT.drop(3) + "v:web"
         assertEquals(want, pins().ids.value)
         restart()
         assertEquals(want, pins().ids.value)
@@ -766,14 +766,14 @@ class SettingsTest {
 
     @Test fun `web apps that may scan, once the glasses took it`() = runBlocking {
         assertEquals(emptySet<String>(), s.webApps().allowed.value)
-        FakeGlasses(s).apply { params[WebAppBluetooth.PARAM] = "[]" }.connect("S1")
+        FakeGlasses(s).apply { params[DefaultWebAppBluetoothRepository.PARAM] = "[]" }.connect("S1")
         assertNull(s.webApps().allow("https://a.test/page", true))
         assertNull(s.webApps().allow("https://b.test", true))
         assertEquals(setOf("https://a.test", "https://b.test"), s.webApps().allowed.value)
         restart()
         assertEquals(setOf("https://a.test", "https://b.test"), s.webApps().allowed.value)
         assertTrue(s.webApps().isAllowed("https://a.test/other"))
-        FakeGlasses(s).apply { params[WebAppBluetooth.PARAM] = "[]" }.connect("S1")
+        FakeGlasses(s).apply { params[DefaultWebAppBluetoothRepository.PARAM] = "[]" }.connect("S1")
         assertNull(s.webApps().allow("https://a.test", false))
         restart()
         assertEquals(setOf("https://b.test"), s.webApps().allowed.value)

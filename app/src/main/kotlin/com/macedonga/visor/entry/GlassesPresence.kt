@@ -5,12 +5,12 @@ import android.companion.CompanionDeviceManager
 import android.companion.CompanionDeviceService
 import android.companion.DevicePresenceEvent
 import androidx.annotation.RequiresApi
-import com.macedonga.visor.data.identity.IdentityStore
+import com.macedonga.visor.data.identity.DefaultOwnedPairsRepository
 import com.macedonga.visor.di.ApplicationScope
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -21,7 +21,7 @@ import kotlinx.coroutines.withContext
 @AndroidEntryPoint
 class GlassesPresence : CompanionDeviceService() {
 
-    @Inject lateinit var store: IdentityStore
+    @Inject lateinit var store: DefaultOwnedPairsRepository
 
     @Inject @ApplicationScope lateinit var scope: CoroutineScope
 

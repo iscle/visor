@@ -19,14 +19,14 @@ import android.service.notification.NotificationListenerService
 import android.service.notification.NotificationListenerService.RankingMap
 import android.service.notification.StatusBarNotification
 import android.telecom.TelecomManager
-import com.macedonga.visor.data.assistant.Assistant
 import com.macedonga.visor.data.assistant.ChatLine
 import com.macedonga.visor.data.assistant.Conversation
+import com.macedonga.visor.data.assistant.DefaultAssistantRepository
 import com.macedonga.visor.data.assistant.Messaging
 import com.macedonga.visor.data.assistant.PhoneChat
 import com.macedonga.visor.data.components.AppComponents
-import com.macedonga.visor.data.glasses.connection.GlassesConnection
-import com.macedonga.visor.data.glasses.settings.GlassesSettings
+import com.macedonga.visor.data.glasses.connection.DefaultGlassesRepository
+import com.macedonga.visor.data.glasses.settings.DefaultGlassesSettingsRepository
 import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.assistant.AssistantPhase
 import com.macedonga.visor.domain.model.assistant.LiveAiPhase
@@ -51,11 +51,11 @@ import kotlinx.coroutines.launch
 class NotificationMirror @Inject constructor(
     @ApplicationContext private val context: Context,
     private val components: AppComponents,
-    private val connection: GlassesConnection,
-    private val settings: GlassesSettings,
-    private val assistant: Assistant,
-    private val choice: NotifyChoice,
-    private val apps: NotifyApps,
+    private val connection: DefaultGlassesRepository,
+    private val settings: DefaultGlassesSettingsRepository,
+    private val assistant: DefaultAssistantRepository,
+    private val choice: DefaultNotifyChoiceRepository,
+    private val apps: DefaultNotifyAppRepository,
     private val textReplies: TextReplies,
     private val recent: RecentChats,
     scopes: CoroutineScopes,

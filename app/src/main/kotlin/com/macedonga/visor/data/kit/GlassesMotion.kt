@@ -2,10 +2,10 @@
 
 package com.macedonga.visor.data.kit
 
-import com.macedonga.visor.data.glasses.connection.GlassesConnection
+import com.macedonga.visor.data.glasses.connection.DefaultGlassesRepository
 import com.macedonga.visor.data.glasses.connection.SVC_STATUS
 import com.macedonga.visor.data.glasses.connection.SnApp
-import com.macedonga.visor.data.log.EventLog
+import com.macedonga.visor.data.log.DefaultEventLogRepository
 import com.macedonga.visor.data.proto.meta.miranda.ConfigureResponse
 import com.macedonga.visor.data.proto.meta.miranda.PlayTtsResponse
 import com.macedonga.visor.data.proto.meta.miranda.SensorChannelSamples
@@ -60,8 +60,8 @@ import kotlinx.coroutines.withTimeoutOrNull
  */
 @Singleton
 class GlassesMotion @Inject constructor(
-    private val connection: GlassesConnection,
-    private val log: EventLog,
+    private val connection: DefaultGlassesRepository,
+    private val log: DefaultEventLogRepository,
     scopes: CoroutineScopes,
     private val snApp: SnApp,
 ) {

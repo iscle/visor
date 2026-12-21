@@ -5,7 +5,7 @@ import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.http.call
 import com.macedonga.visor.data.http.read
 import com.macedonga.visor.data.http.within
-import com.macedonga.visor.data.log.EventLog
+import com.macedonga.visor.data.log.DefaultEventLogRepository
 import com.macedonga.visor.data.proto.meta.internetproxy.remote.protobuf.HttpRequest
 import com.macedonga.visor.data.proto.meta.internetproxy.remote.protobuf.httpHeader
 import com.macedonga.visor.data.proto.meta.internetproxy.remote.protobuf.httpResponse
@@ -30,8 +30,8 @@ import okhttp3.Response
  */
 @Singleton
 class PhoneHttpRelay @Inject constructor(
-    private val requests: RequestLog,
-    private val log: EventLog,
+    private val requests: DefaultRequestLogRepository,
+    private val log: DefaultEventLogRepository,
     private val http: OkHttpClient,
     scopes: CoroutineScopes,
 ) {

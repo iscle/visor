@@ -1,6 +1,6 @@
 package com.macedonga.visor.data.reminders
 
-import com.macedonga.visor.data.account.MetaLogin
+import com.macedonga.visor.data.account.DefaultLoginRepository
 import com.macedonga.visor.data.identity.MetaGraph
 import com.macedonga.visor.domain.model.assistant.Reminder
 import javax.inject.Inject
@@ -27,7 +27,7 @@ interface ReminderServer {
  * reminders come back to Meta's app through RLDrive's server sync, which Visor does not run.
  */
 @Singleton
-class MetaReminders @Inject constructor(private val login: MetaLogin, private val graph: MetaGraph) : ReminderServer {
+class MetaReminders @Inject constructor(private val login: DefaultLoginRepository, private val graph: MetaGraph) : ReminderServer {
 
     override fun signedIn(): Boolean = login.source.cachedToken() != null
 

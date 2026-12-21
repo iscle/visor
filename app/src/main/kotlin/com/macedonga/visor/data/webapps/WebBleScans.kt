@@ -11,8 +11,8 @@ import android.content.Context
 import android.os.ParcelUuid
 import com.google.protobuf.kotlin.toByteString
 import com.macedonga.visor.data.glasses.session.DataXConnection
-import com.macedonga.visor.data.kit.KitWebApps
-import com.macedonga.visor.data.log.EventLog
+import com.macedonga.visor.data.kit.DefaultWebAppGrantRepository
+import com.macedonga.visor.data.log.DefaultEventLogRepository
 import com.macedonga.visor.data.proto.meta.smartglass.smartglassbrowser.BluetoothDataFilter
 import com.macedonga.visor.data.proto.meta.smartglass.smartglassbrowser.WebappBleAdvertisement
 import com.macedonga.visor.data.proto.meta.smartglass.smartglassbrowser.WebappBleScanFilter as WebScanFilter
@@ -44,8 +44,8 @@ import kotlinx.coroutines.launch
 @Singleton
 class WebBleScans @Inject constructor(
     @ApplicationContext private val context: Context,
-    private val kit: Provider<KitWebApps>,
-    private val log: EventLog,
+    private val kit: Provider<DefaultWebAppGrantRepository>,
+    private val log: DefaultEventLogRepository,
     scopes: CoroutineScopes,
 ) {
     private val scope = scopes.io("Web app scans") { log.add("Web app scans: failed: $it") }

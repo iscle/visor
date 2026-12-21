@@ -4,19 +4,19 @@ import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.Responder
 import com.macedonga.visor.data.identity.keyHintMatches
-import com.macedonga.visor.data.log.EventLog
+import com.macedonga.visor.data.log.DefaultEventLogRepository
 import com.macedonga.visor.data.proto.meta.conndevicelease.NotifyLease
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /** svc150, conn_device_lease: OK when the Display names a band set up here by its key hint, BadRequest otherwise. */
 @Singleton
 class DeviceLease @Inject constructor(
-    private val bands: Bands,
-    private val log: EventLog,
+    private val bands: DefaultBandRecordRepository,
+    private val log: DefaultEventLogRepository,
 ) : Responder {
     private val _holder = MutableStateFlow<String?>(null)
 

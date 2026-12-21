@@ -1,8 +1,8 @@
 package com.macedonga.visor
 
 import android.app.Application
+import com.macedonga.visor.data.identity.DefaultOwnedPairsRepository
 import com.macedonga.visor.data.identity.IdentityBundle
-import com.macedonga.visor.data.identity.IdentityStore
 import com.macedonga.visor.data.identity.KeystoreSealer
 import java.nio.file.Files
 import java.util.concurrent.Executors
@@ -25,7 +25,7 @@ class RacesTest {
     private fun bundle(serial: String) = IdentityBundle(ByteArray(1), "AA:BB:CC:DD:EE:01", serial, "2026-12-21T00:00:00Z", "test", "unverified", null)
 
     @Test fun `forgetting a pair while another is saved keeps the one saved`() {
-        val store = IdentityStore(Files.createTempDirectory("ids").toFile(), KeystoreSealer(), Dispatchers.IO)
+        val store = DefaultOwnedPairsRepository(Files.createTempDirectory("ids").toFile(), KeystoreSealer(), Dispatchers.IO)
         runBlocking { repeat(ROUNDS) { store.save(bundle("OLD$it")) } }
         val pool = Executors.newFixedThreadPool(2)
         val forgets = pool.submit { runBlocking { repeat(ROUNDS) { store.remove("OLD$it") } } }

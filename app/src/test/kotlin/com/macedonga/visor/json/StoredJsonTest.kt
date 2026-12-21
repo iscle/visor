@@ -7,7 +7,7 @@ import com.macedonga.visor.AppDisk
 import com.macedonga.visor.FakeHttp
 import com.macedonga.visor.FakeKeystore
 import com.macedonga.visor.Pb
-import com.macedonga.visor.data.assistant.Diary
+import com.macedonga.visor.data.assistant.DefaultDiaryRepository
 import com.macedonga.visor.data.assistant.SVC_TAR
 import com.macedonga.visor.data.assistant.Timers
 import com.macedonga.visor.data.band.BandRecord
@@ -79,10 +79,10 @@ class StoredJsonTest {
 
     private fun file(path: String) = File(context.filesDir, path).apply { parentFile!!.mkdirs() }
 
-    // --- Diary ---------------------------------------------------------------
+    // --- DefaultDiaryRepository ---------------------------------------------------------------
 
     private val dir get() = file("diary")
-    private fun diary() = Diary(dir, testScopes())
+    private fun diary() = DefaultDiaryRepository(dir, testScopes())
     private fun at(date: LocalDate) = date.atTime(12, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
     private val day = LocalDate.of(2026, 3, 4)
 

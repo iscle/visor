@@ -5,8 +5,8 @@ import com.macedonga.visor.OwnDisk
 import com.macedonga.visor.data.assistant.api.InitializeResult
 import com.macedonga.visor.data.assistant.api.ListToolsResult
 import com.macedonga.visor.data.assistant.mcp.AuthServer
-import com.macedonga.visor.data.assistant.mcp.McpHub
-import com.macedonga.visor.data.assistant.mcp.McpStore
+import com.macedonga.visor.data.assistant.mcp.DefaultMcpRepository
+import com.macedonga.visor.data.assistant.mcp.DefaultMcpServerRepository
 import com.macedonga.visor.data.assistant.mcp.OAuth
 import com.macedonga.visor.data.assistant.mcp.RedirectRefused
 import com.macedonga.visor.data.storage.Shelf
@@ -206,10 +206,10 @@ class McpTest {
 
     // --- The hub -------------------------------------------------------------
 
-    private fun hub(url: String, name: String = "My Home/1"): Pair<McpStore, McpHub> {
-        val store = McpStore(OwnDisk().stores)
+    private fun hub(url: String, name: String = "My Home/1"): Pair<DefaultMcpServerRepository, DefaultMcpRepository> {
+        val store = DefaultMcpServerRepository(OwnDisk().stores)
         store.add(McpServer(id = "srv", name = name, url = url))
-        return store to McpHub(context, store, FakeHttp.client, testScopes())
+        return store to DefaultMcpRepository(context, store, FakeHttp.client, testScopes())
     }
 
     @Test fun `the tools of a server as the model gets them, and a call with the photo`() {
@@ -323,18 +323,18 @@ class McpTest {
 
     @Test fun `the list as kept, and read back`() {
         val disk = OwnDisk()
-        val store = McpStore(disk.stores)
+        val store = DefaultMcpServerRepository(disk.stores)
         store.add(full)
         store.add(McpServer(id = "2", name = "Plain", url = "http://10.0.0.2"))
         Golden.check("mcp/servers", disk.saved(Shelf.SECRETS, "mcp"))
-        val again = McpStore(disk.reopen())
+        val again = DefaultMcpServerRepository(disk.reopen())
         assertEquals(store.servers.value, again.servers.value)
         assertEquals(full, again.get("1"))
     }
 
     @Test fun `the list from an older version, and damaged`() {
         val disk = OwnDisk()
-        fun read(json: String) = McpStore(disk.leave(Shelf.SECRETS, "mcp", json)).servers.value
+        fun read(json: String) = DefaultMcpServerRepository(disk.leave(Shelf.SECRETS, "mcp", json)).servers.value
         assertEquals(listOf(McpServer(id = "1", name = "", url = "u")), read("""[{"id":"1","url":"u"}]"""))
         // One that cannot be read is left out, the others stay; numbers do for strings.
         assertEquals(

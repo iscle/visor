@@ -17,13 +17,13 @@ import androidx.core.content.ContextCompat
 import com.google.protobuf.ByteString
 import com.google.protobuf.kotlin.toByteStringUtf8
 import com.macedonga.visor.R
-import com.macedonga.visor.data.account.LinkPrompt
-import com.macedonga.visor.data.glasses.connection.GlassesConnection
+import com.macedonga.visor.data.account.DefaultLinkPromptRepository
+import com.macedonga.visor.data.glasses.connection.DefaultGlassesRepository
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.Responder
-import com.macedonga.visor.data.internet.RequestLog
-import com.macedonga.visor.data.log.EventLog
+import com.macedonga.visor.data.internet.DefaultRequestLogRepository
+import com.macedonga.visor.data.log.DefaultEventLogRepository
 import com.macedonga.visor.data.notifications.GlassesNotification
 import com.macedonga.visor.data.notifications.RecentChats
 import com.macedonga.visor.data.notifications.TextReplies
@@ -77,14 +77,14 @@ import kotlinx.coroutines.withTimeoutOrNull
 @Singleton
 class PhoneMessages @Inject constructor(
     @ApplicationContext private val context: Context,
-    private val requests: RequestLog,
-    private val log: EventLog,
+    private val requests: DefaultRequestLogRepository,
+    private val log: DefaultEventLogRepository,
     private val replies: TextReplies,
     private val calls: PhoneCalls,
     private val control: PhoneCallControl,
     private val recent: RecentChats,
-    private val linkPrompt: LinkPrompt,
-    private val glasses: Provider<GlassesConnection>,
+    private val linkPrompt: DefaultLinkPromptRepository,
+    private val glasses: Provider<DefaultGlassesRepository>,
     scopes: CoroutineScopes,
 ) : Responder {
     private val scope = scopes.io("Messages") { log.add("Messages: failed: $it") }
@@ -107,7 +107,7 @@ class PhoneMessages @Inject constructor(
             reply,
             connection
         )
-        if (type == LinkPrompt.MT_TRIGGER) return linkPrompt.trigger(
+        if (type == DefaultLinkPromptRepository.MT_TRIGGER) return linkPrompt.trigger(
             TriggerProviderLinking.parseFrom(
                 payload
             ), reply, connection

@@ -5,7 +5,7 @@ import com.macedonga.visor.domain.model.assistant.WakeWordResult
 import com.macedonga.visor.domain.model.settings.SettingsState
 import com.macedonga.visor.domain.repository.assistant.*
 import com.macedonga.visor.domain.repository.glasses.GlassesRepository
-import com.macedonga.visor.domain.repository.settings.SettingsRepository
+import com.macedonga.visor.domain.repository.settings.GlassesSettingsRepository
 import com.macedonga.visor.presentation.settings.WakeStep
 import com.macedonga.visor.presentation.settings.WakeWordViewModel
 import java.lang.reflect.Proxy
@@ -50,7 +50,7 @@ class WakeWordTest {
 
     private fun model() = WakeWordViewModel(
         fake<AssistantRepository>("getWakeWord" to word, "getPhase" to MutableStateFlow(AssistantPhase.entries.first())),
-        fake<SettingsRepository>("getState" to MutableStateFlow(SettingsState())),
+        fake<GlassesSettingsRepository>("getState" to MutableStateFlow(SettingsState())),
         fake<GlassesRepository>("getPair" to pair), store, CoroutineScope(Dispatchers.Default),
     )
 

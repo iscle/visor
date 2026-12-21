@@ -7,13 +7,13 @@ import android.location.LocationManager
 import android.os.SystemClock
 import com.google.protobuf.UnsafeByteOperations
 import com.macedonga.visor.BuildConfig
-import com.macedonga.visor.data.account.MetaLogin
+import com.macedonga.visor.data.account.DefaultLoginRepository
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.Responder
+import com.macedonga.visor.data.internet.DefaultRequestLogRepository
 import com.macedonga.visor.data.internet.MetaAnswer
-import com.macedonga.visor.data.internet.RequestLog
-import com.macedonga.visor.data.log.EventLog
+import com.macedonga.visor.data.log.DefaultEventLogRepository
 import com.macedonga.visor.data.proto.meta.wearable.companion.remoteui.HostInfo
 import com.macedonga.visor.data.proto.meta.wearable.companion.remoteui.OpenPanel
 import com.macedonga.visor.data.proto.meta.wearable.companion.remoteui.bloksItem
@@ -60,10 +60,10 @@ import kotlinx.serialization.json.jsonObject
 @Singleton
 class Panels @Inject constructor(
     @ApplicationContext private val context: Context,
-    private val login: Provider<MetaLogin>,
+    private val login: Provider<DefaultLoginRepository>,
     private val apps: BriefingCards,
-    private val requests: RequestLog,
-    private val log: EventLog,
+    private val requests: DefaultRequestLogRepository,
+    private val log: DefaultEventLogRepository,
     scopes: CoroutineScopes,
 ) : Responder {
     private val scope = scopes.io("Panels") { log.add("Panels: failed: $it") }

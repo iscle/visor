@@ -3,7 +3,7 @@
 package com.macedonga.visor.data.kit
 
 import com.macedonga.visor.data.http.send
-import com.macedonga.visor.data.log.EventLog
+import com.macedonga.visor.data.log.DefaultEventLogRepository
 import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.apps.NetworkClient
 import com.macedonga.visor.domain.util.VisorJson
@@ -46,8 +46,8 @@ import kotlinx.serialization.json.encodeToJsonElement
  */
 @Singleton
 class KitWebhooks @Inject constructor(
-    private val clients: NetworkClients,
-    private val log: EventLog,
+    private val clients: DefaultNetworkClientRepository,
+    private val log: DefaultEventLogRepository,
     private val http: HttpClient,
     scopes: CoroutineScopes
 ) {

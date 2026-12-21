@@ -1,15 +1,15 @@
 package com.macedonga.visor.data.features
 
-import com.macedonga.visor.data.assistant.AssistantConfigStore
-import com.macedonga.visor.data.glasses.connection.GlassesConnection
-import com.macedonga.visor.data.glasses.settings.GlassesSettings
-import com.macedonga.visor.data.log.EventLog
-import com.macedonga.visor.data.media.GlassesConfig
+import com.macedonga.visor.data.assistant.DefaultAssistantConfigRepository
+import com.macedonga.visor.data.glasses.connection.DefaultGlassesRepository
+import com.macedonga.visor.data.glasses.connection.SessionWatcher
+import com.macedonga.visor.data.glasses.settings.DefaultGlassesSettingsRepository
+import com.macedonga.visor.data.log.DefaultEventLogRepository
+import com.macedonga.visor.data.media.DefaultGlassesConfigRepository
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.settings.GLASSES_CAMERA_KEYS
 import com.macedonga.visor.domain.model.settings.Kind
 import com.macedonga.visor.domain.model.settings.same
-import com.macedonga.visor.data.glasses.connection.SessionWatcher
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.collectLatest
@@ -29,9 +29,9 @@ private const val READ_MS = 5 * 60_000L
 
 /** Visor's "Use the camera" is the one switch: whenever it changes, and after every read, the glasses' two follow it. */
 class CameraKeeper @Inject constructor(
-    private val settings: GlassesSettings,
-    private val store: AssistantConfigStore,
-    private val log: EventLog,
+    private val settings: DefaultGlassesSettingsRepository,
+    private val store: DefaultAssistantConfigRepository,
+    private val log: DefaultEventLogRepository,
 ) : SessionWatcher {
     override fun start(scope: CoroutineScope) {
     scope.launch {
@@ -55,10 +55,10 @@ class CameraKeeper @Inject constructor(
 
 /** Keeps landscape_mode_enabled and Meta's landscape flag, which Meta's server turns off, in line with capture_aspect_ratio. */
 class LandscapeKeeper @Inject constructor(
-    private val connection: GlassesConnection,
-    private val settings: GlassesSettings,
-    private val config: GlassesConfig,
-    private val log: EventLog,
+    private val connection: DefaultGlassesRepository,
+    private val settings: DefaultGlassesSettingsRepository,
+    private val config: DefaultGlassesConfigRepository,
+    private val log: DefaultEventLogRepository,
 ) : SessionWatcher {
     override fun start(scope: CoroutineScope) {
     scope.launch {
@@ -87,7 +87,7 @@ class LandscapeKeeper @Inject constructor(
 }
 
 /** Whether a video this size was steadied on the glasses: one of their two-stage EIS output sizes. */
-fun GlassesSettings.steadiedOnGlasses(): (Int, Int) -> Boolean = { w, h ->
+fun DefaultGlassesSettingsRepository.steadiedOnGlasses(): (Int, Int) -> Boolean = { w, h ->
     listOf("", "_3k", "_60fps").any { suffix ->
         val ow = this@steadiedOnGlasses.value("two_stage_eis_output_width$suffix")?.trim()?.toIntOrNull()
         val oh = this@steadiedOnGlasses.value("two_stage_eis_output_height$suffix")?.trim()?.toIntOrNull()

@@ -1,9 +1,9 @@
 package com.macedonga.visor.debug
 
-import com.macedonga.visor.data.glasses.connection.GlassesConnection
+import com.macedonga.visor.data.glasses.connection.DefaultGlassesRepository
 import com.macedonga.visor.data.glasses.connection.SVC_STATUS
 import com.macedonga.visor.data.glasses.connection.SnApp
-import com.macedonga.visor.data.log.EventLog
+import com.macedonga.visor.data.log.DefaultEventLogRepository
 import com.macedonga.visor.data.proto.meta.miranda.ConfigureResponse
 import com.macedonga.visor.data.proto.meta.miranda.SensorChannelSamples
 import com.macedonga.visor.data.proto.meta.miranda.SensorDataBatch
@@ -66,10 +66,10 @@ class MirandaProbe @Inject constructor(private val snApp: SnApp) {
     private val batches = AtomicInteger()
 
     fun start(
-        connection: GlassesConnection,
+        connection: DefaultGlassesRepository,
         rateHz: Int,
         channels: List<String>,
-        log: EventLog,
+        log: DefaultEventLogRepository,
         extra: String = ""
     ): String {
         stop(connection, log, quiet = true)
@@ -122,7 +122,7 @@ class MirandaProbe @Inject constructor(private val snApp: SnApp) {
         return "starting; LOG for what the glasses answer"
     }
 
-    fun stop(connection: GlassesConnection, log: EventLog, quiet: Boolean = false): String {
+    fun stop(connection: DefaultGlassesRepository, log: DefaultEventLogRepository, quiet: Boolean = false): String {
         if (job == null) return "not running"
         job?.cancel()
         job = null
@@ -161,7 +161,7 @@ class MirandaProbe @Inject constructor(private val snApp: SnApp) {
         return "stopped after ${batches.get()} batches"
     }
 
-    private fun heard(service: Int, type: Int, payload: ByteArray, log: EventLog) {
+    private fun heard(service: Int, type: Int, payload: ByteArray, log: DefaultEventLogRepository) {
         if (service == SVC_STATUS) return log.add("Miranda: svc28 answered the intent: ${payload.toHexString()}")
         when (type) {
             CONFIGURED -> {

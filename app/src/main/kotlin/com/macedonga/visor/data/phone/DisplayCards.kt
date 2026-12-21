@@ -7,8 +7,8 @@ import android.text.format.DateFormat
 import androidx.core.text.util.LocalePreferences
 import androidx.core.text.util.LocalePreferences.TemperatureUnit
 import com.macedonga.visor.R
-import com.macedonga.visor.data.glasses.connection.GlassesConnection
-import com.macedonga.visor.data.log.EventLog
+import com.macedonga.visor.data.glasses.connection.DefaultGlassesRepository
+import com.macedonga.visor.data.log.DefaultEventLogRepository
 import com.macedonga.visor.data.preferences.CardsOnDisplay
 import com.macedonga.visor.data.toolkit.ToolkitSession
 import com.macedonga.visor.di.CoroutineScopes
@@ -58,8 +58,8 @@ class DisplayCards @Inject constructor(
     @ApplicationContext private val context: Context,
     private val choice: CardsOnDisplay,
     private val toolkit: Provider<ToolkitSession>,
-    private val glasses: Provider<GlassesConnection>,
-    private val log: EventLog,
+    private val glasses: Provider<DefaultGlassesRepository>,
+    private val log: DefaultEventLogRepository,
     scopes: CoroutineScopes,
 ) {
     private val scope = scopes.default("DisplayCards")

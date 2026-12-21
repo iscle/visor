@@ -4,7 +4,7 @@ import com.google.protobuf.ByteString
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.Responder
-import com.macedonga.visor.data.log.EventLog
+import com.macedonga.visor.data.log.DefaultEventLogRepository
 import com.macedonga.visor.data.proto.meta.lease.InternetLeaseRequest
 import com.macedonga.visor.data.proto.meta.lease.InternetLeaseResponse
 import com.macedonga.visor.data.proto.meta.lease.InternetLeaseResponseKt
@@ -27,7 +27,7 @@ import javax.inject.Singleton
  */
 @Singleton
 class LeaseService @Inject constructor(
-    private val log: EventLog,
+    private val log: DefaultEventLogRepository,
     private val wifiLink: Provider<WifiLink>,
 ) : Responder {
     // Leases the glasses hold, by lease id, so an expiry can be named in the log.

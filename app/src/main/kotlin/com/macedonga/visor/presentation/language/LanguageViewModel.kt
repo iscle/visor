@@ -11,8 +11,8 @@ import com.macedonga.visor.domain.model.settings.SettingSpec
 import com.macedonga.visor.domain.model.settings.SettingsState
 import com.macedonga.visor.domain.repository.assistant.AssistantConfigRepository
 import com.macedonga.visor.domain.repository.glasses.GlassesRepository
+import com.macedonga.visor.domain.repository.settings.GlassesSettingsRepository
 import com.macedonga.visor.domain.repository.settings.LanguageRepository
-import com.macedonga.visor.domain.repository.settings.SettingsRepository
 import com.macedonga.visor.util.uiState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -31,7 +31,7 @@ data class LanguageUiState(
 @HiltViewModel
 class LanguageViewModel @Inject constructor(
     private val installer: LanguageRepository,
-    private val settings: SettingsRepository,
+    private val settings: GlassesSettingsRepository,
     private val connection: GlassesRepository,
     private val assistant: AssistantConfigRepository,
 ) : ViewModel() {

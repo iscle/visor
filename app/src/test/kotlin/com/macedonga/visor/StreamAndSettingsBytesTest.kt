@@ -10,8 +10,8 @@ import com.macedonga.visor.data.glasses.settings.encodeWrite
 import com.macedonga.visor.data.glasses.settings.rlDriveChunks
 import com.macedonga.visor.data.glasses.settings.syncRequest
 import com.macedonga.visor.data.glasses.settings.toSyncReply
+import com.macedonga.visor.data.live.DefaultLiveRepository
 import com.macedonga.visor.data.live.LIVE_AUDIO
-import com.macedonga.visor.data.live.LiveStream
 import com.macedonga.visor.data.live.StreamProto
 import com.macedonga.visor.data.proto.meta.media.stream.proto.ConfigureAudioStreamResponse
 import com.macedonga.visor.data.proto.meta.media.stream.proto.copy
@@ -39,8 +39,8 @@ class StreamAndSettingsBytesTest {
         }
         pin("stream video full", StreamProto().configureVideo(2, full))
         pin("stream photo", StreamProto().requestPhotoCapture())
-        pin("stream start", StreamProto().controlStream(3, LiveStream.START))
-        pin("stream stop", StreamProto().controlStream(0, LiveStream.STOP))
+        pin("stream start", StreamProto().controlStream(3, DefaultLiveRepository.START))
+        pin("stream stop", StreamProto().controlStream(0, DefaultLiveRepository.STOP))
         val refused = ConfigureAudioStreamResponse.parseFrom(Pb.int(1, 2) + Pb.bytes(2, Pb.int(1, 5) + Pb.text(2, "busy")))
         assertEquals(Triple(2, 5, "busy"), refused.run { Triple(nonce, error.code, error.reason) })
         assertEquals("no error is success", 0, ConfigureAudioStreamResponse.parseFrom(Pb.int(1, 2)).error.code)

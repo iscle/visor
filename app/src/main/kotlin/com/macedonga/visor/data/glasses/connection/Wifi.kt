@@ -101,7 +101,7 @@ private fun pickAddress(addresses: List<NetworkAddress>): String? {
 }
 
 /** JoinAccessPoint and its answer; null if none came in [timeoutMs]. [before] runs first, on the same turn. */
-suspend fun GlassesConnection.joinGlasses(
+suspend fun DefaultGlassesRepository.joinGlasses(
     ssid: String,
     passphrase: String,
     bandwidth: Int = BW_UNSPECIFIED,

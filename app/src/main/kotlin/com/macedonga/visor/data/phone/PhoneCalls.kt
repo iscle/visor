@@ -6,8 +6,8 @@ import android.provider.CallLog
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.Responder
-import com.macedonga.visor.data.internet.RequestLog
-import com.macedonga.visor.data.log.EventLog
+import com.macedonga.visor.data.internet.DefaultRequestLogRepository
+import com.macedonga.visor.data.log.DefaultEventLogRepository
 import com.macedonga.visor.data.notifications.GlassesNotification
 import com.macedonga.visor.data.proto.meta.communicate.LoadCallLogRequest
 import com.macedonga.visor.data.proto.meta.communicate.callLog
@@ -38,8 +38,8 @@ import kotlinx.serialization.json.Json
 @Singleton
 class PhoneCalls @Inject constructor(
     @ApplicationContext private val context: Context,
-    private val requests: RequestLog,
-    log: EventLog,
+    private val requests: DefaultRequestLogRepository,
+    log: DefaultEventLogRepository,
     scopes: CoroutineScopes,
 ) : Responder {
     private val scope = scopes.io("Calls") { log.add("Calls: failed: $it") }

@@ -1,6 +1,6 @@
 package com.macedonga.visor
 
-import com.macedonga.visor.data.glasses.connection.GlassesConnection
+import com.macedonga.visor.data.glasses.connection.DefaultGlassesRepository
 import com.macedonga.visor.data.glasses.connection.MT_PEER_DEVICE_INFO
 import com.macedonga.visor.data.glasses.connection.SVC_PEER_BUILD_INFO
 import com.macedonga.visor.data.glasses.connection.SessionHost
@@ -13,7 +13,7 @@ import com.macedonga.visor.data.glasses.session.LinkStateChanged
 import com.macedonga.visor.data.glasses.session.Responder
 import com.macedonga.visor.data.glasses.session.ServiceData
 import com.macedonga.visor.data.glasses.session.SessionEvent
-import com.macedonga.visor.data.identity.IdentityStore
+import com.macedonga.visor.data.identity.DefaultOwnedPairsRepository
 import com.macedonga.visor.data.identity.KeystoreSealer
 import com.macedonga.visor.domain.model.glasses.GlassesLink
 import com.macedonga.visor.domain.model.glasses.GlassesTarget
@@ -58,7 +58,7 @@ fun lineTest(body: suspend CoroutineScope.(Line) -> Unit) = linkTest {
     body(Line(glasses, DataXConnection(linkTo(glasses), ChannelRegistry())))
 }
 
-/** A session over [line] for GlassesConnection: [say] is what the glasses tell it. */
+/** A session over [line] for DefaultGlassesRepository: [say] is what the glasses tell it. */
 class PretendSession(private val line: Line) : SessionHost {
     private val heard = Channel<SessionEvent>(Channel.UNLIMITED)
     private val work = Channel<suspend (DataXConnection) -> Unit>(Channel.UNLIMITED)
@@ -78,10 +78,10 @@ const val OTHER_BUILD = "Meta/zebra/zebra:14/UQ1A/1.0:user/release-keys"
 const val PAIR_UUID = "11112222-3333-4444-8555-666677778888"
 
 /** A connection that is up with the glasses of [build]; its three opening messages are still to be read when [hello]. */
-suspend fun CoroutineScope.connected(line: Line, build: String = DISPLAY_BUILD, hello: Boolean = false): Pair<GlassesConnection, PretendSession> {
+suspend fun CoroutineScope.connected(line: Line, build: String = DISPLAY_BUILD, hello: Boolean = false): Pair<DefaultGlassesRepository, PretendSession> {
     FakeKeystore.install()
     val session = PretendSession(line)
-    val connection = GlassesConnection(IdentityStore(Files.createTempDirectory("pair").toFile(), KeystoreSealer(), Dispatchers.IO), { _, _ -> session }, ioDispatcher = Dispatchers.IO)
+    val connection = DefaultGlassesRepository(DefaultOwnedPairsRepository(Files.createTempDirectory("pair").toFile(), KeystoreSealer(), Dispatchers.IO), { _, _ -> session }, ioDispatcher = Dispatchers.IO)
     connection.start(this, GlassesTarget(GlassesLink.Bluetooth("AA:BB:CC:DD:EE:FF"), "S1"))
     connection.state.first { it.target != null }
     session.say(SVC_PEER_BUILD_INFO, MT_PEER_DEVICE_INFO, Pb.text(1, build) + Pb.text(2, "S1") + Pb.text(4, PAIR_UUID))

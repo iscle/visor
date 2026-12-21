@@ -36,7 +36,7 @@ enum class VideoKind(val wire: String) {
  * Each answer is the camera state the glasses push on svc28.
  */
 @Singleton
-class Shutter @Inject constructor(private val connection: GlassesConnection, private val snApp: SnApp) {
+class Shutter @Inject constructor(private val connection: DefaultGlassesRepository, private val snApp: SnApp) {
     private val _notes = MutableSharedFlow<String>(extraBufferCapacity = 16)
     val notes: SharedFlow<String> = _notes.asSharedFlow()
 

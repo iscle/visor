@@ -2,13 +2,13 @@ package com.macedonga.visor.data.maps
 
 import android.content.Context
 import com.macedonga.visor.R
-import com.macedonga.visor.data.glasses.connection.GlassesConnection
+import com.macedonga.visor.data.glasses.connection.DefaultGlassesRepository
 import com.macedonga.visor.data.glasses.connection.SessionWatcher
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.Responder
-import com.macedonga.visor.data.internet.RequestLog
-import com.macedonga.visor.data.log.EventLog
+import com.macedonga.visor.data.internet.DefaultRequestLogRepository
+import com.macedonga.visor.data.log.DefaultEventLogRepository
 import com.macedonga.visor.data.phone.PhonePosition
 import com.macedonga.visor.data.proto.meta.wearable.companion.navigation.Maneuver
 import com.macedonga.visor.data.proto.meta.wearable.companion.navigation.NavInitChannelRequest
@@ -48,12 +48,12 @@ import kotlinx.coroutines.launch
 @Singleton
 class Navigation @Inject constructor(
     @ApplicationContext private val context: Context,
-    private val glasses: Provider<GlassesConnection>,
+    private val glasses: Provider<DefaultGlassesRepository>,
     private val position: PhonePosition,
     private val router: OsrmRouter,
-    private val requests: RequestLog,
+    private val requests: DefaultRequestLogRepository,
     private val maps: Provider<MapsConstellation>,
-    private val log: EventLog,
+    private val log: DefaultEventLogRepository,
     scopes: CoroutineScopes,
 ) : Responder, SessionWatcher {
     private val scope = scopes.default("Navigation") { log.add("Navigation: failed: $it") }

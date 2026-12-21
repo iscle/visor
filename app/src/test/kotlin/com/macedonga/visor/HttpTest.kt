@@ -12,10 +12,10 @@ import com.macedonga.visor.data.http.send
 import com.macedonga.visor.data.http.text
 import com.macedonga.visor.data.http.within
 import com.macedonga.visor.data.internet.DataFetcher
+import com.macedonga.visor.data.internet.DefaultRequestLogRepository
 import com.macedonga.visor.data.internet.PhoneHttpRelay
-import com.macedonga.visor.data.internet.RequestLog
 import com.macedonga.visor.data.language.PackDownload
-import com.macedonga.visor.data.log.EventLog
+import com.macedonga.visor.data.log.DefaultEventLogRepository
 import com.macedonga.visor.domain.model.assistant.AssistantConfig
 import com.macedonga.visor.domain.model.assistant.Provider
 import com.macedonga.visor.domain.model.settings.PackOffer
@@ -47,7 +47,7 @@ import org.robolectric.annotation.Config
 @Config(sdk = [36], application = Application::class)
 class HttpTest {
     private val app: Application get() = ApplicationProvider.getApplicationContext()
-    private val log by lazy { EventLog(app) }
+    private val log by lazy { DefaultEventLogRepository(app) }
     private val gone = CountDownLatch(1)
     private var answer: (LocalServer.Request) -> Reply = { Reply(404) }
     private val server = LocalServer { answer(it) }
@@ -193,7 +193,7 @@ class HttpTest {
 
     /** What the Display gets for a request of [method] to [url], whose [body] it streams when there is one. */
     private suspend fun Line.relay(url: String, method: String = "", body: String? = null, headers: List<Pair<String, String>> = emptyList(), stay: Boolean = false): Relayed {
-        val relay = PhoneHttpRelay(RequestLog(), log, FakeHttp.client, testScopes())
+        val relay = PhoneHttpRelay(DefaultRequestLogRepository(), log, FakeHttp.client, testScopes())
         val asked = Pb.text(2, url) + headers.fold(ByteArray(0)) { all, (k, v) -> all + Pb.bytes(5, Pb.text(1, k) + Pb.text(2, v)) } +
             Pb.int(6, if (body == null) 0 else 1) + Pb.text(7, method) + Pb.int(8, if (stay) 1 else 0)
         relay.handle(message(0x8001, 41111, 8, asked), mux)
@@ -274,7 +274,7 @@ class HttpTest {
     }
 
     @Test fun `the fetcher follows redirects, and hangs up when the Display does`() = lineTest { line ->
-        val fetcher = DataFetcher(app, log, RequestLog(), FakeHttp.client, testScopes())
+        val fetcher = DataFetcher(app, log, DefaultRequestLogRepository(), FakeHttp.client, testScopes())
         answer = { if (it.path == "/a") Reply(301, headers = listOf("Location" to "/b")) else Reply(body = "bytes") }
         line.ask(fetcher, DataFetcher.SVC, 0, Pb.text(1, server.url + "/a"))
         Pb.read(line.next().payload).let { assertEquals("bytes" to 5L, it.getValue(1).single().let { b -> (b as ByteArray).decodeToString() } to it.getValue(3).single()) }

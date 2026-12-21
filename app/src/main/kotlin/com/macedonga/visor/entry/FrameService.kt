@@ -10,9 +10,9 @@ import android.os.Message
 import android.os.Messenger
 import android.os.RemoteException
 import android.os.SystemClock
-import com.macedonga.visor.data.developer.DeveloperMode
-import com.macedonga.visor.data.live.LiveStream
-import com.macedonga.visor.data.log.EventLog
+import com.macedonga.visor.data.developer.DefaultDeveloperRepository
+import com.macedonga.visor.data.live.DefaultLiveRepository
+import com.macedonga.visor.data.log.DefaultEventLogRepository
 import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.util.runSuspendCatching
 import dagger.hilt.android.AndroidEntryPoint
@@ -32,9 +32,9 @@ import kotlinx.coroutines.launch
  */
 @AndroidEntryPoint
 class FrameService : Service() {
-    @Inject lateinit var developer: DeveloperMode
-    @Inject lateinit var live: LiveStream
-    @Inject lateinit var log: EventLog
+    @Inject lateinit var developer: DefaultDeveloperRepository
+    @Inject lateinit var live: DefaultLiveRepository
+    @Inject lateinit var log: DefaultEventLogRepository
 
     private class Subscriber(val who: String, val token: String, val gapMs: Long, var sentAt: Long = 0)
 
@@ -81,8 +81,8 @@ class FrameService : Service() {
         val who = packageManager.getNameForUid(msg.sendingUid) ?: "uid ${msg.sendingUid}"
         val data = runCatching { msg.data }.getOrNull()
         when (msg.what) {
-            DeveloperMode.FRAMES_SUBSCRIBE -> {
-                val token = runCatching { data?.getString(DeveloperMode.EXTRA_TOKEN) }.getOrNull()
+            DefaultDeveloperRepository.FRAMES_SUBSCRIBE -> {
+                val token = runCatching { data?.getString(DefaultDeveloperRepository.EXTRA_TOKEN) }.getOrNull()
                 val refused = when {
                     !developer.on.value -> OFF
                     !developer.holds(token) -> TOKEN
@@ -90,15 +90,15 @@ class FrameService : Service() {
                 }
                 if (refused != null) {
                     log.add("Developer mode: no Live frames for $who: $refused")
-                    send(client, DeveloperMode.FRAMES_REFUSED, Bundle().apply { putString(DeveloperMode.EXTRA_REASON, refused) })
+                    send(client, DefaultDeveloperRepository.FRAMES_REFUSED, Bundle().apply { putString(DefaultDeveloperRepository.EXTRA_REASON, refused) })
                     return
                 }
-                val gap = (runCatching { data?.getLong(DeveloperMode.EXTRA_INTERVAL_MS) }.getOrNull()?.takeIf { it > 0 } ?: DEFAULT_GAP_MS).coerceAtLeast(MIN_GAP_MS)
+                val gap = (runCatching { data?.getLong(DefaultDeveloperRepository.EXTRA_INTERVAL_MS) }.getOrNull()?.takeIf { it > 0 } ?: DEFAULT_GAP_MS).coerceAtLeast(MIN_GAP_MS)
                 val sub = Subscriber(who, token!!, gap)
                 subscribers.update { it + (client.binder to (client to sub)) }
                 log.add("Developer mode: Live frames for $who every $gap ms")
             }
-            DeveloperMode.FRAMES_UNSUBSCRIBE ->
+            DefaultDeveloperRepository.FRAMES_UNSUBSCRIBE ->
                 subscribers.getAndUpdate { it - client.binder }[client.binder]?.let { log.add("Developer mode: no more Live frames for ${it.second.who}") }
         }
     }
@@ -111,16 +111,16 @@ class FrameService : Service() {
             if (!developer.on.value || !developer.holds(sub.token)) {
                 subscribers.update { it - key }
                 log.add("Developer mode: no more Live frames for ${sub.who}")
-                send(client, DeveloperMode.FRAMES_REFUSED, Bundle().apply { putString(DeveloperMode.EXTRA_REASON, if (developer.on.value) TOKEN else OFF) })
+                send(client, DefaultDeveloperRepository.FRAMES_REFUSED, Bundle().apply { putString(DefaultDeveloperRepository.EXTRA_REASON, if (developer.on.value) TOKEN else OFF) })
                 continue
             }
             // A grab takes a while: a frame a little early beats one a whole tick late.
             if (now - sub.sentAt < sub.gapMs - SLACK_MS) continue
             val frame = Bundle().apply {
-                putByteArray(DeveloperMode.EXTRA_JPEG, jpeg)
-                putLong(DeveloperMode.EXTRA_TIME, System.currentTimeMillis())
+                putByteArray(DefaultDeveloperRepository.EXTRA_JPEG, jpeg)
+                putLong(DefaultDeveloperRepository.EXTRA_TIME, System.currentTimeMillis())
             }
-            if (send(client, DeveloperMode.FRAMES_FRAME, frame)) sub.sentAt = now else subscribers.update { it - key }
+            if (send(client, DefaultDeveloperRepository.FRAMES_FRAME, frame)) sub.sentAt = now else subscribers.update { it - key }
         }
     }
 

@@ -202,7 +202,7 @@ internal class LegacySse(
     override val alive: Boolean get() = !closed
 
     private val job = Job(parent.coroutineContext[Job])
-    // On the parent's dispatcher: McpHub's scope is already for blocking work.
+    // On the parent's dispatcher: DefaultMcpRepository's scope is already for blocking work.
     private val scope = CoroutineScope(parent.coroutineContext + job)
     private val pending = ConcurrentHashMap<String, CompletableDeferred<RpcMessage>>()
     private val aside = Channel<RpcMessage>(Channel.UNLIMITED)

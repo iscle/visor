@@ -6,8 +6,8 @@ import com.macedonga.visor.data.glasses.session.Responder
 import com.macedonga.visor.data.http.fetchText
 import com.macedonga.visor.data.http.send
 import com.macedonga.visor.data.http.text
-import com.macedonga.visor.data.internet.RequestLog
-import com.macedonga.visor.data.log.EventLog
+import com.macedonga.visor.data.internet.DefaultRequestLogRepository
+import com.macedonga.visor.data.log.DefaultEventLogRepository
 import com.macedonga.visor.data.phone.PhonePosition
 import com.macedonga.visor.data.proto.meta.wearable.companion.navigation.PlaceSearchRequest
 import com.macedonga.visor.data.proto.meta.wearable.companion.navigation.PlaceSearchResult
@@ -45,8 +45,8 @@ import kotlinx.serialization.json.jsonArray
 @Singleton
 class PlaceSearch @Inject constructor(
     private val position: PhonePosition,
-    private val requests: RequestLog,
-    private val log: EventLog,
+    private val requests: DefaultRequestLogRepository,
+    private val log: DefaultEventLogRepository,
     private val http: HttpClient,
     scopes: CoroutineScopes,
 ) : Responder {

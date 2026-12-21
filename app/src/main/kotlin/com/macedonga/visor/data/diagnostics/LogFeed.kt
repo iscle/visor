@@ -2,26 +2,26 @@ package com.macedonga.visor.data.diagnostics
 
 import android.util.Log
 import com.macedonga.visor.BuildConfig
-import com.macedonga.visor.data.assistant.Assistant
-import com.macedonga.visor.data.assistant.ChatGptPlan
-import com.macedonga.visor.data.assistant.Hearing
+import com.macedonga.visor.data.assistant.DefaultAssistantRepository
+import com.macedonga.visor.data.assistant.DefaultChatGptRepository
+import com.macedonga.visor.data.assistant.DefaultHearingRepository
+import com.macedonga.visor.data.assistant.DefaultVoiceNoteRepository
 import com.macedonga.visor.data.assistant.SVC_ASSISTANT
 import com.macedonga.visor.data.assistant.Timers
-import com.macedonga.visor.data.assistant.VoiceNotes
-import com.macedonga.visor.data.assistant.mcp.McpHub
-import com.macedonga.visor.data.glasses.connection.GlassesConnection
-import com.macedonga.visor.data.glasses.connection.GlassesWifi
+import com.macedonga.visor.data.assistant.mcp.DefaultMcpRepository
+import com.macedonga.visor.data.glasses.connection.DefaultGlassesRepository
+import com.macedonga.visor.data.glasses.connection.DefaultWifiNetworkRepository
 import com.macedonga.visor.data.glasses.connection.Shutter
-import com.macedonga.visor.data.glasses.settings.GlassesSettings
-import com.macedonga.visor.data.glasses.transport.LeKeeper
+import com.macedonga.visor.data.glasses.settings.DefaultGlassesSettingsRepository
+import com.macedonga.visor.data.glasses.transport.DefaultLePresenceRepository
 import com.macedonga.visor.data.internet.DataFetcher
 import com.macedonga.visor.data.internet.PhoneInternet
-import com.macedonga.visor.data.live.LiveStream
+import com.macedonga.visor.data.live.DefaultLiveRepository
 import com.macedonga.visor.data.live.SVC_HN_SCREENCAST
-import com.macedonga.visor.data.log.EventLog
-import com.macedonga.visor.data.media.Albums
-import com.macedonga.visor.data.media.AutoCapture
-import com.macedonga.visor.data.media.MediaImport
+import com.macedonga.visor.data.log.DefaultEventLogRepository
+import com.macedonga.visor.data.media.DefaultAlbumRepository
+import com.macedonga.visor.data.media.DefaultAutoCaptureRepository
+import com.macedonga.visor.data.media.DefaultMediaImportRepository
 import com.macedonga.visor.data.phone.PhoneActions
 import com.macedonga.visor.data.storage.Stores
 import com.macedonga.visor.di.CoroutineScopes
@@ -34,23 +34,23 @@ import kotlinx.coroutines.launch
 /** Puts the notes of the connection, media, settings, assistant and phone parts in the event log. */
 @Singleton
 class LogFeed @Inject constructor(
-    private val log: EventLog,
-    private val connection: GlassesConnection,
-    keeper: LeKeeper,
-    media: MediaImport,
-    albums: Albums,
-    settings: GlassesSettings,
-    wifi: GlassesWifi,
-    live: LiveStream,
-    assistant: Assistant,
-    tools: McpHub,
+    private val log: DefaultEventLogRepository,
+    private val connection: DefaultGlassesRepository,
+    keeper: DefaultLePresenceRepository,
+    media: DefaultMediaImportRepository,
+    albums: DefaultAlbumRepository,
+    settings: DefaultGlassesSettingsRepository,
+    wifi: DefaultWifiNetworkRepository,
+    live: DefaultLiveRepository,
+    assistant: DefaultAssistantRepository,
+    tools: DefaultMcpRepository,
     timers: Timers,
-    voiceNotes: VoiceNotes,
-    autoCapture: AutoCapture,
-    hearing: Hearing,
+    voiceNotes: DefaultVoiceNoteRepository,
+    autoCapture: DefaultAutoCaptureRepository,
+    hearing: DefaultHearingRepository,
     shutter: Shutter,
     phone: PhoneActions,
-    chatGpt: ChatGptPlan,
+    chatGpt: DefaultChatGptRepository,
     stores: Stores,
     scopes: CoroutineScopes,
 ) {

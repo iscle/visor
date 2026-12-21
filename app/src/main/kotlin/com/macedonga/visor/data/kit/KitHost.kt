@@ -3,8 +3,8 @@
 package com.macedonga.visor.data.kit
 
 import com.macedonga.visor.BuildConfig
-import com.macedonga.visor.data.developer.DeveloperMode
-import com.macedonga.visor.data.log.EventLog
+import com.macedonga.visor.data.developer.DefaultDeveloperRepository
+import com.macedonga.visor.data.log.DefaultEventLogRepository
 import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.di.IoDispatcher
 import com.macedonga.visor.kit.protocol.Hello
@@ -30,14 +30,14 @@ import kotlinx.coroutines.launch
  */
 @Singleton
 class KitHost @Inject constructor(
-    private val developer: DeveloperMode,
-    private val grants: KitGrants,
+    private val developer: DefaultDeveloperRepository,
+    private val grants: DefaultKitGrantRepository,
     routes: KitRoutes,
-    private val clients: NetworkClients,
-    private val network: KitNetwork,
+    private val clients: DefaultNetworkClientRepository,
+    private val network: DefaultKitNetworkRepository,
     private val webhooks: KitWebhooks,
-    private val webApps: KitWebApps,
-    private val log: EventLog,
+    private val webApps: DefaultWebAppGrantRepository,
+    private val log: DefaultEventLogRepository,
     scopes: CoroutineScopes,
     @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher,
 ) {
@@ -50,7 +50,7 @@ class KitHost @Inject constructor(
         }
 
         override fun granted(caller: Caller): Set<Scope> = when {
-            caller.uid == KitWebApps.WEB_UID -> webApps.scopesOf(caller.packageName)
+            caller.uid == DefaultWebAppGrantRepository.WEB_UID -> webApps.scopesOf(caller.packageName)
             caller.network -> clients.scopesOf(caller.packageName)
             else -> grants.scopesOf(caller.packageName)
         }

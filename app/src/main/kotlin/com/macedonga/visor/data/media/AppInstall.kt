@@ -1,7 +1,7 @@
 package com.macedonga.visor.data.media
 
 import com.google.protobuf.kotlin.toByteString
-import com.macedonga.visor.data.glasses.connection.GlassesConnection
+import com.macedonga.visor.data.glasses.connection.DefaultGlassesRepository
 import com.macedonga.visor.data.glasses.connection.SnApp
 import com.macedonga.visor.data.glasses.protocol.SVC_LEASE
 import com.macedonga.visor.data.glasses.session.ServiceData
@@ -18,6 +18,9 @@ import com.macedonga.visor.data.proto.oculus.snappmanager.CompanionDeviceStartAp
 import com.macedonga.visor.data.proto.oculus.snappmanager.appInstallRequest
 import com.macedonga.visor.data.proto.oculus.snappmanager.appInstallSessionKey
 import com.macedonga.visor.data.proto.oculus.snappmanager.appVersionQueryRequest
+import java.io.File
+import java.security.SecureRandom
+import java.util.UUID
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
@@ -25,12 +28,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.onSubscription
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
-import java.io.File
-import java.security.SecureRandom
-import java.util.UUID
 
 /** Installs an APK through the glasses' app manager: a svc56 lease, an APP_MANAGER start on svc66, the APK on airship "appmanager". */
-class AppInstall(private val connection: GlassesConnection, private val airship: AirshipReceiver) {
+class AppInstall(private val connection: DefaultGlassesRepository, private val airship: AirshipReceiver) {
     private val snApp = SnApp()
 
 

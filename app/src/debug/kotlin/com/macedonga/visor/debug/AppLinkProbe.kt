@@ -12,7 +12,7 @@ import com.macedonga.visor.data.glasses.transport.BluetoothLeTransport
 import com.macedonga.visor.data.identity.BundleCredentials
 import com.macedonga.visor.data.identity.IdentityBundle
 import com.macedonga.visor.data.identity.isoSeconds
-import com.macedonga.visor.data.log.EventLog
+import com.macedonga.visor.data.log.DefaultEventLogRepository
 import com.macedonga.visor.data.proto.dat.DwaApiResponse
 import com.macedonga.visor.data.proto.dat.DwaEvent
 import com.macedonga.visor.data.proto.dat.MotionEventPayload
@@ -59,7 +59,7 @@ class AppLinkProbe @Inject constructor(scopes: CoroutineScopes, @param:IoDispatc
         tag: Int,
         sign: Int,
         dam: Boolean,
-        log: EventLog
+        log: DefaultEventLogRepository
     ): String {
         val credentials = BundleCredentials(
             IdentityBundle(
@@ -95,7 +95,7 @@ class AppLinkProbe @Inject constructor(scopes: CoroutineScopes, @param:IoDispatc
         tag: Int,
         sign: Int,
         dam: Boolean,
-        log: EventLog
+        log: DefaultEventLogRepository
     ): String {
         stop()
         val trust = ProbeConstellationTrust(
@@ -204,7 +204,7 @@ class AppLinkProbe @Inject constructor(scopes: CoroutineScopes, @param:IoDispatc
         )
     }
 
-    private fun heard(event: ServiceData, log: EventLog) {
+    private fun heard(event: ServiceData, log: DefaultEventLogRepository) {
         when (event.serviceId) {
             Dat.SESSION_SERVICE -> if (event.messageType == Dat.SESSION_START_RESPONSE) {
                 val started = SessionStartResponse.parseFrom(event.payload)

@@ -1,15 +1,15 @@
 package com.macedonga.visor.data.language
 
-import com.macedonga.visor.data.assistant.AssistantConfigStore
-import com.macedonga.visor.data.glasses.connection.GlassesConnection
-import com.macedonga.visor.data.glasses.settings.GlassesSettings
-import com.macedonga.visor.data.log.EventLog
-import com.macedonga.visor.data.media.GlassesConfig
+import com.macedonga.visor.data.assistant.DefaultAssistantConfigRepository
+import com.macedonga.visor.data.glasses.connection.DefaultGlassesRepository
+import com.macedonga.visor.data.glasses.connection.SessionWatcher
+import com.macedonga.visor.data.glasses.settings.DefaultGlassesSettingsRepository
+import com.macedonga.visor.data.log.DefaultEventLogRepository
+import com.macedonga.visor.data.media.DefaultGlassesConfigRepository
 import com.macedonga.visor.domain.model.assistant.TtsPath
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.settings.VOICE_KEY
 import com.macedonga.visor.domain.model.settings.isPhoneVoice
-import com.macedonga.visor.data.glasses.connection.SessionWatcher
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
@@ -31,11 +31,11 @@ private const val CAPTION_VOICE = "live_caption_voice_id"
 
 /** Keeps the answer timeout chosen in the app and, for answers in the glasses' own voice, Meta's session flag off. */
 class AssistantConfigKeeper @Inject constructor(
-    private val connection: GlassesConnection,
-    private val config: GlassesConfig,
-    private val settings: GlassesSettings,
-    private val store: AssistantConfigStore,
-    private val log: EventLog,
+    private val connection: DefaultGlassesRepository,
+    private val config: DefaultGlassesConfigRepository,
+    private val settings: DefaultGlassesSettingsRepository,
+    private val store: DefaultAssistantConfigRepository,
+    private val log: DefaultEventLogRepository,
 ) : SessionWatcher {
     override fun start(scope: CoroutineScope) {
     scope.launch {
@@ -88,7 +88,7 @@ class AssistantConfigKeeper @Inject constructor(
  * Restart only the glasses' assistant, which reads MobileConfig afresh when it starts. It exits on any change of
  * live_caption_voice_id, so that voice goes to another value and straight back.
  */
-suspend fun GlassesSettings.restartGlassesAssistant(): Boolean {
+suspend fun DefaultGlassesSettingsRepository.restartGlassesAssistant(): Boolean {
     // The value to put back must be the glasses' own, so read them first if this run has not.
     if (CAPTION_VOICE !in this.state.value.stored) {
         this.read()

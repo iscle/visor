@@ -59,7 +59,7 @@ class PhoneActions @Inject constructor(
     @ApplicationContext private val context: Context,
     private val companion: CompanionDevice,
     private val components: AppComponents,
-    private val spotify: SpotifySearch,
+    private val spotify: DefaultSpotifyRepository,
     stores: Stores,
     @param:MainDispatcher private val mainDispatcher: CoroutineDispatcher
 ) : Phone {

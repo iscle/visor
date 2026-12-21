@@ -5,24 +5,26 @@ package com.macedonga.visor.data.kit
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import com.macedonga.visor.data.band.BandLink
 import com.macedonga.visor.data.band.BandRecord
-import com.macedonga.visor.data.band.Bands
-import com.macedonga.visor.data.developer.DeveloperMode
-import com.macedonga.visor.data.display.Teleprompter
-import com.macedonga.visor.data.glasses.connection.GlassesConnection
+import com.macedonga.visor.data.band.DefaultBandRecordRepository
+import com.macedonga.visor.data.band.DefaultBandRepository
+import com.macedonga.visor.data.developer.DefaultDeveloperRepository
+import com.macedonga.visor.data.display.DefaultTeleprompterRepository
+import com.macedonga.visor.data.glasses.connection.DefaultGlassesRepository
+import com.macedonga.visor.data.glasses.connection.GlassesInput as GlassesTouch
 import com.macedonga.visor.data.glasses.connection.SVC_STATUS
 import com.macedonga.visor.data.glasses.connection.Shutter
+import com.macedonga.visor.data.glasses.connection.VideoKind as GlassesVideoKind
 import com.macedonga.visor.data.glasses.connection.decodeInputs
 import com.macedonga.visor.data.glasses.connection.isDeviceStateType
 import com.macedonga.visor.data.glasses.protocol.Band
 import com.macedonga.visor.data.glasses.protocol.Dat
 import com.macedonga.visor.data.glasses.protocol.ServiceId
-import com.macedonga.visor.data.live.LiveStream
-import com.macedonga.visor.data.media.MediaImport
-import com.macedonga.visor.data.pairs.LastSeen
-import com.macedonga.visor.data.pairs.Looks
-import com.macedonga.visor.data.pairs.Pairs
+import com.macedonga.visor.data.live.DefaultLiveRepository
+import com.macedonga.visor.data.media.DefaultMediaImportRepository
+import com.macedonga.visor.data.pairs.DefaultLastSeenRepository
+import com.macedonga.visor.data.pairs.DefaultLookRepository
+import com.macedonga.visor.data.pairs.DefaultPairRepository
 import com.macedonga.visor.data.proto.dat.InputEvent
 import com.macedonga.visor.data.proto.meta.coreux.session.experimental.proto.SessionInput
 import com.macedonga.visor.data.toolkit.BriefingCards
@@ -33,6 +35,7 @@ import com.macedonga.visor.domain.model.band.BandState
 import com.macedonga.visor.domain.model.display.PrompterLook
 import com.macedonga.visor.domain.model.display.PrompterPhase
 import com.macedonga.visor.domain.model.glasses.CAMERA_VIDEO_STARTED
+import com.macedonga.visor.domain.model.glasses.GlassesLook as MetaLook
 import com.macedonga.visor.domain.model.glasses.GlassesState
 import com.macedonga.visor.domain.model.glasses.HINGE_CLOSED
 import com.macedonga.visor.domain.model.glasses.KnownPair
@@ -43,6 +46,8 @@ import com.macedonga.visor.domain.model.glasses.isDisplayProduct
 import com.macedonga.visor.domain.model.glasses.parseBuild
 import com.macedonga.visor.domain.model.glasses.productId
 import com.macedonga.visor.domain.model.glasses.productName
+import com.macedonga.visor.domain.model.media.Capture as GlassesCapture
+import com.macedonga.visor.domain.model.media.CaptureType as GlassesCaptureType
 import com.macedonga.visor.domain.model.media.Kept
 import com.macedonga.visor.domain.repository.glasses.ConnectionControl
 import com.macedonga.visor.kit.KitException
@@ -81,6 +86,9 @@ import com.macedonga.visor.kit.protocol.problem
 import com.macedonga.visor.kit.server.Caller
 import com.macedonga.visor.kit.server.Routes
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.util.Base64
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
@@ -101,34 +109,26 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.transform
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withTimeoutOrNull
-import java.util.Base64
-import javax.inject.Inject
-import javax.inject.Singleton
-import com.macedonga.visor.data.glasses.connection.GlassesInput as GlassesTouch
-import com.macedonga.visor.data.glasses.connection.VideoKind as GlassesVideoKind
-import com.macedonga.visor.domain.model.glasses.GlassesLook as MetaLook
-import com.macedonga.visor.domain.model.media.Capture as GlassesCapture
-import com.macedonga.visor.domain.model.media.CaptureType as GlassesCaptureType
 
 /** What the VDK's methods and topics do in Visor: each one is a thing Visor already does for its own screens. */
 @Singleton
 class KitRoutes @Inject constructor(
     @ApplicationContext private val context: Context,
     private val control: ConnectionControl,
-    private val connection: GlassesConnection,
+    private val connection: DefaultGlassesRepository,
     private val shutter: Shutter,
-    private val media: MediaImport,
-    private val teleprompter: Teleprompter,
-    private val band: BandLink,
-    private val bands: Bands,
-    private val lastSeen: LastSeen,
+    private val media: DefaultMediaImportRepository,
+    private val teleprompter: DefaultTeleprompterRepository,
+    private val band: DefaultBandRepository,
+    private val bands: DefaultBandRecordRepository,
+    private val lastSeen: DefaultLastSeenRepository,
     private val voices: KitVoices,
     private val tools: KitTools,
     private val notices: KitNotices,
-    private val developer: DeveloperMode,
-    private val pairs: Pairs,
-    private val looks: Looks,
-    private val live: LiveStream,
+    private val developer: DefaultDeveloperRepository,
+    private val pairs: DefaultPairRepository,
+    private val looks: DefaultLookRepository,
+    private val live: DefaultLiveRepository,
     private val kitLive: KitLive,
     private val transcripts: KitTranscripts,
     private val settings: KitSettings,

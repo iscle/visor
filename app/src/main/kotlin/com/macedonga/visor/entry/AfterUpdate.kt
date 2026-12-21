@@ -3,13 +3,13 @@ package com.macedonga.visor.entry
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import com.macedonga.visor.data.identity.IdentityStore
-import com.macedonga.visor.data.phone.Companions
+import com.macedonga.visor.data.identity.DefaultOwnedPairsRepository
+import com.macedonga.visor.data.phone.DefaultCompanionRepository
 import com.macedonga.visor.di.ApplicationScope
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -20,9 +20,9 @@ import kotlinx.coroutines.withContext
 @AndroidEntryPoint
 class AfterUpdate : BroadcastReceiver() {
 
-    @Inject lateinit var store: IdentityStore
+    @Inject lateinit var store: DefaultOwnedPairsRepository
 
-    @Inject lateinit var companions: Companions
+    @Inject lateinit var companions: DefaultCompanionRepository
 
     @Inject @ApplicationScope lateinit var scope: CoroutineScope
 

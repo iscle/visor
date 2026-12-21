@@ -4,13 +4,13 @@ import com.macedonga.visor.FakeHttp
 import com.macedonga.visor.OwnDisk
 import com.macedonga.visor.data.assistant.AppTool
 import com.macedonga.visor.data.assistant.AppTools
-import com.macedonga.visor.data.assistant.AssistantConfigStore
 import com.macedonga.visor.data.assistant.Brain
-import com.macedonga.visor.data.assistant.ChatGptPlan
-import com.macedonga.visor.data.assistant.Diary
+import com.macedonga.visor.data.assistant.DefaultAssistantConfigRepository
+import com.macedonga.visor.data.assistant.DefaultChatGptRepository
+import com.macedonga.visor.data.assistant.DefaultDiaryRepository
 import com.macedonga.visor.data.assistant.Exchange
-import com.macedonga.visor.data.assistant.mcp.McpHub
-import com.macedonga.visor.data.assistant.mcp.McpStore
+import com.macedonga.visor.data.assistant.mcp.DefaultMcpRepository
+import com.macedonga.visor.data.assistant.mcp.DefaultMcpServerRepository
 import com.macedonga.visor.domain.model.assistant.AssistantConfig
 import com.macedonga.visor.domain.model.assistant.McpServer
 import com.macedonga.visor.domain.model.assistant.ModelRefused
@@ -29,17 +29,17 @@ import okhttp3.OkHttpClient
 /** A Brain over the app's real stores, a phone that only writes down, and whatever [FakeHttp] answers. */
 class BrainRig(memories: String? = null, apps: List<AppTool> = emptyList(), change: AssistantConfig.() -> AssistantConfig) {
     val disk = OwnDisk()
-    val store = AssistantConfigStore(disk.stores).apply { update { it.change() } }
+    val store = DefaultAssistantConfigRepository(disk.stores).apply { update { it.change() } }
     private val dir = File(context.filesDir, "assistant").apply { mkdirs() }
     val diary = memories.let { m ->
         m?.let { File(dir, "memories.json").writeText(it) }
-        Diary(dir, testScopes())
+        DefaultDiaryRepository(dir, testScopes())
     }
     val phone = FakePhone()
-    val servers = McpStore(disk.stores)
-    val plan = ChatGptPlan(disk.stores, store, FakeHttp.ktor, FakeHttp.client, testScopes())
+    val servers = DefaultMcpServerRepository(disk.stores)
+    val plan = DefaultChatGptRepository(disk.stores, store, FakeHttp.ktor, FakeHttp.client, testScopes())
     // The hub has a client of its own: an icon it looks for would take a reply meant for the model.
-    val brain = Brain(store, diary, McpHub(context, servers, OkHttpClient(), testScopes()), phone, AppTools { apps }, plan, phone, FakeHttp.ktor, ioDispatcher = Dispatchers.IO)
+    val brain = Brain(store, diary, DefaultMcpRepository(context, servers, OkHttpClient(), testScopes()), phone, AppTools { apps }, plan, phone, FakeHttp.ktor, ioDispatcher = Dispatchers.IO)
 
     /** The answer's text, or "! why" when there was none. Text that is not the JSON expected fails as "! unreadable". */
     fun ask(question: String = "How tall is it?", past: List<Exchange> = emptyList(), image: ByteArray? = null, audio: ByteArray? = null): String =
@@ -81,4 +81,4 @@ fun checkRequests(name: String, vararg unfold: String) {
     }
 }
 
-fun McpStore.only(server: McpServer) = add(server)
+fun DefaultMcpServerRepository.only(server: McpServer) = add(server)

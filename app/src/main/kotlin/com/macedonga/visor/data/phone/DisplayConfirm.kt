@@ -5,8 +5,8 @@ package com.macedonga.visor.data.phone
 import android.content.Context
 import com.macedonga.visor.R
 import com.macedonga.visor.data.assistant.HandsetDone
-import com.macedonga.visor.data.glasses.connection.GlassesConnection
-import com.macedonga.visor.data.log.EventLog
+import com.macedonga.visor.data.glasses.connection.DefaultGlassesRepository
+import com.macedonga.visor.data.log.DefaultEventLogRepository
 import com.macedonga.visor.data.preferences.ConfirmOnDisplay
 import com.macedonga.visor.data.toolkit.ToolkitSession
 import com.macedonga.visor.domain.model.glasses.isDisplayBuild
@@ -34,9 +34,9 @@ class DisplayConfirm @Inject constructor(
     @ApplicationContext private val context: Context,
     private val choice: ConfirmOnDisplay,
     private val toolkit: Provider<ToolkitSession>,
-    private val glasses: Provider<GlassesConnection>,
+    private val glasses: Provider<DefaultGlassesRepository>,
     private val cards: DisplayCards,
-    private val log: EventLog,
+    private val log: DefaultEventLogRepository,
 ) {
     /**
      * Null when the call or text may go: the wearer tapped [go], or confirming is off or the glasses have no display.

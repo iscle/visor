@@ -69,7 +69,7 @@ class GraphTest {
         val watchers = EntryPointAccessors.fromApplication(app, AppReach::class.java).theSessionWatchers()
         assertEquals(
             listOf(
-                "AssistantConfigKeeper", "AutoImporter", "CameraKeeper", "CustomWakePhraseKeeper", "DeveloperMode", "FocusOnWear",
+                "AssistantConfigKeeper", "AutoImporter", "CameraKeeper", "CustomWakePhraseKeeper", "DefaultDeveloperRepository", "FocusOnWear",
                 "LandscapeKeeper", "MuseWakeWordKeeper", "Navigation", "PhoneContacts", "PhoneSharing", "PlaceNotes",
             ),
             watchers.map { it::class.java.simpleName }.sorted(),

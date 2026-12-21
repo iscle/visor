@@ -5,9 +5,9 @@ import androidx.test.core.app.ApplicationProvider
 import com.macedonga.visor.AppDisk
 import com.macedonga.visor.JsonReach
 import com.macedonga.visor.data.assistant.AppTool
-import com.macedonga.visor.data.assistant.Assistant
-import com.macedonga.visor.data.assistant.AssistantConfigStore
-import com.macedonga.visor.data.assistant.ChatGptPlan
+import com.macedonga.visor.data.assistant.DefaultAssistantConfigRepository
+import com.macedonga.visor.data.assistant.DefaultAssistantRepository
+import com.macedonga.visor.data.assistant.DefaultChatGptRepository
 import com.macedonga.visor.data.assistant.GlassesTool
 import com.macedonga.visor.data.assistant.GlassesToolbox
 import com.macedonga.visor.data.assistant.HandsetTools
@@ -19,12 +19,12 @@ import com.macedonga.visor.data.assistant.ProviderSlot
 import com.macedonga.visor.data.assistant.ToolDescription
 import com.macedonga.visor.data.assistant.ToolSpec
 import com.macedonga.visor.data.assistant.mcp.Authorizer
+import com.macedonga.visor.data.assistant.mcp.DefaultMcpRepository
 import com.macedonga.visor.data.assistant.mcp.ExposedTool
 import com.macedonga.visor.data.assistant.mcp.McpConnection
-import com.macedonga.visor.data.assistant.mcp.McpHub
 import com.macedonga.visor.data.assistant.toToolDescriptions
-import com.macedonga.visor.data.backup.Backups
-import com.macedonga.visor.data.glasses.settings.GlassesSettings
+import com.macedonga.visor.data.backup.DefaultBackupRepository
+import com.macedonga.visor.data.glasses.settings.DefaultGlassesSettingsRepository
 import com.macedonga.visor.data.identity.token.Token
 import com.macedonga.visor.data.identity.token.WebLoginSource
 import com.macedonga.visor.data.toolkit.ToolkitStore
@@ -84,12 +84,12 @@ object Seams {
     internal fun geminiTools(t: LiveToolset) = VisorJson.encodeToString(t.geminiFunctions)
     internal suspend fun run(t: LiveToolset, name: String, input: String, frame: ByteArray?) = t.call(name, given(input), frame)
 
-    fun exportSlots(s: AssistantConfigStore) = VisorJson.encodeToString(s.exportSlots())
-    fun importSlots(s: AssistantConfigStore, json: String) = s.importSlots(VisorJson.decodeFromString(LooseMap(String.serializer(), ProviderSlot.serializer()), json))
-    fun exportLiveSlots(s: AssistantConfigStore) = VisorJson.encodeToString(s.exportLiveSlots())
-    fun importLiveSlots(s: AssistantConfigStore, json: String) = s.importLiveSlots(VisorJson.decodeFromString(LooseMap(String.serializer(), LiveSlot.serializer()), json))
+    fun exportSlots(s: DefaultAssistantConfigRepository) = VisorJson.encodeToString(s.exportSlots())
+    fun importSlots(s: DefaultAssistantConfigRepository, json: String) = s.importSlots(VisorJson.decodeFromString(LooseMap(String.serializer(), ProviderSlot.serializer()), json))
+    fun exportLiveSlots(s: DefaultAssistantConfigRepository) = VisorJson.encodeToString(s.exportLiveSlots())
+    fun importLiveSlots(s: DefaultAssistantConfigRepository, json: String) = s.importLiveSlots(VisorJson.decodeFromString(LooseMap(String.serializer(), LiveSlot.serializer()), json))
 
-    fun importPlan(plan: ChatGptPlan, state: String) = plan.importState(VisorJson.decodeFromString(state))
+    fun importPlan(plan: DefaultChatGptRepository, state: String) = plan.importState(VisorJson.decodeFromString(state))
     /** A connection to [url]; what the server says by itself goes to [heard], as text. */
     internal fun mcp(url: String, scope: CoroutineScope, hint: Transport = Transport.AUTO, heard: MutableList<String> = ArrayList()): McpConnection {
         val http = OkHttpClient()
@@ -102,19 +102,19 @@ object Seams {
 
     internal suspend fun call(c: McpConnection, tool: String, arguments: String) = c.call(tool, given(arguments), 10_000)
     fun schema(t: McpTool) = t.schema.toString()
-    suspend fun call(hub: McpHub, t: ExposedTool, arguments: String, photo: ByteArray? = null) = hub.call(t, given(arguments), photo)
+    suspend fun call(hub: DefaultMcpRepository, t: ExposedTool, arguments: String, photo: ByteArray? = null) = hub.call(t, given(arguments), photo)
     fun server(s: McpServer) = VisorJson.encodeToString(s)
     fun server(json: String) = VisorJson.decodeFromString<McpServer>(json)
     fun grant(json: String) = VisorJson.decodeFromString<OAuthGrant>(json)
 
-    fun backup(b: Backups, keys: Boolean) = runBlocking { b.build(keys) }.toString()
-    fun restore(b: Backups, json: String, encrypted: Boolean) = b.startRestore(k(json), encrypted)
+    fun backup(b: DefaultBackupRepository, keys: Boolean) = runBlocking { b.build(keys) }.toString()
+    fun restore(b: DefaultBackupRepository, json: String, encrypted: Boolean) = b.startRestore(k(json), encrypted)
 
     /** A backup file's JSON, null for no backup of Visor's. */
-    suspend fun open(b: Backups, uri: String): Pair<BackupFile, String>? = b.read(uri)?.let { f ->
+    suspend fun open(b: DefaultBackupRepository, uri: String): Pair<BackupFile, String>? = b.read(uri)?.let { f ->
         f to when (f) { is BackupFile.Plain -> f.data.toString(); is BackupFile.Encrypted -> f.envelope.toString() }
     }
-    suspend fun decrypt(b: Backups, envelope: String, passphrase: String) = b.decrypt(k(envelope), passphrase.toCharArray()).toString()
+    suspend fun decrypt(b: DefaultBackupRepository, envelope: String, passphrase: String) = b.decrypt(k(envelope), passphrase.toCharArray()).toString()
 
     fun importToolkit(t: ToolkitStore, json: String) = t.importState(VisorJson.decodeFromString(json))
     fun exportToolkit(t: ToolkitStore) = t.exportState()?.let { VisorJson.encodeToString(it) }
@@ -136,17 +136,17 @@ object Seams {
     suspend fun run(t: AppTool, input: String) = t.run(given(input))
 
     /** A tool call the assistant makes over the glasses' own link. */
-    suspend fun glassesCall(a: Assistant, link: Any, full: String, input: String) = Private.suspending(a, "glassesCall", link, full, given(input)) as ToolResult
+    suspend fun glassesCall(a: DefaultAssistantRepository, link: Any, full: String, input: String) = Private.suspending(a, "glassesCall", link, full, given(input)) as ToolResult
     @Suppress("UNCHECKED_CAST")
-    suspend fun describeTools(a: Assistant, link: Any, names: List<String>) =
+    suspend fun describeTools(a: DefaultAssistantRepository, link: Any, names: List<String>) =
         (Private.suspending(a, "describeTools", link, names) as Map<String, ToolDescription>).mapValues { it.value.help to it.value.schema.toString() }
 
-    fun spec(json: String) = Private.call(GlassesSettings.Companion, "parseSpec", VisorJson.parseToJsonElement(json)) as SettingSpec
+    fun spec(json: String) = Private.call(DefaultGlassesSettingsRepository.Companion, "parseSpec", VisorJson.parseToJsonElement(json)) as SettingSpec
     fun protoSchema(json: String) = k(json).toProtoSchema()
     fun protoSchema(c: Control.Structured) = c.schema.toProtoSchema()
 
-    suspend fun respond(plan: ChatGptPlan, body: String) = VisorJson.encodeToString(plan.respond(VisorJson.decodeFromString(body)))
-    fun exportPlan(plan: ChatGptPlan): String? = plan.exportState()?.let { VisorJson.encodeToString(it) }
+    suspend fun respond(plan: DefaultChatGptRepository, body: String) = VisorJson.encodeToString(plan.respond(VisorJson.decodeFromString(body)))
+    fun exportPlan(plan: DefaultChatGptRepository): String? = plan.exportState()?.let { VisorJson.encodeToString(it) }
 }
 
 /** Everything these tests reach by reflection goes through here. */

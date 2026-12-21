@@ -11,7 +11,7 @@ import com.macedonga.visor.data.glasses.protocol.Constellation.Stamp
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.Responder
-import com.macedonga.visor.data.log.EventLog
+import com.macedonga.visor.data.log.DefaultEventLogRepository
 import com.macedonga.visor.data.phone.PhonePosition
 import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.util.LooseBoolean
@@ -39,7 +39,7 @@ class MapsConstellation @Inject constructor(
     @ApplicationContext private val context: Context,
     private val position: PhonePosition,
     private val router: OsrmRouter,
-    private val log: EventLog,
+    private val log: DefaultEventLogRepository,
     scopes: CoroutineScopes,
 ) : Responder {
     private val scope = scopes.default("Maps") { log.add("Maps: failed: $it") }

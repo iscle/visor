@@ -14,15 +14,15 @@ One module, `app`, split by package. `presentation` and `data` both depend on `d
   - `glasses/protocol`: wire format, ciphers, handshake messages.
   - `glasses/transport`: LE L2CAP, RFCOMM and TCP byte pipes, and the wire log.
   - `glasses/session`: the link: handshake, channel mux, reconnect ladder.
-  - `glasses/connection`: `GlassesConnection`, svc100 canary, svc28 device status.
+  - `glasses/connection`: `DefaultGlassesRepository` (the connection), svc100 canary, svc28 device status.
   - `glasses/settings`: glasses settings over svc31 and RLDrive (svc33), the catalogue `settings_ui.json`, contacts.
   - `link`, `pairs`: Classic bond and Wi-Fi Direct links; which pairs there are, how they look, when last seen, their
     battery over time (svc69, adaptive charging on svc11038) and where they were left (find my, svc11029).
   - `identity`: owner key store, svc36 trust, the sealer, Meta tokens (`token/`), change owner (`provision/`).
     `account` is the Meta login built on it, `setup` the first run.
-  - `media`: airship (svc20) file receiver, the svc18 capture list, developing photos and videos, and `GlassesConfig`
+  - `media`: airship (svc20) file receiver, the svc18 capture list, developing photos and videos, and `DefaultGlassesConfigRepository`
     (MobileConfig flags read from a bug report, written back as mctables on airship `mobileconfig`).
-    `AutoCapture` starts the glasses' own with svc28 intents and answers svc1998. `gallery` is the phone's side of it, `live` the Live view and its outputs.
+    `DefaultAutoCaptureRepository` starts the glasses' own with svc28 intents and answers svc1998. `gallery` is the phone's side of it, `live` the Live view and its outputs.
   - `reminders`: kept on the phone, rung by AlarmManager, sent with the timers on svc53210 and copied to Meta.
   - `assistant`: plays Meta's server on svc15 (ev57 in, VARM out) with the user's own model. `api` holds the
     providers' JSON, `mcp` the tool servers. Voice notes are svc201 (the glasses' state and end, the audio on svc15
@@ -41,7 +41,8 @@ One module, `app`, split by package. `presentation` and `data` both depend on `d
   Keep new ones thin: screens go to `presentation`, work to `data`. Phones hold on to these class names (notification
   access, a placed widget or tile), so don't rename them lightly.
 
-A use case class only where there is logic to hold: no pass-throughs.
+A use case class only where there is logic to hold: no pass-throughs. A repository's implementation is
+`DefaultXRepository`, for its interface `XRepository`.
 
 ## Settings and JSON
 

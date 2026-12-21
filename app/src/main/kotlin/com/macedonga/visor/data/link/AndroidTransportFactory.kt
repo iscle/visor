@@ -4,8 +4,8 @@ import android.content.Context
 import com.macedonga.visor.data.glasses.connection.TransportFactory
 import com.macedonga.visor.data.glasses.transport.BluetoothLeTransport
 import com.macedonga.visor.data.glasses.transport.BluetoothRfcommTransport
+import com.macedonga.visor.data.glasses.transport.DefaultLePresenceRepository
 import com.macedonga.visor.data.glasses.transport.LeFirstTransport
-import com.macedonga.visor.data.glasses.transport.LeKeeper
 import com.macedonga.visor.data.glasses.transport.TcpTransport
 import com.macedonga.visor.data.glasses.transport.Transport
 import com.macedonga.visor.data.glasses.transport.WireLog
@@ -15,11 +15,11 @@ import kotlinx.coroutines.CoroutineDispatcher
 /** Builds the byte pipe. */
 class AndroidTransportFactory(
     private val context: Context,
-    private val keeper: LeKeeper,
+    private val keeper: DefaultLePresenceRepository,
     private val wireLog: WireLog? = null,
     // Counts what the Wi-Fi link receives, so a stalled live view can tell a silent link from a lost parse.
     private val wifiMeter: WireLog? = null,
-    private val kind: LinkKind? = null,
+    private val kind: DefaultLinkKindRepository? = null,
     private val ioDispatcher: CoroutineDispatcher,
 ) : TransportFactory {
 

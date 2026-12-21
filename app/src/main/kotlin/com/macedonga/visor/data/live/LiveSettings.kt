@@ -9,7 +9,7 @@ import javax.inject.Singleton
 import kotlinx.coroutines.flow.StateFlow
 
 @Singleton
-class LiveSettingsStore @Inject constructor(stores: Stores) : LiveSettingsRepository {
+class DefaultLiveSettingsRepository @Inject constructor(stores: Stores) : LiveSettingsRepository {
     private val saved = stores.part(Shelf.SECRETS, "live", LiveSettings())
     override val settings: StateFlow<LiveSettings> get() = saved.state
 

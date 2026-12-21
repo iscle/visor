@@ -1,6 +1,5 @@
 package com.macedonga.visor.data.assistant
 
-import javax.inject.Inject
 import com.macedonga.visor.data.glasses.connection.SnApp
 import com.macedonga.visor.data.glasses.protocol.Thrift
 import com.macedonga.visor.data.glasses.protocol.ThriftWriter
@@ -8,6 +7,7 @@ import java.io.ByteArrayOutputStream
 import java.util.Base64
 import java.util.UUID
 import java.util.zip.Inflater
+import javax.inject.Inject
 
 /** svc15, Oxide: the assistant. */
 const val SVC_ASSISTANT = 15
@@ -91,7 +91,7 @@ internal const val EV_MCP_RESPONSE = 312
 internal const val EV_MCP_REQUEST_ACK = 387
 
 private val EVENT_NAMES: Map<Int, String> by lazy {
-    val stream = Assistant::class.java.getResourceAsStream("events.tsv") ?: return@lazy emptyMap()
+    val stream = DefaultAssistantRepository::class.java.getResourceAsStream("events.tsv") ?: return@lazy emptyMap()
     stream.bufferedReader().useLines { lines ->
         lines.mapNotNull { line ->
             line.split('\t').takeIf { it.size == 2 }?.let { it[0].toInt() to it[1] }
@@ -197,7 +197,7 @@ internal class Oxide @Inject constructor() {
         card: Boolean = false,
     ): ByteArray {
         val raw =
-            checkNotNull(Assistant::class.java.getResourceAsStream("varm_template.bin")) { "varm_template.bin is missing" }
+            checkNotNull(DefaultAssistantRepository::class.java.getResourceAsStream("varm_template.bin")) { "varm_template.bin is missing" }
                 .use { it.readBytes() }
         val old = Thrift().loads(raw)
         val server = old[1].asStruct()

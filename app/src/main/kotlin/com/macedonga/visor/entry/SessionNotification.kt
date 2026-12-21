@@ -12,7 +12,7 @@ import android.widget.RemoteViews
 import androidx.annotation.StringRes
 import com.macedonga.visor.MainActivity
 import com.macedonga.visor.R
-import com.macedonga.visor.data.live.LiveStream
+import com.macedonga.visor.data.live.DefaultLiveRepository
 import com.macedonga.visor.data.outside.Glimpse
 import com.macedonga.visor.domain.model.glasses.Diagnosis
 import com.macedonga.visor.domain.model.glasses.GlassesState
@@ -39,7 +39,7 @@ class SessionNotification(private val context: Context) {
     /** What the Live is doing, for the notification. */
     data class LiveNow(@StringRes val label: Int, val since: Long, val badge: String) : Shown
 
-    fun liveNow(live: LiveStream) = combine(live.status, live.since, live.outputs.recording, live.outputs.broadcast.state) { status, since, recording, broadcast ->
+    fun liveNow(live: DefaultLiveRepository) = combine(live.status, live.since, live.outputs.recording, live.outputs.broadcast.state) { status, since, recording, broadcast ->
         when {
             status.phase == LivePhase.IDLE || status.phase == LivePhase.FAILED -> null
             recording != null -> LiveNow(R.string.live_notification_recording, recording.since, context.getString(R.string.live_rec))

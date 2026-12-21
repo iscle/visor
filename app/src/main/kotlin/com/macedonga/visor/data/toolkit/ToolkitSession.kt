@@ -12,8 +12,8 @@ import com.macedonga.visor.data.glasses.session.ServiceData
 import com.macedonga.visor.data.glasses.session.SessionCommand
 import com.macedonga.visor.data.glasses.transport.BluetoothLeTransport
 import com.macedonga.visor.data.identity.ConstellationTrustExchange
-import com.macedonga.visor.data.kit.KitGrants
-import com.macedonga.visor.data.log.EventLog
+import com.macedonga.visor.data.kit.DefaultKitGrantRepository
+import com.macedonga.visor.data.log.DefaultEventLogRepository
 import com.macedonga.visor.data.proto.dat.DisplayEventPayload
 import com.macedonga.visor.data.proto.dat.DwaApiResponse
 import com.macedonga.visor.data.proto.dat.DwaEvent
@@ -78,8 +78,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 class ToolkitSession @Inject constructor(
     @ApplicationContext private val context: Context,
     private val toolkit: Toolkit,
-    private val grants: KitGrants,
-    private val log: EventLog,
+    private val grants: DefaultKitGrantRepository,
+    private val log: DefaultEventLogRepository,
     scopes: CoroutineScopes,
     @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher,
     private val dat: Dat,

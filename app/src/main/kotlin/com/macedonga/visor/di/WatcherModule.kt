@@ -2,7 +2,7 @@ package com.macedonga.visor.di
 
 import com.macedonga.visor.data.assistant.CustomWakePhraseKeeper
 import com.macedonga.visor.data.assistant.MuseWakeWordKeeper
-import com.macedonga.visor.data.developer.DeveloperMode
+import com.macedonga.visor.data.developer.DefaultDeveloperRepository
 import com.macedonga.visor.data.features.CameraKeeper
 import com.macedonga.visor.data.features.FocusOnWear
 import com.macedonga.visor.data.features.LandscapeKeeper
@@ -29,7 +29,7 @@ interface WatcherModule {
     @Binds @IntoSet fun places(it: PlaceNotes): SessionWatcher
     @Binds @IntoSet fun autoImport(it: AutoImporter): SessionWatcher
     @Binds @IntoSet fun assistantConfig(it: AssistantConfigKeeper): SessionWatcher
-    @Binds @IntoSet fun developer(it: DeveloperMode): SessionWatcher
+    @Binds @IntoSet fun developer(it: DefaultDeveloperRepository): SessionWatcher
     @Binds @IntoSet fun camera(it: CameraKeeper): SessionWatcher
     @Binds @IntoSet fun muse(it: MuseWakeWordKeeper): SessionWatcher
     @Binds @IntoSet fun wakePhrase(it: CustomWakePhraseKeeper): SessionWatcher

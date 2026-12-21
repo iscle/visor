@@ -14,7 +14,7 @@ import javax.inject.Singleton
  * phone, so nothing is answered. A stop refreshes the capture list, and AutoImport takes the new capture from there.
  */
 @Singleton
-class CaptureState @Inject constructor(private val media: Provider<MediaImport>) : Responder {
+class CaptureState @Inject constructor(private val media: Provider<DefaultMediaImportRepository>) : Responder {
     override suspend fun respond(message: DataXMessage, connection: DataXConnection) {
         if (message.info.flags.isClosed || message.info.messageType != MT_CONCURRENT_SIGNAL) return
         if (ConcurrentSignal.parseFrom(message.payload).signalType.endsWith("_stopped")) media.get().refresh()

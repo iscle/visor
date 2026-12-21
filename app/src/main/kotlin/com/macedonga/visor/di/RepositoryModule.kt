@@ -1,95 +1,95 @@
 package com.macedonga.visor.di
 
 import android.graphics.Bitmap
-import com.macedonga.visor.data.account.AccountLinking
-import com.macedonga.visor.data.account.LinkPrompt
-import com.macedonga.visor.data.account.MetaLogin
-import com.macedonga.visor.data.assistant.Assistant
-import com.macedonga.visor.data.assistant.AssistantConfigStore
-import com.macedonga.visor.data.assistant.ChatGptPlan
-import com.macedonga.visor.data.assistant.Diary
-import com.macedonga.visor.data.assistant.Hearing
-import com.macedonga.visor.data.assistant.ModelServices
-import com.macedonga.visor.data.assistant.VoiceNotes
-import com.macedonga.visor.data.assistant.WakePhrases
-import com.macedonga.visor.data.assistant.mcp.McpHub
-import com.macedonga.visor.data.assistant.mcp.McpStore
-import com.macedonga.visor.data.backup.Backups
-import com.macedonga.visor.data.band.BandLink
-import com.macedonga.visor.data.band.BandPair
-import com.macedonga.visor.data.band.BandPeers
-import com.macedonga.visor.data.band.BandSetup
-import com.macedonga.visor.data.band.Bands
+import com.macedonga.visor.data.account.DefaultAccountLinkRepository
+import com.macedonga.visor.data.account.DefaultLinkPromptRepository
+import com.macedonga.visor.data.account.DefaultLoginRepository
+import com.macedonga.visor.data.assistant.DefaultAssistantConfigRepository
+import com.macedonga.visor.data.assistant.DefaultAssistantRepository
+import com.macedonga.visor.data.assistant.DefaultChatGptRepository
+import com.macedonga.visor.data.assistant.DefaultDiaryRepository
+import com.macedonga.visor.data.assistant.DefaultHearingRepository
+import com.macedonga.visor.data.assistant.DefaultModelServiceRepository
+import com.macedonga.visor.data.assistant.DefaultVoiceNoteRepository
+import com.macedonga.visor.data.assistant.DefaultWakePhraseRepository
+import com.macedonga.visor.data.assistant.mcp.DefaultMcpRepository
+import com.macedonga.visor.data.assistant.mcp.DefaultMcpServerRepository
+import com.macedonga.visor.data.backup.DefaultBackupRepository
+import com.macedonga.visor.data.band.DefaultBandPairingRepository
+import com.macedonga.visor.data.band.DefaultBandRecordRepository
+import com.macedonga.visor.data.band.DefaultBandRepository
+import com.macedonga.visor.data.band.DefaultBandSetupRepository
+import com.macedonga.visor.data.band.DefaultPairedBandsRepository
 import com.macedonga.visor.data.components.AppComponents
-import com.macedonga.visor.data.developer.DeveloperMode
-import com.macedonga.visor.data.display.CaptionPacks
-import com.macedonga.visor.data.display.CaptionTranscripts
-import com.macedonga.visor.data.display.Captions
-import com.macedonga.visor.data.display.CaptionsChoices
-import com.macedonga.visor.data.display.PrompterScript
-import com.macedonga.visor.data.display.Teleprompter
-import com.macedonga.visor.data.features.Features
-import com.macedonga.visor.data.gallery.ImportChoice
-import com.macedonga.visor.data.gallery.PhoneLibrary
-import com.macedonga.visor.data.gallery.RecentShots
-import com.macedonga.visor.data.glasses.connection.GlassesConnection
-import com.macedonga.visor.data.glasses.connection.GlassesWifi
-import com.macedonga.visor.data.glasses.settings.GlassesSettings
-import com.macedonga.visor.data.glasses.transport.LeKeeper
-import com.macedonga.visor.data.identity.IdentityStore
-import com.macedonga.visor.data.internet.RequestLog
-import com.macedonga.visor.data.kit.KitGrants
-import com.macedonga.visor.data.kit.KitNetwork
-import com.macedonga.visor.data.kit.KitWebApps
-import com.macedonga.visor.data.kit.NetworkClients
-import com.macedonga.visor.data.language.LanguageInstaller
-import com.macedonga.visor.data.link.ClassicBond
-import com.macedonga.visor.data.link.LinkKind
-import com.macedonga.visor.data.live.LiveOutputs
-import com.macedonga.visor.data.live.LiveSettingsStore
-import com.macedonga.visor.data.live.LiveStream
-import com.macedonga.visor.data.live.Screencast
-import com.macedonga.visor.data.live.StreamReceiver
-import com.macedonga.visor.data.log.EventLog
-import com.macedonga.visor.data.log.LogExport
-import com.macedonga.visor.data.media.Albums
-import com.macedonga.visor.data.media.AutoCapture
-import com.macedonga.visor.data.media.GlassesConfig
-import com.macedonga.visor.data.media.MediaImport
-import com.macedonga.visor.data.media.SensorLogs
-import com.macedonga.visor.data.notifications.InstalledApps
-import com.macedonga.visor.data.notifications.NotifyApps
-import com.macedonga.visor.data.notifications.NotifyChoice
+import com.macedonga.visor.data.developer.DefaultDeveloperRepository
+import com.macedonga.visor.data.display.DefaultCaptionPackRepository
+import com.macedonga.visor.data.display.DefaultCaptionsChoiceRepository
+import com.macedonga.visor.data.display.DefaultCaptionsRepository
+import com.macedonga.visor.data.display.DefaultPrompterScriptRepository
+import com.macedonga.visor.data.display.DefaultTeleprompterRepository
+import com.macedonga.visor.data.display.DefaultTranscriptRepository
+import com.macedonga.visor.data.features.DefaultFeatureRepository
+import com.macedonga.visor.data.gallery.DefaultImportChoiceRepository
+import com.macedonga.visor.data.gallery.DefaultPhoneLibraryRepository
+import com.macedonga.visor.data.gallery.DefaultPhoneShotRepository
+import com.macedonga.visor.data.glasses.connection.DefaultGlassesRepository
+import com.macedonga.visor.data.glasses.connection.DefaultWifiNetworkRepository
+import com.macedonga.visor.data.glasses.settings.DefaultGlassesSettingsRepository
+import com.macedonga.visor.data.glasses.transport.DefaultLePresenceRepository
+import com.macedonga.visor.data.identity.DefaultOwnedPairsRepository
+import com.macedonga.visor.data.internet.DefaultRequestLogRepository
+import com.macedonga.visor.data.kit.DefaultKitGrantRepository
+import com.macedonga.visor.data.kit.DefaultKitNetworkRepository
+import com.macedonga.visor.data.kit.DefaultNetworkClientRepository
+import com.macedonga.visor.data.kit.DefaultWebAppGrantRepository
+import com.macedonga.visor.data.language.DefaultLanguageRepository
+import com.macedonga.visor.data.link.DefaultClassicBondRepository
+import com.macedonga.visor.data.link.DefaultLinkKindRepository
+import com.macedonga.visor.data.live.DefaultLiveFrameRepository
+import com.macedonga.visor.data.live.DefaultLiveOutputRepository
+import com.macedonga.visor.data.live.DefaultLiveRepository
+import com.macedonga.visor.data.live.DefaultLiveSettingsRepository
+import com.macedonga.visor.data.live.DefaultScreencastRepository
+import com.macedonga.visor.data.log.DefaultEventLogRepository
+import com.macedonga.visor.data.log.DefaultLogExportRepository
+import com.macedonga.visor.data.media.DefaultAlbumRepository
+import com.macedonga.visor.data.media.DefaultAutoCaptureRepository
+import com.macedonga.visor.data.media.DefaultGlassesConfigRepository
+import com.macedonga.visor.data.media.DefaultMediaImportRepository
+import com.macedonga.visor.data.media.DefaultSensorRepository
+import com.macedonga.visor.data.notifications.DefaultInstalledAppRepository
+import com.macedonga.visor.data.notifications.DefaultNotifyAppRepository
+import com.macedonga.visor.data.notifications.DefaultNotifyChoiceRepository
 import com.macedonga.visor.data.outside.OutsideSurfaces
-import com.macedonga.visor.data.pairs.Battery
-import com.macedonga.visor.data.pairs.FindMy
-import com.macedonga.visor.data.pairs.LastSeen
-import com.macedonga.visor.data.pairs.Looks
-import com.macedonga.visor.data.pairs.Pairs
-import com.macedonga.visor.data.phone.Companions
-import com.macedonga.visor.data.phone.Owner
-import com.macedonga.visor.data.phone.SpotifySearch
-import com.macedonga.visor.data.phone.ThisPhone
-import com.macedonga.visor.data.preferences.Pins
-import com.macedonga.visor.data.preferences.VisorToggles
+import com.macedonga.visor.data.pairs.DefaultBatteryRepository
+import com.macedonga.visor.data.pairs.DefaultFindMyRepository
+import com.macedonga.visor.data.pairs.DefaultLastSeenRepository
+import com.macedonga.visor.data.pairs.DefaultLookRepository
+import com.macedonga.visor.data.pairs.DefaultPairRepository
+import com.macedonga.visor.data.phone.DefaultCompanionRepository
+import com.macedonga.visor.data.phone.DefaultPhoneUserRepository
+import com.macedonga.visor.data.phone.DefaultSpotifyRepository
+import com.macedonga.visor.data.phone.DefaultThisPhoneRepository
+import com.macedonga.visor.data.preferences.DefaultPinRepository
+import com.macedonga.visor.data.preferences.DefaultToggleRepository
+import com.macedonga.visor.data.reminders.DefaultReminderRepository
 import com.macedonga.visor.data.reminders.MetaReminders
 import com.macedonga.visor.data.reminders.ReminderAlarms
 import com.macedonga.visor.data.reminders.ReminderBell
 import com.macedonga.visor.data.reminders.ReminderServer
-import com.macedonga.visor.data.reminders.Reminders
-import com.macedonga.visor.data.setup.FirstRun
-import com.macedonga.visor.data.setup.NearbyGlasses
-import com.macedonga.visor.data.setup.Provisioner
-import com.macedonga.visor.data.update.StarAsk
-import com.macedonga.visor.data.update.Updates
-import com.macedonga.visor.data.webapps.AppCatalogue
-import com.macedonga.visor.data.webapps.WebAppBluetooth
-import com.macedonga.visor.data.webapps.WebAppTools
-import com.macedonga.visor.data.webapps.WebApps
+import com.macedonga.visor.data.setup.DefaultFirstRunRepository
+import com.macedonga.visor.data.setup.DefaultGlassesScanRepository
+import com.macedonga.visor.data.setup.DefaultProvisioningRepository
+import com.macedonga.visor.data.update.DefaultStarAskRepository
+import com.macedonga.visor.data.update.DefaultUpdateRepository
+import com.macedonga.visor.data.webapps.DefaultAppCatalogueRepository
+import com.macedonga.visor.data.webapps.DefaultWebAppBluetoothRepository
+import com.macedonga.visor.data.webapps.DefaultWebAppRepository
+import com.macedonga.visor.data.webapps.DefaultWebAppToolRepository
 import com.macedonga.visor.domain.repository.account.AccountLinkRepository
 import com.macedonga.visor.domain.repository.account.LinkPromptRepository
 import com.macedonga.visor.domain.repository.account.LoginRepository
-import com.macedonga.visor.domain.repository.account.OwnerRepository
+import com.macedonga.visor.domain.repository.account.PhoneUserRepository
 import com.macedonga.visor.domain.repository.account.SpotifyRepository
 import com.macedonga.visor.domain.repository.apps.AppCatalogueRepository
 import com.macedonga.visor.domain.repository.apps.DeveloperRepository
@@ -128,11 +128,11 @@ import com.macedonga.visor.domain.repository.glasses.ClassicBondRepository
 import com.macedonga.visor.domain.repository.glasses.ConnectionControl
 import com.macedonga.visor.domain.repository.glasses.FindMyRepository
 import com.macedonga.visor.domain.repository.glasses.GlassesRepository
-import com.macedonga.visor.domain.repository.glasses.IdentityRepository
 import com.macedonga.visor.domain.repository.glasses.LastSeenRepository
+import com.macedonga.visor.domain.repository.glasses.LePresenceRepository
 import com.macedonga.visor.domain.repository.glasses.LinkKindRepository
 import com.macedonga.visor.domain.repository.glasses.LookRepository
-import com.macedonga.visor.domain.repository.glasses.NearbyRepository
+import com.macedonga.visor.domain.repository.glasses.OwnedPairsRepository
 import com.macedonga.visor.domain.repository.glasses.PairRepository
 import com.macedonga.visor.domain.repository.glasses.WifiNetworkRepository
 import com.macedonga.visor.domain.repository.log.EventLogRepository
@@ -153,12 +153,12 @@ import com.macedonga.visor.domain.repository.media.ScreencastRepository
 import com.macedonga.visor.domain.repository.media.SensorRepository
 import com.macedonga.visor.domain.repository.settings.FeatureRepository
 import com.macedonga.visor.domain.repository.settings.GlassesConfigRepository
+import com.macedonga.visor.domain.repository.settings.GlassesSettingsRepository
 import com.macedonga.visor.domain.repository.settings.InstalledAppRepository
 import com.macedonga.visor.domain.repository.settings.LanguageRepository
 import com.macedonga.visor.domain.repository.settings.NotifyAppRepository
 import com.macedonga.visor.domain.repository.settings.NotifyChoiceRepository
 import com.macedonga.visor.domain.repository.settings.PinRepository
-import com.macedonga.visor.domain.repository.settings.SettingsRepository
 import com.macedonga.visor.domain.repository.settings.ThisPhoneRepository
 import com.macedonga.visor.domain.repository.settings.ToggleRepository
 import com.macedonga.visor.domain.repository.setup.CompanionRepository
@@ -183,88 +183,88 @@ interface RepositoryModule {
     @Binds
     fun appComponents(it: EntryComponents): AppComponents
     @Binds
-    fun accountLinking(it: AccountLinking): AccountLinkRepository
+    fun accountLinking(it: DefaultAccountLinkRepository): AccountLinkRepository
     @Binds
-    fun albums(it: Albums): AlbumRepository
+    fun albums(it: DefaultAlbumRepository): AlbumRepository
     @Binds
-    fun appCatalogue(it: AppCatalogue): AppCatalogueRepository
+    fun appCatalogue(it: DefaultAppCatalogueRepository): AppCatalogueRepository
     @Binds
-    fun assistant(it: Assistant): AssistantRepository
+    fun assistant(it: DefaultAssistantRepository): AssistantRepository
     @Binds
-    fun assistantConfigStore(it: AssistantConfigStore): AssistantConfigRepository
+    fun assistantConfigStore(it: DefaultAssistantConfigRepository): AssistantConfigRepository
     @Binds
-    fun backups(it: Backups): BackupRepository
+    fun backups(it: DefaultBackupRepository): BackupRepository
     @Binds
-    fun bandLink(it: BandLink): BandRepository
+    fun bandLink(it: DefaultBandRepository): BandRepository
     @Binds
-    fun bandPair(it: BandPair): BandPairingRepository
+    fun bandPair(it: DefaultBandPairingRepository): BandPairingRepository
     @Binds
-    fun bandPeers(it: BandPeers): PairedBandsRepository
+    fun bandPeers(it: DefaultPairedBandsRepository): PairedBandsRepository
     @Binds
-    fun bandSetup(it: BandSetup): BandSetupRepository
+    fun bandSetup(it: DefaultBandSetupRepository): BandSetupRepository
     @Binds
-    fun bands(it: Bands): BandRecordRepository
+    fun bands(it: DefaultBandRecordRepository): BandRecordRepository
     @Binds
-    fun captionPacks(it: CaptionPacks): CaptionPackRepository
+    fun captionPacks(it: DefaultCaptionPackRepository): CaptionPackRepository
     @Binds
-    fun captionTranscripts(it: CaptionTranscripts): TranscriptRepository
+    fun captionTranscripts(it: DefaultTranscriptRepository): TranscriptRepository
     @Binds
-    fun captions(it: Captions): CaptionsRepository
+    fun captions(it: DefaultCaptionsRepository): CaptionsRepository
     @Binds
-    fun captionsChoices(it: CaptionsChoices): CaptionsChoiceRepository
+    fun captionsChoices(it: DefaultCaptionsChoiceRepository): CaptionsChoiceRepository
     @Binds
-    fun chatGptPlan(it: ChatGptPlan): ChatGptRepository
+    fun chatGptPlan(it: DefaultChatGptRepository): ChatGptRepository
     @Binds
-    fun classicBond(it: ClassicBond): ClassicBondRepository
+    fun classicBond(it: DefaultClassicBondRepository): ClassicBondRepository
     @Binds
-    fun developerMode(it: DeveloperMode): DeveloperRepository
+    fun developerMode(it: DefaultDeveloperRepository): DeveloperRepository
     @Binds
-    fun diary(it: Diary): DiaryRepository
+    fun diary(it: DefaultDiaryRepository): DiaryRepository
     @Binds
-    fun eventLog(it: EventLog): EventLogRepository
+    fun eventLog(it: DefaultEventLogRepository): EventLogRepository
     @Binds
-    fun features(it: Features): FeatureRepository
+    fun features(it: DefaultFeatureRepository): FeatureRepository
     @Binds
-    fun companions(it: Companions): CompanionRepository
+    fun companions(it: DefaultCompanionRepository): CompanionRepository
     @Binds
-    fun firstRun(it: FirstRun): FirstRunRepository
+    fun firstRun(it: DefaultFirstRunRepository): FirstRunRepository
     @Binds
-    fun glassesConfig(it: GlassesConfig): GlassesConfigRepository
+    fun glassesConfig(it: DefaultGlassesConfigRepository): GlassesConfigRepository
     @Binds
-    fun glassesConnection(it: GlassesConnection): GlassesRepository
+    fun glassesConnection(it: DefaultGlassesRepository): GlassesRepository
     @Binds
-    fun glassesSettings(it: GlassesSettings): SettingsRepository
+    fun glassesSettings(it: DefaultGlassesSettingsRepository): GlassesSettingsRepository
     @Binds
-    fun glassesWifi(it: GlassesWifi): WifiNetworkRepository
+    fun glassesWifi(it: DefaultWifiNetworkRepository): WifiNetworkRepository
     @Binds
-    fun hearing(it: Hearing): HearingRepository
+    fun hearing(it: DefaultHearingRepository): HearingRepository
     @Binds
-    fun identityStore(it: IdentityStore): IdentityRepository
+    fun identityStore(it: DefaultOwnedPairsRepository): OwnedPairsRepository
     @Binds
-    fun importChoice(it: ImportChoice): ImportChoiceRepository
+    fun importChoice(it: DefaultImportChoiceRepository): ImportChoiceRepository
     @Binds
-    fun installedApps(it: InstalledApps): InstalledAppRepository<Bitmap>
+    fun installedApps(it: DefaultInstalledAppRepository): InstalledAppRepository<Bitmap>
     @Binds
-    fun kitGrants(it: KitGrants): KitGrantRepository
+    fun kitGrants(it: DefaultKitGrantRepository): KitGrantRepository
     @Binds
-    fun kitNetwork(it: KitNetwork): KitNetworkRepository
+    fun kitNetwork(it: DefaultKitNetworkRepository): KitNetworkRepository
     @Binds
-    fun kitWebApps(it: KitWebApps): WebAppGrantRepository
+    fun kitWebApps(it: DefaultWebAppGrantRepository): WebAppGrantRepository
     @Binds
-    fun languageInstaller(it: LanguageInstaller): LanguageRepository
+    fun languageInstaller(it: DefaultLanguageRepository): LanguageRepository
     @Binds
-    fun battery(it: Battery): BatteryRepository
+    fun battery(it: DefaultBatteryRepository): BatteryRepository
     @Binds
-    fun findMy(it: FindMy): FindMyRepository
+    fun findMy(it: DefaultFindMyRepository): FindMyRepository
 
     @Binds
-    fun reminders(it: Reminders): ReminderRepository
+    fun reminders(it: DefaultReminderRepository): ReminderRepository
 
     @Binds
-    fun voiceNotes(it: VoiceNotes): VoiceNoteRepository
+    fun voiceNotes(it: DefaultVoiceNoteRepository): VoiceNoteRepository
 
     @Binds
-    fun autoCapture(it: AutoCapture): AutoCaptureRepository
+    fun autoCapture(it: DefaultAutoCaptureRepository): AutoCaptureRepository
 
     @Binds
     fun reminderServer(it: MetaReminders): ReminderServer
@@ -272,90 +272,90 @@ interface RepositoryModule {
     @Binds
     fun reminderBell(it: ReminderAlarms): ReminderBell
     @Binds
-    fun lastSeen(it: LastSeen): LastSeenRepository
+    fun lastSeen(it: DefaultLastSeenRepository): LastSeenRepository
     @Binds
-    fun leKeeper(it: LeKeeper): NearbyRepository
+    fun leKeeper(it: DefaultLePresenceRepository): LePresenceRepository
     @Binds
-    fun linkKind(it: LinkKind): LinkKindRepository
+    fun linkKind(it: DefaultLinkKindRepository): LinkKindRepository
     @Binds
-    fun linkPrompt(it: LinkPrompt): LinkPromptRepository
+    fun linkPrompt(it: DefaultLinkPromptRepository): LinkPromptRepository
     @Binds
-    fun liveOutputs(it: LiveOutputs): LiveOutputRepository
+    fun liveOutputs(it: DefaultLiveOutputRepository): LiveOutputRepository
     @Binds
-    fun liveSettingsStore(it: LiveSettingsStore): LiveSettingsRepository
+    fun liveSettingsStore(it: DefaultLiveSettingsRepository): LiveSettingsRepository
     @Binds
-    fun liveStream(it: LiveStream): LiveRepository
+    fun liveStream(it: DefaultLiveRepository): LiveRepository
     @Binds
-    fun logExport(it: LogExport): LogExportRepository
+    fun logExport(it: DefaultLogExportRepository): LogExportRepository
     @Binds
-    fun looks(it: Looks): LookRepository<Bitmap>
+    fun looks(it: DefaultLookRepository): LookRepository<Bitmap>
     @Binds
-    fun mcpHub(it: McpHub): McpRepository
+    fun mcpHub(it: DefaultMcpRepository): McpRepository
     @Binds
-    fun mcpStore(it: McpStore): McpServerRepository
+    fun mcpStore(it: DefaultMcpServerRepository): McpServerRepository
     @Binds
-    fun mediaImport(it: MediaImport): MediaImportRepository
+    fun mediaImport(it: DefaultMediaImportRepository): MediaImportRepository
     @Binds
-    fun metaLogin(it: MetaLogin): LoginRepository
+    fun metaLogin(it: DefaultLoginRepository): LoginRepository
     @Binds
-    fun modelServices(it: ModelServices): ModelServiceRepository
+    fun modelServices(it: DefaultModelServiceRepository): ModelServiceRepository
     @Binds
-    fun nearbyGlasses(it: NearbyGlasses): GlassesScanRepository
+    fun nearbyGlasses(it: DefaultGlassesScanRepository): GlassesScanRepository
     @Binds
-    fun networkClients(it: NetworkClients): NetworkClientRepository
+    fun networkClients(it: DefaultNetworkClientRepository): NetworkClientRepository
     @Binds
-    fun notifyApps(it: NotifyApps): NotifyAppRepository
+    fun notifyApps(it: DefaultNotifyAppRepository): NotifyAppRepository
     @Binds
-    fun notifyChoice(it: NotifyChoice): NotifyChoiceRepository
+    fun notifyChoice(it: DefaultNotifyChoiceRepository): NotifyChoiceRepository
     @Binds
-    fun owner(it: Owner): OwnerRepository
+    fun owner(it: DefaultPhoneUserRepository): PhoneUserRepository
     @Binds
-    fun pairs(it: Pairs): PairRepository
+    fun pairs(it: DefaultPairRepository): PairRepository
     @Binds
-    fun phoneLibrary(it: PhoneLibrary): PhoneLibraryRepository
+    fun phoneLibrary(it: DefaultPhoneLibraryRepository): PhoneLibraryRepository
     @Binds
-    fun pins(it: Pins): PinRepository
+    fun pins(it: DefaultPinRepository): PinRepository
     @Binds
-    fun prompterScript(it: PrompterScript): PrompterScriptRepository
+    fun prompterScript(it: DefaultPrompterScriptRepository): PrompterScriptRepository
     @Binds
-    fun provisioner(it: Provisioner): ProvisioningRepository
+    fun provisioner(it: DefaultProvisioningRepository): ProvisioningRepository
     @Binds
-    fun recentShots(it: RecentShots): PhoneShotRepository
+    fun recentShots(it: DefaultPhoneShotRepository): PhoneShotRepository
     @Binds
-    fun requestLog(it: RequestLog): RequestLogRepository
+    fun requestLog(it: DefaultRequestLogRepository): RequestLogRepository
     @Binds
-    fun screencast(it: Screencast): ScreencastRepository
+    fun screencast(it: DefaultScreencastRepository): ScreencastRepository
     @Binds
-    fun sensorLogs(it: SensorLogs): SensorRepository
+    fun sensorLogs(it: DefaultSensorRepository): SensorRepository
     @Binds
     fun serviceControl(it: ServiceControl): ConnectionControl
     @Binds
-    fun spotifySearch(it: SpotifySearch): SpotifyRepository
+    fun spotifySearch(it: DefaultSpotifyRepository): SpotifyRepository
     @Binds
-    fun starAsk(it: StarAsk): StarAskRepository
+    fun starAsk(it: DefaultStarAskRepository): StarAskRepository
     @Binds
-    fun streamReceiver(it: StreamReceiver): LiveFrameRepository
+    fun streamReceiver(it: DefaultLiveFrameRepository): LiveFrameRepository
     @Binds
-    fun teleprompter(it: Teleprompter): TeleprompterRepository
+    fun teleprompter(it: DefaultTeleprompterRepository): TeleprompterRepository
     @Binds
-    fun thisPhone(it: ThisPhone): ThisPhoneRepository
+    fun thisPhone(it: DefaultThisPhoneRepository): ThisPhoneRepository
     @Binds
-    fun updates(it: Updates): UpdateRepository
+    fun updates(it: DefaultUpdateRepository): UpdateRepository
     @Binds
-    fun visorToggles(it: VisorToggles): ToggleRepository
+    fun visorToggles(it: DefaultToggleRepository): ToggleRepository
     @Binds
-    fun wakePhrases(it: WakePhrases): WakePhraseRepository
+    fun wakePhrases(it: DefaultWakePhraseRepository): WakePhraseRepository
     @Binds
-    fun webAppBluetooth(it: WebAppBluetooth): WebAppBluetoothRepository
+    fun webAppBluetooth(it: DefaultWebAppBluetoothRepository): WebAppBluetoothRepository
     @Binds
-    fun webAppTools(it: WebAppTools): WebAppToolRepository
+    fun webAppTools(it: DefaultWebAppToolRepository): WebAppToolRepository
     @Binds
     fun widgetAndTile(it: WidgetAndTile): OutsideSurfaces
     @Binds
-    fun webApps(it: WebApps): WebAppRepository
+    fun webApps(it: DefaultWebAppRepository): WebAppRepository
 
     companion object {
         @Provides
-        fun darkroom(media: MediaImport): PhotoEditRepository<Bitmap> = media.darkroom
+        fun darkroom(media: DefaultMediaImportRepository): PhotoEditRepository<Bitmap> = media.darkroom
     }
 }

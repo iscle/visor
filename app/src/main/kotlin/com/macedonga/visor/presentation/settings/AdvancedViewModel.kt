@@ -7,7 +7,7 @@ import com.macedonga.visor.domain.model.settings.SettingsState
 import com.macedonga.visor.domain.repository.glasses.GlassesRepository
 import com.macedonga.visor.domain.repository.glasses.LastSeenRepository
 import com.macedonga.visor.domain.repository.media.MediaImportRepository
-import com.macedonga.visor.domain.repository.settings.SettingsRepository
+import com.macedonga.visor.domain.repository.settings.GlassesSettingsRepository
 import com.macedonga.visor.util.uiState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -29,7 +29,7 @@ data class SettingsGroupUiState(
 @HiltViewModel
 class AdvancedViewModel @Inject constructor(
     private val connection: GlassesRepository,
-    private val settings: SettingsRepository,
+    private val settings: GlassesSettingsRepository,
     private val lastSeen: LastSeenRepository,
     private val media: MediaImportRepository,
 ) : ViewModel() {

@@ -5,17 +5,17 @@ import android.net.wifi.WifiManager
 import com.macedonga.visor.data.glasses.connection.BAND_2GHZ
 import com.macedonga.visor.data.glasses.connection.BW_20MHZ
 import com.macedonga.visor.data.glasses.connection.BW_UNSPECIFIED
-import com.macedonga.visor.data.glasses.connection.GlassesConnection
-import com.macedonga.visor.data.glasses.connection.GlassesWifi
+import com.macedonga.visor.data.glasses.connection.DefaultGlassesRepository
+import com.macedonga.visor.data.glasses.connection.DefaultWifiNetworkRepository
 import com.macedonga.visor.data.glasses.connection.JoinResult
 import com.macedonga.visor.data.glasses.connection.LastFrequency
 import com.macedonga.visor.data.glasses.connection.PhoneGroup
 import com.macedonga.visor.data.glasses.connection.WifiUnavailable
 import com.macedonga.visor.data.glasses.connection.joinGlasses
-import com.macedonga.visor.data.live.LiveStream
-import com.macedonga.visor.data.live.Screencast
-import com.macedonga.visor.data.log.EventLog
-import com.macedonga.visor.data.media.MediaImport
+import com.macedonga.visor.data.live.DefaultLiveRepository
+import com.macedonga.visor.data.live.DefaultScreencastRepository
+import com.macedonga.visor.data.log.DefaultEventLogRepository
+import com.macedonga.visor.data.media.DefaultMediaImportRepository
 import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.glasses.GlassesLink
 import com.macedonga.visor.domain.model.glasses.GlassesTarget
@@ -42,13 +42,13 @@ import kotlinx.coroutines.withTimeoutOrNull
 @Singleton
 class WifiLink @Inject constructor(
     @ApplicationContext private val context: Context,
-    private val connection: GlassesConnection,
-    private val networks: GlassesWifi,
+    private val connection: DefaultGlassesRepository,
+    private val networks: DefaultWifiNetworkRepository,
     private val lastFrequency: LastFrequency,
-    private val live: Provider<LiveStream>,
-    private val media: Provider<MediaImport>,
-    private val mirror: Provider<Screencast>,
-    private val log: EventLog,
+    private val live: Provider<DefaultLiveRepository>,
+    private val media: Provider<DefaultMediaImportRepository>,
+    private val mirror: Provider<DefaultScreencastRepository>,
+    private val log: DefaultEventLogRepository,
     scopes: CoroutineScopes,
 ) {
     private val scope =

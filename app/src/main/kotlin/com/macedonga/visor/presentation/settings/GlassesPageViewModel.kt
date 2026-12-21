@@ -17,11 +17,11 @@ import com.macedonga.visor.domain.repository.glasses.BatteryRepository
 import com.macedonga.visor.domain.repository.glasses.ConnectionControl
 import com.macedonga.visor.domain.repository.glasses.FindMyRepository
 import com.macedonga.visor.domain.repository.glasses.GlassesRepository
-import com.macedonga.visor.domain.repository.glasses.IdentityRepository
 import com.macedonga.visor.domain.repository.glasses.LastSeenRepository
 import com.macedonga.visor.domain.repository.glasses.LinkKindRepository
 import com.macedonga.visor.domain.repository.glasses.LookRepository
-import com.macedonga.visor.domain.repository.settings.SettingsRepository
+import com.macedonga.visor.domain.repository.glasses.OwnedPairsRepository
+import com.macedonga.visor.domain.repository.settings.GlassesSettingsRepository
 import com.macedonga.visor.domain.util.runSuspendCatching
 import com.macedonga.visor.util.uiState
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -50,10 +50,10 @@ data class GlassesPageUiState(
 class GlassesPageViewModel @Inject constructor(
     private val connection: GlassesRepository,
     private val control: ConnectionControl,
-    private val settings: SettingsRepository,
+    private val settings: GlassesSettingsRepository,
     private val loginRepository: LoginRepository,
     private val kind: LinkKindRepository,
-    private val store: IdentityRepository,
+    private val store: OwnedPairsRepository,
     private val lookRepository: LookRepository<Bitmap>,
     private val lastSeen: LastSeenRepository,
     private val battery: BatteryRepository,
