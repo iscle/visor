@@ -1368,4 +1368,5 @@
     <string name="live_overlay_readouts_sub">在画面一角显示码流的大小、码率和帧率。</string>
     <string name="live_overlay_heat_sub">眼镜的温度和电量。</string>
     <string name="live_overlay_grid_sub">三分线，帮助构图。</string>
+    <string name="features_absent">你的眼镜固件尚未提供此功能。</string>
 </resources>

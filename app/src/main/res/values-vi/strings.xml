@@ -1371,4 +1371,5 @@
     <string name="live_overlay_readouts_sub">Kích thước, bitrate và tốc độ khung hình của luồng, ở góc hình.</string>
     <string name="live_overlay_heat_sub">Kính nóng đến đâu, và pin của kính.</string>
     <string name="live_overlay_grid_sub">Đường chia ba, giúp bố cục khung hình.</string>
+    <string name="features_absent">Firmware của kính chưa có tính năng này.</string>
 </resources>

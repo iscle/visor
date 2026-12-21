@@ -85,7 +85,8 @@ fun BatteryScreen(open: (NavKey) -> Unit, model: BatteryViewModel = hiltViewMode
             )
         }
         featureSection(listOf(Feature.BATTERY_HISTORY, Feature.ADAPTIVE_CHARGING), open)
-        item(key = "wake") {
+        // Firmware without it never asks, so neither the answer nor the time would reach the glasses; its feature row says so.
+        if (ui.adaptiveAsked) item(key = "wake") {
             Rows(
                 row { ToggleRow(stringResource(R.string.battery_adaptive), ui.adaptiveCharging, model::setAdaptiveCharging, sub = stringResource(R.string.battery_adaptive_sub)) },
                 row {

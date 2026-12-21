@@ -123,6 +123,7 @@ private fun FocusNow(hearing: HearingState, standing: Standing, busy: Boolean, m
     val title = when {
         standing == Standing.UNKNOWN -> R.string.settings_not_read
         standing == Standing.UNAVAILABLE -> R.string.features_unavailable
+        standing == Standing.ABSENT -> R.string.features_absent
         !allowed -> R.string.cf_now_locked
         run == HearingAppState.ON -> R.string.cf_now_on
         paused -> R.string.cf_now_paused
@@ -141,7 +142,7 @@ private fun FocusNow(hearing: HearingState, standing: Standing, busy: Boolean, m
         else -> null to false
     }
     val (label, act) = when {
-        standing == Standing.UNKNOWN || standing == Standing.UNAVAILABLE -> R.string.try_again to model::check
+        standing == Standing.UNKNOWN || standing == Standing.UNAVAILABLE || standing == Standing.ABSENT -> R.string.try_again to model::check
         !allowed -> R.string.cf_allow_now to { model.set(feature, true) }
         run == HearingAppState.ON -> R.string.cf_stop to model::stop
         paused -> R.string.cf_resume to model::resume
@@ -149,7 +150,7 @@ private fun FocusNow(hearing: HearingState, standing: Standing, busy: Boolean, m
     }
     NowCard(
         VisorIcons.Ear, lit = run == HearingAppState.ON, title = stringResource(title), sub = sub, warn = warn,
-        action = label, quiet = run == HearingAppState.ON || standing == Standing.UNKNOWN || standing == Standing.UNAVAILABLE,
+        action = label, quiet = run == HearingAppState.ON || standing == Standing.UNKNOWN || standing == Standing.UNAVAILABLE || standing == Standing.ABSENT,
         busy = standing == Standing.SENDING || standing == Standing.CHECKING || (busy && !allowed),
         onAction = { act() },
     )

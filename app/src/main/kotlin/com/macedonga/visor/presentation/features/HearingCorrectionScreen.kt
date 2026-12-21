@@ -114,6 +114,7 @@ private fun CorrectionNow(hearing: HearingState, standing: Standing, busy: Boole
     val title = when {
         standing == Standing.UNKNOWN -> R.string.settings_not_read
         standing == Standing.UNAVAILABLE -> R.string.features_unavailable
+        standing == Standing.ABSENT -> R.string.features_absent
         !allowed -> R.string.cf_now_locked
         !fitted -> R.string.hc_now_untested
         run == HearingAppState.ON -> R.string.cf_now_on
@@ -130,7 +131,7 @@ private fun CorrectionNow(hearing: HearingState, standing: Standing, busy: Boole
         else -> null to false
     }
     val (label, act) = when {
-        standing == Standing.UNKNOWN || standing == Standing.UNAVAILABLE -> R.string.try_again to model::check
+        standing == Standing.UNKNOWN || standing == Standing.UNAVAILABLE || standing == Standing.ABSENT -> R.string.try_again to model::check
         !allowed -> R.string.cf_allow_now to { model.set(feature, true) }
         !fitted -> R.string.hc_test_take to { open(HearingTestKey) }
         run == HearingAppState.ON -> R.string.cf_stop to model::stop
@@ -139,7 +140,7 @@ private fun CorrectionNow(hearing: HearingState, standing: Standing, busy: Boole
     }
     NowCard(
         VisorIcons.HearingAid, lit = run == HearingAppState.ON, title = stringResource(title), sub = sub?.let { stringResource(it) }, warn = warn,
-        action = label, quiet = run == HearingAppState.ON || standing == Standing.UNKNOWN || standing == Standing.UNAVAILABLE,
+        action = label, quiet = run == HearingAppState.ON || standing == Standing.UNKNOWN || standing == Standing.UNAVAILABLE || standing == Standing.ABSENT,
         busy = standing == Standing.SENDING || standing == Standing.CHECKING || (busy && !allowed),
         onAction = { act() },
     )

@@ -1412,4 +1412,5 @@
     <string name="live_overlay_readouts_sub">Dimensione, bitrate e frame rate dello stream, in un angolo dell\'immagine.</string>
     <string name="live_overlay_heat_sub">Quanto sono caldi gli occhiali, e la loro batteria.</string>
     <string name="live_overlay_grid_sub">Linee in terzi, per aiutarti a inquadrare.</string>
+    <string name="features_absent">Il firmware dei tuoi occhiali non ha ancora questa funzione.</string>
 </resources>

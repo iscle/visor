@@ -196,6 +196,30 @@ class PairStorageTest {
         assertNotEquals(Standing.REFUSED, standing())
     }
 
+    @Test fun `a feature whose switch the glasses' firmware lacks is absent, and turning it on writes nothing`() {
+        wear("S1")
+        // Adaptive charging's switch came with a later firmware than these glasses run, as on a Gen 3 on v126.
+        glasses.params[HIBERNATE] = false
+        glasses.params[ALARMS] = false
+        assertFalse(ONC in glasses.params)
+        s.features().check()
+        s.features().state.await { it.configRead && !it.busy }
+        assertEquals(Standing.ABSENT, s.features().state.value.standings[Feature.ADAPTIVE_CHARGING])
+        assertFalse(s.features().set(Feature.ADAPTIVE_CHARGING, true))
+        assertEquals(Standing.ABSENT, s.features().state.value.standings[Feature.ADAPTIVE_CHARGING])
+        assertFalse(s.features().state.value.wanted[Feature.ADAPTIVE_CHARGING] == true)
+        // A refusal noted before Visor knew better gives way once the glasses' own list is read.
+        turnAlarmsOn(taken = false)
+        s.features().state.await { it.standings[Feature.ALARMS] == Standing.REFUSED }
+        restart()
+        // The same pair, now reporting a list without it.
+        glasses.params[HIBERNATE] = false
+        wear("S1")
+        s.features().state.await { it.standings[Feature.ALARMS] == Standing.REFUSED }
+        s.features().check()
+        s.features().state.await { it.configRead && !it.busy && it.standings[Feature.ALARMS] == Standing.ABSENT }
+    }
+
     @Test fun `a feature waits for the glasses' restart, across the app's own`() {
         wear("S1")
         turnAlarmsOn(taken = true)
@@ -505,6 +529,8 @@ class PairStorageTest {
 
     private companion object {
         const val ALARMS = "assistant_on_sn.sg_alarms_enabled"
+        const val ONC = "power_state_hn.onc_enabled"
+        const val HIBERNATE = "power_state_hn.hibernate_enabled"
     }
 }
 

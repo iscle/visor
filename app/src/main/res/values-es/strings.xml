@@ -1412,4 +1412,5 @@
     <string name="live_overlay_readouts_sub">El tamaño, la tasa de bits y los fps de la emisión, en una esquina de la imagen.</string>
     <string name="live_overlay_heat_sub">Lo calientes que están las gafas, y su batería.</string>
     <string name="live_overlay_grid_sub">Líneas en tercios, para ayudarte a encuadrar.</string>
+    <string name="features_absent">El firmware de tus gafas aún no tiene esta función.</string>
 </resources>

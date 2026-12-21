@@ -135,6 +135,7 @@ fun featureFace(feature: Feature, open: (NavKey) -> Unit, model: FeaturesViewMod
         val blocker = when {
             standing == Standing.UNKNOWN -> R.string.settings_not_read
             standing == Standing.UNAVAILABLE -> R.string.features_unavailable
+            standing == Standing.ABSENT -> R.string.features_absent
             standing != Standing.ON -> R.string.cf_now_locked
             !focus && !(now.fitted ?: tested) -> R.string.hc_now_untested
             else -> null
@@ -159,6 +160,7 @@ fun featureFace(feature: Feature, open: (NavKey) -> Unit, model: FeaturesViewMod
     val words = when (standing) {
         Standing.UNKNOWN -> R.string.settings_not_read
         Standing.UNAVAILABLE -> R.string.features_unavailable
+        Standing.ABSENT -> R.string.features_absent
         Standing.PARTLY -> R.string.tile_partly
         Standing.REFUSED -> R.string.tile_refused
         Standing.UNCONFIRMED -> R.string.features_unconfirmed
@@ -171,6 +173,7 @@ fun featureFace(feature: Feature, open: (NavKey) -> Unit, model: FeaturesViewMod
             !model.ready -> host.notice.show(connectFirst)
             // Unread or unconfirmed: the tap reads the glasses again.
             (feature.needsConfig && !state.configRead) || standing == Standing.UNCONFIRMED -> if (!state.busy) model.check()
+            standing == Standing.ABSENT -> Unit
             !busy -> model.set(feature, !on)
         }
     }
@@ -205,7 +208,7 @@ private fun FeatureRow(
             host.haptics.tick(0.3f)
             if (!busy) read()
         })
-        standing == Standing.SENDING || standing == Standing.CHECKING -> ({ host.haptics.tick(0.3f) })
+        standing == Standing.SENDING || standing == Standing.CHECKING || standing == Standing.ABSENT -> ({ host.haptics.tick(0.3f) })
         else -> ({
             host.haptics.toggle()
             if (!toggle(!on)) host.notice.show(connectFirst)
@@ -222,14 +225,16 @@ private fun FeatureRow(
         busy = spinning,
         sub = if (warn) null else line,
         problem = if (warn) line else null,
-        dim = locked && !feature.page && !recheck,
-        modifier = if (feature.page || recheck) Modifier else Modifier.switchRow(on),
+        dim = (locked || standing == Standing.ABSENT) && !feature.page && !recheck,
+        modifier = if (feature.page || recheck || standing == Standing.ABSENT) Modifier else Modifier.switchRow(on),
         leading = { FeatureTile(feature.icon, lit = if (feature.page) running else standing == Standing.ON) },
     ) {
         when {
             spinning -> Unit
             feature.page -> Icon(VisorIcons.Chevron, null, Modifier.padding(start = 8.dp).size(16.dp), tint = Visor.colors.textTertiary)
             recheck -> ActionPill(stringResource(R.string.try_again), tap, Modifier.padding(start = 12.dp), quiet = true)
+            // No switch to turn: the glasses' firmware has none.
+            standing == Standing.ABSENT -> Unit
             else -> VisorSwitch(on)
         }
     }
@@ -302,6 +307,7 @@ private fun lineOf(feature: Feature, standing: Standing, waits: Boolean): Pair<S
     return when (standing) {
         Standing.UNKNOWN -> stringResource(R.string.settings_not_read) to false
         Standing.UNAVAILABLE -> stringResource(R.string.features_unavailable) to false
+        Standing.ABSENT -> stringResource(R.string.features_absent) to false
         Standing.OFF -> note to false
         Standing.PARTLY -> stringResource(R.string.tile_partly) to false
         Standing.SENDING -> stringResource(R.string.features_sending) to false

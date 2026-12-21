@@ -1460,4 +1460,5 @@
     <string name="live_overlay_readouts_sub">Размер, битрейт и частота кадров трансляции в углу изображения.</string>
     <string name="live_overlay_heat_sub">Насколько нагрелись очки и сколько у них заряда.</string>
     <string name="live_overlay_grid_sub">Линии по третям, чтобы проще выстроить кадр.</string>
+    <string name="features_absent">В прошивке ваших очков этого пока нет.</string>
 </resources>

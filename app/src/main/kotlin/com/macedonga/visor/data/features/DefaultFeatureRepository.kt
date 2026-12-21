@@ -154,6 +154,8 @@ class DefaultFeatureRepository @Inject constructor(
         if (!ready) return false
         val gates = feature.gatesFor((connection.state.value.buildInfo?.build).parseBuild()?.device)
         if (gates.any { it is Gate.Config } && config.state.value.params.isEmpty()) return false
+        // A switch the glasses do not have would go out as nothing, and read back as refused.
+        if (lacks(gates, config.state.value)) return false
         problem.value = null
         refused.update { it - feature }
         for (gate in gates) {
@@ -288,6 +290,10 @@ class DefaultFeatureRepository @Inject constructor(
         }
     }
 
+    /** Whether the glasses' own list of switches is missing one [gates] needs; a floor is only a minimum, and may be missing. */
+    private fun lacks(gates: List<Gate>, c: ConfigState): Boolean =
+        c.params.isNotEmpty() && gates.any { it is Gate.Config && !it.floor && it.name !in c.params }
+
     /** Another feature that is on uses this switch too, so turning [feature] off leaves it alone. */
     private fun neededElsewhere(feature: Feature, gate: Gate): Boolean =
         Feature.entries.any { other -> other != feature && gate in other.gates && state.value.standings[other] == Standing.ON }
@@ -310,6 +316,7 @@ class DefaultFeatureRepository @Inject constructor(
         val configs = gates.filterIsInstance<Gate.Config>()
         val sets = gates.filterIsInstance<Gate.Setting>()
         if (configs.isNotEmpty() && c.params.isEmpty()) return if (c.unserved) Standing.UNAVAILABLE else Standing.UNKNOWN
+        if (lacks(gates, c)) return Standing.ABSENT
         if (configs.any { it.name in q } || sets.any { it.key in s.pending }) return Standing.SENDING
         if (refused || sets.any { it.key in s.kept }) return Standing.REFUSED
         // Sent and not yet in a report: the glasses' configuration has to be read to know.

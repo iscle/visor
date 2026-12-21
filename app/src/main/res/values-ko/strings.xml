@@ -1390,4 +1390,5 @@
     <string name="live_overlay_readouts_sub">스트림의 크기, 비트레이트, 프레임 속도를 화면 모서리에 보여 줍니다.</string>
     <string name="live_overlay_heat_sub">안경이 얼마나 뜨거운지와 배터리를 보여 줍니다.</string>
     <string name="live_overlay_grid_sub">구도를 잡기 쉽도록 화면을 삼등분하는 선입니다.</string>
+    <string name="features_absent">안경 펌웨어에 아직 이 기능이 없습니다.</string>
 </resources>

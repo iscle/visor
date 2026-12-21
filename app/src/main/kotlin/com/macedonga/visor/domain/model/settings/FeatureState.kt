@@ -25,6 +25,9 @@ enum class Standing {
 
     /** The glasses hold no configuration Visor can read, so this switch is not theirs to change. */
     UNAVAILABLE,
+
+    /** The glasses' firmware has no such switch: it came with a later one, or never with theirs. */
+    ABSENT,
 }
 
 /** What went wrong last: a table that did not go out, or a read the glasses did not answer. */
