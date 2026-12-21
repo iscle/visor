@@ -17,7 +17,6 @@ import java.util.concurrent.ConcurrentHashMap
 import javax.net.ssl.SSLException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
@@ -202,7 +201,8 @@ internal class LegacySse(
     override val alive: Boolean get() = !closed
 
     private val job = Job(parent.coroutineContext[Job])
-    private val scope = CoroutineScope(parent.coroutineContext + job + Dispatchers.IO)
+    // On the parent's dispatcher: McpHub's scope is already for blocking work.
+    private val scope = CoroutineScope(parent.coroutineContext + job)
     private val pending = ConcurrentHashMap<String, CompletableDeferred<RpcMessage>>()
     private val aside = Channel<RpcMessage>(Channel.UNLIMITED)
     private var endpoint: HttpUrl? = null

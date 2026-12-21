@@ -30,6 +30,8 @@ import com.macedonga.visor.data.storage.Stores
 import com.macedonga.visor.data.toolkit.ToolkitStore
 import com.macedonga.visor.data.update.Updates
 import com.macedonga.visor.di.CoroutineScopes
+import com.macedonga.visor.di.DefaultDispatcher
+import com.macedonga.visor.di.IoDispatcher
 import com.macedonga.visor.domain.model.apps.NetworkClient
 import com.macedonga.visor.domain.model.assistant.AuthKind
 import com.macedonga.visor.domain.model.assistant.McpServer
@@ -60,7 +62,7 @@ import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -103,6 +105,8 @@ class Backups @Inject constructor(
     private val stores: Stores,
     private val log: EventLog,
     scopes: CoroutineScopes,
+    @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher,
+    @param:DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher,
 ) : BackupRepository {
     private val savedAt = stores.part(Shelf.SETTINGS, "backup_saved_at", 0L)
     private val scope = scopes.main("Backups")
@@ -280,7 +284,7 @@ class Backups @Inject constructor(
         )
     }
 
-    override suspend fun save(uri: String) = withContext(Dispatchers.IO) {
+    override suspend fun save(uri: String) = withContext(ioDispatcher) {
         (context.contentResolver.openOutputStream(Uri.parse(uri), "wt") ?: error("no stream")).use {
             it.write(
                 PRETTY.encodeToString(build(includeKeys = false)).toByteArray()
@@ -292,10 +296,10 @@ class Backups @Inject constructor(
 
     override suspend fun saveEncrypted(uri: String, passphrase: CharArray) {
         try {
-            val payload = withContext(Dispatchers.IO) { build(includeKeys = true) }
+            val payload = withContext(ioDispatcher) { build(includeKeys = true) }
             val envelope =
-                withContext(Dispatchers.Default) { BackupCrypto.encrypt(payload, passphrase) }
-            withContext(Dispatchers.IO) {
+                withContext(defaultDispatcher) { BackupCrypto.encrypt(payload, passphrase) }
+            withContext(ioDispatcher) {
                 (context.contentResolver.openOutputStream(Uri.parse(uri), "wt")
                     ?: error("no stream")).use {
                     it.write(PRETTY.encodeToString(envelope).toByteArray())
@@ -309,7 +313,7 @@ class Backups @Inject constructor(
         }
     }
 
-    override suspend fun read(uri: String): BackupFile? = withContext(Dispatchers.IO) {
+    override suspend fun read(uri: String): BackupFile? = withContext(ioDispatcher) {
         val text = (context.contentResolver.openInputStream(Uri.parse(uri))
             ?: error("no stream")).use { it.readBytes().decodeToString() }
         val json = VisorJson.decodeFromString<JsonObject>(tidy(text))
@@ -325,7 +329,7 @@ class Backups @Inject constructor(
     }
 
     override suspend fun decrypt(envelope: JsonObject, passphrase: CharArray): JsonObject =
-        withContext(Dispatchers.Default) {
+        withContext(defaultDispatcher) {
             try {
                 BackupCrypto.decrypt(envelope, passphrase)
             } finally {
@@ -543,7 +547,7 @@ class Backups @Inject constructor(
         // Start or reload the glasses session after restoring identities so the new keys take effect without dropping an unchanged live link mid-write.
         if (identitiesRestored > 0) {
             val chosen =
-                withContext(Dispatchers.IO) { runCatching { identities.chosen() }.getOrNull() }
+                withContext(ioDispatcher) { runCatching { identities.chosen() }.getOrNull() }
             if (chosen != null && (!connection.running.value || connection.state.value.link != LinkState.READY || activeIdentityChanged)) {
                 control.reload(
                     GlassesTarget(
@@ -566,7 +570,7 @@ class Backups @Inject constructor(
 
     /** Restores keystore-sealed identities, logins, bands, toolkit keys and app tokens; returns (identities restored, active key changed). */
     private suspend fun restoreCredentials(creds: CredentialsJson?): Pair<Int, Boolean> =
-        withContext(Dispatchers.IO) {
+        withContext(ioDispatcher) {
             if (creds == null) return@withContext 0 to false
             val b64 = Base64.getDecoder()
 

@@ -5,6 +5,7 @@ import com.google.flatbuffers.FlatBufferBuilder
 import com.macedonga.visor.data.flat.MobileConfigTable
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.di.CoroutineScopes
+import com.macedonga.visor.di.IoDispatcher
 import com.macedonga.visor.domain.model.settings.ConfigBusy
 import com.macedonga.visor.domain.model.settings.ConfigNote
 import com.macedonga.visor.domain.model.settings.ConfigState
@@ -31,9 +32,9 @@ import java.util.zip.ZipOutputStream
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -67,6 +68,7 @@ class GlassesConfig @Inject constructor(
     private val airship: AirshipReceiver,
     private val media: MediaImport,
     scopes: CoroutineScopes,
+    @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher,
 ) : GlassesConfigRepository {
     private val root = File(context.filesDir, "mobileconfig").apply { mkdirs() }
 
@@ -78,7 +80,7 @@ class GlassesConfig @Inject constructor(
     private val _state = MutableStateFlow(ConfigState())
     override val state: StateFlow<ConfigState> = _state.asStateFlow()
 
-    override suspend fun notes(): Map<String, FlagNote> = withContext(Dispatchers.IO) {
+    override suspend fun notes(): Map<String, FlagNote> = withContext(ioDispatcher) {
         runCatching {
             VisorJson.decodeFromString<Map<String, FlagNote>>(
                 context.assets.open("mobileconfig_notes.json").bufferedReader()

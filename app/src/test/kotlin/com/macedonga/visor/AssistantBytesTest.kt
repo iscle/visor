@@ -21,6 +21,7 @@ import java.lang.reflect.Proxy
 import java.nio.file.Files
 import java.util.Locale
 import kotlinx.coroutines.*
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.emptyFlow
 import org.junit.Assert.*
 import org.junit.Before
@@ -56,12 +57,13 @@ class AssistantBytesTest {
             override val frames = emptyFlow<Boolean>()
         }
         val assistant = Assistant(
-            app, glasses, Voice(app), Brain(store, diary, McpHub(app, McpStore(stores), FakeHttp.client, testScopes()), unused(), unused(), ChatGptPlan(stores, store, FakeHttp.client, testScopes()), unused(), FakeHttp.client),
+            app, glasses, Voice(app, defaultDispatcher = Dispatchers.Default), Brain(store, diary, McpHub(app, McpStore(stores), FakeHttp.client, testScopes()), unused(), unused(), ChatGptPlan(stores, store, FakeHttp.client, testScopes()), unused(), FakeHttp.client, ioDispatcher = Dispatchers.IO),
             store, AirshipReceiver(dir), diary, liveSession = emptyFlow(), liveFrame = { null }, camera = camera, glassesPhotos = GlassesPhotos(),
             glassesVoice = { null }, liveAiDetailed = { false }, hearing = Hearing(glasses), processingTimeoutS = { null }, phone = unused(),
             display = { true }, cameraAction = { false }, apps = unused(), stores = stores,
-            speech = CloudSpeech(FakeHttp.client), models = SpeechModels(), http = FakeHttp.client,
+            speech = CloudSpeech(FakeHttp.client, ioDispatcher = Dispatchers.IO), models = SpeechModels(), http = FakeHttp.client,
             scopes = testScopes(),
+            defaultDispatcher = Dispatchers.Default,
         )
         val uuid = "[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}"
         val random = arrayOf("1" to said("\\d{13}-$uuid"), "2" to said(uuid))

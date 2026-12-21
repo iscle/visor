@@ -20,6 +20,7 @@ import com.macedonga.visor.data.media.sizeWords
 import com.macedonga.visor.data.storage.PerPair
 import com.macedonga.visor.data.storage.Stores
 import com.macedonga.visor.di.CoroutineScopes
+import com.macedonga.visor.di.DefaultDispatcher
 import com.macedonga.visor.domain.model.assistant.PhoneSpeech
 import com.macedonga.visor.domain.model.assistant.PhoneSpeechException
 import com.macedonga.visor.domain.model.glasses.LinkState
@@ -41,6 +42,7 @@ import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -79,6 +81,7 @@ class LanguageInstaller @Inject constructor(
     private val graph: MetaGraph,
     private val models: SpeechModels,
     scopes: CoroutineScopes,
+    @param:DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher,
 ) : LanguageRepository {
     private val scope = scopes.io("LanguageInstaller")
 
@@ -272,7 +275,7 @@ class LanguageInstaller @Inject constructor(
         if (!isPhoneVoice(voiceId)) return true
         val language = languageOfVoice(voiceId) ?: error("unknown phone voice: $voiceId")
         val locale = language.javaLocale
-        val voice = Voice(context)
+        val voice = Voice(context, defaultDispatcher = defaultDispatcher)
         return try {
             val recognitionChecked = models.supports(context, locale)
             voice.checkLanguage(locale)

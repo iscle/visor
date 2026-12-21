@@ -21,6 +21,7 @@ import com.macedonga.visor.data.setup.NearbyGlasses
 import com.macedonga.visor.data.storage.Shelf
 import com.macedonga.visor.data.storage.Stores
 import com.macedonga.visor.di.CoroutineScopes
+import com.macedonga.visor.di.IoDispatcher
 import com.macedonga.visor.domain.model.glasses.BondAction
 import com.macedonga.visor.domain.model.glasses.BondReason
 import com.macedonga.visor.domain.model.glasses.BondStatus
@@ -35,7 +36,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -67,6 +68,7 @@ class ClassicBond @Inject constructor(
     stores: Stores,
     private val log: EventLog,
     scopes: CoroutineScopes,
+    @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher,
 ) : ClassicBondRepository {
 
     private class Stop(val reason: BondReason, val detail: String = "") : Exception(detail)
@@ -90,7 +92,7 @@ class ClassicBond @Inject constructor(
         _status,
         connection.state.map { it.target }.distinctUntilChanged()
     ) { _, target -> canUndo(target) }
-        .flowOn(Dispatchers.IO)
+        .flowOn(ioDispatcher)
         .stateIn(scope, SharingStarted.WhileSubscribed(5_000), false)
 
     override fun start(action: BondAction) {
@@ -369,7 +371,7 @@ class ClassicBond @Inject constructor(
     /** The pair kept under [address] from now on, the LE link held and the session opened on it; true once it is up. */
     private suspend fun comeBack(serial: String, address: String): Boolean {
         keepLetGo(false)
-        withContext(Dispatchers.IO) {
+        withContext(ioDispatcher) {
             val moved = store.update(serial) {
                 if (it.glassesAddress.equals(
                         address,

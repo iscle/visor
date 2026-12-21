@@ -41,6 +41,7 @@ import java.util.Locale
 import java.util.zip.GZIPInputStream
 import java.util.zip.InflaterInputStream
 import kotlinx.coroutines.*
+import kotlinx.coroutines.Dispatchers
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
@@ -259,7 +260,7 @@ class OnlineBytesTest {
     @Test
     fun `the Meta account and a linked one`() = lineTest { line ->
         val (glasses, session) = connected(line)
-        val linking = AccountLinking(glasses, loggedIn(), log, MetaAuth(OkHttpPost(FakeHttp.client)), LinkedAccounts(MetaGraph(OkHttpPost(FakeHttp.client))))
+        val linking = AccountLinking(glasses, loggedIn(), log, MetaAuth(OkHttpPost(FakeHttp.client)), LinkedAccounts(MetaGraph(OkHttpPost(FakeHttp.client))), ioDispatcher = Dispatchers.IO)
         val present = async { linking.metaPresent() }
         line.pinNext("account present", "1" to ::isUuidText); session.say(AccountLinking.SVC, 26, Pb.int(2, 1))
         assertEquals(true, present.await())

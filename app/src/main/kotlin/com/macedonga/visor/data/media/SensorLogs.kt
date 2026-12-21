@@ -1,15 +1,16 @@
 package com.macedonga.visor.data.media
 
+import com.macedonga.visor.di.IoDispatcher
 import com.macedonga.visor.domain.model.media.SensorReading
 import com.macedonga.visor.domain.repository.media.SensorRepository
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.io.File
 import javax.inject.Inject
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.withContext
 
-class SensorLogs @Inject constructor() : SensorRepository {
+class SensorLogs @Inject constructor(@param:IoDispatcher private val ioDispatcher: CoroutineDispatcher) : SensorRepository {
     override suspend fun read(originals: File, shutterNs: Long): SensorReading? =
-        withContext(Dispatchers.IO) {
+        withContext(ioDispatcher) {
             runCatching {
                 readSensors(
                     originals,

@@ -22,8 +22,8 @@ import javax.net.ssl.SSLSocketFactory
 import kotlin.concurrent.withLock
 import kotlin.random.Random
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -34,7 +34,7 @@ import kotlinx.coroutines.withTimeout
  * FLV tags. HEVC goes out as enhanced RTMP (FourCC hvc1), H.264 and AAC the classic way. One instance is one
  * connection; it throws on the first failure and is not reused.
  */
-class RtmpPublisher(private val url: String, private val key: String) {
+class RtmpPublisher(private val url: String, private val key: String, private val ioDispatcher: CoroutineDispatcher) {
     private lateinit var socket: Socket
     @Volatile private var tcp: Socket? = null
     private lateinit var input: DataInputStream
@@ -56,7 +56,7 @@ class RtmpPublisher(private val url: String, private val key: String) {
     var failure: String? = null
         private set
 
-    suspend fun connect(scope: CoroutineScope) = withContext(Dispatchers.IO) {
+    suspend fun connect(scope: CoroutineScope) = withContext(ioDispatcher) {
         val uri = URI(url.trim().trimEnd('/'))
         val secure = uri.scheme.equals("rtmps", ignoreCase = true)
         val port = if (uri.port > 0) uri.port else if (secure) 443 else 1935
@@ -79,7 +79,7 @@ class RtmpPublisher(private val url: String, private val key: String) {
         output = BufferedOutputStream(socket.getOutputStream(), 64 * 1024)
         handshake()
         socket.soTimeout = 0
-        reader = scope.launch(Dispatchers.IO) { readLoop() }
+        reader = scope.launch(ioDispatcher) { readLoop() }
         send(2, 0, MSG_SET_CHUNK_SIZE, 0, int32(OUT_CHUNK))
         outChunk = OUT_CHUNK
 

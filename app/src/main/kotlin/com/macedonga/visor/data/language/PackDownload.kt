@@ -5,15 +5,16 @@ import com.macedonga.visor.data.http.call
 import com.macedonga.visor.data.http.read
 import com.macedonga.visor.data.http.within
 import com.macedonga.visor.data.media.sizeWords
+import com.macedonga.visor.di.IoDispatcher
 import com.macedonga.visor.domain.model.settings.LanguageError
 import com.macedonga.visor.domain.model.settings.PackOffer
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
 import java.security.MessageDigest
 import javax.inject.Inject
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 
 /** The phone lacks the [bytes] of free space a download needs. */
@@ -21,14 +22,14 @@ internal class NoSpace(val bytes: Long) :
     IllegalStateException("the phone needs ${sizeWords(bytes)} free")
 
 /** Meta's language packs, fetched over [http]. */
-class PackDownload @Inject constructor(private val http: OkHttpClient) {
+class PackDownload @Inject constructor(private val http: OkHttpClient, @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher) {
     /** The zip, resumed where an earlier try stopped, checked against Meta's SHA-256; [spare] bytes stay free beside it. */
     suspend fun fetch(
         offer: PackOffer,
         file: File,
         spare: Long,
         onProgress: (Long) -> Unit
-    ) = withContext(Dispatchers.IO) {
+    ) = withContext(ioDispatcher) {
         val part = File(file.path + ".part")
         var have = if (part.exists()) part.length() else 0L
         // A part already whole (the app stopped before the rename) goes straight to the check.

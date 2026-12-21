@@ -8,23 +8,24 @@ import com.macedonga.visor.data.http.text
 import com.macedonga.visor.data.http.within
 import com.macedonga.visor.data.storage.Shelf
 import com.macedonga.visor.data.storage.Stores
+import com.macedonga.visor.di.IoDispatcher
 import com.macedonga.visor.domain.model.account.SpotifyTrack
 import com.macedonga.visor.domain.repository.account.SpotifyRepository
 import com.macedonga.visor.domain.util.LooseList
 import com.macedonga.visor.domain.util.LooseLong
 import com.macedonga.visor.domain.util.LooseString
 import com.macedonga.visor.domain.util.VisorJson
-import kotlinx.coroutines.Dispatchers
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import okhttp3.OkHttpClient
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /** Finds a track through Spotify's Web API with the wearer's own app's Client ID and secret; no user login. */
 @Singleton
-class SpotifySearch @Inject constructor(stores: Stores, private val http: OkHttpClient) :
+class SpotifySearch @Inject constructor(stores: Stores, private val http: OkHttpClient, @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher) :
     SpotifyRepository {
     private val saved = stores.part(Shelf.SECRETS, "spotify", App())
 
@@ -51,7 +52,7 @@ class SpotifySearch @Inject constructor(stores: Stores, private val http: OkHttp
 
     /** The first track for [query], or null; why not goes to [note]. */
     suspend fun trackFor(query: String, note: (String) -> Unit): SpotifyTrack? =
-        withContext(Dispatchers.IO) {
+        withContext(ioDispatcher) {
             runCatching {
                 val answer = request(
                     "$SEARCH?q=${Uri.encode(query)}&type=track&limit=1",

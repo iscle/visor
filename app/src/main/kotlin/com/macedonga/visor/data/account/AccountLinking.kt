@@ -14,6 +14,7 @@ import com.macedonga.visor.data.proto.meta.wearable.whatsapp.isMetaAccountPresen
 import com.macedonga.visor.data.proto.meta.wearable.whatsapp.linkedAccountCredentials
 import com.macedonga.visor.data.proto.meta.wearable.whatsapp.metaAccountSyncRequest
 import com.macedonga.visor.data.proto.meta.wearable.whatsapp.metaLinkedAccountSyncRequest
+import com.macedonga.visor.di.IoDispatcher
 import com.macedonga.visor.domain.model.account.LinkOutcome
 import com.macedonga.visor.domain.model.account.LinkedAccountRef
 import com.macedonga.visor.domain.model.account.LinkedAccountType
@@ -21,8 +22,8 @@ import com.macedonga.visor.domain.repository.account.AccountLinkRepository
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
@@ -45,6 +46,7 @@ class AccountLinking @Inject constructor(
     private val log: EventLog,
     private val auth: MetaAuth,
     private val linked: LinkedAccounts,
+    @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher,
 ) : AccountLinkRepository {
     // One exchange at a time: each answer is taken as the next one of its type.
     private val lock = Mutex()
@@ -64,7 +66,7 @@ class AccountLinking @Inject constructor(
     override suspend fun syncMeta(): LinkOutcome {
         if (!login.source.hasCachedLogin) return LinkOutcome.LOGGED_OUT
         val identity = try {
-            withContext(Dispatchers.IO) { login.source.withToken { auth.exchangeAccountToken(it) } }
+            withContext(ioDispatcher) { login.source.withToken { auth.exchangeAccountToken(it) } }
         } catch (error: TokenError) {
             log.add("Accounts: ${error.message}")
             return if (error.unreachable) LinkOutcome.UNREACHABLE else LinkOutcome.META_REFUSED
@@ -105,7 +107,7 @@ class AccountLinking @Inject constructor(
     override suspend fun linkedAccounts(): List<LinkedAccountRef>? {
         if (!login.source.hasCachedLogin) return null
         return try {
-            withContext(Dispatchers.IO) {
+            withContext(ioDispatcher) {
                 linked.accounts(login.source.withToken {
                     auth.exchangeAccountToken(
                         it
@@ -122,7 +124,7 @@ class AccountLinking @Inject constructor(
         val name = type.name.lowercase()
         if (!login.source.hasCachedLogin) return LinkOutcome.LOGGED_OUT
         val found = try {
-            withContext(Dispatchers.IO) {
+            withContext(ioDispatcher) {
                 val accountsToken = login.source.withToken { auth.exchangeAccountToken(it) }.accessToken
                 val account = linked.accounts(accountsToken).firstOrNull { it.type == type }
                     ?: return@withContext null

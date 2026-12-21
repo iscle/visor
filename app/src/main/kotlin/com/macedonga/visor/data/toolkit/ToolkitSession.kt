@@ -24,6 +24,7 @@ import com.macedonga.visor.data.proto.dat.VideoPlaybackEvent
 import com.macedonga.visor.data.proto.meta.coreux.session.experimental.proto.SessionInput
 import com.macedonga.visor.data.proto.meta.coreux.session.proto.SessionStartResponse
 import com.macedonga.visor.di.CoroutineScopes
+import com.macedonga.visor.di.IoDispatcher
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.kit.KitException
 import com.macedonga.visor.kit.protocol.ErrorCode
@@ -46,6 +47,7 @@ import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
@@ -78,6 +80,7 @@ class ToolkitSession @Inject constructor(
     private val grants: KitGrants,
     private val log: EventLog,
     scopes: CoroutineScopes,
+    @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher,
 ) {
     private val scope = scopes.default("ToolkitSession")
     private val opening = Mutex()
@@ -383,7 +386,7 @@ class ToolkitSession @Inject constructor(
     }
 
     private fun open(ready: ToolkitReady): GlassesSession = GlassesSession(
-        BluetoothLeTransport(context, ready.address),
+        BluetoothLeTransport(context, ready.address, ioDispatcher = ioDispatcher),
         ConstellationTrustExchange(ready.appKey, ready.appPublicKey, ready.version, ready.salt),
     )
 

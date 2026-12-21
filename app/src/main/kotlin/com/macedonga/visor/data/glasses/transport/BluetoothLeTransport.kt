@@ -20,7 +20,7 @@ import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -46,6 +46,7 @@ class BluetoothLeTransport(
     // The band's address is a random one. Dialled without its type, Android takes it for a public address and never
     // finds the band, unless a scan has just heard it.
     private val randomAddress: Boolean = false,
+    private val ioDispatcher: CoroutineDispatcher,
 ) : Transport {
 
     @Volatile private var socket: BluetoothSocket? = null
@@ -88,7 +89,7 @@ class BluetoothLeTransport(
 
     @SuppressLint("MissingPermission")
     private suspend fun open(device: BluetoothDevice, psm: Int, before: Int) {
-        withContext(Dispatchers.IO) {
+        withContext(ioDispatcher) {
             val opening = try {
                 device.createInsecureL2capChannel(psm)
             } catch (error: SecurityException) {
@@ -128,10 +129,10 @@ class BluetoothLeTransport(
     }
 
     override suspend fun send(frame: ByteArray) {
-        withContext(Dispatchers.IO) { open().send(frame) }
+        withContext(ioDispatcher) { open().send(frame) }
     }
 
-    override suspend fun receive(): ByteArray = withContext(Dispatchers.IO) { open().receive() }
+    override suspend fun receive(): ByteArray = withContext(ioDispatcher) { open().receive() }
 
     override fun handshakeDone() {
         stream?.encrypted = true

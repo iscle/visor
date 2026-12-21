@@ -72,7 +72,7 @@ import java.util.concurrent.atomic.AtomicInteger
 import java.util.zip.GZIPInputStream
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.TimeoutCancellationException
@@ -140,6 +140,7 @@ class Assistant(
     /** A voice note's audio, which comes on this stream: true when the note took it. */
     private val voiceNote: (Int, ByteArray) -> Boolean = { _, _ -> false },
     scopes: CoroutineScopes,
+    private val defaultDispatcher: CoroutineDispatcher,
 ) : Responder, AssistantRepository {
 
     private val liveSocket by lazy { http.liveSocket() }
@@ -2711,7 +2712,7 @@ class Assistant(
 
     /** The language [text] is written in when it clearly differs from [fallback], so a multilingual reply speaks in its own tongue. */
     private suspend fun detectedLocale(text: String, fallback: Locale): Locale =
-        withContext(Dispatchers.Default) {
+        withContext(defaultDispatcher) {
             if (text.isBlank()) return@withContext fallback
             val scripts = text.codePoints().mapToObj(Character.UnicodeScript::of).toArray()
             when {

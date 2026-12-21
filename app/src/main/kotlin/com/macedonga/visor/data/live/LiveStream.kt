@@ -86,8 +86,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import javax.net.SocketFactory
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
@@ -128,6 +128,7 @@ class LiveStream(
     private val lastFrequency: LastFrequency,
     private val networks: GlassesWifi? = null,
     scopes: CoroutineScopes,
+    private val ioDispatcher: CoroutineDispatcher,
 ) : LiveRepository {
     private val scope = scopes.default("LiveStream")
 
@@ -288,7 +289,7 @@ class LiveStream(
 
     init {
         // Nothing reads live.hevc; free its space.
-        scope.launch(Dispatchers.IO) { File(context.filesDir, "live.hevc").delete() }
+        scope.launch(ioDispatcher) { File(context.filesDir, "live.hevc").delete() }
         scope.launch {
             receiver.control.collect { message ->
                 runCatching { onControl(message) }.onFailure { say("Could not read type ${message.info.messageType}: ${it.message}") }
@@ -665,7 +666,7 @@ class LiveStream(
             if (live) fail(LiveProblem.NOT_CONNECTED)
             return null
         }
-        val bundle = withContext(Dispatchers.IO) { store.load(target.serial) }
+        val bundle = withContext(ioDispatcher) { store.load(target.serial) }
         if (bundle == null) {
             say("These glasses have no key on this phone")
             if (live) fail(LiveProblem.NO_KEY)

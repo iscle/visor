@@ -94,6 +94,7 @@ import dagger.hilt.components.SingletonComponent
 import java.io.File
 import javax.inject.Provider
 import javax.inject.Singleton
+import kotlinx.coroutines.CoroutineDispatcher
 import okhttp3.OkHttpClient
 
 /** Where the connection is assembled. */
@@ -120,10 +121,12 @@ object ConnectionModule {
         @ApplicationContext context: Context,
         meter: LinkMeter,
         kind: LinkKind,
-        keeper: LeKeeper
+        keeper: LeKeeper,
+        @IoDispatcher ioDispatcher: CoroutineDispatcher,
     ): TransportFactory =
         AndroidTransportFactory(
             context,
+            ioDispatcher = ioDispatcher,
             wireLog = if (BuildConfig.DEBUG) FileWireLog(
                 File(
                     context.filesDir,
@@ -266,8 +269,10 @@ object ConnectionModule {
         models: SpeechModels,
         http: OkHttpClient,
         scopes: CoroutineScopes,
+        @DefaultDispatcher defaultDispatcher: CoroutineDispatcher,
     ): Assistant = Assistant(
-        context, connection, Voice(context), brain, config, airship, diary,
+        context, connection, Voice(context, defaultDispatcher), brain, config, airship, diary,
+        defaultDispatcher = defaultDispatcher,
         liveSession = live.wifiSession,
         liveFrame = live::frameNow,
         camera = camera,
@@ -299,7 +304,8 @@ object ConnectionModule {
         chatGpt: ChatGptPlan,
         line: PhoneLine,
         http: OkHttpClient,
-    ): Brain = Brain(config, diary, hub, phone, kitTools, chatGpt, line, http)
+        @IoDispatcher ioDispatcher: CoroutineDispatcher,
+    ): Brain = Brain(config, diary, hub, phone, kitTools, chatGpt, line, http, ioDispatcher)
 
     @Provides
     @Singleton
@@ -330,6 +336,7 @@ object ConnectionModule {
         lastFrequency: LastFrequency,
         networks: GlassesWifi,
         scopes: CoroutineScopes,
+        @IoDispatcher ioDispatcher: CoroutineDispatcher,
     ): LiveStream = LiveStream(
         context,
         connection,
@@ -340,12 +347,13 @@ object ConnectionModule {
         outputs,
         lastFrequency,
         networks,
-        scopes
+        scopes,
+        ioDispatcher = ioDispatcher,
     )
 
     @Provides
     @Singleton
-    fun glassesConnection(store: IdentityStore, hosts: SessionHostFactory): GlassesConnection =
-        GlassesConnection(store, hosts)
+    fun glassesConnection(store: IdentityStore, hosts: SessionHostFactory, @IoDispatcher ioDispatcher: CoroutineDispatcher): GlassesConnection =
+        GlassesConnection(store, hosts, ioDispatcher = ioDispatcher)
 
 }

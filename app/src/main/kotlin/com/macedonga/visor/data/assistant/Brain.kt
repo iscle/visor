@@ -70,7 +70,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Collections
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -210,6 +210,7 @@ class Brain(
     private val chatGpt: ChatGptPlan,
     handset: Handset,
     private val http: OkHttpClient,
+    private val ioDispatcher: CoroutineDispatcher,
 ) {
     private val phoneTools = PhoneTools(phone)
     private val handsetTools = HandsetTools(handset) { messaging }
@@ -247,7 +248,7 @@ class Brain(
         audio: ByteArray? = null,
         fallbackQuestion: String = "",
         byPhrase: Boolean = false,
-    ): Reply = withContext(Dispatchers.IO) {
+    ): Reply = withContext(ioDispatcher) {
         // With the camera off only a stop goes without the model; the model answers the rest, its camera tools withheld.
         val keyword = if (audio == null && cameraAction != null && audience == Audience.GLASSES) {
             cameraKeyword(question, locale)?.takeIf { it in cameraTools(config()) }
@@ -362,7 +363,7 @@ class Brain(
     }
 
     /** One sentence for the wearer, in [locale]'s language, written from [what]; outside the conversation. */
-    suspend fun phrase(what: String, locale: Locale): String = withContext(Dispatchers.IO) {
+    suspend fun phrase(what: String, locale: Locale): String = withContext(ioDispatcher) {
         val c = ready()
         val system = "You write one short sentence that smart glasses speak to their wearer, in " +
                 "${locale.getDisplayLanguage(Locale.ENGLISH)}. Answer with that sentence only."
@@ -370,7 +371,7 @@ class Brain(
     }
 
     /** A day's lines for the diary, in [locale]'s language, from [exchanges] in order; with the lines' own model if one is set. */
-    suspend fun dayLines(exchanges: String, locale: Locale): String = withContext(Dispatchers.IO) {
+    suspend fun dayLines(exchanges: String, locale: Locale): String = withContext(ioDispatcher) {
         val c = ready()
         val system =
             "You keep the diary of a person who wears smart glasses with a voice assistant. From the day's " +
@@ -383,7 +384,7 @@ class Brain(
 
     /** A voice note's title, summary and action items, in [locale]'s language, from its [transcript]. */
     suspend fun noteSummary(transcript: String, locale: Locale): NoteSummary =
-        withContext(Dispatchers.IO) {
+        withContext(ioDispatcher) {
             val c = ready()
             val system =
                 "You sum up a voice note that a person recorded with their smart glasses, from the phone's " +
@@ -405,7 +406,7 @@ class Brain(
         hasCamera: Boolean = false,
         capturePhoto: (suspend () -> ByteArray?)? = null,
         cameraAction: (suspend (CameraAction) -> Boolean)? = null,
-    ): LiveToolset = withContext(Dispatchers.IO) {
+    ): LiveToolset = withContext(ioDispatcher) {
         val c = config()
         val box = try {
             hub.toolbox()
@@ -443,7 +444,7 @@ class Brain(
         val functions = allSpecs.map(::functionTool)
         val geminiFunctions = allSpecs.map(::geminiFunction)
         LiveToolset(system, functions, geminiFunctions) { rawName, input, latestFrame ->
-            withContext(Dispatchers.IO) {
+            withContext(ioDispatcher) {
                 val name = rawName.removePrefix("$NAMESPACE.").removePrefix("${NAMESPACE}__")
                 val turn = Turn(
                     box,

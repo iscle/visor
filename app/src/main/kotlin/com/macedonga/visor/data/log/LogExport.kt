@@ -6,6 +6,7 @@ import android.os.Process
 import android.webkit.WebView
 import androidx.core.net.toUri
 import com.macedonga.visor.BuildConfig
+import com.macedonga.visor.di.IoDispatcher
 import com.macedonga.visor.domain.repository.account.LoginRepository
 import com.macedonga.visor.domain.repository.log.EventLogRepository
 import com.macedonga.visor.domain.repository.log.LogExportRepository
@@ -13,7 +14,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 
 @Singleton
@@ -21,6 +22,7 @@ class LogExport @Inject constructor(
     @ApplicationContext private val context: Context,
     private val log: EventLogRepository,
     private val login: LoginRepository,
+    @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher,
 ) : LogExportRepository {
     override fun head(): String {
         val webView =
@@ -34,7 +36,7 @@ class LogExport @Inject constructor(
 
     override suspend fun file(): File {
         val text = report()
-        return withContext(Dispatchers.IO) {
+        return withContext(ioDispatcher) {
             File(context.cacheDir, "log/visor-log.txt").apply {
                 parentFile?.mkdirs()
                 writeText(text)
@@ -44,7 +46,7 @@ class LogExport @Inject constructor(
 
     override suspend fun save(uri: String) {
         val text = report()
-        withContext(Dispatchers.IO) {
+        withContext(ioDispatcher) {
             checkNotNull(context.contentResolver.openOutputStream(uri.toUri())) { "the file could not be opened" }.use {
                 it.write(
                     text.toByteArray()

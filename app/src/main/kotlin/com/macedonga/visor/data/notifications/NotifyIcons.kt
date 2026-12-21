@@ -11,22 +11,24 @@ import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.Responder
 import com.macedonga.visor.data.proto.meta.wearable.notification.IconRequest
 import com.macedonga.visor.data.proto.meta.wearable.notification.iconResponse
+import com.macedonga.visor.di.DefaultDispatcher
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import javax.inject.Inject
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.withContext
 
 /** The glasses' svc46 icon requests (type 9): an app's icon for a notification. */
 class NotifyIcons @Inject constructor(
     @ApplicationContext private val context: Context,
+    @param:DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher,
 ) : Responder {
 
     override suspend fun respond(message: DataXMessage, connection: DataXConnection) {
         if (message.info.messageType != MT_ICON_REQUEST) return
         val pkg =
             runCatching { IconRequest.parseFrom(message.payload).appIdentifier }.getOrDefault("")
-        val jpeg = withContext(Dispatchers.Default) { render(pkg) }
+        val jpeg = withContext(defaultDispatcher) { render(pkg) }
         val response = iconResponse {
             appIdentifier = pkg
             success = jpeg != null

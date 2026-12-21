@@ -17,6 +17,8 @@ import com.macedonga.visor.data.proto.dat.DwaApiResponse
 import com.macedonga.visor.data.proto.dat.DwaEvent
 import com.macedonga.visor.data.proto.dat.MotionEventPayload
 import com.macedonga.visor.data.proto.meta.coreux.session.proto.SessionStartResponse
+import com.macedonga.visor.di.CoroutineScopes
+import com.macedonga.visor.di.IoDispatcher
 import com.macedonga.visor.domain.model.glasses.BundleState
 import com.macedonga.visor.domain.model.glasses.LinkState
 import java.security.PrivateKey
@@ -25,10 +27,8 @@ import java.util.UUID
 import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -39,8 +39,8 @@ import kotlinx.coroutines.runBlocking
  * Every step goes to the event log as "AppLink:".
  */
 @Singleton
-class AppLinkProbe @Inject constructor() {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+class AppLinkProbe @Inject constructor(scopes: CoroutineScopes, @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher) {
+    private val scope = scopes.default("AppLinkProbe")
     private var session: GlassesSession? = null
     private var job: Job? = null
 
@@ -105,7 +105,7 @@ class AppLinkProbe @Inject constructor() {
             tag,
             sign
         ) { log.add("AppLink: $it") }
-        val opened = GlassesSession(BluetoothLeTransport(context, address), trust)
+        val opened = GlassesSession(BluetoothLeTransport(context, address, ioDispatcher = ioDispatcher), trust)
         session = opened
         job = scope.launch {
             opened.events.collect { event ->

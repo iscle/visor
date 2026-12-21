@@ -10,19 +10,19 @@ import com.macedonga.visor.domain.model.media.Edit
 import com.macedonga.visor.domain.model.media.Kept
 import com.macedonga.visor.domain.model.media.Place
 import com.macedonga.visor.domain.repository.media.PhotoEditRepository
-import kotlinx.coroutines.Dispatchers
+import java.io.File
+import java.io.FileDescriptor
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import java.io.File
-import java.io.FileDescriptor
 
 /**
  * Makes a photo again from what it was taken as: the glasses' HEIC, or the frame of its clip that was picked, turned
  * and cut as the edit says, and written over the phone copy, still a Motion Photo when it was one. Nothing is lost:
  * the HEIC and the clip stay, so an edit can always be changed or undone.
  */
-class Darkroom(private val context: Context, private val index: GalleryIndex) :
+class Darkroom(private val context: Context, private val index: GalleryIndex, private val ioDispatcher: CoroutineDispatcher) :
     PhotoEditRepository<Bitmap> {
     private companion object {
         const val STRIP_HEIGHT = 128
@@ -62,7 +62,7 @@ class Darkroom(private val context: Context, private val index: GalleryIndex) :
         bytes
     }
 
-    override suspend fun source(kept: Kept, frameUs: Long?): Bitmap? = withContext(Dispatchers.IO) {
+    override suspend fun source(kept: Kept, frameUs: Long?): Bitmap? = withContext(ioDispatcher) {
         runCatching {
             if (frameUs != null) readClip(kept) { fd, offset, length ->
                 clipFrame(
@@ -85,7 +85,7 @@ class Darkroom(private val context: Context, private val index: GalleryIndex) :
         }.getOrNull()
     }
 
-    override suspend fun frameTimes(kept: Kept): List<Long> = withContext(Dispatchers.IO) {
+    override suspend fun frameTimes(kept: Kept): List<Long> = withContext(ioDispatcher) {
         readClip(kept) { fd, offset, length ->
             frameTimesUs(
                 fd,
@@ -96,7 +96,7 @@ class Darkroom(private val context: Context, private val index: GalleryIndex) :
     }.orEmpty()
 
     override suspend fun strip(kept: Kept): List<Bitmap> = stripLock.withLock {
-        withContext(Dispatchers.IO) {
+        withContext(ioDispatcher) {
             readClip(kept) { fd, offset, length -> stripFrames(fd, offset, length) }.orEmpty()
         }
     }
@@ -131,7 +131,7 @@ class Darkroom(private val context: Context, private val index: GalleryIndex) :
         }
     }
 
-    override suspend fun apply(kept: Kept, edit: Edit): Kept = withContext(Dispatchers.IO) {
+    override suspend fun apply(kept: Kept, edit: Edit): Kept = withContext(ioDispatcher) {
         val clip =
             if (kept.clipBytes > 0) checkNotNull(clipBytes(kept)) { "the live photo's clip could not be read" } else null
         val source =

@@ -10,6 +10,7 @@ import com.macedonga.visor.data.live.LiveStream
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.media.MediaImport
 import com.macedonga.visor.di.CoroutineScopes
+import com.macedonga.visor.di.IoDispatcher
 import com.macedonga.visor.domain.model.glasses.GlassesLink
 import com.macedonga.visor.domain.model.glasses.GlassesTarget
 import com.macedonga.visor.domain.model.glasses.KnownPair
@@ -19,7 +20,7 @@ import com.macedonga.visor.domain.repository.glasses.PairRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -46,6 +47,7 @@ class Pairs @Inject constructor(
     private val looks: Looks,
     private val log: EventLog,
     scopes: CoroutineScopes,
+    @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher,
 ) : PairRepository {
     private val scope = scopes.default("Pairs")
     private val _stored = MutableStateFlow<List<KnownPair>?>(null)
@@ -66,7 +68,7 @@ class Pairs @Inject constructor(
     override fun refresh() {
         scope.launch {
             val bundles =
-                withContext(Dispatchers.IO) { runCatching { store.all() }.getOrDefault(emptyList()) }
+                withContext(ioDispatcher) { runCatching { store.all() }.getOrDefault(emptyList()) }
             _stored.value =
                 bundles.sortedBy { it.createdAt }.map { KnownPair(it.serial, it.glassesAddress) }
             bundles.forEach { looks.want(it.serial) }
@@ -94,8 +96,9 @@ class Pairs @Inject constructor(
             val keeper = LeKeeper(context)
             val look = GlassesConnection(
                 store,
-                RealSessionHostFactory(AndroidTransportFactory(context, keeper = keeper)),
-                chooses = false
+                RealSessionHostFactory(AndroidTransportFactory(context, keeper = keeper, ioDispatcher = ioDispatcher)),
+                chooses = false,
+                ioDispatcher = ioDispatcher
             )
             _peeking.value = serial
             log.add("Pairs: looking at ${pair.serial}")

@@ -3,16 +3,17 @@ package com.macedonga.visor.data.phone
 import android.Manifest
 import android.content.Context
 import android.provider.ContactsContract
+import com.macedonga.visor.di.IoDispatcher
 import com.macedonga.visor.domain.repository.account.OwnerRepository
 import com.macedonga.visor.util.allows
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import javax.inject.Inject
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.withContext
 
-class Owner @Inject constructor(@ApplicationContext private val context: Context) :
+class Owner @Inject constructor(@ApplicationContext private val context: Context, @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher) :
     OwnerRepository {
-    override suspend fun firstName(): String? = withContext(Dispatchers.IO) {
+    override suspend fun firstName(): String? = withContext(ioDispatcher) {
         if (!context.allows(Manifest.permission.READ_CONTACTS)) return@withContext null
         runCatching {
             context.contentResolver.query(

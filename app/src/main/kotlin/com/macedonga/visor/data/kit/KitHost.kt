@@ -6,6 +6,7 @@ import com.macedonga.visor.BuildConfig
 import com.macedonga.visor.data.developer.DeveloperMode
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.di.CoroutineScopes
+import com.macedonga.visor.di.IoDispatcher
 import com.macedonga.visor.kit.protocol.Hello
 import com.macedonga.visor.kit.protocol.KitInternal
 import com.macedonga.visor.kit.protocol.Scope
@@ -18,7 +19,7 @@ import com.macedonga.visor.kit.server.ShellServer
 import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
@@ -38,6 +39,7 @@ class KitHost @Inject constructor(
     private val webApps: KitWebApps,
     private val log: EventLog,
     scopes: CoroutineScopes,
+    @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher,
 ) {
     private val scope = scopes.default("KitHost")
 
@@ -88,7 +90,7 @@ class KitHost @Inject constructor(
                 webApps.grants
             ) { _, _, _ -> }.collect { dispatcher.recheck() }
         }
-        scope.launch(Dispatchers.IO) {
+        scope.launch(ioDispatcher) {
             combine(clients.on, clients.lan) { on, lan -> on to lan }.collect { (on, lan) ->
                 if (on) openNetwork(lan) else network.stop()
             }

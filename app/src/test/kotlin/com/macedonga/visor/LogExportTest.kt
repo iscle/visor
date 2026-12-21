@@ -8,6 +8,7 @@ import com.macedonga.visor.domain.repository.account.LoginRepository
 import com.macedonga.visor.domain.repository.log.EventLogRepository
 import java.io.File
 import java.lang.reflect.Proxy
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -26,7 +27,7 @@ class LogExportTest {
 
     @Test fun `the report is headed by the app, then the log, then the login's trace`() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Application>()
-        val export = LogExport(context, fake<EventLogRepository>("text" to "line one"), fake<LoginRepository>("trace" to "call 1"))
+        val export = LogExport(context, fake<EventLogRepository>("text" to "line one"), fake<LoginRepository>("trace" to "call 1"), ioDispatcher = Dispatchers.IO)
         val text = export.file().readText()
         assertTrue(text, text.startsWith(export.head() + "\n\nline one\n"))
         assertTrue(text.endsWith("--- Bloks trace of the last Meta login ---\ncall 1"))
@@ -36,7 +37,7 @@ class LogExportTest {
     }
 
     @Test fun `no login, no trace`() = runBlocking {
-        val export = LogExport(ApplicationProvider.getApplicationContext(), fake<EventLogRepository>("text" to "x"), fake<LoginRepository>("trace" to null))
+        val export = LogExport(ApplicationProvider.getApplicationContext(), fake<EventLogRepository>("text" to "x"), fake<LoginRepository>("trace" to null), ioDispatcher = Dispatchers.IO)
         assertTrue(!export.file().readText().contains("Bloks trace"))
     }
 }

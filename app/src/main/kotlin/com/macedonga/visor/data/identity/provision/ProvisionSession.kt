@@ -11,11 +11,12 @@ import com.macedonga.visor.data.identity.rawPublicKey
 import com.macedonga.visor.data.identity.text
 import com.macedonga.visor.data.identity.token.SessionEnded
 import com.macedonga.visor.data.identity.token.WebLoginSource
+import com.macedonga.visor.di.IoDispatcher
 import com.macedonga.visor.domain.model.setup.ProvisionStep
 import java.util.Base64
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -34,7 +35,7 @@ class ProvisioningResult(
 
 /** Change owner: the glasses take a new owner key, which Meta signs for the logged-in account. */
 @Singleton
-class ChangeOwner @Inject constructor(private val meta: OkHttpPost) {
+class ChangeOwner @Inject constructor(private val meta: OkHttpPost, @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher) {
     /** Run change owner over [transport] and return the key it installed. */
     suspend fun run(
         transport: Transport,
@@ -45,7 +46,7 @@ class ChangeOwner @Inject constructor(private val meta: OkHttpPost) {
     ): ProvisioningResult {
         val key = if (existingKeyPem != null) ownerKeyFromPem(existingKeyPem) else generateOwnerKey()
         onStep(ProvisionStep.TOKEN)
-        val token = withContext(Dispatchers.IO) { source.get() }
+        val token = withContext(ioDispatcher) { source.get() }
         val backend = PairingBackend(token.value, meta)
         try {
             onStep(ProvisionStep.CONNECT)
@@ -63,7 +64,7 @@ class ChangeOwner @Inject constructor(private val meta: OkHttpPost) {
                     val connection = DataXConnection(link, ChannelRegistry())
                     val reader = connection.startReader(this)
                     try {
-                        ProvisioningFlow(connection, backend, key.publicKey64, onStep).run()
+                        ProvisioningFlow(connection, backend, key.publicKey64, onStep, ioDispatcher = ioDispatcher).run()
                     } finally {
                         // Close first: a read blocked on the socket does not answer cancellation, and
                         // the reader would hold this scope open until it did.

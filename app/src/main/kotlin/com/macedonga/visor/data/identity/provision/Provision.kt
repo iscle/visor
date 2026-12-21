@@ -27,7 +27,7 @@ import java.security.interfaces.ECPublicKey
 import java.security.spec.ECGenParameterSpec
 import java.util.Base64
 import java.util.zip.GZIPOutputStream
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
@@ -152,6 +152,7 @@ internal class ProvisioningFlow(
     private val backend: PairingBackend,
     private val appPubkey: ByteArray,
     private val onStep: (ProvisionStep) -> Unit,
+    private val ioDispatcher: CoroutineDispatcher,
 ) {
     private val channel = connection.openChannel(ServiceId.IDENTITY.value)
     private var first = true
@@ -209,7 +210,7 @@ internal class ProvisioningFlow(
         val nonce = SkipChallengeResponse.parseFrom(await(IdentityMsgType.SKIP_CHALLENGE_ACK)).pendingOwnershipChangeNonce
 
         onStep(ProvisionStep.PAIR_REQUEST)
-        val pending = withContext(Dispatchers.IO) {
+        val pending = withContext(ioDispatcher) {
             backend.pairRequest(identity, deviceNonce = nonce, appPubkey = appPubkey)
         }
 
@@ -221,7 +222,7 @@ internal class ProvisioningFlow(
         )
 
         onStep(ProvisionStep.PAIR)
-        val final = withContext(Dispatchers.IO) { backend.pair(devicePendingReceipt = devicePending) }
+        val final = withContext(ioDispatcher) { backend.pair(devicePendingReceipt = devicePending) }
 
         onStep(ProvisionStep.FINISH_CHANGE_OWNER)
         send(IdentityMsgType.FINISH_CHANGE_OWNER_REQ, final.toByteArray())

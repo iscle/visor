@@ -112,6 +112,7 @@ import java.util.Locale
 import java.util.TimeZone
 import javax.inject.Provider
 import kotlinx.coroutines.*
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import org.junit.After
 import org.junit.Assert.*
@@ -183,9 +184,9 @@ class ServiceBytesTest {
         app.getSystemService(WifiManager::class.java).isWifiEnabled = true
         val store = IdentityStore(folder(), KeystoreSealer())
         val albums = Albums(app, OwnDisk().stores, testScopes()); val airship = AirshipReceiver(folder())
-        val live = LiveStream(app, glasses, StreamReceiver(), store, { _, _ -> error("no other link") }, LinkMeter(), LiveOutputs(app, albums, testScopes()), mhz, scopes = testScopes())
+        val live = LiveStream(app, glasses, StreamReceiver(), store, { _, _ -> error("no other link") }, LinkMeter(), LiveOutputs(app, albums, testScopes(), ioDispatcher = Dispatchers.IO), mhz, scopes = testScopes(), ioDispatcher = Dispatchers.IO)
         val media = media(glasses, airship)
-        val able = WifiLink(app, glasses, GlassesWifi(glasses, testScopes()), mhz, { live }, { media }, { Screencast(glasses, GlassesConfig(app, glasses, airship, media, testScopes()), live, testScopes()) }, log, testScopes())
+        val able = WifiLink(app, glasses, GlassesWifi(glasses, testScopes()), mhz, { live }, { media }, { Screencast(glasses, GlassesConfig(app, glasses, airship, media, testScopes(), ioDispatcher = Dispatchers.IO), live, testScopes()) }, log, testScopes())
         val other = LeaseService(log) { able }
         line.ask(other, LeaseService.SVC, 4, id + Pb.int(7, 2))
         // The import asks for the glasses' list meanwhile.
@@ -344,8 +345,8 @@ class ServiceBytesTest {
         val stores = OwnDisk().stores; val mhz = LastFrequency(stores)
         val store = IdentityStore(folder(), KeystoreSealer()); val albums = Albums(app, stores, testScopes()); val hosts = SessionHostFactory { _, _ -> error("no other link") }
         val settings = GlassesSettings(glasses, RlDriveResponder(), testScopes())
-        val seen = LastSeen(app, glasses, settings, LiveStream(app, glasses, StreamReceiver(), store, hosts, LinkMeter(), LiveOutputs(app, albums, testScopes()), mhz, scopes = testScopes()), stores, testScopes())
-        return MediaImport(app, albums, glasses, airship, store, hosts, settings, PhoneSteady(stores, settings, seen, glasses, testScopes()), KeepOnGlasses(stores), mhz, testScopes())
+        val seen = LastSeen(app, glasses, settings, LiveStream(app, glasses, StreamReceiver(), store, hosts, LinkMeter(), LiveOutputs(app, albums, testScopes(), ioDispatcher = Dispatchers.IO), mhz, scopes = testScopes(), ioDispatcher = Dispatchers.IO), stores, testScopes())
+        return MediaImport(app, albums, glasses, airship, store, hosts, settings, PhoneSteady(stores, settings, seen, glasses, testScopes()), KeepOnGlasses(stores), mhz, testScopes(), ioDispatcher = Dispatchers.IO)
     }
 
     // --- sharing, media, icons ---
@@ -386,7 +387,7 @@ class ServiceBytesTest {
 
     @Test
     fun `the music player`() = lineTest { line ->
-        val service = PhoneMedia(app, log, testScopes())
+        val service = PhoneMedia(app, log, testScopes(), defaultDispatcher = Dispatchers.Default)
         suspend fun idle() { repeat(3) { shadowOf(Looper.getMainLooper()).idle(); yield() } }
         line.ask(service, PhoneMedia.SVC, 3); line.pinNext("media info, no access")
         line.ask(service, PhoneMedia.SVC, 12, Pb.bytes(1, Pb.int(1, 1))); line.pinNext("media playlists")
@@ -403,7 +404,7 @@ class ServiceBytesTest {
                 .putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, cover).build(),
         )
         shadowOf(app.getSystemService(MediaSessionManager::class.java)).addController(controller)
-        val fresh = PhoneMedia(app, log, testScopes())
+        val fresh = PhoneMedia(app, log, testScopes(), defaultDispatcher = Dispatchers.Default)
         line.ask(fresh, PhoneMedia.SVC, 5, channel = 0x8002); idle()
         // The first one hears of the player too, on its own channel.
         line.nextOn(2).pinned("media player, spotify")
@@ -422,7 +423,7 @@ class ServiceBytesTest {
     fun `an app's icon`() = lineTest { line ->
         val icon = ColorDrawable(Color.RED)
         shadowOf(app.packageManager).apply { installPackage(PackageInfo().apply { packageName = "a.b" }); setApplicationIcon("a.b", icon) }
-        val service = NotifyIcons(app)
+        val service = NotifyIcons(app, defaultDispatcher = Dispatchers.Default)
         line.ask(service, 46, 9, Pb.text(1, "no.such")); line.pinNext("icon unknown")
         line.ask(service, 46, 9, Pb.text(1, "a.b"))
         val jpeg = iconBytes(icon, 78, Bitmap.CompressFormat.JPEG)
@@ -577,7 +578,7 @@ class ServiceBytesTest {
     private fun webApps(glasses: GlassesConnection): Triple<WebApps, GlassesSettings, KitWebApps> {
         val stores = OwnDisk().leave(Shelf.SETTINGS, "web_app_bluetooth", """["https://a.b"]""")
         val airship = AirshipReceiver(folder())
-        val bluetooth = WebAppBluetooth(stores, GlassesConfig(app, glasses, airship, media(glasses, airship), testScopes()), log)
+        val bluetooth = WebAppBluetooth(stores, GlassesConfig(app, glasses, airship, media(glasses, airship), testScopes(), ioDispatcher = Dispatchers.IO), log)
         val settings = GlassesSettings(glasses, RlDriveResponder(), testScopes())
         val kit = KitWebApps(stores, bluetooth, log, testScopes())
         return Triple(WebApps(app, { glasses }, { settings }, WebBleScans(app, { kit }, log, testScopes()), log, testScopes()), settings, kit)

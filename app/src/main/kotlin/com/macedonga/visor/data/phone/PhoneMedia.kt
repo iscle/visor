@@ -35,12 +35,13 @@ import com.macedonga.visor.data.proto.meta.smartglasses.partnerecosystem.mediaPl
 import com.macedonga.visor.data.proto.meta.smartglasses.partnerecosystem.mediaPlayerInfoResponse
 import com.macedonga.visor.data.proto.meta.smartglasses.partnerecosystem.playlistInfoResponse
 import com.macedonga.visor.di.CoroutineScopes
+import com.macedonga.visor.di.DefaultDispatcher
 import com.macedonga.visor.entry.MirrorListener
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.ByteArrayOutputStream
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -59,7 +60,8 @@ import kotlinx.coroutines.sync.withLock
 class PhoneMedia @Inject constructor(
     @ApplicationContext private val context: Context,
     private val log: EventLog,
-    scopes: CoroutineScopes
+    scopes: CoroutineScopes,
+    @param:DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher
 ) : Responder {
     private val scope = scopes.main("Media") { log.add("Media: failed: $it") }
     private val sending = Mutex()
@@ -220,7 +222,7 @@ class PhoneMedia @Inject constructor(
     // Sends what changed since the last push: the player, the cover, or both.
     private fun push() {
         val session = controller
-        scope.launch(Dispatchers.Default) {
+        scope.launch(defaultDispatcher) {
             sending.withLock {
                 val (mux, reply) = subscriber ?: return@withLock
                 val (player, name) = player(session)

@@ -11,20 +11,20 @@ import com.macedonga.visor.data.glasses.session.ProtocolError
 import com.macedonga.visor.data.glasses.session.SecureLink
 import com.macedonga.visor.data.glasses.session.ServiceData
 import com.macedonga.visor.data.glasses.session.SessionEvent
+import com.macedonga.visor.data.identity.IdentityBundle
 import com.macedonga.visor.data.identity.IdentityStore
 import com.macedonga.visor.domain.model.glasses.Diagnosis
 import com.macedonga.visor.domain.model.glasses.GlassesLink
 import com.macedonga.visor.domain.model.glasses.GlassesState
 import com.macedonga.visor.domain.model.glasses.GlassesTarget
-import com.macedonga.visor.data.identity.IdentityBundle
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.glasses.diagnose
 import com.macedonga.visor.domain.model.glasses.isDisplayBuild
 import com.macedonga.visor.domain.model.glasses.stateAfter
 import com.macedonga.visor.domain.repository.glasses.GlassesRepository
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.BufferOverflow
@@ -47,6 +47,7 @@ class GlassesConnection(
     private val hosts: SessionHostFactory,
     // False for a quick look at another pair, which leaves the choice of pair as it was.
     private val chooses: Boolean = true,
+    private val ioDispatcher: CoroutineDispatcher,
 ) : GlassesRepository {
 
     private val _state = MutableStateFlow(GlassesState())
@@ -185,7 +186,7 @@ class GlassesConnection(
         _running.value = true
         job = scope.launch {
             // Off the caller's dispatcher: the store is files. The pair connected to is the one chosen from now on.
-            val bundle = withContext(Dispatchers.IO) {
+            val bundle = withContext(ioDispatcher) {
                 val bundle = if (override != null) store.load(override.serial) else store.chosen()
                 if (chooses) (override?.serial ?: bundle?.serial)?.let(store::choose)
                 bundle
@@ -418,7 +419,7 @@ class GlassesConnection(
 
         val diagnosis = diagnose(host.trustComplete, canaryAnswered, host.credentialReceived)
         // Against what is stored now: a pair forgotten meanwhile stays gone.
-        if (bundle != null) withContext(Dispatchers.IO) {
+        if (bundle != null) withContext(ioDispatcher) {
             store.update(bundle.serial) { it.copy(state = stateAfter(it.state, diagnosis)) }
         }
         _state.update { it.copy(diagnosis = diagnosis) }

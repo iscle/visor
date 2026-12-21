@@ -18,6 +18,7 @@ import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.setup.BAND_NAME
 import com.macedonga.visor.data.setup.NearbyGlasses
 import com.macedonga.visor.di.CoroutineScopes
+import com.macedonga.visor.di.IoDispatcher
 import com.macedonga.visor.domain.model.band.BandSetupReason
 import com.macedonga.visor.domain.model.band.BandSetupStatus
 import com.macedonga.visor.domain.model.setup.BondFailed
@@ -27,7 +28,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -48,6 +49,7 @@ class BandSetup @Inject constructor(
     private val log: EventLog,
     private val changeOwner: ChangeOwner,
     scopes: CoroutineScopes,
+    @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher,
 ) : BandSetupRepository {
 
     private val scope = scopes.default("BandSetup")
@@ -59,7 +61,7 @@ class BandSetup @Inject constructor(
         _status.value = BandSetupStatus.Running(null)
         scope.launch {
             val glasses = connection.pair.value
-            val owned = withContext(Dispatchers.IO) { store.ownerKeyPem() != null }
+            val owned = withContext(ioDispatcher) { store.ownerKeyPem() != null }
             if (glasses == null || !owned) return@launch fail(BandSetupReason.NO_GLASSES)
             link.release()
             try {
@@ -75,7 +77,8 @@ class BandSetup @Inject constructor(
                         context,
                         address,
                         defaultPsm = Band.PSM,
-                        randomAddress = true
+                        randomAddress = true,
+                        ioDispatcher = ioDispatcher
                     ),
                     // No existing key: the band gets one of its own.
                     source = login.source,

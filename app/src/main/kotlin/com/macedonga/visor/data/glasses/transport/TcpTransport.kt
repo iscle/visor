@@ -7,7 +7,7 @@ import java.net.InetSocketAddress
 import java.net.Socket
 import java.util.concurrent.atomic.AtomicInteger
 import javax.net.SocketFactory
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 
 /** The glasses' own socket on Wi-Fi. It carries raw SDUs, framed exactly as on RFCOMM. */
@@ -17,6 +17,7 @@ class TcpTransport(
     private val wireLog: WireLog? = null,
     // A network other than the phone's default, such as the glasses' own, hands out its own sockets.
     private val sockets: SocketFactory? = null,
+    private val ioDispatcher: CoroutineDispatcher,
 ) : Transport {
 
     @Volatile
@@ -28,7 +29,7 @@ class TcpTransport(
     /** Counts closes, so a connect that was in flight when one happened does not undo it. */
     private val closes = AtomicInteger(0)
 
-    override suspend fun connect() = withContext(Dispatchers.IO) {
+    override suspend fun connect() = withContext(ioDispatcher) {
         val before = closes.get()
         val opening = sockets?.createSocket() ?: Socket()
         try {
@@ -46,9 +47,9 @@ class TcpTransport(
         stream = SduStream(BufferedInputStream(opening.getInputStream(), 1 shl 16), opening.getOutputStream(), wireLog)
     }
 
-    override suspend fun send(frame: ByteArray) = withContext(Dispatchers.IO) { open().send(frame) }
+    override suspend fun send(frame: ByteArray) = withContext(ioDispatcher) { open().send(frame) }
 
-    override suspend fun receive(): ByteArray = withContext(Dispatchers.IO) { open().receive() }
+    override suspend fun receive(): ByteArray = withContext(ioDispatcher) { open().receive() }
 
     override fun handshakeDone() {
         stream?.encrypted = true

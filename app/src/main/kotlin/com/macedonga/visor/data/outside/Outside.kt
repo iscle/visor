@@ -10,6 +10,7 @@ import com.macedonga.visor.data.media.Albums
 import com.macedonga.visor.data.media.MediaImport
 import com.macedonga.visor.data.pairs.LastSeen
 import com.macedonga.visor.di.CoroutineScopes
+import com.macedonga.visor.di.IoDispatcher
 import com.macedonga.visor.domain.model.glasses.GlassesState
 import com.macedonga.visor.domain.model.glasses.LastBattery
 import com.macedonga.visor.domain.model.glasses.LastPosture
@@ -23,7 +24,7 @@ import com.macedonga.visor.domain.model.media.moments
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -64,6 +65,7 @@ class Outside @Inject constructor(
     private val media: MediaImport,
     private val surfaces: OutsideSurfaces,
     scopes: CoroutineScopes,
+    @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher,
 ) {
     val scope = scopes.default("Outside")
     private val paired = MutableStateFlow<Boolean?>(null)
@@ -105,7 +107,7 @@ class Outside @Inject constructor(
         unanswered = false
     }
 
-    private suspend fun readPaired() = withContext(Dispatchers.IO) { runCatching { store.all().isNotEmpty() }.getOrNull() }
+    private suspend fun readPaired() = withContext(ioDispatcher) { runCatching { store.all().isNotEmpty() }.getOrNull() }
 
     private suspend fun newestMoment() = moments(recentShots(context, albums), max = 1).firstOrNull().orEmpty()
 

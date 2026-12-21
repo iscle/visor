@@ -25,6 +25,7 @@ import com.macedonga.visor.data.proto.meta.wearable.bugreporter.RequestBugReport
 import com.macedonga.visor.data.proto.meta.wearable.bugreporter.bugReportParams
 import com.macedonga.visor.data.proto.meta.wearable.bugreporter.requestBugReport
 import com.macedonga.visor.di.CoroutineScopes
+import com.macedonga.visor.di.IoDispatcher
 import com.macedonga.visor.domain.model.glasses.GlassesLink
 import com.macedonga.visor.domain.model.glasses.GlassesTarget
 import com.macedonga.visor.domain.model.glasses.LinkState
@@ -47,6 +48,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -96,6 +98,7 @@ class MediaImport @Inject constructor(
     private val keepOnGlasses: KeepOnGlasses,
     private val lastFrequency: LastFrequency,
     scopes: CoroutineScopes,
+    @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher,
 ) : MediaImportRepository {
     private val scope = scopes.io("MediaImport")
 
@@ -175,7 +178,7 @@ class MediaImport @Inject constructor(
     /** Where the phone was when the glasses took something. */
     val places = PlaceLog(context)
 
-    val darkroom = Darkroom(context, index)
+    val darkroom = Darkroom(context, index, ioDispatcher = ioDispatcher)
 
     private val _imported = MutableSharedFlow<String>(extraBufferCapacity = 16)
 

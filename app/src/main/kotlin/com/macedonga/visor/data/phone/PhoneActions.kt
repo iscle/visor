@@ -30,10 +30,15 @@ import com.macedonga.visor.data.assistant.Phone
 import com.macedonga.visor.data.assistant.PhoneDone
 import com.macedonga.visor.data.storage.Shelf
 import com.macedonga.visor.data.storage.Stores
+import com.macedonga.visor.di.MainDispatcher
 import com.macedonga.visor.domain.model.assistant.MediaControl
 import com.macedonga.visor.entry.MirrorListener
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.Dispatchers
+import java.text.Normalizer
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlin.coroutines.resume
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -42,10 +47,6 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import java.text.Normalizer
-import javax.inject.Inject
-import javax.inject.Singleton
-import kotlin.coroutines.resume
 
 /**
  * The phone's side of directions and music by voice. The map app gets a directions link; the music app is asked through
@@ -57,7 +58,8 @@ import kotlin.coroutines.resume
 class PhoneActions @Inject constructor(
     @ApplicationContext private val context: Context,
     private val spotify: SpotifySearch,
-    stores: Stores
+    stores: Stores,
+    @param:MainDispatcher private val mainDispatcher: CoroutineDispatcher
 ) : Phone {
     private val pm = context.packageManager
     private val listener = ComponentName(context, MirrorListener::class.java)
@@ -257,7 +259,7 @@ class PhoneActions @Inject constructor(
         c: MediaController,
         query: String
     ): String? {
-        val id = withContext(Dispatchers.Main) {
+        val id = withContext(mainDispatcher) {
             withTimeoutOrNull(BROWSE_MS) {
                 suspendCancellableCoroutine<String?> { call ->
                     browser.search(query, null, object : MediaBrowserCompat.SearchCallback() {
@@ -296,7 +298,7 @@ class PhoneActions @Inject constructor(
     private suspend fun browse(pkg: String): Pair<MediaBrowserCompat, MediaController>? {
         val service = browserService(pkg) ?: return null
         // Its callbacks come on the thread that connects, which needs a looper.
-        val connected = withContext(Dispatchers.Main) {
+        val connected = withContext(mainDispatcher) {
             withTimeoutOrNull(BROWSE_MS) {
                 suspendCancellableCoroutine<Pair<MediaBrowserCompat, MediaController>?> { call ->
                     lateinit var browser: MediaBrowserCompat

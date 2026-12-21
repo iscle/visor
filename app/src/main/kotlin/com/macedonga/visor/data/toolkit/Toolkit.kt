@@ -20,6 +20,7 @@ import com.macedonga.visor.data.http.within
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.media.AirshipReceiver
 import com.macedonga.visor.data.media.AppInstall
+import com.macedonga.visor.di.IoDispatcher
 import com.macedonga.visor.domain.model.glasses.GlassesLink
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.settings.ToolkitProgress
@@ -29,8 +30,13 @@ import com.macedonga.visor.kit.KitException
 import com.macedonga.visor.kit.protocol.ErrorCode
 import com.macedonga.visor.kit.protocol.KitInternal
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.io.File
+import java.security.MessageDigest
+import java.security.PrivateKey
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -39,11 +45,6 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.OkHttpClient
-import java.io.File
-import java.security.MessageDigest
-import java.security.PrivateKey
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /** A pair set up for the toolkit: what an app link to it needs. */
 class ToolkitReady(
@@ -72,6 +73,7 @@ class Toolkit @Inject constructor(
     private val airship: AirshipReceiver,
     private val log: EventLog,
     private val http: OkHttpClient,
+    @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher,
 ) {
     private val _progress = MutableStateFlow<ToolkitProgress>(ToolkitProgress.Idle)
     val progress: StateFlow<ToolkitProgress> = _progress.asStateFlow()
@@ -182,9 +184,9 @@ class Toolkit @Inject constructor(
         if ("installed=true" in install.query(TOOLKIT_APP)) return
         // The store lists the toolkit app only once the account holds it; the Meta app grants it on its first install.
         var held =
-            withContext(Dispatchers.IO) { entitlements.list(login.source.get(), serial, release) }
+            withContext(ioDispatcher) { entitlements.list(login.source.get(), serial, release) }
         if (held.none { it.packageName == TOOLKIT_APP }) {
-            val granted = withContext(Dispatchers.IO) {
+            val granted = withContext(ioDispatcher) {
                 runCatching {
                     entitlements.grant(
                         login.source.get(),
@@ -193,7 +195,7 @@ class Toolkit @Inject constructor(
                 }
             }
             log.add("Toolkit: asked Meta for the toolkit app: ${granted.getOrElse { "failed, ${it.message}" } ?: "no package named"}")
-            held = withContext(Dispatchers.IO) {
+            held = withContext(ioDispatcher) {
                 entitlements.list(
                     login.source.get(),
                     serial,
@@ -223,7 +225,7 @@ class Toolkit @Inject constructor(
     }
 
     private suspend fun download(url: String, sha256: String, file: File) =
-        withContext(Dispatchers.IO) {
+        withContext(ioDispatcher) {
             file.parentFile?.mkdirs()
             http.within(30_000, 60_000).call(url, mapOf("Authorization" to "OAuth ${login.source.get().value}")).read { c ->
                 if (c.code != 200) throw KitException(

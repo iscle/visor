@@ -36,6 +36,7 @@ import com.macedonga.visor.data.storage.Shelf
 import com.macedonga.visor.data.storage.Stores
 import com.macedonga.visor.data.toolkit.ToolkitStore
 import com.macedonga.visor.di.CoroutineScopes
+import com.macedonga.visor.di.IoDispatcher
 import com.macedonga.visor.domain.model.band.BandErrand
 import com.macedonga.visor.domain.model.band.BandGesture
 import com.macedonga.visor.domain.model.band.BandMotion
@@ -52,6 +53,7 @@ import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -88,6 +90,7 @@ class BandLink @Inject constructor(
     stores: Stores,
     private val log: EventLog,
     scopes: CoroutineScopes,
+    @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher,
 ) : BandRepository {
     // The band the Display let go of for this phone, by its address as the Display names it and its key hint.
     @Volatile
@@ -604,7 +607,8 @@ class BandLink @Inject constructor(
                 context,
                 address,
                 defaultPsm = Band.PSM,
-                randomAddress = true
+                randomAddress = true,
+                ioDispatcher = ioDispatcher
             ),
             trust = IdentityTrustExchange(BundleCredentials(identity)),
         )

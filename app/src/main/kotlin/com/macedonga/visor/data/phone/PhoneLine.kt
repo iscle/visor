@@ -26,14 +26,11 @@ import com.macedonga.visor.R
 import com.macedonga.visor.data.assistant.Handset
 import com.macedonga.visor.data.assistant.HandsetDone
 import com.macedonga.visor.data.log.EventLog
+import com.macedonga.visor.di.IoDispatcher
 import com.macedonga.visor.domain.repository.assistant.ReminderRepository
 import com.macedonga.visor.util.allows
 import com.macedonga.visor.util.temperatureWords
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -44,6 +41,10 @@ import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.resume
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** The phone's own things for the model, in words it reads back to the wearer. */
 @Singleton
@@ -59,6 +60,7 @@ class PhoneLine @Inject constructor(
     private val cards: DisplayCards,
     private val reminders: ReminderRepository,
     private val weather: OpenMeteo,
+    @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher,
 ) : Handset {
 
     override fun remind(what: String, at: Long?): HandsetDone {
@@ -98,7 +100,7 @@ class PhoneLine @Inject constructor(
             .format(DateTimeFormatter.ofPattern("EEE d MMM HH:mm", Locale.ENGLISH))
 
     override suspend fun call(who: String, kind: String, whatsApp: Boolean): HandsetDone =
-        withContext(Dispatchers.IO) {
+        withContext(ioDispatcher) {
             if (!whatsApp && !context.allows(Manifest.permission.CALL_PHONE)) {
                 return@withContext HandsetDone(
                     "Visor may not place calls. Tell the wearer to allow Place and answer calls in Visor, Settings > Phone access.",
@@ -142,7 +144,7 @@ class PhoneLine @Inject constructor(
         }
 
     override suspend fun text(who: String, kind: String, message: String): HandsetDone =
-        withContext(Dispatchers.IO) {
+        withContext(ioDispatcher) {
             if (!context.allows(Manifest.permission.SEND_SMS)) {
                 return@withContext HandsetDone(
                     "Visor may not send texts. Tell the wearer to allow Text messages in Visor, Settings > Phone access.",
@@ -179,7 +181,7 @@ class PhoneLine @Inject constructor(
         }
 
     override suspend fun recentCalls(count: Int, missed: Boolean): HandsetDone =
-        withContext(Dispatchers.IO) {
+        withContext(ioDispatcher) {
             if (!context.allows(Manifest.permission.READ_CALL_LOG)) {
                 return@withContext HandsetDone(
                     "Visor may not read the call history. Tell the wearer to allow Call history in Visor, Settings > Phone access.",
@@ -258,7 +260,7 @@ class PhoneLine @Inject constructor(
     }
 
     override suspend fun weather(place: String, days: Int): HandsetDone =
-        withContext(Dispatchers.IO) {
+        withContext(ioDispatcher) {
             val spot = if (place.isNotEmpty()) {
                 runCatching { weather.place(place, Locale.getDefault().language) }
                     .getOrElse {
@@ -368,7 +370,7 @@ class PhoneLine @Inject constructor(
         return HandsetDone("The phone: $power, $online, $sound${if (quiet) ", Do not disturb on" else ""}.")
     }
 
-    override suspend fun calendar(from: Int, days: Int): HandsetDone = withContext(Dispatchers.IO) {
+    override suspend fun calendar(from: Int, days: Int): HandsetDone = withContext(ioDispatcher) {
         if (!context.allows(Manifest.permission.READ_CALENDAR)) {
             return@withContext HandsetDone(
                 "Visor may not read the calendar. Tell the wearer to allow Calendar in Visor, Settings > Phone access.",
@@ -480,7 +482,7 @@ class PhoneLine @Inject constructor(
             }
         } else {
             @Suppress("DEPRECATION")
-            withContext(Dispatchers.IO) {
+            withContext(ioDispatcher) {
                 runCatching {
                     geocoder.getFromLocation(
                         fix.latitude,

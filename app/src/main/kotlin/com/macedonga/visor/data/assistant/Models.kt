@@ -5,6 +5,7 @@ import com.macedonga.visor.data.http.call
 import com.macedonga.visor.data.http.read
 import com.macedonga.visor.data.http.text
 import com.macedonga.visor.data.http.within
+import com.macedonga.visor.di.IoDispatcher
 import com.macedonga.visor.domain.model.assistant.ANTHROPIC_API
 import com.macedonga.visor.domain.model.assistant.AssistantConfig
 import com.macedonga.visor.domain.model.assistant.ModelInfo
@@ -18,7 +19,7 @@ import com.macedonga.visor.domain.util.VisorJson
 import java.net.URLEncoder
 import java.time.Instant
 import javax.inject.Inject
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -31,13 +32,13 @@ internal fun bearerHeaders(key: String) =
     if (key.isBlank()) emptyMap() else mapOf("Authorization" to "Bearer $key")
 
 /** The models a provider offers, asked of it over [http]. */
-class ModelList @Inject constructor(private val http: OkHttpClient) {
+class ModelList @Inject constructor(private val http: OkHttpClient, @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher) {
     /**
      * The models the configured provider offers, newest first. Asking also proves the key: a refused key throws
      * [ModelsError] with [ModelsError.refused] set. The ChatGPT plan lists its own, through [plan].
      */
     suspend fun list(config: AssistantConfig, plan: ChatGptPlan? = null): List<ModelInfo> =
-        withContext(Dispatchers.IO) {
+        withContext(ioDispatcher) {
             when (config.provider) {
                 Provider.CHATGPT -> checkNotNull(plan) { "no ChatGPT sign-in" }.models()
                 Provider.CLAUDE -> {

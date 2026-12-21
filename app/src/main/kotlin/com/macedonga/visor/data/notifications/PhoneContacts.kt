@@ -15,11 +15,14 @@ import com.macedonga.visor.data.glasses.settings.PushObject
 import com.macedonga.visor.data.glasses.settings.TYPE_CONTACT
 import com.macedonga.visor.data.glasses.settings.contactObject
 import com.macedonga.visor.data.glasses.settings.contactsNamespace
+import com.macedonga.visor.di.IoDispatcher
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.util.allows
 import dagger.hilt.android.qualifiers.ApplicationContext
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -29,8 +32,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /**
  * The phone's address book in the glasses' contacts_native: one object
@@ -42,6 +43,7 @@ class PhoneContacts @Inject constructor(
     @ApplicationContext private val context: Context,
     private val connection: GlassesConnection,
     private val settings: GlassesSettings,
+    @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher,
 ) {
     private val running = Mutex()
     private var pending: Job? = null
@@ -84,7 +86,7 @@ class PhoneContacts @Inject constructor(
     suspend fun sync(): String = running.withLock {
         if (!context.allows(Manifest.permission.READ_CONTACTS)) return "no contacts permission"
         if (connection.state.value.link != LinkState.READY) return "not connected"
-        val mine = withContext(Dispatchers.IO) { read() }
+        val mine = withContext(ioDispatcher) { read() }
         val namespace = contactsNamespace("native")
         val held = (settings.readNamespace(namespace)
             ?: return "no answer from the glasses").filter { it.type == TYPE_CONTACT && !it.deleted }

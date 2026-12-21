@@ -12,6 +12,7 @@ import com.macedonga.visor.data.identity.provision.ChangeOwner
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.media.MediaImport
 import com.macedonga.visor.di.CoroutineScopes
+import com.macedonga.visor.di.IoDispatcher
 import com.macedonga.visor.domain.model.glasses.BundleState
 import com.macedonga.visor.domain.model.glasses.GlassesLink
 import com.macedonga.visor.domain.model.glasses.GlassesTarget
@@ -22,7 +23,7 @@ import com.macedonga.visor.domain.repository.glasses.ConnectionControl
 import com.macedonga.visor.domain.repository.setup.ProvisioningRepository
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -44,6 +45,7 @@ class Provisioner @Inject constructor(
     private val media: MediaImport,
     private val changeOwner: ChangeOwner,
     scopes: CoroutineScopes,
+    @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher,
 ) : ProvisioningRepository {
 
     private val scope = scopes.default("Provisioner")
@@ -64,7 +66,7 @@ class Provisioner @Inject constructor(
                 // Over LE when it comes up: folded in pairing mode the glasses may not answer on RFCOMM.
                 keeper.hold(address)
                 held = true
-                val existing = withContext(Dispatchers.IO) { store.ownerKeyPem() }
+                val existing = withContext(ioDispatcher) { store.ownerKeyPem() }
                 log.add(if (existing != null) "Setup: reusing the owner key already on this phone" else "Setup: making a new owner key")
                 val result = changeOwner.run(
                     transport = transports.create(GlassesLink.Bluetooth(address)),
@@ -77,7 +79,7 @@ class Provisioner @Inject constructor(
                     },
                     onLink = { log.add("Setup: link $it") },
                 )
-                withContext(Dispatchers.IO) {
+                withContext(ioDispatcher) {
                     store.save(
                         IdentityBundle(
                             privateKeyPem = result.keyPem,

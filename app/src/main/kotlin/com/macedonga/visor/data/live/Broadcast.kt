@@ -13,8 +13,8 @@ import com.macedonga.visor.domain.model.media.hvcC
 import com.macedonga.visor.domain.model.media.videoSize
 import com.macedonga.visor.domain.repository.media.BroadcastRepository
 import java.util.concurrent.atomic.AtomicLong
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.currentCoroutineContext
@@ -31,7 +31,7 @@ import kotlinx.coroutines.launch
  * slow network never holds up the glasses. Behind by more than a few seconds, it drops video up to the next
  * keyframe. A dropped connection is retried a few times before it gives up.
  */
-class Broadcast(private val scope: CoroutineScope) : BroadcastRepository {
+class Broadcast(private val scope: CoroutineScope, private val ioDispatcher: CoroutineDispatcher) : BroadcastRepository {
     private val _state = MutableStateFlow(BroadcastState())
     override val state: StateFlow<BroadcastState> = _state.asStateFlow()
 
@@ -55,7 +55,7 @@ class Broadcast(private val scope: CoroutineScope) : BroadcastRepository {
         val queue = Channel<Item>(Channel.UNLIMITED)
         queued.set(0)
         _state.value = BroadcastState(BroadcastPhase.CONNECTING)
-        run = Run(queue, scope.launch(Dispatchers.IO) { send(queue, target, config, frameRate, bitrate, audio) })
+        run = Run(queue, scope.launch(ioDispatcher) { send(queue, target, config, frameRate, bitrate, audio) })
     }
 
     fun video(frame: VideoFrame) {
@@ -86,7 +86,7 @@ class Broadcast(private val scope: CoroutineScope) : BroadcastRepository {
     private suspend fun send(queue: Channel<Item>, target: BroadcastTarget, config: ByteArray, frameRate: Int, bitrate: Int, audioFormat: () -> AacFormat?) {
         var tries = 0
         while (currentCoroutineContext().isActive) {
-            val rtmp = RtmpPublisher(target.url, target.key).also { current = it }
+            val rtmp = RtmpPublisher(target.url, target.key, ioDispatcher = ioDispatcher).also { current = it }
             var transcoder: AvcTranscoder? = null
             try {
                 rtmp.connect(scope)

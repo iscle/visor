@@ -7,10 +7,11 @@ import com.macedonga.visor.data.identity.obj
 import com.macedonga.visor.data.identity.path
 import com.macedonga.visor.data.identity.text
 import com.macedonga.visor.data.identity.token.Token
+import com.macedonga.visor.di.IoDispatcher
 import com.macedonga.visor.domain.model.apps.CatalogueApp
 import com.macedonga.visor.domain.repository.apps.AppCatalogueRepository
 import javax.inject.Inject
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -19,9 +20,9 @@ import kotlinx.serialization.json.put
 
 private const val CATALOGUE_DOC = "162073133818421355301019414873"
 
-class AppCatalogue @Inject constructor(private val login: MetaLogin, private val graph: MetaGraph) : AppCatalogueRepository {
+class AppCatalogue @Inject constructor(private val login: MetaLogin, private val graph: MetaGraph, @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher) : AppCatalogueRepository {
     override suspend fun fetch(serial: String, release: String): List<CatalogueApp> =
-        withContext(Dispatchers.IO) { query(login.source.get(), serial, release) }
+        withContext(ioDispatcher) { query(login.source.get(), serial, release) }
 
     /**
      * WearablesAppStoreCatalogQuery, the store's list for [serial] running [osVersion], the glasses' wearables release

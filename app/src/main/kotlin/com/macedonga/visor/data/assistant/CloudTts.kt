@@ -7,6 +7,7 @@ import com.macedonga.visor.data.http.call
 import com.macedonga.visor.data.http.read
 import com.macedonga.visor.data.http.text
 import com.macedonga.visor.data.http.within
+import com.macedonga.visor.di.IoDispatcher
 import com.macedonga.visor.domain.model.assistant.AssistantConfig
 import com.macedonga.visor.domain.util.LooseString
 import com.macedonga.visor.domain.util.VisorJson
@@ -15,7 +16,7 @@ import java.net.URLEncoder
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -39,13 +40,13 @@ private enum class SpeechShape { AUDIO_SPEECH, CHAT_AUDIO }
 
 /** Speech from the cloud service the wearer set: what it says, and which voices it has. */
 @Singleton
-class CloudSpeech @Inject constructor(private val http: OkHttpClient) {
+class CloudSpeech @Inject constructor(private val http: OkHttpClient, @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher) {
     // Which shape each address answers, found on its first call.
     private val shapes = ConcurrentHashMap<String, SpeechShape>()
 
     /** [text] spoken by the cloud speech service. The first call to an address finds out which shape it answers. */
     suspend fun speak(config: AssistantConfig, text: String): SpeechPcm =
-        withContext(Dispatchers.IO) {
+        withContext(ioDispatcher) {
             val base = config.ttsBaseUrl.trim().trimEnd('/')
             if (base.isEmpty()) throw SpeechError("no speech service is set")
             if (config.ttsModel.isBlank()) throw SpeechError("no speech model is chosen")
@@ -66,7 +67,7 @@ class CloudSpeech @Inject constructor(private val http: OkHttpClient) {
      * `{"voices": ["alba", ...]}`, or LocalAI's `{"data": [{"model": ..., "voices": [...]}]}` (from #155). Empty when it
      * has no list, and the voice is then typed in.
      */
-    suspend fun voices(config: AssistantConfig): List<String> = withContext(Dispatchers.IO) {
+    suspend fun voices(config: AssistantConfig): List<String> = withContext(ioDispatcher) {
         val base = config.ttsBaseUrl.trim().trimEnd('/')
         if (base.isEmpty()) return@withContext emptyList()
         val model = config.ttsModel.takeIf { it.isNotBlank() }

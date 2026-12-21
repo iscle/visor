@@ -12,7 +12,7 @@ import com.macedonga.visor.domain.model.glasses.ConnectFailure
 import java.io.IOException
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicInteger
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 
 /** The service class UUID the glasses publish in SDP, SDP attribute 0x0001. SDP maps it to RFCOMM channel 7. */
@@ -23,6 +23,7 @@ class BluetoothRfcommTransport(
     private val context: Context,
     private val address: String,
     private val wireLog: WireLog? = null,
+    private val ioDispatcher: CoroutineDispatcher,
 ) : Transport {
 
     @Volatile
@@ -38,7 +39,7 @@ class BluetoothRfcommTransport(
     @SuppressLint("MissingPermission")
     override suspend fun connect() {
         val before = closes.get()
-        withContext(Dispatchers.IO) {
+        withContext(ioDispatcher) {
             // Never leave the last socket open.
             shutSocket()
             val device = resolve()
@@ -72,10 +73,10 @@ class BluetoothRfcommTransport(
     }
 
     override suspend fun send(frame: ByteArray) {
-        withContext(Dispatchers.IO) { open().send(frame) }
+        withContext(ioDispatcher) { open().send(frame) }
     }
 
-    override suspend fun receive(): ByteArray = withContext(Dispatchers.IO) { open().receive() }
+    override suspend fun receive(): ByteArray = withContext(ioDispatcher) { open().receive() }
 
     override fun handshakeDone() {
         stream?.encrypted = true

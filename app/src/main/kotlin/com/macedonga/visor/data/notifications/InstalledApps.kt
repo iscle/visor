@@ -7,19 +7,20 @@ import android.content.pm.PackageManager
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.drawable.toBitmap
+import com.macedonga.visor.di.IoDispatcher
 import com.macedonga.visor.domain.model.settings.PhoneApp
 import com.macedonga.visor.domain.repository.settings.InstalledAppRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.withContext
 
 @Singleton
-class InstalledApps @Inject constructor(@ApplicationContext private val context: Context) :
+class InstalledApps @Inject constructor(@ApplicationContext private val context: Context, @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher) :
     InstalledAppRepository<ImageBitmap> {
     override suspend fun launchable(sent: Set<String>): List<PhoneApp<ImageBitmap>> =
-        withContext(Dispatchers.IO) {
+        withContext(ioDispatcher) {
             val pm = context.packageManager
             val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
             val listed = pm.queryIntentActivities(intent, 0).map { it.activityInfo.applicationInfo }

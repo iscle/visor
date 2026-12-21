@@ -11,20 +11,20 @@ import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import com.macedonga.visor.domain.model.assistant.PhoneSpeech
 import com.macedonga.visor.domain.model.assistant.PhoneSpeechException
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
-import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** One Opus packet and how long it plays. */
 class OpusPacket(val data: ByteArray, val durationUs: Long)
@@ -33,7 +33,7 @@ class OpusPacket(val data: ByteArray, val durationUs: Long)
  * Text to what the glasses play: the phone's own TextToSpeech, resampled to 48 kHz mono, encoded
  * to raw Opus packets by the platform encoder.
  */
-class Voice(private val context: Context) {
+class Voice(private val context: Context, private val defaultDispatcher: CoroutineDispatcher) {
 
     private val lock = Mutex()
     private var tts: TextToSpeech? = null
@@ -46,7 +46,7 @@ class Voice(private val context: Context) {
     suspend fun speak(text: String, locale: Locale): List<OpusPacket> = lock.withLock {
         val wav = File(context.cacheDir, "assistant-tts.wav")
         synthesize(text, locale, wav)
-        withContext(Dispatchers.Default) {
+        withContext(defaultDispatcher) {
             val pcm = parseWav(wav.readBytes())
             encodeOpus(resample(pcm.samples, pcm.rate, 48_000))
         }
@@ -54,7 +54,7 @@ class Voice(private val context: Context) {
 
     /** Audio synthesised elsewhere, such as by a cloud voice, as the same packets. */
     suspend fun encode(pcm: SpeechPcm): List<OpusPacket> =
-        withContext(Dispatchers.Default) { encodeOpus(resample(pcm.samples, pcm.rate, 48_000)) }
+        withContext(defaultDispatcher) { encodeOpus(resample(pcm.samples, pcm.rate, 48_000)) }
 
     private suspend fun synthesize(text: String, locale: Locale, out: File) {
         val engine = ready()

@@ -6,6 +6,7 @@ import android.net.Uri
 import android.provider.MediaStore
 import com.macedonga.visor.data.media.Albums
 import com.macedonga.visor.di.CoroutineScopes
+import com.macedonga.visor.di.IoDispatcher
 import com.macedonga.visor.domain.model.media.AacFormat
 import com.macedonga.visor.domain.model.media.LiveSettings
 import com.macedonga.visor.domain.model.media.RecordStart
@@ -18,7 +19,7 @@ import java.util.Date
 import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -32,13 +33,13 @@ import kotlinx.coroutines.withContext
  * broadcasting. Fed by [LiveStream] with every frame and audio packet as it arrives.
  */
 @Singleton
-class LiveOutputs @Inject constructor(@ApplicationContext private val context: Context, private val albums: Albums, scopes: CoroutineScopes) : LiveOutputRepository {
+class LiveOutputs @Inject constructor(@ApplicationContext private val context: Context, private val albums: Albums, scopes: CoroutineScopes, @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher) : LiveOutputRepository {
     private val scope = scopes.io("LiveOutputs")
     private val replayLock = Mutex()
     private val recordLock = Mutex()
 
     override val replay = ReplayRing(LiveSettings().replaySeconds * 1_000_000L)
-    override val broadcast = Broadcast(scope)
+    override val broadcast = Broadcast(scope, ioDispatcher = ioDispatcher)
 
     private val _recording = MutableStateFlow<RecordingState?>(null)
     override val recording: StateFlow<RecordingState?> = _recording.asStateFlow()
@@ -105,7 +106,7 @@ class LiveOutputs @Inject constructor(@ApplicationContext private val context: C
     }
 
     override suspend fun startRecording(): RecordStart = recordLock.withLock {
-        withContext(Dispatchers.IO) {
+        withContext(ioDispatcher) {
             val c = config ?: return@withContext RecordStart.NOT_READY
             if (mp4 != null) return@withContext RecordStart.STARTED
             val now = System.currentTimeMillis()
@@ -117,7 +118,7 @@ class LiveOutputs @Inject constructor(@ApplicationContext private val context: C
     }
 
     override suspend fun stopRecording(): String? = recordLock.withLock {
-        withContext(Dispatchers.IO) {
+        withContext(ioDispatcher) {
             val r = mp4 ?: return@withContext null
             mp4 = null
             _recording.value = null
@@ -126,7 +127,7 @@ class LiveOutputs @Inject constructor(@ApplicationContext private val context: C
     }
 
     override suspend fun saveReplay(): String? = replayLock.withLock {
-        withContext(Dispatchers.IO) {
+        withContext(ioDispatcher) {
             val held = replay.take() ?: return@withContext null
             val duration = (held.video.last().ptsUs - held.video.first().ptsUs) / 1000
             val takenAt = System.currentTimeMillis() - duration
@@ -143,12 +144,12 @@ class LiveOutputs @Inject constructor(@ApplicationContext private val context: C
         }
     }
 
-    override suspend fun saveFrame(): String? = withContext(Dispatchers.IO) {
+    override suspend fun saveFrame(): String? = withContext(ioDispatcher) {
         val jpeg = replay.lastPicture()?.let { grabJpeg(it, quality = 95) } ?: return@withContext null
         savePhoto(jpeg, System.currentTimeMillis())
     }
 
-    override suspend fun savePhoto(bytes: ByteArray, takenAt: Long, heic: Boolean): String? = withContext(Dispatchers.IO) {
+    override suspend fun savePhoto(bytes: ByteArray, takenAt: Long, heic: Boolean): String? = withContext(ioDispatcher) {
         val path = albums.photosPath()
         val values = ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME, "Visor_${stamp(takenAt)}" + if (heic) ".heic" else ".jpg")
