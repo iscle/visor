@@ -68,7 +68,7 @@ class Assembly(
                     capture.type,
                     capture.takenAtMillis ?: System.currentTimeMillis(),
                     capture.landscape,
-                    capture.steadiness
+                    capture.stabilization
                 )
             ),
         )
@@ -141,7 +141,7 @@ class Assembly(
                     "hyperlapsed".takeIf { finished?.hyperlapsed == true },
                 )
                 say("Saved a ${(what + "video").joinToString(" ")}: $where")
-                Kept(handle, uri.toString(), type, takenAt, lat = place?.lat, lon = place?.lon)
+                Kept(handle, uri.toString(), type, takenAt, lat = place?.lat, lon = place?.lng)
             }
 
             else -> {
@@ -171,7 +171,7 @@ class Assembly(
                         CaptureType.PHOTO,
                         takenAt,
                         lat = place?.lat,
-                        lon = place?.lon
+                        lon = place?.lng
                     )
                 }
             }
@@ -237,7 +237,7 @@ class Assembly(
             keyFrameUs = keyUs,
             shutterNs = shutterNs,
             lat = place?.lat,
-            lon = place?.lon,
+            lon = place?.lng,
         )
     }
 

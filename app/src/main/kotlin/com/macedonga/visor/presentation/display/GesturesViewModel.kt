@@ -27,8 +27,8 @@ class GesturesViewModel @Inject constructor(
     private val connection: GlassesRepository
 ) : ViewModel() {
     val state: StateFlow<GesturesUiState> =
-        uiState(bandRepository.state, bands.known, connection.pair) {
-            GesturesUiState(bandRepository.state.value, bands.known.value, connection.pair.value)
+        uiState(bandRepository.state, bands.known, connection.pairSerial) {
+            GesturesUiState(bandRepository.state.value, bands.known.value, connection.pairSerial.value)
         }
 
     val gestures: SharedFlow<BandGesture> = bandRepository.gestures

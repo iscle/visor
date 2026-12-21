@@ -27,7 +27,7 @@ import com.macedonga.visor.domain.model.assistant.TurnSource
 import com.macedonga.visor.domain.model.display.CaptionLine
 import com.macedonga.visor.domain.model.display.CaptionsState
 import com.macedonga.visor.domain.model.display.SavedCaptions
-import com.macedonga.visor.domain.model.glasses.DeviceInfo
+import com.macedonga.visor.domain.model.glasses.PeerBuildInfo
 import com.macedonga.visor.domain.model.glasses.DeviceState
 import com.macedonga.visor.domain.model.glasses.FrameStyle
 import com.macedonga.visor.domain.model.glasses.GlassesBattery
@@ -198,7 +198,7 @@ class StoredJsonTest {
         Assembly(context, reach().albums(), index, PlaceLog(context), {}, { saved.ids += it }, { h, why -> saved.ids += "$h: $why" }, { false }, { _, _ -> true }, testScopes())
 
     @Test fun `a capture on its way - the note beside its pieces`() {
-        val video = Capture("cap", 3074, listOf(Asset("v", 1, 10), Asset("imu", 3, 5)), 1_700_000_000_000_000_000, landscape = true, steadiness = 2)
+        val video = Capture("cap", 3074, listOf(Asset("v", 1, 10), Asset("imu", 3, 5)), 1_700_000_000_000_000_000, landscape = true, stabilization = 2)
         val piece = File.createTempFile("piece", "bin").apply { writeText("log") }
         assembly(Saved()).take(video, "imu", piece)
         Golden.check("stored/staging-meta", file("staging/cap/meta.json").readText())
@@ -412,8 +412,8 @@ class StoredJsonTest {
         val l = reach().lastSeen()
         l.record(
             GlassesState(
-                GlassesTarget(GlassesLink.Bluetooth("AA:BB:CC:DD:EE:01"), "S1"), link = LinkState.READY, info = DeviceInfo("Meta/x/stella:14/i/1:user/release-keys", "S1"),
-                device = DeviceState(battery = GlassesBattery(81, true, "", "", 4.0, 31.0), hinge = "CLOSED", storage = Storage(9_000, 30_000), volume = Volume(3, 40, "")),
+                GlassesTarget(GlassesLink.Bluetooth("AA:BB:CC:DD:EE:01"), "S1"), link = LinkState.READY, buildInfo = PeerBuildInfo("Meta/x/stella:14/i/1:user/release-keys", "S1"),
+                deviceState = DeviceState(battery = GlassesBattery(81, true, "", "", 4.0, 31.0), hinge = "CLOSED", storage = Storage(9_000, 30_000), volume = Volume(3, 40, "")),
             ),
         )
         Golden.check("stored/last-seen", AppDisk.saved(Shelf.PAIRS, "pairs_seen")) { Golden.hide(it, "at", Golden.MILLIS) }

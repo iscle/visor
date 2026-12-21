@@ -57,7 +57,7 @@ import com.macedonga.visor.presentation.stage.LocalStage
 import com.macedonga.visor.presentation.stage.StageHolder
 import com.macedonga.visor.presentation.stage.StageLight
 import com.macedonga.visor.presentation.stage.look
-import com.macedonga.visor.presentation.stage.moodAway
+import com.macedonga.visor.presentation.stage.statusAway
 import com.macedonga.visor.presentation.stage.nod
 import com.macedonga.visor.presentation.stage.shake
 import com.macedonga.visor.presentation.theme.Visor
@@ -103,7 +103,7 @@ fun SettingsHost(model: SettingsHostViewModel = hiltViewModel(), seeThrough: Boo
     val ready = ui.glasses.link == LinkState.READY
     // A page opened with the glasses ready reads them.
     LaunchedEffect(Unit) { if (ready) model.readSettings() }
-    StageLight(ui.glasses.moodAway(live = false, last = stage.mood).look(colors))
+    StageLight(ui.glasses.statusAway(live = false, last = stage.mood).look(colors))
     Nods(model.settingsState, model.map, stage, haptics)
 
     val notice = remember { PageNotice() }

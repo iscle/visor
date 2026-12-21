@@ -4,6 +4,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.macedonga.visor.data.identity.IdentityBundle
 import com.macedonga.visor.data.preferences.PhoneSteady
 import com.macedonga.visor.domain.model.glasses.*
+import com.macedonga.visor.domain.model.glasses.PeerBuildInfo
 import dagger.hilt.android.EntryPointAccessors
 import java.io.File
 import kotlinx.coroutines.runBlocking
@@ -29,8 +30,8 @@ class PhoneSteadyTest {
         // The next start of the app, when the pair is known from the beginning.
         AppDisk.reopen()
         val r = graph()
-        assertEquals("S", r.connection().pair.value)
-        if (build != null) r.lastSeen().record(GlassesState(target = GlassesTarget(GlassesLink.Bluetooth("AA:BB:CC:DD:EE:01"), "S"), info = DeviceInfo(build, "S")))
+        assertEquals("S", r.connection().pairSerial.value)
+        if (build != null) r.lastSeen().record(GlassesState(target = GlassesTarget(GlassesLink.Bluetooth("AA:BB:CC:DD:EE:01"), "S"), buildInfo = PeerBuildInfo(build, "S")))
         return PhoneSteady(OwnDisk().stores, r.glassesSettings(), r.lastSeen(), r.connection(), testScopes()).on.value
     }
 

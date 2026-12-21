@@ -69,8 +69,8 @@ fun GlassesPage(open: (NavKey) -> Unit, model: GlassesPageViewModel = hiltViewMo
     }
     val ready = ui.glasses.link == LinkState.READY
     val searching = ui.running && !ready && ui.glasses.link != LinkState.DISCONNECTED && ui.glasses.link != LinkState.LOST
-    val device = ui.glasses.device
-    val info = ui.glasses.info
+    val device = ui.glasses.deviceState
+    val info = ui.glasses.buildInfo
     val serial = ui.glasses.target?.serial ?: info?.serial
     val name = pairName(serial?.let { ui.seen[it] }, ui.look)
     var renaming by remember { mutableStateOf(false) }
@@ -121,7 +121,7 @@ fun GlassesPage(open: (NavKey) -> Unit, model: GlassesPageViewModel = hiltViewMo
                 // Away, the last reading the home kept, dimmed.
                 val last by model.lastBattery.collectAsStateWithLifecycle()
                 val glassesNow = device?.battery?.percent?.toInt()
-                val caseNow = device?.case?.levelPercent()
+                val caseNow = device?.caseBattery?.levelPercent()
                 Readout(
                     stringResource(R.string.glasses_battery),
                     (glassesNow ?: last?.glasses)?.let { "$it%" },
@@ -131,7 +131,7 @@ fun GlassesPage(open: (NavKey) -> Unit, model: GlassesPageViewModel = hiltViewMo
                 (caseNow ?: last?.case)?.let { case ->
                     Readout(
                         stringResource(R.string.glasses_case_label), "$case%",
-                        device?.case?.charging == true, fresh = caseNow != null,
+                        device?.caseBattery?.charging == true, fresh = caseNow != null,
                     )
                 }
             }

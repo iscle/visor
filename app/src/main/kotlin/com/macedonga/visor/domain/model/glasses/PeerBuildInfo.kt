@@ -1,15 +1,15 @@
 package com.macedonga.visor.domain.model.glasses
 
 /** svc100 (peer_build_info) device identity: build fingerprint and serial. */
-data class DeviceInfo(
+data class PeerBuildInfo(
     val build: String,
     val serial: String,
     val deviceUuid: String = "",
-    val model: String = "",
+    val codeName: String = "",
     /** The wearables release version (field 9), e.g. 129.0.0.218.272: the store asks by it. */
     val wearablesRelease: String = "",
     /** The classic (BR/EDR) address (field 6), as AA:BB:CC:DD:EE:FF. */
-    val btcAddress: String = "",
+    val classicAddress: String = "",
 )
 
 /** A build fingerprint's parts, "Meta/<product>/<device>:14/<id>/<firmware>:<type>/release-keys"; [device] lowercase. */

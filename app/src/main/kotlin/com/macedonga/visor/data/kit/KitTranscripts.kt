@@ -57,7 +57,7 @@ class KitTranscripts @Inject constructor(
     private var shared: SharedFlow<Result<Transcript>>? = null
 
     fun transcripts(caller: Caller, request: TranscriptRequest): Flow<Transcript> {
-        if (((connection.state.value.info?.build).productId()).isDisplayProduct()) return displayTranscripts(
+        if (((connection.state.value.buildInfo?.build).productId()).isDisplayProduct()) return displayTranscripts(
             caller,
             request
         )

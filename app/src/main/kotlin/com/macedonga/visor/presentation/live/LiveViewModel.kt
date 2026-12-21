@@ -176,7 +176,7 @@ class LiveViewModel @Inject constructor(
     /** Saved Wi-Fi networks on Display glasses when connected, else empty. */
     suspend fun savedNetworks(): List<String> {
         val state = connection.state.value
-        if (state.link != LinkState.READY || !((state.info?.build).productId()).isDisplayProduct()) return emptyList()
+        if (state.link != LinkState.READY || !((state.buildInfo?.build).productId()).isDisplayProduct()) return emptyList()
         return try {
             wifi.saved().orEmpty()
         } catch (cancelled: CancellationException) {

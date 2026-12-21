@@ -170,7 +170,7 @@ fun LiveScreen(
     // The temples as the glasses report them; streaming means open.
     val closed = when {
         shown || ui.status.phase == LivePhase.RUNNING || ui.status.phase == LivePhase.RESTARTING -> false
-        ui.glasses.link == LinkState.READY -> ui.glasses.device?.hinge?.let { it == HINGE_CLOSED }
+        ui.glasses.link == LinkState.READY -> ui.glasses.deviceState?.hinge?.let { it == HINGE_CLOSED }
             ?: stage.lastFolded
 
         else -> stage.lastFolded

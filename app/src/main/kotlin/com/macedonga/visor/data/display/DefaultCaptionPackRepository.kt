@@ -71,7 +71,7 @@ class DefaultCaptionPackRepository @Inject constructor(
     private val scope = scopes.io("CaptionPacks")
 
     @Volatile
-    private var wearing = connection.pair.value
+    private var wearing = connection.pairSerial.value
     private val saved =
         PerPair(stores, "caption_packs", emptySet(), SetSerializer(String.serializer()))
     private val dir = File(context.filesDir, "caption_packs")
@@ -86,7 +86,7 @@ class DefaultCaptionPackRepository @Inject constructor(
 
     init {
         scope.launch {
-            connection.pair.filterNotNull().distinctUntilChanged().collect { serial ->
+            connection.pairSerial.filterNotNull().distinctUntilChanged().collect { serial ->
                 if (serial == wearing) return@collect
                 wearing = serial
                 _installed.value = saved[serial]

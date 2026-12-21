@@ -37,8 +37,8 @@ class PhoneSteady @Inject constructor(
     private val scope = scopes.default("PhoneSteady")
 
     // The pair's product as last heard, until the glasses connect and say it themselves.
-    val on: StateFlow<Boolean> = combine(choice.state, settings.state, lastSeen.seen, connection.pair) { c, s, seen, pair -> resolve(c.on, s.product ?: seen[pair]?.product) }
-        .stateIn(scope, SharingStarted.Eagerly, resolve(choice.value.on, settings.state.value.product ?: lastSeen.seen.value[connection.pair.value]?.product))
+    val on: StateFlow<Boolean> = combine(choice.state, settings.state, lastSeen.seen, connection.pairSerial) { c, s, seen, pair -> resolve(c.on, s.product ?: seen[pair]?.product) }
+        .stateIn(scope, SharingStarted.Eagerly, resolve(choice.value.on, settings.state.value.product ?: lastSeen.seen.value[connection.pairSerial.value]?.product))
 
     fun set(on: Boolean) = choice.update { Steady(on) }
 

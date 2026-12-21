@@ -78,9 +78,9 @@ import com.macedonga.visor.domain.model.glasses.PAIR_NAME_MAX
 import com.macedonga.visor.domain.model.glasses.hasCamera
 import com.macedonga.visor.domain.model.glasses.isDisplayBuild
 import com.macedonga.visor.domain.model.glasses.isDisplayProduct
-import com.macedonga.visor.domain.model.glasses.mood
+import com.macedonga.visor.domain.model.glasses.status
 import com.macedonga.visor.domain.model.glasses.productId
-import com.macedonga.visor.domain.model.glasses.restingMood
+import com.macedonga.visor.domain.model.glasses.restingStatus
 import com.macedonga.visor.domain.model.media.moments
 import com.macedonga.visor.presentation.common.REPO_URL
 import com.macedonga.visor.presentation.common.openAppPage
@@ -246,12 +246,12 @@ fun HomeScreen(
         transferring -> GlassesStatus.IMPORTING
         ui.live && ui.glasses.link != LinkState.READY -> GlassesStatus.RECORDING
         (ui.importing || ui.importView.settling || liveSettling) && ui.glasses.link != LinkState.READY -> GlassesStatus.CONNECTED
-        disconnected -> ui.lastPosture.restingMood(ui.nearby)
+        disconnected -> ui.lastPosture.restingStatus(ui.nearby)
         // Once a try goes unanswered, the home keeps one word, from how the glasses were when they went quiet.
-        ui.glasses.link != LinkState.READY && ui.glasses.target != null && unanswered -> ui.lastPosture.restingMood(ui.nearby
+        ui.glasses.link != LinkState.READY && ui.glasses.target != null && unanswered -> ui.lastPosture.restingStatus(ui.nearby
         )
 
-        else -> ui.glasses.mood(ui.live)
+        else -> ui.glasses.status(ui.live)
     }
     val colors = Visor.colors
     // At launch the light comes up from dark.
@@ -375,7 +375,7 @@ fun HomeScreen(
                     }
                 } else null
             item(key = "hero") {
-                val here = (ready && ui.glasses.device != null) || ui.importing
+                val here = (ready && ui.glasses.deviceState != null) || ui.importing
                 val lastCapture = if (elsewhere) null else listOfNotNull(
                     ui.shots.firstOrNull()?.takenAt,
                     ui.captures.mapNotNull { it.takenAtMillis }.maxOrNull()
@@ -446,7 +446,7 @@ fun HomeScreen(
                 }
             }
             // The Display's tools, for a Display: known by its build while connected, by what it last said while away.
-            if (!elsewhere && ((ui.glasses.info?.build).isDisplayBuild() || ui.selectedProduct.isDisplayProduct())) {
+            if (!elsewhere && ((ui.glasses.buildInfo?.build).isDisplayBuild() || ui.selectedProduct.isDisplayProduct())) {
                 item(key = "display") {
                     DisplayShelf(
                         onDisplayTool,
@@ -458,7 +458,7 @@ fun HomeScreen(
             }
             item(key = "places") {
                 val camera =
-                    elsewhere || ((ui.glasses.info?.build).productId() ?: ui.selectedProduct).hasCamera()
+                    elsewhere || ((ui.glasses.buildInfo?.build).productId() ?: ui.selectedProduct).hasCamera()
                 Places(
                     onMedia,
                     onLive,
@@ -575,8 +575,8 @@ fun HomeScreen(
                                     )
                                 )
                             }, onSetUp = onSetUp, onChangeOwner = onChangeOwner,
-                            band = ui.glasses.device?.bandBattery ?: ours?.battery,
-                            bandCharging = ui.glasses.device?.bandCharging
+                            band = ui.glasses.deviceState?.bandBattery ?: ours?.battery,
+                            bandCharging = ui.glasses.deviceState?.bandCharging
                                 ?: (ours?.charging == true),
                         )
                     }

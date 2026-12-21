@@ -51,7 +51,7 @@ class DefaultFeatureRepository @Inject constructor(
     private val scope = scopes.default("Features")
 
     @Volatile
-    private var wearing = connection.pair.value
+    private var wearing = connection.pairSerial.value
     private val saved = PerPair(stores, "features", Marked(), Marked.serializer())
     private val mine get() = saved[wearing]
 
@@ -84,7 +84,7 @@ class DefaultFeatureRepository @Inject constructor(
     init {
         // Another pair has its own marks, sound and test.
         scope.launch {
-            connection.pair.filterNotNull().distinctUntilChanged().collect { serial ->
+            connection.pairSerial.filterNotNull().distinctUntilChanged().collect { serial ->
                 if (serial == wearing) return@collect
                 wearing = serial
                 flush.drop()
@@ -115,7 +115,7 @@ class DefaultFeatureRepository @Inject constructor(
             val marks =
                 combine(checking, refused, restart, problem) { c, f, r, p -> Marks(c, f, r, p) }
             val device =
-                connection.state.map { (it.info?.build).parseBuild()?.device }.distinctUntilChanged()
+                connection.state.map { (it.buildInfo?.build).parseBuild()?.device }.distinctUntilChanged()
             combine(config.state, settings.state, queued, marks, device) { c, s, q, m, d ->
                 FeaturesState(
                     standings = Feature.entries.associateWith {
@@ -151,7 +151,7 @@ class DefaultFeatureRepository @Inject constructor(
 
     override fun set(feature: Feature, on: Boolean): Boolean {
         if (!ready) return false
-        val gates = feature.gatesFor((connection.state.value.info?.build).parseBuild()?.device)
+        val gates = feature.gatesFor((connection.state.value.buildInfo?.build).parseBuild()?.device)
         if (gates.any { it is Gate.Config } && config.state.value.params.isEmpty()) return false
         problem.value = null
         refused.update { it - feature }

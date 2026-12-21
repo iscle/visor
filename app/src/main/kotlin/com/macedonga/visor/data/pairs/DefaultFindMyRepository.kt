@@ -61,7 +61,7 @@ class DefaultFindMyRepository @Inject constructor(
 
     init {
         scope.launch {
-            connection.pair.collect {
+            connection.pairSerial.collect {
                 _place.value = it?.let(saved.value::get)
                 // Another pair may well have the service: what this one said no longer holds.
                 if (_ring.value !in BUSY) _ring.value = RingPhase.IDLE
@@ -84,12 +84,12 @@ class DefaultFindMyRepository @Inject constructor(
         val fix = location.fix() ?: return
         val place = GlassesPlace(fix.latitude, fix.longitude, if (fix.hasAccuracy()) fix.accuracy else null, System.currentTimeMillis(), connected)
         saved.update { it + (serial to place) }
-        if (serial == connection.pair.value) _place.value = place
+        if (serial == connection.pairSerial.value) _place.value = place
     }
 
     override fun forget(serial: String) {
         saved.update { it - serial }
-        if (serial == connection.pair.value) _place.value = null
+        if (serial == connection.pairSerial.value) _place.value = null
     }
 
     override fun ring() {
@@ -117,7 +117,7 @@ class DefaultFindMyRepository @Inject constructor(
 
     /** Out of reach: only glasses with their own internet (Meta's cellular model) hear Meta's server. */
     private suspend fun relay(): RingPhase {
-        val serial = connection.pair.value ?: return RingPhase.NOT_CONNECTED
+        val serial = connection.pairSerial.value ?: return RingPhase.NOT_CONNECTED
         if (lastSeen.seen.value[serial]?.product != CELLULAR) return RingPhase.NOT_CONNECTED
         val vars = buildJsonObject {
             put("device_serial", serial)

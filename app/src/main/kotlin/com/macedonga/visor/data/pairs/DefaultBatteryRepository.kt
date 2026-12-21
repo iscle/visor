@@ -69,20 +69,20 @@ class DefaultBatteryRepository @Inject constructor(
 
     init {
         scope.launch {
-            connection.pair.collect { pair ->
+            connection.pairSerial.collect { pair ->
                 serial = pair
                 points = pair?.let { kept.read(it, System.currentTimeMillis()) }.orEmpty()
                 show()
             }
         }
         scope.launch {
-            connection.state.map { s -> s.target?.serial to s.device?.battery?.let { it.percent.toInt() to it.charging } }.distinctUntilChanged().collect { (pair, now) ->
+            connection.state.map { s -> s.target?.serial to s.deviceState?.battery?.let { it.percent.toInt() to it.charging } }.distinctUntilChanged().collect { (pair, now) ->
                 if (pair != null && now != null) note(pair, BatteryPoint(System.currentTimeMillis(), now.first, now.second))
             }
         }
         // The last percents take long: the time left is worked out again while nothing new is read.
         scope.launch {
-            connection.state.map { it.device?.battery?.charging == true }.distinctUntilChanged().collectLatest { charging ->
+            connection.state.map { it.deviceState?.battery?.charging == true }.distinctUntilChanged().collectLatest { charging ->
                 while (charging) {
                     delay(AGAIN_MS)
                     show()

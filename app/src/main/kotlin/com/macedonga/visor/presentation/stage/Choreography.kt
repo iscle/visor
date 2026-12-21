@@ -16,7 +16,7 @@ import com.macedonga.visor.domain.model.glasses.GlassesState
 import com.macedonga.visor.domain.model.glasses.GlassesStatus
 import com.macedonga.visor.domain.model.glasses.HINGE_CLOSED
 import com.macedonga.visor.domain.model.glasses.LinkState
-import com.macedonga.visor.domain.model.glasses.mood
+import com.macedonga.visor.domain.model.glasses.status
 import kotlin.math.PI
 import kotlin.math.sin
 import kotlinx.coroutines.delay
@@ -24,7 +24,7 @@ import kotlinx.coroutines.launch
 
 /** Folded unless connected with the hinge open; while Bluetooth is paused the last reading holds. */
 fun GlassesState.closed(mood: GlassesStatus, lastFolded: Boolean): Boolean = when (mood) {
-    GlassesStatus.CONNECTED, GlassesStatus.RECORDING, GlassesStatus.LOW_BATTERY, GlassesStatus.IMPORTING -> this.device?.hinge?.let { it == HINGE_CLOSED }
+    GlassesStatus.CONNECTED, GlassesStatus.RECORDING, GlassesStatus.LOW_BATTERY, GlassesStatus.IMPORTING -> this.deviceState?.hinge?.let { it == HINGE_CLOSED }
         ?: lastFolded
 
     else -> true
@@ -46,7 +46,7 @@ fun Choreography(
         lastMood = mood
     }
     // Only a photo taken while the screen is up flashes, not the last one the glasses still report.
-    val camera = state.device?.camera
+    val camera = state.deviceState?.camera
     var primed by remember { mutableStateOf(false) }
     LaunchedEffect(camera) {
         if (primed && camera == CAMERA_PHOTO_STARTED) {
@@ -56,7 +56,7 @@ fun Choreography(
         primed = true
     }
     // The model's LED is the front capture light; the status LED (lit while charging) is another one.
-    val ledOn = state.device?.led?.privacyLedActive == true
+    val ledOn = state.deviceState?.led?.privacyLedActive == true
     LaunchedEffect(light, ledOn, mood) {
         snapshotFlow { light.tick.longValue }.collect {
             pose.led = when {
@@ -106,9 +106,9 @@ internal fun Hinge(closed: Boolean, pose: GlassesPose, arrival: suspend () -> Un
 }
 
 /** The home's last mood, kept true away from it: ready, the glasses speak for themselves; gone, a mood that needs them searches. */
-fun GlassesState.moodAway(live: Boolean, last: GlassesStatus): GlassesStatus = when {
+fun GlassesState.statusAway(live: Boolean, last: GlassesStatus): GlassesStatus = when {
     this.target == null -> GlassesStatus.ABSENT
-    this.link == LinkState.READY -> this.mood(live)
+    this.link == LinkState.READY -> this.status(live)
     last in setOf(
         GlassesStatus.CONNECTED,
         GlassesStatus.CHARGING,

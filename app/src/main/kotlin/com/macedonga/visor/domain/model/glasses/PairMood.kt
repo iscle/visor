@@ -15,7 +15,7 @@ fun GlassesStatus.shownBattery(live: GlassesBattery?, liveCase: Int?, remembered
 }
 
 /** The word for a pair that has gone quiet, from how it last was. */
-fun LastPosture.restingMood(nearby: Boolean): GlassesStatus = when {
+fun LastPosture.restingStatus(nearby: Boolean): GlassesStatus = when {
     this.inCase -> GlassesStatus.IN_CASE
     this.folded || nearby -> GlassesStatus.ASLEEP
     else -> GlassesStatus.FAR

@@ -102,7 +102,7 @@ class FakeGlasses(private val reach: StoreReach, private val build: String = GEN
     fun connect(serial: String, address: String = address(serial)) {
         runBlocking { reach.connection().stop() }
         reach.connection().start(scope, GlassesTarget(GlassesLink.Bluetooth(address), serial))
-        reach.connection().state.await { it.target?.serial == serial && it.link == LinkState.READY && it.info != null }
+        reach.connection().state.await { it.target?.serial == serial && it.link == LinkState.READY && it.buildInfo != null }
         reach.settings().state.await { it.pair == serial && it.unserved }
     }
 

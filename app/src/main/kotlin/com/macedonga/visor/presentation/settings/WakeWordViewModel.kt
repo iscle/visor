@@ -32,7 +32,7 @@ class WakeWordViewModel @Inject constructor(
     val settingsState: StateFlow<SettingsState> = settings.state
 
     // Enrolled on the glasses: each pair has its own phrase.
-    private val _enrolled = MutableStateFlow(enrolledOn(connection.pair.value))
+    private val _enrolled = MutableStateFlow(enrolledOn(connection.pairSerial.value))
 
     /** The phrase last enrolled from here on the current pair. */
     val enrolled: StateFlow<String?> = _enrolled.asStateFlow()
@@ -57,8 +57,8 @@ class WakeWordViewModel @Inject constructor(
 
     init {
         // Another screen's enrolment counts here too: each screen has its own ViewModel.
-        viewModelScope.launch { connection.pair.collect { _enrolled.value = enrolledOn(it) } }
-        viewModelScope.launch { phrases.kept.collect { _enrolled.value = enrolledOn(connection.pair.value) } }
+        viewModelScope.launch { connection.pairSerial.collect { _enrolled.value = enrolledOn(it) } }
+        viewModelScope.launch { phrases.kept.collect { _enrolled.value = enrolledOn(connection.pairSerial.value) } }
         // A success that comes after the wait gave up still counts, here and on the screen.
         viewModelScope.launch {
             assistant.wakeWord.results.collect { r ->
@@ -66,7 +66,7 @@ class WakeWordViewModel @Inject constructor(
                 val name = r.wakeword.ifEmpty { _phrase.value }
                 // The Meta AI row's own model has no phrase of its own.
                 if (name.isBlank()) return@collect
-                keep(connection.pair.value, name)
+                keep(connection.pairSerial.value, name)
                 if (_step.value is WakeStep.Failed || _step.value is WakeStep.Enrolling) _step.value = WakeStep.Enrolled(name)
             }
         }
@@ -76,7 +76,7 @@ class WakeWordViewModel @Inject constructor(
 
     private fun keep(pair: String?, name: String) {
         phrases.keep(pair, name)
-        if (pair != connection.pair.value) return
+        if (pair != connection.pairSerial.value) return
         assistant.customWakePhrase = name
         _enrolled.value = name
     }
@@ -89,7 +89,7 @@ class WakeWordViewModel @Inject constructor(
         clips.clear()
         _step.value = WakeStep.Phrase
         // A session left open (the app killed, a reinstall) keeps the glasses from waking on "Hey Meta".
-        val pair = connection.pair.value
+        val pair = connection.pairSerial.value
         (phrases.openSessions(pair).map { Session(pair, it) } - setOfNotNull(session)).forEach(::close)
     }
 
@@ -104,7 +104,7 @@ class WakeWordViewModel @Inject constructor(
     // as does one on a pair that is no longer the current one.
     private fun close(open: Session) {
         lasting.launch {
-            if (open.pair == connection.pair.value && assistant.wakeWord.end(open.id)) phrases.mark(open.pair, open.id, open = false)
+            if (open.pair == connection.pairSerial.value && assistant.wakeWord.end(open.id)) phrases.mark(open.pair, open.id, open = false)
         }
     }
 
@@ -122,7 +122,7 @@ class WakeWordViewModel @Inject constructor(
         clips.clear()
         leave()
         starting = viewModelScope.launch {
-            val pair = connection.pair.value
+            val pair = connection.pairSerial.value
             session = assistant.wakeWord.begin(text)?.let { Session(pair, it) }?.also { phrases.mark(pair, it.id, open = true) } ?: run {
                 _step.value = WakeStep.Failed(null, R.string.ww_no_link)
                 return@launch
@@ -149,9 +149,9 @@ class WakeWordViewModel @Inject constructor(
     private suspend fun enroll() {
         _step.value = WakeStep.Enrolling
         val text = _phrase.value
-        val pair = session?.pair ?: connection.pair.value
+        val pair = session?.pair ?: connection.pairSerial.value
         // The takes are for the pair they were begun on; another that took its place meanwhile does not get them.
-        val result = if (pair == connection.pair.value) assistant.wakeWord.enroll(text, clips.toList()) else null
+        val result = if (pair == connection.pairSerial.value) assistant.wakeWord.enroll(text, clips.toList()) else null
         leave()
         if (result?.success == true) {
             val name = result.wakeword.ifEmpty { text }

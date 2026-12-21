@@ -285,7 +285,7 @@ class DefaultMediaImportRepository @Inject constructor(
 
     override fun refresh() {
         // Glasses with no camera keep no captures.
-        if (!((connection.state.value.info?.build).productId()).hasCamera()) return
+        if (!((connection.state.value.buildInfo?.build).productId()).hasCamera()) return
         connection.submit { it.enumerateCaptures() }
     }
 

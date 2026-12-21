@@ -68,7 +68,7 @@ fun ByteArray.parseCapture(): Capture? {
         assets,
         readable { meta?.timestampNs() } ?: 0,
         landscape = readable { meta?.aspectRatio() } == 1,
-        steadiness = readable { meta?.video()?.stabilization() } ?: 0,
+        stabilization = readable { meta?.video()?.stabilization() } ?: 0,
     )
 }
 

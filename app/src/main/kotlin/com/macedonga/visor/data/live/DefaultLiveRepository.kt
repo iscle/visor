@@ -378,7 +378,7 @@ class DefaultLiveRepository(
         _auto.value = auto
         pilot.reset(System.currentTimeMillis())
         _rung.value = Rung(quality, bitrate, frameRate)
-        _device.value = connection.state.value.device
+        _device.value = connection.state.value.deviceState
         _health.value = StreamHealth()
         _status.value = LiveStatus(LivePhase.WIFI)
         _since.value = 0
@@ -564,7 +564,7 @@ class DefaultLiveRepository(
         if (_status.value.phase != LivePhase.RESTARTING) fail(problem)
     }
 
-    private fun inCase() = connection.state.value.device?.let { it.battery?.charging == true && it.hinge != "OPEN" } == true
+    private fun inCase() = connection.state.value.deviceState?.let { it.battery?.charging == true && it.hinge != "OPEN" } == true
 
     // A Wi-Fi stream between sessions: its stream went with the old one, and Bluetooth has none (it answers 0xc001).
     private val noSession: Boolean get() = params?.overWifi == true && wifi == null
@@ -871,7 +871,7 @@ class DefaultLiveRepository(
             event.serviceId == SVC_STATUS && event.messageType == SnApp.MT_START_APP_RESPONSE ->
                 startAnswer?.complete(CompanionDeviceStartAppResponse.parseFrom(event.payload).errorCodeValue)
             event.serviceId == SVC_STATUS && event.messageType.isDeviceStateType() -> runCatching {
-                val display = (connection.state.value.info?.build).isDisplayBuild()
+                val display = (connection.state.value.buildInfo?.build).isDisplayBuild()
                 _device.update { event.payload.decodeDeviceStatePush(display, it ?: DeviceState()) }
             }
             // Airship, whose receiver reports for itself; everything else goes in the log, once per service.

@@ -55,8 +55,8 @@ fun DeviceScreen(model: DeviceViewModel = hiltViewModel()) {
                 },
             )
         }
-        val device = state.device
-        val info = state.info
+        val device = state.deviceState
+        val info = state.buildInfo
         if (info != null || device?.battery != null || device?.worn != null || device?.hinge != null) {
             item(key = "device") {
                 Column {
@@ -89,7 +89,7 @@ fun DeviceScreen(model: DeviceViewModel = hiltViewModel()) {
                                 )
                             }
                         },
-                        info?.model?.takeIf { it.isNotEmpty() }?.let { m ->
+                        info?.codeName?.takeIf { it.isNotEmpty() }?.let { m ->
                             row {
                                 ValueRow(
                                     stringResource(R.string.details_model),

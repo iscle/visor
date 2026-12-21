@@ -10,14 +10,14 @@ private val PLAUSIBLE_MILLIS = 1_577_836_800_000..4_102_444_800_000 // 2020 to 2
 private const val CAPTURE_VIDEO = 3074L
 private const val ASSET_DELIVERED = 0x100000L
 
-data class Asset(val id: String, val typeCode: Long, val size: Long) {
+data class Asset(val id: String, val kindCode: Long, val size: Long) {
     /** The low byte: 1 video, 2 still, 3 IMU log, 4 frame log. The rest are flags. */
-    val kind: Int get() = (typeCode and 0xFF).toInt()
+    val kind: Int get() = (kindCode and 0xFF).toInt()
 
     /** Set once the glasses have handed the asset to a phone. */
-    val delivered: Boolean get() = typeCode and ASSET_DELIVERED != 0L
+    val delivered: Boolean get() = kindCode and ASSET_DELIVERED != 0L
 
-    fun asDelivered() = copy(typeCode = typeCode or ASSET_DELIVERED)
+    fun asDelivered() = copy(kindCode = kindCode or ASSET_DELIVERED)
 }
 
 /** What a capture is, read from its kind and, where the kind says nothing, from its assets. */
@@ -35,7 +35,7 @@ data class Capture(
     // Taken with the media orientation at landscape: the glasses keep the portrait frame, the phone crops it.
     val landscape: Boolean = false,
     // The video stabilization it was taken with: 0 Auto-select, 1 High, 2 Medium, 3 Low.
-    val steadiness: Int = 0,
+    val stabilization: Int = 0,
 ) {
     private val stills: List<Asset> get() = assets.filter { it.kind == KIND_STILL }.sortedBy { it.size }
 

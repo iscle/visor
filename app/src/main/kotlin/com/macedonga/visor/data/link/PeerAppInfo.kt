@@ -55,7 +55,7 @@ class PeerAppInfo @Inject constructor(
         scope.launch {
             // The apps ask as the link comes up, before the canary's answer names the model.
             val build = withTimeoutOrNull(MODEL_WAIT_MS) {
-                glasses.get().state.mapNotNull { it.info?.build }.first()
+                glasses.get().state.mapNotNull { it.buildInfo?.build }.first()
             }
             if (build.isDisplayBuild()) connection.send(reply, body, messageType = MT_PEER_APP_INFO)
         }

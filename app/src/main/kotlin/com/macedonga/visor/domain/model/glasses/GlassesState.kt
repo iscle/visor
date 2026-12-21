@@ -32,7 +32,7 @@ data class GlassesState(
     /** The verdict, once one has been reached on this attempt. Null before that. */
     val diagnosis: Diagnosis? = null,
     /** svc28's device state on this attempt: the 2005 snapshot with every later push merged in. */
-    val device: DeviceState? = null,
+    val deviceState: DeviceState? = null,
     /** svc100's answer on this attempt, the canary's reply decoded. Null until it arrives. */
-    val info: DeviceInfo? = null,
+    val buildInfo: PeerBuildInfo? = null,
 )

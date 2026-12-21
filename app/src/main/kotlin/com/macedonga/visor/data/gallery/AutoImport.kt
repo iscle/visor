@@ -58,7 +58,7 @@ class AutoImporter @Inject constructor(
             delay(CHECK_MS)
             val mode = choice.mode.value
             val state = connection.state.value
-            val device = state.device
+            val device = state.deviceState
             val fresh = media.fresh.value
             val wanted = mode != AutoImport.OFF &&
                     state.link == LinkState.READY &&

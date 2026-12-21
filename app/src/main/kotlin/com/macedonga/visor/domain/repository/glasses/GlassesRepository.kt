@@ -8,7 +8,7 @@ interface GlassesRepository {
     val state: StateFlow<GlassesState>
 
     /** The serial of the pair Visor is for: the one connected, or chosen last. What Visor keeps per pair follows it. */
-    val pair: StateFlow<String?>
+    val pairSerial: StateFlow<String?>
 
     /** True from [start] until [stop] has let go of the socket. */
     val running: StateFlow<Boolean>

@@ -88,7 +88,7 @@ class DefaultLanguageRepository @Inject constructor(
 
     // Installed on the glasses: each pair has its own.
     @Volatile
-    private var wearing = connection.pair.value
+    private var wearing = connection.pairSerial.value
     private val saved = PerPair(stores, "languages", emptySet(), SetSerializer(String.serializer()))
     private val dir = File(context.filesDir, "packs")
 
@@ -101,7 +101,7 @@ class DefaultLanguageRepository @Inject constructor(
 
     init {
         scope.launch {
-            connection.pair.filterNotNull().distinctUntilChanged().collect { serial ->
+            connection.pairSerial.filterNotNull().distinctUntilChanged().collect { serial ->
                 if (serial == wearing) return@collect
                 wearing = serial
                 _installed.value = saved[serial] + "en_US"
@@ -342,7 +342,7 @@ class DefaultLanguageRepository @Inject constructor(
 
     /** What Meta has for these glasses under the constellation [features], named in full. */
     suspend fun offersFor(features: List<String>): List<PackOffer> {
-        val info = connection.state.value.info
+        val info = connection.state.value.buildInfo
             ?: error("connect the glasses once, so they say which they are")
         val build = info.build.parseBuild()?.takeIf { it.firmware.isNotEmpty() }
             ?: error("the glasses' build is unknown")

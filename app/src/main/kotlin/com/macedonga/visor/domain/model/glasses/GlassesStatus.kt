@@ -11,9 +11,9 @@ enum class GlassesStatus {
 /** At or below this the battery counts as low. */
 const val CRITICAL_PERCENT = 10
 
-fun GlassesState.mood(live: Boolean): GlassesStatus {
+fun GlassesState.status(live: Boolean): GlassesStatus {
     if (this.target == null) return GlassesStatus.ABSENT
-    val device = this.device
+    val device = this.deviceState
     return when {
         this.link == LinkState.DISCONNECTED || this.link == LinkState.LOST -> GlassesStatus.FAR
         this.link != LinkState.READY -> GlassesStatus.SEARCHING

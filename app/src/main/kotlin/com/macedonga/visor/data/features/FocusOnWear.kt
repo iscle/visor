@@ -31,7 +31,7 @@ class FocusOnWear @Inject constructor(
         var was: Boolean? = null
         var downAt = 0L
         var upAt = 0L
-        connection.state.map { if (it.link == LinkState.READY) it.device?.worn else null }
+        connection.state.map { if (it.link == LinkState.READY) it.deviceState?.worn else null }
             .distinctUntilChanged().collectLatest { worn ->
             val now = System.currentTimeMillis()
             if (worn == null) {

@@ -106,7 +106,7 @@ fun MetaAiScreen(onSettings: () -> Unit, onMemories: () -> Unit, onSession: (Str
 
     // The assistant's light: what it is doing, and the colours of a photo it has just been shown.
     val light = remember { LightFrame() }
-    val attention = rememberUpdatedState(ui.glasses.device?.assistantAttention)
+    val attention = rememberUpdatedState(ui.glasses.deviceState?.assistantAttention)
     val speech = rememberSpeech(ui.turns, { attention.value }, light, pace = { model.speechPace }, onPace = { model.speechPace = it })
     var phoneListening by remember { mutableStateOf(false) }
     val configured = ui.config.hasModel

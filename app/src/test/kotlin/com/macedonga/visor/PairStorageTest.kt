@@ -16,7 +16,7 @@ import com.macedonga.visor.domain.model.assistant.FocusStyle
 import com.macedonga.visor.domain.model.display.PackWork
 import com.macedonga.visor.domain.model.glasses.BondAction
 import com.macedonga.visor.domain.model.glasses.CaseBattery
-import com.macedonga.visor.domain.model.glasses.DeviceInfo
+import com.macedonga.visor.domain.model.glasses.PeerBuildInfo
 import com.macedonga.visor.domain.model.glasses.DeviceState
 import com.macedonga.visor.domain.model.glasses.FrameStyleFailure
 import com.macedonga.visor.domain.model.glasses.GlassesBattery
@@ -118,11 +118,11 @@ class PairStorageTest {
         assertEquals(untouched, sound())
         setSound(first)
         restart()
-        assertNull(s.connection().pair.value)
+        assertNull(s.connection().pairSerial.value)
         assertEquals(first, sound())
         wear("S1")
         restart()
-        assertEquals("S1", s.connection().pair.value)
+        assertEquals("S1", s.connection().pairSerial.value)
         assertEquals(first, sound())
         wear("S2")
         until("S2's own") { sound() == untouched }
@@ -353,7 +353,7 @@ class PairStorageTest {
 
     private fun heard(serial: String, percent: Long, device: DeviceState = DeviceState()) = GlassesState(
         target = GlassesTarget(GlassesLink.Bluetooth(FakeGlasses.address(serial)), serial), link = LinkState.READY,
-        info = DeviceInfo(FakeGlasses.GEN2, serial), device = device.copy(battery = GlassesBattery(percent, charging = true, "", "", 4.0, 31.5)),
+        buildInfo = PeerBuildInfo(FakeGlasses.GEN2, serial), deviceState = device.copy(battery = GlassesBattery(percent, charging = true, "", "", 4.0, 31.5)),
     )
 
     @Test fun `each pair as it was last heard from`() {
@@ -364,7 +364,7 @@ class PairStorageTest {
             known = true, present = true, level = 80, scale = 100, percent = 80, charging = true, health = "",
             serial = null, firmware = null, platform = "", incompatibleCharger = false, liquidDetected = false,
         )
-        s.lastSeen().record(heard("S1", 55, DeviceState(case = case, hinge = "CLOSED", storage = Storage(1234, 30_000), volume = Volume(3, 40, "MUSIC"))))
+        s.lastSeen().record(heard("S1", 55, DeviceState(caseBattery = case, hinge = "CLOSED", storage = Storage(1234, 30_000), volume = Volume(3, 40, "MUSIC"))))
         s.lastSeen().record(heard("S2", 70))
         val one = s.lastSeen().seen.value["S1"]!!
         val want = PairSeen(

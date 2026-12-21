@@ -35,7 +35,7 @@ internal fun BandPart(model: BandViewModel = hiltViewModel()) {
     val ui by model.state.collectAsStateWithLifecycle()
     val ready = ui.glasses.link == LinkState.READY
     LaunchedEffect(ready) { if (ready) model.askBands() }
-    val device = ui.glasses.device
+    val device = ui.glasses.deviceState
     val band = ui.paired?.firstOrNull()
     // Set up here: the phone owns the band and can reach it.
     val owned = ui.all.any { it.glasses == ui.pair }

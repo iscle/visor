@@ -34,10 +34,10 @@ class FlatBuffersTest {
 
     @Test fun `a capture, with everything in it and with less`() {
         val c = capture().parseCapture()!!
-        assertEquals(listOf("h é", 5L, 1_700_000_000_123, true, 2), listOf(c.handle, c.kindCode, c.timestampNs, c.landscape, c.steadiness))
-        assertEquals(listOf(listOf("a1", 3L, 0xFFFFFFFFL), listOf("id1", 4L, 77L)), c.assets.map { listOf(it.id, it.typeCode, it.size) })
+        assertEquals(listOf("h é", 5L, 1_700_000_000_123, true, 2), listOf(c.handle, c.kindCode, c.timestampNs, c.landscape, c.stabilization))
+        assertEquals(listOf(listOf("a1", 3L, 0xFFFFFFFFL), listOf("id1", 4L, 77L)), c.assets.map { listOf(it.id, it.kindCode, it.size) })
         val least = capture(meta = false, assets = 0).parseCapture()!!
-        assertEquals(listOf(0L, false, 0, 0), listOf(least.timestampNs, least.landscape, least.steadiness, least.assets.size))
+        assertEquals(listOf(0L, false, 0, 0), listOf(least.timestampNs, least.landscape, least.stabilization, least.assets.size))
         assertEquals("an asset without an id is left out", listOf("id1"), capture(id = "").parseCapture()!!.assets.map { it.id })
         assertNull("no handle", capture(handle = null).parseCapture())
         assertNull(capture(handle = "").parseCapture())
@@ -45,7 +45,7 @@ class FlatBuffersTest {
 
     @Test fun `a capture whose video settings are something else keeps the rest`() {
         val c = capture(videoAsNumber = true).parseCapture()!!
-        assertEquals(listOf("h é", 1_700_000_000_123, true, 0, 2), listOf(c.handle, c.timestampNs, c.landscape, c.steadiness, c.assets.size))
+        assertEquals(listOf("h é", 1_700_000_000_123, true, 0, 2), listOf(c.handle, c.timestampNs, c.landscape, c.stabilization, c.assets.size))
     }
 
     @Test fun `bytes that are no capture never throw`() {

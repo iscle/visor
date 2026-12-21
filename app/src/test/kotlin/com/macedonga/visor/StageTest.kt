@@ -16,7 +16,7 @@ import com.macedonga.visor.presentation.stage.LightLook
 import com.macedonga.visor.presentation.stage.closed
 import com.macedonga.visor.presentation.stage.liveliness
 import com.macedonga.visor.presentation.stage.look
-import com.macedonga.visor.presentation.stage.moodAway
+import com.macedonga.visor.presentation.stage.statusAway
 import com.macedonga.visor.presentation.stage.nod
 import com.macedonga.visor.presentation.stage.shake
 import com.macedonga.visor.presentation.theme.VisorColors
@@ -85,22 +85,22 @@ class StageTest {
         assertEquals(GlassesStatus.CHARGING.look(colors), GlassesStatus.IN_CASE.look(colors))
         assertEquals(GlassesStatus.CONNECTED, GlassesStatus.entries.maxBy { it.look(colors).level })
         assertEquals(GlassesStatus.SEARCHING, GlassesStatus.entries.maxBy { it.liveliness() })
-        val open = GlassesState(device = DeviceState(hinge = "OPEN"))
-        val closed = GlassesState(device = DeviceState(hinge = HINGE_CLOSED))
+        val open = GlassesState(deviceState = DeviceState(hinge = "OPEN"))
+        val closed = GlassesState(deviceState = DeviceState(hinge = HINGE_CLOSED))
         assertEquals(listOf(false, true, true, false), listOf(open to true, closed to false, GlassesState() to true, GlassesState() to false).map { (s, last) -> s.closed(GlassesStatus.CONNECTED, last) })
         assertTrue(open.closed(GlassesStatus.CHARGING, lastFolded = false))
     }
 
     @Test fun `away from home the last mood stays true`() {
         val target = GlassesTarget(GlassesLink.Bluetooth("AA:BB:CC:00:00:01"), "SER1")
-        assertEquals(GlassesStatus.ABSENT, GlassesState().moodAway(false, GlassesStatus.CONNECTED))
-        assertEquals(GlassesStatus.CONNECTED, GlassesState(target = target, link = LinkState.READY).moodAway(false, GlassesStatus.FAR))
+        assertEquals(GlassesStatus.ABSENT, GlassesState().statusAway(false, GlassesStatus.CONNECTED))
+        assertEquals(GlassesStatus.CONNECTED, GlassesState(target = target, link = LinkState.READY).statusAway(false, GlassesStatus.FAR))
         val gone = GlassesState(target = target, link = LinkState.LOST)
         assertEquals(
             listOf(GlassesStatus.ABSENT, GlassesStatus.FAR, GlassesStatus.SEARCHING, GlassesStatus.ASLEEP, GlassesStatus.IN_CASE),
-            GlassesStatus.entries.filter { gone.moodAway(false, it) == it },
+            GlassesStatus.entries.filter { gone.statusAway(false, it) == it },
         )
-        assertEquals(GlassesStatus.SEARCHING, gone.moodAway(false, GlassesStatus.RECORDING))
+        assertEquals(GlassesStatus.SEARCHING, gone.statusAway(false, GlassesStatus.RECORDING))
     }
 
     /** Frames as fast as they are asked for, sixty to the second, each telling [seen] first. */

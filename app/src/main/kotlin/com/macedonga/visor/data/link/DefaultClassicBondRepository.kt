@@ -144,8 +144,8 @@ class DefaultClassicBondRepository @Inject constructor(
         if (state.link != LinkState.READY || target == null || address == null) throw Stop(
             BondFailure.NOT_CONNECTED
         )
-        if (!(state.info?.build).isDisplayBuild()) throw Stop(BondFailure.UNSUPPORTED)
-        val classic = state.info?.btcAddress.orEmpty().uppercase()
+        if (!(state.buildInfo?.build).isDisplayBuild()) throw Stop(BondFailure.UNSUPPORTED)
+        val classic = state.buildInfo?.classicAddress.orEmpty().uppercase()
         if (!BluetoothAdapter.checkBluetoothAddress(classic)) throw Stop(BondFailure.NO_ADDRESS)
         if (!nearby.enabled) throw Stop(BondFailure.BLUETOOTH_OFF)
         return Glasses(target.serial, address.uppercase(), classic)

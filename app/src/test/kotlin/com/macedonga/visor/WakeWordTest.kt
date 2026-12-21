@@ -51,7 +51,7 @@ class WakeWordTest {
     private fun model() = WakeWordViewModel(
         fake<AssistantRepository>("getWakeWord" to word, "getPhase" to MutableStateFlow(AssistantPhase.entries.first())),
         fake<GlassesSettingsRepository>("getState" to MutableStateFlow(SettingsState())),
-        fake<GlassesRepository>("getPair" to pair), store, CoroutineScope(Dispatchers.Default),
+        fake<GlassesRepository>("getPairSerial" to pair), store, CoroutineScope(Dispatchers.Default),
     )
 
     @Test fun `the phrase shown and kept follows the pair`() {

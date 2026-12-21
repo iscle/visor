@@ -271,8 +271,8 @@ private fun writeGps(exif: ExifInterface, place: LocationFix) {
     }
     exif.setAttribute(ExifInterface.TAG_GPS_LATITUDE, dms(place.lat))
     exif.setAttribute(ExifInterface.TAG_GPS_LATITUDE_REF, if (place.lat >= 0) "N" else "S")
-    exif.setAttribute(ExifInterface.TAG_GPS_LONGITUDE, dms(place.lon))
-    exif.setAttribute(ExifInterface.TAG_GPS_LONGITUDE_REF, if (place.lon >= 0) "E" else "W")
+    exif.setAttribute(ExifInterface.TAG_GPS_LONGITUDE, dms(place.lng))
+    exif.setAttribute(ExifInterface.TAG_GPS_LONGITUDE_REF, if (place.lng >= 0) "E" else "W")
 }
 
 /**

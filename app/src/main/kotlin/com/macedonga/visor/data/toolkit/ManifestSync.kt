@@ -34,7 +34,7 @@ class ManifestSync @Inject constructor(
 
     init {
         scope.launch {
-            connection.state.map { if (it.link == LinkState.READY) it.info?.serial else null }
+            connection.state.map { if (it.link == LinkState.READY) it.buildInfo?.serial else null }
                 .distinctUntilChanged().collect { serial ->
                 if (serial != null) runSuspendCatching { check(serial) }.onFailure { log.add("Manifest: the check failed: ${it.message}") }
             }

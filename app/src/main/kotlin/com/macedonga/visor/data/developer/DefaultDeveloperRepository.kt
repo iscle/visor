@@ -173,7 +173,7 @@ class DefaultDeveloperRepository @Inject constructor(
 
     /** The video shortcut toggles: it says Stop recording while a video runs. */
     private fun videoShortcut(): ShortcutInfo {
-        stopShown = connection.state.value.device?.camera == CAMERA_VIDEO_STARTED
+        stopShown = connection.state.value.deviceState?.camera == CAMERA_VIDEO_STARTED
         val label = if (stopShown) R.string.live_stop_recording else R.string.shutter_record_video
         return shortcut(VIDEO, label, R.mipmap.ic_shortcut_video, TOGGLE_VIDEO)
     }
@@ -261,7 +261,7 @@ class DefaultDeveloperRepository @Inject constructor(
         }
         scope.launch {
             var was: String? = null
-            connection.state.map { it.device?.camera }.distinctUntilChanged().collect { camera ->
+            connection.state.map { it.deviceState?.camera }.distinctUntilChanged().collect { camera ->
                 val event = when {
                     camera == CAMERA_VIDEO_STARTED -> VIDEO_STARTED.takeIf { was != CAMERA_VIDEO_STARTED }
                     // No state at all is a link gone, not a video ended.

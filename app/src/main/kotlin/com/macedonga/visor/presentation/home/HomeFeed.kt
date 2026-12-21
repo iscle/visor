@@ -190,12 +190,12 @@ fun StatusPill(
     }
     val colors = Visor.colors
     val shown =
-        mood.shownBattery(state.device?.battery, state.device?.case?.levelPercent(), remembered)
+        mood.shownBattery(state.deviceState?.battery, state.deviceState?.caseBattery?.levelPercent(), remembered)
     val here = shown.here
     val glasses = shown.glasses
     val case = shown.case
-    val charging = here && state.device?.battery?.charging == true
-    val caseCharging = here && state.device?.case?.charging == true
+    val charging = here && state.deviceState?.battery?.charging == true
+    val caseCharging = here && state.deviceState?.caseBattery?.charging == true
     Row(
         modifier
             .clip(RoundedCornerShape(50))

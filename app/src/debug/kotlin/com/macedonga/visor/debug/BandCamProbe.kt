@@ -39,7 +39,7 @@ class BandCamProbe @Inject constructor(private val camControl: CamControl, priva
         rule: Boolean
     ) {
         fun note(text: String) = log.add("CAM probe: $text")
-        val glasses = connection.pair.value ?: return note("no glasses")
+        val glasses = connection.pairSerial.value ?: return note("no glasses")
         val band = bands.forGlasses(glasses) ?: return note("no band set up with $glasses")
         val key = band.publicKey?.let(ByteArray::rawPublicKey) ?: return note("no key for ${band.serial}")
         val listed =
@@ -116,7 +116,7 @@ class BandCamProbe @Inject constructor(private val camControl: CamControl, priva
         watchMs: Long
     ) = coroutineScope {
         fun note(text: String) = log.add("Topology probe: $text")
-        val glasses = connection.pair.value ?: return@coroutineScope note("no glasses")
+        val glasses = connection.pairSerial.value ?: return@coroutineScope note("no glasses")
         val band =
             bands.forGlasses(glasses) ?: return@coroutineScope note("no band set up with $glasses")
         val key = band.publicKey?.let(ByteArray::rawPublicKey)
@@ -217,7 +217,7 @@ class BandCamProbe @Inject constructor(private val camControl: CamControl, priva
         disconnect: Boolean
     ) = coroutineScope {
         fun note(text: String) = log.add("Rule probe: $text")
-        val glasses = connection.pair.value ?: return@coroutineScope note("no glasses")
+        val glasses = connection.pairSerial.value ?: return@coroutineScope note("no glasses")
         val band =
             bands.forGlasses(glasses) ?: return@coroutineScope note("no band set up with $glasses")
         val key = band.publicKey?.let(ByteArray::rawPublicKey)

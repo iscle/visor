@@ -25,11 +25,11 @@ import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.glasses.hasCamera
 import com.macedonga.visor.domain.model.glasses.isDisplayBuild
 import com.macedonga.visor.domain.model.glasses.isDisplayProduct
-import com.macedonga.visor.domain.model.glasses.mood
+import com.macedonga.visor.domain.model.glasses.status
 import com.macedonga.visor.domain.model.glasses.parseBuild
 import com.macedonga.visor.domain.model.glasses.productId
 import com.macedonga.visor.domain.model.glasses.productName
-import com.macedonga.visor.domain.model.glasses.restingMood
+import com.macedonga.visor.domain.model.glasses.restingStatus
 import com.macedonga.visor.domain.model.glasses.shownBattery
 import com.macedonga.visor.domain.model.glasses.stateAfter
 import com.macedonga.visor.domain.model.media.AutoImport
@@ -80,19 +80,19 @@ class ModelTest {
 
     private val target = GlassesTarget(GlassesLink.Bluetooth("AA:BB:CC:00:00:01"), "SER1")
     private fun battery(percent: Long, charging: Boolean = false) = GlassesBattery(percent, charging, "", "", 4.0, 30.0)
-    private fun ready(device: DeviceState? = null) = GlassesState(target = target, link = LinkState.READY, device = device)
+    private fun ready(device: DeviceState? = null) = GlassesState(target = target, link = LinkState.READY, deviceState = device)
 
     @Test fun `the mood follows the link, then what the glasses do`() {
-        assertEquals(GlassesStatus.ABSENT, GlassesState(link = LinkState.READY).mood(live = true))
+        assertEquals(GlassesStatus.ABSENT, GlassesState(link = LinkState.READY).status(live = true))
         assertEquals(
             listOf(GlassesStatus.FAR, GlassesStatus.SEARCHING, GlassesStatus.SEARCHING, GlassesStatus.SEARCHING, GlassesStatus.CONNECTED, GlassesStatus.FAR),
-            LinkState.entries.map { GlassesState(target = target, link = it).mood(live = false) },
+            LinkState.entries.map { GlassesState(target = target, link = it).status(live = false) },
         )
-        assertEquals(GlassesStatus.RECORDING, ready().mood(live = true))
-        assertEquals(GlassesStatus.RECORDING, (ready(DeviceState(streamingActive = true))).mood(live = false))
-        assertEquals(GlassesStatus.RECORDING, (ready(DeviceState(camera = CAMERA_VIDEO_STARTED, battery = battery(5, charging = true)))).mood(live = false))
-        assertEquals(GlassesStatus.CHARGING, (ready(DeviceState(battery = battery(5, charging = true)))).mood(live = false))
-        assertEquals(listOf(GlassesStatus.LOW_BATTERY, GlassesStatus.CONNECTED), listOf(10L, 11L).map { (ready(DeviceState(battery = battery(it)))).mood(live = false) })
+        assertEquals(GlassesStatus.RECORDING, ready().status(live = true))
+        assertEquals(GlassesStatus.RECORDING, (ready(DeviceState(streamingActive = true))).status(live = false))
+        assertEquals(GlassesStatus.RECORDING, (ready(DeviceState(camera = CAMERA_VIDEO_STARTED, battery = battery(5, charging = true)))).status(live = false))
+        assertEquals(GlassesStatus.CHARGING, (ready(DeviceState(battery = battery(5, charging = true)))).status(live = false))
+        assertEquals(listOf(GlassesStatus.LOW_BATTERY, GlassesStatus.CONNECTED), listOf(10L, 11L).map { (ready(DeviceState(battery = battery(it)))).status(live = false) })
     }
 
     @Test fun `a status line shows the live battery, or a remembered one while that is close to true`() {
@@ -109,8 +109,8 @@ class ModelTest {
         assertEquals(
             listOf(GlassesStatus.IN_CASE, GlassesStatus.ASLEEP, GlassesStatus.ASLEEP, GlassesStatus.FAR),
             listOf(
-                LastPosture(folded = true, inCase = true).restingMood(nearby = true), LastPosture(folded = true, inCase = false).restingMood(nearby = false),
-                LastPosture(folded = false, inCase = false).restingMood(nearby = true), LastPosture(folded = false, inCase = false).restingMood(nearby = false),
+                LastPosture(folded = true, inCase = true).restingStatus(nearby = true), LastPosture(folded = true, inCase = false).restingStatus(nearby = false),
+                LastPosture(folded = false, inCase = false).restingStatus(nearby = true), LastPosture(folded = false, inCase = false).restingStatus(nearby = false),
             ),
         )
     }

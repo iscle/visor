@@ -217,7 +217,7 @@ class NotificationMirror @Inject constructor(
     private fun talking(): Boolean =
         assistant.phase.value == AssistantPhase.THINKING || assistant.phase.value == AssistantPhase.SPEAKING ||
             assistant.liveAiPhase.value != LiveAiPhase.OFF ||
-            connection.state.value.device?.assistantAttention in ATTENTIVE
+            connection.state.value.deviceState?.assistantAttention in ATTENTIVE
 
     /** Lets the held ones go a moment after the conversation ends, or after a long wait whatever happens. */
     private suspend fun release() {
@@ -396,7 +396,7 @@ class NotificationMirror @Inject constructor(
     private fun ready() = connection.state.value.link == LinkState.READY
 
     // The Display mirrors the phone's texts and removals too; other glasses get them over Bluetooth already.
-    private fun display() = (connection.state.value.info?.build).isDisplayBuild()
+    private fun display() = (connection.state.value.buildInfo?.build).isDisplayBuild()
 
     // Nothing ongoing, no group summaries, nothing empty or below default
     // importance, and not the dialer, whose calls reach the glasses by Bluetooth already.

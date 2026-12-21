@@ -107,7 +107,7 @@ class DefaultBandPairingRepository @Inject constructor(
 
     private suspend fun run() {
         if (connection.state.value.link != LinkState.READY) throw Stop(BandPairFailure.NOT_CONNECTED)
-        val glasses = connection.pair.value ?: throw Stop(BandPairFailure.NOT_CONNECTED)
+        val glasses = connection.pairSerial.value ?: throw Stop(BandPairFailure.NOT_CONNECTED)
         val fresh = bands.forGlasses(glasses) == null
         if (fresh) setUp()
         var setUpNow = fresh
@@ -150,7 +150,7 @@ class DefaultBandPairingRepository @Inject constructor(
         val key = band.publicKey?.let(ByteArray::rawPublicKey) ?: return Linked.NO
         val state = connection.state.value
         val address = (state.target?.link as? GlassesLink.Bluetooth)?.address ?: return Linked.NO
-        val build = state.info?.build ?: return Linked.NO
+        val build = state.buildInfo?.build ?: return Linked.NO
         // Connected to the Display already: linked, and taking it away to install the manifest again could only lose it.
         if (peers.refresh()?.pairedPeersList?.any { it.isConnected } == true) {
             log.add("Band pairing: the glasses already hold the band")

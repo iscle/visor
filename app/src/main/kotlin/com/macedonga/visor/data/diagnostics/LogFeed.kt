@@ -109,10 +109,10 @@ class LogFeed @Inject constructor(
         if (now.reason != before.reason && now.reason.isNotBlank()) add("Reason: ${now.reason}")
         if (now.failure != before.failure) now.failure?.let { add("Connect failed: ${it.words()} [$it]") }
         if (now.diagnosis != before.diagnosis) now.diagnosis?.let { add("Verdict: ${it.words()} [$it]") }
-        if (now.info != before.info) now.info?.let { add("Glasses build: ${it.build}, model ${it.model}") }
-        if (before.device == null && now.device != null) add("Device status arrived")
-        val old = before.device
-        val d = now.device
+        if (now.buildInfo != before.buildInfo) now.buildInfo?.let { add("Glasses build: ${it.build}, codeName ${it.codeName}") }
+        if (before.deviceState == null && now.deviceState != null) add("Device status arrived")
+        val old = before.deviceState
+        val d = now.deviceState
         if (d != null) {
             if (d.hinge != old?.hinge) add("Hinge: ${d.hinge}")
             d.battery?.let { b -> if (b.charging != old?.battery?.charging) add("Charging: ${b.charging} (${b.percent}%)") }

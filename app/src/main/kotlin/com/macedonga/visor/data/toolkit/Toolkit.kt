@@ -86,7 +86,7 @@ class Toolkit @Inject constructor(
 
     /** The active pair, set up, or a [KitException] saying why not. [app] is the name the request shows. */
     suspend fun ready(app: String): ToolkitReady = setup.withLock {
-        val info = connection.state.value.info
+        val info = connection.state.value.buildInfo
         val address = (connection.state.value.target?.link as? GlassesLink.Bluetooth)?.address
         if (connection.state.value.link != LinkState.READY || info == null || address == null) {
             throw KitException(ErrorCode.NOT_CONNECTED, "The glasses are not connected.")

@@ -133,8 +133,8 @@ class HomeViewModel @Inject constructor(
     val nearby = keeper.connected
 
     /** Null until the store has been read. */
-    val paired: StateFlow<Boolean?> = pairs.stored.map { it?.isNotEmpty() }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), pairs.stored.value?.isNotEmpty())
+    val paired: StateFlow<Boolean?> = pairs.saved.map { it?.isNotEmpty() }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), pairs.saved.value?.isNotEmpty())
     private val _shots = MutableStateFlow<List<PhoneShot>>(emptyList())
     val shots: StateFlow<List<PhoneShot>> = _shots.asStateFlow()
     private val _firstName = MutableStateFlow<String?>(null)
@@ -157,12 +157,12 @@ class HomeViewModel @Inject constructor(
         lastSeen.posture,
         nearby,
         paired,
-        pairs.all,
+        pairs.shown,
         lastSeen.seen,
         looks.all,
         looks.pictures,
         pairs.peeking,
-        connection.pair,
+        connection.pairSerial,
         lastSeen.product,
         band.state,
         bands.known,
@@ -186,12 +186,12 @@ class HomeViewModel @Inject constructor(
             lastPosture = lastSeen.posture.value,
             nearby = nearby.value,
             paired = paired.value,
-            pairs = pairs.all.value,
+            pairs = pairs.shown.value,
             seen = lastSeen.seen.value,
             looks = looks.all.value,
             pictures = looks.pictures.value,
             peeking = pairs.peeking.value,
-            currentPair = connection.pair.value,
+            currentPair = connection.pairSerial.value,
             selectedProduct = lastSeen.product.value,
             band = band.state.value,
             bands = bands.known.value,

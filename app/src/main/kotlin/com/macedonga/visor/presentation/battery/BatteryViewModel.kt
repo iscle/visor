@@ -39,7 +39,7 @@ class BatteryViewModel @Inject constructor(
         BatteryUiState(
             history = battery.history.value,
             last = lastSeen.battery.value,
-            charging = connection.state.value.device?.battery?.charging == true,
+            charging = connection.state.value.deviceState?.battery?.charging == true,
             wakeAt = battery.wakeAt.value,
             now = clock.value,
         )

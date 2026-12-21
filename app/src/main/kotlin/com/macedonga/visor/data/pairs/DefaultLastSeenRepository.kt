@@ -60,7 +60,7 @@ class DefaultLastSeenRepository @Inject constructor(
 
     override val seen: StateFlow<Map<String, PairSeen>> = _seen.asStateFlow()
 
-    private val current = combine(connection.pair, _seen) { serial, all -> serial?.let(all::get) }
+    private val current = combine(connection.pairSerial, _seen) { serial, all -> serial?.let(all::get) }
     override val battery: StateFlow<LastBattery?> =
         current.map { it?.battery }.distinctUntilChanged()
             .stateIn(scope, SharingStarted.Eagerly, null)
@@ -74,7 +74,7 @@ class DefaultLastSeenRepository @Inject constructor(
     init {
         // The pair Visor is for has its readings from the start.
         scope.launch {
-            connection.pair.filterNotNull()
+            connection.pairSerial.filterNotNull()
                 .collect { serial -> if (serial !in _seen.value) update(serial) { it } }
         }
         scope.launch { connection.state.collect(::record) }
@@ -99,7 +99,7 @@ class DefaultLastSeenRepository @Inject constructor(
         // The glasses stream only open and out of the case, so a running Live says how they sit.
         scope.launch {
             live.status.collect { status ->
-                val serial = connection.pair.value
+                val serial = connection.pairSerial.value
                 if (status.phase == LivePhase.RUNNING && serial != null) update(serial) {
                     it.copy(
                         folded = false,
@@ -113,22 +113,22 @@ class DefaultLastSeenRepository @Inject constructor(
     /** Keep what [state] says about its pair: the connection's own, or a quick look at another pair. */
     fun record(state: GlassesState) {
         val target = state.target ?: return
-        (state.info?.build).productId()?.let { id ->
+        (state.buildInfo?.build).productId()?.let { id ->
             if (_seen.value[target.serial]?.product != id) update(
                 target.serial
             ) { it.copy(product = id) }
         }
-        val device = state.device ?: return
+        val device = state.deviceState ?: return
         update(target.serial) { was ->
             val battery = device.battery
             var now = was
             if (battery != null) {
                 // With no new case reading, one taken while it charged is out of date.
-                val case = device.case?.levelPercent()
+                val case = device.caseBattery?.levelPercent()
                 now = now.copy(
                     glasses = battery.percent.toInt(), at = System.currentTimeMillis(),
                     case = case ?: was.case.takeUnless { was.caseCharging },
-                    caseCharging = case != null && device.case?.charging == true,
+                    caseCharging = case != null && device.caseBattery?.charging == true,
                 )
             }
             // The case's "present" only says the case is known; charging folded is what says they sit in it.

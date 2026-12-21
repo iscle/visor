@@ -57,7 +57,7 @@ data class Volume(val level: Long, val percent: Long, val stream: String)
 /** What Visor reads of a DeviceState message. */
 data class DeviceState(
     val battery: GlassesBattery? = null,
-    val case: CaseBattery? = null,
+    val caseBattery: CaseBattery? = null,
     val camera: String? = null,
     val hinge: String? = null,
     val led: Led? = null,

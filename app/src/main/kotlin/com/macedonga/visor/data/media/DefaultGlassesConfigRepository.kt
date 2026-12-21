@@ -76,7 +76,7 @@ class DefaultGlassesConfigRepository @Inject constructor(
     // Each pair's own folder: their parameter maps differ with their firmware, and a table built on one pair's values
     // must never reach another.
     @Volatile
-    private var dir = File(root, connection.pair.value ?: NO_PAIR)
+    private var dir = File(root, connection.pairSerial.value ?: NO_PAIR)
     private val scope = scopes.io("GlassesConfig")
     private val _state = MutableStateFlow(ConfigState())
     override val state: StateFlow<ConfigState> = _state.asStateFlow()
@@ -108,7 +108,7 @@ class DefaultGlassesConfigRepository @Inject constructor(
             }
         }
         scope.launch {
-            connection.pair.filterNotNull().distinctUntilChanged().collect { serial ->
+            connection.pairSerial.filterNotNull().distinctUntilChanged().collect { serial ->
                 writes.withLock { runCatching { switchTo(serial) } }
             }
         }

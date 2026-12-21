@@ -297,7 +297,7 @@ object ConnectionModule {
         hearing = hearing,
         processingTimeoutS = { (glassesConfig.state.value.values[PROCESSING_TIMEOUT] as? Number)?.toLong() },
         phone = phone,
-        display = { (connection.state.value.info?.build).isDisplayBuild() },
+        display = { (connection.state.value.buildInfo?.build).isDisplayBuild() },
         cameraAction = camera::act,
         apps = kitVoices,
         stores = stores,

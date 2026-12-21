@@ -32,7 +32,7 @@ class GlassesMessagesTest {
 
     private val state = DeviceState(
         battery = GlassesBattery(81, true, "CHARGING_FULL", "NORMAL", 4.2, 31.5),
-        case = CaseBattery(true, true, 3, 4, null, true, "WARNING", "C1", "1.2", "COCOS", incompatibleCharger = true, liquidDetected = true),
+        caseBattery = CaseBattery(true, true, 3, 4, null, true, "WARNING", "C1", "1.2", "COCOS", incompatibleCharger = true, liquidDetected = true),
         camera = "VIDEO_STARTED", hinge = "CLOSED", led = Led(true, false, true, false), mount = "DON",
         deepSleepPending = false, inDeepSleep = true, thermal = Thermal("MODERATE", 41, true, 7), streamingActive = true,
         storage = Storage(100, 32_000), volume = Volume(5, 33, "MEDIA"), assistantAttention = "LISTENING",
@@ -52,8 +52,8 @@ class GlassesMessagesTest {
         assertEquals("a field set to 0 counts", "NONE", Pb.int(9, 0).decodeDeviceStatePush(display = false, base = expected).mount)
         assertEquals("an empty battery is there, at 0", GlassesBattery(0, false, "NO_DATA", "UNKNOWN", 0.0, 0.0), (Pb.bytes(1, ByteArray(0))).decodeDeviceStatePush(display = false, base = null).battery)
         val cold = (Pb.bytes(1, ints(4 to -2_500)) + Pb.bytes(2, ints(3 to -1, 7 to 100))).decodeDeviceStatePush(display = false, base = null)
-        assertEquals(-2.5, cold.battery!!.temperatureC, 0.0); assertEquals(false to -1, cold.case!!.run { known to level })
-        assertEquals(40, (Pb.bytes(2, ints(3 to 40, 7 to 100) + Pb.text(5, "0.0.0"))).decodeDeviceStatePush(display = false, base = null).case!!.percent)
+        assertEquals(-2.5, cold.battery!!.temperatureC, 0.0); assertEquals(false to -1, cold.caseBattery!!.run { known to level })
+        assertEquals(40, (Pb.bytes(2, ints(3 to 40, 7 to 100) + Pb.text(5, "0.0.0"))).decodeDeviceStatePush(display = false, base = null).caseBattery!!.percent)
     }
 
     @Test
@@ -68,7 +68,7 @@ class GlassesMessagesTest {
     fun `the glasses' build info`() {
         val uuid = "00112233-4455-4677-8899-aabbccddeeff"
         val info = (Pb.text(1, "Meta/x") + Pb.text(2, "S1") + Pb.int(3, 1) + Pb.text(4, uuid) + Pb.text(6, "AA:BB") + Pb.text(8, "M") + Pb.text(9, "129.0")).decodePeerDeviceInfo()
-        assertEquals(listOf("Meta/x", "S1", uuid, "AA:BB", "M", "129.0"), info.run { listOf(build, serial, deviceUuid, btcAddress, model, wearablesRelease) })
+        assertEquals(listOf("Meta/x", "S1", uuid, "AA:BB", "M", "129.0"), info.run { listOf(build, serial, deviceUuid, classicAddress, codeName, wearablesRelease) })
         assertEquals("not a uuid", "", Pb.text(4, "x").decodePeerDeviceInfo().deviceUuid)
     }
 

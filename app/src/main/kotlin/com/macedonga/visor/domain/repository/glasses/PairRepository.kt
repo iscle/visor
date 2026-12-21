@@ -6,8 +6,8 @@ import kotlinx.coroutines.flow.StateFlow
 /** The pairs set up on this phone. */
 interface PairRepository {
     /** The pairs in the identity store; null until it has been read. */
-    val stored: StateFlow<List<KnownPair>?>
-    val all: StateFlow<List<KnownPair>>
+    val saved: StateFlow<List<KnownPair>?>
+    val shown: StateFlow<List<KnownPair>>
 
     /** The pair being looked at right now, if any. */
     val peeking: StateFlow<String?>

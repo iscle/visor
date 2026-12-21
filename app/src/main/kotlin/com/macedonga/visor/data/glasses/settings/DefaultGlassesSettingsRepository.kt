@@ -68,7 +68,7 @@ class DefaultGlassesSettingsRepository @Inject constructor(private val connectio
 
     private val scope = scopes.default("GlassesSettings")
 
-    private val _state = MutableStateFlow(SettingsState(pair = connection.pair.value))
+    private val _state = MutableStateFlow(SettingsState(pair = connection.pairSerial.value))
     override val state: StateFlow<SettingsState> = _state.asStateFlow()
 
     private val _notes = MutableSharedFlow<String>(extraBufferCapacity = 64)
@@ -122,7 +122,7 @@ class DefaultGlassesSettingsRepository @Inject constructor(private val connectio
         drive.handler = ::onReply
         // Another pair's settings are not these: what was read goes, and the next read is a full one.
         scope.launch {
-            connection.pair.filterNotNull().distinctUntilChanged().collect { serial ->
+            connection.pairSerial.filterNotNull().distinctUntilChanged().collect { serial ->
                 reads.withLock {
                     if (_state.value.pair == serial) return@withLock
                     versions = emptyMap()
@@ -131,12 +131,12 @@ class DefaultGlassesSettingsRepository @Inject constructor(private val connectio
                     retried.clear()
                     writtenAt.clear()
                     peers.clear()
-                    _state.value = SettingsState(pair = serial, product = (connection.state.value.takeIf { it.target?.serial == serial }?.info?.build).productId())
+                    _state.value = SettingsState(pair = serial, product = (connection.state.value.takeIf { it.target?.serial == serial }?.buildInfo?.build).productId())
                 }
             }
         }
         scope.launch {
-            connection.state.map { it.target?.serial to it.info?.build }.distinctUntilChanged().collect { (_, build) ->
+            connection.state.map { it.target?.serial to it.buildInfo?.build }.distinctUntilChanged().collect { (_, build) ->
                 build.productId()?.let { id -> _state.update { it.copy(product = id) } }
             }
         }
@@ -157,7 +157,7 @@ class DefaultGlassesSettingsRepository @Inject constructor(private val connectio
             }
         }
         scope.launch {
-            connection.state.map { it.link == LinkState.READY && it.info != null }.distinctUntilChanged().collect { ready ->
+            connection.state.map { it.link == LinkState.READY && it.buildInfo != null }.distinctUntilChanged().collect { ready ->
                 if (ready) {
                     read(full = true)
                 } else {
@@ -207,7 +207,7 @@ class DefaultGlassesSettingsRepository @Inject constructor(private val connectio
     fun writeDrive(key: String, value: String, namespaceName: String? = null): Boolean {
         if (key in PROTECTED) return false
         val base = namespaceName ?: catalogue[key]?.driveNamespace ?: return false
-        val uuid = connection.state.value.info?.deviceUuid.orEmpty()
+        val uuid = connection.state.value.buildInfo?.deviceUuid.orEmpty()
         if (connection.state.value.link != LinkState.READY || _state.value.unserved) return false
         val namespace = if (base in SCOPED_NAMESPACES && uuid.isNotEmpty()) "$uuid@$base" else base
         writtenAt[key] = System.currentTimeMillis()
@@ -241,7 +241,7 @@ class DefaultGlassesSettingsRepository @Inject constructor(private val connectio
     private suspend fun readNow(full: Boolean, push: Map<String, List<PushObject>> = emptyMap()) {
         val glasses = connection.state.value
         if (glasses.link != LinkState.READY || _state.value.unserved) return
-        val uuid = glasses.info?.deviceUuid.orEmpty()
+        val uuid = glasses.buildInfo?.deviceUuid.orEmpty()
         val namespaces = namespacesOf(uuid)
         val known = if (full) emptyMap() else versions
         val requests = namespaces.associateBy { UUID.randomUUID().toString() }
@@ -323,7 +323,7 @@ class DefaultGlassesSettingsRepository @Inject constructor(private val connectio
     // Two namespaces are named after the device. Asking for one that does not exist creates it.
     private fun namespacesOf(uuid: String) = SCOPED_NAMESPACES.takeIf { uuid.isNotEmpty() }.orEmpty().map { "$uuid@$it" } + DEVICE_NAMESPACES
 
-    private fun tracked(namespace: String) = namespace in namespacesOf(connection.state.value.info?.deviceUuid.orEmpty())
+    private fun tracked(namespace: String) = namespace in namespacesOf(connection.state.value.buildInfo?.deviceUuid.orEmpty())
 
     /** Round 0 of a sync the Display started: claim what Visor last saw, so round 2 brings what changed since. */
     private suspend fun answerPeer(round0: SyncReply, link: DataXConnection) {
@@ -367,7 +367,7 @@ class DefaultGlassesSettingsRepository @Inject constructor(private val connectio
 
     private suspend fun onReply(reply: SyncReply, link: DataXConnection) {
         // The Display starts syncs of its own after a change on it; Visor answers them as the responder.
-        if ((connection.state.value.info?.build).isDisplayBuild()) {
+        if ((connection.state.value.buildInfo?.build).isDisplayBuild()) {
             val now = System.currentTimeMillis()
             peers.values.removeIf { now - it.at > PEER_MILLIS }
             if (reply.round == 0L && sync?.waiting?.containsKey(reply.requestId) != true) return answerPeer(reply, link)

@@ -23,7 +23,7 @@ class PlaceLog(context: Context) {
         file.writeText(
             VisorJson.encodeToString(
                 ROWS,
-                places.map { listOf(it.at.toDouble(), it.lat, it.lon, it.accuracy.toDouble()) })
+                places.map { listOf(it.at.toDouble(), it.lat, it.lng, it.accuracyM.toDouble()) })
         )
     }
 

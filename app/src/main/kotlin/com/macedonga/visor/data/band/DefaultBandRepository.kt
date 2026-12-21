@@ -168,7 +168,7 @@ class DefaultBandRepository @Inject constructor(
             }
             combine(
                 connection.running,
-                connection.pair,
+                connection.pairSerial,
                 bands.all,
                 wanted,
                 held
@@ -182,7 +182,7 @@ class DefaultBandRepository @Inject constructor(
         // restarts. So once a connection, a Display not holding the band a while after it came up gets the band rule.
         // Not while it holds the band: a new rule makes it drop the band and link it again.
         scope.launch {
-            connection.state.map { if (it.link == LinkState.READY) it.info?.serial else null }
+            connection.state.map { if (it.link == LinkState.READY) it.buildInfo?.serial else null }
                 .distinctUntilChanged().collectLatest { serial ->
                 val band = serial?.let { s -> bands.all.value.firstOrNull { it.glasses == s } }
                     ?: return@collectLatest

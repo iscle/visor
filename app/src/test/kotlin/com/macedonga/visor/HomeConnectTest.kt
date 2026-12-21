@@ -68,7 +68,7 @@ class HomeConnectTest {
                 )
 
                 ConnectionControl::class.java -> fake<ConnectionControl>("getStoppedByUser" to stopped)
-                PairRepository::class.java -> fake<PairRepository>("getStored" to stored)
+                PairRepository::class.java -> fake<PairRepository>("getSaved" to stored)
                 MediaImportRepository::class.java -> fake<MediaImportRepository>(
                     "getSaved" to MutableSharedFlow<Int>(),
                     "getImporting" to MutableStateFlow(false)

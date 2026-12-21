@@ -147,10 +147,10 @@ class KitRoutes @Inject constructor(
         answer(Methods.GLASSES_PAIRS) { _, _ -> pairsNow() }
         stream(Topics.GLASSES_PAIRS) { _, _ ->
             val active = combine(
-                connection.pair,
+                connection.pairSerial,
                 connection.state.map { it.link }) { pair, link -> pair to link }
             combine(
-                pairs.all,
+                pairs.shown,
                 lastSeen.seen,
                 looks.all,
                 bands.all,
@@ -167,13 +167,13 @@ class KitRoutes @Inject constructor(
             val pushed = merge(connection.serviceData, live.wifiData)
                 .filter { it.serviceId == SVC_STATUS && it.messageType.isDeviceStateType() }
                 .transform { push ->
-                    val display = (connection.state.value.info?.build).isDisplayBuild()
+                    val display = (connection.state.value.buildInfo?.build).isDisplayBuild()
                     runCatching {
                         push.payload.decodeInputs(push.messageType, display)
                     }.getOrDefault(emptyList()).forEach { emit(kitInput(it)) }
                 }
             val wanted = request.sources
-            val session = (connection.state.value.info?.build).isDisplayBuild() &&
+            val session = (connection.state.value.buildInfo?.build).isDisplayBuild() &&
                     (wanted == null || InputSource.TOUCHPAD in wanted || InputSource.BAND in wanted)
             // While a layout shows, the toolkit app's navigation gives the swipes as nav, so the session's go.
             val gestures = toolkit.inputs(caller.packageName).mapNotNull(::sessionInput)
@@ -233,7 +233,7 @@ class KitRoutes @Inject constructor(
         // The Display reports the band it holds in its device state, so that changes the answer too.
         stream(Topics.BAND_STATUS) { _, _ ->
             combine(
-                connection.pair,
+                connection.pairSerial,
                 bands.all,
                 band.state,
                 connection.state,
@@ -428,24 +428,24 @@ class KitRoutes @Inject constructor(
 
     private fun glassesStatus(state: GlassesState): GlassesStatus {
         val target = state.target ?: return GlassesStatus(paired = false, link = Link.DISCONNECTED)
-        val device = state.device
+        val device = state.deviceState
         val battery = device?.battery
-        val product = (state.info?.build).productId() ?: lastSeen.product.value
+        val product = (state.buildInfo?.build).productId() ?: lastSeen.product.value
         return GlassesStatus(
             paired = true,
             link = kitLink(state.link),
             // The name Meta sells it under; the codename the glasses give only for a model with none known.
-            model = product.productName() ?: state.info?.model?.ifEmpty { null },
+            model = product.productName() ?: state.buildInfo?.codeName?.ifEmpty { null },
             name = lastSeen.seen.value[target.serial]?.name,
             serial = target.serial,
-            firmware = (state.info?.build).parseBuild()?.firmware?.ifEmpty { null },
+            firmware = (state.buildInfo?.build).parseBuild()?.firmware?.ifEmpty { null },
             display = product?.let(Int?::isDisplayProduct),
             battery = battery?.percent?.toInt(),
             charging = battery?.charging,
             worn = device?.worn,
             folded = device?.hinge?.let { it == HINGE_CLOSED },
             recording = device?.camera?.let { it == CAMERA_VIDEO_STARTED },
-            caseBattery = device?.case?.takeIf { it.known && it.present }?.percent,
+            caseBattery = device?.caseBattery?.takeIf { it.known && it.present }?.percent,
             thermal = device?.thermal?.health?.takeIf { it != "UNKNOWN" }
                 ?.let { ThermalLevel(it.lowercase()) },
             throttling = device?.thermal?.throttling,
@@ -454,16 +454,16 @@ class KitRoutes @Inject constructor(
 
     // Visor reads its pairs from the identity store when its home first asks; after a fresh start, the kit asks.
     private suspend fun readPairs() {
-        if (pairs.stored.value != null) return
+        if (pairs.saved.value != null) return
         pairs.refresh()
-        withTimeoutOrNull(READ_MS) { pairs.stored.first { it != null } }
+        withTimeoutOrNull(READ_MS) { pairs.saved.first { it != null } }
     }
 
     private suspend fun pairsNow(): List<GlassesPair> {
         readPairs()
-        val pair = connection.pair.value
+        val pair = connection.pairSerial.value
         val link = connection.state.value.link
-        return pairs.all.value.filterNot { it.demo }.map {
+        return pairs.shown.value.filterNot { it.demo }.map {
             kitPair(
                 it,
                 pair,
@@ -509,20 +509,20 @@ class KitRoutes @Inject constructor(
     /** Makes [serial] the active pair, as the person's pick on the home does, and answers once Visor has switched. */
     private suspend fun select(serial: String): GlassesPair {
         readPairs()
-        if (pairs.all.value.none { it.serial == serial && !it.demo }) {
+        if (pairs.shown.value.none { it.serial == serial && !it.demo }) {
             throw KitException(
                 ErrorCode.INVALID_PARAMS,
                 "Visor has no pair $serial set up.",
                 reason = "not_found"
             )
         }
-        if (serial != connection.pair.value) {
+        if (serial != connection.pairSerial.value) {
             if (live.usingWifi || media.importing.value) throw KitException(
                 ErrorCode.BUSY,
                 "A Live view or an import holds the glasses."
             )
             pairs.connect(serial)
-            withTimeoutOrNull(SWITCH_MS) { connection.pair.first { it == serial } }
+            withTimeoutOrNull(SWITCH_MS) { connection.pairSerial.first { it == serial } }
                 ?: throw KitException(ErrorCode.TIMEOUT, "Visor did not switch to $serial.")
         }
         return pairsNow().first { it.serial == serial }
@@ -562,7 +562,7 @@ class KitRoutes @Inject constructor(
 
     private suspend fun photo(caller: Caller, import: Boolean): Capture {
         ready()
-        if (connection.state.value.device?.camera == CAMERA_VIDEO_STARTED) throw KitException(
+        if (connection.state.value.deviceState?.camera == CAMERA_VIDEO_STARTED) throw KitException(
             ErrorCode.BUSY,
             "The glasses are recording a video."
         )
@@ -706,11 +706,11 @@ class KitRoutes @Inject constructor(
         GlassesCaptureType.OTHER -> CaptureType("other")
     }
 
-    private fun paired(): Boolean = bands.forGlasses(connection.pair.value) != null
+    private fun paired(): Boolean = bands.forGlasses(connection.pairSerial.value) != null
 
     private fun requireBand() {
         if (paired()) return
-        if (connection.state.value.device?.bandBattery != null) {
+        if (connection.state.value.deviceState?.bandBattery != null) {
             throw KitException(
                 ErrorCode.UNSUPPORTED,
                 "Only the Display holds this Neural Band. Set it up in Visor's band settings.",
@@ -721,7 +721,7 @@ class KitRoutes @Inject constructor(
     }
 
     private fun requireDisplay() {
-        val product = (connection.state.value.info?.build).productId() ?: lastSeen.product.value
+        val product = (connection.state.value.buildInfo?.build).productId() ?: lastSeen.product.value
         if (product != null && !product.isDisplayProduct()) throw KitException(
             ErrorCode.UNSUPPORTED,
             "These glasses have no display."
@@ -735,7 +735,7 @@ class KitRoutes @Inject constructor(
     /** The band Visor holds, or else the one the Display reports it holds, with the battery it reports. */
     private fun bandStatus(state: BandState): BandStatus {
         val held = paired()
-        val device = connection.state.value.device
+        val device = connection.state.value.deviceState
         if (!held && device?.bandBattery == null) return BandStatus(
             paired = false,
             link = Link.DISCONNECTED
@@ -779,7 +779,7 @@ class KitRoutes @Inject constructor(
         } else {
             flow {
                 // Any band the Display holds will do: the session needs none of the band's keys.
-                if (!paired() && connection.state.value.device?.bandBattery == null) {
+                if (!paired() && connection.state.value.deviceState?.bandBattery == null) {
                     throw KitException(
                         ErrorCode.UNSUPPORTED,
                         "No Neural Band is paired with these glasses."

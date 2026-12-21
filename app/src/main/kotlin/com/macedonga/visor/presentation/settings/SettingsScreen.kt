@@ -155,7 +155,7 @@ import com.macedonga.visor.presentation.stage.LocalStage
 import com.macedonga.visor.presentation.stage.STAGE_ASPECT
 import com.macedonga.visor.presentation.stage.closed
 import com.macedonga.visor.presentation.stage.liveliness
-import com.macedonga.visor.presentation.stage.moodAway
+import com.macedonga.visor.presentation.stage.statusAway
 import com.macedonga.visor.presentation.stage.SheetShape
 import com.macedonga.visor.presentation.stage.stageSpot
 import com.macedonga.visor.presentation.stage.turnsThePair
@@ -179,7 +179,7 @@ fun SettingsScreen(open: (NavKey) -> Unit, model: SettingsViewModel = hiltViewMo
     val stage = LocalStage.current
     val host = LocalHost.current
     val colors = Visor.colors
-    val mood = ui.glasses.moodAway(live = false, last = stage.mood)
+    val mood = ui.glasses.statusAway(live = false, last = stage.mood)
     Choreography(ui.glasses, mood, stage.light, stage.pose, onConnected = host.haptics::connected, onShutter = host.haptics::shutter)
 
     val density = LocalDensity.current
@@ -609,7 +609,7 @@ private fun summary(topic: Topic, model: SettingsSummaries, state: SettingsState
             val paired by model.pairedBands.collectAsStateWithLifecycle()
             val ready = glasses.link == LinkState.READY
             LaunchedEffect(ready) { if (ready) model.askBands() }
-            val device = glasses.device
+            val device = glasses.deviceState
             device?.bandBattery?.let { batteryWords(it, device.bandCharging) }
                 ?: if (paired?.isEmpty() == true) stringResource(R.string.band_not_paired) else ""
         }

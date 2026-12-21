@@ -20,7 +20,7 @@ class CustomWakePhraseKeeper @Inject constructor(
 ) : SessionWatcher {
     override fun start(scope: CoroutineScope) {
         scope.launch {
-            connection.pair.collect { serial ->
+            connection.pairSerial.collect { serial ->
                 assistant.customWakePhrase = phrases.enrolled(serial)
             }
         }

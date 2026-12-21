@@ -48,7 +48,7 @@ fun DisplayShelf(
     model: DisplayShelfViewModel = hiltViewModel()
 ) {
     val ui by model.state.collectAsStateWithLifecycle()
-    val bandBattery = ui.glasses.device?.bandBattery ?: ui.band.battery
+    val bandBattery = ui.glasses.deviceState?.bandBattery ?: ui.band.battery
     LazyRow(
         modifier,
         contentPadding = PaddingValues(horizontal = 16.dp),

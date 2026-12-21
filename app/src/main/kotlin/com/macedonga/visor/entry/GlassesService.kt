@@ -251,7 +251,7 @@ class GlassesService : Service() {
             var last = 0L
             combine(connection.state, kind.overLe, keeper.connected) { state, le, held ->
                 // A session moved to Wi-Fi for a lease is not on LE either, and stays where it is.
-                held && !le && state.link == LinkState.READY && state.device?.streamingActive != true && state.target?.link !is GlassesLink.Wifi
+                held && !le && state.link == LinkState.READY && state.deviceState?.streamingActive != true && state.target?.link !is GlassesLink.Wifi
             }
                 .distinctUntilChanged()
                 .collect { move ->
@@ -286,7 +286,7 @@ class GlassesService : Service() {
         }
         // Fast while they are open and talking, relaxed while folded.
         scope.launch {
-            connection.state.map { it.link == LinkState.READY && it.device?.hinge == "OPEN" }.distinctUntilChanged().collect(keeper::fast)
+            connection.state.map { it.link == LinkState.READY && it.deviceState?.hinge == "OPEN" }.distinctUntilChanged().collect(keeper::fast)
         }
     }
 

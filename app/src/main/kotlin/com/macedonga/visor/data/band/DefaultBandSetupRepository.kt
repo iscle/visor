@@ -60,7 +60,7 @@ class DefaultBandSetupRepository @Inject constructor(
         if (_status.value is BandSetupStatus.Running) return
         _status.value = BandSetupStatus.Running(null)
         scope.launch {
-            val glasses = connection.pair.value
+            val glasses = connection.pairSerial.value
             val owned = withContext(ioDispatcher) { store.ownerKeyPem() != null }
             if (glasses == null || !owned) return@launch fail(BandSetupFailure.NO_GLASSES)
             link.release()

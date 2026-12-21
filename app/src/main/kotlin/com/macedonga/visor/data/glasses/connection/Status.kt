@@ -142,7 +142,7 @@ private fun merge(base: DeviceState, push: StateMessage): DeviceState {
             volts = b.voltage / 1000.0, temperatureC = b.temperature / 1000.0,
         ))
     }
-    if (push.hasCaseBattery()) state = state.copy(case = decodeCase(push.caseBattery))
+    if (push.hasCaseBattery()) state = state.copy(caseBattery = decodeCase(push.caseBattery))
     if (push.hasCamera()) state = state.copy(camera = name(CAMERA_STATE, push.cameraValue))
     if (push.hasHinge()) state = state.copy(hinge = name(HINGE, push.hingeValue))
     if (push.hasLed()) {

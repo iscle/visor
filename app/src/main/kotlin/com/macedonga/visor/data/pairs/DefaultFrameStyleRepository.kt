@@ -66,8 +66,8 @@ class DefaultFrameStyleRepository @Inject constructor(
     init {
         scope.launch {
             combine(
-                connection.pair,
-                connection.state.map { it.info?.serial }.distinctUntilChanged(),
+                connection.pairSerial,
+                connection.state.map { it.buildInfo?.serial }.distinctUntilChanged(),
                 login.status
             ) { pair, told, _ -> pair ?: told }
                 .collect { serial -> if (serial != null) ensure(serial, force = false) }

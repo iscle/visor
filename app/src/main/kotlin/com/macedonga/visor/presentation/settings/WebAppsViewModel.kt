@@ -142,7 +142,7 @@ class WebAppsViewModel @Inject constructor(
     /** Fetch Meta's list for these glasses, with the user's Meta login. */
     fun browse() {
         _note.value = null
-        val info = connection.state.value.info
+        val info = connection.state.value.buildInfo
         if (info == null || info.wearablesRelease.isEmpty()) {
             _catalogue.value = CatalogueState.Failed
             return

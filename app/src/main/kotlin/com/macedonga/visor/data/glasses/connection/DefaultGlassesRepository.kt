@@ -90,7 +90,7 @@ class DefaultGlassesRepository(
     // Known from the start, before anything connects: what is kept per pair, and choices made before the link, need it.
     private val _pair = MutableStateFlow(runCatching { store.currentSerialAtStart() }.getOrNull())
 
-    override val pair: StateFlow<String?> = _pair.asStateFlow()
+    override val pairSerial: StateFlow<String?> = _pair.asStateFlow()
 
     private val _running = MutableStateFlow(false)
 
@@ -315,14 +315,14 @@ class DefaultGlassesRepository(
                     event.messageType == MT_PEER_DEVICE_INFO
                 ) {
                     canaryAnswered = true
-                    decodeInto(event) { copy(info = it.payload.decodePeerDeviceInfo()) }
+                    decodeInto(event) { copy(buildInfo = it.payload.decodePeerDeviceInfo()) }
                     releaseHeld()
                     judge(host, bundle)
                 }
                 if (event.serviceId == SVC_STATUS && event.messageType.isDeviceStateType()) {
                     // How it is framed depends on the model, which svc100 names: what comes first waits for it.
                     val held = synchronized(heldStatus) {
-                        holdingStatus && _state.value.info == null && heldStatus.size < HELD_STATUS && heldStatus.add(event)
+                        holdingStatus && _state.value.buildInfo == null && heldStatus.size < HELD_STATUS && heldStatus.add(event)
                     }
                     if (!held) applyStatus(event)
                 }
@@ -340,7 +340,7 @@ class DefaultGlassesRepository(
     }
 
     private fun applyStatus(event: ServiceData) = decodeInto(event) {
-        copy(device = it.payload.decodeDeviceStatePush((info?.build).isDisplayBuild(), device))
+        copy(deviceState = it.payload.decodeDeviceStatePush((buildInfo?.build).isDisplayBuild(), deviceState))
     }
 
     // Applies what svc28 held back, in order; [stop] ends the hold in the same step.
@@ -375,8 +375,8 @@ class DefaultGlassesRepository(
         _state.update {
             it.copy(
                 diagnosis = it.diagnosis.takeIf { d -> d == Diagnosis.EVICTED },
-                device = null,
-                info = null,
+                deviceState = null,
+                buildInfo = null,
             )
         }
     }

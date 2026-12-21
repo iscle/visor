@@ -78,7 +78,7 @@ class PhoneSharing @Inject constructor(
             glasses.get().state.map { it.link == LinkState.READY }.distinctUntilChanged()
                 .collect { ready ->
                     // Only the Display's sharing is used; other glasses keep their own.
-                    if (!ready || !(glasses.get().state.value.info?.build).isDisplayBuild()) return@collect
+                    if (!ready || !(glasses.get().state.value.buildInfo?.build).isDisplayBuild()) return@collect
                     if (this@PhoneSharing !in airship.extras) airship.extras.add(
                         0,
                         this@PhoneSharing

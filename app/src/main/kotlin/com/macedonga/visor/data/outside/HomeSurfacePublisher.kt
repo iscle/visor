@@ -16,8 +16,8 @@ import com.macedonga.visor.domain.model.glasses.GlassesStatus
 import com.macedonga.visor.domain.model.glasses.LastBattery
 import com.macedonga.visor.domain.model.glasses.LastPosture
 import com.macedonga.visor.domain.model.glasses.LinkState
-import com.macedonga.visor.domain.model.glasses.mood
-import com.macedonga.visor.domain.model.glasses.restingMood
+import com.macedonga.visor.domain.model.glasses.status
+import com.macedonga.visor.domain.model.glasses.restingStatus
 import com.macedonga.visor.domain.model.glasses.shownBattery
 import com.macedonga.visor.domain.model.media.PhoneShot
 import com.macedonga.visor.domain.model.media.moments
@@ -132,17 +132,17 @@ class HomeSurfacePublisher @Inject constructor(
             paired == false -> GlassesStatus.ABSENT
             importing -> GlassesStatus.IMPORTING
             liveOn && !ready -> GlassesStatus.RECORDING
-            ready -> state.mood(liveOn)
+            ready -> state.status(liveOn)
             trying -> GlassesStatus.SEARCHING
-            else -> posture.restingMood(nearby)
+            else -> posture.restingStatus(nearby)
         }
-        val shown = mood.shownBattery(state.device?.battery?.takeIf { ready }, state.device?.case?.levelPercent(), battery)
+        val shown = mood.shownBattery(state.deviceState?.battery?.takeIf { ready }, state.deviceState?.caseBattery?.levelPercent(), battery)
         return WidgetSnapshot(
             mood = mood,
             here = shown.here,
             glasses = shown.glasses,
             // Docked, they charge as far as anyone can tell from the last thing they said.
-            charging = if (shown.here) state.device?.battery?.charging == true else mood == GlassesStatus.IN_CASE,
+            charging = if (shown.here) state.deviceState?.battery?.charging == true else mood == GlassesStatus.IN_CASE,
             case = shown.case,
             moment = moment,
         )

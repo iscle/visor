@@ -53,7 +53,7 @@ class AssistantCamera @Inject constructor(
             // Away, or before the glasses said what the camera does, stop() would answer "stopped" unasked.
             val state = connection.state.value
             check(state.link == LinkState.READY) { "the glasses are not connected" }
-            check(state.device?.camera != null) { "the glasses have not said whether they are recording" }
+            check(state.deviceState?.camera != null) { "the glasses have not said whether they are recording" }
             shutter.stop()
         }
     }

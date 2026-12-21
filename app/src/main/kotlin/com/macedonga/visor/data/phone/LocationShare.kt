@@ -50,7 +50,7 @@ class LocationShare @Inject constructor(
         }
         when (message.info.messageType) {
             MT_REQUEST -> {
-                val display = (glasses.get().state.value.info?.build).isDisplayBuild()
+                val display = (glasses.get().state.value.buildInfo?.build).isDisplayBuild()
                 // The Display asks again on the same channel when only the accuracy changes; the new request replaces the old.
                 if (!display && listening.containsKey(channel)) return
                 val precise =

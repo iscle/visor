@@ -40,7 +40,7 @@ class Shutter @Inject constructor(private val connection: DefaultGlassesReposito
     private val _notes = MutableSharedFlow<String>(extraBufferCapacity = 16)
     val notes: SharedFlow<String> = _notes.asSharedFlow()
 
-    val recording: Flow<Boolean> = connection.state.map { it.device?.camera == CAMERA_VIDEO_STARTED }.distinctUntilChanged()
+    val recording: Flow<Boolean> = connection.state.map { it.deviceState?.camera == CAMERA_VIDEO_STARTED }.distinctUntilChanged()
 
     /** Take a photo. True once the glasses say the capture started. */
     suspend fun photo(): Boolean = ask("photo", { it == CAMERA_PHOTO_STARTED }) {
@@ -57,13 +57,13 @@ class Shutter @Inject constructor(private val connection: DefaultGlassesReposito
 
     /** Stop the video. True once the glasses say it stopped, or at once when none is running. */
     suspend fun stop(): Boolean {
-        if (connection.state.value.device?.camera != CAMERA_VIDEO_STARTED) return true
+        if (connection.state.value.deviceState?.camera != CAMERA_VIDEO_STARTED) return true
         return ask("stop", { it != CAMERA_VIDEO_STARTED }) { snApp.intent(CLOSE_APP_CAPTURE) }
     }
 
     /** Stop a running video, or start one. */
     suspend fun toggle(kind: VideoKind = VideoKind.VIDEO): Boolean =
-        if (connection.state.value.device?.camera == CAMERA_VIDEO_STARTED) stop() else video(kind)
+        if (connection.state.value.deviceState?.camera == CAMERA_VIDEO_STARTED) stop() else video(kind)
 
     private suspend fun ask(what: String, done: (String?) -> Boolean, intent: () -> ByteArray): Boolean {
         if (connection.state.value.link != LinkState.READY) {
@@ -72,7 +72,7 @@ class Shutter @Inject constructor(private val connection: DefaultGlassesReposito
         }
         val answered = coroutineScope {
             // Watching before sending, so a quick answer is not missed; the state at hand is not one.
-            val seen = async(start = CoroutineStart.UNDISPATCHED) { withTimeoutOrNull(ANSWER_MS) { connection.state.map { it.device?.camera }.drop(1).first(done) } }
+            val seen = async(start = CoroutineStart.UNDISPATCHED) { withTimeoutOrNull(ANSWER_MS) { connection.state.map { it.deviceState?.camera }.drop(1).first(done) } }
             connection.submit { it.sendOnService(SVC_STATUS, SnApp.MT_SNINTENT, intent()) }
             seen.await()
         }

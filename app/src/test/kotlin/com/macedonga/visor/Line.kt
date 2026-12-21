@@ -86,7 +86,7 @@ suspend fun CoroutineScope.connected(line: Line, build: String = DISPLAY_BUILD, 
     connection.state.first { it.target != null }
     session.say(SVC_PEER_BUILD_INFO, MT_PEER_DEVICE_INFO, Pb.text(1, build) + Pb.text(2, "S1") + Pb.text(4, PAIR_UUID))
     session.say(LinkStateChanged(LinkState.READY))
-    connection.state.first { it.link == LinkState.READY && it.info != null }
+    connection.state.first { it.link == LinkState.READY && it.buildInfo != null }
     if (!hello) repeat(3) { line.next() }
     return connection to session
 }

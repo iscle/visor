@@ -53,9 +53,9 @@ class DefaultPairRepository @Inject constructor(
     private val scope = scopes.default("Pairs")
     private val _stored = MutableStateFlow<List<KnownPair>?>(null)
 
-    override val stored: StateFlow<List<KnownPair>?> = _stored.asStateFlow()
+    override val saved: StateFlow<List<KnownPair>?> = _stored.asStateFlow()
     private val demoPair = MutableStateFlow<KnownPair?>(null)
-    override val all: StateFlow<List<KnownPair>> =
+    override val shown: StateFlow<List<KnownPair>> =
         combine(_stored, demoPair) { pairs, extra -> pairs.orEmpty() + listOfNotNull(extra) }
             .stateIn(scope, SharingStarted.Eagerly, emptyList())
 
@@ -80,17 +80,17 @@ class DefaultPairRepository @Inject constructor(
 
     override fun connect(serial: String) {
         if (live.usingWifi || media.importing.value) return
-        val pair = all.value.firstOrNull { it.serial == serial }?.takeIf { !it.demo } ?: return
+        val pair = shown.value.firstOrNull { it.serial == serial }?.takeIf { !it.demo } ?: return
         stopPeek()
         control.start(GlassesTarget(GlassesLink.Bluetooth(pair.address), pair.serial))
     }
 
     override fun peek(serial: String) {
-        if (serial == connection.state.value.target?.serial || (serial == connection.pair.value && connection.running.value)) return
+        if (serial == connection.state.value.target?.serial || (serial == connection.pairSerial.value && connection.running.value)) return
         if (live.usingWifi || media.importing.value) return
         val now = System.currentTimeMillis()
         if (now - (peekedAt[serial] ?: 0) < PEEK_EVERY_MS) return
-        val pair = all.value.firstOrNull { it.serial == serial }?.takeIf { !it.demo } ?: return
+        val pair = shown.value.firstOrNull { it.serial == serial }?.takeIf { !it.demo } ?: return
         peekedAt[serial] = now
         peek?.cancel()
         peek = scope.launch {
@@ -109,11 +109,11 @@ class DefaultPairRepository @Inject constructor(
                 withTimeoutOrNull(LE_WAIT_MS) { keeper.connected.first { it } }
                 look.start(this, GlassesTarget(GlassesLink.Bluetooth(pair.address), pair.serial))
                 val seen =
-                    withTimeoutOrNull(PEEK_MS) { look.state.first { it.device?.battery != null } }
+                    withTimeoutOrNull(PEEK_MS) { look.state.first { it.deviceState?.battery != null } }
                 // The case comes in its own update, when there is one.
-                if (seen != null) withTimeoutOrNull(CASE_MS) { look.state.first { it.device?.case != null } }
+                if (seen != null) withTimeoutOrNull(CASE_MS) { look.state.first { it.deviceState?.caseBattery != null } }
                 look.state.value.let(lastSeen::record)
-                log.add(if (seen != null) "Pairs: ${pair.serial} at ${seen.device?.battery?.percent?.toInt()}%" else "Pairs: ${pair.serial} did not answer")
+                log.add(if (seen != null) "Pairs: ${pair.serial} at ${seen.deviceState?.battery?.percent?.toInt()}%" else "Pairs: ${pair.serial} did not answer")
             } finally {
                 // Let go of the socket even when the look was called off: the glasses hold one session.
                 withContext(NonCancellable) { look.stop() }

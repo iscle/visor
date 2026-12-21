@@ -210,7 +210,7 @@ class DefaultBackupRepository @Inject constructor(
         val backup = BackupJson(
             visor = 1,
             saved = Instant.now().toString(),
-            serial = connection.state.value.target?.serial ?: connection.state.value.info?.serial
+            serial = connection.state.value.target?.serial ?: connection.state.value.buildInfo?.serial
             ?: "",
             read = state.readAt?.let { Instant.ofEpochMilli(it).toString() } ?: "",
             // Unread this run, the glasses' values are not known: their part stays out.

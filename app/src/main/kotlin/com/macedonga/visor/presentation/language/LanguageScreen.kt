@@ -61,7 +61,7 @@ import com.macedonga.visor.util.sizeWords
 fun LanguageScreen(model: LanguageViewModel = hiltViewModel()) {
     val ui by model.state.collectAsStateWithLifecycle()
     val ready = ui.glasses.link == LinkState.READY
-    LaunchedEffect(ui.glasses.info != null) { if (ui.glasses.info != null && ui.offers.isEmpty()) model.refreshOffers() }
+    LaunchedEffect(ui.glasses.buildInfo != null) { if (ui.glasses.buildInfo != null && ui.offers.isEmpty()) model.refreshOffers() }
 
     val voiceId = ui.settings.stored[VOICE_KEY] ?: model.value(VOICE_KEY)
     val current = voiceId.languageOfVoice()

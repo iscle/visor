@@ -34,7 +34,7 @@ class PlaceNotes @Inject constructor(
 
     override fun start(scope: CoroutineScope) {
     scope.launch {
-        connection.state.map { it.device?.camera }.distinctUntilChanged().collect { camera ->
+        connection.state.map { it.deviceState?.camera }.distinctUntilChanged().collect { camera ->
             if (camera != CAMERA_PHOTO_STARTED && camera != CAMERA_VIDEO_STARTED) return@collect
             val at = System.currentTimeMillis()
             here(context)?.let { log.record(LocationFix(at, it.latitude, it.longitude, it.accuracy)) }

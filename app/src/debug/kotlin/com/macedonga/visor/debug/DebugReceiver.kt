@@ -269,7 +269,7 @@ class DebugReceiver : BroadcastReceiver() {
             "APP_LINK" -> resultData = if (!intent.hasExtra("pem")) {
                 val address =
                     (connection.state.value.target?.link as? GlassesLink.Bluetooth)?.address
-                val pair = connection.state.value.info?.serial?.let(toolkit::pair)
+                val pair = connection.state.value.buildInfo?.serial?.let(toolkit::pair)
                 if (address == null || pair == null) "no pair over Bluetooth, or no toolkit setup on it" else {
                     val (key, public) = toolkit.appKey()
                     appLinkProbe.start(
@@ -408,7 +408,7 @@ class DebugReceiver : BroadcastReceiver() {
             "DEVICE_REFRESH" -> {
                 connection.refreshDeviceState()
                 resultData =
-                    "subscribed again; battery temperature was ${connection.state.value.device?.battery?.temperatureC}"
+                    "subscribed again; battery temperature was ${connection.state.value.deviceState?.battery?.temperatureC}"
             }
 
             "LIVE_STOP" -> {
@@ -773,7 +773,7 @@ class DebugReceiver : BroadcastReceiver() {
             "MEDIA" -> resultData = media.captures.value.joinToString("\n") { c ->
                 "${c.handle} kind=${c.kindCode} ${c.takenAtMillis}${if (c.landscape) " landscape" else ""} " + c.assets.joinToString(
                     " "
-                ) { "${it.id}:0x${it.typeCode.toString(16)}:${it.size}" }
+                ) { "${it.id}:0x${it.kindCode.toString(16)}:${it.size}" }
             }.ifEmpty { "no captures listed; open Media once or wait for the list" }
             // --es handle a,b: by handle prefix.
             "IMPORT" -> {
@@ -835,7 +835,7 @@ class DebugReceiver : BroadcastReceiver() {
                 val svc = intent.getIntExtra("svc", 0)
                 // A svc28 type the Display does not know kills its system process; a model not known yet may be one.
                 val display =
-                    connection.state.value.info.let { it == null || it.build.isDisplayBuild() }
+                    connection.state.value.buildInfo.let { it == null || it.build.isDisplayBuild() }
                 val type = intent.getIntExtra("type", 0)
                 if (svc == SVC_STATUS && display && type !in DISPLAY_STATUS_TYPES) {
                     return@answerLater "refused: the Display has no svc28 type $type"
@@ -1334,15 +1334,15 @@ class DebugReceiver : BroadcastReceiver() {
 
     private fun status(): String {
         val s = connection.state.value
-        val b = s.device?.battery
+        val b = s.deviceState?.battery
         val stats = stream.stats.value
         return listOf(
             "link=${s.link}" + if (s.reason.isNotBlank()) " (${s.reason})" else "",
-            "glasses=${s.target?.serial ?: "none"} build=${s.info?.build ?: "?"}",
+            "glasses=${s.target?.serial ?: "none"} build=${s.buildInfo?.build ?: "?"}",
             "battery=" + (b?.let { "${it.percent}%" + (if (it.charging) " charging" else "") + " ${it.temperatureC} C" }
                 ?: "?"),
-            "thermal=${s.device?.thermal}",
-            "case=" + (s.device?.case?.let { "${it.level}/${it.scale}" + (if (it.charging) " charging" else "") + (if (it.present) " present" else "") }
+            "thermal=${s.deviceState?.thermal}",
+            "case=" + (s.deviceState?.caseBattery?.let { "${it.level}/${it.scale}" + (if (it.charging) " charging" else "") + (if (it.present) " present" else "") }
                 ?: "?"),
             "assistant=${assistant.phase.value}",
             "live=${if (live.running.value) "running" else "stopped"} phase=${live.status.value.phase} frames=${stats.frames} fps=${stats.fps} kbit/s=${stats.bytesPerSecond * 8 / 1000}" +

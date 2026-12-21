@@ -159,6 +159,8 @@ class VoiceNoteTest {
         line.ask(notes, DefaultVoiceNoteRepository.SVC, 2)
         until("failed") { notes.notes.value.single().state == NotePhase.FAILED }
         assertEquals("no model", notes.notes.value.single().problem)
+        // Its own save of the failure must land first, or it would write over the note below.
+        until("saved") { file.isFile && "no model" in file.readText() }
 
         file.writeText(VisorJson.encodeToString(listOf(VoiceNote("cut", 5, transcript = "half"))))
         val again = notes(glasses, file)
