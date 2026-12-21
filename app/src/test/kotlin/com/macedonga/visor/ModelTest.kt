@@ -15,6 +15,7 @@ import com.macedonga.visor.domain.model.glasses.ConnectFailure
 import com.macedonga.visor.domain.model.glasses.DeviceState
 import com.macedonga.visor.domain.model.glasses.Diagnosis
 import com.macedonga.visor.domain.model.glasses.Fingerprint
+import com.macedonga.visor.domain.model.glasses.PeerBuildInfo
 import com.macedonga.visor.domain.model.glasses.GlassesBattery
 import com.macedonga.visor.domain.model.glasses.GlassesLink
 import com.macedonga.visor.domain.model.glasses.GlassesState
@@ -147,6 +148,16 @@ class ModelTest {
             verdicts,
         )
         assertEquals(listOf("verified", "evicted", "unverified", "unverified"), Diagnosis.entries.map { BundleState.UNVERIFIED.stateAfter(it).value })
+    }
+
+    @Test fun `the firmware reads as Meta names its releases, the build id beside it`() {
+        val fingerprint = "meta/florian/zebra:14/UKQ1.250303.001/7929670053001290:user/release-keys"
+        fun firmware(release: String, build: String = fingerprint) = PeerBuildInfo(build, "S", wearablesRelease = release).firmware()
+        // As a Gen 3 sends it, and a release with its own build numbers.
+        assertEquals(listOf("v126.0", "v129.0.0.218.272", "v21.0", "v4.5"), listOf("126.0.0.0.0", "129.0.0.218.272", "21", "v4.5.0").map { firmware(it) })
+        // No usable release: the build id, else the fingerprint as it came.
+        assertEquals(listOf("7929670053001290", "7929670053001290", "Meta/a/b"), listOf(firmware(""), firmware("126.x"), firmware("", "Meta/a/b")))
+        assertEquals("7929670053001290", PeerBuildInfo(fingerprint, "S").buildId())
     }
 
     @Test fun `a build names the model`() {

@@ -35,7 +35,7 @@ import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.glasses.LookState
 import com.macedonga.visor.domain.model.glasses.PAIR_NAME_KEY
 import com.macedonga.visor.domain.model.glasses.PAIR_NAME_MAX
-import com.macedonga.visor.domain.model.glasses.parseBuild
+import com.macedonga.visor.domain.model.glasses.PeerBuildInfo
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.components.ActionPill
 import com.macedonga.visor.presentation.components.ChoiceSheet
@@ -177,10 +177,7 @@ fun GlassesPage(open: (NavKey) -> Unit, model: GlassesPageViewModel = hiltViewMo
                         @Composable { ValueRow(stringResource(R.string.glasses_lenses), v, onClick = serial?.let { { pickingLens = true } }) }
                     },
                     {
-                        ValueRow(
-                            stringResource(R.string.glasses_firmware), info?.build?.let(String::firmwareWords) ?: stringResource(R.string.settings_unknown),
-                            onClick = null,
-                        )
+                        FirmwareRow(info)
                     },
                     { ValueRow(stringResource(R.string.glasses_serial), serial ?: stringResource(R.string.settings_unknown), onClick = null) },
                     heat?.let { v -> @Composable { ValueRow(stringResource(R.string.glasses_heat), v, onClick = null) } },
@@ -283,8 +280,15 @@ private fun Readout(label: String, value: String?, charging: Boolean, fresh: Boo
     }
 }
 
-/** The firmware's own build number, or the whole fingerprint when it names none. */
-internal fun String.firmwareWords(): String = this.parseBuild()?.firmware?.ifEmpty { null } ?: this
+/** The firmware's release, as Meta names it, over the build it was made from. */
+@Composable
+internal fun FirmwareRow(info: PeerBuildInfo?) {
+    val build = info?.buildId()?.takeIf { it != info.firmware() }
+    ValueRow(
+        stringResource(R.string.glasses_firmware), info?.firmware() ?: stringResource(R.string.settings_unknown),
+        onClick = null, sub = build?.let { stringResource(R.string.glasses_build, it) },
+    )
+}
 
 // The glasses count their storage in mebibytes.
 private const val MIB = 1_048_576L

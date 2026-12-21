@@ -622,6 +622,7 @@
     <string name="glasses_section_these">Эти очки</string>
     <string name="glasses_name">Название</string>
     <string name="glasses_firmware">Прошивка</string>
+    <string name="glasses_build">Сборка %1$s</string>
     <string name="glasses_serial">Серийный номер</string>
     <string name="glasses_heat">Нагрев</string>
     <string name="glasses_heat_throttling">%1$s, замедляются для охлаждения</string>

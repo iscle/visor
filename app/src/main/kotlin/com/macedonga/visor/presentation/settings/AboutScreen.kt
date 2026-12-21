@@ -43,7 +43,7 @@ fun AboutScreen(model: AboutViewModel = hiltViewModel()) {
                         }
                     }
                 },
-                { ValueRow(stringResource(R.string.glasses_firmware), ui.glasses.buildInfo?.build?.let(String::firmwareWords) ?: stringResource(R.string.settings_unknown), onClick = null) },
+                { FirmwareRow(ui.glasses.buildInfo) },
             )
         }
         if (BuildConfig.TAGGED) {

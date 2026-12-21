@@ -596,6 +596,7 @@
     <string name="glasses_section_these">Questi occhiali</string>
     <string name="glasses_name">Nome</string>
     <string name="glasses_firmware">Firmware</string>
+    <string name="glasses_build">Build %1$s</string>
     <string name="glasses_serial">Numero di serie</string>
     <string name="glasses_heat">Temperatura</string>
     <string name="glasses_heat_throttling">%1$s, rallentano per raffreddarsi</string>

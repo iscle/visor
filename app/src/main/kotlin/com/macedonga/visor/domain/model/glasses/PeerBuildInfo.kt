@@ -10,7 +10,21 @@ data class PeerBuildInfo(
     val wearablesRelease: String = "",
     /** The classic (BR/EDR) address (field 6), as AA:BB:CC:DD:EE:FF. */
     val classicAddress: String = "",
-)
+) {
+    /**
+     * The firmware as Meta names its releases: "v126.0" for 126.0.0.0.0, the trailing zeros dropped. Without a release
+     * version, the fingerprint's build id; the whole fingerprint when it names none.
+     */
+    fun firmware(): String {
+        val parts = wearablesRelease.trim().removePrefix("v").removePrefix("V").split('.')
+        if (parts.first().isEmpty() || parts.any { p -> p.isEmpty() || !p.all(Char::isDigit) }) return buildId() ?: build
+        val kept = parts.dropLastWhile { it == "0" }
+        return "v" + (if (kept.size >= 2) kept else (kept + listOf("0", "0")).take(2)).joinToString(".")
+    }
+
+    /** The build id the fingerprint ends in (7929670053001290), shown beside the release; null when it names none. */
+    fun buildId(): String? = build.parseBuild()?.firmware?.ifEmpty { null }
+}
 
 /** A build fingerprint's parts, "Meta/<product>/<device>:14/<id>/<firmware>:<type>/release-keys"; [device] lowercase. */
 data class Fingerprint(val product: String, val device: String, val firmware: String, val type: String) {

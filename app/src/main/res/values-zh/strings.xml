@@ -579,6 +579,7 @@
     <string name="glasses_section_these">这副眼镜</string>
     <string name="glasses_name">名称</string>
     <string name="glasses_firmware">固件</string>
+    <string name="glasses_build">版本号 %1$s</string>
     <string name="glasses_serial">序列号</string>
     <string name="glasses_heat">发热</string>
     <string name="glasses_heat_throttling">%1$s，正在降速降温</string>

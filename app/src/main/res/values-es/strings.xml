@@ -588,6 +588,7 @@
     <string name="glasses_section_these">Estas gafas</string>
     <string name="glasses_name">Nombre</string>
     <string name="glasses_firmware">Firmware</string>
+    <string name="glasses_build">Compilación %1$s</string>
     <string name="glasses_serial">Número de serie</string>
     <string name="glasses_heat">Temperatura</string>
     <string name="glasses_heat_throttling">%1$s, reduciendo el rendimiento para enfriarse</string>

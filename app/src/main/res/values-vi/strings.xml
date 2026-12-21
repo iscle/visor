@@ -578,6 +578,7 @@
     <string name="glasses_section_these">Cặp kính này</string>
     <string name="glasses_name">Tên</string>
     <string name="glasses_firmware">Firmware</string>
+    <string name="glasses_build">Bản dựng %1$s</string>
     <string name="glasses_serial">Số sê-ri</string>
     <string name="glasses_heat">Nhiệt độ</string>
     <string name="glasses_heat_throttling">%1$s, đang giảm tốc để hạ nhiệt</string>

@@ -585,6 +585,7 @@
     <string name="glasses_section_these">이 안경</string>
     <string name="glasses_name">이름</string>
     <string name="glasses_firmware">펌웨어</string>
+    <string name="glasses_build">빌드 %1$s</string>
     <string name="glasses_serial">시리얼 번호</string>
     <string name="glasses_heat">온도</string>
     <string name="glasses_heat_throttling">%1$s, 냉각을 위해 속도 제한 중</string>

@@ -600,6 +600,7 @@
     <string name="glasses_section_these">These glasses</string>
     <string name="glasses_name">Name</string>
     <string name="glasses_firmware">Firmware</string>
+    <string name="glasses_build">Build %1$s</string>
     <string name="glasses_serial">Serial number</string>
     <string name="glasses_heat">Heat</string>
     <string name="glasses_heat_throttling">%1$s, slowing down to cool</string>
