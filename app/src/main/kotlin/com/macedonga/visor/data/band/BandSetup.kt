@@ -13,7 +13,7 @@ import com.macedonga.visor.data.glasses.protocol.Band
 import com.macedonga.visor.data.glasses.transport.BluetoothLeTransport
 import com.macedonga.visor.data.identity.IdentityStore
 import com.macedonga.visor.data.identity.devicePublicKey
-import com.macedonga.visor.data.identity.provision.provision
+import com.macedonga.visor.data.identity.provision.ChangeOwner
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.setup.BAND_NAME
 import com.macedonga.visor.data.setup.NearbyGlasses
@@ -47,6 +47,7 @@ class BandSetup @Inject constructor(
     private val nearby: NearbyGlasses,
     private val login: MetaLogin,
     private val log: EventLog,
+    private val changeOwner: ChangeOwner,
 ) : BandSetupRepository {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -69,7 +70,7 @@ class BandSetup @Inject constructor(
                     ?: nearby.bandNearby()?.let { nearby.bond(it) }?.takeIf { reachable(it) }
                     ?: return@launch fail(if (bonded.isEmpty()) BandSetupReason.NOT_PAIRED else BandSetupReason.NO_ANSWER)
                 log.add("Band setup: changing owner on $address")
-                val result = provision(
+                val result = changeOwner.run(
                     transport = BluetoothLeTransport(
                         context,
                         address,

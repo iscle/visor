@@ -5,13 +5,17 @@ import com.macedonga.visor.domain.model.assistant.ModelInfo
 import com.macedonga.visor.domain.repository.assistant.ModelServiceRepository
 import javax.inject.Inject
 
-class ModelServices @Inject constructor(private val plan: ChatGptPlan) : ModelServiceRepository {
+class ModelServices @Inject constructor(
+    private val plan: ChatGptPlan,
+    private val models: ModelList,
+    private val speech: CloudSpeech,
+) : ModelServiceRepository {
     override suspend fun models(config: AssistantConfig, withPlan: Boolean): List<ModelInfo> =
-        listModels(config, plan.takeIf { withPlan })
+        models.list(config, plan.takeIf { withPlan })
 
-    override suspend fun voices(config: AssistantConfig): List<String> = speechVoices(config)
+    override suspend fun voices(config: AssistantConfig): List<String> = speech.voices(config)
 
     override suspend fun preview(config: AssistantConfig, line: String) {
-        previewSpeech(config, line)
+        speech.preview(config, line)
     }
 }

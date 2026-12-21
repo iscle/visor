@@ -31,6 +31,8 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class PhoneTest {
+    private val weather: OpenMeteo get() = OpenMeteo(FakeHttp.client)
+
     private val app by lazy { ApplicationProvider.getApplicationContext<VisorApp>() }
     private val reach by lazy { EntryPointAccessors.fromApplication(app, AppReach::class.java) }
 
@@ -45,12 +47,12 @@ class PhoneTest {
 
     @Test fun `a place by name, with its country`() {
         answer(200, """{"results":[{"name":"Skopje","country":"North Macedonia","latitude":42.0,"longitude":21.43}]}""")
-        assertEquals(Triple("Skopje, North Macedonia", 42.0, 21.43), OpenMeteo.place("skop je", "en")!!.run { Triple(name, latitude, longitude) })
+        assertEquals(Triple("Skopje, North Macedonia", 42.0, 21.43), weather.place("skop je", "en")!!.run { Triple(name, latitude, longitude) })
         assertEquals(listOf("https://geocoding-api.open-meteo.com/v1/search?count=1&format=json&language=en&name=skop+je"), asked)
         answer(200, """{"results":[{"name":"Singapore","country":"Singapore","latitude":1,"longitude":103}]}""")
-        assertEquals("Singapore", OpenMeteo.place("singapore", "en")!!.name)
+        assertEquals("Singapore", weather.place("singapore", "en")!!.name)
         answer(200, "{}")
-        assertEquals(null, OpenMeteo.place("nowhere", "en"))
+        assertEquals(null, weather.place("nowhere", "en"))
     }
 
     @Test fun `the forecast, its missing rain left unknown`() {
@@ -61,7 +63,7 @@ class PhoneTest {
             "hourly":{"time":$times,"temperature_2m":[1,2,3,4,5,6,7,8],"weather_code":[0,0,61,0,0,0,0,0],"is_day":[1,1,1,0,0,0,0,0]},
             "daily":{"time":["2026-05-01","2026-05-02"],"weather_code":[95,3],"temperature_2m_max":[22,23],"temperature_2m_min":[11,12],"precipitation_probability_max":[30,null]}}""",
         )
-        val f = OpenMeteo.forecast(OpenMeteo.Place("Skopje", 42.0, 21.434), 2)
+        val f = weather.forecast(OpenMeteo.Place("Skopje", 42.0, 21.434), 2)
         assertTrue(asked.single(), "latitude=42.00&longitude=21.43&timezone=auto&forecast_days=2&forecast_hours=6&" in asked.single())
         assertEquals(listOf("Skopje", 20.5, 19.0, Sky.PARTLY_CLOUDY, true, 7.5, 40), f.run { listOf(place, celsius, feels, sky, day, windKmh, humidity) })
         assertEquals((12..16).toList(), f.hours.map { it.time.hour })
@@ -71,14 +73,14 @@ class PhoneTest {
         // No probabilities at all.
         answer(200, """{"current":{"time":"2026-05-01T11:15","temperature_2m":1,"apparent_temperature":1,"relative_humidity_2m":1,"weather_code":2,"is_day":0,"wind_speed_10m":1},
             "hourly":{"time":[]},"daily":{"time":["2026-05-01"],"weather_code":[0],"temperature_2m_max":[1],"temperature_2m_min":[1]}}""")
-        assertEquals(listOf(null), OpenMeteo.forecast(OpenMeteo.Place("x", 0.0, 0.0), 1).days.map { it.rain })
+        assertEquals(listOf(null), weather.forecast(OpenMeteo.Place("x", 0.0, 0.0), 1).days.map { it.rain })
     }
 
     @Test fun `a refusal in the weather's own words`() {
         answer(400, """{"error":true,"reason":"Too many days"}""")
-        assertEquals("Too many days", runCatching { OpenMeteo.place("x", "en") }.exceptionOrNull()?.message)
+        assertEquals("Too many days", runCatching { weather.place("x", "en") }.exceptionOrNull()?.message)
         answer(502, "<html>")
-        assertEquals("HTTP 502", runCatching { OpenMeteo.place("x", "en") }.exceptionOrNull()?.message)
+        assertEquals("HTTP 502", runCatching { weather.place("x", "en") }.exceptionOrNull()?.message)
     }
 
     @Test fun `the sky by its code`() {

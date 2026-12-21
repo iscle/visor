@@ -3,11 +3,9 @@ package com.macedonga.visor.data.account
 import com.google.protobuf.MessageLite
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.glasses.session.ServiceData
+import com.macedonga.visor.data.identity.token.LinkedAccounts
+import com.macedonga.visor.data.identity.token.MetaAuth
 import com.macedonga.visor.data.identity.token.TokenError
-import com.macedonga.visor.data.identity.token.exchangeAccountToken
-import com.macedonga.visor.data.identity.token.fetchLinkedAccounts
-import com.macedonga.visor.data.identity.token.fetchLinkedMetadata
-import com.macedonga.visor.data.identity.token.fetchLinkedTokens
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.proto.meta.wearable.whatsapp.IsMetaAccountPresentResponse
 import com.macedonga.visor.data.proto.meta.wearable.whatsapp.MetaAccountSyncResponse
@@ -20,6 +18,9 @@ import com.macedonga.visor.domain.model.account.LinkOutcome
 import com.macedonga.visor.domain.model.account.LinkedAccountRef
 import com.macedonga.visor.domain.model.account.LinkedAccountType
 import com.macedonga.visor.domain.repository.account.AccountLinkRepository
+import java.util.UUID
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
@@ -29,9 +30,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import java.util.UUID
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /**
  * svc89, wearables_whatsapp_linking: the Meta account linking the Meta app runs with the Display. Visor opens the
@@ -45,6 +43,8 @@ class AccountLinking @Inject constructor(
     private val connection: GlassesConnection,
     private val login: MetaLogin,
     private val log: EventLog,
+    private val auth: MetaAuth,
+    private val linked: LinkedAccounts,
 ) : AccountLinkRepository {
     // One exchange at a time: each answer is taken as the next one of its type.
     private val lock = Mutex()
@@ -64,7 +64,7 @@ class AccountLinking @Inject constructor(
     override suspend fun syncMeta(): LinkOutcome {
         if (!login.source.hasCachedLogin) return LinkOutcome.LOGGED_OUT
         val identity = try {
-            withContext(Dispatchers.IO) { login.source.withToken { exchangeAccountToken(it) } }
+            withContext(Dispatchers.IO) { login.source.withToken { auth.exchangeAccountToken(it) } }
         } catch (error: TokenError) {
             log.add("Accounts: ${error.message}")
             return if (error.unreachable) LinkOutcome.UNREACHABLE else LinkOutcome.META_REFUSED
@@ -106,8 +106,8 @@ class AccountLinking @Inject constructor(
         if (!login.source.hasCachedLogin) return null
         return try {
             withContext(Dispatchers.IO) {
-                fetchLinkedAccounts(login.source.withToken {
-                    exchangeAccountToken(
+                linked.accounts(login.source.withToken {
+                    auth.exchangeAccountToken(
                         it
                     )
                 }.accessToken)
@@ -123,13 +123,13 @@ class AccountLinking @Inject constructor(
         if (!login.source.hasCachedLogin) return LinkOutcome.LOGGED_OUT
         val found = try {
             withContext(Dispatchers.IO) {
-                val accountsToken = login.source.withToken { exchangeAccountToken(it) }.accessToken
-                val account = fetchLinkedAccounts(accountsToken).firstOrNull { it.type == type }
+                val accountsToken = login.source.withToken { auth.exchangeAccountToken(it) }.accessToken
+                val account = linked.accounts(accountsToken).firstOrNull { it.type == type }
                     ?: return@withContext null
-                val tokens = fetchLinkedTokens(accountsToken, account, login.deviceId)
+                val tokens = linked.tokens(accountsToken, account, login.deviceId)
                     ?: throw TokenError("Meta gave no $name token")
                 val metadata = try {
-                    fetchLinkedMetadata(type, tokens)
+                    linked.metadata(type, tokens)
                 } catch (error: TokenError) {
                     log.add("Accounts: no $name ids: ${error.message}")
                     null

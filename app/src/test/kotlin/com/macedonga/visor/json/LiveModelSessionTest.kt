@@ -4,6 +4,7 @@ import com.macedonga.visor.FakeHttp
 import com.macedonga.visor.data.assistant.LiveModelSession
 import com.macedonga.visor.data.assistant.LivePlayout
 import com.macedonga.visor.data.assistant.LiveToolOutcome
+import com.macedonga.visor.data.assistant.liveSocket
 import com.macedonga.visor.domain.model.assistant.AssistantConfig
 import com.macedonga.visor.domain.model.assistant.CameraAction
 import com.macedonga.visor.domain.model.assistant.Provider
@@ -71,6 +72,7 @@ class LiveModelSessionTest {
         session = LiveModelSession(
             scope, AssistantConfig(liveApiKey = "sk-live").change(), Locale.ITALY, tools, sink, { frame },
             onSessionFailed = { sink.log += "failed $it" }, wsUrlOverride = server.url.replace("http", "ws") + "/live",
+            httpClient = FakeHttp.client.liveSocket(),
         )
         started = scope.async { session.start() }
         return server.socket()

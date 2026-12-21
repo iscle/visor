@@ -9,7 +9,7 @@ import android.content.Intent
 import com.macedonga.visor.BuildConfig
 import com.macedonga.visor.MainActivity
 import com.macedonga.visor.R
-import com.macedonga.visor.data.http.httpRequest
+import com.macedonga.visor.data.http.call
 import com.macedonga.visor.data.http.text
 import com.macedonga.visor.data.http.within
 import com.macedonga.visor.data.storage.Shelf
@@ -117,11 +117,10 @@ class Updates @Inject constructor(
     )
 
     private fun latest(): Release? {
-        val request = httpRequest(
+        val latest = http.within(10_000, 10_000).call(
             LATEST,
             mapOf("Accept" to "application/vnd.github+json", "User-Agent" to "Visor")
-        )
-        val latest = http.within(10_000, 10_000).newCall(request).execute().use {
+        ).execute().use {
             if (it.code != 200) return null
             VisorJson.decodeFromString<Latest>(it.text())
         }

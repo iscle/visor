@@ -6,6 +6,7 @@ import com.macedonga.visor.data.assistant.Assistant
 import com.macedonga.visor.data.assistant.AssistantConfigStore
 import com.macedonga.visor.data.assistant.Brain
 import com.macedonga.visor.data.assistant.ChatGptPlan
+import com.macedonga.visor.data.assistant.CloudSpeech
 import com.macedonga.visor.data.assistant.Diary
 import com.macedonga.visor.data.assistant.GlassesPhotos
 import com.macedonga.visor.data.assistant.Hearing
@@ -14,7 +15,6 @@ import com.macedonga.visor.data.assistant.SVC_ASSISTANT
 import com.macedonga.visor.data.assistant.Voice
 import com.macedonga.visor.data.assistant.mcp.McpHub
 import com.macedonga.visor.data.assistant.mcp.McpStore
-import com.macedonga.visor.data.http.Http
 import com.macedonga.visor.data.media.AirshipReceiver
 import java.lang.reflect.Proxy
 import java.nio.file.Files
@@ -55,10 +55,11 @@ class AssistantBytesTest {
             override val frames = emptyFlow<Boolean>()
         }
         val assistant = Assistant(
-            app, glasses, Voice(app), Brain(store, diary, McpHub(app, McpStore(stores), Http.client), unused(), unused(), ChatGptPlan(stores, store, Http.client), unused(), Http.client),
+            app, glasses, Voice(app), Brain(store, diary, McpHub(app, McpStore(stores), FakeHttp.client), unused(), unused(), ChatGptPlan(stores, store, FakeHttp.client), unused(), FakeHttp.client),
             store, AirshipReceiver(dir), diary, liveSession = emptyFlow(), liveFrame = { null }, camera = camera, glassesPhotos = GlassesPhotos(),
             glassesVoice = { null }, liveAiDetailed = { false }, hearing = Hearing(glasses), processingTimeoutS = { null }, phone = unused(),
             display = { true }, cameraAction = { false }, apps = unused(), stores = stores,
+            speech = CloudSpeech(FakeHttp.client), http = FakeHttp.client,
         )
         val uuid = "[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}"
         val random = arrayOf("1" to said("\\d{13}-$uuid"), "2" to said(uuid))

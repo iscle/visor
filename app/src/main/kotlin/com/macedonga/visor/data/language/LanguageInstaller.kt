@@ -7,6 +7,11 @@ import com.macedonga.visor.data.assistant.SpeechModels
 import com.macedonga.visor.data.assistant.Voice
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.glasses.settings.GlassesSettings
+import com.macedonga.visor.data.identity.MetaGraph
+import com.macedonga.visor.data.identity.number
+import com.macedonga.visor.data.identity.path
+import com.macedonga.visor.data.identity.text
+import com.macedonga.visor.data.identity.token.Token
 import com.macedonga.visor.data.identity.token.TokenError
 import com.macedonga.visor.data.live.LiveStream
 import com.macedonga.visor.data.log.EventLog
@@ -30,6 +35,10 @@ import com.macedonga.visor.domain.model.settings.languageOfVoice
 import com.macedonga.visor.domain.repository.settings.LanguageRepository
 import com.macedonga.visor.util.sizeWords
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.io.File
+import java.io.IOException
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -46,10 +55,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.builtins.SetSerializer
 import kotlinx.serialization.builtins.serializer
-import java.io.File
-import java.io.IOException
-import javax.inject.Inject
-import javax.inject.Singleton
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 /**
  * Language packs for the glasses: Meta's zip for a language, fetched with the user's login, sent to the glasses
@@ -66,6 +77,8 @@ class LanguageInstaller @Inject constructor(
     private val airship: AirshipReceiver,
     stores: Stores,
     private val log: EventLog,
+    private val download: PackDownload,
+    private val graph: MetaGraph,
 ) : LanguageRepository {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -141,7 +154,7 @@ class LanguageInstaller @Inject constructor(
                 ?.forEach { it.delete() }
             if (!zip.exists()) {
                 log.add("Language: downloading ${offer.resource} ${offer.version}, ${sizeWords(offer.size)}")
-                downloadPack(offer, zip, SPARE_BYTES) { done ->
+                download.fetch(offer, zip, SPARE_BYTES) { done ->
                     _work.value = LanguageWork.Working(
                         language,
                         LanguageWork.Step.DOWNLOADING,
@@ -330,7 +343,7 @@ class LanguageInstaller @Inject constructor(
         val build = parseBuild(info.build)?.takeIf { it.firmware.isNotEmpty() }
             ?: error("the glasses' build is unknown")
         return login.source.withToken { token ->
-            fetchPackOffers(
+            packOffers(
                 token,
                 info.serial,
                 build.firmware,
@@ -341,7 +354,57 @@ class LanguageInstaller @Inject constructor(
     }
 
     private companion object {
+        const val FETCH_UPDATES_DOC = "10649732309712548951633872342"
         const val NAMESPACE = "language_resource"
         const val SPARE_BYTES = 50_000_000L
+    }
+
+    /**
+     * FetchConstellationFeatureUpdates, the Meta app's own query: what Meta has for [features] on the glasses
+     * with [serial] running [firmware]. [token] is the AR token from the login.
+     */
+    private fun packOffers(
+        token: Token,
+        serial: String,
+        firmware: String,
+        features: List<String>,
+        deviceType: String,
+    ): List<PackOffer> {
+        val info = buildJsonObject {
+            put("device_type", deviceType)
+            put("device_serial", serial)
+            put("device_firmware_version", firmware)
+            put("device_feature_list", buildJsonArray {
+                for (f in features) add(buildJsonObject {
+                    put("feature_name", f)
+                    put("feature_version", JsonNull)
+                })
+            })
+            put("device_artifact_list", JsonArray(emptyList()))
+            put("device_firmware_full_update_only", false)
+            put("device_firmware_rollout_token", JsonNull)
+            put("device_manage_mode", JsonNull)
+        }
+        val (status, json) = graph.constellation(token, "FetchConstellationFeatureUpdates", FETCH_UPDATES_DOC, info)
+        val responses = json.path("data", "xar_constellation_feature_updates")?.get("constellation_updates_response_info") as? JsonArray
+            ?: throw TokenError("Meta answered $status without updates")
+        return responses.mapNotNull { it as? JsonObject }.flatMap { r ->
+            (r["resource_updates_info"] as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }.flatMap { u ->
+                val feature = u.path("feature")?.text("feature_name").orEmpty()
+                (u["feature_resource_updates_info"] as? JsonArray).orEmpty().mapNotNull { e ->
+                    val o = e as? JsonObject ?: return@mapNotNull null
+                    PackOffer(
+                        feature = feature,
+                        resource = o.text("resource_name") ?: return@mapNotNull null,
+                        version = o.text("resource_version").orEmpty(),
+                        url = o.text("file_uri") ?: return@mapNotNull null,
+                        size = o.number("file_size") ?: 0,
+                        sha256 = o.text("file_checksum").orEmpty(),
+                        appId = o.text("app_id").orEmpty(),
+                        type = o.text("resource_type").orEmpty(),
+                    )
+                }
+            }
+        }
     }
 }

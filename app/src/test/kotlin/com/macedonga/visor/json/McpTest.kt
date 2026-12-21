@@ -6,7 +6,6 @@ import com.macedonga.visor.data.assistant.mcp.McpHub
 import com.macedonga.visor.data.assistant.mcp.McpStore
 import com.macedonga.visor.data.assistant.mcp.OAuth
 import com.macedonga.visor.data.assistant.mcp.RedirectRefused
-import com.macedonga.visor.data.http.Http
 import com.macedonga.visor.data.storage.Shelf
 import com.macedonga.visor.domain.model.assistant.AuthKind
 import com.macedonga.visor.domain.model.assistant.McpException
@@ -202,7 +201,7 @@ class McpTest {
     private fun hub(url: String, name: String = "My Home/1"): Pair<McpStore, McpHub> {
         val store = McpStore(OwnDisk().stores)
         store.add(McpServer(id = "srv", name = name, url = url))
-        return store to McpHub(context, store, Http.client)
+        return store to McpHub(context, store, FakeHttp.client)
     }
 
     @Test fun `the tools of a server as the model gets them, and a call with the photo`() {

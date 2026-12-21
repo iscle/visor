@@ -11,7 +11,6 @@ import com.macedonga.visor.data.assistant.Diary
 import com.macedonga.visor.data.assistant.Exchange
 import com.macedonga.visor.data.assistant.mcp.McpHub
 import com.macedonga.visor.data.assistant.mcp.McpStore
-import com.macedonga.visor.data.http.Http
 import com.macedonga.visor.domain.model.assistant.AssistantConfig
 import com.macedonga.visor.domain.model.assistant.McpServer
 import com.macedonga.visor.domain.model.assistant.ModelRefused
@@ -35,9 +34,9 @@ class BrainRig(memories: String? = null, apps: List<AppTool> = emptyList(), chan
     }
     val phone = FakePhone()
     val servers = McpStore(disk.stores)
-    val plan = ChatGptPlan(disk.stores, store, Http.client)
+    val plan = ChatGptPlan(disk.stores, store, FakeHttp.client)
     // The hub has a client of its own: an icon it looks for would take a reply meant for the model.
-    val brain = Brain(store, diary, McpHub(context, servers, OkHttpClient()), phone, AppTools { apps }, plan, phone, Http.client)
+    val brain = Brain(store, diary, McpHub(context, servers, OkHttpClient()), phone, AppTools { apps }, plan, phone, FakeHttp.client)
 
     /** The answer's text, or "! why" when there was none. Text that is not the JSON expected fails as "! unreadable". */
     fun ask(question: String = "How tall is it?", past: List<Exchange> = emptyList(), image: ByteArray? = null, audio: ByteArray? = null): String =

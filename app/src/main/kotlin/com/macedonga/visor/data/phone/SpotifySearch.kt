@@ -2,7 +2,7 @@ package com.macedonga.visor.data.phone
 
 import android.net.Uri
 import android.util.Base64
-import com.macedonga.visor.data.http.httpRequest
+import com.macedonga.visor.data.http.call
 import com.macedonga.visor.data.http.read
 import com.macedonga.visor.data.http.text
 import com.macedonga.visor.data.http.within
@@ -111,8 +111,7 @@ class SpotifySearch @Inject constructor(stores: Stores, private val http: OkHttp
     }
 
     private suspend fun request(url: String, auth: String, form: String? = null): String {
-        val request = httpRequest(url, mapOf("Authorization" to auth), form?.toByteArray())
-        val (code, text) = http.within(TIMEOUT_MS, TIMEOUT_MS).newCall(request)
+        val (code, text) = http.within(TIMEOUT_MS, TIMEOUT_MS).call(url, mapOf("Authorization" to auth), form?.toByteArray())
             .read { it.code to it.text() }
         if (code !in 200..299) error("answered $code: ${text.take(200)}")
         return text

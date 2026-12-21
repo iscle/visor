@@ -3,9 +3,12 @@ package com.macedonga.visor.data.http
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
+import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.IOException
 import java.net.MalformedURLException
 import java.util.concurrent.TimeUnit
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
@@ -32,7 +35,8 @@ import okio.ForwardingSource
 import okio.buffer
 
 /** The app's one HTTP client. Others are made from it with newBuilder(), so they share its connections and threads. */
-object Http {
+@Singleton
+class Http @Inject constructor(@ApplicationContext private val context: Context) {
     val client: OkHttpClient = OkHttpClient.Builder()
         // No redirect between https and http, where a key would go out in the clear.
         .followSslRedirects(false)
@@ -43,7 +47,7 @@ object Http {
         .build()
 
     /** Lets go of idle connections when the phone changes network: one may hang on a Wi-Fi that lost its internet. */
-    fun followNetwork(context: Context) {
+    fun followNetwork() {
         context.getSystemService(ConnectivityManager::class.java)?.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) = client.connectionPool.evictAll()
         })
@@ -55,12 +59,21 @@ fun OkHttpClient.within(connectMs: Long, readMs: Long): OkHttpClient =
     newBuilder().connectTimeout(connectMs, TimeUnit.MILLISECONDS).readTimeout(readMs, TimeUnit.MILLISECONDS).build()
 
 /**
- * A request under Android's own user agent, unless [headers] name one; a [body] is a form unless they say otherwise.
+ * A call under Android's own user agent, unless [headers] name one; a [body] is a form unless they say otherwise.
  * An [url] that is no web address throws an [IOException].
  */
-fun httpRequest(
+fun OkHttpClient.call(
     url: String, headers: Map<String, String> = emptyMap(), body: ByteArray? = null, method: String = if (body == null) "GET" else "POST",
-): Request {
+): Call = newCall(request(url, headers, body, method))
+
+/** The body of a 200 answer to a GET of [url], with these [headers], waiting [timeoutMs] each to connect and to read; throws on any other. */
+suspend fun OkHttpClient.fetchText(url: String, timeoutMs: Int, headers: Map<String, String> = emptyMap()): String =
+    within(timeoutMs.toLong(), timeoutMs.toLong()).call(url, headers).read {
+        if (it.code != 200) throw IOException("${it.request.url.host} answered ${it.code}")
+        it.text()
+    }
+
+private fun request(url: String, headers: Map<String, String>, body: ByteArray?, method: String): Request {
     val address = url.toHttpUrlOrNull() ?: throw MalformedURLException("not a web address")
     val all = Headers.Builder()
     System.getProperty("http.agent")?.let { all["User-Agent"] = it.replace(NOT_ASCII, "?") }

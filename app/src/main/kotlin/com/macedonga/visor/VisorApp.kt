@@ -28,11 +28,14 @@ class VisorApp : Application(), SingletonImageLoader.Factory {
     @Inject
     lateinit var kit: KitHost
 
+    @Inject
+    lateinit var http: Http
+
     override fun onCreate() {
         super.onCreate()
         // Debug builds keep every DataX message in files/datax.log.
         if (BuildConfig.DEBUG) DataXConnection.trace = FileTrace(File(filesDir, "datax.log"))
-        Http.followNetwork(this)
+        http.followNetwork()
         updates.start()
         kit.start()
     }

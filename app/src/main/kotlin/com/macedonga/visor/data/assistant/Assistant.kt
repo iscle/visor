@@ -98,6 +98,7 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.zip.GZIPInputStream
+import okhttp3.OkHttpClient
 
 /** "Hey Meta" answered by this phone: svc15 registration on each link, then every turn answered with the user's model. */
 class Assistant(
@@ -132,9 +133,15 @@ class Assistant(
     /** Apps that answer the questions naming them, through the VDK. */
     private val apps: AppVoices,
     stores: Stores,
+    /** The cloud voice, when the wearer chose one. */
+    private val speech: CloudSpeech,
+    /** The app's HTTP client, which the live models' WebSocket is made from. */
+    http: OkHttpClient,
     /** A voice note's audio, which comes on this stream: true when the note took it. */
     private val voiceNote: (Int, ByteArray) -> Boolean = { _, _ -> false },
 ) : Responder, AssistantRepository {
+
+    private val liveSocket by lazy { http.liveSocket() }
 
     // A send on a channel the glasses closed, or after the link went, throws: it is logged, not a crash.
     private val scope =
@@ -2217,7 +2224,9 @@ class Assistant(
             toolset,
             LiveAudioPlayout(),
             frameGrabber,
-            onSessionFailed = { onFailed() })
+            onSessionFailed = { onFailed() },
+            httpClient = liveSocket,
+        )
         // Nothing holds a session whose start failed or was cancelled, so it must close here or Gemini keeps resuming it.
         try {
             session.start()
@@ -2765,7 +2774,7 @@ class Assistant(
         val c = store.config.value
         if (c.tts == TtsPath.CLOUD) {
             try {
-                val audio = withTimeoutOrNull(CLOUD_SPEECH_WAIT_MS) { cloudSpeech(c, text) }
+                val audio = withTimeoutOrNull(CLOUD_SPEECH_WAIT_MS) { speech.speak(c, text) }
                     ?: throw SpeechError("no answer in ${CLOUD_SPEECH_WAIT_MS / 1000} s")
                 say("Speech: ${text.length} characters from ${c.ttsModel}")
                 return voice.encode(audio)

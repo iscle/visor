@@ -1,5 +1,7 @@
 package com.macedonga.visor.data.maps
 
+import okhttp3.OkHttpClient
+import com.macedonga.visor.data.http.fetchText
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.Responder
@@ -43,6 +45,7 @@ class PlaceSearch @Inject constructor(
     private val position: PhonePosition,
     private val requests: RequestLog,
     private val log: EventLog,
+    private val http: OkHttpClient,
 ) : Responder {
     private val scope = responderScope(log, "Place search")
 
@@ -198,7 +201,7 @@ class PlaceSearch @Inject constructor(
                 .append(if (bounded) "&bounded=1" else "")
             try {
                 val results =
-                    VisorJson.parseToJsonElement(httpGet(url.toString(), TIMEOUT_MS)).jsonArray
+                    VisorJson.parseToJsonElement(http.fetchText(url.toString(), TIMEOUT_MS, NOMINATIM_AGENT)).jsonArray
                 VisorJson.decodeFromJsonElement(LooseList(Found.serializer()), results)
                     .mapNotNull { place(it) }
             } finally {

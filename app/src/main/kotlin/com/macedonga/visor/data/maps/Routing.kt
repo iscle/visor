@@ -2,15 +2,11 @@ package com.macedonga.visor.data.maps
 
 import android.content.Context
 import com.macedonga.visor.R
-import com.macedonga.visor.data.http.Http
-import com.macedonga.visor.data.http.httpRequest
-import com.macedonga.visor.data.http.read
+import com.macedonga.visor.data.http.fetchText
 import com.macedonga.visor.data.http.text
-import com.macedonga.visor.data.http.within
 import com.macedonga.visor.domain.util.LooseString
 import com.macedonga.visor.domain.util.VisorJson
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.serialization.Serializable
 import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -21,6 +17,8 @@ import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 import kotlin.math.sin
 import kotlin.math.sqrt
+import kotlinx.serialization.Serializable
+import okhttp3.OkHttpClient
 
 data class LatLng(val lat: Double, val lng: Double)
 
@@ -123,13 +121,14 @@ enum class Mode(val path: String, val profile: String) {
 
 /** Routes from the OpenStreetMap community's public OSRM server. */
 @Singleton
-class OsrmRouter @Inject constructor(@ApplicationContext private val context: Context) {
+class OsrmRouter @Inject constructor(@ApplicationContext private val context: Context, private val http: OkHttpClient) {
     /** Throws when the network fails or the server finds no route. */
     suspend fun route(from: LatLng, to: LatLng, mode: Mode = Mode.WALK): Route = parse(
-        httpGet(
+        http.fetchText(
             "https://routing.openstreetmap.de/routed-${mode.path}/route/v1/${mode.profile}/" +
                     "${from.lng},${from.lat};${to.lng},${to.lat}?steps=true&overview=full&geometries=polyline",
             TIMEOUT_MS,
+            NOMINATIM_AGENT,
         ),
     )
 
@@ -339,15 +338,7 @@ fun haversine(a: LatLng, b: LatLng): Double {
 }
 
 // Nominatim's policy asks for a user agent that names the app.
-private const val USER_AGENT = "Visor (https://github.com/macedonga/visor)"
-
-/** The body of a 200 answer to a GET of [url]; throws on any other. */
-internal suspend fun httpGet(url: String, timeoutMs: Int): String =
-    Http.client.within(timeoutMs.toLong(), timeoutMs.toLong())
-        .newCall(httpRequest(url, mapOf("User-Agent" to USER_AGENT))).read {
-        if (it.code != 200) throw IOException("${it.request.url.host} answered ${it.code}")
-        it.text()
-    }
+internal val NOMINATIM_AGENT = mapOf("User-Agent" to "Visor (https://github.com/macedonga/visor)")
 
 private const val OFF_ROUTE_M = 50.0
 private const val PASSED_M = 15.0

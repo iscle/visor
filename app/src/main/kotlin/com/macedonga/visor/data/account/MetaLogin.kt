@@ -6,6 +6,7 @@ import com.macedonga.visor.BuildConfig
 import com.macedonga.visor.data.identity.KeystoreSealer
 import com.macedonga.visor.data.identity.OkHttpPost
 import com.macedonga.visor.data.identity.pyUrlencode
+import com.macedonga.visor.data.identity.token.MetaAuth
 import com.macedonga.visor.data.identity.token.SessionEnded
 import com.macedonga.visor.data.identity.token.Token
 import com.macedonga.visor.data.identity.token.WebLoginSource
@@ -22,6 +23,11 @@ import com.macedonga.visor.domain.repository.account.LoginRepository
 import com.macedonga.visor.domain.util.IntField
 import com.macedonga.visor.domain.util.VisorJson
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.io.File
+import java.util.Locale
+import java.util.UUID
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -30,11 +36,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
-import java.io.File
-import java.util.Locale
-import java.util.UUID
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /** The Meta login, sealed on disk. */
 @Singleton
@@ -42,12 +43,15 @@ class MetaLogin @Inject constructor(
     @ApplicationContext private val context: Context,
     stores: Stores,
     private val log: EventLog,
+    private val transport: OkHttpPost,
+    auth: MetaAuth,
 ) : LoginRepository {
     private val savedDeviceId = stores.part(Shelf.SETTINGS, "meta_device_id", "")
 
     val source = WebLoginSource(
         cacheFile = File(context.filesDir, "meta_login.sealed"),
         sealer = KeystoreSealer(alias = "visor.meta.login"),
+        auth = auth,
     )
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -79,17 +83,15 @@ class MetaLogin @Inject constructor(
 
     /** One query on Meta's ar GraphQL as the user, its answer as text. A token Meta has dropped is replaced, once. */
     fun graphql(name: String, doc: String, variables: String): String {
-        val body = pyUrlencode(
-            linkedMapOf(
-                "fb_api_req_friendly_name" to name,
-                "client_doc_id" to doc,
-                "variables" to variables,
-                "method" to "post",
-                "locale" to "en_US",
-                "pretty" to "false",
-                "format" to "json",
-            ),
-        ).toByteArray()
+        val body = linkedMapOf(
+            "fb_api_req_friendly_name" to name,
+            "client_doc_id" to doc,
+            "variables" to variables,
+            "method" to "post",
+            "locale" to "en_US",
+            "pretty" to "false",
+            "format" to "json",
+        ).pyUrlencode().toByteArray()
         return source.withToken { token ->
             post(token, body).also { answer ->
                 // OAuthException 190: the session behind the token has ended.
@@ -106,7 +108,7 @@ class MetaLogin @Inject constructor(
 
     private fun post(token: Token, body: ByteArray): String =
         String(
-            OkHttpPost.post(
+            transport.post(
                 GRAPH_URL,
                 mapOf(
                     "Authorization" to "OAuth ${token.value}",
@@ -124,7 +126,7 @@ class MetaLogin @Inject constructor(
         }
         var answers = 0
         val http = HttpPost { url, headers, body ->
-            OkHttpPost.post(url, headers, body).also { reply ->
+            transport.post(url, headers, body).also { reply ->
                 dump?.let {
                     File(
                         it,

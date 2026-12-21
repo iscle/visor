@@ -1,9 +1,9 @@
 package com.macedonga.visor.data.pairs
 
-import com.macedonga.visor.data.glasses.connection.GlassesConnection
-import com.macedonga.visor.data.identity.graphPost
-import com.macedonga.visor.data.identity.text
 import com.macedonga.visor.data.account.MetaLogin
+import com.macedonga.visor.data.glasses.connection.GlassesConnection
+import com.macedonga.visor.data.identity.MetaGraph
+import com.macedonga.visor.data.identity.text
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.phone.UserLocation
 import com.macedonga.visor.data.storage.Shelf
@@ -44,6 +44,7 @@ class FindMy @Inject constructor(
     private val log: EventLog,
     private val lastSeen: LastSeen,
     stores: Stores,
+    private val graph: MetaGraph,
 ) : FindMyRepository {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     // Where the glasses were is whose they are: it stays sealed.
@@ -123,7 +124,7 @@ class FindMy @Inject constructor(
             put("client_mutation_id", UUID.randomUUID().toString())
         }
         return runCatching {
-            val (_, json) = login.source.withToken { graphPost(it, "ARRequestCoopPlaySound", RELAY_DOC, vars) }
+            val (_, json) = login.source.withToken { graph.query(it, "ARRequestCoopPlaySound", RELAY_DOC, vars) }
             val status = json["data"]?.jsonObject?.get("xar_request_consumer_mdm_play_sound")?.jsonObject?.get("request")?.jsonObject?.text("status")
             log.add("Find my: Meta took the sound request: $status")
             if (status == "PENDING" || status == "SUCCEEDED") RingState.QUEUED else RingState.REFUSED

@@ -2,17 +2,16 @@ package com.macedonga.visor
 
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
-import com.macedonga.visor.data.assistant.listModels
-import com.macedonga.visor.data.assistant.speechVoices
-import com.macedonga.visor.data.http.Http
-import com.macedonga.visor.data.http.httpRequest
+import com.macedonga.visor.data.assistant.ModelList
+import com.macedonga.visor.data.assistant.CloudSpeech
+import com.macedonga.visor.data.http.call
 import com.macedonga.visor.data.http.read
 import com.macedonga.visor.data.http.readEvents
 import com.macedonga.visor.data.http.within
 import com.macedonga.visor.data.internet.DataFetcher
 import com.macedonga.visor.data.internet.PhoneHttpRelay
 import com.macedonga.visor.data.internet.RequestLog
-import com.macedonga.visor.data.language.downloadPack
+import com.macedonga.visor.data.language.PackDownload
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.domain.model.assistant.AssistantConfig
 import com.macedonga.visor.domain.model.assistant.Provider
@@ -72,7 +71,7 @@ class HttpTest {
     @Test fun `a request as Android sent it`() = runBlocking {
         answer = { Reply(body = "ok") }
         suspend fun send(headers: Map<String, String>, body: String?) =
-            Http.client.newCall(httpRequest(server.url, headers, body?.toByteArray())).read { it.body.bytes().decodeToString() }.let { server.requests.last() }
+            FakeHttp.client.call(server.url, headers, body?.toByteArray()).read { it.body.bytes().decodeToString() }.let { server.requests.last() }
         send(emptyMap(), null).run {
             assertEquals("GET /", toString())
             assertEquals("Dalvik/2.1.0 (Linux; Ph?ne)", header("User-Agent"))
@@ -83,11 +82,11 @@ class HttpTest {
             assertEquals("UTF-8, as Android sends it", "caf\u00e9", header("X-Key")!!.toByteArray(Charsets.ISO_8859_1).decodeToString())
         }
         assertEquals("application/x-www-form-urlencoded", send(emptyMap(), "a=1").header("Content-Type"))
-        assertTrue(runCatching { httpRequest(server.url, mapOf("X-Key" to "a\r\nX-B: 1")) }.exceptionOrNull() is IllegalArgumentException)
+        assertTrue(runCatching { FakeHttp.client.call(server.url, mapOf("X-Key" to "a\r\nX-B: 1")).request() }.exceptionOrNull() is IllegalArgumentException)
     }
 
     @Test fun `a question on a dead connection is sent again, an answered one is not`() = runBlocking {
-        suspend fun post() = Http.client.newCall(httpRequest(server.url, body = "q".toByteArray())).read { it.code }
+        suspend fun post() = FakeHttp.client.call(server.url, body = "q".toByteArray()).read { it.code }
         answer = { Reply() }
         assertEquals(200, post())
         // The second question finds the connection closing.
@@ -102,26 +101,26 @@ class HttpTest {
     }
 
     @Test fun `a header's loose ends are cut off`() =
-        assertEquals("a\tb", httpRequest(server.url, mapOf("X-Key" to " a\tb\r\n")).header("X-Key"))
+        assertEquals("a\tb", FakeHttp.client.call(server.url, mapOf("X-Key" to " a\tb\r\n")).request().header("X-Key"))
 
     @Test fun `every client shares the connections`() {
-        val other = Http.client.within(1, 2)
-        assertSame(Http.client.connectionPool, other.connectionPool)
-        assertSame(Http.client.dispatcher, other.dispatcher)
+        val other = FakeHttp.client.within(1, 2)
+        assertSame(FakeHttp.client.connectionPool, other.connectionPool)
+        assertSame(FakeHttp.client.dispatcher, other.dispatcher)
         assertEquals(listOf(1, 2, 0, 0), other.run { listOf(connectTimeoutMillis, readTimeoutMillis, writeTimeoutMillis, callTimeoutMillis) })
     }
 
     @Test fun `an address typed wrong is an error like any other`() = runBlocking {
         for (bad in listOf("", "nonsense", "ftp://a.b", "http://", "http://a b/")) {
-            assertTrue(bad, runCatching { httpRequest(bad) }.exceptionOrNull() is IOException)
+            assertTrue(bad, runCatching { FakeHttp.client.call(bad).request() }.exceptionOrNull() is IOException)
         }
-        assertEquals(emptyList<String>(), speechVoices(AssistantConfig(ttsBaseUrl = "my server", ttsModel = "m")))
-        assertTrue(runCatching { listModels(AssistantConfig(provider = Provider.OPENAI_COMPATIBLE, baseUrl = "my server")) }.exceptionOrNull() is IOException)
+        assertEquals(emptyList<String>(), CloudSpeech(FakeHttp.client).voices(AssistantConfig(ttsBaseUrl = "my server", ttsModel = "m")))
+        assertTrue(runCatching { ModelList(FakeHttp.client).list(AssistantConfig(provider = Provider.OPENAI_COMPATIBLE, baseUrl = "my server")) }.exceptionOrNull() is IOException)
     }
 
     @Test fun `the speech key does not follow a redirect`() = runBlocking {
         answer = { if (it.path.startsWith("/v1")) Reply(302, headers = listOf("Location" to "/else")) else Reply(body = """{"voices":["a"]}""") }
-        assertEquals(emptyList<String>(), speechVoices(AssistantConfig(ttsBaseUrl = server.url + "/v1", ttsModel = "m", ttsApiKey = "k")))
+        assertEquals(emptyList<String>(), CloudSpeech(FakeHttp.client).voices(AssistantConfig(ttsBaseUrl = server.url + "/v1", ttsModel = "m", ttsApiKey = "k")))
         assertEquals(listOf("GET /v1/audio/voices?model=m"), server.requests.map { it.toString() })
         assertEquals("Bearer k", server.requests[0].header("Authorization"))
     }
@@ -130,7 +129,7 @@ class HttpTest {
         val file = File(app.cacheDir, "pack.zip")
         File(file.path + ".part").writeText("abc")
         answer = { Reply(206, "def") }
-        downloadPack(PackOffer("f", "r", "1", server.url + "/p", 6, ""), file, 0) {}
+        PackDownload(FakeHttp.client).fetch(PackOffer("f", "r", "1", server.url + "/p", 6, ""), file, 0) {}
         assertEquals("abcdef" to "bytes=3-", file.readText() to server.requests.single().header("Range"))
     }
 
@@ -142,7 +141,7 @@ class HttpTest {
 
     /** What the Display gets for a request of [method] to [url], whose [body] it streams when there is one. */
     private suspend fun Line.relay(url: String, method: String = "", body: String? = null, headers: List<Pair<String, String>> = emptyList(), stay: Boolean = false): Relayed {
-        val relay = PhoneHttpRelay(RequestLog(), log, Http.client)
+        val relay = PhoneHttpRelay(RequestLog(), log, FakeHttp.client)
         val asked = Pb.text(2, url) + headers.fold(ByteArray(0)) { all, (k, v) -> all + Pb.bytes(5, Pb.text(1, k) + Pb.text(2, v)) } +
             Pb.int(6, if (body == null) 0 else 1) + Pb.text(7, method) + Pb.int(8, if (stay) 1 else 0)
         relay.handle(message(0x8001, 41111, 8, asked), mux)
@@ -223,7 +222,7 @@ class HttpTest {
     }
 
     @Test fun `the fetcher follows redirects, and hangs up when the Display does`() = lineTest { line ->
-        val fetcher = DataFetcher(app, log, RequestLog(), Http.client)
+        val fetcher = DataFetcher(app, log, RequestLog(), FakeHttp.client)
         answer = { if (it.path == "/a") Reply(301, headers = listOf("Location" to "/b")) else Reply(body = "bytes") }
         line.ask(fetcher, DataFetcher.SVC, 0, Pb.text(1, server.url + "/a"))
         Pb.read(line.next().payload).let { assertEquals("bytes" to 5L, it.getValue(1).single().let { b -> (b as ByteArray).decodeToString() } to it.getValue(3).single()) }
@@ -239,7 +238,7 @@ class HttpTest {
 
     // --- Event streams ---
 
-    private suspend fun events(onEvent: (String, String) -> Boolean) = Http.client.newCall(httpRequest(server.url)).read { it.readEvents(onEvent) }
+    private suspend fun events(onEvent: (String, String) -> Boolean) = FakeHttp.client.call(server.url).read { it.readEvents(onEvent) }
 
     private fun stream(text: String) { answer = { Reply(type = null, body = text) } }
 

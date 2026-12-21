@@ -1,5 +1,7 @@
 package com.macedonga.visor
 
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
 import com.macedonga.visor.data.http.Http
 import java.io.IOException
 import java.util.Collections
@@ -36,8 +38,21 @@ object FakeHttp {
     fun start(answer: (Request) -> Reply) {
         requests.clear()
         this.answer = answer
-        // In place: what Hilt handed out before the test began is this same client.
-        val client = Http.client
+        client
+    }
+
+    /** The app's client: the graph's when the test runs Visor's app, else one made the same way. Always behind the fake. */
+    val client: OkHttpClient
+        get() = (if (ApplicationProvider.getApplicationContext<Context>() is VisorApp) graph().httpClient() else own).also(::cover)
+
+    // It keeps no context, so one serves every test.
+    private val own by lazy { Http(ApplicationProvider.getApplicationContext()).client }
+
+    /**
+     * Puts the fake behind [client], the one a graph hands out, in place: what Hilt handed out before the test began is
+     * this same client. Each new graph has its own, so [graph] covers each.
+     */
+    fun cover(client: OkHttpClient) {
         if (Answers !in client.interceptors) {
             OkHttpClient::class.java.getDeclaredField("interceptors").apply { isAccessible = true }.set(client, client.interceptors + Answers)
         }

@@ -9,7 +9,7 @@ import com.macedonga.visor.data.assistant.mcp.OAuth
 import com.macedonga.visor.data.assistant.mcp.OAuthError
 import com.macedonga.visor.data.assistant.mcp.awaitLoopback
 import com.macedonga.visor.data.assistant.mcp.loopbackSocket
-import com.macedonga.visor.data.http.httpRequest
+import com.macedonga.visor.data.http.call
 import com.macedonga.visor.data.http.read
 import com.macedonga.visor.data.http.readEvents
 import com.macedonga.visor.data.http.text
@@ -274,9 +274,7 @@ class ChatGptPlan @Inject constructor(
 
     /** The models the plan offers to this account, in the plan's order. */
     suspend fun models(): List<ModelInfo> {
-        val request =
-            httpRequest("$OPENAI_API/models", mapOf("Authorization" to "Bearer ${token()}"))
-        val (code, text) = http.within(5_000, 15_000).newCall(request).read { it.code to it.text() }
+        val (code, text) = http.within(5_000, 15_000).call("$OPENAI_API/models", mapOf("Authorization" to "Bearer ${token()}")).read { it.code to it.text() }
         if (code !in 200..299) {
             note("the model list answered $code: ${text.take(200)}")
             throw ModelsError(refused = code == 401 || code == 403, message = problem(code, text))
@@ -381,7 +379,7 @@ class ChatGptPlan @Inject constructor(
 
     /** A form post to the token endpoint. */
     private suspend fun form(vararg fields: Pair<String, String>): PlanTokens {
-        val request = httpRequest(
+        val (code, text) = http.within(10_000, 20_000).call(
             TOKEN,
             mapOf(
                 "content-type" to "application/x-www-form-urlencoded",
@@ -390,7 +388,6 @@ class ChatGptPlan @Inject constructor(
             fields.joinToString("&") { (k, v) -> k + "=" + URLEncoder.encode(v, "UTF-8") }
                 .toByteArray(),
         )
-        val (code, text) = http.within(10_000, 20_000).newCall(request)
             .read { it.code to it.text() }
         if (code !in 200..299) {
             val refusal = OAuthError.of(text) ?: OAuthError()
@@ -404,7 +401,7 @@ class ChatGptPlan @Inject constructor(
 
     /** The streamed call: the HTTP status and the final response; a stream that fails throws its error. */
     private suspend fun stream(body: ResponsesRequest, token: String): Pair<Int, ResponsesAnswer> {
-        val request = httpRequest(
+        return http.within(5_000, 45_000).call(
             "$OPENAI_API/responses",
             mapOf(
                 "content-type" to "application/json",
@@ -412,8 +409,7 @@ class ChatGptPlan @Inject constructor(
                 "Authorization" to "Bearer $token"
             ),
             VisorJson.encodeToString(body).toByteArray(),
-        )
-        return http.within(5_000, 45_000).newCall(request).read { response ->
+        ).read { response ->
             val code = response.code
             if (code == 401) return@read 401 to ResponsesAnswer()
             if (code !in 200..299) failed(

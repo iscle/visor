@@ -1,24 +1,26 @@
 package com.macedonga.visor.data.identity
 
-import com.macedonga.visor.data.http.Http
-import com.macedonga.visor.data.http.httpRequest
+import com.macedonga.visor.data.http.call
 import com.macedonga.visor.data.http.within
 import com.macedonga.visor.domain.login.HttpPost
 import com.macedonga.visor.domain.login.HttpReply
+import javax.inject.Inject
+import javax.inject.Singleton
+import okhttp3.OkHttpClient
 
-/** 30 s connect and read timeouts. */
-object OkHttpPost : HttpPost {
+/** Meta's own calls, as the Meta app makes them: 30 s to connect and to read. */
+@Singleton
+class OkHttpPost @Inject constructor(private val http: OkHttpClient) : HttpPost {
 
     override fun post(url: String, headers: Map<String, String>, body: ByteArray): HttpReply =
-        Http.client.within(TIMEOUT_MS, TIMEOUT_MS).newCall(httpRequest(url, headers, body))
-            .execute().use { HttpReply(it.code, it.body.bytes()) }
-
-    private const val TIMEOUT_MS = 30_000L
+        http.within(TIMEOUT_MS, TIMEOUT_MS).call(url, headers, body).execute().use { HttpReply(it.code, it.body.bytes()) }
 }
 
-/** Python's `urllib.parse.urlencode(fields)` for a dict of strings, in insertion order. */
-fun pyUrlencode(fields: Map<String, String>): String =
-    fields.entries.joinToString("&") { (key, value) -> pyQuotePlus(key) + "=" + pyQuotePlus(value) }
+private const val TIMEOUT_MS = 30_000L
+
+/** Python's `urllib.parse.urlencode` of these fields, in insertion order. */
+fun Map<String, String>.pyUrlencode(): String =
+    entries.joinToString("&") { (key, value) -> pyQuotePlus(key) + "=" + pyQuotePlus(value) }
 
 /** Python's `urllib.parse.quote_plus`, which `urlencode` applies to every key and value. */
 private fun pyQuotePlus(value: String): String {

@@ -2,7 +2,7 @@ package com.macedonga.visor.data.internet
 
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.DataXMessage
-import com.macedonga.visor.data.http.httpRequest
+import com.macedonga.visor.data.http.call
 import com.macedonga.visor.data.http.read
 import com.macedonga.visor.data.http.within
 import com.macedonga.visor.data.log.EventLog
@@ -15,9 +15,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import okhttp3.Call
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
-import okhttp3.Request
 import okhttp3.Response
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.ConcurrentHashMap
@@ -87,7 +87,7 @@ class PhoneHttpRelay @Inject constructor(
             val client = http.within(CONNECT_MS, READ_MS).newBuilder()
                 .protocols(listOf(Protocol.HTTP_1_1)).followRedirects(!request.disableRedirects)
                 .build()
-            client.newCall(asked(request, method, body)).read { response ->
+            asked(client, request, method, body).read { response ->
                 mux.send(reply, head(response), messageType = MT_RESPONSE)
                 var sent = 0L
                 val input = response.body.byteStream()
@@ -123,11 +123,11 @@ class PhoneHttpRelay @Inject constructor(
         }
     }
 
-    private fun asked(request: HttpRequest, method: String, body: ByteArray?): Request {
+    private fun asked(client: OkHttpClient, request: HttpRequest, method: String, body: ByteArray?): Call {
         require(method in METHODS) { "no such method: $method" }
         // What has a body is no GET; what must have one gets an empty one.
         val sent = if (body != null && method == "GET") "POST" else method
-        return httpRequest(
+        return client.call(
             request.url,
             request.headersList.associate { it.key to it.value },
             body ?: ByteArray(0).takeIf { method in WITH_BODY },

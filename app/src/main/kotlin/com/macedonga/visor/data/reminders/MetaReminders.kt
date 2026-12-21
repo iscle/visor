@@ -1,7 +1,7 @@
 package com.macedonga.visor.data.reminders
 
-import com.macedonga.visor.data.identity.graphPost
 import com.macedonga.visor.data.account.MetaLogin
+import com.macedonga.visor.data.identity.MetaGraph
 import com.macedonga.visor.domain.model.assistant.Reminder
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -27,7 +27,7 @@ interface ReminderServer {
  * reminders come back to Meta's app through RLDrive's server sync, which Visor does not run.
  */
 @Singleton
-class MetaReminders @Inject constructor(private val login: MetaLogin) : ReminderServer {
+class MetaReminders @Inject constructor(private val login: MetaLogin, private val graph: MetaGraph) : ReminderServer {
 
     override fun signedIn(): Boolean = login.source.cachedToken() != null
 
@@ -39,7 +39,7 @@ class MetaReminders @Inject constructor(private val login: MetaLogin) : Reminder
     override fun delete(ids: List<String>): Boolean = post("ARDeleteReminder", DELETE_DOC, deleteVariables(ids)) != null
 
     private fun post(name: String, doc: String, variables: JsonObject): JsonObject? {
-        val (status, json) = login.source.withToken { graphPost(it, name, doc, variables) }
+        val (status, json) = login.source.withToken { graph.query(it, name, doc, variables) }
         if (status !in 200..299 || json["errors"] != null) return null
         return json["data"]?.jsonObject
     }

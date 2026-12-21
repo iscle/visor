@@ -8,7 +8,7 @@ import com.macedonga.visor.data.identity.IdentityBundle
 import com.macedonga.visor.data.identity.IdentityStore
 import com.macedonga.visor.data.identity.devicePublicKey
 import com.macedonga.visor.data.identity.nowIso
-import com.macedonga.visor.data.identity.provision.provision
+import com.macedonga.visor.data.identity.provision.ChangeOwner
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.media.MediaImport
 import com.macedonga.visor.domain.model.glasses.BundleState
@@ -43,6 +43,7 @@ class Provisioner @Inject constructor(
     private val log: EventLog,
     private val keeper: LeKeeper,
     private val media: MediaImport,
+    private val changeOwner: ChangeOwner,
 ) : ProvisioningRepository {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -65,7 +66,7 @@ class Provisioner @Inject constructor(
                 held = true
                 val existing = withContext(Dispatchers.IO) { store.ownerKeyPem() }
                 log.add(if (existing != null) "Setup: reusing the owner key already on this phone" else "Setup: making a new owner key")
-                val result = provision(
+                val result = changeOwner.run(
                     transport = transports.create(GlassesLink.Bluetooth(address)),
                     source = login.source,
                     existingKeyPem = existing,

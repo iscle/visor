@@ -27,7 +27,6 @@ import com.macedonga.visor.data.assistant.api.Typed
 import com.macedonga.visor.data.assistant.api.argumentsOf
 import com.macedonga.visor.data.assistant.api.element
 import com.macedonga.visor.data.assistant.api.liveError
-import com.macedonga.visor.data.http.Http
 import com.macedonga.visor.domain.model.assistant.AssistantConfig
 import com.macedonga.visor.domain.model.assistant.Provider
 import com.macedonga.visor.domain.model.assistant.ToolAction
@@ -116,7 +115,7 @@ internal class LiveModelSession(
     private val frameProvider: suspend () -> ByteArray?,
     private val onSessionFailed: (String) -> Unit = {},
     private val wsUrlOverride: String? = null,
-    httpClient: OkHttpClient = defaultWsClient,
+    httpClient: OkHttpClient,
 ) {
     private val provider = checkNotNull(config.liveProvider) { "no live provider set" }
     private val model = config.effectiveLiveModel
@@ -990,13 +989,13 @@ internal class LiveModelSession(
         // ~8 seconds of 24 kHz 16-bit mono PCM held while the WebSocket shakes hands.
         const val MAX_EARLY_BYTES = 24_000 * 2 * 8
 
-        val defaultWsClient: OkHttpClient by lazy {
-            Http.client.newBuilder().followSslRedirects(true)
-                .connectTimeout(10, TimeUnit.SECONDS)
-                .writeTimeout(10, TimeUnit.SECONDS)
-                .readTimeout(0, TimeUnit.MILLISECONDS)
-                .pingInterval(20, TimeUnit.SECONDS)
-                .build()
-        }
     }
 }
+
+/** This client for a live model's WebSocket: open for as long as the session lasts, pinged so the network keeps it. */
+internal fun OkHttpClient.liveSocket(): OkHttpClient = newBuilder().followSslRedirects(true)
+    .connectTimeout(10, TimeUnit.SECONDS)
+    .writeTimeout(10, TimeUnit.SECONDS)
+    .readTimeout(0, TimeUnit.MILLISECONDS)
+    .pingInterval(20, TimeUnit.SECONDS)
+    .build()

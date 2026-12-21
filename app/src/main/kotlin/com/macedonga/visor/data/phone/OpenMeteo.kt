@@ -2,23 +2,26 @@ package com.macedonga.visor.data.phone
 
 import androidx.annotation.StringRes
 import com.macedonga.visor.R
-import com.macedonga.visor.data.http.Http
-import com.macedonga.visor.data.http.httpRequest
+import com.macedonga.visor.data.http.call
 import com.macedonga.visor.data.http.text
 import com.macedonga.visor.data.http.within
 import com.macedonga.visor.domain.util.LooseList
 import com.macedonga.visor.domain.util.LooseString
 import com.macedonga.visor.domain.util.VisorJson
 import com.macedonga.visor.kit.protocol.LayoutIconName
-import kotlinx.serialization.SerialName
-import kotlinx.serialization.Serializable
 import java.net.URLEncoder
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.Locale
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import okhttp3.OkHttpClient
 
 /** The weather from Open-Meteo (open-meteo.com): free, with no key and no account. Blocking: call it off the main thread. */
-internal object OpenMeteo {
+@Singleton
+class OpenMeteo @Inject constructor(private val http: OkHttpClient) {
     class Place(val name: String, val latitude: Double, val longitude: Double)
     class Hour(val time: LocalDateTime, val celsius: Double, val sky: Sky, val day: Boolean)
     class Day(val date: LocalDate, val high: Double, val low: Double, val sky: Sky, val rain: Int?)
@@ -146,7 +149,7 @@ internal object OpenMeteo {
     }
 
     private fun get(url: String): String {
-        val (code, body) = Http.client.within(TIMEOUT_MS, TIMEOUT_MS).newCall(httpRequest(url))
+        val (code, body) = http.within(TIMEOUT_MS, TIMEOUT_MS).call(url)
             .execute().use { it.code to it.text() }
         if (code !in 200..299) error(
             runCatching { VisorJson.decodeFromString<Refusal>(body).reason }.getOrNull()
@@ -154,12 +157,13 @@ internal object OpenMeteo {
         return body
     }
 
-    const val HOURS = 5
-    private const val TIMEOUT_MS = 10_000L
 }
 
+private const val HOURS = 5
+private const val TIMEOUT_MS = 10_000L
+
 /** The sky as the Display draws it, from a WMO weather code. [words] is for the model, [label] for the wearer. */
-internal enum class Sky(
+enum class Sky(
     val words: String,
     @StringRes val label: Int,
     private val dayIcon: LayoutIconName,

@@ -55,6 +55,8 @@ import dagger.hilt.components.SingletonComponent
 @InstallIn(SingletonComponent::class)
 interface StoreReach {
     fun stores(): com.macedonga.visor.data.storage.Stores
+    fun httpClient(): okhttp3.OkHttpClient
+    fun metaGraph(): com.macedonga.visor.data.identity.MetaGraph
     fun assistantRepository(): com.macedonga.visor.domain.repository.assistant.AssistantRepository
     fun airship(): AirshipReceiver
     fun albums(): Albums

@@ -11,8 +11,8 @@ import kotlinx.coroutines.withTimeout
 
 val visor: VisorApp get() = ApplicationProvider.getApplicationContext()
 
-/** The app's graph as it is now. */
-fun graph(): StoreReach = EntryPointAccessors.fromApplication(visor, StoreReach::class.java)
+/** The app's graph as it is now, its web the [FakeHttp]. */
+fun graph(): StoreReach = EntryPointAccessors.fromApplication(visor, StoreReach::class.java).also { FakeHttp.cover(it.httpClient()) }
 
 /**
  * What a new process finds: a new graph, which reads everything again from the disk. Ends [old]'s session with the

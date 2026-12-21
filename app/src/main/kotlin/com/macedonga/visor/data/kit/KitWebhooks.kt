@@ -2,7 +2,7 @@
 
 package com.macedonga.visor.data.kit
 
-import com.macedonga.visor.data.http.httpRequest
+import com.macedonga.visor.data.http.call
 import com.macedonga.visor.data.http.read
 import com.macedonga.visor.data.http.within
 import com.macedonga.visor.data.log.EventLog
@@ -162,12 +162,11 @@ class KitWebhooks @Inject constructor(
 
     /** Posts [bytes] once. Null when the receiver took them. */
     private suspend fun send(url: String, bytes: ByteArray, signature: String): Failure? = try {
-        val request = httpRequest(
+        val code = http.within(TIMEOUT_MS, TIMEOUT_MS).call(
             url,
             mapOf("Content-Type" to "application/json", "X-Visor-Signature" to "sha256=$signature"),
             bytes
-        )
-        val code = http.within(TIMEOUT_MS, TIMEOUT_MS).newCall(request).read { it.code }
+        ).read { it.code }
         if (code in 200..299) null else Failure("answered $code", code == 429 || code >= 500)
     } catch (e: IOException) {
         Failure("failed: ${e.message}", passing = true)

@@ -6,7 +6,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import com.macedonga.visor.data.account.MetaLogin
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
-import com.macedonga.visor.data.http.httpRequest
+import com.macedonga.visor.data.http.call
 import com.macedonga.visor.data.http.read
 import com.macedonga.visor.data.http.within
 import com.macedonga.visor.data.log.EventLog
@@ -46,6 +46,7 @@ class Looks @Inject constructor(
     stores: Stores,
     private val log: EventLog,
     private val http: OkHttpClient,
+    private val meta: MetaPairs,
 ) : LookRepository<ImageBitmap> {
     private val saved = stores.part(Shelf.PAIRS, "looks", Known())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -110,7 +111,7 @@ class Looks @Inject constructor(
                 val missing = serials.filter { it !in _pictures.value && it !in askedPictures }
                 if (missing.isEmpty() || !login.source.hasCachedLogin) return@withLock
                 val where =
-                    runCatching { login.source.withToken { fetchPairPictures(it, missing) } }
+                    runCatching { login.source.withToken { meta.pictures(it, missing) } }
                         .onFailure { log.add("Pictures: ${it.message}") }.getOrNull()
                         ?: return@withLock
                 askedPictures += missing
@@ -126,7 +127,7 @@ class Looks @Inject constructor(
     }
 
     private suspend fun download(url: String): ImageBitmap =
-        http.within(20_000, 20_000).newCall(httpRequest(url)).read {
+        http.within(20_000, 20_000).call(url).read {
             if (it.code >= 400) throw IOException("HTTP ${it.code}")
             val bytes = it.body.bytes()
             checkNotNull(
@@ -189,7 +190,7 @@ class Looks @Inject constructor(
         // Only language and country: Android adds the regional preferences to the default locale's name.
         val locale = Locale.getDefault()
             .let { if (it.country.isEmpty()) "en_US" else "${it.language}_${it.country}" }
-        return runCatching { login.source.withToken { fetchGlassesLook(it, serial, locale) } }.fold(
+        return runCatching { login.source.withToken { meta.look(it, serial, locale) } }.fold(
             onSuccess = { look ->
                 if (look == null) {
                     log.add("Look: Meta has no record of $serial")

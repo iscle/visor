@@ -1,8 +1,7 @@
 package com.macedonga.visor.data.assistant
 
 import com.macedonga.visor.data.assistant.api.errorMessage
-import com.macedonga.visor.data.http.Http
-import com.macedonga.visor.data.http.httpRequest
+import com.macedonga.visor.data.http.call
 import com.macedonga.visor.data.http.read
 import com.macedonga.visor.data.http.text
 import com.macedonga.visor.data.http.within
@@ -21,6 +20,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import java.net.URLEncoder
+import javax.inject.Inject
+import okhttp3.OkHttpClient
 
 internal fun anthropicHeaders(key: String) =
     mapOf("x-api-key" to key, "anthropic-version" to "2023-06-01")
@@ -28,51 +29,71 @@ internal fun anthropicHeaders(key: String) =
 internal fun bearerHeaders(key: String) =
     if (key.isBlank()) emptyMap() else mapOf("Authorization" to "Bearer $key")
 
-/**
- * The models the configured provider offers, newest first. Asking also proves the key: a refused key throws
- * [ModelsError] with [ModelsError.refused] set. The ChatGPT plan lists its own, through [plan].
- */
-suspend fun listModels(config: AssistantConfig, plan: ChatGptPlan? = null): List<ModelInfo> =
-    withContext(Dispatchers.IO) {
-        when (config.provider) {
-            Provider.CHATGPT -> checkNotNull(plan) { "no ChatGPT sign-in" }.models()
-            Provider.CLAUDE -> {
-                val headers = anthropicHeaders(config.apiKey)
-                val all = mutableListOf<ModelInfo>()
-                var after: String? = null
-                do {
-                    val page =
-                        VisorJson.decodeFromString<ModelPage>(get("$ANTHROPIC_API/models?limit=1000" + (after?.let {
-                            "&after_id=" + URLEncoder.encode(
-                                it,
-                                "UTF-8"
+/** The models a provider offers, asked of it over [http]. */
+class ModelList @Inject constructor(private val http: OkHttpClient) {
+    /**
+     * The models the configured provider offers, newest first. Asking also proves the key: a refused key throws
+     * [ModelsError] with [ModelsError.refused] set. The ChatGPT plan lists its own, through [plan].
+     */
+    suspend fun list(config: AssistantConfig, plan: ChatGptPlan? = null): List<ModelInfo> =
+        withContext(Dispatchers.IO) {
+            when (config.provider) {
+                Provider.CHATGPT -> checkNotNull(plan) { "no ChatGPT sign-in" }.models()
+                Provider.CLAUDE -> {
+                    val headers = anthropicHeaders(config.apiKey)
+                    val all = mutableListOf<ModelInfo>()
+                    var after: String? = null
+                    do {
+                        val page =
+                            VisorJson.decodeFromString<ModelPage>(get("$ANTHROPIC_API/models?limit=1000" + (after?.let {
+                                "&after_id=" + URLEncoder.encode(
+                                    it,
+                                    "UTF-8"
+                                )
+                            } ?: ""), headers))
+                        page.data.mapTo(all) {
+                            ModelInfo(
+                                it.id,
+                                it.displayName.ifEmpty { it.id },
+                                created(it.createdAt)
                             )
-                        } ?: ""), headers))
-                    page.data.mapTo(all) {
-                        ModelInfo(
-                            it.id,
-                            it.displayName.ifEmpty { it.id },
-                            created(it.createdAt)
+                        }
+                        after = if (page.hasMore) page.lastId.ifEmpty { null } else null
+                    } while (after != null)
+                    all
+                }
+
+                else -> {
+                    val page = VisorJson.decodeFromString<ModelPage>(
+                        get(
+                            config.api.trimEnd('/') + "/models",
+                            bearerHeaders(config.apiKey)
                         )
-                    }
-                    after = if (page.hasMore) page.lastId.ifEmpty { null } else null
-                } while (after != null)
-                all
-            }
-
-            else -> {
-                val page = VisorJson.decodeFromString<ModelPage>(
-                    get(
-                        config.api.trimEnd('/') + "/models",
-                        bearerHeaders(config.apiKey)
                     )
-                )
-                page.data.map { ModelInfo(it.id, it.id, it.created) }
-            }
-        }.sortedByDescending { it.created }
-    }
+                    page.data.map { ModelInfo(it.id, it.id, it.created) }
+                }
+            }.sortedByDescending { it.created }
+        }
 
-/** A list of models: Anthropic's, in pages, or an OpenAI-compatible server's. */
+    /** A list of models: Anthropic's, in pages, or an OpenAI-compatible server's. */
+    private fun created(iso: String): Long =
+        runCatching { java.time.Instant.parse(iso).epochSecond }.getOrDefault(0L)
+
+    private suspend fun get(url: String, headers: Map<String, String>): String {
+        val (code, text) = http.within(5_000, 15_000).call(url, headers)
+            .read { it.code to it.text() }
+        if (code !in 200..299) {
+            val message = errorMessage(text) ?: text.take(200)
+            throw ModelsError(
+                refused = code == 401 || code == 403,
+                message = message.ifEmpty { "HTTP $code" },
+                why = refusalOf(code, text)
+            )
+        }
+        return text
+    }
+}
+
 @Serializable
 private class ModelPage(
     @Serializable(LooseList::class) val data: List<Entry> = emptyList(),
@@ -86,21 +107,4 @@ private class ModelPage(
         @SerialName("created_at") @Serializable(LooseString::class) val createdAt: String = "",
         @Serializable(LooseLong::class) val created: Long = 0,
     )
-}
-
-private fun created(iso: String): Long =
-    runCatching { java.time.Instant.parse(iso).epochSecond }.getOrDefault(0L)
-
-private suspend fun get(url: String, headers: Map<String, String>): String {
-    val (code, text) = Http.client.within(5_000, 15_000).newCall(httpRequest(url, headers))
-        .read { it.code to it.text() }
-    if (code !in 200..299) {
-        val message = errorMessage(text) ?: text.take(200)
-        throw ModelsError(
-            refused = code == 401 || code == 403,
-            message = message.ifEmpty { "HTTP $code" },
-            why = refusalOf(code, text)
-        )
-    }
-    return text
 }

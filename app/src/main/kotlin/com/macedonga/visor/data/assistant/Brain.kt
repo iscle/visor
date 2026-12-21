@@ -46,7 +46,7 @@ import com.macedonga.visor.data.assistant.mcp.McpHub
 import com.macedonga.visor.data.assistant.mcp.PHOTO_BASE64
 import com.macedonga.visor.data.assistant.mcp.PHOTO_DATA_URL
 import com.macedonga.visor.data.assistant.mcp.Toolbox
-import com.macedonga.visor.data.http.httpRequest
+import com.macedonga.visor.data.http.call
 import com.macedonga.visor.data.http.read
 import com.macedonga.visor.data.http.text
 import com.macedonga.visor.data.http.within
@@ -1188,13 +1188,12 @@ class Brain(
 
     /** The answer's text. */
     private suspend fun post(url: String, headers: Map<String, String>, body: String): String {
-        val request = httpRequest(
+        // A local model reading a picture can take a while; each turn still has its own budget above.
+        val (code, text) = http.within(5_000, 45_000).call(
             url,
             mapOf("content-type" to "application/json") + headers,
             body.toByteArray()
-        )
-        // A local model reading a picture can take a while; each turn still has its own budget above.
-        val (code, text) = http.within(5_000, 45_000).newCall(request).read { it.code to it.text() }
+        ).read { it.code to it.text() }
         if (code !in 200..299) throw ModelRefused(
             code,
             errorMessage(text) ?: text.take(200),

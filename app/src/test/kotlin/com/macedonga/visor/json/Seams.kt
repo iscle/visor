@@ -176,7 +176,7 @@ object Private {
 val context: Context get() = ApplicationProvider.getApplicationContext()
 
 /** The app's graph; [restarted] is the next one over the same files, as after the process died. */
-fun reach(): JsonReach = EntryPointAccessors.fromApplication(context, JsonReach::class.java)
+fun reach(): JsonReach = EntryPointAccessors.fromApplication(context, JsonReach::class.java).also { com.macedonga.visor.graph() }
 
 fun restarted(): JsonReach {
     com.macedonga.visor.AppDisk.reopen()

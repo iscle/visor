@@ -11,7 +11,7 @@ import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.ServiceData
 import com.macedonga.visor.data.language.LanguageInstaller
 import com.macedonga.visor.data.language.NoSpace
-import com.macedonga.visor.data.language.downloadPack
+import com.macedonga.visor.data.language.PackDownload
 import com.macedonga.visor.data.live.LiveStream
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.media.AirshipReceiver
@@ -65,6 +65,7 @@ class CaptionPacks @Inject constructor(
     private val airship: AirshipReceiver,
     stores: Stores,
     private val log: EventLog,
+    private val download: PackDownload,
 ) : CaptionPackRepository {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -123,7 +124,7 @@ class CaptionPacks @Inject constructor(
                 val zip = File(dir, offer.resource + ".zip")
                 if (!zip.exists()) {
                     log.add("Captions: downloading ${offer.resource} ${offer.version}")
-                    downloadPack(offer, zip, SPARE_BYTES) {
+                    download.fetch(offer, zip, SPARE_BYTES) {
                         _work.value =
                             PackWork.Working(feature, PackStep.DOWNLOADING, it, offer.size)
                     }

@@ -14,7 +14,7 @@ import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.glasses.settings.GlassesSettings
 import com.macedonga.visor.data.glasses.settings.PERMISSIONS_NAMESPACE
 import com.macedonga.visor.data.glasses.settings.permissionObject
-import com.macedonga.visor.data.http.httpRequest
+import com.macedonga.visor.data.http.call
 import com.macedonga.visor.data.http.read
 import com.macedonga.visor.data.http.within
 import com.macedonga.visor.data.log.EventLog
@@ -68,6 +68,7 @@ class Toolkit @Inject constructor(
     private val manifests: Manifests,
     private val settings: GlassesSettings,
     private val login: MetaLogin,
+    private val entitlements: Entitlements,
     private val airship: AirshipReceiver,
     private val log: EventLog,
     private val http: OkHttpClient,
@@ -181,11 +182,11 @@ class Toolkit @Inject constructor(
         if ("installed=true" in install.query(TOOLKIT_APP)) return
         // The store lists the toolkit app only once the account holds it; the Meta app grants it on its first install.
         var held =
-            withContext(Dispatchers.IO) { fetchEntitlements(login.source.get(), serial, release) }
+            withContext(Dispatchers.IO) { entitlements.list(login.source.get(), serial, release) }
         if (held.none { it.packageName == TOOLKIT_APP }) {
             val granted = withContext(Dispatchers.IO) {
                 runCatching {
-                    grantEntitlement(
+                    entitlements.grant(
                         login.source.get(),
                         TOOLKIT_APP_ID
                     )
@@ -193,7 +194,7 @@ class Toolkit @Inject constructor(
             }
             log.add("Toolkit: asked Meta for the toolkit app: ${granted.getOrElse { "failed, ${it.message}" } ?: "no package named"}")
             held = withContext(Dispatchers.IO) {
-                fetchEntitlements(
+                entitlements.list(
                     login.source.get(),
                     serial,
                     release
@@ -224,9 +225,7 @@ class Toolkit @Inject constructor(
     private suspend fun download(url: String, sha256: String, file: File) =
         withContext(Dispatchers.IO) {
             file.parentFile?.mkdirs()
-            val request =
-                httpRequest(url, mapOf("Authorization" to "OAuth ${login.source.get().value}"))
-            http.within(30_000, 60_000).newCall(request).read { c ->
+            http.within(30_000, 60_000).call(url, mapOf("Authorization" to "OAuth ${login.source.get().value}")).read { c ->
                 if (c.code != 200) throw KitException(
                     ErrorCode.FAILED,
                     "Meta's store answered ${c.code} for the toolkit app."

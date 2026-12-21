@@ -8,7 +8,10 @@ import androidx.test.core.app.ApplicationProvider
 import com.macedonga.visor.data.account.AccountLinking
 import com.macedonga.visor.data.account.MetaLogin
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
-import com.macedonga.visor.data.http.Http
+import com.macedonga.visor.data.identity.MetaGraph
+import com.macedonga.visor.data.identity.OkHttpPost
+import com.macedonga.visor.data.identity.token.LinkedAccounts
+import com.macedonga.visor.data.identity.token.MetaAuth
 import com.macedonga.visor.data.identity.token.Token
 import com.macedonga.visor.data.identity.token.WebLoginSource
 import com.macedonga.visor.data.internet.BloksRelay
@@ -65,7 +68,7 @@ class OnlineBytesTest {
 
     private fun loggedIn(): MetaLogin {
         FakeKeystore.install()
-        return MetaLogin(app, OwnDisk().stores, log).also { it.source.finishToken("saved") ; token(it) }
+        return MetaLogin(app, OwnDisk().stores, log, OkHttpPost(FakeHttp.client), MetaAuth(OkHttpPost(FakeHttp.client))).also { it.source.finishToken("saved") ; token(it) }
     }
 
     // The token a run already holds, so no /login exchange is needed, nor the app token a build without secrets lacks.
@@ -76,7 +79,7 @@ class OnlineBytesTest {
 
     @Test
     fun `a web request of a web app`() = lineTest { line ->
-        val relay = PhoneHttpRelay(requests, log, Http.client)
+        val relay = PhoneHttpRelay(requests, log, FakeHttp.client)
         fun request(url: String, rest: ByteArray = ByteArray(0)) = Pb.text(2, url) + Pb.bytes(5, Pb.text(1, "Accept") + Pb.text(2, "x/y")) + rest
         relay.handle(message(0x8001, 41111, 8, request("ftp://a.b")), line.mux); line.pinNext("relay not http")
         relay.handle(message(0x8001, 41111, 8, request("https://a.b/1")), line.mux); line.pinNext("relay offline")
@@ -96,7 +99,7 @@ class OnlineBytesTest {
 
     @Test
     fun `data the glasses fetch`() = lineTest { line ->
-        val fetcher = DataFetcher(app, log, requests, Http.client)
+        val fetcher = DataFetcher(app, log, requests, FakeHttp.client)
         suspend fun ask(url: String, rest: ByteArray = ByteArray(0)) = line.ask(fetcher, DataFetcher.SVC, 0, Pb.text(1, url) + rest)
         ask("gopher://x"); line.pinNext("fetch unknown scheme")
         ask("https://a.b/1"); line.pinNext("fetch offline")
@@ -143,7 +146,7 @@ class OnlineBytesTest {
 
     @Test
     fun `places found, with and without the phone's position`() = lineTest { line ->
-        val search = PlaceSearch(PhonePosition(app), requests, log)
+        val search = PlaceSearch(PhonePosition(app), requests, log, FakeHttp.client)
         suspend fun ask(query: String, rest: ByteArray = ByteArray(0)) = line.ask(search, PlaceSearch.SVC, 1, Pb.text(1, query) + rest)
         ask("bar"); line.pinNext("places offline")
         online { FakeHttp.Reply("no json") }
@@ -165,7 +168,7 @@ class OnlineBytesTest {
         {"name":"","distance":0.0,"duration":0.0,"maneuver":{"type":"arrive","modifier":"right","location":[9.0,45.002]}}]}]}]}"""
 
     private fun navigation(glasses: GlassesConnection): Navigation {
-        val position = PhonePosition(app); val router = OsrmRouter(app)
+        val position = PhonePosition(app); val router = OsrmRouter(app, FakeHttp.client)
         return Navigation(app, { glasses }, position, router, requests, { MapsConstellation(app, position, router, log) }, log)
     }
 
@@ -253,7 +256,7 @@ class OnlineBytesTest {
     @Test
     fun `the Meta account and a linked one`() = lineTest { line ->
         val (glasses, session) = connected(line)
-        val linking = AccountLinking(glasses, loggedIn(), log)
+        val linking = AccountLinking(glasses, loggedIn(), log, MetaAuth(OkHttpPost(FakeHttp.client)), LinkedAccounts(MetaGraph(OkHttpPost(FakeHttp.client))))
         val present = async { linking.metaPresent() }
         line.pinNext("account present", "1" to ::isUuidText); session.say(AccountLinking.SVC, 26, Pb.int(2, 1))
         assertEquals(true, present.await())

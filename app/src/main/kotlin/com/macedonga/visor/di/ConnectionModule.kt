@@ -6,6 +6,7 @@ import com.macedonga.visor.data.assistant.Assistant
 import com.macedonga.visor.data.assistant.AssistantCamera
 import com.macedonga.visor.data.assistant.AssistantConfigStore
 import com.macedonga.visor.data.assistant.Brain
+import com.macedonga.visor.data.assistant.CloudSpeech
 import com.macedonga.visor.data.assistant.ChatGptPlan
 import com.macedonga.visor.data.assistant.Diary
 import com.macedonga.visor.data.assistant.GlassesPhotos
@@ -100,7 +101,7 @@ import javax.inject.Singleton
 object ConnectionModule {
 
     @Provides
-    fun httpClient(): OkHttpClient = Http.client
+    fun httpClient(http: Http): OkHttpClient = http.client
 
     /** The sealed store, in the app's own files directory. */
     @Provides
@@ -260,6 +261,8 @@ object ConnectionModule {
         brain: Brain,
         stores: Stores,
         voiceNotes: Provider<VoiceNotes>,
+        speech: CloudSpeech,
+        http: OkHttpClient,
     ): Assistant = Assistant(
         context, connection, Voice(context), brain, config, airship, diary,
         liveSession = live.wifiSession,
@@ -275,6 +278,8 @@ object ConnectionModule {
         cameraAction = camera::act,
         apps = kitVoices,
         stores = stores,
+        speech = speech,
+        http = http,
         voiceNote = { type, payload -> voiceNotes.get().onStream(type, payload) },
     )
 

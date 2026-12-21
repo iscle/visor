@@ -72,7 +72,7 @@ fun generateOwnerKey(): OwnerKey {
 fun ownerKeyFromPem(pem: ByteArray): OwnerKey = OwnerKey(pem, publicKeyOf(readPrivateKeyPem(pem)))
 
 /** pair_request then pair. */
-class PairingBackend(private val token: String) {
+class PairingBackend(private val token: String, private val meta: OkHttpPost) {
 
     private fun common(): LinkedHashMap<String, String> = linkedMapOf(
         "access_token" to hwAppToken(),
@@ -82,9 +82,9 @@ class PairingBackend(private val token: String) {
     )
 
     private fun post(method: String, fields: Map<String, String>, receiptKey: String): StartChangeOwnerRequest {
-        val form = gzip(pyUrlencode(fields).toByteArray(Charsets.US_ASCII))
+        val form = gzip(fields.pyUrlencode().toByteArray(Charsets.US_ASCII))
         val reply = try {
-            OkHttpPost.post(
+            meta.post(
                 "$GRAPH_BASE/$method",
                 mapOf(
                     "Content-Type" to "application/x-www-form-urlencoded",

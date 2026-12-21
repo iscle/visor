@@ -10,7 +10,7 @@ import com.google.protobuf.UnsafeByteOperations
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.Responder
-import com.macedonga.visor.data.http.httpRequest
+import com.macedonga.visor.data.http.call
 import com.macedonga.visor.data.http.read
 import com.macedonga.visor.data.http.within
 import com.macedonga.visor.data.log.EventLog
@@ -146,8 +146,8 @@ class DataFetcher @Inject constructor(
         }
         if (target.url != q.url) requests.rename(id, target.url)
         val chunk = (if (q.chunkSize > 0) q.chunkSize else DEFAULT_CHUNK).coerceAtMost(MAX_CHUNK)
-        val request = runCatching {
-            httpRequest(
+        val call = runCatching {
+            http.within(TIMEOUT_MS, TIMEOUT_MS).call(
                 target.url,
                 target.headers + if (target.skip > 0) mapOf("Range" to "bytes=${target.skip}-") else emptyMap()
             )
@@ -156,7 +156,7 @@ class DataFetcher @Inject constructor(
             return refuse("failed: ${it.message}")
         }
         try {
-            http.within(TIMEOUT_MS, TIMEOUT_MS).newCall(request).read { response ->
+            call.read { response ->
                 val code = response.code
                 if (code !in 200..299) {
                     log.add("Fetch: ${host(target.url)} answered $code")

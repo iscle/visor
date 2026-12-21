@@ -24,6 +24,8 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class WebJsonTest {
+    private val weather: OpenMeteo get() = OpenMeteo(FakeHttp.client)
+
     @Before fun keys() = FakeKeystore.install()
 
     private fun failure(work: () -> Any?): String = runCatching(work).exceptionOrNull().let { checkNotNull(it) { "it worked" }.message.orEmpty() }
@@ -32,21 +34,21 @@ class WebJsonTest {
 
     @Test fun `weather - the place`() {
         FakeHttp.ok("""{"results":[{"name":"Cortina d\/Ampezzo","country":"Italia","latitude":46,"longitude":"12.13","population":5}]}""")
-        val p = OpenMeteo.place("Cortina è", "it")!!
+        val p = weather.place("Cortina è", "it")!!
         assertEquals(listOf("Cortina d/Ampezzo, Italia", 46.0, 12.13), listOf(p.name, p.latitude, p.longitude))
         assertEquals("https://geocoding-api.open-meteo.com/v1/search?count=1&format=json&language=it&name=Cortina+%C3%A8", FakeHttp.requests.single().url)
         for (none in listOf("{}", """{"results":null}""", """{"results":[]}""", """{"results":[5]}""", """{"results":{}}""")) {
             FakeHttp.ok(none)
-            assertNull(none, OpenMeteo.place("x", "en"))
+            assertNull(none, weather.place("x", "en"))
         }
         FakeHttp.ok("""{"results":[{"latitude":1,"longitude":2}]}""")
-        assertEquals("the name as said", "x", OpenMeteo.place("x", "en")!!.name)
+        assertEquals("the name as said", "x", weather.place("x", "en")!!.name)
         FakeHttp.ok("""{"results":[{"name":"Monaco","country":"Monaco","latitude":1,"longitude":2}]}""")
-        assertEquals("Monaco", OpenMeteo.place("x", "en")!!.name)
+        assertEquals("Monaco", weather.place("x", "en")!!.name)
         FakeHttp.ok("""{"results":[{"name":"N","longitude":2}]}""", "[]", "")
-        repeat(3) { assertTrue(runCatching { OpenMeteo.place("x", "en") }.isFailure) }
+        repeat(3) { assertTrue(runCatching { weather.place("x", "en") }.isFailure) }
         FakeHttp.ok("""{"results":[{"name":null,"country":"C","latitude":1,"longitude":2}]}""")
-        assertEquals("a null name is none", "C", OpenMeteo.place("x", "en")!!.name)
+        assertEquals("a null name is none", "C", weather.place("x", "en")!!.name)
     }
 
     private val place = OpenMeteo.Place("P", 45.456, -9.0)
@@ -57,7 +59,7 @@ class WebJsonTest {
 
     @Test fun `weather - the forecast`() {
         FakeHttp.ok(forecast())
-        val f = OpenMeteo.forecast(place, 3)
+        val f = weather.forecast(place, 3)
         assertEquals(listOf("P", 12.0, 10.5, Sky.RAIN, true, 3.0, 80), f.run { listOf(this.place, celsius, feels, sky, day, windKmh, humidity) })
         assertEquals(
             listOf(listOf(LocalDateTime.of(2026, 3, 4, 11, 0), 2.5, Sky.PARTLY_CLOUDY, true), listOf(LocalDateTime.of(2026, 3, 4, 12, 0), 3.0, Sky.THUNDERSTORM, false)),
@@ -69,15 +71,15 @@ class WebJsonTest {
         )
         assertTrue(FakeHttp.requests.single().url.startsWith("https://api.open-meteo.com/v1/forecast?latitude=45.46&longitude=-9.00&timezone=auto&forecast_days=3&forecast_hours=6&current="))
         FakeHttp.ok(forecast(rain = ""))
-        assertEquals(listOf(null, null, null), OpenMeteo.forecast(place, 3).days.map { it.rain })
+        assertEquals(listOf(null, null, null), weather.forecast(place, 3).days.map { it.rain })
         FakeHttp.ok(forecast(now = """"temperature_2m":null"""))
-        assertTrue("no temperature now", runCatching { OpenMeteo.forecast(place, 3) }.isFailure)
+        assertTrue("no temperature now", runCatching { weather.forecast(place, 3) }.isFailure)
     }
 
     @Test fun `weather - refused`() {
         fun refused(body: String): String {
             FakeHttp.replies(FakeHttp.Reply(400, body))
-            return failure { OpenMeteo.forecast(place, 1) }
+            return failure { weather.forecast(place, 1) }
         }
         assertEquals("Too many / requests", refused("""{"error":true,"reason":"Too many \/ requests"}"""))
         assertEquals("HTTP 400", refused("{}"))
@@ -91,7 +93,7 @@ class WebJsonTest {
 
     private fun route(body: String, mode: Mode = Mode.WALK) = runBlocking {
         FakeHttp.ok(body)
-        OsrmRouter(context).route(LatLng(38.5, -120.2), LatLng(43.252, -126.453), mode)
+        OsrmRouter(context, FakeHttp.client).route(LatLng(38.5, -120.2), LatLng(43.252, -126.453), mode)
     }
 
     private val line = "_p~iF~ps|U_ulLnnqC_mqNvxq`@"
@@ -119,7 +121,7 @@ class WebJsonTest {
             assertTrue(bad, runCatching { route(bad) }.isFailure)
         }
         FakeHttp.replies(FakeHttp.Reply(429, "{}"))
-        assertEquals("routing.openstreetmap.de answered 429", failure { runBlocking { OsrmRouter(context).route(LatLng(1.0, 2.0), LatLng(3.0, 4.0)) } })
+        assertEquals("routing.openstreetmap.de answered 429", failure { runBlocking { OsrmRouter(context, FakeHttp.client).route(LatLng(1.0, 2.0), LatLng(3.0, 4.0)) } })
     }
 
     // --- Spotify -------------------------------------------------------------
