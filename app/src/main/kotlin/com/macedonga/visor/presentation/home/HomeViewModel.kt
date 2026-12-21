@@ -88,6 +88,11 @@ data class HomeUiState(
     val starDue: Boolean,
     /** The person disconnected by hand: the home waits for Connect. */
     val stoppedByUser: Boolean = false,
+    /** What the debug receiver holds the stage on; null follows the glasses. */
+    val forcedMood: GlassesStatus? = null,
+    val forcedVariant: String? = null,
+    /** Captures imported since the home last showed them. */
+    val fresh: List<Capture> = emptyList(),
 )
 
 @HiltViewModel
@@ -108,10 +113,8 @@ class HomeViewModel @Inject constructor(
     stageDebug: StageDebug,
 ) : ViewModel() {
     /** What the debug receiver holds the stage on; null follows the glasses. */
-    val forcedMood: StateFlow<GlassesStatus?> = stageDebug.mood.asStateFlow()
-    val forcedVariant: StateFlow<String?> = stageDebug.variant.asStateFlow()
-
-    val fresh: StateFlow<List<Capture>> = media.fresh
+    private val forcedMood: StateFlow<GlassesStatus?> = stageDebug.mood.asStateFlow()
+    private val forcedVariant: StateFlow<String?> = stageDebug.variant.asStateFlow()
 
     fun connect() = control.start()
 
@@ -126,8 +129,6 @@ class HomeViewModel @Inject constructor(
     fun hidden() {
         inView.value = null
     }
-
-    val glasses: StateFlow<GlassesState> = connection.state
 
     /** The LE link is up: the glasses are right here, whatever RFCOMM says. */
     val nearby = keeper.connected
@@ -170,6 +171,9 @@ class HomeViewModel @Inject constructor(
         looks.look,
         star.due,
         control.stoppedByUser,
+        forcedMood,
+        forcedVariant,
+        media.fresh,
     ) {
         HomeUiState(
             glasses = connection.state.value,
@@ -199,6 +203,9 @@ class HomeViewModel @Inject constructor(
             look = looks.look.value,
             starDue = star.due.value,
             stoppedByUser = control.stoppedByUser.value,
+            forcedMood = forcedMood.value,
+            forcedVariant = forcedVariant.value,
+            fresh = media.fresh.value,
         )
     }
 

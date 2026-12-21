@@ -99,18 +99,14 @@ import kotlinx.coroutines.delay
 @Composable
 fun NativeLoginPage(onDone: () -> Unit, model: NativeLoginViewModel = hiltViewModel()) {
     val session = remember { model.start() }
-    val finished by model.finished.collectAsStateWithLifecycle()
-    if (session == null || finished) {
+    val ui by model.state.collectAsStateWithLifecycle()
+    if (session == null || ui.finished) {
         LaunchedEffect(Unit) { onDone() }
         return
     }
-    val state by model.state.collectAsStateWithLifecycle()
-    val s = state
-    val secure by model.secure.collectAsStateWithLifecycle()
-    val keepOn by model.keepOn.collectAsStateWithLifecycle()
-    WindowFlags(secure, keepOn)
-    val dateAsk by model.dateAsk.collectAsStateWithLifecycle()
-    DateAsked(dateAsk, model::dateAnswered)
+    val s = ui.screen
+    WindowFlags(ui.secure, ui.keepOn)
+    DateAsked(ui.dateAsk, model::answerDate)
     val screen = remember(s?.version) { Page.of(s?.ui, s?.title) }
     val back = { screen.back?.let(session::run) ?: session.back() }
     BackHandler(onBack = back)
@@ -298,14 +294,10 @@ private fun WindowFlags(secure: Boolean, keepOn: Boolean) {
 /** A date a screen asks for (a birthday), answered in unix seconds. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DateAsked(ask: NativeLoginViewModel.DateAsk?, answered: () -> Unit) {
+private fun DateAsked(ask: NativeLoginViewModel.DateAsk?, answer: (Long?) -> Unit) {
     val current = ask ?: return
     val picker =
         rememberDatePickerState(initialSelectedDateMillis = current.initialSeconds?.times(1000))
-    val answer = { seconds: Long? ->
-        answered()
-        current.done(seconds)
-    }
     VisorSheet({ answer(null) }) {
         SheetBody {
             DatePicker(

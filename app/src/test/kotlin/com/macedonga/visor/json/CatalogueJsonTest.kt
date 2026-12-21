@@ -1,5 +1,6 @@
 package com.macedonga.visor.json
 
+import androidx.lifecycle.viewModelScope
 import com.macedonga.visor.FakeKeystore
 import com.macedonga.visor.data.glasses.settings.DefaultGlassesSettingsRepository
 import com.macedonga.visor.domain.model.settings.Control
@@ -7,6 +8,8 @@ import com.macedonga.visor.domain.model.settings.ProtoSchema
 import com.macedonga.visor.domain.model.settings.SettingSpec
 import com.macedonga.visor.presentation.settings.FlagsViewModel
 import java.util.Locale
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -176,7 +179,9 @@ class CatalogueJsonTest {
     @Test fun `the notes on the flags`() {
         val r = reach()
         val model = FlagsViewModel(r.glassesConfig(), r.glassesConnection())
-        val notes = await("the notes") { model.notes.value.takeIf { it.isNotEmpty() } }
+        // Watched, as the screen does: the state is kept up only then.
+        model.viewModelScope.launch { model.state.collect {} }
+        val notes = await("the notes") { model.state.value.notes.takeIf { it.isNotEmpty() } }
         val file = Golden.parse(context.assets.open("mobileconfig_notes.json").bufferedReader().use { it.readText() }).jsonObject
         assertEquals(file.keys, notes.keys)
         for ((key, note) in notes) {

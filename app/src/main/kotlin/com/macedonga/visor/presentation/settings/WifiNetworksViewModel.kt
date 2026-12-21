@@ -42,7 +42,7 @@ class WifiNetworksViewModel @Inject constructor(
     private val networks: StateFlow<List<String>?> = _networks.asStateFlow()
 
     private val _busy = MutableStateFlow(false)
-    val busy: StateFlow<Boolean> = _busy.asStateFlow()
+    private val busy: StateFlow<Boolean> = _busy.asStateFlow()
 
     private val _result = MutableStateFlow<WifiResult?>(null)
     private val result: StateFlow<WifiResult?> = _result.asStateFlow()

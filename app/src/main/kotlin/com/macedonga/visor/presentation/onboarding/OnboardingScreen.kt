@@ -126,7 +126,6 @@ import kotlin.math.ceil
 import kotlin.math.exp
 import kotlin.math.max
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
 /** The setup's pages, in order. */
@@ -150,14 +149,15 @@ fun OnboardingScreen(
 ) {
     val visit = rememberSaveable { UUID.randomUUID().toString() }
     model.begin(visit, welcome, login, address)
-    val debugPage by model.debugPage.collectAsStateWithLifecycle()
+    val ui by model.state.collectAsStateWithLifecycle()
+    val debugPage = ui.debugPage
     LaunchedEffect(debugPage) { debugPage?.let { p -> Page.entries.firstOrNull { it.name == p }?.let(model::go) } }
 
-    val page = model.page
+    val walk = ui.walk
+    val page = walk.page
     val stage = LocalStage.current
     val colors = Visor.colors
     val haptics = rememberHaptics()
-    val ui by model.state.collectAsStateWithLifecycle()
     val busy = page == Page.LINKING && ui.status is ProvisionStatus.Running ||
         page == Page.BAND && ui.band is BandPairStatus.Running
     val done = ui.status as? ProvisionStatus.Done
@@ -183,7 +183,7 @@ fun OnboardingScreen(
     LaunchedEffect(Unit) { if (replay) stage.intro.play { haptics.tick(0.4f) } }
 
     val demo = page == Page.PAIRING
-    val story = rememberPairingStory(demo, model.debugDemoAt)
+    val story = rememberPairingStory(demo, ui.debugDemoAt)
 
     val context = LocalContext.current
     var accessTick by remember { mutableIntStateOf(0) }
@@ -191,7 +191,7 @@ fun OnboardingScreen(
         accessTick++
     }
     val granted = remember(accessTick) { ASKED.count { it.granted(context) } }
-    val failed = page == Page.LINKING && (model.bondFailure != null || ui.status is ProvisionStatus.Failed)
+    val failed = page == Page.LINKING && (walk.bondFailure != null || ui.status is ProvisionStatus.Failed)
     val closedDemo by remember { derivedStateOf { story.clock.floatValue in Demo.FOLD..Demo.OPEN } }
     val closed = when (page) {
         Page.PAIRING -> closedDemo
@@ -263,20 +263,15 @@ fun OnboardingScreen(
             val frame = Modifier.fillMaxSize().padding(top = top, bottom = bottom + 20.dp).padding(horizontal = 24.dp).padding(top = contentTop)
             when (shown) {
                 Page.WELCOME -> WelcomePage(welcome, frame, before = { if (withMark) stage.intro.awaitLetGo() }, onBegin = { model.next() }, onRestore = onRestore)
-                Page.ACCESS -> AccessPage(model.asked, model, accessTick, { accessTick++ }, frame)
+                Page.ACCESS -> AccessPage(walk.asked, model, accessTick, { accessTick++ }, frame)
                 Page.LOGIN -> {
-                    val login by model.loginStatus.collectAsStateWithLifecycle()
-                    LoginPage(login, model.loginOpened, model, onLogin, onEventLog, frame)
+                    LoginPage(ui.login, walk.loginOpened, model, onLogin, onEventLog, frame)
                 }
                 Page.PAIRING -> {
-                    val heard by model.heard.collectAsStateWithLifecycle()
-                    PairingPage(PairingUi(heard, model.bonded, model.bluetoothOff, model.setUpHere), model, story.clock, frame)
+                    PairingPage(PairingUi(ui.heard, walk.bonded, walk.bluetoothOff, walk.setUpHere), model, story.clock, frame)
                 }
-                Page.LINKING -> LinkingPage(model.chosen?.name, model.bonding, model.bondFailure, model, ui.status, onDone, frame)
-                Page.BAND -> {
-                    val band by model.bandStatus.collectAsStateWithLifecycle()
-                    BandPage(band, model, ui.status, onDone, frame)
-                }
+                Page.LINKING -> LinkingPage(walk.chosen?.name, walk.bonding, walk.bondFailure, model, ui.status, onDone, frame)
+                Page.BAND -> BandPage(ui.band, model, ui.status, onDone, frame)
             }
         }
     }
@@ -286,12 +281,11 @@ private class PairingStory(val clock: MutableFloatState, val zoom: MutableFloatS
 
 /** The pairing page's story runs on one clock; elsewhere it rests at 0 and the pair turns home. */
 @Composable
-private fun rememberPairingStory(demo: Boolean, demoAt: StateFlow<Float?>): PairingStory {
+private fun rememberPairingStory(demo: Boolean, debugTime: Float?): PairingStory {
     val stage = LocalStage.current
     val clock = remember { mutableFloatStateOf(0f) }
     val zoom = remember { mutableFloatStateOf(1f) }
     val pivot = remember { mutableFloatStateOf(0.5f) }
-    val debugTime by demoAt.collectAsStateWithLifecycle()
     LaunchedEffect(demo) { if (demo) clock.floatValue = 0f }
     val demoNow by rememberUpdatedState(demo)
     val debugNow by rememberUpdatedState(debugTime)

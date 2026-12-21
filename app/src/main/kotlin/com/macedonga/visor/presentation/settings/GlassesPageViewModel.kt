@@ -64,7 +64,7 @@ class GlassesPageViewModel @Inject constructor(
     private val _glasses = MutableStateFlow<List<KnownPair>>(emptyList())
 
     /** The glasses set up on this phone. */
-    val glasses: StateFlow<List<KnownPair>> = _glasses.asStateFlow()
+    private val glasses: StateFlow<List<KnownPair>> = _glasses.asStateFlow()
 
     val state: StateFlow<GlassesPageUiState> = uiState(
         connection.state,

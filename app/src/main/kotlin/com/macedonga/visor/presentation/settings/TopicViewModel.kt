@@ -10,9 +10,18 @@ import com.macedonga.visor.domain.repository.settings.GlassesSettingsRepository
 import com.macedonga.visor.domain.repository.settings.NotifyAppRepository
 import com.macedonga.visor.domain.repository.settings.NotifyChoiceRepository
 import com.macedonga.visor.domain.repository.settings.ToggleRepository
+import com.macedonga.visor.util.uiState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.StateFlow
+
+/** What a settings topic shows beside the glasses' own rows. */
+data class TopicUiState(
+    val product: Int?,
+    val notificationsOn: Boolean,
+    val mutedApps: Set<String>,
+    val photos: PhotosUi,
+)
 
 @HiltViewModel
 class TopicViewModel @Inject constructor(
@@ -24,15 +33,18 @@ class TopicViewModel @Inject constructor(
     private val importChoice: ImportChoiceRepository,
     private val albums: AlbumRepository,
 ) : ViewModel(), PhotosActions {
-    val notificationsOn: StateFlow<Boolean> = notifyChoice.enabled
-    val mutedApps: StateFlow<Set<String>> = apps.muted
-    val importMode: StateFlow<AutoImport> = importChoice.mode
-    val photosAlbum: StateFlow<String> = albums.photos
-    val videosAlbum: StateFlow<String> = albums.videos
-    val albumsMoving: StateFlow<Int> = albums.moving
-    val albumsTogether: StateFlow<Boolean> = albums.together
+    private val product: StateFlow<Int?> = selectedProduct(settings, lastSeen)
 
-    val product: StateFlow<Int?> = selectedProduct(settings, lastSeen)
+    val state: StateFlow<TopicUiState> = uiState(
+        product, notifyChoice.enabled, apps.muted, importChoice.mode, albums.photos, albums.videos, albums.moving, albums.together,
+    ) {
+        TopicUiState(
+            product = product.value,
+            notificationsOn = notifyChoice.enabled.value,
+            mutedApps = apps.muted.value,
+            photos = PhotosUi(importChoice.mode.value, albums.photos.value, albums.videos.value, albums.moving.value, albums.together.value),
+        )
+    }
     val map: SettingsMap get() = settings.map
 
     fun toggle(id: String) = toggles.byId(id)

@@ -1,7 +1,6 @@
 package com.macedonga.visor.presentation.onboarding
 
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -36,15 +35,36 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+
+/** Where the setup's walk stands: the page and what it learned on the way. */
+data class SetupWalk(
+    val page: Page = Page.WELCOME,
+    /** Needs already asked for once on the access page: the walk moves past them, granted or not. */
+    val asked: Set<Need> = emptySet(),
+    val bonded: List<NearbyPair> = emptyList(),
+    val setUpHere: Set<String> = emptySet(),
+    val bluetoothOff: Boolean = false,
+    val chosen: NearbyPair? = null,
+    val bonding: Boolean = false,
+    val bondFailure: BondFailed.Why? = null,
+    /** Meta's login page was opened from here: once logged in, the setup goes on by itself. */
+    val loginOpened: Boolean = false,
+)
 
 /** What the onboarding screen shows. */
 data class OnboardingUiState(
     val status: ProvisionStatus,
     val band: BandPairStatus,
+    val walk: SetupWalk,
+    val login: LoginStatus,
+    val heard: List<NearbyPair>,
+    /** The page and the pairing story's second the debug receiver holds the setup on. */
+    val debugPage: String?,
+    val debugDemoAt: Float?,
 )
 
 @HiltViewModel
@@ -61,42 +81,36 @@ class OnboardingViewModel @Inject constructor(
     private val log: EventLogRepository,
     stageDebug: StageDebug,
 ) : ViewModel(), OnboardingActions {
-    /** The page and the pairing story's second the debug receiver holds the setup on. */
-    val debugPage: StateFlow<String?> = stageDebug.onboardingPage.asStateFlow()
-    val debugDemoAt: StateFlow<Float?> = stageDebug.demoAt.asStateFlow()
+    private val walk = MutableStateFlow(SetupWalk())
+    private val _heard = MutableStateFlow<List<NearbyPair>>(emptyList())
+    private val history = mutableListOf<Page>()
+    private var bondJob: Job? = null
 
-    val state: StateFlow<OnboardingUiState> = uiState(provisioner.status, bandPair.status) {
-        OnboardingUiState(provisioner.status.value, bandPair.status.value)
+    val state: StateFlow<OnboardingUiState> = uiState(
+        provisioner.status, bandPair.status, walk, login.status, _heard, stageDebug.onboardingPage, stageDebug.demoAt,
+    ) {
+        OnboardingUiState(
+            status = provisioner.status.value,
+            band = bandPair.status.value,
+            walk = walk.value,
+            login = login.status.value,
+            heard = _heard.value,
+            debugPage = stageDebug.onboardingPage.value,
+            debugDemoAt = stageDebug.demoAt.value,
+        )
     }
 
-    val loginStatus: StateFlow<LoginStatus> = login.status
-    val bandStatus: StateFlow<BandPairStatus> = bandPair.status
+    // The walk's parts, read and set where the setup's logic needs them.
+    private var page: Page get() = walk.value.page; set(v) = walk.update { it.copy(page = v) }
+    private var asked: Set<Need> get() = walk.value.asked; set(v) = walk.update { it.copy(asked = v) }
+    private var bonded: List<NearbyPair> get() = walk.value.bonded; set(v) = walk.update { it.copy(bonded = v) }
+    private var setUpHere: Set<String> get() = walk.value.setUpHere; set(v) = walk.update { it.copy(setUpHere = v) }
+    private var bluetoothOff: Boolean get() = walk.value.bluetoothOff; set(v) = walk.update { it.copy(bluetoothOff = v) }
+    private var chosen: NearbyPair? get() = walk.value.chosen; set(v) = walk.update { it.copy(chosen = v) }
+    private var bonding: Boolean get() = walk.value.bonding; set(v) = walk.update { it.copy(bonding = v) }
+    private var bondFailure: BondFailed.Why? get() = walk.value.bondFailure; set(v) = walk.update { it.copy(bondFailure = v) }
+    private var loginOpened: Boolean get() = walk.value.loginOpened; set(v) = walk.update { it.copy(loginOpened = v) }
 
-    var page by mutableStateOf(Page.WELCOME)
-        private set
-    private val history = mutableListOf<Page>()
-
-    /** Needs already asked for once on the access page: the walk moves past them, granted or not. */
-    var asked by mutableStateOf(emptySet<Need>())
-        private set
-    private val _heard = MutableStateFlow<List<NearbyPair>>(emptyList())
-    val heard: StateFlow<List<NearbyPair>> = _heard.asStateFlow()
-    var bonded by mutableStateOf(emptyList<NearbyPair>())
-        private set
-    var setUpHere by mutableStateOf(emptySet<String>())
-        private set
-    var bluetoothOff by mutableStateOf(false)
-        private set
-    var chosen by mutableStateOf<NearbyPair?>(null)
-        private set
-    var bonding by mutableStateOf(false)
-        private set
-    private var bondJob: Job? = null
-    var bondFailure by mutableStateOf<BondFailed.Why?>(null)
-        private set
-    /** Meta's login page was opened from here: once logged in, the setup goes on by itself. */
-    var loginOpened by mutableStateOf(false)
-        private set
     private var watching: Job? = null
     private var firstRun = false
     // Setting a known pair up again: it is taken as soon as it is found, bonded or heard, with nothing to pick.

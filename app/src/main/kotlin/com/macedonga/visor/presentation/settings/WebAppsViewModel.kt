@@ -35,6 +35,13 @@ data class WebAppsUiState(
     val catalogue: CatalogueState,
     val access: Map<String, Set<Scope>>,
     val scanning: Set<String>,
+    val toolsOn: Boolean?,
+    val toolsSaving: Boolean,
+    val toolsProblem: String?,
+    val configBusy: ConfigBusy?,
+    val saving: Boolean,
+    val problem: String?,
+    val saved: String?,
 )
 
 @HiltViewModel
@@ -47,12 +54,10 @@ class WebAppsViewModel @Inject constructor(
     private val tools: WebAppToolRepository,
 ) : ViewModel() {
     /** Whether web apps' tools reach the assistant; null before the glasses' configuration was read. */
-    val toolsOn: StateFlow<Boolean?> = tools.on.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    private val toolsOn: StateFlow<Boolean?> = tools.on.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     private val _toolsSaving = MutableStateFlow(false)
-    val toolsSaving: StateFlow<Boolean> = _toolsSaving.asStateFlow()
     private val _toolsProblem = MutableStateFlow<String?>(null)
-    val toolsProblem: StateFlow<String?> = _toolsProblem.asStateFlow()
 
     fun setTools(on: Boolean) {
         if (_toolsSaving.value) return
@@ -70,20 +75,18 @@ class WebAppsViewModel @Inject constructor(
     private val apps: StateFlow<List<WebApp>> = webApps.apps
 
     /** The VDK scopes each web app's origin holds. */
-    val access: StateFlow<Map<String, Set<Scope>>> = kit.grants
+    private val access: StateFlow<Map<String, Set<Scope>>> = kit.grants
 
     /** The origins allowed to scan for Bluetooth devices. */
-    val bluetoothOrigins: StateFlow<Set<String>> = bluetooth.allowed
+    private val bluetoothOrigins: StateFlow<Set<String>> = bluetooth.allowed
 
     /** What the glasses' configuration is busy with while a save waits on it. */
-    val configBusy: StateFlow<ConfigBusy?> = bluetooth.configBusy.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    private val configBusy: StateFlow<ConfigBusy?> = bluetooth.configBusy.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     private val _saving = MutableStateFlow(false)
-    val saving: StateFlow<Boolean> = _saving.asStateFlow()
 
     // Why the last save did not reach the glasses.
     private val _problem = MutableStateFlow<String?>(null)
-    val problem: StateFlow<String?> = _problem.asStateFlow()
 
     /**
      * Saves what [app] may do: Visor access reaches Visor through Bluetooth scans, so any scope turns Bluetooth on too.
@@ -111,7 +114,6 @@ class WebAppsViewModel @Inject constructor(
 
     // The key of the app whose save last reached the glasses: state, so a screen made again after rotation still closes its sheet.
     private val _saved = MutableStateFlow<String?>(null)
-    val saved: StateFlow<String?> = _saved.asStateFlow()
 
     fun savedSeen() {
         _saved.value = null
@@ -128,8 +130,24 @@ class WebAppsViewModel @Inject constructor(
     private val _catalogue = MutableStateFlow<CatalogueState>(CatalogueState.Loading)
     private val catalogue: StateFlow<CatalogueState> = _catalogue.asStateFlow()
 
-    val state: StateFlow<WebAppsUiState> = uiState(connection.state, apps, note, catalogue, access, bluetoothOrigins) {
-        WebAppsUiState(connection.state.value, apps.value, note.value, catalogue.value, access.value, bluetoothOrigins.value)
+    val state: StateFlow<WebAppsUiState> = uiState(
+        connection.state, apps, note, catalogue, access, bluetoothOrigins, toolsOn, _toolsSaving, _toolsProblem, configBusy, _saving, _problem, _saved,
+    ) {
+        WebAppsUiState(
+            glasses = connection.state.value,
+            apps = apps.value,
+            note = note.value,
+            catalogue = catalogue.value,
+            access = access.value,
+            scanning = bluetoothOrigins.value,
+            toolsOn = toolsOn.value,
+            toolsSaving = _toolsSaving.value,
+            toolsProblem = _toolsProblem.value,
+            configBusy = configBusy.value,
+            saving = _saving.value,
+            problem = _problem.value,
+            saved = _saved.value,
+        )
     }
     fun add(name: String, url: String) {
         _note.value = noteOf(webApps.add(name, url))

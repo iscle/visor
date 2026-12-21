@@ -27,7 +27,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,11 +59,10 @@ import com.macedonga.visor.presentation.stage.LocalStage
 import com.macedonga.visor.presentation.stage.StageHolder
 import com.macedonga.visor.presentation.stage.StageLight
 import com.macedonga.visor.presentation.stage.look
-import com.macedonga.visor.presentation.stage.statusAway
 import com.macedonga.visor.presentation.stage.nod
 import com.macedonga.visor.presentation.stage.shake
+import com.macedonga.visor.presentation.stage.statusAway
 import com.macedonga.visor.presentation.theme.Visor
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
 /** What every settings row reads: the settings, the pair's model, readiness, the page's notice and the details sheet. */
@@ -104,7 +105,7 @@ fun SettingsHost(model: SettingsHostViewModel = hiltViewModel(), seeThrough: Boo
     // A page opened with the glasses ready reads them.
     LaunchedEffect(Unit) { if (ready) model.readSettings() }
     StageLight(ui.glasses.statusAway(live = false, last = stage.mood).look(colors))
-    Nods(model.settingsState, model.map, stage, haptics)
+    Nods(ui.settings, model.map, stage, haptics)
 
     val notice = remember { PageNotice() }
     var details by remember { mutableStateOf<String?>(null) }
@@ -167,10 +168,11 @@ fun SettingsPage(
 
 /** The pair nods when a write is kept and shakes its head when one is refused. */
 @Composable
-private fun Nods(settingsState: StateFlow<SettingsState>, map: SettingsMap, stage: StageHolder, haptics: Haptics) {
-    LaunchedEffect(settingsState) {
-        var before = settingsState.value
-        settingsState.collect { now ->
+private fun Nods(settings: SettingsState, map: SettingsMap, stage: StageHolder, haptics: Haptics) {
+    val latest by rememberUpdatedState(settings)
+    LaunchedEffect(Unit) {
+        var before = latest
+        snapshotFlow { latest }.collect { now ->
             val settled = before.pending.keys - now.pending.keys - before.quiet
             val refused = now.kept - before.kept - now.quiet
             if (refused.isNotEmpty()) {

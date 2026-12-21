@@ -15,7 +15,6 @@ import com.macedonga.visor.domain.model.glasses.BundleState
 import com.macedonga.visor.domain.model.setup.ProvisionStatus
 import com.macedonga.visor.presentation.home.HomeViewModel
 import com.macedonga.visor.presentation.home.ImportView
-import com.macedonga.visor.presentation.onboarding.OnboardingUiState
 import com.macedonga.visor.presentation.onboarding.OnboardingViewModel
 import com.macedonga.visor.presentation.onboarding.Page
 import com.macedonga.visor.presentation.settings.BackupViewModel
@@ -64,12 +63,12 @@ class ViewModelTest {
         ActivityScenario.launch(TestHost::class.java).onActivity { a ->
             val m = ViewModelProvider(a)[OnboardingViewModel::class.java]
             m.begin("first", welcome = true, changeOwner = false)
-            assertEquals(Page.WELCOME, m.page)
-            m.next(); assertEquals(Page.ACCESS, m.page)
-            assertTrue(m.back()); assertEquals(Page.WELCOME, m.page); assertFalse(m.back())
+            assertEquals(Page.WELCOME, m.state.value.walk.page)
+            m.next(); assertEquals(Page.ACCESS, m.state.value.walk.page)
+            assertTrue(m.back()); assertEquals(Page.WELCOME, m.state.value.walk.page); assertFalse(m.back())
             m.next()
-            m.begin("first", welcome = true, changeOwner = false); assertEquals("back from the login page", Page.ACCESS, m.page)
-            m.begin("second", welcome = false, changeOwner = true); assertEquals("opened again", Page.LOGIN, m.page)
+            m.begin("first", welcome = true, changeOwner = false); assertEquals("back from the login page", Page.ACCESS, m.state.value.walk.page)
+            m.begin("second", welcome = false, changeOwner = true); assertEquals("opened again", Page.LOGIN, m.state.value.walk.page)
             assertFalse(m.back())
         }
     }
@@ -87,24 +86,24 @@ class ViewModelTest {
         m.go(Page.LOGIN)
         // Back from Meta's login page.
         m.begin("one", welcome = true, changeOwner = false)
-        assertEquals(Page.LOGIN, m.page)
+        assertEquals(Page.LOGIN, m.state.value.walk.page)
         m.begin("two", welcome = true, changeOwner = false)
-        assertEquals(Page.WELCOME, m.page)
+        assertEquals(Page.WELCOME, m.state.value.walk.page)
         assertFalse(m.back())
     }
 
     @Test fun `setup asks for the login and the pair before linking`() = with<OnboardingViewModel> { m ->
         // Without Bluetooth's permission the access page comes first, also later on.
         m.begin("one", welcome = false, changeOwner = false)
-        assertEquals(Page.ACCESS, m.page)
-        m.next(); assertEquals(Page.LOGIN, m.page)
-        m.next(); assertEquals(Page.PAIRING, m.page)
-        m.next(); assertEquals(Page.LINKING, m.page)
+        assertEquals(Page.ACCESS, m.state.value.walk.page)
+        m.next(); assertEquals(Page.LOGIN, m.state.value.walk.page)
+        m.next(); assertEquals(Page.PAIRING, m.state.value.walk.page)
+        m.next(); assertEquals(Page.LINKING, m.state.value.walk.page)
         m.openLogin()
         m.begin("two", welcome = false, changeOwner = false)
-        assertFalse(m.loginOpened)
+        assertFalse(m.state.value.walk.loginOpened)
         assertFalse(m.back())
-        assertEquals(OnboardingUiState(ProvisionStatus.Idle, m.bandStatus.value), m.state.value)
+        assertEquals(ProvisionStatus.Idle, m.state.value.status)
     }
 
     private fun pair(serial: String) = IdentityBundle(ByteArray(8) { 7 }, "AA:BB:CC:00:00:01", serial, "2026-01-01T00:00:00Z", "change-owner", BundleState.VERIFIED.value)
@@ -177,11 +176,11 @@ class ViewModelTest {
         assertEquals(listOf(null, false, null, false), m.state.value.run { listOf(networks, busy, result, tried) })
         m.refresh()
         until("the list") { m.state.value.tried }
-        until("the end") { !m.busy.value }
+        until("the end") { !m.state.value.busy }
         assertEquals(null, m.state.value.networks)
         m.startAdding()
         m.save("Home", "made-up-pass")
-        until("the save") { m.state.value.addFailure != null && !m.busy.value }
+        until("the save") { m.state.value.addFailure != null && !m.state.value.busy }
         // Said to the sheet that asked, which stays open, not on the page.
         assertEquals(listOf(true, WifiResult.FAILED, null), m.state.value.run { listOf(adding, addFailure, result) })
         m.clearAddFailure()
@@ -189,7 +188,7 @@ class ViewModelTest {
         m.stopAdding()
         until("the sheet closed") { !m.state.value.adding }
         m.remove("Home")
-        until("the removal") { m.state.value.result == WifiResult.FAILED && !m.busy.value }
+        until("the removal") { m.state.value.result == WifiResult.FAILED && !m.state.value.busy }
         m.clearResult()
         assertEquals(null, m.state.value.result)
     }

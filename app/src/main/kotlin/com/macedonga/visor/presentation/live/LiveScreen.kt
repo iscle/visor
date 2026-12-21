@@ -102,7 +102,7 @@ fun LiveScreen(
     val haptics = rememberHaptics()
     val stage = LocalStage.current
     val ui by model.state.collectAsStateWithLifecycle()
-    val decoded by model.decodedSize.collectAsStateWithLifecycle()
+    val decoded = ui.decodedSize
     val pip = rememberInPip(activity)
 
     fun neededPermissions(wifi: LiveWifi) =
@@ -111,12 +111,12 @@ fun LiveScreen(
     fun checkAllowed(wifi: LiveWifi) =
         if (wifi == LiveWifi.DIRECT) context.wifiDirectAllowed() else context.localNetworkAllowed()
 
-    var allowed by remember { mutableStateOf(checkAllowed(model.settings.value.wifi)) }
+    var allowed by remember { mutableStateOf(checkAllowed(model.state.value.settings.wifi)) }
     // Refused for good, Allow opens Visor's page in the phone's settings.
     var refused by remember { mutableStateOf(false) }
     val ask =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { answers ->
-            allowed = checkAllowed(model.settings.value.wifi)
+            allowed = checkAllowed(model.state.value.settings.wifi)
             refused = answers.any { (name, granted) ->
                 !granted && activity?.shouldShowRequestPermissionRationale(name) == false
             }
@@ -124,10 +124,10 @@ fun LiveScreen(
         }
     // Coming back to a Live already running (from the notification, say), the picture is simply there.
     val alreadyLive =
-        remember { model.status.value.phase == LivePhase.RUNNING || model.status.value.phase == LivePhase.RESTARTING }
+        remember { model.state.value.status.phase == LivePhase.RUNNING || model.state.value.status.phase == LivePhase.RESTARTING }
     // The model decides when the Live starts; the screen tells it what only the screen can see.
     LifecycleEventEffect(Lifecycle.Event.ON_START) {
-        val wifi = model.settings.value.wifi
+        val wifi = model.state.value.settings.wifi
         allowed = checkAllowed(wifi)
         if (model.opened(allowed)) ask.launch(neededPermissions(wifi))
     }
@@ -182,7 +182,7 @@ fun LiveScreen(
     val flash = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     LiveWatchers(model, model)
-    val notice by model.notice.collectAsStateWithLifecycle()
+    val notice = ui.notice
 
     // Leaving runs the entrance backwards before the screen goes.
     val leave: () -> Unit = {
@@ -318,7 +318,7 @@ fun LiveScreen(
                 onAllow = {
                     if (refused) context.openAppPage() else ask.launch(
                         neededPermissions(
-                            model.settings.value.wifi
+                            model.state.value.settings.wifi
                         )
                     )
                 },

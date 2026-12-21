@@ -468,8 +468,9 @@ private fun problemWords(problem: LiveProblem?): Int = when (problem) {
 /** On the full-screen picture: the status, and whichever of readouts, heat and grid are on. */
 @Composable
 internal fun LiveOverlays(live: LiveReadings, visible: Rect, step: Float, bloom: Float) {
-    val settings by live.settings.collectAsStateWithLifecycle()
-    val status by live.status.collectAsStateWithLifecycle()
+    val ui by live.state.collectAsStateWithLifecycle()
+    val settings = ui.settings
+    val status = ui.status
     val shown = ((bloom - 0.75f) / 0.25f).coerceIn(0f, 1f)
     if (LiveOverlay.GRID in settings.overlays) Grid(visible, shown)
     Box(
@@ -538,9 +539,10 @@ internal fun LiveOverlays(live: LiveReadings, visible: Rect, step: Float, bloom:
 @Composable
 internal fun Captions(live: LiveReadings, visible: Rect, alpha: Float) {
     val colors = Visor.colors
-    val turns by live.turns.collectAsStateWithLifecycle()
-    val phase by live.assistantPhase.collectAsStateWithLifecycle()
-    val since by live.since.collectAsStateWithLifecycle()
+    val ui by live.state.collectAsStateWithLifecycle()
+    val turns = ui.turns
+    val phase = ui.assistantPhase
+    val since = ui.since
     val turn =
         turns.lastOrNull { it.source != TurnSource.PHONE }?.takeIf { since > 0 && it.at >= since }
     val busy = phase == AssistantPhase.THINKING || phase == AssistantPhase.SPEAKING
@@ -645,9 +647,10 @@ private fun Grid(visible: Rect, alpha: Float) {
 @Composable
 internal fun StatusChip(live: LiveReadings, modifier: Modifier = Modifier) {
     val colors = Visor.colors
-    val since by live.since.collectAsStateWithLifecycle()
-    val recording by live.recording.collectAsStateWithLifecycle()
-    val broadcast by live.broadcast.collectAsStateWithLifecycle()
+    val ui by live.state.collectAsStateWithLifecycle()
+    val since = ui.since
+    val recording = ui.recording
+    val broadcast = ui.broadcast
     val now by produceState(System.currentTimeMillis()) {
         while (true) {
             value = System.currentTimeMillis()
@@ -706,10 +709,12 @@ private fun Reconnecting(modifier: Modifier = Modifier) {
 @Composable
 internal fun Readouts(live: LiveReadings, stacked: Boolean) {
     val colors = Visor.colors
-    val stats by live.stats.collectAsStateWithLifecycle()
-    val decoded by live.decodedSize.collectAsStateWithLifecycle()
-    val auto by live.auto.collectAsStateWithLifecycle()
-    val rung by live.rung.collectAsStateWithLifecycle()
+    val metrics by live.metrics.collectAsStateWithLifecycle()
+    val stats = metrics.stats
+    val ui by live.state.collectAsStateWithLifecycle()
+    val decoded = ui.decodedSize
+    val auto = ui.auto
+    val rung = ui.rung
     val size = decoded?.let { "${minOf(it.width, it.height)}p" } ?: rung?.quality?.let {
         "${
             minOf(
@@ -742,8 +747,10 @@ internal fun Readouts(live: LiveReadings, stacked: Boolean) {
 @Composable
 internal fun Heat(live: LiveReadings, modifier: Modifier = Modifier) {
     val colors = Visor.colors
-    val device by live.device.collectAsStateWithLifecycle()
-    val stream by live.health.collectAsStateWithLifecycle()
+    val ui by live.state.collectAsStateWithLifecycle()
+    val device = ui.device
+    val metrics by live.metrics.collectAsStateWithLifecycle()
+    val stream = metrics.health
     val health = device?.thermal?.health ?: stream.thermal
     val percent = device?.battery?.percent ?: stream.battery?.toLong()
     val hot = health == "SEVERE" || health == "CRITICAL" || health == "SHUTDOWN"
@@ -800,13 +807,15 @@ fun spanWords(seconds: Long): String = when {
 /** Stops, heat and broadcast changes, said once as they happen. */
 @Composable
 internal fun LiveWatchers(live: LiveReadings, actions: LiveActions) {
-    val device by live.device.collectAsStateWithLifecycle()
-    val stream by live.health.collectAsStateWithLifecycle()
-    val broadcast by live.broadcast.collectAsStateWithLifecycle()
+    val ui by live.state.collectAsStateWithLifecycle()
+    val device = ui.device
+    val metrics by live.metrics.collectAsStateWithLifecycle()
+    val stream = metrics.health
+    val broadcast = ui.broadcast
     val haptics = rememberHaptics()
     val health = device?.thermal?.health ?: stream.thermal
     // Only heat that may stop the camera is worth a word, and only once the picture is up.
-    val status by live.status.collectAsStateWithLifecycle()
+    val status = ui.status
     val severe = health == "SEVERE" || health == "CRITICAL"
     // Kept across a trip to the settings, so coming back does not say it again.
     var warned by rememberSaveable { mutableStateOf(false) }
@@ -931,9 +940,10 @@ internal fun SteppedChrome(
     val colors = Visor.colors
     val haptics = rememberHaptics()
     val density = LocalDensity.current
-    val settings by live.settings.collectAsStateWithLifecycle()
-    val recording by live.recording.collectAsStateWithLifecycle()
-    val broadcast by live.broadcast.collectAsStateWithLifecycle()
+    val ui by live.state.collectAsStateWithLifecycle()
+    val settings = ui.settings
+    val recording = ui.recording
+    val broadcast = ui.broadcast
     val held by produceState(0L) {
         while (true) {
             value = live.replayHeldUs / 1_000_000
@@ -1141,9 +1151,10 @@ internal fun LiveSheet(
     onSettings: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    val settings by live.settings.collectAsStateWithLifecycle()
-    val auto by live.auto.collectAsStateWithLifecycle()
-    val rung by live.rung.collectAsStateWithLifecycle()
+    val ui by live.state.collectAsStateWithLifecycle()
+    val settings = ui.settings
+    val auto = ui.auto
+    val rung = ui.rung
     VisorSheet(onDismiss) {
         SheetTitle(stringResource(R.string.live_settings_on_picture))
         SheetBody {
@@ -1169,8 +1180,9 @@ internal fun LiveSheet(
 @Composable
 internal fun BroadcastSheet(live: LiveReadings, actions: LiveActions, onDismiss: () -> Unit) {
     val colors = Visor.colors
-    val settings by live.settings.collectAsStateWithLifecycle()
-    val state by live.broadcast.collectAsStateWithLifecycle()
+    val ui by live.state.collectAsStateWithLifecycle()
+    val settings = ui.settings
+    val state = ui.broadcast
     var url by rememberSaveable { mutableStateOf(settings.rtmpUrl) }
     var key by rememberSaveable { mutableStateOf(settings.rtmpKey) }
     var codec by rememberSaveable { mutableStateOf(settings.rtmpCodec) }

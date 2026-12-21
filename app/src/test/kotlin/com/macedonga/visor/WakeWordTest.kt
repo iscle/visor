@@ -1,5 +1,6 @@
 package com.macedonga.visor
 
+import androidx.lifecycle.viewModelScope
 import com.macedonga.visor.domain.model.assistant.AssistantPhase
 import com.macedonga.visor.domain.model.assistant.WakeWordResult
 import com.macedonga.visor.domain.model.settings.SettingsState
@@ -12,6 +13,7 @@ import java.lang.reflect.Proxy
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.launch
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -48,22 +50,23 @@ class WakeWordTest {
         if (m.name == "setCustomWakePhrase") { heard = a[0] as String?; null } else values.toMap().let { if (m.name in it) it[m.name] else error("not faked: ${m.name}") }
     } as T
 
+    // Watched, as a screen does: the state is kept up only then.
     private fun model() = WakeWordViewModel(
         fake<AssistantRepository>("getWakeWord" to word, "getPhase" to MutableStateFlow(AssistantPhase.entries.first())),
         fake<GlassesSettingsRepository>("getState" to MutableStateFlow(SettingsState())),
         fake<GlassesRepository>("getPairSerial" to pair), store, CoroutineScope(Dispatchers.Default),
-    )
+    ).also { m -> m.viewModelScope.launch { m.state.collect {} } }
 
     @Test fun `the phrase shown and kept follows the pair`() {
         val m = model()
-        assertEquals("Hey Ada", m.enrolled.value)
+        until("m shows Hey Ada") { m.state.value.enrolled == "Hey Ada" }
         pair.value = "B"
-        assertNull(m.enrolled.value)
+        until("m shows none") { m.state.value.enrolled == null }
         word.results.tryEmit(WakeWordResult(true, "", "Hey Bob", "", ""))
         assertEquals(mapOf("A" to "Hey Ada", "B" to "Hey Bob"), store.phrases)
-        assertEquals("Hey Bob", m.enrolled.value); assertEquals("Hey Bob", heard)
+        until("m shows Hey Bob") { m.state.value.enrolled == "Hey Bob" }; assertEquals("Hey Bob", heard)
         pair.value = "A"
-        assertEquals("Hey Ada", m.enrolled.value)
+        until("m shows Hey Ada") { m.state.value.enrolled == "Hey Ada" }
     }
 
     @Test fun `a phrase enrolled on its own screen shows on the Meta AI page's row`() {
@@ -71,8 +74,8 @@ class WakeWordTest {
         val row = model()
         val screen = model()
         word.results.tryEmit(WakeWordResult(true, "", "Hey Cy", "", ""))
-        assertEquals("Hey Cy", screen.enrolled.value)
-        assertEquals("Hey Cy", row.enrolled.value)
+        until("screen shows Hey Cy") { screen.state.value.enrolled == "Hey Cy" }
+        until("row shows Hey Cy") { row.state.value.enrolled == "Hey Cy" }
     }
 
     @Test fun `a session is closed only on the pair it was opened on`() {
@@ -94,7 +97,7 @@ class WakeWordTest {
         pair.value = "B"
         m.record()
         assertEquals(emptyList<String>(), sent)
-        assertTrue(m.step.value is WakeStep.Failed)
+        until("the failure") { m.state.value.step is WakeStep.Failed }
         assertEquals(mapOf("A" to "Hey Ada"), store.phrases)
         m.begin()
         repeat(3) { m.record() }

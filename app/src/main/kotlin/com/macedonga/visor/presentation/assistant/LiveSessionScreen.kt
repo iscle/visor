@@ -39,7 +39,8 @@ import com.macedonga.visor.presentation.theme.Visor
 @Composable
 fun LiveSessionScreen(conversation: String, onMemories: () -> Unit, model: MetaAiViewModel = hiltViewModel()) {
     val colors = Visor.colors
-    val all by model.turns.collectAsStateWithLifecycle()
+    val ui by model.state.collectAsStateWithLifecycle()
+    val all = ui.turns
     val turns = remember(all, conversation) { all.filter { it.conversation == conversation } }
     var viewing by rememberSaveable { mutableStateOf<String?>(null) }
     val list = rememberLazyListState()

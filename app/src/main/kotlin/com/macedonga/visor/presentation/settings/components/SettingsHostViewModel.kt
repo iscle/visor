@@ -34,8 +34,6 @@ class SettingsHostViewModel @Inject constructor(
         SettingsHostUiState(connection.state.value, settings.state.value, settings.state.value.product ?: lastSeen.product.value)
     }
 
-    /** Each state of the glasses' settings, for what answers to one following another. */
-    val settingsState: StateFlow<SettingsState> = settings.state
     val map: SettingsMap get() = settings.map
 
     fun value(key: String) = settings.value(key)

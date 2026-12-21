@@ -101,8 +101,8 @@ fun MetaAiScreen(onSettings: () -> Unit, onMemories: () -> Unit, onSession: (Str
     val context = LocalContext.current
     val haptics = rememberHaptics()
     val scope = rememberCoroutineScope()
-    val days by model.days.collectAsStateWithLifecycle()
     val ui by model.state.collectAsStateWithLifecycle()
+    val days = ui.days
 
     // The assistant's light: what it is doing, and the colours of a photo it has just been shown.
     val light = remember { LightFrame() }

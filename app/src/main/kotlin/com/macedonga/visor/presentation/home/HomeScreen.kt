@@ -50,6 +50,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -78,9 +79,9 @@ import com.macedonga.visor.domain.model.glasses.PAIR_NAME_MAX
 import com.macedonga.visor.domain.model.glasses.hasCamera
 import com.macedonga.visor.domain.model.glasses.isDisplayBuild
 import com.macedonga.visor.domain.model.glasses.isDisplayProduct
-import com.macedonga.visor.domain.model.glasses.status
 import com.macedonga.visor.domain.model.glasses.productId
 import com.macedonga.visor.domain.model.glasses.restingStatus
+import com.macedonga.visor.domain.model.glasses.status
 import com.macedonga.visor.domain.model.media.moments
 import com.macedonga.visor.presentation.common.REPO_URL
 import com.macedonga.visor.presentation.common.openAppPage
@@ -165,8 +166,8 @@ fun HomeScreen(
     val lastFacts =
         (if (elsewhere) shownSeen else ui.currentPair?.let(ui.seen::get))?.facts ?: GlassesFacts()
     var renaming by remember { mutableStateOf<String?>(null) }
-    val forced by model.forcedMood.collectAsStateWithLifecycle()
-    val variant by model.forcedVariant.collectAsStateWithLifecycle()
+    val forced = ui.forcedMood
+    val variant = ui.forcedVariant
     val haptics = rememberHaptics()
     val stage = LocalStage.current
     HideGestureHandle()
@@ -201,7 +202,7 @@ fun HomeScreen(
     // Disconnected by hand: the pill offers Connect.
     val disconnected = allowed && ui.paired == true && !ui.running && ui.stoppedByUser
 
-    val fresh by model.fresh.collectAsStateWithLifecycle()
+    val fresh = ui.fresh
     var leaving by remember { mutableStateOf(false) }
     val transferring = ui.importing && !ui.importView.finished
     // The waiting page stays while there is something to import; before it goes it slides out of sight.
@@ -229,7 +230,7 @@ fun HomeScreen(
     LaunchedEffect(ui.live) {
         if (wasLive && !ui.live) {
             liveSettling = true
-            withTimeoutOrNull(SETTLE_MS) { model.glasses.first { it.link == LinkState.READY } }
+            withTimeoutOrNull(SETTLE_MS) { snapshotFlow { ui.glasses.link }.first { it == LinkState.READY } }
             liveSettling = false
         }
         wasLive = ui.live

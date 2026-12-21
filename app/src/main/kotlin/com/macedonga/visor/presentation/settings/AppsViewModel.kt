@@ -19,6 +19,12 @@ import kotlinx.coroutines.flow.StateFlow
 data class AppsUiState(
     val grants: Map<String, KitGrant>,
     val product: Int?,
+    val networkOn: Boolean,
+    val lan: Boolean,
+    val programs: List<NetworkClient>,
+    val developerOn: Boolean,
+    val tokenRequired: Boolean,
+    val token: String,
 )
 
 @HiltViewModel
@@ -31,17 +37,22 @@ class AppsViewModel @Inject constructor(
     private val developer: DeveloperRepository,
 ) : ViewModel(), AppsActions {
     private val grants: StateFlow<Map<String, KitGrant>> = kitGrants.all
-    val networkOn: StateFlow<Boolean> = networkClients.on
-    val lan: StateFlow<Boolean> = networkClients.lan
-    val programs: StateFlow<List<NetworkClient>> = networkClients.all
-    val developerOn: StateFlow<Boolean> = developer.on
-    val tokenRequired: StateFlow<Boolean> = developer.tokenRequired
-    val token: StateFlow<String> = developer.token
 
-    val product: StateFlow<Int?> = selectedProduct(settings, lastSeen)
+    private val product: StateFlow<Int?> = selectedProduct(settings, lastSeen)
 
-    val state: StateFlow<AppsUiState> = uiState(kitGrants.all, product) {
-        AppsUiState(kitGrants.all.value, product.value)
+    val state: StateFlow<AppsUiState> = uiState(
+        kitGrants.all, product, networkClients.on, networkClients.lan, networkClients.all, developer.on, developer.tokenRequired, developer.token,
+    ) {
+        AppsUiState(
+            grants = kitGrants.all.value,
+            product = product.value,
+            networkOn = networkClients.on.value,
+            lan = networkClients.lan.value,
+            programs = networkClients.all.value,
+            developerOn = developer.on.value,
+            tokenRequired = developer.tokenRequired.value,
+            token = developer.token.value,
+        )
     }
 
     override fun labelOf(app: String) = kitGrants.labelOf(app)

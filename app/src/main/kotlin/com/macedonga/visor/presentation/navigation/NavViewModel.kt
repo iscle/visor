@@ -9,16 +9,20 @@ import com.macedonga.visor.domain.repository.glasses.GlassesRepository
 import com.macedonga.visor.domain.repository.setup.CompanionRepository
 import com.macedonga.visor.domain.repository.setup.FirstRunRepository
 import com.macedonga.visor.domain.repository.update.UpdateRepository
+import com.macedonga.visor.util.uiState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.StateFlow
+
+/** What the app's frame shows. */
+data class NavUiState(
+    /** The Bluetooth address of the glasses while they are connected. */
+    val connectedAddress: String?,
+)
 
 @HiltViewModel
 class NavViewModel @Inject constructor(
-    glasses: GlassesRepository,
+    private val glasses: GlassesRepository,
     private val setup: FirstRunRepository,
     private val control: ConnectionControl,
     private val companions: CompanionRepository,
@@ -26,10 +30,10 @@ class NavViewModel @Inject constructor(
 ) : ViewModel() {
     val firstRun: Boolean get() = setup.pending
 
-    /** The Bluetooth address of the glasses each time they connect. */
-    val connected: Flow<String> = glasses.state
-        .map { s -> (s.target?.link as? GlassesLink.Bluetooth)?.address?.takeIf { s.link == LinkState.READY } }
-        .distinctUntilChanged().filterNotNull()
+    val state: StateFlow<NavUiState> = uiState(glasses.state) {
+        val s = glasses.state.value
+        NavUiState((s.target?.link as? GlassesLink.Bluetooth)?.address?.takeIf { s.link == LinkState.READY })
+    }
 
     /** Where the newer version is, if there is one. */
     val updatePage: String? get() = updates.newer.value?.url

@@ -62,7 +62,7 @@ data class Notice(
     val at: Long = System.currentTimeMillis(),
 )
 
-/** What the live screen shows. */
+/** What the live screen and its parts show, but for the stream's own numbers. */
 data class LiveUiState(
     val settings: LiveSettings,
     val status: LiveStatus,
@@ -70,7 +70,18 @@ data class LiveUiState(
     val recording: RecordingState?,
     val broadcast: BroadcastState,
     val glasses: GlassesState,
+    val turns: List<TurnRecord>,
+    val assistantPhase: AssistantPhase,
+    val since: Long,
+    val auto: Boolean,
+    val rung: Rung?,
+    val device: DeviceState?,
+    val decodedSize: VideoSize?,
+    val notice: Notice?,
 )
+
+/** The stream's numbers, which change many times a second: apart, so only what shows them is drawn again. */
+data class LiveMetrics(val stats: StreamStats, val health: StreamHealth)
 
 /** A Live that failed for want of Wi-Fi or a network, now put right. */
 internal fun LiveStatus.retries(
@@ -93,27 +104,8 @@ class LiveViewModel @Inject constructor(
     private val assistant: AssistantRepository,
     private val wifi: WifiNetworkRepository,
 ) : ViewModel(), LiveReadings, LiveActions {
-    val state: StateFlow<LiveUiState> = uiState(
-        settingsRepository.settings,
-        live.status,
-        live.running,
-        live.outputs.recording,
-        live.outputs.broadcast.state,
-        connection.state,
-    ) {
-        LiveUiState(
-            settings = settingsRepository.settings.value,
-            status = live.status.value,
-            running = live.running.value,
-            recording = live.outputs.recording.value,
-            broadcast = live.outputs.broadcast.state.value,
-            glasses = connection.state.value,
-        )
-    }
-
-    override val decodedSize: StateFlow<VideoSize?> = live.decodedSize
-    override val settings: StateFlow<LiveSettings> = settingsRepository.settings
-    override val status: StateFlow<LiveStatus> = live.status
+    private val settings: StateFlow<LiveSettings> = settingsRepository.settings
+    private val status: StateFlow<LiveStatus> = live.status
     private val running: StateFlow<Boolean> = live.running
     val onAir: Boolean get() = live.outputs.broadcast.running
     var listening: Boolean
@@ -121,22 +113,38 @@ class LiveViewModel @Inject constructor(
         set(value) {
             live.outputs.listening = value
         }
-    override val turns: StateFlow<List<TurnRecord>> = assistant.diary.turns
-    override val assistantPhase: StateFlow<AssistantPhase> = assistant.phase
-    override val since: StateFlow<Long> = live.since
-    override val recording: StateFlow<RecordingState?> = live.outputs.recording
-    override val broadcast: StateFlow<BroadcastState> = live.outputs.broadcast.state
-    override val stats: StateFlow<StreamStats> = live.receiver.stats
-    override val auto: StateFlow<Boolean> = live.auto
-    override val rung: StateFlow<Rung?> = live.rung
-    override val device: StateFlow<DeviceState?> = live.device
-    override val health: StateFlow<StreamHealth> = live.health
     override val replayHeldUs: Long get() = live.outputs.replay.heldUs
 
     private val outputs = live.outputs
 
     private val _notice = MutableStateFlow<Notice?>(null)
-    val notice: StateFlow<Notice?> = _notice.asStateFlow()
+    private val notice: StateFlow<Notice?> = _notice.asStateFlow()
+
+    override val state: StateFlow<LiveUiState> = uiState(
+        settings, status, running, live.outputs.recording, live.outputs.broadcast.state, connection.state,
+        assistant.diary.turns, assistant.phase, live.since, live.auto, live.rung, live.device, live.decodedSize, notice,
+    ) {
+        LiveUiState(
+            settings = settings.value,
+            status = status.value,
+            running = running.value,
+            recording = live.outputs.recording.value,
+            broadcast = live.outputs.broadcast.state.value,
+            glasses = connection.state.value,
+            turns = assistant.diary.turns.value,
+            assistantPhase = assistant.phase.value,
+            since = live.since.value,
+            auto = live.auto.value,
+            rung = live.rung.value,
+            device = live.device.value,
+            decodedSize = live.decodedSize.value,
+            notice = notice.value,
+        )
+    }
+
+    override val metrics: StateFlow<LiveMetrics> = uiState(live.receiver.stats, live.health) {
+        LiveMetrics(live.receiver.stats.value, live.health.value)
+    }
 
     /** The picture, decoded as it comes. */
     fun video() = LiveVideo(live)
@@ -353,19 +361,8 @@ class LiveViewModel @Inject constructor(
 
 /** What the Live's parts read. Each part collects only its own, so a fast one like [stats] recomposes only where it shows. */
 interface LiveReadings {
-    val settings: StateFlow<LiveSettings>
-    val status: StateFlow<LiveStatus>
-    val turns: StateFlow<List<TurnRecord>>
-    val assistantPhase: StateFlow<AssistantPhase>
-    val since: StateFlow<Long>
-    val recording: StateFlow<RecordingState?>
-    val broadcast: StateFlow<BroadcastState>
-    val stats: StateFlow<StreamStats>
-    val decodedSize: StateFlow<VideoSize?>
-    val auto: StateFlow<Boolean>
-    val rung: StateFlow<Rung?>
-    val device: StateFlow<DeviceState?>
-    val health: StateFlow<StreamHealth>
+    val state: StateFlow<LiveUiState>
+    val metrics: StateFlow<LiveMetrics>
     val replayHeldUs: Long
 }
 

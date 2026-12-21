@@ -75,11 +75,12 @@ sealed interface WakeStep {
 /** The enrolment on the stage: the phrase, three takes, the glasses' answer. */
 @Composable
 fun WakeWordScreen(model: WakeWordViewModel = hiltViewModel()) = SettingsHost(seeThrough = true) {
-    val step by model.step.collectAsStateWithLifecycle()
-    val phrase by model.phrase.collectAsStateWithLifecycle()
-    val level by model.level.collectAsStateWithLifecycle()
-    val phase by model.phase.collectAsStateWithLifecycle()
-    val settingsState by model.settingsState.collectAsStateWithLifecycle()
+    val ui by model.state.collectAsStateWithLifecycle()
+    val step = ui.step
+    val phrase = ui.phrase
+    val level = ui.level
+    val phase = ui.phase
+    val settingsState = ui.settings
     val stage = LocalStage.current
     val host = LocalHost.current
     val colors = Visor.colors
@@ -229,8 +230,9 @@ private const val FRONT_YAW = 24f
  */
 @Composable
 fun WakeWordRow(onClick: () -> Unit, model: WakeWordViewModel = hiltViewModel()) {
-    val enrolled by model.enrolled.collectAsStateWithLifecycle()
-    val state by model.settingsState.collectAsStateWithLifecycle()
+    val ui by model.state.collectAsStateWithLifecycle()
+    val enrolled = ui.enrolled
+    val state = ui.settings
     val on = (state.stored[CWW_KEY] ?: model.value(CWW_KEY))?.let { it.asBool() }
     val value = when (on) {
         true -> enrolled ?: stringResource(R.string.ww_on)

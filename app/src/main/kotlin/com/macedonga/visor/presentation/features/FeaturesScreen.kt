@@ -76,7 +76,7 @@ fun LazyListScope.featureSection(features: List<Feature>, open: (NavKey) -> Unit
 
 @Composable
 private fun FeatureSection(all: List<Feature>, open: (NavKey) -> Unit, heading: Boolean, model: FeaturesViewModel = hiltViewModel()) {
-    val ui by model.section.collectAsStateWithLifecycle()
+    val ui by model.state.collectAsStateWithLifecycle()
     val features = all.filter { it.offeredOn(ui.features.product) }
     if (features.isEmpty()) return
     val host = LocalHost.current
@@ -108,7 +108,7 @@ private fun FeatureSection(all: List<Feature>, open: (NavKey) -> Unit, heading: 
 /** [feature]'s sheet, from its row or its tile. */
 @Composable
 fun FeatureDetails(feature: Feature, onDismiss: () -> Unit, model: FeaturesViewModel = hiltViewModel()) {
-    val ui by model.details.collectAsStateWithLifecycle()
+    val ui by model.state.collectAsStateWithLifecycle()
     FeatureSheet(
         feature, feature.gatesFor(ui.features.device), ui.features.standings[feature] ?: Standing.UNKNOWN, on = ui.features.wanted[feature] == true, config = ui.config,
         value = model::value, toggle = { model.set(feature, it) }, onDismiss = onDismiss,
@@ -122,12 +122,13 @@ class FeatureFace(val title: String, val state: String, val on: Boolean, val bus
 @Composable
 fun featureFace(feature: Feature, open: (NavKey) -> Unit, model: FeaturesViewModel = hiltViewModel()): FeatureFace {
     val host = LocalHost.current
-    val state by model.featuresState.collectAsStateWithLifecycle()
+    val ui by model.state.collectAsStateWithLifecycle()
+    val state = ui.features
     val standing = state.standings[feature] ?: Standing.UNKNOWN
     val title = stringResource(feature.title)
     if (feature.page) {
-        val now by model.hearingState.collectAsStateWithLifecycle()
-        val tested by model.tested.collectAsStateWithLifecycle()
+        val now = ui.hearing
+        val tested = ui.tested
         val focus = feature == Feature.CONVERSATION_FOCUS
         val run = now.runFor(feature)
         val paused = run.paused

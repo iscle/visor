@@ -40,13 +40,7 @@ data class DiaryDay(val date: LocalDate, val lines: DayLines?, val conversations
     val photos: List<TurnRecord> get() = conversations.filterNot { it.live }.flatMap { it.turns }.filter { it.image.isNotEmpty() }.sortedBy { it.at }
 }
 
-/** What the memories screen shows. */
-data class MemoriesUiState(
-    val memories: List<Memory>,
-    val forgotten: Memory?,
-)
-
-/** What the Meta AI screen shows. */
+/** What the Meta AI screen, its diary, a Live session and the memories show. */
 data class MetaAiUiState(
     val turns: List<TurnRecord>,
     val config: AssistantConfig,
@@ -55,6 +49,11 @@ data class MetaAiUiState(
     val livePhase: LiveAiPhase,
     val deleted: List<TurnRecord>,
     val asking: Set<String>,
+    /** The diary by day, newest first. */
+    val days: List<DiaryDay>,
+    val memories: List<Memory>,
+    /** A memory just forgotten, while it can still be brought back. */
+    val forgotten: Memory?,
 )
 
 @HiltViewModel
@@ -66,15 +65,13 @@ class MetaAiViewModel @Inject constructor(
 
     private val diary = assistant.diary
     var speechPace: Float by assistant::speechPace
-    val turns: StateFlow<List<TurnRecord>> = diary.turns
+    private val turns: StateFlow<List<TurnRecord>> = diary.turns
     private val memories: StateFlow<List<Memory>> = diary.memories
 
-    // Built only for the screen that reads it.
-    val days: StateFlow<List<DiaryDay>> by lazy {
-        combine(diary.turns, diary.lines, ::daysOf)
-            .flowOn(Dispatchers.Default)
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), daysOf(diary.turns.value, diary.lines.value))
-    }
+    // Worked out away from the main thread.
+    private val days: StateFlow<List<DiaryDay>> = combine(diary.turns, diary.lines, ::daysOf)
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), daysOf(diary.turns.value, diary.lines.value))
 
     private val _deleted = MutableStateFlow<List<TurnRecord>>(emptyList())
     /** What was just deleted, while it can still be brought back. */
@@ -89,10 +86,6 @@ class MetaAiViewModel @Inject constructor(
     /** Turns asked again from this page, waiting for their new answer however old they are. */
     private val asking: StateFlow<Set<String>> = _asking.asStateFlow()
 
-    val memoriesState: StateFlow<MemoriesUiState> = uiState(memories, forgotten) {
-        MemoriesUiState(memories.value, forgotten.value)
-    }
-
     val state: StateFlow<MetaAiUiState> = uiState(
         turns,
         store.config,
@@ -101,6 +94,9 @@ class MetaAiViewModel @Inject constructor(
         assistant.liveAiPhase,
         deleted,
         asking,
+        days,
+        memories,
+        forgotten,
     ) {
         MetaAiUiState(
             turns = turns.value,
@@ -110,8 +106,12 @@ class MetaAiViewModel @Inject constructor(
             livePhase = assistant.liveAiPhase.value,
             deleted = deleted.value,
             asking = asking.value,
+            days = days.value,
+            memories = memories.value,
+            forgotten = forgotten.value,
         )
     }
+
     // A Display asks it as its own turn; other glasses, or none, leave it to the app.
     fun ask(question: String, conversation: String?) =
         assistant.askOnDisplay(question, conversation) ?: assistant.askFromPhone(question, conversation)

@@ -51,12 +51,13 @@ import com.macedonga.visor.util.wifiIsOn
 fun TopicScreen(name: String, open: (NavKey) -> Unit, model: TopicViewModel = hiltViewModel()) {
     val topic = Topic.valueOf(name)
     val known = model.map.specs.keys
-    val product by model.product.collectAsStateWithLifecycle()
+    val ui by model.state.collectAsStateWithLifecycle()
+    val product = ui.product
     SettingsPage(stringResource(topic.title)) {
         when (topic) {
             Topic.NOTIFICATIONS -> item(key = "visor") {
-                val on by model.notificationsOn.collectAsStateWithLifecycle()
-                val muted by model.mutedApps.collectAsStateWithLifecycle()
+                val on = ui.notificationsOn
+                val muted = ui.mutedApps
                 Rows(
                     { VisorToggleRow(model.toggle("notifications")!!) },
                     if (on) row { VisorToggleRow(model.toggle("notifications_locked")!!) } else null,
@@ -83,12 +84,7 @@ fun TopicScreen(name: String, open: (NavKey) -> Unit, model: TopicViewModel = hi
             }
             Topic.WEAR -> item(key = "visor") { Rows({ ValueRow(stringResource(R.string.battery_title), null, onClick = { open(BatteryKey) }) }) }
             Topic.PHOTOS -> item(key = "visor") {
-                val mode by model.importMode.collectAsStateWithLifecycle()
-                val photos by model.photosAlbum.collectAsStateWithLifecycle()
-                val videos by model.videosAlbum.collectAsStateWithLifecycle()
-                val moving by model.albumsMoving.collectAsStateWithLifecycle()
-                val together by model.albumsTogether.collectAsStateWithLifecycle()
-                PhotosPart(PhotosUi(mode, photos, videos, moving, together), model.toggle("keep_on_glasses"), model)
+                PhotosPart(ui.photos, model.toggle("keep_on_glasses"), model)
             }
             Topic.BAND -> item(key = "visor") { BandPart() }
             else -> Unit

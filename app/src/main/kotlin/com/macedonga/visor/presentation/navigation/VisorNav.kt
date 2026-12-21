@@ -25,6 +25,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.entryProvider
@@ -40,7 +41,6 @@ import com.macedonga.visor.presentation.stage.MarkOverlay
 import com.macedonga.visor.presentation.stage.SharedStage
 import com.macedonga.visor.presentation.stage.rememberStageHolder
 import com.macedonga.visor.presentation.theme.Visor
-import kotlinx.coroutines.flow.Flow
 
 /**
  * The app's graph: the home, and every screen it opens, also from outside: a notification, a shortcut, the tile.
@@ -55,7 +55,8 @@ fun VisorNav(markAtLaunch: Boolean, launch: Destination? = null, model: NavViewM
     LaunchedEffect(stage) { if (stage.intro.showing) stage.intro.play { haptics.tick(0.4f) } }
     OpenPlaces(nav, { model.updatePage }, launch)
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { model.resumed() }
-    CompanionAsk(model.connected, model::asksForCompanion)
+    val ui by model.state.collectAsStateWithLifecycle()
+    CompanionAsk(ui.connectedAddress, model::asksForCompanion)
 
     CompositionLocalProvider(LocalStage provides stage, LocalBack provides nav::back) {
         // The one stage under every screen: those that show the pair leave it a hole and say where it goes.
@@ -111,15 +112,15 @@ private fun OpenPlaces(nav: Navigator, updatePage: () -> String?, launch: Destin
 
 /** Connected glasses, with Visor in front: the moment to ask for them as companion device. */
 @Composable
-private fun CompanionAsk(connected: Flow<String>, asksForCompanion: (String) -> Boolean) {
+private fun CompanionAsk(address: String?, asksForCompanion: (String) -> Boolean) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val dialog = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) {}
-    LaunchedEffect(lifecycle, connected) {
+    // Each time they connect, and again on coming back to Visor while they are.
+    LaunchedEffect(lifecycle, address) {
+        if (address == null) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            connected.collect { address ->
-                if (asksForCompanion(address)) context.associateCompanion(address, { dialog.launch(IntentSenderRequest.Builder(it).build()) }) {}
-            }
+            if (asksForCompanion(address)) context.associateCompanion(address, { dialog.launch(IntentSenderRequest.Builder(it).build()) }) {}
         }
     }
 }

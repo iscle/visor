@@ -69,6 +69,9 @@ data class GalleryUiState(
     val overBluetooth: Boolean,
     val ready: Boolean,
     val deleted: Int,
+    val progress: Map<String, Float?>,
+    /** The person said later to showing where photos were taken. */
+    val placesPutOff: Boolean,
 )
 
 @HiltViewModel
@@ -97,14 +100,10 @@ class GalleryViewModel @Inject constructor(
 
     private val previews: StateFlow<Map<String, File>> = media.previews
     private val inFlight: StateFlow<Set<String>> = media.inFlight
-    val progress: StateFlow<Map<String, Float?>> = media.progress
-    val problem: StateFlow<ImportFailure?> = media.problem
+    private val problem: StateFlow<ImportFailure?> = media.problem
     private val overBluetooth: StateFlow<Boolean> = media.overBluetooth
     private val ready: StateFlow<Boolean> = connection.state.map { it.link == LinkState.READY }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), connection.state.value.link == LinkState.READY)
-
-    /** The person said later to showing where photos were taken. */
-    val placesPutOff: StateFlow<Boolean> = library.placesPutOff
 
     fun putPlacesOff() = library.putPlacesOff()
 
@@ -117,9 +116,10 @@ class GalleryViewModel @Inject constructor(
 
     private val undoable: StateFlow<Int> = library.undoable
 
-    val state: StateFlow<GalleryUiState> = uiState(items, previews, inFlight, problem, overBluetooth, ready, undoable) {
-        GalleryUiState(items.value, previews.value, inFlight.value, problem.value, overBluetooth.value, ready.value, undoable.value)
+    val state: StateFlow<GalleryUiState> = uiState(items, previews, inFlight, problem, overBluetooth, ready, undoable, media.progress, library.placesPutOff) {
+        GalleryUiState(items.value, previews.value, inFlight.value, problem.value, overBluetooth.value, ready.value, undoable.value, progress = media.progress.value, placesPutOff = library.placesPutOff.value)
     }
+
     fun undoDelete() = library.undo()
 
     fun favorite(items: Collection<GalleryItem>, on: Boolean) = library.setFavorite(items.mapNotNull { it.phone?.uri }, on)

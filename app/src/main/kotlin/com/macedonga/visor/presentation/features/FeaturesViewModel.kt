@@ -14,16 +14,13 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.StateFlow
 
-/** What the feature section screen shows. */
-data class FeatureSectionUiState(
+/** What the feature sections and each feature's details show. */
+data class FeaturesUiState(
     val features: FeaturesState,
     val hearing: HearingState,
-)
-
-/** What the feature details screen shows. */
-data class FeatureDetailsUiState(
-    val features: FeaturesState,
     val config: ConfigState,
+    /** A hearing test was taken on these glasses. */
+    val tested: Boolean,
 )
 
 @HiltViewModel
@@ -33,17 +30,10 @@ class FeaturesViewModel @Inject constructor(
     private val settings: GlassesSettingsRepository,
     private val hearing: HearingRepository,
 ) : ViewModel() {
-    val section: StateFlow<FeatureSectionUiState> = uiState(features.state, hearing.state) {
-        FeatureSectionUiState(features.state.value, hearing.state.value)
+    val state: StateFlow<FeaturesUiState> = uiState(features.state, hearing.state, config.state, features.tested) {
+        FeaturesUiState(features.state.value, hearing.state.value, config.state.value, features.tested.value)
     }
 
-    val details: StateFlow<FeatureDetailsUiState> = uiState(features.state, config.state) {
-        FeatureDetailsUiState(features.state.value, config.state.value)
-    }
-
-    val featuresState: StateFlow<FeaturesState> = features.state
-    val hearingState: StateFlow<HearingState> = hearing.state
-    val tested: StateFlow<Boolean> = features.tested
     val ready: Boolean get() = features.ready
 
     fun check() = features.check()

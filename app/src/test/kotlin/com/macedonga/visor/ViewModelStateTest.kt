@@ -14,6 +14,13 @@ class ViewModelStateTest {
         assertEquals("", found.joinToString("\n"))
     }
 
+    @Test fun `no ViewModel keeps Compose state of its own`() {
+        val found = File("src/main/kotlin/com/macedonga/visor/presentation").walkTopDown()
+            .filter { it.name.endsWith("ViewModel.kt") && COMPOSE_STATE.containsMatchIn(it.readText()) }
+            .map { it.nameWithoutExtension }.sorted().toList()
+        assertEquals(emptyList<String>(), found)
+    }
+
     @Test fun `the scan sees a public flow and lets private ones and other classes be`() {
         val text = """
             interface Actions {
@@ -42,35 +49,15 @@ class ViewModelStateTest {
         val END = Regex("^}", RegexOption.MULTILINE)
         val VAL = Regex("^    (?:override )?val (\\w+)([^\\n]*)", RegexOption.MULTILINE)
         val FLOW = Regex("Flow|stateIn|asStateFlow")
+        val COMPOSE_STATE = Regex("by mutableStateOf|mutableStateListOf|mutableStateMapOf|mutable(Int|Float|Long)StateOf")
 
         val ALLOWED = setOf(
-            // Not yet folded into their state.
-            "MetaAiViewModel.turns", "MetaAiViewModel.days", "MetaAiViewModel.memoriesState",
-            "GesturesViewModel.gestures", "PrompterViewModel.text",
-            "FeaturesViewModel.section", "FeaturesViewModel.details", "FeaturesViewModel.featuresState",
-            "FeaturesViewModel.hearingState", "FeaturesViewModel.tested",
-            "GalleryViewModel.progress", "GalleryViewModel.problem", "GalleryViewModel.placesPutOff",
-            "HomeViewModel.forcedMood", "HomeViewModel.forcedVariant", "HomeViewModel.fresh", "HomeViewModel.glasses",
-            "LiveViewModel.decodedSize", "LiveViewModel.settings", "LiveViewModel.status", "LiveViewModel.turns",
-            "LiveViewModel.assistantPhase", "LiveViewModel.since", "LiveViewModel.recording", "LiveViewModel.broadcast",
-            "LiveViewModel.stats", "LiveViewModel.auto", "LiveViewModel.rung", "LiveViewModel.device",
-            "LiveViewModel.health", "LiveViewModel.notice",
-            "NativeLoginViewModel.secure", "NativeLoginViewModel.keepOn", "NativeLoginViewModel.dateAsk",
-            "NativeLoginViewModel.finished", "NavViewModel.connected",
-            "OnboardingViewModel.debugPage", "OnboardingViewModel.debugDemoAt", "OnboardingViewModel.loginStatus",
-            "OnboardingViewModel.bandStatus", "OnboardingViewModel.heard",
-            "AccountsViewModel.busy", "AppsViewModel.networkOn", "AppsViewModel.lan", "AppsViewModel.programs",
-            "AppsViewModel.developerOn", "AppsViewModel.tokenRequired", "AppsViewModel.token", "AppsViewModel.product",
-            "FlagsViewModel.notes", "GlassesPageViewModel.glasses",
-            "TopicViewModel.notificationsOn", "TopicViewModel.mutedApps", "TopicViewModel.importMode",
-            "TopicViewModel.photosAlbum", "TopicViewModel.videosAlbum", "TopicViewModel.albumsMoving",
-            "TopicViewModel.albumsTogether", "TopicViewModel.product",
-            "WakeWordViewModel.settingsState", "WakeWordViewModel.enrolled", "WakeWordViewModel.step",
-            "WakeWordViewModel.phrase", "WakeWordViewModel.level", "WakeWordViewModel.phase",
-            "WebAppsViewModel.toolsOn", "WebAppsViewModel.toolsSaving", "WebAppsViewModel.toolsProblem",
-            "WebAppsViewModel.access", "WebAppsViewModel.bluetoothOrigins", "WebAppsViewModel.configBusy",
-            "WebAppsViewModel.saving", "WebAppsViewModel.problem", "WebAppsViewModel.saved",
-            "WifiNetworksViewModel.busy", "SettingsHostViewModel.settingsState",
+            // The stream's numbers change many times a second: only what shows them is drawn again.
+            "LiveViewModel.metrics",
+            // A text field's own text: through the state it would come back a frame late and move the cursor.
+            "PrompterViewModel.text",
+            // The band's gestures as they come, for the lesson to judge: as state, two quick ones would be one.
+            "GesturesViewModel.gestures",
         )
     }
 }

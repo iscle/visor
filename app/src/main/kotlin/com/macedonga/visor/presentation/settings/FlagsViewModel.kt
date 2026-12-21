@@ -30,7 +30,7 @@ class FlagsViewModel @Inject constructor(
     private val _notes = MutableStateFlow<Map<String, FlagNote>>(emptyMap())
 
     /** What each checked param does. */
-    val notes: StateFlow<Map<String, FlagNote>> = _notes.asStateFlow()
+    private val notes: StateFlow<Map<String, FlagNote>> = _notes.asStateFlow()
 
     val state: StateFlow<FlagsUiState> = uiState(config.state, notes, connection.state) {
         FlagsUiState(config.state.value, notes.value, connection.state.value)

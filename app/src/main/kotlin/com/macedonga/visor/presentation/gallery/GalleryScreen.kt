@@ -133,7 +133,7 @@ fun GalleryScreen(model: GalleryViewModel = hiltViewModel()) {
     val ui by model.state.collectAsStateWithLifecycle()
     val loaded = ui.items != null
     val items = ui.items.orEmpty()
-    val progress by model.progress.collectAsStateWithLifecycle()
+    val progress = ui.progress
 
     var favoritesOnly by rememberSaveable { mutableStateOf(false) }
     val anyFavorite = remember(items) { items.any { it.favorite } }
@@ -159,7 +159,7 @@ fun GalleryScreen(model: GalleryViewModel = hiltViewModel()) {
     BackHandler(enabled = selecting && openKey == null) { endSelection() }
 
     // Places: asked for once, from the sheet, until given or put off.
-    val placesPutOff by model.placesPutOff.collectAsStateWithLifecycle()
+    val placesPutOff = ui.placesPutOff
     val (placesOk, allowPlaces) = rememberPlacesAsk()
 
     val grid = rememberLazyGridState()

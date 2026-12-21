@@ -55,7 +55,7 @@ import java.time.ZoneId
 fun MemoriesScreen(model: MetaAiViewModel = hiltViewModel()) {
     val colors = Visor.colors
     val haptics = rememberHaptics()
-    val ui by model.memoriesState.collectAsStateWithLifecycle()
+    val ui by model.state.collectAsStateWithLifecycle()
     var adding by rememberSaveable { mutableStateOf("") }
 
     fun add() {

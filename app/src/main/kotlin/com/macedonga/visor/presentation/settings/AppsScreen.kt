@@ -101,15 +101,15 @@ fun AppsScreen(model: AppsViewModel = hiltViewModel()) {
             item(key = "webapps") { WebAppsSection() }
         }
         item(key = "programs") {
-            val on by model.networkOn.collectAsStateWithLifecycle()
-            val lan by model.lan.collectAsStateWithLifecycle()
-            val all by model.programs.collectAsStateWithLifecycle()
+            val on = ui.networkOn
+            val lan = ui.lan
+            val all = ui.programs
             ProgramRows(on, lan, all, model)
         }
         item(key = "developers") {
-            val on by model.developerOn.collectAsStateWithLifecycle()
-            val tokenRequired by model.tokenRequired.collectAsStateWithLifecycle()
-            val token by model.token.collectAsStateWithLifecycle()
+            val on = ui.developerOn
+            val tokenRequired = ui.tokenRequired
+            val token = ui.token
             DeveloperRows(on, tokenRequired, token, model)
         }
     }

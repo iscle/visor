@@ -11,14 +11,26 @@ import com.macedonga.visor.domain.repository.assistant.AssistantRepository
 import com.macedonga.visor.domain.repository.assistant.WakePhraseRepository
 import com.macedonga.visor.domain.repository.glasses.GlassesRepository
 import com.macedonga.visor.domain.repository.settings.GlassesSettingsRepository
+import com.macedonga.visor.util.uiState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+
+/** What the wake word screen and its row show. */
+data class WakeWordUiState(
+    val step: WakeStep,
+    val phrase: String,
+    /** How loud the voice is in the take under way, 0 to 1. */
+    val level: Float,
+    val phase: AssistantPhase,
+    val settings: SettingsState,
+    /** The phrase last enrolled from here on the current pair. */
+    val enrolled: String?,
+)
 
 /** A custom wake word enrolled on the glasses: the phrase, three takes on their microphone, their answer. Each visit starts over. */
 @HiltViewModel
@@ -29,24 +41,19 @@ class WakeWordViewModel @Inject constructor(
     private val phrases: WakePhraseRepository,
     @param:ApplicationScope private val lasting: CoroutineScope,
 ) : ViewModel(), WakeWordActions {
-    val settingsState: StateFlow<SettingsState> = settings.state
 
     // Enrolled on the glasses: each pair has its own phrase.
     private val _enrolled = MutableStateFlow(enrolledOn(connection.pairSerial.value))
 
-    /** The phrase last enrolled from here on the current pair. */
-    val enrolled: StateFlow<String?> = _enrolled.asStateFlow()
 
     private val _step = MutableStateFlow<WakeStep>(WakeStep.Phrase)
-    val step: StateFlow<WakeStep> = _step.asStateFlow()
 
     private val _phrase = MutableStateFlow("")
-    val phrase: StateFlow<String> = _phrase.asStateFlow()
 
-    /** How loud the voice is in the take under way, 0 to 1. */
-    val level: StateFlow<Float> = assistant.wakeWord.level
 
-    val phase: StateFlow<AssistantPhase> = assistant.phase
+    val state: StateFlow<WakeWordUiState> = uiState(_step, _phrase, assistant.wakeWord.level, assistant.phase, settings.state, _enrolled) {
+        WakeWordUiState(_step.value, _phrase.value, assistant.wakeWord.level.value, assistant.phase.value, settings.state.value, _enrolled.value)
+    }
 
     private val clips = mutableListOf<ByteArray>()
     private var session: Session? = null

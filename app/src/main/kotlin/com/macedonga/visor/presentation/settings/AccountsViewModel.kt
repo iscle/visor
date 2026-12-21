@@ -47,7 +47,7 @@ class AccountsViewModel @Inject constructor(
     private val meta: StateFlow<Boolean?> = _meta.asStateFlow()
 
     private val _busy = MutableStateFlow<AccountRow?>(null)
-    val busy: StateFlow<AccountRow?> = _busy.asStateFlow()
+    private val busy: StateFlow<AccountRow?> = _busy.asStateFlow()
 
     private val _metaResult = MutableStateFlow<LinkOutcome?>(null)
     private val metaResult: StateFlow<LinkOutcome?> = _metaResult.asStateFlow()

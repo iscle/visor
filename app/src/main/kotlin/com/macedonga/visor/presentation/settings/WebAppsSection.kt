@@ -109,20 +109,20 @@ fun WebAppsSection(model: WebAppsViewModel = hiltViewModel()) {
         )
         ui.note?.takeIf { !browsing }?.let { Footnote(stringResource(it), color = Visor.colors.signal) }
         Spacer(Modifier.height(12.dp))
-        val toolsOn by model.toolsOn.collectAsStateWithLifecycle()
-        val toolsSaving by model.toolsSaving.collectAsStateWithLifecycle()
-        val busy by model.configBusy.collectAsStateWithLifecycle()
-        val toolsProblem by model.toolsProblem.collectAsStateWithLifecycle()
+        val toolsOn = ui.toolsOn
+        val toolsSaving = ui.toolsSaving
+        val busy = ui.configBusy
+        val toolsProblem = ui.toolsProblem
         ToolsRow(toolsOn, toolsSaving, busy, toolsProblem, ready, model::setTools)
     }
 
     selected?.let { app ->
-        val access by model.access.collectAsStateWithLifecycle()
-        val scanning by model.bluetoothOrigins.collectAsStateWithLifecycle()
-        val saving by model.saving.collectAsStateWithLifecycle()
-        val busy by model.configBusy.collectAsStateWithLifecycle()
-        val problem by model.problem.collectAsStateWithLifecycle()
-        val saved by model.saved.collectAsStateWithLifecycle()
+        val access = ui.access
+        val scanning = ui.scanning
+        val saving = ui.saving
+        val busy = ui.configBusy
+        val problem = ui.problem
+        val saved = ui.saved
         LaunchedEffect(saved) {
             if (saved == app.key) {
                 selected = null
