@@ -37,7 +37,6 @@ import com.macedonga.visor.domain.model.settings.SettingSpec
 import com.macedonga.visor.domain.model.settings.parseSchema
 import com.macedonga.visor.domain.util.LooseMap
 import com.macedonga.visor.domain.util.VisorJson
-import dagger.hilt.EntryPoints
 import dagger.hilt.android.EntryPointAccessors
 import java.lang.reflect.InvocationTargetException
 import kotlin.coroutines.intrinsics.suspendCoroutineUninterceptedOrReturn
@@ -176,16 +175,12 @@ object Private {
 
 val context: Context get() = ApplicationProvider.getApplicationContext()
 
-/** The app's graph; [restarted] is a second one over the same files, as after the process died. */
+/** The app's graph; [restarted] is the next one over the same files, as after the process died. */
 fun reach(): JsonReach = EntryPointAccessors.fromApplication(context, JsonReach::class.java)
 
 fun restarted(): JsonReach {
     com.macedonga.visor.AppDisk.reopen()
-    return EntryPoints.get(
-        com.macedonga.visor.DaggerVisorApp_HiltComponents_SingletonC.builder()
-            .applicationContextModule(dagger.hilt.android.internal.modules.ApplicationContextModule(context)).build(),
-        JsonReach::class.java,
-    )
+    return reach()
 }
 
 /** Waits for [done], running the main looper: for work the app does on its own threads. */

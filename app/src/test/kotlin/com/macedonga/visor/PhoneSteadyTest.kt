@@ -5,8 +5,6 @@ import com.macedonga.visor.data.identity.IdentityBundle
 import com.macedonga.visor.data.preferences.PhoneSteady
 import com.macedonga.visor.domain.model.glasses.*
 import dagger.hilt.android.EntryPointAccessors
-import dagger.hilt.android.internal.managers.ApplicationComponentManager
-import dagger.hilt.internal.GeneratedComponentManagerHolder
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
@@ -26,10 +24,8 @@ class PhoneSteadyTest {
         val pem = java.io.File(javaClass.classLoader!!.getResource("backup-v3.6.1.key.txt")!!.toURI()).readBytes()
         graph().identities().save(IdentityBundle(pem, "AA:BB:CC:DD:EE:01", "S", "2026-12-20T00:00:00Z", "test", "unverified", null))
         graph().identities().choose("S")
-        AppDisk.reopen()
         // The next start of the app, when the pair is known from the beginning.
-        val manager = (app as GeneratedComponentManagerHolder).componentManager()
-        ApplicationComponentManager::class.java.getDeclaredField("component").apply { isAccessible = true }.set(manager, null)
+        AppDisk.reopen()
         val r = graph()
         assertEquals("S", r.connection().pair.value)
         if (build != null) r.lastSeen().record(GlassesState(target = GlassesTarget(GlassesLink.Bluetooth("AA:BB:CC:DD:EE:01"), "S"), info = DeviceInfo(build, "S")))

@@ -2,7 +2,6 @@ package com.macedonga.visor.di
 
 import android.content.Context
 import com.macedonga.visor.BuildConfig
-import com.macedonga.visor.VisorApp
 import com.macedonga.visor.data.assistant.Assistant
 import com.macedonga.visor.data.assistant.AssistantCamera
 import com.macedonga.visor.data.assistant.AssistantConfigStore
@@ -99,11 +98,6 @@ import javax.inject.Singleton
 @Module
 @InstallIn(SingletonComponent::class)
 object ConnectionModule {
-
-    /** Opened with the app, so that the settings are read by the time the first class asks for them. */
-    @Provides
-    @Singleton
-    fun stores(@ApplicationContext context: Context): Stores = (context as VisorApp).stores
 
     @Provides
     fun httpClient(): OkHttpClient = Http.client

@@ -8,9 +8,7 @@ import com.macedonga.visor.data.diagnostics.LogFeed
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.transport.FileTrace
 import com.macedonga.visor.data.http.Http
-import com.macedonga.visor.data.identity.KeystoreSealer
 import com.macedonga.visor.data.kit.KitHost
-import com.macedonga.visor.data.storage.Stores
 import com.macedonga.visor.data.update.Updates
 import com.macedonga.visor.presentation.gallery.Images
 import dagger.hilt.android.HiltAndroidApp
@@ -20,14 +18,6 @@ import javax.inject.Inject
 /** Starts the log feed, so the event log records from the first moment, the update check, and the VDK. */
 @HiltAndroidApp
 class VisorApp : Application(), SingletonImageLoader.Factory {
-
-    /** The saved settings. The files are read while Hilt builds the rest. */
-    lateinit var stores: Stores
-
-    override fun attachBaseContext(base: Context) {
-        super.attachBaseContext(base)
-        stores = Stores(base.filesDir, KeystoreSealer(alias = "visor.settings"))
-    }
 
     @Inject
     lateinit var logFeed: LogFeed

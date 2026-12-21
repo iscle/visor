@@ -21,10 +21,13 @@ fun graph(): StoreReach = EntryPointAccessors.fromApplication(visor, StoreReach:
 fun restart(old: StoreReach): StoreReach {
     runBlocking { old.connection().stop() }
     AppDisk.reopen()
-    // The app makes its graph again the next time one is asked for, for a screen too.
+    return graph()
+}
+
+/** The app makes its graph again the next time one is asked for, for a screen too. Close its [Stores][com.macedonga.visor.data.storage.Stores] first: a second over the same files is refused. */
+fun forgetGraph() {
     val manager = (visor as GeneratedComponentManagerHolder).componentManager()
     ApplicationComponentManager::class.java.getDeclaredField("component").apply { isAccessible = true }.set(manager, null)
-    return graph()
 }
 
 private const val PATIENCE_MS = 30_000L
