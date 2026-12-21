@@ -4,16 +4,6 @@ import java.util.UUID
 import kotlinx.serialization.Required
 import kotlinx.serialization.Serializable
 
-/** Where a sign-in sends the browser back. */
-object OAuthRedirects {
-    /** The app's own redirect, a private-use scheme (RFC 8252). */
-    const val APP = "com.macedonga.visor:/oauth"
-
-    /** For servers that only take loopback redirects; the port is fixed so a client registered by hand keeps working. */
-    const val LOOPBACK_PORT = 47219
-    const val LOOPBACK = "http://127.0.0.1:$LOOPBACK_PORT/callback"
-}
-
 /** How Visor proves itself to a server. */
 enum class AuthKind { NONE, TOKEN, HEADER, OAUTH }
 
@@ -74,4 +64,14 @@ data class McpServer(
 ) {
     /** What a connection depends on: when it changes, an open session is let go. Tokens refresh without counting. */
     val connectionKey: String get() = listOf(url, auth, secret, header, oauth?.clientId, oauth?.signedIn).joinToString("|")
+
+    // Where a sign-in sends the browser back.
+    companion object {
+        /** The app's own redirect, a private-use scheme (RFC 8252). */
+        const val REDIRECT = "com.macedonga.visor:/oauth"
+
+        /** For servers that only take loopback redirects; the port is fixed so a client registered by hand keeps working. */
+        const val LOOPBACK_PORT = 47219
+        const val LOOPBACK_REDIRECT = "http://127.0.0.1:$LOOPBACK_PORT/callback"
+    }
 }

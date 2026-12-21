@@ -45,7 +45,7 @@ import com.macedonga.visor.data.proto.meta.wearables.rPCResponse
 import com.macedonga.visor.data.proto.meta.wearables.tetheredMigrationIntentResponse
 import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.glasses.isDisplayBuild
-import com.macedonga.visor.domain.model.log.RequestSource
+import com.macedonga.visor.domain.model.log.GlassesRequest
 import com.macedonga.visor.domain.util.runSuspendCatching
 import com.macedonga.visor.util.allows
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -173,7 +173,7 @@ class PhoneMessages @Inject constructor(
 
     /** The newest conversations, SMS, MMS and RCS alike. */
     private suspend fun threads(request: LoadThreadsRequest, reply: Int, mux: DataXConnection) {
-        val id = requests.start("sms://threads", RequestSource.SMS)
+        val id = requests.start("sms://threads", GlassesRequest.FROM_SMS)
         try {
             if (!context.allows(Manifest.permission.READ_SMS)) {
                 val body = loadThreadsResponse {
@@ -258,7 +258,7 @@ class PhoneMessages @Inject constructor(
     private suspend fun messages(request: LoadMessagesRequest, reply: Int, mux: DataXConnection) {
         val numbers = request.phoneNumbersList.filter { it.isNotBlank() }
         val key = request.threadId
-        val id = requests.start("sms://thread/$key", RequestSource.SMS)
+        val id = requests.start("sms://thread/$key", GlassesRequest.FROM_SMS)
         try {
             if (!context.allows(Manifest.permission.READ_SMS)) {
                 val body = loadMessagesResponse {
@@ -343,7 +343,7 @@ class PhoneMessages @Inject constructor(
         val id = requests.start(
             "${if (viaApp) "messages" else "sms"}://send/${
                 to.joinToString(",").ifEmpty { thread }
-            }", RequestSource.SMS
+            }", GlassesRequest.FROM_SMS
         )
         val error = when {
             viaApp -> replies.reply(context, thread, text)
@@ -380,7 +380,7 @@ class PhoneMessages @Inject constructor(
         }.getOrNull()
         val viaApp = thread != null && replies.has(thread)
         val id =
-            requests.start("${if (viaApp) "messages" else "sms"}://send/$number", RequestSource.SMS)
+            requests.start("${if (viaApp) "messages" else "sms"}://send/$number", GlassesRequest.FROM_SMS)
         val error = when {
             viaApp -> replies.reply(context, thread, text)
             !context.allows(Manifest.permission.SEND_SMS) -> "SMS not allowed in Visor"

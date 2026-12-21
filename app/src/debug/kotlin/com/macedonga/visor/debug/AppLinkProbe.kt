@@ -68,7 +68,7 @@ class AppLinkProbe @Inject constructor(scopes: CoroutineScopes, @param:IoDispatc
                 "visor-app",
                 Instant.now().isoSeconds(),
                 "app",
-                BundleState.VERIFIED
+                BundleState.VERIFIED.value
             )
         )
         return start(

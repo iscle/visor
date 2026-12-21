@@ -453,10 +453,10 @@ fun GalleryScreen(model: GalleryViewModel = hiltViewModel()) {
                 kept = kept,
                 model = model,
                 originals = model.originals(kept.handle),
-                shown = Images.picture(context, item, screenLong)?.let(context.imageLoader::cached)
+                shown = Images(context).picture(item, screenLong)?.let(context.imageLoader::cached)
                     ?.asImageBitmap(),
                 onSaved = {
-                    Images.forget(context.imageLoader, item)
+                    context.imageLoader.forget(item)
                     model.reload()
                     editKey = null
                 },
@@ -906,7 +906,7 @@ private fun Tile(
                 },
         ) {
             AsyncImage(
-                Images.thumb(LocalContext.current, item, previews),
+                Images(LocalContext.current).thumb(item, previews),
                 null,
                 Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop

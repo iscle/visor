@@ -19,7 +19,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.macedonga.visor.R
-import com.macedonga.visor.domain.model.glasses.StartRefusal
 import com.macedonga.visor.presentation.components.Spinner
 import com.macedonga.visor.presentation.theme.Visor
 
@@ -58,9 +57,14 @@ internal fun ToolBar(line: String?, bad: Boolean, busy: Boolean, actions: @Compo
 @Composable
 internal fun refusalWords(code: Int): String = stringResource(
     when (code) {
-        StartRefusal.NOT_ENOUGH_BATTERY -> R.string.prompter_refused_battery
-        StartRefusal.THERMAL_THROTTLING -> R.string.prompter_refused_heat
-        StartRefusal.DENIED_BY_PEAK_POWER -> R.string.prompter_refused_power
+        NOT_ENOUGH_BATTERY -> R.string.prompter_refused_battery
+        THERMAL_THROTTLING -> R.string.prompter_refused_heat
+        DENIED_BY_PEAK_POWER -> R.string.prompter_refused_power
         else -> R.string.prompter_refused
     },
 )
+
+// The glasses' codes for an app they would not start, where the reason is the wearer's to know.
+private const val NOT_ENOUGH_BATTERY = 6
+private const val THERMAL_THROTTLING = 7
+private const val DENIED_BY_PEAK_POWER = 15

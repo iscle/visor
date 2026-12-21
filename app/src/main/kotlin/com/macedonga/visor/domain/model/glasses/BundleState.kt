@@ -1,8 +1,8 @@
 package com.macedonga.visor.domain.model.glasses
 
-/** The recorded state of a bundle, explicit rather than inferred. */
-object BundleState {
-    const val UNVERIFIED = "unverified"
-    const val VERIFIED = "verified"
-    const val EVICTED = "evicted"
+/** The recorded state of a bundle, explicit rather than inferred; [value] is what is stored. */
+enum class BundleState(val value: String) {
+    UNVERIFIED("unverified"),
+    VERIFIED("verified"),
+    EVICTED("evicted"),
 }

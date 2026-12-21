@@ -17,7 +17,7 @@ import com.macedonga.visor.data.proto.meta.wearable.companion.navigation.placeSe
 import com.macedonga.visor.data.proto.meta.wearable.companion.navigation.placeSearchResult
 import com.macedonga.visor.data.proto.meta.wearable.companion.navigation.placeSearchWalkingInfo
 import com.macedonga.visor.di.CoroutineScopes
-import com.macedonga.visor.domain.model.log.RequestSource
+import com.macedonga.visor.domain.model.log.GlassesRequest
 import com.macedonga.visor.domain.util.LooseList
 import com.macedonga.visor.domain.util.LooseLong
 import com.macedonga.visor.domain.util.LooseObject
@@ -112,7 +112,7 @@ class PlaceSearch @Inject constructor(
     private suspend fun here(): LatLng? = position.current() ?: position.fresh()
 
     private suspend fun answer(query: String, radius: Double): ByteArray {
-        val logId = requests.start("place://$query", RequestSource.MAPS)
+        val logId = requests.start("place://$query", GlassesRequest.FROM_MAPS)
         val here = here()
         val found = try {
             places(query, radius, here)

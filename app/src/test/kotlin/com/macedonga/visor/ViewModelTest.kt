@@ -107,7 +107,7 @@ class ViewModelTest {
         assertEquals(OnboardingUiState(ProvisionStatus.Idle, m.bandStatus.value), m.state.value)
     }
 
-    private fun pair(serial: String) = IdentityBundle(ByteArray(8) { 7 }, "AA:BB:CC:00:00:01", serial, "2026-01-01T00:00:00Z", "change-owner", BundleState.VERIFIED)
+    private fun pair(serial: String) = IdentityBundle(ByteArray(8) { 7 }, "AA:BB:CC:00:00:01", serial, "2026-01-01T00:00:00Z", "change-owner", BundleState.VERIFIED.value)
 
     @Test fun `the glasses page lists the pairs, renames and forgets them`() {
         runBlocking { reach.theIdentityStore().run { save(pair("SER1")); save(pair("SER2")) } }

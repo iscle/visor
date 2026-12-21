@@ -15,7 +15,7 @@ import com.macedonga.visor.data.toolkit.BloksScreen
 import com.macedonga.visor.data.toolkit.BriefingCards
 import com.macedonga.visor.data.toolkit.DatLayout
 import com.macedonga.visor.di.CoroutineScopes
-import com.macedonga.visor.domain.model.log.RequestSource
+import com.macedonga.visor.domain.model.log.GlassesRequest
 import com.macedonga.visor.domain.util.LooseList
 import com.macedonga.visor.domain.util.LooseObject
 import com.macedonga.visor.domain.util.LooseString
@@ -65,7 +65,7 @@ class BloksRelay @Inject constructor(
 
     private suspend fun serve(r: Request, q: Query, reply: Int, mux: DataXConnection) {
         val id =
-            requests.start("bloks://${r.message.bloksAppID}", RequestSource.META, type(r).orEmpty())
+            requests.start("bloks://${r.message.bloksAppID}", GlassesRequest.FROM_META, type(r).orEmpty())
         if (r.message.bloksAppID.isEmpty() || r.message.bloksAppID.startsWith("com.bloks.fox_edge.")) {
             mux.send(reply, ByteArray(0), messageType = q.answer)
             requests.finish(id, "empty, as the Meta app answers", failed = false)

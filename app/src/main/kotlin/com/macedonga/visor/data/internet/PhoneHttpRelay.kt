@@ -10,7 +10,7 @@ import com.macedonga.visor.data.proto.meta.internetproxy.remote.protobuf.HttpReq
 import com.macedonga.visor.data.proto.meta.internetproxy.remote.protobuf.httpHeader
 import com.macedonga.visor.data.proto.meta.internetproxy.remote.protobuf.httpResponse
 import com.macedonga.visor.di.CoroutineScopes
-import com.macedonga.visor.domain.model.log.RequestSource
+import com.macedonga.visor.domain.model.log.GlassesRequest
 import com.macedonga.visor.domain.util.runSuspendCatching
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.ConcurrentHashMap
@@ -77,7 +77,7 @@ class PhoneHttpRelay @Inject constructor(
         mux: DataXConnection
     ) {
         val method = request.method.ifEmpty { "GET" }
-        val id = requests.start(request.url, RequestSource.TUNNEL, method)
+        val id = requests.start(request.url, GlassesRequest.FROM_TUNNEL, method)
         val reply = DataXConnection.mirror(channel)
         try {
             // HTTP/2 would leave out the words after the status and write every header's name in small letters.

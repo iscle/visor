@@ -31,7 +31,7 @@ import com.macedonga.visor.data.proto.meta.communicate.callState
 import com.macedonga.visor.data.proto.meta.communicate.commsHealthResponse
 import com.macedonga.visor.data.proto.meta.communicate.getCallStatesResponse
 import com.macedonga.visor.data.proto.meta.communicate.outgoingCallResponse
-import com.macedonga.visor.domain.model.log.RequestSource
+import com.macedonga.visor.domain.model.log.GlassesRequest
 import com.macedonga.visor.domain.util.runSuspendCatching
 import com.macedonga.visor.util.allows
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -329,7 +329,7 @@ class PhoneCallControl @Inject constructor(
         outcome: String,
         failed: Boolean = false
     ) {
-        val id = requests.start(url, RequestSource.CALLS)
+        val id = requests.start(url, GlassesRequest.FROM_CALLS)
         // The glasses may have closed the channel by now; the answer is theirs to miss.
         runSuspendCatching { mux.send(reply, body, messageType = type) }
         requests.finish(id, outcome, failed, bytes = body.size.toLong())

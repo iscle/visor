@@ -23,9 +23,9 @@ fun KitConsentSheet(label: String, missing: Set<Scope>, onOnce: () -> Unit, onAl
     VisorSheet(onDismiss = onDeny) {
         SheetTitle(stringResource(R.string.kit_consent_title, label))
         SheetBody {
-            for (scope in KitScopes.KNOWN.filter { it in missing }) {
+            for (scope in Scope.known.filter { it in missing }) {
                 Text(
-                    stringResource(KitScopes.TEXT.getValue(scope)),
+                    stringResource(scope.textRes),
                     style = Visor.type.body,
                     color = Visor.colors.textPrimary,
                     modifier = Modifier.padding(horizontal = SIDE).padding(bottom = 12.dp),

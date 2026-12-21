@@ -29,16 +29,16 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.macedonga.visor.R
 import com.macedonga.visor.domain.model.assistant.Ear
-import com.macedonga.visor.domain.model.assistant.HearingRange
+import com.macedonga.visor.domain.model.assistant.HearingState
 import com.macedonga.visor.domain.model.glasses.Mood
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.components.ChoicePill
 import com.macedonga.visor.presentation.components.LocalBack
-import com.macedonga.visor.presentation.settings.components.LocalHost
 import com.macedonga.visor.presentation.components.RoundIcon
-import com.macedonga.visor.presentation.settings.components.SettingsHost
 import com.macedonga.visor.presentation.components.StoryWords
 import com.macedonga.visor.presentation.components.WidePill
+import com.macedonga.visor.presentation.settings.components.LocalHost
+import com.macedonga.visor.presentation.settings.components.SettingsHost
 import com.macedonga.visor.presentation.stage.LightLook
 import com.macedonga.visor.presentation.stage.LocalStage
 import com.macedonga.visor.presentation.stage.StageCue
@@ -93,7 +93,7 @@ fun HearingTestScreen(model: HearingTestViewModel = hiltViewModel()) = SettingsH
         null -> null
     }
     cue.inward = false
-    cue.level = tone?.let { 0.3f + 0.7f * (it.level - HearingRange.MIN_DBHL) / (HearingRange.MAX_DBHL - HearingRange.MIN_DBHL).toFloat() } ?: 0f
+    cue.level = tone?.let { 0.3f + 0.7f * (it.level - HearingState.MIN_DBHL) / (HearingState.MAX_DBHL - HearingState.MIN_DBHL).toFloat() } ?: 0f
     val look = when (step) {
         is TestStep.Tone -> LightLook(colors.lightNeutral, colors.lightWarm, level = 0.9f, spread = 1f, breathSeconds = 1.6f, breathDepth = 0.3f)
         TestStep.Starting, TestStep.Fitting -> Mood.SEARCHING.look(colors).copy(breathSeconds = 2.2f)
@@ -177,7 +177,7 @@ private fun ToneControls(s: TestStep.Tone, model: HearingTestActions) {
         RoundIcon(VisorIcons.Plus, stringResource(R.string.hct_louder), { model.nudge(up = true) }, size = 68.dp, background = Visor.colors.control)
     }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        if (s.level < HearingRange.MAX_DBHL) {
+        if (s.level < HearingState.MAX_DBHL) {
             WidePill(stringResource(R.string.hct_cant_hear), model::loudest, quiet = true)
             Spacer(Modifier.width(8.dp))
         }
@@ -188,8 +188,8 @@ private fun ToneControls(s: TestStep.Tone, model: HearingTestActions) {
 /** The tone's level as a column of steps, the lit ones up to where it is. */
 @Composable
 private fun LevelDots(level: Int, modifier: Modifier) {
-    val steps = (HearingRange.MAX_DBHL - HearingRange.MIN_DBHL) / HearingTestViewModel.STEP_DBHL + 1
-    val lit = (level - HearingRange.MIN_DBHL) / HearingTestViewModel.STEP_DBHL + 1
+    val steps = (HearingState.MAX_DBHL - HearingState.MIN_DBHL) / HearingTestViewModel.STEP_DBHL + 1
+    val lit = (level - HearingState.MIN_DBHL) / HearingTestViewModel.STEP_DBHL + 1
     val words = stringResource(R.string.hct_level, level)
     Column(modifier.semantics { contentDescription = words },verticalArrangement = Arrangement.spacedBy(3.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         for (k in steps downTo 1) {

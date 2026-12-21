@@ -29,7 +29,7 @@ import com.macedonga.visor.data.proto.meta.wearable.companion.remoteui.uICommand
 import com.macedonga.visor.data.toolkit.BloksScreen
 import com.macedonga.visor.data.toolkit.BriefingCards
 import com.macedonga.visor.di.CoroutineScopes
-import com.macedonga.visor.domain.model.log.RequestSource
+import com.macedonga.visor.domain.model.log.GlassesRequest
 import com.macedonga.visor.domain.util.LooseBoolean
 import com.macedonga.visor.domain.util.LooseList
 import com.macedonga.visor.domain.util.LooseLong
@@ -94,7 +94,7 @@ class Panels @Inject constructor(
     }
 
     private suspend fun open(host: HostInfo, reply: Int, mux: DataXConnection) {
-        val id = requests.start("bloks://glanceables", RequestSource.META)
+        val id = requests.start("bloks://glanceables", GlassesRequest.FROM_META)
         val started = System.nanoTime()
         try {
             val ours = apps.all.value

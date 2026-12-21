@@ -5,7 +5,7 @@ import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.Responder
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.di.CoroutineScopes
-import com.macedonga.visor.domain.model.log.RequestSource
+import com.macedonga.visor.domain.model.log.GlassesRequest
 import com.macedonga.visor.domain.util.runSuspendCatching
 import java.io.InputStream
 import java.io.OutputStream
@@ -204,7 +204,7 @@ class PhoneInternet @Inject constructor(
         private val lock = Mutex()
         private val progress = MutableStateFlow(0L)
         private val logId =
-            requests.start("tcp://${p.dstAddress.hostAddress}:$remotePort", RequestSource.TUNNEL)
+            requests.start("tcp://${p.dstAddress.hostAddress}:$remotePort", GlassesRequest.FROM_TUNNEL)
 
         private var socket: Socket? = null
         private var output: OutputStream? = null
@@ -422,7 +422,7 @@ class PhoneInternet @Inject constructor(
             }
         }
         private val logId =
-            requests.start("udp://${p.dstAddress.hostAddress}:$remotePort", RequestSource.TUNNEL)
+            requests.start("udp://${p.dstAddress.hostAddress}:$remotePort", GlassesRequest.FROM_TUNNEL)
         @Volatile
         private var lastUsed = System.currentTimeMillis()
         private val bytes = AtomicLong()

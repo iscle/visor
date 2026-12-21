@@ -82,6 +82,8 @@ class GlassesRenderer(
     private val light: LightFrame,
     private val pose: GlassesPose
 ) {
+    private val studio = Studio()
+
     private val engine: Engine
     private val renderer: Renderer
     private val scene: Scene
@@ -140,10 +142,10 @@ class GlassesRenderer(
             colorGrading = grading
         }
 
-        val studio = Studio.radiance()
-        reflections = Studio.reflections(engine, studio)
+        val radiance = studio.radiance()
+        reflections = studio.reflections(engine, radiance)
         ibl = IndirectLight.Builder().reflections(reflections)
-            .irradiance(2, Studio.irradiance(studio)).intensity(1f).build(engine)
+            .irradiance(2, studio.irradiance(radiance)).intensity(1f).build(engine)
         scene.indirectLight = ibl
 
         // A sun with a wide disc: its highlights spread like a big diffuser's instead of a point's.

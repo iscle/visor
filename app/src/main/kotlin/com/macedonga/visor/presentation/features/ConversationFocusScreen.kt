@@ -10,7 +10,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.macedonga.visor.R
 import com.macedonga.visor.domain.model.assistant.FocusStyle
 import com.macedonga.visor.domain.model.assistant.HearingCause
-import com.macedonga.visor.domain.model.assistant.HearingRange
 import com.macedonga.visor.domain.model.assistant.HearingRefusal
 import com.macedonga.visor.domain.model.assistant.HearingRun
 import com.macedonga.visor.domain.model.assistant.HearingState
@@ -66,8 +65,8 @@ fun ConversationFocusScreen(model: ConversationFocusViewModel = hiltViewModel())
                         SliderRow(
                             stringResource(R.string.cf_volume),
                             value = (ui.hearing.volume ?: volume).toFloat(),
-                            range = HearingRange.MIN_VOLUME.toFloat()..HearingRange.MAX_VOLUME.toFloat(),
-                            steps = HearingRange.MAX_VOLUME - HearingRange.MIN_VOLUME - 1,
+                            range = HearingState.MIN_VOLUME.toFloat()..HearingState.MAX_VOLUME.toFloat(),
+                            steps = HearingState.MAX_VOLUME - HearingState.MIN_VOLUME - 1,
                             words = { v -> v.roundToInt().signed() },
                             onDone = { model.tuneFocus(ui.hearing.style ?: style, it.roundToInt()); true },
                             locked = locked,

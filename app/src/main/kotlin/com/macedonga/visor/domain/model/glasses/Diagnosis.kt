@@ -41,7 +41,7 @@ enum class Diagnosis {
 
 /** The bundle's recorded state after a check. */
 fun String.stateAfter(diagnosis: Diagnosis): String = when (diagnosis) {
-    Diagnosis.HEALTHY -> BundleState.VERIFIED
-    Diagnosis.EVICTED -> BundleState.EVICTED
+    Diagnosis.HEALTHY -> BundleState.VERIFIED.value
+    Diagnosis.EVICTED -> BundleState.EVICTED.value
     else -> this
 }

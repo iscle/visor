@@ -304,15 +304,15 @@ private fun rememberPairingStory(demo: Boolean, demoAt: StateFlow<Float?>): Pair
                 last = now
                 val on = demoNow
                 if (on) clock.floatValue = debugNow ?: ((clock.floatValue + dt) % Demo.LOOP)
-                val t = clock.floatValue
+                val at = Demo(clock.floatValue)
                 val k = 1f - exp(-dt / FOLLOW_SECONDS)
-                pose.viewYaw += ((if (on) Demo.yaw(t) else 0f) - pose.viewYaw) * k
-                pose.viewPitch += ((if (on) Demo.pitch(t) else 0f) - pose.viewPitch) * k
-                pose.button = if (on) Demo.button(t) else (pose.button - dt * 4f).coerceAtLeast(0f)
-                pose.innerLed = if (on) Demo.led(t) else (pose.innerLed - dt * 4f).coerceAtLeast(0f)
+                pose.viewYaw += ((if (on) at.yaw else 0f) - pose.viewYaw) * k
+                pose.viewPitch += ((if (on) at.pitch else 0f) - pose.viewPitch) * k
+                pose.button = if (on) at.button else (pose.button - dt * 4f).coerceAtLeast(0f)
+                pose.innerLed = if (on) at.led else (pose.innerLed - dt * 4f).coerceAtLeast(0f)
                 val slow = 1f - exp(-dt / CAMERA_SECONDS)
-                zoom.floatValue += ((if (on) Demo.zoom(t) else 1f) - zoom.floatValue) * slow
-                val towards = (if (on) Demo.focus(t) else null)?.let { stage.renderer.partOnScreen(it)?.first } ?: 0.5f
+                zoom.floatValue += ((if (on) at.zoom else 1f) - zoom.floatValue) * slow
+                val towards = (if (on) at.focus else null)?.let { stage.renderer.partOnScreen(it)?.first } ?: 0.5f
                 pivot.floatValue += (towards.coerceIn(0.15f, 0.85f) - pivot.floatValue) * slow
                 stage.renderer.invalidate()
             }
@@ -527,8 +527,8 @@ private fun PairingPage(ui: PairingUi, model: OnboardingActions, clock: MutableF
         waited = true
     }
     val context = LocalContext.current
-    val line by remember { derivedStateOf { Demo.line(clock.floatValue) } }
-    val seconds by remember { derivedStateOf { Demo.secondsLeft(clock.floatValue) } }
+    val line by remember { derivedStateOf { Demo(clock.floatValue).line } }
+    val seconds by remember { derivedStateOf { Demo(clock.floatValue).secondsLeft } }
 
     Column(modifier) {
         Text(stringResource(R.string.onboard_pair_title), style = Visor.type.title, color = Visor.colors.textPrimary, modifier = Modifier.asHeading())
@@ -807,7 +807,7 @@ private fun Marks(clock: MutableFloatState) {
         val t = clock.floatValue
         val pose = stage.pose
         if (pose.button > 0.01f) stage.renderer.partOnScreen("button")?.let { (fx, fy) ->
-            buttonMark(stage.onWindow(fx, fy, size.width), pose.button, t, Demo.ring(t), cold)
+            buttonMark(stage.onWindow(fx, fy, size.width), pose.button, t, Demo(t).ring, cold)
         }
         if (pose.innerLed > 0.01f) stage.renderer.partOnScreen("inner_led")?.let { (fx, fy) ->
             val c = stage.onWindow(fx, fy, size.width)
@@ -838,53 +838,30 @@ private fun DrawScope.buttonMark(c: Offset, b: Float, t: Float, ring: Float, col
 }
 
 /** The pairing page's story, in seconds on one loop. */
-private object Demo {
-    const val FOLD = 0.8f
-    const val TO_BUTTON = 2.2f
-    const val HOLD_FROM = 3.6f
-    const val HOLD_SECONDS = 5f
-    const val HOLD_TO = HOLD_FROM + HOLD_SECONDS
-    const val TO_INSIDE = HOLD_TO + 0.2f
-    const val BLINK_FROM = TO_INSIDE + 1.4f
-    const val TO_FRONT = BLINK_FROM + 5f
-    const val OPEN = TO_FRONT + 1.4f
-    const val LOOP = OPEN + 1.8f
-    val LINE_STARTS = floatArrayOf(0f, TO_BUTTON, TO_INSIDE)
-
-    // From above, where the folded right arm shows its button; then from behind, where the LED sits by that hinge.
-    private const val BUTTON_YAW = 35f
-    private const val BUTTON_PITCH = 48f
-    private const val INSIDE_YAW = 190f
-    private const val INSIDE_PITCH = 56f
-    private const val CLOSE_UP = 1.4f
-    private const val TURN = 1.3f
-    private val EASE = CubicBezierEasing(0.65f, 0f, 0.35f, 1f)
-
-    private fun ramp(t: Float, from: Float, seconds: Float) = EASE.transform(((t - from) / seconds).coerceIn(0f, 1f))
-
-    private fun pose(t: Float, button: Float, inside: Float): Float = when {
+private class Demo(private val t: Float) {
+    private fun pose(button: Float, inside: Float): Float = when {
         t < TO_INSIDE -> button * ramp(t, TO_BUTTON, TURN)
         t < TO_FRONT -> button + (inside - button) * ramp(t, TO_INSIDE, TURN)
         else -> inside * (1f - ramp(t, TO_FRONT, TURN))
     }
 
-    fun yaw(t: Float) = pose(t, BUTTON_YAW, INSIDE_YAW)
-    fun pitch(t: Float) = pose(t, BUTTON_PITCH, INSIDE_PITCH)
+    val yaw get() = pose(BUTTON_YAW, INSIDE_YAW)
+    val pitch get() = pose(BUTTON_PITCH, INSIDE_PITCH)
 
     /** The camera moving in on the button and the LED, and back out for the front. */
-    fun zoom(t: Float): Float = 1f + (CLOSE_UP - 1f) * when {
+    val zoom: Float get() = 1f + (CLOSE_UP - 1f) * when {
         t < TO_FRONT -> ramp(t, TO_BUTTON + 0.4f, 1.6f)
         else -> 1f - ramp(t, TO_FRONT, TURN)
     }
 
     /** Which part the camera moves in on: the button, then the LED. */
-    fun focus(t: Float): String? = when {
+    val focus: String? get() = when {
         t in TO_BUTTON..TO_INSIDE -> "button"
         t in TO_INSIDE..TO_FRONT -> "inner_led"
         else -> null
     }
 
-    fun button(t: Float): Float = when {
+    val button: Float get() = when {
         t < HOLD_FROM - 0.4f -> 0f
         t < HOLD_FROM -> (t - (HOLD_FROM - 0.4f)) / 0.4f
         t < HOLD_TO -> 1f
@@ -892,10 +869,10 @@ private object Demo {
         else -> 0f
     }
 
-    fun ring(t: Float) = ((t - HOLD_FROM) / HOLD_SECONDS).coerceIn(0f, 1f)
+    val ring get() = ((t - HOLD_FROM) / HOLD_SECONDS).coerceIn(0f, 1f)
 
     /** Blinking blue, about once a second, with soft edges. */
-    fun led(t: Float): Float {
+    val led: Float get() {
         if (t < BLINK_FROM || t > TO_FRONT) return 0f
         val phase = (t - BLINK_FROM) % BLINK_SECONDS / BLINK_SECONDS
         val edge = 0.08f
@@ -907,15 +884,39 @@ private object Demo {
         }
     }
 
-    fun line(t: Float) = when {
+    val line get() = when {
         t < TO_BUTTON -> 0
         t < TO_INSIDE -> 1
         else -> 2
     }
 
-    fun secondsLeft(t: Float): Int? = if (t in HOLD_FROM..HOLD_TO) ceil(HOLD_TO - t).toInt().coerceAtLeast(1) else null
+    val secondsLeft: Int? get() = if (t in HOLD_FROM..HOLD_TO) ceil(HOLD_TO - t).toInt().coerceAtLeast(1) else null
 
-    private const val BLINK_SECONDS = 0.9f
+    companion object {
+        const val FOLD = 0.8f
+        const val TO_BUTTON = 2.2f
+        const val HOLD_FROM = 3.6f
+        const val HOLD_SECONDS = 5f
+        const val HOLD_TO = HOLD_FROM + HOLD_SECONDS
+        const val TO_INSIDE = HOLD_TO + 0.2f
+        const val BLINK_FROM = TO_INSIDE + 1.4f
+        const val TO_FRONT = BLINK_FROM + 5f
+        const val OPEN = TO_FRONT + 1.4f
+        const val LOOP = OPEN + 1.8f
+        val LINE_STARTS = floatArrayOf(0f, TO_BUTTON, TO_INSIDE)
+
+        // From above, where the folded right arm shows its button; then from behind, where the LED sits by that hinge.
+        private const val BUTTON_YAW = 35f
+        private const val BUTTON_PITCH = 48f
+        private const val INSIDE_YAW = 190f
+        private const val INSIDE_PITCH = 56f
+        private const val CLOSE_UP = 1.4f
+        private const val TURN = 1.3f
+        private const val BLINK_SECONDS = 0.9f
+        private val EASE = CubicBezierEasing(0.65f, 0f, 0.35f, 1f)
+
+        private fun ramp(t: Float, from: Float, seconds: Float) = EASE.transform(((t - from) / seconds).coerceIn(0f, 1f))
+    }
 }
 
 private val LED_BLUE = Color(0xFF2F6BFF)

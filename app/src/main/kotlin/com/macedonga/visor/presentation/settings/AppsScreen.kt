@@ -65,7 +65,8 @@ import com.macedonga.visor.presentation.components.SheetTitle
 import com.macedonga.visor.presentation.components.ToggleRow
 import com.macedonga.visor.presentation.components.VisorSheet
 import com.macedonga.visor.presentation.components.row
-import com.macedonga.visor.presentation.kit.KitScopes
+import com.macedonga.visor.presentation.kit.known
+import com.macedonga.visor.presentation.kit.nameRes
 import com.macedonga.visor.presentation.settings.components.LocalHost
 import com.macedonga.visor.presentation.settings.components.SettingsPage
 import com.macedonga.visor.presentation.theme.Visor
@@ -194,7 +195,7 @@ private fun AppSheet(app: String, all: Map<String, KitGrant>, model: AppsActions
             if (scopes.isEmpty()) {
                 Text(stringResource(R.string.apps_sheet_none), style = Visor.type.body, color = colors.textSecondary, modifier = Modifier.padding(horizontal = SIDE).padding(bottom = 8.dp))
             }
-            for (scope in KitScopes.KNOWN.filter { it in scopes }) {
+            for (scope in Scope.known.filter { it in scopes }) {
                 ToggleRow(scopeName(scope), true, { model.setScopes(app, scopes - scope) })
             }
             Spacer(Modifier.height(8.dp))
@@ -285,7 +286,7 @@ private fun NewClientSheet(onDismiss: () -> Unit, onCreate: (String, Set<Scope>,
         SheetBody {
             SheetField(name, { name = it }, hint = stringResource(R.string.settings_kit_client_name), focus = true)
             Spacer(Modifier.height(8.dp))
-            for (scope in KitScopes.KNOWN) {
+            for (scope in Scope.known) {
                 ToggleRow(scopeName(scope), scope in scopes, { scopes = if (it) scopes + scope else scopes - scope })
             }
             Spacer(Modifier.height(8.dp))
@@ -354,7 +355,7 @@ private fun TokenRow(token: String, renewToken: () -> Unit) {
 }
 
 @Composable
-private fun scopeName(scope: Scope): String = KitScopes.NAME[scope]?.let { stringResource(it) } ?: scope.id
+private fun scopeName(scope: Scope): String = scope.nameRes?.let { stringResource(it) } ?: scope.id
 
 @Composable
-private fun scopeNames(scopes: Set<Scope>): String = KitScopes.KNOWN.filter { it in scopes }.map { scopeName(it) }.joinToString(", ")
+private fun scopeNames(scopes: Set<Scope>): String = Scope.known.filter { it in scopes }.map { scopeName(it) }.joinToString(", ")

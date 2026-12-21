@@ -2,8 +2,8 @@ package com.macedonga.visor.data.assistant.mcp
 
 import android.util.Base64
 import com.macedonga.visor.domain.model.assistant.McpException
+import com.macedonga.visor.domain.model.assistant.McpServer
 import com.macedonga.visor.domain.model.assistant.OAuthGrant
-import com.macedonga.visor.domain.model.assistant.OAuthRedirects
 import com.macedonga.visor.domain.util.LooseLong
 import com.macedonga.visor.domain.util.LooseString
 import com.macedonga.visor.domain.util.TextsField
@@ -290,8 +290,8 @@ internal suspend fun ServerSocket.awaitRedirect(path: String): String = coroutin
                     val line = socket.getInputStream().bufferedReader().readLine().orEmpty()
                     val page = "<!doctype html><meta name=viewport content='width=device-width'><body style='font:16px sans-serif;" +
                         "background:#000;color:#fff;display:grid;place-items:center;height:90vh'><div style='text-align:center'>" +
-                        "<a href='${OAuthRedirects.APP}' style='background:#fff;color:#000;padding:12px 24px;border-radius:999px;text-decoration:none'>Visor</a></div>" +
-                        "<script>location.href='${OAuthRedirects.APP}'</script>"
+                        "<a href='${McpServer.REDIRECT}' style='background:#fff;color:#000;padding:12px 24px;border-radius:999px;text-decoration:none'>Visor</a></div>" +
+                        "<script>location.href='${McpServer.REDIRECT}'</script>"
                     val bytes = page.toByteArray()
                     socket.getOutputStream().apply {
                         write("HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: ${bytes.size}\r\nConnection: close\r\n\r\n".toByteArray())

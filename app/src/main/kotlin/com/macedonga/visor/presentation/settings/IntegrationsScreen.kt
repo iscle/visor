@@ -65,7 +65,6 @@ import com.macedonga.visor.domain.model.assistant.AuthKind
 import com.macedonga.visor.domain.model.assistant.McpServer
 import com.macedonga.visor.domain.model.assistant.McpStatus
 import com.macedonga.visor.domain.model.assistant.McpTool
-import com.macedonga.visor.domain.model.assistant.OAuthRedirects
 import com.macedonga.visor.domain.model.assistant.Probe
 import com.macedonga.visor.domain.model.assistant.SignIn
 import com.macedonga.visor.domain.model.assistant.Transport
@@ -465,10 +464,10 @@ fun IntegrationScreen(id: String, onGone: () -> Unit, model: IntegrationsViewMod
         "redirect" -> ChoiceSheet(
             stringResource(R.string.mcp_redirect),
             listOf(
-                Triple(OAuthRedirects.APP, stringResource(R.string.mcp_redirect_app), OAuthRedirects.APP),
-                Triple(OAuthRedirects.LOOPBACK, stringResource(R.string.mcp_redirect_loopback), OAuthRedirects.LOOPBACK),
+                Triple(McpServer.REDIRECT, stringResource(R.string.mcp_redirect_app), McpServer.REDIRECT),
+                Triple(McpServer.LOOPBACK_REDIRECT, stringResource(R.string.mcp_redirect_loopback), McpServer.LOOPBACK_REDIRECT),
             ),
-            server.redirect.ifEmpty { OAuthRedirects.APP },
+            server.redirect.ifEmpty { McpServer.REDIRECT },
             onPick = { r -> update { it.copy(redirect = r) } },
             onDismiss = { sheet = null },
         )
@@ -557,11 +556,11 @@ private fun accessRows(
                 rows += {
                     val host = LocalHost.current
                     val copied = stringResource(R.string.mcp_copied)
-                    val redirect = server.redirect.ifEmpty { OAuthRedirects.APP }
+                    val redirect = server.redirect.ifEmpty { McpServer.REDIRECT }
                     RowFrame(
                         stringResource(R.string.mcp_redirect),
                         onClick = { onSheet("redirect") },
-                        value = stringResource(if (redirect == OAuthRedirects.APP) R.string.mcp_redirect_app else R.string.mcp_redirect_loopback),
+                        value = stringResource(if (redirect == McpServer.REDIRECT) R.string.mcp_redirect_app else R.string.mcp_redirect_loopback),
                         keyLine = redirect,
                     ) {
                         ActionPill(stringResource(R.string.meta_ai_copy), {

@@ -607,7 +607,7 @@ class BandLink @Inject constructor(
                 ?: band.address
         }
         val identity =
-            IdentityBundle(key, address, band.serial, Instant.now().isoSeconds(), "band", BundleState.VERIFIED)
+            IdentityBundle(key, address, band.serial, Instant.now().isoSeconds(), "band", BundleState.VERIFIED.value)
         val opened = GlassesSession(
             transport = BluetoothLeTransport(
                 context,

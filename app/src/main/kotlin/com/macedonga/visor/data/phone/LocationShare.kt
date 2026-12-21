@@ -19,7 +19,7 @@ import com.macedonga.visor.data.proto.meta.location.service.location
 import com.macedonga.visor.data.proto.meta.location.service.locationResult
 import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.glasses.isDisplayBuild
-import com.macedonga.visor.domain.model.log.RequestSource
+import com.macedonga.visor.domain.model.log.GlassesRequest
 import com.macedonga.visor.domain.util.runSuspendCatching
 import com.macedonga.visor.util.allows
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -81,7 +81,7 @@ class LocationShare @Inject constructor(
         private val manager = context.getSystemService(LocationManager::class.java)
         private val logId = requests.start(
             "location://${if (precise) "precise" else "approximate"}",
-            RequestSource.LOCATION
+            GlassesRequest.FROM_LOCATION
         )
         private var fixes = 0L
         private var linkWatch: Job? = null

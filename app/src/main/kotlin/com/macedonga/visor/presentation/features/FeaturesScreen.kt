@@ -40,19 +40,16 @@ import com.macedonga.visor.domain.model.settings.ConfigState
 import com.macedonga.visor.domain.model.settings.Feature
 import com.macedonga.visor.domain.model.settings.FeatureProblem
 import com.macedonga.visor.domain.model.settings.Gate
-import com.macedonga.visor.domain.model.settings.PinId
+import com.macedonga.visor.domain.model.settings.Pin
 import com.macedonga.visor.domain.model.settings.Standing
 import com.macedonga.visor.domain.model.settings.Topic
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.common.asHeading
 import com.macedonga.visor.presentation.common.switchRow
-import com.macedonga.visor.presentation.navigation.ConversationFocusKey
-import com.macedonga.visor.presentation.navigation.HearingCorrectionKey
 import com.macedonga.visor.presentation.components.ActionPill
 import com.macedonga.visor.presentation.components.Card
 import com.macedonga.visor.presentation.components.Footnote
 import com.macedonga.visor.presentation.components.KeyLine
-import com.macedonga.visor.presentation.settings.components.LocalHost
 import com.macedonga.visor.presentation.components.RowFrame
 import com.macedonga.visor.presentation.components.Rows
 import com.macedonga.visor.presentation.components.SIDE
@@ -62,6 +59,9 @@ import com.macedonga.visor.presentation.components.SheetTitle
 import com.macedonga.visor.presentation.components.Spinner
 import com.macedonga.visor.presentation.components.VisorSheet
 import com.macedonga.visor.presentation.components.VisorSwitch
+import com.macedonga.visor.presentation.navigation.ConversationFocusKey
+import com.macedonga.visor.presentation.navigation.HearingCorrectionKey
+import com.macedonga.visor.presentation.settings.components.LocalHost
 import com.macedonga.visor.presentation.settings.icon
 import com.macedonga.visor.presentation.theme.Visor
 
@@ -345,7 +345,7 @@ private fun FeatureSheet(
             }
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = SIDE).padding(top = 22.dp)) {
-            val pin = PinId.feature(feature.id)
+            val pin = Pin.featureId(feature.id)
             ActionPill(stringResource(if (host.isPinned(pin)) R.string.settings_unpin else R.string.settings_pin), { host.togglePin(pin); onDismiss() }, quiet = true)
             Spacer(Modifier.weight(1f))
             if (!feature.page) {

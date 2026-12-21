@@ -9,8 +9,10 @@ import kotlin.math.pow
 import kotlin.math.sqrt
 
 /** What the glasses reflect: a black studio with a softbox overhead and a side strip; half float, as panels outshine white. */
-internal object Studio {
-    private const val SIZE = 64
+internal class Studio {
+    companion object {
+        private const val SIZE = 64
+    }
 
     fun reflections(engine: Engine, radiance: FloatArray): Texture {
         val texture = Texture.Builder()

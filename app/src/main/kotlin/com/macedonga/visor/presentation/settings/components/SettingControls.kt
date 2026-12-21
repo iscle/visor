@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -19,6 +18,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.macedonga.visor.R
 import com.macedonga.visor.domain.model.settings.Control
 import com.macedonga.visor.domain.model.settings.DisplayWords
@@ -26,7 +26,7 @@ import com.macedonga.visor.domain.model.settings.Feature
 import com.macedonga.visor.domain.model.settings.FeaturePin
 import com.macedonga.visor.domain.model.settings.GlassesPin
 import com.macedonga.visor.domain.model.settings.Kind
-import com.macedonga.visor.domain.model.settings.PinId
+import com.macedonga.visor.domain.model.settings.Pin
 import com.macedonga.visor.domain.model.settings.SettingInfo
 import com.macedonga.visor.domain.model.settings.SettingSpec
 import com.macedonga.visor.domain.model.settings.TogglePin
@@ -116,7 +116,7 @@ fun GlassesRow(key: String, overline: String? = null) {
     }
     val keyLine = if (engineering) "$key = " + (state.stored[key]?.let { "\"$it\"" } ?: stringResource(R.string.settings_raw_default, info?.default ?: "?")) else null
     val dense = engineering
-    val long = { host.openDetails(PinId.glasses(key)) }
+    val long = { host.openDetails(Pin.glassesId(key)) }
     val refused = stringResource(R.string.settings_not_sent)
     val write: (String) -> Unit = { if (!host.write(key, it)) host.notice.show(refused) }
     var sheet by remember(key) { mutableStateOf(false) }
@@ -259,8 +259,8 @@ fun VisorToggleRow(toggle: VisorToggle, overline: String? = null, sub: String? =
     val restriction = languageRestriction(toggle.id)
     if (restriction != null) ValueRow(
         stringResource(toggle.label), stringResource(R.string.ai_voice_phone), onClick = null,
-        onLongClick = { host.openDetails(PinId.visor(toggle.id)) }, overline = overline, sub = restriction, dim = true,
-    ) else ToggleRow(stringResource(toggle.label), on, toggle.set, onLongClick = { host.openDetails(PinId.visor(toggle.id)) }, overline = overline, sub = sub, problem = problem)
+        onLongClick = { host.openDetails(Pin.visorId(toggle.id)) }, overline = overline, sub = restriction, dim = true,
+    ) else ToggleRow(stringResource(toggle.label), on, toggle.set, onLongClick = { host.openDetails(Pin.visorId(toggle.id)) }, overline = overline, sub = sub, problem = problem)
 }
 
 private const val SLOW_MS = 8_000L

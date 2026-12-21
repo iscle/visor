@@ -52,5 +52,5 @@ class VisorApp : Application(), SingletonImageLoader.Factory {
         }
     }
 
-    override fun newImageLoader(context: Context): ImageLoader = Images.loader(context)
+    override fun newImageLoader(context: Context): ImageLoader = Images(context).loader()
 }

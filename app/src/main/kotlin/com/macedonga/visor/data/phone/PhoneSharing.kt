@@ -1,9 +1,9 @@
 package com.macedonga.visor.data.phone
 
-import com.macedonga.visor.data.glasses.connection.SessionWatcher
 import android.Manifest
 import android.content.Context
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
+import com.macedonga.visor.data.glasses.connection.SessionWatcher
 import com.macedonga.visor.data.glasses.protocol.uuidText
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.DataXMessage
@@ -29,7 +29,7 @@ import com.macedonga.visor.data.proto.meta.mediashare.shareIntentResponse
 import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.glasses.isDisplayBuild
-import com.macedonga.visor.domain.model.log.RequestSource
+import com.macedonga.visor.domain.model.log.GlassesRequest
 import com.macedonga.visor.domain.model.settings.parseProto
 import com.macedonga.visor.util.allows
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -184,7 +184,7 @@ class PhoneSharing @Inject constructor(
     /** The result and why not. */
     private suspend fun share(share: ShareIntent, media: String): Pair<Int, String?> {
         val destination = share.destination
-        val id = requests.start("mms://share/${share.shareId}", RequestSource.SMS)
+        val id = requests.start("mms://share/${share.shareId}", GlassesRequest.FROM_SMS)
         val outcome: Pair<Int, String?> =
             if (destination.provider != GlassesNotification.PROVIDER_NATIVE) {
                 SHARE_ERROR_APP to "Only the phone's texts can be sent through Visor"

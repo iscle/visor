@@ -25,6 +25,7 @@ import com.macedonga.visor.domain.model.media.PhoneItem
 import com.macedonga.visor.presentation.gallery.GalleryItem
 import com.macedonga.visor.presentation.gallery.Images
 import com.macedonga.visor.presentation.gallery.cached
+import com.macedonga.visor.presentation.gallery.forget
 import com.macedonga.visor.presentation.gallery.load
 import com.macedonga.visor.presentation.gallery.rememberPicture
 import java.io.File
@@ -47,7 +48,7 @@ class ImagesTest {
     @get:Rule val compose = createComposeRule()
 
     private val app by lazy { ApplicationProvider.getApplicationContext<VisorApp>() }
-    private val loader by lazy { Images.loader(app) }
+    private val loader by lazy { Images(app).loader() }
     private lateinit var gallery: Gallery
 
     @Before fun gallery() {
@@ -66,8 +67,8 @@ class ImagesTest {
         GalleryItem(uri, if (video) CaptureType.VIDEO else CaptureType.PHOTO, 0, PhoneItem(uri, video, 0, size, 0, 0, 0, false, "a"), null, null)
     }
 
-    private fun thumb(item: GalleryItem) = Images.thumb(app, item, emptyMap())!!
-    private fun picture(item: GalleryItem, side: Int) = Images.picture(app, item, side)!!
+    private fun thumb(item: GalleryItem) = Images(app).thumb(item, emptyMap())!!
+    private fun picture(item: GalleryItem, side: Int) = Images(app).picture(item, side)!!
 
     @Test fun `thumbnails of photos and videos and a video's picture are the system's`() = runBlocking {
         assertEquals(40, loader.load(thumb(item()))!!.width)
@@ -84,8 +85,8 @@ class ImagesTest {
         assertEquals(50 to 100, loader.load(picture(item(), 100))!!.let { it.width to it.height })
         assertEquals(200 to 400, loader.load(picture(item(), 900))!!.let { it.width to it.height })
         val file = gallery.thumb
-        assertEquals(20, loader.load(Images.preview(app, file, 20))!!.width)
-        assertEquals(40, loader.load(Images.preview(app, file, 320))!!.width)
+        assertEquals(20, loader.load(Images(app).preview(file, 20))!!.width)
+        assertEquals(40, loader.load(Images(app).preview(file, 320))!!.width)
     }
 
     @Test fun `an edited photo and a rewritten preview are decoded again`() = runBlocking {
@@ -95,18 +96,18 @@ class ImagesTest {
         assertNull(loader.cached(thumb(item(size = 1001))))
         assertNull(loader.cached(picture(item(size = 1001), 100)))
         assertNull(loader.cached(picture(item(), 101)))
-        loader.load(Images.preview(app, gallery.thumb, 320))
+        loader.load(Images(app).preview(gallery.thumb, 320))
         gallery.thumb.setLastModified(5_000)
-        assertNull(loader.cached(Images.preview(app, gallery.thumb, 320)))
+        assertNull(loader.cached(Images(app).preview(gallery.thumb, 320)))
     }
 
     @Test fun `forgetting an item drops its thumbnails and every size of its picture, and no other's`() = runBlocking {
         val uri = Uri.parse(item().key)
-        val gone = listOf(thumb(item()), picture(item(), 100), picture(item(), 200), Images.thumb(app, uri, 720))
+        val gone = listOf(thumb(item()), picture(item(), 100), picture(item(), 200), Images(app).thumb(uri, 720))
         val kept = listOf(thumb(item(id = 12)), picture(item(id = 12), 100))
         for (request in gone + kept) loader.load(request)
         assertTrue((gone + kept).all { loader.cached(it) != null })
-        Images.forget(loader, item())
+        loader.forget(item())
         assertTrue(gone.all { loader.cached(it) == null })
         assertTrue(kept.all { loader.cached(it) != null })
     }
@@ -114,7 +115,7 @@ class ImagesTest {
     @Test fun `what is missing or broken is no picture`() = runBlocking {
         gallery.picture.writeText("not a picture")
         assertNull(loader.load(picture(item(), 100)))
-        assertNull(Images.thumb(app, item().copy(phone = null), emptyMap()))
+        assertNull(Images(app).thumb(item().copy(phone = null), emptyMap()))
     }
 
     @Test fun `a cached thumbnail is there in the first frame, then the picture`() {

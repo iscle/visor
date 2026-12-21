@@ -128,7 +128,7 @@ class BloksSession(
             "next" to next,
         )
         // With no first screen there is nothing to show the error on, so the login ends with it.
-        request("action $START", { client.action(START, BloksJson.encode(first, boolsAsInts = false)) }, then = { payload ->
+        request("action $START", { client.action(START, first.toBloksJson(boolsAsInts = false)) }, then = { payload ->
             runAction(payload, null, null)
         }, failed = { error -> finish(Outcome.Failed(error.message ?: error.javaClass.simpleName)) })
     }
@@ -392,7 +392,7 @@ class BloksSession(
             val appId = q.appId?.let { interpreter.run(it.expr, ctx) } as? String ?: continue
             val params = q.params?.let { interpreter.run(it.expr, ctx) } as? Map<*, *> ?: emptyMap<Any, Any>()
             val clientParams = q.clientParams?.let { interpreter.run(it.expr, ctx) } as? Map<*, *> ?: emptyMap<Any, Any>()
-            val query = BloksJson.encode(mapOf("params" to params), boolsAsInts = false)
+            val query = mapOf("params" to params).toBloksJson(boolsAsInts = false)
             request("component $appId", { client.component(appId, query) }, { answer ->
                 val nested = Nested(answer, screen, ctx, clientParams = clientParams)
                 declare(answer, nested)
@@ -418,7 +418,7 @@ class BloksSession(
 
     /** Every action call goes through here: what was called, with what, and how it ended. */
     private fun traced(screen: Screen?, ctx: Ctx, name: String, args: List<Any?>): Any? {
-        val handler = Actions.table[name]
+        val handler = Registry.ALL[name]
         if (name in QUIET) {
             quiet.merge(name, 1, Int::plus)
             return handler?.invoke(ActionCall(this, screen, ctx, name, args))

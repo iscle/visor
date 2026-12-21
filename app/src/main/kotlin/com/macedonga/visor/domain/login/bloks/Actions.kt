@@ -40,7 +40,7 @@ internal class ActionCall(val session: BloksSession, val screen: BloksSession.Sc
         val tree = instance.payload.tree ?: return null
         val s = screen ?: return null
         val ui = UiBuilder(session, s).build(tree, instance.ctx)
-        return Flat.of(ui).items.mapNotNull { item ->
+        return Page.of(ui).items.mapNotNull { item ->
             when (item) {
                 is Heading -> item.text
                 is Paragraph -> item.text
@@ -71,20 +71,22 @@ internal class ActionCall(val session: BloksSession, val screen: BloksSession.Sc
 
 internal typealias Handler = ActionCall.() -> Any?
 
-/** Every Bloks action this runtime answers, by name. A name that is not here is logged, traced and skipped. */
-internal object Actions {
-    val table: Map<String, Handler> = Registry().apply {
-        core()
-        platform()
-        tree()
-    }.handlers
-}
-
 /** Where each group of actions registers its handlers. */
 internal class Registry {
     val handlers = HashMap<String, Handler>()
 
     fun on(vararg names: String, handler: Handler) = names.forEach { handlers[it] = handler }
+
+    companion object {
+        /** Every Bloks action this runtime answers, by name. A name that is not here is logged, traced and skipped. */
+        val ALL: Map<String, Handler> by lazy {
+            Registry().apply {
+                core()
+                platform()
+                tree()
+            }.handlers
+        }
+    }
 }
 
 /** State, payloads, inputs, the server, screens and dialogs, and how the login ends. */
@@ -255,7 +257,7 @@ internal fun Registry.core() {
         null
     }
     on("bk.action.mma.CompleteTokenExchangeV2") {
-        val auth = BloksJson.decode(node(0)!![41] as String) as Map<*, *>
+        val auth = (node(0)!![41] as String).decodeBloksJson() as Map<*, *>
         session.log("server completed the login (token exchange v2)")
         session.finish(BloksSession.Outcome.Token(auth["access_token"] as String))
         call(at(1))
@@ -266,5 +268,5 @@ internal fun Registry.core() {
 /** A Lispy map as JSON, every key and value through String.valueOf. */
 internal fun Any?.flatText(): String {
     val m = this as? Map<*, *> ?: return "{}"
-    return BloksJson.encode(m.entries.associate { (k, v) -> k.toString() to v.toString() }, boolsAsInts = false)
+    return (m.entries.associate { (k, v) -> k.toString() to v.toString() }).toBloksJson(boolsAsInts = false)
 }

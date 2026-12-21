@@ -14,14 +14,15 @@ data class GlassesRequest(
     val millis: Long = 0,
     /** How many times in a row the same request ended the same way. */
     val times: Int = 1,
-)
-
-/** Request log sources other than the data fetcher's, whose numbers the glasses give. */
-object RequestSource {
-    const val TUNNEL = -1
-    const val META = -2
-    const val LOCATION = -3
-    const val SMS = -4
-    const val CALLS = -5
-    const val MAPS = -6
+) {
+    // Request log sources other than the data fetcher's, whose numbers the glasses give.
+    companion object {
+        const val FROM_TUNNEL = -1
+        const val FROM_META = -2
+        const val FROM_LOCATION = -3
+        const val FROM_SMS = -4
+        const val FROM_CALLS = -5
+        const val FROM_MAPS = -6
+    }
 }
+

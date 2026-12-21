@@ -6,9 +6,9 @@ import androidx.lifecycle.viewModelScope
 import com.macedonga.visor.R
 import com.macedonga.visor.domain.model.assistant.Ear
 import com.macedonga.visor.domain.model.assistant.HearingMode
-import com.macedonga.visor.domain.model.assistant.HearingRange
 import com.macedonga.visor.domain.model.assistant.HearingRefusal
 import com.macedonga.visor.domain.model.assistant.HearingRun
+import com.macedonga.visor.domain.model.assistant.HearingState
 import com.macedonga.visor.domain.model.assistant.Thresholds
 import com.macedonga.visor.domain.repository.assistant.HearingRepository
 import com.macedonga.visor.domain.repository.settings.FeatureRepository
@@ -73,15 +73,15 @@ class HearingTestViewModel @Inject constructor(private val hearing: HearingRepos
     override fun nudge(up: Boolean) {
         val s = _step.value as? TestStep.Tone ?: return
         if (moving?.isActive == true) return
-        val level = (s.level + if (up) STEP_DBHL else -STEP_DBHL).coerceIn(HearingRange.MIN_DBHL, HearingRange.MAX_DBHL)
+        val level = (s.level + if (up) STEP_DBHL else -STEP_DBHL).coerceIn(HearingState.MIN_DBHL, HearingState.MAX_DBHL)
         if (level != s.level) show(s.index, level)
     }
 
     /** Can't hear it: the loudest, played again. */
     override fun loudest() {
         val s = _step.value as? TestStep.Tone ?: return
-        if (moving?.isActive == true || s.level == HearingRange.MAX_DBHL) return
-        show(s.index, HearingRange.MAX_DBHL)
+        if (moving?.isActive == true || s.level == HearingState.MAX_DBHL) return
+        show(s.index, HearingState.MAX_DBHL)
     }
 
     override fun next() {

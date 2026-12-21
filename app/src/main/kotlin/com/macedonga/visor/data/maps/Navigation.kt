@@ -1,9 +1,9 @@
 package com.macedonga.visor.data.maps
 
-import com.macedonga.visor.data.glasses.connection.SessionWatcher
 import android.content.Context
 import com.macedonga.visor.R
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
+import com.macedonga.visor.data.glasses.connection.SessionWatcher
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.Responder
@@ -27,7 +27,7 @@ import com.macedonga.visor.data.proto.meta.wearable.companion.navigation.routeRe
 import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.glasses.isDisplayBuild
-import com.macedonga.visor.domain.model.log.RequestSource
+import com.macedonga.visor.domain.model.log.GlassesRequest
 import com.macedonga.visor.domain.util.runSuspendCatching
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.util.UUID
@@ -117,7 +117,7 @@ class Navigation @Inject constructor(
         val geo = place.geo
         val title = place.title.ifBlank { "place" }
         val to = if (geo.hasLat()) LatLng(geo.lat, geo.lng) else null
-        val logId = requests.start("route://$title", RequestSource.MAPS, "walking")
+        val logId = requests.start("route://$title", GlassesRequest.FROM_MAPS, "walking")
         if (s.guiding.get()) return answerRoute(
             s,
             requestId,
@@ -184,7 +184,7 @@ class Navigation @Inject constructor(
         if (!s.guiding.compareAndSet(false, true)) return
         s.notified = -1
         s.offTicks = 0
-        s.logId = requests.start("guide://${s.title}", RequestSource.MAPS, "walking")
+        s.logId = requests.start("guide://${s.title}", GlassesRequest.FROM_MAPS, "walking")
         position.use()
         s.spot = Spot(route.line[0], 0, 0.0)
         sendUpdate(s, route, STATE_STARTED, NAVIGATOR_ON_ROUTE, 0)

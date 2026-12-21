@@ -78,7 +78,6 @@ import com.macedonga.visor.domain.login.bloks.BloksSession
 import com.macedonga.visor.domain.login.bloks.Button
 import com.macedonga.visor.domain.login.bloks.Event
 import com.macedonga.visor.domain.login.bloks.Field
-import com.macedonga.visor.domain.login.bloks.Flat
 import com.macedonga.visor.domain.login.bloks.Heading
 import com.macedonga.visor.domain.login.bloks.Page
 import com.macedonga.visor.domain.login.bloks.Paragraph
@@ -112,7 +111,7 @@ fun NativeLoginPage(onDone: () -> Unit, model: NativeLoginViewModel = hiltViewMo
     WindowFlags(secure, keepOn)
     val dateAsk by model.dateAsk.collectAsStateWithLifecycle()
     DateAsked(dateAsk, model::dateAnswered)
-    val screen = remember(s?.version) { Flat.of(s?.ui, s?.title) }
+    val screen = remember(s?.version) { Page.of(s?.ui, s?.title) }
     val back = { screen.back?.let(session::run) ?: session.back() }
     BackHandler(onBack = back)
     Column(

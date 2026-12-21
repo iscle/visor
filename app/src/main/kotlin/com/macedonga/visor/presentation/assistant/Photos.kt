@@ -16,7 +16,7 @@ import java.io.File
 @Composable
 fun rememberDiaryPhoto(path: String?, side: Int = 1080): State<Bitmap?> = key(path) {
     val context = LocalContext.current
-    rememberBitmap(path?.let { Images.request(context, File(it), "$it:$side").size(side).scale(Scale.FILL).allowHardware(false).build() })
+    rememberBitmap(path?.let { Images(context).request(File(it), "$it:$side").size(side).scale(Scale.FILL).allowHardware(false).build() })
 }
 
 /** A picture's colour as one value, for the light to lean towards. */

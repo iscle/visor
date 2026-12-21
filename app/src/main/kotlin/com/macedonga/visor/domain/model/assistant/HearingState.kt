@@ -71,4 +71,15 @@ data class HearingState(
         val modes = if (feature == Feature.CONVERSATION_FOCUS) setOf(HearingMode.FOCUS, HearingMode.UNSET) else setOf(HearingMode.CORRECTION, HearingMode.CORRECTION_NARROW)
         return if (mode in modes) run else HearingRun.OFF
     }
+
+    // What the hearing features take.
+    companion object {
+        const val MIN_VOLUME = -2
+        const val MAX_VOLUME = 2
+        const val DEFAULT_VOLUME = 1
+        const val MIN_TONE = -3
+        const val MAX_TONE = 3
+        const val MIN_DBHL = 10
+        const val MAX_DBHL = 70
+    }
 }

@@ -51,11 +51,11 @@ import com.macedonga.visor.presentation.gallery.GalleryItem
 import com.macedonga.visor.presentation.gallery.durationWords
 import com.macedonga.visor.presentation.language.unavailableLanguageSettings
 import com.macedonga.visor.presentation.language.voiceLanguageName
+import com.macedonga.visor.util.DerivedState
 import com.macedonga.visor.util.allows
 import com.macedonga.visor.util.contentUri
 import com.macedonga.visor.util.isLocalAddress
 import com.macedonga.visor.util.temperatureWords
-import com.macedonga.visor.util.DerivedState
 import com.macedonga.visor.util.webOrigin
 import java.time.LocalDate
 import java.time.ZoneId
@@ -142,7 +142,7 @@ class ModelTest {
             ),
             verdicts,
         )
-        assertEquals(listOf("verified", "evicted", "unverified", "unverified"), Diagnosis.entries.map { BundleState.UNVERIFIED.stateAfter(it) })
+        assertEquals(listOf("verified", "evicted", "unverified", "unverified"), Diagnosis.entries.map { BundleState.UNVERIFIED.value.stateAfter(it) })
     }
 
     @Test fun `a build names the model`() {

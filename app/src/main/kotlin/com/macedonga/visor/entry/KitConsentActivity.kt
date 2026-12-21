@@ -9,7 +9,7 @@ import com.macedonga.visor.data.kit.KitGrants
 import com.macedonga.visor.kit.protocol.KitProtocol
 import com.macedonga.visor.kit.protocol.Scope
 import com.macedonga.visor.presentation.kit.KitConsentSheet
-import com.macedonga.visor.presentation.kit.KitScopes
+import com.macedonga.visor.presentation.kit.known
 import com.macedonga.visor.presentation.theme.VisorTheme
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
@@ -33,7 +33,7 @@ class KitConsentActivity : ComponentActivity() {
         }
         answer(app)
         // A scope this Visor does not know cannot be granted: the result shows the app does not hold it.
-        val asked = intent.getStringArrayExtra(KitProtocol.EXTRA_SCOPES).orEmpty().map(::Scope).filter { it in KitScopes.KNOWN }
+        val asked = intent.getStringArrayExtra(KitProtocol.EXTRA_SCOPES).orEmpty().map(::Scope).filter { it in Scope.known }
         val missing = asked.toSet() - grants.scopesOf(app)
         if (missing.isEmpty()) return finish()
 

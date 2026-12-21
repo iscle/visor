@@ -13,7 +13,6 @@ import com.macedonga.visor.domain.model.assistant.McpServer
 import com.macedonga.visor.domain.model.assistant.McpStatus
 import com.macedonga.visor.domain.model.assistant.McpTool
 import com.macedonga.visor.domain.model.assistant.OAuthGrant
-import com.macedonga.visor.domain.model.assistant.OAuthRedirects
 import com.macedonga.visor.domain.model.assistant.Probe
 import com.macedonga.visor.domain.model.assistant.ServerInfo
 import com.macedonga.visor.domain.model.assistant.SignIn
@@ -311,7 +310,7 @@ class McpHub @Inject constructor(
                     issuer = at.issuer, authorizationEndpoint = at.authorizationEndpoint, tokenEndpoint = at.tokenEndpoint,
                     clientId = s.clientId.trim(), clientSecret = s.clientSecret.trim(),
                     tokenAuth = if (s.clientSecret.isBlank()) "none" else "client_secret_post",
-                    redirectUri = s.redirect.ifEmpty { OAuthRedirects.APP },
+                    redirectUri = s.redirect.ifEmpty { McpServer.REDIRECT },
                     scope = at.scope, resource = at.resource, manualClient = true,
                 )
                 kept != null -> kept.copy(authorizationEndpoint = at.authorizationEndpoint, tokenEndpoint = at.tokenEndpoint, scope = at.scope, resource = at.resource)
@@ -320,17 +319,17 @@ class McpHub @Inject constructor(
                     return
                 }
                 else -> try {
-                    oauth.register(at, OAuthRedirects.APP)
+                    oauth.register(at, McpServer.REDIRECT)
                 } catch (refused: RedirectRefused) {
-                    oauth.register(at, OAuthRedirects.LOOPBACK)
+                    oauth.register(at, McpServer.LOOPBACK_REDIRECT)
                 }
             }
             // The registration is kept at once, so trying again does not register Visor a second time.
             if (!grant.manualClient) store.update(id) { it.copy(oauth = grant.copy(accessToken = it.oauth?.accessToken.orEmpty(), refreshToken = it.oauth?.refreshToken.orEmpty(), expiresAt = it.oauth?.expiresAt ?: 0)) }
             val state = OAuth.secret(32)
             val verifier = OAuth.secret(64)
-            val loopback = if (grant.redirectUri == OAuthRedirects.LOOPBACK) {
-                scope.launch { withTimeoutOrNull(SIGN_IN_MS) { runSuspendCatching { OAuthRedirects.LOOPBACK_PORT.awaitLoopback() }.getOrNull() }?.let(::complete) }
+            val loopback = if (grant.redirectUri == McpServer.LOOPBACK_REDIRECT) {
+                scope.launch { withTimeoutOrNull(SIGN_IN_MS) { runSuspendCatching { McpServer.LOOPBACK_PORT.awaitLoopback() }.getOrNull() }?.let(::complete) }
             } else null
             pending = Pending(id, state, verifier, grant, loopback)
             val page = oauth.authorizeUrl(grant, state, verifier)

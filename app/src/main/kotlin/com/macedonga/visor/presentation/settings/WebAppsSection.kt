@@ -56,7 +56,8 @@ import com.macedonga.visor.presentation.components.SheetTitle
 import com.macedonga.visor.presentation.components.Spinner
 import com.macedonga.visor.presentation.components.ToggleRow
 import com.macedonga.visor.presentation.components.VisorSheet
-import com.macedonga.visor.presentation.kit.KitScopes
+import com.macedonga.visor.presentation.kit.known
+import com.macedonga.visor.presentation.kit.nameRes
 import com.macedonga.visor.presentation.theme.Visor
 import com.macedonga.visor.util.webOrigin
 
@@ -247,9 +248,9 @@ private fun AppSheet(
             )
             SectionLabel(stringResource(R.string.webapps_access))
             // Raw DataX stays with Developer mode's own clients.
-            for (s in KitScopes.KNOWN - Scope.RAW) {
+            for (s in Scope.known - Scope.RAW) {
                 ToggleRow(
-                    KitScopes.NAME[s]?.let { stringResource(it) } ?: s.id, s in scopes,
+                    s.nameRes?.let { stringResource(it) } ?: s.id, s in scopes,
                     { scopes = if (it) scopes + s else scopes - s },
                     locked = saving,
                 )
@@ -277,7 +278,7 @@ private fun AppSheet(
 
 @Composable
 private fun scopeList(scopes: Set<Scope>): String =
-    scopes.map { scope -> KitScopes.NAME[scope]?.let { stringResource(it) } ?: scope.id }.joinToString(", ")
+    scopes.map { scope -> scope.nameRes?.let { stringResource(it) } ?: scope.id }.joinToString(", ")
 
 /** What a web app's sheet shows of its access and of a save under way. */
 private data class AppSheetUi(

@@ -9,7 +9,7 @@ import com.macedonga.visor.data.storage.PerPair
 import com.macedonga.visor.data.storage.Stores
 import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.assistant.FocusStyle
-import com.macedonga.visor.domain.model.assistant.HearingRange
+import com.macedonga.visor.domain.model.assistant.HearingState
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.glasses.parseBuild
 import com.macedonga.visor.domain.model.settings.ConfigState
@@ -187,7 +187,7 @@ class Features @Inject constructor(
     override fun startFocus() = hearing.start(_focus.value.first)
 
     override fun tuneFocus(style: FocusStyle, volume: Int) {
-        val v = volume.coerceIn(HearingRange.MIN_VOLUME, HearingRange.MAX_VOLUME)
+        val v = volume.coerceIn(HearingState.MIN_VOLUME, HearingState.MAX_VOLUME)
         _focus.value = style to v
         keep { it.copy(focusStyle = style, focusVolume = v) }
         if (ready) hearing.tune(style, v)
@@ -378,7 +378,7 @@ class Features @Inject constructor(
         val restartBoot: String? = null,
         val holdBefore: String? = null,
         val focusStyle: FocusStyle = FocusStyle.STANDARD,
-        val focusVolume: Int = HearingRange.DEFAULT_VOLUME,
+        val focusVolume: Int = HearingState.DEFAULT_VOLUME,
         val focusOnWear: Boolean = false,
         val hearingTested: Boolean = false,
     )

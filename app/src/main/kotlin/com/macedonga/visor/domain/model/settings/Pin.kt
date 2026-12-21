@@ -3,19 +3,19 @@ package com.macedonga.visor.domain.model.settings
 import kotlinx.coroutines.flow.StateFlow
 
 /** A pin id taken apart. */
-sealed interface Pin
+sealed interface Pin {
+    companion object {
+        fun glassesId(key: String) = "g:$key"
+        fun visorId(id: String) = "v:$id"
+        fun featureId(id: String) = "f:$id"
+    }
+}
 
 data class GlassesPin(val key: String) : Pin
 
 data class TogglePin(val id: String) : Pin
 
 data class FeaturePin(val id: String) : Pin
-
-object PinId {
-    fun glasses(key: String) = "g:$key"
-    fun visor(id: String) = "v:$id"
-    fun feature(id: String) = "f:$id"
-}
 
 fun String.toPin(): Pin? = when {
     this.startsWith("g:") -> GlassesPin(this.drop(2))

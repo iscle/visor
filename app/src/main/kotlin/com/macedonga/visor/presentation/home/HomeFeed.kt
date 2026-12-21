@@ -105,12 +105,12 @@ import com.macedonga.visor.presentation.theme.Visor
 import com.macedonga.visor.util.contentUri
 import com.macedonga.visor.util.sizeWords
 import com.macedonga.visor.util.temperatureWords
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.time.Instant
 import java.time.ZoneId
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** One clock for the home's entrance, run once per launch after the mark lets go; [firstVisit] false starts it at its end. */
 @Composable
@@ -594,7 +594,7 @@ fun WaitingCard(
 @Composable
 private fun Thumb(file: File?, more: Int, modifier: Modifier, soften: Dp = 0.dp) {
     val context = LocalContext.current
-    val request = remember(file) { file?.let { Images.preview(context, it, THUMB_PX) } }
+    val request = remember(file) { file?.let { Images(context).preview(it, THUMB_PX) } }
     val bitmap by produceState(request?.let(context.imageLoader::cached), file) {
         value = request?.let { context.imageLoader.load(it) }
     }
@@ -690,7 +690,7 @@ fun MomentCard(moment: List<PhoneShot>, onOpen: () -> Unit, modifier: Modifier) 
 private fun ShotImage(shot: PhoneShot, modifier: Modifier) {
     Box(modifier.background(Visor.colors.control)) {
         AsyncImage(
-            Images.thumb(LocalContext.current, shot.contentUri, SHOT_PX),
+            Images(LocalContext.current).thumb(shot.contentUri, SHOT_PX),
             null,
             Modifier.fillMaxSize(),
             contentScale = ContentScale.Crop

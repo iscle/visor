@@ -348,9 +348,9 @@ class Interpreter {
                 if (radix !in 2..36) throw BloksException("radix parameter of string.ValueOfNumberInBase must be between 2 and 36")
                 java.lang.Long.toString((v[0] as Number).toLong(), radix)
             }
-            on("bk.action.string.JsonEncode", "bk.action.string.JsonEncodeV2") { v -> BloksJson.encode(v.getOrNull(0), boolsAsInts = true) }
-            on("bk.action.string.JsonEncodeV3") { v -> BloksJson.encode(v.getOrNull(0), boolsAsInts = false) }
-            on("bk.action.string.JsonDecode", "bk.action.string.JsonDecodeArray") { v -> (v.getOrNull(0) as? String)?.let(BloksJson::decode) }
+            on("bk.action.string.JsonEncode", "bk.action.string.JsonEncodeV2") { v -> v.getOrNull(0).toBloksJson(boolsAsInts = true) }
+            on("bk.action.string.JsonEncodeV3") { v -> v.getOrNull(0).toBloksJson(boolsAsInts = false) }
+            on("bk.action.string.JsonDecode", "bk.action.string.JsonDecodeArray") { v -> (v.getOrNull(0) as? String)?.decodeBloksJson() }
             on("bk.action.string.Join") { v -> (v[1] as List<*>).joinToString(v[0] as String) { it as String } }
             on("bk.action.string.Contains") { v -> (v[0] as String).contains(v[1] as String) }
             on("bk.action.string.StartsWith") { v -> (v[0] as String).startsWith(v[1] as String) }

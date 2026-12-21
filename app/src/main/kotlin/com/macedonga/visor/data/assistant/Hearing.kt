@@ -23,12 +23,15 @@ import com.macedonga.visor.domain.model.assistant.Ear
 import com.macedonga.visor.domain.model.assistant.FocusStyle
 import com.macedonga.visor.domain.model.assistant.HearingCause
 import com.macedonga.visor.domain.model.assistant.HearingMode
-import com.macedonga.visor.domain.model.assistant.HearingRange
 import com.macedonga.visor.domain.model.assistant.HearingRefusal
 import com.macedonga.visor.domain.model.assistant.HearingRun
 import com.macedonga.visor.domain.model.assistant.HearingState
 import com.macedonga.visor.domain.model.assistant.Thresholds
 import com.macedonga.visor.domain.repository.assistant.HearingRepository
+import java.util.UUID
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlin.random.Random
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -39,10 +42,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withTimeoutOrNull
-import java.util.UUID
-import javax.inject.Inject
-import javax.inject.Singleton
-import kotlin.random.Random
 
 /** The glasses' hearing service: conversation focus and hearing correction report their state here and take their sound. */
 const val SVC_HEARING = 31337
@@ -204,7 +203,7 @@ class Hearing @Inject constructor(private val connection: GlassesConnection) : R
             playTone {
                 this.side = ear.side.toInt()
                 frequency = hz
-                dbHL = dbHl.coerceIn(HearingRange.MIN_DBHL, HearingRange.MAX_DBHL)
+                dbHL = dbHl.coerceIn(HearingState.MIN_DBHL, HearingState.MAX_DBHL)
                 this.enabled = on
                 requestId = Random.nextInt(1, Int.MAX_VALUE)
             }.toByteArray(),
@@ -216,9 +215,9 @@ class Hearing @Inject constructor(private val connection: GlassesConnection) : R
         val answer = CompletableDeferred<Boolean>()
         fitAnswer = answer
         fun side(t: Thresholds) = hearingSideInput {
-            dBHLFreq1000 = t.at1k.coerceIn(HearingRange.MIN_DBHL, HearingRange.MAX_DBHL)
-            dBHLFreq2000 = t.at2k.coerceIn(HearingRange.MIN_DBHL, HearingRange.MAX_DBHL)
-            dBHLFreq4000 = t.at4k.coerceIn(HearingRange.MIN_DBHL, HearingRange.MAX_DBHL)
+            dBHLFreq1000 = t.at1k.coerceIn(HearingState.MIN_DBHL, HearingState.MAX_DBHL)
+            dBHLFreq2000 = t.at2k.coerceIn(HearingState.MIN_DBHL, HearingState.MAX_DBHL)
+            dBHLFreq4000 = t.at4k.coerceIn(HearingState.MIN_DBHL, HearingState.MAX_DBHL)
         }
         sendHearing(MT_HEARING_INPUTS, hearingInputs {
             this.left = side(left)
@@ -231,9 +230,9 @@ class Hearing @Inject constructor(private val connection: GlassesConnection) : R
 
     override fun tuneCorrection(tone: CorrectionTone) {
         val t = tone.copy(
-            volume = tone.volume.coerceIn(HearingRange.MIN_TONE, HearingRange.MAX_TONE),
-            sharpness = tone.sharpness.coerceIn(HearingRange.MIN_TONE, HearingRange.MAX_TONE),
-            balance = tone.balance.coerceIn(HearingRange.MIN_TONE, HearingRange.MAX_TONE),
+            volume = tone.volume.coerceIn(HearingState.MIN_TONE, HearingState.MAX_TONE),
+            sharpness = tone.sharpness.coerceIn(HearingState.MIN_TONE, HearingState.MAX_TONE),
+            balance = tone.balance.coerceIn(HearingState.MIN_TONE, HearingState.MAX_TONE),
         )
         sendHearing(
             MT_PERSONALIZATION,
@@ -255,7 +254,7 @@ class Hearing @Inject constructor(private val connection: GlassesConnection) : R
 
     /** The style and how much louder the voice is (-2 to 2): applied at once while it runs, kept for next time otherwise. */
     fun tune(style: FocusStyle, volume: Int) {
-        val v = volume.coerceIn(HearingRange.MIN_VOLUME, HearingRange.MAX_VOLUME)
+        val v = volume.coerceIn(HearingState.MIN_VOLUME, HearingState.MAX_VOLUME)
         sendHearing(
             MT_USER_SETTING,
             userSetting {

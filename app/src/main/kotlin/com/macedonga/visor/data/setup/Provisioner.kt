@@ -88,7 +88,7 @@ class Provisioner @Inject constructor(
                             serial = result.serial,
                             createdAt = Instant.now().isoSeconds(),
                             provenance = "change-owner",
-                            state = BundleState.UNVERIFIED,
+                            state = BundleState.UNVERIFIED.value,
                             devicePublicKey = result.deviceEcPublicKey
                                 ?: result.deviceCert.devicePublicKey(),
                         ),

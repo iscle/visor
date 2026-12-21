@@ -77,7 +77,7 @@ internal fun Registry.tree() {
         val params = node(0)?.get(38) as? Map<*, *> ?: emptyMap<Any, Any>()
         val appId = params["__infra__app_id"] as String
         val container = params["__infra__container_config_id"] ?: 16542
-        val query = BloksJson.encode(mapOf("params" to mapOf("__infra__container_config_id" to container)), boolsAsInts = false)
+        val query = mapOf("params" to mapOf("__infra__container_config_id" to container)).toBloksJson(boolsAsInts = false)
         session.request("screen $appId", { session.client.component(appId, query) }, { payload -> session.push(appId, payload, params) })
         null
     }
@@ -241,13 +241,13 @@ internal fun Registry.tree() {
 }
 
 /** A component tree written as Lispy maps, read back as nodes. */
-private fun inflate(x: Any?): Node? = runCatching { Payload.convert(Json.parseToJsonElement(BloksJson.encode(x, boolsAsInts = false))) as? Node }.getOrNull()
+private fun inflate(x: Any?): Node? = runCatching { Payload.convert(Json.parseToJsonElement(x.toBloksJson(boolsAsInts = false))) as? Node }.getOrNull()
 
 private fun List<Any?>.indexOfChild(id: String): Int = indexOfFirst { (it as? Node)?.get(BloksSession.ID)?.toString() == id }
 
 /** A legacy-stack screen: loaded with the root query, sent only its "params" entry. */
 private fun ActionCall.legacy(appId: String, params: Map<*, *>, name: String?): Any? {
-    val sent = BloksJson.encode(params["params"]?.let { mapOf("params" to it.toString()) } ?: emptyMap<String, String>(), boolsAsInts = false)
+    val sent = (params["params"]?.let { mapOf("params" to it.toString()) } ?: emptyMap<String, String>()).toBloksJson(boolsAsInts = false)
     session.request("screen $appId", { session.client.screen(appId, sent) }, { payload ->
         session.push(appId, payload, params) { this.name = name }
     })

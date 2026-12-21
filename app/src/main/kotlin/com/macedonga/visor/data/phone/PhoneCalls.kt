@@ -15,7 +15,7 @@ import com.macedonga.visor.data.proto.meta.communicate.loadCallLogResponse
 import com.macedonga.visor.data.proto.meta.wearable.phonebooksync.PhoneBookSyncRequest
 import com.macedonga.visor.data.proto.meta.wearable.phonebooksync.phoneBookSyncResponse
 import com.macedonga.visor.di.CoroutineScopes
-import com.macedonga.visor.domain.model.log.RequestSource
+import com.macedonga.visor.domain.model.log.GlassesRequest
 import com.macedonga.visor.domain.util.VisorJson
 import com.macedonga.visor.util.allows
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -73,7 +73,7 @@ class PhoneCalls @Inject constructor(
             runCatching { PhoneBookSyncRequest.parseFrom(message.payload).requestId }.getOrDefault("")
         val reply = DataXConnection.mirror(message.info.channelId)
         scope.launch {
-            val id = requests.start("calls://sync", RequestSource.CALLS)
+            val id = requests.start("calls://sync", GlassesRequest.FROM_CALLS)
             try {
                 val calls =
                     if (context.allows(Manifest.permission.READ_CALL_LOG)) recent(MAX_CALLS) else null
@@ -114,7 +114,7 @@ class PhoneCalls @Inject constructor(
     fun loadCallLog(request: LoadCallLogRequest, reply: Int, mux: DataXConnection) {
         scope.launch {
             val provider = request.providerValue
-            val id = requests.start("calls://recent/$provider", RequestSource.CALLS)
+            val id = requests.start("calls://recent/$provider", GlassesRequest.FROM_CALLS)
             try {
                 val count =
                     request.count.takeIf { it > 0 }?.coerceAtMost(MAX_CALLS) ?: DEFAULT_RECENT

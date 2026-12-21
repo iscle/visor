@@ -19,7 +19,6 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.macedonga.visor.R
 import com.macedonga.visor.domain.model.log.GlassesRequest
-import com.macedonga.visor.domain.model.log.RequestSource
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.components.ConfirmSheet
 import com.macedonga.visor.presentation.components.Footnote
@@ -97,12 +96,12 @@ private fun RequestRow(r: GlassesRequest) {
             r.bytes.takeIf { it > 0 }?.let { context.sizeWords(it) },
             r.millis.takeIf { r.outcome != null }?.let { "$it ms" },
             when (r.source) {
-                RequestSource.TUNNEL -> stringResource(R.string.requests_tunnel)
-                RequestSource.META -> stringResource(R.string.requests_meta)
-                RequestSource.LOCATION -> stringResource(R.string.requests_location)
-                RequestSource.SMS -> stringResource(R.string.requests_sms)
-                RequestSource.CALLS -> stringResource(R.string.requests_calls)
-                RequestSource.MAPS -> stringResource(R.string.requests_maps)
+                GlassesRequest.FROM_TUNNEL -> stringResource(R.string.requests_tunnel)
+                GlassesRequest.FROM_META -> stringResource(R.string.requests_meta)
+                GlassesRequest.FROM_LOCATION -> stringResource(R.string.requests_location)
+                GlassesRequest.FROM_SMS -> stringResource(R.string.requests_sms)
+                GlassesRequest.FROM_CALLS -> stringResource(R.string.requests_calls)
+                GlassesRequest.FROM_MAPS -> stringResource(R.string.requests_maps)
                 else -> stringResource(R.string.requests_source, r.source)
             },
             r.options.ifEmpty { null },

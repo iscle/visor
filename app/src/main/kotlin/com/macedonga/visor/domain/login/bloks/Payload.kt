@@ -22,7 +22,7 @@ class Node(val type: Int, val attrs: Map<Int, Any?>) {
 
 /** A script attribute or table entry, parsed on first use. */
 class Script(val source: String) {
-    val expr: Expr by lazy { Lispy.parse(source) }
+    val expr: Expr by lazy { Expr.parse(source) }
     override fun toString() = "Script(${source.length})"
 }
 
@@ -118,7 +118,7 @@ class Payload(
         fun convert(element: JsonElement): Any? = when (element) {
             is JsonNull -> null
             is JsonPrimitive -> when {
-                element.isString -> element.content.let { if (Lispy.isScript(it)) Script(it) else it }
+                element.isString -> element.content.let { if (Expr.isScript(it)) Script(it) else it }
                 else -> element.booleanOrNull ?: element.longOrNull ?: element.doubleOrNull
             }
             is JsonArray -> element.map(::convert)
