@@ -53,6 +53,11 @@ class BluetoothLeTransport(
     @Volatile private var gatt: BluetoothGatt? = null
     @Volatile private var stream: SduStream? = null
 
+    private val plan = L2capPlan(defaultPsm)
+
+    // The channel that opened last, for a transport without a keeper.
+    @Volatile private var opened: L2capTarget? = null
+
     /** Counts closes, so a connect that was in flight when one happened does not undo it. */
     private val closes = AtomicInteger(0)
 
@@ -72,26 +77,44 @@ class BluetoothLeTransport(
         } catch (error: IllegalArgumentException) {
             throw TransportConnectException(ConnectFailure.BAD_ADDRESS, "$address is not a Bluetooth address", error)
         }
-        // The usual PSM first: reading it over GATT on a fresh link cost up to 6 s; read only when that one fails.
+        // What opened last time, or the glasses' secure PSM when the keeper has read it; else the usual PSM first:
+        // reading it over GATT on a fresh link cost up to 6 s, so it is read only when nothing known opens.
         val known = keeper?.psm
-        val first = known ?: defaultPsm
-        keeper?.note("opening L2CAP psm $first, LE link ${if (keeper.connected.value) "up" else "down"}")
-        try {
-            open(device, first, before)
-        } catch (refused: TransportConnectException) {
-            if (known != null || refused.failure == ConnectFailure.PERMISSION_REFUSED) throw refused
-            val read = withTimeoutOrNull(GATT_MS) { readPsm(device) }
-            if (read == null || read == first) throw refused
-            keeper?.note("opening L2CAP psm $read, as the glasses name it")
-            open(device, read, before)
+        val remembered = keeper?.opened ?: opened
+        val tried = HashSet<L2capTarget>()
+        var refused: TransportConnectException? = null
+        suspend fun tryAll(targets: List<L2capTarget>): Boolean {
+            for (target in targets) {
+                if (!tried.add(target)) continue
+                keeper?.note("opening ${target.describe()}, LE link ${if (keeper.connected.value) "up" else "down"}")
+                try {
+                    open(device, target, before)
+                    opened = target
+                    keeper?.opened = target
+                    return true
+                } catch (error: TransportConnectException) {
+                    if (error.failure == ConnectFailure.PERMISSION_REFUSED) throw error
+                    refused = error
+                }
+            }
+            return false
         }
+        if (tryAll(plan.targets(remembered, known))) return
+        if (known == null) {
+            val read = withTimeoutOrNull(GATT_MS) { readPsm(device) }
+            if (read != null) {
+                keeper?.note("the glasses name $read")
+                if (tryAll(plan.targets(remembered, read))) return
+            }
+        }
+        throw checkNotNull(refused)
     }
 
     @SuppressLint("MissingPermission")
-    private suspend fun open(device: BluetoothDevice, psm: Int, before: Int) {
+    private suspend fun open(device: BluetoothDevice, target: L2capTarget, before: Int) {
         withContext(ioDispatcher) {
             val opening = try {
-                device.createInsecureL2capChannel(psm)
+                if (target.secure) device.createL2capChannel(target.psm) else device.createInsecureL2capChannel(target.psm)
             } catch (error: SecurityException) {
                 throw TransportConnectException(ConnectFailure.PERMISSION_REFUSED, "Visor may not use Bluetooth yet", error)
             }
@@ -113,7 +136,7 @@ class BluetoothLeTransport(
             } catch (error: IOException) {
                 runCatching { opening.close() }
                 val why = if (timedOut.get()) "no answer in ${L2CAP_OPEN_MS / 1000} s" else error.message
-                throw TransportConnectException(ConnectFailure.NO_ANSWER, "the glasses did not open L2CAP psm $psm: $why", error)
+                throw TransportConnectException(ConnectFailure.NO_ANSWER, "the glasses did not open ${target.describe()}: $why", error)
             } finally {
                 watchdog.cancel()
             }
@@ -150,8 +173,8 @@ class BluetoothLeTransport(
 
     /** The PSM from the glasses' GATT characteristic, when the keeper has not read it yet. */
     @SuppressLint("MissingPermission")
-    private suspend fun readPsm(device: BluetoothDevice): Int? {
-        val result = CompletableDeferred<Int?>()
+    private suspend fun readPsm(device: BluetoothDevice): PsmValues? {
+        val result = CompletableDeferred<PsmValues?>()
         val callback = object : BluetoothGattCallback() {
             override fun onConnectionStateChange(g: BluetoothGatt, status: Int, newState: Int) {
                 if (newState == BluetoothProfile.STATE_CONNECTED) g.discoverServices() else if (newState == BluetoothProfile.STATE_DISCONNECTED) result.complete(null)
@@ -163,13 +186,13 @@ class BluetoothLeTransport(
             }
 
             override fun onCharacteristicRead(g: BluetoothGatt, characteristic: BluetoothGattCharacteristic, value: ByteArray, status: Int) {
-                result.complete(if (status == BluetoothGatt.GATT_SUCCESS) value.psm() else null)
+                result.complete(if (status == BluetoothGatt.GATT_SUCCESS) PsmValues.parse(value) else null)
             }
 
             @Deprecated("Before Android 13 the value comes on the characteristic.")
             @Suppress("DEPRECATION")
             override fun onCharacteristicRead(g: BluetoothGatt, characteristic: BluetoothGattCharacteristic, status: Int) {
-                result.complete(if (status == BluetoothGatt.GATT_SUCCESS) characteristic.value?.let(ByteArray::psm) else null)
+                result.complete(if (status == BluetoothGatt.GATT_SUCCESS) characteristic.value?.let(PsmValues::parse) else null)
             }
         }
         gatt = device.connectGatt(context, false, callback, BluetoothDevice.TRANSPORT_LE)
@@ -182,14 +205,7 @@ class BluetoothLeTransport(
     }
 }
 
-/**
- * The PSM characteristic is 16-bit little-endian words, e.g. `00 00 81 00`; the channel's PSM is the word in the LE
- * dynamic range, else the fixed one.
- */
-internal fun ByteArray.psm(): Int? {
-    val words = (0 until this.size / 2).map { (this[it * 2].toInt() and 0xFF) or ((this[it * 2 + 1].toInt() and 0xFF) shl 8) }
-    return words.firstOrNull { it in 0x80..0xFF } ?: words.firstOrNull { it in 0x01..0x7F }
-}
+private fun L2capTarget.describe(): String = "${if (secure) "secure" else "insecure"} L2CAP psm $psm"
 
 /**
  * LE first, as the Meta app: the glasses keep that link folded and in the case, so the session lives through their

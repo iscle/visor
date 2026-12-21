@@ -38,8 +38,11 @@ class DefaultLePresenceRepository @Inject constructor(@ApplicationContext privat
 
     @Volatile private var device: BluetoothDevice? = null
 
-    @Volatile var psm: Int? = null
+    @Volatile var psm: PsmValues? = null
         private set
+
+    /** The L2CAP channel that last opened to the held glasses, tried first next time. */
+    @Volatile var opened: L2capTarget? = null
 
     @Volatile private var gatt: BluetoothGatt? = null
     @Volatile private var highPriority = false
@@ -83,6 +86,7 @@ class DefaultLePresenceRepository @Inject constructor(@ApplicationContext privat
         gatt = null
         device = null
         psm = null
+        opened = null
         _connected.value = false
     }
 
@@ -110,14 +114,14 @@ class DefaultLePresenceRepository @Inject constructor(@ApplicationContext privat
         }
 
         override fun onCharacteristicRead(g: BluetoothGatt, characteristic: BluetoothGattCharacteristic, value: ByteArray, status: Int) {
-            psm = value.psm()
+            psm = PsmValues.parse(value)
             note("psm $psm (status $status)")
         }
 
         @Deprecated("Before Android 13 the value comes on the characteristic.")
         @Suppress("DEPRECATION")
         override fun onCharacteristicRead(g: BluetoothGatt, characteristic: BluetoothGattCharacteristic, status: Int) {
-            psm = characteristic.value?.let(ByteArray::psm)
+            psm = characteristic.value?.let(PsmValues::parse)
             note("psm $psm (status $status)")
         }
     }
