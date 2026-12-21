@@ -58,6 +58,13 @@ import com.macedonga.visor.data.live.DefaultLiveFrameRepository
 import com.macedonga.visor.data.live.DefaultLiveOutputRepository
 import com.macedonga.visor.data.live.DefaultLiveRepository
 import com.macedonga.visor.data.live.DefaultScreencastRepository
+import com.macedonga.visor.data.live.LiveAppStart
+import com.macedonga.visor.data.live.LiveControl
+import com.macedonga.visor.data.live.LiveDevice
+import com.macedonga.visor.data.live.LiveLadder
+import com.macedonga.visor.data.live.LiveNotes
+import com.macedonga.visor.data.live.LiveWifiSession
+import com.macedonga.visor.data.live.StreamProto
 import com.macedonga.visor.data.log.DefaultEventLogRepository
 import com.macedonga.visor.data.maps.MapsStore
 import com.macedonga.visor.data.maps.MapsSupport
@@ -187,7 +194,7 @@ class ServiceBytesTest {
         app.getSystemService(WifiManager::class.java).isWifiEnabled = true
         val store = DefaultOwnedPairsRepository(folder(), KeystoreSealer(), Dispatchers.IO)
         val albums = DefaultAlbumRepository(app, OwnDisk().stores, testScopes()); val airship = AirshipReceiver(folder())
-        val live = DefaultLiveRepository(app, glasses, DefaultLiveFrameRepository(), store, { _, _ -> error("no other link") }, LinkMeter(), DefaultLiveOutputRepository(app, albums, testScopes(), ioDispatcher = Dispatchers.IO), mhz, scopes = testScopes(), ioDispatcher = Dispatchers.IO)
+        val live = liveStream(glasses, store, { _, _ -> error("no other link") }, mhz, albums)
         val media = media(glasses, airship)
         val able = WifiLink(app, glasses, DefaultWifiNetworkRepository(glasses, testScopes(), snApp = SnApp()), mhz, { live }, { media }, { DefaultScreencastRepository(glasses, DefaultGlassesConfigRepository(app, glasses, airship, media, testScopes(), ioDispatcher = Dispatchers.IO), live, testScopes()) }, log, testScopes())
         val other = LeaseService(log) { able }
@@ -344,11 +351,18 @@ class ServiceBytesTest {
         }
     }
 
+    private fun liveStream(glasses: DefaultGlassesRepository, store: DefaultOwnedPairsRepository, hosts: SessionHostFactory, mhz: LastFrequency, albums: DefaultAlbumRepository): DefaultLiveRepository {
+        val notes = LiveNotes(); val device = LiveDevice(glasses); val appStart = LiveAppStart(SnApp(), notes); val meter = LinkMeter()
+        val wifi = LiveWifiSession(app, glasses, store, hosts, meter, mhz, device = device, appStart = appStart, notes = notes, scopes = testScopes(), ioDispatcher = Dispatchers.IO)
+        val outputs = DefaultLiveOutputRepository(app, albums, testScopes(), ioDispatcher = Dispatchers.IO)
+        return DefaultLiveRepository(app, glasses, DefaultLiveFrameRepository(), outputs, meter, wifi, LiveControl(wifi, device, StreamProto(), notes), LiveLadder(), device, appStart, notes, testScopes(), ioDispatcher = Dispatchers.IO)
+    }
+
     private fun media(glasses: DefaultGlassesRepository, airship: AirshipReceiver): DefaultMediaImportRepository {
         val stores = OwnDisk().stores; val mhz = LastFrequency(stores)
         val store = DefaultOwnedPairsRepository(folder(), KeystoreSealer(), Dispatchers.IO); val albums = DefaultAlbumRepository(app, stores, testScopes()); val hosts = SessionHostFactory { _, _ -> error("no other link") }
         val settings = DefaultGlassesSettingsRepository(glasses, RlDriveResponder(), testScopes())
-        val seen = DefaultLastSeenRepository(app, glasses, settings, DefaultLiveRepository(app, glasses, DefaultLiveFrameRepository(), store, hosts, LinkMeter(), DefaultLiveOutputRepository(app, albums, testScopes(), ioDispatcher = Dispatchers.IO), mhz, scopes = testScopes(), ioDispatcher = Dispatchers.IO), stores, testScopes())
+        val seen = DefaultLastSeenRepository(app, glasses, settings, liveStream(glasses, store, hosts, mhz, albums), stores, testScopes())
         return DefaultMediaImportRepository(app, albums, glasses, airship, store, hosts, settings, PhoneSteady(stores, settings, seen, glasses, testScopes()), KeepOnGlasses(stores), mhz, testScopes(), ioDispatcher = Dispatchers.IO)
     }
 

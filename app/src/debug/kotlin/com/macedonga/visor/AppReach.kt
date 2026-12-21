@@ -54,6 +54,12 @@ import com.macedonga.visor.data.link.DefaultLinkKindRepository
 import com.macedonga.visor.data.live.DefaultLiveFrameRepository
 import com.macedonga.visor.data.live.DefaultLiveOutputRepository
 import com.macedonga.visor.data.live.DefaultLiveRepository
+import com.macedonga.visor.data.live.LiveAppStart
+import com.macedonga.visor.data.live.LiveControl
+import com.macedonga.visor.data.live.LiveDevice
+import com.macedonga.visor.data.live.LiveLadder
+import com.macedonga.visor.data.live.LiveNotes
+import com.macedonga.visor.data.live.LiveWifiSession
 import com.macedonga.visor.data.live.DefaultLiveSettingsRepository
 import com.macedonga.visor.data.live.DefaultScreencastRepository
 import com.macedonga.visor.data.log.DefaultEventLogRepository
@@ -327,5 +333,11 @@ interface AppReach {
     fun theRecentChats(): RecentChats
     fun theSessionWatchers(): Set<@JvmSuppressWildcards SessionWatcher>
     fun theTextReplies(): TextReplies
+    fun theLiveWifi(): LiveWifiSession
+    fun theLiveControl(): LiveControl
+    fun theLiveLadder(): LiveLadder
+    fun theLiveDevice(): LiveDevice
+    fun theLiveAppStart(): LiveAppStart
+    fun theLiveNotes(): LiveNotes
     fun theDarkroomRepository(): PhotoEditRepository<Bitmap>
 }

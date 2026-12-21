@@ -58,6 +58,12 @@ import com.macedonga.visor.data.link.PeerAppInfo
 import com.macedonga.visor.data.live.DefaultLiveFrameRepository
 import com.macedonga.visor.data.live.DefaultLiveOutputRepository
 import com.macedonga.visor.data.live.DefaultLiveRepository
+import com.macedonga.visor.data.live.LiveAppStart
+import com.macedonga.visor.data.live.LiveControl
+import com.macedonga.visor.data.live.LiveDevice
+import com.macedonga.visor.data.live.LiveLadder
+import com.macedonga.visor.data.live.LiveNotes
+import com.macedonga.visor.data.live.LiveWifiSession
 import com.macedonga.visor.data.maps.MapsConstellation
 import com.macedonga.visor.data.maps.MapsStore
 import com.macedonga.visor.data.maps.MapsSupport
@@ -340,28 +346,62 @@ object ConnectionModule {
 
     @Provides
     @Singleton
+    fun liveWifi(
+        @ApplicationContext context: Context,
+        connection: DefaultGlassesRepository,
+        store: DefaultOwnedPairsRepository,
+        hosts: SessionHostFactory,
+        meter: LinkMeter,
+        lastFrequency: LastFrequency,
+        networks: DefaultWifiNetworkRepository,
+        device: LiveDevice,
+        appStart: LiveAppStart,
+        notes: LiveNotes,
+        scopes: CoroutineScopes,
+        @IoDispatcher ioDispatcher: CoroutineDispatcher,
+    ): LiveWifiSession = LiveWifiSession(
+        context,
+        connection,
+        store,
+        hosts,
+        meter,
+        lastFrequency,
+        networks,
+        device,
+        appStart,
+        notes,
+        scopes,
+        ioDispatcher = ioDispatcher,
+    )
+
+    @Provides
+    @Singleton
     fun liveStream(
         @ApplicationContext context: Context,
         connection: DefaultGlassesRepository,
         receiver: DefaultLiveFrameRepository,
-        store: DefaultOwnedPairsRepository,
-        hosts: SessionHostFactory,
-        meter: LinkMeter,
         outputs: DefaultLiveOutputRepository,
-        lastFrequency: LastFrequency,
-        networks: DefaultWifiNetworkRepository,
+        meter: LinkMeter,
+        wifi: LiveWifiSession,
+        control: LiveControl,
+        ladder: LiveLadder,
+        device: LiveDevice,
+        appStart: LiveAppStart,
+        notes: LiveNotes,
         scopes: CoroutineScopes,
         @IoDispatcher ioDispatcher: CoroutineDispatcher,
     ): DefaultLiveRepository = DefaultLiveRepository(
         context,
         connection,
         receiver,
-        store,
-        hosts,
-        meter,
         outputs,
-        lastFrequency,
-        networks,
+        meter,
+        wifi,
+        control,
+        ladder,
+        device,
+        appStart,
+        notes,
         scopes,
         ioDispatcher = ioDispatcher,
     )

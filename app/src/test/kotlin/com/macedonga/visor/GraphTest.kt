@@ -60,8 +60,8 @@ class GraphTest {
             if (same && (behind == null || first === behind.invoke(reach))) null else name
         }
         assertEquals(emptyList<String>(), failed)
-        // 72 classes with their interface, and the 12 of AppReach's last part: a getter lost is a check lost.
-        assertEquals(72 * 2 + 12, getters.size)
+        // 72 classes with their interface, and the 18 of AppReach's last part: a getter lost is a check lost.
+        assertEquals(72 * 2 + 18, getters.size)
         assertEquals(72, getters.keys.count { it + "Repository" in getters })
     }
 
