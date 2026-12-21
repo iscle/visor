@@ -7,6 +7,7 @@ import com.macedonga.visor.data.glasses.settings.GlassesSettings
 import com.macedonga.visor.data.media.GlassesConfig
 import com.macedonga.visor.data.storage.PerPair
 import com.macedonga.visor.data.storage.Stores
+import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.assistant.FocusStyle
 import com.macedonga.visor.domain.model.assistant.HearingRange
 import com.macedonga.visor.domain.model.glasses.LinkState
@@ -24,9 +25,6 @@ import com.macedonga.visor.domain.model.settings.same
 import com.macedonga.visor.domain.repository.settings.FeatureRepository
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -48,8 +46,9 @@ class Features @Inject constructor(
     private val connection: GlassesConnection,
     private val hearing: Hearing,
     stores: Stores,
+    scopes: CoroutineScopes,
 ) : FeatureRepository {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val scope = scopes.default("Features")
 
     @Volatile
     private var wearing = connection.pair.value

@@ -10,6 +10,7 @@ import com.macedonga.visor.data.glasses.settings.GlassesSettings
 import com.macedonga.visor.data.live.LiveStream
 import com.macedonga.visor.data.storage.Shelf
 import com.macedonga.visor.data.storage.Stores
+import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.glasses.GlassesLink
 import com.macedonga.visor.domain.model.glasses.GlassesState
 import com.macedonga.visor.domain.model.glasses.HINGE_CLOSED
@@ -23,9 +24,8 @@ import com.macedonga.visor.domain.model.media.LivePhase
 import com.macedonga.visor.domain.repository.glasses.LastSeenRepository
 import com.macedonga.visor.domain.util.LooseMap
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -37,8 +37,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.serialization.builtins.serializer
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /** How each pair was when last heard from, kept across launches; one per process, written by the service, read by every screen. */
 @Singleton
@@ -48,6 +46,7 @@ class LastSeen @Inject constructor(
     private val settings: GlassesSettings,
     live: LiveStream,
     stores: Stores,
+    scopes: CoroutineScopes,
 ) : LastSeenRepository {
     private val saved = stores.part(
         Shelf.PAIRS,
@@ -55,7 +54,7 @@ class LastSeen @Inject constructor(
         emptyMap(),
         LooseMap(String.serializer(), PairSeen.serializer())
     )
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val scope = scopes.default("LastSeen")
     private val savedAt = mutableMapOf<String, Long>()
     private val _seen = MutableStateFlow(saved.value)
 

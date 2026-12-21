@@ -52,6 +52,7 @@ class VoiceNoteTest {
             NoteSummary("Shopping", "Milk and bread.", listOf("Buy milk"))
         },
         graceMs = graceMs,
+        scopes = testScopes(),
     )
 
     private suspend fun until(what: String, ok: () -> Boolean) {

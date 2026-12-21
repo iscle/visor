@@ -11,6 +11,7 @@ import com.macedonga.visor.data.proto.meta.smartglasses.tar.tARDateTrigger
 import com.macedonga.visor.data.proto.meta.smartglasses.tar.tARSource
 import com.macedonga.visor.data.storage.Shelf
 import com.macedonga.visor.data.storage.Stores
+import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.assistant.Reminder
 import com.macedonga.visor.domain.model.assistant.ReminderSync
 import com.macedonga.visor.domain.model.glasses.LinkState
@@ -18,9 +19,6 @@ import com.macedonga.visor.domain.repository.assistant.ReminderRepository
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -52,8 +50,9 @@ class Reminders @Inject constructor(
     private val timers: Timers,
     private val log: EventLog,
     stores: Stores,
+    scopes: CoroutineScopes,
 ) : ReminderRepository, ReminderTars {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
+    private val scope = scopes.serialIo("Reminders")
     private val kept = stores.part(Shelf.SETTINGS, "reminders", Kept())
 
     override val reminders: StateFlow<List<Reminder>> = kept.field { k -> k.list.filterNot { it.deleted }.sortedWith(ORDER) }

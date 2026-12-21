@@ -13,6 +13,7 @@ import android.provider.MediaStore
 import com.macedonga.visor.R
 import com.macedonga.visor.data.assistant.AssistantConfigStore
 import com.macedonga.visor.data.developer.DeveloperIntents
+import com.macedonga.visor.data.developer.DeveloperIntents as I
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.glasses.connection.Shutter
 import com.macedonga.visor.data.glasses.connection.VideoKind
@@ -24,6 +25,7 @@ import com.macedonga.visor.data.media.GlassesConfig
 import com.macedonga.visor.data.media.MediaImport
 import com.macedonga.visor.data.storage.Shelf
 import com.macedonga.visor.data.storage.Stores
+import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.glasses.CAMERA_VIDEO_STARTED
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.media.CaptureType
@@ -35,9 +37,13 @@ import com.macedonga.visor.entry.DeveloperReceiver
 import com.macedonga.visor.entry.FrameService
 import com.macedonga.visor.kit.protocol.Scope
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.security.MessageDigest
+import java.security.SecureRandom
+import java.util.Base64
+import java.util.Collections
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
@@ -49,13 +55,6 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
-import java.security.MessageDigest
-import java.security.SecureRandom
-import java.util.Base64
-import java.util.Collections
-import javax.inject.Inject
-import javax.inject.Singleton
-import com.macedonga.visor.data.developer.DeveloperIntents as I
 
 /** Meta's Robusta demo switch: with it on, the glasses take a photo for the phone. */
 const val ROBUSTA = "wearables_robusta.demo_enabled"
@@ -80,6 +79,7 @@ class DeveloperMode @Inject constructor(
     private val networkClients: NetworkClients,
     private val webApps: KitWebApps,
     stores: Stores,
+    scopes: CoroutineScopes,
 ) : DeveloperRepository {
     private val saved = stores.part(Shelf.SECRETS, "developer", Mode())
     override val on: StateFlow<Boolean> = saved.field { it.on }
@@ -89,7 +89,7 @@ class DeveloperMode @Inject constructor(
     override val tokenRequired: StateFlow<Boolean> = saved.field { it.tokenRequired }
 
     /** Where the intents run: they outlive the receiver and the activity that took them. */
-    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    val scope = scopes.default("DeveloperMode")
 
     // Imports already said to have failed, until the next import starts.
     private val failed = Collections.synchronizedSet(HashSet<String>())

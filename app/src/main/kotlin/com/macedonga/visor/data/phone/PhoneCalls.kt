@@ -8,22 +8,22 @@ import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.Responder
 import com.macedonga.visor.data.internet.RequestLog
 import com.macedonga.visor.data.log.EventLog
-import com.macedonga.visor.data.log.responderScope
 import com.macedonga.visor.data.notifications.GlassesNotification
 import com.macedonga.visor.data.proto.meta.communicate.LoadCallLogRequest
 import com.macedonga.visor.data.proto.meta.communicate.callLog
 import com.macedonga.visor.data.proto.meta.communicate.loadCallLogResponse
 import com.macedonga.visor.data.proto.meta.wearable.phonebooksync.PhoneBookSyncRequest
 import com.macedonga.visor.data.proto.meta.wearable.phonebooksync.phoneBookSyncResponse
+import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.log.RequestSource
 import com.macedonga.visor.domain.util.VisorJson
 import com.macedonga.visor.util.allows
 import dagger.hilt.android.qualifiers.ApplicationContext
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /**
  * The phone's recent calls, asked for twice by the Display:
@@ -40,8 +40,9 @@ class PhoneCalls @Inject constructor(
     @ApplicationContext private val context: Context,
     private val requests: RequestLog,
     log: EventLog,
+    scopes: CoroutineScopes,
 ) : Responder {
-    private val scope = responderScope(log, "Calls")
+    private val scope = scopes.io("Calls") { log.add("Calls: failed: $it") }
 
     private data class Call(
         val id: Long,

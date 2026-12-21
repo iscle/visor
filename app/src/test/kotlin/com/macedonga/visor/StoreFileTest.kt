@@ -31,7 +31,7 @@ class StoreFileTest {
 
     /** One run of the app over [dir]. */
     private fun <T> run(lock: Sealer = Lock(), body: suspend (Stores) -> T): T = runBlocking {
-        val stores = Stores(dir, lock)
+        val stores = Stores(dir, lock, testScopes())
         try { body(stores) } finally { stores.close() }
     }
 

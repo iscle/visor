@@ -39,6 +39,7 @@ import com.macedonga.visor.data.proto.meta.assistant.voiceStreamHeader
 import com.macedonga.visor.data.proto.oculus.snappmanager.CompanionDeviceAppID
 import com.macedonga.visor.data.storage.Shelf
 import com.macedonga.visor.data.storage.Stores
+import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.assistant.ANSWER_TOO_LATE
 import com.macedonga.visor.domain.model.assistant.AssistantPhase
 import com.macedonga.visor.domain.model.assistant.CameraAction
@@ -56,14 +57,24 @@ import com.macedonga.visor.domain.model.glasses.GlassesLink
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.repository.assistant.AssistantRepository
 import com.macedonga.visor.domain.util.VisorJson
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.time.LocalDate
+import java.util.Base64
+import java.util.Collections
+import java.util.Locale
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.zip.GZIPInputStream
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.CoroutineExceptionHandler
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
@@ -85,19 +96,6 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
-import java.io.ByteArrayOutputStream
-import java.io.File
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
-import java.time.LocalDate
-import java.util.Base64
-import java.util.Collections
-import java.util.Locale
-import java.util.UUID
-import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.CopyOnWriteArrayList
-import java.util.concurrent.atomic.AtomicInteger
-import java.util.zip.GZIPInputStream
 import okhttp3.OkHttpClient
 
 /** "Hey Meta" answered by this phone: svc15 registration on each link, then every turn answered with the user's model. */
@@ -141,15 +139,14 @@ class Assistant(
     http: OkHttpClient,
     /** A voice note's audio, which comes on this stream: true when the note took it. */
     private val voiceNote: (Int, ByteArray) -> Boolean = { _, _ -> false },
+    scopes: CoroutineScopes,
 ) : Responder, AssistantRepository {
 
     private val liveSocket by lazy { http.liveSocket() }
 
     // A send on a channel the glasses closed, or after the link went, throws: it is logged, not a crash.
     private val scope =
-        CoroutineScope(SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, e ->
-            say("Failed: $e")
-        })
+        scopes.default("Assistant") { say("Failed: $it") }
 
     private val _phase = MutableStateFlow(AssistantPhase.WAITING)
     override val phase: StateFlow<AssistantPhase> = _phase.asStateFlow()

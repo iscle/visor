@@ -59,7 +59,7 @@ class PhoneBytesTest {
 
     @Test
     fun `the call history, and without permission for it`() = lineTest { line ->
-        val calls = PhoneCalls(app, requests, log)
+        val calls = PhoneCalls(app, requests, log, testScopes())
         fun load(provider: Int, count: Int = 0) = LoadCallLogRequest.parseFrom(Pb.int(1, provider.toLong()) + Pb.text(2, "r1") + Pb.int(3, count.toLong()))
         line.ask(calls, PhoneCalls.SVC, 1, Pb.text(1, "r0")); line.pinNext("calls sync refused")
         calls.loadCallLog(load(3), 1, line.mux); line.pinNext("calls recent refused")
@@ -98,7 +98,7 @@ class PhoneBytesTest {
     // --- texts ---
 
     private fun messages(glasses: Provider<GlassesConnection> = none, recent: RecentChats = RecentChats()) =
-        PhoneMessages(app, requests, log, TextReplies(), PhoneCalls(app, requests, log), PhoneCallControl(app, requests, log), recent, LinkPrompt(app, log), glasses)
+        PhoneMessages(app, requests, log, TextReplies(), PhoneCalls(app, requests, log, testScopes()), PhoneCallControl(app, requests, log), recent, LinkPrompt(app, log), glasses, testScopes())
 
     private fun threads(chunked: Boolean = false, count: Int = 0) = Pb.int(1, 3) + Pb.text(2, "r1") + Pb.int(3, count.toLong()) + Pb.int(5, if (chunked) 1 else 0)
     private fun thread(key: String, chunked: Boolean = false, vararg numbers: String) =
@@ -212,7 +212,7 @@ class PhoneBytesTest {
     fun `fixes for the Display and for other glasses`() {
         for (build in listOf(DISPLAY_BUILD, OTHER_BUILD)) lineTest { line ->
             val who = if (build == DISPLAY_BUILD) "display" else "others"
-            val (glasses, _) = connected(line, build); val service = LocationShare(app, requests, { glasses }, log)
+            val (glasses, _) = connected(line, build); val service = LocationShare(app, requests, { glasses }, log, testScopes())
             shadowOf(app).denyPermissions(ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION)
             line.ask(service, LocationShare.SVC, 3, channel = 0x8001); line.pinNext("location refused, $who")
             allow(ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION)

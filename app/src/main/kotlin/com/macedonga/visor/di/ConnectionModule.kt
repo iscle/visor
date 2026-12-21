@@ -236,8 +236,8 @@ object ConnectionModule {
 
     @Provides
     @Singleton
-    fun diary(@ApplicationContext context: Context): Diary =
-        Diary(File(context.filesDir, "assistant"))
+    fun diary(@ApplicationContext context: Context, scopes: CoroutineScopes): Diary =
+        Diary(File(context.filesDir, "assistant"), scopes)
 
     @Provides
     @Singleton
@@ -265,6 +265,7 @@ object ConnectionModule {
         speech: CloudSpeech,
         models: SpeechModels,
         http: OkHttpClient,
+        scopes: CoroutineScopes,
     ): Assistant = Assistant(
         context, connection, Voice(context), brain, config, airship, diary,
         liveSession = live.wifiSession,
@@ -284,6 +285,7 @@ object ConnectionModule {
         models = models,
         http = http,
         voiceNote = { type, payload -> voiceNotes.get().onStream(type, payload) },
+        scopes = scopes,
     )
 
     @Provides
@@ -306,11 +308,13 @@ object ConnectionModule {
         connection: GlassesConnection,
         brain: Brain,
         models: SpeechModels,
+        scopes: CoroutineScopes,
     ): VoiceNotes = VoiceNotes(
         connection,
         File(context.filesDir, "notes/notes.json"),
         ears = { locale, onLine, onProblem -> RecognizerEars(context, models, locale, onLine, onProblem) },
         summarize = brain::noteSummary,
+        scopes = scopes,
     )
 
     @Provides
@@ -325,6 +329,7 @@ object ConnectionModule {
         outputs: LiveOutputs,
         lastFrequency: LastFrequency,
         networks: GlassesWifi,
+        scopes: CoroutineScopes,
     ): LiveStream = LiveStream(
         context,
         connection,
@@ -334,7 +339,8 @@ object ConnectionModule {
         meter,
         outputs,
         lastFrequency,
-        networks
+        networks,
+        scopes
     )
 
     @Provides

@@ -1,14 +1,15 @@
 package com.macedonga.visor.data.outside
 
 import android.content.Context
+import com.macedonga.visor.data.gallery.recentShots
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.glasses.transport.LeKeeper
 import com.macedonga.visor.data.identity.IdentityStore
-import com.macedonga.visor.data.media.Albums
 import com.macedonga.visor.data.live.LiveStream
+import com.macedonga.visor.data.media.Albums
 import com.macedonga.visor.data.media.MediaImport
 import com.macedonga.visor.data.pairs.LastSeen
-import com.macedonga.visor.data.gallery.recentShots
+import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.glasses.GlassesState
 import com.macedonga.visor.domain.model.glasses.LastBattery
 import com.macedonga.visor.domain.model.glasses.LastPosture
@@ -22,9 +23,7 @@ import com.macedonga.visor.domain.model.media.moments
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -64,8 +63,9 @@ class Outside @Inject constructor(
     live: LiveStream,
     private val media: MediaImport,
     private val surfaces: OutsideSurfaces,
+    scopes: CoroutineScopes,
 ) {
-    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    val scope = scopes.default("Outside")
     private val paired = MutableStateFlow<Boolean?>(null)
     private val moment = MutableStateFlow<List<PhoneShot>>(emptyList())
     // Once a try has gone unanswered the reconnect ladder flips between trying and failing; like the home, keep one word.

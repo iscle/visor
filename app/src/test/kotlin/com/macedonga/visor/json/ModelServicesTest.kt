@@ -15,6 +15,7 @@ import com.macedonga.visor.domain.model.assistant.ChatGptSignIn
 import com.macedonga.visor.domain.model.assistant.ModelInfo
 import com.macedonga.visor.domain.model.assistant.ModelsError
 import com.macedonga.visor.domain.model.assistant.Provider
+import com.macedonga.visor.testScopes
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.net.Socket
@@ -133,7 +134,7 @@ class ModelServicesTest {
 
     private val disk = OwnDisk()
     private val store by lazy { AssistantConfigStore(disk.stores).apply { update { it.copy(provider = Provider.CHATGPT) } } }
-    private val plan by lazy { ChatGptPlan(disk.stores, store, FakeHttp.client) }
+    private val plan by lazy { ChatGptPlan(disk.stores, store, FakeHttp.client, testScopes()) }
     private val state = """{"host_id":"urn:uuid:h","client_id":"client-test","access":"at-test","refresh":"rt/test","expires_at":4102444800000,"id_token":"a.b.c","email":"a@b.test","plan_note_shown":true}"""
 
     @Test fun `the plan's sign-in, kept and given back`() {
@@ -142,7 +143,7 @@ class ModelServicesTest {
         assertEquals("a@b.test", store.config.value.chatGpt)
         Golden.same(state, Seams.exportPlan(plan)!!)
         // After a restart, what is missing or empty changes nothing.
-        val plan = disk.reopen().let { ChatGptPlan(it, AssistantConfigStore(it), FakeHttp.client) }
+        val plan = disk.reopen().let { ChatGptPlan(it, AssistantConfigStore(it), FakeHttp.client, testScopes()) }
         Golden.same(state, Seams.exportPlan(plan)!!)
         Seams.importPlan(plan, """{"access":"","refresh":"rt-2","expires_at":"12","unknown":{}}""")
         Golden.same(state.replace("rt\\/test", "rt-2").replace("rt/test", "rt-2").replace("4102444800000", "12"), Seams.exportPlan(plan)!!)

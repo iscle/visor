@@ -4,6 +4,7 @@ import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.glasses.session.ServiceData
 import com.macedonga.visor.data.media.GlassesConfig
 import com.macedonga.visor.data.proto.meta.wearable.screencast.ScreencastResponseData
+import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.media.ScreencastFault
 import com.macedonga.visor.domain.model.media.ScreencastFrame
@@ -16,11 +17,8 @@ import java.nio.ByteOrder
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -46,8 +44,8 @@ const val SCREENCAST_FLAG = "hn_demos.enable_hn_screencast"
  * is started by the glasses' init on the MobileConfig switch's sysprop, so a new switch needs the glasses restarted.
  */
 @Singleton
-class Screencast @Inject constructor(private val connection: GlassesConnection, private val config: GlassesConfig, private val live: LiveStream) : ScreencastRepository {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+class Screencast @Inject constructor(private val connection: GlassesConnection, private val config: GlassesConfig, private val live: LiveStream, scopes: CoroutineScopes) : ScreencastRepository {
+    private val scope = scopes.io("Screencast")
     private val _state = MutableStateFlow(ScreencastState())
     override val state: StateFlow<ScreencastState> = _state.asStateFlow()
 

@@ -71,7 +71,7 @@ class OnlineBytesTest {
 
     private fun loggedIn(): MetaLogin {
         FakeKeystore.install()
-        return MetaLogin(app, OwnDisk().stores, log, OkHttpPost(FakeHttp.client), MetaAuth(OkHttpPost(FakeHttp.client))).also { it.source.finishToken("saved") ; token(it) }
+        return MetaLogin(app, OwnDisk().stores, log, OkHttpPost(FakeHttp.client), MetaAuth(OkHttpPost(FakeHttp.client)), testScopes()).also { it.source.finishToken("saved") ; token(it) }
     }
 
     // The token a run already holds, so no /login exchange is needed, nor the app token a build without secrets lacks.
@@ -82,7 +82,7 @@ class OnlineBytesTest {
 
     @Test
     fun `a web request of a web app`() = lineTest { line ->
-        val relay = PhoneHttpRelay(requests, log, FakeHttp.client)
+        val relay = PhoneHttpRelay(requests, log, FakeHttp.client, testScopes())
         fun request(url: String, rest: ByteArray = ByteArray(0)) = Pb.text(2, url) + Pb.bytes(5, Pb.text(1, "Accept") + Pb.text(2, "x/y")) + rest
         relay.handle(message(0x8001, 41111, 8, request("ftp://a.b")), line.mux); line.pinNext("relay not http")
         relay.handle(message(0x8001, 41111, 8, request("https://a.b/1")), line.mux); line.pinNext("relay offline")
@@ -102,7 +102,7 @@ class OnlineBytesTest {
 
     @Test
     fun `data the glasses fetch`() = lineTest { line ->
-        val fetcher = DataFetcher(app, log, requests, FakeHttp.client)
+        val fetcher = DataFetcher(app, log, requests, FakeHttp.client, testScopes())
         suspend fun ask(url: String, rest: ByteArray = ByteArray(0)) = line.ask(fetcher, DataFetcher.SVC, 0, Pb.text(1, url) + rest)
         ask("gopher://x"); line.pinNext("fetch unknown scheme")
         ask("https://a.b/1"); line.pinNext("fetch offline")
@@ -149,7 +149,7 @@ class OnlineBytesTest {
 
     @Test
     fun `places found, with and without the phone's position`() = lineTest { line ->
-        val search = PlaceSearch(PhonePosition(app), requests, log, FakeHttp.client)
+        val search = PlaceSearch(PhonePosition(app), requests, log, FakeHttp.client, testScopes())
         suspend fun ask(query: String, rest: ByteArray = ByteArray(0)) = line.ask(search, PlaceSearch.SVC, 1, Pb.text(1, query) + rest)
         ask("bar"); line.pinNext("places offline")
         online { FakeHttp.Reply("no json") }
@@ -172,7 +172,7 @@ class OnlineBytesTest {
 
     private fun navigation(glasses: GlassesConnection): Navigation {
         val position = PhonePosition(app); val router = OsrmRouter(app, FakeHttp.client)
-        return Navigation(app, { glasses }, position, router, requests, { MapsConstellation(app, position, router, log) }, log)
+        return Navigation(app, { glasses }, position, router, requests, { MapsConstellation(app, position, router, log, testScopes()) }, log, testScopes())
     }
 
     private val routeRequest = Pb.int(1, 0) + Pb.bytes(2, Pb.bytes(1, Pb.text(1, "Duomo") + Pb.bytes(4, double(1, 45.002) + double(2, 9.0))) + Pb.text(2, "q1"))
@@ -291,7 +291,7 @@ class OnlineBytesTest {
     fun `the Briefing panel`() = lineTest { line ->
         val login = loggedIn()
         val host = Pb.bytes(2, Pb.int(1, 1) + Pb.text(4, "v1") + Pb.text(5, "d1"))
-        Panels(app, { login }, cards(), requests, log).let { panels ->
+        Panels(app, { login }, cards(), requests, log, testScopes()).let { panels ->
             line.ask(panels, Panels.SVC, 1); line.pinNext("panel enabled")
             line.ask(panels, Panels.SVC, 3); line.pinNext("panel prewarm")
             line.ask(panels, Panels.SVC, 0, host); line.pinNext("panel offline")
@@ -303,7 +303,7 @@ class OnlineBytesTest {
             )
         }
         suspend fun opened(name: String, cards: BriefingCards) {
-            line.ask(Panels(app, { login }, cards, requests, log), Panels.SVC, 0, host)
+            line.ask(Panels(app, { login }, cards, requests, log, testScopes()), Panels.SVC, 0, host)
             val m = line.next()
             val f = Pb.read(m.payload)
             // The time it took, as a float.
@@ -325,7 +325,7 @@ class OnlineBytesTest {
         val login = loggedIn()
         val cards = cards(card("1", """{\"k\":1}"""))
         val key = cards.all.value.single().key
-        val relay = BloksRelay(app, { login }, cards, requests, log)
+        val relay = BloksRelay(app, { login }, cards, requests, log, testScopes())
         fun ask(id: String, params: String = "{}") = Pb.bytes(1, Pb.text(1, "v1") + Pb.bytes(3, Pb.text(1, "d") + Pb.text(2, "x"))) + Pb.text(3, id) + Pb.bytes(4, Pb.text(1, "params") + Pb.text(2, params))
         suspend fun answered(name: String, type: Int) {
             val m = line.next(); val gz = Pb.read(m.payload).bytes(1)

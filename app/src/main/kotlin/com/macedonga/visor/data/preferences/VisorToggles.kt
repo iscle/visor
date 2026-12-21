@@ -9,6 +9,7 @@ import com.macedonga.visor.data.notifications.NotifyChoice
 import com.macedonga.visor.data.pairs.LastSeen
 import com.macedonga.visor.data.storage.Shelf
 import com.macedonga.visor.data.storage.Stores
+import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.assistant.AssistantConfig
 import com.macedonga.visor.domain.model.assistant.TtsPath
 import com.macedonga.visor.domain.model.settings.Topic
@@ -16,9 +17,6 @@ import com.macedonga.visor.domain.model.settings.VisorToggle
 import com.macedonga.visor.domain.repository.settings.ToggleRepository
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -33,9 +31,10 @@ class PhoneSteady @Inject constructor(
     settings: GlassesSettings,
     lastSeen: LastSeen,
     connection: GlassesConnection,
+    scopes: CoroutineScopes,
 ) {
     private val choice = stores.part(Shelf.SETTINGS, "steady", Steady())
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val scope = scopes.default("PhoneSteady")
 
     // The pair's product as last heard, until the glasses connect and say it themselves.
     val on: StateFlow<Boolean> = combine(choice.state, settings.state, lastSeen.seen, connection.pair) { c, s, seen, pair -> resolve(c.on, s.product ?: seen[pair]?.product) }
@@ -90,8 +89,9 @@ class VisorToggles @Inject constructor(
     keep: KeepOnGlasses,
     confirm: ConfirmOnDisplay,
     cards: CardsOnDisplay,
+    scopes: CoroutineScopes,
 ) : ToggleRepository {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val scope = scopes.default("VisorToggles")
 
     private fun <A> StateFlow<A>.on(read: (A) -> Boolean): StateFlow<Boolean> = map(read).stateIn(scope, SharingStarted.Eagerly, read(value))
 

@@ -8,7 +8,6 @@ import com.macedonga.visor.data.assistant.Hearing
 import com.macedonga.visor.data.assistant.SVC_ASSISTANT
 import com.macedonga.visor.data.assistant.Timers
 import com.macedonga.visor.data.assistant.VoiceNotes
-import com.macedonga.visor.data.media.AutoCapture
 import com.macedonga.visor.data.assistant.mcp.McpHub
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.glasses.connection.GlassesWifi
@@ -21,16 +20,15 @@ import com.macedonga.visor.data.live.LiveStream
 import com.macedonga.visor.data.live.SVC_HN_SCREENCAST
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.media.Albums
+import com.macedonga.visor.data.media.AutoCapture
 import com.macedonga.visor.data.media.MediaImport
 import com.macedonga.visor.data.phone.PhoneActions
 import com.macedonga.visor.data.storage.Stores
+import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.glasses.GlassesState
 import com.macedonga.visor.domain.model.glasses.LinkState
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
 /** Puts the notes of the connection, media, settings, assistant and phone parts in the event log. */
@@ -54,9 +52,10 @@ class LogFeed @Inject constructor(
     phone: PhoneActions,
     chatGpt: ChatGptPlan,
     stores: Stores,
+    scopes: CoroutineScopes,
 ) {
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val scope = scopes.default("LogFeed")
 
     init {
         scope.launch {

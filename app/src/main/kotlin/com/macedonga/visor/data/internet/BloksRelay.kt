@@ -8,13 +8,13 @@ import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.Responder
 import com.macedonga.visor.data.log.EventLog
-import com.macedonga.visor.data.log.responderScope
 import com.macedonga.visor.data.proto.meta.smartglass.graphql.BloksAsyncComponentQueryRequest
 import com.macedonga.visor.data.proto.meta.smartglass.graphql.bloksAsyncComponentQueryResponse
 import com.macedonga.visor.data.toolkit.BloksPayload
 import com.macedonga.visor.data.toolkit.BloksScreen
 import com.macedonga.visor.data.toolkit.BriefingCards
 import com.macedonga.visor.data.toolkit.DatLayout
+import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.log.RequestSource
 import com.macedonga.visor.domain.util.LooseList
 import com.macedonga.visor.domain.util.LooseObject
@@ -22,6 +22,11 @@ import com.macedonga.visor.domain.util.LooseString
 import com.macedonga.visor.domain.util.PlainDouble
 import com.macedonga.visor.domain.util.VisorJson
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.io.ByteArrayOutputStream
+import java.util.zip.GZIPOutputStream
+import javax.inject.Inject
+import javax.inject.Provider
+import javax.inject.Singleton
 import kotlinx.coroutines.launch
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -29,11 +34,6 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
-import java.io.ByteArrayOutputStream
-import java.util.zip.GZIPOutputStream
-import javax.inject.Inject
-import javax.inject.Provider
-import javax.inject.Singleton
 
 /**
  * svc43, smartglasses_graphql_query: the Display's System UI, Utilities and AI History draw some screens from Meta's
@@ -48,8 +48,9 @@ class BloksRelay @Inject constructor(
     private val cards: BriefingCards,
     private val requests: RequestLog,
     log: EventLog,
+    scopes: CoroutineScopes,
 ) : Responder {
-    private val scope = responderScope(log, "Bloks")
+    private val scope = scopes.io("Bloks") { log.add("Bloks: failed: $it") }
 
     override suspend fun respond(message: DataXMessage, connection: DataXConnection) {
         val type = message.info.messageType

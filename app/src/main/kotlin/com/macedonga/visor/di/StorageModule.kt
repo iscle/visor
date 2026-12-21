@@ -20,5 +20,5 @@ object StorageModule {
     // The app's own injections own parts of it, so the files are read from the app's onCreate on.
     @Provides
     @Singleton
-    fun stores(@ApplicationContext context: Context): Stores = Stores(context.filesDir, KeystoreSealer(alias = SETTINGS_KEY))
+    fun stores(@ApplicationContext context: Context, scopes: CoroutineScopes): Stores = Stores(context.filesDir, KeystoreSealer(alias = SETTINGS_KEY), scopes)
 }

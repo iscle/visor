@@ -24,6 +24,7 @@ import com.macedonga.visor.data.preferences.PhoneSteady
 import com.macedonga.visor.data.proto.meta.wearable.bugreporter.RequestBugReportResponse
 import com.macedonga.visor.data.proto.meta.wearable.bugreporter.bugReportParams
 import com.macedonga.visor.data.proto.meta.wearable.bugreporter.requestBugReport
+import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.glasses.GlassesLink
 import com.macedonga.visor.domain.model.glasses.GlassesTarget
 import com.macedonga.visor.domain.model.glasses.LinkState
@@ -37,14 +38,18 @@ import com.macedonga.visor.domain.repository.media.MediaImportRepository
 import com.macedonga.visor.util.wifiDirectAllowed
 import com.macedonga.visor.util.wifiIsOn
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.io.File
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+import java.util.Collections
+import java.util.UUID
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
@@ -68,13 +73,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import java.io.File
-import java.time.ZonedDateTime
-import java.time.format.DateTimeFormatter
-import java.util.Collections
-import java.util.UUID
-import javax.inject.Inject
-import javax.inject.Singleton
 
 // svc7006 wearables_bug_reporter.
 private const val SVC_BUG_REPORTER = 7006
@@ -97,8 +95,9 @@ class MediaImport @Inject constructor(
     private val steady: PhoneSteady,
     private val keepOnGlasses: KeepOnGlasses,
     private val lastFrequency: LastFrequency,
+    scopes: CoroutineScopes,
 ) : MediaImportRepository {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope = scopes.io("MediaImport")
 
     private val _captures = MutableStateFlow<List<Capture>>(emptyList())
     override val captures: StateFlow<List<Capture>> = _captures.asStateFlow()
@@ -199,6 +198,7 @@ class MediaImport @Inject constructor(
         },
         onFailed = { handle, _ -> report(handle, ImportProblem.Kind.NOT_SAVED) },
         steadyOnPhone = { steady.on.value },
+        scopes = scopes,
         steadiedOnGlasses = steadiedOnGlasses,
     )
 

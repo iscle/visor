@@ -13,6 +13,7 @@ import com.macedonga.visor.data.proto.oculus.autocapture.AutoCaptureSessionContr
 import com.macedonga.visor.data.proto.oculus.autocapture.AutoCaptureSessionStateResponse
 import com.macedonga.visor.data.proto.oculus.autocapture.autoCaptureSessionControlFromMWA
 import com.macedonga.visor.data.proto.oculus.snappmanager.SNIntentResp
+import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.media.AutoCaptureMode
 import com.macedonga.visor.domain.model.media.AutoCapturePhase
@@ -21,12 +22,9 @@ import com.macedonga.visor.domain.model.media.AutoCaptureState
 import com.macedonga.visor.domain.repository.media.AutoCaptureRepository
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -47,8 +45,8 @@ import kotlinx.coroutines.withTimeoutOrNull
  * workout's or Live AI's; Visor runs neither and says so, and asks there for the state the glasses keep.
  */
 @Singleton
-class AutoCapture @Inject constructor(private val connection: GlassesConnection) : Responder, AutoCaptureRepository {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+class AutoCapture @Inject constructor(private val connection: GlassesConnection, scopes: CoroutineScopes) : Responder, AutoCaptureRepository {
+    private val scope = scopes.default("AutoCapture")
     // One intent at a time: the answer that comes next is its own.
     private val asking = Mutex()
 

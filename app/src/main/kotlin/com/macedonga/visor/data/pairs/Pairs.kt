@@ -9,6 +9,7 @@ import com.macedonga.visor.data.link.AndroidTransportFactory
 import com.macedonga.visor.data.live.LiveStream
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.media.MediaImport
+import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.glasses.GlassesLink
 import com.macedonga.visor.domain.model.glasses.GlassesTarget
 import com.macedonga.visor.domain.model.glasses.KnownPair
@@ -16,11 +17,11 @@ import com.macedonga.visor.domain.model.glasses.PairSeen
 import com.macedonga.visor.domain.repository.glasses.ConnectionControl
 import com.macedonga.visor.domain.repository.glasses.PairRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.CoroutineScope
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -31,8 +32,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /** The pairs set up on this phone, in setup order; one is connected, and one shown but not connected gets a quick look. */
 @Singleton
@@ -46,8 +45,9 @@ class Pairs @Inject constructor(
     private val lastSeen: LastSeen,
     private val looks: Looks,
     private val log: EventLog,
+    scopes: CoroutineScopes,
 ) : PairRepository {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val scope = scopes.default("Pairs")
     private val _stored = MutableStateFlow<List<KnownPair>?>(null)
 
     override val stored: StateFlow<List<KnownPair>?> = _stored.asStateFlow()

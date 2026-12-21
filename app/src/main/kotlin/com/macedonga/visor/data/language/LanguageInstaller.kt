@@ -19,6 +19,7 @@ import com.macedonga.visor.data.media.AirshipReceiver
 import com.macedonga.visor.data.media.sizeWords
 import com.macedonga.visor.data.storage.PerPair
 import com.macedonga.visor.data.storage.Stores
+import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.assistant.PhoneSpeech
 import com.macedonga.visor.domain.model.assistant.PhoneSpeechException
 import com.macedonga.visor.domain.model.glasses.LinkState
@@ -40,10 +41,7 @@ import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -80,8 +78,9 @@ class LanguageInstaller @Inject constructor(
     private val download: PackDownload,
     private val graph: MetaGraph,
     private val models: SpeechModels,
+    scopes: CoroutineScopes,
 ) : LanguageRepository {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope = scopes.io("LanguageInstaller")
 
     // Installed on the glasses: each pair has its own.
     @Volatile

@@ -5,6 +5,7 @@ import android.content.Context
 import android.net.Uri
 import android.provider.MediaStore
 import com.macedonga.visor.data.media.Albums
+import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.media.AacFormat
 import com.macedonga.visor.domain.model.media.LiveSettings
 import com.macedonga.visor.domain.model.media.RecordStart
@@ -17,9 +18,7 @@ import java.util.Date
 import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -33,8 +32,8 @@ import kotlinx.coroutines.withContext
  * broadcasting. Fed by [LiveStream] with every frame and audio packet as it arrives.
  */
 @Singleton
-class LiveOutputs @Inject constructor(@ApplicationContext private val context: Context, private val albums: Albums) : LiveOutputRepository {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+class LiveOutputs @Inject constructor(@ApplicationContext private val context: Context, private val albums: Albums, scopes: CoroutineScopes) : LiveOutputRepository {
+    private val scope = scopes.io("LiveOutputs")
     private val replayLock = Mutex()
     private val recordLock = Mutex()
 

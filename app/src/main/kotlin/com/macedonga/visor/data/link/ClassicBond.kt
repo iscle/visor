@@ -20,6 +20,7 @@ import com.macedonga.visor.data.phone.removeCompanionBond
 import com.macedonga.visor.data.setup.NearbyGlasses
 import com.macedonga.visor.data.storage.Shelf
 import com.macedonga.visor.data.storage.Stores
+import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.glasses.BondAction
 import com.macedonga.visor.domain.model.glasses.BondReason
 import com.macedonga.visor.domain.model.glasses.BondStatus
@@ -31,11 +32,11 @@ import com.macedonga.visor.domain.model.glasses.isDisplayBuild
 import com.macedonga.visor.domain.model.setup.BondFailed
 import com.macedonga.visor.domain.repository.glasses.ClassicBondRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -51,8 +52,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /** A Display's classic bond for calls (Android 17+): PROBE reads, REBOND swaps the LE bond for BR/EDR in its pairing window, UNDO goes back. */
 @Singleton
@@ -67,13 +66,14 @@ class ClassicBond @Inject constructor(
     private val pairs: Pairs,
     stores: Stores,
     private val log: EventLog,
+    scopes: CoroutineScopes,
 ) : ClassicBondRepository {
 
     private class Stop(val reason: BondReason, val detail: String = "") : Exception(detail)
 
     private class Glasses(val serial: String, val address: String, val classic: String)
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val scope = scopes.default("ClassicBond")
     private val nexus = Nexus(connection)
     private val lock = Mutex()
     private val _status = MutableStateFlow<BondStatus>(BondStatus.Idle)

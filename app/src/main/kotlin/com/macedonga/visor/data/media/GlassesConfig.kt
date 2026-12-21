@@ -4,6 +4,7 @@ import android.content.Context
 import com.google.flatbuffers.FlatBufferBuilder
 import com.macedonga.visor.data.flat.MobileConfigTable
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
+import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.settings.ConfigBusy
 import com.macedonga.visor.domain.model.settings.ConfigNote
 import com.macedonga.visor.domain.model.settings.ConfigState
@@ -15,12 +16,24 @@ import com.macedonga.visor.domain.util.LooseString
 import com.macedonga.visor.domain.util.PlainDouble
 import com.macedonga.visor.domain.util.VisorJson
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
+import java.util.UUID
+import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -42,20 +55,6 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
-import java.io.ByteArrayOutputStream
-import java.io.File
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
-import java.util.TimeZone
-import java.util.UUID
-import java.util.zip.ZipEntry
-import java.util.zip.ZipFile
-import java.util.zip.ZipOutputStream
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /**
  * The glasses' MobileConfig: read from a lite bug report, written as a pair of mctables zipped onto airship
@@ -67,6 +66,7 @@ class GlassesConfig @Inject constructor(
     private val connection: GlassesConnection,
     private val airship: AirshipReceiver,
     private val media: MediaImport,
+    scopes: CoroutineScopes,
 ) : GlassesConfigRepository {
     private val root = File(context.filesDir, "mobileconfig").apply { mkdirs() }
 
@@ -74,7 +74,7 @@ class GlassesConfig @Inject constructor(
     // must never reach another.
     @Volatile
     private var dir = File(root, connection.pair.value ?: NO_PAIR)
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope = scopes.io("GlassesConfig")
     private val _state = MutableStateFlow(ConfigState())
     override val state: StateFlow<ConfigState> = _state.asStateFlow()
 

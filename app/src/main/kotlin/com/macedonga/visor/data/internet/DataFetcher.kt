@@ -14,14 +14,22 @@ import com.macedonga.visor.data.http.call
 import com.macedonga.visor.data.http.read
 import com.macedonga.visor.data.http.within
 import com.macedonga.visor.data.log.EventLog
-import com.macedonga.visor.data.log.responderScope
 import com.macedonga.visor.data.proto.meta.wearable.companion.datafetcher.ImageScaleTransformation
 import com.macedonga.visor.data.proto.meta.wearable.companion.datafetcher.ImageScaleTransformation.ImageFormat
 import com.macedonga.visor.data.proto.meta.wearable.companion.datafetcher.RequestQuery
 import com.macedonga.visor.data.proto.meta.wearable.companion.datafetcher.responseData
+import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.util.LooseString
 import com.macedonga.visor.domain.util.VisorJson
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
+import java.util.concurrent.ConcurrentHashMap
+import java.util.zip.DeflaterOutputStream
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlin.math.max
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
@@ -36,14 +44,6 @@ import kotlinx.serialization.builtins.nullable
 import kotlinx.serialization.builtins.serializer
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
-import java.io.ByteArrayOutputStream
-import java.io.InputStream
-import java.util.concurrent.ConcurrentHashMap
-import java.util.zip.DeflaterOutputStream
-import javax.inject.Inject
-import javax.inject.Singleton
-import kotlin.math.max
-import kotlin.math.roundToInt
 
 /**
  * svc9000, the data fetcher: the Display's apps (Instagram, messaging, the prompter) ask the phone for a URL and get
@@ -60,8 +60,9 @@ class DataFetcher @Inject constructor(
     private val log: EventLog,
     private val requests: RequestLog,
     private val http: OkHttpClient,
+    scopes: CoroutineScopes,
 ) : Responder {
-    private val scope = responderScope(log, "Fetch")
+    private val scope = scopes.io("Fetch") { log.add("Fetch: failed: $it") }
     private val running = ConcurrentHashMap<Int, Job>()
     private val slots = Semaphore(PARALLEL)
 

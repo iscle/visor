@@ -9,20 +9,17 @@ import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.proto.meta.internetproxy.remote.protobuf.HttpRequest
 import com.macedonga.visor.data.proto.meta.internetproxy.remote.protobuf.httpHeader
 import com.macedonga.visor.data.proto.meta.internetproxy.remote.protobuf.httpResponse
+import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.log.RequestSource
-import kotlinx.coroutines.CoroutineExceptionHandler
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
+import java.io.ByteArrayOutputStream
+import java.util.concurrent.ConcurrentHashMap
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.launch
 import okhttp3.Call
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Response
-import java.io.ByteArrayOutputStream
-import java.util.concurrent.ConcurrentHashMap
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /**
  * svc41111, internet_proxy_remote, HTTP relay: the Display sends an HttpRequest (type 8) on a channel of its own, then a
@@ -35,11 +32,10 @@ class PhoneHttpRelay @Inject constructor(
     private val requests: RequestLog,
     private val log: EventLog,
     private val http: OkHttpClient,
+    scopes: CoroutineScopes,
 ) {
     private val scope =
-        CoroutineScope(SupervisorJob() + Dispatchers.IO + CoroutineExceptionHandler { _, e ->
-            log.add("Internet: a request failed: $e")
-        })
+        scopes.io("Internet relay") { log.add("Internet: a request failed: $it") }
 
     // Requests whose body the Display streams after them, by channel.
     private val streaming = ConcurrentHashMap<Int, Streamed>()

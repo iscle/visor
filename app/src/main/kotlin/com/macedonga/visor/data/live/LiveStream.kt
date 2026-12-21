@@ -56,6 +56,7 @@ import com.macedonga.visor.data.proto.meta.media.stream.proto.SystemHealthEvent
 import com.macedonga.visor.data.proto.meta.media.stream.proto.VideoConfig
 import com.macedonga.visor.data.proto.meta.media.stream.proto.audioConfig
 import com.macedonga.visor.data.proto.oculus.snappmanager.CompanionDeviceStartAppResponse
+import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.glasses.DeviceState
 import com.macedonga.visor.domain.model.glasses.GlassesLink
 import com.macedonga.visor.domain.model.glasses.GlassesTarget
@@ -85,12 +86,10 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import javax.net.SocketFactory
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
@@ -128,8 +127,9 @@ class LiveStream(
     override val outputs: LiveOutputs,
     private val lastFrequency: LastFrequency,
     private val networks: GlassesWifi? = null,
+    scopes: CoroutineScopes,
 ) : LiveRepository {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val scope = scopes.default("LiveStream")
 
     private val _running = MutableStateFlow(false)
     override val running: StateFlow<Boolean> = _running.asStateFlow()

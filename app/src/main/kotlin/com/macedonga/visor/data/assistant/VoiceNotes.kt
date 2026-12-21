@@ -20,6 +20,7 @@ import com.macedonga.visor.data.proto.meta.smartglass.voicenotes.voiceMemoHistor
 import com.macedonga.visor.data.proto.meta.smartglass.voicenotes.voiceMemoSessionMetadata
 import com.macedonga.visor.data.proto.meta.smartglass.voicenotes.voiceNotesAck
 import com.macedonga.visor.data.proto.oculus.snappmanager.CompanionDeviceAppID
+import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.assistant.NoteAsk
 import com.macedonga.visor.domain.model.assistant.NoteState
 import com.macedonga.visor.domain.model.assistant.NoteSummary
@@ -28,11 +29,12 @@ import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.glasses.isDisplayBuild
 import com.macedonga.visor.domain.repository.assistant.VoiceNoteRepository
 import com.macedonga.visor.domain.util.VisorJson
+import java.io.File
+import java.util.Base64
+import java.util.Locale
+import java.util.UUID
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -46,10 +48,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
-import java.io.File
-import java.util.Base64
-import java.util.Locale
-import java.util.UUID
 
 /** What writes a note down as it is spoken: the glasses' Opus in, one line at a time out. */
 interface NoteEars {
@@ -110,8 +108,9 @@ class VoiceNotes(
     private val summarize: suspend (String, Locale) -> NoteSummary,
     /** How long a note waits for its glasses to come back after the link went. */
     private val graceMs: Long = GRACE_MS,
+    scopes: CoroutineScopes,
 ) : Responder, VoiceNoteRepository {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
+    private val scope = scopes.serialIo("VoiceNotes")
 
     private val _events = MutableSharedFlow<String>(extraBufferCapacity = 16)
     val events: SharedFlow<String> = _events.asSharedFlow()

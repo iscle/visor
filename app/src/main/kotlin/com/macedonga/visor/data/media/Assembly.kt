@@ -5,6 +5,7 @@ import android.content.Context
 import android.net.Uri
 import android.provider.MediaStore
 import com.macedonga.visor.data.media.Assembly.Companion.STALE_MS
+import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.media.Capture
 import com.macedonga.visor.domain.model.media.CaptureType
 import com.macedonga.visor.domain.model.media.Kept
@@ -13,12 +14,6 @@ import com.macedonga.visor.domain.util.LooseBoolean
 import com.macedonga.visor.domain.util.LooseInt
 import com.macedonga.visor.domain.util.SureLong
 import com.macedonga.visor.domain.util.VisorJson
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.launch
-import kotlinx.serialization.Serializable
 import java.io.File
 import java.io.OutputStream
 import java.nio.file.Files
@@ -26,6 +21,9 @@ import java.nio.file.StandardCopyOption
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.launch
+import kotlinx.serialization.Serializable
 
 /**
  * Gathers each capture's files as they land, in any order, and once the photo or video and what goes with it are
@@ -46,10 +44,11 @@ class Assembly(
     private val steadyOnPhone: () -> Boolean,
     /** Whether a video this size came out of the glasses' own stabilization. */
     private val steadiedOnGlasses: (Int, Int) -> Boolean,
+    scopes: CoroutineScopes,
 ) {
     private val staging = File(context.filesDir, "staging")
     private val scratch = File(context.cacheDir, "develop")
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope = scopes.io("Assembly")
     private val queue = Channel<() -> Unit>(Channel.UNLIMITED)
 
     init {

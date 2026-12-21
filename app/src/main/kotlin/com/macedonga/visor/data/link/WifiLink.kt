@@ -16,6 +16,7 @@ import com.macedonga.visor.data.live.LiveStream
 import com.macedonga.visor.data.live.Screencast
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.media.MediaImport
+import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.glasses.GlassesLink
 import com.macedonga.visor.domain.model.glasses.GlassesTarget
 import com.macedonga.visor.domain.model.glasses.LinkState
@@ -23,12 +24,12 @@ import com.macedonga.visor.domain.model.media.ScreencastPhase
 import com.macedonga.visor.util.wifiDirectAllowed
 import com.macedonga.visor.util.wifiIsOn
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.CoroutineExceptionHandler
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
+import java.util.concurrent.ConcurrentHashMap
+import javax.inject.Inject
+import javax.inject.Provider
+import javax.inject.Singleton
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -36,10 +37,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import java.util.concurrent.ConcurrentHashMap
-import javax.inject.Inject
-import javax.inject.Provider
-import javax.inject.Singleton
 
 /** svc41107 leases: the session moves to Wi-Fi (the phone's network, else a Wi-Fi Direct group) and back after [IDLE_MS] idle. */
 @Singleton
@@ -52,11 +49,10 @@ class WifiLink @Inject constructor(
     private val media: Provider<MediaImport>,
     private val mirror: Provider<Screencast>,
     private val log: EventLog,
+    scopes: CoroutineScopes,
 ) {
     private val scope =
-        CoroutineScope(SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, e ->
-            say("failed: $e")
-        })
+        scopes.default("Wi-Fi link") { say("failed: $it") }
     private val lock = Mutex()
     private val leases = ConcurrentHashMap.newKeySet<String>()
     private var group: PhoneGroup? = null

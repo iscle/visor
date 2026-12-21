@@ -11,6 +11,7 @@ import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.preferences.CardsOnDisplay
 import com.macedonga.visor.data.toolkit.ToolkitSession
+import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.glasses.isDisplayBuild
 import com.macedonga.visor.kit.protocol.KitInternal
 import com.macedonga.visor.kit.protocol.Layout
@@ -21,13 +22,15 @@ import com.macedonga.visor.kit.protocol.LayoutStyle
 import com.macedonga.visor.kit.protocol.header
 import com.macedonga.visor.kit.protocol.stat
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import javax.inject.Inject
+import javax.inject.Provider
+import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
@@ -41,11 +44,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import java.time.format.DateTimeFormatter
-import java.util.Locale
-import javax.inject.Inject
-import javax.inject.Provider
-import javax.inject.Singleton
 
 /** One event on the calendar card, its time and place already in the wearer's words. */
 class CardEvent(val title: String, val time: String, val place: String?)
@@ -61,8 +59,9 @@ class DisplayCards @Inject constructor(
     private val toolkit: Provider<ToolkitSession>,
     private val glasses: Provider<GlassesConnection>,
     private val log: EventLog,
+    scopes: CoroutineScopes,
 ) {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val scope = scopes.default("DisplayCards")
     private val lock = Mutex()
     private var shown: Job? = null
 

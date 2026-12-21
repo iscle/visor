@@ -6,6 +6,7 @@ import com.macedonga.visor.data.glasses.connection.SnApp
 import com.macedonga.visor.data.glasses.protocol.SVC_TRANSLATION
 import com.macedonga.visor.data.proto.oculus.snappmanager.CompanionDeviceAppID
 import com.macedonga.visor.data.proto.oculus.snappmanager.CompanionDeviceStartAppResponse
+import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.display.PrompterLook
 import com.macedonga.visor.domain.model.display.PrompterPhase
 import com.macedonga.visor.domain.model.display.PrompterState
@@ -14,10 +15,7 @@ import com.macedonga.visor.domain.repository.display.TeleprompterRepository
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -34,8 +32,8 @@ import kotlinx.coroutines.launch
  * The glasses do not say when the wearer closes it there; captions opening is seen, on svc72.
  */
 @Singleton
-class Teleprompter @Inject constructor(private val connection: GlassesConnection) : TeleprompterRepository {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+class Teleprompter @Inject constructor(private val connection: GlassesConnection, scopes: CoroutineScopes) : TeleprompterRepository {
+    private val scope = scopes.default("Teleprompter")
     private val _state = MutableStateFlow(PrompterState())
     override val state: StateFlow<PrompterState> = _state.asStateFlow()
     private var wait: Job? = null

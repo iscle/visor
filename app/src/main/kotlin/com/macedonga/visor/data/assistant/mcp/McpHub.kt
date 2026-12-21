@@ -6,6 +6,7 @@ import android.net.Network
 import android.net.Uri
 import android.util.Base64
 import com.macedonga.visor.data.assistant.api.RpcMessage
+import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.assistant.AuthKind
 import com.macedonga.visor.domain.model.assistant.McpException
 import com.macedonga.visor.domain.model.assistant.McpServer
@@ -27,10 +28,7 @@ import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -69,8 +67,9 @@ class Toolbox(val tools: List<ExposedTool>, val prompt: String) {
 @Singleton
 class McpHub @Inject constructor(
     @ApplicationContext private val context: Context, override val store: McpStore, client: OkHttpClient,
+    scopes: CoroutineScopes,
 ) : McpRepository {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope = scopes.io("McpHub")
     private val http = client.newBuilder().followSslRedirects(true)
         .connectTimeout(6, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS).writeTimeout(15, TimeUnit.SECONDS)
         .build()

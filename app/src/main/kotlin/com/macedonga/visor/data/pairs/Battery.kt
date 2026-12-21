@@ -15,6 +15,7 @@ import com.macedonga.visor.data.proto.meta.batteryhome.adaptiveChargingAnswer
 import com.macedonga.visor.data.proto.meta.batteryhome.batteryHomeRequest
 import com.macedonga.visor.data.storage.Shelf
 import com.macedonga.visor.data.storage.Stores
+import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.glasses.BATTERY_KEPT_MS
 import com.macedonga.visor.domain.model.glasses.BatteryHistory
 import com.macedonga.visor.domain.model.glasses.BatteryPoint
@@ -29,10 +30,7 @@ import java.time.LocalTime
 import java.time.ZoneId
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -53,8 +51,9 @@ class Battery @Inject constructor(
     private val connection: GlassesConnection,
     private val log: EventLog,
     stores: Stores,
+    scopes: CoroutineScopes,
 ) : BatteryRepository {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
+    private val scope = scopes.serialIo("Battery")
     private val kept = BatteryLog(File(context.filesDir, "battery"))
     private val alarms = context.getSystemService(AlarmManager::class.java)
     private val night = stores.part(Shelf.SETTINGS, "adaptive_charging", Night())

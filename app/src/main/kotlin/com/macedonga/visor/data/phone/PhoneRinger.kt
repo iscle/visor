@@ -13,23 +13,21 @@ import android.os.PowerManager
 import android.os.VibrationEffect
 import android.os.VibratorManager
 import androidx.core.content.ContextCompat
+import com.macedonga.visor.di.CoroutineScopes
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * Rings the phone so the wearer can find it: the ringtone at full alarm volume, which plays on silent, and vibration,
  * for [RING_MS] or until the phone's screen turns on. The alarm volume is put back after.
  */
 @Singleton
-class PhoneRinger @Inject constructor(@ApplicationContext private val context: Context) {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+class PhoneRinger @Inject constructor(@ApplicationContext private val context: Context, scopes: CoroutineScopes) {
+    private val scope = scopes.main("PhoneRinger")
     private val audio = context.getSystemService(AudioManager::class.java)
     @Volatile
     private var ringing: Job? = null

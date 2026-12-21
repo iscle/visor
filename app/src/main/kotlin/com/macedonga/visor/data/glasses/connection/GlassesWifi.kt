@@ -7,13 +7,11 @@ import com.macedonga.visor.data.proto.meta.cloudconfiguration.proto.saveNetwork
 import com.macedonga.visor.data.proto.meta.cloudconfiguration.proto.saveNetworkList
 import com.macedonga.visor.data.proto.oculus.snappmanager.CompanionDeviceAppID
 import com.macedonga.visor.data.proto.oculus.snappmanager.CompanionDeviceStartAppResponse
+import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.repository.glasses.WifiNetworkRepository
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -47,10 +45,10 @@ private const val ANSWER_MS = 15_000L
 
 /** Lists, saves and removes the Wi-Fi networks the glasses keep. One request at a time. */
 @Singleton
-class GlassesWifi @Inject constructor(private val connection: GlassesConnection) : WifiNetworkRepository {
+class GlassesWifi @Inject constructor(private val connection: GlassesConnection, scopes: CoroutineScopes) : WifiNetworkRepository {
 
     private val lock = Mutex()
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val scope = scopes.default("GlassesWifi")
 
     // The glasses' cloud configuration app, started before the first request of a connection.
     @Volatile

@@ -11,12 +11,12 @@ import android.provider.MediaStore
 import com.macedonga.visor.data.media.Albums
 import com.macedonga.visor.data.storage.Shelf
 import com.macedonga.visor.data.storage.Stores
+import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.media.PhoneItem
 import com.macedonga.visor.domain.repository.media.PhoneLibraryRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,17 +28,16 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /** Visor's photo and video albums in MediaStore; a delete waits out its undo, then goes to the trash. */
 @Singleton
 class PhoneLibrary @Inject constructor(
     @ApplicationContext private val context: Context,
     private val albums: Albums,
-    stores: Stores
+    stores: Stores,
+    scopes: CoroutineScopes
 ) : PhoneLibraryRepository {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope = scopes.io("PhoneLibrary")
     private val placesLater = stores.part(Shelf.SETTINGS, "places_put_off", false)
     override val placesPutOff: StateFlow<Boolean> get() = placesLater.state
 

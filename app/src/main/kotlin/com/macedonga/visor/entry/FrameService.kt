@@ -12,13 +12,11 @@ import android.os.RemoteException
 import android.os.SystemClock
 import com.macedonga.visor.data.developer.DeveloperIntents as I
 import com.macedonga.visor.data.developer.DeveloperMode
-import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.live.LiveStream
+import com.macedonga.visor.data.log.EventLog
+import com.macedonga.visor.di.CoroutineScopes
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -40,7 +38,11 @@ class FrameService : Service() {
 
     private class Subscriber(val who: String, val token: String, val gapMs: Long, var sentAt: Long = 0)
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    @Inject
+    lateinit var scopes: CoroutineScopes
+
+    // Made once Hilt has injected, in onCreate; cancelled when the service ends.
+    private val scope by lazy { scopes.default("FrameService") }
     private val subscribers = MutableStateFlow<Map<IBinder, Pair<Messenger, Subscriber>>>(emptyMap())
     private var tooBig = false
 

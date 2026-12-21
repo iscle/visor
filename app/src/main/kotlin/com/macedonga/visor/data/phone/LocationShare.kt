@@ -13,21 +13,21 @@ import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.Responder
 import com.macedonga.visor.data.internet.RequestLog
 import com.macedonga.visor.data.log.EventLog
-import com.macedonga.visor.data.log.responderScope
 import com.macedonga.visor.data.proto.meta.location.service.LocationRequest
 import com.macedonga.visor.data.proto.meta.location.service.LocationResult
 import com.macedonga.visor.data.proto.meta.location.service.location
 import com.macedonga.visor.data.proto.meta.location.service.locationResult
+import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.glasses.isDisplayBuild
 import com.macedonga.visor.domain.model.log.RequestSource
 import com.macedonga.visor.util.allows
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Provider
 import javax.inject.Singleton
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 
 /** svc41102, locationservice: the phone's fixes (type 4) from the glasses' request (3) until stop (5), a close or the link's end. */
 @Singleton
@@ -36,8 +36,9 @@ class LocationShare @Inject constructor(
     private val requests: RequestLog,
     private val glasses: Provider<GlassesConnection>,
     log: EventLog,
+    scopes: CoroutineScopes,
 ) : Responder {
-    private val scope = responderScope(log, "Location")
+    private val scope = scopes.io("Location") { log.add("Location: failed: $it") }
     private val listening = ConcurrentHashMap<Int, Subscription>()
 
     override suspend fun respond(message: DataXMessage, connection: DataXConnection) {

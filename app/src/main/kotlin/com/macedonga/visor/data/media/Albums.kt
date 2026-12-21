@@ -7,12 +7,12 @@ import android.net.Uri
 import android.provider.MediaStore
 import com.macedonga.visor.data.storage.Shelf
 import com.macedonga.visor.data.storage.Stores
+import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.media.DEFAULT_ALBUM
 import com.macedonga.visor.domain.repository.media.AlbumRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,8 +23,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /**
  * The albums imports go in: a folder under Pictures/ for photos and one under Movies/ for videos, or with [together]
@@ -32,10 +30,10 @@ import javax.inject.Singleton
  * The gallery shows a folder as an album. A change moves everything Visor saved, so the app never loses sight of it.
  */
 @Singleton
-class Albums @Inject constructor(@ApplicationContext private val context: Context, stores: Stores) :
+class Albums @Inject constructor(@ApplicationContext private val context: Context, stores: Stores, scopes: CoroutineScopes) :
     AlbumRepository {
     private val saved = stores.part(Shelf.SETTINGS, "albums", Layout())
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope = scopes.io("Albums")
 
     // Moves run one after another in the order asked: each starts from where the last one left the files.
     private val moves = Channel<Move>(Channel.UNLIMITED)

@@ -30,7 +30,7 @@ class PhoneSteadyTest {
         val r = graph()
         assertEquals("S", r.connection().pair.value)
         if (build != null) r.lastSeen().record(GlassesState(target = GlassesTarget(GlassesLink.Bluetooth("AA:BB:CC:DD:EE:01"), "S"), info = DeviceInfo(build, "S")))
-        return PhoneSteady(OwnDisk().stores, r.glassesSettings(), r.lastSeen(), r.connection()).on.value
+        return PhoneSteady(OwnDisk().stores, r.glassesSettings(), r.lastSeen(), r.connection(), testScopes()).on.value
     }
 
     @Test fun `on for glasses not known yet`() = assertTrue(steadyFor(null))

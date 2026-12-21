@@ -13,6 +13,7 @@ import com.macedonga.visor.data.identity.token.WebLoginSource
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.storage.Shelf
 import com.macedonga.visor.data.storage.Stores
+import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.login.HttpPost
 import com.macedonga.visor.domain.login.bloks.BloksClient
 import com.macedonga.visor.domain.login.bloks.BloksHost
@@ -28,9 +29,6 @@ import java.util.Locale
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -45,6 +43,7 @@ class MetaLogin @Inject constructor(
     private val log: EventLog,
     private val transport: OkHttpPost,
     auth: MetaAuth,
+    scopes: CoroutineScopes,
 ) : LoginRepository {
     private val savedDeviceId = stores.part(Shelf.SETTINGS, "meta_device_id", "")
 
@@ -54,7 +53,7 @@ class MetaLogin @Inject constructor(
         auth = auth,
     )
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope = scopes.io("MetaLogin")
 
     private val _status = MutableStateFlow<LoginStatus>(LoginStatus.LoggedOut)
     override val status: StateFlow<LoginStatus> = _status.asStateFlow()

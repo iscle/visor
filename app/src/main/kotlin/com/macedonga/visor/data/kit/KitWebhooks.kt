@@ -6,6 +6,7 @@ import com.macedonga.visor.data.http.call
 import com.macedonga.visor.data.http.read
 import com.macedonga.visor.data.http.within
 import com.macedonga.visor.data.log.EventLog
+import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.apps.NetworkClient
 import com.macedonga.visor.domain.util.VisorJson
 import com.macedonga.visor.domain.util.wholeNumbers
@@ -19,9 +20,12 @@ import com.macedonga.visor.kit.protocol.SubscribeRequest
 import com.macedonga.visor.kit.server.Caller
 import com.macedonga.visor.kit.server.Dispatcher
 import com.macedonga.visor.kit.server.JsonRpcSession
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
+import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
+import javax.crypto.Mac
+import javax.crypto.spec.SecretKeySpec
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -35,12 +39,6 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.encodeToJsonElement
 import okhttp3.OkHttpClient
-import java.io.IOException
-import java.util.concurrent.ConcurrentHashMap
-import javax.crypto.Mac
-import javax.crypto.spec.SecretKeySpec
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /**
  * Posts the events of each network client's webhook topics to its URL, while the network door is open. Each client
@@ -52,9 +50,10 @@ import javax.inject.Singleton
 class KitWebhooks @Inject constructor(
     private val clients: NetworkClients,
     private val log: EventLog,
-    private val http: OkHttpClient
+    private val http: OkHttpClient,
+    scopes: CoroutineScopes
 ) {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope = scopes.io("KitWebhooks")
 
     fun start(dispatcher: Dispatcher) {
         scope.launch {

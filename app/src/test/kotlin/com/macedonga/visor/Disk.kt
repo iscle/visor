@@ -62,10 +62,10 @@ object AppDisk : Disk(KeystoreSealer(alias = StorageModule.SETTINGS_KEY)) {
 /** One of its own, for a class built outside the graph. */
 class OwnDisk : Disk(Open) {
     override val dir: File = Files.createTempDirectory("stores").toFile()
-    override var stores = Stores(dir, Open)
+    override var stores = Stores(dir, Open, testScopes())
         private set
 
-    override fun open() = Stores(dir, Open).also { stores = it }
+    override fun open() = Stores(dir, Open, testScopes()).also { stores = it }
 
     private object Open : Sealer {
         override fun seal(data: ByteArray) = data

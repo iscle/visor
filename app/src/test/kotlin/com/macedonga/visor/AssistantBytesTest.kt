@@ -49,18 +49,19 @@ class AssistantBytesTest {
         val dir = Files.createTempDirectory("assistant").toFile()
         val stores = OwnDisk().stores
         val store = AssistantConfigStore(stores)
-        val diary = Diary(dir)
+        val diary = Diary(dir, testScopes())
         val camera = object : LiveAiCamera {
             override fun on() = Unit
             override fun off() = Unit
             override val frames = emptyFlow<Boolean>()
         }
         val assistant = Assistant(
-            app, glasses, Voice(app), Brain(store, diary, McpHub(app, McpStore(stores), FakeHttp.client), unused(), unused(), ChatGptPlan(stores, store, FakeHttp.client), unused(), FakeHttp.client),
+            app, glasses, Voice(app), Brain(store, diary, McpHub(app, McpStore(stores), FakeHttp.client, testScopes()), unused(), unused(), ChatGptPlan(stores, store, FakeHttp.client, testScopes()), unused(), FakeHttp.client),
             store, AirshipReceiver(dir), diary, liveSession = emptyFlow(), liveFrame = { null }, camera = camera, glassesPhotos = GlassesPhotos(),
             glassesVoice = { null }, liveAiDetailed = { false }, hearing = Hearing(glasses), processingTimeoutS = { null }, phone = unused(),
             display = { true }, cameraAction = { false }, apps = unused(), stores = stores,
             speech = CloudSpeech(FakeHttp.client), models = SpeechModels(), http = FakeHttp.client,
+            scopes = testScopes(),
         )
         val uuid = "[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}"
         val random = arrayOf("1" to said("\\d{13}-$uuid"), "2" to said(uuid))

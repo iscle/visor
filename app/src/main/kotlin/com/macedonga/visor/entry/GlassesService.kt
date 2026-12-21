@@ -47,6 +47,7 @@ import com.macedonga.visor.data.phone.PhoneSharing
 import com.macedonga.visor.data.reminders.Reminders
 import com.macedonga.visor.data.toolkit.ManifestSync
 import com.macedonga.visor.di.ApplicationScope
+import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.glasses.GlassesLink
 import com.macedonga.visor.domain.model.glasses.GlassesTarget
 import com.macedonga.visor.domain.model.glasses.LinkState
@@ -54,9 +55,7 @@ import com.macedonga.visor.util.allows
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -159,7 +158,11 @@ class GlassesService : Service() {
     @Inject
     lateinit var wakePhrases: WakePhrases
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    @Inject
+    lateinit var scopes: CoroutineScopes
+
+    // Made once Hilt has injected, in onCreate; cancelled when the service ends.
+    private val scope by lazy { scopes.default("GlassesService") }
 
     private val shade by lazy { SessionNotification(this) }
 

@@ -23,6 +23,7 @@ import com.macedonga.visor.data.proto.dat.InputEventPayload
 import com.macedonga.visor.data.proto.dat.VideoPlaybackEvent
 import com.macedonga.visor.data.proto.meta.coreux.session.experimental.proto.SessionInput
 import com.macedonga.visor.data.proto.meta.coreux.session.proto.SessionStartResponse
+import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.kit.KitException
 import com.macedonga.visor.kit.protocol.ErrorCode
@@ -39,12 +40,14 @@ import com.macedonga.visor.kit.protocol.LayoutType
 import com.macedonga.visor.kit.protocol.LayoutVideoEvent
 import com.macedonga.visor.kit.protocol.LayoutVideoState
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -59,11 +62,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import java.util.UUID
-import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.atomic.AtomicInteger
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /**
  * The toolkit session apps share: an app link of Visor's own to the active pair (its app key proved on svc79), a
@@ -79,8 +77,9 @@ class ToolkitSession @Inject constructor(
     private val toolkit: Toolkit,
     private val grants: KitGrants,
     private val log: EventLog,
+    scopes: CoroutineScopes,
 ) {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val scope = scopes.default("ToolkitSession")
     private val opening = Mutex()
 
     // One navigation change at a time, so a release in flight cannot undo a start that came after it.

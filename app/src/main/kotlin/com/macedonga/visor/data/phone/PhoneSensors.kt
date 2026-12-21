@@ -11,21 +11,21 @@ import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.Responder
 import com.macedonga.visor.data.log.EventLog
-import com.macedonga.visor.data.log.responderScope
 import com.macedonga.visor.data.proto.phoneimu.SensorReading
 import com.macedonga.visor.data.proto.phoneimu.StartSensors
 import com.macedonga.visor.data.proto.phoneimu.StopSensors
 import com.macedonga.visor.data.proto.phoneimu.sensorData
 import com.macedonga.visor.data.proto.phoneimu.sensorError
 import com.macedonga.visor.data.proto.phoneimu.sensorReading
+import com.macedonga.visor.di.CoroutineScopes
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.util.concurrent.ConcurrentHashMap
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import java.util.concurrent.ConcurrentHashMap
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /**
  * svc41120, webapp_phone_imu: the phone's own motion sensors for the Display's web apps, which read them through the
@@ -36,8 +36,9 @@ import javax.inject.Singleton
 class PhoneSensors @Inject constructor(
     @ApplicationContext private val context: Context,
     private val log: EventLog,
+    scopes: CoroutineScopes,
 ) : Responder {
-    private val scope = responderScope(log, "Phone sensors")
+    private val scope = scopes.io("Phone sensors") { log.add("Phone sensors: failed: $it") }
     private val feeds = ConcurrentHashMap<Int, Feed>()
     private val manager: SensorManager? = context.getSystemService(SensorManager::class.java)
     private val thread by lazy { HandlerThread("phone-sensors").apply { start() } }

@@ -4,22 +4,8 @@ import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.Responder
 import com.macedonga.visor.data.log.EventLog
+import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.log.RequestSource
-import kotlinx.coroutines.CoroutineExceptionHandler
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.runInterruptible
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.sync.withPermit
-import kotlinx.coroutines.withTimeoutOrNull
 import java.io.InputStream
 import java.io.OutputStream
 import java.net.DatagramPacket
@@ -35,6 +21,17 @@ import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.random.Random
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runInterruptible
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * svc41111, internet_proxy_remote: the Display's apps reach the internet through the phone. The Display's tunnel sends
@@ -48,12 +45,11 @@ class PhoneInternet @Inject constructor(
     private val requests: RequestLog,
     private val log: EventLog,
     private val relay: PhoneHttpRelay,
+    scopes: CoroutineScopes,
 ) : Responder {
     // A connection that fails ends alone; nothing in here may take the app down.
     private val scope =
-        CoroutineScope(SupervisorJob() + Dispatchers.IO + CoroutineExceptionHandler { _, e ->
-            log.add("Internet: a connection failed: $e")
-        })
+        scopes.io("Internet") { log.add("Internet: a connection failed: $it") }
     private val sessions = ConcurrentHashMap<Int, Session>()
 
     // Tunnel frames waiting for the link. Control frames of the session share its one send lock, so they wait

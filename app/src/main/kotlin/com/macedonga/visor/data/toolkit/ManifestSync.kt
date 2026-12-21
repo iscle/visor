@@ -3,11 +3,11 @@ package com.macedonga.visor.data.toolkit
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.identity.ConstellationManifest
 import com.macedonga.visor.data.log.EventLog
+import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.glasses.LinkState
-import kotlinx.coroutines.CoroutineScope
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -15,8 +15,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /**
  * Keeps the glasses on the manifest Visor signed, as the Meta app's ManifestManager does on every connection: the
@@ -28,8 +26,9 @@ class ManifestSync @Inject constructor(
     private val connection: GlassesConnection,
     private val store: ToolkitStore,
     private val log: EventLog,
+    scopes: CoroutineScopes,
 ) {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val scope = scopes.default("ManifestSync")
 
     init {
         scope.launch {

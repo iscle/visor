@@ -16,6 +16,7 @@ import com.macedonga.visor.data.http.text
 import com.macedonga.visor.data.http.within
 import com.macedonga.visor.data.storage.Shelf
 import com.macedonga.visor.data.storage.Stores
+import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.assistant.ChatGptRefusal
 import com.macedonga.visor.domain.model.assistant.ChatGptSignIn
 import com.macedonga.visor.domain.model.assistant.ModelInfo
@@ -29,12 +30,14 @@ import com.macedonga.visor.domain.util.LongField
 import com.macedonga.visor.domain.util.LooseList
 import com.macedonga.visor.domain.util.LooseString
 import com.macedonga.visor.domain.util.VisorJson
+import java.io.IOException
+import java.net.URLEncoder
+import java.util.UUID
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -57,11 +60,6 @@ import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.jsonObject
 import okhttp3.OkHttpClient
 import okhttp3.Response
-import java.io.IOException
-import java.net.URLEncoder
-import java.util.UUID
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /**
  * Sign in with ChatGPT: the person's Plus or Pro plan pays for the answers instead of an API key. OpenAI's flow for
@@ -72,11 +70,12 @@ import javax.inject.Singleton
 class ChatGptPlan @Inject constructor(
     stores: Stores,
     private val store: AssistantConfigStore,
-    private val http: OkHttpClient
+    private val http: OkHttpClient,
+    scopes: CoroutineScopes
 ) : ChatGptRepository {
 
     private val saved = stores.part(Shelf.SECRETS, "chatgpt_plan", Account())
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope = scopes.io("ChatGptPlan")
     private val tokens = Mutex()
     private var flow: Job? = null
 

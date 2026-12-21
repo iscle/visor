@@ -12,26 +12,25 @@ import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.Responder
 import com.macedonga.visor.data.log.EventLog
-import com.macedonga.visor.data.log.responderScope
 import com.macedonga.visor.data.phone.PhonePosition
+import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.util.LooseBoolean
 import com.macedonga.visor.domain.util.LooseObject
 import com.macedonga.visor.domain.util.VisorJson
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.nio.ByteBuffer
+import java.util.UUID
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlin.math.max
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import java.nio.ByteBuffer
-import java.util.UUID
-import javax.inject.Inject
-import javax.inject.Singleton
-import kotlin.math.max
 
 /** svc11004, the Display's Maps: location, routes and trips, on one channel; one flushed, never-ended zstd stream per direction. */
 @Singleton
@@ -40,8 +39,9 @@ class MapsConstellation @Inject constructor(
     private val position: PhonePosition,
     private val router: OsrmRouter,
     private val log: EventLog,
+    scopes: CoroutineScopes,
 ) : Responder {
-    private val scope = responderScope(log, "Maps", Dispatchers.Default)
+    private val scope = scopes.default("Maps") { log.add("Maps: failed: $it") }
 
     @Volatile
     private var served: Session? = null

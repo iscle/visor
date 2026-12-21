@@ -1,6 +1,7 @@
 package com.macedonga.visor.data.assistant
 
 import com.macedonga.visor.data.coroutines.Debounce
+import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.assistant.DayLines
 import com.macedonga.visor.domain.model.assistant.Memory
 import com.macedonga.visor.domain.model.assistant.TurnRecord
@@ -11,9 +12,6 @@ import com.macedonga.visor.domain.util.VisorJson
 import java.io.File
 import java.time.LocalDate
 import java.util.UUID
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -25,7 +23,7 @@ import kotlinx.serialization.Serializable
  * Everything asked of the assistant, kept on the phone by day until it is deleted: one file per day with its turns
  * and its lines, the photos and audio the answers were given, and what the assistant remembers.
  */
-class Diary(private val dir: File) : DiaryRepository {
+class Diary(private val dir: File, scopes: CoroutineScopes) : DiaryRepository {
 
     val photos = File(dir, "photos")
     val audio = File(dir, "audio")
@@ -33,7 +31,7 @@ class Diary(private val dir: File) : DiaryRepository {
     private val memoryFile = File(dir, "memories.json")
 
     // One writer at a time: saves share the .tmp file and must land in order.
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
+    private val scope = scopes.serialIo("Diary")
 
     private val _turns = MutableStateFlow<List<TurnRecord>>(emptyList())
     override val turns: StateFlow<List<TurnRecord>> = _turns.asStateFlow()

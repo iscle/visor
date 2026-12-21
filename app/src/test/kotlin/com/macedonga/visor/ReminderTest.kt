@@ -95,7 +95,7 @@ class ReminderTest {
         var reminders: Reminders? = null
         val timers = Timers(Files.createTempDirectory("tar").resolve("timers.json").toFile()) { reminders!! }
         val bell = FakeBell()
-        reminders = Reminders(glasses, FakeMeta(), bell, timers, log, OwnDisk().stores)
+        reminders = Reminders(glasses, FakeMeta(), bell, timers, log, OwnDisk().stores, testScopes())
         val r = reminders.add(" Call Anna ", soon)
         val sync = line.nextFor(53210)
         assertEquals(1100, sync.type)
@@ -128,7 +128,7 @@ class ReminderTest {
     @Test fun `Meta's copy follows each change, and waits while Meta is away`() = lineTest { line ->
         val (glasses, _) = connected(line)
         val meta = FakeMeta()
-        val reminders = Reminders(glasses, meta, FakeBell(), timers(), log, OwnDisk().stores)
+        val reminders = Reminders(glasses, meta, FakeBell(), timers(), log, OwnDisk().stores, testScopes())
         val a = reminders.add("A", soon)
         until("made on Meta") { meta.asked == listOf("create A") }
         reminders.edit(a.id, "A2", null)
@@ -163,7 +163,7 @@ class ReminderTest {
     @Test fun `a reminder deleted while Meta makes it is deleted there too`() = lineTest { line ->
         val (glasses, _) = connected(line)
         val meta = FakeMeta().apply { hold = CountDownLatch(1) }
-        val reminders = Reminders(glasses, meta, FakeBell(), timers(), log, OwnDisk().stores)
+        val reminders = Reminders(glasses, meta, FakeBell(), timers(), log, OwnDisk().stores, testScopes())
         val d = reminders.add("D", soon)
         delay(100)
         reminders.delete(d.id)
@@ -176,7 +176,7 @@ class ReminderTest {
     @Test fun `with no Meta login nothing is sent`() = lineTest { line ->
         val (glasses, _) = connected(line)
         val meta = object : ReminderServer by FakeMeta() { override fun signedIn() = false }
-        val reminders = Reminders(glasses, meta, FakeBell(), timers(), log, OwnDisk().stores)
+        val reminders = Reminders(glasses, meta, FakeBell(), timers(), log, OwnDisk().stores, testScopes())
         reminders.add("E", soon)
         until("asks to sign in") { reminders.sync.value == ReminderSync.NO_ACCOUNT }
         assertTrue(reminders.reminders.value.single().unsent)
@@ -185,7 +185,7 @@ class ReminderTest {
     @Test fun `allowed to ring on the minute, every alarm to come is set again`() = lineTest { line ->
         val (glasses, _) = connected(line)
         val bell = FakeBell()
-        val reminders = Reminders(glasses, FakeMeta(), bell, timers(), log, OwnDisk().stores)
+        val reminders = Reminders(glasses, FakeMeta(), bell, timers(), log, OwnDisk().stores, testScopes())
         val ahead = reminders.add("ahead", soon)
         reminders.add("past", System.currentTimeMillis() - 60_000)
         bell.set.clear()

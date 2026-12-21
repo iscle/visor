@@ -15,6 +15,7 @@ import com.macedonga.visor.data.proto.meta.smartglass.smartglassbrowser.WebappMa
 import com.macedonga.visor.data.proto.meta.smartglass.smartglassbrowser.webappAppInfo
 import com.macedonga.visor.data.proto.meta.smartglass.smartglassbrowser.webappManageAppsResponse
 import com.macedonga.visor.data.proto.meta.smartglass.smartglassbrowser.webappSetCookiesRequest
+import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.apps.AddResult
 import com.macedonga.visor.domain.model.apps.WebApp
 import com.macedonga.visor.domain.model.glasses.LinkState
@@ -25,16 +26,13 @@ import com.macedonga.visor.domain.model.settings.encodeProto
 import com.macedonga.visor.domain.model.settings.parseProto
 import com.macedonga.visor.domain.repository.apps.WebAppRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
+import javax.inject.Inject
+import javax.inject.Provider
+import javax.inject.Singleton
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
-import javax.inject.Inject
-import javax.inject.Provider
-import javax.inject.Singleton
 
 /** svc55074, the Display's web apps in partner_app_settings; Visor changes only the entries it adds, removes or renames. */
 @Singleton
@@ -44,8 +42,9 @@ class WebApps @Inject constructor(
     private val settings: Provider<GlassesSettings>,
     private val scans: WebBleScans,
     private val log: EventLog,
+    scopes: CoroutineScopes,
 ) : Responder, WebAppRepository {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val scope = scopes.default("WebApps")
     override val apps: StateFlow<List<WebApp>> by lazy {
         settings.get().state.map { appsIn(inForce(it)) }
             .stateIn(scope, SharingStarted.Eagerly, appsIn(inForce(settings.get().state.value)))

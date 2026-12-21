@@ -13,26 +13,26 @@ import com.google.protobuf.kotlin.toByteString
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.kit.KitWebApps
 import com.macedonga.visor.data.log.EventLog
-import com.macedonga.visor.data.log.responderScope
 import com.macedonga.visor.data.proto.meta.smartglass.smartglassbrowser.BluetoothDataFilter
 import com.macedonga.visor.data.proto.meta.smartglass.smartglassbrowser.WebappBleAdvertisement
+import com.macedonga.visor.data.proto.meta.smartglass.smartglassbrowser.WebappBleScanFilter as WebScanFilter
 import com.macedonga.visor.data.proto.meta.smartglass.smartglassbrowser.WebappBleScanStartRequest
 import com.macedonga.visor.data.proto.meta.smartglass.smartglassbrowser.webappBleAdvertisement
 import com.macedonga.visor.data.proto.meta.smartglass.smartglassbrowser.webappBleManufacturerData
 import com.macedonga.visor.data.proto.meta.smartglass.smartglassbrowser.webappBleScanStartResponse
 import com.macedonga.visor.data.proto.meta.smartglass.smartglassbrowser.webappBleServiceData
+import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.util.allows
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.channels.BufferOverflow
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.launch
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Provider
 import javax.inject.Singleton
-import com.macedonga.visor.data.proto.meta.smartglass.smartglassbrowser.WebappBleScanFilter as WebScanFilter
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.launch
 
 /**
  * BLE scans for the Display's web apps (navigator.bluetooth.requestLEScan, the browser's NativeBluetoothLeScanBridge):
@@ -45,8 +45,9 @@ class WebBleScans @Inject constructor(
     @ApplicationContext private val context: Context,
     private val kit: Provider<KitWebApps>,
     private val log: EventLog,
+    scopes: CoroutineScopes,
 ) {
-    private val scope = responderScope(log, "Web app scans")
+    private val scope = scopes.io("Web app scans") { log.add("Web app scans: failed: $it") }
     private val scans = ConcurrentHashMap<Int, Scan>()
 
     /** A filter as Web Bluetooth has it; every part given must match. */

@@ -5,6 +5,7 @@ package com.macedonga.visor.data.kit
 import com.macedonga.visor.BuildConfig
 import com.macedonga.visor.data.developer.DeveloperMode
 import com.macedonga.visor.data.log.EventLog
+import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.kit.protocol.Hello
 import com.macedonga.visor.kit.protocol.KitInternal
 import com.macedonga.visor.kit.protocol.Scope
@@ -14,14 +15,12 @@ import com.macedonga.visor.kit.server.Gate
 import com.macedonga.visor.kit.server.KitServer
 import com.macedonga.visor.kit.server.McpAdapter
 import com.macedonga.visor.kit.server.ShellServer
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.launch
 import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.launch
 
 /**
  * Visor's side of the VDK: apps bind [KitService] for [server], and what they may do is only what the person granted
@@ -38,8 +37,9 @@ class KitHost @Inject constructor(
     private val webhooks: KitWebhooks,
     private val webApps: KitWebApps,
     private val log: EventLog,
+    scopes: CoroutineScopes,
 ) {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val scope = scopes.default("KitHost")
 
     private val gate = object : Gate {
         override fun admit(uid: Int): Caller? {

@@ -12,15 +12,15 @@ import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.Responder
 import com.macedonga.visor.data.log.EventLog
-import com.macedonga.visor.data.log.responderScope
+import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.glasses.isDisplayBuild
+import javax.inject.Inject
+import javax.inject.Provider
+import javax.inject.Singleton
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
-import javax.inject.Inject
-import javax.inject.Provider
-import javax.inject.Singleton
 
 /**
  * svc100, peer_build_info, asked by the Display's apps: each opens a channel, sends GET_INFO (type 1, empty) and waits
@@ -31,8 +31,9 @@ class PeerAppInfo @Inject constructor(
     private val glasses: Provider<GlassesConnection>,
     private val login: Provider<MetaLogin>,
     log: EventLog,
+    scopes: CoroutineScopes,
 ) : Responder {
-    private val scope = responderScope(log, "Peer info")
+    private val scope = scopes.io("Peer info") { log.add("Peer info: failed: $it") }
 
     private val body: ByteArray by lazy {
         encodePeerAppInfo(

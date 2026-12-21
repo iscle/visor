@@ -11,6 +11,7 @@ import com.macedonga.visor.data.identity.nowIso
 import com.macedonga.visor.data.identity.provision.ChangeOwner
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.media.MediaImport
+import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.glasses.BundleState
 import com.macedonga.visor.domain.model.glasses.GlassesLink
 import com.macedonga.visor.domain.model.glasses.GlassesTarget
@@ -19,9 +20,9 @@ import com.macedonga.visor.domain.model.setup.ProvisionStep
 import com.macedonga.visor.domain.model.setup.WrongOwnerError
 import com.macedonga.visor.domain.repository.glasses.ConnectionControl
 import com.macedonga.visor.domain.repository.setup.ProvisioningRepository
-import kotlinx.coroutines.CoroutineScope
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -29,8 +30,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /** Runs one change owner setup, and keeps its progress for whoever is watching. */
 @Singleton
@@ -44,9 +43,10 @@ class Provisioner @Inject constructor(
     private val keeper: LeKeeper,
     private val media: MediaImport,
     private val changeOwner: ChangeOwner,
+    scopes: CoroutineScopes,
 ) : ProvisioningRepository {
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val scope = scopes.default("Provisioner")
 
     private val _status = MutableStateFlow<ProvisionStatus>(ProvisionStatus.Idle)
     override val status: StateFlow<ProvisionStatus> = _status.asStateFlow()

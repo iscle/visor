@@ -1,6 +1,7 @@
 package com.macedonga.visor.data.display
 
 import android.content.Context
+import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.display.CaptionLine
 import com.macedonga.visor.domain.model.display.SavedCaptions
 import com.macedonga.visor.domain.repository.display.TranscriptRepository
@@ -9,9 +10,9 @@ import com.macedonga.visor.domain.util.LooseLong
 import com.macedonga.visor.domain.util.LooseString
 import com.macedonga.visor.domain.util.VisorJson
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
+import java.io.File
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -21,18 +22,16 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
-import java.io.File
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /** The last sessions' turns, kept in the app's files so a transcript can still be shared after the app restarts. */
 @Singleton
 class CaptionTranscripts @Inject constructor(
     @ApplicationContext context: Context,
-    captions: Captions
+    captions: Captions,
+    scopes: CoroutineScopes
 ) : TranscriptRepository {
     private val file = File(context.filesDir, "captions_transcripts.json")
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope = scopes.io("CaptionTranscripts")
     private val _saved = MutableStateFlow<List<SavedCaptions>>(emptyList())
     override val saved: StateFlow<List<SavedCaptions>> = _saved.asStateFlow()
 

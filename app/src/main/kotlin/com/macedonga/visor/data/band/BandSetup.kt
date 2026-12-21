@@ -17,24 +17,23 @@ import com.macedonga.visor.data.identity.provision.ChangeOwner
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.setup.BAND_NAME
 import com.macedonga.visor.data.setup.NearbyGlasses
+import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.band.BandSetupReason
 import com.macedonga.visor.domain.model.band.BandSetupStatus
 import com.macedonga.visor.domain.model.setup.BondFailed
 import com.macedonga.visor.domain.model.setup.WrongOwnerError
 import com.macedonga.visor.domain.repository.band.BandSetupRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /** Change owner on the Neural Band, as on the glasses: same svc36 steps, same owner key, over its own PSM. */
 @Singleton
@@ -48,9 +47,10 @@ class BandSetup @Inject constructor(
     private val login: MetaLogin,
     private val log: EventLog,
     private val changeOwner: ChangeOwner,
+    scopes: CoroutineScopes,
 ) : BandSetupRepository {
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val scope = scopes.default("BandSetup")
     private val _status = MutableStateFlow<BandSetupStatus>(BandSetupStatus.Idle)
     override val status: StateFlow<BandSetupStatus> = _status.asStateFlow()
 

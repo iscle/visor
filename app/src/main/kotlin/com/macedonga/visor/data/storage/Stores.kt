@@ -4,6 +4,7 @@ import androidx.datastore.core.CorruptionException
 import androidx.datastore.core.DataStoreFactory
 import androidx.datastore.core.Serializer
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
+import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.util.VisorJson
 import com.macedonga.visor.util.derivedState
 import java.io.File
@@ -11,8 +12,6 @@ import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
@@ -44,8 +43,8 @@ open class DamagedException(message: String, cause: Throwable? = null) : Excepti
 enum class Shelf(val file: String) { SETTINGS("settings.json"), PAIRS("pairs.json"), SECRETS("secrets.sealed") }
 
 /** The app's saved settings: a few files for the whole process, each holding named parts. Reading starts at once. */
-class Stores(dir: File, sealer: Sealer) {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+class Stores(dir: File, sealer: Sealer, scopes: CoroutineScopes) {
+    private val scope = scopes.io("Stores")
 
     // Replayed, as the files are read before anyone listens.
     private val _notes = MutableSharedFlow<String>(replay = 16, extraBufferCapacity = 16)

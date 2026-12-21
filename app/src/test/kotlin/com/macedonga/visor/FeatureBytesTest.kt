@@ -73,7 +73,7 @@ class FeatureBytesTest {
         TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
         try {
             val (glasses, session) = connected(line)
-            val battery = Battery(app, glasses, log, OwnDisk().stores)
+            val battery = Battery(app, glasses, log, OwnDisk().stores, testScopes())
             battery.refresh()
             line.pinNext("battery history request")
             val now = System.currentTimeMillis()

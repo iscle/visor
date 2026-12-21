@@ -8,6 +8,7 @@ import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.phone.UserLocation
 import com.macedonga.visor.data.storage.Shelf
 import com.macedonga.visor.data.storage.Stores
+import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.glasses.GlassesPlace
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.glasses.RingState
@@ -16,10 +17,7 @@ import com.macedonga.visor.domain.util.LooseMap
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -45,8 +43,9 @@ class FindMy @Inject constructor(
     private val lastSeen: LastSeen,
     stores: Stores,
     private val graph: MetaGraph,
+    scopes: CoroutineScopes,
 ) : FindMyRepository {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope = scopes.io("FindMy")
     // Where the glasses were is whose they are: it stays sealed.
     private val saved = stores.part(Shelf.SECRETS, "find_my", emptyMap(), LooseMap(String.serializer(), GlassesPlace.serializer()))
 

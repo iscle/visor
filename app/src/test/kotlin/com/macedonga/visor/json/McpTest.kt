@@ -22,6 +22,7 @@ import com.macedonga.visor.domain.util.VisorJson
 import com.macedonga.visor.json.BrainRig.Companion.JPEG
 import com.macedonga.visor.json.LocalServer.Reply
 import com.macedonga.visor.json.LocalServer.Request
+import com.macedonga.visor.testScopes
 import java.util.Collections
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
@@ -208,7 +209,7 @@ class McpTest {
     private fun hub(url: String, name: String = "My Home/1"): Pair<McpStore, McpHub> {
         val store = McpStore(OwnDisk().stores)
         store.add(McpServer(id = "srv", name = name, url = url))
-        return store to McpHub(context, store, FakeHttp.client)
+        return store to McpHub(context, store, FakeHttp.client, testScopes())
     }
 
     @Test fun `the tools of a server as the model gets them, and a call with the photo`() {

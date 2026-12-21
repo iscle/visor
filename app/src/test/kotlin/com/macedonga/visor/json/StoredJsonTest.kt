@@ -45,6 +45,7 @@ import com.macedonga.visor.domain.model.media.Edit
 import com.macedonga.visor.domain.model.media.Kept
 import com.macedonga.visor.domain.model.media.Place
 import com.macedonga.visor.kit.protocol.Scope
+import com.macedonga.visor.testScopes
 import java.io.File
 import java.io.IOException
 import java.time.LocalDate
@@ -81,7 +82,7 @@ class StoredJsonTest {
     // --- Diary ---------------------------------------------------------------
 
     private val dir get() = file("diary")
-    private fun diary() = Diary(dir)
+    private fun diary() = Diary(dir, testScopes())
     private fun at(date: LocalDate) = date.atTime(12, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
     private val day = LocalDate.of(2026, 3, 4)
 
@@ -194,7 +195,7 @@ class StoredJsonTest {
     private class Saved { val ids = CopyOnWriteArrayList<String>() }
 
     private fun assembly(saved: Saved, index: GalleryIndex = GalleryIndex(context)) =
-        Assembly(context, reach().albums(), index, PlaceLog(context), {}, { saved.ids += it }, { h, why -> saved.ids += "$h: $why" }, { false }, { _, _ -> true })
+        Assembly(context, reach().albums(), index, PlaceLog(context), {}, { saved.ids += it }, { h, why -> saved.ids += "$h: $why" }, { false }, { _, _ -> true }, testScopes())
 
     @Test fun `a capture on its way - the note beside its pieces`() {
         val video = Capture("cap", 3074, listOf(Asset("v", 1, 10), Asset("imu", 3, 5)), 1_700_000_000_000_000_000, landscape = true, steadiness = 2)

@@ -3,6 +3,7 @@ package com.macedonga.visor.data.glasses.settings
 import com.google.protobuf.WireFormat
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.glasses.session.DataXConnection
+import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.glasses.isDisplayBuild
 import com.macedonga.visor.domain.model.glasses.productId
@@ -26,10 +27,7 @@ import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -53,14 +51,14 @@ private const val MT_ACK = 3
 
 /** The glasses' settings: read over RLDrive (in full at connect, a delta after each write), written on svc31 or into RLDrive. */
 @Singleton
-class GlassesSettings @Inject constructor(private val connection: GlassesConnection, drive: RlDriveResponder) : SettingsRepository {
+class GlassesSettings @Inject constructor(private val connection: GlassesConnection, drive: RlDriveResponder, scopes: CoroutineScopes) : SettingsRepository {
 
     override val catalogue: Map<String, SettingInfo> by lazy { loadCatalogue() }
 
     override val specs: Map<String, SettingSpec> by lazy { loadSpecs() }
     override val map: SettingsMap by lazy { SettingsMap(catalogue, specs) }
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val scope = scopes.default("GlassesSettings")
 
     private val _state = MutableStateFlow(SettingsState(pair = connection.pair.value))
     override val state: StateFlow<SettingsState> = _state.asStateFlow()

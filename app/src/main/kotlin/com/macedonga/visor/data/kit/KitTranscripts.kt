@@ -13,6 +13,7 @@ import com.macedonga.visor.data.assistant.headsetListen
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.toolkit.ToolkitSession
+import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.glasses.GlassesLink
 import com.macedonga.visor.domain.model.glasses.isDisplayProduct
 import com.macedonga.visor.domain.model.glasses.productId
@@ -26,10 +27,6 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlinx.coroutines.CoroutineExceptionHandler
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharedFlow
@@ -52,10 +49,9 @@ class KitTranscripts @Inject constructor(
     private val grants: KitGrants,
     private val log: EventLog,
     private val models: SpeechModels,
+    scopes: CoroutineScopes,
 ) {
-    private val scope = CoroutineScope(
-        SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, e -> log.add("Kit: transcripts failed: $e") },
-    )
+    private val scope = scopes.default("Kit transcripts") { log.add("Kit: transcripts failed: $it") }
     private var language: String? = null
     private var listeners = 0
     private var shared: SharedFlow<Result<Transcript>>? = null

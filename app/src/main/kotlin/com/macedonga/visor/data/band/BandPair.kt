@@ -14,6 +14,7 @@ import com.macedonga.visor.data.proto.meta.btpeerconnection.ConnectionEvent
 import com.macedonga.visor.data.proto.meta.btpeerconnection.PairingEvent
 import com.macedonga.visor.data.proto.meta.btpeerconnection.PairingModeReady
 import com.macedonga.visor.data.toolkit.Manifests
+import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.band.BandPairReason
 import com.macedonga.visor.domain.model.band.BandPairStatus
 import com.macedonga.visor.domain.model.band.BandPairStep
@@ -23,11 +24,12 @@ import com.macedonga.visor.domain.model.glasses.GlassesLink
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.repository.band.BandPairingRepository
 import com.macedonga.visor.kit.KitException
+import java.util.Locale
+import java.util.UUID
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
@@ -40,10 +42,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withTimeoutOrNull
-import java.util.Locale
-import java.util.UUID
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /**
  * Pairs the Neural Band with a Display set up here; [BandSetup] runs first when it has no band. As the Meta app pairs
@@ -60,6 +58,7 @@ class BandPair @Inject constructor(
     private val manifests: Manifests,
     private val lease: DeviceLease,
     private val log: EventLog,
+    scopes: CoroutineScopes,
 ) : BandPairingRepository {
 
     private class Stop(
@@ -68,7 +67,7 @@ class BandPair @Inject constructor(
         val unreached: Boolean = false
     ) : Exception(detail)
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val scope = scopes.default("BandPair")
     private val lock = Mutex()
     private val _status = MutableStateFlow<BandPairStatus>(BandPairStatus.Idle)
     override val status: StateFlow<BandPairStatus> = _status.asStateFlow()

@@ -15,6 +15,7 @@ import com.macedonga.visor.domain.model.assistant.AssistantConfig
 import com.macedonga.visor.domain.model.assistant.McpServer
 import com.macedonga.visor.domain.model.assistant.ModelRefused
 import com.macedonga.visor.domain.model.assistant.ToolAction
+import com.macedonga.visor.testScopes
 import java.io.File
 import java.io.IOException
 import java.util.Locale
@@ -31,13 +32,13 @@ class BrainRig(memories: String? = null, apps: List<AppTool> = emptyList(), chan
     private val dir = File(context.filesDir, "assistant").apply { mkdirs() }
     val diary = memories.let { m ->
         m?.let { File(dir, "memories.json").writeText(it) }
-        Diary(dir)
+        Diary(dir, testScopes())
     }
     val phone = FakePhone()
     val servers = McpStore(disk.stores)
-    val plan = ChatGptPlan(disk.stores, store, FakeHttp.client)
+    val plan = ChatGptPlan(disk.stores, store, FakeHttp.client, testScopes())
     // The hub has a client of its own: an icon it looks for would take a reply meant for the model.
-    val brain = Brain(store, diary, McpHub(context, servers, OkHttpClient()), phone, AppTools { apps }, plan, phone, FakeHttp.client)
+    val brain = Brain(store, diary, McpHub(context, servers, OkHttpClient(), testScopes()), phone, AppTools { apps }, plan, phone, FakeHttp.client)
 
     /** The answer's text, or "! why" when there was none. Text that is not the JSON expected fails as "! unreadable". */
     fun ask(question: String = "How tall is it?", past: List<Exchange> = emptyList(), image: ByteArray? = null, audio: ByteArray? = null): String =

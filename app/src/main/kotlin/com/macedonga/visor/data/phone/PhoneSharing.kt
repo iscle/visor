@@ -10,7 +10,6 @@ import com.macedonga.visor.data.glasses.session.Responder
 import com.macedonga.visor.data.internet.RequestLog
 import com.macedonga.visor.data.link.LinkKind
 import com.macedonga.visor.data.log.EventLog
-import com.macedonga.visor.data.log.responderScope
 import com.macedonga.visor.data.media.AirshipReceiver
 import com.macedonga.visor.data.media.ExtraFiles
 import com.macedonga.visor.data.media.NAMESPACE_SHARING
@@ -26,23 +25,24 @@ import com.macedonga.visor.data.proto.meta.mediashare.linkUpdateEvent
 import com.macedonga.visor.data.proto.meta.mediashare.mediaIntentResponse
 import com.macedonga.visor.data.proto.meta.mediashare.mediaOfferResponse
 import com.macedonga.visor.data.proto.meta.mediashare.shareIntentResponse
+import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.glasses.isDisplayBuild
 import com.macedonga.visor.domain.model.log.RequestSource
 import com.macedonga.visor.domain.model.settings.parseProto
 import com.macedonga.visor.util.allows
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.io.File
+import java.util.concurrent.ConcurrentHashMap
+import javax.inject.Inject
+import javax.inject.Provider
+import javax.inject.Singleton
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
-import java.io.File
-import java.util.concurrent.ConcurrentHashMap
-import javax.inject.Inject
-import javax.inject.Provider
-import javax.inject.Singleton
 
 /**
  * svc26, smartglasses_sharing: the glasses share a capture through the phone. Visor opens the channel on connect with
@@ -61,8 +61,9 @@ class PhoneSharing @Inject constructor(
     private val kind: LinkKind,
     private val requests: RequestLog,
     private val log: EventLog,
+    scopes: CoroutineScopes,
 ) : Responder, ExtraFiles {
-    private val scope = responderScope(log, "Sharing")
+    private val scope = scopes.io("Sharing") { log.add("Sharing: failed: $it") }
     private val files = ConcurrentHashMap<String, CompletableDeferred<File>>()
 
     // Photos an earlier run kept for a media intent that never came.

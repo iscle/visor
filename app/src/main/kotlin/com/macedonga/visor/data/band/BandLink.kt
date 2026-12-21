@@ -35,6 +35,7 @@ import com.macedonga.visor.data.setup.NearbyGlasses
 import com.macedonga.visor.data.storage.Shelf
 import com.macedonga.visor.data.storage.Stores
 import com.macedonga.visor.data.toolkit.ToolkitStore
+import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.band.BandErrand
 import com.macedonga.visor.domain.model.band.BandGesture
 import com.macedonga.visor.domain.model.band.BandMotion
@@ -46,11 +47,12 @@ import com.macedonga.visor.domain.model.glasses.BundleState
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.repository.band.BandRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -69,10 +71,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
-import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.atomic.AtomicInteger
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /**
  * The phone's link to the Neural Band (svc52822), taken from the Display for a lesson, a pairing, an update or one
@@ -89,6 +87,7 @@ class BandLink @Inject constructor(
     private val toolkit: ToolkitStore,
     stores: Stores,
     private val log: EventLog,
+    scopes: CoroutineScopes,
 ) : BandRepository {
     // The band the Display let go of for this phone, by its address as the Display names it and its key hint.
     @Volatile
@@ -97,7 +96,7 @@ class BandLink @Inject constructor(
     // A borrow ended while the glasses' link was down: the band still has to go back to the Display.
     @Volatile
     private var pendingBack = false
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val scope = scopes.default("BandLink")
     private val gate = Mutex()
     private val seq = AtomicInteger(1)
 

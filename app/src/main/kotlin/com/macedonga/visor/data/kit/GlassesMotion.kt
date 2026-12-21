@@ -20,6 +20,7 @@ import com.macedonga.visor.data.proto.meta.miranda.stopRecordingRequest
 import com.macedonga.visor.data.proto.meta.miranda.streamChannelConfig
 import com.macedonga.visor.data.proto.meta.miranda.subscribeStreamRequest
 import com.macedonga.visor.data.proto.meta.miranda.unsubscribeStreamRequest
+import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.kit.KitException
 import com.macedonga.visor.kit.protocol.ErrorCode
@@ -28,11 +29,10 @@ import com.macedonga.visor.kit.protocol.MotionSample
 import com.macedonga.visor.kit.protocol.MotionSource
 import com.macedonga.visor.kit.protocol.Quaternion
 import com.macedonga.visor.kit.protocol.Vector3
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -47,8 +47,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /**
  * The glasses' motion from their data collection daemon, svc1027 (miranda), with no toolkit app and nothing on the
@@ -63,8 +61,9 @@ import javax.inject.Singleton
 class GlassesMotion @Inject constructor(
     private val connection: GlassesConnection,
     private val log: EventLog,
+    scopes: CoroutineScopes,
 ) {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val scope = scopes.default("GlassesMotion")
     private val gate = Mutex()
     private val samples = MutableSharedFlow<MotionSample>(extraBufferCapacity = 1024)
     private var users = 0

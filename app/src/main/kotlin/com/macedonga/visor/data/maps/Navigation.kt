@@ -8,7 +8,6 @@ import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.Responder
 import com.macedonga.visor.data.internet.RequestLog
 import com.macedonga.visor.data.log.EventLog
-import com.macedonga.visor.data.log.responderScope
 import com.macedonga.visor.data.phone.PhonePosition
 import com.macedonga.visor.data.proto.meta.wearable.companion.navigation.Maneuver
 import com.macedonga.visor.data.proto.meta.wearable.companion.navigation.NavInitChannelRequest
@@ -24,17 +23,11 @@ import com.macedonga.visor.data.proto.meta.wearable.companion.navigation.navUpda
 import com.macedonga.visor.data.proto.meta.wearable.companion.navigation.rerouteUpdate
 import com.macedonga.visor.data.proto.meta.wearable.companion.navigation.routeDetails
 import com.macedonga.visor.data.proto.meta.wearable.companion.navigation.routeResponse
+import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.glasses.isDisplayBuild
 import com.macedonga.visor.domain.model.log.RequestSource
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.launch
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
@@ -42,6 +35,12 @@ import javax.inject.Provider
 import javax.inject.Singleton
 import kotlin.math.max
 import kotlin.math.roundToInt
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
 /** svc42, the Display's turn-by-turn: a route from [OsrmRouter], then a NAV_UPDATE each second and a notice per maneuver. */
 @Singleton
@@ -53,8 +52,9 @@ class Navigation @Inject constructor(
     private val requests: RequestLog,
     private val maps: Provider<MapsConstellation>,
     private val log: EventLog,
+    scopes: CoroutineScopes,
 ) : Responder {
-    private val scope = responderScope(log, "Navigation", Dispatchers.Default)
+    private val scope = scopes.default("Navigation") { log.add("Navigation: failed: $it") }
 
     @Volatile
     private var session: Session? = null

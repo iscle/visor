@@ -167,7 +167,7 @@ class ServiceBytesTest {
     fun `internet and link leases`() = lineTest { line ->
         val (glasses, _) = connected(line)
         val mhz = LastFrequency(OwnDisk().stores)
-        val wifi = WifiLink(app, glasses, GlassesWifi(glasses), mhz, { error("no") }, { error("no") }, { error("no") }, log)
+        val wifi = WifiLink(app, glasses, GlassesWifi(glasses, testScopes()), mhz, { error("no") }, { error("no") }, { error("no") }, log, testScopes())
         app.getSystemService(WifiManager::class.java).let { @Suppress("DEPRECATION") it.isWifiEnabled = false }
         val service = LeaseService(log) { wifi }
         val id = Pb.bytes(1, byteArrayOf(1, 2))
@@ -182,10 +182,10 @@ class ServiceBytesTest {
         @Suppress("DEPRECATION")
         app.getSystemService(WifiManager::class.java).isWifiEnabled = true
         val store = IdentityStore(folder(), KeystoreSealer())
-        val albums = Albums(app, OwnDisk().stores); val airship = AirshipReceiver(folder())
-        val live = LiveStream(app, glasses, StreamReceiver(), store, { _, _ -> error("no other link") }, LinkMeter(), LiveOutputs(app, albums), mhz)
+        val albums = Albums(app, OwnDisk().stores, testScopes()); val airship = AirshipReceiver(folder())
+        val live = LiveStream(app, glasses, StreamReceiver(), store, { _, _ -> error("no other link") }, LinkMeter(), LiveOutputs(app, albums, testScopes()), mhz, scopes = testScopes())
         val media = media(glasses, airship)
-        val able = WifiLink(app, glasses, GlassesWifi(glasses), mhz, { live }, { media }, { Screencast(glasses, GlassesConfig(app, glasses, airship, media), live) }, log)
+        val able = WifiLink(app, glasses, GlassesWifi(glasses, testScopes()), mhz, { live }, { media }, { Screencast(glasses, GlassesConfig(app, glasses, airship, media, testScopes()), live, testScopes()) }, log, testScopes())
         val other = LeaseService(log) { able }
         line.ask(other, LeaseService.SVC, 4, id + Pb.int(7, 2))
         // The import asks for the glasses' list meanwhile.
@@ -226,7 +226,7 @@ class ServiceBytesTest {
     @Test
     fun `the glasses' saved networks`() = lineTest { line ->
         val (glasses, session) = connected(line)
-        val wifi = GlassesWifi(glasses)
+        val wifi = GlassesWifi(glasses, testScopes())
         val open = async { wifi.save("Cafe", "", open = true) }
         line.nextFor(28).pinned("wifi start the app"); session.say(28, 2001, Pb.int(1, 1))
         line.nextFor(SVC_CLOUD_CONFIG).pinned("wifi save, open"); session.say(SVC_CLOUD_CONFIG, 2, Pb.int(1, 7))
@@ -342,10 +342,10 @@ class ServiceBytesTest {
 
     private fun media(glasses: GlassesConnection, airship: AirshipReceiver): MediaImport {
         val stores = OwnDisk().stores; val mhz = LastFrequency(stores)
-        val store = IdentityStore(folder(), KeystoreSealer()); val albums = Albums(app, stores); val hosts = SessionHostFactory { _, _ -> error("no other link") }
-        val settings = GlassesSettings(glasses, RlDriveResponder())
-        val seen = LastSeen(app, glasses, settings, LiveStream(app, glasses, StreamReceiver(), store, hosts, LinkMeter(), LiveOutputs(app, albums), mhz), stores)
-        return MediaImport(app, albums, glasses, airship, store, hosts, settings, PhoneSteady(stores, settings, seen, glasses), KeepOnGlasses(stores), mhz)
+        val store = IdentityStore(folder(), KeystoreSealer()); val albums = Albums(app, stores, testScopes()); val hosts = SessionHostFactory { _, _ -> error("no other link") }
+        val settings = GlassesSettings(glasses, RlDriveResponder(), testScopes())
+        val seen = LastSeen(app, glasses, settings, LiveStream(app, glasses, StreamReceiver(), store, hosts, LinkMeter(), LiveOutputs(app, albums, testScopes()), mhz, scopes = testScopes()), stores, testScopes())
+        return MediaImport(app, albums, glasses, airship, store, hosts, settings, PhoneSteady(stores, settings, seen, glasses, testScopes()), KeepOnGlasses(stores), mhz, testScopes())
     }
 
     // --- sharing, media, icons ---
@@ -353,8 +353,8 @@ class ServiceBytesTest {
     @Test
     fun `a photo shared from the glasses`() = lineTest { line ->
         val kind = LinkKind()
-        val messages = PhoneMessages(app, requests, log, TextReplies(), PhoneCalls(app, requests, log), PhoneCallControl(app, requests, log), RecentChats(), LinkPrompt(app, log), none)
-        val service = PhoneSharing(app, none, AirshipReceiver(folder()), messages, kind, requests, log)
+        val messages = PhoneMessages(app, requests, log, TextReplies(), PhoneCalls(app, requests, log, testScopes()), PhoneCallControl(app, requests, log), RecentChats(), LinkPrompt(app, log), none, testScopes())
+        val service = PhoneSharing(app, none, AirshipReceiver(folder()), messages, kind, requests, log, testScopes())
         val uuid = Pb.bytes(1, ByteArray(16) { 3 })
         line.ask(service, PhoneSharing.SVC, 12); line.pinNext("sharing link, classic")
         kind.set(true)
@@ -386,7 +386,7 @@ class ServiceBytesTest {
 
     @Test
     fun `the music player`() = lineTest { line ->
-        val service = PhoneMedia(app, log)
+        val service = PhoneMedia(app, log, testScopes())
         suspend fun idle() { repeat(3) { shadowOf(Looper.getMainLooper()).idle(); yield() } }
         line.ask(service, PhoneMedia.SVC, 3); line.pinNext("media info, no access")
         line.ask(service, PhoneMedia.SVC, 12, Pb.bytes(1, Pb.int(1, 1))); line.pinNext("media playlists")
@@ -403,7 +403,7 @@ class ServiceBytesTest {
                 .putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, cover).build(),
         )
         shadowOf(app.getSystemService(MediaSessionManager::class.java)).addController(controller)
-        val fresh = PhoneMedia(app, log)
+        val fresh = PhoneMedia(app, log, testScopes())
         line.ask(fresh, PhoneMedia.SVC, 5, channel = 0x8002); idle()
         // The first one hears of the player too, on its own channel.
         line.nextOn(2).pinned("media player, spotify")
@@ -444,7 +444,7 @@ class ServiceBytesTest {
 
     @Test
     fun `a sensor the phone lacks, and one nobody knows`() = lineTest { line ->
-        val service = PhoneSensors(app, log)
+        val service = PhoneSensors(app, log, testScopes())
         line.ask(service, PhoneSensors.SVC, 1, start(2)); line.pinNext("sensor lacking")
         line.ask(service, PhoneSensors.SVC, 1, start(9)); line.pinNext("sensor unknown")
         // Sensors not packed are read too.
@@ -453,7 +453,7 @@ class ServiceBytesTest {
 
     @Test
     fun `readings of one sensor and of the orientation`() = lineTest { line ->
-        val service = PhoneSensors(app, log)
+        val service = PhoneSensors(app, log, testScopes())
         for (type in listOf(Sensor.TYPE_ACCELEROMETER, Sensor.TYPE_ROTATION_VECTOR)) shadowOf(sensors).addSensor(ShadowSensor.newInstance(type))
         line.ask(service, PhoneSensors.SVC, 1, start(0))
         reading(Sensor.TYPE_ACCELEROMETER, 1_000_000_000, 1f, -2f, 9.8f)
@@ -466,7 +466,7 @@ class ServiceBytesTest {
 
     @Test
     fun `readings come no faster than asked for`() = lineTest { line ->
-        val service = PhoneSensors(app, log)
+        val service = PhoneSensors(app, log, testScopes())
         shadowOf(sensors).addSensor(ShadowSensor.newInstance(Sensor.TYPE_ACCELEROMETER))
         line.ask(service, PhoneSensors.SVC, 1, start(0))
         // Ten a second were asked for, so the second one is too soon.
@@ -545,7 +545,7 @@ class ServiceBytesTest {
     @Test
     fun `speech and motion from the glasses' daemon`() = lineTest { line ->
         val (glasses, session) = connected(line)
-        val motion = GlassesMotion(glasses, log)
+        val motion = GlassesMotion(glasses, log, testScopes())
         suspend fun restart(name: String) {
             line.next().pinned("motion $name stop"); sayIntent(session)
             line.next().pinned("motion $name start"); sayIntent(session)
@@ -577,10 +577,10 @@ class ServiceBytesTest {
     private fun webApps(glasses: GlassesConnection): Triple<WebApps, GlassesSettings, KitWebApps> {
         val stores = OwnDisk().leave(Shelf.SETTINGS, "web_app_bluetooth", """["https://a.b"]""")
         val airship = AirshipReceiver(folder())
-        val bluetooth = WebAppBluetooth(stores, GlassesConfig(app, glasses, airship, media(glasses, airship)), log)
-        val settings = GlassesSettings(glasses, RlDriveResponder())
-        val kit = KitWebApps(stores, bluetooth, log)
-        return Triple(WebApps(app, { glasses }, { settings }, WebBleScans(app, { kit }, log), log), settings, kit)
+        val bluetooth = WebAppBluetooth(stores, GlassesConfig(app, glasses, airship, media(glasses, airship), testScopes()), log)
+        val settings = GlassesSettings(glasses, RlDriveResponder(), testScopes())
+        val kit = KitWebApps(stores, bluetooth, log, testScopes())
+        return Triple(WebApps(app, { glasses }, { settings }, WebBleScans(app, { kit }, log, testScopes()), log, testScopes()), settings, kit)
     }
 
     @Test

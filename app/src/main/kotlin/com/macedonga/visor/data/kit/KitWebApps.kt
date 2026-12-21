@@ -12,6 +12,7 @@ import com.macedonga.visor.data.proto.kitwebapps.kitAdvertisement
 import com.macedonga.visor.data.storage.Shelf
 import com.macedonga.visor.data.storage.Stores
 import com.macedonga.visor.data.webapps.WebAppBluetooth
+import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.repository.apps.WebAppGrantRepository
 import com.macedonga.visor.domain.util.LooseBoolean
 import com.macedonga.visor.domain.util.LooseString
@@ -22,20 +23,17 @@ import com.macedonga.visor.kit.protocol.Scope
 import com.macedonga.visor.kit.server.Caller
 import com.macedonga.visor.kit.server.Dispatcher
 import com.macedonga.visor.kit.server.JsonRpcSession
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.launch
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.JsonObject
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonObject
 
 /**
  * The VDK for the Display's web apps, through the browser's Bluetooth scans (visor-kit's `Visor.connectGlasses`). A
@@ -50,8 +48,9 @@ class KitWebApps @Inject constructor(
     stores: Stores,
     private val bluetooth: WebAppBluetooth,
     private val log: EventLog,
+    scopes: CoroutineScopes,
 ) : WebAppGrantRepository {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val scope = scopes.default("KitWebApps")
 
     // Each origin's scopes, by their ids.
     private val saved = stores.part(Shelf.SETTINGS, "kit_web_apps", emptyMap<String, Set<String>>())

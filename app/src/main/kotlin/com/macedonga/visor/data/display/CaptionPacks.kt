@@ -23,6 +23,7 @@ import com.macedonga.visor.data.proto.oculus.ota.otaUpdateInstall
 import com.macedonga.visor.data.proto.oculus.ota.otaUpdateInstallKey
 import com.macedonga.visor.data.storage.PerPair
 import com.macedonga.visor.data.storage.Stores
+import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.display.PackStep
 import com.macedonga.visor.domain.model.display.PackTrouble
 import com.macedonga.visor.domain.model.display.PackWork
@@ -30,12 +31,13 @@ import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.settings.PackOffer
 import com.macedonga.visor.domain.repository.display.CaptionPackRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.io.File
+import java.util.UUID
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -48,10 +50,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.builtins.SetSerializer
 import kotlinx.serialization.builtins.serializer
-import java.io.File
-import java.util.UUID
-import javax.inject.Inject
-import javax.inject.Singleton
 
 private class PackFailure(val trouble: PackTrouble, message: String) : Exception(message)
 
@@ -66,8 +64,9 @@ class CaptionPacks @Inject constructor(
     stores: Stores,
     private val log: EventLog,
     private val download: PackDownload,
+    scopes: CoroutineScopes,
 ) : CaptionPackRepository {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope = scopes.io("CaptionPacks")
 
     @Volatile
     private var wearing = connection.pair.value

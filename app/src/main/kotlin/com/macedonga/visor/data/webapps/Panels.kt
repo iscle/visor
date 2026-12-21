@@ -14,7 +14,6 @@ import com.macedonga.visor.data.glasses.session.Responder
 import com.macedonga.visor.data.internet.MetaAnswer
 import com.macedonga.visor.data.internet.RequestLog
 import com.macedonga.visor.data.log.EventLog
-import com.macedonga.visor.data.log.responderScope
 import com.macedonga.visor.data.proto.meta.wearable.companion.remoteui.HostInfo
 import com.macedonga.visor.data.proto.meta.wearable.companion.remoteui.OpenPanel
 import com.macedonga.visor.data.proto.meta.wearable.companion.remoteui.bloksItem
@@ -29,6 +28,7 @@ import com.macedonga.visor.data.proto.meta.wearable.companion.remoteui.stats
 import com.macedonga.visor.data.proto.meta.wearable.companion.remoteui.uICommand
 import com.macedonga.visor.data.toolkit.BloksScreen
 import com.macedonga.visor.data.toolkit.BriefingCards
+import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.log.RequestSource
 import com.macedonga.visor.domain.util.LooseBoolean
 import com.macedonga.visor.domain.util.LooseList
@@ -38,14 +38,6 @@ import com.macedonga.visor.domain.util.PlainDouble
 import com.macedonga.visor.domain.util.VisorJson
 import com.macedonga.visor.util.allows
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.launch
-import kotlinx.serialization.SerialName
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.decodeFromJsonElement
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
 import java.io.ByteArrayOutputStream
 import java.security.MessageDigest
 import java.util.Locale
@@ -54,6 +46,14 @@ import java.util.zip.GZIPOutputStream
 import javax.inject.Inject
 import javax.inject.Provider
 import javax.inject.Singleton
+import kotlinx.coroutines.launch
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 
 /** svc9002, the Display home's Briefing panel: Meta's XFBGlanceablesQuery cards, then apps' own, gzipped as Bloks. */
 @Singleton
@@ -63,8 +63,9 @@ class Panels @Inject constructor(
     private val apps: BriefingCards,
     private val requests: RequestLog,
     private val log: EventLog,
+    scopes: CoroutineScopes,
 ) : Responder {
-    private val scope = responderScope(log, "Panels")
+    private val scope = scopes.io("Panels") { log.add("Panels: failed: $it") }
 
     // The last click scripts Meta's cards carried, for when Meta's fetch fails.
     @Volatile

@@ -25,7 +25,6 @@ import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.Responder
 import com.macedonga.visor.data.log.EventLog
-import com.macedonga.visor.data.log.responderScope
 import com.macedonga.visor.data.proto.meta.smartglasses.partnerecosystem.AIActionsLaunchApp
 import com.macedonga.visor.data.proto.meta.smartglasses.partnerecosystem.LikeCurrentTrackRequest
 import com.macedonga.visor.data.proto.meta.smartglasses.partnerecosystem.MediaPlayerInfo
@@ -35,15 +34,16 @@ import com.macedonga.visor.data.proto.meta.smartglasses.partnerecosystem.mediaCo
 import com.macedonga.visor.data.proto.meta.smartglasses.partnerecosystem.mediaPlayerInfo
 import com.macedonga.visor.data.proto.meta.smartglasses.partnerecosystem.mediaPlayerInfoResponse
 import com.macedonga.visor.data.proto.meta.smartglasses.partnerecosystem.playlistInfoResponse
+import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.entry.MirrorListener
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.io.ByteArrayOutputStream
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import java.io.ByteArrayOutputStream
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /**
  * svc9012, partner_ecosystem, for what the phone plays. The Display subscribes (type 5) on connect and takes, on that
@@ -58,9 +58,10 @@ import javax.inject.Singleton
 @Singleton
 class PhoneMedia @Inject constructor(
     @ApplicationContext private val context: Context,
-    private val log: EventLog
+    private val log: EventLog,
+    scopes: CoroutineScopes
 ) : Responder {
-    private val scope = responderScope(log, "Media", Dispatchers.Main)
+    private val scope = scopes.main("Media") { log.add("Media: failed: $it") }
     private val sending = Mutex()
     private val main = Handler(Looper.getMainLooper())
     private val unserved = mutableSetOf<Int>()

@@ -8,6 +8,7 @@ import com.macedonga.visor.data.proto.meta.smartglass.translation.SpeechSessionS
 import com.macedonga.visor.data.proto.meta.smartglass.translation.TwoWayTranslation
 import com.macedonga.visor.data.proto.oculus.snappmanager.CompanionDeviceAppID
 import com.macedonga.visor.data.proto.oculus.snappmanager.CompanionDeviceStartAppResponse
+import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.display.CaptionLine
 import com.macedonga.visor.domain.model.display.CaptionsMode
 import com.macedonga.visor.domain.model.display.CaptionsPhase
@@ -17,10 +18,7 @@ import com.macedonga.visor.domain.repository.display.CaptionsRepository
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -37,8 +35,8 @@ import kotlinx.coroutines.launch
  * TwoWayTranslation; they say so when the wearer stops it there.
  */
 @Singleton
-class Captions @Inject constructor(private val connection: GlassesConnection) : CaptionsRepository {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+class Captions @Inject constructor(private val connection: GlassesConnection, scopes: CoroutineScopes) : CaptionsRepository {
+    private val scope = scopes.default("Captions")
     private val _state = MutableStateFlow(CaptionsState())
     override val state: StateFlow<CaptionsState> = _state.asStateFlow()
     private var wait: Job? = null

@@ -29,6 +29,7 @@ import com.macedonga.visor.data.storage.Shelf
 import com.macedonga.visor.data.storage.Stores
 import com.macedonga.visor.data.toolkit.ToolkitStore
 import com.macedonga.visor.data.update.Updates
+import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.apps.NetworkClient
 import com.macedonga.visor.domain.model.assistant.AuthKind
 import com.macedonga.visor.domain.model.assistant.McpServer
@@ -53,10 +54,13 @@ import com.macedonga.visor.domain.util.LooseBoolean
 import com.macedonga.visor.domain.util.VisorJson
 import com.macedonga.visor.kit.protocol.Scope
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.time.Instant
+import java.util.Base64
+import java.util.UUID
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -69,11 +73,6 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import java.time.Instant
-import java.util.Base64
-import java.util.UUID
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /** Every setting in one file and back. Keys and credentials stay out unless explicitly encrypted with a passphrase. */
 @Singleton
@@ -103,9 +102,10 @@ class Backups @Inject constructor(
     private val pairs: Pairs,
     private val stores: Stores,
     private val log: EventLog,
+    scopes: CoroutineScopes,
 ) : BackupRepository {
     private val savedAt = stores.part(Shelf.SETTINGS, "backup_saved_at", 0L)
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private val scope = scopes.main("Backups")
 
     override val last: StateFlow<Long?> = savedAt.field { at -> at.takeIf { it > 0 } }
 

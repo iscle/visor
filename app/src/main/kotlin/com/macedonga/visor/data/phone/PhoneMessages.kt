@@ -24,7 +24,6 @@ import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.Responder
 import com.macedonga.visor.data.internet.RequestLog
 import com.macedonga.visor.data.log.EventLog
-import com.macedonga.visor.data.log.responderScope
 import com.macedonga.visor.data.notifications.GlassesNotification
 import com.macedonga.visor.data.notifications.RecentChats
 import com.macedonga.visor.data.notifications.TextReplies
@@ -44,20 +43,21 @@ import com.macedonga.visor.data.proto.meta.wearables.RPCRequest
 import com.macedonga.visor.data.proto.meta.wearables.TetheredMigrationIntentRequest
 import com.macedonga.visor.data.proto.meta.wearables.rPCResponse
 import com.macedonga.visor.data.proto.meta.wearables.tetheredMigrationIntentResponse
+import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.glasses.isDisplayBuild
 import com.macedonga.visor.domain.model.log.RequestSource
 import com.macedonga.visor.util.allows
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 import java.nio.ByteBuffer
 import java.util.Locale
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Provider
 import javax.inject.Singleton
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * svc70, smartglasses_messaging, for the phone's own texts (provider 3, native), as the Meta app serves them from
@@ -84,8 +84,9 @@ class PhoneMessages @Inject constructor(
     private val recent: RecentChats,
     private val linkPrompt: LinkPrompt,
     private val glasses: Provider<GlassesConnection>,
+    scopes: CoroutineScopes,
 ) : Responder {
-    private val scope = responderScope(log, "Messages")
+    private val scope = scopes.io("Messages") { log.add("Messages: failed: $it") }
 
     override suspend fun respond(message: DataXMessage, connection: DataXConnection) {
         // Call control has types with empty payloads, so it is checked before the text's.

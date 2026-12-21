@@ -1,13 +1,11 @@
 package com.macedonga.visor.data.maps
 
-import okhttp3.OkHttpClient
-import com.macedonga.visor.data.http.fetchText
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.Responder
+import com.macedonga.visor.data.http.fetchText
 import com.macedonga.visor.data.internet.RequestLog
 import com.macedonga.visor.data.log.EventLog
-import com.macedonga.visor.data.log.responderScope
 import com.macedonga.visor.data.phone.PhonePosition
 import com.macedonga.visor.data.proto.meta.wearable.companion.navigation.PlaceSearchRequest
 import com.macedonga.visor.data.proto.meta.wearable.companion.navigation.PlaceSearchResult
@@ -16,12 +14,20 @@ import com.macedonga.visor.data.proto.meta.wearable.companion.navigation.geoCoor
 import com.macedonga.visor.data.proto.meta.wearable.companion.navigation.placeSearchResponse
 import com.macedonga.visor.data.proto.meta.wearable.companion.navigation.placeSearchResult
 import com.macedonga.visor.data.proto.meta.wearable.companion.navigation.placeSearchWalkingInfo
+import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.log.RequestSource
 import com.macedonga.visor.domain.util.LooseList
 import com.macedonga.visor.domain.util.LooseLong
 import com.macedonga.visor.domain.util.LooseObject
 import com.macedonga.visor.domain.util.LooseString
 import com.macedonga.visor.domain.util.VisorJson
+import java.io.IOException
+import java.net.URLEncoder
+import java.util.Locale
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlin.math.cos
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
@@ -31,13 +37,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.jsonArray
-import java.io.IOException
-import java.net.URLEncoder
-import java.util.Locale
-import javax.inject.Inject
-import javax.inject.Singleton
-import kotlin.math.cos
-import kotlin.math.roundToInt
+import okhttp3.OkHttpClient
 
 /** svc55072, place search: Nominatim places around the phone, nearest first; a prewarm gets none at once and fills the cache. */
 @Singleton
@@ -46,8 +46,9 @@ class PlaceSearch @Inject constructor(
     private val requests: RequestLog,
     private val log: EventLog,
     private val http: OkHttpClient,
+    scopes: CoroutineScopes,
 ) : Responder {
-    private val scope = responderScope(log, "Place search")
+    private val scope = scopes.io("Place search") { log.add("Place search: failed: $it") }
 
     // Nominatim allows one request a second, and the glasses send their prewarms together.
     private val nominatim = Mutex()

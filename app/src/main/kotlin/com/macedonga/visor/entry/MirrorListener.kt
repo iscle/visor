@@ -31,6 +31,7 @@ import com.macedonga.visor.data.notifications.NotifyChoice
 import com.macedonga.visor.data.notifications.RecentChats
 import com.macedonga.visor.data.notifications.TextReplies
 import com.macedonga.visor.data.notifications.iconBytes
+import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.assistant.AssistantPhase
 import com.macedonga.visor.domain.model.assistant.LiveAiPhase
 import com.macedonga.visor.domain.model.glasses.LinkState
@@ -38,10 +39,7 @@ import com.macedonga.visor.domain.model.glasses.isDisplayBuild
 import com.macedonga.visor.util.allows
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -92,7 +90,11 @@ class MirrorListener : NotificationListenerService(), Messaging {
     private val sentAt = LinkedHashMap<String, Long>()
 
     // One thread, in order, off the main one: the state above is only touched there.
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
+    @Inject
+    lateinit var scopes: CoroutineScopes
+
+    // Made once Hilt has injected, in onCreate; cancelled when the service ends.
+    private val scope by lazy { scopes.serialIo("MirrorListener") }
     @Volatile private var sessions: MediaSessionManager? = null
     private var watcher: Job? = null
     private val onSessions = MediaSessionManager.OnActiveSessionsChangedListener { reportMedia(it.orEmpty()) }
