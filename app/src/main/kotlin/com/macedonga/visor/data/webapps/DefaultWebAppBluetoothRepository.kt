@@ -5,6 +5,7 @@ import com.macedonga.visor.data.media.DefaultGlassesConfigRepository
 import com.macedonga.visor.data.storage.Shelf
 import com.macedonga.visor.data.storage.Stores
 import com.macedonga.visor.domain.model.settings.ConfigBusy
+import com.macedonga.visor.domain.model.settings.ConfigWrite
 import com.macedonga.visor.domain.repository.apps.WebAppBluetoothRepository
 import com.macedonga.visor.domain.util.VisorJson
 import com.macedonga.visor.util.webOrigin
@@ -31,18 +32,17 @@ class DefaultWebAppBluetoothRepository @Inject constructor(
 
     override val configBusy: Flow<ConfigBusy?> = config.state.map { it.busy }.distinctUntilChanged()
 
-    override suspend fun allow(url: String, on: Boolean): String? {
-        val origin = url.webOrigin() ?: return "not a web address"
-        if ((origin in saved.value) == on) return null
+    override suspend fun allow(url: String, on: Boolean): ConfigWrite {
+        val origin = url.webOrigin() ?: return ConfigWrite.Failed("not a web address")
+        if ((origin in saved.value) == on) return ConfigWrite.Sent
         val next = if (on) saved.value + origin else saved.value - origin
-        if (!config.readOnce(READ_MS) {}) return "the glasses' configuration could not be read"
-        if (PARAM !in config.state.value.params) return "these glasses' software does not let web apps scan"
+        if (!config.readOnce(READ_MS) {}) return ConfigWrite.Failed("the glasses' configuration could not be read")
+        if (PARAM !in config.state.value.params) return ConfigWrite.Failed("these glasses' software does not let web apps scan")
         val why = config.send(mapOf(PARAM to VisorJson.encodeToString(next.sorted())))
-        if (why == null) {
-            saved.update { next }
-            log.add("Web apps: Bluetooth ${if (on) "allowed for" else "taken from"} $origin")
-        }
-        return why
+        if (why != null) return ConfigWrite.Failed(why)
+        saved.update { next }
+        log.add("Web apps: Bluetooth ${if (on) "allowed for" else "taken from"} $origin")
+        return ConfigWrite.Sent
     }
 
     fun isAllowed(url: String): Boolean = url.webOrigin() in saved.value

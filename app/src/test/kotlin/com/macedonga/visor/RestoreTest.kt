@@ -2,6 +2,7 @@ package com.macedonga.visor
 
 import androidx.test.core.app.ApplicationProvider
 import com.macedonga.visor.domain.model.backup.BackupFile
+import com.macedonga.visor.domain.model.backup.RestoreState
 import dagger.hilt.android.EntryPointAccessors
 import java.io.File
 import kotlinx.coroutines.runBlocking
@@ -33,7 +34,11 @@ class RestoreTest {
         val until = System.currentTimeMillis() + 20_000
         while (System.currentTimeMillis() < until) {
             ShadowLooper.idleMainLooper()
-            r.backups().restored.value?.let { return it }
+            when (val s = r.backups().restore.value) {
+                is RestoreState.Done -> return Result.success(s.backup)
+                is RestoreState.Failed -> return Result.failure<Unit>(s.cause)
+                RestoreState.Idle, is RestoreState.Running -> Unit
+            }
             Thread.sleep(20)
         }
         error("the restore never ended")

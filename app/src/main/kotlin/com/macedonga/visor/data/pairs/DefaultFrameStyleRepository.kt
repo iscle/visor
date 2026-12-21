@@ -13,6 +13,7 @@ import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.glasses.FrameStyle
 import com.macedonga.visor.domain.model.glasses.FrameStyleFailure
 import com.macedonga.visor.domain.model.glasses.LENS_NAMES
+import com.macedonga.visor.domain.model.glasses.LookState
 import com.macedonga.visor.domain.repository.glasses.FrameStyleRepository
 import com.macedonga.visor.domain.util.LooseMap
 import com.macedonga.visor.domain.util.runSuspendCatching
@@ -50,13 +51,9 @@ class DefaultFrameStyleRepository @Inject constructor(
     private val scope = scopes.io("Looks")
     private val lock = Mutex()
     private var serial: String? = null
-    private val _look = MutableStateFlow<FrameStyle?>(null)
-    private val _asking = MutableStateFlow(false)
-    private val _problem = MutableStateFlow<FrameStyleFailure?>(null)
+    private val _look = MutableStateFlow<LookState>(LookState.Unasked)
 
-    override val look: StateFlow<FrameStyle?> = _look.asStateFlow()
-    override val asking: StateFlow<Boolean> = _asking.asStateFlow()
-    override val problem: StateFlow<FrameStyleFailure?> = _problem.asStateFlow()
+    override val look: StateFlow<LookState> = _look.asStateFlow()
 
     private val _all =
         MutableStateFlow(saved.value.looks.mapValues { (serial, look) -> applied(serial, look) })
@@ -81,7 +78,7 @@ class DefaultFrameStyleRepository @Inject constructor(
         val meta = saved.value.looks[serial] ?: return
         val look = applied(serial, meta)
         _all.value = _all.value + (serial to look)
-        if (this.serial == serial) _look.value = look
+        if (this.serial == serial) _look.value = LookState.Known(look)
     }
 
     /** Meta's [look] with the lenses the person chose for [serial], if any. */
@@ -157,28 +154,23 @@ class DefaultFrameStyleRepository @Inject constructor(
     private suspend fun ensure(serial: String, force: Boolean) = lock.withLock {
         this.serial = serial
         val kept = _all.value[serial]
-        _look.value = kept
         if (kept != null) {
-            _problem.value = null
+            _look.value = LookState.Known(kept)
             return@withLock
         }
-        _asking.value = true
-        val (look, problem) = fetch(serial, force)
+        _look.value = LookState.Asking
+        val got = fetch(serial, force)
         // The pair may have changed while Meta answered.
-        if (this.serial == serial) {
-            if (look != null) _look.value = look
-            _problem.value = problem
-        }
-        _asking.value = false
+        if (this.serial == serial) _look.value = got
     }
 
     /** [serial]'s look from Meta, or why there is none. */
-    private suspend fun fetch(serial: String, force: Boolean): Pair<FrameStyle?, FrameStyleFailure?> {
-        if (!login.source.hasCachedLogin) return null to FrameStyleFailure.LOGGED_OUT
+    private suspend fun fetch(serial: String, force: Boolean): LookState {
+        if (!login.source.hasCachedLogin) return LookState.Failed(FrameStyleFailure.LOGGED_OUT)
         val now = System.currentTimeMillis()
         if (!force && now - (saved.value.noRecord[serial]
                 ?: 0) < RETRY_MS
-        ) return null to FrameStyleFailure.NO_RECORD
+        ) return LookState.Failed(FrameStyleFailure.NO_RECORD)
         // Only language and country: Android adds the regional preferences to the default locale's name.
         val locale = Locale.getDefault()
             .let { if (it.country.isEmpty()) "en_US" else "${it.language}_${it.country}" }
@@ -187,18 +179,18 @@ class DefaultFrameStyleRepository @Inject constructor(
                 if (look == null) {
                     log.add("Look: Meta has no record of $serial")
                     saved.update { it.copy(noRecord = it.noRecord + (serial to now)) }
-                    null to FrameStyleFailure.NO_RECORD
+                    LookState.Failed(FrameStyleFailure.NO_RECORD)
                 } else {
                     log.add("Look: ${look.style} ${look.color} ${look.lens}")
                     saved.update { it.copy(looks = it.looks + (serial to look)) }
                     val shown = applied(serial, look)
                     _all.value = _all.value + (serial to shown)
-                    shown to null
+                    LookState.Known(shown)
                 }
             },
             onFailure = {
                 log.add("Look: ${it.message}")
-                null to FrameStyleFailure.FAILED
+                LookState.Failed(FrameStyleFailure.FAILED)
             },
         )
     }

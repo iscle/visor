@@ -82,6 +82,29 @@ interface ExtraFiles {
     fun peek(received: Received) = Unit
 }
 
+/** How a file sent on airship ended. */
+sealed interface AirshipSend {
+    data object Sent : AirshipSend
+    data object NoAnswer : AirshipSend
+    data object Refused : AirshipSend
+    data class Unexpected(val type: Int) : AirshipSend
+    data object Dropped : AirshipSend
+
+    /** The file went, without the drop that says it is theirs. */
+    data object NoEnd : AirshipSend
+
+    /** Why it did not go, as the log says it; null once sent. */
+    val why: String?
+        get() = when (this) {
+            Sent -> null
+            NoAnswer -> "no answer to the offer"
+            Refused -> "refused"
+            is Unexpected -> "unexpected answer type $type"
+            Dropped -> "dropped mid-transfer"
+            NoEnd -> "no answer to the complete"
+        }
+}
+
 /** Hosts svc20 and takes the media files the glasses offer, spooling each to [spool]. */
 class AirshipReceiver(private val spool: File) : Responder {
 
@@ -173,7 +196,6 @@ class AirshipReceiver(private val spool: File) : Responder {
      * Send [data] to the glasses as [baseName] in [namespace], the way their own sender does it in
      * reverse: offer, wait for a cursor (or a drop, a refusal), data from that offset, a check every
      * 64 KB, then the complete cursor, which they answer with a drop once the file is theirs.
-     * Returns null on success, else why it failed.
      */
     suspend fun send(
         connection: DataXConnection,
@@ -182,7 +204,7 @@ class AirshipReceiver(private val spool: File) : Responder {
         data: ByteArray,
         chunk: Int = 1024,
         uuid: ByteArray? = null,
-    ): String? = send(
+    ): AirshipSend = send(
         connection,
         namespace,
         baseName,
@@ -200,7 +222,7 @@ class AirshipReceiver(private val spool: File) : Responder {
         chunk: Int = 1024,
         uuid: ByteArray? = null,
         onProgress: (Long) -> Unit = {},
-    ): String? =
+    ): AirshipSend =
         RandomAccessFile(file, "r").use { raf ->
             send(
                 connection,
@@ -223,7 +245,7 @@ class AirshipReceiver(private val spool: File) : Responder {
         // A receiver that announced the file's id beforehand (the app manager) needs that id.
         uuid: ByteArray? = null,
         read: (Long, Int) -> ByteArray,
-    ): String? {
+    ): AirshipSend {
         val id = uuid ?: ByteArray(16).also { SecureRandom().nextBytes(it) }
         val channel = connection.openChannel(SVC_AIRSHIP)
         val answers = Channel<Reply>(Channel.UNLIMITED)
@@ -246,12 +268,12 @@ class AirshipReceiver(private val spool: File) : Responder {
             }.toByteArray()
             connection.send(channel, offer, messageType = MT_OFFER, serviceId = SVC_AIRSHIP)
             var answer = withTimeoutOrNull(ANSWER_MS) { answers.receive() }
-                ?: return "no answer to the offer"
+                ?: return AirshipSend.NoAnswer
             while (true) {
                 when (answer.type) {
-                    MT_DROP -> return "refused"
+                    MT_DROP -> return AirshipSend.Refused
                     MT_CURSOR -> Unit
-                    else -> return "unexpected answer type ${answer.type}"
+                    else -> return AirshipSend.Unexpected(answer.type)
                 }
                 // Resume from where they say they are; a fresh file starts at 0.
                 var at = cursorIn(answer.payload).offset.coerceIn(0, size)
@@ -271,7 +293,7 @@ class AirshipReceiver(private val spool: File) : Responder {
                     }
                     // Answers to checks are read as they come; a cursor behind us means rewind.
                     val check = answers.tryReceive().getOrNull() ?: continue
-                    if (check.type == MT_DROP) return "dropped mid-transfer"
+                    if (check.type == MT_DROP) return AirshipSend.Dropped
                     val theirs = cursorIn(check.payload).offset
                     if (check.type == MT_CURSOR && theirs < at) {
                         at = theirs
@@ -280,8 +302,8 @@ class AirshipReceiver(private val spool: File) : Responder {
                 }
                 connection.send(channel, cursor(size, adler.value), messageType = MT_COMPLETE)
                 val end = withTimeoutOrNull(ANSWER_MS) { answers.receive() }
-                    ?: return "no answer to the complete"
-                if (end.type == MT_DROP) return null
+                    ?: return AirshipSend.NoEnd
+                if (end.type == MT_DROP) return AirshipSend.Sent
                 // A cursor instead of the drop: they want part of it again.
                 answer = end
             }

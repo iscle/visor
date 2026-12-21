@@ -48,8 +48,7 @@ import com.macedonga.visor.util.wifiIsOn
 
 /** One topic: Visor's own part of it first where it has one, then the glasses' settings by section. */
 @Composable
-fun TopicScreen(name: String, open: (NavKey) -> Unit, model: TopicViewModel = hiltViewModel()) {
-    val topic = Topic.valueOf(name)
+fun TopicScreen(topic: Topic, open: (NavKey) -> Unit, model: TopicViewModel = hiltViewModel()) {
     val known = model.map.specs.keys
     val ui by model.state.collectAsStateWithLifecycle()
     val product = ui.product

@@ -215,7 +215,7 @@ class DefaultGlassesConfigRepository @Inject constructor(
             val why = runSuspendCatching {
                 val (name, zip) = tables(values)
                 val sent = CompletableDeferred<String?>()
-                connection.submit { mux -> sent.complete(airship.send(mux, NAMESPACE, name, zip)) }
+                connection.submit { mux -> sent.complete(airship.send(mux, NAMESPACE, name, zip).why) }
                 withTimeoutOrNull(SEND_TIMEOUT_MS) { sent.await() }
                     ?: if (sent.isCompleted) null else "no link or no answer"
             }.getOrElse { it.message ?: it.toString() }

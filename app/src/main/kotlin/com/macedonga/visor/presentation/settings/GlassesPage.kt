@@ -32,6 +32,7 @@ import com.macedonga.visor.domain.model.glasses.GlassesLink
 import com.macedonga.visor.domain.model.glasses.GlassesTarget
 import com.macedonga.visor.domain.model.glasses.LENS_NAMES
 import com.macedonga.visor.domain.model.glasses.LinkState
+import com.macedonga.visor.domain.model.glasses.LookState
 import com.macedonga.visor.domain.model.glasses.PAIR_NAME_KEY
 import com.macedonga.visor.domain.model.glasses.PAIR_NAME_MAX
 import com.macedonga.visor.domain.model.glasses.parseBuild
@@ -158,10 +159,14 @@ fun GlassesPage(open: (NavKey) -> Unit, model: GlassesPageViewModel = hiltViewMo
                     {
                         RowFrame(
                             stringResource(R.string.glasses_frame), onClick = null,
-                            value = ui.look?.let { it.styleName ?: it.style } ?: if (ui.lookAsking) null else stringResource(R.string.settings_unknown),
-                            busy = ui.lookAsking,
+                            value = when (val look = ui.lookState) {
+                                is LookState.Known -> look.look.styleName ?: look.look.style
+                                LookState.Asking -> null
+                                LookState.Unasked, is LookState.Failed -> stringResource(R.string.settings_unknown)
+                            },
+                            busy = ui.lookState == LookState.Asking,
                         ) {
-                            if (ui.look == null && !ui.lookAsking && ui.lookProblem == FrameStyleFailure.FAILED) {
+                            if (ui.lookState == LookState.Failed(FrameStyleFailure.FAILED)) {
                                 ActionPill(stringResource(R.string.try_again), model::retryLook, quiet = true, modifier = Modifier.padding(start = 12.dp))
                             }
                         }

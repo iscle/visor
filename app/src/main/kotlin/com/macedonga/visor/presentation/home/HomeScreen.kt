@@ -204,9 +204,14 @@ fun HomeScreen(
 
     val fresh = ui.fresh
     var leaving by remember { mutableStateOf(false) }
-    val transferring = ui.importing && !ui.importView.finished
+    val shownImport = ui.importShown
+    val importing = shownImport is ImportShown.Transferring || shownImport is ImportShown.Finished
+    val transferring = shownImport is ImportShown.Transferring
+    // The set of the last import, for the waiting page sliding out after it.
+    var lastSet by remember { mutableStateOf(shownImport.set) }
+    LaunchedEffect(shownImport) { if (shownImport != ImportShown.Idle) lastSet = shownImport.set }
     // The waiting page stays while there is something to import; before it goes it slides out of sight.
-    val wantsWaiting = transferring || (!ui.importing && fresh.isNotEmpty())
+    val wantsWaiting = transferring || (!importing && fresh.isNotEmpty())
     var hadWaiting by remember { mutableStateOf(wantsWaiting) }
     LaunchedEffect(wantsWaiting) {
         if (hadWaiting && !wantsWaiting) leaving = true
@@ -246,7 +251,7 @@ fun HomeScreen(
 
         transferring -> GlassesStatus.IMPORTING
         ui.live && ui.glasses.link != LinkState.READY -> GlassesStatus.RECORDING
-        (ui.importing || ui.importView.settling || liveSettling) && ui.glasses.link != LinkState.READY -> GlassesStatus.CONNECTED
+        (shownImport != ImportShown.Idle || liveSettling) && ui.glasses.link != LinkState.READY -> GlassesStatus.CONNECTED
         disconnected -> ui.lastPosture.restingStatus(ui.nearby)
         // Once a try goes unanswered, the home keeps one word, from how the glasses were when they went quiet.
         ui.glasses.link != LinkState.READY && ui.glasses.target != null && unanswered -> ui.lastPosture.restingStatus(ui.nearby
@@ -361,12 +366,16 @@ fun HomeScreen(
             val waitingPage: (@Composable (Modifier) -> Unit)? =
                 if (!elsewhere && (wantsWaiting || leaving)) {
                     { m ->
-                        val waiting = if (ui.importing || leaving) ui.importView.set else fresh
+                        val waiting = when {
+                            shownImport != ImportShown.Idle && (importing || leaving) -> shownImport.set
+                            leaving -> lastSet
+                            else -> fresh
+                        }
                         WaitingCard(
                             waiting,
                             ui.previews,
                             transferring || leaving,
-                            if (leaving) 1f else ui.importView.progress,
+                            if (leaving) 1f else (shownImport as? ImportShown.Transferring)?.progress ?: 0f,
                             onImport,
                             m,
                             ui.problem,
@@ -376,7 +385,7 @@ fun HomeScreen(
                     }
                 } else null
             item(key = "hero") {
-                val here = (ready && ui.glasses.deviceState != null) || ui.importing
+                val here = (ready && ui.glasses.deviceState != null) || importing
                 val lastCapture = if (elsewhere) null else listOfNotNull(
                     ui.shots.firstOrNull()?.takenAt,
                     ui.captures.mapNotNull { it.takenAtMillis }.maxOrNull()
@@ -556,7 +565,7 @@ fun HomeScreen(
                             if (pair.serial == shown?.serial) mood else GlassesStatus.FAR,
                             ui.seen[pair.serial],
                             peeking = ui.peeking == pair.serial,
-                            onConnect = if (ui.live || ui.importing) null else ({
+                            onConnect = if (ui.live || importing) null else ({
                                 haptics.toggle()
                                 model.connect(pair.serial)
                             }),

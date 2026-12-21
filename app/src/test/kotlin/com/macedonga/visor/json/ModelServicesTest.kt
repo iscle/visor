@@ -14,6 +14,7 @@ import com.macedonga.visor.domain.model.assistant.AssistantConfig
 import com.macedonga.visor.domain.model.assistant.ChatGptSignIn
 import com.macedonga.visor.domain.model.assistant.ModelInfo
 import com.macedonga.visor.domain.model.assistant.ModelsError
+import com.macedonga.visor.domain.model.assistant.ModelsFailure
 import com.macedonga.visor.domain.model.assistant.Provider
 import com.macedonga.visor.testScopes
 import java.io.ByteArrayOutputStream
@@ -38,7 +39,7 @@ class ModelServicesTest {
     private fun outcome(block: suspend () -> Any?): String = try {
         runBlocking { block() }.toString()
     } catch (e: ModelsError) {
-        "! ${e.message} (${e.refused}, ${e.why})"
+        "! ${e.message} (${e.failure is ModelsFailure.KeyRefused}, ${e.failure.why})"
     } catch (e: SpeechError) {
         "! ${e.message}"
     } catch (e: IllegalStateException) {

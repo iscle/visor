@@ -140,6 +140,14 @@ fun GlassesRow(key: String, overline: String? = null) {
         )
         return
     }
+    // A row with its [editor] under it, enabled unless locked.
+    val rare: @Composable (editor: @Composable (enabled: Boolean) -> Unit) -> Unit = { editor ->
+        RowFrame(
+            spec.label, onClick = null, onLongClick = long, locked = locked, changed = changed, overline = overline,
+            keyLine = keyLine, problem = problem, dense = dense, busy = busy,
+            below = { editor(!locked) },
+        )
+    }
     when (val c = spec.control) {
         Control.Toggle -> ToggleRow(
             spec.label, on = value.asBool() != spec.invert,
@@ -234,20 +242,11 @@ fun GlassesRow(key: String, overline: String? = null) {
         }
 
         // The rarer encodings keep their own editors.
-        else -> RowFrame(
-            spec.label, onClick = null, onLongClick = long, locked = locked, changed = changed, overline = overline,
-            keyLine = keyLine, problem = problem, dense = dense, busy = busy,
-            below = {
-                val enabled = !locked
-                when (c) {
-                    is Control.PhoneList -> PhoneListControl(c, value, enabled, write)
-                    is Control.Bits -> BitsControl(spec, c, value, enabled, write)
-                    Control.Schedule -> ScheduleControl(spec, settings, value, enabled, write)
-                    is Control.Structured -> StructuredControl(spec, c, value, enabled, write)
-                    else -> Unit
-                }
-            },
-        )
+        is Control.PhoneList -> rare { PhoneListControl(c, value, it, write) }
+        is Control.Bits -> rare { BitsControl(spec, c, value, it, write) }
+        Control.Schedule -> rare { ScheduleControl(spec, settings, value, it, write) }
+        is Control.Structured -> rare { StructuredControl(spec, c, value, it, write) }
+        Control.ReadOnly -> rare {}
     }
 }
 

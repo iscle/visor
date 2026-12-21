@@ -15,6 +15,7 @@ import com.macedonga.visor.domain.model.assistant.Transport
 import com.macedonga.visor.domain.model.assistant.TtsPath
 import com.macedonga.visor.domain.model.backup.BackupFile
 import com.macedonga.visor.domain.model.backup.InvalidBackupException
+import com.macedonga.visor.domain.model.backup.RestoreState
 import com.macedonga.visor.domain.model.backup.RestoredBackup
 import com.macedonga.visor.domain.model.backup.WrongPassphraseException
 import com.macedonga.visor.domain.model.media.AutoImport
@@ -119,7 +120,13 @@ class BackupJsonTest {
 
     private fun restore(json: String, encrypted: Boolean): Result<RestoredBackup> {
         Seams.restore(r.backups(), json, encrypted)
-        return await("the end of the restore") { r.backups().restored.value }
+        return await("the end of the restore") {
+            when (val s = r.backups().restore.value) {
+                is RestoreState.Done -> Result.success(s.backup)
+                is RestoreState.Failed -> Result.failure(s.cause)
+                RestoreState.Idle, is RestoreState.Running -> null
+            }
+        }
     }
 
     @Test fun `everything, plain and with keys`() {

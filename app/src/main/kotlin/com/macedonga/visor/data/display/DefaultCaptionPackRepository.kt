@@ -222,7 +222,7 @@ class DefaultCaptionPackRepository @Inject constructor(
             _work.value = PackWork.Working(feature, PackPhase.SENDING, 0, zip.length())
             airship.send(mux, NAMESPACE, "$artifact.zip", zip, uuid = raw) {
                 _work.value = PackWork.Working(feature, PackPhase.SENDING, it, zip.length())
-            }?.let { error(it) }
+            }.why?.let { error(it) }
 
             _work.value = PackWork.Working(feature, PackPhase.INSTALLING)
             next(Ota.MT_INSTALL_COMPLETE, INSTALL_MS)

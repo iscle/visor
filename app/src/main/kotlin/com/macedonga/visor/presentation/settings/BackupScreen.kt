@@ -28,6 +28,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.macedonga.visor.R
 import com.macedonga.visor.domain.model.backup.BackupFile
 import com.macedonga.visor.domain.model.backup.MIN_PASSPHRASE_LENGTH
+import com.macedonga.visor.domain.model.backup.RestoreState
 import com.macedonga.visor.domain.model.backup.WrongPassphraseException
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.presentation.components.ActionPill
@@ -76,11 +77,12 @@ fun BackupScreen(
     var problem by remember { mutableStateOf<String?>(null) }
     var saving by remember { mutableStateOf(false) }
     val ready = ui.glasses.link == LinkState.READY
-    val busy = ui.restoring != null
-    val steps = ui.restoring?.takeIf { it.second > 0 }?.let { (done, total) -> stringResource(R.string.backup_restoring, done, total) }
+    val restore = ui.restore
+    val busy = restore is RestoreState.Running
+    val steps = (restore as? RestoreState.Running)?.takeIf { it.total > 0 }?.let { stringResource(R.string.backup_restoring, it.done, it.total) }
     // The last restore's outcome, until this page says something newer.
-    val outcome = ui.restored?.takeIf { !busy && problem == null }
-    val done = outcome?.getOrNull()
+    val outcome = restore.takeIf { problem == null }
+    val done = (outcome as? RestoreState.Done)?.backup
 
     DisposableEffect(Unit) {
         onDispose {
@@ -193,7 +195,7 @@ fun BackupScreen(
                 problem?.let { Footnote(it, color = Visor.colors.signal) }
                 if (done != null && done.notWritten > 0) Footnote(pluralStringResource(R.plurals.backup_settings_not_restored, done.notWritten, done.notWritten), color = Visor.colors.signal)
                 if (done != null && !done.voiceChecked) Footnote(stringResource(R.string.language_recognition_unknown), color = Visor.colors.signal)
-                if (outcome?.isFailure == true) Footnote(stringResource(R.string.backup_restore_failed), color = Visor.colors.signal)
+                if (outcome is RestoreState.Failed) Footnote(stringResource(R.string.backup_restore_failed), color = Visor.colors.signal)
                 if (done != null && done.identitiesRestored > 0 && !ready) {
                     Footnote(stringResource(R.string.backup_restored_pair_hint))
                 }

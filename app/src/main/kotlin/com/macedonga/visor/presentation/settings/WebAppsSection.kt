@@ -110,27 +110,22 @@ fun WebAppsSection(model: WebAppsViewModel = hiltViewModel()) {
         ui.note?.takeIf { !browsing }?.let { Footnote(stringResource(it), color = Visor.colors.signal) }
         Spacer(Modifier.height(12.dp))
         val toolsOn = ui.toolsOn
-        val toolsSaving = ui.toolsSaving
-        val busy = ui.configBusy
-        val toolsProblem = ui.toolsProblem
-        ToolsRow(toolsOn, toolsSaving, busy, toolsProblem, ready, model::setTools)
+        ToolsRow(toolsOn, ui.toolsSave, ui.configBusy, ready, model::setTools)
     }
 
     selected?.let { app ->
         val access = ui.access
         val scanning = ui.scanning
-        val saving = ui.saving
         val busy = ui.configBusy
-        val problem = ui.problem
-        val saved = ui.saved
-        LaunchedEffect(saved) {
-            if (saved == app.key) {
+        val save = ui.save
+        LaunchedEffect(save) {
+            if (save is Save.Saved && save.key == app.key) {
                 selected = null
                 model.savedSeen()
             }
         }
         AppSheet(
-            app, AppSheetUi(access, scanning, saving, busy, problem), ready, model::save,
+            app, AppSheetUi(access, scanning, save, busy), ready, model::save,
             onRemove = {
                 selected = null
                 removing = app
@@ -209,7 +204,9 @@ private fun WebAppRow(app: WebApp, sub: String, onClick: () -> Unit) {
 
 /** Whether web apps open on the glasses may give the assistant tools. A change writes the glasses' configuration. */
 @Composable
-private fun ToolsRow(on: Boolean?, saving: Boolean, busy: ConfigBusy?, problem: String?, ready: Boolean, setTools: (Boolean) -> Unit) {
+private fun ToolsRow(on: Boolean?, save: Save, busy: ConfigBusy?, ready: Boolean, setTools: (Boolean) -> Unit) {
+    val saving = save == Save.Saving
+    val problem = (save as? Save.Failed)?.why
     Rows({
         ToggleRow(
             stringResource(R.string.webapps_tools), on == true, setTools,
@@ -235,7 +232,9 @@ private fun AppSheet(
     save: (WebApp, Boolean, Set<Scope>) -> Unit, onRemove: () -> Unit, onDismiss: () -> Unit,
 ) {
     val origin = app.url.webOrigin()
-    val (access, scanning, saving, busy, problem) = sheet
+    val (access, scanning, save, busy) = sheet
+    val saving = save == Save.Saving
+    val problem = (save as? Save.Failed)?.why
     var scan by remember(app.key) { mutableStateOf(origin != null && origin in scanning) }
     var scopes by remember(app.key) { mutableStateOf(origin?.let { access[it] }.orEmpty()) }
     VisorSheet(onDismiss) {
@@ -284,7 +283,6 @@ private fun scopeList(scopes: Set<Scope>): String =
 private data class AppSheetUi(
     val access: Map<String, Set<Scope>>,
     val scanning: Set<String>,
-    val saving: Boolean,
+    val save: Save,
     val busy: ConfigBusy?,
-    val problem: String?,
 )

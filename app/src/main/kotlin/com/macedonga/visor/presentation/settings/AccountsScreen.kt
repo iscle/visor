@@ -45,28 +45,29 @@ fun AccountsScreen(model: AccountsViewModel = hiltViewModel()) {
         item(key = "accounts") {
             Rows(
                 {
+                    val meta = ui.row(AccountRow.META)
                     RowFrame(
                         stringResource(AccountRow.META.label),
                         onClick = null,
-                        sub = ui.metaResult?.takeIf(::settled)?.let { outcomeWords(it) } ?: when (ui.meta) {
+                        sub = meta.outcome?.takeIf(::settled)?.let { outcomeWords(it) } ?: when (ui.meta) {
                             true -> stringResource(R.string.accounts_linked)
                             false -> stringResource(R.string.accounts_not_linked)
                             null -> stringResource(R.string.settings_unknown)
                         },
-                        problem = failure(ui.metaResult, AccountRow.META in ui.failed),
+                        problem = failure(meta),
                         locked = !ready,
-                        busy = ui.busy == AccountRow.META,
+                        busy = meta is RowState.Working,
                     ) {
                         if (ui.meta != true) {
                             ActionPill(
                                 stringResource(R.string.accounts_link), { model.linkMeta() },
-                                quiet = true, modifier = Modifier.padding(start = 12.dp), enabled = ready && ui.busy == null,
+                                quiet = true, modifier = Modifier.padding(start = 12.dp), enabled = ready && !ui.busy,
                             )
                         }
                     }
                 },
                 *providers.map { row ->
-                    @Composable { LinkedRow(model::linkProvider, row, ready, ui.busy, ui.linked, ui.accounts, failed = row in ui.failed, lead = row.type == ui.asked) }
+                    @Composable { LinkedRow(model::linkProvider, row, ready, ui.row(row), ui.busy, ui.accounts, lead = row.type == ui.asked) }
                 }.toTypedArray(),
             )
         }
@@ -78,14 +79,13 @@ private fun LinkedRow(
     linkProvider: (AccountRow) -> Unit,
     row: AccountRow,
     ready: Boolean,
-    busy: AccountRow?,
-    results: Map<LinkedAccountType, LinkOutcome>,
+    state: RowState,
+    busy: Boolean,
     accounts: Map<LinkedAccountType, LinkedAccountRef>?,
-    failed: Boolean,
     lead: Boolean,
 ) {
     val account = row.type?.let { accounts?.get(it) }
-    val result = row.type?.let { results[it] }
+    val result = state.outcome
     RowFrame(
         stringResource(row.label),
         onClick = null,
@@ -95,15 +95,15 @@ private fun LinkedRow(
             account.forGlasses -> account.name
             else -> stringResource(R.string.accounts_off_for_glasses, account.name)
         },
-        problem = failure(result, failed),
+        problem = failure(state),
         locked = !ready,
-        busy = busy == row,
+        busy = state is RowState.Working,
     ) {
         // Meta must list the account, and a row just linked has nothing left to do.
         if ((accounts == null || account != null) && result != LinkOutcome.LINKED) {
             ActionPill(
                 stringResource(R.string.accounts_link), { linkProvider(row) },
-                quiet = !lead, modifier = Modifier.padding(start = 12.dp), enabled = ready && busy == null,
+                quiet = !lead, modifier = Modifier.padding(start = 12.dp), enabled = ready && !busy,
             )
         }
     }
@@ -114,10 +114,10 @@ private fun settled(outcome: LinkOutcome): Boolean = outcome == LinkOutcome.LINK
 
 /** What went wrong with the row's last link, if anything. */
 @Composable
-private fun failure(outcome: LinkOutcome?, failed: Boolean): String? = when {
-    failed -> stringResource(R.string.accounts_failed)
-    outcome != null && !settled(outcome) -> outcomeWords(outcome)
-    else -> null
+private fun failure(state: RowState): String? = when (state) {
+    RowState.Failed -> stringResource(R.string.accounts_failed)
+    RowState.Idle -> null
+    is RowState.Done, is RowState.Working -> state.outcome?.takeUnless(::settled)?.let { outcomeWords(it) }
 }
 
 @Composable

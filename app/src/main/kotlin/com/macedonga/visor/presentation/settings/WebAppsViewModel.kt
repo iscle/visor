@@ -8,6 +8,7 @@ import com.macedonga.visor.domain.model.apps.CatalogueApp
 import com.macedonga.visor.domain.model.apps.WebApp
 import com.macedonga.visor.domain.model.glasses.GlassesState
 import com.macedonga.visor.domain.model.settings.ConfigBusy
+import com.macedonga.visor.domain.model.settings.ConfigWrite
 import com.macedonga.visor.domain.repository.apps.AppCatalogueRepository
 import com.macedonga.visor.domain.repository.apps.WebAppBluetoothRepository
 import com.macedonga.visor.domain.repository.apps.WebAppGrantRepository
@@ -25,6 +26,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** What the web apps section shows. */
@@ -36,13 +38,21 @@ data class WebAppsUiState(
     val access: Map<String, Set<Scope>>,
     val scanning: Set<String>,
     val toolsOn: Boolean?,
-    val toolsSaving: Boolean,
-    val toolsProblem: String?,
+    val toolsSave: Save,
     val configBusy: ConfigBusy?,
-    val saving: Boolean,
-    val problem: String?,
-    val saved: String?,
+    /** The last save of an app's sheet: [Save.Saved] names the app once the glasses have it. */
+    val save: Save,
 )
+
+/** A change written to the glasses' configuration. */
+sealed interface Save {
+    data object Idle : Save
+    data object Saving : Save
+    data class Saved(val key: String) : Save
+
+    /** Why it did not reach the glasses. */
+    data class Failed(val why: String) : Save
+}
 
 @HiltViewModel
 class WebAppsViewModel @Inject constructor(
@@ -56,18 +66,19 @@ class WebAppsViewModel @Inject constructor(
     /** Whether web apps' tools reach the assistant; null before the glasses' configuration was read. */
     private val toolsOn: StateFlow<Boolean?> = tools.on.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    private val _toolsSaving = MutableStateFlow(false)
-    private val _toolsProblem = MutableStateFlow<String?>(null)
+    private val _toolsSave = MutableStateFlow<Save>(Save.Idle)
 
     fun setTools(on: Boolean) {
-        if (_toolsSaving.value) return
-        _toolsSaving.value = true
-        _toolsProblem.value = null
+        if (_toolsSave.value == Save.Saving) return
+        _toolsSave.value = Save.Saving
         viewModelScope.launch {
             try {
-                _toolsProblem.value = tools.set(on)
+                _toolsSave.value = when (val write = tools.set(on)) {
+                    ConfigWrite.Sent -> Save.Idle
+                    is ConfigWrite.Failed -> Save.Failed(write.why)
+                }
             } finally {
-                _toolsSaving.value = false
+                _toolsSave.compareAndSet(Save.Saving, Save.Idle)
             }
         }
     }
@@ -83,44 +94,38 @@ class WebAppsViewModel @Inject constructor(
     /** What the glasses' configuration is busy with while a save waits on it. */
     private val configBusy: StateFlow<ConfigBusy?> = bluetooth.configBusy.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    private val _saving = MutableStateFlow(false)
-
-    // Why the last save did not reach the glasses.
-    private val _problem = MutableStateFlow<String?>(null)
+    // A state, so a screen made again after rotation still closes its sheet.
+    private val _save = MutableStateFlow<Save>(Save.Idle)
 
     /**
      * Saves what [app] may do: Visor access reaches Visor through Bluetooth scans, so any scope turns Bluetooth on too.
-     * [saved] names the app once the glasses have it. It runs on in the model, so a sheet closed meanwhile cuts no write short.
+     * It runs on in the model, so a sheet closed meanwhile cuts no write short.
      */
     fun save(app: WebApp, scan: Boolean, scopes: Set<Scope>) {
         val origin = app.url.webOrigin() ?: return
-        if (_saving.value) return
-        _saving.value = true
-        _problem.value = null
+        if (_save.value == Save.Saving) return
+        _save.value = Save.Saving
         viewModelScope.launch {
             try {
-                val why = bluetooth.allow(app.url, scan || scopes.isNotEmpty())
-                if (why != null) {
-                    _problem.value = why
-                    return@launch
+                when (val write = bluetooth.allow(app.url, scan || scopes.isNotEmpty())) {
+                    is ConfigWrite.Failed -> _save.value = Save.Failed(write.why)
+                    ConfigWrite.Sent -> {
+                        kit.setScopes(origin, scopes)
+                        _save.value = Save.Saved(app.key)
+                    }
                 }
-                kit.setScopes(origin, scopes)
-                _saved.value = app.key
             } finally {
-                _saving.value = false
+                _save.compareAndSet(Save.Saving, Save.Idle)
             }
         }
     }
 
-    // The key of the app whose save last reached the glasses: state, so a screen made again after rotation still closes its sheet.
-    private val _saved = MutableStateFlow<String?>(null)
-
     fun savedSeen() {
-        _saved.value = null
+        _save.update { if (it is Save.Saved) Save.Idle else it }
     }
 
     fun clearProblem() {
-        _problem.value = null
+        _save.update { if (it is Save.Failed) Save.Idle else it }
     }
 
     // The words for what the last action came to, as a string id.
@@ -131,7 +136,7 @@ class WebAppsViewModel @Inject constructor(
     private val catalogue: StateFlow<CatalogueState> = _catalogue.asStateFlow()
 
     val state: StateFlow<WebAppsUiState> = uiState(
-        connection.state, apps, note, catalogue, access, bluetoothOrigins, toolsOn, _toolsSaving, _toolsProblem, configBusy, _saving, _problem, _saved,
+        connection.state, apps, note, catalogue, access, bluetoothOrigins, toolsOn, _toolsSave, configBusy, _save,
     ) {
         WebAppsUiState(
             glasses = connection.state.value,
@@ -141,12 +146,9 @@ class WebAppsViewModel @Inject constructor(
             access = access.value,
             scanning = bluetoothOrigins.value,
             toolsOn = toolsOn.value,
-            toolsSaving = _toolsSaving.value,
-            toolsProblem = _toolsProblem.value,
+            toolsSave = _toolsSave.value,
             configBusy = configBusy.value,
-            saving = _saving.value,
-            problem = _problem.value,
-            saved = _saved.value,
+            save = _save.value,
         )
     }
     fun add(name: String, url: String) {

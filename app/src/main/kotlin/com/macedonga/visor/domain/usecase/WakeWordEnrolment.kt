@@ -1,6 +1,5 @@
 package com.macedonga.visor.domain.usecase
 
-import com.macedonga.visor.domain.model.assistant.WakeWordResult
 import com.macedonga.visor.domain.repository.assistant.AssistantRepository
 import com.macedonga.visor.domain.repository.assistant.WakePhraseRepository
 import com.macedonga.visor.domain.repository.glasses.GlassesRepository
@@ -38,9 +37,12 @@ class WakeWordEnrolment @Inject constructor(
         if (session.pair == connection.pairSerial.value && assistant.wakeWord.end(session.id)) phrases.mark(session.pair, session.id, open = false)
     }
 
-    /** Sends the takes of [phrase] to [pair], when it is still the current one; null otherwise or when nothing came back. */
-    suspend fun enroll(pair: String?, phrase: String, clips: List<ByteArray>): WakeWordResult? =
-        if (pair == connection.pairSerial.value) assistant.wakeWord.enroll(phrase, clips) else null
+    /** Sends the takes of [phrase] to [pair], when it is still the current one. */
+    suspend fun enroll(pair: String?, phrase: String, clips: List<ByteArray>): Enrolment {
+        if (pair != connection.pairSerial.value) return Enrolment.PairChanged
+        val result = assistant.wakeWord.enroll(phrase, clips) ?: return Enrolment.NoAnswer
+        return if (result.success) Enrolment.Enrolled(result.wakeword.ifEmpty { phrase }) else Enrolment.Rejected(result.error)
+    }
 
     /** Keeps [name] as [pair]'s phrase; true when that pair is the current one, which now answers to it. */
     fun keep(pair: String? = connection.pairSerial.value, name: String): Boolean {
@@ -49,4 +51,17 @@ class WakeWordEnrolment @Inject constructor(
         assistant.customWakePhrase = name
         return true
     }
+}
+
+/** How an enrolment's takes were answered. */
+sealed interface Enrolment {
+    /** Enrolled as [wakeword], the glasses' name for the phrase, or the phrase itself when they give none. */
+    data class Enrolled(val wakeword: String) : Enrolment
+
+    /** The glasses would not, with their [error], which may be empty. */
+    data class Rejected(val error: String) : Enrolment
+    data object NoAnswer : Enrolment
+
+    /** Another pair took the takes' place: it does not get them. */
+    data object PairChanged : Enrolment
 }

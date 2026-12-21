@@ -11,6 +11,7 @@ import com.macedonga.visor.domain.repository.assistant.AssistantRepository
 import com.macedonga.visor.domain.repository.assistant.WakePhraseRepository
 import com.macedonga.visor.domain.repository.glasses.GlassesRepository
 import com.macedonga.visor.domain.repository.settings.GlassesSettingsRepository
+import com.macedonga.visor.domain.usecase.Enrolment
 import com.macedonga.visor.domain.usecase.WakeWordEnrolment
 import com.macedonga.visor.util.uiState
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -145,13 +146,16 @@ class WakeWordViewModel @Inject constructor(
         // The takes are for the pair they were begun on; another that took its place meanwhile does not get them.
         val result = enrolment.enroll(pair, text, clips.toList())
         leave()
-        if (result?.success == true) {
-            val name = result.wakeword.ifEmpty { text }
-            keep(pair, name)
-            _step.value = WakeStep.Enrolled(name)
-        } else if (_step.value is WakeStep.Enrolling) {
-            _step.value = WakeStep.Failed(result?.error?.ifEmpty { null }, R.string.ww_failed_body)
+        val why = when (result) {
+            is Enrolment.Enrolled -> {
+                keep(pair, result.wakeword)
+                _step.value = WakeStep.Enrolled(result.wakeword)
+                return
+            }
+            is Enrolment.Rejected -> result.error.ifEmpty { null }
+            Enrolment.NoAnswer, Enrolment.PairChanged -> null
         }
+        if (_step.value is WakeStep.Enrolling) _step.value = WakeStep.Failed(why, R.string.ww_failed_body)
     }
 
     override fun retry() {

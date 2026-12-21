@@ -49,8 +49,7 @@ data class SetupWalk(
     val setUpHere: Set<String> = emptySet(),
     val bluetoothOff: Boolean = false,
     val chosen: NearbyPair? = null,
-    val bonding: Boolean = false,
-    val bondFailure: BondFailed.Why? = null,
+    val bond: BondState = BondState.Idle,
     /** Meta's login page was opened from here: once logged in, the setup goes on by itself. */
     val loginOpened: Boolean = false,
 )
@@ -65,7 +64,9 @@ data class OnboardingUiState(
     /** The page and the pairing story's second the debug receiver holds the setup on. */
     val debugPage: String?,
     val debugDemoAt: Float?,
-)
+) {
+    val link: LinkStep get() = LinkStep.of(walk.bond, status)
+}
 
 @HiltViewModel
 class OnboardingViewModel @Inject constructor(
@@ -107,8 +108,7 @@ class OnboardingViewModel @Inject constructor(
     private var setUpHere: Set<String> get() = walk.value.setUpHere; set(v) = walk.update { it.copy(setUpHere = v) }
     private var bluetoothOff: Boolean get() = walk.value.bluetoothOff; set(v) = walk.update { it.copy(bluetoothOff = v) }
     private var chosen: NearbyPair? get() = walk.value.chosen; set(v) = walk.update { it.copy(chosen = v) }
-    private var bonding: Boolean get() = walk.value.bonding; set(v) = walk.update { it.copy(bonding = v) }
-    private var bondFailure: BondFailed.Why? get() = walk.value.bondFailure; set(v) = walk.update { it.copy(bondFailure = v) }
+    private var bond: BondState get() = walk.value.bond; set(v) = walk.update { it.copy(bond = v) }
     private var loginOpened: Boolean get() = walk.value.loginOpened; set(v) = walk.update { it.copy(loginOpened = v) }
 
     private var watching: Job? = null
@@ -130,7 +130,7 @@ class OnboardingViewModel @Inject constructor(
         asked = emptySet()
         loginOpened = false
         chosen = null
-        bondFailure = null
+        bond = BondState.Idle
         provisioner.reset()
         login.refresh()
         firstRun = welcome
@@ -267,17 +267,16 @@ class OnboardingViewModel @Inject constructor(
     /** Bond the chosen pair if it is not, then make this phone its owner. */
     override fun link() {
         val pair = chosen ?: return
-        bondFailure = null
         provisioner.reset()
         bondJob = viewModelScope.launch {
-            bonding = true
+            bond = BondState.Waiting
             val address = try {
                 nearby.bond(pair.address, newLink = true)
             } catch (failed: BondFailed) {
-                bondFailure = failed.why
+                bond = BondState.Failed(failed.why)
                 return@launch
             } finally {
-                bonding = false
+                if (bond == BondState.Waiting) bond = BondState.Idle
             }
             provisioner.start(address)
         }
@@ -285,7 +284,7 @@ class OnboardingViewModel @Inject constructor(
 
     /** Gives up a bond still waiting on the glasses. */
     fun stopBond() {
-        if (!bonding) return
+        if (bond != BondState.Waiting) return
         bondJob?.cancel()
         chosen?.let { nearby.cancelBond(it.address) }
     }

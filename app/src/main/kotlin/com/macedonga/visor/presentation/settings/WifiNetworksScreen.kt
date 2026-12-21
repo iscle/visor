@@ -38,8 +38,6 @@ import com.macedonga.visor.presentation.components.VisorSheet
 import com.macedonga.visor.presentation.settings.components.words
 import com.macedonga.visor.presentation.theme.Visor
 
-enum class WifiResult { SAVED, WRONG_PASSWORD, REMOVED, FAILED }
-
 /** The Wi-Fi networks a Display's glasses keep, with the means to add and remove them. */
 @Composable
 fun WifiNetworksScreen(model: WifiNetworksViewModel = hiltViewModel()) {
@@ -49,7 +47,8 @@ fun WifiNetworksScreen(model: WifiNetworksViewModel = hiltViewModel()) {
     LaunchedEffect(ready) { if (ready) model.refresh() }
 
     SettingsPage(stringResource(R.string.wifi_networks_title), light = 0f, sheet = {
-        if (ui.adding) {
+        val sheet = ui.sheet
+        if (sheet is WifiSheet.Open) {
             val phone = remember { model.phoneNetwork().orEmpty() }
             val nameFirst = remember { phone.isEmpty() }
             var name by remember { mutableStateOf(phone) }
@@ -64,9 +63,14 @@ fun WifiNetworksScreen(model: WifiNetworksViewModel = hiltViewModel()) {
                 if (!open) {
                     SheetField(password, { password = it; model.clearAddFailure() }, hint = stringResource(R.string.wifi_password_hint), secret = true, focus = !nameFirst)
                 }
-                ui.addFailure?.let { r ->
+                sheet.failure?.let { f ->
                     Text(
-                        stringResource(if (r == WifiResult.WRONG_PASSWORD) R.string.wifi_wrong_password else R.string.wifi_failed),
+                        stringResource(
+                            when (f) {
+                                AddFailure.WRONG_PASSWORD -> R.string.wifi_wrong_password
+                                AddFailure.FAILED -> R.string.wifi_failed
+                            },
+                        ),
                         style = Visor.type.label,
                         color = Visor.colors.signal,
                         modifier = Modifier.padding(horizontal = SIDE).padding(top = 8.dp),
@@ -97,13 +101,14 @@ fun WifiNetworksScreen(model: WifiNetworksViewModel = hiltViewModel()) {
                 val words = when (ui.result) {
                     WifiResult.SAVED -> savedWords
                     WifiResult.REMOVED -> removedWords
-                    else -> null
+                    WifiResult.FAILED, null -> null
                 } ?: return@LaunchedEffect
                 host.notice.show(words)
                 model.clearResult()
             }
             Column {
-                val saved = ui.networks.orEmpty()
+                val list = ui.list
+                val saved = (list as? WifiList.Loaded)?.networks.orEmpty()
                 Rows(
                     *saved.map { ssid ->
                         @Composable {
@@ -118,8 +123,8 @@ fun WifiNetworksScreen(model: WifiNetworksViewModel = hiltViewModel()) {
                     { ValueRow(stringResource(R.string.wifi_add), null, onClick = model::startAdding, locked = !ready, busy = ui.busy) },
                 )
                 if (ui.result == WifiResult.FAILED) Footnote(stringResource(R.string.wifi_failed), color = Visor.colors.signal)
-                if (ui.networks != null && saved.isEmpty()) Footnote(stringResource(R.string.wifi_none))
-                if (ui.tried && ui.networks == null && ready && !ui.busy) {
+                if (list is WifiList.Loaded && saved.isEmpty()) Footnote(stringResource(R.string.wifi_none))
+                if (list == WifiList.Failed && ready && !ui.busy) {
                     Footnote(stringResource(R.string.wifi_unread))
                     ActionPill(stringResource(R.string.try_again), { model.refresh() }, Modifier.padding(start = 32.dp, top = 10.dp), quiet = true)
                 }
