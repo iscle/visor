@@ -40,6 +40,7 @@ import com.macedonga.visor.domain.model.assistant.Transport
 import com.macedonga.visor.domain.model.assistant.TtsPath
 import com.macedonga.visor.domain.model.backup.BackupFile
 import com.macedonga.visor.domain.model.backup.RestoredBackup
+import com.macedonga.visor.domain.model.backup.RestoreState
 import com.macedonga.visor.domain.model.glasses.GlassesLink
 import com.macedonga.visor.domain.model.glasses.GlassesTarget
 import com.macedonga.visor.domain.model.glasses.LinkState
@@ -115,13 +116,9 @@ class DefaultBackupRepository @Inject constructor(
 
     override val last: StateFlow<Long?> = savedAt.field { at -> at.takeIf { it > 0 } }
 
-    private val _restoring = MutableStateFlow<Pair<Int, Int>?>(null)
+    private val _restore = MutableStateFlow<RestoreState>(RestoreState.Idle)
 
-    override val restoring: StateFlow<Pair<Int, Int>?> = _restoring.asStateFlow()
-
-    private val _restored = MutableStateFlow<Result<RestoredBackup>?>(null)
-
-    override val restored: StateFlow<Result<RestoredBackup>?> = _restored.asStateFlow()
+    override val restore: StateFlow<RestoreState> = _restore.asStateFlow()
 
     suspend fun build(includeKeys: Boolean = false): JsonObject {
         val state = settings.state.value
@@ -340,17 +337,16 @@ class DefaultBackupRepository @Inject constructor(
         }
 
     override fun startRestore(backup: JsonObject, encrypted: Boolean) {
-        if (!_restoring.compareAndSet(null, 0 to 0)) return
-        _restored.value = null
+        val was = _restore.value
+        if (was is RestoreState.Running || !_restore.compareAndSet(was, RestoreState.Running(0, 0))) return
         scope.launch {
-            try {
-                _restored.value = Result.success(restore(backup, encrypted))
+            _restore.value = try {
+                RestoreState.Done(restore(backup, encrypted))
             } catch (error: CancellationException) {
+                _restore.value = RestoreState.Idle
                 throw error
             } catch (error: Exception) {
-                _restored.value = Result.failure(error)
-            } finally {
-                _restoring.value = null
+                RestoreState.Failed(error)
             }
         }
     }
@@ -527,7 +523,7 @@ class DefaultBackupRepository @Inject constructor(
                 glasses.keys.filter { glasses[it] != null && settings.catalogue[it]?.writable == true }
                     .sortedBy { it == VOICE_KEY }
             for ((i, key) in keys.withIndex()) {
-                _restoring.value = i to keys.size
+                _restore.value = RestoreState.Running(i, keys.size)
                 // Away, nothing more reaches the glasses.
                 if (connection.state.value.link != LinkState.READY) {
                     notWritten += keys.size - i
@@ -543,7 +539,7 @@ class DefaultBackupRepository @Inject constructor(
                     delay(WRITE_GAP_MS)
                 }
             }
-            _restoring.value = keys.size to keys.size
+            _restore.value = RestoreState.Running(keys.size, keys.size)
         }
 
         // Start or reload the glasses session after restoring identities so the new keys take effect without dropping an unchanged live link mid-write.

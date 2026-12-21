@@ -17,19 +17,38 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** What the accounts screen shows. */
 data class AccountsUiState(
     val glasses: GlassesState,
     val meta: Boolean?,
-    val busy: AccountRow?,
-    val metaResult: LinkOutcome?,
-    val linked: Map<LinkedAccountType, LinkOutcome>,
+    /** Each row's last link; a row not in it is [RowState.Idle]. */
+    val rows: Map<AccountRow, RowState>,
     val accounts: Map<LinkedAccountType, LinkedAccountRef>?,
     val asked: LinkedAccountType?,
-    val failed: Set<AccountRow>,
-)
+) {
+    fun row(row: AccountRow): RowState = rows[row] ?: RowState.Idle
+
+    /** One link at a time. */
+    val busy: Boolean get() = rows.values.any { it is RowState.Working }
+}
+
+/** A row's link. */
+sealed interface RowState {
+    /** The outcome shown on the row. */
+    val outcome: LinkOutcome? get() = null
+
+    data object Idle : RowState
+
+    /** Linking, with the outcome of the row's link before still shown meanwhile. */
+    data class Working(override val outcome: LinkOutcome? = null) : RowState
+    data class Done(override val outcome: LinkOutcome) : RowState
+
+    /** The link failed without an outcome. */
+    data object Failed : RowState
+}
 
 @HiltViewModel
 class AccountsViewModel @Inject constructor(
@@ -46,33 +65,20 @@ class AccountsViewModel @Inject constructor(
     private val _meta = MutableStateFlow<Boolean?>(null)
     private val meta: StateFlow<Boolean?> = _meta.asStateFlow()
 
-    private val _busy = MutableStateFlow<AccountRow?>(null)
-    private val busy: StateFlow<AccountRow?> = _busy.asStateFlow()
-
-    private val _metaResult = MutableStateFlow<LinkOutcome?>(null)
-    private val metaResult: StateFlow<LinkOutcome?> = _metaResult.asStateFlow()
-
-    private val _linkedResults = MutableStateFlow<Map<LinkedAccountType, LinkOutcome>>(emptyMap())
-    private val linkedResults: StateFlow<Map<LinkedAccountType, LinkOutcome>> = _linkedResults.asStateFlow()
+    private val _rows = MutableStateFlow<Map<AccountRow, RowState>>(emptyMap())
+    private val rows: StateFlow<Map<AccountRow, RowState>> = _rows.asStateFlow()
 
     // The provider accounts Meta lists for the user, null until read.
     private val _accounts = MutableStateFlow<Map<LinkedAccountType, LinkedAccountRef>?>(null)
     private val accounts: StateFlow<Map<LinkedAccountType, LinkedAccountRef>?> = _accounts.asStateFlow()
 
-    // Rows whose last link failed without an outcome.
-    private val _failed = MutableStateFlow<Set<AccountRow>>(emptySet())
-    private val failed: StateFlow<Set<AccountRow>> = _failed.asStateFlow()
-
-    val state: StateFlow<AccountsUiState> = uiState(connection.state, meta, busy, metaResult, linkedResults, accounts, asked, failed) {
+    val state: StateFlow<AccountsUiState> = uiState(connection.state, meta, rows, accounts, asked) {
         AccountsUiState(
             glasses = connection.state.value,
             meta = meta.value,
-            busy = busy.value,
-            metaResult = metaResult.value,
-            linked = linkedResults.value,
+            rows = rows.value,
             accounts = accounts.value,
             asked = asked.value,
-            failed = failed.value,
         )
     }
     fun refreshMeta() {
@@ -84,37 +90,34 @@ class AccountsViewModel @Inject constructor(
     }
 
     fun linkMeta() = task(AccountRow.META) {
-        _metaResult.value = linking.syncMeta()
-        if (_metaResult.value == LinkOutcome.LINKED) _meta.value = true
+        linking.syncMeta().also { if (it == LinkOutcome.LINKED) _meta.value = true }
     }
 
     fun linkProvider(row: AccountRow) {
         val type = row.type ?: return
         task(row) {
-            val outcome = linking.syncLinked(type)
-            _linkedResults.value = _linkedResults.value + (type to outcome)
-            if (outcome == LinkOutcome.LINKED && prompt.asked.value == type) prompt.answered()
+            linking.syncLinked(type).also { if (it == LinkOutcome.LINKED && prompt.asked.value == type) prompt.answered() }
         }
     }
 
-    private fun task(row: AccountRow, work: suspend () -> Unit) {
-        if (_busy.value != null) return
-        _busy.value = row
-        _failed.value -= row
+    /** Links [row] with [work], unless a link is running already. */
+    private fun task(row: AccountRow, work: suspend () -> LinkOutcome) {
+        if (_rows.value.values.any { it is RowState.Working }) return
+        set(row, RowState.Working(_rows.value[row]?.outcome))
         viewModelScope.launch {
-            try {
-                work()
+            val end = try {
+                RowState.Done(work())
             } catch (error: CancellationException) {
+                set(row, RowState.Idle)
                 throw error
             } catch (error: Exception) {
                 // Reported on the row; a failure must not take the app down.
                 log.add("Accounts: ${error.javaClass.simpleName}: ${error.message}")
-                val type = row.type
-                if (type == null) _metaResult.value = null else _linkedResults.value -= type
-                _failed.value += row
-            } finally {
-                _busy.value = null
+                RowState.Failed
             }
+            set(row, end)
         }
     }
+
+    private fun set(row: AccountRow, to: RowState) = _rows.update { it + (row to to) }
 }

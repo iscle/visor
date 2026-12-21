@@ -46,17 +46,24 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** An import as the home shows it: what was waiting when it began, how far it is, and the wait for Bluetooth after. */
-data class ImportView(
-    val set: List<Capture> = emptyList(),
-    val progress: Float = 0f,
-    val finished: Boolean = false,
-    val settling: Boolean = false
-)
+sealed interface ImportShown {
+    /** What was waiting when the import began; nothing without one. */
+    val set: List<Capture> get() = emptyList()
+
+    data object Idle : ImportShown
+    data class Transferring(override val set: List<Capture>, val progress: Float = 0f) : ImportShown
+
+    /** All in, still importing: held a moment before the waiting page goes. */
+    data class Finished(override val set: List<Capture>) : ImportShown
+
+    /** Over: importing drops Bluetooth on purpose, and until it is back the glasses still count as here. */
+    data class Settling(override val set: List<Capture>) : ImportShown
+}
 
 /** What the home screen shows. */
 data class HomeUiState(
@@ -65,7 +72,6 @@ data class HomeUiState(
     val live: Boolean,
     val captures: List<Capture>,
     val previews: Map<String, File>,
-    val importing: Boolean,
     val problem: ImportFailure?,
     val overBluetooth: Boolean,
     val shots: List<PhoneShot>,
@@ -83,7 +89,7 @@ data class HomeUiState(
     val selectedProduct: Int?,
     val band: BandState,
     val bands: List<KnownBand>,
-    val importView: ImportView,
+    val importShown: ImportShown,
     val look: FrameStyle?,
     val starDue: Boolean,
     /** The person disconnected by hand: the home waits for Connect. */
@@ -140,8 +146,8 @@ class HomeViewModel @Inject constructor(
     private val shots: StateFlow<List<PhoneShot>> = _shots.asStateFlow()
     private val _firstName = MutableStateFlow<String?>(null)
     private val firstName: StateFlow<String?> = _firstName.asStateFlow()
-    private val _importView = MutableStateFlow(ImportView())
-    private val importView: StateFlow<ImportView> = _importView.asStateFlow()
+    private val _importShown = MutableStateFlow<ImportShown>(ImportShown.Idle)
+    private val importShown: StateFlow<ImportShown> = _importShown.asStateFlow()
 
     val state: StateFlow<HomeUiState> = uiState(
         connection.state,
@@ -149,7 +155,6 @@ class HomeViewModel @Inject constructor(
         live.running,
         media.captures,
         media.previews,
-        media.importing,
         media.problem,
         media.overBluetooth,
         shots,
@@ -167,7 +172,7 @@ class HomeViewModel @Inject constructor(
         lastSeen.product,
         band.state,
         bands.known,
-        importView,
+        importShown,
         looks.look,
         star.due,
         control.stoppedByUser,
@@ -181,7 +186,6 @@ class HomeViewModel @Inject constructor(
             live = live.running.value,
             captures = media.captures.value,
             previews = media.previews.value,
-            importing = media.importing.value,
             problem = media.problem.value,
             overBluetooth = media.overBluetooth.value,
             shots = _shots.value,
@@ -199,7 +203,7 @@ class HomeViewModel @Inject constructor(
             selectedProduct = lastSeen.product.value,
             band = band.state.value,
             bands = bands.known.value,
-            importView = _importView.value,
+            importShown = _importShown.value,
             look = looks.look.value,
             starDue = star.due.value,
             stoppedByUser = control.stoppedByUser.value,
@@ -242,7 +246,7 @@ class HomeViewModel @Inject constructor(
                     imported = true
                     val set = media.fresh.value
                     val total = set.size.coerceAtLeast(1)
-                    _importView.value = ImportView(set)
+                    _importShown.value = ImportShown.Transferring(set)
                     // Done captures plus the share of the one in flight, never going back.
                     combine(media.fresh, media.transfers) { fresh, transfers ->
                         val size = transfers.sumOf { it.size }
@@ -250,16 +254,16 @@ class HomeViewModel @Inject constructor(
                             if (size > 0) transfers.sumOf { it.received }.toFloat() / size else 0f
                         (((total - fresh.size).coerceIn(0, total) + file) / total).coerceIn(0f, 1f)
                     }.first { p ->
-                        _importView.update { it.copy(progress = maxOf(it.progress, p)) }
-                        _importView.value.progress >= 1f
+                        val shown = _importShown.updateAndGet { if (it is ImportShown.Transferring) it.copy(progress = maxOf(it.progress, p)) else it }
+                        ((shown as? ImportShown.Transferring)?.progress ?: 1f) >= 1f
                     }
                     delay(DONE_HOLD_MS)
-                    _importView.update { it.copy(finished = true) }
+                    _importShown.value = ImportShown.Finished(set)
                 } else if (imported) {
                     // Importing drops Bluetooth on purpose: until it is back the glasses still count as here.
-                    _importView.update { it.copy(progress = 0f, finished = false, settling = true) }
+                    _importShown.value = ImportShown.Settling(_importShown.value.set)
                     withTimeoutOrNull(SETTLE_MS) { connection.state.first { it.link == LinkState.READY } }
-                    _importView.update { it.copy(settling = false) }
+                    _importShown.value = ImportShown.Idle
                 }
             }
         }

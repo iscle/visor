@@ -1,7 +1,7 @@
 package com.macedonga.visor.presentation.settings
 
 import androidx.lifecycle.ViewModel
-import com.macedonga.visor.domain.model.backup.RestoredBackup
+import com.macedonga.visor.domain.model.backup.RestoreState
 import com.macedonga.visor.domain.model.glasses.GlassesState
 import com.macedonga.visor.domain.model.settings.SettingsState
 import com.macedonga.visor.domain.repository.backup.BackupRepository
@@ -18,14 +18,13 @@ data class BackupUiState(
     val glasses: GlassesState,
     val settings: SettingsState,
     val last: Long?,
-    val restoring: Pair<Int, Int>?,
-    val restored: Result<RestoredBackup>?,
+    val restore: RestoreState,
 )
 
 @HiltViewModel
 class BackupViewModel @Inject constructor(private val backups: BackupRepository, private val connection: GlassesRepository, private val settings: GlassesSettingsRepository) : ViewModel() {
-    val state: StateFlow<BackupUiState> = uiState(connection.state, settings.state, backups.last, backups.restoring, backups.restored) {
-        BackupUiState(connection.state.value, settings.state.value, backups.last.value, backups.restoring.value, backups.restored.value)
+    val state: StateFlow<BackupUiState> = uiState(connection.state, settings.state, backups.last, backups.restore) {
+        BackupUiState(connection.state.value, settings.state.value, backups.last.value, backups.restore.value)
     }
 
     suspend fun saveEncrypted(uri: String, passphrase: CharArray) = backups.saveEncrypted(uri, passphrase)

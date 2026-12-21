@@ -94,6 +94,7 @@ import com.macedonga.visor.domain.model.glasses.GlassesStatus
 import com.macedonga.visor.domain.model.glasses.GlassesTarget
 import com.macedonga.visor.domain.model.setup.BondFailed
 import com.macedonga.visor.domain.model.setup.NearbyPair
+import com.macedonga.visor.domain.model.setup.ProvisionFailure
 import com.macedonga.visor.domain.model.setup.ProvisionStatus
 import com.macedonga.visor.domain.model.setup.ProvisionStep
 import com.macedonga.visor.presentation.common.VisorIcons
@@ -191,7 +192,7 @@ fun OnboardingScreen(
         accessTick++
     }
     val granted = remember(accessTick) { ASKED.count { it.granted(context) } }
-    val failed = page == Page.LINKING && (walk.bondFailure != null || ui.status is ProvisionStatus.Failed)
+    val failed = page == Page.LINKING && ui.link.failed
     val closedDemo by remember { derivedStateOf { story.clock.floatValue in Demo.FOLD..Demo.OPEN } }
     val closed = when (page) {
         Page.PAIRING -> closedDemo
@@ -270,7 +271,7 @@ fun OnboardingScreen(
                 Page.PAIRING -> {
                     PairingPage(PairingUi(ui.heard, walk.bonded, walk.bluetoothOff, walk.setUpHere), model, story.clock, frame)
                 }
-                Page.LINKING -> LinkingPage(walk.chosen?.name, walk.bonding, walk.bondFailure, model, ui.status, onDone, frame)
+                Page.LINKING -> LinkingPage(walk.chosen?.name, ui.link, model, onDone, frame)
                 Page.BAND -> BandPage(ui.band, model, ui.status, onDone, frame)
             }
         }
@@ -625,15 +626,13 @@ private fun SignalBars(rssi: Int) {
 
 /** The bond and the change of owner, then the pair opens and nods; or why it stopped. */
 @Composable
-private fun LinkingPage(chosen: String?, pairing: Boolean, bondFailure: BondFailed.Why?, model: OnboardingActions, status: ProvisionStatus, onDone: (GlassesTarget) -> Unit, modifier: Modifier) {
+private fun LinkingPage(chosen: String?, step: LinkStep, model: OnboardingActions, onDone: (GlassesTarget) -> Unit, modifier: Modifier) {
     val colors = Visor.colors
-    val done = status as? ProvisionStatus.Done
-    val failure = status as? ProvisionStatus.Failed
-    val reached = (status as? ProvisionStatus.Running)?.reached.orEmpty()
     val enable = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { if (it.resultCode == Activity.RESULT_OK) model.link() }
     Column(modifier, verticalArrangement = Arrangement.Bottom) {
-        when {
-            done != null -> {
+        when (step) {
+            is LinkStep.Ready -> {
+                val done: LinkStep.Ready = step
                 Text(stringResource(R.string.onboard_ready), style = Visor.type.display, color = colors.textPrimary, modifier = Modifier.asHeading())
                 Text(
                     stringResource(R.string.onboard_ready_sub, chosen ?: stringResource(R.string.glasses_default_name)),
@@ -665,16 +664,18 @@ private fun LinkingPage(chosen: String?, pairing: Boolean, bondFailure: BondFail
                     else -> WidePill(stringResource(R.string.onboard_open), open, Modifier.fillMaxWidth())
                 }
             }
-            bondFailure != null || failure != null -> {
+            is LinkStep.NotBonded, is LinkStep.NotOwned -> {
                 Text(stringResource(R.string.onboard_failed), style = Visor.type.title, color = colors.textPrimary, modifier = Modifier.asHeading())
-                val reason = when (bondFailure) {
-                    BondFailed.Why.REFUSED -> stringResource(R.string.onboard_bond_refused)
-                    BondFailed.Why.NO_ANSWER -> stringResource(R.string.onboard_bond_no_answer)
-                    BondFailed.Why.BLUETOOTH_OFF -> stringResource(R.string.onboard_bluetooth_off)
-                    null -> if (failure?.wrongOwner == true) {
-                        stringResource(R.string.onboard_wrong_owner)
-                    } else {
-                        failure?.reached?.lastOrNull()?.let { stringResource(R.string.onboard_stopped_at, stringResource(it.label())) }.orEmpty()
+                val reason = when (step) {
+                    is LinkStep.NotBonded -> when (step.why) {
+                        BondFailed.Why.REFUSED -> stringResource(R.string.onboard_bond_refused)
+                        BondFailed.Why.NO_ANSWER -> stringResource(R.string.onboard_bond_no_answer)
+                        BondFailed.Why.BLUETOOTH_OFF -> stringResource(R.string.onboard_bluetooth_off)
+                    }
+                    is LinkStep.NotOwned -> when (step.cause) {
+                        ProvisionFailure.WrongOwner -> stringResource(R.string.onboard_wrong_owner)
+                        ProvisionFailure.Stopped ->
+                            step.reached.lastOrNull()?.let { stringResource(R.string.onboard_stopped_at, stringResource(it.label())) }.orEmpty()
                     }
                 }
                 if (reason.isNotEmpty()) Text(reason, style = Visor.type.body, color = colors.textSecondary, modifier = Modifier.padding(top = 10.dp))
@@ -686,16 +687,18 @@ private fun LinkingPage(chosen: String?, pairing: Boolean, bondFailure: BondFail
                     }, quiet = true)
                     Spacer(Modifier.width(12.dp))
                     when {
-                        failure?.wrongOwner == true -> WidePill(stringResource(R.string.onboard_login_other), model::otherAccount, Modifier.weight(1f))
-                        bondFailure == BondFailed.Why.BLUETOOTH_OFF -> WidePill(stringResource(R.string.onboard_turn_on), {
+                        step is LinkStep.NotOwned && step.cause == ProvisionFailure.WrongOwner ->
+                            WidePill(stringResource(R.string.onboard_login_other), model::otherAccount, Modifier.weight(1f))
+                        step is LinkStep.NotBonded && step.why == BondFailed.Why.BLUETOOTH_OFF -> WidePill(stringResource(R.string.onboard_turn_on), {
                             runCatching { enable.launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE)) }
                         }, Modifier.weight(1f))
                         else -> WidePill(stringResource(R.string.try_again), { model.link() }, Modifier.weight(1f))
                     }
                 }
             }
-            else -> {
-                val bonding = pairing || status == ProvisionStatus.Idle
+            LinkStep.Bonding, is LinkStep.Owning -> {
+                val bonding = step == LinkStep.Bonding
+                val reached = (step as? LinkStep.Owning)?.reached.orEmpty()
                 Text(
                     stringResource(if (bonding) R.string.onboard_linking_title else R.string.onboard_owning_title),
                     style = Visor.type.title, color = colors.textPrimary, modifier = Modifier.asHeading(),

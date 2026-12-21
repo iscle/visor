@@ -1,7 +1,7 @@
 package com.macedonga.visor.domain.repository.backup
 
 import com.macedonga.visor.domain.model.backup.BackupFile
-import com.macedonga.visor.domain.model.backup.RestoredBackup
+import com.macedonga.visor.domain.model.backup.RestoreState
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.json.JsonObject
 
@@ -10,11 +10,8 @@ interface BackupRepository {
     /** When a backup was last saved, if ever. */
     val last: StateFlow<Long?>
 
-    /** The glasses' settings written and to write while a restore runs, null when none does. */
-    val restoring: StateFlow<Pair<Int, Int>?>
-
-    /** How the last restore of this run ended. */
-    val restored: StateFlow<Result<RestoredBackup>?>
+    /** The restore running, or how the last of this run ended. */
+    val restore: StateFlow<RestoreState>
     suspend fun save(uri: String)
 
     /** Saves a full backup including keys and credentials, encrypted with [passphrase]. Clears [passphrase] before returning. */

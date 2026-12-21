@@ -16,6 +16,7 @@ import com.macedonga.visor.di.IoDispatcher
 import com.macedonga.visor.domain.model.glasses.BundleState
 import com.macedonga.visor.domain.model.glasses.GlassesLink
 import com.macedonga.visor.domain.model.glasses.GlassesTarget
+import com.macedonga.visor.domain.model.setup.ProvisionFailure
 import com.macedonga.visor.domain.model.setup.ProvisionStatus
 import com.macedonga.visor.domain.model.setup.ProvisionStep
 import com.macedonga.visor.domain.model.setup.WrongOwnerError
@@ -105,8 +106,8 @@ class DefaultProvisioningRepository @Inject constructor(
                 val reason = error.message ?: error.javaClass.simpleName
                 log.add("Setup failed: $reason")
                 if (held) keeper.release()
-                _status.value =
-                    ProvisionStatus.Failed(reached.toList(), wrongOwner = error is WrongOwnerError)
+                val cause = if (error is WrongOwnerError) ProvisionFailure.WrongOwner else ProvisionFailure.Stopped
+                _status.value = ProvisionStatus.Failed(reached.toList(), cause)
             }
         }
     }

@@ -110,6 +110,7 @@ import com.macedonga.visor.domain.model.assistant.CorrectionTone
 import com.macedonga.visor.domain.model.assistant.Ear
 import com.macedonga.visor.domain.model.assistant.FocusStyle
 import com.macedonga.visor.domain.model.assistant.Thresholds
+import com.macedonga.visor.domain.model.glasses.WifiAnswer
 import com.macedonga.visor.entry.EntryComponents
 import com.macedonga.visor.kit.protocol.Hello
 import com.macedonga.visor.kit.protocol.KitInternal
@@ -247,13 +248,16 @@ class ServiceBytesTest {
         val open = async { wifi.save("Cafe", "", open = true) }
         line.nextFor(28).pinned("wifi start the app"); session.say(28, 2001, Pb.int(1, 1))
         line.nextFor(SVC_CLOUD_CONFIG).pinned("wifi save, open"); session.say(SVC_CLOUD_CONFIG, 2, Pb.int(1, 7))
-        assertEquals(7, open.await())
+        assertEquals(WifiAnswer.Refused(7), open.await())
         val closed = async { wifi.save("Home", "secret", open = false) }
         line.nextFor(SVC_CLOUD_CONFIG).pinned("wifi save, closed"); session.say(SVC_CLOUD_CONFIG, 2, Pb.int(1, 0))
-        assertEquals(0, closed.await())
+        assertEquals(WifiAnswer.Ok, closed.await())
         val gone = async { wifi.remove("Home") }
         line.nextFor(SVC_CLOUD_CONFIG).pinned("wifi remove"); session.say(SVC_CLOUD_CONFIG, 4, ByteArray(0))
-        assertEquals(0, gone.await())
+        assertEquals(WifiAnswer.Ok, gone.await())
+        val wrong = async { wifi.save("Home", "secrets", open = false) }
+        line.nextFor(SVC_CLOUD_CONFIG); session.say(SVC_CLOUD_CONFIG, 2, Pb.int(1, 6))
+        assertEquals(WifiAnswer.WrongPassword, wrong.await())
         val list = async { wifi.saved() }
         line.nextFor(SVC_CLOUD_CONFIG).pinned("wifi list"); session.say(SVC_CLOUD_CONFIG, 6, Pb.bytes(2, Pb.text(1, "Cafe")) + Pb.bytes(2, Pb.text(1, " ")))
         assertEquals(listOf("Cafe"), list.await())
@@ -270,7 +274,7 @@ class ServiceBytesTest {
         line.nextFor(SVC_CLOUD_CONFIG)
         line.nextFor(28); session.say(28, 2001, Pb.int(1, 1))
         line.nextFor(SVC_CLOUD_CONFIG).pinned("wifi save as a list"); session.say(SVC_CLOUD_CONFIG, 2, Pb.int(1, 7))
-        assertEquals(7, unanswered.await())
+        assertEquals(WifiAnswer.Refused(7), unanswered.await())
     }
 
     @Test

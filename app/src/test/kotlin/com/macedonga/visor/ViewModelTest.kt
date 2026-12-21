@@ -7,21 +7,29 @@ import androidx.lifecycle.viewModelScope
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import com.macedonga.visor.data.identity.IdentityBundle
+import com.macedonga.visor.domain.model.account.LinkOutcome
 import com.macedonga.visor.domain.model.account.LoginStatus
 import com.macedonga.visor.domain.model.backup.BackupFile
+import com.macedonga.visor.domain.model.backup.RestoreState
 import com.macedonga.visor.domain.model.backup.RestoredBackup
 import com.macedonga.visor.domain.model.backup.WrongPassphraseException
 import com.macedonga.visor.domain.model.glasses.BundleState
 import com.macedonga.visor.domain.model.setup.ProvisionStatus
 import com.macedonga.visor.presentation.home.HomeViewModel
-import com.macedonga.visor.presentation.home.ImportView
+import com.macedonga.visor.presentation.home.ImportShown
 import com.macedonga.visor.presentation.onboarding.OnboardingViewModel
 import com.macedonga.visor.presentation.onboarding.Page
 import com.macedonga.visor.presentation.settings.BackupViewModel
 import com.macedonga.visor.presentation.settings.GlassesPageViewModel
 import com.macedonga.visor.presentation.settings.SettingsViewModel
 import com.macedonga.visor.presentation.settings.WifiNetworksViewModel
+import com.macedonga.visor.presentation.settings.AccountRow
+import com.macedonga.visor.presentation.settings.AccountsViewModel
+import com.macedonga.visor.presentation.settings.AddFailure
+import com.macedonga.visor.presentation.settings.RowState
+import com.macedonga.visor.presentation.settings.WifiList
 import com.macedonga.visor.presentation.settings.WifiResult
+import com.macedonga.visor.presentation.settings.WifiSheet
 import dagger.hilt.android.EntryPointAccessors
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
@@ -130,16 +138,15 @@ class ViewModelTest {
     }
 
     @Test fun `a backup is saved, read back and restored`() = with<BackupViewModel> { m ->
-        assertEquals(listOf(null, null, null), m.state.value.run { listOf(last, restoring, restored) })
+        assertEquals(listOf(null, RestoreState.Idle), m.state.value.run { listOf(last, restore) })
         val uri = Uri.fromFile(File(app.cacheDir, "visor.json")).toString()
         reach.theAssistantConfigStore().update { it.copy(instructions = "short") }
         val read = run { var file: BackupFile? = null; wait { m.save(uri); file = m.read(uri) }; file as BackupFile.Plain }
         until("its date") { m.state.value.last != null }
         reach.theAssistantConfigStore().update { it.copy(instructions = "long") }
         m.startRestore(read.data)
-        until("the restore") { m.state.value.restored != null && m.state.value.restoring == null }
-        assertEquals(RestoredBackup(notWritten = 0, voiceChecked = true), m.state.value.restored!!.getOrThrow())
-        assertEquals(null, m.state.value.restoring)
+        until("the restore") { m.state.value.restore !is RestoreState.Running }
+        assertEquals(RestoreState.Done(RestoredBackup(notWritten = 0, voiceChecked = true)), m.state.value.restore)
         assertEquals("short", reach.theAssistantConfigStore().config.value.instructions)
     }
 
@@ -158,11 +165,11 @@ class ViewModelTest {
 
     @Test fun `a restore that fails says so and can be tried again`() = with<BackupViewModel> { m ->
         m.startRestore(Json.parseToJsonElement("""{"assistant":{"glassesVoice":"loud"}}""").jsonObject)
-        until("the failure") { m.state.value.restored != null && m.state.value.restoring == null }
-        assertTrue(m.state.value.restored!!.isFailure)
+        until("the failure") { m.state.value.restore is RestoreState.Failed }
         m.startRestore(JsonObject(emptyMap()))
-        // Cleared at once, so the page does not show the old outcome meanwhile.
-        until("the second") { m.state.value.restored?.isSuccess == true }
+        // Running at once, so the page does not show the old outcome meanwhile.
+        assertTrue(m.state.value.restore !is RestoreState.Failed)
+        until("the second") { m.state.value.restore is RestoreState.Done }
     }
 
     /** Runs [work] from the main thread, with its own work still done. */
@@ -173,24 +180,34 @@ class ViewModelTest {
     }
 
     @Test fun `without glasses the Wi-Fi networks stay unknown and nothing is saved`() = with<WifiNetworksViewModel> { m ->
-        assertEquals(listOf(null, false, null, false), m.state.value.run { listOf(networks, busy, result, tried) })
+        assertEquals(listOf(WifiList.Unread, false, null), m.state.value.run { listOf(list, busy, result) })
         m.refresh()
-        until("the list") { m.state.value.tried }
+        until("the list") { m.state.value.list == WifiList.Failed }
         until("the end") { !m.state.value.busy }
-        assertEquals(null, m.state.value.networks)
         m.startAdding()
         m.save("Home", "made-up-pass")
-        until("the save") { m.state.value.addFailure != null && !m.state.value.busy }
+        until("the save") { m.state.value.sheet != WifiSheet.Open() && !m.state.value.busy }
         // Said to the sheet that asked, which stays open, not on the page.
-        assertEquals(listOf(true, WifiResult.FAILED, null), m.state.value.run { listOf(adding, addFailure, result) })
+        assertEquals(listOf(WifiSheet.Open(AddFailure.FAILED), null), m.state.value.run { listOf(sheet, result) })
         m.clearAddFailure()
-        until("the failure cleared") { m.state.value.addFailure == null }
+        until("the failure cleared") { m.state.value.sheet == WifiSheet.Open() }
         m.stopAdding()
-        until("the sheet closed") { !m.state.value.adding }
+        until("the sheet closed") { m.state.value.sheet == WifiSheet.Closed }
         m.remove("Home")
         until("the removal") { m.state.value.result == WifiResult.FAILED && !m.state.value.busy }
         m.clearResult()
         assertEquals(null, m.state.value.result)
+    }
+
+    @Test fun `logged out, each account row says so on its own`() = with<AccountsViewModel> { m ->
+        assertEquals(RowState.Idle, m.state.value.row(AccountRow.META))
+        m.linkMeta()
+        until("the Meta row") { m.state.value.row(AccountRow.META) == RowState.Done(LinkOutcome.LOGGED_OUT) }
+        assertFalse(m.state.value.busy)
+        m.linkProvider(AccountRow.INSTAGRAM)
+        until("the Instagram row") { m.state.value.row(AccountRow.INSTAGRAM) == RowState.Done(LinkOutcome.LOGGED_OUT) }
+        assertEquals(RowState.Idle, m.state.value.row(AccountRow.FACEBOOK))
+        assertEquals(null, m.state.value.meta)
     }
 
     @Test fun `home says there is no pair once it has looked, and shows one that is set up`() = with<HomeViewModel> { m ->
@@ -198,9 +215,9 @@ class ViewModelTest {
         m.refresh()
         until("the store read") { m.state.value.paired == false }
         val s = m.state.value
-        assertEquals(listOf(false, false, false, null, null, false), s.run { listOf(running, live, importing, problem, peeking, starDue) })
+        assertEquals(listOf(false, false, null, null, false), s.run { listOf(running, live, problem, peeking, starDue) })
         assertEquals(0, s.pairs.size + s.captures.size + s.seen.size + s.bands.size)
-        assertEquals(ImportView(), s.importView)
+        assertEquals(ImportShown.Idle, s.importShown)
         runBlocking { reach.theIdentityStore().save(pair("SER1")) }
         m.refresh()
         // Two flows, joined: one can arrive before the other.

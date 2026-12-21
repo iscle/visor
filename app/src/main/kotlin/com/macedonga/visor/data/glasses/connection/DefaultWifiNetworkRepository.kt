@@ -9,6 +9,7 @@ import com.macedonga.visor.data.proto.oculus.snappmanager.CompanionDeviceAppID
 import com.macedonga.visor.data.proto.oculus.snappmanager.CompanionDeviceStartAppResponse
 import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.glasses.LinkState
+import com.macedonga.visor.domain.model.glasses.WifiAnswer
 import com.macedonga.visor.domain.repository.glasses.WifiNetworkRepository
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -87,7 +88,7 @@ class DefaultWifiNetworkRepository @Inject constructor(private val connection: D
         return list.resultsList.map { it.ssid }.filter { it.isNotBlank() }
     }
 
-    override suspend fun save(ssid: String, passphrase: String, open: Boolean): Int? = lock.withLock {
+    override suspend fun save(ssid: String, passphrase: String, open: Boolean): WifiAnswer = lock.withLock {
         val network = saveNetwork {
             this.ssid = ssid
             if (!open) this.securityKey = passphrase
@@ -99,12 +100,12 @@ class DefaultWifiNetworkRepository @Inject constructor(private val connection: D
         // The Display's firmware knows only the single SaveNetwork (type 1) and answers the list (18) with 0xD001.
         val answer = ask(MT_SAVE_NETWORK, network.toByteArray(), MT_SAVE_NETWORK_RESULT)
             ?: ask(MT_SAVE_NETWORK_LIST, saveNetworkList { networks += network }.toByteArray(), MT_SAVE_NETWORK_RESULT)
-        answer?.let { RemoveNetworkResult.parseFrom(it).statusValue.also { status -> note("save: status $status") } }
+        WifiAnswer.of(answer?.let { RemoveNetworkResult.parseFrom(it).statusValue.also { status -> note("save: status $status") } })
     }
 
-    override suspend fun remove(ssid: String): Int? = lock.withLock {
+    override suspend fun remove(ssid: String): WifiAnswer = lock.withLock {
         val answer = ask(MT_REMOVE_NETWORK, removeNetwork { this.ssid = ssid }.toByteArray(), MT_REMOVE_NETWORK_RESULT)
-        answer?.let { RemoveNetworkResult.parseFrom(it).statusValue.also { status -> note("remove: status $status") } }
+        WifiAnswer.of(answer?.let { RemoveNetworkResult.parseFrom(it).statusValue.also { status -> note("remove: status $status") } })
     }
 
     /** Sends one svc47 message and returns the answer's payload, or null after [ANSWER_MS]. */
