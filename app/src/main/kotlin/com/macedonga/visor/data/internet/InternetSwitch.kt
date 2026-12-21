@@ -6,6 +6,7 @@ import android.net.LinkProperties
 import android.net.Network
 import android.net.NetworkCapabilities
 import com.macedonga.visor.data.glasses.connection.DefaultGlassesRepository
+import com.macedonga.visor.data.glasses.connection.SessionWatcher
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.Responder
@@ -15,24 +16,30 @@ import com.macedonga.visor.data.proto.meta.internetswitch.companionDnsConfigurat
 import com.macedonga.visor.data.proto.meta.internetswitch.companionInternetState
 import com.macedonga.visor.data.proto.meta.wearable.sdk.datax.ping.pingResult
 import com.macedonga.visor.domain.model.glasses.LinkState
+import com.macedonga.visor.domain.model.glasses.isDisplayBuild
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Provider
 import javax.inject.Singleton
 
 /**
  * svc41108, internet_switch: how the phone's internet is (type 3): connected, metered, and its DNS servers. The Display
- * asks on a channel of its own (type 6), but takes the state only on the phone's channel, which the phone opens when the
- * Display asks and writes again whenever its network changes. The Display keeps its apps off the phone's internet until
- * it hears the phone is connected.
+ * takes the state only on the phone's channel, which the phone opens on every connect, as Meta's app does, and writes
+ * again whenever its network changes. The Display may also ask on a channel of its own (type 6). It keeps its apps off
+ * the phone's internet until it hears the phone is connected.
  */
 @Singleton
 class InternetSwitch @Inject constructor(
     @ApplicationContext private val context: Context,
     private val connection: Provider<DefaultGlassesRepository>,
     private val log: DefaultEventLogRepository,
-) : Responder {
+) : Responder, SessionWatcher {
     private val watching = AtomicBoolean(false)
 
     // The last state written and on which link, so an unchanged network is not sent again.
@@ -60,6 +67,18 @@ class InternetSwitch @Inject constructor(
         mux.sendOnService(SVC, MT_COMPANION_STATE, bytes)
         sent = mux to state
         watchNetwork()
+    }
+
+    /** On every link to a Display, opens the phone's channel and sends the state. */
+    override fun start(scope: CoroutineScope) {
+        scope.launch {
+            connection.get().state.map { it.link == LinkState.READY && (it.buildInfo?.build).isDisplayBuild() }
+                .distinctUntilChanged().filter { it }.collect {
+                    log.add("Internet: telling the Display the phone is ${if (phoneInternet().connected) "online" else "offline"}")
+                    push()
+                    watchNetwork()
+                }
+        }
     }
 
     /** svc76, wearables_ping: a ping (type 1) is answered with a PingResult (type 2). */

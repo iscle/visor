@@ -9,6 +9,7 @@ import com.macedonga.visor.data.features.LandscapeKeeper
 import com.macedonga.visor.data.gallery.AutoImporter
 import com.macedonga.visor.data.gallery.PlaceNotes
 import com.macedonga.visor.data.glasses.connection.SessionWatcher
+import com.macedonga.visor.data.internet.InternetSwitch
 import com.macedonga.visor.data.language.AssistantConfigKeeper
 import com.macedonga.visor.data.maps.Navigation
 import com.macedonga.visor.data.notifications.PhoneContacts
@@ -26,6 +27,7 @@ interface WatcherModule {
     @Binds @IntoSet fun contacts(it: PhoneContacts): SessionWatcher
     @Binds @IntoSet fun sharing(it: PhoneSharing): SessionWatcher
     @Binds @IntoSet fun navigation(it: Navigation): SessionWatcher
+    @Binds @IntoSet fun internet(it: InternetSwitch): SessionWatcher
     @Binds @IntoSet fun places(it: PlaceNotes): SessionWatcher
     @Binds @IntoSet fun autoImport(it: AutoImporter): SessionWatcher
     @Binds @IntoSet fun assistantConfig(it: AssistantConfigKeeper): SessionWatcher
