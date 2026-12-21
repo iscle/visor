@@ -323,12 +323,13 @@ private fun Page(
         }
     }
 
-    val video = item.phone?.video == true
+    val phone = item.phone
+    val video = phone?.video == true
     val live = item.type == CaptureType.LIVE && !video && (item.kept?.clipBytes ?: 0) > 0
     val source = when {
-        !active || item.phone == null -> null
-        video -> ClipSource(item.phone.contentUri)
-        live -> ClipSource(item.phone.contentUri, item.kept!!.clipBytes)
+        !active || phone == null -> null
+        video -> ClipSource(phone.contentUri)
+        live -> ClipSource(phone.contentUri, item.kept!!.clipBytes)
         else -> null
     }
     // A video plays; a live photo moves only while it is held, and goes back to its still when let go.

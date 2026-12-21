@@ -4,6 +4,7 @@ import com.macedonga.visor.domain.model.media.Asset
 import com.macedonga.visor.domain.model.media.Capture
 import com.macedonga.visor.domain.model.media.CaptureType
 import com.macedonga.visor.domain.model.media.Day
+import com.macedonga.visor.domain.model.media.GalleryCopy
 import com.macedonga.visor.domain.model.media.Kept
 import com.macedonga.visor.domain.model.media.PhoneItem
 import com.macedonga.visor.domain.usecase.GalleryTimeline
@@ -34,14 +35,17 @@ class GalleryTimelineTest {
     @Test fun `a phone copy taken within three seconds of a capture is that capture`() {
         val m = merge(listOf(phone("p1", t0 + 2_000), phone("p2", t0 + 60_000)), listOf(photo("a", t0)))
         assertEquals(listOf("p2", "a"), m.items.map { it.key })
-        assertEquals("a", m.items[1].capture?.handle)
-        assertEquals("p1", m.items[1].phone?.uri)
+        assertEquals(GalleryCopy.OnPhone(phone("p1", t0 + 2_000), photo("a", t0)), m.items[1].copy)
+        assertEquals(GalleryCopy.OnPhone(phone("p2", t0 + 60_000), null), m.items[0].copy)
     }
 
     @Test fun `a copy further than three seconds off is its own, and the capture shows as only on the glasses`() {
         val m = merge(listOf(phone("p1", t0 + 3_001)), listOf(photo("a", t0)))
         assertEquals(listOf("p1", "a"), m.items.map { it.key })
-        assertEquals(true, m.items[1].onGlassesOnly)
+        assertEquals(GalleryCopy.OnGlasses(photo("a", t0)), m.items[1].copy)
+        assertEquals(listOf(false, true), m.items.map { it.onGlassesOnly })
+        assertEquals(listOf("p1", null), m.items.map { it.phone?.uri })
+        assertEquals(listOf(null, "a"), m.items.map { it.capture?.handle })
     }
 
     @Test fun `photos match stills and videos match clips`() {
@@ -55,6 +59,15 @@ class GalleryTimelineTest {
         val m = merge(listOf(phone("p1", t0 + 600_000)), listOf(live("a", t0)), kept)
         assertEquals(listOf("a"), m.items.map { it.key })
         assertEquals(CaptureType.LIVE, m.items.single().type)
+        assertEquals(GalleryCopy.OnPhone(phone("p1", t0 + 600_000), live("a", t0)), m.items.single().copy)
+        assertEquals(kept["a"], m.items.single().kept)
+    }
+
+    @Test fun `a capture only on the glasses keeps what was kept of it`() {
+        val kept = mapOf("a" to Kept("a", "gone", CaptureType.PHOTO, t0))
+        val item = merge(captures = listOf(photo("a", t0)), kept = kept).items.single()
+        assertEquals(GalleryCopy.OnGlasses(photo("a", t0)), item.copy)
+        assertEquals(kept["a"], item.kept)
     }
 
     @Test fun `a live photo's clip saved alone goes`() {

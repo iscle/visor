@@ -33,7 +33,9 @@ import com.macedonga.visor.domain.model.glasses.shownBattery
 import com.macedonga.visor.domain.model.glasses.stateAfter
 import com.macedonga.visor.domain.model.glasses.status
 import com.macedonga.visor.domain.model.media.AutoImport
+import com.macedonga.visor.domain.model.media.Capture
 import com.macedonga.visor.domain.model.media.CaptureType
+import com.macedonga.visor.domain.model.media.GalleryCopy
 import com.macedonga.visor.domain.model.media.GalleryItem
 import com.macedonga.visor.domain.model.media.PhoneItem
 import com.macedonga.visor.domain.model.media.PhoneShot
@@ -274,7 +276,7 @@ class ModelTest {
     private fun item(width: Int, height: Int) = PhoneItem("content://media/2", false, 0, 0, width, height, 0, false, "n")
 
     @Test fun `a gallery item's shape and length`() {
-        fun shape(phone: PhoneItem?) = GalleryItem("k", CaptureType.PHOTO, 0, phone, null, null).aspect
+        fun shape(phone: PhoneItem?) = GalleryItem("k", CaptureType.PHOTO, 0, phone?.let { GalleryCopy.OnPhone(it) } ?: GalleryCopy.OnGlasses(Capture("k", 0, emptyList(), 0)), null).aspect
         assertEquals(listOf(1.5f, 0.75f, 0.75f), listOf(item(3, 2), item(3, 0), null).map { shape(it) })
         assertEquals(listOf("0:12", "4:05", "1:02:03", "0:00"), listOf(12_999L, 245_000L, 3_723_000L, -5L).map { it.durationWords() })
     }

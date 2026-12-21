@@ -2,6 +2,7 @@ package com.macedonga.visor.domain.usecase
 
 import com.macedonga.visor.domain.model.media.Capture
 import com.macedonga.visor.domain.model.media.CaptureType
+import com.macedonga.visor.domain.model.media.GalleryCopy
 import com.macedonga.visor.domain.model.media.GalleryItem
 import com.macedonga.visor.domain.model.media.Kept
 import com.macedonga.visor.domain.model.media.PhoneItem
@@ -48,11 +49,11 @@ class GalleryTimeline @Inject constructor() {
                 else -> CaptureType.PHOTO
             }
             val key = handle?.takeIf { keys.add(it) } ?: p.uri.also(keys::add)
-            out += GalleryItem(key, type, p.takenAt, p, capture, k)
+            out += GalleryItem(key, type, p.takenAt, GalleryCopy.OnPhone(p, capture), k)
         }
         for (c in media) {
             if (c.handle in shown || c.handle in dismissed || !keys.add(c.handle)) continue
-            out += GalleryItem(c.handle, c.type, c.takenAtMillis ?: 0, null, c, kept[c.handle])
+            out += GalleryItem(c.handle, c.type, c.takenAtMillis ?: 0, GalleryCopy.OnGlasses(c), kept[c.handle])
         }
         return Merged(out.sortedByDescending { it.takenAt }, superseded)
     }

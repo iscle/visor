@@ -20,7 +20,9 @@ import androidx.test.core.app.ApplicationProvider
 import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter
 import coil3.imageLoader
+import com.macedonga.visor.domain.model.media.Capture
 import com.macedonga.visor.domain.model.media.CaptureType
+import com.macedonga.visor.domain.model.media.GalleryCopy
 import com.macedonga.visor.domain.model.media.GalleryItem
 import com.macedonga.visor.domain.model.media.PhoneItem
 import com.macedonga.visor.presentation.gallery.Images
@@ -64,7 +66,7 @@ class ImagesTest {
     }
 
     private fun item(video: Boolean = false, size: Long = 1000, id: Int = 1) = "content://shots/$id".let { uri ->
-        GalleryItem(uri, if (video) CaptureType.VIDEO else CaptureType.PHOTO, 0, PhoneItem(uri, video, 0, size, 0, 0, 0, false, "a"), null, null)
+        GalleryItem(uri, if (video) CaptureType.VIDEO else CaptureType.PHOTO, 0, GalleryCopy.OnPhone(PhoneItem(uri, video, 0, size, 0, 0, 0, false, "a")), null)
     }
 
     private fun thumb(item: GalleryItem) = Images(app).thumb(item, emptyMap())!!
@@ -115,7 +117,7 @@ class ImagesTest {
     @Test fun `what is missing or broken is no picture`() = runBlocking {
         gallery.picture.writeText("not a picture")
         assertNull(loader.load(picture(item(), 100)))
-        assertNull(Images(app).thumb(item().copy(phone = null), emptyMap()))
+        assertNull(Images(app).thumb(item().copy(copy = GalleryCopy.OnGlasses(Capture("h", 0, emptyList(), 0))), emptyMap()))
     }
 
     @Test fun `a cached thumbnail is there in the first frame, then the picture`() {

@@ -91,7 +91,7 @@ fun Details(item: GalleryItem, originals: File?, readSensors: suspend (File, Lon
     val seconds = stringResource(R.string.unit_s)
     val mm = stringResource(R.string.unit_mm)
     val camera by produceState<CameraWords?>(null, item.phone?.uri) {
-        val uri = item.phone?.contentUri?.takeIf { item.phone.video.not() } ?: return@produceState
+        val uri = item.phone?.takeIf { !it.video }?.contentUri ?: return@produceState
         value = withContext(Dispatchers.IO) {
             runCatching {
                 context.contentResolver.openInputStream(uri)!!.use { stream ->
