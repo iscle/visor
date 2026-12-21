@@ -2,6 +2,7 @@
     "request": "POST https://tts-b.test/v1/chat/completions",
     "headers": {
         "Authorization": "Bearer sk-tts",
+        "Content-Length": "107",
         "Content-Type": "application/json"
     },
     "body": {

@@ -4,20 +4,19 @@ import android.util.Base64
 import com.macedonga.visor.data.assistant.api.TextMessage
 import com.macedonga.visor.data.assistant.api.errorMessage
 import com.macedonga.visor.data.http.call
-import com.macedonga.visor.data.http.read
+import com.macedonga.visor.data.http.send
 import com.macedonga.visor.data.http.text
-import com.macedonga.visor.data.http.within
-import com.macedonga.visor.di.IoDispatcher
+import com.macedonga.visor.di.Staying
 import com.macedonga.visor.domain.model.assistant.AssistantConfig
 import com.macedonga.visor.domain.util.LooseString
 import com.macedonga.visor.domain.util.VisorJson
+import io.ktor.client.HttpClient
+import io.ktor.client.statement.bodyAsBytes
 import java.io.IOException
 import java.net.URLEncoder
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
@@ -26,7 +25,6 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.decodeFromJsonElement
-import okhttp3.OkHttpClient
 
 /** Why a cloud speech service gave no audio, in its own words where it gave any. */
 class SpeechError(message: String) : Exception(message)
@@ -40,46 +38,43 @@ private enum class SpeechShape { AUDIO_SPEECH, CHAT_AUDIO }
 
 /** Speech from the cloud service the wearer set: what it says, and which voices it has. */
 @Singleton
-class CloudSpeech @Inject constructor(private val http: OkHttpClient, @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher) {
+class CloudSpeech @Inject constructor(private val http: HttpClient, @param:Staying private val staying: HttpClient) {
     // Which shape each address answers, found on its first call.
     private val shapes = ConcurrentHashMap<String, SpeechShape>()
 
     /** [text] spoken by the cloud speech service. The first call to an address finds out which shape it answers. */
-    suspend fun speak(config: AssistantConfig, text: String): SpeechPcm =
-        withContext(ioDispatcher) {
-            val base = config.ttsBaseUrl.trim().trimEnd('/')
-            if (base.isEmpty()) throw SpeechError("no speech service is set")
-            if (config.ttsModel.isBlank()) throw SpeechError("no speech model is chosen")
-            val known = shapes[base]
-            for (shape in known?.let(::listOf) ?: SpeechShape.entries) {
-                try {
-                    val wav = request(config, base, text, shape)
-                    shapes[base] = shape
-                    return@withContext parseWav(wav)
-                } catch (_: NotHere) {
-                }
+    suspend fun speak(config: AssistantConfig, text: String): SpeechPcm {
+        val base = config.ttsBaseUrl.trim().trimEnd('/')
+        if (base.isEmpty()) throw SpeechError("no speech service is set")
+        if (config.ttsModel.isBlank()) throw SpeechError("no speech model is chosen")
+        val known = shapes[base]
+        for (shape in known?.let(::listOf) ?: SpeechShape.entries) {
+            try {
+                val wav = request(config, base, text, shape)
+                shapes[base] = shape
+                return parseWav(wav)
+            } catch (_: NotHere) {
             }
-            throw SpeechError(if (known != null) "the service answered 404" else "the service has neither audio/speech nor audio in chat completions")
         }
+        throw SpeechError(if (known != null) "the service answered 404" else "the service has neither audio/speech nor audio in chat completions")
+    }
 
     /**
      * The voices the speech service lists for its model on GET audio/voices, an extension some services have (#154):
      * `{"voices": ["alba", ...]}`, or LocalAI's `{"data": [{"model": ..., "voices": [...]}]}` (from #155). Empty when it
      * has no list, and the voice is then typed in.
      */
-    suspend fun voices(config: AssistantConfig): List<String> = withContext(ioDispatcher) {
+    suspend fun voices(config: AssistantConfig): List<String> {
         val base = config.ttsBaseUrl.trim().trimEnd('/')
-        if (base.isEmpty()) return@withContext emptyList()
+        if (base.isEmpty()) return emptyList()
         val model = config.ttsModel.takeIf { it.isNotBlank() }
             ?.let { "?model=" + URLEncoder.encode(it, "UTF-8") }.orEmpty()
         // The key goes to the service the wearer typed, never where a redirect points.
-        val unredirected = http.within(8_000, 10_000).newBuilder().followRedirects(false).build()
-        try {
-            val (code, text) = unredirected.call(
-                    "$base/audio/voices$model",
-                    bearerHeaders(config.ttsApiKey.trim())
-                ).read { it.code to it.text() }
-            if (code !in 200..299) return@withContext emptyList()
+        return try {
+            val reply = staying.send("$base/audio/voices$model", 8_000, 10_000, bearerHeaders(config.ttsApiKey.trim()))
+            val code = reply.status.value
+            val text = reply.text()
+            if (code !in 200..299) return emptyList()
             val answer = VisorJson.decodeFromString<VoiceList>(text)
             val data = answer.data as? JsonArray
             val groups = data.orEmpty().filter { it is JsonObject && "voices" in it }
@@ -88,7 +83,7 @@ class CloudSpeech @Inject constructor(private val http: OkHttpClient, @param:IoD
                 ?: (groups.firstOrNull { it.model == config.ttsModel.trim() }
                     ?: groups.singleOrNull())?.let { it.voices as? JsonArray }
                 ?: data?.takeIf { groups.isEmpty() }
-                ?: return@withContext emptyList()
+                ?: return emptyList()
             list.mapNotNull { v ->
                 when (v) {
                     is JsonPrimitive -> v.content.takeIf { v.isString }
@@ -137,17 +132,18 @@ class CloudSpeech @Inject constructor(private val http: OkHttpClient, @param:IoD
         shape: SpeechShape
     ): ByteArray {
         val chat = shape == SpeechShape.CHAT_AUDIO
-        val answer = http.within(8_000, 20_000).call(
-            if (chat) "$base/chat/completions" else "$base/audio/speech",
+        val reply = http.send(
+            if (chat) "$base/chat/completions" else "$base/audio/speech", 8_000, 20_000,
             bearerHeaders(config.ttsApiKey.trim()) + ("Content-Type" to "application/json"),
             body(config, text, shape).toByteArray(),
-        ).read {
-            if (it.code in 200..299) return@read it.body.bytes()
-            val words = it.text()
+        )
+        val code = reply.status.value
+        val answer = if (code in 200..299) reply.bodyAsBytes() else {
+            val words = reply.text()
             val message = errorMessage(words)
             // A 404 with the API's own error is an answer (an unknown model); a bare one is a missing path.
-            if (it.code == 404 && message == null) throw NotHere()
-            throw SpeechError(message ?: words.take(200).ifBlank { "HTTP ${it.code}" })
+            if (code == 404 && message == null) throw NotHere()
+            throw SpeechError(message ?: words.take(200).ifBlank { "HTTP $code" })
         }
         if (!chat) return answer
         val data = runCatching {

@@ -3,6 +3,7 @@ package com.macedonga.visor.data.http
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.timeout
 import io.ktor.client.request.HttpRequestBuilder
+import io.ktor.client.request.prepareRequest
 import io.ktor.client.request.request
 import io.ktor.client.request.setBody
 import io.ktor.client.request.url
@@ -30,6 +31,15 @@ suspend fun HttpClient.send(
     body: ByteArray? = null,
     method: HttpMethod = if (body == null) HttpMethod.Get else HttpMethod.Post,
 ): HttpResponse = request { ask(url, connectMs, readMs, headers, body, method) }
+
+/** [send] whose answer [take] reads as it comes, from its body's channel; the answer is let go of after. */
+suspend fun <T> HttpClient.stream(
+    url: String,
+    connectMs: Long,
+    readMs: Long,
+    headers: Map<String, String> = emptyMap(),
+    take: suspend (HttpResponse) -> T,
+): T = prepareRequest { ask(url, connectMs, readMs, headers) }.execute(take)
 
 /** The body of a 200 answer to a GET of [url], waiting [timeoutMs] each to connect and to read; throws on any other. */
 suspend fun HttpClient.fetchText(url: String, timeoutMs: Long, headers: Map<String, String> = emptyMap()): String {

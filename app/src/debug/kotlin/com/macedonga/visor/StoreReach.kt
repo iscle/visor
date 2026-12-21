@@ -48,6 +48,7 @@ import com.macedonga.visor.data.storage.Stores
 import com.macedonga.visor.data.update.StarAsk
 import com.macedonga.visor.data.update.Updates
 import com.macedonga.visor.data.webapps.WebAppBluetooth
+import com.macedonga.visor.di.Staying
 import com.macedonga.visor.domain.repository.assistant.AssistantRepository
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
@@ -62,6 +63,8 @@ interface StoreReach {
     fun stores(): Stores
     fun httpClient(): OkHttpClient
     fun ktorClient(): HttpClient
+    @Staying
+    fun stayingKtorClient(): HttpClient
     fun metaGraph(): MetaGraph
     fun assistantRepository(): AssistantRepository
     fun airship(): AirshipReceiver

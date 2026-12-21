@@ -7,8 +7,10 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.plugins.api.SendingRequest
 import io.ktor.client.plugins.api.createClientPlugin
 import io.ktor.http.HttpHeaders
+import io.ktor.util.AttributeKey
 import java.io.IOException
 import java.net.MalformedURLException
 import java.util.concurrent.TimeUnit
@@ -47,8 +49,9 @@ class Http @Inject constructor(@ApplicationContext private val context: Context)
         .followSslRedirects(false)
         // A long question or photo takes the time the network needs.
         .writeTimeout(0, TimeUnit.MILLISECONDS)
-        // Whoever made the request, its body is [Bytes], so the rule below holds for Ktor's too.
-        .addInterceptor { chain -> chain.proceed(chain.request().withBytes()) }
+        // Whoever made the request, its body is [Bytes], so the rule below holds for Ktor's too; Ktor's stand-in agent
+        // goes, for OkHttp's own.
+        .addInterceptor { chain -> chain.proceed(chain.request().withBytes().withoutKtorAgent()) }
         // Before OkHttp looks at the answer, and so whether to follow it.
         .addNetworkInterceptor { chain -> chain.proceed(chain.request()).also { (chain.request().body as? Bytes)?.answered = true } }
         .build()
@@ -57,13 +60,18 @@ class Http @Inject constructor(@ApplicationContext private val context: Context)
      * [client] under Ktor's API: OkHttp alone follows redirects, by its rules above; Android's user agent unless a
      * request names one; and an answer is never an error by itself. Never closed: that would stop [client]'s threads.
      */
-    val ktor: HttpClient = HttpClient(OkHttp) {
+    val ktor: HttpClient = ktorOver(follow = true)
+
+    /** [ktor] that hands a redirect back rather than follow it: for a key that goes only where the wearer typed. */
+    val ktorStaying: HttpClient = ktorOver(follow = false)
+
+    private fun ktorOver(follow: Boolean) = HttpClient(OkHttp) {
         engine {
             preconfigured = client
-            // The engine turns OkHttp's own off, for Ktor's; back as [client] has them.
+            // The engine turns OkHttp's own off, for Ktor's; back as [client] has them, unless staying.
             config {
-                followRedirects(client.followRedirects)
-                followSslRedirects(client.followSslRedirects)
+                followRedirects(follow && client.followRedirects)
+                followSslRedirects(follow && client.followSslRedirects)
             }
         }
         expectSuccess = false
@@ -112,11 +120,16 @@ private fun request(url: String, headers: Map<String, String>, body: ByteArray?,
     return Request.Builder().url(address).headers(all.build()).method(method, body?.let { Bytes(it, FORM.takeIf { all["Content-Type"] == null }) }).build()
 }
 
-/** Android's user agent on a request that names none. */
+/** Android's user agent on a request that names none, and no Accept that Ktor adds of its own: as OkHttp sent them. */
 private val ANDROID_AGENT = createClientPlugin("AndroidAgent") {
+    val ownAccept = AttributeKey<Boolean>("OwnAccept")
     onRequest { request, _ ->
         val agent = androidAgent()
         if (agent != null && HttpHeaders.UserAgent !in request.headers) request.headers[HttpHeaders.UserAgent] = agent
+        request.attributes.put(ownAccept, HttpHeaders.Accept in request.headers)
+    }
+    on(SendingRequest) { request, _ ->
+        if (!request.attributes[ownAccept]) request.headers.remove(HttpHeaders.Accept)
     }
 }
 
@@ -146,6 +159,12 @@ private fun Request.withBytes(): Request {
     val bytes = Buffer().also(given::writeTo).readByteArray()
     return newBuilder().method(method, Bytes(bytes, given.contentType())).build()
 }
+
+private fun Request.withoutKtorAgent(): Request =
+    if (header("User-Agent") == KTOR_AGENT) newBuilder().removeHeader("User-Agent").build() else this
+
+// What Ktor's engine names a request that names no agent.
+private const val KTOR_AGENT = "ktor-client"
 
 /** Runs the call, cancelled for real with the coroutine; [take] gets the response, which is closed after. */
 suspend fun <T> Call.read(take: suspend (Response) -> T): T = coroutineScope {

@@ -48,8 +48,8 @@ import com.macedonga.visor.data.assistant.mcp.PHOTO_DATA_URL
 import com.macedonga.visor.data.assistant.mcp.Toolbox
 import com.macedonga.visor.data.http.call
 import com.macedonga.visor.data.http.read
+import com.macedonga.visor.data.http.send
 import com.macedonga.visor.data.http.text
-import com.macedonga.visor.data.http.within
 import com.macedonga.visor.domain.model.assistant.ANTHROPIC_API
 import com.macedonga.visor.domain.model.assistant.AssistantConfig
 import com.macedonga.visor.domain.model.assistant.CameraAction
@@ -64,6 +64,7 @@ import com.macedonga.visor.domain.util.LooseString
 import com.macedonga.visor.domain.util.TextsField
 import com.macedonga.visor.domain.util.VisorJson
 import com.macedonga.visor.domain.util.wholeNumbers
+import io.ktor.client.HttpClient
 import java.text.Normalizer
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
@@ -79,7 +80,6 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.decodeFromJsonElement
-import okhttp3.OkHttpClient
 
 /** One question, its answer and what the tools did for it: the conversation behind the next question. */
 data class Exchange(
@@ -209,7 +209,7 @@ class Brain(
     private val appTools: AppTools,
     private val chatGpt: ChatGptPlan,
     handset: Handset,
-    private val http: OkHttpClient,
+    private val http: HttpClient,
     private val ioDispatcher: CoroutineDispatcher,
 ) {
     private val phoneTools = PhoneTools(phone)
@@ -1191,11 +1191,9 @@ class Brain(
     /** The answer's text. */
     private suspend fun post(url: String, headers: Map<String, String>, body: String): String {
         // A local model reading a picture can take a while; each turn still has its own budget above.
-        val (code, text) = http.within(5_000, 45_000).call(
-            url,
-            mapOf("content-type" to "application/json") + headers,
-            body.toByteArray()
-        ).read { it.code to it.text() }
+        val answer = http.send(url, 5_000, 45_000, mapOf("content-type" to "application/json") + headers, body.toByteArray())
+        val code = answer.status.value
+        val text = answer.text()
         if (code !in 200..299) throw ModelRefused(
             code,
             errorMessage(text) ?: text.take(200),

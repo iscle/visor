@@ -53,6 +53,13 @@ object FakeHttp {
             return if (ApplicationProvider.getApplicationContext<Context>() is VisorApp) graph().ktorClient() else ownHttp.ktor
         }
 
+    /** [ktor] that hands a redirect back. */
+    val ktorStaying: HttpClient
+        get() {
+            client
+            return if (ApplicationProvider.getApplicationContext<Context>() is VisorApp) graph().stayingKtorClient() else ownHttp.ktorStaying
+        }
+
     // It keeps no context, so one serves every test.
     private val ownHttp by lazy { Http(ApplicationProvider.getApplicationContext()) }
     private val own get() = ownHttp.client

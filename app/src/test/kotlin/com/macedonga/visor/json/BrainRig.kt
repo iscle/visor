@@ -37,9 +37,9 @@ class BrainRig(memories: String? = null, apps: List<AppTool> = emptyList(), chan
     }
     val phone = FakePhone()
     val servers = McpStore(disk.stores)
-    val plan = ChatGptPlan(disk.stores, store, FakeHttp.client, testScopes())
+    val plan = ChatGptPlan(disk.stores, store, FakeHttp.ktor, FakeHttp.client, testScopes())
     // The hub has a client of its own: an icon it looks for would take a reply meant for the model.
-    val brain = Brain(store, diary, McpHub(context, servers, OkHttpClient(), testScopes()), phone, AppTools { apps }, plan, phone, FakeHttp.client, ioDispatcher = Dispatchers.IO)
+    val brain = Brain(store, diary, McpHub(context, servers, OkHttpClient(), testScopes()), phone, AppTools { apps }, plan, phone, FakeHttp.ktor, ioDispatcher = Dispatchers.IO)
 
     /** The answer's text, or "! why" when there was none. Text that is not the JSON expected fails as "! unreadable". */
     fun ask(question: String = "How tall is it?", past: List<Exchange> = emptyList(), image: ByteArray? = null, audio: ByteArray? = null): String =

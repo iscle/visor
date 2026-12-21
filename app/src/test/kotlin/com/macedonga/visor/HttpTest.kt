@@ -166,13 +166,13 @@ class HttpTest {
         for (bad in listOf("", "nonsense", "ftp://a.b", "http://", "http://a b/")) {
             assertTrue(bad, runCatching { FakeHttp.client.call(bad).request() }.exceptionOrNull() is IOException)
         }
-        assertEquals(emptyList<String>(), CloudSpeech(FakeHttp.client, ioDispatcher = Dispatchers.IO).voices(AssistantConfig(ttsBaseUrl = "my server", ttsModel = "m")))
-        assertTrue(runCatching { ModelList(FakeHttp.client, ioDispatcher = Dispatchers.IO).list(AssistantConfig(provider = Provider.OPENAI_COMPATIBLE, baseUrl = "my server")) }.exceptionOrNull() is IOException)
+        assertEquals(emptyList<String>(), CloudSpeech(FakeHttp.ktor, FakeHttp.ktorStaying).voices(AssistantConfig(ttsBaseUrl = "my server", ttsModel = "m")))
+        assertTrue(runCatching { ModelList(FakeHttp.ktor).list(AssistantConfig(provider = Provider.OPENAI_COMPATIBLE, baseUrl = "my server")) }.exceptionOrNull() is IOException)
     }
 
     @Test fun `the speech key does not follow a redirect`() = runBlocking {
         answer = { if (it.path.startsWith("/v1")) Reply(302, headers = listOf("Location" to "/else")) else Reply(body = """{"voices":["a"]}""") }
-        assertEquals(emptyList<String>(), CloudSpeech(FakeHttp.client, ioDispatcher = Dispatchers.IO).voices(AssistantConfig(ttsBaseUrl = server.url + "/v1", ttsModel = "m", ttsApiKey = "k")))
+        assertEquals(emptyList<String>(), CloudSpeech(FakeHttp.ktor, FakeHttp.ktorStaying).voices(AssistantConfig(ttsBaseUrl = server.url + "/v1", ttsModel = "m", ttsApiKey = "k")))
         assertEquals(listOf("GET /v1/audio/voices?model=m"), server.requests.map { it.toString() })
         assertEquals("Bearer k", server.requests[0].header("Authorization"))
     }
@@ -181,7 +181,7 @@ class HttpTest {
         val file = File(app.cacheDir, "pack.zip")
         File(file.path + ".part").writeText("abc")
         answer = { Reply(206, "def") }
-        PackDownload(FakeHttp.client, ioDispatcher = Dispatchers.IO).fetch(PackOffer("f", "r", "1", server.url + "/p", 6, ""), file, 0) {}
+        PackDownload(FakeHttp.ktor, ioDispatcher = Dispatchers.IO).fetch(PackOffer("f", "r", "1", server.url + "/p", 6, ""), file, 0) {}
         assertEquals("abcdef" to "bytes=3-", file.readText() to server.requests.single().header("Range"))
     }
 

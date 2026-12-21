@@ -2,6 +2,7 @@
     "request": "POST https://tts-a.test/v1/audio/speech",
     "headers": {
         "Authorization": "Bearer sk-tts",
+        "Content-Length": "80",
         "Content-Type": "application/json"
     },
     "body": {

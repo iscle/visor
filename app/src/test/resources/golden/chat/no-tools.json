@@ -1,7 +1,8 @@
 {
     "request": "POST http://lm.test/v1/chat/completions",
     "headers": {
-        "content-type": "application/json"
+        "Content-Length": "2595",
+        "Content-Type": "application/json"
     },
     "body": {
         "model": "qwen/q 3",

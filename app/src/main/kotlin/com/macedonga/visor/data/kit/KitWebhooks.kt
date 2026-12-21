@@ -2,9 +2,7 @@
 
 package com.macedonga.visor.data.kit
 
-import com.macedonga.visor.data.http.call
-import com.macedonga.visor.data.http.read
-import com.macedonga.visor.data.http.within
+import com.macedonga.visor.data.http.send
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.apps.NetworkClient
@@ -20,6 +18,7 @@ import com.macedonga.visor.kit.protocol.SubscribeRequest
 import com.macedonga.visor.kit.server.Caller
 import com.macedonga.visor.kit.server.Dispatcher
 import com.macedonga.visor.kit.server.JsonRpcSession
+import io.ktor.client.HttpClient
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import javax.crypto.Mac
@@ -38,7 +37,6 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.encodeToJsonElement
-import okhttp3.OkHttpClient
 
 /**
  * Posts the events of each network client's webhook topics to its URL, while the network door is open. Each client
@@ -50,7 +48,7 @@ import okhttp3.OkHttpClient
 class KitWebhooks @Inject constructor(
     private val clients: NetworkClients,
     private val log: EventLog,
-    private val http: OkHttpClient,
+    private val http: HttpClient,
     scopes: CoroutineScopes
 ) {
     private val scope = scopes.io("KitWebhooks")
@@ -161,11 +159,11 @@ class KitWebhooks @Inject constructor(
 
     /** Posts [bytes] once. Null when the receiver took them. */
     private suspend fun send(url: String, bytes: ByteArray, signature: String): Failure? = try {
-        val code = http.within(TIMEOUT_MS, TIMEOUT_MS).call(
-            url,
+        val code = http.send(
+            url, TIMEOUT_MS, TIMEOUT_MS,
             mapOf("Content-Type" to "application/json", "X-Visor-Signature" to "sha256=$signature"),
-            bytes
-        ).read { it.code }
+            bytes,
+        ).status.value
         if (code in 200..299) null else Failure("answered $code", code == 429 || code >= 500)
     } catch (e: IOException) {
         Failure("failed: ${e.message}", passing = true)

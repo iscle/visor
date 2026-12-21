@@ -2,7 +2,8 @@
     "request": "POST https://api.openai.com/v1/chat/completions",
     "headers": {
         "Authorization": "Bearer sk-test",
-        "content-type": "application/json"
+        "Content-Length": "10902",
+        "Content-Type": "application/json"
     },
     "body": {
         "model": "gpt-6",

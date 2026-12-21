@@ -57,11 +57,11 @@ class AssistantBytesTest {
             override val frames = emptyFlow<Boolean>()
         }
         val assistant = Assistant(
-            app, glasses, Voice(app, defaultDispatcher = Dispatchers.Default), Brain(store, diary, McpHub(app, McpStore(stores), FakeHttp.client, testScopes()), unused(), unused(), ChatGptPlan(stores, store, FakeHttp.client, testScopes()), unused(), FakeHttp.client, ioDispatcher = Dispatchers.IO),
+            app, glasses, Voice(app, defaultDispatcher = Dispatchers.Default), Brain(store, diary, McpHub(app, McpStore(stores), FakeHttp.client, testScopes()), unused(), unused(), ChatGptPlan(stores, store, FakeHttp.ktor, FakeHttp.client, testScopes()), unused(), FakeHttp.ktor, ioDispatcher = Dispatchers.IO),
             store, AirshipReceiver(dir), diary, liveSession = emptyFlow(), liveFrame = { null }, camera = camera, glassesPhotos = GlassesPhotos(),
             glassesVoice = { null }, liveAiDetailed = { false }, hearing = Hearing(glasses), processingTimeoutS = { null }, phone = unused(),
             display = { true }, cameraAction = { false }, apps = unused(), stores = stores,
-            speech = CloudSpeech(FakeHttp.client, ioDispatcher = Dispatchers.IO), models = SpeechModels(), http = FakeHttp.client,
+            speech = CloudSpeech(FakeHttp.ktor, FakeHttp.ktorStaying), models = SpeechModels(), http = FakeHttp.client,
             scopes = testScopes(),
             defaultDispatcher = Dispatchers.Default,
         )

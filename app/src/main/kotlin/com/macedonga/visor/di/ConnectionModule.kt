@@ -94,11 +94,17 @@ import dagger.hilt.components.SingletonComponent
 import io.ktor.client.HttpClient
 import java.io.File
 import javax.inject.Provider
+import javax.inject.Qualifier
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineDispatcher
 import okhttp3.OkHttpClient
 
 /** Where the connection is assembled. */
+/** The HTTP client that hands a redirect back rather than follow it. */
+@Qualifier
+@Retention(AnnotationRetention.BINARY)
+annotation class Staying
+
 @Module
 @InstallIn(SingletonComponent::class)
 object ConnectionModule {
@@ -108,6 +114,10 @@ object ConnectionModule {
 
     @Provides
     fun ktorClient(http: Http): HttpClient = http.ktor
+
+    @Provides
+    @Staying
+    fun stayingKtorClient(http: Http): HttpClient = http.ktorStaying
 
     /** The sealed store, in the app's own files directory. */
     @Provides
@@ -307,7 +317,7 @@ object ConnectionModule {
         kitTools: KitTools,
         chatGpt: ChatGptPlan,
         line: PhoneLine,
-        http: OkHttpClient,
+        http: HttpClient,
         @IoDispatcher ioDispatcher: CoroutineDispatcher,
     ): Brain = Brain(config, diary, hub, phone, kitTools, chatGpt, line, http, ioDispatcher)
 

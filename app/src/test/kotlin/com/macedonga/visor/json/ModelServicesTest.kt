@@ -21,7 +21,6 @@ import java.io.IOException
 import java.net.Socket
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -59,7 +58,7 @@ class ModelServicesTest {
         )
         assertEquals(
             listOf(ModelInfo("claude-c", "claude-c", 1798761600), ModelInfo("claude-a", "Claude A", 1767225600), ModelInfo("claude-b", "claude-b", 0)),
-            runBlocking { ModelList(FakeHttp.client, ioDispatcher = Dispatchers.IO).list(AssistantConfig(apiKey = "sk-ant")) },
+            runBlocking { ModelList(FakeHttp.ktor).list(AssistantConfig(apiKey = "sk-ant")) },
         )
         assertEquals(listOf("GET https://api.anthropic.com/v1/models?limit=1000", "GET https://api.anthropic.com/v1/models?limit=1000&after_id=claude-b%2F1"), FakeHttp.requests.map { it.toString() })
     }
@@ -67,7 +66,7 @@ class ModelServicesTest {
     @Test fun `a compatible server's models and refusals`() {
         fun models(code: Int, body: String) = run {
             FakeHttp.replies(FakeHttp.Reply(code, body))
-            outcome { ModelList(FakeHttp.client, ioDispatcher = Dispatchers.IO).list(AssistantConfig(provider = Provider.OPENAI_COMPATIBLE, baseUrl = "http://lm.test/v1")).map { "${it.id} ${it.created}" } }
+            outcome { ModelList(FakeHttp.ktor).list(AssistantConfig(provider = Provider.OPENAI_COMPATIBLE, baseUrl = "http://lm.test/v1")).map { "${it.id} ${it.created}" } }
         }
         assertEquals("[c 30, d 20, b 1, a 0]", models(200, """{"object":"list","data":[{"id":"a"},{"id":"b","created":1.9},{"id":"c","created":"30"},{"id":"d","created":20,"x":null}]}"""))
         assertEquals("[5 0]", models(200, """{"data":[{"id":null},{"id":5,"created":null}]}"""))
@@ -95,27 +94,27 @@ class ModelServicesTest {
     @Test fun `speech, in the first shape and then the second`() {
         // The shape found is kept per address for as long as the process lives: one address a test.
         FakeHttp.replies(FakeHttp.Reply(200, wav))
-        runBlocking { CloudSpeech(FakeHttp.client, ioDispatcher = Dispatchers.IO).speak(tts("tts-a.test"), "Ciao \"a\"/b") }
+        runBlocking { CloudSpeech(FakeHttp.ktor, FakeHttp.ktorStaying).speak(tts("tts-a.test"), "Ciao \"a\"/b") }
         checkRequests("tts/speech")
         val audio = Base64.encodeToString(wav, Base64.NO_WRAP).replace("/", "\\/")
         FakeHttp.replies(FakeHttp.Reply(404, "not here"), FakeHttp.Reply(200, """{"choices":[{"message":{"content":null,"audio":{"id":"x","data":"$audio"}}}]}"""))
-        runBlocking { CloudSpeech(FakeHttp.client, ioDispatcher = Dispatchers.IO).speak(tts("tts-b.test", "mia"), "Ciao") }
+        runBlocking { CloudSpeech(FakeHttp.ktor, FakeHttp.ktorStaying).speak(tts("tts-b.test", "mia"), "Ciao") }
         checkRequests("tts/chat")
     }
 
     @Test fun `speech refused`() {
         var n = 0
-        fun speech(code: Int, body: String) = run { FakeHttp.replies(FakeHttp.Reply(code, body)); outcome { CloudSpeech(FakeHttp.client, ioDispatcher = Dispatchers.IO).speak(tts("tts-c${n++}.test"), "Ciao") } }
+        fun speech(code: Int, body: String) = run { FakeHttp.replies(FakeHttp.Reply(code, body)); outcome { CloudSpeech(FakeHttp.ktor, FakeHttp.ktorStaying).speak(tts("tts-c${n++}.test"), "Ciao") } }
         assertEquals("! no such model", speech(404, """{"error":{"message":"no such model"}}"""))
         assertEquals("! {\"error\":{\"message\":null}}", speech(400, """{"error":{"message":null}}"""))
         assertEquals("! {\"error\":\"flat\"}", speech(400, """{"error":"flat"}"""))
         assertEquals("! HTTP 500", speech(500, ""))
         FakeHttp.replies(FakeHttp.Reply(404, ""), FakeHttp.Reply(200, """{"choices":[{"message":{"content":"text"}}]}"""))
-        assertEquals("! the service sent no audio in its answer", outcome { CloudSpeech(FakeHttp.client, ioDispatcher = Dispatchers.IO).speak(tts("tts-d.test"), "Ciao") })
+        assertEquals("! the service sent no audio in its answer", outcome { CloudSpeech(FakeHttp.ktor, FakeHttp.ktorStaying).speak(tts("tts-d.test"), "Ciao") })
     }
 
     @Test fun `the voices, in every shape a service lists them`() {
-        fun voices(body: String, code: Int = 200) = run { FakeHttp.replies(FakeHttp.Reply(code, body)); outcome { CloudSpeech(FakeHttp.client, ioDispatcher = Dispatchers.IO).voices(tts("tts-e.test")) } }
+        fun voices(body: String, code: Int = 200) = run { FakeHttp.replies(FakeHttp.Reply(code, body)); outcome { CloudSpeech(FakeHttp.ktor, FakeHttp.ktorStaying).voices(tts("tts-e.test")) } }
         assertEquals("[alba, bo, cy, di]", voices("""{"voices":["alba",{"id":"bo"},{"id":"","voice_id":"cy"},{"name":"di"},{"x":1},5,null," ","alba"]}"""))
         assertEquals("GET https://tts-e.test/v1/audio/voices?model=tts-1", FakeHttp.requests[0].toString())
         assertEquals("[b]", voices("""{"data":[{"model":"x","voices":["a"]},{"model":"tts-1","voices":["b"]}]}"""))
@@ -128,14 +127,14 @@ class ModelServicesTest {
 
     @Test fun `a voice with a null id goes by its name`() {
         FakeHttp.ok("""{"voices":[{"id":null,"name":"Real"}]}""")
-        assertEquals("[Real]", outcome { CloudSpeech(FakeHttp.client, ioDispatcher = Dispatchers.IO).voices(tts("tts-f.test")) })
+        assertEquals("[Real]", outcome { CloudSpeech(FakeHttp.ktor, FakeHttp.ktorStaying).voices(tts("tts-f.test")) })
     }
 
     // --- The ChatGPT plan ----------------------------------------------------
 
     private val disk = OwnDisk()
     private val store by lazy { AssistantConfigStore(disk.stores).apply { update { it.copy(provider = Provider.CHATGPT) } } }
-    private val plan by lazy { ChatGptPlan(disk.stores, store, FakeHttp.client, testScopes()) }
+    private val plan by lazy { ChatGptPlan(disk.stores, store, FakeHttp.ktor, FakeHttp.client, testScopes()) }
     private val state = """{"host_id":"urn:uuid:h","client_id":"client-test","access":"at-test","refresh":"rt/test","expires_at":4102444800000,"id_token":"a.b.c","email":"a@b.test","plan_note_shown":true}"""
 
     @Test fun `the plan's sign-in, kept and given back`() {
@@ -144,7 +143,7 @@ class ModelServicesTest {
         assertEquals("a@b.test", store.config.value.chatGpt)
         Golden.same(state, Seams.exportPlan(plan)!!)
         // After a restart, what is missing or empty changes nothing.
-        val plan = disk.reopen().let { ChatGptPlan(it, AssistantConfigStore(it), FakeHttp.client, testScopes()) }
+        val plan = disk.reopen().let { ChatGptPlan(it, AssistantConfigStore(it), FakeHttp.ktor, FakeHttp.client, testScopes()) }
         Golden.same(state, Seams.exportPlan(plan)!!)
         Seams.importPlan(plan, """{"access":"","refresh":"rt-2","expires_at":"12","unknown":{}}""")
         Golden.same(state.replace("rt\\/test", "rt-2").replace("rt/test", "rt-2").replace("4102444800000", "12"), Seams.exportPlan(plan)!!)
