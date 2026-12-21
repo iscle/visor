@@ -119,6 +119,12 @@ class NotificationTest {
         assertFalse(Wire.parse(instagram.bytes(12)).has(11))
     }
 
+    @Test fun `a group chat is titled by its name, a one-to-one by its sender`() {
+        assertEquals("Friends", NotificationMirror.chatTitle(group = true, conversation = "Friends", sender = "Ada"))
+        assertEquals("Ada", NotificationMirror.chatTitle(group = true, conversation = " ", sender = "Ada"))
+        assertEquals("Ada", NotificationMirror.chatTitle(group = false, conversation = "Ada and me", sender = "Ada"))
+    }
+
     @Test fun `any other app is mirrored with its channel`() {
         val d = data(note(GlassesNotification.PROVIDER_MIRRORED, GlassesNotification.TYPE_MIRRORED))
         assertFalse(d.has(12) || d.has(13))

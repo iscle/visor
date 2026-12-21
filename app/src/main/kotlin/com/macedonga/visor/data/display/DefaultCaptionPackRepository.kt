@@ -15,7 +15,9 @@ import com.macedonga.visor.data.language.PackDownload
 import com.macedonga.visor.data.live.DefaultLiveRepository
 import com.macedonga.visor.data.log.DefaultEventLogRepository
 import com.macedonga.visor.data.media.AirshipReceiver
+import com.macedonga.visor.data.proto.oculus.ota.OTAFeature
 import com.macedonga.visor.data.proto.oculus.ota.OtaUpdateInstallError
+import com.macedonga.visor.data.proto.oculus.ota.OtaUpdateResourceVerifyStatus
 import com.macedonga.visor.data.proto.oculus.ota.additionalPackage
 import com.macedonga.visor.data.proto.oculus.ota.oTAFeature
 import com.macedonga.visor.data.proto.oculus.ota.otaFeatureChangeRequests
@@ -194,6 +196,7 @@ class DefaultCaptionPackRepository @Inject constructor(
                         )
                     }"
                 )
+                if (m.messageType == MT_RESOURCE_VERIFY) verified(m.payload)?.let { error(it) }
             } while (m.messageType != type)
             m
         }
@@ -230,10 +233,7 @@ class DefaultCaptionPackRepository @Inject constructor(
 
             mux.sendOnService(SVC_OTA, MT_FEATURE_CHANGE, featureChange(session, offer.feature))
             val changed = next(MT_FEATURE_CHANGE_RESPONSE, ANSWER_MS)
-            log.add(
-                "Captions: feature change answered " + (changed?.payload?.toHexString()
-                    ?: "nothing")
-            )
+            log.add("Captions: feature change answered " + (changed?.let { featureWords(it.payload) } ?: "nothing"))
         } finally {
             listening.cancel()
         }
@@ -245,6 +245,7 @@ class DefaultCaptionPackRepository @Inject constructor(
         private const val SPARE_BYTES = 50_000_000L
         private const val MT_FEATURE_CHANGE = 8
         private const val MT_FEATURE_CHANGE_RESPONSE = 9
+        private const val MT_RESOURCE_VERIFY = 13
 
         // RESOURCE_PACK, as the Meta app numbers the package it installs.
         private const val APP_RESOURCE = 1
@@ -286,6 +287,20 @@ class DefaultCaptionPackRepository @Inject constructor(
                     featureStatusRequest = ENABLE
                 }
             }.toByteArray()
+
+        /** The type 9 answer, an OTAFeature as Meta's app reads it. What update_result's values mean is not known. */
+        internal fun featureWords(payload: ByteArray): String = runCatching {
+            val answer = OTAFeature.parseFrom(payload)
+            "${answer.feature.ifEmpty { "no feature" }}, update result ${answer.updateResult}"
+        }.getOrDefault(payload.toHexString())
+
+        /** Type 13: null when the glasses verified the pack, else why not. */
+        internal fun verified(payload: ByteArray): String? {
+            val status = runCatching { OtaUpdateResourceVerifyStatus.parseFrom(payload) }.getOrNull()
+                ?: return null
+            if (status.status == OtaUpdateResourceVerifyStatus.Status.SUCCESS) return null
+            return "the glasses could not verify ${status.feature.ifEmpty { status.artifactId }}: ${status.errorMessage.ifEmpty { "no reason given" }}"
+        }
 
         internal fun errorWords(payload: ByteArray): String = runCatching {
             val error = OtaUpdateInstallError.parseFrom(payload)

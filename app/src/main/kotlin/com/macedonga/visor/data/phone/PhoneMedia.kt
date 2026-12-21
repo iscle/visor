@@ -430,7 +430,8 @@ class PhoneMedia @Inject constructor(
         private const val NO_ACCESS = 7
         private const val CHUNK = 1024
         private const val MAX_SIDE = 300
-        private const val JPEG_QUALITY = 70
+        // As Meta's app sends a cover.
+        private const val JPEG_QUALITY = 40
         private val EMPTY = ByteArray(0)
         private const val SPOTIFY = "com.spotify.music"
         private const val SPOTIFY_LIKED = "CHECK_FILL"

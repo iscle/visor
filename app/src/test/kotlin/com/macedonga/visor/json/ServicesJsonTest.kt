@@ -316,8 +316,8 @@ class ServicesJsonTest {
         override fun onCreate() = true
         override fun query(uri: Uri, projection: Array<String>?, selection: String?, args: Array<String>?, order: String?): Cursor =
             MatrixCursor(projection!!).apply {
-                addRow(arrayOf<Any?>(7L, "Anna \"A\" / è", "+39 1", 3, 1_700_000_000_000, 0, 0))
-                addRow(arrayOf<Any?>(8L, null, null, 99, 1_600_000_000_000, 61, 1))
+                addRow(arrayOf<Any?>(7L, "Anna \"A\" / è", "+39 1", 3, 1_700_000_000_000, 0, 0, null))
+                addRow(arrayOf<Any?>(8L, null, null, 99, 1_600_000_000_000, 61, 1, null))
             }
         override fun getType(uri: Uri): String? = null
         override fun insert(uri: Uri, values: ContentValues?): Uri? = null

@@ -15,6 +15,7 @@ import com.macedonga.visor.data.proto.meta.smartglass.smartglassbrowser.WebappMa
 import com.macedonga.visor.data.proto.meta.smartglass.smartglassbrowser.webappAppInfo
 import com.macedonga.visor.data.proto.meta.smartglass.smartglassbrowser.webappManageAppsResponse
 import com.macedonga.visor.data.proto.meta.smartglass.smartglassbrowser.webappSetCookiesRequest
+import com.macedonga.visor.data.proto.oculus.settings.Image
 import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.apps.AddResult
 import com.macedonga.visor.domain.model.apps.WebApp
@@ -193,7 +194,7 @@ class DefaultWebAppRepository @Inject constructor(
         }
     }
 
-    /** PartnerAppSettings {3 displayConfigs: map entry {1 key, 2 DisplayConfig {1 Item {1 title, 2 icon}, 2 url}}}. */
+    /** PartnerAppSettings {3 displayConfigs: map entry {1 key, 2 DisplayConfig {1 Item {1 title, 2 icon: Image {1 uri}}, 2 url}}}. */
     private fun appsIn(value: String): List<WebApp> =
         value.takeIf { it.isNotEmpty() }
             ?.let { runCatching { Base64.decode(it, Base64.NO_WRAP) }.getOrNull() }
@@ -214,9 +215,12 @@ class DefaultWebAppRepository @Inject constructor(
                 key,
                 name.ifEmpty { Uri.parse(url).host.orEmpty() },
                 url,
-                item.firstOrNull { it.number == 2 }?.bytes?.decodeToString().orEmpty()
+                item.firstOrNull { it.number == 2 }?.bytes?.let(::iconUri).orEmpty()
             )
         }
+
+    /** Item.icon is an Image: its uri, or nothing when it does not read as one. */
+    private fun iconUri(bytes: ByteArray): String? = runCatching { Image.parseFrom(bytes).uri }.getOrNull()
 
     /** [entry] with its item's title set to [name]; every other field kept as it was. */
     private fun renamed(entry: ProtoField, name: String): ProtoField {

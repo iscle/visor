@@ -264,11 +264,12 @@ class NotificationMirror @Inject constructor(
         if (sentAt[sbn.key] == time) return null
         sentAt[sbn.key] = time
         while (sentAt.size > MAX_KEPT) sentAt.remove(sentAt.keys.first())
+        val conversation = extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)?.toString().orEmpty()
         return GlassesNotification(
             key = sbn.key,
             pkg = APP_IDS[provider] ?: sbn.packageName,
             appName = appName,
-            title = sender,
+            title = chatTitle(group, conversation, sender),
             text = text,
             postTime = time,
             type = GlassesNotification.TYPE_INCOMING_MESSAGE,
@@ -277,7 +278,7 @@ class NotificationMirror @Inject constructor(
             senderId = number ?: person?.key ?: person?.uri?.substringAfter(':').orEmpty(),
             threadId = threadId,
             isGroup = group,
-            groupName = extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)?.toString().orEmpty(),
+            groupName = conversation,
         )
     }
 
@@ -412,9 +413,9 @@ class NotificationMirror @Inject constructor(
         return true
     }
 
-    /** The app's icon as a 32x32 PNG. */
+    /** The app's icon as Meta's app sends it: a 78 x 78 JPEG. */
     private fun icon(pkg: String): ByteArray? =
-        runCatching { context.packageManager.getApplicationIcon(pkg).iconBytes(32, Bitmap.CompressFormat.PNG) }.getOrNull()
+        runCatching { context.packageManager.getApplicationIcon(pkg).iconBytes(NotifyIcons.ICON, Bitmap.CompressFormat.JPEG) }.getOrNull()
 
     /** Sets current_media_provider to the playing session's package, or "" when none plays. */
     private fun reportMedia(controllers: List<MediaController>) {
@@ -429,6 +430,10 @@ class NotificationMirror @Inject constructor(
     }
 
     companion object {
+        /** As Meta's app titles a chat: a group by its name, a one-to-one by the sender, who is in the message either way. */
+        internal fun chatTitle(group: Boolean, conversation: String, sender: String): String =
+            conversation.takeIf { group && it.isNotBlank() } ?: sender
+
         // The app id the glasses gate on, per provider. Messenger and Instagram are not their package names.
         private val APP_IDS = mapOf(
             GlassesNotification.PROVIDER_MESSENGER to "com.facebook.messenger",
