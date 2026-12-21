@@ -7,9 +7,9 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
-import android.content.Intent
 import com.macedonga.visor.R
 import com.macedonga.visor.data.account.MetaLogin
+import com.macedonga.visor.data.components.AppComponents
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.glasses.settings.GlassesSettings
 import com.macedonga.visor.data.glasses.settings.PERMISSIONS_NAMESPACE
@@ -25,7 +25,6 @@ import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.settings.ToolkitProgress
 import com.macedonga.visor.domain.model.settings.ToolkitStep
 import com.macedonga.visor.domain.util.runSuspendCatching
-import com.macedonga.visor.entry.ToolkitActivity
 import com.macedonga.visor.kit.KitException
 import com.macedonga.visor.kit.protocol.ErrorCode
 import com.macedonga.visor.kit.protocol.KitInternal
@@ -67,6 +66,7 @@ class ToolkitReady(
 @Singleton
 class Toolkit @Inject constructor(
     @ApplicationContext private val context: Context,
+    private val components: AppComponents,
     private val connection: GlassesConnection,
     private val store: ToolkitStore,
     private val manifests: Manifests,
@@ -127,7 +127,7 @@ class Toolkit @Inject constructor(
         }
     }
 
-    /** The person's answer from [ToolkitActivity]. */
+    /** The person's answer from the toolkit's screen. */
     fun answer(allowed: Boolean) {
         answer?.complete(allowed)
     }
@@ -149,12 +149,7 @@ class Toolkit @Inject constructor(
 
     // Visor's companion device association lets it open its screen from the background.
     private fun open() {
-        context.startActivity(
-            Intent(
-                context,
-                ToolkitActivity::class.java
-            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        )
+        context.startActivity(components.toolkitScreen())
     }
 
     private suspend fun run(
@@ -285,7 +280,7 @@ class Toolkit @Inject constructor(
         val open = PendingIntent.getActivity(
             context,
             0,
-            Intent(context, ToolkitActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            components.toolkitScreen(),
             PendingIntent.FLAG_IMMUTABLE,
         )
         val percent = running.fraction?.let { (it * 100).toInt() }

@@ -1,9 +1,8 @@
 package com.macedonga.visor.data.pairs
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
 import com.macedonga.visor.data.account.MetaLogin
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.http.send
@@ -46,7 +45,7 @@ class Looks @Inject constructor(
     private val http: HttpClient,
     private val meta: MetaPairs,
     scopes: CoroutineScopes,
-) : LookRepository<ImageBitmap> {
+) : LookRepository<Bitmap> {
     private val saved = stores.part(Shelf.PAIRS, "looks", Known())
     private val scope = scopes.io("Looks")
     private val lock = Mutex()
@@ -97,9 +96,9 @@ class Looks @Inject constructor(
         scope.launch { ensure(serial, force = true) }
     }
 
-    private val _pictures = MutableStateFlow<Map<String, ImageBitmap>>(emptyMap())
+    private val _pictures = MutableStateFlow<Map<String, Bitmap>>(emptyMap())
 
-    override val pictures: StateFlow<Map<String, ImageBitmap>> = _pictures.asStateFlow()
+    override val pictures: StateFlow<Map<String, Bitmap>> = _pictures.asStateFlow()
     private val picturing = Mutex()
     private val askedPictures = mutableSetOf<String>()
 
@@ -125,11 +124,11 @@ class Looks @Inject constructor(
         }
     }
 
-    private suspend fun download(url: String): ImageBitmap {
+    private suspend fun download(url: String): Bitmap {
         val answer = http.send(url, 20_000, 20_000)
         if (answer.status.value >= 400) throw IOException("HTTP ${answer.status.value}")
         val bytes = answer.bodyAsBytes()
-        return checkNotNull(BitmapFactory.decodeByteArray(bytes, 0, bytes.size)) { "not an image" }.asImageBitmap()
+        return checkNotNull(BitmapFactory.decodeByteArray(bytes, 0, bytes.size)) { "not an image" }
     }
 
     /** Debug builds: a demo pair's look and Meta's picture at [picture], in memory only; a null look takes them away. */

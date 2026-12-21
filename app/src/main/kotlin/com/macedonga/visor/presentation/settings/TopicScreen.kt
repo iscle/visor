@@ -116,7 +116,7 @@ private fun PhotosPart(ui: PhotosUi, keepOnGlasses: VisorToggle?, model: PhotosA
     val context = LocalContext.current
     val mode = ui.mode
     val (places, askPlaces) = rememberPlacesAsk()
-    val wifi by rememberOnResume { wifiIsOn(context) }
+    val wifi by rememberOnResume { context.wifiIsOn() }
     var renaming by remember { mutableStateOf<Album?>(null) }
     val (_, photosAlbum, videosAlbum, moving, together) = ui
     Column {

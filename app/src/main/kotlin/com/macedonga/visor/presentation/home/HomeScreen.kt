@@ -53,6 +53,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
@@ -265,14 +266,14 @@ fun HomeScreen(
         other -> shown?.let { ui.pictures[it.serial] }
         !modelled(shownLook) -> currentPicture
         else -> null
-    }
+    }.let { remember(it) { it?.asImageBitmap() } }
     SideEffect {
         // The ghost is any new pair: the plain frame, not this pair's.
         stage.pose.variants = variant?.let(::listOf) ?: variantsOf(shownLook.takeIf { !adding })
         stage.picture = picture.takeIf { !adding }
     }
     // Other screens show the pair Visor is for; from the add page, a new pair's setup, where the ghost fills in as the model.
-    val leavingPicture = rememberUpdatedState(currentPicture.takeIf { !adding })
+    val leavingPicture = rememberUpdatedState(remember(currentPicture) { currentPicture?.asImageBitmap() }.takeIf { !adding })
     DisposableEffect(Unit) {
         onDispose { stage.picture = leavingPicture.value }
     }

@@ -9,6 +9,8 @@ import com.macedonga.visor.domain.model.assistant.TtsPath
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.settings.VOICE_KEY
 import com.macedonga.visor.domain.model.settings.isPhoneVoice
+import com.macedonga.visor.data.glasses.connection.SessionWatcher
+import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -28,14 +30,14 @@ const val PROCESSING_TIMEOUT = "assistant_on_sn.default_processing_timeout_s"
 private const val CAPTION_VOICE = "live_caption_voice_id"
 
 /** Keeps the answer timeout chosen in the app and, for answers in the glasses' own voice, Meta's session flag off. */
-fun keepAssistantConfig(
-    scope: CoroutineScope,
-    connection: GlassesConnection,
-    config: GlassesConfig,
-    settings: GlassesSettings,
-    store: AssistantConfigStore,
-    log: EventLog,
-) {
+class AssistantConfigKeeper @Inject constructor(
+    private val connection: GlassesConnection,
+    private val config: GlassesConfig,
+    private val settings: GlassesSettings,
+    private val store: AssistantConfigStore,
+    private val log: EventLog,
+) : SessionWatcher {
+    override fun start(scope: CoroutineScope) {
     scope.launch {
         combine(
             connection.state.map { it.link == LinkState.READY }.distinctUntilChanged(),
@@ -78,6 +80,7 @@ fun keepAssistantConfig(
             if (SESSION_PATH_FLAG !in changes) return@collectLatest
             log.add(if (restartGlassesAssistant(settings)) "Own voice: restarting the glasses' assistant to apply it" else "Own voice: restart the glasses to apply it")
         }
+    }
     }
 }
 

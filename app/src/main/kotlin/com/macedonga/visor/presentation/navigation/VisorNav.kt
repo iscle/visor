@@ -39,7 +39,7 @@ import com.macedonga.visor.presentation.stage.MarkOverlay
 import com.macedonga.visor.presentation.stage.SharedStage
 import com.macedonga.visor.presentation.stage.rememberStageHolder
 import com.macedonga.visor.presentation.theme.Visor
-import com.macedonga.visor.util.associateCompanion
+import com.macedonga.visor.presentation.common.associateCompanion
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -118,7 +118,7 @@ private fun CompanionAsk(connected: Flow<String>, asksForCompanion: (String) -> 
     LaunchedEffect(lifecycle, connected) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             connected.collect { address ->
-                if (asksForCompanion(address)) associateCompanion(context, address, { dialog.launch(IntentSenderRequest.Builder(it).build()) }) {}
+                if (asksForCompanion(address)) context.associateCompanion(address, { dialog.launch(IntentSenderRequest.Builder(it).build()) }) {}
             }
         }
     }

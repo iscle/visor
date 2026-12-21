@@ -8,7 +8,9 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.util.Size
-import com.macedonga.visor.MainActivity
+import com.macedonga.visor.data.components.AppComponents
+import com.macedonga.visor.data.glasses.connection.SessionWatcher
+import dagger.hilt.android.qualifiers.ApplicationContext
 import com.macedonga.visor.R
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.media.MediaImport
@@ -41,13 +43,14 @@ class ImportChoice @Inject constructor(stores: Stores) : ImportChoiceRepository 
 }
 
 /** Imports what is new on the glasses as [ImportChoice] says, then posts how many came. */
-fun importOnItsOwn(
-    context: Context,
-    scope: CoroutineScope,
-    connection: GlassesConnection,
-    media: MediaImport,
-    choice: ImportChoice
-) {
+class AutoImporter @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val components: AppComponents,
+    private val connection: GlassesConnection,
+    private val media: MediaImport,
+    private val choice: ImportChoice,
+) : SessionWatcher {
+    override fun start(scope: CoroutineScope) {
     scope.launch {
         var lastTry = 0L
         var failed = false
@@ -63,7 +66,7 @@ fun importOnItsOwn(
                     device?.streamingActive != true &&
                     !media.importing.value && media.inFlight.value.isEmpty() &&
                     fresh.isNotEmpty() &&
-                    wifiIsOn(context) && wifiDirectAllowed(context)
+                    context.wifiIsOn() && context.wifiDirectAllowed()
             val now = System.currentTimeMillis()
             if (!wanted || now - lastTry < if (failed) RETRY_MS else SPACING_MS) continue
             lastTry = now
@@ -85,15 +88,12 @@ fun importOnItsOwn(
             watch.cancel()
             val came = media.saved.value - before
             failed = came <= 0
-            if (came > 0) notifyImported(
-                context,
-                came,
-                last.value?.let { media.index.entries.value[it]?.uri })
+            if (came > 0) notifyImported(came, last.value?.let { media.index.entries.value[it]?.uri })
         }
     }
-}
+    }
 
-private fun notifyImported(context: Context, count: Int, uri: String?) {
+private fun notifyImported(count: Int, uri: String?) {
     val manager = context.getSystemService(NotificationManager::class.java)
     manager.createNotificationChannel(
         NotificationChannel(
@@ -104,7 +104,7 @@ private fun notifyImported(context: Context, count: Int, uri: String?) {
     )
     val open = PendingIntent.getActivity(
         context, 1,
-        MainActivity.intent(context, Place.GALLERY).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+        components.screen(Place.GALLERY).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
     val notification = Notification.Builder(context, CHANNEL)
@@ -123,6 +123,7 @@ private fun notifyImported(context: Context, count: Int, uri: String?) {
         .setAutoCancel(true)
         .build()
     manager.notify(NOTIFICATION_ID, notification)
+}
 }
 
 private const val CHANNEL = "imports"

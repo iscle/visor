@@ -1,5 +1,6 @@
 package com.macedonga.visor.data.maps
 
+import com.macedonga.visor.data.glasses.connection.SessionWatcher
 import android.content.Context
 import com.macedonga.visor.R
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
@@ -54,14 +55,14 @@ class Navigation @Inject constructor(
     private val maps: Provider<MapsConstellation>,
     private val log: EventLog,
     scopes: CoroutineScopes,
-) : Responder {
+) : Responder, SessionWatcher {
     private val scope = scopes.default("Navigation") { log.add("Navigation: failed: $it") }
 
     @Volatile
     private var session: Session? = null
 
     /** Opens the channel once a Display is linked, and drops the session when the link goes. */
-    fun start(owner: CoroutineScope) {
+    override fun start(owner: CoroutineScope) {
         owner.launch {
             glasses.get().state.map { it.link == LinkState.READY && isDisplayBuild(it.info?.build) }
                 .distinctUntilChanged().collect { ready ->

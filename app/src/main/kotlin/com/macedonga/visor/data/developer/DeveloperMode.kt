@@ -1,6 +1,6 @@
 package com.macedonga.visor.data.developer
 
-import android.content.ComponentName
+import com.macedonga.visor.data.glasses.connection.SessionWatcher
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -12,6 +12,7 @@ import android.os.SystemClock
 import android.provider.MediaStore
 import com.macedonga.visor.R
 import com.macedonga.visor.data.assistant.AssistantConfigStore
+import com.macedonga.visor.data.components.AppComponents
 import com.macedonga.visor.data.developer.DeveloperIntents
 import com.macedonga.visor.data.developer.DeveloperIntents as I
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
@@ -32,9 +33,6 @@ import com.macedonga.visor.domain.model.media.CaptureType
 import com.macedonga.visor.domain.model.media.Kept
 import com.macedonga.visor.domain.repository.apps.DeveloperRepository
 import com.macedonga.visor.domain.repository.glasses.ConnectionControl
-import com.macedonga.visor.entry.DeveloperActivity
-import com.macedonga.visor.entry.DeveloperReceiver
-import com.macedonga.visor.entry.FrameService
 import com.macedonga.visor.kit.protocol.Scope
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.security.MessageDigest
@@ -68,6 +66,7 @@ const val ROBUSTA = "wearables_robusta.demo_enabled"
 @Singleton
 class DeveloperMode @Inject constructor(
     @ApplicationContext private val context: Context,
+    private val components: AppComponents,
     private val control: ConnectionControl,
     private val connection: GlassesConnection,
     private val config: GlassesConfig,
@@ -80,7 +79,7 @@ class DeveloperMode @Inject constructor(
     private val webApps: KitWebApps,
     stores: Stores,
     scopes: CoroutineScopes,
-) : DeveloperRepository {
+) : DeveloperRepository, SessionWatcher {
     private val saved = stores.part(Shelf.SECRETS, "developer", Mode())
     override val on: StateFlow<Boolean> = saved.field { it.on }
 
@@ -149,16 +148,8 @@ class DeveloperMode @Inject constructor(
     private fun open(on: Boolean) {
         val state =
             if (on) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DEFAULT
-        for (component in listOf(
-            DeveloperActivity::class.java,
-            DeveloperReceiver::class.java,
-            FrameService::class.java
-        )) {
-            context.packageManager.setComponentEnabledSetting(
-                ComponentName(context, component),
-                state,
-                PackageManager.DONT_KILL_APP
-            )
+        for (component in components.developerOnly) {
+            context.packageManager.setComponentEnabledSetting(component, state, PackageManager.DONT_KILL_APP)
         }
         val shortcuts = context.getSystemService(ShortcutManager::class.java) ?: return
         runCatching {
@@ -194,8 +185,7 @@ class DeveloperMode @Inject constructor(
             .setShortLabel(context.getString(label))
             .setIcon(Icon.createWithResource(context, icon))
             .setIntent(
-                Intent(action).setClass(context, DeveloperActivity::class.java)
-                    .putExtra(I.EXTRA_TOKEN, token.value)
+                components.developerIntent(action).putExtra(I.EXTRA_TOKEN, token.value)
             )
             .build()
 
@@ -247,7 +237,7 @@ class DeveloperMode @Inject constructor(
      * For the glasses' service: puts the demo switch where the mode wants it each time the glasses connect or the mode
      * changes, and while the mode is on, broadcasts the events [DeveloperIntents] lists.
      */
-    fun keep(scope: CoroutineScope) {
+    override fun start(scope: CoroutineScope) {
         scope.launch {
             var upAt = 0L
             val ready = connection.state.map { it.link == LinkState.READY }.distinctUntilChanged()

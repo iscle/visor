@@ -48,7 +48,6 @@ import com.macedonga.visor.domain.model.settings.matches
 import com.macedonga.visor.domain.model.settings.ownName
 import com.macedonga.visor.domain.model.setup.ProvisionStep
 import com.macedonga.visor.presentation.assistant.awaiting
-import com.macedonga.visor.util.copy
 import com.macedonga.visor.presentation.gallery.GalleryItem
 import com.macedonga.visor.presentation.gallery.duration
 import com.macedonga.visor.presentation.language.unavailableLanguageSettings

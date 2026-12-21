@@ -109,7 +109,7 @@ fun LiveScreen(
         if (wifi == LiveWifi.DIRECT) wifiDirectPermissions else localNetworkPermissions
 
     fun checkAllowed(wifi: LiveWifi) =
-        if (wifi == LiveWifi.DIRECT) wifiDirectAllowed(context) else localNetworkAllowed(context)
+        if (wifi == LiveWifi.DIRECT) context.wifiDirectAllowed() else context.localNetworkAllowed()
 
     var allowed by remember { mutableStateOf(checkAllowed(model.settings.value.wifi)) }
     // Refused for good, Allow opens Visor's page in the phone's settings.
@@ -133,8 +133,8 @@ fun LiveScreen(
     }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         model.resumed(
-            wifiIsOn(context),
-            lanReachable(context)
+            context.wifiIsOn(),
+            context.lanReachable()
         )
     }
 

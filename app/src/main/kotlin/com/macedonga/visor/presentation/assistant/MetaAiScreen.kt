@@ -1,6 +1,6 @@
 package com.macedonga.visor.presentation.assistant
 
-import com.macedonga.visor.util.copy
+import com.macedonga.visor.util.copyText
 import android.content.Context
 import android.content.Intent
 import androidx.compose.animation.core.animateFloatAsState
@@ -304,7 +304,7 @@ fun MetaAiScreen(onSettings: () -> Unit, onMemories: () -> Unit, onSession: (Str
         Actions(
             what, ui.turns, ui.asking,
             onDismiss = { pressed = null },
-            onCopy = { turn -> copy(context, turn.answer, turn.question.ifBlank { context.getString(R.string.meta_ai_voice_question) }) },
+            onCopy = { turn -> context.copyText(turn.answer, turn.question.ifBlank { context.getString(R.string.meta_ai_voice_question) }) },
             onShare = { share(context, it) },
             onAgain = { model.askAgain(it.interactionId) },
             onContinue = { c ->

@@ -69,7 +69,7 @@ import com.macedonga.visor.presentation.kit.KitScopes
 import com.macedonga.visor.presentation.settings.components.LocalHost
 import com.macedonga.visor.presentation.settings.components.SettingsPage
 import com.macedonga.visor.presentation.theme.Visor
-import com.macedonga.visor.util.copy
+import com.macedonga.visor.util.copyText
 
 const val DEVELOPERS_URL = "https://visor.macedonga.com/developers/"
 
@@ -321,7 +321,7 @@ private fun TokenSheet(name: String, token: String, onDismiss: () -> Unit) {
         SheetAnswers(
             stringResource(R.string.meta_ai_copy),
             {
-                copy(context, token, "token", sensitive = true)
+                context.copyText(token, "token", sensitive = true)
                 host.notice.show(copied)
             },
             stringResource(R.string.cancel),
@@ -338,7 +338,7 @@ private fun TokenRow(token: String, renewToken: () -> Unit) {
     val copied = stringResource(R.string.mcp_copied)
     var renewing by remember { mutableStateOf(false) }
     val copyToken = {
-        copy(context, token, "token", sensitive = true)
+        context.copyText(token, "token", sensitive = true)
         host.notice.show(copied)
     }
     RowFrame(stringResource(R.string.settings_developer_token), onClick = copyToken, keyLine = token) {

@@ -75,6 +75,7 @@ import com.macedonga.visor.data.notifications.RecentChats
 import com.macedonga.visor.data.notifications.TextReplies
 import com.macedonga.visor.data.notifications.iconBytes
 import com.macedonga.visor.data.pairs.LastSeen
+import com.macedonga.visor.data.phone.CompanionDevice
 import com.macedonga.visor.data.phone.MotionActivity
 import com.macedonga.visor.data.phone.PhoneCallControl
 import com.macedonga.visor.data.phone.PhoneCalls
@@ -95,6 +96,7 @@ import com.macedonga.visor.domain.model.assistant.CorrectionTone
 import com.macedonga.visor.domain.model.assistant.Ear
 import com.macedonga.visor.domain.model.assistant.FocusStyle
 import com.macedonga.visor.domain.model.assistant.Thresholds
+import com.macedonga.visor.entry.EntryComponents
 import com.macedonga.visor.kit.protocol.Hello
 import com.macedonga.visor.kit.protocol.KitInternal
 import com.macedonga.visor.kit.protocol.Scope
@@ -196,7 +198,7 @@ class ServiceBytesTest {
 
     @Test
     fun `an account to link`() = lineTest { line ->
-        val prompt = LinkPrompt(app, log)
+        val prompt = LinkPrompt(app, EntryComponents(app), log)
         fun ask(provider: Long) = TriggerProviderLinking.parseFrom(Pb.int(1, provider) + Pb.text(2, "r1") + Pb.int(4, 1))
         prompt.trigger(ask(6), 1, line.mux); line.pinNext("link prompt facebook")
         prompt.trigger(ask(2), 1, line.mux); line.pinNext("link prompt whatsapp")
@@ -354,7 +356,7 @@ class ServiceBytesTest {
     @Test
     fun `a photo shared from the glasses`() = lineTest { line ->
         val kind = LinkKind()
-        val messages = PhoneMessages(app, requests, log, TextReplies(), PhoneCalls(app, requests, log, testScopes()), PhoneCallControl(app, requests, log), RecentChats(), LinkPrompt(app, log), none, testScopes())
+        val messages = PhoneMessages(app, requests, log, TextReplies(), PhoneCalls(app, requests, log, testScopes()), PhoneCallControl(app, CompanionDevice(app), requests, log), RecentChats(), LinkPrompt(app, EntryComponents(app), log), none, testScopes())
         val service = PhoneSharing(app, none, AirshipReceiver(folder()), messages, kind, requests, log, testScopes())
         val uuid = Pb.bytes(1, ByteArray(16) { 3 })
         line.ask(service, PhoneSharing.SVC, 12); line.pinNext("sharing link, classic")
@@ -387,7 +389,7 @@ class ServiceBytesTest {
 
     @Test
     fun `the music player`() = lineTest { line ->
-        val service = PhoneMedia(app, log, testScopes(), defaultDispatcher = Dispatchers.Default)
+        val service = PhoneMedia(app, CompanionDevice(app), EntryComponents(app), log, testScopes(), defaultDispatcher = Dispatchers.Default)
         suspend fun idle() { repeat(3) { shadowOf(Looper.getMainLooper()).idle(); yield() } }
         line.ask(service, PhoneMedia.SVC, 3); line.pinNext("media info, no access")
         line.ask(service, PhoneMedia.SVC, 12, Pb.bytes(1, Pb.int(1, 1))); line.pinNext("media playlists")
@@ -404,7 +406,7 @@ class ServiceBytesTest {
                 .putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, cover).build(),
         )
         shadowOf(app.getSystemService(MediaSessionManager::class.java)).addController(controller)
-        val fresh = PhoneMedia(app, log, testScopes(), defaultDispatcher = Dispatchers.Default)
+        val fresh = PhoneMedia(app, CompanionDevice(app), EntryComponents(app), log, testScopes(), defaultDispatcher = Dispatchers.Default)
         line.ask(fresh, PhoneMedia.SVC, 5, channel = 0x8002); idle()
         // The first one hears of the player too, on its own channel.
         line.nextOn(2).pinned("media player, spotify")

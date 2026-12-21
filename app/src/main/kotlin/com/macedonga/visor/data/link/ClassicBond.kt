@@ -14,9 +14,7 @@ import com.macedonga.visor.data.live.LiveStream
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.media.MediaImport
 import com.macedonga.visor.data.pairs.Pairs
-import com.macedonga.visor.data.phone.companionId
-import com.macedonga.visor.data.phone.disassociateCompanion
-import com.macedonga.visor.data.phone.removeCompanionBond
+import com.macedonga.visor.data.phone.CompanionDevice
 import com.macedonga.visor.data.setup.NearbyGlasses
 import com.macedonga.visor.data.storage.Shelf
 import com.macedonga.visor.data.storage.Stores
@@ -59,6 +57,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 @Singleton
 class ClassicBond @Inject constructor(
     @ApplicationContext private val context: Context,
+    private val companion: CompanionDevice,
     private val connection: GlassesConnection,
     private val store: IdentityStore,
     private val nearby: NearbyGlasses,
@@ -155,14 +154,7 @@ class ClassicBond @Inject constructor(
     /** The bonds as the phone holds them and the Display's HFP state; changes nothing. */
     @RequiresApi(37)
     private suspend fun verdict(g: Glasses): BondVerdict {
-        note(
-            "classic address ${g.classic}, pair address ${g.address}, companion association ${
-                companionId(
-                    context,
-                    g.address
-                ) ?: "none"
-            }"
-        )
+        note("classic address ${g.classic}, pair address ${g.address}, companion association ${companion.id(g.address) ?: "none"}")
         note("bonded: ${bonded()}")
         note(nearby.describe(g.address))
         if (!g.classic.equals(g.address, ignoreCase = true)) note(nearby.describe(g.classic))
@@ -193,7 +185,7 @@ class ClassicBond @Inject constructor(
         free()
         val verdict = verdict(g)
         if (verdict != BondVerdict.READY) return BondStatus.Probed(verdict)
-        val id = companionId(context, g.address) ?: throw Stop(BondReason.NO_COMPANION, g.address)
+        val id = companion.id(g.address) ?: throw Stop(BondReason.NO_COMPANION, g.address)
         val opened = openWindow()
         letGo()
         var paired = false
@@ -231,7 +223,7 @@ class ClassicBond @Inject constructor(
         free()
         val le = leAddresses.value[g.serial]?.takeIf { !it.equals(g.address, ignoreCase = true) }
             ?: throw Stop(BondReason.FAILED, "no LE address kept")
-        val id = companionId(context, g.address) ?: throw Stop(BondReason.NO_COMPANION, g.address)
+        val id = companion.id(g.address) ?: throw Stop(BondReason.NO_COMPANION, g.address)
         note("back to the LE bond on $le")
         val opened = openWindow()
         letGo()
@@ -263,7 +255,7 @@ class ClassicBond @Inject constructor(
     /** The old companion association dropped and the session opened on [address]; whether calls then work. */
     @RequiresApi(37)
     private suspend fun settle(g: Glasses, id: Int, address: String): BondStatus {
-        note("companion association $id dropped: ${disassociateCompanion(context, id)}")
+        note("companion association $id dropped: ${companion.disassociate(id)}")
         return BondStatus.Done(comeBack(g.serial, address) && calls())
     }
 
@@ -332,7 +324,7 @@ class ClassicBond @Inject constructor(
     @RequiresApi(36)
     private suspend fun unpair(g: Glasses, id: Int, addresses: List<String>) {
         note("removing the bond through companion association $id")
-        val removed = removeCompanionBond(context, id) { note("removeBond failed: $it") }
+        val removed = companion.removeBond(id) { note("removeBond failed: $it") }
         val gone = removed && withTimeoutOrNull(UNPAIR_MS) {
             while (nearby.bondedTypes()
                     .any { (a, _) -> addresses.any { it.equals(a, ignoreCase = true) } }

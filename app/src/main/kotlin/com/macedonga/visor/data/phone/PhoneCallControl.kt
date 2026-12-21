@@ -46,6 +46,7 @@ import javax.inject.Singleton
 @Singleton
 class PhoneCallControl @Inject constructor(
     @ApplicationContext private val context: Context,
+    private val companion: CompanionDevice,
     private val requests: RequestLog,
     private val log: EventLog,
 ) {
@@ -211,7 +212,7 @@ class PhoneCallControl @Inject constructor(
     /** Android has no call API for WhatsApp, so this opens the contact's WhatsApp call row, which starts the call. */
     private fun startWhatsApp(number: String): Pair<Int, String?> {
         if (!context.allows(Manifest.permission.READ_CONTACTS)) return ERROR_PERMISSION to "Contacts permission is not allowed in Visor"
-        if (!mayOpenApps(context)) return RESULT_UNKNOWN to "Visor cannot open WhatsApp from the background"
+        if (!companion.mayOpenApps()) return RESULT_UNKNOWN to "Visor cannot open WhatsApp from the background"
         val row = whatsAppRow(number) ?: return RESULT_UNKNOWN to "No WhatsApp call for this number"
         val intent = Intent(
             Intent.ACTION_VIEW,

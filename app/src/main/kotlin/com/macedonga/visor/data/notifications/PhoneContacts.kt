@@ -1,5 +1,6 @@
 package com.macedonga.visor.data.notifications
 
+import com.macedonga.visor.data.glasses.connection.SessionWatcher
 import android.Manifest
 import android.content.Context
 import android.database.ContentObserver
@@ -44,11 +45,11 @@ class PhoneContacts @Inject constructor(
     private val connection: GlassesConnection,
     private val settings: GlassesSettings,
     @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher,
-) {
+) : SessionWatcher {
     private val running = Mutex()
     private var pending: Job? = null
 
-    fun start(scope: CoroutineScope) {
+    override fun start(scope: CoroutineScope) {
         scope.launch {
             connection.state.map { it.link == LinkState.READY }.distinctUntilChanged()
                 .collect { ready ->

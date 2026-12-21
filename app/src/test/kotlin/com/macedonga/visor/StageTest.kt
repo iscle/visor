@@ -10,7 +10,6 @@ import com.macedonga.visor.domain.model.glasses.GlassesTarget
 import com.macedonga.visor.domain.model.glasses.HINGE_CLOSED
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.glasses.Mood
-import com.macedonga.visor.util.copy
 import com.macedonga.visor.presentation.stage.GlassesPose
 import com.macedonga.visor.presentation.stage.LightFrame
 import com.macedonga.visor.presentation.stage.LightLook

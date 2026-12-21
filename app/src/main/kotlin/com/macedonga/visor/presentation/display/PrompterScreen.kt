@@ -275,7 +275,7 @@ private fun ScriptSheet(text: String, onText: (String) -> Unit, onDismiss: () ->
             ActionPill(
                 stringResource(R.string.ai_paste),
                 {
-                    paste(context)?.let {
+                    context.paste()?.let {
                         cleared = null; onText(if (text.isBlank()) it else text + "\n" + it)
                     }
                 },

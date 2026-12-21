@@ -41,7 +41,7 @@ import com.macedonga.visor.presentation.components.ValueRow
 import com.macedonga.visor.presentation.settings.components.SettingsPage
 import com.macedonga.visor.presentation.theme.Visor
 import com.macedonga.visor.util.allows
-import com.macedonga.visor.util.associateCompanion
+import com.macedonga.visor.presentation.common.associateCompanion
 import com.macedonga.visor.util.companionAssociated
 import com.macedonga.visor.util.wifiDirectAllowed
 import com.macedonga.visor.util.wifiDirectPermissions
@@ -80,8 +80,8 @@ enum class Need(val title: Int, val why: Int) {
         LOCATION -> context.allows(Manifest.permission.ACCESS_FINE_LOCATION)
         CALENDAR -> context.allows(Manifest.permission.READ_CALENDAR)
         LOCATION_ALWAYS -> context.allows(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
-        WIFI -> wifiDirectAllowed(context)
-        COMPANION -> !context.packageManager.hasSystemFeature(PackageManager.FEATURE_COMPANION_DEVICE_SETUP) || companionAssociated(context)
+        WIFI -> context.wifiDirectAllowed()
+        COMPANION -> !context.packageManager.hasSystemFeature(PackageManager.FEATURE_COMPANION_DEVICE_SETUP) || context.companionAssociated()
     }
 
     /** Android withholds it from an app installed from a file until App info allows restricted settings (#88). */
@@ -157,8 +157,8 @@ fun PhoneAccessScreen(model: PhoneAccessViewModel = hiltViewModel()) {
                                     asked = need
                                     val ask = need.ask(context)
                                     when {
-                                        need == Need.COMPANION -> associateCompanion(
-                                            context, model.address(), { companion.launch(IntentSenderRequest.Builder(it).build()) }, { tick++ },
+                                        need == Need.COMPANION -> context.associateCompanion(
+                                            model.address(), { companion.launch(IntentSenderRequest.Builder(it).build()) }, { tick++ },
                                         )
                                         need == Need.LISTENER -> openListenerPage(context)
                                         else -> launcher.launch(ask)

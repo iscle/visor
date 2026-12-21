@@ -22,8 +22,8 @@ val wifiDirectPermissions: Array<String> = when {
     else -> arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
 }
 
-fun wifiDirectAllowed(context: Context): Boolean =
-    wifiDirectPermissions.all { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
+fun Context.wifiDirectAllowed(): Boolean =
+    wifiDirectPermissions.all { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
 
 /** What reaching the glasses over a local network or SoftAP needs at runtime: local network access from Android 17. */
 val localNetworkPermissions: Array<String> = when {
@@ -31,23 +31,23 @@ val localNetworkPermissions: Array<String> = when {
     else -> emptyArray()
 }
 
-fun localNetworkAllowed(context: Context): Boolean =
-    localNetworkPermissions.all { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
+fun Context.localNetworkAllowed(): Boolean =
+    localNetworkPermissions.all { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
 
-fun wifiIsOn(context: Context): Boolean =
-    context.getSystemService(WifiManager::class.java)?.isWifiEnabled == true
+fun Context.wifiIsOn(): Boolean =
+    getSystemService(WifiManager::class.java)?.isWifiEnabled == true
 
 /** The SSID of the Wi-Fi network the phone is on, when Android gives it. */
 @Suppress("DEPRECATION")
-fun phoneWifiSsid(context: Context): String? =
-    context.getSystemService(WifiManager::class.java)?.connectionInfo?.ssid
+fun Context.phoneWifiSsid(): String? =
+    getSystemService(WifiManager::class.java)?.connectionInfo?.ssid
         ?.removeSurrounding("\"")
         ?.takeIf { it.isNotBlank() && it != "<unknown ssid>" }
 
 /** True when the phone has a path to a LAN or routed network: Wi-Fi on, Ethernet, or a VPN. */
-fun lanReachable(context: Context): Boolean {
-    if (wifiIsOn(context)) return true
-    val cm = context.getSystemService(ConnectivityManager::class.java) ?: return false
+fun Context.lanReachable(): Boolean {
+    if (wifiIsOn()) return true
+    val cm = getSystemService(ConnectivityManager::class.java) ?: return false
     val caps = cm.activeNetwork?.let(cm::getNetworkCapabilities) ?: return false
     return caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) || caps.hasTransport(
         NetworkCapabilities.TRANSPORT_VPN

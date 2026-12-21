@@ -121,7 +121,7 @@ fun AssistantSettingsScreen(open: (NavKey) -> Unit, model: AssistantSettingsView
         hearingRefused = !granted && activity?.shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO) == false
     }
     // Android 17 blocks home-network addresses without the local network permission (#184).
-    var lanAllowed by rememberOnResume { localNetworkAllowed(context) }
+    var lanAllowed by rememberOnResume { context.localNetworkAllowed() }
     var lanRefused by rememberSaveable { mutableStateOf(false) }
     val askLan = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         lanAllowed = granted
@@ -537,7 +537,7 @@ fun AssistantSettingsScreen(open: (NavKey) -> Unit, model: AssistantSettingsView
             onDismiss = { sheet = null }, secret = true, keyboard = KeyboardType.Password,
             sub = ui.config.provider.keys.takeIf { it.isNotEmpty() }?.let { stringResource(R.string.ai_key_where, Uri.parse(it).host.orEmpty()) },
             extra = { set ->
-                ActionPill(stringResource(R.string.ai_paste), { paste(context)?.let { set(it.trim()) } }, quiet = true)
+                ActionPill(stringResource(R.string.ai_paste), { context.paste()?.let { set(it.trim()) } }, quiet = true)
                 if (ui.config.provider.keys.isNotEmpty()) {
                     ActionPill(stringResource(R.string.ai_get_key), { openInBrowser(context, ui.config.provider.keys) }, quiet = true)
                 }
@@ -597,7 +597,7 @@ fun AssistantSettingsScreen(open: (NavKey) -> Unit, model: AssistantSettingsView
         "tts_key" -> TextSheet(
             stringResource(R.string.ai_tts_key), ui.config.ttsApiKey, onSave = { key -> model.update { it.copy(ttsApiKey = key.trim()) } },
             onDismiss = { sheet = null }, secret = true, keyboard = KeyboardType.Password,
-            extra = { set -> ActionPill(stringResource(R.string.ai_paste), { paste(context)?.let { set(it.trim()) } }, quiet = true) },
+            extra = { set -> ActionPill(stringResource(R.string.ai_paste), { context.paste()?.let { set(it.trim()) } }, quiet = true) },
         )
         "phrase_url" -> TextSheet(
             stringResource(R.string.ai_phrase_url), ui.config.phraseBaseUrl,
@@ -607,7 +607,7 @@ fun AssistantSettingsScreen(open: (NavKey) -> Unit, model: AssistantSettingsView
         "phrase_key" -> TextSheet(
             stringResource(R.string.ai_phrase_key), ui.config.phraseApiKey, onSave = { key -> model.update { it.copy(phraseApiKey = key.trim()) } },
             onDismiss = { sheet = null }, secret = true, keyboard = KeyboardType.Password,
-            extra = { set -> ActionPill(stringResource(R.string.ai_paste), { paste(context)?.let { set(it.trim()) } }, quiet = true) },
+            extra = { set -> ActionPill(stringResource(R.string.ai_paste), { context.paste()?.let { set(it.trim()) } }, quiet = true) },
         )
         "phrase_model" -> ModelSheet(
             title = stringResource(R.string.ai_model),
@@ -667,7 +667,7 @@ fun AssistantSettingsScreen(open: (NavKey) -> Unit, model: AssistantSettingsView
                     onDismiss = { sheet = null }, secret = true, keyboard = KeyboardType.Password,
                     sub = liveProvider.keys.takeIf { it.isNotEmpty() }?.let { stringResource(R.string.ai_key_where, Uri.parse(it).host.orEmpty()) },
                     extra = { set ->
-                        ActionPill(stringResource(R.string.ai_paste), { paste(context)?.let { set(it.trim()) } }, quiet = true)
+                        ActionPill(stringResource(R.string.ai_paste), { context.paste()?.let { set(it.trim()) } }, quiet = true)
                         if (liveProvider.keys.isNotEmpty()) {
                             ActionPill(stringResource(R.string.ai_get_key), { openInBrowser(context, liveProvider.keys) }, quiet = true)
                         }

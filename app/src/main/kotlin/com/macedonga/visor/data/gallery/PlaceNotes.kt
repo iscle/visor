@@ -12,6 +12,10 @@ import com.macedonga.visor.domain.model.glasses.CAMERA_PHOTO_STARTED
 import com.macedonga.visor.domain.model.glasses.CAMERA_VIDEO_STARTED
 import com.macedonga.visor.domain.model.media.Place
 import com.macedonga.visor.util.allows
+import com.macedonga.visor.data.glasses.connection.SessionWatcher
+import com.macedonga.visor.data.media.MediaImport
+import dagger.hilt.android.qualifiers.ApplicationContext
+import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -21,18 +25,21 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
 
 /** Logs the phone's position each time the glasses start a capture. */
-fun notePlaces(
-    context: Context,
-    scope: CoroutineScope,
-    connection: GlassesConnection,
-    log: PlaceLog
-) {
+class PlaceNotes @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val connection: GlassesConnection,
+    private val media: MediaImport,
+) : SessionWatcher {
+    private val log: PlaceLog get() = media.places
+
+    override fun start(scope: CoroutineScope) {
     scope.launch {
         connection.state.map { it.device?.camera }.distinctUntilChanged().collect { camera ->
             if (camera != CAMERA_PHOTO_STARTED && camera != CAMERA_VIDEO_STARTED) return@collect
             val at = System.currentTimeMillis()
             here(context)?.let { log.record(Place(at, it.latitude, it.longitude, it.accuracy)) }
         }
+    }
     }
 }
 

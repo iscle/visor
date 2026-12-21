@@ -39,8 +39,8 @@ fun rememberImportGate(): (() -> Unit) -> Unit {
         waiting = null
         val refusedForGood = answers.any { (name, granted) -> !granted && name in wifiDirectPermissions && activity?.shouldShowRequestPermissionRationale(name) == false }
         when {
-            !wifiDirectAllowed(context) && refusedForGood -> openAppPage(context)
-            !wifiIsOn(context) -> {
+            !context.wifiDirectAllowed() && refusedForGood -> openAppPage(context)
+            !context.wifiIsOn() -> {
                 afterWifi = go
                 runCatching { wifiPanel.launch(Intent(Settings.Panel.ACTION_WIFI)) }
             }

@@ -28,11 +28,11 @@ import com.macedonga.visor.R
 import com.macedonga.visor.data.assistant.NowPlaying
 import com.macedonga.visor.data.assistant.Phone
 import com.macedonga.visor.data.assistant.PhoneDone
+import com.macedonga.visor.data.components.AppComponents
 import com.macedonga.visor.data.storage.Shelf
 import com.macedonga.visor.data.storage.Stores
 import com.macedonga.visor.di.MainDispatcher
 import com.macedonga.visor.domain.model.assistant.MediaControl
-import com.macedonga.visor.entry.MirrorListener
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.text.Normalizer
 import javax.inject.Inject
@@ -57,12 +57,14 @@ import kotlinx.coroutines.withTimeoutOrNull
 @Singleton
 class PhoneActions @Inject constructor(
     @ApplicationContext private val context: Context,
+    private val companion: CompanionDevice,
+    private val components: AppComponents,
     private val spotify: SpotifySearch,
     stores: Stores,
     @param:MainDispatcher private val mainDispatcher: CoroutineDispatcher
 ) : Phone {
     private val pm = context.packageManager
-    private val listener = ComponentName(context, MirrorListener::class.java)
+    private val listener = components.mirrorListener
 
     // The app music last played in, or none.
     private val lastPlayer = stores.part(Shelf.SETTINGS, "last_player", "")
@@ -377,7 +379,7 @@ class PhoneActions @Inject constructor(
         val intent = Intent(implicit).setPackage(pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         val app = named.ifEmpty { label(pkg) }
         val started =
-            mayOpenApps(context) && runCatching { context.startActivity(intent) }.isSuccess
+            companion.mayOpenApps() && runCatching { context.startActivity(intent) }.isSuccess
         if (started && !context.getSystemService(KeyguardManager::class.java).isKeyguardLocked) return PhoneDone(
             app,
             opened = true

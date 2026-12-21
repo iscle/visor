@@ -18,6 +18,7 @@ import android.service.notification.NotificationListenerService.RankingMap
 import android.service.notification.StatusBarNotification
 import androidx.test.core.app.ApplicationProvider
 import com.macedonga.visor.data.notifications.GlassesNotification
+import com.macedonga.visor.data.notifications.NotificationMirror
 import com.macedonga.visor.data.notifications.NotifyApps
 import com.macedonga.visor.data.notifications.RecentChats
 import com.macedonga.visor.data.notifications.TextReplies
@@ -100,7 +101,7 @@ class NotificationTest {
 
     /** Private, and only a live Display link would send it: the Messages app drops a text under any other id. */
     @Test fun `each provider goes under the app id the glasses gate on`() {
-        val ids = MirrorListener::class.java.getDeclaredField("APP_IDS").apply { isAccessible = true }.get(null)
+        val ids = NotificationMirror::class.java.getDeclaredField("APP_IDS").apply { isAccessible = true }.get(null)
         assertEquals(mapOf(1 to "com.facebook.messenger", 2 to "com.whatsapp", 3 to "com.android.sms", 4 to "com.instagram"), ids)
     }
 

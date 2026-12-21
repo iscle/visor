@@ -616,8 +616,8 @@ class LiveStream(
     /** Put the glasses on this phone's Wi-Fi Direct group and open a session there. False if it did not work; only [live] sets the status. */
     private suspend fun bringUpWifi(band: Int, live: Boolean): Boolean {
         when {
-            !wifiIsOn(context) -> return false.also { say("Turn on Wi-Fi first"); if (live) fail(LiveProblem.WIFI_OFF) }
-            !wifiDirectAllowed(context) -> return false.also { say("Allow Wi-Fi Direct first"); if (live) fail(LiveProblem.WIFI_DIRECT_DENIED) }
+            !context.wifiIsOn() -> return false.also { say("Turn on Wi-Fi first"); if (live) fail(LiveProblem.WIFI_OFF) }
+            !context.wifiDirectAllowed() -> return false.also { say("Allow Wi-Fi Direct first"); if (live) fail(LiveProblem.WIFI_DIRECT_DENIED) }
         }
         val (target, bundle) = keyed(live) ?: return false
         return try {
@@ -682,8 +682,8 @@ class LiveStream(
      */
     private suspend fun bringUpGlassesNetwork(): Boolean {
         when {
-            !wifiIsOn(context) -> return false.also { say("Turn on Wi-Fi first"); fail(LiveProblem.WIFI_OFF) }
-            !localNetworkAllowed(context) -> return false.also { say("Allow local network access first"); fail(LiveProblem.LOCAL_NETWORK_DENIED) }
+            !context.wifiIsOn() -> return false.also { say("Turn on Wi-Fi first"); fail(LiveProblem.WIFI_OFF) }
+            !context.localNetworkAllowed() -> return false.also { say("Allow local network access first"); fail(LiveProblem.LOCAL_NETWORK_DENIED) }
         }
         val (target, bundle) = keyed(live = true) ?: return false
         val ssid = "Visor-%04x".format(SecureRandom().nextInt(0x10000))
@@ -733,11 +733,11 @@ class LiveStream(
      */
     private suspend fun bringUpLanNetwork(configuredSsid: String, configuredPassword: String, open: Boolean): Boolean {
         when {
-            !lanReachable(context) -> return false.also { say("Turn on Wi-Fi first"); fail(LiveProblem.WIFI_OFF) }
-            !localNetworkAllowed(context) -> return false.also { say("Allow local network access first"); fail(LiveProblem.LOCAL_NETWORK_DENIED) }
+            !context.lanReachable() -> return false.also { say("Turn on Wi-Fi first"); fail(LiveProblem.WIFI_OFF) }
+            !context.localNetworkAllowed() -> return false.also { say("Allow local network access first"); fail(LiveProblem.LOCAL_NETWORK_DENIED) }
         }
         val (target, bundle) = keyed(live = true) ?: return false
-        val phoneSsid = phoneWifiSsid(context)
+        val phoneSsid = context.phoneWifiSsid()
         val ssid = configuredSsid.ifEmpty { phoneSsid.orEmpty() }
         if (ssid.isEmpty()) {
             say("No Wi-Fi network configured for LAN streaming (and Android did not report the phone's Wi-Fi)")

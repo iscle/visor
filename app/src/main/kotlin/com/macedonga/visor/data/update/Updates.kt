@@ -7,7 +7,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import com.macedonga.visor.BuildConfig
-import com.macedonga.visor.MainActivity
+import com.macedonga.visor.data.components.AppComponents
 import com.macedonga.visor.R
 import com.macedonga.visor.data.http.send
 import com.macedonga.visor.data.http.text
@@ -41,6 +41,7 @@ import kotlinx.serialization.Serializable
 @Singleton
 class Updates @Inject constructor(
     @ApplicationContext private val context: Context,
+    private val components: AppComponents,
     stores: Stores,
     private val http: HttpClient,
     scopes: CoroutineScopes
@@ -139,7 +140,7 @@ class Updates @Inject constructor(
                 NotificationManager.IMPORTANCE_LOW
             )
         )
-        val open = MainActivity.intent(context, Place.UPDATE)
+        val open = components.screen(Place.UPDATE)
             .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
         val download = PendingIntent.getActivity(
             context,

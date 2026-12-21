@@ -63,7 +63,7 @@ class WifiLink @Inject constructor(
 
     /** Why the phone cannot give a Wi-Fi link now, or null when it can. */
     fun refusal(): String? = when {
-        !wifiIsOn(context) -> "the phone's Wi-Fi is off"
+        !context.wifiIsOn() -> "the phone's Wi-Fi is off"
         connection.state.value.link != LinkState.READY -> "the glasses are not connected"
         live.get().running.value -> "the Live view is using Wi-Fi"
         media.get().importing.value -> "a media import is using Wi-Fi"
@@ -175,7 +175,7 @@ class WifiLink @Inject constructor(
 
     /** The glasses joined to a Wi-Fi Direct group of the phone's. */
     private suspend fun phoneGroup(): JoinResult? {
-        if (!wifiDirectAllowed(context)) {
+        if (!context.wifiDirectAllowed()) {
             say("Wi-Fi Direct is not allowed")
             return null
         }

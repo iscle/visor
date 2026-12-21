@@ -6,7 +6,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import com.macedonga.visor.MainActivity
+import com.macedonga.visor.data.components.AppComponents
 import com.macedonga.visor.R
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.log.EventLog
@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.asStateFlow
 @Singleton
 class LinkPrompt @Inject constructor(
     @ApplicationContext private val context: Context,
+    private val components: AppComponents,
     private val log: EventLog,
 ) : LinkPromptRepository {
     /** The account the glasses last asked for, for the Accounts page to put first; Messenger rides on Facebook. */
@@ -63,7 +64,7 @@ class LinkPrompt @Inject constructor(
         if (manager.getNotificationChannel(CHANNEL)?.importance == NotificationManager.IMPORTANCE_NONE) return false
         val open = PendingIntent.getActivity(
             context, 3,
-            MainActivity.intent(context, Place.ACCOUNTS).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            components.screen(Place.ACCOUNTS).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val notification = Notification.Builder(context, CHANNEL)

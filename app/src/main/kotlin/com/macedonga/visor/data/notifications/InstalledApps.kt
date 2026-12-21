@@ -4,8 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
+import android.graphics.Bitmap
 import androidx.core.graphics.drawable.toBitmap
 import com.macedonga.visor.di.IoDispatcher
 import com.macedonga.visor.domain.model.settings.PhoneApp
@@ -18,8 +17,8 @@ import kotlinx.coroutines.withContext
 
 @Singleton
 class InstalledApps @Inject constructor(@ApplicationContext private val context: Context, @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher) :
-    InstalledAppRepository<ImageBitmap> {
-    override suspend fun launchable(sent: Set<String>): List<PhoneApp<ImageBitmap>> =
+    InstalledAppRepository<Bitmap> {
+    override suspend fun launchable(sent: Set<String>): List<PhoneApp<Bitmap>> =
         withContext(ioDispatcher) {
             val pm = context.packageManager
             val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
@@ -27,16 +26,16 @@ class InstalledApps @Inject constructor(@ApplicationContext private val context:
                 .distinctBy { it.packageName }
             val others = (sent - listed.map { it.packageName }.toSet()).map { pkg ->
                 runCatching { pm.getApplicationInfo(pkg, 0) }.getOrNull()?.let { phoneApp(pm, it) }
-                    ?: PhoneApp<ImageBitmap>(pkg, pkg, null)
+                    ?: PhoneApp<Bitmap>(pkg, pkg, null)
             }
             (listed.map { phoneApp(pm, it) } + others)
                 .filter { it.pkg != context.packageName }
                 .sortedBy { it.name.lowercase() }
         }
 
-    private fun phoneApp(pm: PackageManager, info: ApplicationInfo): PhoneApp<ImageBitmap> {
+    private fun phoneApp(pm: PackageManager, info: ApplicationInfo): PhoneApp<Bitmap> {
         val icon = runCatching {
-            pm.getApplicationIcon(info).toBitmap(ICON_PX, ICON_PX).asImageBitmap()
+            pm.getApplicationIcon(info).toBitmap(ICON_PX, ICON_PX)
         }.getOrNull()
         return PhoneApp(info.packageName, pm.getApplicationLabel(info).toString(), icon)
     }

@@ -29,7 +29,7 @@ import com.macedonga.visor.presentation.components.cardItems
 import com.macedonga.visor.presentation.settings.components.LocalHost
 import com.macedonga.visor.presentation.settings.components.SettingsPage
 import com.macedonga.visor.presentation.theme.Visor
-import com.macedonga.visor.util.copy
+import com.macedonga.visor.util.copyText
 import com.macedonga.visor.util.sizeWords
 import java.time.Instant
 import java.time.ZoneId
@@ -77,7 +77,7 @@ private fun RequestRow(r: GlassesRequest) {
         Modifier
             .fillMaxWidth()
             .clickable {
-                copy(context, r.url, "url")
+                context.copyText(r.url, "url")
                 host.notice.show(copied)
             }
             .padding(horizontal = 16.dp, vertical = 10.dp),

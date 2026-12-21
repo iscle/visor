@@ -1,5 +1,6 @@
 package com.macedonga.visor.data.phone
 
+import com.macedonga.visor.data.glasses.connection.SessionWatcher
 import android.Manifest
 import android.content.Context
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
@@ -62,7 +63,7 @@ class PhoneSharing @Inject constructor(
     private val requests: RequestLog,
     private val log: EventLog,
     scopes: CoroutineScopes,
-) : Responder, ExtraFiles {
+) : Responder, ExtraFiles, SessionWatcher {
     private val scope = scopes.io("Sharing") { log.add("Sharing: failed: $it") }
     private val files = ConcurrentHashMap<String, CompletableDeferred<File>>()
 
@@ -71,7 +72,7 @@ class PhoneSharing @Inject constructor(
         scope.launch { File(context.cacheDir, SHARE_DIR).deleteRecursively() }
     }
 
-    fun start(owner: CoroutineScope) {
+    override fun start(owner: CoroutineScope) {
         owner.launch {
             glasses.get().state.map { it.link == LinkState.READY }.distinctUntilChanged()
                 .collect { ready ->

@@ -1,6 +1,6 @@
 package com.macedonga.visor.presentation.home
 
-import androidx.compose.ui.graphics.ImageBitmap
+import android.graphics.Bitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.macedonga.visor.domain.model.band.BandState
@@ -77,7 +77,7 @@ data class HomeUiState(
     val pairs: List<KnownPair>,
     val seen: Map<String, PairSeen>,
     val looks: Map<String, GlassesLook>,
-    val pictures: Map<String, ImageBitmap>,
+    val pictures: Map<String, Bitmap>,
     val peeking: String?,
     val currentPair: String?,
     val selectedProduct: Int?,
@@ -108,7 +108,7 @@ class HomeViewModel @Inject constructor(
     private val live: LiveRepository,
     private val media: MediaImportRepository,
     keeper: NearbyRepository,
-    private val looks: LookRepository<ImageBitmap>,
+    private val looks: LookRepository<Bitmap>,
     private val lastSeen: LastSeenRepository,
     private val pairs: PairRepository,
     private val band: BandRepository,

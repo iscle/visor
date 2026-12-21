@@ -98,7 +98,7 @@ import com.macedonga.visor.presentation.navigation.IntegrationKey
 import com.macedonga.visor.presentation.settings.components.LocalHost
 import com.macedonga.visor.presentation.settings.components.SettingsPage
 import com.macedonga.visor.presentation.theme.Visor
-import com.macedonga.visor.util.copy
+import com.macedonga.visor.util.copyText
 import com.macedonga.visor.util.localNetworkAllowed
 import com.macedonga.visor.util.paste
 import com.macedonga.visor.util.reachesLocalNetwork
@@ -363,7 +363,7 @@ fun IntegrationScreen(id: String, onGone: () -> Unit, model: IntegrationsViewMod
         }
     }
     val activity = LocalActivity.current
-    var lanAllowed by remember { mutableStateOf(localNetworkAllowed(context)) }
+    var lanAllowed by remember { mutableStateOf(context.localNetworkAllowed()) }
     // Refused for good, the next tap on Allow opens Visor's own page, not the answer itself.
     var lanRefused by rememberSaveable { mutableStateOf(false) }
     val askLan = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
@@ -373,7 +373,7 @@ fun IntegrationScreen(id: String, onGone: () -> Unit, model: IntegrationsViewMod
     }
     // A grant made in the system's own page counts on the way back.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-        val now = localNetworkAllowed(context)
+        val now = context.localNetworkAllowed()
         if (now && !lanAllowed) model.check(id)
         lanAllowed = now
     }
@@ -452,7 +452,7 @@ fun IntegrationScreen(id: String, onGone: () -> Unit, model: IntegrationsViewMod
             stringResource(if (server.auth == AuthKind.HEADER) R.string.mcp_header_value else R.string.mcp_token), server.secret,
             onSave = { t -> update { it.copy(secret = t.trim()) } }, onDismiss = { sheet = null },
             secret = true, keyboard = KeyboardType.Password,
-            extra = { set -> ActionPill(stringResource(R.string.ai_paste), { paste(context)?.let { set(it.trim()) } }, quiet = true) },
+            extra = { set -> ActionPill(stringResource(R.string.ai_paste), { context.paste()?.let { set(it.trim()) } }, quiet = true) },
         )
         "header" -> TextSheet(stringResource(R.string.mcp_header_name), server.header, onSave = { h -> update { it.copy(header = h.trim()) } }, onDismiss = { sheet = null }, hint = "X-API-Key")
         "client" -> TextSheet(
@@ -565,7 +565,7 @@ private fun accessRows(
                         keyLine = redirect,
                     ) {
                         ActionPill(stringResource(R.string.meta_ai_copy), {
-                            copy(context, redirect, "redirect")
+                            context.copyText(redirect, "redirect")
                             host.notice.show(copied)
                         }, quiet = true, modifier = Modifier.padding(start = 12.dp))
                         Icon(VisorIcons.Chevron, null, Modifier.padding(start = 8.dp).size(16.dp), tint = Visor.colors.textTertiary)

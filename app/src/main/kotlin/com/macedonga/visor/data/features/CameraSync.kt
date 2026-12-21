@@ -9,6 +9,8 @@ import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.settings.GLASSES_CAMERA_KEYS
 import com.macedonga.visor.domain.model.settings.Kind
 import com.macedonga.visor.domain.model.settings.same
+import com.macedonga.visor.data.glasses.connection.SessionWatcher
+import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
@@ -26,7 +28,12 @@ private const val ASPECT = "capture_aspect_ratio"
 private const val READ_MS = 5 * 60_000L
 
 /** Visor's "Use the camera" is the one switch: whenever it changes, and after every read, the glasses' two follow it. */
-fun keepCameraInLine(scope: CoroutineScope, settings: GlassesSettings, store: AssistantConfigStore, log: EventLog) {
+class CameraKeeper @Inject constructor(
+    private val settings: GlassesSettings,
+    private val store: AssistantConfigStore,
+    private val log: EventLog,
+) : SessionWatcher {
+    override fun start(scope: CoroutineScope) {
     scope.launch {
         var lastVision: Boolean? = null
         combine(
@@ -43,16 +50,17 @@ fun keepCameraInLine(scope: CoroutineScope, settings: GlassesSettings, store: As
             if (due.count { settings.write(it, want) } > 0) log.add("Camera: the glasses' own camera use follows Visor's switch, ${if (vision) "on" else "off"}")
         }
     }
+    }
 }
 
 /** Keeps landscape_mode_enabled and Meta's landscape flag, which Meta's server turns off, in line with capture_aspect_ratio. */
-fun keepLandscape(
-    scope: CoroutineScope,
-    connection: GlassesConnection,
-    settings: GlassesSettings,
-    config: GlassesConfig,
-    log: EventLog,
-) {
+class LandscapeKeeper @Inject constructor(
+    private val connection: GlassesConnection,
+    private val settings: GlassesSettings,
+    private val config: GlassesConfig,
+    private val log: EventLog,
+) : SessionWatcher {
+    override fun start(scope: CoroutineScope) {
     scope.launch {
         combine(
             connection.state.map { it.link == LinkState.READY }.distinctUntilChanged(),
@@ -74,6 +82,7 @@ fun keepLandscape(
             val why = config.send(mapOf(LANDSCAPE_FLAG to true))
             log.add(if (why == null) "Camera: Meta's landscape switch is on; it applies once the glasses restart" else "Camera: Meta's landscape switch did not go: $why")
         }
+    }
     }
 }
 

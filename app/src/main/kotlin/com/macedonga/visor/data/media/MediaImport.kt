@@ -392,12 +392,12 @@ class MediaImport @Inject constructor(
         say(permissionLine())
         try {
             when {
-                !wifiIsOn(context) -> {
+                !context.wifiIsOn() -> {
                     say("Turn on Wi-Fi first: media comes over Wi-Fi Direct")
                     _problem.value = ImportProblem(ImportProblem.Kind.WIFI_OFF, handles = handles)
                 }
 
-                !wifiDirectAllowed(context) -> {
+                !context.wifiDirectAllowed() -> {
                     say("Allow Wi-Fi Direct first")
                     _problem.value =
                         ImportProblem(ImportProblem.Kind.NOT_ALLOWED, handles = handles)
@@ -848,7 +848,7 @@ class MediaImport @Inject constructor(
                 context.checkSelfPermission("android.permission.$name") == PackageManager.PERMISSION_GRANTED
             "$name ${if (granted) "yes" else "NO"}"
         }
-        return "Android ${Build.VERSION.SDK_INT}, Wi-Fi ${if (wifiIsOn(context)) "on" else "off"}: $states"
+        return "Android ${Build.VERSION.SDK_INT}, Wi-Fi ${if (context.wifiIsOn()) "on" else "off"}: $states"
     }
 
     private fun say(text: String) {

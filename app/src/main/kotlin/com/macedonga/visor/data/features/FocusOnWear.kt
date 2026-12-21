@@ -6,6 +6,8 @@ import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.domain.model.assistant.HearingRun
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.settings.Feature
+import com.macedonga.visor.data.glasses.connection.SessionWatcher
+import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -18,13 +20,13 @@ import kotlinx.coroutines.launch
  * A reconnect shorter than [SHORT_GAP_MS] while worn is the same wearing; after a longer one a DON counts again.
  * Focus already on or paused, as reported since the link came back, is left alone.
  */
-fun keepFocusOnWear(
-    scope: CoroutineScope,
-    connection: GlassesConnection,
-    features: Features,
-    hearing: Hearing,
-    log: EventLog
-) {
+class FocusOnWear @Inject constructor(
+    private val connection: GlassesConnection,
+    private val features: Features,
+    private val hearing: Hearing,
+    private val log: EventLog,
+) : SessionWatcher {
+    override fun start(scope: CoroutineScope) {
     scope.launch {
         var was: Boolean? = null
         var downAt = 0L
@@ -50,6 +52,7 @@ fun keepFocusOnWear(
             log.add("Conversation focus: the glasses were put on, starting it")
             features.startFocus()
         }
+    }
     }
 }
 

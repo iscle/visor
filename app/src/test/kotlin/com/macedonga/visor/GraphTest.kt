@@ -51,7 +51,8 @@ class GraphTest {
 
     @Test fun `the app keeps one of everything, also behind its interface`() {
         val reach = EntryPointAccessors.fromApplication(app, AppReach::class.java)
-        val getters = AppReach::class.java.methods.filter { it.parameterCount == 0 }.associateBy { it.name }
+        // A set is built anew for each who asks; its members are checked on their own below.
+        val getters = AppReach::class.java.methods.filter { it.parameterCount == 0 && it.returnType != Set::class.java }.associateBy { it.name }
         val failed = getters.mapNotNull { (name, get) ->
             val first = get.invoke(reach)
             val same = first === get.invoke(reach)
@@ -62,6 +63,17 @@ class GraphTest {
         // 72 classes with their interface, and the 12 of AppReach's last part: a getter lost is a check lost.
         assertEquals(72 * 2 + 12, getters.size)
         assertEquals(72, getters.keys.count { it + "Repository" in getters })
+    }
+
+    @Test fun `the service starts each session watcher once`() {
+        val watchers = EntryPointAccessors.fromApplication(app, AppReach::class.java).theSessionWatchers()
+        assertEquals(
+            listOf(
+                "AssistantConfigKeeper", "AutoImporter", "CameraKeeper", "CustomWakePhraseKeeper", "DeveloperMode", "FocusOnWear",
+                "LandscapeKeeper", "MuseWakeWordKeeper", "Navigation", "PhoneContacts", "PhoneSharing", "PlaceNotes",
+            ),
+            watchers.map { it::class.java.simpleName }.sorted(),
+        )
     }
 
     private fun ours(c: ComponentInfo) = c.name.startsWith("com.macedonga.visor.") && c.name != TestHost::class.java.name && !c.name.startsWith("com.macedonga.visor.debug.")

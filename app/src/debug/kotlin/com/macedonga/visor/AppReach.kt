@@ -1,7 +1,6 @@
 package com.macedonga.visor
 
 import android.graphics.Bitmap
-import androidx.compose.ui.graphics.ImageBitmap
 import com.macedonga.visor.data.account.AccountLinking
 import com.macedonga.visor.data.account.LinkPrompt
 import com.macedonga.visor.data.account.MetaLogin
@@ -36,6 +35,7 @@ import com.macedonga.visor.data.gallery.PhoneLibrary
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.glasses.connection.GlassesWifi
 import com.macedonga.visor.data.glasses.connection.SessionHostFactory
+import com.macedonga.visor.data.glasses.connection.SessionWatcher
 import com.macedonga.visor.data.glasses.connection.Shutter
 import com.macedonga.visor.data.glasses.connection.TransportFactory
 import com.macedonga.visor.data.glasses.settings.GlassesSettings
@@ -234,7 +234,7 @@ interface AppReach {
     fun theImportChoice(): ImportChoice
     fun theImportChoiceRepository(): ImportChoiceRepository
     fun theInstalledApps(): InstalledApps
-    fun theInstalledAppsRepository(): InstalledAppRepository<ImageBitmap>
+    fun theInstalledAppsRepository(): InstalledAppRepository<Bitmap>
     fun theKitGrants(): KitGrants
     fun theKitGrantsRepository(): KitGrantRepository
     fun theKitNetwork(): KitNetwork
@@ -260,7 +260,7 @@ interface AppReach {
     fun theLogExport(): LogExport
     fun theLogExportRepository(): LogExportRepository
     fun theLooks(): Looks
-    fun theLooksRepository(): LookRepository<ImageBitmap>
+    fun theLooksRepository(): LookRepository<Bitmap>
     fun theMcpHub(): McpHub
     fun theMcpHubRepository(): McpRepository
     fun theMcpStore(): McpStore
@@ -325,6 +325,7 @@ interface AppReach {
     fun theShutter(): Shutter
     fun theGlassesPhotos(): GlassesPhotos
     fun theRecentChats(): RecentChats
+    fun theSessionWatchers(): Set<@JvmSuppressWildcards SessionWatcher>
     fun theTextReplies(): TextReplies
     fun theDarkroomRepository(): PhotoEditRepository<Bitmap>
 }

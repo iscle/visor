@@ -1,6 +1,6 @@
 package com.macedonga.visor.presentation.settings
 
-import androidx.compose.ui.graphics.ImageBitmap
+import android.graphics.Bitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.macedonga.visor.domain.model.account.LoginStatus
@@ -54,7 +54,7 @@ class GlassesPageViewModel @Inject constructor(
     private val loginRepository: LoginRepository,
     private val kind: LinkKindRepository,
     private val store: IdentityRepository,
-    private val lookRepository: LookRepository<ImageBitmap>,
+    private val lookRepository: LookRepository<Bitmap>,
     private val lastSeen: LastSeenRepository,
     private val battery: BatteryRepository,
     private val findMy: FindMyRepository,

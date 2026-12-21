@@ -25,7 +25,7 @@ class Companions @Inject constructor(
 
     /** Phone access asks again at any time. */
     override fun firstAsk(address: String): Boolean {
-        if (!context.packageManager.hasSystemFeature(PackageManager.FEATURE_COMPANION_DEVICE_SETUP) || companionAssociated(context)) return false
+        if (!context.packageManager.hasSystemFeature(PackageManager.FEATURE_COMPANION_DEVICE_SETUP) || context.companionAssociated()) return false
         if (address.uppercase() in saved.value.asked) return false
         saved.update { it.copy(asked = it.asked + address.uppercase()) }
         return true

@@ -11,7 +11,7 @@ import android.view.accessibility.AccessibilityManager
 import androidx.browser.customtabs.CustomTabsIntent
 import com.macedonga.visor.domain.repository.settings.ThisPhoneRepository
 import com.macedonga.visor.util.allows
-import com.macedonga.visor.util.copy
+import com.macedonga.visor.util.copyText
 import com.macedonga.visor.util.phoneWifiSsid
 import com.macedonga.visor.util.shareText
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -22,7 +22,7 @@ import javax.inject.Singleton
 @Singleton
 class ThisPhone @Inject constructor(@ApplicationContext private val context: Context) :
     ThisPhoneRepository {
-    override fun wifiSsid(): String? = phoneWifiSsid(context)
+    override fun wifiSsid(): String? = context.phoneWifiSsid()
 
     override fun nearbyAllowed(): Boolean =
         context.allows(Manifest.permission.BLUETOOTH_CONNECT) && context.allows(Manifest.permission.BLUETOOTH_SCAN)
@@ -44,7 +44,7 @@ class ThisPhone @Inject constructor(@ApplicationContext private val context: Con
     }
 
     override fun share(text: String) {
-        runCatching { shareText(context, text) }
+        runCatching { context.shareText(text) }
     }
 
     override fun dial(number: String) {
@@ -58,7 +58,7 @@ class ThisPhone @Inject constructor(@ApplicationContext private val context: Con
         }
     }
 
-    override fun copy(text: String) = copy(context, text)
+    override fun copy(text: String) = context.copyText(text)
 
     override val fontScale: Float get() = context.resources.configuration.fontScale
     override val densityDpi: Int get() = context.resources.displayMetrics.densityDpi

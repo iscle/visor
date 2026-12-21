@@ -214,7 +214,7 @@ private fun share(context: Context, before: List<CaptionLine>, now: List<Caption
             if (line.source == null) "$time  ${line.text}" else "$time  ${line.source}\n${line.text}"
         }
     }
-    shareText(context, text)
+    context.shareText(text)
 }
 
 /** One turn: the newest one bright while the glasses listen, what was said under a translation. */

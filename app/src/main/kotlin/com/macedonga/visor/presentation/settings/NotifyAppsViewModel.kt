@@ -1,6 +1,6 @@
 package com.macedonga.visor.presentation.settings
 
-import androidx.compose.ui.graphics.ImageBitmap
+import android.graphics.Bitmap
 import androidx.lifecycle.ViewModel
 import com.macedonga.visor.domain.model.settings.PhoneApp
 import com.macedonga.visor.domain.repository.settings.InstalledAppRepository
@@ -18,7 +18,7 @@ data class NotifyAppsUiState(
 
 @HiltViewModel
 class NotifyAppsViewModel @Inject constructor(
-    private val installedApps: InstalledAppRepository<ImageBitmap>,
+    private val installedApps: InstalledAppRepository<Bitmap>,
     private val apps: NotifyAppRepository,
 ) : ViewModel() {
     val state: StateFlow<NotifyAppsUiState> = uiState(apps.muted, apps.seen) {
@@ -26,7 +26,7 @@ class NotifyAppsViewModel @Inject constructor(
     }
 
     /** The apps to choose from. */
-    suspend fun installed(): List<PhoneApp<ImageBitmap>> = installedApps.launchable(apps.seen.value.keys)
+    suspend fun installed(): List<PhoneApp<Bitmap>> = installedApps.launchable(apps.seen.value.keys)
 
     fun setAll(pkgs: Collection<String>, on: Boolean) = apps.setAll(pkgs, on)
 

@@ -14,36 +14,20 @@ import android.os.IBinder
 import android.util.Log
 import androidx.core.content.ContextCompat
 import com.macedonga.visor.data.assistant.Assistant
-import com.macedonga.visor.data.assistant.AssistantConfigStore
-import com.macedonga.visor.data.assistant.Hearing
-import com.macedonga.visor.data.assistant.WakePhrases
-import com.macedonga.visor.data.assistant.keepCustomWakePhrase
-import com.macedonga.visor.data.assistant.keepMuseWithWakeWord
 import com.macedonga.visor.data.band.BandLink
 import com.macedonga.visor.data.developer.DeveloperMode
 import com.macedonga.visor.data.display.CaptionTranscripts
 import com.macedonga.visor.data.features.Features
-import com.macedonga.visor.data.features.keepCameraInLine
-import com.macedonga.visor.data.features.keepFocusOnWear
-import com.macedonga.visor.data.features.keepLandscape
-import com.macedonga.visor.data.gallery.ImportChoice
-import com.macedonga.visor.data.gallery.importOnItsOwn
-import com.macedonga.visor.data.gallery.notePlaces
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
-import com.macedonga.visor.data.glasses.settings.GlassesSettings
+import com.macedonga.visor.data.glasses.connection.SessionWatcher
 import com.macedonga.visor.data.glasses.transport.LeKeeper
-import com.macedonga.visor.data.language.keepAssistantConfig
 import com.macedonga.visor.data.link.LinkKind
 import com.macedonga.visor.data.live.LiveStream
 import com.macedonga.visor.data.log.EventLog
-import com.macedonga.visor.data.maps.Navigation
-import com.macedonga.visor.data.media.GlassesConfig
 import com.macedonga.visor.data.media.MediaImport
-import com.macedonga.visor.data.notifications.PhoneContacts
 import com.macedonga.visor.data.outside.Outside
 import com.macedonga.visor.data.pairs.Battery
 import com.macedonga.visor.data.pairs.FindMy
-import com.macedonga.visor.data.phone.PhoneSharing
 import com.macedonga.visor.data.reminders.Reminders
 import com.macedonga.visor.data.toolkit.ManifestSync
 import com.macedonga.visor.di.ApplicationScope
@@ -83,15 +67,6 @@ class GlassesService : Service() {
     lateinit var assistant: Assistant
 
     @Inject
-    lateinit var contacts: PhoneContacts
-
-    @Inject
-    lateinit var sharing: PhoneSharing
-
-    @Inject
-    lateinit var navigation: Navigation
-
-    @Inject
     lateinit var kind: LinkKind
 
     @Inject
@@ -101,25 +76,13 @@ class GlassesService : Service() {
     lateinit var media: MediaImport
 
     @Inject
-    lateinit var importChoice: ImportChoice
-
-    @Inject
     lateinit var live: LiveStream
-
-    @Inject
-    lateinit var glassesConfig: GlassesConfig
-
-    @Inject
-    lateinit var assistantConfig: AssistantConfigStore
 
     @Inject
     lateinit var log: EventLog
 
     @Inject
     lateinit var developer: DeveloperMode
-
-    @Inject
-    lateinit var glassesSettings: GlassesSettings
 
     // Injected so the widget and the Quick Settings tile follow the glasses while no screen is open.
     @Inject
@@ -129,21 +92,9 @@ class GlassesService : Service() {
     @Inject
     lateinit var band: BandLink
 
-    // Injected so the glasses get Visor's manifest again whenever they connect holding another.
-    @Inject
-    lateinit var manifests: ManifestSync
-
-    // Injected so captions started from the glasses are kept while no screen is open.
-    @Inject
-    lateinit var captionTranscripts: CaptionTranscripts
-
     // Injected so the battery is noted while no screen is open.
     @Inject
     lateinit var battery: Battery
-
-    // Injected so the place is noted each time the glasses come and go.
-    @Inject
-    lateinit var findMy: FindMy
 
     // Injected so a reminder set while the glasses were away goes to them when they come.
     @Inject
@@ -153,13 +104,22 @@ class GlassesService : Service() {
     lateinit var features: Features
 
     @Inject
-    lateinit var hearing: Hearing
-
-    @Inject
-    lateinit var wakePhrases: WakePhrases
-
-    @Inject
     lateinit var scopes: CoroutineScopes
+
+    @Inject
+    lateinit var watchers: Set<@JvmSuppressWildcards SessionWatcher>
+
+    // Injected so the glasses get Visor's manifest again whenever they connect holding another.
+    @Inject
+    lateinit var manifests: ManifestSync
+
+    // Injected so captions started from the glasses are kept while no screen is open.
+    @Inject
+    lateinit var captionTranscripts: CaptionTranscripts
+
+    // Injected so the place is noted each time the glasses come and go.
+    @Inject
+    lateinit var findMy: FindMy
 
     // Made once Hilt has injected, in onCreate; cancelled when the service ends.
     private val scope by lazy { scopes.default("GlassesService") }
@@ -211,20 +171,9 @@ class GlassesService : Service() {
         if (!started) {
             started = true
             connection.start(scope, targetFrom(intent))
-            contacts.start(scope)
-            sharing.start(scope)
-            navigation.start(scope)
             moveToLe()
             holdLe()
-            notePlaces(this, scope, connection, media.places)
-            importOnItsOwn(this, scope, connection, media, importChoice)
-            keepAssistantConfig(scope, connection, glassesConfig, glassesSettings, assistantConfig, log)
-            developer.keep(scope)
-            keepCameraInLine(scope, glassesSettings, assistantConfig, log)
-            keepMuseWithWakeWord(scope, glassesSettings, log)
-            keepCustomWakePhrase(scope, wakePhrases, connection, assistant)
-            keepFocusOnWear(scope, connection, features, hearing, log)
-            keepLandscape(scope, connection, glassesSettings, glassesConfig, log)
+            watchers.forEach { it.start(scope) }
             notifications = scope.launch {
                 var shown: SessionNotification.Shown? = null
                 combine(connection.state, shade.liveNow(live), outside.glimpse, ::Triple).collect { (state, now, glimpse) ->

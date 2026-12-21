@@ -9,11 +9,13 @@ import android.media.session.MediaSession
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
 import androidx.test.core.app.ApplicationProvider
+import com.macedonga.visor.data.phone.CompanionDevice
 import com.macedonga.visor.data.phone.OpenMeteo
 import com.macedonga.visor.data.phone.PhoneActions
 import com.macedonga.visor.data.phone.Sky
 import com.macedonga.visor.domain.model.assistant.MediaControl
 import com.macedonga.visor.domain.model.media.Place
+import com.macedonga.visor.entry.EntryComponents
 import com.macedonga.visor.presentation.settings.icon
 import dagger.hilt.android.EntryPointAccessors
 import java.time.LocalDate
@@ -114,7 +116,7 @@ class PhoneTest {
     }
 
     @Test fun `what plays is the session that plays, else the first`() {
-        val phone = PhoneActions(app, reach.theSpotifySearch(), OwnDisk().stores, mainDispatcher = Dispatchers.Main)
+        val phone = PhoneActions(app, CompanionDevice(app), EntryComponents(app), reach.theSpotifySearch(), OwnDisk().stores, mainDispatcher = Dispatchers.Main)
         assertEquals("nothing is playing", phone.nowPlaying().unknown)
         session("com.example.radio", PlaybackState.STATE_PAUSED, "News", albumArtist = "Radio")
         assertEquals(listOf("News", "Radio", false, null), phone.nowPlaying().run { listOf(title, artist, playing, unknown) })
@@ -123,7 +125,7 @@ class PhoneTest {
     }
 
     @Test fun `an app that is not there is said by name`() = runBlocking {
-        val phone = PhoneActions(app, reach.theSpotifySearch(), OwnDisk().stores, mainDispatcher = Dispatchers.Main)
+        val phone = PhoneActions(app, CompanionDevice(app), EntryComponents(app), reach.theSpotifySearch(), OwnDisk().stores, mainDispatcher = Dispatchers.Main)
         assertEquals("there is no app called Tunes on the phone", phone.play("x", "Tunes").failure)
         assertEquals("no app was named and none played lately; ask which one", phone.play("x", "").failure)
         assertEquals("nothing is playing", phone.control(MediaControl.RESTART).failure)

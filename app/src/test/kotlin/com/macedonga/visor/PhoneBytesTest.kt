@@ -13,12 +13,14 @@ import com.macedonga.visor.data.internet.RequestLog
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.notifications.RecentChats
 import com.macedonga.visor.data.notifications.TextReplies
+import com.macedonga.visor.data.phone.CompanionDevice
 import com.macedonga.visor.data.phone.LocationShare
 import com.macedonga.visor.data.phone.PhoneCallControl
 import com.macedonga.visor.data.phone.PhoneCalls
 import com.macedonga.visor.data.phone.PhoneMessages
 import com.macedonga.visor.data.phone.UserLocation
 import com.macedonga.visor.data.proto.meta.communicate.LoadCallLogRequest
+import com.macedonga.visor.entry.EntryComponents
 import java.nio.ByteBuffer
 import java.util.Locale
 import javax.inject.Provider
@@ -73,7 +75,7 @@ class PhoneBytesTest {
     @Test
     @Suppress("DEPRECATION")
     fun `call control`() = lineTest { line ->
-        val control = PhoneCallControl(app, requests, log)
+        val control = PhoneCallControl(app, CompanionDevice(app), requests, log)
         suspend fun ask(type: Int, payload: ByteArray = ByteArray(0)) = control.respond(message(0x8001, 70, type, payload), line.mux)
         for ((type, name) in listOf(6 to "engine", 13 to "errors", 22 to "service")) { ask(type); line.pinNext("call control $name") }
         val phone = shadowOf(app.getSystemService(TelephonyManager::class.java))
@@ -98,7 +100,7 @@ class PhoneBytesTest {
     // --- texts ---
 
     private fun messages(glasses: Provider<GlassesConnection> = none, recent: RecentChats = RecentChats()) =
-        PhoneMessages(app, requests, log, TextReplies(), PhoneCalls(app, requests, log, testScopes()), PhoneCallControl(app, requests, log), recent, LinkPrompt(app, log), glasses, testScopes())
+        PhoneMessages(app, requests, log, TextReplies(), PhoneCalls(app, requests, log, testScopes()), PhoneCallControl(app, CompanionDevice(app), requests, log), recent, LinkPrompt(app, EntryComponents(app), log), glasses, testScopes())
 
     private fun threads(chunked: Boolean = false, count: Int = 0) = Pb.int(1, 3) + Pb.text(2, "r1") + Pb.int(3, count.toLong()) + Pb.int(5, if (chunked) 1 else 0)
     private fun thread(key: String, chunked: Boolean = false, vararg numbers: String) =

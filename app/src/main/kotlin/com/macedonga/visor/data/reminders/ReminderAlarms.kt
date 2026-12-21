@@ -7,7 +7,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import com.macedonga.visor.MainActivity
+import com.macedonga.visor.data.components.AppComponents
 import com.macedonga.visor.R
 import com.macedonga.visor.domain.model.assistant.Reminder
 import com.macedonga.visor.domain.model.setup.Place
@@ -20,7 +20,10 @@ import javax.inject.Singleton
  * notification with a Done button. The alarm goes to [RECEIVER], which asks [Reminders.rang] before it shows anything.
  */
 @Singleton
-class ReminderAlarms @Inject constructor(@ApplicationContext private val context: Context) : ReminderBell {
+class ReminderAlarms @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val components: AppComponents,
+) : ReminderBell {
     private val alarms = context.getSystemService(AlarmManager::class.java)
     private val notifications = context.getSystemService(NotificationManager::class.java)
 
@@ -43,7 +46,7 @@ class ReminderAlarms @Inject constructor(@ApplicationContext private val context
             NotificationChannel(CHANNEL, context.getString(R.string.reminders_channel), NotificationManager.IMPORTANCE_HIGH),
         )
         val open = PendingIntent.getActivity(
-            context, r.id.hashCode(), MainActivity.intent(context, Place.REMINDERS).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            context, r.id.hashCode(), components.screen(Place.REMINDERS).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val done = Notification.Action.Builder(null, context.getString(R.string.reminders_done), intent(ACTION_DONE, r.id)).build()

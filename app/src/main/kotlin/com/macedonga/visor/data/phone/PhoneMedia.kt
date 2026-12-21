@@ -4,7 +4,6 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -21,6 +20,7 @@ import android.provider.Settings
 import androidx.core.app.NotificationManagerCompat
 import com.google.protobuf.ByteString
 import com.macedonga.visor.R
+import com.macedonga.visor.data.components.AppComponents
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.Responder
@@ -37,7 +37,6 @@ import com.macedonga.visor.data.proto.meta.smartglasses.partnerecosystem.playlis
 import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.di.DefaultDispatcher
 import com.macedonga.visor.domain.util.runSuspendCatching
-import com.macedonga.visor.entry.MirrorListener
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.ByteArrayOutputStream
 import javax.inject.Inject
@@ -60,6 +59,8 @@ import kotlinx.coroutines.sync.withLock
 @Singleton
 class PhoneMedia @Inject constructor(
     @ApplicationContext private val context: Context,
+    private val companion: CompanionDevice,
+    private val components: AppComponents,
     private val log: EventLog,
     scopes: CoroutineScopes,
     @param:DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher
@@ -190,7 +191,7 @@ class PhoneMedia @Inject constructor(
         }
     }
 
-    private fun listener() = ComponentName(context, MirrorListener::class.java)
+    private fun listener() = components.mirrorListener
 
     // Visor's own page among the notification listeners, else the list on phones without it.
     private fun listenerPage(): Intent {
@@ -400,7 +401,7 @@ class PhoneMedia @Inject constructor(
     }
 
     private fun startFromHere(intent: Intent): Boolean =
-        mayOpenApps(context) && runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
+        companion.mayOpenApps() && runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
 
     companion object {
         /** Whether a like request likes the track, rather than taking a like back. */

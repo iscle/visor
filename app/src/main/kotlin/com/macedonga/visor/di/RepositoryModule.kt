@@ -1,7 +1,6 @@
 package com.macedonga.visor.di
 
 import android.graphics.Bitmap
-import androidx.compose.ui.graphics.ImageBitmap
 import com.macedonga.visor.data.account.AccountLinking
 import com.macedonga.visor.data.account.LinkPrompt
 import com.macedonga.visor.data.account.MetaLogin
@@ -21,6 +20,7 @@ import com.macedonga.visor.data.band.BandPair
 import com.macedonga.visor.data.band.BandPeers
 import com.macedonga.visor.data.band.BandSetup
 import com.macedonga.visor.data.band.Bands
+import com.macedonga.visor.data.components.AppComponents
 import com.macedonga.visor.data.developer.DeveloperMode
 import com.macedonga.visor.data.display.CaptionPacks
 import com.macedonga.visor.data.display.CaptionTranscripts
@@ -167,6 +167,7 @@ import com.macedonga.visor.domain.repository.setup.GlassesScanRepository
 import com.macedonga.visor.domain.repository.setup.ProvisioningRepository
 import com.macedonga.visor.domain.repository.update.StarAskRepository
 import com.macedonga.visor.domain.repository.update.UpdateRepository
+import com.macedonga.visor.entry.EntryComponents
 import com.macedonga.visor.entry.ServiceControl
 import com.macedonga.visor.entry.WidgetAndTile
 import dagger.Binds
@@ -179,6 +180,8 @@ import dagger.hilt.components.SingletonComponent
 @Module
 @InstallIn(SingletonComponent::class)
 interface RepositoryModule {
+    @Binds
+    fun appComponents(it: EntryComponents): AppComponents
     @Binds
     fun accountLinking(it: AccountLinking): AccountLinkRepository
     @Binds
@@ -240,7 +243,7 @@ interface RepositoryModule {
     @Binds
     fun importChoice(it: ImportChoice): ImportChoiceRepository
     @Binds
-    fun installedApps(it: InstalledApps): InstalledAppRepository<ImageBitmap>
+    fun installedApps(it: InstalledApps): InstalledAppRepository<Bitmap>
     @Binds
     fun kitGrants(it: KitGrants): KitGrantRepository
     @Binds
@@ -285,7 +288,7 @@ interface RepositoryModule {
     @Binds
     fun logExport(it: LogExport): LogExportRepository
     @Binds
-    fun looks(it: Looks): LookRepository<ImageBitmap>
+    fun looks(it: Looks): LookRepository<Bitmap>
     @Binds
     fun mcpHub(it: McpHub): McpRepository
     @Binds
