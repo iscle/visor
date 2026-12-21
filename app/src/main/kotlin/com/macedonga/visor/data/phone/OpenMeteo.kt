@@ -3,12 +3,13 @@ package com.macedonga.visor.data.phone
 import androidx.annotation.StringRes
 import com.macedonga.visor.R
 import com.macedonga.visor.data.http.call
+import com.macedonga.visor.data.http.send
 import com.macedonga.visor.data.http.text
-import com.macedonga.visor.data.http.within
 import com.macedonga.visor.domain.util.LooseList
 import com.macedonga.visor.domain.util.LooseString
 import com.macedonga.visor.domain.util.VisorJson
 import com.macedonga.visor.kit.protocol.LayoutIconName
+import io.ktor.client.HttpClient
 import java.net.URLEncoder
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -17,11 +18,10 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import okhttp3.OkHttpClient
 
 /** The weather from Open-Meteo (open-meteo.com): free, with no key and no account. Blocking: call it off the main thread. */
 @Singleton
-class OpenMeteo @Inject constructor(private val http: OkHttpClient) {
+class OpenMeteo @Inject constructor(private val http: HttpClient) {
     class Place(val name: String, val latitude: Double, val longitude: Double)
     class Hour(val time: LocalDateTime, val celsius: Double, val sky: Sky, val day: Boolean)
     class Day(val date: LocalDate, val high: Double, val low: Double, val sky: Sky, val rain: Int?)
@@ -85,7 +85,7 @@ class OpenMeteo @Inject constructor(private val http: OkHttpClient) {
     private class Refusal(@Serializable(LooseString::class) val reason: String = "")
 
     /** The town or city [name] the wearer said, named in [language], or null when Open-Meteo knows none. */
-    fun place(name: String, language: String): Place? {
+    suspend fun place(name: String, language: String): Place? {
         val answer = get(
             "https://geocoding-api.open-meteo.com/v1/search?count=1&format=json&language=$language&name=" + URLEncoder.encode(
                 name,
@@ -102,7 +102,7 @@ class OpenMeteo @Inject constructor(private val http: OkHttpClient) {
     }
 
     /** Now, the next [HOURS] hours and [days] days from today at [place], in its own time zone. */
-    fun forecast(place: Place, days: Int): Forecast {
+    suspend fun forecast(place: Place, days: Int): Forecast {
         val text = get(
             "https://api.open-meteo.com/v1/forecast?latitude=%.2f&longitude=%.2f&timezone=auto&forecast_days=%d&forecast_hours=%d".format(
                 Locale.ROOT, place.latitude, place.longitude, days, HOURS + 1,
@@ -148,9 +148,10 @@ class OpenMeteo @Inject constructor(private val http: OkHttpClient) {
         )
     }
 
-    private fun get(url: String): String {
-        val (code, body) = http.within(TIMEOUT_MS, TIMEOUT_MS).call(url)
-            .execute().use { it.code to it.text() }
+    private suspend fun get(url: String): String {
+        val answer = http.send(url, TIMEOUT_MS, TIMEOUT_MS)
+        val code = answer.status.value
+        val body = answer.text()
         if (code !in 200..299) error(
             runCatching { VisorJson.decodeFromString<Refusal>(body).reason }.getOrNull()
                 ?.ifBlank { null } ?: "HTTP $code")

@@ -2,11 +2,14 @@ package com.macedonga.visor
 
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
-import com.macedonga.visor.data.assistant.ModelList
 import com.macedonga.visor.data.assistant.CloudSpeech
+import com.macedonga.visor.data.assistant.ModelList
 import com.macedonga.visor.data.http.call
+import com.macedonga.visor.data.http.fetchText
 import com.macedonga.visor.data.http.read
 import com.macedonga.visor.data.http.readEvents
+import com.macedonga.visor.data.http.send
+import com.macedonga.visor.data.http.text
 import com.macedonga.visor.data.http.within
 import com.macedonga.visor.data.internet.DataFetcher
 import com.macedonga.visor.data.internet.PhoneHttpRelay
@@ -30,6 +33,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
@@ -98,6 +102,54 @@ class HttpTest {
             server.requests.clear()
             assertEquals(code to 1, post() to server.requests.size)
         }
+    }
+
+    @Test fun `a Ktor request as Android sent it`() = runBlocking {
+        answer = { Reply(body = "ok") }
+        suspend fun send(headers: Map<String, String>, body: String?) =
+            FakeHttp.ktor.send(server.url, 1_000, 1_000, headers, body?.toByteArray()).text().let { server.requests.last() }
+        send(emptyMap(), null).run {
+            assertEquals("GET /", toString())
+            assertEquals("Dalvik/2.1.0 (Linux; Ph?ne)", header("User-Agent"))
+            assertNull(header("Content-Type"))
+        }
+        send(mapOf("user-agent" to "Visor", "content-type" to "application/json", "X-Key" to " k\t1\r\n"), "{}").run {
+            assertEquals(listOf("POST /", "{}", "Visor", "application/json", "2", "k\t1"), listOf(toString(), body, header("User-Agent"), header("Content-Type"), header("Content-Length"), header("X-Key")))
+        }
+        assertEquals("application/x-www-form-urlencoded", send(emptyMap(), "a=1").header("Content-Type"))
+        assertTrue(runCatching { send(mapOf("X-Key" to "a\r\nX-B: 1"), null) }.exceptionOrNull() is IllegalArgumentException)
+        // Sent, OkHttp would refuse it with an error no caller expects.
+        assertTrue(runCatching { send(mapOf("X-Key" to "caf\u00e9"), null) }.exceptionOrNull() is IOException)
+        for (bad in listOf("", "nonsense", "ftp://a.b", "http://", "http://a b/")) {
+            assertTrue(bad, runCatching { FakeHttp.ktor.send(bad, 1_000, 1_000) }.exceptionOrNull() is IOException)
+        }
+    }
+
+    @Test fun `a Ktor question is sent again on a dead connection, and not where a redirect points`() = runBlocking {
+        suspend fun post() = FakeHttp.ktor.send(server.url, 1_000, 1_000, body = "q".toByteArray()).status.value
+        answer = { Reply() }
+        assertEquals(200, post())
+        answer = { if (server.requests.size == 2) throw IOException() else Reply() }
+        assertEquals(200, post())
+        assertEquals(listOf("q", "q", "q"), server.requests.map { it.body })
+        for ((code, header) in listOf(307 to "Location", 308 to "Location", 503 to "Retry-After")) {
+            answer = { Reply(code, headers = listOf(header to if (code == 503) "0" else "/else")) }
+            server.requests.clear()
+            assertEquals(code to 1, post() to server.requests.size)
+        }
+        // A GET follows, as OkHttp does.
+        answer = { if (it.path == "/a") Reply(302, headers = listOf("Location" to "/b")) else Reply(body = it.path) }
+        assertEquals("/b", FakeHttp.ktor.send(server.url + "/a", 1_000, 1_000).text())
+    }
+
+    @Test fun `Ktor answers are not errors, and a cancelled one is gone`() = runBlocking {
+        answer = { Reply(500, "no") }
+        assertEquals(500 to "no", FakeHttp.ktor.send(server.url, 1_000, 1_000).let { it.status.value to it.text() })
+        assertTrue(runCatching { FakeHttp.ktor.fetchText(server.url, 1_000) }.exceptionOrNull() is IOException)
+        answer = { Reply(body = "late").also { Thread.sleep(5_000) } }
+        val asking = launch(Dispatchers.IO) { FakeHttp.ktor.send(server.url, 1_000, 10_000) }
+        while (server.requests.size < 3) Thread.sleep(10)
+        withTimeout(2_000) { asking.cancelAndJoin() }
     }
 
     @Test fun `a header's loose ends are cut off`() =

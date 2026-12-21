@@ -4,6 +4,8 @@ import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.Responder
 import com.macedonga.visor.data.http.fetchText
+import com.macedonga.visor.data.http.send
+import com.macedonga.visor.data.http.text
 import com.macedonga.visor.data.internet.RequestLog
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.phone.PhonePosition
@@ -21,6 +23,7 @@ import com.macedonga.visor.domain.util.LooseLong
 import com.macedonga.visor.domain.util.LooseObject
 import com.macedonga.visor.domain.util.LooseString
 import com.macedonga.visor.domain.util.VisorJson
+import io.ktor.client.HttpClient
 import java.io.IOException
 import java.net.URLEncoder
 import java.util.Locale
@@ -37,7 +40,6 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.jsonArray
-import okhttp3.OkHttpClient
 
 /** svc55072, place search: Nominatim places around the phone, nearest first; a prewarm gets none at once and fills the cache. */
 @Singleton
@@ -45,7 +47,7 @@ class PlaceSearch @Inject constructor(
     private val position: PhonePosition,
     private val requests: RequestLog,
     private val log: EventLog,
-    private val http: OkHttpClient,
+    private val http: HttpClient,
     scopes: CoroutineScopes,
 ) : Responder {
     private val scope = scopes.io("Place search") { log.add("Place search: failed: $it") }
@@ -315,7 +317,7 @@ class PlaceSearch @Inject constructor(
         private const val MAX_RESULTS = 10
         private const val CACHE_MS = 5 * 60_000L
         private const val CACHE_SIZE = 10
-        private const val TIMEOUT_MS = 12_000
+        private const val TIMEOUT_MS = 12_000L
         private const val WALK_MPS = 1.3
 
         // The kinds of place whose type is worth showing as the place's category.

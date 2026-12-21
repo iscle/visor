@@ -4,6 +4,11 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
 import dagger.hilt.android.qualifiers.ApplicationContext
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.okhttp.OkHttp
+import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.plugins.api.createClientPlugin
+import io.ktor.http.HttpHeaders
 import java.io.IOException
 import java.net.MalformedURLException
 import java.util.concurrent.TimeUnit
@@ -42,9 +47,30 @@ class Http @Inject constructor(@ApplicationContext private val context: Context)
         .followSslRedirects(false)
         // A long question or photo takes the time the network needs.
         .writeTimeout(0, TimeUnit.MILLISECONDS)
+        // Whoever made the request, its body is [Bytes], so the rule below holds for Ktor's too.
+        .addInterceptor { chain -> chain.proceed(chain.request().withBytes()) }
         // Before OkHttp looks at the answer, and so whether to follow it.
         .addNetworkInterceptor { chain -> chain.proceed(chain.request()).also { (chain.request().body as? Bytes)?.answered = true } }
         .build()
+
+    /**
+     * [client] under Ktor's API: OkHttp alone follows redirects, by its rules above; Android's user agent unless a
+     * request names one; and an answer is never an error by itself. Never closed: that would stop [client]'s threads.
+     */
+    val ktor: HttpClient = HttpClient(OkHttp) {
+        engine {
+            preconfigured = client
+            // The engine turns OkHttp's own off, for Ktor's; back as [client] has them.
+            config {
+                followRedirects(client.followRedirects)
+                followSslRedirects(client.followSslRedirects)
+            }
+        }
+        expectSuccess = false
+        followRedirects = false
+        install(HttpTimeout)
+        install(ANDROID_AGENT)
+    }
 
     /** Lets go of idle connections when the phone changes network: one may hang on a Wi-Fi that lost its internet. */
     fun followNetwork() {
@@ -76,7 +102,7 @@ suspend fun OkHttpClient.fetchText(url: String, timeoutMs: Int, headers: Map<Str
 private fun request(url: String, headers: Map<String, String>, body: ByteArray?, method: String): Request {
     val address = url.toHttpUrlOrNull() ?: throw MalformedURLException("not a web address")
     val all = Headers.Builder()
-    System.getProperty("http.agent")?.let { all["User-Agent"] = it.replace(NOT_ASCII, "?") }
+    androidAgent()?.let { all["User-Agent"] = it }
     for ((name, given) in headers) {
         val value = given.trim()
         // OkHttp's own check would also refuse what is not ASCII, such as an accent in a key typed wrong.
@@ -85,6 +111,17 @@ private fun request(url: String, headers: Map<String, String>, body: ByteArray?,
     }
     return Request.Builder().url(address).headers(all.build()).method(method, body?.let { Bytes(it, FORM.takeIf { all["Content-Type"] == null }) }).build()
 }
+
+/** Android's user agent on a request that names none. */
+private val ANDROID_AGENT = createClientPlugin("AndroidAgent") {
+    onRequest { request, _ ->
+        val agent = androidAgent()
+        if (agent != null && HttpHeaders.UserAgent !in request.headers) request.headers[HttpHeaders.UserAgent] = agent
+    }
+}
+
+/** Android's own user agent, with what a header cannot carry as `?`; none on a JVM that sets none. */
+private fun androidAgent(): String? = System.getProperty("http.agent")?.replace(NOT_ASCII, "?")
 
 private val NOT_ASCII = Regex("[^ -~]")
 private val FORM = "application/x-www-form-urlencoded".toMediaType()
@@ -100,6 +137,14 @@ private class Bytes(private val bytes: ByteArray, private val type: MediaType?) 
     override fun contentLength() = bytes.size.toLong()
     override fun isOneShot() = answered
     override fun writeTo(sink: BufferedSink) { sink.write(bytes) }
+}
+
+/** This request with its body as [Bytes]; one that is already, streams or is sent once is left as it is. */
+private fun Request.withBytes(): Request {
+    val given = body ?: return this
+    if (given is Bytes || given.isDuplex() || given.isOneShot()) return this
+    val bytes = Buffer().also(given::writeTo).readByteArray()
+    return newBuilder().method(method, Bytes(bytes, given.contentType())).build()
 }
 
 /** Runs the call, cancelled for real with the coroutine; [take] gets the response, which is closed after. */

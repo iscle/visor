@@ -3,6 +3,7 @@ package com.macedonga.visor
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.macedonga.visor.data.http.Http
+import io.ktor.client.HttpClient
 import java.io.IOException
 import java.util.Collections
 import okhttp3.Interceptor
@@ -45,8 +46,16 @@ object FakeHttp {
     val client: OkHttpClient
         get() = (if (ApplicationProvider.getApplicationContext<Context>() is VisorApp) graph().httpClient() else own).also(::cover)
 
+    /** [client] under Ktor, as the graph hands it out. */
+    val ktor: HttpClient
+        get() {
+            client
+            return if (ApplicationProvider.getApplicationContext<Context>() is VisorApp) graph().ktorClient() else ownHttp.ktor
+        }
+
     // It keeps no context, so one serves every test.
-    private val own by lazy { Http(ApplicationProvider.getApplicationContext()).client }
+    private val ownHttp by lazy { Http(ApplicationProvider.getApplicationContext()) }
+    private val own get() = ownHttp.client
 
     /**
      * Puts the fake behind [client], the one a graph hands out, in place: what Hilt handed out before the test began is

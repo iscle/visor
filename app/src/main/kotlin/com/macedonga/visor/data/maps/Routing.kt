@@ -7,6 +7,7 @@ import com.macedonga.visor.data.http.text
 import com.macedonga.visor.domain.util.LooseString
 import com.macedonga.visor.domain.util.VisorJson
 import dagger.hilt.android.qualifiers.ApplicationContext
+import io.ktor.client.HttpClient
 import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -18,7 +19,6 @@ import kotlin.math.roundToLong
 import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlinx.serialization.Serializable
-import okhttp3.OkHttpClient
 
 data class LatLng(val lat: Double, val lng: Double)
 
@@ -121,7 +121,7 @@ enum class Mode(val path: String, val profile: String) {
 
 /** Routes from the OpenStreetMap community's public OSRM server. */
 @Singleton
-class OsrmRouter @Inject constructor(@ApplicationContext private val context: Context, private val http: OkHttpClient) {
+class OsrmRouter @Inject constructor(@ApplicationContext private val context: Context, private val http: HttpClient) {
     /** Throws when the network fails or the server finds no route. */
     suspend fun route(from: LatLng, to: LatLng, mode: Mode = Mode.WALK): Route = parse(
         http.fetchText(
@@ -274,7 +274,7 @@ class OsrmRouter @Inject constructor(@ApplicationContext private val context: Co
     }
 
     private companion object {
-        const val TIMEOUT_MS = 15_000
+        const val TIMEOUT_MS = 15_000L
     }
 }
 

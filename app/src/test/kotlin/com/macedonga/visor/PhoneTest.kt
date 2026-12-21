@@ -32,7 +32,7 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class PhoneTest {
-    private val weather: OpenMeteo get() = OpenMeteo(FakeHttp.client)
+    private val weather: OpenMeteo get() = OpenMeteo(FakeHttp.ktor)
 
     private val app by lazy { ApplicationProvider.getApplicationContext<VisorApp>() }
     private val reach by lazy { EntryPointAccessors.fromApplication(app, AppReach::class.java) }
@@ -46,7 +46,7 @@ class PhoneTest {
 
     @After fun offline() = FakeHttp.stop()
 
-    @Test fun `a place by name, with its country`() {
+    @Test fun `a place by name, with its country`() = runBlocking {
         answer(200, """{"results":[{"name":"Skopje","country":"North Macedonia","latitude":42.0,"longitude":21.43}]}""")
         assertEquals(Triple("Skopje, North Macedonia", 42.0, 21.43), weather.place("skop je", "en")!!.run { Triple(name, latitude, longitude) })
         assertEquals(listOf("https://geocoding-api.open-meteo.com/v1/search?count=1&format=json&language=en&name=skop+je"), asked)
@@ -56,7 +56,7 @@ class PhoneTest {
         assertEquals(null, weather.place("nowhere", "en"))
     }
 
-    @Test fun `the forecast, its missing rain left unknown`() {
+    @Test fun `the forecast, its missing rain left unknown`() = runBlocking {
         val times = (10..17).map { "\"2026-05-01T$it:00\"" }
         answer(
             200,
@@ -77,7 +77,7 @@ class PhoneTest {
         assertEquals(listOf(null), weather.forecast(OpenMeteo.Place("x", 0.0, 0.0), 1).days.map { it.rain })
     }
 
-    @Test fun `a refusal in the weather's own words`() {
+    @Test fun `a refusal in the weather's own words`() = runBlocking {
         answer(400, """{"error":true,"reason":"Too many days"}""")
         assertEquals("Too many days", runCatching { weather.place("x", "en") }.exceptionOrNull()?.message)
         answer(502, "<html>")

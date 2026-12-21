@@ -52,6 +52,7 @@ import com.macedonga.visor.domain.repository.assistant.AssistantRepository
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import io.ktor.client.HttpClient
 import okhttp3.OkHttpClient
 
 /** Every class that keeps a setting, and what the tests need to work them; never built into a release. */
@@ -60,6 +61,7 @@ import okhttp3.OkHttpClient
 interface StoreReach {
     fun stores(): Stores
     fun httpClient(): OkHttpClient
+    fun ktorClient(): HttpClient
     fun metaGraph(): MetaGraph
     fun assistantRepository(): AssistantRepository
     fun airship(): AirshipReceiver

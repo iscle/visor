@@ -150,7 +150,7 @@ class OnlineBytesTest {
 
     @Test
     fun `places found, with and without the phone's position`() = lineTest { line ->
-        val search = PlaceSearch(PhonePosition(app), requests, log, FakeHttp.client, testScopes())
+        val search = PlaceSearch(PhonePosition(app), requests, log, FakeHttp.ktor, testScopes())
         suspend fun ask(query: String, rest: ByteArray = ByteArray(0)) = line.ask(search, PlaceSearch.SVC, 1, Pb.text(1, query) + rest)
         ask("bar"); line.pinNext("places offline")
         online { FakeHttp.Reply("no json") }
@@ -172,7 +172,7 @@ class OnlineBytesTest {
         {"name":"","distance":0.0,"duration":0.0,"maneuver":{"type":"arrive","modifier":"right","location":[9.0,45.002]}}]}]}]}"""
 
     private fun navigation(glasses: GlassesConnection): Navigation {
-        val position = PhonePosition(app); val router = OsrmRouter(app, FakeHttp.client)
+        val position = PhonePosition(app); val router = OsrmRouter(app, FakeHttp.ktor)
         return Navigation(app, { glasses }, position, router, requests, { MapsConstellation(app, position, router, log, testScopes()) }, log, testScopes())
     }
 

@@ -91,6 +91,7 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import io.ktor.client.HttpClient
 import java.io.File
 import javax.inject.Provider
 import javax.inject.Singleton
@@ -104,6 +105,9 @@ object ConnectionModule {
 
     @Provides
     fun httpClient(http: Http): OkHttpClient = http.client
+
+    @Provides
+    fun ktorClient(http: Http): HttpClient = http.ktor
 
     /** The sealed store, in the app's own files directory. */
     @Provides

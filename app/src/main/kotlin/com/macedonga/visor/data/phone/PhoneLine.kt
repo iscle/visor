@@ -28,6 +28,7 @@ import com.macedonga.visor.data.assistant.HandsetDone
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.di.IoDispatcher
 import com.macedonga.visor.domain.repository.assistant.ReminderRepository
+import com.macedonga.visor.domain.util.runSuspendCatching
 import com.macedonga.visor.util.allows
 import com.macedonga.visor.util.temperatureWords
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -262,7 +263,7 @@ class PhoneLine @Inject constructor(
     override suspend fun weather(place: String, days: Int): HandsetDone =
         withContext(ioDispatcher) {
             val spot = if (place.isNotEmpty()) {
-                runCatching { weather.place(place, Locale.getDefault().language) }
+                runSuspendCatching { weather.place(place, Locale.getDefault().language) }
                     .getOrElse {
                         return@withContext HandsetDone(
                             "The weather service did not answer: ${it.message}.",
@@ -290,7 +291,7 @@ class PhoneLine @Inject constructor(
                     Math.round(fix.latitude * 100) / 100.0, Math.round(fix.longitude * 100) / 100.0,
                 )
             }
-            val f = runCatching { weather.forecast(spot, days) }
+            val f = runSuspendCatching { weather.forecast(spot, days) }
                 .getOrElse {
                     return@withContext HandsetDone(
                         "The weather could not be fetched: ${it.message}.",

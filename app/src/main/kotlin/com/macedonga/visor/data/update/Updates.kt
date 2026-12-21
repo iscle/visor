@@ -9,9 +9,8 @@ import android.content.Intent
 import com.macedonga.visor.BuildConfig
 import com.macedonga.visor.MainActivity
 import com.macedonga.visor.R
-import com.macedonga.visor.data.http.call
+import com.macedonga.visor.data.http.send
 import com.macedonga.visor.data.http.text
-import com.macedonga.visor.data.http.within
 import com.macedonga.visor.data.storage.Shelf
 import com.macedonga.visor.data.storage.Stores
 import com.macedonga.visor.di.CoroutineScopes
@@ -22,7 +21,9 @@ import com.macedonga.visor.domain.repository.update.UpdateRepository
 import com.macedonga.visor.domain.util.LooseList
 import com.macedonga.visor.domain.util.LooseString
 import com.macedonga.visor.domain.util.VisorJson
+import com.macedonga.visor.domain.util.runSuspendCatching
 import dagger.hilt.android.qualifiers.ApplicationContext
+import io.ktor.client.HttpClient
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.Job
@@ -35,14 +36,13 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import okhttp3.OkHttpClient
 
 /** Asks GitHub for the latest release twice a day while Visor runs, and tells once about each newer one. */
 @Singleton
 class Updates @Inject constructor(
     @ApplicationContext private val context: Context,
     stores: Stores,
-    private val http: OkHttpClient,
+    private val http: HttpClient,
     scopes: CoroutineScopes
 ) : UpdateRepository {
     private val saved = stores.part(Shelf.SETTINGS, "updates", Checked())
@@ -81,7 +81,7 @@ class Updates @Inject constructor(
     private suspend fun check() = checking.withLock {
         if (!BuildConfig.TAGGED) return@withLock
         // Offline or rate limited: the next tick tries again.
-        val latest = runCatching { latest() }.getOrNull() ?: return@withLock
+        val latest = runSuspendCatching { latest() }.getOrNull() ?: return@withLock
         saved.update { it.copy(at = System.currentTimeMillis(), latest = latest) }
         val newer = latest.takeIf { newerThan(it.version, BuildConfig.VERSION_NAME) }
         _newer.value = newer
@@ -119,14 +119,10 @@ class Updates @Inject constructor(
         @SerialName("browser_download_url") @Serializable(LooseString::class) val url: String = "",
     )
 
-    private fun latest(): Release? {
-        val latest = http.within(10_000, 10_000).call(
-            LATEST,
-            mapOf("Accept" to "application/vnd.github+json", "User-Agent" to "Visor")
-        ).execute().use {
-            if (it.code != 200) return null
-            VisorJson.decodeFromString<Latest>(it.text())
-        }
+    private suspend fun latest(): Release? {
+        val answer = http.send(LATEST, 10_000, 10_000, mapOf("Accept" to "application/vnd.github+json", "User-Agent" to "Visor"))
+        if (answer.status.value != 200) return null
+        val latest = VisorJson.decodeFromString<Latest>(answer.text())
         val apk = latest.assets.firstOrNull { it.name.endsWith(".apk") }
         return Release(
             checkNotNull(latest.tag).removePrefix("v"),
