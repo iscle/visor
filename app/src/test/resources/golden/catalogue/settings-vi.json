@@ -1,0 +1,254 @@
+[
+    [
+        "Text sent to the assistant, without speaking, when a press of the action button runs Custom prompt.",
+        "Văn bản gửi tới trợ lý mà không cần nói, khi nút tác vụ chạy Lời nhắc tùy chỉnh."
+    ],
+    [
+        "What holding the action button does, such as starting Meta AI, Live AI or a capture.",
+        "Giữ nút tác vụ sẽ làm gì, như mở Meta AI, Live AI hay bắt đầu chụp."
+    ],
+    [
+        "What one press of the action button does, such as Meta AI, a capture, a call or your music app.",
+        "Nhấn nút tác vụ một lần sẽ làm gì: Meta AI, chụp, gọi điện hay ứng dụng nhạc."
+    ],
+    [
+        "Lets you ask the assistant questions, including about what you see; off turns it off on the glasses.",
+        "Cho phép hỏi trợ lý, kể cả về những gì bạn thấy; tắt thì trợ lý tắt trên kính."
+    ],
+    [
+        "Keeps the mic open briefly after an answer so you can ask a follow-up without saying \"Hey Meta\".",
+        "Giữ micro mở một lúc sau câu trả lời để hỏi tiếp mà không cần nói \"Hey Meta\"."
+    ],
+    [
+        "Lets Meta keep recordings of what you say to Meta AI; Meta's app no longer offers a way to refuse.",
+        "Cho Meta lưu bản ghi những gì bạn nói với Meta AI; ứng dụng Meta không còn cho từ chối."
+    ],
+    [
+        "Lets Meta keep a written copy of your voice requests, with related data, to improve its products.",
+        "Cho Meta lưu bản viết các yêu cầu giọng nói và dữ liệu liên quan để cải thiện sản phẩm."
+    ],
+    [
+        "Holds notifications while you're speaking and plays them once you've stopped.",
+        "Giữ thông báo khi bạn đang nói và phát khi bạn nói xong."
+    ],
+    [
+        "Cuts background noise from video sound when Meta's app imports it; the glasses and Visor don't.",
+        "Lọc tiếng ồn nền khỏi âm thanh video khi ứng dụng Meta nhập; kính và Visor không làm việc này."
+    ],
+    [
+        "Lets music and other audio keep playing while you record a video; it may be heard in the clip.",
+        "Nhạc và âm thanh khác vẫn phát khi bạn quay; có thể lọt vào video."
+    ],
+    [
+        "Pauses music when you take the glasses off and resumes it when you put them back on.",
+        "Tạm dừng nhạc khi tháo kính và phát tiếp khi đeo lại."
+    ],
+    [
+        "Raises or lowers the volume to suit the noise around you; your audio isn't recorded or kept.",
+        "Tăng giảm âm lượng theo tiếng ồn xung quanh; âm thanh không bị ghi lại hay lưu."
+    ],
+    [
+        "Only marks battery saver as on: Visor doesn't turn things off for you the way Meta's app does.",
+        "Chỉ đánh dấu tiết kiệm pin đang bật: Visor không tự tắt gì như ứng dụng Meta."
+    ],
+    [
+        "Describes objects, signs and people in more detail; it can be wrong, so it's not a mobility aid.",
+        "Mô tả kỹ hơn đồ vật, biển báo và người; có thể sai nên không dùng để hỗ trợ đi lại."
+    ],
+    [
+        "Turn off to make the touchpad ignore touches and avoid accidental gestures, until you fold the arms.",
+        "Tắt để bàn cảm ứng bỏ qua thao tác chạm, tránh nhầm lẫn, cho đến khi gập gọng."
+    ],
+    [
+        "New photos and videos in portrait (3:4) or landscape (4:3); landscape allows standard quality only.",
+        "Ảnh và video mới theo dọc (3:4) hay ngang (4:3); quay ngang chỉ có chất lượng chuẩn."
+    ],
+    [
+        "Briefly shows what you just captured on the display, so you can check or share it right away.",
+        "Hiện nhanh ảnh vừa chụp trên màn hình để xem hoặc chia sẻ ngay."
+    ],
+    [
+        "Sets whether a press of the capture button takes a photo or starts a video; holding does the other.",
+        "Chọn nhấn nút chụp để chụp ảnh hay quay video; giữ nút sẽ làm việc còn lại."
+    ],
+    [
+        "The camera mode the action button starts when set to capture, such as hyperlapse or slow motion.",
+        "Chế độ camera mà nút tác vụ bật khi đặt là chụp, như hyperlapse hay quay chậm."
+    ],
+    [
+        "Lets photos and videos go to Meta's cloud for AI processing and brief storage; autocapture needs it.",
+        "Gửi ảnh và video lên đám mây Meta để xử lý AI và lưu tạm; tự động chụp cần tính năng này."
+    ],
+    [
+        "Gives longer, more descriptive answers about your surroundings during Live AI sessions.",
+        "Câu trả lời dài và chi tiết hơn về xung quanh trong Live AI."
+    ],
+    [
+        "Shares extra data with Meta, like how often you wear the glasses on your head; Early Access needs it.",
+        "Chia sẻ thêm dữ liệu với Meta, như mức thường đẩy kính lên đầu; cần cho Truy cập sớm."
+    ],
+    [
+        "How strongly videos are steadied, from smoothest to most natural; applied when videos are imported.",
+        "Mức chống rung video, từ mượt nhất đến tự nhiên nhất; áp dụng khi nhập video."
+    ],
+    [
+        "Speaks a heads-up on the glasses before events in your connected calendar.",
+        "Nhắc bằng giọng nói trên kính trước các sự kiện trong lịch đã kết nối."
+    ],
+    [
+        "Includes the event's name, time and place in calendar alerts; off, you only hear when it starts.",
+        "Gồm tên, giờ và địa điểm sự kiện; tắt thì chỉ nghe giờ bắt đầu."
+    ],
+    [
+        "No known effect: neither the glasses nor Meta's app act on this switch yet.",
+        "Chưa có tác dụng: cả kính lẫn ứng dụng Meta đều chưa dùng cài đặt này."
+    ],
+    [
+        "Allows Live AI sessions, which keep the camera and mic on so you can talk freely; uses more battery.",
+        "Cho phép phiên Live AI, giữ camera và micro bật để trò chuyện tự do; tốn pin hơn."
+    ],
+    [
+        "Runs Live AI sessions with the camera off, so you talk with the assistant by voice alone.",
+        "Live AI với camera tắt, chỉ trò chuyện bằng giọng nói."
+    ],
+    [
+        "An older switch for Meta AI using your location; these glasses ignore it, so it changes nothing.",
+        "Cài đặt cũ cho Meta AI dùng vị trí; kính này bỏ qua nên không thay đổi gì."
+    ],
+    [
+        "An older location switch these glasses ignore; your phone's location permission decides instead.",
+        "Cài đặt vị trí cũ mà kính này bỏ qua; quyền vị trí của điện thoại sẽ quyết định."
+    ],
+    [
+        "Straightens tilted photos and videos while they're processed for import; only new captures change.",
+        "Làm thẳng ảnh và video bị nghiêng khi xử lý lúc nhập; chỉ áp dụng cho ảnh mới."
+    ],
+    [
+        "An older cloud media switch; Meta's app now shows Cloud media instead, which is what features check.",
+        "Cài đặt đám mây cũ; ứng dụng Meta giờ hiện Phương tiện đám mây, là thứ được kiểm tra."
+    ],
+    [
+        "Crops out a hat brim or hair that blocks the edge of the camera, as new captures are imported.",
+        "Cắt bỏ vành mũ hay tóc che mép camera khi nhập ảnh mới."
+    ],
+    [
+        "Plays the same sound in both speakers instead of stereo, useful if you hear better on one side.",
+        "Phát cùng âm thanh ở cả hai loa thay vì stereo, hữu ích nếu bạn nghe rõ một bên hơn."
+    ],
+    [
+        "Reduces the smearing in videos when you or what you film moves quickly.",
+        "Giảm nhòe trong video khi bạn hoặc vật được quay chuyển động nhanh."
+    ],
+    [
+        "Keeps music playing while you record video instead of pausing it; the music may be picked up.",
+        "Nhạc vẫn phát khi bạn quay video thay vì tạm dừng; có thể bị thu vào."
+    ],
+    [
+        "How long announcements stay quiet when you pause them without saying for how long.",
+        "Thông báo im lặng bao lâu khi bạn tạm dừng mà không nói thời gian."
+    ],
+    [
+        "Lets you ask about what you see without saying \"look\"; the assistant may use the camera on its own.",
+        "Hỏi về những gì bạn thấy mà không cần nói \"nhìn\"; trợ lý có thể tự dùng camera."
+    ],
+    [
+        "Sets how bright the glasses' notification light is; Automatic adjusts it for you.",
+        "Độ sáng đèn thông báo của kính; Tự động sẽ tự điều chỉnh."
+    ],
+    [
+        "Volume of the glasses' own system sounds, such as the camera shutter and low-battery warnings.",
+        "Âm lượng âm thanh hệ thống của kính, như tiếng chụp và cảnh báo pin yếu."
+    ],
+    [
+        "Plays a warning sound when hair, a hat or something else blocks the camera as you capture.",
+        "Phát âm cảnh báo khi tóc, mũ hay vật khác che camera lúc chụp."
+    ],
+    [
+        "Not used by these glasses: phone unlock follows the Verified sessions setting instead.",
+        "Kính này không dùng: mở khóa bằng điện thoại theo cài đặt Phiên đã xác minh."
+    ],
+    [
+        "Lets the glasses' always-on AI camera take pictures in the background for Meta AI features.",
+        "Cho camera AI luôn bật chụp ảnh nền cho các tính năng Meta AI."
+    ],
+    [
+        "What the quick actions gesture does with your chosen contact: send a text, a voice message or call.",
+        "Cử chỉ tác vụ nhanh làm gì với liên hệ đã chọn: nhắn tin, tin nhắn thoại hay gọi."
+    ],
+    [
+        "Each photo also keeps a moment of extra frames, so you can pick a better shot later.",
+        "Mỗi ảnh lưu thêm vài khung hình, để sau chọn tấm đẹp hơn."
+    ],
+    [
+        "Higher modes use more battery and storage, work in portrait only and limit videos to 3 minutes.",
+        "Chế độ cao tốn pin và dung lượng hơn, chỉ quay dọc và giới hạn video 3 phút."
+    ],
+    [
+        "Reverses the direction of forward and back swipes on the touchpad of glasses with a display.",
+        "Đảo chiều vuốt tới và lui trên bàn cảm ứng của kính có màn hình."
+    ],
+    [
+        "Reverses the direction of up and down swipes on the touchpad of glasses with a display.",
+        "Đảo chiều vuốt lên và xuống trên bàn cảm ứng của kính có màn hình."
+    ],
+    [
+        "Silences call ringing, spoken notifications, call announcements and alert sounds on the glasses.",
+        "Tắt tiếng chuông gọi, đọc thông báo, báo cuộc gọi và âm cảnh báo trên kính."
+    ],
+    [
+        "Lets Neural Band gestures control music, calls and volume while the glasses' display is off.",
+        "Cho phép cử chỉ Neural Band điều khiển nhạc, cuộc gọi và âm lượng khi màn hình tắt."
+    ],
+    [
+        "Audio-only mode: the display stays off and the glasses work like open-ear headphones.",
+        "Chế độ chỉ âm thanh: màn hình tắt, kính hoạt động như tai nghe mở."
+    ],
+    [
+        "Offers AI-suggested quick replies to messages; needs a display and Announce messages turned on.",
+        "Gợi ý trả lời nhanh bằng AI; cần màn hình và bật đọc tin nhắn."
+    ],
+    [
+        "Touching and holding the touchpad plays Spotify picks; needs Spotify linked.",
+        "Chạm và giữ bàn cảm ứng để phát Spotify; cần liên kết Spotify."
+    ],
+    [
+        "What touching and holding the touchpad does, such as starting Meta AI, music or a quick action.",
+        "Chạm và giữ bàn cảm ứng sẽ làm gì, như mở Meta AI, nhạc hay tác vụ nhanh."
+    ],
+    [
+        "Sets how fast the assistant's voice speaks, from 0.75x to 1.75x; 1x is normal.",
+        "Tốc độ giọng nói của trợ lý, từ 0,75x đến 1,75x; 1x là bình thường."
+    ],
+    [
+        "Says who's calling when a call comes in; some firmware announces calls even when this is off.",
+        "Đọc tên người gọi khi có cuộc gọi; một số firmware vẫn đọc dù đã tắt."
+    ],
+    [
+        "Calls, messages and sharing wait until you unlock your phone; taking the glasses off locks them again.",
+        "Cuộc gọi, tin nhắn và chia sẻ chờ bạn mở khóa điện thoại; tháo kính sẽ khóa lại."
+    ],
+    [
+        "Longest a video records before it stops by itself; longer limits use more battery and storage.",
+        "Thời lượng tối đa trước khi video tự dừng; càng dài càng tốn pin và dung lượng."
+    ],
+    [
+        "Which hand the glasses' cameras watch for the wake gesture when hand gestures are on.",
+        "Camera theo dõi tay nào cho cử chỉ đánh thức, khi bật cử chỉ tay."
+    ],
+    [
+        "Starts the assistant when you say \"Hey Meta\"; listening for it costs some battery.",
+        "Bật trợ lý khi bạn nói \"Hey Meta\"; việc lắng nghe tốn một ít pin."
+    ],
+    [
+        "Plays a short sound when the glasses hear \"Hey Meta\", so you know they're listening.",
+        "Phát một âm ngắn khi kính nghe \"Hey Meta\", để bạn biết kính đang nghe."
+    ],
+    [
+        "The glasses ignore this switch; to clear water, fold the arms and hold the action button 3 seconds.",
+        "Kính bỏ qua cài đặt này; để đẩy nước, gập gọng và giữ nút tác vụ 3 giây."
+    ],
+    [
+        "Senses when you wear the glasses and pauses features when they're off; auto-lock contacts need it.",
+        "Nhận biết khi bạn đeo kính và tạm dừng tính năng khi tháo ra; tự khóa cần tính năng này."
+    ]
+]

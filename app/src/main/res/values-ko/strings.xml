@@ -1370,4 +1370,24 @@
     <string name="toolkit_ready_sub">이제 앱이 안경의 화면과 모션을 사용할 수 있습니다.</string>
     <string name="app_language">앱 언어</string>
     <string name="app_language_system">휴대전화 언어</string>
+    <string name="ai_audio_input_sub">모델이 받아쓴 글 대신 목소리를 직접 듣습니다. 오디오를 받는 모델이 필요합니다.</string>
+    <string name="ai_vision_sub">보고 있는 것에 대한 질문에는 안경 카메라로 찍은 사진이 함께 갑니다.</string>
+    <string name="ai_always_photo_sub">보고 있는 것에 대한 질문뿐 아니라 모든 질문에 사진이 함께 갑니다.</string>
+    <string name="ai_voice_photos_sub">요청하면 모델이 사진을 찍을 수 있습니다. 안경의 설정 하나를 켭니다.</string>
+    <string name="ai_quiet_actions_sub">음악 재생처럼 요청한 일이 그대로 되면 음성 답변을 하지 않습니다.</string>
+    <string name="ai_web_sub">제공업체가 지원하면 모델이 답하기 전에 인터넷에서 찾아봅니다.</string>
+    <string name="live_auto_quality_sub">Wi-Fi가 감당할 수 있는 크기와 비트레이트를 Visor가 고르고, 스트리밍 중에 바꿉니다.</string>
+    <string name="phone_steady_sub">안경이 흔들림을 잡지 않은 동영상을 가져올 때 휴대전화가 안정화합니다. 2세대는 기본으로 켜져 있습니다.</string>
+    <string name="keep_on_glasses_sub">끄면 사진과 동영상이 휴대전화로 옮겨진 뒤 안경에서 삭제됩니다. Meta 앱과 같습니다.</string>
+    <string name="live_resolution_sub">화면이 클수록 더 강한 Wi-Fi 연결이 필요하고 안경이 더 빨리 뜨거워집니다.</string>
+    <string name="live_bitrate_sub">높을수록 움직임 속 디테일이 살지만 더 빠른 연결이 필요합니다.</string>
+    <string name="live_frame_rate_sub">30fps는 더 부드럽고, 24fps는 디테일에 더 많은 대역을 남깁니다.</string>
+    <string name="live_manual_now">이미 진행 중인 라이브에도 바로 적용됩니다.</string>
+    <string name="live_replay_sub">지나간 순간을 저장할 수 있도록 휴대전화가 라이브를 얼마나 붙잡아 둘지 정합니다.</string>
+    <string name="live_listen_sub">보는 동안 안경 마이크 소리를 휴대전화에서 들려줍니다. 녹화에는 어느 쪽이든 들어갑니다.</string>
+    <string name="live_wifi_direct_sub">휴대전화가 Wi-Fi 그룹을 열고 안경이 들어옵니다. 어디서나 됩니다.</string>
+    <string name="live_wifi_glasses_sub">안경이 자체 네트워크를 열고 휴대전화가 들어갑니다. Wi-Fi Direct가 자주 멈추면 써 보세요.</string>
+    <string name="live_overlay_readouts_sub">스트림의 크기, 비트레이트, 프레임 속도를 화면 모서리에 보여 줍니다.</string>
+    <string name="live_overlay_heat_sub">안경이 얼마나 뜨거운지와 배터리를 보여 줍니다.</string>
+    <string name="live_overlay_grid_sub">구도를 잡기 쉽도록 화면을 삼등분하는 선입니다.</string>
 </resources>

@@ -1392,4 +1392,24 @@
     <string name="sky_rain">Lluvia</string>
     <string name="sky_snow">Nieve</string>
     <string name="sky_thunderstorm">Tormentas</string>
+    <string name="ai_audio_input_sub">Tu modelo oye tu voz directamente, no una transcripción. Necesita un modelo que acepte audio.</string>
+    <string name="ai_vision_sub">Las preguntas sobre lo que ves llevan una foto de la cámara de las gafas.</string>
+    <string name="ai_always_photo_sub">Cada pregunta lleva también una foto, no solo las que tratan de lo que ves.</string>
+    <string name="ai_voice_photos_sub">Tu modelo puede hacer una foto cuando se la pidas. Activa un ajuste en las gafas.</string>
+    <string name="ai_quiet_actions_sub">Sin respuesta hablada cuando lo que pediste simplemente funcionó, como empezar la música.</string>
+    <string name="ai_web_sub">Tu modelo puede buscar en internet antes de responder, si el proveedor lo ofrece.</string>
+    <string name="live_auto_quality_sub">Visor elige el tamaño y la tasa de bits que admite el Wi-Fi, y los ajusta durante la emisión.</string>
+    <string name="phone_steady_sub">El teléfono estabiliza los vídeos que las gafas no estabilizaron al traerlos. Activado de serie en la Gen 2.</string>
+    <string name="keep_on_glasses_sub">Desactivado, las fotos y vídeos se borran de las gafas cuando ya están en el teléfono, como hace la app de Meta.</string>
+    <string name="live_resolution_sub">Una imagen más grande necesita un Wi-Fi más fuerte y calienta antes las gafas.</string>
+    <string name="live_bitrate_sub">Más alta conserva más detalle en movimiento, pero necesita una conexión más rápida.</string>
+    <string name="live_frame_rate_sub">30 fps se mueve con más fluidez; 24 fps deja más conexión para el detalle.</string>
+    <string name="live_manual_now">Los cambios llegan también a un directo en curso.</string>
+    <string name="live_replay_sub">Cuánto del directo guarda el teléfono, para que puedas guardar un momento después de que pase.</string>
+    <string name="live_listen_sub">Reproduce los micrófonos de las gafas en el teléfono mientras miras. Las grabaciones los incluyen igualmente.</string>
+    <string name="live_wifi_direct_sub">El teléfono abre un grupo Wi-Fi y las gafas se unen. Funciona en cualquier sitio.</string>
+    <string name="live_wifi_glasses_sub">Las gafas abren su propia red y el teléfono se une. Pruébalo si Wi-Fi Direct se atasca.</string>
+    <string name="live_overlay_readouts_sub">El tamaño, la tasa de bits y los fps de la emisión, en una esquina de la imagen.</string>
+    <string name="live_overlay_heat_sub">Lo calientes que están las gafas, y su batería.</string>
+    <string name="live_overlay_grid_sub">Líneas en tercios, para ayudarte a encuadrar.</string>
 </resources>

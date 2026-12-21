@@ -114,6 +114,8 @@ fun GlassesRow(key: String, overline: String? = null) {
         busy && slow -> stringResource(R.string.settings_no_answer)
         else -> null
     }
+    // What it does, under the row; the engineering page has its key and value there instead.
+    val sub = spec.about.takeUnless { engineering }
     val keyLine = if (engineering) "$key = " + (state.stored[key]?.let { "\"$it\"" } ?: stringResource(R.string.settings_raw_default, info?.default ?: "?")) else null
     val dense = engineering
     val long = { host.openDetails(Pin.glassesId(key)) }
@@ -127,7 +129,7 @@ fun GlassesRow(key: String, overline: String? = null) {
         ValueRow(
             spec.label, stringResource(R.string.settings_in_phone_settings),
             onClick = { runCatching { context.startActivity(Intent("com.android.settings.TTS_SETTINGS").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } },
-            onLongClick = long, changed = changed, overline = overline, keyLine = keyLine, problem = problem, dense = dense, busy = busy,
+            onLongClick = long, changed = changed, overline = overline, keyLine = keyLine, sub = sub, problem = problem, dense = dense, busy = busy,
         )
         return
     }
@@ -135,7 +137,7 @@ fun GlassesRow(key: String, overline: String? = null) {
     if (!writable || value == null) {
         ValueRow(
             spec.label, if (value == null) stringResource(R.string.settings_not_read) else spec.words(value), onClick = null, onLongClick = long,
-            locked = locked, changed = changed, overline = overline, keyLine = keyLine, problem = problem, dense = dense, busy = busy,
+            locked = locked, changed = changed, overline = overline, keyLine = keyLine, sub = sub, problem = problem, dense = dense, busy = busy,
             dim = !host.ready,
         )
         return
@@ -144,7 +146,7 @@ fun GlassesRow(key: String, overline: String? = null) {
     val rare: @Composable (editor: @Composable (enabled: Boolean) -> Unit) -> Unit = { editor ->
         RowFrame(
             spec.label, onClick = null, onLongClick = long, locked = locked, changed = changed, overline = overline,
-            keyLine = keyLine, problem = problem, dense = dense, busy = busy,
+            keyLine = keyLine, sub = sub, problem = problem, dense = dense, busy = busy,
             below = { editor(!locked) },
         )
     }
@@ -152,7 +154,7 @@ fun GlassesRow(key: String, overline: String? = null) {
         Control.Toggle -> ToggleRow(
             spec.label, on = value.asBool() != spec.invert,
             onChange = { on -> write(info.boolWire(on != spec.invert)) },
-            onLongClick = long, locked = locked, changed = changed, overline = overline, keyLine = keyLine, problem = problem, dense = dense, busy = busy,
+            onLongClick = long, locked = locked, changed = changed, overline = overline, keyLine = keyLine, sub = sub, problem = problem, dense = dense, busy = busy,
         )
 
         is Control.Choice -> {
@@ -161,10 +163,10 @@ fun GlassesRow(key: String, overline: String? = null) {
             if (shown.size <= 4 && shown.all { it.label.length <= 16 && it.detail == null } && shown.any { it.value == current }) {
                 PillsRow(
                     spec.label, shown.map { it.value to it.label }, current, onPick = write,
-                    onLongClick = long, locked = locked, changed = changed, overline = overline, keyLine = keyLine, problem = problem, dense = dense, busy = busy,
+                    onLongClick = long, locked = locked, changed = changed, overline = overline, keyLine = keyLine, sub = sub, problem = problem, dense = dense, busy = busy,
                 )
             } else {
-                ValueRow(spec.label, spec.words(value), onClick = { sheet = true }, onLongClick = long, locked = locked, changed = changed, overline = overline, keyLine = keyLine, problem = problem, dense = dense, busy = busy)
+                ValueRow(spec.label, spec.words(value), onClick = { sheet = true }, onLongClick = long, locked = locked, changed = changed, overline = overline, keyLine = keyLine, sub = sub, problem = problem, dense = dense, busy = busy)
                 if (sheet) {
                     ChoiceSheet(
                         spec.label, shown.map { Triple(it.value, it.label, it.detail) }, current,
@@ -188,12 +190,12 @@ fun GlassesRow(key: String, overline: String? = null) {
                     val s = snap(x.toDouble())
                     host.write(key, if (info?.kind == SettingKind.INT) s.roundToLong().toString() else s.numberText()).also { if (!it) host.notice.show(refused) }
                 },
-                onLongClick = long, locked = locked, changed = changed, overline = overline, keyLine = keyLine, problem = problem, dense = dense, busy = busy,
+                onLongClick = long, locked = locked, changed = changed, overline = overline, keyLine = keyLine, sub = sub, problem = problem, dense = dense, busy = busy,
             )
         }
 
         is Control.Number -> {
-            ValueRow(spec.label, spec.words(value), onClick = { sheet = true }, onLongClick = long, locked = locked, changed = changed, overline = overline, keyLine = keyLine, problem = problem, dense = dense, busy = busy)
+            ValueRow(spec.label, spec.words(value), onClick = { sheet = true }, onLongClick = long, locked = locked, changed = changed, overline = overline, keyLine = keyLine, sub = sub, problem = problem, dense = dense, busy = busy)
             if (sheet) {
                 val integer = info?.kind == SettingKind.INT
                 TextSheet(
@@ -209,7 +211,7 @@ fun GlassesRow(key: String, overline: String? = null) {
         }
 
         is Control.Text -> {
-            ValueRow(spec.label, value.ifEmpty { stringResource(R.string.settings_not_set) }, onClick = { sheet = true }, onLongClick = long, locked = locked, changed = changed, overline = overline, keyLine = keyLine, problem = problem, dense = dense, busy = busy)
+            ValueRow(spec.label, value.ifEmpty { stringResource(R.string.settings_not_set) }, onClick = { sheet = true }, onLongClick = long, locked = locked, changed = changed, overline = overline, keyLine = keyLine, sub = sub, problem = problem, dense = dense, busy = busy)
             if (sheet) {
                 TextSheet(
                     spec.label, value, onSave = { write(it.trim()) }, onDismiss = { sheet = false }, sub = spec.note.takeIf { engineering },
@@ -232,7 +234,7 @@ fun GlassesRow(key: String, overline: String? = null) {
             val current = value.trim()
             val options = phoneOptions(c)
             val shown = options.firstOrNull { it.value == current }?.label?.takeIf { c is Control.App } ?: spec.words(value)
-            ValueRow(spec.label, shown, onClick = { sheet = true }, onLongClick = long, locked = locked, changed = changed, overline = overline, keyLine = keyLine, problem = problem, dense = dense, busy = busy)
+            ValueRow(spec.label, shown, onClick = { sheet = true }, onLongClick = long, locked = locked, changed = changed, overline = overline, keyLine = keyLine, sub = sub, problem = problem, dense = dense, busy = busy)
             if (sheet) {
                 ChoiceSheet(
                     spec.label, options.map { Triple(it.value, it.label, it.value.takeIf { v -> v.isNotEmpty() && v != it.label }) }, current,
@@ -259,7 +261,10 @@ fun VisorToggleRow(toggle: VisorToggle, overline: String? = null, sub: String? =
     if (restriction != null) ValueRow(
         stringResource(toggle.label), stringResource(R.string.ai_voice_phone), onClick = null,
         onLongClick = { host.openDetails(Pin.visorId(toggle.id)) }, overline = overline, sub = restriction, dim = true,
-    ) else ToggleRow(stringResource(toggle.label), on, toggle.set, onLongClick = { host.openDetails(Pin.visorId(toggle.id)) }, overline = overline, sub = sub, problem = problem)
+    ) else ToggleRow(
+        stringResource(toggle.label), on, toggle.set, onLongClick = { host.openDetails(Pin.visorId(toggle.id)) }, overline = overline,
+        sub = sub ?: toggle.note?.let { stringResource(it) }, problem = problem,
+    )
 }
 
 private const val SLOW_MS = 8_000L
@@ -277,7 +282,7 @@ internal fun SettingDetails(id: String, onDismiss: () -> Unit) {
         is TogglePin -> {
             val toggle = host.toggle(pin.id) ?: return
             VisorSheet(onDismiss) {
-                SheetTitle(stringResource(toggle.label), languageRestriction(toggle.id))
+                SheetTitle(stringResource(toggle.label), languageRestriction(toggle.id) ?: toggle.note?.let { stringResource(it) })
                 Row(Modifier.padding(horizontal = SIDE), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     ActionPill(stringResource(if (pinned) R.string.settings_unpin else R.string.settings_pin), { host.togglePin(id); onDismiss() }, quiet = true)
                 }
@@ -298,7 +303,7 @@ internal fun SettingDetails(id: String, onDismiss: () -> Unit) {
     val refused = stringResource(R.string.settings_not_sent)
     VisorSheet(onDismiss) {
         SheetBody {
-            SheetTitle(spec.label, restriction ?: spec.note.takeIf { host.engineering })
+            SheetTitle(spec.label, restriction ?: if (host.engineering) spec.note else spec.about)
             Row(Modifier.fillMaxWidth().padding(horizontal = SIDE).padding(bottom = 18.dp), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
                 Reading(stringResource(R.string.settings_now), value?.let { spec.words(it) } ?: stringResource(R.string.settings_not_read))
                 Reading(stringResource(R.string.settings_default), default?.let { spec.words(it) } ?: stringResource(R.string.settings_unknown))

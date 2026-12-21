@@ -135,7 +135,9 @@ fun LiveSettingsScreen(model: LiveViewModel = hiltViewModel()) {
                         ToggleRow(
                             stringResource(R.string.live_auto),
                             !settings.manual,
-                            { auto -> model.update { it.copy(manual = !auto) } })
+                            { auto -> model.update { it.copy(manual = !auto) } },
+                            sub = stringResource(if (settings.manual) R.string.live_manual_now else R.string.live_auto_quality_sub),
+                        )
                     },
                     if (settings.manual) row {
                         PillsRow(
@@ -144,6 +146,7 @@ fun LiveSettingsScreen(model: LiveViewModel = hiltViewModel()) {
                                 .map { it to it.label },
                             settings.quality,
                             { q -> model.update { it.copy(quality = q) } },
+                            sub = stringResource(R.string.live_resolution_sub),
                         )
                     } else null,
                     if (settings.manual) row {
@@ -159,6 +162,7 @@ fun LiveSettingsScreen(model: LiveViewModel = hiltViewModel()) {
                                 8_000_000
                             ).map { it to "%.1f Mbit/s".format(it / 1_000_000f) },
                             settings.bitrate, { b -> model.update { it.copy(bitrate = b) } },
+                            sub = stringResource(R.string.live_bitrate_sub),
                         )
                     } else null,
                     if (settings.manual) row {
@@ -166,7 +170,9 @@ fun LiveSettingsScreen(model: LiveViewModel = hiltViewModel()) {
                             stringResource(R.string.live_settings_frame_rate),
                             listOf(24, 30).map { it to "$it fps" },
                             settings.frameRate,
-                            { f -> model.update { it.copy(frameRate = f) } })
+                            { f -> model.update { it.copy(frameRate = f) } },
+                            sub = stringResource(R.string.live_frame_rate_sub),
+                        )
                     } else null,
                 )
             }
@@ -180,13 +186,16 @@ fun LiveSettingsScreen(model: LiveViewModel = hiltViewModel()) {
                             listOf(30, 60, 120, 180).map { it to spanWords(it.toLong()) },
                             settings.replaySeconds,
                             { r -> model.update { it.copy(replaySeconds = r) } },
+                            sub = stringResource(R.string.live_replay_sub),
                         )
                     },
                     {
                         ToggleRow(
                             stringResource(R.string.live_listen_long),
                             settings.listen,
-                            { on -> model.update { it.copy(listen = on) } })
+                            { on -> model.update { it.copy(listen = on) } },
+                            sub = stringResource(R.string.live_listen_sub),
+                        )
                     },
                 )
             }
@@ -205,11 +214,17 @@ fun LiveSettingsScreen(model: LiveViewModel = hiltViewModel()) {
                             ),
                             settings.wifi,
                             { w -> model.update { it.copy(wifi = w) } },
+                            sub = when (settings.wifi) {
+                                LiveWifi.DIRECT -> stringResource(R.string.live_wifi_direct_sub)
+                                LiveWifi.GLASSES -> stringResource(R.string.live_wifi_glasses_sub)
+                                // The network's own footnote says it.
+                                LiveWifi.NETWORK -> null
+                            },
                         )
                     },
                     // Tried in place of Wi-Fi Direct only, for media too.
                     if (settings.wifi == LiveWifi.DIRECT) model.toggle("wifi_aware")?.let { aware ->
-                        row { VisorToggleRow(aware, sub = stringResource(R.string.wifi_aware_sub)) }
+                        row { VisorToggleRow(aware) }
                     } else null,
                     if (settings.wifi == LiveWifi.NETWORK) row {
                         ValueRow(
@@ -256,14 +271,16 @@ internal fun LiveOverlayRows(
     setOverlay: (LiveOverlay, Boolean) -> Unit
 ) {
     val rows = listOf(
-        LiveOverlay.READOUTS to R.string.live_overlay_readouts,
-        LiveOverlay.HEAT to R.string.live_overlay_heat,
-        LiveOverlay.GRID to R.string.live_overlay_grid,
+        Triple(LiveOverlay.READOUTS, R.string.live_overlay_readouts, R.string.live_overlay_readouts_sub),
+        Triple(LiveOverlay.HEAT, R.string.live_overlay_heat, R.string.live_overlay_heat_sub),
+        Triple(LiveOverlay.GRID, R.string.live_overlay_grid, R.string.live_overlay_grid_sub),
     )
-    Rows(rows) { (overlay, name) ->
+    Rows(rows) { (overlay, name, sub) ->
         ToggleRow(
             stringResource(name),
             overlay in overlays,
-            { setOverlay(overlay, it) })
+            { setOverlay(overlay, it) },
+            sub = stringResource(sub),
+        )
     }
 }

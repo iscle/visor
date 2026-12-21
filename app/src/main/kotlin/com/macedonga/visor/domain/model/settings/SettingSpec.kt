@@ -24,6 +24,8 @@ data class SettingSpec(
     // Meta product ids the Meta app shows this on (null: all), and ones it never does.
     val products: Set<Int>? = null,
     @SerialName("not_products") val notProducts: Set<Int> = emptySet(),
+    /** What the setting does, in a line for the wearer: shown under its row. [note] is the engineering page's. */
+    val about: String? = null,
 ) {
     /** Whether the Meta app offers this on [product]; anything goes while the product is unknown. */
     fun offeredOn(product: Int?) = offered(products, notProducts, product)

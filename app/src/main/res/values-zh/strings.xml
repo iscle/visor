@@ -1348,4 +1348,24 @@
     <string name="toolkit_ready_sub">现在应用可以使用眼镜的屏幕和动作了。</string>
     <string name="app_language">应用语言</string>
     <string name="app_language_system">手机语言</string>
+    <string name="ai_audio_input_sub">模型直接听你的声音，而不是转写文字。需要支持音频输入的模型。</string>
+    <string name="ai_vision_sub">询问眼前所见时，会附上眼镜相机拍的照片。</string>
+    <string name="ai_always_photo_sub">每个问题都会附上照片，而不只是询问眼前所见时。</string>
+    <string name="ai_voice_photos_sub">你要求时，模型可以拍照。这会打开眼镜上的一个开关。</string>
+    <string name="ai_quiet_actions_sub">你要求的事顺利完成时（例如开始播放音乐），不再语音回复。</string>
+    <string name="ai_web_sub">若服务商支持，模型可在回答前上网查找。</string>
+    <string name="live_auto_quality_sub">Visor 选择 Wi-Fi 能承载的画面大小和码率，并在直播中随时调整。</string>
+    <string name="phone_steady_sub">导入时，手机为眼镜未防抖的视频做防抖。第二代默认开启。</string>
+    <string name="keep_on_glasses_sub">关闭时，照片和视频传到手机后会从眼镜上删除，与 Meta 应用一致。</string>
+    <string name="live_resolution_sub">画面越大，需要的 Wi-Fi 连接越强，眼镜也发热得越快。</string>
+    <string name="live_bitrate_sub">越高，运动画面保留的细节越多，但需要更快的连接。</string>
+    <string name="live_frame_rate_sub">30 fps 更流畅；24 fps 把更多带宽留给细节。</string>
+    <string name="live_manual_now">更改会立即作用于正在进行的直播。</string>
+    <string name="live_replay_sub">手机保留多长的直播内容，方便你在事后保存某个瞬间。</string>
+    <string name="live_listen_sub">观看时在手机上播放眼镜麦克风的声音。录像无论如何都会录入。</string>
+    <string name="live_wifi_direct_sub">手机建立 Wi-Fi 群组，眼镜加入。随处可用。</string>
+    <string name="live_wifi_glasses_sub">眼镜建立自己的网络，手机加入。Wi-Fi Direct 卡顿时可以试试。</string>
+    <string name="live_overlay_readouts_sub">在画面一角显示码流的大小、码率和帧率。</string>
+    <string name="live_overlay_heat_sub">眼镜的温度和电量。</string>
+    <string name="live_overlay_grid_sub">三分线，帮助构图。</string>
 </resources>

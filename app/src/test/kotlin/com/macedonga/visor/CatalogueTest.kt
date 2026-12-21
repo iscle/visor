@@ -143,6 +143,14 @@ class CatalogueTest {
         assertEquals(setOf("Display", "Neural band gestures"), DISPLAY_GROUPS)
     }
 
+    @Test fun `every row on a topic page and every Visor switch says what it does`() {
+        val keys = Topic.entries.flatMap { it.keys }
+        assertEquals("no line", emptyList<String>(), keys.filter { specs.getValue(it).about.isNullOrBlank() })
+        assertEquals("over two lines", emptyList<String>(), keys.filter { specs.getValue(it).about.orEmpty().length > 110 })
+        val toggles = EntryPointAccessors.fromApplication(ApplicationProvider.getApplicationContext<VisorApp>(), AppReach::class.java).theVisorToggles().all
+        assertEquals(emptyList<String>(), toggles.filter { it.note == null }.map { it.id })
+    }
+
     @Test fun `the band is the Display's, and hearing is not`() {
         assertEquals(listOf(false, false, true), listOf(null, GEN2, DISPLAY).map { shows(Topic.BAND, it) })
         assertEquals(listOf(true, true, false), listOf(null, GEN2, DISPLAY).map { shows(Topic.HEARING, it) })

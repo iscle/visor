@@ -436,6 +436,7 @@ fun SliderRow(
     locked: Boolean = false,
     changed: Boolean = false,
     overline: String? = null,
+    sub: String? = null,
     keyLine: String? = null,
     problem: String? = null,
     dense: Boolean = false,
@@ -444,7 +445,7 @@ fun SliderRow(
     var dragged by remember(value) { mutableFloatStateOf(value) }
     RowFrame(
         title, onClick = null, onLongClick = onLongClick, locked = locked, changed = changed, busy = busy,
-        overline = overline, keyLine = keyLine, problem = problem, dense = dense,
+        overline = overline, sub = sub, keyLine = keyLine, problem = problem, dense = dense,
         below = {
             Slider(
                 value = dragged.coerceIn(range.start, range.endInclusive),

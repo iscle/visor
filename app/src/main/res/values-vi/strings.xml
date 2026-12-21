@@ -1351,4 +1351,24 @@
     <string name="toolkit_ready_sub">Giờ ứng dụng có thể dùng màn hình và chuyển động của kính.</string>
     <string name="app_language">Ngôn ngữ ứng dụng</string>
     <string name="app_language_system">Ngôn ngữ của điện thoại</string>
+    <string name="ai_audio_input_sub">Mô hình nghe trực tiếp giọng bạn, không phải bản chép lời. Cần mô hình nhận được âm thanh.</string>
+    <string name="ai_vision_sub">Câu hỏi về những gì bạn thấy sẽ kèm ảnh từ camera của kính.</string>
+    <string name="ai_always_photo_sub">Mọi câu hỏi đều kèm ảnh, không chỉ câu hỏi về những gì bạn thấy.</string>
+    <string name="ai_voice_photos_sub">Mô hình có thể chụp ảnh khi bạn yêu cầu. Việc này bật một cài đặt trên kính.</string>
+    <string name="ai_quiet_actions_sub">Không trả lời bằng giọng nói khi yêu cầu đã thành công, chẳng hạn nhạc đã phát.</string>
+    <string name="ai_web_sub">Mô hình có thể tra cứu trên mạng trước khi trả lời, nếu nhà cung cấp hỗ trợ.</string>
+    <string name="live_auto_quality_sub">Visor chọn kích thước và bitrate mà Wi-Fi tải được, và điều chỉnh trong lúc phát.</string>
+    <string name="phone_steady_sub">Điện thoại chống rung cho video mà kính chưa xử lý khi chuyển về. Mặc định bật với Gen 2.</string>
+    <string name="keep_on_glasses_sub">Khi tắt, ảnh và video bị xóa khỏi kính sau khi đã về điện thoại, giống ứng dụng Meta.</string>
+    <string name="live_resolution_sub">Hình lớn hơn cần Wi-Fi mạnh hơn và làm kính nóng nhanh hơn.</string>
+    <string name="live_bitrate_sub">Càng cao càng giữ chi tiết khi chuyển động, nhưng cần kết nối nhanh hơn.</string>
+    <string name="live_frame_rate_sub">30 fps mượt hơn; 24 fps dành nhiều đường truyền hơn cho chi tiết.</string>
+    <string name="live_manual_now">Thay đổi áp dụng cả cho buổi phát đang chạy.</string>
+    <string name="live_replay_sub">Điện thoại giữ lại bao nhiêu của buổi phát, để bạn lưu một khoảnh khắc sau khi nó xảy ra.</string>
+    <string name="live_listen_sub">Phát âm thanh từ micro của kính trên điện thoại khi bạn xem. Bản ghi luôn có âm thanh này.</string>
+    <string name="live_wifi_direct_sub">Điện thoại mở một nhóm Wi-Fi và kính tham gia. Dùng được ở mọi nơi.</string>
+    <string name="live_wifi_glasses_sub">Kính mở mạng riêng và điện thoại tham gia. Hãy thử nếu Wi-Fi Direct bị đứng.</string>
+    <string name="live_overlay_readouts_sub">Kích thước, bitrate và tốc độ khung hình của luồng, ở góc hình.</string>
+    <string name="live_overlay_heat_sub">Kính nóng đến đâu, và pin của kính.</string>
+    <string name="live_overlay_grid_sub">Đường chia ba, giúp bố cục khung hình.</string>
 </resources>

@@ -1440,4 +1440,24 @@
     <string name="toolkit_ready_sub">Теперь приложения могут использовать экран и движение очков.</string>
     <string name="app_language">Язык приложения</string>
     <string name="app_language_system">Язык телефона</string>
+    <string name="ai_audio_input_sub">Модель слышит сам голос, а не расшифровку. Нужна модель, которая принимает звук.</string>
+    <string name="ai_vision_sub">К вопросам о том, что вы видите, прилагается снимок с камеры очков.</string>
+    <string name="ai_always_photo_sub">Снимок прилагается к каждому вопросу, а не только к вопросам о том, что вы видите.</string>
+    <string name="ai_voice_photos_sub">Модель может сделать снимок, когда вы попросите. Для этого включается настройка на очках.</string>
+    <string name="ai_quiet_actions_sub">Без голосового ответа, когда просьба просто выполнена, например включилась музыка.</string>
+    <string name="ai_web_sub">Модель может поискать в интернете перед ответом, если это есть у провайдера.</string>
+    <string name="live_auto_quality_sub">Visor выбирает размер и битрейт, которые выдержит Wi-Fi, и меняет их по ходу трансляции.</string>
+    <string name="phone_steady_sub">Телефон стабилизирует видео, которые не стабилизировали очки, пока переносит их. Для Gen 2 включено по умолчанию.</string>
+    <string name="keep_on_glasses_sub">Если выключено, фото и видео удаляются с очков, когда уже есть на телефоне, как в приложении Meta.</string>
+    <string name="live_resolution_sub">Большему изображению нужен более сильный Wi-Fi, и очки греются быстрее.</string>
+    <string name="live_bitrate_sub">Чем выше, тем больше деталей в движении, но нужна более быстрая связь.</string>
+    <string name="live_frame_rate_sub">30 кадров/с плавнее; 24 кадра/с оставляют больше канала для деталей.</string>
+    <string name="live_manual_now">Изменения применяются и к уже идущей трансляции.</string>
+    <string name="live_replay_sub">Сколько трансляции держит телефон, чтобы можно было сохранить момент уже после него.</string>
+    <string name="live_listen_sub">Звук с микрофонов очков играет на телефоне, пока вы смотрите. В записи он попадает в любом случае.</string>
+    <string name="live_wifi_direct_sub">Телефон создаёт группу Wi-Fi, и очки подключаются к ней. Работает где угодно.</string>
+    <string name="live_wifi_glasses_sub">Очки создают свою сеть, и телефон подключается к ней. Попробуйте, если Wi-Fi Direct зависает.</string>
+    <string name="live_overlay_readouts_sub">Размер, битрейт и частота кадров трансляции в углу изображения.</string>
+    <string name="live_overlay_heat_sub">Насколько нагрелись очки и сколько у них заряда.</string>
+    <string name="live_overlay_grid_sub">Линии по третям, чтобы проще выстроить кадр.</string>
 </resources>

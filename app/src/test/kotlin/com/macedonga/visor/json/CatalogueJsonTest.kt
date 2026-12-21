@@ -73,7 +73,7 @@ class CatalogueJsonTest {
 
     private fun spec(s: SettingSpec) = row(
         "key" to s.key, "label" to s.label, "note" to s.note, "group" to s.group, "control" to s.control,
-        "invert" to s.invert, "confidence" to s.confidence, "products" to s.products, "notProducts" to s.notProducts,
+        "invert" to s.invert, "confidence" to s.confidence, "products" to s.products, "notProducts" to s.notProducts, "about" to s.about,
     )
 
     @Test fun `every setting in the catalogue`() {
@@ -103,7 +103,7 @@ class CatalogueJsonTest {
     @Test fun `the catalogue's translations`() {
         val english = catalogue("en").map(::spec)
         assertEquals(DefaultGlassesSettingsRepository.loadSpecs().values.map(::spec), english)
-        for (language in listOf("it", "ru", "zh")) {
+        for (language in listOf("it", "ru", "zh", "es", "ko", "vi")) {
             val there = catalogue(language).map(::spec)
             val pairs = english.zip(there).flatMap { (e, t) ->
                 val (a, b) = texts(e) to texts(t)
@@ -113,7 +113,7 @@ class CatalogueJsonTest {
             Golden.check("catalogue/settings-$language", p(pairs))
         }
         // No translation there: the English.
-        for (language in listOf("es", "ko", "vi", "de")) assertEquals(language, english, catalogue(language).map(::spec))
+        assertEquals("de", english, catalogue("de").map(::spec))
     }
 
     @Test fun `a setting as hand-written JSON`() {

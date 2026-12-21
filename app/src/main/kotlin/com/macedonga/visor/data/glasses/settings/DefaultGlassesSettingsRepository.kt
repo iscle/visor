@@ -450,7 +450,7 @@ class DefaultGlassesSettingsRepository @Inject constructor(private val connectio
         private fun parseSpec(json: JsonElement): SettingSpec = VisorJson.decodeFromJsonElement(translated(json, Locale.getDefault().language))
 
         /** What the catalogue has once per language. */
-        private val TEXTS = listOf("label", "note", "detail")
+        private val TEXTS = listOf("label", "note", "detail", "about")
 
         /**
          * [json] with its texts as the phone's language has them: the Meta app's own translation where the catalogue has one

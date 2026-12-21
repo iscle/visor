@@ -116,19 +116,19 @@ class DefaultToggleRepository @Inject constructor(
             assistant.config.on { it.enabled }, { on -> assistant.update { it.copy(enabled = on) } },
         ),
         VisorToggle(
-            "audio_input", R.string.ai_audio_input, null, Topic.META_AI,
+            "audio_input", R.string.ai_audio_input, R.string.ai_audio_input_sub, Topic.META_AI,
             assistant.config.on { it.audioInput }, { on -> assistant.update { it.copy(audioInput = on) } },
         ),
         VisorToggle(
-            "vision", R.string.ai_vision, null, Topic.META_AI,
+            "vision", R.string.ai_vision, R.string.ai_vision_sub, Topic.META_AI,
             assistant.config.on { it.vision }, { on -> assistant.update { it.copy(vision = on) } },
         ),
         VisorToggle(
-            "always_photo", R.string.ai_always_photo, null, Topic.META_AI,
+            "always_photo", R.string.ai_always_photo, R.string.ai_always_photo_sub, Topic.META_AI,
             assistant.config.on { it.alwaysPhoto }, { on -> assistant.update { it.copy(alwaysPhoto = on) } },
         ),
         VisorToggle(
-            "voice_photos", R.string.ai_voice_photos, null, Topic.META_AI,
+            "voice_photos", R.string.ai_voice_photos, R.string.ai_voice_photos_sub, Topic.META_AI,
             assistant.config.on { it.voicePhotos }, { on -> assistant.update { it.copy(voicePhotos = on) } },
         ),
         VisorToggle(
@@ -137,19 +137,19 @@ class DefaultToggleRepository @Inject constructor(
             { on -> assistant.update { it.copy(tts = if (on) TtsPath.GLASSES else if (it.tts == TtsPath.GLASSES) TtsPath.PHONE else it.tts) } },
         ),
         VisorToggle(
-            "quiet_actions", R.string.ai_quiet_actions, null, Topic.META_AI,
+            "quiet_actions", R.string.ai_quiet_actions, R.string.ai_quiet_actions_sub, Topic.META_AI,
             assistant.config.on { it.quietAfterActions }, { on -> assistant.update { it.copy(quietAfterActions = on) } },
         ),
         VisorToggle(
-            "web", R.string.ai_web, null, Topic.META_AI,
+            "web", R.string.ai_web, R.string.ai_web_sub, Topic.META_AI,
             assistant.config.on { it.webSearch }, { on -> assistant.update { it.copy(webSearch = on) } },
         ),
         VisorToggle(
-            "live_auto", R.string.live_auto_quality, null, Topic.LIVE,
+            "live_auto", R.string.live_auto_quality, R.string.live_auto_quality_sub, Topic.LIVE,
             live.settings.on { !it.manual }, { auto -> live.update { it.copy(manual = !auto) } },
         ),
-        VisorToggle("phone_steady", R.string.phone_steady, null, Topic.CAMERA, steady.on, steady::set),
-        VisorToggle("keep_on_glasses", R.string.keep_on_glasses, null, Topic.PHOTOS, keep.on, keep::set),
+        VisorToggle("phone_steady", R.string.phone_steady, R.string.phone_steady_sub, Topic.CAMERA, steady.on, steady::set),
+        VisorToggle("keep_on_glasses", R.string.keep_on_glasses, R.string.keep_on_glasses_sub, Topic.PHOTOS, keep.on, keep::set),
         VisorToggle("confirm_on_display", R.string.confirm_on_display, R.string.confirm_on_display_sub, Topic.META_AI, confirm.on, confirm::set),
         VisorToggle("cards_on_display", R.string.cards_on_display, R.string.cards_on_display_sub, Topic.META_AI, cards.on, cards::set),
         VisorToggle("wifi_aware", R.string.wifi_aware, R.string.wifi_aware_sub, Topic.LIVE, aware.on, aware::set),

@@ -1407,4 +1407,24 @@
     <string name="toolkit_ready_sub">Apps can use your glasses\' screen and motion now.</string>
     <string name="app_language">App language</string>
     <string name="app_language_system">Phone\'s language</string>
+    <string name="ai_audio_input_sub">Your model hears your voice itself, not a transcript. It needs a model that takes audio.</string>
+    <string name="ai_vision_sub">Questions about what you see get a photo from the glasses\' camera.</string>
+    <string name="ai_always_photo_sub">Every question takes a photo too, not only those about what you see.</string>
+    <string name="ai_voice_photos_sub">Your model can take a photo when you ask for one. This turns on a switch on the glasses.</string>
+    <string name="ai_quiet_actions_sub">No spoken answer when what you asked for simply worked, such as music starting.</string>
+    <string name="ai_web_sub">Your model can look things up online before it answers, where the provider offers it.</string>
+    <string name="live_auto_quality_sub">Visor picks the size and bitrate the Wi-Fi can carry, and changes them as the stream goes.</string>
+    <string name="phone_steady_sub">The phone steadies videos the glasses did not as it brings them over. On by default for Gen 2.</string>
+    <string name="keep_on_glasses_sub">Off, photos and videos are deleted from the glasses once they are on the phone, as Meta\'s app does.</string>
+    <string name="live_resolution_sub">A bigger picture needs a stronger Wi-Fi link and warms the glasses faster.</string>
+    <string name="live_bitrate_sub">Higher keeps more detail in motion but needs a faster link.</string>
+    <string name="live_frame_rate_sub">30 fps moves more smoothly; 24 fps leaves more of the link for detail.</string>
+    <string name="live_manual_now">Changes reach a Live that is already running.</string>
+    <string name="live_replay_sub">How much of the Live the phone holds, so you can save a moment after it happened.</string>
+    <string name="live_listen_sub">Plays the glasses\' microphones on the phone while you watch. Recordings get them either way.</string>
+    <string name="live_wifi_direct_sub">The phone opens a Wi-Fi group and the glasses join it. Works anywhere.</string>
+    <string name="live_wifi_glasses_sub">The glasses open their own network and the phone joins it. Try this if Wi-Fi Direct stalls.</string>
+    <string name="live_overlay_readouts_sub">The stream\'s size, bitrate and frame rate, in a corner of the picture.</string>
+    <string name="live_overlay_heat_sub">How warm the glasses are, and their battery.</string>
+    <string name="live_overlay_grid_sub">Lines in thirds, to help frame the shot.</string>
 </resources>

@@ -1,0 +1,254 @@
+[
+    [
+        "Text sent to the assistant, without speaking, when a press of the action button runs Custom prompt.",
+        "동작 버튼이 사용자 지정 프롬프트를 실행할 때 말없이 어시스턴트에게 보내는 글입니다."
+    ],
+    [
+        "What holding the action button does, such as starting Meta AI, Live AI or a capture.",
+        "동작 버튼을 길게 누르면 할 일입니다. Meta AI, Live AI, 촬영 시작 등."
+    ],
+    [
+        "What one press of the action button does, such as Meta AI, a capture, a call or your music app.",
+        "동작 버튼을 한 번 누르면 할 일입니다. Meta AI, 촬영, 전화, 음악 앱 등."
+    ],
+    [
+        "Lets you ask the assistant questions, including about what you see; off turns it off on the glasses.",
+        "보고 있는 것을 포함해 어시스턴트에게 질문할 수 있습니다. 끄면 안경에서 꺼집니다."
+    ],
+    [
+        "Keeps the mic open briefly after an answer so you can ask a follow-up without saying \"Hey Meta\".",
+        "답변 뒤 잠시 마이크를 열어 두어 \"Hey Meta\" 없이 이어서 물어볼 수 있습니다."
+    ],
+    [
+        "Lets Meta keep recordings of what you say to Meta AI; Meta's app no longer offers a way to refuse.",
+        "Meta AI에 말한 내용의 녹음을 Meta가 보관하도록 합니다. Meta 앱에서는 더 이상 거부할 수 없습니다."
+    ],
+    [
+        "Lets Meta keep a written copy of your voice requests, with related data, to improve its products.",
+        "음성 요청의 글 사본과 관련 데이터를 Meta가 제품 개선을 위해 보관하도록 합니다."
+    ],
+    [
+        "Holds notifications while you're speaking and plays them once you've stopped.",
+        "말하는 동안 알림을 미뤘다가 말을 마치면 들려줍니다."
+    ],
+    [
+        "Cuts background noise from video sound when Meta's app imports it; the glasses and Visor don't.",
+        "Meta 앱이 동영상을 가져올 때 배경 소음을 줄입니다. 안경과 Visor는 하지 않습니다."
+    ],
+    [
+        "Lets music and other audio keep playing while you record a video; it may be heard in the clip.",
+        "동영상을 찍는 동안 음악 등 소리가 계속 나옵니다. 영상에 담길 수 있습니다."
+    ],
+    [
+        "Pauses music when you take the glasses off and resumes it when you put them back on.",
+        "안경을 벗으면 음악을 멈추고 다시 쓰면 이어서 재생합니다."
+    ],
+    [
+        "Raises or lowers the volume to suit the noise around you; your audio isn't recorded or kept.",
+        "주변 소음에 맞춰 음량을 올리거나 내립니다. 소리는 녹음되거나 저장되지 않습니다."
+    ],
+    [
+        "Only marks battery saver as on: Visor doesn't turn things off for you the way Meta's app does.",
+        "배터리 절약을 켬으로 표시만 합니다. Meta 앱과 달리 Visor는 기능을 대신 끄지 않습니다."
+    ],
+    [
+        "Describes objects, signs and people in more detail; it can be wrong, so it's not a mobility aid.",
+        "사물, 표지판, 사람을 더 자세히 설명합니다. 틀릴 수 있으니 이동 보조로 쓰지 마세요."
+    ],
+    [
+        "Turn off to make the touchpad ignore touches and avoid accidental gestures, until you fold the arms.",
+        "끄면 터치패드가 터치를 무시해 실수 동작을 막습니다. 다리를 접으면 다시 켜집니다."
+    ],
+    [
+        "New photos and videos in portrait (3:4) or landscape (4:3); landscape allows standard quality only.",
+        "새 사진과 동영상을 세로(3:4) 또는 가로(4:3)로 찍습니다. 가로는 표준 화질만 됩니다."
+    ],
+    [
+        "Briefly shows what you just captured on the display, so you can check or share it right away.",
+        "방금 찍은 것을 디스플레이에 잠깐 보여 주어 바로 확인하거나 공유할 수 있습니다."
+    ],
+    [
+        "Sets whether a press of the capture button takes a photo or starts a video; holding does the other.",
+        "캡처 버튼을 한 번 누르면 사진인지 동영상인지 정합니다. 길게 누르면 다른 쪽입니다."
+    ],
+    [
+        "The camera mode the action button starts when set to capture, such as hyperlapse or slow motion.",
+        "동작 버튼이 캡처로 설정됐을 때 시작할 촬영 모드입니다. 하이퍼랩스나 슬로 모션 등."
+    ],
+    [
+        "Lets photos and videos go to Meta's cloud for AI processing and brief storage; autocapture needs it.",
+        "사진과 동영상을 Meta 클라우드로 보내 AI 처리와 잠시 보관을 합니다. 자동 촬영에 필요합니다."
+    ],
+    [
+        "Gives longer, more descriptive answers about your surroundings during Live AI sessions.",
+        "Live AI 중 주변에 대해 더 길고 자세히 답합니다."
+    ],
+    [
+        "Shares extra data with Meta, like how often you wear the glasses on your head; Early Access needs it.",
+        "안경을 머리 위로 올려 쓰는 빈도 같은 추가 데이터를 Meta와 공유합니다. 얼리 액세스에 필요합니다."
+    ],
+    [
+        "How strongly videos are steadied, from smoothest to most natural; applied when videos are imported.",
+        "동영상 흔들림 보정 정도를 가장 부드럽게부터 가장 자연스럽게까지 정합니다. 가져올 때 적용됩니다."
+    ],
+    [
+        "Speaks a heads-up on the glasses before events in your connected calendar.",
+        "연결된 캘린더의 일정 전에 안경에서 미리 알려 줍니다."
+    ],
+    [
+        "Includes the event's name, time and place in calendar alerts; off, you only hear when it starts.",
+        "일정 이름, 시간, 장소를 알려 줍니다. 끄면 시작 시각만 듣습니다."
+    ],
+    [
+        "No known effect: neither the glasses nor Meta's app act on this switch yet.",
+        "알려진 효과가 없습니다. 안경도 Meta 앱도 아직 이 설정을 쓰지 않습니다."
+    ],
+    [
+        "Allows Live AI sessions, which keep the camera and mic on so you can talk freely; uses more battery.",
+        "카메라와 마이크를 켠 채 자유롭게 대화하는 Live AI를 허용합니다. 배터리를 더 씁니다."
+    ],
+    [
+        "Runs Live AI sessions with the camera off, so you talk with the assistant by voice alone.",
+        "카메라를 끈 채 음성만으로 Live AI를 씁니다."
+    ],
+    [
+        "An older switch for Meta AI using your location; these glasses ignore it, so it changes nothing.",
+        "Meta AI가 위치를 쓰도록 하던 예전 설정입니다. 이 안경은 무시하므로 바뀌는 것이 없습니다."
+    ],
+    [
+        "An older location switch these glasses ignore; your phone's location permission decides instead.",
+        "이 안경이 무시하는 예전 위치 설정입니다. 휴대전화의 위치 권한이 대신 정합니다."
+    ],
+    [
+        "Straightens tilted photos and videos while they're processed for import; only new captures change.",
+        "가져오며 처리할 때 기울어진 사진과 동영상을 바로잡습니다. 새로 찍은 것만 바뀝니다."
+    ],
+    [
+        "An older cloud media switch; Meta's app now shows Cloud media instead, which is what features check.",
+        "예전 클라우드 미디어 설정입니다. 지금은 Meta 앱의 클라우드 미디어가 기준입니다."
+    ],
+    [
+        "Crops out a hat brim or hair that blocks the edge of the camera, as new captures are imported.",
+        "새 사진을 가져올 때 카메라 가장자리를 가린 모자 챙이나 머리카락을 잘라 냅니다."
+    ],
+    [
+        "Plays the same sound in both speakers instead of stereo, useful if you hear better on one side.",
+        "스테레오 대신 양쪽 스피커에서 같은 소리를 냅니다. 한쪽이 더 잘 들릴 때 유용합니다."
+    ],
+    [
+        "Reduces the smearing in videos when you or what you film moves quickly.",
+        "본인이나 찍는 대상이 빠르게 움직일 때 동영상의 번짐을 줄입니다."
+    ],
+    [
+        "Keeps music playing while you record video instead of pausing it; the music may be picked up.",
+        "녹화 중에도 음악을 멈추지 않고 계속 재생합니다. 녹음될 수 있습니다."
+    ],
+    [
+        "How long announcements stay quiet when you pause them without saying for how long.",
+        "기간을 말하지 않고 안내를 멈추면 얼마 동안 조용할지 정합니다."
+    ],
+    [
+        "Lets you ask about what you see without saying \"look\"; the assistant may use the camera on its own.",
+        "\"봐\"라고 하지 않아도 보이는 것에 대해 물을 수 있고, 어시스턴트가 스스로 카메라를 쓸 수 있습니다."
+    ],
+    [
+        "Sets how bright the glasses' notification light is; Automatic adjusts it for you.",
+        "안경 알림 표시등의 밝기입니다. 자동이면 알아서 조절합니다."
+    ],
+    [
+        "Volume of the glasses' own system sounds, such as the camera shutter and low-battery warnings.",
+        "카메라 셔터음, 배터리 부족 경고 같은 안경 시스템 소리의 음량입니다."
+    ],
+    [
+        "Plays a warning sound when hair, a hat or something else blocks the camera as you capture.",
+        "촬영 중 머리카락, 모자 등이 카메라를 가리면 경고음을 냅니다."
+    ],
+    [
+        "Not used by these glasses: phone unlock follows the Verified sessions setting instead.",
+        "이 안경은 쓰지 않습니다. 휴대전화 잠금 해제는 확인된 세션 설정을 따릅니다."
+    ],
+    [
+        "Lets the glasses' always-on AI camera take pictures in the background for Meta AI features.",
+        "항상 켜진 AI 카메라가 Meta AI 기능을 위해 백그라운드에서 사진을 찍도록 허용합니다."
+    ],
+    [
+        "What the quick actions gesture does with your chosen contact: send a text, a voice message or call.",
+        "빠른 작업 동작이 선택한 연락처에 할 일입니다. 문자, 음성 메시지, 전화."
+    ],
+    [
+        "Each photo also keeps a moment of extra frames, so you can pick a better shot later.",
+        "사진마다 앞뒤 프레임을 함께 남겨 나중에 더 나은 장면을 고를 수 있습니다."
+    ],
+    [
+        "Higher modes use more battery and storage, work in portrait only and limit videos to 3 minutes.",
+        "높은 모드는 배터리와 저장 공간을 더 쓰고, 세로로만 되며 동영상이 3분으로 제한됩니다."
+    ],
+    [
+        "Reverses the direction of forward and back swipes on the touchpad of glasses with a display.",
+        "디스플레이 안경의 터치패드에서 앞뒤 스와이프 방향을 뒤집습니다."
+    ],
+    [
+        "Reverses the direction of up and down swipes on the touchpad of glasses with a display.",
+        "디스플레이 안경의 터치패드에서 위아래 스와이프 방향을 뒤집습니다."
+    ],
+    [
+        "Silences call ringing, spoken notifications, call announcements and alert sounds on the glasses.",
+        "안경의 전화 벨, 읽어 주는 알림, 전화 안내, 알림음을 끕니다."
+    ],
+    [
+        "Lets Neural Band gestures control music, calls and volume while the glasses' display is off.",
+        "디스플레이가 꺼져 있어도 Neural Band 동작으로 음악, 전화, 음량을 조절합니다."
+    ],
+    [
+        "Audio-only mode: the display stays off and the glasses work like open-ear headphones.",
+        "오디오 전용 모드: 디스플레이가 꺼진 채 안경이 오픈형 헤드폰처럼 동작합니다."
+    ],
+    [
+        "Offers AI-suggested quick replies to messages; needs a display and Announce messages turned on.",
+        "AI가 추천하는 빠른 답장을 보여 줍니다. 디스플레이와 메시지 안내가 켜져 있어야 합니다."
+    ],
+    [
+        "Touching and holding the touchpad plays Spotify picks; needs Spotify linked.",
+        "터치패드를 길게 누르면 Spotify 추천을 재생합니다. Spotify 연결이 필요합니다."
+    ],
+    [
+        "What touching and holding the touchpad does, such as starting Meta AI, music or a quick action.",
+        "터치패드를 길게 누르면 할 일입니다. Meta AI, 음악, 빠른 작업 등."
+    ],
+    [
+        "Sets how fast the assistant's voice speaks, from 0.75x to 1.75x; 1x is normal.",
+        "어시스턴트 음성 속도를 0.75배에서 1.75배까지 정합니다. 1배가 보통입니다."
+    ],
+    [
+        "Says who's calling when a call comes in; some firmware announces calls even when this is off.",
+        "전화가 오면 누가 거는지 알려 줍니다. 일부 펌웨어는 꺼도 안내합니다."
+    ],
+    [
+        "Calls, messages and sharing wait until you unlock your phone; taking the glasses off locks them again.",
+        "휴대전화를 잠금 해제할 때까지 전화, 메시지, 공유가 기다립니다. 안경을 벗으면 다시 잠깁니다."
+    ],
+    [
+        "Longest a video records before it stops by itself; longer limits use more battery and storage.",
+        "동영상이 저절로 멈추기 전까지의 최대 길이입니다. 길수록 배터리와 공간을 더 씁니다."
+    ],
+    [
+        "Which hand the glasses' cameras watch for the wake gesture when hand gestures are on.",
+        "손 동작이 켜져 있을 때 깨우기 동작을 위해 카메라가 지켜볼 손입니다."
+    ],
+    [
+        "Starts the assistant when you say \"Hey Meta\"; listening for it costs some battery.",
+        "\"Hey Meta\"라고 말하면 어시스턴트가 시작됩니다. 듣고 있는 동안 배터리가 조금 듭니다."
+    ],
+    [
+        "Plays a short sound when the glasses hear \"Hey Meta\", so you know they're listening.",
+        "안경이 \"Hey Meta\"를 들으면 짧은 소리를 내어 듣고 있음을 알려 줍니다."
+    ],
+    [
+        "The glasses ignore this switch; to clear water, fold the arms and hold the action button 3 seconds.",
+        "안경은 이 설정을 무시합니다. 물을 빼려면 다리를 접고 동작 버튼을 3초 누르세요."
+    ],
+    [
+        "Senses when you wear the glasses and pauses features when they're off; auto-lock contacts need it.",
+        "안경 착용을 감지해 벗으면 기능을 멈춥니다. 자동 잠금에 필요합니다."
+    ]
+]

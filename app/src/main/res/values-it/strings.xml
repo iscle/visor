@@ -1392,4 +1392,24 @@
     <string name="toolkit_ready_sub">Ora le app possono usare lo schermo e il movimento degli occhiali.</string>
     <string name="app_language">Lingua dell\'app</string>
     <string name="app_language_system">Lingua del telefono</string>
+    <string name="ai_audio_input_sub">Il tuo modello sente direttamente la tua voce, non una trascrizione. Serve un modello che accetti l\'audio.</string>
+    <string name="ai_vision_sub">Le domande su ciò che vedi includono una foto dalla fotocamera degli occhiali.</string>
+    <string name="ai_always_photo_sub">Ogni domanda include anche una foto, non solo quelle su ciò che vedi.</string>
+    <string name="ai_voice_photos_sub">Il tuo modello può scattare una foto quando glielo chiedi. Attiva un\'impostazione sugli occhiali.</string>
+    <string name="ai_quiet_actions_sub">Nessuna risposta a voce quando ciò che hai chiesto è andato a buon fine, come l\'avvio della musica.</string>
+    <string name="ai_web_sub">Il tuo modello può cercare online prima di rispondere, se il fornitore lo consente.</string>
+    <string name="live_auto_quality_sub">Visor sceglie dimensione e bitrate che il Wi-Fi regge, e li adatta durante lo streaming.</string>
+    <string name="phone_steady_sub">Il telefono stabilizza i video che gli occhiali non hanno stabilizzato mentre li importa. Attivo di base sulla Gen 2.</string>
+    <string name="keep_on_glasses_sub">Se disattivato, foto e video vengono eliminati dagli occhiali quando sono sul telefono, come fa l\'app di Meta.</string>
+    <string name="live_resolution_sub">Un\'immagine più grande richiede un Wi-Fi più forte e scalda prima gli occhiali.</string>
+    <string name="live_bitrate_sub">Più alto conserva più dettagli in movimento, ma richiede una connessione più veloce.</string>
+    <string name="live_frame_rate_sub">30 fps è più fluido; 24 fps lascia più banda ai dettagli.</string>
+    <string name="live_manual_now">Le modifiche si applicano anche a una diretta già in corso.</string>
+    <string name="live_replay_sub">Quanta parte della diretta tiene il telefono, per salvare un momento dopo che è successo.</string>
+    <string name="live_listen_sub">Riproduce i microfoni degli occhiali sul telefono mentre guardi. Le registrazioni li includono comunque.</string>
+    <string name="live_wifi_direct_sub">Il telefono apre un gruppo Wi-Fi e gli occhiali vi si collegano. Funziona ovunque.</string>
+    <string name="live_wifi_glasses_sub">Gli occhiali aprono una propria rete e il telefono vi si collega. Provalo se Wi-Fi Direct si blocca.</string>
+    <string name="live_overlay_readouts_sub">Dimensione, bitrate e frame rate dello stream, in un angolo dell\'immagine.</string>
+    <string name="live_overlay_heat_sub">Quanto sono caldi gli occhiali, e la loro batteria.</string>
+    <string name="live_overlay_grid_sub">Linee in terzi, per aiutarti a inquadrare.</string>
 </resources>
