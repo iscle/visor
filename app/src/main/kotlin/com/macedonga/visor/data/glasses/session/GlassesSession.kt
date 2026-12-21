@@ -7,6 +7,8 @@ import com.macedonga.visor.data.glasses.protocol.linkUuid
 import com.macedonga.visor.data.glasses.protocol.uuidText
 import com.macedonga.visor.data.glasses.transport.Transport
 import com.macedonga.visor.data.glasses.transport.TransportConnectException
+import com.macedonga.visor.data.proto.meta.wearable.serviceversioning.RequestInfo
+import com.macedonga.visor.data.proto.meta.wearable.serviceversioning.ResponseInfo
 import com.macedonga.visor.data.proto.oculus.atc.SwitchLink
 import com.macedonga.visor.data.proto.oculus.atc.switchLink
 import com.macedonga.visor.domain.model.glasses.LinkState
@@ -269,7 +271,8 @@ class GlassesSession(
             while (true) {
                 val message = mux.receive()
                 if (isTheirEndLinkSetup(message, channels)) {
-                    if (ack) mux.sendStatus(DataXConnection.mirror(message.info.channelId), SUCCESS)
+                    // DataX OK: the glasses' link setup takes only 0 as accepted, and anything else as an error.
+                    if (ack) mux.sendStatus(DataXConnection.mirror(message.info.channelId), OK)
                     return@withLinkDeadline message
                 }
                 if (mux === connection) handleMessage(message)
@@ -456,6 +459,17 @@ class GlassesSession(
             mux.sendStatus(DataXConnection.mirror(info.channelId), OK)
         }
 
+        // svc10413, service versioning, which Meta's app hosts: it lists the services whose schema differs from the
+        // glasses'. Visor knows no schema versions, so it names none.
+        if (serviceId == SERVICE_VERSIONING &&
+            DataXConnection.hasOriginatorBit(info.channelId) &&
+            !info.flags.hasError &&
+            info.messageType == REQUEST_INFO &&
+            runCatching { RequestInfo.parseFrom(message.payload) }.isSuccess
+        ) {
+            mux.send(DataXConnection.mirror(info.channelId), ResponseInfo.getDefaultInstance().toByteArray(), messageType = RESPONSE_INFO)
+        }
+
         val responder = responders[serviceId]
         if (responder != null && !info.flags.hasError) {
             guarded("responder for service $serviceId") { responder.respond(message, mux) }
@@ -476,9 +490,9 @@ class GlassesSession(
                         ),
                     )
                 }
-                // A service not up yet (0xC001) or a channel it dropped (0xC002) leaves the channel dead: the next
-                // send opens a new one. A service that starts later, such as the data collection daemon, is reached.
-                if (info.errorId == SERVICE_NOT_FOUND || info.errorId == CHANNEL_GONE) mux.forgetServiceChannel(info.channelId)
+                // A service not up yet (0xC001), lost (0xC002) or a channel it closed (0xC006) leaves the channel dead:
+                // the next send opens a new one. A service that starts later, such as the data collection daemon, is reached.
+                if (info.errorId in CHANNEL_ENDED) mux.forgetServiceChannel(info.channelId)
                 publish(DataXError(serviceId, info.channelId, info.errorId))
             }
             return
@@ -544,8 +558,13 @@ class GlassesSession(
         /** DataX service_not_found: what a peer answers for a service it does not host. */
         private const val SERVICE_NOT_FOUND = 0xC001
 
-        /** DataX status for a channel the peer no longer has, as the toolkit app answers after it restarts. */
-        private const val CHANNEL_GONE = 0xC002
+        /** DataX service_lost: the peer's service went, as the toolkit app answers after it restarts. */
+        private const val SERVICE_LOST = 0xC002
+
+        /** DataX channel_closed: the peer closed the channel. */
+        private const val CHANNEL_CLOSED = 0xC006
+
+        private val CHANNEL_ENDED = setOf(SERVICE_NOT_FOUND, SERVICE_LOST, CHANNEL_CLOSED)
 
         private val REFUSED_PEER_SERVICES = setOf(30, 79)
 
@@ -553,7 +572,12 @@ class GlassesSession(
         private const val OK = 0
 
         private const val CONNECTION_MONITOR = 4
-            const val SERVICE = 10
+
+        private const val SERVICE_VERSIONING = 10413
+        private const val REQUEST_INFO = 0
+        private const val RESPONSE_INFO = 1
+
+        const val SERVICE = 10
         const val SWITCH_LINK = 4117
         const val SWITCH_TRANSPORT_LINK = 4128
 

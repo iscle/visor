@@ -1,5 +1,6 @@
 edition = "2023";
 
+// svc10413, service versioning, which the phone hosts: type 0 RequestInfo in, type 1 ResponseInfo back.
 package com.meta.wearable.serviceversioning;
 
 option features.utf8_validation = NONE;

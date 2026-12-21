@@ -275,6 +275,8 @@ class SecureLink(private val transport: Transport) {
      * runs on into the next frames, as the glasses send theirs; the lock keeps another message out of the middle.
      */
     private suspend fun sealAndSend(plaintext: ByteArray) {
+        // Nothing to send: sealed, it would be a whole block of pad.
+        if (plaintext.isEmpty()) return
         txMutex.withLock {
             val crypto = checkNotNull(txCrypto) { "link not open" }
             withContext(NonCancellable) {

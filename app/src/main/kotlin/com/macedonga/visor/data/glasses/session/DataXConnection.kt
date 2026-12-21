@@ -273,6 +273,8 @@ class DataXConnection(
     /** Update or apply the per-channel messageType cache. */
     private fun applyTypeCache(info: MessageInfo): MessageInfo {
         val channel = info.channelId
+        // An out-of-band type is this message's alone.
+        if (info.flags.isOutOfBand) return info
         // A type tag names the new type, 0 included; only a frame without one takes the last.
         if (info.flags.setType || info.messageType != 0) {
             rxLastType[channel] = info.messageType

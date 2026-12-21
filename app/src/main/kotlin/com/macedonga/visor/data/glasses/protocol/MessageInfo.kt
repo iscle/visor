@@ -5,6 +5,8 @@ data class HeaderFlags(
     val setType: Boolean = false,
     val hasError: Boolean = false,
     val isClosed: Boolean = false,
+    /** Tag 4: a type for this message alone. The channel's type stays what it was. */
+    val isOutOfBand: Boolean = false,
 )
 
 /** A parsed DataX message header. */
@@ -28,7 +30,8 @@ data class MessageInfo(
         private const val TAG_SERVICE_ID = 1
         private const val TAG_MESSAGE_TYPE = 2
         private const val TAG_ERROR_ID = 3
-        private const val TAG_MESSAGE_TYPE_CLOSED = 4
+        // Not a close: the firmware and Meta's app read it as out of band. A close is a service tag of 0.
+        private const val TAG_MESSAGE_TYPE_OUT_OF_BAND = 4
 
         /** Parse a DataX wire header from [buf]. */
         fun parse(buf: ByteArray): MessageInfo {
@@ -51,6 +54,7 @@ data class MessageInfo(
             var setType = false
             var hasError = false
             var isClosed = false
+            var isOutOfBand = false
 
             var headerLen = 4
 
@@ -81,9 +85,9 @@ data class MessageInfo(
                             hasError = true
                         }
 
-                        TAG_MESSAGE_TYPE_CLOSED -> {
+                        TAG_MESSAGE_TYPE_OUT_OF_BAND -> {
                             messageType = value16
-                            isClosed = true
+                            isOutOfBand = true
                         }
                         // else: unknown tag, skip
                     }
@@ -96,7 +100,7 @@ data class MessageInfo(
             }
 
             return MessageInfo(
-                flags = HeaderFlags(setType = setType, hasError = hasError, isClosed = isClosed),
+                flags = HeaderFlags(setType = setType, hasError = hasError, isClosed = isClosed, isOutOfBand = isOutOfBand),
                 length = payloadLen,
                 channelId = channelId,
                 serviceId = serviceId,

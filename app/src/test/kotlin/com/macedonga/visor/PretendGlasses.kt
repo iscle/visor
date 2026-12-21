@@ -21,9 +21,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 
 /** A DataX message as the glasses see it; null is a tag that was not on the wire. */
-class Dx(val channel: Int, val payload: ByteArray = ByteArray(0), val service: Int? = null, val type: Int? = null, val error: Int? = null, val closing: Int? = null) {
+class Dx(val channel: Int, val payload: ByteArray = ByteArray(0), val service: Int? = null, val type: Int? = null, val error: Int? = null, val outOfBand: Int? = null) {
     fun encode(): ByteArray {
-        val tags = listOfNotNull(service?.let { 1 to it }, type?.let { 2 to it }, error?.let { 3 to it }, closing?.let { 4 to it })
+        val tags = listOfNotNull(service?.let { 1 to it }, type?.let { 2 to it }, error?.let { 3 to it }, outOfBand?.let { 4 to it })
         val length = tags.size * 4 + payload.size
         val out = ByteBuffer.allocate(4 + length).putShort((length or if (tags.isEmpty()) 0 else 0x8000).toShort()).putShort(channel.toShort())
         tags.forEachIndexed { i, (id, value) -> out.put((id or if (i < tags.lastIndex) 0x80 else 0).toByte()).put(0).putShort(value.toShort()) }

@@ -50,7 +50,7 @@ class Line(val glasses: PretendGlasses, val mux: DataXConnection) {
 
 fun Dx.pinned(name: String, vararg random: Pair<String, (ByteArray) -> Boolean>) {
     val same = random.fold(payload) { out, (path, check) -> still(out, path, check) }
-    pin(name, Dx(channel, same, service, type, error, closing).encode())
+    pin(name, Dx(channel, same, service, type, error, outOfBand).encode())
 }
 
 fun lineTest(body: suspend CoroutineScope.(Line) -> Unit) = linkTest {

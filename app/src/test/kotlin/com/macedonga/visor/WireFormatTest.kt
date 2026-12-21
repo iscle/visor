@@ -58,6 +58,8 @@ class WireFormatTest {
     @Test fun `aligned data gets no pad, and a tail like one is noticed`() {
         assertEquals(16, FrameCrypto.pad(ByteArray(16) { 1 }).size)
         assertEquals(32, FrameCrypto.pad(ByteArray(17) { 1 }).size)
+        // Empty data would be a whole block of 0xD0.
+        assertThrows(IllegalArgumentException::class.java) { FrameCrypto.pad(ByteArray(0)) }
         assertTrue(FrameCrypto.endsLikePad(ByteArray(15) { 1 } + 0xC1.toByte()))
         assertFalse(FrameCrypto.endsLikePad(ByteArray(16) { 1 }))
         assertFalse(FrameCrypto.endsLikePad(ByteArray(15) { 1 } + 0xC1.toByte() + 1))
@@ -104,7 +106,10 @@ class WireFormatTest {
         assertArrayEquals(hex("80 04 00 05  03 00 c0 01"), MessageInfo.header(5, 0, errorId = 0xC001))
         MessageInfo.parse(hex("80 04 00 05  03 00 00 00")).let { assertTrue(it.flags.hasError); assertEquals(0, it.errorId); assertFalse(it.flags.isClosed) }
         assertTrue(MessageInfo.parse(hex("80 04 00 05  01 00 00 00")).flags.isClosed)
-        MessageInfo.parse(hex("80 04 00 05  04 00 00 07")).let { assertTrue(it.flags.isClosed); assertEquals(7, it.messageType) }
+        // Tag 4 is an out-of-band type, not a close.
+        MessageInfo.parse(hex("80 04 00 05  04 00 00 07")).let {
+            assertFalse(it.flags.isClosed); assertTrue(it.flags.isOutOfBand); assertFalse(it.flags.setType); assertEquals(7, it.messageType)
+        }
         assertEquals(4 + 16383, MessageInfo.header(5, 16383).size + 16383)
         assertThrows(IllegalArgumentException::class.java) { MessageInfo.header(5, 16380, messageType = 1) }
     }

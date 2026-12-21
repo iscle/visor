@@ -4,6 +4,7 @@ import com.macedonga.visor.data.glasses.protocol.FrameCrypto
 import com.macedonga.visor.data.glasses.protocol.AuthenticationException
 import com.macedonga.visor.data.glasses.session.ChannelRegistry
 import com.macedonga.visor.data.glasses.session.DataXConnection
+import com.macedonga.visor.data.glasses.session.DataXError
 import com.macedonga.visor.data.glasses.session.GlassesSession
 import com.macedonga.visor.data.glasses.session.HandshakeException
 import com.macedonga.visor.data.glasses.session.LinkStateChanged
@@ -83,6 +84,14 @@ class HandshakeTest {
         PretendGlasses(requestQuirks = 1).let { talk(it, linkTo(it)) }
         PretendGlasses(enableQuirks = 1).let { talk(it, linkTo(it)) }
         PretendGlasses(requestQuirks = 1, enableQuirks = 1).let { talk(it, linkTo(it)) }
+    }
+
+    @Test fun `nothing to send sends no frame of pad`() = linkTest {
+        val glasses = PretendGlasses()
+        val link = linkTo(glasses)
+        val before = glasses.sent.size
+        link.send(ByteArray(0))
+        assertEquals(before, glasses.sent.size)
     }
 
     @Test fun `a long message is split over frames and put together again`() = linkTest {
@@ -227,7 +236,8 @@ class HandshakeTest {
         assertEquals(listOf(1, 2, 3), body.keys.toList()); assertEquals(1L, body[1]!!.single())
         for (n in 2..3) (body[n]!!.single() as ByteArray).let { assertEquals(16, it.size); assertEquals(0x40, it[6].toInt() and 0xF0); assertEquals(0x80, it[8].toInt() and 0xC0) }
         glasses.say(Dx(0x8001, end.payload, type = 0x1000))
-        glasses.hearMessage().let { assertEquals(listOf(0x0001, 0x1000), listOf(it.channel, it.error)) }
+        // Accepted with DataX OK: the glasses take any other status as an error.
+        glasses.hearMessage().let { assertEquals(listOf(0x0001, 0), listOf(it.channel, it.error)) }
         return session
     }
 
@@ -245,8 +255,34 @@ class HandshakeTest {
         glasses.say(Dx(0x8009, byteArrayOf(1), service = 46, type = 3), Dx(0x8009, byteArrayOf(2)))
         val data = List(4) { events.receive() as ServiceData }
         assertEquals(listOf(4 to 0, 30 to 1, 46 to 3, 46 to 3), data.map { it.serviceId to it.messageType })
+        // svc10413 RequestInfo: an empty ResponseInfo on the mirror, as nothing is incompatible.
+        glasses.say(Dx(0x800a, Pb.bytes(1, Pb.int(1, 28) + Pb.int(2, 3)), service = 10413, type = 0))
+        glasses.hearMessage().let { assertEquals(listOf(0x000a, null, 1, null), listOf(it.channel, it.service, it.type, it.error)); assertEquals(0, it.payload.size) }
+        assertEquals(10413 to 0, (events.receive() as ServiceData).let { it.serviceId to it.messageType })
         session.stop()
         assertEquals(LinkStateChanged(LinkState.DISCONNECTED), events.receive())
+    }
+
+    @Test fun `a channel the glasses lost or closed is opened again on the next send`() = linkTest {
+        val glasses = PretendGlasses(); val events = Channel<SessionEvent>(Channel.UNLIMITED)
+        val session = session(glasses, 0x1000, events)
+        suspend fun sendOn31(): Dx {
+            session.submit { it.connection!!.sendOnService(31, 7, byteArrayOf(1)) }
+            return glasses.hearMessage()
+        }
+        for (status in listOf(0xC001, 0xC002, 0xC006)) {
+            val first = sendOn31()
+            assertEquals(31, first.service)
+            assertEquals(null, sendOn31().service)
+            glasses.say(Dx(DataXConnection.mirror(first.channel), error = status))
+            // Their status is read before the next command runs.
+            while ((events.receive() as? DataXError)?.errorId != status) Unit
+            val again = sendOn31()
+            assertEquals(31, again.service); assertNotEquals(first.channel, again.channel)
+            glasses.say(Dx(DataXConnection.mirror(again.channel), error = status))
+            while ((events.receive() as? DataXError)?.errorId != status) Unit
+        }
+        session.stop()
     }
 
     @Test fun `a refused credential is reported and the session goes on`() = linkTest {

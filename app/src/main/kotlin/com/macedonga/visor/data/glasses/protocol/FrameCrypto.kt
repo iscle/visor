@@ -87,10 +87,12 @@ class FrameCrypto(keys: SessionKeys, initSeq: Int = 0, quirks: Int = 0) {
 
         /**
          * Modified PKCS#7, as the glasses pad: aligned data gets none. A Gen 1 on firmware 109 drops the link after a
-         * whole block of 0xD0. Aligned data that ends like a pad must be split first, see [endsLikePad].
+         * whole block of 0xD0, which is all empty data would become, so empty data is refused. Aligned data that ends
+         * like a pad must be split first, see [endsLikePad].
          */
         fun pad(data: ByteArray): ByteArray {
-            if (data.isNotEmpty() && data.size % BLOCK == 0) return data
+            require(data.isNotEmpty()) { "an empty frame would be a whole block of pad" }
+            if (data.size % BLOCK == 0) return data
             val padLen = BLOCK - (data.size % BLOCK)
             val marker = ((padLen + PAD_OFFSET) and 0xFF).toByte()
             return data + ByteArray(padLen) { marker }

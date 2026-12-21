@@ -45,6 +45,15 @@ class MuxTest {
         assertEquals(2, got[3].errorId)
     }
 
+    @Test fun `an out-of-band type is the message's alone and closes nothing`() = muxTest { up ->
+        up.registry.bindInbound(0x8005, 46)
+        up.glasses.say(Dx(0x8005, one, service = 46, type = 3), Dx(0x8005, one, outOfBand = 9), Dx(0x8005, one))
+        val got = List(3) { up.mux.receive() }
+        assertEquals(listOf(3, 9, 3), got.map { it.info.messageType })
+        assertTrue(got[1].info.flags.isOutOfBand); assertFalse(got[1].info.flags.isClosed); assertEquals(0, got[1].closedService)
+        assertEquals(46, up.registry.serviceForInbound(0x8005))
+    }
+
     @Test fun `a reply on a channel the glasses opened goes on its mirror`() = muxTest { up ->
         up.glasses.say(Dx(0x8005, one, service = 46, type = 3))
         val ch = up.mux.receive().info.channelId
@@ -56,7 +65,7 @@ class MuxTest {
 
     @Test fun `a close says whose channel it was, once`() = muxTest { up ->
         val ch = up.mux.openChannel(31); up.registry.bindInbound(0x8005, 46)
-        up.glasses.say(Dx(0x0002, service = 0), Dx(0x8005, closing = 0), Dx(0x0002, service = 0))
+        up.glasses.say(Dx(0x0002, service = 0), Dx(0x8005, service = 0), Dx(0x0002, service = 0))
         val first = up.mux.receive()
         assertTrue(first.info.flags.isClosed); assertEquals(31, first.closedService); assertEquals(0, up.mux.localService(ch))
         assertEquals(46, up.mux.receive().closedService)

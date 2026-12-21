@@ -100,7 +100,9 @@ A use case class only where there is logic to hold: no pass-throughs. A reposito
 - Airship: accepting a file (or refusing it) must end with a drop on type 7, or the glasses'
   send queue stalls behind it.
 - DataX OK on the wire is status 0. 0x1000 is svc36's own result; sent as OK, it made the Display's
-  image loader retry every image.
+  image loader retry every image. The glasses' EndLinkSetup is answered with 0 too: their link setup
+  takes any other status as an error.
+- DataX tag 4 is an out-of-band message type, not a close. A close is a service tag of 0.
 - Replies on a channel the glasses opened go on `DataXConnection.mirror`. Replies on a channel Visor
   opened keep the originator bit.
 
