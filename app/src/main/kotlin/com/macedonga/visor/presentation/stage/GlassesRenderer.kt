@@ -74,11 +74,14 @@ class GlassesPose {
 
     /** The model's material variants for the pair's look, best first: the first the model has is drawn. */
     var variants = null.variants()
+
+    /** Which frame is drawn; another loads in its place on the next frame. */
+    var model = FrameModel.WAYFARER
 }
 
 /** The glasses, drawn by Filament into a transparent TextureView only when the light, the pose or the surface changed. */
 class GlassesRenderer(
-    context: Context,
+    private val context: Context,
     private val light: LightFrame,
     private val pose: GlassesPose
 ) {
@@ -94,23 +97,18 @@ class GlassesRenderer(
     private val materials: UbershaderProvider
     private val loader: AssetLoader
     private val resources: ResourceLoader
-    private val asset: FilamentAsset?
+    private var model: Model? = null
     private val key: Int
     private val fill: Int
     private val reflections: Texture
     private val ibl: IndirectLight
-    private val led: MaterialInstance?
-    private val innerLed: Mark?
-    private val button: Mark?
     private val ledLight: Int
     private val buttonLight: Int
     private var target: Target? = null
     private var framedFor = 0L
     private val choreographer = Choreographer.getInstance()
-    private var loaded = false
     private var pending = false
     private var destroyed = false
-    private var appliedVariants = emptyList<String>()
     private var lastSignature = FloatArray(0)
 
     init {
@@ -164,15 +162,7 @@ class GlassesRenderer(
         materials = UbershaderProvider(engine)
         loader = AssetLoader(engine, materials, EntityManager.get())
         resources = ResourceLoader(engine)
-        asset = loader.createAsset(readModel(context, FrameModel.WAYFARER.asset))
-        if (asset == null) Log.w(TAG, "the glasses model did not load")
-        asset?.let {
-            resources.asyncBeginLoad(it)
-            scene.addEntities(it.entities)
-        }
-        led = asset?.getFirstEntityByName("led")?.let { materialOf(it) }
-        innerLed = mark("inner_led")
-        button = mark("button")
+        model = Model(pose.model)
         // Small point lights at the marks, so the frame around them catches their colour.
         ledLight = light(LightManager.Type.POINT) {
             color(INNER_LED_COLOR[0], INNER_LED_COLOR[1], INNER_LED_COLOR[2])
@@ -197,7 +187,45 @@ class GlassesRenderer(
         }
     }
 
-    private fun mark(name: String): Mark? {
+    /** One frame's model in the scene, and the parts of it the stage lights. */
+    private inner class Model(val frame: FrameModel) {
+        val asset: FilamentAsset? = loader.createAsset(readModel(context, frame.asset))
+        val led: MaterialInstance?
+        val innerLed: Mark?
+        val button: Mark?
+        var loaded = false
+        var appliedVariants = emptyList<String>()
+
+        init {
+            if (asset == null) Log.w(TAG, "the glasses model ${frame.asset} did not load")
+            asset?.let {
+                resources.asyncBeginLoad(it)
+                scene.addEntities(it.entities)
+            }
+            led = asset?.getFirstEntityByName("led")?.let { materialOf(it) }
+            innerLed = mark(asset, "inner_led")
+            button = mark(asset, "button")
+        }
+
+        fun destroy() {
+            if (!loaded) resources.asyncCancelLoad()
+            asset?.let {
+                scene.removeEntities(it.entities)
+                loader.destroyAsset(it)
+            }
+        }
+    }
+
+    /** The model the pose asks for, loaded in place of the one shown when that is another frame. */
+    private fun current(): Model? {
+        if (destroyed) return null
+        model?.takeIf { it.frame == pose.model }?.let { return it }
+        model?.destroy()
+        lastSignature = FloatArray(0)
+        return Model(pose.model).also { model = it }
+    }
+
+    private fun mark(asset: FilamentAsset?, name: String): Mark? {
         val e = asset?.getFirstEntityByName(name)?.takeIf { it != 0 } ?: return null
         val mi = materialOf(e) ?: return null
         return Mark(e, mi).also { it.show(false) }
@@ -250,11 +278,12 @@ class GlassesRenderer(
         if (paused) return
         val t = target ?: return
         val chain = t.chain ?: return
-        val asset = asset ?: return
-        if (!loaded) {
+        val model = current() ?: return
+        val asset = model.asset ?: return
+        if (!model.loaded) {
             resources.asyncUpdateLoad()
             if (resources.asyncGetLoadProgress() >= 1f) {
-                loaded = true
+                model.loaded = true
                 asset.releaseSourceData()
             } else {
                 invalidate()
@@ -286,24 +315,24 @@ class GlassesRenderer(
             pose.viewPitch,
             pose.innerLed,
             pose.button,
-            if (loaded) 1f else 0f,
+            if (model.loaded) 1f else 0f,
         )
-        if (loaded && pose.variants == appliedVariants && signature.contentEqualsApprox(
+        if (model.loaded && pose.variants == model.appliedVariants && signature.contentEqualsApprox(
                 lastSignature
             )
         ) return
         lastSignature = signature
 
-        if (pose.variants != appliedVariants) {
+        if (pose.variants != model.appliedVariants) {
             val names = asset.instance.materialVariantNames
             pose.variants.firstNotNullOfOrNull { v -> names.indexOf(v).takeIf { it >= 0 } }
                 ?.let(asset.instance::applyMaterialVariant)
-            appliedVariants = pose.variants
+            model.appliedVariants = pose.variants
             polishLenses(asset)
         }
         fold(asset)
-        place(asset)
-        shine()
+        place(asset, model.frame)
+        shine(model)
         if (!t.helper.isReadyToRender || t.width == 0) return
         val size = t.width.toLong() shl 32 or t.height.toLong()
         if (size != framedFor) frame(t.width, t.height)
@@ -343,9 +372,11 @@ class GlassesRenderer(
             // The animator wraps time at the clip's end, so exactly 1 would spring the temple open again.
             animator.applyAnimation(i, amount.coerceIn(0f, 0.999f))
         }
+        // A skinned model folds by its hinge bones, which move the temples only through the bone matrices.
+        animator.updateBoneMatrices()
     }
 
-    private fun place(asset: FilamentAsset) {
+    private fun place(asset: FilamentAsset, frame: FrameModel) {
         val m = FloatArray(16)
         Matrix.setIdentityM(m, 0)
         // Folded they are flatter, so they settle a little lower into the light.
@@ -375,12 +406,12 @@ class GlassesRenderer(
             0f
         )
         // The model is centred open; folded, its middle moves forward, so it slides back to stay on the spot.
-        Matrix.translateM(m, 0, 0f, 0f, -CLOSED_CENTRE_Z * pose.framing)
+        Matrix.translateM(m, 0, 0f, 0f, -frame.closedCentreZ * pose.framing)
         val tm = engine.transformManager
         tm.setTransform(tm.getInstance(asset.root), m)
     }
 
-    private fun shine() {
+    private fun shine(model: Model) {
         val lm = engine.lightManager
         // The square root lifts the dim moods most, so the pair reads in every state; zero stays dark for the way in.
         val lit = sqrt(max(light.level, 0f))
@@ -396,19 +427,19 @@ class GlassesRenderer(
         }
         // The studio never goes fully dark, so a pair out of reach still shows its outline.
         ibl.intensity = IBL * (0.18f + 0.82f * lit.coerceAtMost(1.1f))
-        led?.let {
+        model.led?.let {
             val e = LED_STRENGTH * pose.led
             it.emit(e, e, e)
         }
         glow(
-            innerLed,
+            model.innerLed,
             ledLight,
             pose.innerLed,
             INNER_LED_COLOR,
             INNER_LED_STRENGTH,
             INNER_LED_LUMENS
         )
-        glow(button, buttonLight, pose.button, BUTTON_COLOR, BUTTON_STRENGTH, BUTTON_LUMENS)
+        glow(model.button, buttonLight, pose.button, BUTTON_COLOR, BUTTON_STRENGTH, BUTTON_LUMENS)
     }
 
     private fun MaterialInstance.emit(r: Float, g: Float, b: Float) {
@@ -459,7 +490,7 @@ class GlassesRenderer(
     /** Where the named part's centre is in the view, as fractions of its width and height, for the current pose. */
     fun partOnScreen(name: String): Pair<Float, Float>? {
         poseForProjection()
-        val entity = asset?.getFirstEntityByName(name)?.takeIf { it != 0 } ?: return null
+        val entity = model?.asset?.getFirstEntityByName(name)?.takeIf { it != 0 } ?: return null
         val p = worldCentre(entity) ?: return null
         return project(p[0], p[1], p[2])
     }
@@ -476,15 +507,16 @@ class GlassesRenderer(
     /** Where the camera's glass is in the view: the capture LED's box, mirrored. */
     fun cameraOnScreen(): Pair<Float, Float>? {
         poseForProjection()
-        return asset?.getFirstEntityByName("led")?.takeIf { it != 0 }
+        return model?.asset?.getFirstEntityByName("led")?.takeIf { it != 0 }
             ?.let { worldCentre(it, mirrorX = true) }?.let { project(it[0], it[1], it[2]) }
     }
 
     /** Folds, places and frames the pair as a draw would, so a projection holds while nothing is drawn. */
     private fun poseForProjection() {
-        val asset = asset?.takeIf { !destroyed } ?: return
+        val model = current() ?: return
+        val asset = model.asset ?: return
         fold(asset)
-        place(asset)
+        place(asset, model.frame)
         val t = target?.takeIf { it.width > 0 && it.height > 0 } ?: return
         if ((t.width.toLong() shl 32 or t.height.toLong()) != framedFor) frame(t.width, t.height)
     }
@@ -523,7 +555,8 @@ class GlassesRenderer(
         choreographer.removeFrameCallback(onFrame)
         target?.release()
         target = null
-        asset?.let { loader.destroyAsset(it) }
+        model?.destroy()
+        model = null
         resources.destroy()
         loader.destroy()
         materials.destroyMaterials()
@@ -600,8 +633,7 @@ class GlassesRenderer(
         const val LOOK_Y = -0.004
         const val REST_YAW = -24f
 
-        /** How far forward the folded pair's centre sits from the open pair's. */
-        const val CLOSED_CENTRE_Z = 0.0569f
+        /** How far the folded pair settles below the open one. */
         const val CLOSED_DROP = 0.007f
         const val LENS_ROUGHNESS = 0.22f
         const val KEY_LUX = 6f

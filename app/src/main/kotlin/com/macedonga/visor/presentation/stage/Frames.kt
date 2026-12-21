@@ -2,9 +2,18 @@ package com.macedonga.visor.presentation.stage
 
 import com.macedonga.visor.domain.model.glasses.FrameStyle
 
-/** A frame Visor has a model for, and the Meta style codes it covers. */
-enum class FrameModel(val asset: String, val styles: Set<String>) {
-    WAYFARER("glasses.glb", setOf("wayfarer", "wayfarer_large"))
+/**
+ * A frame Visor has a model for, the Meta style codes it covers and the products it is drawn for; with no products, any
+ * other. [closedCentreZ] is how far the folded pair's middle moves forward of the open one's.
+ */
+enum class FrameModel(val asset: String, val styles: Set<String>, val products: Set<Int>, val closedCentreZ: Float) {
+    WAYFARER_GEN3("wayfarer_gen3.glb", setOf("wayfarer", "wayfarer_large"), setOf(262), 0.0516f),
+    WAYFARER("glasses.glb", setOf("wayfarer", "wayfarer_large"), emptySet(), 0.0569f);
+
+    companion object {
+        /** The model a pair of [product] is drawn with. */
+        fun forProduct(product: Int?): FrameModel = entries.firstOrNull { product in it.products } ?: WAYFARER
+    }
 }
 
 /** Whether Visor has a model of [look]'s frame; an unknown look gets the one there is. */

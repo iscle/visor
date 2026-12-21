@@ -51,6 +51,7 @@ fun Int?.productName(): String? = when {
     this == 264 -> "Oakley Meta Vanguard"
     this == 265 -> "Oakley Meta HSTN"
     this == 266 -> "Ray-Ban Meta (Gen 2)"
+    this == 262 -> "Ray-Ban Meta (Gen 3)"
     else -> null
 }
 

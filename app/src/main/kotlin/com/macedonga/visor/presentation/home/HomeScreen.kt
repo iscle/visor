@@ -95,6 +95,7 @@ import com.macedonga.visor.presentation.display.DisplayTool
 import com.macedonga.visor.presentation.gallery.rememberImportGate
 import com.macedonga.visor.presentation.settings.Need
 import com.macedonga.visor.presentation.stage.Choreography
+import com.macedonga.visor.presentation.stage.FrameModel
 import com.macedonga.visor.presentation.stage.HOME_STRIP
 import com.macedonga.visor.presentation.stage.HOME_STRIP_SCALE
 import com.macedonga.visor.presentation.stage.LocalStage
@@ -274,6 +275,9 @@ fun HomeScreen(
     SideEffect {
         // The ghost is any new pair: the plain frame, not this pair's.
         stage.pose.variants = variant?.let(::listOf) ?: (shownLook.takeIf { !adding }).variants()
+        stage.pose.model = FrameModel.forProduct(
+            if (adding) null else if (other) shown?.let { ui.seen[it.serial]?.product } else ui.selectedProduct
+        )
         stage.picture = picture.takeIf { !adding }
     }
     // Other screens show the pair Visor is for; from the add page, a new pair's setup, where the ghost fills in as the model.
