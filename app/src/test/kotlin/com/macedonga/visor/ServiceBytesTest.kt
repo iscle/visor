@@ -63,13 +63,19 @@ import com.macedonga.visor.data.maps.MapsStore
 import com.macedonga.visor.data.maps.MapsSupport
 import com.macedonga.visor.data.media.AirshipReceiver
 import com.macedonga.visor.data.media.AppInstall
+import com.macedonga.visor.data.media.BluetoothImport
+import com.macedonga.visor.data.media.BugReports
+import com.macedonga.visor.data.media.CaptureList
 import com.macedonga.visor.data.media.DefaultAlbumRepository
 import com.macedonga.visor.data.media.DefaultGlassesConfigRepository
 import com.macedonga.visor.data.media.DefaultMediaImportRepository
+import com.macedonga.visor.data.media.MediaNotes
 import com.macedonga.visor.data.media.NAMESPACE_MEDIA
 import com.macedonga.visor.data.media.NAMESPACE_SHARING
 import com.macedonga.visor.data.media.Offer
+import com.macedonga.visor.data.media.PreviewFetcher
 import com.macedonga.visor.data.media.Received
+import com.macedonga.visor.data.media.WifiImport
 import com.macedonga.visor.data.notifications.NotifyIcons
 import com.macedonga.visor.data.notifications.RecentChats
 import com.macedonga.visor.data.notifications.TextReplies
@@ -349,7 +355,12 @@ class ServiceBytesTest {
         val store = DefaultOwnedPairsRepository(folder(), KeystoreSealer(), Dispatchers.IO); val albums = DefaultAlbumRepository(app, stores, testScopes()); val hosts = SessionHostFactory { _, _ -> error("no other link") }
         val settings = DefaultGlassesSettingsRepository(glasses, RlDriveResponder(), testScopes())
         val seen = DefaultLastSeenRepository(app, glasses, settings, DefaultLiveRepository(app, glasses, DefaultLiveFrameRepository(), store, hosts, LinkMeter(), DefaultLiveOutputRepository(app, albums, testScopes(), ioDispatcher = Dispatchers.IO), mhz, scopes = testScopes(), ioDispatcher = Dispatchers.IO), stores, testScopes())
-        return DefaultMediaImportRepository(app, albums, glasses, airship, store, hosts, settings, PhoneSteady(stores, settings, seen, glasses, testScopes()), KeepOnGlasses(stores), mhz, testScopes(), ioDispatcher = Dispatchers.IO)
+        val notes = MediaNotes(app)
+        return DefaultMediaImportRepository(
+            app, albums, glasses, airship, settings, PhoneSteady(stores, settings, seen, glasses, testScopes()), KeepOnGlasses(stores),
+            CaptureList(), PreviewFetcher(app, glasses, notes), WifiImport(app, glasses, airship, store, hosts, mhz, notes), BluetoothImport(glasses, notes),
+            BugReports(app, glasses, notes), notes, testScopes(), ioDispatcher = Dispatchers.IO,
+        )
     }
 
     // --- sharing, media, icons ---
