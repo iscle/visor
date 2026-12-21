@@ -1,5 +1,6 @@
 package com.macedonga.visor.debug
 
+import com.macedonga.visor.data.band.BandLink
 import com.macedonga.visor.data.band.BandPeers
 import com.macedonga.visor.data.band.Bands
 import com.macedonga.visor.data.band.DeviceLease
@@ -12,6 +13,8 @@ import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.proto.facebook.wearable.common.constellation.datax.proto.DeviceMatch.Family
 import com.macedonga.visor.data.proto.meta.btpeerconnection.ActiveLink.Link
 import com.macedonga.visor.data.proto.meta.btpeerconnection.ConnectionEvent
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -24,7 +27,8 @@ import kotlinx.coroutines.withTimeoutOrNull
  * of the band (svc41109 DISCONNECT), gets the band rule (svc151), and is watched for [watchMs]; the band is handed
  * back with svc41109 CONNECT when the Display did not take it. Every step goes to the event log.
  */
-internal object BandCamProbe {
+@Singleton
+class BandCamProbe @Inject constructor() {
     suspend fun run(
         connection: GlassesConnection,
         bands: Bands,
@@ -315,7 +319,7 @@ internal object BandCamProbe {
      * after.
      */
     suspend fun direct(
-        link: com.macedonga.visor.data.band.BandLink,
+        link: BandLink,
         peers: BandPeers,
         log: EventLog
     ) {

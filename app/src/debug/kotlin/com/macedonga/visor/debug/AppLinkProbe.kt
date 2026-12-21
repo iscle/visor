@@ -19,6 +19,12 @@ import com.macedonga.visor.data.proto.dat.MotionEventPayload
 import com.macedonga.visor.data.proto.meta.coreux.session.proto.SessionStartResponse
 import com.macedonga.visor.domain.model.glasses.BundleState
 import com.macedonga.visor.domain.model.glasses.LinkState
+import java.security.PrivateKey
+import java.util.Locale
+import java.util.UUID
+import java.util.concurrent.atomic.AtomicInteger
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -26,23 +32,19 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import java.security.PrivateKey
-import java.util.Locale
-import java.util.UUID
-import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Debug only: a link of Visor's own to the Display under its app key, trusted on svc79 against the constellation
  * manifest as Meta's toolkit's links are, and a toolkit session on it (svc7009, then the toolkit app on svc6500).
  * Every step goes to the event log as "AppLink:".
  */
-internal object AppLinkProbe {
+@Singleton
+class AppLinkProbe @Inject constructor() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var session: GlassesSession? = null
     private var job: Job? = null
 
     // A MotionSample's source.
-    private const val SOURCE_BAND = 2
     private val ids = AtomicInteger()
     private val samples = AtomicInteger()
     private val bandSamples = AtomicInteger()
@@ -253,3 +255,5 @@ internal object AppLinkProbe {
         }
     }
 }
+
+private const val SOURCE_BAND = 2

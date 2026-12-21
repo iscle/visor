@@ -1,6 +1,9 @@
 package com.macedonga.visor.json
 
 import com.macedonga.visor.FakeHttp
+import com.macedonga.visor.data.assistant.AppTool
+import com.macedonga.visor.data.assistant.Audience
+import com.macedonga.visor.data.assistant.Exchange
 import com.macedonga.visor.domain.model.assistant.CameraAction
 import com.macedonga.visor.domain.model.assistant.Provider
 import com.macedonga.visor.domain.model.assistant.ToolResult
@@ -19,7 +22,7 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class BrainClaudeTest {
-    private fun rig(search: Boolean = false, vararg tool: com.macedonga.visor.data.assistant.AppTool, memories: String? = null) =
+    private fun rig(search: Boolean = false, vararg tool: AppTool, memories: String? = null) =
         BrainRig(memories, tool.toList()) { copy(provider = Provider.CLAUDE, apiKey = "sk-ant-test", webSearch = search) }
 
     private fun said(text: String, stop: String = "end_turn") = """{"content":[{"type":"text","text":"$text"}],"stop_reason":"$stop"}"""
@@ -41,8 +44,8 @@ class BrainClaudeTest {
         FakeHttp.ok(said("Yes."))
         val r = rig()
         r.store.update { it.copy(model = "claude-opus-5-5", instructions = "Be short.") }
-        val many = (1..14).map { com.macedonga.visor.data.assistant.Exchange("q$it", "a$it") }
-        runBlocking { r.brain.answer("Hi", Locale.ITALY, many, note = "Note.", audience = com.macedonga.visor.data.assistant.Audience.PHONE, canEnd = true) }
+        val many = (1..14).map { Exchange("q$it", "a$it") }
+        runBlocking { r.brain.answer("Hi", Locale.ITALY, many, note = "Note.", audience = Audience.PHONE, canEnd = true) }
         checkRequests("claude/phone")
     }
 

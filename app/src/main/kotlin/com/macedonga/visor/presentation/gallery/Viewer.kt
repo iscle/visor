@@ -107,6 +107,7 @@ fun Viewer(
     origin: (String) -> Rect?,
     originals: (GalleryItem) -> File?,
     readSensors: suspend (File, Long) -> SensorReading?,
+    places: PlaceNames,
     onPage: (GalleryItem) -> Unit,
     onClose: () -> Unit,
     onFavorite: (GalleryItem) -> Unit,
@@ -268,6 +269,7 @@ fun Viewer(
                 current,
                 originals(current),
                 readSensors,
+                places,
                 Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()

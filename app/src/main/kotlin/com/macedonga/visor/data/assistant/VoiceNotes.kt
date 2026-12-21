@@ -65,6 +65,7 @@ interface NoteEars {
 /** [NoteEars] on the phone's own speech recogniser, which [GlassesEars] feeds with the glasses' audio. */
 class RecognizerEars(
     context: Context,
+    models: SpeechModels,
     locale: Locale,
     onLine: (String) -> Unit,
     onProblem: (String) -> Unit
@@ -76,6 +77,7 @@ class RecognizerEars(
     private var gone = false
     private val ears = GlassesEars(
         context,
+        models,
         locale,
         onUtterance = { text, _, _ -> onLine(text) },
         onProblem = onProblem,

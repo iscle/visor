@@ -1,13 +1,29 @@
 package com.macedonga.visor
 
 import android.Manifest.permission.*
+import android.app.Activity
 import android.app.Application
+import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothManager
+import android.bluetooth.le.ScanRecord
+import android.bluetooth.le.ScanResult
+import android.content.pm.PackageInfo
 import android.graphics.Bitmap
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.hardware.Sensor
 import android.hardware.SensorManager
+import android.media.MediaMetadata
+import android.media.Rating
+import android.media.session.MediaSession
+import android.media.session.MediaSessionManager
+import android.net.ConnectivityManager
+import android.net.LinkProperties
+import android.net.NetworkCapabilities
 import android.net.wifi.WifiManager
 import android.os.Looper
 import android.provider.Settings
+import android.telephony.SmsManager
 import android.util.Base64
 import androidx.test.core.app.ApplicationProvider
 import com.macedonga.visor.data.account.LinkPrompt
@@ -22,6 +38,7 @@ import com.macedonga.visor.data.glasses.connection.LastFrequency
 import com.macedonga.visor.data.glasses.connection.SVC_ATC
 import com.macedonga.visor.data.glasses.connection.SVC_CLOUD_CONFIG
 import com.macedonga.visor.data.glasses.connection.SessionHostFactory
+import com.macedonga.visor.data.glasses.connection.SnApp
 import com.macedonga.visor.data.glasses.connection.createSoftAp
 import com.macedonga.visor.data.glasses.connection.joinGlasses
 import com.macedonga.visor.data.glasses.protocol.SVC_AIRSHIP
@@ -85,7 +102,9 @@ import com.macedonga.visor.kit.server.Caller
 import com.macedonga.visor.kit.server.Dispatcher
 import com.macedonga.visor.kit.server.Gate
 import com.macedonga.visor.kit.server.Routes
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.net.InetAddress
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.file.Files
@@ -103,6 +122,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.SensorEventBuilder
+import org.robolectric.shadows.ShadowNetworkCapabilities
 import org.robolectric.shadows.ShadowSensor
 
 /** What the services with nothing to fetch send, whole messages against recorded.txt. */
@@ -190,11 +210,11 @@ class ServiceBytesTest {
         line.ask(service, InternetSwitch.SVC, 6)
         line.pinNext("internet asked, off"); line.next()
         line.ask(service.ping, InternetSwitch.PING_SVC, 1); line.pinNext("ping off")
-        val cm = app.getSystemService(android.net.ConnectivityManager::class.java)
-        val caps = org.robolectric.shadows.ShadowNetworkCapabilities.newInstance()
-        shadowOf(caps).addCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+        val cm = app.getSystemService(ConnectivityManager::class.java)
+        val caps = ShadowNetworkCapabilities.newInstance()
+        shadowOf(caps).addCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
         shadowOf(cm).setNetworkCapabilities(cm.activeNetwork, caps)
-        val props = android.net.LinkProperties().apply { setDnsServers(listOf(java.net.InetAddress.getByName("1.1.1.1"), java.net.InetAddress.getByName("8.8.8.8"))) }
+        val props = LinkProperties().apply { setDnsServers(listOf(InetAddress.getByName("1.1.1.1"), InetAddress.getByName("8.8.8.8"))) }
         shadowOf(cm).setLinkProperties(cm.activeNetwork, props)
         service.sharing = true
         line.pinNext("internet on")
@@ -350,11 +370,11 @@ class ServiceBytesTest {
 
         val picture = File(folder(), "p.jpg").apply { outputStream().use { Bitmap.createBitmap(20, 20, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.JPEG, 80, it) } }
         service.take(Received(Offer(ByteArray(16) { 3 }, picture.length(), NAMESPACE_SHARING), picture, true))
-        val sms = shadowOf(app.getSystemService(android.telephony.SmsManager::class.java))
+        val sms = shadowOf(app.getSystemService(SmsManager::class.java))
         sms.clearLastSentMultimediaMessageParams()
         line.ask(service, PhoneSharing.SVC, 5, share(3, "+1"))
         while (sms.lastSentMultimediaMessageParams == null) delay(20)
-        shadowOf(sms.lastSentMultimediaMessageParams.sentIntent).let { app.sendOrderedBroadcast(it.savedIntent, null, null, null, android.app.Activity.RESULT_OK, null, null) }
+        shadowOf(sms.lastSentMultimediaMessageParams.sentIntent).let { app.sendOrderedBroadcast(it.savedIntent, null, null, null, Activity.RESULT_OK, null, null) }
         val answer = async { line.next() }
         while (!answer.isCompleted) { shadowOf(Looper.getMainLooper()).idle(); delay(20) }
         answer.await().pinned("sharing share, sent", "2.3" to isNow(1000))
@@ -375,19 +395,19 @@ class ServiceBytesTest {
         line.pinNext("media player, no access")
 
         Settings.Secure.putString(app.contentResolver, "enabled_notification_listeners", "${app.packageName}/x.Y")
-        val controller = android.media.session.MediaSession(app, "player").controller
+        val controller = MediaSession(app, "player").controller
         val cover = Bitmap.createBitmap(40, 40, Bitmap.Config.ARGB_8888)
         shadowOf(controller).setPackageName("com.spotify.music")
         shadowOf(controller).setMetadata(
-            android.media.MediaMetadata.Builder().putRating(android.media.MediaMetadata.METADATA_KEY_USER_RATING, android.media.Rating.newHeartRating(true))
-                .putBitmap(android.media.MediaMetadata.METADATA_KEY_ALBUM_ART, cover).build(),
+            MediaMetadata.Builder().putRating(MediaMetadata.METADATA_KEY_USER_RATING, Rating.newHeartRating(true))
+                .putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, cover).build(),
         )
-        shadowOf(app.getSystemService(android.media.session.MediaSessionManager::class.java)).addController(controller)
+        shadowOf(app.getSystemService(MediaSessionManager::class.java)).addController(controller)
         val fresh = PhoneMedia(app, log)
         line.ask(fresh, PhoneMedia.SVC, 5, channel = 0x8002); idle()
         // The first one hears of the player too, on its own channel.
         line.nextOn(2).pinned("media player, spotify")
-        val jpeg = java.io.ByteArrayOutputStream().also { cover.compress(Bitmap.CompressFormat.JPEG, 70, it) }.toByteArray()
+        val jpeg = ByteArrayOutputStream().also { cover.compress(Bitmap.CompressFormat.JPEG, 70, it) }.toByteArray()
         var got = ByteArray(0)
         do {
             val m = line.nextOn(2); val piece = jpeg.copyOfRange(got.size, minOf(jpeg.size, got.size + 1024)); got += piece
@@ -400,8 +420,8 @@ class ServiceBytesTest {
 
     @Test
     fun `an app's icon`() = lineTest { line ->
-        val icon = android.graphics.drawable.ColorDrawable(android.graphics.Color.RED)
-        shadowOf(app.packageManager).apply { installPackage(android.content.pm.PackageInfo().apply { packageName = "a.b" }); setApplicationIcon("a.b", icon) }
+        val icon = ColorDrawable(Color.RED)
+        shadowOf(app.packageManager).apply { installPackage(PackageInfo().apply { packageName = "a.b" }); setApplicationIcon("a.b", icon) }
         val service = NotifyIcons(app)
         line.ask(service, 46, 9, Pb.text(1, "no.such")); line.pinNext("icon unknown")
         line.ask(service, 46, 9, Pb.text(1, "a.b"))
@@ -550,7 +570,7 @@ class ServiceBytesTest {
         line.pinNext("motion unsubscribe"); line.pinNext("motion stop recording"); line.pinNext("motion cleanup"); line.pinNext("motion stop daemon")
     }
 
-    private fun sayIntent(session: PretendSession) = session.say(28, com.macedonga.visor.data.glasses.connection.SnApp.MT_SNINTENT + 1, ByteArray(0))
+    private fun sayIntent(session: PretendSession) = session.say(28, SnApp.MT_SNINTENT + 1, ByteArray(0))
 
     // --- web apps ---
 
@@ -578,13 +598,13 @@ class ServiceBytesTest {
         line.ask(service, WebApps.SVC, 11, Pb.text(1, "r2") + Pb.text(2, "https://a.b"), channel = 0x8077); line.nextOn(0x77).pinned("web apps cookies")
     }
 
-    private fun seen(rssi: Int, power: Int?, record: ByteArray?): android.bluetooth.le.ScanResult {
-        val device = android.bluetooth.BluetoothAdapter.getDefaultAdapter().getRemoteDevice("00:11:22:33:44:55")
-        val parsed = record?.let { android.bluetooth.le.ScanRecord::class.java.getMethod("parseFromBytes", ByteArray::class.java).invoke(null, it) as android.bluetooth.le.ScanRecord }
-        return android.bluetooth.le.ScanResult(device, 0, 1, 0, 0, power ?: android.bluetooth.le.ScanResult.TX_POWER_NOT_PRESENT, rssi, 0, parsed, 0)
+    private fun seen(rssi: Int, power: Int?, record: ByteArray?): ScanResult {
+        val device = BluetoothAdapter.getDefaultAdapter().getRemoteDevice("00:11:22:33:44:55")
+        val parsed = record?.let { ScanRecord::class.java.getMethod("parseFromBytes", ByteArray::class.java).invoke(null, it) as ScanRecord }
+        return ScanResult(device, 0, 1, 0, 0, power ?: ScanResult.TX_POWER_NOT_PRESENT, rssi, 0, parsed, 0)
     }
 
-    private val scanner get() = app.getSystemService(android.bluetooth.BluetoothManager::class.java).adapter.bluetoothLeScanner
+    private val scanner get() = app.getSystemService(BluetoothManager::class.java).adapter.bluetoothLeScanner
     private fun callback() = shadowOf(scanner).scanCallbacks.single()
 
     @Test

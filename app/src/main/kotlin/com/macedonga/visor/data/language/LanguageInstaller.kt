@@ -79,6 +79,7 @@ class LanguageInstaller @Inject constructor(
     private val log: EventLog,
     private val download: PackDownload,
     private val graph: MetaGraph,
+    private val models: SpeechModels,
 ) : LanguageRepository {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -263,7 +264,7 @@ class LanguageInstaller @Inject constructor(
             val recognitionChecked = checkPhone(voice.id)
             step(language, LanguageWork.Step.SWITCHING)
             switchVoice(voice.id)
-            SpeechModels.prepare(context, locale) { log.add("Language: $it") }
+            models.prepare(context, locale) { log.add("Language: $it") }
             _work.value = LanguageWork.Finished(language, recognitionChecked)
         }
     }
@@ -274,7 +275,7 @@ class LanguageInstaller @Inject constructor(
         val locale = language.javaLocale
         val voice = Voice(context)
         return try {
-            val recognitionChecked = SpeechModels.supports(context, locale)
+            val recognitionChecked = models.supports(context, locale)
             voice.checkLanguage(locale)
             recognitionChecked
         } catch (e: PhoneSpeechException) {

@@ -1,16 +1,22 @@
 package com.macedonga.visor.json
 
-import com.macedonga.visor.Pb
+import android.content.pm.PackageInfo
+import android.content.pm.Signature
+import android.content.pm.SigningInfo
 import com.macedonga.visor.AppDisk
+import com.macedonga.visor.FakeHttp
 import com.macedonga.visor.FakeKeystore
+import com.macedonga.visor.Pb
 import com.macedonga.visor.data.assistant.Diary
 import com.macedonga.visor.data.assistant.SVC_TAR
 import com.macedonga.visor.data.assistant.Timers
 import com.macedonga.visor.data.band.BandRecord
+import com.macedonga.visor.data.identity.token.Token
 import com.macedonga.visor.data.media.Assembly
 import com.macedonga.visor.data.media.GalleryIndex
 import com.macedonga.visor.data.media.PlaceLog
 import com.macedonga.visor.data.storage.Shelf
+import com.macedonga.visor.data.toolkit.ToolkitPair
 import com.macedonga.visor.domain.model.apps.KitGrant
 import com.macedonga.visor.domain.model.apps.NetworkClient
 import com.macedonga.visor.domain.model.assistant.DayLines
@@ -40,10 +46,14 @@ import com.macedonga.visor.domain.model.media.Kept
 import com.macedonga.visor.domain.model.media.Place
 import com.macedonga.visor.kit.protocol.Scope
 import java.io.File
+import java.io.IOException
 import java.time.LocalDate
+import java.time.ZoneId
 import java.util.Base64
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.JsonArray
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -53,8 +63,9 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows
 import org.robolectric.annotation.Config
-import com.macedonga.visor.FakeHttp
+import org.robolectric.shadow.api.Shadow
 
 /** The files and preferences kept as JSON: what is written, what a restart reads back, and what an older or damaged one gives. */
 @RunWith(RobolectricTestRunner::class)
@@ -62,7 +73,7 @@ import com.macedonga.visor.FakeHttp
 class StoredJsonTest {
     @Before fun keys() {
         FakeKeystore.install()
-        FakeHttp.start { throw java.io.IOException("no network in tests: $it") }
+        FakeHttp.start { throw IOException("no network in tests: $it") }
     }
 
     private fun file(path: String) = File(context.filesDir, path).apply { parentFile!!.mkdirs() }
@@ -71,7 +82,7 @@ class StoredJsonTest {
 
     private val dir get() = file("diary")
     private fun diary() = Diary(dir)
-    private fun at(date: LocalDate) = date.atTime(12, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+    private fun at(date: LocalDate) = date.atTime(12, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
     private val day = LocalDate.of(2026, 3, 4)
 
     @Test fun `diary - a day with everything, and memories`() {
@@ -180,7 +191,7 @@ class StoredJsonTest {
         }
     }
 
-    private class Saved { val ids = java.util.concurrent.CopyOnWriteArrayList<String>() }
+    private class Saved { val ids = CopyOnWriteArrayList<String>() }
 
     private fun assembly(saved: Saved, index: GalleryIndex = GalleryIndex(context)) =
         Assembly(context, reach().albums(), index, PlaceLog(context), {}, { saved.ids += it }, { h, why -> saved.ids += "$h: $why" }, { false }, { _, _ -> true })
@@ -264,7 +275,7 @@ class StoredJsonTest {
 
         val text = Private.call(c, "valuesJson", s.values - "list" + mapOf("cfg/one.count" to 6L, "whole" to 3.0)) as String
         // A name per object, in any order of the objects.
-        Golden.check("stored/glasses-config-values", text) { all -> kotlinx.serialization.json.JsonArray((all as kotlinx.serialization.json.JsonArray).sortedBy { it.toString() }) }
+        Golden.check("stored/glasses-config-values", text) { all -> JsonArray((all as JsonArray).sortedBy { it.toString() }) }
         File(context.filesDir, "mobileconfig/none/baseline.json").writeText(text)
         reach().mediaImport().bugReportReader!!(report(null, session = null))
         val again = c.state.value
@@ -325,8 +336,8 @@ class StoredJsonTest {
         assertNull(Seams.exportToolkit(t))
         val (_, public) = t.appKey()
         t.allowed = true
-        val key = java.util.Base64.getEncoder().encodeToString(t.appKey().first.encoded)
-        t.save("S/1", com.macedonga.visor.data.toolkit.ToolkitPair(Base64.getDecoder().decode(key), byteArrayOf(1, -1), 7, byteArrayOf(2), byteArrayOf(3), linkedSetOf("a", "b"), true, 5, null))
+        val key = Base64.getEncoder().encodeToString(t.appKey().first.encoded)
+        t.save("S/1", ToolkitPair(Base64.getDecoder().decode(key), byteArrayOf(1, -1), 7, byteArrayOf(2), byteArrayOf(3), linkedSetOf("a", "b"), true, 5, null))
         val text = restarted().toolkitStore().let { assertArrayEquals(public, it.appKey().second); Seams.exportToolkit(it)!! }
         Golden.check("stored/toolkit", text) { j -> listOf("app_key", "app_pub", "authority").fold(j) { a, k -> Golden.hide(a, k, Regex("[A-Za-z0-9+/]+=*")) } }
         // Written by an older Visor: no format, no manifest, no devices.
@@ -362,12 +373,12 @@ class StoredJsonTest {
     }
 
     @Test fun `apps' grants`() {
-        val app = android.content.pm.PackageInfo().apply {
+        val app = PackageInfo().apply {
             packageName = "app.one"
-            signingInfo = org.robolectric.shadow.api.Shadow.newInstanceOf(android.content.pm.SigningInfo::class.java)
-                .also { org.robolectric.Shadows.shadowOf(it).setSignatures(arrayOf(android.content.pm.Signature("0102"))) }
+            signingInfo = Shadow.newInstanceOf(SigningInfo::class.java)
+                .also { Shadows.shadowOf(it).setSignatures(arrayOf(Signature("0102"))) }
         }
-        org.robolectric.Shadows.shadowOf(context.packageManager).installPackage(app)
+        Shadows.shadowOf(context.packageManager).installPackage(app)
         val g = reach().kitGrants()
         assertTrue(g.set("app.one", linkedSetOf(Scope("camera"), Scope("media.read"))))
         Golden.check("stored/kit-grants", AppDisk.saved(Shelf.SETTINGS, "kit_grants"))
@@ -442,7 +453,7 @@ class StoredJsonTest {
     @Test fun `meta login - what Meta answers, and an ended session`() {
         val m = reach().metaLogin()
         m.restoreLogin("FRLA", "d")
-        val token = com.macedonga.visor.data.identity.token.Token("t1")
+        val token = Token("t1")
         fun ask(answer: String): String? {
             Private.set(m.source, "token", token)
             // A dropped token is exchanged for a new one; a build without Meta's app token fails there instead.

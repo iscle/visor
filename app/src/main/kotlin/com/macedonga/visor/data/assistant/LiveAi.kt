@@ -3,6 +3,10 @@ package com.macedonga.visor.data.assistant
 import android.content.Context
 import com.macedonga.visor.data.glasses.protocol.ThriftWriter
 import com.macedonga.visor.domain.model.assistant.LiveAiPhase
+import java.util.Locale
+import java.util.UUID
+import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -12,9 +16,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import java.util.Locale
-import java.util.UUID
-import java.util.concurrent.atomic.AtomicInteger
 
 /** What Live AI needs from the assistant around it. */
 internal interface LiveAiHost {
@@ -57,6 +58,7 @@ interface LiveAiCamera {
  */
 internal class LiveAi(
     private val context: Context,
+    private val models: SpeechModels,
     private val scope: CoroutineScope,
     private val host: LiveAiHost,
     private val display: () -> Boolean,
@@ -135,7 +137,7 @@ internal class LiveAi(
                             scope.launch { fallbackToEars(locale, "live audio connection dropped") }
                         }
                     }
-                } catch (e: kotlinx.coroutines.CancellationException) {
+                } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
                     if (active && interaction == id) fallbackToEars(
@@ -169,6 +171,7 @@ internal class LiveAi(
     private fun startEars(locale: Locale): GlassesEars =
         GlassesEars(
             context,
+            models,
             locale,
             onUtterance = ::heard,
             onProblem = { host.note("Live AI: $it") },

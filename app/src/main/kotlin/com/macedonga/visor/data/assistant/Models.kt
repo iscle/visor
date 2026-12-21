@@ -15,12 +15,13 @@ import com.macedonga.visor.domain.util.LooseList
 import com.macedonga.visor.domain.util.LooseLong
 import com.macedonga.visor.domain.util.LooseString
 import com.macedonga.visor.domain.util.VisorJson
+import java.net.URLEncoder
+import java.time.Instant
+import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import java.net.URLEncoder
-import javax.inject.Inject
 import okhttp3.OkHttpClient
 
 internal fun anthropicHeaders(key: String) =
@@ -77,7 +78,7 @@ class ModelList @Inject constructor(private val http: OkHttpClient) {
 
     /** A list of models: Anthropic's, in pages, or an OpenAI-compatible server's. */
     private fun created(iso: String): Long =
-        runCatching { java.time.Instant.parse(iso).epochSecond }.getOrDefault(0L)
+        runCatching { Instant.parse(iso).epochSecond }.getOrDefault(0L)
 
     private suspend fun get(url: String, headers: Map<String, String>): String {
         val (code, text) = http.within(5_000, 15_000).call(url, headers)

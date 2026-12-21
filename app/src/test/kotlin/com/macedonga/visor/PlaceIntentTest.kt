@@ -4,13 +4,14 @@ import android.app.Application
 import android.content.Intent
 import androidx.test.core.app.ApplicationProvider
 import com.macedonga.visor.domain.model.setup.Place
+import com.macedonga.visor.presentation.navigation.HomeKey
 import com.macedonga.visor.presentation.navigation.MediaKey
+import com.macedonga.visor.presentation.navigation.OnboardingKey
 import com.macedonga.visor.presentation.navigation.RemindersKey
 import com.macedonga.visor.presentation.navigation.keyOf
-import com.macedonga.visor.presentation.navigation.startOf
-import com.macedonga.visor.presentation.navigation.HomeKey
-import com.macedonga.visor.presentation.navigation.OnboardingKey
 import com.macedonga.visor.presentation.navigation.placeOf
+import com.macedonga.visor.presentation.navigation.startOf
+import java.io.File
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -44,7 +45,7 @@ class PlaceIntentTest {
     }
 
     @Test fun `the launcher shortcuts name places Visor knows`() {
-        val xml = java.io.File("src/main/res/xml/shortcuts.xml").readText()
+        val xml = File("src/main/res/xml/shortcuts.xml").readText()
         val named = Regex("""android:name="open"\s+android:value="([^"]+)"""").findAll(xml).map { it.groupValues[1] }.toList()
             .ifEmpty { Regex("""android:value="([^"]+)"\s+android:name="open"""").findAll(xml).map { it.groupValues[1] }.toList() }
         for (n in named) assertNotNull(n, Place.of(n))

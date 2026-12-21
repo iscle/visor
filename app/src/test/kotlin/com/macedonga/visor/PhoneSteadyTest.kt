@@ -5,6 +5,7 @@ import com.macedonga.visor.data.identity.IdentityBundle
 import com.macedonga.visor.data.preferences.PhoneSteady
 import com.macedonga.visor.domain.model.glasses.*
 import dagger.hilt.android.EntryPointAccessors
+import java.io.File
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
@@ -21,7 +22,7 @@ class PhoneSteadyTest {
     private fun steadyFor(build: String?): Boolean {
         val app = ApplicationProvider.getApplicationContext<VisorApp>()
         fun graph() = EntryPointAccessors.fromApplication(app, Reach::class.java)
-        val pem = java.io.File(javaClass.classLoader!!.getResource("backup-v3.6.1.key.txt")!!.toURI()).readBytes()
+        val pem = File(javaClass.classLoader!!.getResource("backup-v3.6.1.key.txt")!!.toURI()).readBytes()
         graph().identities().save(IdentityBundle(pem, "AA:BB:CC:DD:EE:01", "S", "2026-12-20T00:00:00Z", "test", "unverified", null))
         graph().identities().choose("S")
         // The next start of the app, when the pair is known from the beginning.

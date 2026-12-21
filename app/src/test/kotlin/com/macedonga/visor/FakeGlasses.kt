@@ -28,6 +28,8 @@ import com.macedonga.visor.domain.model.glasses.GlassesLink
 import com.macedonga.visor.domain.model.glasses.GlassesTarget
 import com.macedonga.visor.domain.model.glasses.LinkState
 import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import kotlinx.coroutines.CompletableDeferred
@@ -107,7 +109,7 @@ class FakeGlasses(private val reach: StoreReach, private val build: String = GEN
     /** The glasses' own bug report, of which the app reads the configuration. */
     private fun report(): File {
         val names = params.keys.toList()
-        val map = java.nio.ByteBuffer.allocate(62 + 8 * names.size).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        val map = ByteBuffer.allocate(62 + 8 * names.size).order(ByteOrder.LITTLE_ENDIAN)
         for (kind in 0..3) map.putShort(4 + 2 * (3 + kind), (names.size + 1).toShort())
         "0123456789abcdef0123456789abcdef".toByteArray().copyInto(map.array(), 30)
         names.forEachIndexed { i, name ->

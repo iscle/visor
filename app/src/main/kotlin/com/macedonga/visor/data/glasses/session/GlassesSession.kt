@@ -11,6 +11,9 @@ import com.macedonga.visor.data.glasses.transport.TransportConnectException
 import com.macedonga.visor.data.proto.oculus.atc.SwitchLink
 import com.macedonga.visor.data.proto.oculus.atc.switchLink
 import com.macedonga.visor.domain.model.glasses.LinkState
+import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -51,7 +54,7 @@ suspend fun <T> withLinkDeadline(
     body: suspend () -> T,
 ): T = coroutineScope {
     // One atomic decides which of the two finished first.
-    val settled = java.util.concurrent.atomic.AtomicBoolean(false)
+    val settled = AtomicBoolean(false)
     val watchdog = launch {
         delay(millis)
         if (settled.compareAndSet(false, true)) transport.close()
@@ -83,7 +86,7 @@ class GlassesSession(
     private val commandChannel = Channel<SessionCommand>(Channel.UNLIMITED)
 
     // Read from the reader coroutine.
-    private val responders = java.util.concurrent.ConcurrentHashMap<Int, Responder>()
+    private val responders = ConcurrentHashMap<Int, Responder>()
     private val stopSignal = CompletableDeferred<Unit>()
 
     @Volatile
@@ -470,7 +473,7 @@ class GlassesSession(
                         ProtocolError(
                             // Locale.ROOT: ASCII digits.
                             "service %d answered status 0x%04x on channel 0x%04x"
-                                .format(java.util.Locale.ROOT, serviceId, info.errorId, info.channelId),
+                                .format(Locale.ROOT, serviceId, info.errorId, info.channelId),
                         ),
                     )
                 }

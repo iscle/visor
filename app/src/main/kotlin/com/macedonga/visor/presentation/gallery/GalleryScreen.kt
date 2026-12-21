@@ -303,7 +303,7 @@ fun GalleryScreen(model: GalleryViewModel = hiltViewModel()) {
                     key = "day:${day.date}",
                     span = { GridItemSpan(maxLineSpan) },
                     contentType = "day"
-                ) { DayHeader(day, first = index == 0, Modifier.animateItem()) }
+                ) { DayHeader(day, model.places, first = index == 0, Modifier.animateItem()) }
                 if (index == 0) item(key = ISLAND, span = { GridItemSpan(maxLineSpan) }) {
                     Column(
                         Modifier.animateItem()
@@ -423,6 +423,7 @@ fun GalleryScreen(model: GalleryViewModel = hiltViewModel()) {
                 // From the phone's own index: the glasses need not be near for the details.
                 originals = { (it.kept?.handle ?: it.capture?.handle)?.let(model::originals) },
                 readSensors = model::readSensors,
+                places = model.places,
                 onPage = { item ->
                     stagedKey = item.key
                     // Bring the tile into view under the viewer, so closing has somewhere to land.
@@ -824,9 +825,8 @@ private fun IslandRow(
 }
 
 @Composable
-private fun DayHeader(day: Day, first: Boolean, modifier: Modifier) {
+private fun DayHeader(day: Day, places: PlaceNames, first: Boolean, modifier: Modifier) {
     val colors = Visor.colors
-    val context = LocalContext.current
     val photos = day.items.count { it.type != CaptureType.VIDEO }
     val videos = day.items.size - photos
     // Where most of the day was taken.
@@ -835,8 +835,8 @@ private fun DayHeader(day: Day, first: Boolean, modifier: Modifier) {
             .groupBy { (lat, lon) -> (lat * 100).toLong() to (lon * 100).toLong() }
             .maxByOrNull { it.value.size }?.value?.first()
     }
-    val place by produceState(spot?.let { PlaceNames.cached(it.first, it.second) }, spot) {
-        if (spot != null && value == null) value = PlaceNames.of(context, spot.first, spot.second)
+    val place by produceState(spot?.let { places.cached(it.first, it.second) }, spot) {
+        if (spot != null && value == null) value = places.of(spot.first, spot.second)
     }
     // The first day opens the sheet; the others follow the tiles above them closely.
     Column(

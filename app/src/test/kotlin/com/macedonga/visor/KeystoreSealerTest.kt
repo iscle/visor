@@ -1,8 +1,9 @@
 package com.macedonga.visor
 
-import com.macedonga.visor.data.storage.DamagedException
+import android.app.Application
 import com.macedonga.visor.data.identity.KeystoreSealer
 import com.macedonga.visor.data.identity.SealingException
+import com.macedonga.visor.data.storage.DamagedException
 import java.security.UnrecoverableKeyException
 import org.junit.Assert.*
 import org.junit.Before
@@ -12,7 +13,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36], application = android.app.Application::class)
+@Config(sdk = [36], application = Application::class)
 class KeystoreSealerTest {
     @Before
     fun keystore() = FakeKeystore.install()

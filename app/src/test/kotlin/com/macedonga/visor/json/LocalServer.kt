@@ -1,6 +1,8 @@
 package com.macedonga.visor.json
 
 import java.io.BufferedInputStream
+import java.io.ByteArrayOutputStream
+import java.io.EOFException
 import java.io.InputStream
 import java.io.OutputStream
 import java.net.InetAddress
@@ -120,7 +122,7 @@ class LocalServer(private val answer: (Request) -> Reply) : AutoCloseable {
         }
 
         fun read() {
-            val message = java.io.ByteArrayOutputStream()
+            val message = ByteArrayOutputStream()
             while (true) {
                 val first = input.read().takeIf { it >= 0 } ?: return
                 var size = (input.read() and 0x7f).toLong()
@@ -141,7 +143,7 @@ class LocalServer(private val answer: (Request) -> Reply) : AutoCloseable {
 
         private fun bytes(n: Int): ByteArray = ByteArray(n).also {
             var at = 0
-            while (at < n) at += input.read(it, at, n - at).also { r -> if (r < 0) throw java.io.EOFException() }
+            while (at < n) at += input.read(it, at, n - at).also { r -> if (r < 0) throw EOFException() }
         }
     }
 

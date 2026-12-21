@@ -6,8 +6,8 @@ import com.macedonga.visor.data.assistant.Assistant
 import com.macedonga.visor.data.assistant.AssistantCamera
 import com.macedonga.visor.data.assistant.AssistantConfigStore
 import com.macedonga.visor.data.assistant.Brain
-import com.macedonga.visor.data.assistant.CloudSpeech
 import com.macedonga.visor.data.assistant.ChatGptPlan
+import com.macedonga.visor.data.assistant.CloudSpeech
 import com.macedonga.visor.data.assistant.Diary
 import com.macedonga.visor.data.assistant.GlassesPhotos
 import com.macedonga.visor.data.assistant.Hearing
@@ -16,6 +16,7 @@ import com.macedonga.visor.data.assistant.SVC_ASSISTANT
 import com.macedonga.visor.data.assistant.SVC_GLASSES_PHOTO
 import com.macedonga.visor.data.assistant.SVC_HEARING
 import com.macedonga.visor.data.assistant.SVC_TAR
+import com.macedonga.visor.data.assistant.SpeechModels
 import com.macedonga.visor.data.assistant.Timers
 import com.macedonga.visor.data.assistant.Voice
 import com.macedonga.visor.data.assistant.VoiceNotes
@@ -90,10 +91,10 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
-import okhttp3.OkHttpClient
 import java.io.File
 import javax.inject.Provider
 import javax.inject.Singleton
+import okhttp3.OkHttpClient
 
 /** Where the connection is assembled. */
 @Module
@@ -262,6 +263,7 @@ object ConnectionModule {
         stores: Stores,
         voiceNotes: Provider<VoiceNotes>,
         speech: CloudSpeech,
+        models: SpeechModels,
         http: OkHttpClient,
     ): Assistant = Assistant(
         context, connection, Voice(context), brain, config, airship, diary,
@@ -279,6 +281,7 @@ object ConnectionModule {
         apps = kitVoices,
         stores = stores,
         speech = speech,
+        models = models,
         http = http,
         voiceNote = { type, payload -> voiceNotes.get().onStream(type, payload) },
     )
@@ -301,11 +304,12 @@ object ConnectionModule {
     fun voiceNotes(
         @ApplicationContext context: Context,
         connection: GlassesConnection,
-        brain: Brain
+        brain: Brain,
+        models: SpeechModels,
     ): VoiceNotes = VoiceNotes(
         connection,
         File(context.filesDir, "notes/notes.json"),
-        ears = { locale, onLine, onProblem -> RecognizerEars(context, locale, onLine, onProblem) },
+        ears = { locale, onLine, onProblem -> RecognizerEars(context, models, locale, onLine, onProblem) },
         summarize = brain::noteSummary,
     )
 

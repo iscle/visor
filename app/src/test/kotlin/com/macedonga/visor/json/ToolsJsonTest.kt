@@ -1,11 +1,12 @@
 package com.macedonga.visor.json
 
+import com.macedonga.visor.FakeHttp
 import com.macedonga.visor.FakeKeystore
 import com.macedonga.visor.data.assistant.HandsetTools
 import com.macedonga.visor.data.assistant.PhoneTools
 import com.macedonga.visor.data.assistant.glassesResult
-import com.macedonga.visor.domain.model.assistant.ToolResult
 import com.macedonga.visor.domain.model.apps.NetworkClient
+import com.macedonga.visor.domain.model.assistant.ToolResult
 import com.macedonga.visor.kit.protocol.Capture
 import com.macedonga.visor.kit.protocol.CaptureType
 import com.macedonga.visor.kit.protocol.Hello
@@ -18,6 +19,8 @@ import com.macedonga.visor.kit.server.Caller
 import com.macedonga.visor.kit.server.Dispatcher
 import com.macedonga.visor.kit.server.Gate
 import com.macedonga.visor.kit.server.Routes
+import java.time.LocalDateTime
+import java.time.ZoneId
 import java.util.Collections
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
@@ -31,7 +34,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import com.macedonga.visor.FakeHttp
 
 /** The tools offered to the model by the phone, the glasses and VDK apps, what their arguments are read as, and the webhooks. */
 @OptIn(KitInternal::class)
@@ -79,7 +81,7 @@ class ToolsJsonTest {
         assertEquals("weather|Roma|2", asked("weather", """{"place":"Roma","days":2.0}"""))
         assertEquals("findPhone|true", asked("find_phone", """{"stop":"True"}"""))
         assertEquals("findPhone|false", asked("find_phone", """{"stop":0}"""))
-        val at = java.time.LocalDateTime.of(2030, 1, 2, 9, 30).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val at = LocalDateTime.of(2030, 1, 2, 9, 30).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
         assertEquals("remind|Call Anna|$at", asked("set_reminder", """{"text":" Call Anna ","time":"2030-01-02T09:30"}"""))
         assertEquals("a space and seconds", "remind|Call Anna|$at", asked("set_reminder", """{"text":"Call Anna","time":"2030-01-02 09:30:00"}"""))
         assertEquals("remind|Milk|none", asked("set_reminder", """{"text":"Milk","time":null}"""))

@@ -2,6 +2,9 @@ package com.macedonga.visor.json
 
 import com.macedonga.visor.FakeHttp
 import com.macedonga.visor.OwnDisk
+import com.macedonga.visor.data.assistant.api.InitializeResult
+import com.macedonga.visor.data.assistant.api.ListToolsResult
+import com.macedonga.visor.data.assistant.mcp.AuthServer
 import com.macedonga.visor.data.assistant.mcp.McpHub
 import com.macedonga.visor.data.assistant.mcp.McpStore
 import com.macedonga.visor.data.assistant.mcp.OAuth
@@ -15,6 +18,7 @@ import com.macedonga.visor.domain.model.assistant.OAuthGrant
 import com.macedonga.visor.domain.model.assistant.Provider
 import com.macedonga.visor.domain.model.assistant.ToolResult
 import com.macedonga.visor.domain.model.assistant.Transport
+import com.macedonga.visor.domain.util.VisorJson
 import com.macedonga.visor.json.BrainRig.Companion.JPEG
 import com.macedonga.visor.json.LocalServer.Reply
 import com.macedonga.visor.json.LocalServer.Request
@@ -25,8 +29,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -103,7 +110,7 @@ class McpTest {
             JsonObject(mapOf("session" to JsonPrimitive(r.header("mcp-session-id")), "version" to JsonPrimitive(r.header("mcp-protocol-version")), "auth" to JsonPrimitive(r.header("authorization")), "body" to Golden.parse(r.body)))
         }
         assertEquals(5, sent.size)
-        Golden.check("mcp/session", kotlinx.serialization.json.JsonArray(sent), ordered = true)
+        Golden.check("mcp/session", JsonArray(sent), ordered = true)
         assertEquals("application/json, text/event-stream", s.requests[0].header("accept"))
         assertTrue(s.requests[0].header("content-type")!!.startsWith("application/json"))
     }
@@ -125,9 +132,9 @@ class McpTest {
     }
 
     @Test fun `an odd field costs only itself`() {
-        val tools = com.macedonga.visor.domain.util.VisorJson.decodeFromString<com.macedonga.visor.data.assistant.api.ListToolsResult>("""{"tools":[{"name":"a","annotations":"x"}]}""").tools
+        val tools = VisorJson.decodeFromString<ListToolsResult>("""{"tools":[{"name":"a","annotations":"x"}]}""").tools
         assertEquals(listOf("a" to ""), tools.map { it.name to it.annotations.title })
-        val server = com.macedonga.visor.domain.util.VisorJson.decodeFromString<com.macedonga.visor.data.assistant.api.InitializeResult>("""{"protocolVersion":"1","serverInfo":"x"}""")
+        val server = VisorJson.decodeFromString<InitializeResult>("""{"protocolVersion":"1","serverInfo":"x"}""")
         assertEquals("1" to "", server.protocolVersion to server.serverInfo.name)
     }
 
@@ -212,7 +219,7 @@ class McpTest {
         val (_, hub) = hub(s.url)
         val notes = Collections.synchronizedList(ArrayList<String>())
         scope.launch { hub.notes.collect { notes += it } }
-        awaitTrue("the listener") { (Private.get(hub, "_notes") as kotlinx.coroutines.flow.MutableSharedFlow<*>).subscriptionCount.value > 0 }
+        awaitTrue("the listener") { (Private.get(hub, "_notes") as MutableSharedFlow<*>).subscriptionCount.value > 0 }
         awaitTrue("the tools") { hub.status.value["srv"]?.phase == McpStatus.Phase.READY }
         val box = runBlocking { hub.toolbox() }
         assertEquals(listOf("my_home_1__addPhoto", "my_home_1__get_state"), box.tools.map { it.name })
@@ -237,12 +244,12 @@ class McpTest {
         r.ask()
         r.store.update { it.copy(provider = Provider.GEMINI, apiKey = "k", webSearch = true) }
         r.ask()
-        fun find(json: kotlinx.serialization.json.JsonElement): JsonObject? = when (json) {
+        fun find(json: JsonElement): JsonObject? = when (json) {
             is JsonObject -> json.takeIf { it["name"] == JsonPrimitive("home__do_it") } ?: json.values.firstNotNullOfOrNull(::find)
-            is kotlinx.serialization.json.JsonArray -> json.firstNotNullOfOrNull(::find)
+            is JsonArray -> json.firstNotNullOfOrNull(::find)
             else -> null
         }
-        Golden.check("mcp/tool-for-models", kotlinx.serialization.json.JsonArray(FakeHttp.requests.map { find(Golden.parse(it.body))!! }))
+        Golden.check("mcp/tool-for-models", JsonArray(FakeHttp.requests.map { find(Golden.parse(it.body))!! }))
     }
 
     // --- Signing in ----------------------------------------------------------
@@ -271,7 +278,7 @@ class McpTest {
     @Test fun `registering Visor, strictly and then loosely`() {
         val answers = LinkedBlockingQueue<Reply>()
         val s = serve { answers.poll()!! }
-        val at = com.macedonga.visor.data.assistant.mcp.AuthServer("i", "a", "t", s.url + "/register", "x y", "res")
+        val at = AuthServer("i", "a", "t", s.url + "/register", "x y", "res")
         fun register(vararg reply: Reply) = run { answers.clear(); answers += reply; failure { oauth.register(at, "com.macedonga.visor:/oauth") } }
         answers += listOf(Reply(400, """{"error":"invalid_client_metadata"}"""), Reply(201, """{"client_id":"c/1","client_secret":"s","token_endpoint_auth_method":null,"client_id_issued_at":1}"""))
         val g = runBlocking { oauth.register(at, "com.macedonga.visor:/oauth") }

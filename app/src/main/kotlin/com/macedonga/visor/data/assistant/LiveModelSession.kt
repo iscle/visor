@@ -32,6 +32,15 @@ import com.macedonga.visor.domain.model.assistant.Provider
 import com.macedonga.visor.domain.model.assistant.ToolAction
 import com.macedonga.visor.domain.model.assistant.isLiveModelId
 import com.macedonga.visor.domain.util.VisorJson
+import java.net.URLEncoder
+import java.util.Base64
+import java.util.Collections
+import java.util.Locale
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -50,14 +59,6 @@ import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 import okio.ByteString
-import java.net.URLEncoder
-import java.util.Base64
-import java.util.Collections
-import java.util.Locale
-import java.util.UUID
-import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicBoolean
-import java.util.concurrent.atomic.AtomicInteger
 
 /** Playout and diary sink for a [LiveModelSession]. */
 internal interface LivePlayout {
@@ -186,7 +187,7 @@ internal class LiveModelSession(
     private var currentTurn: TurnState? = null
     private val pendingCalls = LinkedHashMap<String, CallSpec>()
     private val handledCallIds: MutableSet<String> =
-        Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap())
+        Collections.newSetFromMap(ConcurrentHashMap())
 
     /** Opens the WebSocket and waits for the session handshake (`setupComplete`, `session.started`, or `session.updated`). */
     suspend fun start() {

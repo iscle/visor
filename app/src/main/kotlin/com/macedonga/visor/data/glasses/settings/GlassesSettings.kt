@@ -20,6 +20,7 @@ import com.macedonga.visor.domain.model.settings.same
 import com.macedonga.visor.domain.repository.settings.SettingsRepository
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.Collections
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
@@ -369,7 +370,7 @@ class GlassesSettings @Inject constructor(private val connection: GlassesConnect
         val s = sync ?: return
         val namespace = s.waiting[reply.requestId] ?: return
         if (reply.round == 1L) {
-            s.objects.getOrPut(namespace) { java.util.Collections.synchronizedList(ArrayList()) }.addAll(reply.objects)
+            s.objects.getOrPut(namespace) { Collections.synchronizedList(ArrayList()) }.addAll(reply.objects)
             s.versions[namespace] = reply.versions
             // Round 2 echoes their versions back. Stopping at round 1 leaves the sync open on their side.
             val round2 = buildSync(

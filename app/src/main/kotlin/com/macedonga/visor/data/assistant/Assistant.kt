@@ -135,6 +135,8 @@ class Assistant(
     stores: Stores,
     /** The cloud voice, when the wearer chose one. */
     private val speech: CloudSpeech,
+    /** The phone's speech models, which hear the glasses. */
+    private val models: SpeechModels,
     /** The app's HTTP client, which the live models' WebSocket is made from. */
     http: OkHttpClient,
     /** A voice note's audio, which comes on this stream: true when the note took it. */
@@ -242,7 +244,7 @@ class Assistant(
         }
     }
 
-    private val liveAi = LiveAi(context, scope, object : LiveAiHost {
+    private val liveAi = LiveAi(context, models, scope, object : LiveAiHost {
         override suspend fun event(id: Int, body: ByteArray) {
             val l = link ?: return
             val m0 = l.m0 ?: return
@@ -317,7 +319,7 @@ class Assistant(
         val asked = { words.joinToString(" ").trim() }
         lateinit var turnEars: GlassesEars
         turnEars = GlassesEars(
-            context, spoken(l),
+            context, models, spoken(l),
             onUtterance = utterance@{ text, startMs, endMs ->
                 val partner = l.partnerSessions[micInteraction]
                 if (partner != null) {
@@ -886,7 +888,7 @@ class Assistant(
     private fun prepareSpeech(locale: Locale) {
         if (speechTag(locale) == lastSpeech) return
         lastSpeech = speechTag(locale)
-        SpeechModels.prepare(context, locale, ::say)
+        models.prepare(context, locale, ::say)
     }
 
     // --- bring-up ------------------------------------------------------------

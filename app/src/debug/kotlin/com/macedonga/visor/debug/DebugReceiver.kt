@@ -91,6 +91,7 @@ import com.macedonga.visor.domain.model.glasses.KnownPair
 import com.macedonga.visor.domain.model.glasses.Mood
 import com.macedonga.visor.domain.model.glasses.PairSeen
 import com.macedonga.visor.domain.model.glasses.isDisplayBuild
+import com.macedonga.visor.domain.model.media.LiveWifi
 import com.macedonga.visor.domain.model.media.RecordStart
 import com.macedonga.visor.domain.model.media.ScreencastPhase
 import com.macedonga.visor.domain.model.media.StreamQuality
@@ -111,6 +112,11 @@ import com.macedonga.visor.kit.protocol.progress
 import com.macedonga.visor.kit.protocol.stat
 import com.macedonga.visor.presentation.stage.StageDebug
 import dagger.hilt.android.AndroidEntryPoint
+import java.io.File
+import java.util.Collections
+import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
+import javax.inject.Inject
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -125,10 +131,6 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
-import java.io.File
-import java.util.Collections
-import java.util.Locale
-import javax.inject.Inject
 
 /**
  * Debug builds only: the app over adb, with the phone locked. The answer is the broadcast's result
@@ -141,6 +143,14 @@ class DebugReceiver : BroadcastReceiver() {
 
     @Inject
     lateinit var connection: GlassesConnection
+    @Inject
+    lateinit var stageDebug: StageDebug
+    @Inject
+    lateinit var appLinkProbe: AppLinkProbe
+    @Inject
+    lateinit var mirandaProbe: MirandaProbe
+    @Inject
+    lateinit var bandCamProbe: BandCamProbe
     @Inject
     lateinit var provisioner: Provisioner
     @Inject
@@ -258,7 +268,7 @@ class DebugReceiver : BroadcastReceiver() {
                 val pair = connection.state.value.info?.serial?.let(toolkit::pair)
                 if (address == null || pair == null) "no pair over Bluetooth, or no toolkit setup on it" else {
                     val (key, public) = toolkit.appKey()
-                    AppLinkProbe.start(
+                    appLinkProbe.start(
                         context,
                         address,
                         key,
@@ -272,7 +282,7 @@ class DebugReceiver : BroadcastReceiver() {
                     )
                 }
             } else (connection.state.value.target?.link as? GlassesLink.Bluetooth)?.address?.let { address ->
-                AppLinkProbe.start(
+                appLinkProbe.start(
                     context,
                     address,
                     Base64.decode(intent.getStringExtra("pem").orEmpty(), Base64.DEFAULT),
@@ -286,9 +296,9 @@ class DebugReceiver : BroadcastReceiver() {
             } ?: "no pair over Bluetooth"
 
             "APP_MOTION" -> resultData =
-                AppLinkProbe.capability(Dat.IMU, Dat.motionStart(intent.getIntExtra("rate", 10)))
+                appLinkProbe.capability(Dat.IMU, Dat.motionStart(intent.getIntExtra("rate", 10)))
 
-            "APP_LAYOUT" -> resultData = AppLinkProbe.capability(
+            "APP_LAYOUT" -> resultData = appLinkProbe.capability(
                 Dat.DISPLAY,
                 Dat.displayContent(
                     DatLayout.payload(
@@ -312,16 +322,16 @@ class DebugReceiver : BroadcastReceiver() {
                 ),
             )
 
-            "APP_STOP" -> resultData = AppLinkProbe.stop()
+            "APP_STOP" -> resultData = appLinkProbe.stop()
             // The glasses' motion from their data collection daemon (svc1027), no toolkit app: --ei rate, --es channels a,b.
-            "MIRANDA" -> resultData = MirandaProbe.start(
+            "MIRANDA" -> resultData = mirandaProbe.start(
                 connection, intent.getIntExtra("rate", 10),
                 intent.getStringExtra("channels")?.split(',')?.filter { it.isNotBlank() }
-                    ?: MirandaProbe.CANDIDATES, log,
+                    ?: mirandaProbe.candidates, log,
                 intent.getStringExtra("sensors").orEmpty(),
             )
 
-            "MIRANDA_STOP" -> resultData = MirandaProbe.stop(connection, log)
+            "MIRANDA_STOP" -> resultData = mirandaProbe.stop(connection, log)
             // The glasses say --es text in their own voice, through the data collection daemon's speech.
             "SAY" -> answerLater {
                 runCatching {
@@ -365,14 +375,14 @@ class DebugReceiver : BroadcastReceiver() {
                     ssid.isNotEmpty() || intent.getBooleanExtra(
                         "lan",
                         false
-                    ) -> com.macedonga.visor.domain.model.media.LiveWifi.NETWORK
+                    ) -> LiveWifi.NETWORK
 
                     intent.getBooleanExtra(
                         "glasses_host",
                         false
-                    ) -> com.macedonga.visor.domain.model.media.LiveWifi.GLASSES
+                    ) -> LiveWifi.GLASSES
 
-                    else -> com.macedonga.visor.domain.model.media.LiveWifi.DIRECT
+                    else -> LiveWifi.DIRECT
                 }
                 live.start(
                     app = GlassesApp.LIVE_STREAMING,
@@ -496,20 +506,20 @@ class DebugReceiver : BroadcastReceiver() {
             // The home's light without the glasses: --es mood SEARCHING|...|auto, --es variant shiny_green|...|auto.
             "STAGE" -> {
                 intent.getStringExtra("mood")?.let { m ->
-                    StageDebug.mood.value = Mood.entries.firstOrNull { it.name == m.uppercase() }
+                    stageDebug.mood.value = Mood.entries.firstOrNull { it.name == m.uppercase() }
                 }
                 intent.getStringExtra("variant")
-                    ?.let { v -> StageDebug.variant.value = v.takeIf { it != "auto" } }
+                    ?.let { v -> stageDebug.variant.value = v.takeIf { it != "auto" } }
                 resultData =
-                    "mood=${StageDebug.mood.value ?: "auto"} variant=${StageDebug.variant.value ?: "auto"}"
+                    "mood=${stageDebug.mood.value ?: "auto"} variant=${stageDebug.variant.value ?: "auto"}"
             }
             // The setup held for a look: --es page WELCOME|ACCESS|LOGIN|PAIRING|LINKING, --ef t seconds into the pairing story (-1 runs it).
             "ONBOARD" -> {
                 intent.getStringExtra("page")
-                    ?.let { StageDebug.onboardingPage.value = it.uppercase() }
-                if (intent.hasExtra("t")) StageDebug.demoAt.value =
+                    ?.let { stageDebug.onboardingPage.value = it.uppercase() }
+                if (intent.hasExtra("t")) stageDebug.demoAt.value =
                     intent.getFloatExtra("t", -1f).takeIf { it >= 0f }
-                resultData = "page=${StageDebug.onboardingPage.value} t=${StageDebug.demoAt.value}"
+                resultData = "page=${stageDebug.onboardingPage.value} t=${stageDebug.demoAt.value}"
             }
             // The on-device recogniser's languages for --es lang (default en-US); ASR_DOWNLOAD asks for that one.
             "ASR_CHECK", "ASR_DOWNLOAD" -> {
@@ -959,7 +969,7 @@ class DebugReceiver : BroadcastReceiver() {
             "BAND_CAM_TEST" -> {
                 scope.launch {
                     runCatching {
-                        BandCamProbe.run(
+                        bandCamProbe.run(
                             connection,
                             bands,
                             bandPeers,
@@ -977,7 +987,7 @@ class DebugReceiver : BroadcastReceiver() {
             "BAND_TOPOLOGY_TEST" -> {
                 scope.launch {
                     runCatching {
-                        BandCamProbe.topology(
+                        bandCamProbe.topology(
                             connection,
                             bands,
                             bandPeers,
@@ -994,7 +1004,7 @@ class DebugReceiver : BroadcastReceiver() {
             "BAND_RULE_TEST" -> {
                 scope.launch {
                     runCatching {
-                        BandCamProbe.rule(
+                        bandCamProbe.rule(
                             connection,
                             bands,
                             bandPeers,
@@ -1014,7 +1024,7 @@ class DebugReceiver : BroadcastReceiver() {
             "BAND_DIRECT_TEST" -> {
                 scope.launch {
                     runCatching {
-                        BandCamProbe.direct(
+                        bandCamProbe.direct(
                             bandLink,
                             bandPeers,
                             log
@@ -1342,7 +1352,7 @@ class DebugReceiver : BroadcastReceiver() {
         val scanner =
             context.getSystemService(BluetoothManager::class.java)?.adapter?.takeIf { it.isEnabled }?.bluetoothLeScanner
                 ?: return "Bluetooth is off"
-        val heard = java.util.concurrent.ConcurrentHashMap<String, Pair<Int, String>>()
+        val heard = ConcurrentHashMap<String, Pair<Int, String>>()
         val callback = object : ScanCallback() {
             override fun onScanResult(callbackType: Int, result: ScanResult) {
                 val record = result.scanRecord

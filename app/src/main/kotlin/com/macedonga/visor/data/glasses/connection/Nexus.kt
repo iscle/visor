@@ -3,6 +3,7 @@ package com.macedonga.visor.data.glasses.connection
 import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.proto.oculus.nexus.BluetoothConnectionStatus
 import com.macedonga.visor.domain.model.glasses.LinkState
+import java.util.Locale
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.channels.Channel
@@ -25,7 +26,7 @@ class Nexus(private val connection: GlassesConnection) {
     }
 
     class Status(val status: Int) : Reply {
-        override fun toString(): String = "status 0x%04x".format(java.util.Locale.ROOT, status)
+        override fun toString(): String = "status 0x%04x".format(Locale.ROOT, status)
     }
 
     // One request at a time: an answer is matched to the request by service.

@@ -1,5 +1,6 @@
 package com.macedonga.visor
 
+import android.app.Application
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -24,7 +25,7 @@ import org.robolectric.annotation.Config
 
 /** A screen hands its parts state and what to do, never its ViewModel: the parts work with a fake, and none takes one again. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36], application = android.app.Application::class)
+@Config(sdk = [36], application = Application::class)
 class ChildComposableTest {
     @get:Rule val compose = createComposeRule()
 

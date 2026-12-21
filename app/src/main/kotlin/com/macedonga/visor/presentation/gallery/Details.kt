@@ -80,7 +80,7 @@ private class CameraWords(val exposure: String?, val iso: String?, val aperture:
 
 /** What is known about a capture: time, place, file, camera and sensors. */
 @Composable
-fun Details(item: GalleryItem, originals: File?, readSensors: suspend (File, Long) -> SensorReading?, modifier: Modifier) {
+fun Details(item: GalleryItem, originals: File?, readSensors: suspend (File, Long) -> SensorReading?, places: PlaceNames, modifier: Modifier) {
     val colors = Visor.colors
     val context = LocalContext.current
     val locale = LocalConfiguration.current.locales[0]
@@ -129,7 +129,7 @@ fun Details(item: GalleryItem, originals: File?, readSensors: suspend (File, Lon
                     }.heightIn(min = 48.dp).padding(vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    val name by produceState(PlaceNames.cached(lat, lon), lat, lon) { if (value == null) value = PlaceNames.of(context, lat, lon) }
+                    val name by produceState(places.cached(lat, lon), lat, lon) { if (value == null) value = places.of(lat, lon) }
                     Icon(VisorIcons.Pin, null, Modifier.size(16.dp), tint = colors.textSecondary)
                     Spacer(Modifier.width(6.dp))
                     Text(listOfNotNull(name, String.format(Locale.ROOT, "%.5f, %.5f", lat, lon)).joinToString(" · "), style = Visor.type.label, color = colors.textPrimary)

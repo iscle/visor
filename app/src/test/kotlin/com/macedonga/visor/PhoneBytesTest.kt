@@ -8,6 +8,7 @@ import android.provider.CallLog.Calls
 import android.telephony.TelephonyManager
 import androidx.test.core.app.ApplicationProvider
 import com.macedonga.visor.data.account.LinkPrompt
+import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.internet.RequestLog
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.notifications.RecentChats
@@ -18,6 +19,7 @@ import com.macedonga.visor.data.phone.PhoneCalls
 import com.macedonga.visor.data.phone.PhoneMessages
 import com.macedonga.visor.data.phone.UserLocation
 import com.macedonga.visor.data.proto.meta.communicate.LoadCallLogRequest
+import java.nio.ByteBuffer
 import java.util.Locale
 import javax.inject.Provider
 import org.junit.Assert.*
@@ -35,7 +37,7 @@ class PhoneBytesTest {
     private val app: Application get() = ApplicationProvider.getApplicationContext()
     private val log by lazy { EventLog(app) }
     private val requests = RequestLog()
-    private val none = Provider<com.macedonga.visor.data.glasses.connection.GlassesConnection> { error("no glasses in this test") }
+    private val none = Provider<GlassesConnection> { error("no glasses in this test") }
     private fun allow(vararg p: String) = shadowOf(app).grantPermissions(*p)
 
     @Before
@@ -95,7 +97,7 @@ class PhoneBytesTest {
 
     // --- texts ---
 
-    private fun messages(glasses: Provider<com.macedonga.visor.data.glasses.connection.GlassesConnection> = none, recent: RecentChats = RecentChats()) =
+    private fun messages(glasses: Provider<GlassesConnection> = none, recent: RecentChats = RecentChats()) =
         PhoneMessages(app, requests, log, TextReplies(), PhoneCalls(app, requests, log), PhoneCallControl(app, requests, log), recent, LinkPrompt(app, log), glasses)
 
     private fun threads(chunked: Boolean = false, count: Int = 0) = Pb.int(1, 3) + Pb.text(2, "r1") + Pb.int(3, count.toLong()) + Pb.int(5, if (chunked) 1 else 0)
@@ -164,7 +166,7 @@ class PhoneBytesTest {
         texts("x".repeat(300)); val service = messages()
         line.ask(service, 70, 2, thread("11", chunked = true))
         val first = line.next().also { it.pinned("text piece 0") }
-        val count = java.nio.ByteBuffer.wrap(first.payload).getInt(48).also { assertTrue(it > 2) }
+        val count = ByteBuffer.wrap(first.payload).getInt(48).also { assertTrue(it > 2) }
         for (i in 1 until count) line.pinNext("text piece $i")
     }
 

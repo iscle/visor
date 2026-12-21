@@ -97,7 +97,6 @@ import com.macedonga.visor.presentation.stage.HOME_STRIP
 import com.macedonga.visor.presentation.stage.HOME_STRIP_SCALE
 import com.macedonga.visor.presentation.stage.LocalStage
 import com.macedonga.visor.presentation.stage.STAGE_ASPECT
-import com.macedonga.visor.presentation.stage.StageDebug
 import com.macedonga.visor.presentation.stage.StageLight
 import com.macedonga.visor.presentation.stage.StagePages
 import com.macedonga.visor.presentation.stage.closedOf
@@ -165,8 +164,8 @@ fun HomeScreen(
     val lastFacts =
         (if (elsewhere) shownSeen else ui.currentPair?.let(ui.seen::get))?.facts ?: GlassesFacts()
     var renaming by remember { mutableStateOf<String?>(null) }
-    val forced by StageDebug.mood.collectAsStateWithLifecycle()
-    val variant by StageDebug.variant.collectAsStateWithLifecycle()
+    val forced by model.forcedMood.collectAsStateWithLifecycle()
+    val variant by model.forcedVariant.collectAsStateWithLifecycle()
     val haptics = rememberHaptics()
     val stage = LocalStage.current
     HideGestureHandle()

@@ -1,6 +1,7 @@
 package com.macedonga.visor.json
 
 import com.macedonga.visor.FakeHttp
+import com.macedonga.visor.data.assistant.AppTool
 import com.macedonga.visor.domain.model.assistant.AssistantConfig
 import com.macedonga.visor.domain.model.assistant.Provider
 import com.macedonga.visor.domain.model.assistant.ToolResult
@@ -21,7 +22,7 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class BrainGeminiTest {
-    private fun rig(vararg tool: com.macedonga.visor.data.assistant.AppTool, change: AssistantConfig.() -> AssistantConfig = { this }) =
+    private fun rig(vararg tool: AppTool, change: AssistantConfig.() -> AssistantConfig = { this }) =
         BrainRig(apps = tool.toList()) { copy(provider = Provider.GEMINI, apiKey = "AIza-test", model = "models/gemini-3.8-flash", webSearch = true).change() }
 
     private fun said(text: String) = """{"candidates":[{"content":{"role":"model","parts":[{"text":"$text"}]},"finishReason":"STOP"}]}"""

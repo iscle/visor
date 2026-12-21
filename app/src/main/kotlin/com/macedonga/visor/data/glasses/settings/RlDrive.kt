@@ -13,6 +13,7 @@ import com.macedonga.visor.data.proto.facebook.rldrive.core.syncMessage
 import com.macedonga.visor.data.proto.facebook.rldrive.core.typeData
 import com.macedonga.visor.data.proto.meta.rldrive.core.message.RLDriveMessage
 import com.macedonga.visor.data.proto.meta.rldrive.core.message.rLDriveMessage
+import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -108,7 +109,7 @@ fun chunks(message: ByteArray, max: Int = 1024): List<ByteArray> {
     val outer = RLDriveMessage.parseFrom(message)
     val size = outer.data.size()
     if (size <= max) return listOf(message)
-    val id = java.util.UUID.randomUUID().toString()
+    val id = UUID.randomUUID().toString()
     val starts = 0 until size step max
     return starts.mapIndexed { i, start ->
         rLDriveMessage {

@@ -15,35 +15,26 @@ import com.macedonga.visor.data.proto.meta.miranda.stopRecordingRequest
 import com.macedonga.visor.data.proto.meta.miranda.streamChannelConfig
 import com.macedonga.visor.data.proto.meta.miranda.subscribeStreamRequest
 import com.macedonga.visor.data.proto.meta.miranda.unsubscribeStreamRequest
+import java.util.concurrent.atomic.AtomicInteger
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Debug only: the glasses' motion from their data collection daemon, svc1027 (research dat1-firmware.md 2.4), with no
  * toolkit app. Starts the daemon with the svc28 SNIntent, subscribes to the motion channels the daemon may name, and
  * logs what it accepts and what comes back. Motion channels only.
  */
-internal object MirandaProbe {
-    private const val SERVICE = 1027
-    private const val START_RECORDING = 1
-    private const val STOP_RECORDING = 3
-    private const val CLEANUP = 5
-    private const val CONFIGURE = 7
-    private const val CONFIGURED = 8
-    private const val SUBSCRIBE = 30
-    private const val SUBSCRIBED = 31
-    private const val BATCH = 32
-    private const val UNSUBSCRIBE = 33
-    private const val START = "action.miranda_data_collection_start"
-    private const val STOP = "action.miranda_data_collection_stop"
+@Singleton
+class MirandaProbe @Inject constructor() {
 
     // The daemon's own names for its motion sources; its answer lists the ones it streams.
-    val CANDIDATES = listOf(
+    val candidates = listOf(
         "imu_accelerometer",
         "imu_gyroscope",
         "accelerometer",
@@ -137,7 +128,7 @@ internal object MirandaProbe {
         job = null
         val request = unsubscribeStreamRequest {
             requestId = "visor-motion-stop"
-            channelIds += CANDIDATES
+            channelIds += candidates
         }.toByteArray()
         // Unsubscribe, stop recording, delete what the daemon kept on the glasses, then stop the daemon.
         scope.launch {
@@ -213,3 +204,16 @@ internal object MirandaProbe {
             )
         }"
 }
+
+private const val SERVICE = 1027
+private const val START_RECORDING = 1
+private const val STOP_RECORDING = 3
+private const val CLEANUP = 5
+private const val CONFIGURE = 7
+private const val CONFIGURED = 8
+private const val SUBSCRIBE = 30
+private const val SUBSCRIBED = 31
+private const val BATCH = 32
+private const val UNSUBSCRIBE = 33
+private const val START = "action.miranda_data_collection_start"
+private const val STOP = "action.miranda_data_collection_stop"

@@ -2,6 +2,7 @@ package com.macedonga.visor.data.log
 
 import android.content.Context
 import android.os.Build
+import android.os.Process
 import android.webkit.WebView
 import androidx.core.net.toUri
 import com.macedonga.visor.BuildConfig
@@ -9,11 +10,11 @@ import com.macedonga.visor.domain.repository.account.LoginRepository
 import com.macedonga.visor.domain.repository.log.EventLogRepository
 import com.macedonga.visor.domain.repository.log.LogExportRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @Singleton
 class LogExport @Inject constructor(
@@ -26,7 +27,7 @@ class LogExport @Inject constructor(
             WebView.getCurrentWebViewPackage()?.let { "${it.packageName} ${it.versionName}" }
                 ?: "unknown"
         // A work profile or Samsung's Secure Folder is another user: what Visor saves there, the main gallery never shows.
-        val user = android.os.Process.myUid() / 100_000
+        val user = Process.myUid() / 100_000
         return "Visor ${BuildConfig.VERSION_NAME}, ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}, WebView $webView" +
                 if (user != 0) ", user $user" else ""
     }

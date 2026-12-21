@@ -3,6 +3,8 @@ package com.macedonga.visor.data.assistant
 import com.macedonga.visor.data.glasses.connection.SnApp
 import com.macedonga.visor.data.glasses.protocol.Thrift
 import com.macedonga.visor.data.glasses.protocol.ThriftWriter
+import java.io.ByteArrayOutputStream
+import java.util.Base64
 import java.util.UUID
 import java.util.zip.Inflater
 
@@ -165,7 +167,7 @@ internal fun Any?.asStruct(): Map<Int, Any?> = this as? Map<Int, Any?> ?: emptyM
 private fun inflate(data: ByteArray): ByteArray {
     val inflater = Inflater()
     inflater.setInput(data)
-    val out = java.io.ByteArrayOutputStream()
+    val out = ByteArrayOutputStream()
     val buffer = ByteArray(8192)
     try {
         while (!inflater.finished()) {
@@ -223,7 +225,7 @@ internal fun answerCard(text: String): String {
     val simple = ThriftWriter().str(1, text).done()
     val hideAfterMs = (8_000L + 60L * text.length).coerceAtMost(30_000L)
     val template = ThriftWriter().i32(1, 0).str(2, simple).str(9, text).i64(10, hideAfterMs).done()
-    return java.util.Base64.getEncoder().encodeToString(template)
+    return Base64.getEncoder().encodeToString(template)
 }
 
 /**

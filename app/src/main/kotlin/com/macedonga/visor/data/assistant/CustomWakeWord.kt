@@ -4,6 +4,12 @@ import android.media.MediaCodec
 import com.macedonga.visor.data.glasses.protocol.ThriftWriter
 import com.macedonga.visor.domain.model.assistant.WakeWordResult
 import com.macedonga.visor.domain.repository.assistant.WakeWordRepository
+import java.io.ByteArrayOutputStream
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.util.UUID
+import kotlin.math.abs
+import kotlin.math.sqrt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -13,10 +19,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withTimeoutOrNull
-import java.io.ByteArrayOutputStream
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
-import java.util.UUID
 
 /**
  * The glasses' own custom wake word enrolment, as the Meta app runs it when it enrols on the device: the phone opens a
@@ -137,7 +139,7 @@ class CustomWakeWord internal constructor(
                     val bytes = ByteBuffer.allocate(samples.size * 2).order(ByteOrder.LITTLE_ENDIAN)
                     samples.forEach { bytes.putShort(it) }
                     pcm.write(bytes.array())
-                    val loud = samples.maxOfOrNull { kotlin.math.abs(it.toInt()) } ?: 0
+                    val loud = samples.maxOfOrNull { abs(it.toInt()) } ?: 0
                     level.value = (loud / LOUD).coerceIn(0f, 1f)
                 }
             }
@@ -257,7 +259,7 @@ internal fun speechOf(pcm: ByteArray): ByteArray? {
             val v = b.getShort(f * frame + k * 2).toDouble()
             sum += v * v
         }
-        kotlin.math.sqrt(sum / (frame / 2))
+        sqrt(sum / (frame / 2))
     }
     // The quiet tenth of the recording is the room; the voice stands well above it.
     val floor = levels.sorted()[frames / 10]

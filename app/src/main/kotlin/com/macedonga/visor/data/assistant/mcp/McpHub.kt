@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.Uri
+import android.util.Base64
 import com.macedonga.visor.data.assistant.api.RpcMessage
 import com.macedonga.visor.domain.model.assistant.AuthKind
 import com.macedonga.visor.domain.model.assistant.McpException
@@ -549,7 +550,7 @@ const val PHOTO_DATA_URL = "visor:photo-url"
 /** [arguments] with every placeholder value, however deep, swapped for [photo]; the placeholders stay in the log. */
 internal fun withPhoto(arguments: JsonObject, photo: ByteArray?): JsonObject {
     if (photo == null) return arguments
-    val base64 by lazy { android.util.Base64.encodeToString(photo, android.util.Base64.NO_WRAP) }
+    val base64 by lazy { Base64.encodeToString(photo, Base64.NO_WRAP) }
     fun swap(value: JsonElement): JsonElement = when (value) {
         is JsonObject -> JsonObject(value.mapValues { swap(it.value) })
         is JsonArray -> JsonArray(value.map(::swap))

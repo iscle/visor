@@ -11,11 +11,12 @@ import android.graphics.ImageDecoder
 import android.telephony.SmsManager
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.withTimeoutOrNull
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.nio.ByteBuffer
 import java.util.UUID
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * One picture, with an optional caption, as an MMS through Android's MMS service: an M-Send.req (OMA MMS 1.2) with a
@@ -88,7 +89,7 @@ object Mms {
     /** The picture as a JPEG under [maxBytes]: scaled to at most 1600 px, then lower quality until it fits. */
     private fun fit(image: ByteArray, maxBytes: Int): ByteArray? {
         val bitmap = runCatching {
-            ImageDecoder.decodeBitmap(ImageDecoder.createSource(java.nio.ByteBuffer.wrap(image))) { decoder, info, _ ->
+            ImageDecoder.decodeBitmap(ImageDecoder.createSource(ByteBuffer.wrap(image))) { decoder, info, _ ->
                 val side = maxOf(info.size.width, info.size.height)
                 if (side > MAX_SIDE) decoder.setTargetSampleSize((side + MAX_SIDE - 1) / MAX_SIDE)
                 decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE

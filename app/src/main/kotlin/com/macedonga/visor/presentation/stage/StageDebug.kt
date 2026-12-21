@@ -1,10 +1,13 @@
 package com.macedonga.visor.presentation.stage
 
 import com.macedonga.visor.domain.model.glasses.Mood
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /** Overrides the debug receiver sets to look at every light without the glasses: null follows the glasses. */
-object StageDebug {
+@Singleton
+class StageDebug @Inject constructor() {
     val mood = MutableStateFlow<Mood?>(null)
     val variant = MutableStateFlow<String?>(null)
 

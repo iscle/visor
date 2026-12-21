@@ -16,6 +16,7 @@ import com.macedonga.visor.domain.model.assistant.McpServer
 import com.macedonga.visor.domain.model.assistant.ModelRefused
 import com.macedonga.visor.domain.model.assistant.ToolAction
 import java.io.File
+import java.io.IOException
 import java.util.Locale
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonElement
@@ -56,7 +57,7 @@ class BrainRig(memories: String? = null, apps: List<AppTool> = emptyList(), chan
             "! ${e.message} (${e.why})"
         } catch (e: IllegalStateException) {
             "! ${e.message}"
-        } catch (e: java.io.IOException) {
+        } catch (e: IOException) {
             throw e
         } catch (_: Exception) {
             "! unreadable"

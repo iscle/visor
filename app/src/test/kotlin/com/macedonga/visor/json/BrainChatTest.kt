@@ -11,6 +11,8 @@ import com.macedonga.visor.json.BrainRig.Companion.WAV
 import java.util.Locale
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -56,7 +58,7 @@ class BrainChatTest {
         Golden.same("""{"type":"browser_search"}""", firstTool(body(1)))
     }
 
-    private fun firstTool(body: String) = ((Golden.parse(body) as kotlinx.serialization.json.JsonObject)["tools"] as kotlinx.serialization.json.JsonArray)[0].toString()
+    private fun firstTool(body: String) = ((Golden.parse(body) as JsonObject)["tools"] as JsonArray)[0].toString()
 
     @Test fun `a tool round - the message goes back as it came, arguments in any shape`() {
         FakeHttp.ok(

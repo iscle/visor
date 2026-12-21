@@ -1,5 +1,6 @@
 package com.macedonga.visor
 
+import android.app.Application
 import android.os.Looper
 import com.macedonga.visor.domain.model.glasses.GlassesState
 import com.macedonga.visor.domain.model.glasses.KnownPair
@@ -10,6 +11,12 @@ import com.macedonga.visor.domain.repository.glasses.PairRepository
 import com.macedonga.visor.domain.repository.media.MediaImportRepository
 import com.macedonga.visor.presentation.home.HomeViewModel
 import com.macedonga.visor.presentation.home.dueToConnect
+import com.macedonga.visor.presentation.stage.StageDebug
+import java.lang.Integer
+import java.lang.reflect.ParameterizedType
+import java.lang.reflect.Proxy
+import java.lang.reflect.Type
+import java.lang.reflect.WildcardType
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -21,14 +28,10 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
-import java.lang.reflect.ParameterizedType
-import java.lang.reflect.Proxy
-import java.lang.reflect.Type
-import java.lang.reflect.WildcardType
 
 /** Home's ViewModel, not its screen, decides when the glasses are reached and when their battery is asked for. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36], application = android.app.Application::class)
+@Config(sdk = [36], application = Application::class)
 class HomeConnectTest {
     private val running = MutableStateFlow(false)
     private val state = MutableStateFlow(GlassesState())
@@ -71,6 +74,8 @@ class HomeConnectTest {
                     "getSaved" to MutableSharedFlow<Int>(),
                     "getImporting" to MutableStateFlow(false)
                 )
+
+                StageDebug::class.java -> StageDebug()
 
                 else -> Proxy.newProxyInstance(javaClass.classLoader, arrayOf(type)) { _, m, _ ->
                     if (StateFlow::class.java.isAssignableFrom(m.returnType)) MutableStateFlow(
@@ -141,7 +146,7 @@ class HomeConnectTest {
         }
         return when {
             raw == java.lang.Boolean::class.java -> false
-            raw == java.lang.Integer::class.java -> 0
+            raw == Integer::class.java -> 0
             raw == java.lang.Long::class.java -> 0L
             raw == java.lang.Float::class.java -> 0f
             raw == String::class.java -> ""

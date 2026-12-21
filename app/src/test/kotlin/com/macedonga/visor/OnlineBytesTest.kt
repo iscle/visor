@@ -4,6 +4,7 @@ import android.Manifest.permission.*
 import android.app.Application
 import android.location.Location
 import android.location.LocationManager
+import android.os.SystemClock
 import androidx.test.core.app.ApplicationProvider
 import com.macedonga.visor.data.account.AccountLinking
 import com.macedonga.visor.data.account.MetaLogin
@@ -34,6 +35,8 @@ import com.macedonga.visor.domain.model.account.LinkedAccountType
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.IOException
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.util.Locale
 import java.util.zip.GZIPInputStream
 import java.util.zip.InflaterInputStream
@@ -130,7 +133,7 @@ class OnlineBytesTest {
     private val location get() = app.getSystemService(LocationManager::class.java)
     private fun standAt(lat: Double, lng: Double) = shadowOf(location).setLastKnownLocation(
         LocationManager.GPS_PROVIDER,
-        Location(LocationManager.GPS_PROVIDER).apply { latitude = lat; longitude = lng; accuracy = 5f; time = System.currentTimeMillis(); elapsedRealtimeNanos = android.os.SystemClock.elapsedRealtimeNanos() },
+        Location(LocationManager.GPS_PROVIDER).apply { latitude = lat; longitude = lng; accuracy = 5f; time = System.currentTimeMillis(); elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos() },
     )
     private fun withLocation() {
         allow(ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION)
@@ -174,7 +177,7 @@ class OnlineBytesTest {
 
     private val routeRequest = Pb.int(1, 0) + Pb.bytes(2, Pb.bytes(1, Pb.text(1, "Duomo") + Pb.bytes(4, double(1, 45.002) + double(2, 9.0))) + Pb.text(2, "q1"))
     private fun double(field: Int, value: Double) =
-        byteArrayOf((field * 8 + 1).toByte()) + java.nio.ByteBuffer.allocate(8).order(java.nio.ByteOrder.LITTLE_ENDIAN).putDouble(value).array()
+        byteArrayOf((field * 8 + 1).toByte()) + ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN).putDouble(value).array()
 
     /** The next message of [type] whose state and navigator are as given: ticks that say anything else are skipped. */
     private suspend fun Line.nav(type: Long, state: Long? = null, navigator: Long? = null): Dx {

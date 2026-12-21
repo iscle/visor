@@ -17,6 +17,7 @@ import com.macedonga.visor.data.gallery.ImportChoice
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.glasses.settings.GlassesSettings
 import com.macedonga.visor.data.identity.IdentityStore
+import com.macedonga.visor.data.identity.MetaGraph
 import com.macedonga.visor.data.kit.KitGrants
 import com.macedonga.visor.data.kit.KitWebApps
 import com.macedonga.visor.data.kit.NetworkClients
@@ -43,21 +44,24 @@ import com.macedonga.visor.data.preferences.KeepOnGlasses
 import com.macedonga.visor.data.preferences.PhoneSteady
 import com.macedonga.visor.data.preferences.Pins
 import com.macedonga.visor.data.setup.FirstRun
+import com.macedonga.visor.data.storage.Stores
 import com.macedonga.visor.data.update.StarAsk
 import com.macedonga.visor.data.update.Updates
 import com.macedonga.visor.data.webapps.WebAppBluetooth
+import com.macedonga.visor.domain.repository.assistant.AssistantRepository
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import okhttp3.OkHttpClient
 
 /** Every class that keeps a setting, and what the tests need to work them; never built into a release. */
 @EntryPoint
 @InstallIn(SingletonComponent::class)
 interface StoreReach {
-    fun stores(): com.macedonga.visor.data.storage.Stores
-    fun httpClient(): okhttp3.OkHttpClient
-    fun metaGraph(): com.macedonga.visor.data.identity.MetaGraph
-    fun assistantRepository(): com.macedonga.visor.domain.repository.assistant.AssistantRepository
+    fun stores(): Stores
+    fun httpClient(): OkHttpClient
+    fun metaGraph(): MetaGraph
+    fun assistantRepository(): AssistantRepository
     fun airship(): AirshipReceiver
     fun albums(): Albums
     fun answering(): Assistant

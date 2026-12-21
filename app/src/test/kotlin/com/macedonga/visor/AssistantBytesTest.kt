@@ -12,6 +12,7 @@ import com.macedonga.visor.data.assistant.GlassesPhotos
 import com.macedonga.visor.data.assistant.Hearing
 import com.macedonga.visor.data.assistant.LiveAiCamera
 import com.macedonga.visor.data.assistant.SVC_ASSISTANT
+import com.macedonga.visor.data.assistant.SpeechModels
 import com.macedonga.visor.data.assistant.Voice
 import com.macedonga.visor.data.assistant.mcp.McpHub
 import com.macedonga.visor.data.assistant.mcp.McpStore
@@ -59,7 +60,7 @@ class AssistantBytesTest {
             store, AirshipReceiver(dir), diary, liveSession = emptyFlow(), liveFrame = { null }, camera = camera, glassesPhotos = GlassesPhotos(),
             glassesVoice = { null }, liveAiDetailed = { false }, hearing = Hearing(glasses), processingTimeoutS = { null }, phone = unused(),
             display = { true }, cameraAction = { false }, apps = unused(), stores = stores,
-            speech = CloudSpeech(FakeHttp.client), http = FakeHttp.client,
+            speech = CloudSpeech(FakeHttp.client), models = SpeechModels(), http = FakeHttp.client,
         )
         val uuid = "[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}"
         val random = arrayOf("1" to said("\\d{13}-$uuid"), "2" to said(uuid))

@@ -11,18 +11,21 @@ import android.speech.RecognitionSupportCallback
 import android.speech.SpeechRecognizer
 import com.macedonga.visor.domain.model.assistant.PhoneSpeech
 import com.macedonga.visor.domain.model.assistant.PhoneSpeechException
+import java.util.Locale
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlin.coroutines.resume
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import java.util.Locale
-import kotlin.coroutines.resume
 
 /**
  * The phone's on-device speech models. Visor hears what the glasses leave to the server with them, in the glasses'
  * language: at launch, and whenever the glasses say their language, the model is checked and fetched if missing.
  */
-object SpeechModels {
+@Singleton
+class SpeechModels @Inject constructor() {
     /** The languages the on-device recogniser holds; empty until read. */
     @Volatile
     var installed: List<String> = emptyList()
@@ -30,7 +33,6 @@ object SpeechModels {
 
     private val main = Handler(Looper.getMainLooper())
 
-    private const val DESTROY_DELAY_MS = 5_000L
 
     /** True when a recogniser confirms [locale]; false when none could say; throws when none has it. */
     suspend fun supports(context: Context, locale: Locale): Boolean =
@@ -181,3 +183,5 @@ internal fun matchesSpeechLanguage(tag: String, locale: Locale): Boolean {
     val available = Locale.forLanguageTag(tag)
     return available.language == locale.language && (locale.language != "zh" || available.country == locale.country)
 }
+
+private const val DESTROY_DELAY_MS = 5_000L

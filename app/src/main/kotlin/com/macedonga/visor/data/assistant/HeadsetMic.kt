@@ -7,10 +7,11 @@ import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioRecord
 import android.media.MediaRecorder
+import java.io.ByteArrayOutputStream
+import kotlin.math.abs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
-import java.io.ByteArrayOutputStream
 
 /**
  * [ms] of the glasses' microphone as a Bluetooth headset (SCO or LE audio), 16 kHz 16-bit mono PCM, with each buffer's
@@ -245,7 +246,7 @@ private fun peakOf(pcm: ByteArray, n: Int): Int {
     var peak = 0
     for (k in 0 until n / 2) peak = maxOf(
         peak,
-        kotlin.math.abs((pcm[k * 2].toInt() and 0xFF) or (pcm[k * 2 + 1].toInt() shl 8))
+        abs((pcm[k * 2].toInt() and 0xFF) or (pcm[k * 2 + 1].toInt() shl 8))
     )
     return peak
 }

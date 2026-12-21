@@ -2,6 +2,7 @@ package com.macedonga.visor.json
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import com.macedonga.visor.AppDisk
 import com.macedonga.visor.JsonReach
 import com.macedonga.visor.data.assistant.AppTool
 import com.macedonga.visor.data.assistant.Assistant
@@ -17,7 +18,6 @@ import com.macedonga.visor.data.assistant.PhoneTools
 import com.macedonga.visor.data.assistant.ProviderSlot
 import com.macedonga.visor.data.assistant.ToolDescription
 import com.macedonga.visor.data.assistant.ToolSpec
-import com.macedonga.visor.domain.util.wholeNumbers
 import com.macedonga.visor.data.assistant.glassesToolbox
 import com.macedonga.visor.data.assistant.mcp.Authorizer
 import com.macedonga.visor.data.assistant.mcp.ExposedTool
@@ -37,6 +37,8 @@ import com.macedonga.visor.domain.model.settings.SettingSpec
 import com.macedonga.visor.domain.model.settings.parseSchema
 import com.macedonga.visor.domain.util.LooseMap
 import com.macedonga.visor.domain.util.VisorJson
+import com.macedonga.visor.domain.util.wholeNumbers
+import com.macedonga.visor.graph
 import dagger.hilt.android.EntryPointAccessors
 import java.lang.reflect.InvocationTargetException
 import kotlin.coroutines.intrinsics.suspendCoroutineUninterceptedOrReturn
@@ -49,6 +51,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
+import org.robolectric.shadows.ShadowLooper
 
 /**
  * The one file of these tests that names org.json: where the app's own functions take or give its types, the tests hand
@@ -176,10 +179,10 @@ object Private {
 val context: Context get() = ApplicationProvider.getApplicationContext()
 
 /** The app's graph; [restarted] is the next one over the same files, as after the process died. */
-fun reach(): JsonReach = EntryPointAccessors.fromApplication(context, JsonReach::class.java).also { com.macedonga.visor.graph() }
+fun reach(): JsonReach = EntryPointAccessors.fromApplication(context, JsonReach::class.java).also { graph() }
 
 fun restarted(): JsonReach {
-    com.macedonga.visor.AppDisk.reopen()
+    AppDisk.reopen()
     return reach()
 }
 
@@ -187,7 +190,7 @@ fun restarted(): JsonReach {
 fun <T : Any> await(what: String, done: () -> T?): T {
     val until = System.nanoTime() + 20_000_000_000
     while (System.nanoTime() < until) {
-        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+        ShadowLooper.idleMainLooper()
         done()?.let { return it }
         Thread.sleep(5)
     }

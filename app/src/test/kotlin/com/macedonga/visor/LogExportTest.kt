@@ -1,6 +1,7 @@
 package com.macedonga.visor
 
 import android.app.Application
+import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
 import com.macedonga.visor.data.log.LogExport
 import com.macedonga.visor.domain.repository.account.LoginRepository
@@ -30,7 +31,7 @@ class LogExportTest {
         assertTrue(text, text.startsWith(export.head() + "\n\nline one\n"))
         assertTrue(text.endsWith("--- Bloks trace of the last Meta login ---\ncall 1"))
         val saved = File(context.cacheDir, "saved.txt")
-        export.save(android.net.Uri.fromFile(saved).toString())
+        export.save(Uri.fromFile(saved).toString())
         assertEquals(text, saved.readText())
     }
 

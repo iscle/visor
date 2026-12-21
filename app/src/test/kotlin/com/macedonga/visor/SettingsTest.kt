@@ -6,6 +6,7 @@ import android.companion.ObservingDevicePresenceRequest
 import android.content.ComponentName
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.content.pm.Signature
@@ -41,6 +42,7 @@ import com.macedonga.visor.domain.util.VisorJson
 import com.macedonga.visor.kit.protocol.Scope
 import java.io.ByteArrayOutputStream
 import java.net.Socket
+import java.util.Base64
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -507,12 +509,12 @@ class SettingsTest {
     }
 
     /** Signs in as the browser would, and returns the page it was sent to. */
-    private fun signIn(): android.net.Uri {
+    private fun signIn(): Uri {
         s.chatGpt().start()
-        val page = android.net.Uri.parse((s.chatGpt().signIn.await { it is ChatGptSignIn.Waiting } as ChatGptSignIn.Waiting).url)
+        val page = Uri.parse((s.chatGpt().signIn.await { it is ChatGptSignIn.Waiting } as ChatGptSignIn.Waiting).url)
         val claims = JSONObject().put("nonce", page.getQueryParameter("nonce")).put("aud", "app-9")
             .put("iss", "https://auth.openai.com").put("email", "b@c.d")
-        val id = "x." + java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(claims.toString().toByteArray()) + ".x"
+        val id = "x." + Base64.getUrlEncoder().withoutPadding().encodeToString(claims.toString().toByteArray()) + ".x"
         web.page("auth.openai.com/api/accounts/oauth/token") {
             FakeWeb.Page(
                 JSONObject().put("access_token", "at-9").put("refresh_token", "rt-9").put("expires_in", 3600)
@@ -715,7 +717,7 @@ class SettingsTest {
         pm.installPackage(PackageInfo().apply {
             packageName = pkg
             signingInfo = signing
-            applicationInfo = android.content.pm.ApplicationInfo().apply { packageName = pkg; name = pkg; nonLocalizedLabel = pkg.substringAfterLast('.') }
+            applicationInfo = ApplicationInfo().apply { packageName = pkg; name = pkg; nonLocalizedLabel = pkg.substringAfterLast('.') }
         })
         for ((action, category) in handlers) {
             val activity = ComponentName(pkg, "$pkg.$category")

@@ -1,7 +1,9 @@
 package com.macedonga.visor.data.assistant
 
+import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.icu.util.ULocale
 import android.media.AudioFormat
 import android.media.MediaCodec
@@ -20,8 +22,10 @@ import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.LinkedBlockingQueue
 import kotlin.concurrent.thread
+import kotlin.math.abs
 
 /**
  * The server's ears. When the glasses leave recognition to the server (a follow-up after an answer, or a whole
@@ -31,6 +35,7 @@ import kotlin.concurrent.thread
  */
 class GlassesEars(
     private val context: Context,
+    private val models: SpeechModels,
     private val locale: Locale,
     private val onUtterance: (text: String, startMs: Long, endMs: Long) -> Unit,
     private val onProblem: (String) -> Unit,
@@ -90,7 +95,7 @@ class GlassesEars(
         if (accepting || closed) return
         val canRecognize = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                 SpeechRecognizer.isRecognitionAvailable(context) &&
-                context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
         if (!canRecognize && !keepAudio) {
             when {
                 Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU -> onProblem("hearing the glasses needs Android 13 or newer")
@@ -175,7 +180,7 @@ class GlassesEars(
                     at += p.samples.size
                 }
             }
-            val firstLoud = all.indexOfFirst { kotlin.math.abs(it.toInt()) >= SILENCE_FLOOR }
+            val firstLoud = all.indexOfFirst { abs(it.toInt()) >= SILENCE_FLOOR }
             if (firstLoud < 0) return null
             val trimFrom =
                 if (fromMs == null) (firstLoud - (PRE_ROLL_MS * RATE / 1000).toInt()).coerceAtLeast(
@@ -203,7 +208,7 @@ class GlassesEars(
     private fun listen() {
         if (closed) return
         // The glasses' language, or a held model of the same language while its own downloads (SpeechModels, at launch).
-        tag = SpeechModels.pick(locale)
+        tag = models.pick(locale)
         val (read, write) = ParcelFileDescriptor.createPipe().also { pipe = it }
         // On the phone if it holds the language, else the phone's usual recogniser.
         val onDevice =
@@ -347,7 +352,7 @@ class GlassesEars(
                 notOnDevice += tag
                 onProblem("no on-device speech model for ${tag}; asking the phone to download it, using its usual recogniser meanwhile")
                 main.post {
-                    SpeechModels.prepare(context, locale, onProblem)
+                    models.prepare(context, locale, onProblem)
                     relisten(fresh = true)
                 }
                 return
@@ -413,7 +418,7 @@ class GlassesEars(
         val END = ShortArray(0)
 
         /** Languages the on-device recogniser turned out not to hold, for the life of the process. */
-        val notOnDevice: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+        val notOnDevice: MutableSet<String> = ConcurrentHashMap.newKeySet()
     }
 }
 

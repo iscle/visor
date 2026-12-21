@@ -1,5 +1,7 @@
 package com.macedonga.visor.domain.model.glasses
 
+import javax.net.SocketFactory
+
 /** Where the glasses are reached. */
 sealed interface GlassesLink {
 
@@ -10,7 +12,7 @@ sealed interface GlassesLink {
      * The glasses' socket on Wi-Fi: on a Wi-Fi Direct group this phone owns, or on the glasses' own network, which is
      * not the phone's default one, so its socket comes from [sockets].
      */
-    data class Wifi(val host: String, val port: Int, val sockets: javax.net.SocketFactory? = null) : GlassesLink
+    data class Wifi(val host: String, val port: Int, val sockets: SocketFactory? = null) : GlassesLink
 }
 
 /** Which glasses, and how to reach them. */

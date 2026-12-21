@@ -25,6 +25,7 @@ import com.macedonga.visor.domain.repository.settings.ThisPhoneRepository
 import com.macedonga.visor.domain.repository.setup.GlassesScanRepository
 import com.macedonga.visor.domain.repository.setup.ProvisioningRepository
 import com.macedonga.visor.presentation.settings.Need
+import com.macedonga.visor.presentation.stage.StageDebug
 import com.macedonga.visor.util.uiState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -59,7 +60,12 @@ class OnboardingViewModel @Inject constructor(
     private val bandPair: BandPairingRepository,
     private val bandLink: BandRepository,
     private val log: EventLogRepository,
+    stageDebug: StageDebug,
 ) : ViewModel(), OnboardingActions {
+    /** The page and the pairing story's second the debug receiver holds the setup on. */
+    val debugPage: StateFlow<String?> = stageDebug.onboardingPage.asStateFlow()
+    val debugDemoAt: StateFlow<Float?> = stageDebug.demoAt.asStateFlow()
+
     val state: StateFlow<OnboardingUiState> = uiState(provisioner.status, bandPair.status) {
         OnboardingUiState(provisioner.status.value, bandPair.status.value)
     }

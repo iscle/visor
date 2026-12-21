@@ -11,6 +11,7 @@ import com.macedonga.visor.domain.model.assistant.Provider
 import com.macedonga.visor.domain.model.assistant.ToolAction
 import com.macedonga.visor.domain.model.assistant.ToolResult
 import com.macedonga.visor.json.BrainRig.Companion.JPEG
+import java.io.IOException
 import java.util.Collections
 import java.util.Locale
 import kotlinx.coroutines.CoroutineScope
@@ -20,6 +21,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.JsonPrimitive
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -240,12 +242,12 @@ class LiveModelSessionTest {
     // --- The tools it shares with text answers -------------------------------
 
     @Test fun `the tools and instructions of a session`() {
-        FakeHttp.start { throw java.io.IOException("no network") }
+        FakeHttp.start { throw IOException("no network") }
         val nasty = Seams.appTool("nasty", "App", "Help.", """{"${'$'}schema":"x","type":"object","properties":{"a":{"type":["integer","null"],"const":1}},"required":["a"]}""") { ToolResult("got " + Golden.parse(it), false) }
         val rig = BrainRig(memories = """[{"id":"m00001","text":"You like tea.","at":1}]""", apps = listOf(nasty)) { copy(instructions = "Be kind.") }
         val set = runBlocking { rig.brain.liveTools(Locale.ITALY, "A note.", hasCamera = true, capturePhoto = { JPEG }, cameraAction = { _: CameraAction -> false }) }
         Golden.check("live/toolset", Golden.parse("""{"openai":${Seams.openAiTools(set)},"gemini":${Seams.geminiTools(set)}}"""))
-        Golden.check("live/instructions", kotlinx.serialization.json.JsonPrimitive(set.instructions), normalise = Golden::clock)
+        Golden.check("live/instructions", JsonPrimitive(set.instructions), normalise = Golden::clock)
         runBlocking {
             assertEquals("got {\"a\":1}", Seams.run(set, "visor__nasty", """{"a":1}""", null).result.text)
             assertEquals(listOf("x"), Seams.run(set, "visor.remember", """{"fact":" x "}""", null).remembered)

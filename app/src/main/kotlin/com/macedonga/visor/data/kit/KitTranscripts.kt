@@ -8,6 +8,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.speech.SpeechRecognizer
 import com.macedonga.visor.data.assistant.GlassesEars
+import com.macedonga.visor.data.assistant.SpeechModels
 import com.macedonga.visor.data.assistant.headsetListen
 import com.macedonga.visor.data.glasses.connection.GlassesConnection
 import com.macedonga.visor.data.log.EventLog
@@ -22,6 +23,9 @@ import com.macedonga.visor.kit.protocol.Transcript
 import com.macedonga.visor.kit.protocol.TranscriptRequest
 import com.macedonga.visor.kit.server.Caller
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.util.Locale
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -34,9 +38,6 @@ import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.launch
-import java.util.Locale
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /**
  * What the glasses hear, as text, for VDK apps: the glasses' microphone as a Bluetooth headset, into the phone's
@@ -50,6 +51,7 @@ class KitTranscripts @Inject constructor(
     private val toolkit: ToolkitSession,
     private val grants: KitGrants,
     private val log: EventLog,
+    private val models: SpeechModels,
 ) {
     private val scope = CoroutineScope(
         SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, e -> log.add("Kit: transcripts failed: $e") },
@@ -188,7 +190,7 @@ class KitTranscripts @Inject constructor(
         // Set just before the utterance it scores, on the same thread.
         var confidence: Double? = null
         val ears = GlassesEars(
-            context, locale,
+            context, models, locale,
             onUtterance = { text, _, _ ->
                 trySend(
                     Result.success(

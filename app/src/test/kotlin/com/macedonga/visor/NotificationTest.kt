@@ -1,5 +1,6 @@
 package com.macedonga.visor
 
+import android.R
 import android.app.Notification
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -17,6 +18,7 @@ import android.service.notification.NotificationListenerService.RankingMap
 import android.service.notification.StatusBarNotification
 import androidx.test.core.app.ApplicationProvider
 import com.macedonga.visor.data.notifications.GlassesNotification
+import com.macedonga.visor.data.notifications.NotifyApps
 import com.macedonga.visor.data.notifications.RecentChats
 import com.macedonga.visor.data.notifications.TextReplies
 import com.macedonga.visor.entry.MirrorListener
@@ -145,7 +147,7 @@ class NotificationTest {
 
     private fun post(pkg: String, id: Int, time: Long = id.toLong(), build: Notification.Builder.() -> Unit) =
         @Suppress("DEPRECATION")
-        StatusBarNotification(pkg, pkg, id, null, 10_000, 0, 0, Notification.Builder(app, "c").setSmallIcon(android.R.drawable.ic_dialog_info).apply(build).build(), Process.myUserHandle(), time)
+        StatusBarNotification(pkg, pkg, id, null, 10_000, 0, 0, Notification.Builder(app, "c").setSmallIcon(R.drawable.ic_dialog_info).apply(build).build(), Process.myUserHandle(), time)
 
     private fun plain(pkg: String, id: Int, title: String? = "T", text: String? = "x") = post(pkg, id) { setContentTitle(title).setContentText(text) }
 
@@ -282,7 +284,7 @@ class NotificationTest {
         val first = apps.seen.value.getValue("x")
         apps.saw("x")
         assertEquals(first, apps.seen.value.getValue("x"))
-        val again = com.macedonga.visor.data.notifications.NotifyApps(AppDisk.reopen())
+        val again = NotifyApps(AppDisk.reopen())
         assertEquals(setOf("a", "c"), again.muted.value)
         assertEquals(mapOf("x" to first), again.seen.value)
     }

@@ -10,6 +10,11 @@ import com.macedonga.visor.data.http.within
 import com.macedonga.visor.domain.model.assistant.AssistantConfig
 import com.macedonga.visor.domain.util.LooseString
 import com.macedonga.visor.domain.util.VisorJson
+import java.io.IOException
+import java.net.URLEncoder
+import java.util.concurrent.ConcurrentHashMap
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
@@ -20,10 +25,6 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.decodeFromJsonElement
-import java.net.URLEncoder
-import java.util.concurrent.ConcurrentHashMap
-import javax.inject.Inject
-import javax.inject.Singleton
 import okhttp3.OkHttpClient
 
 /** Why a cloud speech service gave no audio, in its own words where it gave any. */
@@ -96,7 +97,7 @@ class CloudSpeech @Inject constructor(private val http: OkHttpClient) {
                     else -> null
                 }?.takeIf { it.isNotBlank() }
             }.distinct()
-        } catch (_: java.io.IOException) {
+        } catch (_: IOException) {
             emptyList()
         } catch (_: SerializationException) {
             emptyList()

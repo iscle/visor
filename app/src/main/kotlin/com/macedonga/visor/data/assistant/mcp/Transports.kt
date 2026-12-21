@@ -24,6 +24,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.Call
+import okhttp3.Callback
 import okhttp3.HttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -171,7 +172,7 @@ internal class StreamableHttp(
                 protocolVersion?.let { header("MCP-Protocol-Version", it) }
                 lastHeaders.forEach { (k, v) -> header(k, v) }
             }.build()
-        http.newCall(request).enqueue(object : okhttp3.Callback {
+        http.newCall(request).enqueue(object : Callback {
             override fun onFailure(call: Call, e: IOException) = Unit
             override fun onResponse(call: Call, response: Response) = response.close()
         })

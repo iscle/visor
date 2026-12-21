@@ -14,6 +14,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowLooper
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
@@ -31,7 +32,7 @@ class RestoreTest {
     private fun restored(): Result<*> {
         val until = System.currentTimeMillis() + 20_000
         while (System.currentTimeMillis() < until) {
-            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            ShadowLooper.idleMainLooper()
             r.backups().restored.value?.let { return it }
             Thread.sleep(20)
         }

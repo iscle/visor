@@ -6,6 +6,7 @@ import com.macedonga.visor.JsonReach
 import com.macedonga.visor.data.band.BandRecord
 import com.macedonga.visor.data.identity.IdentityBundle
 import com.macedonga.visor.data.identity.readPrivateKeyPem
+import com.macedonga.visor.domain.model.apps.NetworkClient
 import com.macedonga.visor.domain.model.assistant.AuthKind
 import com.macedonga.visor.domain.model.assistant.McpServer
 import com.macedonga.visor.domain.model.assistant.OAuthGrant
@@ -22,10 +23,12 @@ import com.macedonga.visor.domain.model.media.LiveWifi
 import com.macedonga.visor.domain.model.settings.SettingsState
 import com.macedonga.visor.kit.protocol.Scope
 import java.io.File
+import java.io.IOException
 import java.util.Base64
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
@@ -43,7 +46,7 @@ import org.robolectric.annotation.Config
 class BackupJsonTest {
     @Before fun keys() {
         FakeKeystore.install()
-        FakeHttp.start { throw java.io.IOException("no network in tests: $it") }
+        FakeHttp.start { throw IOException("no network in tests: $it") }
     }
 
     private val r: JsonReach by lazy { reach() }
@@ -100,8 +103,8 @@ class BackupJsonTest {
         r.developerMode().requireToken(true)
         r.developerMode().set(true)
         r.networkClients().restore(true, true, listOf(
-            com.macedonga.visor.domain.model.apps.NetworkClient("laptop", linkedSetOf(Scope("media.read"), Scope("camera")), "ab12", "https://hook.test/x", listOf("link", "media")),
-            com.macedonga.visor.domain.model.apps.NetworkClient("bare", emptySet(), "cd34"),
+            NetworkClient("laptop", linkedSetOf(Scope("media.read"), Scope("camera")), "ab12", "https://hook.test/x", listOf("link", "media")),
+            NetworkClient("bare", emptySet(), "cd34"),
         ))
         glasses(mapOf("sg_do_not_disturb" to "true", "wakeword_enabled" to "false", "assistant_voice_id" to "it_IT/\"x\"", "battery_saver_mode_enabled" to "false", "nobody_knows_this" to "1"))
     }
@@ -197,7 +200,7 @@ class BackupJsonTest {
         assertEquals("unsupported backup version: 2", broken { it["visor"] = JsonPrimitive(2) })
         assertEquals("unsupported backup version: -1", broken { it["visor"] = JsonPrimitive("x") })
         assertEquals("unsupported KDF: ", broken { it.remove("kdf") })
-        assertEquals("unsupported cipher: null", broken { it["cipher"] = kotlinx.serialization.json.JsonNull })
+        assertEquals("unsupported cipher: null", broken { it["cipher"] = JsonNull })
         assertEquals("invalid KDF iterations: -1", broken { it.remove("iterations") })
         assertEquals("invalid KDF iterations: 5", broken { it["iterations"] = JsonPrimitive(5) })
         assertEquals("missing salt", broken { it.remove("salt") })

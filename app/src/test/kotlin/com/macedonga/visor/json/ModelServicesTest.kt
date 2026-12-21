@@ -13,8 +13,10 @@ import com.macedonga.visor.data.storage.Shelf
 import com.macedonga.visor.domain.model.assistant.AssistantConfig
 import com.macedonga.visor.domain.model.assistant.ChatGptSignIn
 import com.macedonga.visor.domain.model.assistant.ModelInfo
+import com.macedonga.visor.domain.model.assistant.ModelsError
 import com.macedonga.visor.domain.model.assistant.Provider
 import java.io.ByteArrayOutputStream
+import java.io.IOException
 import java.net.Socket
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -34,13 +36,13 @@ import org.robolectric.annotation.Config
 class ModelServicesTest {
     private fun outcome(block: suspend () -> Any?): String = try {
         runBlocking { block() }.toString()
-    } catch (e: com.macedonga.visor.domain.model.assistant.ModelsError) {
+    } catch (e: ModelsError) {
         "! ${e.message} (${e.refused}, ${e.why})"
     } catch (e: SpeechError) {
         "! ${e.message}"
     } catch (e: IllegalStateException) {
         "! ${e.message}"
-    } catch (e: java.io.IOException) {
+    } catch (e: IOException) {
         throw e
     } catch (_: Exception) {
         "! unreadable"

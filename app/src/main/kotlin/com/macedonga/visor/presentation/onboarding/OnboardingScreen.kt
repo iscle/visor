@@ -113,7 +113,6 @@ import com.macedonga.visor.presentation.settings.pairWords
 import com.macedonga.visor.presentation.stage.LightLook
 import com.macedonga.visor.presentation.stage.LocalStage
 import com.macedonga.visor.presentation.stage.STAGE_ASPECT
-import com.macedonga.visor.presentation.stage.StageDebug
 import com.macedonga.visor.presentation.stage.StageLight
 import com.macedonga.visor.presentation.stage.lookOf
 import com.macedonga.visor.presentation.stage.nod
@@ -127,6 +126,7 @@ import kotlin.math.ceil
 import kotlin.math.exp
 import kotlin.math.max
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
 /** The setup's pages, in order. */
@@ -150,7 +150,7 @@ fun OnboardingScreen(
 ) {
     val visit = rememberSaveable { UUID.randomUUID().toString() }
     model.begin(visit, welcome, login, address)
-    val debugPage by StageDebug.onboardingPage.collectAsStateWithLifecycle()
+    val debugPage by model.debugPage.collectAsStateWithLifecycle()
     LaunchedEffect(debugPage) { debugPage?.let { p -> Page.entries.firstOrNull { it.name == p }?.let(model::go) } }
 
     val page = model.page
@@ -183,7 +183,7 @@ fun OnboardingScreen(
     LaunchedEffect(Unit) { if (replay) stage.intro.play { haptics.tick(0.4f) } }
 
     val demo = page == Page.PAIRING
-    val story = rememberPairingStory(demo)
+    val story = rememberPairingStory(demo, model.debugDemoAt)
 
     val context = LocalContext.current
     var accessTick by remember { mutableIntStateOf(0) }
@@ -286,12 +286,12 @@ private class PairingStory(val clock: MutableFloatState, val zoom: MutableFloatS
 
 /** The pairing page's story runs on one clock; elsewhere it rests at 0 and the pair turns home. */
 @Composable
-private fun rememberPairingStory(demo: Boolean): PairingStory {
+private fun rememberPairingStory(demo: Boolean, demoAt: StateFlow<Float?>): PairingStory {
     val stage = LocalStage.current
     val clock = remember { mutableFloatStateOf(0f) }
     val zoom = remember { mutableFloatStateOf(1f) }
     val pivot = remember { mutableFloatStateOf(0.5f) }
-    val debugTime by StageDebug.demoAt.collectAsStateWithLifecycle()
+    val debugTime by demoAt.collectAsStateWithLifecycle()
     LaunchedEffect(demo) { if (demo) clock.floatValue = 0f }
     val demoNow by rememberUpdatedState(demo)
     val debugNow by rememberUpdatedState(debugTime)

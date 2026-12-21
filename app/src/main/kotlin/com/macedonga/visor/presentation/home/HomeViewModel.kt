@@ -11,6 +11,7 @@ import com.macedonga.visor.domain.model.glasses.KnownPair
 import com.macedonga.visor.domain.model.glasses.LastBattery
 import com.macedonga.visor.domain.model.glasses.LastPosture
 import com.macedonga.visor.domain.model.glasses.LinkState
+import com.macedonga.visor.domain.model.glasses.Mood
 import com.macedonga.visor.domain.model.glasses.PairSeen
 import com.macedonga.visor.domain.model.media.Capture
 import com.macedonga.visor.domain.model.media.ImportProblem
@@ -28,8 +29,11 @@ import com.macedonga.visor.domain.repository.media.LiveRepository
 import com.macedonga.visor.domain.repository.media.MediaImportRepository
 import com.macedonga.visor.domain.repository.media.PhoneShotRepository
 import com.macedonga.visor.domain.repository.update.StarAskRepository
+import com.macedonga.visor.presentation.stage.StageDebug
 import com.macedonga.visor.util.uiState
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.io.File
+import javax.inject.Inject
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -44,8 +48,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
-import java.io.File
-import javax.inject.Inject
 
 /** An import as the home shows it: what was waiting when it began, how far it is, and the wait for Bluetooth after. */
 data class ImportView(
@@ -111,7 +113,12 @@ class HomeViewModel @Inject constructor(
     private val band: BandRepository,
     private val bands: BandRecordRepository,
     private val star: StarAskRepository,
+    stageDebug: StageDebug,
 ) : ViewModel() {
+    /** What the debug receiver holds the stage on; null follows the glasses. */
+    val forcedMood: StateFlow<Mood?> = stageDebug.mood.asStateFlow()
+    val forcedVariant: StateFlow<String?> = stageDebug.variant.asStateFlow()
+
     val fresh: StateFlow<List<Capture>> = media.fresh
 
     fun connect() = control.start()

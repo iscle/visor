@@ -12,12 +12,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
-import com.macedonga.visor.presentation.settings.Need
-import com.macedonga.visor.presentation.components.rememberOnResume
 import com.macedonga.visor.presentation.common.openAppPage
+import com.macedonga.visor.presentation.components.rememberOnResume
+import com.macedonga.visor.presentation.settings.Need
 import com.macedonga.visor.util.allows
+import dagger.hilt.android.qualifiers.ApplicationContext
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlin.coroutines.resume
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -53,7 +56,8 @@ fun rememberPlacesAsk(): Pair<Boolean, () -> Unit> {
 }
 
 /** Place names from the platform's geocoder, kept for as long as the app runs. */
-object PlaceNames {
+@Singleton
+class PlaceNames @Inject constructor(@ApplicationContext private val context: Context) {
     private val names = ConcurrentHashMap<Long, String>()
 
     private fun key(lat: Double, lon: Double) = ((lat * 1000).toLong() shl 32) xor (lon * 1000).toLong()
@@ -61,7 +65,7 @@ object PlaceNames {
     fun cached(lat: Double, lon: Double): String? = names[key(lat, lon)]
 
     /** The town, or the nearest named thing to it. */
-    suspend fun of(context: Context, lat: Double, lon: Double): String? {
+    suspend fun of(lat: Double, lon: Double): String? {
         cached(lat, lon)?.let { return it }
         if (!Geocoder.isPresent()) return null
         val geocoder = Geocoder(context, Locale.getDefault())

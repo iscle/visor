@@ -64,6 +64,11 @@ import com.macedonga.visor.domain.util.LooseString
 import com.macedonga.visor.domain.util.TextsField
 import com.macedonga.visor.domain.util.VisorJson
 import com.macedonga.visor.domain.util.wholeNumbers
+import java.text.Normalizer
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+import java.util.Collections
+import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -75,10 +80,6 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.decodeFromJsonElement
 import okhttp3.OkHttpClient
-import java.text.Normalizer
-import java.time.ZonedDateTime
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 /** One question, its answer and what the tools did for it: the conversation behind the next question. */
 data class Exchange(
@@ -1120,7 +1121,7 @@ class Brain(
         GeminiPart(inlineData = GeminiData("image/jpeg", base64(image)))
 
     /** What a server refused (a model's reasoning setting, the plan's namespaces), left out until Visor restarts. */
-    private val refused = java.util.Collections.synchronizedSet(HashSet<String>())
+    private val refused = Collections.synchronizedSet(HashSet<String>())
 
     /**
      * A reasoning model otherwise spends the whole answer thinking (LM Studio, llama.cpp), or refuses tools on this API

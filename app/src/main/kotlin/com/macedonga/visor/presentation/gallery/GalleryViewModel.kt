@@ -77,6 +77,8 @@ class GalleryViewModel @Inject constructor(
     private val darkroom: PhotoEditRepository<Bitmap>,
     private val sensors: SensorRepository,
     connection: GlassesRepository,
+    /** The names of the places captures were taken at. */
+    val places: PlaceNames,
 ) : ViewModel(), EditorDarkroom {
 
     private val merged = combine(

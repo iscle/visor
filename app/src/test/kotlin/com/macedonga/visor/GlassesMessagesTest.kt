@@ -8,8 +8,10 @@ import com.macedonga.visor.data.glasses.connection.decodePeerDeviceInfo
 import com.macedonga.visor.data.glasses.connection.parseSoftApInfo
 import com.macedonga.visor.data.glasses.settings.decodeSync
 import com.macedonga.visor.domain.model.glasses.Battery
+import com.macedonga.visor.domain.model.glasses.CAMERA_VIDEO_STARTED
 import com.macedonga.visor.domain.model.glasses.CaseBattery
 import com.macedonga.visor.domain.model.glasses.DeviceState
+import com.macedonga.visor.domain.model.glasses.HINGE_CLOSED
 import com.macedonga.visor.domain.model.glasses.Led
 import com.macedonga.visor.domain.model.glasses.Storage
 import com.macedonga.visor.domain.model.glasses.Thermal
@@ -40,8 +42,8 @@ class GlassesMessagesTest {
     @Test
     fun `the device state, plain, and wrapped as the Display sends it`() {
         val camera = decodeDeviceStatePush(full, display = false, base = null).camera
-        val expected = state.copy(camera = camera, hinge = com.macedonga.visor.domain.model.glasses.HINGE_CLOSED)
-        assertEquals(com.macedonga.visor.domain.model.glasses.CAMERA_VIDEO_STARTED, camera)
+        val expected = state.copy(camera = camera, hinge = HINGE_CLOSED)
+        assertEquals(CAMERA_VIDEO_STARTED, camera)
         assertEquals(expected, decodeDeviceStatePush(full, display = false, base = null))
         assertEquals(expected, decodeDeviceStatePush(Pb.bytes(1, full) + Pb.int(2, 1), display = true, base = null))
         assertEquals(expected, decodeDeviceStatePush(Pb.bytes(1, full) + Pb.bytes(2, Pb.int(1, 1)), display = true, base = null))

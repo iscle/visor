@@ -10,6 +10,7 @@ import android.location.Location
 import android.location.LocationManager
 import android.net.Uri
 import com.macedonga.visor.AppDisk
+import com.macedonga.visor.FakeHttp
 import com.macedonga.visor.FakeKeystore
 import com.macedonga.visor.JsonReach
 import com.macedonga.visor.Pb
@@ -49,6 +50,7 @@ import com.macedonga.visor.kit.server.Gate
 import com.macedonga.visor.kit.server.Routes
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.IOException
 import java.net.URLDecoder
 import java.nio.ByteBuffer
 import java.security.MessageDigest
@@ -86,7 +88,6 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
-import com.macedonga.visor.FakeHttp
 
 /** The glasses' services that carry JSON over the link or fetch it for them, each answering over a real link in memory. */
 @OptIn(KitInternal::class)
@@ -321,7 +322,7 @@ class ServicesJsonTest {
     }
 
     @Test fun `phone calls`() = runBlocking {
-        FakeHttp.start { throw java.io.IOException() }
+        FakeHttp.start { throw IOException() }
         r.phoneCalls().ask(PhoneCalls.SVC, 1, Wire.message { string(1, "r") })
         fields(glasses.next().payload).let { assertEquals(listOf("", 1L), listOf(it.text(2), it.varint(3))) }
         allow(Manifest.permission.READ_CALL_LOG)

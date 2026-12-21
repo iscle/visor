@@ -20,6 +20,7 @@ import com.macedonga.visor.data.proto.meta.identity.StartChangeOwnerRequest
 import com.macedonga.visor.data.proto.meta.identity.startChangeOwnerRequest
 import java.math.BigInteger
 import java.security.Signature
+import java.security.interfaces.ECPrivateKey
 import javax.crypto.Cipher
 import javax.crypto.KeyAgreement
 import javax.crypto.Mac
@@ -161,11 +162,11 @@ class IdentityBytesTest {
         fun der(tag: Int, body: ByteArray) = byteArrayOf(tag.toByte(), body.size.toByte()) + body
         fun read(der: ByteArray) = readPrivateKeyPem(
             "-----BEGIN EC PRIVATE KEY-----\n${java.util.Base64.getMimeEncoder().encodeToString(der)}\n-----END EC PRIVATE KEY-----\n".toByteArray(),
-        ) as java.security.interfaces.ECPrivateKey
+        ) as ECPrivateKey
         fun sec1(scalar: ByteArray) = der(0x30, der(2, byteArrayOf(1)) + der(4, scalar))
         for (size in listOf(32, 31, 33)) {
             val scalar = ByteArray(size) { if (it == 0 && size == 33) 0 else (it + 1).toByte() }
-            assertEquals("$size", java.math.BigInteger(1, scalar), read(sec1(scalar)).s)
+            assertEquals("$size", BigInteger(1, scalar), read(sec1(scalar)).s)
         }
         val bad = listOf(
             ByteArray(0), byteArrayOf(0x30), sec1(ByteArray(33) { 1 }), der(0x30, ByteArray(0)), der(0x30, der(2, byteArrayOf(1))),
