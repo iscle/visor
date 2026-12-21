@@ -17,6 +17,7 @@ import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.util.LooseBoolean
 import com.macedonga.visor.domain.util.LooseObject
 import com.macedonga.visor.domain.util.VisorJson
+import com.macedonga.visor.domain.util.runSuspendCatching
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.nio.ByteBuffer
 import java.util.UUID
@@ -255,7 +256,7 @@ class MapsConstellation @Inject constructor(
             val from = req.waypoints.first().latLng()
             val to = req.waypoints.last().latLng()
             scope.launch {
-                val planned = runCatching { plan(from, to, req.travelMode, options) }
+                val planned = runSuspendCatching { plan(from, to, req.travelMode, options) }
                 planned.exceptionOrNull()?.let { log.add("Maps: no route: ${it.message}") }
                 lock.withLock { routeResult(req.stamp, planned.getOrNull()) }
             }
@@ -407,7 +408,7 @@ class MapsConstellation @Inject constructor(
             state(t, Constellation.REROUTING)
             val old = t.hosted
             scope.launch {
-                val fresh = runCatching { plan(here, old.to, old.travelMode, old.record.options) }
+                val fresh = runSuspendCatching { plan(here, old.to, old.travelMode, old.record.options) }
                 lock.withLock {
                     if (trip !== t || ended) return@withLock
                     t.rerouting = false

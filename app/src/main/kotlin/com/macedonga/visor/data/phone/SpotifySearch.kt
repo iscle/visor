@@ -15,6 +15,7 @@ import com.macedonga.visor.domain.util.LooseList
 import com.macedonga.visor.domain.util.LooseLong
 import com.macedonga.visor.domain.util.LooseString
 import com.macedonga.visor.domain.util.VisorJson
+import com.macedonga.visor.domain.util.runSuspendCatching
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineDispatcher
@@ -53,7 +54,7 @@ class SpotifySearch @Inject constructor(stores: Stores, private val http: OkHttp
     /** The first track for [query], or null; why not goes to [note]. */
     suspend fun trackFor(query: String, note: (String) -> Unit): SpotifyTrack? =
         withContext(ioDispatcher) {
-            runCatching {
+            runSuspendCatching {
                 val answer = request(
                     "$SEARCH?q=${Uri.encode(query)}&type=track&limit=1",
                     "Bearer ${bearer()}"

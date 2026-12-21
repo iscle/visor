@@ -4,82 +4,104 @@ import com.macedonga.visor.domain.model.glasses.KnownPair
 import com.macedonga.visor.domain.repository.glasses.IdentityRepository
 import java.io.File
 import java.io.IOException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
-/** Where bundles live. */
-class IdentityStore(directory: File, private val sealer: KeystoreSealer) : IdentityRepository {
+/**
+ * Where bundles live. Main-safe: every call reads and writes on [ioDispatcher], and one [lock] keeps a
+ * read-modify-write whole, so two writers never race over the temporary file.
+ */
+class IdentityStore(
+    directory: File,
+    private val sealer: KeystoreSealer,
+    private val ioDispatcher: CoroutineDispatcher,
+) : IdentityRepository {
 
     private val directory: File = directory.absoluteFile
+    private val lock = Mutex()
 
     private val path: File get() = File(directory, STORE_FILE)
 
-    @Synchronized
-    fun all(): List<IdentityBundle> {
-        if (!path.exists()) return emptyList()
-        return bundlesFromJson(String(sealer.unseal(path.readBytes()), Charsets.UTF_8))
-    }
+    private suspend fun <T> locked(work: () -> T): T = withContext(ioDispatcher) { lock.withLock { work() } }
+
+    suspend fun all(): List<IdentityBundle> = locked { read() }
 
     /** The bundle for [serial]. */
-    fun load(serial: String): IdentityBundle? = all().firstOrNull { it.serial == serial }
+    suspend fun load(serial: String): IdentityBundle? = all().firstOrNull { it.serial == serial }
 
     /** The pair last chosen, else the newest set up. */
-    fun chosen(): IdentityBundle? {
-        val bundles = all()
-        val current = currentSerial()
-        return bundles.firstOrNull { it.serial == current } ?: bundles.maxByOrNull { it.createdAt }
+    suspend fun chosen(): IdentityBundle? = locked {
+        val bundles = read()
+        val current = readCurrent()
+        bundles.firstOrNull { it.serial == current } ?: bundles.maxByOrNull { it.createdAt }
     }
 
     /** The serial last chosen, kept beside the store and unsealed: it is no secret, and reading it needs no key. */
-    fun currentSerial(): String? =
-        currentPath.takeIf { it.isFile }?.readText()?.trim()?.takeIf { it.isNotEmpty() }
+    suspend fun currentSerial(): String? = withContext(ioDispatcher) { readCurrent() }
 
-    @Synchronized
-    fun choose(serial: String) {
-        if (serial == currentSerial()) return
-        directory.mkdirs()
-        currentPath.writeText(serial)
-    }
+    /**
+     * [currentSerial] for the one reader that needs it before any coroutine runs, as the app starts: a few bytes in one
+     * unsealed file, which nothing writes yet.
+     */
+    fun currentSerialAtStart(): String? = readCurrent()
+
+    suspend fun choose(serial: String) = locked { writeCurrent(serial) }
 
     private val currentPath: File get() = File(directory, CURRENT_FILE)
 
     /** The one owner key this account uses, or null before the first setup. */
-    fun ownerKeyPem(): ByteArray? = all().firstOrNull()?.privateKeyPem
+    suspend fun ownerKeyPem(): ByteArray? = all().firstOrNull()?.privateKeyPem
 
     /** Add or replace by serial, then reseal the whole file. */
-    @Synchronized
-    fun save(bundle: IdentityBundle) {
-        write(all().filter { it.serial != bundle.serial } + bundle)
+    suspend fun save(bundle: IdentityBundle) = locked {
+        write(read().filter { it.serial != bundle.serial } + bundle)
     }
 
     /** Change the bundle for [serial] in place; false when it is gone or unchanged. */
-    @Synchronized
-    fun update(serial: String, change: (IdentityBundle) -> IdentityBundle): Boolean {
-        val bundles = all()
-        val old = bundles.firstOrNull { it.serial == serial } ?: return false
+    suspend fun update(serial: String, change: (IdentityBundle) -> IdentityBundle): Boolean = locked {
+        val bundles = read()
+        val old = bundles.firstOrNull { it.serial == serial } ?: return@locked false
         val new = change(old)
-        if (new == old) return false
+        if (new == old) return@locked false
         write(bundles.map { if (it.serial == serial) new else it })
-        return true
+        true
     }
 
-    @Synchronized
-    override fun pairs(): List<KnownPair> = all().map { KnownPair(it.serial, it.glassesAddress) }
+    override suspend fun pairs(): List<KnownPair> = all().map { KnownPair(it.serial, it.glassesAddress) }
 
-    /** Forget the glasses with [serial]: their bundle goes, the others stay. Under the lock, as every write. */
-    @Synchronized
-    override fun remove(serial: String) {
-        write(all().filter { it.serial != serial })
-        if (currentSerial() == serial) currentPath.delete()
+    /** Forget the glasses with [serial]: their bundle goes, the others stay. */
+    override suspend fun remove(serial: String) = locked {
+        write(read().filter { it.serial != serial })
+        if (readCurrent() == serial) currentPath.delete()
+        Unit
     }
 
     /** Merge [bundles] by serial and reseal under this phone's keystore; an unreadable store is replaced. */
-    @Synchronized
-    fun importAll(bundles: List<IdentityBundle>, current: String? = null) {
+    suspend fun importAll(bundles: List<IdentityBundle>, current: String? = null) {
         if (bundles.isEmpty()) return
-        val existing = runCatching { all() }.getOrDefault(emptyList())
-        val incoming = bundles.map { it.serial }.toSet()
-        write(existing.filter { it.serial !in incoming } + bundles)
-        val serial = current?.takeIf { it.isNotEmpty() } ?: bundles.lastOrNull()?.serial
-        if (serial != null) choose(serial)
+        locked {
+            val existing = runCatching { read() }.getOrDefault(emptyList())
+            val incoming = bundles.map { it.serial }.toSet()
+            write(existing.filter { it.serial !in incoming } + bundles)
+            val serial = current?.takeIf { it.isNotEmpty() } ?: bundles.lastOrNull()?.serial
+            if (serial != null) writeCurrent(serial)
+        }
+    }
+
+    // The unlocked parts, for use under [lock] only.
+    private fun read(): List<IdentityBundle> {
+        if (!path.exists()) return emptyList()
+        return bundlesFromJson(String(sealer.unseal(path.readBytes()), Charsets.UTF_8))
+    }
+
+    private fun readCurrent(): String? = currentPath.takeIf { it.isFile }?.readText()?.trim()?.takeIf { it.isNotEmpty() }
+
+    private fun writeCurrent(serial: String) {
+        if (serial == readCurrent()) return
+        directory.mkdirs()
+        currentPath.writeText(serial)
     }
 
     private fun write(bundles: List<IdentityBundle>) {

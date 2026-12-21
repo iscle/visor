@@ -15,6 +15,7 @@ import com.macedonga.visor.data.developer.DeveloperMode
 import com.macedonga.visor.data.live.LiveStream
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.di.CoroutineScopes
+import com.macedonga.visor.domain.util.runSuspendCatching
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlinx.coroutines.cancel
@@ -56,7 +57,7 @@ class FrameService : Service() {
             while (true) {
                 combine(live.running, subscribers) { running, subs -> running && subs.isNotEmpty() }.first { it }
                 val began = SystemClock.elapsedRealtime()
-                val jpeg = runCatching { live.frameNow() }.getOrNull()
+                val jpeg = runSuspendCatching { live.frameNow() }.getOrNull()
                 if (jpeg != null && jpeg.size > MAX_BYTES) {
                     // Past what one Binder call carries.
                     if (!tooBig) log.add("Developer mode: a Live frame of ${jpeg.size / 1000} KB is too big to hand over")

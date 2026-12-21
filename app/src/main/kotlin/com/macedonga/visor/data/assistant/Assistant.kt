@@ -57,6 +57,7 @@ import com.macedonga.visor.domain.model.glasses.GlassesLink
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.repository.assistant.AssistantRepository
 import com.macedonga.visor.domain.util.VisorJson
+import com.macedonga.visor.domain.util.runSuspendCatching
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.nio.ByteBuffer
@@ -199,7 +200,7 @@ class Assistant(
             val l = link
             val m0 = l?.m0
             if (l == null || m0 == null) false
-            else runCatching { sendNetEvent(l, m0, netEvent(id, body)) }
+            else runSuspendCatching { sendNetEvent(l, m0, netEvent(id, body)) }
                 .onFailure { say("Custom wake word: event $id did not go: ${it.message}") }
                 .isSuccess
         },
@@ -341,7 +342,7 @@ class Assistant(
                                 EV_START_OF_USER_SPEECH,
                                 ThriftWriter().str(1, sub).i64(2, startMs).done()
                             )
-                            runCatching {
+                            runSuspendCatching {
                                 l.mux.send(
                                     checkNotNull(l.m0),
                                     start,
@@ -1950,7 +1951,7 @@ class Assistant(
         setPhase(l, AssistantPhase.THINKING)
         var problem = ""
         // During the Live every question comes with the picture: the wearer is showing it.
-        val live = if (store.config.value.vision) runCatching { liveFrame() }.getOrNull()
+        val live = if (store.config.value.vision) runSuspendCatching { liveFrame() }.getOrNull()
             ?.let { toModelJpeg(it) } else null
         if (live != null) say("Answering with the Live view's picture")
         val partner = interaction in l.partnerTurns
@@ -2130,7 +2131,7 @@ class Assistant(
                 )
             }
             // m0 closed or the link gone: nothing is waiting any more.
-            if (runCatching { l.mux.send(m0, keep, messageType = MT_NET_EVENT) }.isFailure) return
+            if (runSuspendCatching { l.mux.send(m0, keep, messageType = MT_NET_EVENT) }.isFailure) return
             delay(HOLD_ON_MS)
         }
     }
@@ -2156,7 +2157,7 @@ class Assistant(
             )
         )
         if (audio != null) keepAudio(sub, audio)
-        val image = runCatching { liveFrame() }.getOrNull()?.let { toModelJpeg(it) }
+        val image = runSuspendCatching { liveFrame() }.getOrNull()?.let { toModelJpeg(it) }
         if (image != null) keepPhoto(sub, image)
         var problem = ""
         val reply = try {
@@ -2202,7 +2203,7 @@ class Assistant(
         if (!c.hasLiveModel) return null
         val protocol = liveProtocolFor(provider, c.effectiveLiveModel)
         val frameGrabber: suspend () -> ByteArray? =
-            { runCatching { liveFrame() }.getOrNull()?.let(::toModelJpeg) }
+            { runSuspendCatching { liveFrame() }.getOrNull()?.let(::toModelJpeg) }
         val hasCamera = c.vision && provider != Provider.GROK
         val capturePhoto = if (hasCamera && protocol != LiveProtocol.GEMINI) frameGrabber else null
         val note = when {
@@ -2449,7 +2450,7 @@ class Assistant(
                         val l = openedLink
                         if (headerSent && l != null) {
                             withContext(NonCancellable) {
-                                runCatching { closeSubStream(l, sub, question, answer, openedMono) }
+                                runSuspendCatching { closeSubStream(l, sub, question, answer, openedMono) }
                                 update(turnId) { it.copy(sentMs = it.sentMs + sentUs / 1000) }
                                 setPhase(l, AssistantPhase.LISTENING)
                                 if (answer.isNotBlank()) say("Live AI answered${if (interrupted) " (interrupted)" else ""}: \"$answer\"")
@@ -2602,7 +2603,7 @@ class Assistant(
                 val request =
                     ThriftWriter().bool(1, false).bool(2, true).bool(3, false).str(4, interaction)
                         .done()
-                val failed = runCatching {
+                val failed = runSuspendCatching {
                     l.mux.send(
                         m0,
                         netEvent(EV_REMOTE_IMAGE_CAPTURE_REQUEST, request),

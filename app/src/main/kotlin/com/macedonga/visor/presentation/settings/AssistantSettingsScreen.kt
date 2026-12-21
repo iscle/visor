@@ -1,6 +1,5 @@
 package com.macedonga.visor.presentation.settings
 
-import com.macedonga.visor.util.paste
 import android.Manifest
 import android.net.Uri
 import android.os.Build
@@ -37,8 +36,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
 import com.macedonga.visor.R
@@ -59,6 +58,7 @@ import com.macedonga.visor.domain.model.settings.Topic
 import com.macedonga.visor.domain.model.settings.VOICE_KEY
 import com.macedonga.visor.domain.model.settings.isPhoneVoice
 import com.macedonga.visor.domain.model.settings.ownName
+import com.macedonga.visor.domain.util.runSuspendCatching
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.common.openAppPage
 import com.macedonga.visor.presentation.components.ActionPill
@@ -92,6 +92,7 @@ import com.macedonga.visor.presentation.settings.components.VisorToggleRow
 import com.macedonga.visor.presentation.settings.components.words
 import com.macedonga.visor.presentation.theme.Visor
 import com.macedonga.visor.util.localNetworkAllowed
+import com.macedonga.visor.util.paste
 import com.macedonga.visor.util.reachesLocalNetwork
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
@@ -283,7 +284,7 @@ fun AssistantSettingsScreen(open: (NavKey) -> Unit, model: AssistantSettingsView
                                 trialError = null
                                 trying = true
                                 scope.launch {
-                                    runCatching { model.ask(prompt) }
+                                    runSuspendCatching { model.ask(prompt) }
                                         .onSuccess { trial = it }
                                         .onFailure { trialError = it }
                                     trying = false

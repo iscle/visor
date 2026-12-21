@@ -22,6 +22,7 @@ import com.macedonga.visor.domain.model.assistant.ToolResult
 import com.macedonga.visor.domain.model.assistant.Transport
 import com.macedonga.visor.domain.repository.assistant.McpRepository
 import com.macedonga.visor.domain.util.VisorJson
+import com.macedonga.visor.domain.util.runSuspendCatching
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
@@ -329,7 +330,7 @@ class McpHub @Inject constructor(
             val state = OAuth.secret(32)
             val verifier = OAuth.secret(64)
             val loopback = if (grant.redirectUri == OAuthRedirects.LOOPBACK) {
-                scope.launch { withTimeoutOrNull(SIGN_IN_MS) { runCatching { awaitLoopback(OAuthRedirects.LOOPBACK_PORT) }.getOrNull() }?.let(::complete) }
+                scope.launch { withTimeoutOrNull(SIGN_IN_MS) { runSuspendCatching { awaitLoopback(OAuthRedirects.LOOPBACK_PORT) }.getOrNull() }?.let(::complete) }
             } else null
             pending = Pending(id, state, verifier, grant, loopback)
             val page = oauth.authorizeUrl(grant, state, verifier)
@@ -454,11 +455,11 @@ class McpHub @Inject constructor(
      * OAuth wants a client registered by hand is asked for a key first instead.
      */
     private suspend fun selfService(url: String, challenge: String?): AuthServer? = url.trim().toHttpUrlOrNull()?.let { u ->
-        runCatching { oauth.discover(u, challenge) }.getOrNull()?.takeIf { it.registrationEndpoint.isNotBlank() }
+        runSuspendCatching { oauth.discover(u, challenge) }.getOrNull()?.takeIf { it.registrationEndpoint.isNotBlank() }
     }
 
     /** The 401 an unauthenticated initialize gets, with its WWW-Authenticate. */
-    private suspend fun challengeOf(url: HttpUrl): String? = runCatching {
+    private suspend fun challengeOf(url: HttpUrl): String? = runSuspendCatching {
         val hello = RpcMessage("initialize", McpConnection.initializeParams(version), 0)
         val request = Request.Builder().url(url).post(VisorJson.encodeToString(hello).toRequestBody(JSON))
             .header("Accept", "application/json, text/event-stream").build()

@@ -121,7 +121,7 @@ class Backups @Inject constructor(
 
     override val restored: StateFlow<Result<RestoredBackup>?> = _restored.asStateFlow()
 
-    fun build(includeKeys: Boolean = false): JsonObject {
+    suspend fun build(includeKeys: Boolean = false): JsonObject {
         val state = settings.state.value
         val glasses = LinkedHashMap<String, String>()
         for ((key, value) in state.stored) {
@@ -230,7 +230,7 @@ class Backups @Inject constructor(
         return VisorJson.encodeToJsonElement(backup).jsonObject
     }
 
-    private fun buildCredentials(): CredentialsJson {
+    private suspend fun buildCredentials(): CredentialsJson {
         val b64 = Base64.getEncoder()
         val clients = networkClients.all.value
         return CredentialsJson(

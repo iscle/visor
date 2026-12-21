@@ -3,6 +3,7 @@ package com.macedonga.visor.data.glasses.session
 import com.macedonga.visor.data.glasses.protocol.FrameType
 import com.macedonga.visor.data.glasses.protocol.Framing
 import com.macedonga.visor.data.glasses.protocol.StreamCommand
+import com.macedonga.visor.domain.util.runSuspendCatching
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -112,7 +113,7 @@ class SubstreamRelay(
     private suspend fun open(): Boolean {
         val code = if (advertising) StreamCommand.OPEN_TO_ADVERTISE else StreamCommand.OPEN
         log("Relay: opening sub-stream $STREAM on both links (${code.name}; AirShield ${hex(central.peerAirshieldVersion)} and ${hex(peripheral.peerAirshieldVersion)})")
-        return runCatching { a.link.sendRaw(command(code)) }.isSuccess && runCatching { b.link.sendRaw(command(code)) }.isSuccess
+        return runSuspendCatching { a.link.sendRaw(command(code)) }.isSuccess && runSuspendCatching { b.link.sendRaw(command(code)) }.isSuccess
     }
 
     // True once both sides sent something across in time; false on silence or a side that closed first.
@@ -129,8 +130,8 @@ class SubstreamRelay(
     }
 
     private suspend fun closeBoth() {
-        runCatching { a.link.sendRaw(command(StreamCommand.LOST)) }
-        runCatching { b.link.sendRaw(command(StreamCommand.LOST)) }
+        runSuspendCatching { a.link.sendRaw(command(StreamCommand.LOST)) }
+        runSuspendCatching { b.link.sendRaw(command(StreamCommand.LOST)) }
     }
 
     // Every frame on our sub-stream goes across with its header's stream id kept; a closing command ends the pair.
@@ -146,7 +147,7 @@ class SubstreamRelay(
                     continue
                 }
             }
-            runCatching { to.link.sendRaw(sdu) }.onFailure { lost.trySend(Unit) }
+            runSuspendCatching { to.link.sendRaw(sdu) }.onFailure { lost.trySend(Unit) }
             from.sent.incrementAndGet()
             if (a.sent.get() > 0 && b.sent.get() > 0 && _state.value == RelayState.Opening) {
                 _state.value = RelayState.Up

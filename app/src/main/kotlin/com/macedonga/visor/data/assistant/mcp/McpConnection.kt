@@ -17,6 +17,7 @@ import com.macedonga.visor.domain.model.assistant.ServerInfo
 import com.macedonga.visor.domain.model.assistant.ToolResult
 import com.macedonga.visor.domain.model.assistant.Transport
 import com.macedonga.visor.domain.util.VisorJson
+import com.macedonga.visor.domain.util.runSuspendCatching
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.TimeoutCancellationException
@@ -185,7 +186,7 @@ internal class McpConnection(
             withTimeout(timeoutMs) { t.request(id, RpcMessage(method, params, id)) }
         } catch (late: TimeoutCancellationException) {
             // Tell the server to stop working on it; nothing waits for that.
-            scope.launch { runCatching { t.send(RpcMessage("notifications/cancelled", element(CancelledParams(id, "timed out")))) } }
+            scope.launch { runSuspendCatching { t.send(RpcMessage("notifications/cancelled", element(CancelledParams(id, "timed out")))) } }
             throw McpException(McpException.Kind.TIMEOUT, "no answer to $method in ${timeoutMs / 1000} s")
         }
         response.error?.let { throw McpException(McpException.Kind.ERROR, it.message.ifEmpty { "error ${it.code}" }) }

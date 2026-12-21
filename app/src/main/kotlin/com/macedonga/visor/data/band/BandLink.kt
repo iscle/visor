@@ -47,6 +47,7 @@ import com.macedonga.visor.domain.model.band.ShareState
 import com.macedonga.visor.domain.model.glasses.BundleState
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.repository.band.BandRepository
+import com.macedonga.visor.domain.util.runSuspendCatching
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
@@ -597,7 +598,7 @@ class BandLink @Inject constructor(
         val address = if (pairing.value) band.address else {
             takeFromDisplay(band)
             // The band is reached at the address it advertises; the Display waits about 20 s before it takes it back.
-            runCatching { nearby.bandNearby(first = true, millis = HEAR_MS) }.getOrNull()
+            runSuspendCatching { nearby.bandNearby(first = true, millis = HEAR_MS) }.getOrNull()
                 ?: band.address
         }
         val identity =

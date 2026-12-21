@@ -352,8 +352,9 @@ class DebugReceiver : BroadcastReceiver() {
                     ?: "the glasses did not answer"
             }
             // Each pair's receipt key, the key its constellation manifest names it by: public, so it may be printed.
-            "DEVICE_KEYS" -> resultData = identities.all()
-                .joinToString("\n") { "${it.serial} ${it.devicePublicKey?.toHexString() ?: "none"}" }
+            "DEVICE_KEYS" -> answerLater {
+                identities.all().joinToString("\n") { "${it.serial} ${it.devicePublicKey?.toHexString() ?: "none"}" }
+            }
 
             "CONNECT" -> resultData =
                 runCatching { GlassesService.start(context); "connecting" }.getOrElse { "could not start the service: $it" }

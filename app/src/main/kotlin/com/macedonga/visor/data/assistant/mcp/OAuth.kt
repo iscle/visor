@@ -8,6 +8,7 @@ import com.macedonga.visor.domain.util.LooseLong
 import com.macedonga.visor.domain.util.LooseString
 import com.macedonga.visor.domain.util.TextsField
 import com.macedonga.visor.domain.util.VisorJson
+import com.macedonga.visor.domain.util.runSuspendCatching
 import java.io.IOException
 import java.net.InetAddress
 import java.net.ServerSocket
@@ -207,7 +208,7 @@ internal class OAuth(private val http: OkHttpClient) {
         )
     }
 
-    private suspend inline fun <reified T> fetched(url: String): T? = runCatching {
+    private suspend inline fun <reified T> fetched(url: String): T? = runSuspendCatching {
         val request = Request.Builder().url(url).header("Accept", "application/json")
             .header("MCP-Protocol-Version", McpConnection.LATEST).build()
         http.newCall(request).fetch { r -> if (r.isSuccessful) r.body.string() else null }?.let { VisorJson.decodeFromString<T>(it) }

@@ -46,6 +46,7 @@ import com.macedonga.visor.data.proto.meta.wearables.tetheredMigrationIntentResp
 import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.glasses.isDisplayBuild
 import com.macedonga.visor.domain.model.log.RequestSource
+import com.macedonga.visor.domain.util.runSuspendCatching
 import com.macedonga.visor.util.allows
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.nio.ByteBuffer
@@ -360,7 +361,7 @@ class PhoneMessages @Inject constructor(
             error?.let { this.errorMsg = it }
         }.toByteArray()
         // The glasses may have closed the channel by now; the status is then theirs to miss.
-        runCatching { mux.send(reply, body, messageType = MT_OUTGOING) }
+        runSuspendCatching { mux.send(reply, body, messageType = MT_OUTGOING) }
         requests.finish(
             id,
             error ?: "sent",

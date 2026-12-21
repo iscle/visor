@@ -98,7 +98,7 @@ class Pairs @Inject constructor(
                 store,
                 RealSessionHostFactory(AndroidTransportFactory(context, keeper = keeper, ioDispatcher = ioDispatcher)),
                 chooses = false,
-                ioDispatcher = ioDispatcher
+                ioDispatcher = ioDispatcher,
             )
             _peeking.value = serial
             log.add("Pairs: looking at ${pair.serial}")

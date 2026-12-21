@@ -108,8 +108,8 @@ object ConnectionModule {
     /** The sealed store, in the app's own files directory. */
     @Provides
     @Singleton
-    fun identityStore(@ApplicationContext context: Context): IdentityStore =
-        IdentityStore(File(context.filesDir, IdentityStore.DIRECTORY), KeystoreSealer())
+    fun identityStore(@ApplicationContext context: Context, @IoDispatcher ioDispatcher: CoroutineDispatcher): IdentityStore =
+        IdentityStore(File(context.filesDir, IdentityStore.DIRECTORY), KeystoreSealer(), ioDispatcher)
 
     /**
      * Debug builds append every SDU to `files/wire.log`, in the desktop's format, so a phone run
@@ -353,7 +353,10 @@ object ConnectionModule {
 
     @Provides
     @Singleton
-    fun glassesConnection(store: IdentityStore, hosts: SessionHostFactory, @IoDispatcher ioDispatcher: CoroutineDispatcher): GlassesConnection =
-        GlassesConnection(store, hosts, ioDispatcher = ioDispatcher)
+    fun glassesConnection(
+        store: IdentityStore,
+        hosts: SessionHostFactory,
+        @IoDispatcher ioDispatcher: CoroutineDispatcher,
+    ): GlassesConnection = GlassesConnection(store, hosts, ioDispatcher = ioDispatcher)
 
 }

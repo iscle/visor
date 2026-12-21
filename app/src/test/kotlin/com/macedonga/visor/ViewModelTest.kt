@@ -1,11 +1,9 @@
 package com.macedonga.visor
 
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.flow.StateFlow
-import androidx.lifecycle.viewModelScope
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import com.macedonga.visor.data.identity.IdentityBundle
@@ -30,6 +28,9 @@ import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
@@ -109,7 +110,7 @@ class ViewModelTest {
     private fun pair(serial: String) = IdentityBundle(ByteArray(8) { 7 }, "AA:BB:CC:00:00:01", serial, "2026-01-01T00:00:00Z", "change-owner", BundleState.VERIFIED)
 
     @Test fun `the glasses page lists the pairs, renames and forgets them`() {
-        reach.theIdentityStore().run { save(pair("SER1")); save(pair("SER2")) }
+        runBlocking { reach.theIdentityStore().run { save(pair("SER1")); save(pair("SER2")) } }
         with<GlassesPageViewModel> { m ->
             assertEquals(emptyList<IdentityBundle>(), m.state.value.bundles)
             m.refresh()
@@ -126,7 +127,7 @@ class ViewModelTest {
             until("the pair gone") { done && m.state.value.run { bundles.size == 1 && "SER1" !in seen } }
             assertEquals(listOf("SER2"), m.state.value.bundles.map { it.serial })
         }
-        assertEquals(listOf("SER2"), reach.theIdentityStore().all().map { it.serial })
+        assertEquals(listOf("SER2"), runBlocking { reach.theIdentityStore().all() }.map { it.serial })
     }
 
     @Test fun `a backup is saved, read back and restored`() = with<BackupViewModel> { m ->
@@ -201,7 +202,7 @@ class ViewModelTest {
         assertEquals(listOf(false, false, false, null, null, false), s.run { listOf(running, live, importing, problem, peeking, starDue) })
         assertEquals(0, s.pairs.size + s.captures.size + s.seen.size + s.bands.size)
         assertEquals(ImportView(), s.importView)
-        reach.theIdentityStore().save(pair("SER1"))
+        runBlocking { reach.theIdentityStore().save(pair("SER1")) }
         m.refresh()
         // Two flows, joined: one can arrive before the other.
         until("the pair") { m.state.value.paired == true && m.state.value.pairs.isNotEmpty() }

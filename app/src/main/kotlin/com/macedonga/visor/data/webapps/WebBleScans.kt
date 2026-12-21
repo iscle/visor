@@ -22,6 +22,7 @@ import com.macedonga.visor.data.proto.meta.smartglass.smartglassbrowser.webappBl
 import com.macedonga.visor.data.proto.meta.smartglass.smartglassbrowser.webappBleScanStartResponse
 import com.macedonga.visor.data.proto.meta.smartglass.smartglassbrowser.webappBleServiceData
 import com.macedonga.visor.di.CoroutineScopes
+import com.macedonga.visor.domain.util.runSuspendCatching
 import com.macedonga.visor.util.allows
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.util.UUID
@@ -70,7 +71,7 @@ class WebBleScans @Inject constructor(
         // A web app speaking to Visor through visor-kit, not a scan.
         kit.get().frameOf(filters)?.let { frame ->
             scope.launch {
-                runCatching {
+                runSuspendCatching {
                     connection.send(
                         reply,
                         started,
@@ -91,7 +92,7 @@ class WebBleScans @Inject constructor(
         )
         scans[channel] = scan
         scope.launch {
-            runCatching {
+            runSuspendCatching {
                 connection.send(
                     reply,
                     started,
@@ -155,7 +156,7 @@ class WebBleScans @Inject constructor(
         @SuppressLint("MissingPermission")
         fun start() {
             sender = scope.launch {
-                for (ad in out) runCatching {
+                for (ad in out) runSuspendCatching {
                     mux.send(
                         reply,
                         ad.toByteArray(),

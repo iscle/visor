@@ -16,6 +16,7 @@ import com.macedonga.visor.domain.util.LooseInt
 import com.macedonga.visor.domain.util.LooseString
 import com.macedonga.visor.domain.util.PlainDouble
 import com.macedonga.visor.domain.util.VisorJson
+import com.macedonga.visor.domain.util.runSuspendCatching
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -211,7 +212,7 @@ class GlassesConfig @Inject constructor(
             if (s.params.isEmpty()) return@withLock "the glasses' configuration has not been read yet"
             val values = s.values + changes
             _state.update { it.copy(busy = ConfigBusy.SENDING, note = null) }
-            val why = runCatching {
+            val why = runSuspendCatching {
                 val (name, zip) = tables(values)
                 val sent = CompletableDeferred<String?>()
                 connection.submit { mux -> sent.complete(airship.send(mux, NAMESPACE, name, zip)) }

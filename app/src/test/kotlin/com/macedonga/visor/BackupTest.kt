@@ -2,6 +2,7 @@ package com.macedonga.visor
 
 import androidx.test.core.app.ApplicationProvider
 import dagger.hilt.android.EntryPointAccessors
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -17,7 +18,7 @@ class BackupTest {
         val b = o.backups()
         // plain backup: no keys
         o.assistant().update { it.copy(apiKey = "sk-secret", instructions = "short") }
-        val plain = b.build(); assertFalse(plain.toString().contains("sk-secret"))
-        val full = b.build(includeKeys = true); assertTrue(full.toString().contains("sk-secret"))
+        val plain = runBlocking { b.build() }; assertFalse(plain.toString().contains("sk-secret"))
+        val full = runBlocking { b.build(includeKeys = true) }; assertTrue(full.toString().contains("sk-secret"))
     }
 }

@@ -74,6 +74,7 @@ import com.macedonga.visor.domain.model.media.StreamQuality
 import com.macedonga.visor.domain.model.media.VideoSize
 import com.macedonga.visor.domain.model.media.nalTypes
 import com.macedonga.visor.domain.repository.media.LiveRepository
+import com.macedonga.visor.domain.util.runSuspendCatching
 import com.macedonga.visor.util.lanReachable
 import com.macedonga.visor.util.localNetworkAllowed
 import com.macedonga.visor.util.phoneWifiSsid
@@ -925,7 +926,7 @@ class LiveStream(
             // Leave the network, or close their own, so the next join finds their Wi-Fi free.
             if (hadSession && !_wifiLost.value) {
                 val leave = if (onGlassesNetwork) MT_DESTROY_SOFT_AP else MT_LEAVE_ACCESS_POINT
-                host.submit { runCatching { it.sendOnService(SVC_ATC, leave, ByteArray(0)) } }
+                host.submit { runSuspendCatching { it.sendOnService(SVC_ATC, leave, ByteArray(0)) } }
                 sentLeave = true
                 delay(300)
             }
@@ -943,8 +944,8 @@ class LiveStream(
         }
         // Over Wi-Fi they may not have heard it; ask over Bluetooth so they do not stay stuck on the AP.
         when {
-            onGlassesNetwork -> connection.submit { runCatching { it.sendOnService(SVC_ATC, MT_DESTROY_SOFT_AP, ByteArray(0)) } }
-            onLanNetwork && !sentLeave -> connection.submit { runCatching { it.sendOnService(SVC_ATC, MT_LEAVE_ACCESS_POINT, ByteArray(0)) } }
+            onGlassesNetwork -> connection.submit { runSuspendCatching { it.sendOnService(SVC_ATC, MT_DESTROY_SOFT_AP, ByteArray(0)) } }
+            onLanNetwork && !sentLeave -> connection.submit { runSuspendCatching { it.sendOnService(SVC_ATC, MT_LEAVE_ACCESS_POINT, ByteArray(0)) } }
         }
         onGlassesNetwork = false
         onLanNetwork = false

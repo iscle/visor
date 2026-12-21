@@ -32,6 +32,7 @@ import com.macedonga.visor.domain.model.assistant.Provider
 import com.macedonga.visor.domain.model.assistant.ToolAction
 import com.macedonga.visor.domain.model.assistant.isLiveModelId
 import com.macedonga.visor.domain.util.VisorJson
+import com.macedonga.visor.domain.util.runSuspendCatching
 import java.net.URLEncoder
 import java.util.Base64
 import java.util.Collections
@@ -378,7 +379,7 @@ internal class LiveModelSession(
 
     private suspend fun refreshFrames() {
         while (scope.isActive && !closed.get()) {
-            val jpeg = runCatching { frameProvider() }.getOrNull()
+            val jpeg = runSuspendCatching { frameProvider() }.getOrNull()
             if (jpeg != null) {
                 latestFrame = jpeg
                 val socket = ws
@@ -795,7 +796,7 @@ internal class LiveModelSession(
 
     private suspend fun runToolAndRecord(name: String, args: JsonObject): LiveToolOutcome {
         val latest =
-            if (vision) runCatching { frameProvider() }.getOrNull()?.also { latestFrame = it }
+            if (vision) runSuspendCatching { frameProvider() }.getOrNull()?.also { latestFrame = it }
                 ?: latestFrame else null
         val outcome = toolset.call(name, args, latest)
         synchronized(stateLock) {
@@ -813,7 +814,7 @@ internal class LiveModelSession(
         if (now - lastVisionSentMs < MIN_VISION_GAP_MS) return
         lastVisionSentMs = now
         scope.launch {
-            val jpeg = runCatching { frameProvider() }.getOrNull()?.also { latestFrame = it }
+            val jpeg = runSuspendCatching { frameProvider() }.getOrNull()?.also { latestFrame = it }
                 ?: latestFrame ?: return@launch
             synchronized(stateLock) {
                 val turn = ensureTurnLocked()

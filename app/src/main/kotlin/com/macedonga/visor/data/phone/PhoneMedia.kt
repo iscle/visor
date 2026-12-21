@@ -36,6 +36,7 @@ import com.macedonga.visor.data.proto.meta.smartglasses.partnerecosystem.mediaPl
 import com.macedonga.visor.data.proto.meta.smartglasses.partnerecosystem.playlistInfoResponse
 import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.di.DefaultDispatcher
+import com.macedonga.visor.domain.util.runSuspendCatching
 import com.macedonga.visor.entry.MirrorListener
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.ByteArrayOutputStream
@@ -236,7 +237,7 @@ class PhoneMedia @Inject constructor(
                 val newInfo = info != sentInfo
                 val newArt =
                     !(art === sentArt || (art != null && sentArt?.let { art.sameAs(it) } == true))
-                runCatching {
+                runSuspendCatching {
                     if (newInfo) mux.send(reply, info.toByteArray(), messageType = MT_PLAYER_INFO)
                     if (newArt) sendArt(mux, reply, art)
                     sentInfo = info

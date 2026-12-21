@@ -10,11 +10,15 @@ import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.preferences.ConfirmOnDisplay
 import com.macedonga.visor.data.toolkit.ToolkitSession
 import com.macedonga.visor.domain.model.glasses.isDisplayBuild
+import com.macedonga.visor.domain.util.runSuspendCatching
 import com.macedonga.visor.kit.protocol.KitInternal
 import com.macedonga.visor.kit.protocol.Layout
 import com.macedonga.visor.kit.protocol.LayoutAlign
 import com.macedonga.visor.kit.protocol.LayoutStyle
 import dagger.hilt.android.qualifiers.ApplicationContext
+import javax.inject.Inject
+import javax.inject.Provider
+import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.NonCancellable
@@ -23,9 +27,6 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import javax.inject.Inject
-import javax.inject.Provider
-import javax.inject.Singleton
 
 /** Asks on the Display before the assistant calls or texts someone, when the wearer chose that (#106). */
 @Singleton
@@ -80,7 +81,7 @@ class DisplayConfirm @Inject constructor(
                 failed = true, subject = subject,
             )
         } finally {
-            withContext(NonCancellable) { runCatching { session.close(APP) } }
+            withContext(NonCancellable) { runSuspendCatching { session.close(APP) } }
         }
         log.add("Phone: ${if (answer == GO) "confirmed" else if (answer == CANCEL) "cancelled" else "no answer to"} \"$title\" on the Display")
         return when (answer) {

@@ -81,7 +81,7 @@ const val PAIR_UUID = "11112222-3333-4444-8555-666677778888"
 suspend fun CoroutineScope.connected(line: Line, build: String = DISPLAY_BUILD, hello: Boolean = false): Pair<GlassesConnection, PretendSession> {
     FakeKeystore.install()
     val session = PretendSession(line)
-    val connection = GlassesConnection(IdentityStore(Files.createTempDirectory("pair").toFile(), KeystoreSealer()), { _, _ -> session }, ioDispatcher = Dispatchers.IO)
+    val connection = GlassesConnection(IdentityStore(Files.createTempDirectory("pair").toFile(), KeystoreSealer(), Dispatchers.IO), { _, _ -> session }, ioDispatcher = Dispatchers.IO)
     connection.start(this, GlassesTarget(GlassesLink.Bluetooth("AA:BB:CC:DD:EE:FF"), "S1"))
     connection.state.first { it.target != null }
     session.say(SVC_PEER_BUILD_INFO, MT_PEER_DEVICE_INFO, Pb.text(1, build) + Pb.text(2, "S1") + Pb.text(4, PAIR_UUID))

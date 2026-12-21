@@ -10,6 +10,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
 import com.macedonga.visor.domain.model.media.VideoSize
 import com.macedonga.visor.domain.repository.media.LiveRepository
+import com.macedonga.visor.domain.util.runSuspendCatching
+import java.io.ByteArrayOutputStream
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -17,7 +19,6 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.ByteArrayOutputStream
 
 /** The stream's picture in a TextureView; [onShown] runs on the main thread for each frame shown. */
 class LiveVideo(private val live: LiveRepository) {
@@ -153,7 +154,7 @@ private class Feeder(private val live: LiveRepository, private val surface: Surf
                 if (early > 0) delay(early)
                 val now = System.nanoTime()
                 live.waitMs.value = (now - frame.arrivedNs) / 1_000_000
-                val used = runCatching {
+                val used = runSuspendCatching {
                     d.feed(
                         frame,
                         fedConfig,

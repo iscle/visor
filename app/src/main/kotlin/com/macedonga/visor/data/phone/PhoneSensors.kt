@@ -18,6 +18,7 @@ import com.macedonga.visor.data.proto.phoneimu.sensorData
 import com.macedonga.visor.data.proto.phoneimu.sensorError
 import com.macedonga.visor.data.proto.phoneimu.sensorReading
 import com.macedonga.visor.di.CoroutineScopes
+import com.macedonga.visor.domain.util.runSuspendCatching
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
@@ -96,7 +97,7 @@ class PhoneSensors @Inject constructor(
                     val batch = synchronized(pending) { pending.toList().also { pending.clear() } }
                     if (batch.isNotEmpty()) {
                         val body = sensorData { readings += batch }
-                        runCatching { mux.send(reply, body.toByteArray(), messageType = MT_DATA) }
+                        runSuspendCatching { mux.send(reply, body.toByteArray(), messageType = MT_DATA) }
                     }
                 }
             }
@@ -116,7 +117,7 @@ class PhoneSensors @Inject constructor(
                         code = ERROR_SENSOR_UNAVAILABLE
                         message = why
                     }
-                    runCatching { mux.send(reply, body.toByteArray(), messageType = MT_ERROR) }
+                    runSuspendCatching { mux.send(reply, body.toByteArray(), messageType = MT_ERROR) }
                 }
                 log.add("Phone sensors: $why")
                 return

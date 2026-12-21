@@ -6,6 +6,7 @@ import androidx.datastore.core.Serializer
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.util.VisorJson
+import com.macedonga.visor.domain.util.runSuspendCatching
 import com.macedonga.visor.util.derivedState
 import java.io.File
 import java.io.IOException
@@ -130,7 +131,7 @@ internal class StoreFile(private val file: File, sealer: Sealer?, scope: Corouti
 
     private val read = scope.async {
         repeat(TRIES - 1) {
-            runCatching { return@async disk.data.first() }
+            runSuspendCatching { return@async disk.data.first() }
             delay(RETRY_MS)
         }
         try {

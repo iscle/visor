@@ -27,6 +27,7 @@ import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.glasses.isDisplayBuild
 import com.macedonga.visor.domain.model.log.RequestSource
+import com.macedonga.visor.domain.util.runSuspendCatching
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
@@ -300,7 +301,7 @@ class Navigation @Inject constructor(
         val s = session ?: return
         session = null
         s.keepAlive?.cancel()
-        runCatching { stopGuidance(s, "ended by the link") }
+        runSuspendCatching { stopGuidance(s, "ended by the link") }
     }
 
     /** NAV_UPDATE for the spot, with the next maneuver's distance and time, as the glasses' guidance needs them. */

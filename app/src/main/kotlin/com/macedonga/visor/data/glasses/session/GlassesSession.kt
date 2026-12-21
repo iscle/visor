@@ -11,6 +11,7 @@ import com.macedonga.visor.data.glasses.transport.TransportConnectException
 import com.macedonga.visor.data.proto.oculus.atc.SwitchLink
 import com.macedonga.visor.data.proto.oculus.atc.switchLink
 import com.macedonga.visor.domain.model.glasses.LinkState
+import com.macedonga.visor.domain.util.runSuspendCatching
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
@@ -376,7 +377,7 @@ class GlassesSession(
                 transport.close()
                 return
             }
-            runCatching { mux.sendOnService(LinkSwitch.SERVICE, LinkSwitch.GET_MANIFEST_VERSION, ByteArray(0)) }
+            runSuspendCatching { mux.sendOnService(LinkSwitch.SERVICE, LinkSwitch.GET_MANIFEST_VERSION, ByteArray(0)) }
         }
     }
 

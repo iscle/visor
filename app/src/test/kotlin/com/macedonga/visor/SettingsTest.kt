@@ -908,7 +908,7 @@ class SettingsTest {
     }
 
     @Test fun `with a pair set up there is no first run`() {
-        s.identities().save(FakeGlasses.bundle("S1"))
+        runBlocking { s.identities().save(FakeGlasses.bundle("S1")) }
         assertFalse(s.firstRun().pending)
     }
 

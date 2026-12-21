@@ -5,6 +5,7 @@ import com.macedonga.visor.data.identity.ConstellationManifest
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.glasses.LinkState
+import com.macedonga.visor.domain.util.runSuspendCatching
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineStart
@@ -34,7 +35,7 @@ class ManifestSync @Inject constructor(
         scope.launch {
             connection.state.map { if (it.link == LinkState.READY) it.info?.serial else null }
                 .distinctUntilChanged().collect { serial ->
-                if (serial != null) runCatching { check(serial) }.onFailure { log.add("Manifest: the check failed: ${it.message}") }
+                if (serial != null) runSuspendCatching { check(serial) }.onFailure { log.add("Manifest: the check failed: ${it.message}") }
             }
         }
     }

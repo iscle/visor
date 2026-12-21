@@ -13,6 +13,7 @@ import com.macedonga.visor.data.preferences.CardsOnDisplay
 import com.macedonga.visor.data.toolkit.ToolkitSession
 import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.glasses.isDisplayBuild
+import com.macedonga.visor.domain.util.runSuspendCatching
 import com.macedonga.visor.kit.protocol.KitInternal
 import com.macedonga.visor.kit.protocol.Layout
 import com.macedonga.visor.kit.protocol.LayoutAlign
@@ -110,7 +111,7 @@ class DisplayCards @Inject constructor(
         } catch (e: Exception) {
             log.add("Phone: the $what card did not show on the Display: ${e.message}")
         } finally {
-            withContext(NonCancellable) { runCatching { session.close(APP) } }
+            withContext(NonCancellable) { runSuspendCatching { session.close(APP) } }
         }
     }
 

@@ -182,7 +182,7 @@ class ServiceBytesTest {
         line.ask(service, LeaseService.SVC, 4, id + Pb.int(6, 0)); line.pinNext("lease link, no need")
         @Suppress("DEPRECATION")
         app.getSystemService(WifiManager::class.java).isWifiEnabled = true
-        val store = IdentityStore(folder(), KeystoreSealer())
+        val store = IdentityStore(folder(), KeystoreSealer(), Dispatchers.IO)
         val albums = Albums(app, OwnDisk().stores, testScopes()); val airship = AirshipReceiver(folder())
         val live = LiveStream(app, glasses, StreamReceiver(), store, { _, _ -> error("no other link") }, LinkMeter(), LiveOutputs(app, albums, testScopes(), ioDispatcher = Dispatchers.IO), mhz, scopes = testScopes(), ioDispatcher = Dispatchers.IO)
         val media = media(glasses, airship)
@@ -343,7 +343,7 @@ class ServiceBytesTest {
 
     private fun media(glasses: GlassesConnection, airship: AirshipReceiver): MediaImport {
         val stores = OwnDisk().stores; val mhz = LastFrequency(stores)
-        val store = IdentityStore(folder(), KeystoreSealer()); val albums = Albums(app, stores, testScopes()); val hosts = SessionHostFactory { _, _ -> error("no other link") }
+        val store = IdentityStore(folder(), KeystoreSealer(), Dispatchers.IO); val albums = Albums(app, stores, testScopes()); val hosts = SessionHostFactory { _, _ -> error("no other link") }
         val settings = GlassesSettings(glasses, RlDriveResponder(), testScopes())
         val seen = LastSeen(app, glasses, settings, LiveStream(app, glasses, StreamReceiver(), store, hosts, LinkMeter(), LiveOutputs(app, albums, testScopes(), ioDispatcher = Dispatchers.IO), mhz, scopes = testScopes(), ioDispatcher = Dispatchers.IO), stores, testScopes())
         return MediaImport(app, albums, glasses, airship, store, hosts, settings, PhoneSteady(stores, settings, seen, glasses, testScopes()), KeepOnGlasses(stores), mhz, testScopes(), ioDispatcher = Dispatchers.IO)

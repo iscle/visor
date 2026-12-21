@@ -88,7 +88,8 @@ class GlassesConnection(
     // Two stop-then-open runs that interleave leave a session nothing can stop, and two sessions take the glasses in turns.
     private val lifecycle = Mutex()
 
-    private val _pair = MutableStateFlow(runCatching { store.currentSerial() }.getOrNull())
+    // Known from the start, before anything connects: what is kept per pair, and choices made before the link, need it.
+    private val _pair = MutableStateFlow(runCatching { store.currentSerialAtStart() }.getOrNull())
 
     override val pair: StateFlow<String?> = _pair.asStateFlow()
 
@@ -185,12 +186,9 @@ class GlassesConnection(
         lastOverride = override
         _running.value = true
         job = scope.launch {
-            // Off the caller's dispatcher: the store is files. The pair connected to is the one chosen from now on.
-            val bundle = withContext(ioDispatcher) {
-                val bundle = if (override != null) store.load(override.serial) else store.chosen()
-                if (chooses) (override?.serial ?: bundle?.serial)?.let(store::choose)
-                bundle
-            }
+            // The pair connected to is the one chosen from now on.
+            val bundle = if (override != null) store.load(override.serial) else store.chosen()
+            if (chooses) (override?.serial ?: bundle?.serial)?.let { store.choose(it) }
             val target = override ?: bundle?.let {
                 GlassesTarget(GlassesLink.Bluetooth(it.glassesAddress), it.serial)
             }

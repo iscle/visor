@@ -42,7 +42,7 @@ class RestoreTest {
     @Test fun `a full backup from 3_6_1 comes back`() {
         r.backups().startRestore(open(), true)
         restored().getOrThrow()
-        val b = r.identities().chosen()!!
+        val b = runBlocking { r.identities().chosen() }!!
         assertEquals("TESTSERIAL", b.serial); assertEquals(res("backup-v3.6.1.key.txt").readText(), b.privateKeyPem.decodeToString())
         assertEquals("sk-test", r.assistant().config.value.apiKey); assertEquals("short answers", r.assistant().config.value.instructions)
         assertFalse(r.notifyChoice().enabled.value)

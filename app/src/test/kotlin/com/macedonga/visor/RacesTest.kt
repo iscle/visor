@@ -7,6 +7,8 @@ import com.macedonga.visor.data.identity.KeystoreSealer
 import java.nio.file.Files
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
@@ -23,14 +25,14 @@ class RacesTest {
     private fun bundle(serial: String) = IdentityBundle(ByteArray(1), "AA:BB:CC:DD:EE:01", serial, "2026-12-21T00:00:00Z", "test", "unverified", null)
 
     @Test fun `forgetting a pair while another is saved keeps the one saved`() {
-        val store = IdentityStore(Files.createTempDirectory("ids").toFile(), KeystoreSealer())
-        repeat(ROUNDS) { store.save(bundle("OLD$it")) }
+        val store = IdentityStore(Files.createTempDirectory("ids").toFile(), KeystoreSealer(), Dispatchers.IO)
+        runBlocking { repeat(ROUNDS) { store.save(bundle("OLD$it")) } }
         val pool = Executors.newFixedThreadPool(2)
-        val forgets = pool.submit { repeat(ROUNDS) { store.remove("OLD$it") } }
-        val saves = pool.submit { repeat(ROUNDS) { store.save(bundle("NEW$it")) } }
+        val forgets = pool.submit { runBlocking { repeat(ROUNDS) { store.remove("OLD$it") } } }
+        val saves = pool.submit { runBlocking { repeat(ROUNDS) { store.save(bundle("NEW$it")) } } }
         forgets.get(); saves.get()
         pool.shutdown(); pool.awaitTermination(5, TimeUnit.SECONDS)
-        assertEquals((0 until ROUNDS).map { "NEW$it" }.toSet(), store.pairs().map { it.serial }.toSet())
+        assertEquals((0 until ROUNDS).map { "NEW$it" }.toSet(), runBlocking { store.pairs() }.map { it.serial }.toSet())
     }
 
     private companion object {

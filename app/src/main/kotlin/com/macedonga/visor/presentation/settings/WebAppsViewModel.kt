@@ -14,6 +14,7 @@ import com.macedonga.visor.domain.repository.apps.WebAppGrantRepository
 import com.macedonga.visor.domain.repository.apps.WebAppRepository
 import com.macedonga.visor.domain.repository.apps.WebAppToolRepository
 import com.macedonga.visor.domain.repository.glasses.GlassesRepository
+import com.macedonga.visor.domain.util.runSuspendCatching
 import com.macedonga.visor.kit.protocol.Scope
 import com.macedonga.visor.util.uiState
 import com.macedonga.visor.util.webOriginOf
@@ -148,7 +149,7 @@ class WebAppsViewModel @Inject constructor(
         }
         _catalogue.value = CatalogueState.Loading
         viewModelScope.launch {
-            _catalogue.value = runCatching {
+            _catalogue.value = runSuspendCatching {
                 meta.fetch(info.serial, info.wearablesRelease)
             }.fold({ CatalogueState.Loaded(it) }, { CatalogueState.Failed })
         }

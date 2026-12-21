@@ -3,14 +3,14 @@ package com.macedonga.visor
 import android.Manifest
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
-import android.content.Context
-import android.os.Looper
 import android.companion.CompanionDeviceManager
+import android.content.Context
 import android.net.wifi.WifiManager
 import android.net.wifi.p2p.WifiP2pConfig
 import android.net.wifi.p2p.WifiP2pGroup
 import android.net.wifi.p2p.WifiP2pManager
 import android.os.Build
+import android.os.Looper
 import com.macedonga.visor.data.identity.token.Token
 import com.macedonga.visor.domain.model.assistant.FocusStyle
 import com.macedonga.visor.domain.model.display.PackWork
@@ -42,6 +42,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
@@ -79,7 +80,7 @@ class PairStorageTest {
 
     /** Puts [serial] on: set up here, connected, and the app's pair now and after a restart. */
     private fun wear(serial: String) {
-        if (s.identities().load(serial) == null) s.identities().save(FakeGlasses.bundle(serial))
+        runBlocking { if (s.identities().load(serial) == null) s.identities().save(FakeGlasses.bundle(serial)) }
         glasses.connect(serial)
     }
 

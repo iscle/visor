@@ -11,6 +11,7 @@ import com.macedonga.visor.data.proto.meta.internetproxy.remote.protobuf.httpHea
 import com.macedonga.visor.data.proto.meta.internetproxy.remote.protobuf.httpResponse
 import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.log.RequestSource
+import com.macedonga.visor.domain.util.runSuspendCatching
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
@@ -110,7 +111,7 @@ class PhoneHttpRelay @Inject constructor(
 
     /** The end of a request the phone could not serve, so the Display stops waiting. */
     private suspend fun failed(channel: Int, mux: DataXConnection) {
-        runCatching {
+        runSuspendCatching {
             mux.send(
                 DataXConnection.mirror(channel),
                 httpResponse { error = END_FAILED }.toByteArray(),

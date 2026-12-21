@@ -21,6 +21,7 @@ import com.macedonga.visor.data.proto.meta.wearable.companion.datafetcher.respon
 import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.util.LooseString
 import com.macedonga.visor.domain.util.VisorJson
+import com.macedonga.visor.domain.util.runSuspendCatching
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
@@ -203,7 +204,7 @@ class DataFetcher @Inject constructor(
         } catch (error: Exception) {
             log.add("Fetch: ${host(target.url)} broke off: ${error.message}")
             requests.finish(id, "broke off: ${error.message}", failed = true, bytes = sent)
-            runCatching { mux.sendStatus(reply, INTERNAL_ERROR) }
+            runSuspendCatching { mux.sendStatus(reply, INTERNAL_ERROR) }
         }
     }
 
@@ -251,7 +252,7 @@ class DataFetcher @Inject constructor(
             throw error
         } catch (error: Exception) {
             requests.finish(id, "failed: ${error.message}", failed = true)
-            runCatching { mux.sendStatus(reply, INTERNAL_ERROR) }
+            runSuspendCatching { mux.sendStatus(reply, INTERNAL_ERROR) }
         }
     }
 

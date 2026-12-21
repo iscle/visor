@@ -21,6 +21,7 @@ import com.macedonga.visor.domain.util.LooseObject
 import com.macedonga.visor.domain.util.LooseString
 import com.macedonga.visor.domain.util.PlainDouble
 import com.macedonga.visor.domain.util.VisorJson
+import com.macedonga.visor.domain.util.runSuspendCatching
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.ByteArrayOutputStream
 import java.util.zip.GZIPOutputStream
@@ -146,7 +147,7 @@ class BloksRelay @Inject constructor(
             requests.finish(id, "from Meta", failed = false, bytes = gz.size.toLong())
         } catch (error: Exception) {
             requests.finish(id, "failed: ${error.message}", failed = true)
-            runCatching { mux.sendStatus(reply, INTERNAL_ERROR) }
+            runSuspendCatching { mux.sendStatus(reply, INTERNAL_ERROR) }
         }
     }
 

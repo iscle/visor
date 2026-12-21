@@ -5,6 +5,7 @@ import com.macedonga.visor.data.assistant.api.ListToolsResult
 import com.macedonga.visor.data.assistant.api.RpcMessage
 import com.macedonga.visor.domain.model.assistant.ToolResult
 import com.macedonga.visor.domain.util.VisorJson
+import com.macedonga.visor.domain.util.runSuspendCatching
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.decodeFromJsonElement
 
@@ -42,7 +43,7 @@ class GlassesToolbox(
         val unknown = tools.filter { it.generic }.map { it.full }
         val describe = describe ?: return this
         if (unknown.isEmpty()) return this
-        val found = runCatching { describe(unknown) }.getOrDefault(emptyMap())
+        val found = runSuspendCatching { describe(unknown) }.getOrDefault(emptyMap())
         if (found.isEmpty()) return this
         return GlassesToolbox(tools.map { t ->
             found[t.full]?.let { d ->

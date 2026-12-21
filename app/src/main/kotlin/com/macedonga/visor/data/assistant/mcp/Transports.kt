@@ -8,6 +8,7 @@ import com.macedonga.visor.domain.model.assistant.McpException
 import com.macedonga.visor.domain.model.assistant.Transport
 import com.macedonga.visor.domain.util.LooseList
 import com.macedonga.visor.domain.util.VisorJson
+import com.macedonga.visor.domain.util.runSuspendCatching
 import java.io.IOException
 import java.io.InterruptedIOException
 import java.net.ConnectException
@@ -132,7 +133,7 @@ internal class StreamableHttp(
     override suspend fun request(id: Long, message: RpcMessage): RpcMessage = coroutineScope {
         // The server's own messages on the way are answered while the stream is still being read.
         val aside = Channel<RpcMessage>(Channel.UNLIMITED)
-        val handler = launch { for (m in aside) inbound(m)?.let { runCatching { send(it) } } }
+        val handler = launch { for (m in aside) inbound(m)?.let { runSuspendCatching { send(it) } } }
         try {
             val sent = session != null
             http.newCall(post(message)).fetch { response ->
@@ -215,7 +216,7 @@ internal class LegacySse(
             .apply { headers().forEach { (k, v) -> header(k, v) } }.build()
         val c = stream.newCall(request)
         call = c
-        scope.launch { for (m in aside) inbound(m)?.let { runCatching { send(it) } } }
+        scope.launch { for (m in aside) inbound(m)?.let { runSuspendCatching { send(it) } } }
         scope.launch {
             var why: McpException = McpException(McpException.Kind.UNREACHABLE, "the server closed its event stream")
             try {

@@ -2,11 +2,10 @@ package com.macedonga.visor.domain.repository.glasses
 
 import com.macedonga.visor.domain.model.glasses.KnownPair
 
-
 /** The glasses this phone owns. */
 interface IdentityRepository {
-    fun pairs(): List<KnownPair>
+    suspend fun pairs(): List<KnownPair>
 
     /** Forget the glasses with [serial]: their bundle goes, the others stay. */
-    fun remove(serial: String)
+    suspend fun remove(serial: String)
 }

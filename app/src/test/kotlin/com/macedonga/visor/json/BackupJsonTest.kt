@@ -86,9 +86,9 @@ class BackupJsonTest {
             ),
         )
         r.mcpStore().add(McpServer("srv-2", "Plain", "http://127.0.0.1:9/plain", enabled = false))
-        r.identityStore().save(IdentityBundle(pem, "AA:BB:CC:DD:EE:01", "SERIAL1", "2026-01-01T00:00:00Z", "change-owner", "owned", ByteArray(64) { it.toByte() }))
-        r.identityStore().save(IdentityBundle(pem, "AA:BB:CC:DD:EE:02", "SERIAL2", "2026-02-01T00:00:00Z", "band", "owned"))
-        r.identityStore().choose("SERIAL1")
+        runBlocking { r.identityStore().save(IdentityBundle(pem, "AA:BB:CC:DD:EE:01", "SERIAL1", "2026-01-01T00:00:00Z", "change-owner", "owned", ByteArray(64) { it.toByte() })) }
+        runBlocking { r.identityStore().save(IdentityBundle(pem, "AA:BB:CC:DD:EE:02", "SERIAL2", "2026-02-01T00:00:00Z", "band", "owned")) }
+        runBlocking { r.identityStore().choose("SERIAL1") }
         r.metaLogin().restoreLogin("FRLA/test", "11111111-2222-4333-8444-555555555555")
         r.bands().save(BandRecord("BAND1", "AA:BB:CC:DD:EE:03", byteArrayOf(-1, -2, -3), "SERIAL1", byteArrayOf(1, 2, 3)))
         r.bands().save(BandRecord("BAND2", "AA:BB:CC:DD:EE:04", null, null))
@@ -285,9 +285,9 @@ class BackupJsonTest {
             {"serial":"C","glasses_address":"AA:BB:CC:DD:EE:02","private_key_pem":"${Base64.getEncoder().encodeToString(pem)}","device_public_key":"%%%","created_at":5}],"currentSerial":7,
             "bands":[{"serial":"B1"},{"serial":"B2","address":"a"}],"developer":{"on":"false","token":""},"networkClients":{"on":"true","clients":[{"name":"n"},{"name":"m","hash":"h","scopes":["a",1]}]},"spotify":{"clientId":12},"metaLogin":{"frla":""}}}""", true,
         ).getOrThrow()
-        val b = r.identityStore().all().single()
+        val b = runBlocking { r.identityStore().all() }.single()
         assertEquals(listOf("C", "5", "", null), b.run { listOf(serial, createdAt, provenance, devicePublicKey) })
-        assertEquals("7", r.identityStore().currentSerial())
+        assertEquals("7", runBlocking { r.identityStore().currentSerial() })
         assertEquals(listOf(BandRecord("B2", "a", null, null)), r.bands().all.value)
         assertEquals(listOf("m" to setOf(Scope("a"), Scope("1"))), r.networkClients().all.value.map { it.name to it.scopes })
         assertEquals("12", r.spotifySearch().clientId)

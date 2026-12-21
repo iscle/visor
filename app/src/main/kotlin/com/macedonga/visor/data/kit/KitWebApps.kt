@@ -17,6 +17,7 @@ import com.macedonga.visor.domain.repository.apps.WebAppGrantRepository
 import com.macedonga.visor.domain.util.LooseBoolean
 import com.macedonga.visor.domain.util.LooseString
 import com.macedonga.visor.domain.util.VisorJson
+import com.macedonga.visor.domain.util.runSuspendCatching
 import com.macedonga.visor.domain.util.wholeNumbers
 import com.macedonga.visor.kit.protocol.KitInternal
 import com.macedonga.visor.kit.protocol.Scope
@@ -174,7 +175,7 @@ class KitWebApps @Inject constructor(
                     val frame =
                         MAGIC + byteArrayOf(if (last) 0 else MORE.toByte()) + ByteBuffer.allocate(4)
                             .putInt(id).array() + bytes.copyOfRange(at, end)
-                    runCatching {
+                    runSuspendCatching {
                         mux.send(
                             reply,
                             advertisement(frame),

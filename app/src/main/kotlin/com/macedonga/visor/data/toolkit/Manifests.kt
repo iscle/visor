@@ -16,15 +16,16 @@ import com.macedonga.visor.domain.model.band.ManifestInstall
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.glasses.productId
 import com.macedonga.visor.domain.model.setup.ProvisionStatus
+import com.macedonga.visor.domain.util.runSuspendCatching
 import com.macedonga.visor.kit.KitException
 import com.macedonga.visor.kit.protocol.ErrorCode
 import com.macedonga.visor.kit.protocol.KitInternal
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withTimeoutOrNull
 import java.security.SecureRandom
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Visor's constellation manifest for a pair, kept as the Meta app's ManifestManager keeps its own: the glasses, each
@@ -44,7 +45,7 @@ class Manifests @Inject constructor(
     private val log: EventLog,
 ) {
     /** The glasses, and each band Visor set up with them, as the manifest lists them by their receipt keys. */
-    fun devices(
+    suspend fun devices(
         serial: String,
         address: String,
         build: String
@@ -120,7 +121,7 @@ class Manifests @Inject constructor(
         )
         if (bands.all.value.any { it.glasses == serial }) {
             when (val done =
-                runCatching { bandLink.installManifest(authority.second, manifest) }.getOrNull()) {
+                runSuspendCatching { bandLink.installManifest(authority.second, manifest) }.getOrNull()) {
                 null, ManifestInstall.NoService -> throw KitException(
                     ErrorCode.FAILED,
                     "The band did not answer.",

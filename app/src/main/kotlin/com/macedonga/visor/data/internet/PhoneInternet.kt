@@ -6,6 +6,7 @@ import com.macedonga.visor.data.glasses.session.Responder
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.log.RequestSource
+import com.macedonga.visor.domain.util.runSuspendCatching
 import java.io.InputStream
 import java.io.OutputStream
 import java.net.DatagramPacket
@@ -178,7 +179,7 @@ class PhoneInternet @Inject constructor(
                 0,
                 ByteArray(0)
             )
-            scope.launch { runCatching { deliver(p.version, p.dst, p.src, IpPacket.TCP, rst) } }
+            scope.launch { runSuspendCatching { deliver(p.version, p.dst, p.src, IpPacket.TCP, rst) } }
         }
 
         fun close() {
@@ -225,7 +226,7 @@ class PhoneInternet @Inject constructor(
         private val job: Job = scope.launch { run() }
 
         private suspend fun run() {
-            val connected = runCatching {
+            val connected = runSuspendCatching {
                 runInterruptible {
                     Socket().apply {
                         connect(
@@ -293,7 +294,7 @@ class PhoneInternet @Inject constructor(
                     tlsServerName(seg.data)?.let { requests.rename(logId, "tls://$it:$remotePort") }
                 }
                 val ok =
-                    runCatching { runInterruptible { output?.write(seg.data); output?.flush() } }.isSuccess
+                    runSuspendCatching { runInterruptible { output?.write(seg.data); output?.flush() } }.isSuccess
                 if (!ok) {
                     lock.withLock { send(TcpSegment.RST or TcpSegment.ACK, sndNxt, ByteArray(0)) }
                     finish("the server went away", failed = true)
@@ -375,7 +376,7 @@ class PhoneInternet @Inject constructor(
                 data,
                 mssOption
             )
-            runCatching { s.deliver(version, remote, display, IpPacket.TCP, t) }
+            runSuspendCatching { s.deliver(version, remote, display, IpPacket.TCP, t) }
         }
 
         private fun finish(outcome: String, failed: Boolean = false) {
@@ -447,7 +448,7 @@ class PhoneInternet @Inject constructor(
                 lastUsed = System.currentTimeMillis()
                 bytes.addAndGet(packet.length.toLong())
                 val u = UdpDatagram.build(remotePort, displayPort, buffer.copyOf(packet.length))
-                runCatching { s.deliver(version, remote, display, IpPacket.UDP, u) }
+                runSuspendCatching { s.deliver(version, remote, display, IpPacket.UDP, u) }
             }
             requests.finish(logId, "done", failed = false, bytes = bytes.get())
             close()

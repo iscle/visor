@@ -22,15 +22,14 @@ import com.macedonga.visor.domain.repository.glasses.LastSeenRepository
 import com.macedonga.visor.domain.repository.glasses.LinkKindRepository
 import com.macedonga.visor.domain.repository.glasses.LookRepository
 import com.macedonga.visor.domain.repository.settings.SettingsRepository
+import com.macedonga.visor.domain.util.runSuspendCatching
 import com.macedonga.visor.util.uiState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 /** What the glasses screen shows. */
 data class GlassesPageUiState(
@@ -98,7 +97,7 @@ class GlassesPageViewModel @Inject constructor(
         loginRepository.refresh()
         // The page asks Meta again for a look it does not have yet.
         if (lookRepository.look.value == null && !lookRepository.asking.value) lookRepository.retry()
-        viewModelScope.launch(Dispatchers.IO) { reload() }
+        viewModelScope.launch { reload() }
     }
 
     fun connect(target: GlassesTarget? = null) = control.start(target)
@@ -107,18 +106,18 @@ class GlassesPageViewModel @Inject constructor(
 
     fun forget(serial: String, then: () -> Unit) {
         control.stop()
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch {
             store.remove(serial)
             lastSeen.forget(serial)
             battery.forget(serial)
             findMy.forget(serial)
             reload()
-            withContext(Dispatchers.Main) { then() }
+            then()
         }
     }
 
-    private fun reload() {
-        _glasses.value = runCatching { store.pairs() }.getOrDefault(emptyList())
+    private suspend fun reload() {
+        _glasses.value = runSuspendCatching { store.pairs() }.getOrDefault(emptyList())
     }
 
     fun lensChoice(serial: String) = lookRepository.lensChoice(serial)

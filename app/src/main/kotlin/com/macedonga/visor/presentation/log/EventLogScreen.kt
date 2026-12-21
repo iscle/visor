@@ -27,6 +27,7 @@ import androidx.core.content.FileProvider
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.macedonga.visor.R
+import com.macedonga.visor.domain.util.runSuspendCatching
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.components.ConfirmSheet
 import com.macedonga.visor.presentation.components.Footnote
@@ -35,10 +36,10 @@ import com.macedonga.visor.presentation.components.RoundIcon
 import com.macedonga.visor.presentation.components.cardItems
 import com.macedonga.visor.presentation.settings.components.SettingsPage
 import com.macedonga.visor.presentation.theme.Visor
-import kotlinx.coroutines.launch
 import java.io.File
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.launch
 
 private val FILE_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd-HHmmss")
 
@@ -54,7 +55,7 @@ fun EventLogScreen(model: EventLogViewModel = hiltViewModel()) {
     val create =
         rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
             if (uri != null) scope.launch {
-                runCatching { model.save(uri) }.onFailure { model.note("Could not save the log: ${it.message}") }
+                runSuspendCatching { model.save(uri) }.onFailure { model.note("Could not save the log: ${it.message}") }
             }
         }
 
@@ -69,7 +70,7 @@ fun EventLogScreen(model: EventLogViewModel = hiltViewModel()) {
                 { create.launch("visor-log-${LocalDateTime.now().format(FILE_TIME)}.txt") })
             RoundIcon(VisorIcons.Share, stringResource(R.string.event_log_share), {
                 scope.launch {
-                    runCatching {
+                    runSuspendCatching {
                         share(
                             context,
                             model.file(),

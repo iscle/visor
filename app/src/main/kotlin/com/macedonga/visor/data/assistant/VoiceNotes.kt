@@ -29,6 +29,7 @@ import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.glasses.isDisplayBuild
 import com.macedonga.visor.domain.repository.assistant.VoiceNoteRepository
 import com.macedonga.visor.domain.util.VisorJson
+import com.macedonga.visor.domain.util.runSuspendCatching
 import java.io.File
 import java.util.Base64
 import java.util.Locale
@@ -440,7 +441,7 @@ class VoiceNotes(
         change(id) { it.copy(state = NoteState.SUMMARIZING, problem = null) }
         val locale =
             note.language.ifBlank { null }?.let(Locale::forLanguageTag) ?: Locale.getDefault()
-        val made = runCatching { summarize(note.transcript, locale) }
+        val made = runSuspendCatching { summarize(note.transcript, locale) }
         made.onSuccess { s ->
             change(id) {
                 it.copy(

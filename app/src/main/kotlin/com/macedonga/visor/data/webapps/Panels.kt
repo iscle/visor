@@ -36,6 +36,7 @@ import com.macedonga.visor.domain.util.LooseLong
 import com.macedonga.visor.domain.util.LooseString
 import com.macedonga.visor.domain.util.PlainDouble
 import com.macedonga.visor.domain.util.VisorJson
+import com.macedonga.visor.domain.util.runSuspendCatching
 import com.macedonga.visor.util.allows
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.ByteArrayOutputStream
@@ -176,7 +177,7 @@ class Panels @Inject constructor(
                 commandValue = COMMAND_ERROR
                 this.error = errorDetails { message = error.message ?: "failed" }
             }
-            runCatching { mux.send(reply, answer.toByteArray(), messageType = MT_OPEN) }
+            runSuspendCatching { mux.send(reply, answer.toByteArray(), messageType = MT_OPEN) }
         }
     }
 

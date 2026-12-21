@@ -22,6 +22,7 @@ import com.macedonga.visor.data.proto.meta.miranda.subscribeStreamRequest
 import com.macedonga.visor.data.proto.meta.miranda.unsubscribeStreamRequest
 import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.glasses.LinkState
+import com.macedonga.visor.domain.util.runSuspendCatching
 import com.macedonga.visor.kit.KitException
 import com.macedonga.visor.kit.protocol.ErrorCode
 import com.macedonga.visor.kit.protocol.KitInternal
@@ -186,7 +187,7 @@ class GlassesMotion @Inject constructor(
             .collectLatest { ready ->
                 if (!ready) return@collectLatest
                 val subscribed =
-                    runCatching { open(rateHz) }.onFailure { log.add("Motion: ${it.message}") }
+                    runSuspendCatching { open(rateHz) }.onFailure { log.add("Motion: ${it.message}") }
                         .getOrDefault(false)
                 if (!subscribed) return@collectLatest
                 log.add("Motion: streaming at $rateHz Hz from the glasses' sensors")

@@ -32,6 +32,7 @@ import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.glasses.isDisplayBuild
 import com.macedonga.visor.domain.model.setup.BondFailed
 import com.macedonga.visor.domain.repository.glasses.ClassicBondRepository
+import com.macedonga.visor.domain.util.runSuspendCatching
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -135,12 +136,12 @@ class ClassicBond @Inject constructor(
         return !le.equals(address, ignoreCase = true)
     }
 
-    private fun glasses(): Glasses {
+    private suspend fun glasses(): Glasses {
         val state = connection.state.value
         val target = state.target
         // On a Wi-Fi link the session's target has no Bluetooth address; the pair's own is in its bundle.
         val address = (target?.link as? GlassesLink.Bluetooth)?.address
-            ?: target?.serial?.let { s -> runCatching { store.load(s)?.glassesAddress }.getOrNull() }
+            ?: target?.serial?.let { s -> runSuspendCatching { store.load(s)?.glassesAddress }.getOrNull() }
         if (state.link != LinkState.READY || target == null || address == null) throw Stop(
             BondReason.NOT_CONNECTED
         )

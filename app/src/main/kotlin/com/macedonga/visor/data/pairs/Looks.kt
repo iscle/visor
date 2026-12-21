@@ -18,6 +18,7 @@ import com.macedonga.visor.domain.model.glasses.LENS_NAMES
 import com.macedonga.visor.domain.model.glasses.LookProblem
 import com.macedonga.visor.domain.repository.glasses.LookRepository
 import com.macedonga.visor.domain.util.LooseMap
+import com.macedonga.visor.domain.util.runSuspendCatching
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.IOException
 import java.util.Locale
@@ -116,7 +117,7 @@ class Looks @Inject constructor(
                 askedPictures += missing
                 for ((serial, picture) in where) {
                     // The app is dark: the picture made for a dark background.
-                    val bitmap = runCatching { download(picture.dark ?: picture.light) }.onFailure {
+                    val bitmap = runSuspendCatching { download(picture.dark ?: picture.light) }.onFailure {
                         log.add("Pictures: $serial: ${it.message}")
                     }.getOrNull()
                     if (bitmap != null) _pictures.value = _pictures.value + (serial to bitmap)
@@ -148,7 +149,7 @@ class Looks @Inject constructor(
         _all.value = _all.value + (serial to look)
         picture ?: return
         scope.launch {
-            runCatching { download(picture) }.onSuccess {
+            runSuspendCatching { download(picture) }.onSuccess {
                 _pictures.value = _pictures.value + (serial to it)
             }
                 .onFailure { log.add("Pictures: demo: ${it.message}") }

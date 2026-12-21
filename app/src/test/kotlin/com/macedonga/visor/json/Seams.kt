@@ -44,6 +44,7 @@ import java.lang.reflect.InvocationTargetException
 import kotlin.coroutines.intrinsics.suspendCoroutineUninterceptedOrReturn
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.JsonArray
@@ -103,7 +104,7 @@ object Seams {
     fun server(json: String) = VisorJson.decodeFromString<McpServer>(json)
     fun grant(json: String) = VisorJson.decodeFromString<OAuthGrant>(json)
 
-    fun backup(b: Backups, keys: Boolean) = b.build(keys).toString()
+    fun backup(b: Backups, keys: Boolean) = runBlocking { b.build(keys) }.toString()
     fun restore(b: Backups, json: String, encrypted: Boolean) = b.startRestore(k(json), encrypted)
 
     /** A backup file's JSON, null for no backup of Visor's. */

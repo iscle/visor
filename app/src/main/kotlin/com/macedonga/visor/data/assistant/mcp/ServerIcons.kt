@@ -4,6 +4,7 @@ import android.graphics.BitmapFactory
 import android.util.Base64
 import com.macedonga.visor.domain.model.assistant.IconRef
 import com.macedonga.visor.domain.model.assistant.ServerInfo
+import com.macedonga.visor.domain.util.runSuspendCatching
 import java.util.concurrent.TimeUnit
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -36,7 +37,7 @@ internal class ServerIcons(http: OkHttpClient) {
     }
 
     /** The icons a site's home page links, the larger touch icons first. */
-    private suspend fun pageIcons(site: HttpUrl): List<String> = runCatching {
+    private suspend fun pageIcons(site: HttpUrl): List<String> = runSuspendCatching {
         val home = site.resolve("/") ?: return emptyList()
         http.newCall(Request.Builder().url(home).header("Accept", "text/html").build()).fetch { r ->
             if (!r.isSuccessful) return@fetch emptyList()
@@ -54,7 +55,7 @@ internal class ServerIcons(http: OkHttpClient) {
     }.getOrDefault(emptyList())
 
     /** The image at [src], a web address or a data URI, when it is small and decodes. */
-    private suspend fun image(src: String): ByteArray? = runCatching {
+    private suspend fun image(src: String): ByteArray? = runSuspendCatching {
         val bytes = if (src.startsWith("data:")) {
             Base64.decode(src.substringAfter("base64,", ""), Base64.DEFAULT)
         } else {

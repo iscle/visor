@@ -26,6 +26,7 @@ import com.macedonga.visor.data.proto.meta.coreux.session.proto.SessionStartResp
 import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.di.IoDispatcher
 import com.macedonga.visor.domain.model.glasses.LinkState
+import com.macedonga.visor.domain.util.runSuspendCatching
 import com.macedonga.visor.kit.KitException
 import com.macedonga.visor.kit.protocol.ErrorCode
 import com.macedonga.visor.kit.protocol.KitInternal
@@ -149,13 +150,13 @@ class ToolkitSession @Inject constructor(
         // Nobody listens any more: the input capability goes, so the glasses keep their gestures.
         if (!wanted) {
             if (now == null) return@withLock
-            runCatching { session.remove(Dat.INPUT) }
+            runSuspendCatching { session.remove(Dat.INPUT) }
                 .onSuccess { session.navigation = null }
                 .onFailure { if (!session.ended.isCompleted) log.add("Toolkit: no release of the toolkit app's navigation: ${it.message}") }
             return@withLock
         }
         if (now == keep) return@withLock
-        runCatching {
+        runSuspendCatching {
             if (Dat.INPUT !in session.capabilities) session.add(Dat.INPUT)
             session.request(
                 Dat.INPUT,
@@ -208,8 +209,8 @@ class ToolkitSession @Inject constructor(
             withContext(NonCancellable) {
                 val last = opening.withLock { session.listeners > 0 && --session.listeners == 0 }
                 if (!session.ended.isCompleted) {
-                    if (last) runCatching { session.request(Dat.SPEECH, Dat.speechStop()) }
-                    if (listening && last && owner.value == null) runCatching {
+                    if (last) runSuspendCatching { session.request(Dat.SPEECH, Dat.speechStop()) }
+                    if (listening && last && owner.value == null) runSuspendCatching {
                         session.request(
                             Dat.DISPLAY,
                             Dat.displayClear()
@@ -262,7 +263,7 @@ class ToolkitSession @Inject constructor(
     // are worn: while an app listens, a session is opened again.
     private suspend fun keep(app: String) {
         while (true) {
-            val session = runCatching {
+            val session = runSuspendCatching {
                 opening.withLock {
                     live?.takeIf { !it.ended.isCompleted } ?: openSession(app, dam = false)
                 }
@@ -335,8 +336,8 @@ class ToolkitSession @Inject constructor(
         val session = layoutSession ?: return
         layoutSession = null
         if (!session.ended.isCompleted) {
-            if (showingVideo) runCatching { session.request(Dat.DISPLAY, Dat.videoStop()) }
-            runCatching { session.request(Dat.DISPLAY, Dat.displayClear()) }
+            if (showingVideo) runSuspendCatching { session.request(Dat.DISPLAY, Dat.videoStop()) }
+            runSuspendCatching { session.request(Dat.DISPLAY, Dat.displayClear()) }
         }
         showingVideo = false
         release(session)
@@ -454,7 +455,7 @@ class ToolkitSession @Inject constructor(
         suspend fun add(capability: Int) {
             var last: Throwable? = null
             repeat(ADD_TRIES) {
-                val outcome = runCatching { request(capability, Dat.addCapability(capability)) }
+                val outcome = runSuspendCatching { request(capability, Dat.addCapability(capability)) }
                 if (outcome.isSuccess) {
                     capabilities += capability
                     return
@@ -607,7 +608,7 @@ class ToolkitSession @Inject constructor(
                     if (heard.done && listeners > 0) {
                         scope.launch {
                             delay(SPEECH_RESTART_MS)
-                            if (listeners > 0 && !ended.isCompleted) runCatching {
+                            if (listeners > 0 && !ended.isCompleted) runSuspendCatching {
                                 request(
                                     Dat.SPEECH,
                                     Dat.speechStart()

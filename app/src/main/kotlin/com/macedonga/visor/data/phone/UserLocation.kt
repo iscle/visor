@@ -12,13 +12,14 @@ import com.macedonga.visor.data.glasses.session.Responder
 import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.proto.meta.wearable.companion.navigation.geoCoordinate
 import com.macedonga.visor.data.proto.meta.wearable.companion.navigation.userLocationResponse
+import com.macedonga.visor.domain.util.runSuspendCatching
 import com.macedonga.visor.util.allows
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.resume
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * svc51: where the phone is, once. The Display's browser asks it (USER_LOCATION_REQUEST, type 30, empty) before a web
@@ -38,7 +39,7 @@ class UserLocation @Inject constructor(
             return
         }
         val reply = DataXConnection.mirror(message.info.channelId)
-        runCatching { connection.send(reply, answer(), messageType = MT_RESPONSE) }
+        runSuspendCatching { connection.send(reply, answer(), messageType = MT_RESPONSE) }
     }
 
     private suspend fun answer(): ByteArray {
