@@ -3,6 +3,7 @@ package com.macedonga.visor.presentation.settings
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.VectorConverter
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -73,7 +74,9 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
@@ -152,11 +155,11 @@ import com.macedonga.visor.presentation.stage.Choreography
 import com.macedonga.visor.presentation.stage.HOME_STRIP_SCALE
 import com.macedonga.visor.presentation.stage.LocalStage
 import com.macedonga.visor.presentation.stage.STAGE_ASPECT
+import com.macedonga.visor.presentation.stage.SheetShape
 import com.macedonga.visor.presentation.stage.closed
 import com.macedonga.visor.presentation.stage.liveliness
-import com.macedonga.visor.presentation.stage.statusAway
-import com.macedonga.visor.presentation.stage.SheetShape
 import com.macedonga.visor.presentation.stage.stageSpot
+import com.macedonga.visor.presentation.stage.statusAway
 import com.macedonga.visor.presentation.stage.turnsThePair
 import com.macedonga.visor.presentation.theme.SHEET_RADIUS
 import com.macedonga.visor.presentation.theme.Visor
@@ -337,31 +340,92 @@ private fun Tiles(ui: TilesUi, model: TileActions, open: (NavKey) -> Unit) {
         val pinned = shown.mapNotNull { (it.toPin() as? FeaturePin)?.let { p -> Feature.byId(p.id) } }
         if (host.ready && !features.configRead && !features.busy && pinned.any { it.needsConfig }) model.checkFeatures()
     }
+    // The name decides a tile's width, so a word never breaks; the hint tile trails as one column.
+    val context = LocalContext.current
+    val titles = shown.map { id ->
+        when (val pin = id.toPin()) {
+            is TogglePin -> model.toggle(pin.id)?.label?.let(context::getString)
+            is FeaturePin -> Feature.byId(pin.id)?.title?.let(context::getString)
+            is GlassesPin -> host.settings.spec(pin.key).label
+            null -> null
+        }
+    }
+    val measurer = rememberTextMeasurer()
+    val labelStyle = Visor.type.label
     BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-        val gap = 10.dp
-        val cellW = (maxWidth - gap * (COLUMNS - 1)) / COLUMNS
-        // Square tiles hold a two-line name and its state; a large font makes them taller still.
-        val cellH = cellW * LocalDensity.current.fontScale.coerceIn(1f, 1.8f)
         val density = LocalDensity.current
-        val stepX = with(density) { (cellW + gap).toPx() }
-        val stepY = with(density) { (cellH + gap).toPx() }
+        val gap = 10.dp
+        val unit = (maxWidth - gap * (COLUMNS - 1)) / COLUMNS
+        // Square tiles hold a two-line name and its state; a large font makes them taller still.
+        val cellH = unit * density.fontScale.coerceIn(1f, 1.8f)
+        val pad = 14.dp
+        // The fewest columns on which the name fits two lines without a word breaking.
+        fun spanOf(title: String?): Int {
+            if (title.isNullOrEmpty()) return 1
+            for (s in 1 until COLUMNS) {
+                val w = with(density) { (unit * s + gap * (s - 1) - pad * 2).toPx() }.roundToInt().coerceAtLeast(1)
+                val m = measurer.measure(title, labelStyle, overflow = TextOverflow.Ellipsis, maxLines = 2, constraints = Constraints(maxWidth = w))
+                if (!m.hasVisualOverflow) return s
+            }
+            return COLUMNS
+        }
+        val spans = titles.map(::spanOf) + 1
+        // Greedy row packing to COLUMNS units; each row then fills the width, every tile sized by its span.
+        val rows = buildList {
+            var row = mutableListOf<Int>()
+            var used = 0
+            for (i in spans.indices) {
+                if (used + spans[i] > COLUMNS && row.isNotEmpty()) { add(row); row = mutableListOf(); used = 0 }
+                row.add(i); used += spans[i]
+            }
+            if (row.isNotEmpty()) add(row)
+        }
+        val fullPx = with(density) { maxWidth.toPx() }
+        val gapPx = with(density) { gap.toPx() }
+        val cellHpx = with(density) { cellH.toPx() }
+        val stepY = cellHpx + gapPx
+        val places = arrayOfNulls<Offset>(spans.size)
+        val widths = FloatArray(spans.size)
+        rows.forEachIndexed { r, row ->
+            val spanSum = row.sumOf { spans[it] }
+            val avail = fullPx - gapPx * (row.size - 1)
+            var x = 0f
+            for (i in row) {
+                val w = avail * spans[i] / spanSum
+                places[i] = Offset(x, r * stepY)
+                widths[i] = w
+                x += w + gapPx
+            }
+        }
+        fun slotAt(p: Offset): Int {
+            for (i in 0 until shown.size) {
+                val o = places[i] ?: continue
+                if (p.x in o.x..(o.x + widths[i]) && p.y in o.y..(o.y + cellHpx)) return i
+            }
+            var best = 0
+            var far = Float.MAX_VALUE
+            for (i in 0 until shown.size) {
+                val o = places[i] ?: continue
+                val dx = p.x - (o.x + widths[i] / 2)
+                val dy = p.y - (o.y + cellHpx / 2)
+                val d = dx * dx + dy * dy
+                if (d < far) { far = d; best = i }
+            }
+            return best
+        }
         var dragging by remember { mutableStateOf<String?>(null) }
-        var drag by remember { mutableStateOf(Offset.Zero) }
-        val slots = shown.size + 1
-        val rows = (slots + COLUMNS - 1) / COLUMNS
-        Box(Modifier.fillMaxWidth().height(cellH * rows + gap * (rows - 1))) {
+        var finger by remember { mutableStateOf(Offset.Zero) }
+        var grab by remember { mutableStateOf(Offset.Zero) }
+        Box(Modifier.fillMaxWidth().height(cellH * rows.size + gap * (rows.size - 1))) {
             // Keyed by id, so a tile being dragged keeps its gesture when it changes place.
             for ((i, id) in shown.withIndex()) key(id) {
-                val col = i % COLUMNS
-                val row = i / COLUMNS
                 val lifted = dragging == id
-                val order by rememberUpdatedState(shown)
-                // Each tile glides to its slot; the lifted one rides the finger, and dropped, glides home from there.
-                val slot = Offset(col * stepX, row * stepY)
+                val slot = places[i] ?: Offset.Zero
                 val place = remember { Animatable(slot, Offset.VectorConverter) }
-                val following by rememberUpdatedState(slot)
+                val wide by animateDpAsState(with(density) { widths[i].toDp() }, spring(dampingRatio = 0.82f, stiffness = 420f), label = "wide")
+                // The lifted tile rides the finger; the rest glide to their slot, and dropped, glide home.
                 LaunchedEffect(lifted) {
-                    if (lifted) snapshotFlow { following + drag }.collect { place.snapTo(it) }
+                    if (lifted) snapshotFlow { finger }.collect { place.snapTo(it - grab) }
                 }
                 LaunchedEffect(slot, lifted) {
                     if (!lifted) place.animateTo(slot, spring(dampingRatio = 0.78f, stiffness = 420f))
@@ -371,7 +435,7 @@ private fun Tiles(ui: TilesUi, model: TileActions, open: (NavKey) -> Unit) {
                     Modifier
                         .offset { IntOffset(place.value.x.roundToInt(), place.value.y.roundToInt()) }
                         .zIndex(if (lifted || place.value != slot) 1f else 0f)
-                        .size(cellW, cellH)
+                        .size(wide, cellH)
                         .graphicsLayer {
                             scaleX = lift
                             scaleY = lift
@@ -379,36 +443,32 @@ private fun Tiles(ui: TilesUi, model: TileActions, open: (NavKey) -> Unit) {
                 ) {
                     Tile(
                         id, model, open,
-                        onLift = {
+                        onLift = { down ->
                             host.haptics.tick(0.6f)
                             dragging = id
-                            drag = Offset.Zero
+                            grab = down
+                            finger = (places[shown.indexOf(id)] ?: Offset.Zero) + down
                         },
                         onMove = { amount ->
-                            drag += amount
-                            val from = order.indexOf(id)
-                            val c = (from % COLUMNS + (drag.x / stepX).roundToInt()).coerceIn(0, COLUMNS - 1)
-                            val r = (from / COLUMNS + (drag.y / stepY).roundToInt()).coerceIn(0, (order.size - 1) / COLUMNS)
-                            val to = (r * COLUMNS + c).coerceIn(0, order.size - 1)
+                            finger += amount
+                            val from = shown.indexOf(id)
+                            val to = slotAt(finger)
                             if (to != from) {
-                                // The tile takes its new place; the finger keeps its grip on it.
-                                drag -= Offset((to % COLUMNS - from % COLUMNS) * stepX, (to / COLUMNS - from / COLUMNS) * stepY)
-                                val full = ids
-                                model.movePin(full.indexOf(id), full.indexOf(order[to]))
+                                model.movePin(ids.indexOf(id), ids.indexOf(shown[to]))
                                 host.haptics.tick(0.3f)
                             }
                         },
                         onDrop = { moved ->
                             if (moved < STILL_PX) host.openDetails(id)
                             dragging = null
-                            drag = Offset.Zero
                         },
                     )
                 }
             }
             // Where the next pin goes, saying how to make one.
-            val i = shown.size
-            Box(Modifier.offset { IntOffset(((i % COLUMNS) * stepX).roundToInt(), ((i / COLUMNS) * stepY).roundToInt()) }.size(cellW, cellH)) {
+            val hint = shown.size
+            val at = places[hint] ?: Offset.Zero
+            Box(Modifier.offset { IntOffset(at.x.roundToInt(), at.y.roundToInt()) }.size(with(density) { widths[hint].toDp() }, cellH)) {
                 HintTile(stringResource(R.string.tiles_hint), Modifier.fillMaxSize())
             }
         }
@@ -417,7 +477,7 @@ private fun Tiles(ui: TilesUi, model: TileActions, open: (NavKey) -> Unit) {
 
 /** One tile, with one gesture detector so a hold never also counts as a tap. */
 @Composable
-private fun Tile(id: String, model: TileActions, open: (NavKey) -> Unit, onLift: () -> Unit, onMove: (Offset) -> Unit, onDrop: (Float) -> Unit) {
+private fun Tile(id: String, model: TileActions, open: (NavKey) -> Unit, onLift: (Offset) -> Unit, onMove: (Offset) -> Unit, onDrop: (Float) -> Unit) {
     val host = LocalHost.current
     val pin = id.toPin() ?: return
     val restriction = when (pin) {
@@ -537,7 +597,7 @@ private fun Tile(id: String, model: TileActions, open: (NavKey) -> Unit, onLift:
                         }
                         return@awaitEachGesture
                     }
-                    lift()
+                    lift(held.position)
                     var moved = 0f
                     drag(held.id) { change ->
                         val d = change.positionChange()
