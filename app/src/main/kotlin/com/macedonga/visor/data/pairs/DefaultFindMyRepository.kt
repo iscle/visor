@@ -12,6 +12,7 @@ import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.glasses.GlassesPlace
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.glasses.RingPhase
+import com.macedonga.visor.domain.model.glasses.playsFindMySound
 import com.macedonga.visor.domain.repository.glasses.FindMyRepository
 import com.macedonga.visor.domain.util.LooseMap
 import com.macedonga.visor.domain.util.runSuspendCatching
@@ -24,7 +25,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.buildJsonObject
@@ -33,7 +36,8 @@ import kotlinx.serialization.json.put
 
 /**
  * Find my glasses. Where: the phone notes its own location when the link comes up and when it is lost, kept here only.
- * A sound: the find-my service (svc11029) behind a svc56 lease, as Meta's app does; glasses that serve none refuse the lease.
+ * A sound: the find-my service (svc11029) behind a svc56 lease, as Meta's app does. Only the cellular model serves it:
+ * other glasses leave the lease unanswered, so Visor asks only that one, as Meta's app does.
  */
 @Singleton
 class DefaultFindMyRepository @Inject constructor(
@@ -55,6 +59,9 @@ class DefaultFindMyRepository @Inject constructor(
 
     private val _ring = MutableStateFlow(RingPhase.IDLE)
     override val ring: StateFlow<RingPhase> = _ring.asStateFlow()
+
+    override val soundable: StateFlow<Boolean> =
+        lastSeen.product.map { it.playsFindMySound() }.stateIn(scope, SharingStarted.Eagerly, lastSeen.product.value.playsFindMySound())
 
     private val sound = FindMySound(connection, log)
     private var ringing: Job? = null
@@ -95,7 +102,12 @@ class DefaultFindMyRepository @Inject constructor(
     override fun ring() {
         // Claimed before the launch, so a second tap finds it taken.
         val was = _ring.value
-        if (was in BUSY || !_ring.compareAndSet(was, RingPhase.ASKING)) return
+        if (was in BUSY) return
+        if (!lastSeen.product.value.playsFindMySound()) {
+            _ring.value = RingPhase.UNSUPPORTED
+            return
+        }
+        if (!_ring.compareAndSet(was, RingPhase.ASKING)) return
         ringing = scope.launch {
             _ring.value = if (connection.state.value.link == LinkState.READY) sound.play(start = true) else relay()
             // Meta's app goes back to idle once the sound is over; the glasses send no word when it ends.
@@ -118,7 +130,7 @@ class DefaultFindMyRepository @Inject constructor(
     /** Out of reach: only glasses with their own internet (Meta's cellular model) hear Meta's server. */
     private suspend fun relay(): RingPhase {
         val serial = connection.pairSerial.value ?: return RingPhase.NOT_CONNECTED
-        if (lastSeen.seen.value[serial]?.product != CELLULAR) return RingPhase.NOT_CONNECTED
+        if (!lastSeen.seen.value[serial]?.product.playsFindMySound()) return RingPhase.NOT_CONNECTED
         val vars = buildJsonObject {
             put("device_serial", serial)
             put("client_mutation_id", UUID.randomUUID().toString())
@@ -135,7 +147,6 @@ class DefaultFindMyRepository @Inject constructor(
     }
 
     private companion object {
-        const val CELLULAR = 2049
         const val RELAY_DOC = "54122301416622060199836670977"
         val BUSY = setOf(RingPhase.ASKING, RingPhase.RINGING, RingPhase.STOPPING)
     }

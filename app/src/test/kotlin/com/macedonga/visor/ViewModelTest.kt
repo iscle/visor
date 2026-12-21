@@ -14,20 +14,22 @@ import com.macedonga.visor.domain.model.backup.RestoreState
 import com.macedonga.visor.domain.model.backup.RestoredBackup
 import com.macedonga.visor.domain.model.backup.WrongPassphraseException
 import com.macedonga.visor.domain.model.glasses.BundleState
+import com.macedonga.visor.domain.model.glasses.RingPhase
 import com.macedonga.visor.domain.model.setup.ProvisionStatus
+import com.macedonga.visor.presentation.findmy.FindMyViewModel
 import com.macedonga.visor.presentation.home.HomeViewModel
 import com.macedonga.visor.presentation.home.ImportShown
 import com.macedonga.visor.presentation.onboarding.OnboardingViewModel
 import com.macedonga.visor.presentation.onboarding.Page
-import com.macedonga.visor.presentation.settings.BackupViewModel
-import com.macedonga.visor.presentation.settings.GlassesPageViewModel
-import com.macedonga.visor.presentation.settings.SettingsViewModel
-import com.macedonga.visor.presentation.settings.WifiNetworksViewModel
 import com.macedonga.visor.presentation.settings.AccountRow
 import com.macedonga.visor.presentation.settings.AccountsViewModel
 import com.macedonga.visor.presentation.settings.AddFailure
+import com.macedonga.visor.presentation.settings.BackupViewModel
+import com.macedonga.visor.presentation.settings.GlassesPageViewModel
 import com.macedonga.visor.presentation.settings.RowState
+import com.macedonga.visor.presentation.settings.SettingsViewModel
 import com.macedonga.visor.presentation.settings.WifiList
+import com.macedonga.visor.presentation.settings.WifiNetworksViewModel
 import com.macedonga.visor.presentation.settings.WifiResult
 import com.macedonga.visor.presentation.settings.WifiSheet
 import dagger.hilt.android.EntryPointAccessors
@@ -79,6 +81,14 @@ class ViewModelTest {
             m.begin("second", welcome = false, changeOwner = true); assertEquals("opened again", Page.LOGIN, m.state.value.walk.page)
             assertFalse(m.back())
         }
+    }
+
+    @Test fun `glasses without the find-my sound are asked nothing, and the page says so`() = with<FindMyViewModel> { m ->
+        assertFalse(m.state.value.soundable)
+        m.ring()
+        // Straight away, with no lease sent: before, the phone asked and waited for an answer that never came.
+        assertEquals(RingPhase.UNSUPPORTED, reach.theFindMyRepository().ring.value)
+        assertEquals(RingPhase.UNSUPPORTED, m.state.value.ring)
     }
 
     @Test fun `home without a pair`() {

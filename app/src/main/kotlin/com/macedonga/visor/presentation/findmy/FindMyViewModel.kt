@@ -12,15 +12,15 @@ import javax.inject.Inject
 import kotlinx.coroutines.flow.StateFlow
 
 /** What the find-my screen shows. */
-data class FindMyUiState(val place: GlassesPlace?, val ring: RingPhase, val connected: Boolean)
+data class FindMyUiState(val place: GlassesPlace?, val ring: RingPhase, val connected: Boolean, val soundable: Boolean)
 
 @HiltViewModel
 class FindMyViewModel @Inject constructor(
     private val findMy: FindMyRepository,
     private val connection: GlassesRepository,
 ) : ViewModel() {
-    val state: StateFlow<FindMyUiState> = uiState(findMy.place, findMy.ring, connection.state) {
-        FindMyUiState(findMy.place.value, findMy.ring.value, connection.state.value.link == LinkState.READY)
+    val state: StateFlow<FindMyUiState> = uiState(findMy.place, findMy.ring, findMy.soundable, connection.state) {
+        FindMyUiState(findMy.place.value, findMy.ring.value, connection.state.value.link == LinkState.READY, findMy.soundable.value)
     }
 
     fun ring() = findMy.ring()

@@ -311,8 +311,9 @@ class DataXConnection(
 
         private const val TRACE_PAYLOAD = 512
 
-        // What [trace] logs of what Visor sends: svc28, where a type the Display does not know kills its system process.
-        private val TRACED_SENDS = setOf(28)
+        // What [trace] logs of what Visor sends: svc28, where a type the Display does not know kills its system process, and
+        // the svc56 leases and the find-my requests behind them.
+        private val TRACED_SENDS = setOf(28, 56, 11029)
 
         const val ORIGINATOR_BIT = 0x8000
 

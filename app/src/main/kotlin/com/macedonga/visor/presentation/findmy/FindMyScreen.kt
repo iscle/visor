@@ -59,6 +59,11 @@ fun FindMyScreen(model: FindMyViewModel = hiltViewModel()) {
         }
         item(key = "sound") {
             Column(Modifier.padding(horizontal = SIDE).padding(top = 24.dp)) {
+                // Glasses without the find-my sound get no button that could only fail.
+                if (!ui.soundable) {
+                    Text(stringResource(R.string.findmy_unsupported), style = Visor.type.label, color = Visor.colors.textSecondary)
+                    return@Column
+                }
                 val ringing = ui.ring == RingPhase.RINGING
                 WidePill(
                     stringResource(if (ringing) R.string.findmy_stop else R.string.findmy_play),

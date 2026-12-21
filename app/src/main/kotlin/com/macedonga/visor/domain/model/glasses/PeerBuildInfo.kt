@@ -58,6 +58,12 @@ fun Int?.productName(): String? = when {
 // Audio-only glasses: orca refuses the captures service and Wi-Fi (#80).
 private val NO_CAMERA_PRODUCTS = setOf(268)
 
+/** Whether glasses of this product play a sound to be found: only the cellular model serves find-my, as Meta's app checks. */
+fun Int?.playsFindMySound(): Boolean = this == CELLULAR_PRODUCT
+
+/** Meta's glasses with their own mobile internet. */
+const val CELLULAR_PRODUCT = 2049
+
 /** False for glasses with no camera; true when the product is not known. */
 fun Int?.hasCamera(): Boolean = this !in NO_CAMERA_PRODUCTS
 

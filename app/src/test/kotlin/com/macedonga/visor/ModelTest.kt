@@ -28,6 +28,7 @@ import com.macedonga.visor.domain.model.glasses.isDisplayBuild
 import com.macedonga.visor.domain.model.glasses.isDisplayProduct
 import com.macedonga.visor.domain.model.glasses.parseBuild
 import com.macedonga.visor.domain.model.glasses.productId
+import com.macedonga.visor.domain.model.glasses.playsFindMySound
 import com.macedonga.visor.domain.model.glasses.productName
 import com.macedonga.visor.domain.model.glasses.restingStatus
 import com.macedonga.visor.domain.model.glasses.shownBattery
@@ -160,6 +161,8 @@ class ModelTest {
         assertEquals(setOf(259, 270, 271), (200..2100).filter { it.isDisplayProduct() }.toSet())
         assertEquals(listOf(268), (200..2100).filter { !it.hasCamera() })
         assertEquals(listOf("Ray-Ban Meta (Gen 2)", "Meta Ray-Ban Display", null), listOf(266, 270, 258).map { it.productName() })
+        // Only the cellular model serves the find-my sound; Meta's app asks no other.
+        assertEquals(listOf(true, false, false), listOf(2049, 262, null).map { it.playsFindMySound() })
     }
 
     // ---- Settings ----
