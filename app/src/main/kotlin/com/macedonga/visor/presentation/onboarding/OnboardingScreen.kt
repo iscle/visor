@@ -8,6 +8,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -78,6 +79,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -473,12 +475,22 @@ private fun LoginPage(status: LoginStatus, opened: Boolean, model: OnboardingAct
     }
     Column(modifier) {
         Text(stringResource(R.string.onboard_login_title), style = Visor.type.title, color = Visor.colors.textPrimary, modifier = Modifier.asHeading())
-        val line = when (status) {
-            LoginStatus.LoggedIn -> stringResource(R.string.onboard_login_done)
-            LoginStatus.Failed -> stringResource(R.string.onboard_login_failed)
-            LoginStatus.Working, LoginStatus.LoggedOut -> null
+        if (status == LoginStatus.LoggedIn) {
+            Text(stringResource(R.string.onboard_login_done), style = Visor.type.body, color = Visor.colors.textPrimary, modifier = Modifier.padding(top = 20.dp))
+        } else {
+            // Why this step is here and can't be skipped, then what signing in actually does for the glasses.
+            val failed = status == LoginStatus.Failed
+            Text(
+                stringResource(if (failed) R.string.onboard_login_failed else R.string.onboard_login_lead),
+                style = Visor.type.body,
+                color = if (failed) Visor.colors.signal else Visor.colors.textSecondary,
+                modifier = Modifier.padding(top = 16.dp),
+            )
+            Spacer(Modifier.height(20.dp))
+            LoginReason(VisorIcons.Glasses, R.string.onboard_login_why_claim_title, R.string.onboard_login_why_claim)
+            LoginReason(VisorIcons.Globe, R.string.onboard_login_why_content_title, R.string.onboard_login_why_content)
+            LoginReason(VisorIcons.Shield, R.string.onboard_login_why_privacy_title, R.string.onboard_login_why_privacy)
         }
-        if (line != null) Text(line, style = Visor.type.body, color = Visor.colors.textPrimary, modifier = Modifier.padding(top = 20.dp))
         Spacer(Modifier.weight(1f))
         if (status == LoginStatus.LoggedIn) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -498,6 +510,24 @@ private fun LoginPage(status: LoginStatus, opened: Boolean, model: OnboardingAct
                 }
                 WidePill(stringResource(R.string.onboard_login_button), open, Modifier.weight(1f), busy = status == LoginStatus.Working)
             }
+        }
+    }
+}
+
+/** One reason the login step gives: a quiet icon, a line, and a word on what it does. */
+@Composable
+private fun LoginReason(icon: ImageVector, @StringRes title: Int, @StringRes why: Int) {
+    val colors = Visor.colors
+    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.Top) {
+        Box(
+            Modifier.size(34.dp).clip(CircleShape).background(colors.raised),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icon, null, Modifier.size(18.dp), tint = colors.textSecondary)
+        }
+        Column(Modifier.padding(start = 14.dp)) {
+            Text(stringResource(title), style = Visor.type.body, color = colors.textPrimary)
+            Text(stringResource(why), style = Visor.type.label, color = colors.textSecondary, modifier = Modifier.padding(top = 2.dp))
         }
     }
 }

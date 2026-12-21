@@ -914,6 +914,13 @@
     <string name="onboard_needed">Needed</string>
     <string name="login_code">Code</string>
     <string name="onboard_login_title">Log in to Meta</string>
+    <string name="onboard_login_lead">Your glasses are tied to a Meta account. Visor signs in to claim them and finish setup, so this step can\'t be skipped.</string>
+    <string name="onboard_login_why_claim_title">Claim your glasses</string>
+    <string name="onboard_login_why_claim">Setup takes ownership of this pair under your account.</string>
+    <string name="onboard_login_why_content_title">Frames and languages</string>
+    <string name="onboard_login_why_content">Visor fetches your frame style and language packs from Meta.</string>
+    <string name="onboard_login_why_privacy_title">Your password stays with Meta</string>
+    <string name="onboard_login_why_privacy">You sign in on Meta\'s own pages; Visor keeps only a sign-in token.</string>
     <string name="onboard_login_button">Log in</string>
     <string name="onboard_login_done">Logged in to Meta.</string>
     <string name="onboard_login_failed">The login did not work.</string>
