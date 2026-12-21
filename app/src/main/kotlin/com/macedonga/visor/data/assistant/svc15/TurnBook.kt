@@ -7,7 +7,7 @@ import com.macedonga.visor.data.assistant.DefaultAssistantConfigRepository
 import com.macedonga.visor.data.assistant.DefaultDiaryRepository
 import com.macedonga.visor.data.assistant.Exchange
 import com.macedonga.visor.data.assistant.ModelConversation
-import com.macedonga.visor.domain.model.assistant.ANSWER_TOO_LATE
+import com.macedonga.visor.domain.model.assistant.TurnProblem
 import com.macedonga.visor.domain.model.assistant.TurnRecord
 import com.macedonga.visor.domain.model.assistant.TurnSource
 import java.io.File
@@ -105,7 +105,13 @@ internal class TurnBook(
 
     fun writeLines(date: LocalDate) {
         val turns =
-            diary.turns.value.filter { it.date == date && it.answer.isNotBlank() && (it.problem.isEmpty() || it.problem == ANSWER_TOO_LATE) }
+            diary.turns.value.filter {
+                // An answer too late for the glasses was still given.
+                it.date == date && it.answer.isNotBlank() && when (it.problem) {
+                    TurnProblem.None, TurnProblem.TooLate -> true
+                    TurnProblem.OnGlasses, is TurnProblem.Failed -> false
+                }
+            }
         if (turns.isEmpty()) return
         val lastAt = turns.maxOf { it.at }
         val written = diary.lines.value[date]

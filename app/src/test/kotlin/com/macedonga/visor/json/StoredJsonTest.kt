@@ -22,6 +22,7 @@ import com.macedonga.visor.domain.model.apps.NetworkClient
 import com.macedonga.visor.domain.model.assistant.DayLines
 import com.macedonga.visor.domain.model.assistant.Memory
 import com.macedonga.visor.domain.model.assistant.ToolAction
+import com.macedonga.visor.domain.model.assistant.TurnProblem
 import com.macedonga.visor.domain.model.assistant.TurnRecord
 import com.macedonga.visor.domain.model.assistant.TurnSource
 import com.macedonga.visor.domain.model.display.CaptionLine
@@ -89,7 +90,7 @@ class StoredJsonTest {
     @Test fun `diary - a day with everything, and memories`() {
         val d = diary()
         val whole = TurnRecord(
-            "id/1", at(day), "How \"far\"?\n", "È 🗼", "why / not", 1200, 1300, 1400, "/p/1.jpg", "/a/1.wav", "c1", TurnSource.entries.last(), "s1",
+            "id/1", at(day), "How \"far\"?\n", "È 🗼", TurnProblem.Failed("why / not"), 1200, 1300, 1400, "/p/1.jpg", "/a/1.wav", "c1", TurnSource.entries.last(), "s1",
             listOf("likes tea"), listOf(ToolAction("Home", "light/on", false, "kind", "lamp")),
         )
         d.record(whole)

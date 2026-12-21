@@ -64,7 +64,7 @@ import com.macedonga.visor.data.proto.meta.assistant.SegmentedMessageHeader
 import com.macedonga.visor.data.proto.meta.assistant.VoiceStreamHeader
 import com.macedonga.visor.data.proto.meta.assistant.messageAck
 import com.macedonga.visor.domain.model.assistant.LiveAiPhase
-import com.macedonga.visor.domain.model.assistant.ON_GLASSES
+import com.macedonga.visor.domain.model.assistant.TurnProblem
 import com.macedonga.visor.domain.model.assistant.TurnRecord
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
@@ -387,8 +387,8 @@ internal class Svc15Inbound(
         if (interaction in l.claimed || words.isEmpty() || wake.isWakeWordOnly(words)) return
         say("The glasses did \"$words\" themselves")
         val turn = questions.claimTyped(l, interaction, words)
-        if (turn != null) return turns.update(turn) { it.copy(problem = ON_GLASSES) }
-        turns.record(TurnRecord(interaction, System.currentTimeMillis(), words, problem = ON_GLASSES))
+        if (turn != null) return turns.update(turn) { it.copy(problem = TurnProblem.OnGlasses) }
+        turns.record(TurnRecord(interaction, System.currentTimeMillis(), words, problem = TurnProblem.OnGlasses))
     }
 
     /** ev341 ExternalTranscriptionRequest: a question typed or handwritten, on the Display or in the app; no audio comes. */

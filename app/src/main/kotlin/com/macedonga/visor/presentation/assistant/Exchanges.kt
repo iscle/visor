@@ -57,11 +57,10 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import coil3.compose.AsyncImage
 import com.macedonga.visor.R
-import com.macedonga.visor.domain.model.assistant.ANSWER_TOO_LATE
 import com.macedonga.visor.domain.model.assistant.CameraAction
 import com.macedonga.visor.domain.model.assistant.MediaControl
-import com.macedonga.visor.domain.model.assistant.ON_GLASSES
 import com.macedonga.visor.domain.model.assistant.ToolAction
+import com.macedonga.visor.domain.model.assistant.TurnProblem
 import com.macedonga.visor.domain.model.assistant.TurnRecord
 import com.macedonga.visor.domain.model.assistant.TurnSource
 import com.macedonga.visor.presentation.common.VisorIcons
@@ -84,7 +83,7 @@ private const val WAITING_MS = 120_000L
 
 /** Still waiting for its answer: asked moments ago, or asked again ([asking]). */
 internal fun TurnRecord.awaiting(asking: Set<String> = emptySet(), now: Long = System.currentTimeMillis()) =
-    answer.isEmpty() && problem.isEmpty() && (now - at < WAITING_MS || interactionId in asking)
+    answer.isEmpty() && problem == TurnProblem.None && (now - at < WAITING_MS || interactionId in asking)
 
 /** As tall as the parent and [amount] more above and below it. */
 private fun Modifier.overhang(amount: Dp) = layout { measurable, constraints ->
@@ -260,9 +259,10 @@ internal fun Exchange(
 @Composable
 private fun Answer(turn: TurnRecord, shown: Int, waiting: Boolean) {
     val colors = Visor.colors
+    val problem = turn.problem
     when {
-        turn.problem == ON_GLASSES -> Text(stringResource(R.string.meta_ai_on_glasses), style = Visor.type.label, color = colors.textTertiary)
-        (turn.problem.isNotEmpty() && turn.problem != ANSWER_TOO_LATE) || (turn.answer.isEmpty() && !waiting) ->
+        problem == TurnProblem.OnGlasses -> Text(stringResource(R.string.meta_ai_on_glasses), style = Visor.type.label, color = colors.textTertiary)
+        problem is TurnProblem.Failed || (turn.answer.isEmpty() && !waiting) ->
             Text(stringResource(R.string.meta_ai_unanswered), style = Visor.type.label, color = colors.textTertiary)
         turn.answer.isEmpty() -> Thinking()
         else -> {
@@ -275,7 +275,7 @@ private fun Answer(turn: TurnRecord, shown: Int, waiting: Boolean) {
                 withStyle(SpanStyle(color = Color.Transparent)) { append(text.substring(shown)) }
             }
             Text(annotated, style = Visor.type.body, color = colors.textPrimary)
-            if (turn.problem == ANSWER_TOO_LATE) {
+            if (problem == TurnProblem.TooLate) {
                 Text(stringResource(R.string.meta_ai_too_late), style = Visor.type.label, color = colors.textTertiary, modifier = Modifier.padding(top = 6.dp))
             }
         }

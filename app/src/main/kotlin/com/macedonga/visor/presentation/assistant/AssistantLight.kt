@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import com.macedonga.visor.domain.model.assistant.AssistantPhase
 import com.macedonga.visor.domain.model.assistant.LiveAiPhase
+import com.macedonga.visor.domain.model.assistant.TurnProblem
 import com.macedonga.visor.domain.model.assistant.TurnRecord
 import com.macedonga.visor.domain.model.assistant.TurnSource
 import com.macedonga.visor.presentation.stage.LightFrame
@@ -89,7 +90,7 @@ fun rememberSpeech(turns: List<TurnRecord>, attention: () -> String?, light: Lig
     LaunchedEffect(newest?.interactionId, newest?.answer?.isNotEmpty()) {
         val turn = current ?: return@LaunchedEffect
         val answer = turn.answer
-        if (answer.isEmpty() || turn.problem.isNotEmpty() || System.currentTimeMillis() - turn.at > FRESH_MS ||
+        if (answer.isEmpty() || turn.problem != TurnProblem.None || System.currentTimeMillis() - turn.at > FRESH_MS ||
             (turn.interactionId == answeredAtEntry && attention() != "RESPONDING")
         ) {
             speech.id = null

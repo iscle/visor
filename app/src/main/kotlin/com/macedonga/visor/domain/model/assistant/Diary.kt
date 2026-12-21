@@ -16,7 +16,7 @@ data class TurnRecord(
     val at: Long,
     val question: String = "",
     val answer: String = "",
-    val problem: String = "",
+    val problem: TurnProblem = TurnProblem.None,
     val modelMs: Long = 0,
     val sentMs: Long = 0,
     // What the glasses report having played, from their 5005; -1 until it arrives.

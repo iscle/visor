@@ -39,7 +39,7 @@ class KitConversations @Inject constructor(private val diary: DefaultDiaryReposi
     fun turns(): Flow<AssistantTurn> = flow {
         var before: Map<String, Pair<String, String>>? = null
         diary.turns.collect { list ->
-            val now = list.associate { it.interactionId to (it.answer to it.problem) }
+            val now = list.associate { it.interactionId to (it.answer to it.problem.text) }
             before?.let { old ->
                 for (turn in list) {
                     val outcome = now.getValue(turn.interactionId)
@@ -57,7 +57,7 @@ class KitConversations @Inject constructor(private val diary: DefaultDiaryReposi
         time = t.at,
         question = t.question,
         answer = t.answer,
-        failure = t.problem,
+        failure = t.problem.text,
         source = when (t.source) {
             DiarySource.GLASSES -> TurnSource.GLASSES
             DiarySource.PHONE -> TurnSource.PHONE

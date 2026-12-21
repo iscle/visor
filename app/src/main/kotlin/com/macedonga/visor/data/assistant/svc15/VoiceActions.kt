@@ -19,6 +19,7 @@ import com.macedonga.visor.data.proto.oculus.snappmanager.CompanionDeviceAppID
 import com.macedonga.visor.domain.model.assistant.AssistantPhase
 import com.macedonga.visor.domain.model.assistant.MediaControl
 import com.macedonga.visor.domain.model.assistant.ToolAction
+import com.macedonga.visor.domain.model.assistant.TurnProblem
 import com.macedonga.visor.domain.model.assistant.TurnRecord
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -202,7 +203,7 @@ internal class VoiceActions(
         }
         if (reply == null) {
             waiting.cancel()
-            turns.update(interaction) { it.copy(problem = "${claim.app} did not answer") }
+            turns.update(interaction) { it.copy(problem = TurnProblem.Failed("${claim.app} did not answer")) }
             return answering.speakTurn(
                 l,
                 interaction,
@@ -225,7 +226,7 @@ internal class VoiceActions(
             turns.update(interaction) { it.copy(sentMs = sentMs) }
         } catch (error: Exception) {
             say("${claim.app}'s answer did not reach the glasses: ${error.message}")
-            turns.update(interaction) { it.copy(problem = error.why()) }
+            turns.update(interaction) { it.copy(problem = TurnProblem.Failed(error.why())) }
         } finally {
             waiting.cancel()
             session.show(l, AssistantPhase.LISTENING)
