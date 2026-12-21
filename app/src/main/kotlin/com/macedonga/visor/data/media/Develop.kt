@@ -193,7 +193,7 @@ fun FileDescriptor.clipFrame(offset: Long, length: Long, us: Long): Bitmap? {
 }
 
 /** [source] straightened by the edit's angle and cut to its crop, at the source's own resolution. */
-fun Bitmap.develop(edit: Edit): Bitmap {
+fun Bitmap.applyEdit(edit: Edit): Bitmap {
     if (edit.angle == 0f && edit.crop == Edit.FULL) return this
     val w = this.width.toFloat()
     val h = this.height.toFloat()

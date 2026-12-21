@@ -130,7 +130,7 @@ class Darkroom(private val context: Context, private val index: GalleryIndex, pr
             if (kept.clipBytes > 0) checkNotNull(clipBytes(kept)) { "the live photo's clip could not be read" } else null
         val source =
             checkNotNull(source(kept, edit.frameUs)) { "the photo's source could not be read" }
-        val developed = source.develop(edit)
+        val developed = source.applyEdit(edit)
         val heic = File(index.originals(kept.handle), Assembly.STILL).takeIf { it.isFile }
         val place = if (kept.lat != null && kept.lon != null) LocationFix(
             kept.takenAt,

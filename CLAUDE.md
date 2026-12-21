@@ -32,6 +32,8 @@ One module, `app`, split by package. `presentation` and `data` both depend on `d
   - `features`, `language`, `band`, `phone`, `kit`, `developer`: gates and hearing, language packs, the Neural Band, the
     phone's own abilities, the kit for other apps, intents and the local door.
   - `storage`: the saved settings. See below.
+  - `preferences` (pins, Visor's own toggles), `backup`, `update`, `log` and `diagnostics` (the event log, its export
+    and logcat), `outside` (what the widget and tile show), `components` (entry's classes by name), `coroutines`.
 - `presentation`: one package per feature: the screen, its `ViewModel`, and the `UiState` it shows. Screens call their
   ViewModel, never a repository. `navigation/VisorNav` is the way in, `theme` the colours and type.
 - `di`: Hilt: what is built how, and which class stands behind which interface.
