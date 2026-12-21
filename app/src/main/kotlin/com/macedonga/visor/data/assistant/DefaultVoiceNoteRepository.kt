@@ -139,6 +139,9 @@ class DefaultVoiceNoteRepository(
         // The note was begun by its audio header, under this request id, before the glasses named the session.
         var fromHeader: String? = null
 
+        // A note begun by its header, by the id the glasses gave it since: its ears still say the first.
+        val renamed = HashMap<String, String>()
+
         // The link went while it recorded; the glasses' word on it brings it back.
         var dropped: Job? = null
 
@@ -342,6 +345,7 @@ class DefaultVoiceNoteRepository(
             val was = current
             if (was != null && was != id && invite.requestId.isNotEmpty() && invite.requestId == fromHeader) {
                 _notes.update { list -> list.map { if (it.id == was) it.copy(id = id) else it } }
+                renamed[was] = id
                 current = id
             }
             fromHeader = null
@@ -397,9 +401,14 @@ class DefaultVoiceNoteRepository(
     private fun heard(id: String, line: String) {
         if (line.isBlank()) return
         scope.launch {
-            change(id) { it.copy(transcript = if (it.transcript.isEmpty()) line.trim() else it.transcript + "\n" + line.trim()) }
+            // Found and written under the lock, so a rename cannot come between the two.
+            val stillRecorded = recording {
+                val note = renamed[id] ?: id
+                change(note) { it.copy(transcript = if (it.transcript.isEmpty()) line.trim() else it.transcript + "\n" + line.trim()) }
+                current == note
+            }
             // A long note is not written to disk on every line.
-            if (++unsaved >= SAVE_EVERY || recording { current } != id) save()
+            if (++unsaved >= SAVE_EVERY || !stillRecorded) save()
         }
     }
 

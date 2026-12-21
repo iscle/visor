@@ -151,6 +151,19 @@ class VoiceNoteTest {
         until("one note, the session's") { notes.notes.value.map { it.id } == listOf("s3") }
     }
 
+    @Test fun `lines heard after the glasses rename a note begun by its audio land on the renamed note`() = lineTest { line ->
+        val (glasses, _) = connected(line)
+        val notes = notes(glasses)
+        notes.onStream(DefaultVoiceNoteRepository.MT_HEADER, voiceMemoStreamHeader { requestId = "req" }.toByteArray())
+        until("begun by its audio") { notes.notes.value.singleOrNull()?.id == "req" && ears != null }
+        assertTrue(notes.onStream(DefaultVoiceNoteRepository.MT_AUDIO, "before".toByteArray()))
+        line.ask(notes, DefaultVoiceNoteRepository.SVC, 1, inviteToJoin { sessionId = "s6"; requestId = "req"; status = InviteToJoin.Status.SESSION_STATUS_ACTIVE }.toByteArray())
+        until("renamed") { notes.notes.value.map { it.id } == listOf("s6") }
+        assertTrue(notes.onStream(DefaultVoiceNoteRepository.MT_AUDIO, "after".toByteArray()))
+        assertTrue(notes.onStream(DefaultVoiceNoteRepository.MT_AUDIO, "and more".toByteArray()))
+        until("every line on the renamed note") { notes.notes.value.map { it.id to it.transcript } == listOf("s6" to "before\nafter\nand more") }
+    }
+
     @Test fun `a summary that fails says why, and a note cut by a restart is kept`() = lineTest { line ->
         val (glasses, _) = connected(line)
         val file = Files.createTempDirectory("notes").resolve("notes.json").toFile()
