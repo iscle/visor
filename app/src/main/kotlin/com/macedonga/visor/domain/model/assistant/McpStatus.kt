@@ -22,7 +22,7 @@ data class McpStatus(
 
 /** Something the assistant did through a tool, for the diary. [kind] and [subject] name Visor's own tools for the app to word; empty for a server's. */
 @Serializable
-data class ToolAction(val server: String = "", val what: String = "", val ok: Boolean = true, val kind: String = "", val subject: String = "")
+data class ToolAction(val server: String = "", val what: String = "", val ok: Boolean = true, val kind: ActionKind = ActionKind.Server, val subject: String = "")
 
 /** A sign-in in progress. */
 sealed interface SignIn {

@@ -19,6 +19,7 @@ import com.macedonga.visor.data.assistant.mcp.DefaultMcpRepository
 import com.macedonga.visor.data.assistant.mcp.DefaultMcpServerRepository
 import com.macedonga.visor.data.assistant.mcp.Toolbox
 import com.macedonga.visor.data.assistant.withoutDialect
+import com.macedonga.visor.domain.model.assistant.ActionKind
 import com.macedonga.visor.domain.model.assistant.AssistantConfig
 import com.macedonga.visor.domain.model.assistant.CameraAction
 import com.macedonga.visor.domain.model.assistant.Provider
@@ -111,7 +112,7 @@ class ConversationPartsTest {
         assertEquals(ToolResult("unknown tool", true), tools.run("nothing", JsonObject(emptyMap()), turn))
         assertTrue(turn.toolsRan)
         assertEquals(
-            listOf(ToolAction("Glasses", CameraAction.TAKE_PHOTO.title, false, kind = CameraAction.TAKE_PHOTO.tool), ToolAction("App", "lights", false)),
+            listOf(ToolAction("Glasses", CameraAction.TAKE_PHOTO.title, false, kind = ActionKind.Camera(CameraAction.TAKE_PHOTO)), ToolAction("App", "lights", false)),
             turn.actions,
         )
         // Without canEnd, ending is no tool of the turn's.

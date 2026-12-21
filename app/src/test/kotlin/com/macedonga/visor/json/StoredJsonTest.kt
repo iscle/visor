@@ -19,6 +19,7 @@ import com.macedonga.visor.data.storage.Shelf
 import com.macedonga.visor.data.toolkit.ToolkitPair
 import com.macedonga.visor.domain.model.apps.KitGrant
 import com.macedonga.visor.domain.model.apps.NetworkClient
+import com.macedonga.visor.domain.model.assistant.ActionKind
 import com.macedonga.visor.domain.model.assistant.DayLines
 import com.macedonga.visor.domain.model.assistant.Memory
 import com.macedonga.visor.domain.model.assistant.ToolAction
@@ -91,7 +92,7 @@ class StoredJsonTest {
         val d = diary()
         val whole = TurnRecord(
             "id/1", at(day), "How \"far\"?\n", "È 🗼", TurnProblem.Failed("why / not"), 1200, 1300, 1400, "/p/1.jpg", "/a/1.wav", "c1", TurnSource.entries.last(), "s1",
-            listOf("likes tea"), listOf(ToolAction("Home", "light/on", false, "kind", "lamp")),
+            listOf("likes tea"), listOf(ToolAction("Home", "light/on", false, ActionKind.of("kind"), "lamp")),
         )
         d.record(whole)
         d.record(TurnRecord("id2", at(day) + 1, "Plain"))

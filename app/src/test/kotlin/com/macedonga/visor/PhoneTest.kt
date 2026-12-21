@@ -9,6 +9,8 @@ import android.media.session.MediaSession
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
 import androidx.test.core.app.ApplicationProvider
+import com.macedonga.visor.data.assistant.NowPlaying
+import com.macedonga.visor.data.assistant.PhoneDone
 import com.macedonga.visor.data.phone.CompanionDevice
 import com.macedonga.visor.data.phone.OpenMeteo
 import com.macedonga.visor.data.phone.PhoneActions
@@ -116,19 +118,19 @@ class PhoneTest {
 
     @Test fun `what plays is the session that plays, else the first`() {
         val phone = PhoneActions(app, CompanionDevice(app), EntryComponents(app), reach.theSpotifySearch(), OwnDisk().stores, mainDispatcher = Dispatchers.Main)
-        assertEquals("nothing is playing", phone.nowPlaying().unknown)
+        assertEquals(NowPlaying.Unknown("nothing is playing"), phone.nowPlaying())
         session("com.example.radio", PlaybackState.STATE_PAUSED, "News", albumArtist = "Radio")
-        assertEquals(listOf("News", "Radio", false, null), phone.nowPlaying().run { listOf(title, artist, playing, unknown) })
+        assertEquals(listOf("News", "Radio", false), (phone.nowPlaying() as NowPlaying.Known).run { listOf(title, artist, playing) })
         session("com.example.music", PlaybackState.STATE_PLAYING, "Song", "Ada", "Band")
-        assertEquals(listOf("Song", "Ada", true), phone.nowPlaying().run { listOf(title, artist, playing) })
+        assertEquals(listOf("Song", "Ada", true), (phone.nowPlaying() as NowPlaying.Known).run { listOf(title, artist, playing) })
     }
 
     @Test fun `an app that is not there is said by name`() = runBlocking {
         val phone = PhoneActions(app, CompanionDevice(app), EntryComponents(app), reach.theSpotifySearch(), OwnDisk().stores, mainDispatcher = Dispatchers.Main)
-        assertEquals("there is no app called Tunes on the phone", phone.play("x", "Tunes").failure)
-        assertEquals("no app was named and none played lately; ask which one", phone.play("x", "").failure)
-        assertEquals("nothing is playing", phone.control(MediaControl.RESTART).failure)
-        assertEquals(null, phone.control(MediaControl.PAUSE).failure)
+        assertEquals(PhoneDone.Failed("", "there is no app called Tunes on the phone"), phone.play("x", "Tunes"))
+        assertEquals(PhoneDone.Failed("", "no app was named and none played lately; ask which one"), phone.play("x", ""))
+        assertEquals(PhoneDone.Failed("", "nothing is playing"), phone.control(MediaControl.RESTART))
+        assertEquals(PhoneDone.Played(""), phone.control(MediaControl.PAUSE))
         Unit
     }
 }

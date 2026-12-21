@@ -5,6 +5,7 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.Uri
 import android.util.Base64
+import com.macedonga.visor.data.assistant.ToolRun
 import com.macedonga.visor.data.assistant.api.RpcMessage
 import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.assistant.AuthKind
@@ -250,11 +251,11 @@ class DefaultMcpRepository @Inject constructor(
      * Runs [t] for the model, with [photo] in place of its placeholders. A failure comes back as text the model can
      * say, never as an exception.
      */
-    suspend fun call(t: ExposedTool, arguments: JsonObject, photo: ByteArray? = null): Pair<ToolResult, ToolAction?> {
+    suspend fun call(t: ExposedTool, arguments: JsonObject, photo: ByteArray? = null): ToolRun {
         val started = now()
         val s = store.get(t.server.id)?.takeIf { it.enabled } ?: run {
             note("${t.server.name}: ${t.tool.name} -> not run, the server is off")
-            return ToolResult("The tool did not run: its server is off.", true) to null
+            return ToolRun(ToolResult("The tool did not run: its server is off.", true))
         }
         val result = try {
             connection(s).call(t.tool.name, withPhoto(arguments, photo), CALL_MS)
@@ -266,7 +267,7 @@ class DefaultMcpRepository @Inject constructor(
         }
         note("${s.name}: ${t.tool.name} (${arguments.keys.joinToString()}) -> ${if (result.isError) "error: " + result.text.take(160) else "ok"}, ${now() - started} ms")
         val lookup = t.tool.readOnly || LOOKUP.containsMatchIn(t.tool.name)
-        return result to if (lookup) null else ToolAction(s.name, describe(t.tool, arguments), !result.isError)
+        return ToolRun(result, if (lookup) null else ToolAction(s.name, describe(t.tool, arguments), !result.isError))
     }
 
     override suspend fun probe(url: String, auth: AuthKind, secret: String, header: String): Probe {

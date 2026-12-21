@@ -57,6 +57,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import coil3.compose.AsyncImage
 import com.macedonga.visor.R
+import com.macedonga.visor.domain.model.assistant.ActionKind
 import com.macedonga.visor.domain.model.assistant.CameraAction
 import com.macedonga.visor.domain.model.assistant.MediaControl
 import com.macedonga.visor.domain.model.assistant.ToolAction
@@ -285,18 +286,17 @@ private fun Answer(turn: TurnRecord, shown: Int, waiting: Boolean) {
 /** Who did [ToolAction] and what, in the app's language for Visor's own tools; a server's words as it gave them. */
 @Composable
 private fun ToolAction.words(): Pair<String, String> {
-    val camera = CameraAction.entries.firstOrNull { it.tool == kind }
-    val control = MediaControl.entries.firstOrNull { it.name.lowercase() == kind }
-    val by = if (camera != null) stringResource(R.string.glasses_title) else server.ifEmpty { stringResource(R.string.meta_ai_phone) }
-    val did = when {
-        kind == "directions" -> stringResource(R.string.phone_directions, subject)
-        kind == "play_media" -> if (subject.isEmpty()) stringResource(R.string.gallery_play) else stringResource(R.string.phone_play, subject)
-        kind == "call" -> stringResource(R.string.meta_ai_call, subject)
-        kind == "send_text" -> stringResource(R.string.meta_ai_text, subject)
-        kind == "reply_message" -> stringResource(R.string.meta_ai_reply, subject)
-        kind == "find_phone" -> stringResource(R.string.meta_ai_find_phone)
-        control != null -> stringResource(
-            when (control) {
+    val kind = kind
+    val by = if (kind is ActionKind.Camera) stringResource(R.string.glasses_title) else server.ifEmpty { stringResource(R.string.meta_ai_phone) }
+    val did = when (kind) {
+        ActionKind.Directions -> stringResource(R.string.phone_directions, subject)
+        ActionKind.PlayMedia -> if (subject.isEmpty()) stringResource(R.string.gallery_play) else stringResource(R.string.phone_play, subject)
+        ActionKind.Call -> stringResource(R.string.meta_ai_call, subject)
+        ActionKind.SendText -> stringResource(R.string.meta_ai_text, subject)
+        ActionKind.ReplyMessage -> stringResource(R.string.meta_ai_reply, subject)
+        ActionKind.FindPhone -> stringResource(R.string.meta_ai_find_phone)
+        is ActionKind.Media -> stringResource(
+            when (kind.control) {
                 MediaControl.PAUSE -> R.string.meta_ai_pause
                 MediaControl.RESUME -> R.string.meta_ai_resume
                 MediaControl.NEXT -> R.string.meta_ai_next
@@ -305,15 +305,15 @@ private fun ToolAction.words(): Pair<String, String> {
                 MediaControl.RESTART -> R.string.meta_ai_restart
             },
         )
-        camera != null -> stringResource(
-            when (camera) {
+        is ActionKind.Camera -> stringResource(
+            when (kind.action) {
                 CameraAction.TAKE_PHOTO -> R.string.shutter_take_photo
                 CameraAction.RECORD_VIDEO -> R.string.shutter_record_video
                 CameraAction.RECORD_HYPERLAPSE -> R.string.meta_ai_hyperlapse
                 CameraAction.STOP_RECORDING -> R.string.live_stop_recording
             },
         )
-        else -> what
+        ActionKind.SetReminder, ActionKind.DeleteReminder, ActionKind.Server, is ActionKind.Other -> what
     }
     return by to did
 }
