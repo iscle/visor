@@ -4,7 +4,7 @@ const val CAMERA_PHOTO_STARTED = "CAPTURE_PHOTO_STARTED"
 const val CAMERA_VIDEO_STARTED = "CAPTURE_VIDEO_STARTED"
 const val HINGE_CLOSED = "CLOSED"
 
-data class Battery(
+data class GlassesBattery(
     val percent: Long,
     val charging: Boolean,
     val chargeState: String,
@@ -56,7 +56,7 @@ data class Volume(val level: Long, val percent: Long, val stream: String)
 
 /** What Visor reads of a DeviceState message. */
 data class DeviceState(
-    val battery: Battery? = null,
+    val battery: GlassesBattery? = null,
     val case: CaseBattery? = null,
     val camera: String? = null,
     val hinge: String? = null,

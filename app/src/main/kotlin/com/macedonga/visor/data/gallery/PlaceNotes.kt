@@ -12,7 +12,7 @@ import com.macedonga.visor.data.media.DefaultMediaImportRepository
 import com.macedonga.visor.data.media.PlaceLog
 import com.macedonga.visor.domain.model.glasses.CAMERA_PHOTO_STARTED
 import com.macedonga.visor.domain.model.glasses.CAMERA_VIDEO_STARTED
-import com.macedonga.visor.domain.model.media.Place
+import com.macedonga.visor.domain.model.media.LocationFix
 import com.macedonga.visor.util.allows
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
@@ -37,7 +37,7 @@ class PlaceNotes @Inject constructor(
         connection.state.map { it.device?.camera }.distinctUntilChanged().collect { camera ->
             if (camera != CAMERA_PHOTO_STARTED && camera != CAMERA_VIDEO_STARTED) return@collect
             val at = System.currentTimeMillis()
-            here(context)?.let { log.record(Place(at, it.latitude, it.longitude, it.accuracy)) }
+            here(context)?.let { log.record(LocationFix(at, it.latitude, it.longitude, it.accuracy)) }
         }
     }
     }

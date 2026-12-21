@@ -4,7 +4,7 @@ package com.macedonga.visor.domain.model.media
  * Why an import did not bring [handles] over, for a person to read. It belongs to those captures: it goes once they are
  * saved, and the next import starts without it.
  */
-data class ImportProblem(val kind: Kind, val handles: Set<String> = emptySet()) {
+data class ImportFailure(val kind: Kind, val handles: Set<String> = emptySet()) {
     enum class Kind {
         /** Android's Wi-Fi Direct took no call at all: only turning Wi-Fi off and on brings it back. */
         WIFI_STUCK,

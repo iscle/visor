@@ -13,7 +13,7 @@ import com.macedonga.visor.data.log.DefaultEventLogRepository
 import com.macedonga.visor.data.proto.meta.communicate.TriggerProviderLinking
 import com.macedonga.visor.data.proto.meta.communicate.triggerProviderLinkingResponse
 import com.macedonga.visor.domain.model.account.LinkedAccountType
-import com.macedonga.visor.domain.model.setup.Place
+import com.macedonga.visor.domain.model.setup.Destination
 import com.macedonga.visor.domain.repository.account.LinkPromptRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
@@ -64,7 +64,7 @@ class DefaultLinkPromptRepository @Inject constructor(
         if (manager.getNotificationChannel(CHANNEL)?.importance == NotificationManager.IMPORTANCE_NONE) return false
         val open = PendingIntent.getActivity(
             context, 3,
-            components.screen(Place.ACCOUNTS).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            components.screen(Destination.ACCOUNTS).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val notification = Notification.Builder(context, CHANNEL)

@@ -10,7 +10,7 @@ import com.macedonga.visor.data.proto.meta.batteryhome.batteryEvents
 import com.macedonga.visor.data.proto.meta.batteryhome.batteryHomeResponse
 import com.macedonga.visor.data.proto.meta.batteryhome.batteryLevelEvent
 import com.macedonga.visor.domain.model.glasses.BatteryPoint
-import com.macedonga.visor.domain.model.glasses.RingState
+import com.macedonga.visor.domain.model.glasses.RingPhase
 import java.util.TimeZone
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
@@ -41,7 +41,7 @@ class FeatureBytesTest {
         // Another request's answer is not this one's.
         session.say(11029, 2, Pb.text(1, PAIR_UUID) + Pb.int(2, 3))
         session.say(11029, 2, Pb.text(1, id) + Pb.int(2, 1))
-        assertEquals(RingState.RINGING, start.await())
+        assertEquals(RingPhase.RINGING, start.await())
         line.pinNext("find my release")
 
         val stop = async { sound.play(start = false) }
@@ -51,7 +51,7 @@ class FeatureBytesTest {
         assertEquals("the stop names the start", id, String(Pb.read(ended.payload).getValue(1).single() as ByteArray))
         ended.pinned("find my stop", "1" to ::isUuidText)
         session.say(11029, 2, Pb.text(1, id) + Pb.int(2, 2))
-        assertEquals(RingState.IDLE, stop.await())
+        assertEquals(RingPhase.IDLE, stop.await())
     }
 
     @Test
@@ -62,7 +62,7 @@ class FeatureBytesTest {
         // A bind of another feature is no answer to this lease.
         session.say(56, 3, bound(18))
         session.say(56, 4, ByteArray(0))
-        assertEquals(RingState.UNSUPPORTED, start.await())
+        assertEquals(RingPhase.UNSUPPORTED, start.await())
         val release = line.next()
         assertEquals(2, release.type)
     }

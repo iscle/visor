@@ -7,18 +7,18 @@ import com.macedonga.visor.domain.model.settings.DISPLAY_GROUPS
 import com.macedonga.visor.domain.model.settings.DisplayWords
 import com.macedonga.visor.domain.model.settings.Feature
 import com.macedonga.visor.domain.model.settings.GROUPS
-import com.macedonga.visor.domain.model.settings.Kind
 import com.macedonga.visor.domain.model.settings.SettingInfo
+import com.macedonga.visor.domain.model.settings.SettingKind
 import com.macedonga.visor.domain.model.settings.SettingSpec
 import com.macedonga.visor.domain.model.settings.SettingsMap
 import com.macedonga.visor.domain.model.settings.SettingsState
 import com.macedonga.visor.domain.model.settings.Topic
 import com.macedonga.visor.domain.model.settings.asBool
 import com.macedonga.visor.domain.model.settings.isProtectedSetting
-import com.macedonga.visor.domain.model.settings.toLocale
 import com.macedonga.visor.domain.model.settings.localeValue
 import com.macedonga.visor.domain.model.settings.numberText
 import com.macedonga.visor.domain.model.settings.same
+import com.macedonga.visor.domain.model.settings.toLocale
 import com.macedonga.visor.domain.model.settings.unitSuffix
 import com.macedonga.visor.presentation.settings.components.boolWire
 import dagger.hilt.android.EntryPointAccessors
@@ -52,13 +52,13 @@ class CatalogueTest {
     private fun shown(choice: Control.Choice, current: String, product: Int?, engineering: Boolean = false) = choice.shown(current, product, engineering).map { it.value }
 
     private fun spec(control: Control, invert: Boolean = false) = SettingSpec("k", "L", null, "Sound", control, invert, "low")
-    private fun info(kind: Kind, field: Int? = 5, default: String? = "1") = SettingInfo("k", field, kind, default, "ns", true)
+    private fun info(kind: SettingKind, field: Int? = 5, default: String? = "1") = SettingInfo("k", field, kind, default, "ns", true)
 
     // ---- What is in the two files ----
 
     @Test fun `every entry of both files is read`() {
         assertEquals(370, catalogue.size)
-        assertEquals(mapOf(Kind.BOOL to 188, Kind.STR to 88, Kind.INT to 85, Kind.OTHER to 5, Kind.FLOAT to 4), catalogue.values.groupingBy { it.kind }.eachCount())
+        assertEquals(mapOf(SettingKind.BOOL to 188, SettingKind.STR to 88, SettingKind.INT to 85, SettingKind.OTHER to 5, SettingKind.FLOAT to 4), catalogue.values.groupingBy { it.kind }.eachCount())
         assertEquals(370, specs.size)
         assertEquals(
             mapOf(
@@ -82,7 +82,7 @@ class CatalogueTest {
             SETTINGS.trimIndent(),
             keys.joinToString("\n") { k -> catalogue.getValue(k).run { "$key $field $kind '$default' $driveNamespace ${if (viaDrive) "drive" else "svc31"} ${if (writable) "writable" else "kept"}" } },
         )
-        assertEquals(5, catalogue.values.count { it.kind == Kind.OTHER })
+        assertEquals(5, catalogue.values.count { it.kind == SettingKind.OTHER })
         assertEquals(6, catalogue.values.count { !it.writable })
         assertTrue(("sg_disable_thermal_shutdown").isProtectedSetting())
         assertFalse(("assistant_enabled").isProtectedSetting())
@@ -164,20 +164,20 @@ class CatalogueTest {
     // ---- Values ----
 
     @Test fun `a value is written as its kind`() {
-        fun bytes(kind: Kind, value: String) = info(kind).encodeWrite(value)?.toList()
-        assertEquals(listOf<Byte>(0x28, 1), bytes(Kind.BOOL, "true"))
-        assertEquals(listOf<Byte>(0x28, 1), bytes(Kind.BOOL, " 1 "))
-        assertEquals(listOf<Byte>(0x28, 0), bytes(Kind.BOOL, "yes"))
-        assertEquals(listOf<Byte>(0x28, 0xAC.toByte(), 2), bytes(Kind.INT, "300"))
+        fun bytes(kind: SettingKind, value: String) = info(kind).encodeWrite(value)?.toList()
+        assertEquals(listOf<Byte>(0x28, 1), bytes(SettingKind.BOOL, "true"))
+        assertEquals(listOf<Byte>(0x28, 1), bytes(SettingKind.BOOL, " 1 "))
+        assertEquals(listOf<Byte>(0x28, 0), bytes(SettingKind.BOOL, "yes"))
+        assertEquals(listOf<Byte>(0x28, 0xAC.toByte(), 2), bytes(SettingKind.INT, "300"))
         // Ten bytes of two's complement, as protobuf writes a negative int.
-        assertEquals(11, bytes(Kind.INT, "-1")!!.size)
-        assertEquals(-1L, Wire.parse(info(Kind.INT).encodeWrite("-1")!!).varint(5))
-        assertEquals("it_IT", Wire.parse(info(Kind.STR).encodeWrite("it_IT")!!).bytes(5).decodeToString())
-        assertEquals(0.4, Wire.parse(info(Kind.FLOAT).encodeWrite("0.4")!!).double(5), 0.0)
-        assertNull(bytes(Kind.INT, "many"))
-        assertNull(bytes(Kind.FLOAT, "loud"))
-        assertNull(bytes(Kind.OTHER, "x"))
-        assertNull(info(Kind.BOOL, field = null).encodeWrite("true"))
+        assertEquals(11, bytes(SettingKind.INT, "-1")!!.size)
+        assertEquals(-1L, Wire.parse(info(SettingKind.INT).encodeWrite("-1")!!).varint(5))
+        assertEquals("it_IT", Wire.parse(info(SettingKind.STR).encodeWrite("it_IT")!!).bytes(5).decodeToString())
+        assertEquals(0.4, Wire.parse(info(SettingKind.FLOAT).encodeWrite("0.4")!!).double(5), 0.0)
+        assertNull(bytes(SettingKind.INT, "many"))
+        assertNull(bytes(SettingKind.FLOAT, "loud"))
+        assertNull(bytes(SettingKind.OTHER, "x"))
+        assertNull(info(SettingKind.BOOL, field = null).encodeWrite("true"))
     }
 
     @Test fun `nothing is written without glasses, and the thermal switch never`() {
@@ -189,18 +189,18 @@ class CatalogueTest {
     }
 
     @Test fun `two texts are one value by kind`() {
-        assertTrue(Kind.BOOL.same("1", "true"))
-        assertTrue(Kind.BOOL.same("no", "false"))
-        assertTrue(Kind.INT.same(" 7", "7"))
-        assertFalse(Kind.INT.same("7", "8"))
-        assertTrue(Kind.FLOAT.same("1", "1.0"))
-        assertFalse(Kind.STR.same("1", "1.0"))
-        assertFalse(Kind.STR.same(null, ""))
+        assertTrue(SettingKind.BOOL.same("1", "true"))
+        assertTrue(SettingKind.BOOL.same("no", "false"))
+        assertTrue(SettingKind.INT.same(" 7", "7"))
+        assertFalse(SettingKind.INT.same("7", "8"))
+        assertTrue(SettingKind.FLOAT.same("1", "1.0"))
+        assertFalse(SettingKind.STR.same("1", "1.0"))
+        assertFalse(SettingKind.STR.same(null, ""))
         assertEquals(listOf(true, true, false, false), listOf(" TRUE ", "1", "on", null).map(String?::asBool))
     }
 
     @Test fun `the value in force is the one being written, then the stored, then a default once read`() {
-        val i = info(Kind.BOOL, default = "false")
+        val i = info(SettingKind.BOOL, default = "false")
         assertEquals(null, inForce(SettingsState(), "k", i))
         assertEquals("false", inForce(SettingsState(readAt = 1), "k", i))
         assertEquals("false", inForce(SettingsState(unserved = true), "k", i))
@@ -264,8 +264,8 @@ class CatalogueTest {
     }
 
     @Test fun `a switch goes out as its setting's kind`() {
-        assertEquals(listOf("1", "0"), listOf(true, false).map { info(Kind.INT).boolWire(it) })
-        assertEquals("true", info(Kind.BOOL).boolWire(true))
+        assertEquals(listOf("1", "0"), listOf(true, false).map { info(SettingKind.INT).boolWire(it) })
+        assertEquals("true", info(SettingKind.BOOL).boolWire(true))
         assertEquals("false", null.boolWire(false))
     }
 

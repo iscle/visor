@@ -10,7 +10,7 @@ import android.content.Intent
 import com.macedonga.visor.R
 import com.macedonga.visor.data.components.AppComponents
 import com.macedonga.visor.domain.model.assistant.Reminder
-import com.macedonga.visor.domain.model.setup.Place
+import com.macedonga.visor.domain.model.setup.Destination
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -46,7 +46,7 @@ class ReminderAlarms @Inject constructor(
             NotificationChannel(CHANNEL, context.getString(R.string.reminders_channel), NotificationManager.IMPORTANCE_HIGH),
         )
         val open = PendingIntent.getActivity(
-            context, r.id.hashCode(), components.screen(Place.REMINDERS).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            context, r.id.hashCode(), components.screen(Destination.REMINDERS).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val done = Notification.Action.Builder(null, context.getString(R.string.reminders_done), intent(ACTION_DONE, r.id)).build()

@@ -99,7 +99,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.macedonga.visor.R
 import com.macedonga.visor.domain.model.assistant.AssistantPhase
 import com.macedonga.visor.domain.model.assistant.TurnSource
-import com.macedonga.visor.domain.model.glasses.Mood
+import com.macedonga.visor.domain.model.glasses.GlassesStatus
 import com.macedonga.visor.domain.model.media.BroadcastCodec
 import com.macedonga.visor.domain.model.media.BroadcastPhase
 import com.macedonga.visor.domain.model.media.LiveOverlay
@@ -316,7 +316,7 @@ internal fun Arrival(
     val haptics = rememberHaptics()
     val failed = status.phase == LivePhase.FAILED || !allowed
     StageLight(
-        (if (leaving) Mood.CONNECTED else if (failed) Mood.FAR else Mood.GOING_LIVE).look(colors
+        (if (leaving) GlassesStatus.CONNECTED else if (failed) GlassesStatus.FAR else GlassesStatus.GOING_LIVE).look(colors
         )
     )
     val density = LocalDensity.current

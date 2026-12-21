@@ -3,7 +3,6 @@ package com.macedonga.visor.di
 import android.content.Context
 import com.macedonga.visor.BuildConfig
 import com.macedonga.visor.data.assistant.AssistantCamera
-import com.macedonga.visor.data.assistant.Brain
 import com.macedonga.visor.data.assistant.CloudSpeech
 import com.macedonga.visor.data.assistant.DefaultAssistantConfigRepository
 import com.macedonga.visor.data.assistant.DefaultAssistantRepository
@@ -12,6 +11,7 @@ import com.macedonga.visor.data.assistant.DefaultDiaryRepository
 import com.macedonga.visor.data.assistant.DefaultHearingRepository
 import com.macedonga.visor.data.assistant.DefaultVoiceNoteRepository
 import com.macedonga.visor.data.assistant.GlassesPhotos
+import com.macedonga.visor.data.assistant.ModelConversation
 import com.macedonga.visor.data.assistant.RecognizerEars
 import com.macedonga.visor.data.assistant.SVC_ASSISTANT
 import com.macedonga.visor.data.assistant.SVC_GLASSES_PHOTO
@@ -71,7 +71,7 @@ import com.macedonga.visor.data.notifications.GlassesNotification
 import com.macedonga.visor.data.notifications.NotifyIcons
 import com.macedonga.visor.data.pairs.DefaultBatteryRepository
 import com.macedonga.visor.data.phone.LocationShare
-import com.macedonga.visor.data.phone.MotionActivity
+import com.macedonga.visor.data.phone.MotionActivityResponder
 import com.macedonga.visor.data.phone.PhoneActions
 import com.macedonga.visor.data.phone.PhoneCalls
 import com.macedonga.visor.data.phone.PhoneLine
@@ -195,7 +195,7 @@ object ConnectionModule {
         phoneSensors: PhoneSensors,
         userLocation: UserLocation,
         peerAppInfo: PeerAppInfo,
-        motionActivity: MotionActivity,
+        motionActivity: MotionActivityResponder,
     ): SessionHostFactory = RealSessionHostFactory(
         transports,
         responders = mapOf(
@@ -208,7 +208,7 @@ object ConnectionModule {
             GlassesNotification.SVC to icons,
             InternetSwitch.SVC to internet,
             InternetSwitch.PING_SVC to internet.ping,
-            MotionActivity.SVC to motionActivity,
+            MotionActivityResponder.SVC to motionActivity,
             DataFetcher.SVC to fetcher,
             PhoneInternet.SVC to tunnel,
             Panels.SVC to panels,
@@ -277,7 +277,7 @@ object ConnectionModule {
         kitTools: KitTools,
         chatGpt: DefaultChatGptRepository,
         line: PhoneLine,
-        brain: Brain,
+        brain: ModelConversation,
         stores: Stores,
         voiceNotes: Provider<DefaultVoiceNoteRepository>,
         speech: CloudSpeech,
@@ -320,14 +320,14 @@ object ConnectionModule {
         line: PhoneLine,
         http: HttpClient,
         @IoDispatcher ioDispatcher: CoroutineDispatcher,
-    ): Brain = Brain(config, diary, hub, phone, kitTools, chatGpt, line, http, ioDispatcher)
+    ): ModelConversation = ModelConversation(config, diary, hub, phone, kitTools, chatGpt, line, http, ioDispatcher)
 
     @Provides
     @Singleton
     fun voiceNotes(
         @ApplicationContext context: Context,
         connection: DefaultGlassesRepository,
-        brain: Brain,
+        brain: ModelConversation,
         models: SpeechModels,
         scopes: CoroutineScopes,
     ): DefaultVoiceNoteRepository = DefaultVoiceNoteRepository(

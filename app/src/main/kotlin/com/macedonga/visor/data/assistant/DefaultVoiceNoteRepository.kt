@@ -22,7 +22,7 @@ import com.macedonga.visor.data.proto.meta.smartglass.voicenotes.voiceNotesAck
 import com.macedonga.visor.data.proto.oculus.snappmanager.CompanionDeviceAppID
 import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.assistant.NoteAsk
-import com.macedonga.visor.domain.model.assistant.NoteState
+import com.macedonga.visor.domain.model.assistant.NotePhase
 import com.macedonga.visor.domain.model.assistant.NoteSummary
 import com.macedonga.visor.domain.model.assistant.VoiceNote
 import com.macedonga.visor.domain.model.glasses.LinkState
@@ -61,7 +61,7 @@ interface NoteEars {
     fun stop()
 }
 
-/** [NoteEars] on the phone's own speech recogniser, which [GlassesEars] feeds with the glasses' audio. */
+/** [NoteEars] on the phone's own speech recogniser, which [GlassesMicRecognizer] feeds with the glasses' audio. */
 class RecognizerEars(
     context: Context,
     models: SpeechModels,
@@ -75,7 +75,7 @@ class RecognizerEars(
 
     @Volatile
     private var gone = false
-    private val ears = GlassesEars(
+    private val ears = GlassesMicRecognizer(
         context,
         models,
         locale,
@@ -151,11 +151,11 @@ class DefaultVoiceNoteRepository(
     init {
         // A note the app was killed in the middle of ends there, with what it had.
         val cut =
-            _notes.value.filter { it.state == NoteState.RECORDING || it.state == NoteState.PAUSED || it.state == NoteState.SUMMARIZING }
+            _notes.value.filter { it.state == NotePhase.RECORDING || it.state == NotePhase.PAUSED || it.state == NotePhase.SUMMARIZING }
         cut.forEach {
             change(it.id) { n ->
                 n.copy(
-                    state = NoteState.FAILED,
+                    state = NotePhase.FAILED,
                     endedAt = n.endedAt ?: n.startedAt
                 )
             }
@@ -342,7 +342,7 @@ class DefaultVoiceNoteRepository(
             // Back after the link went: it goes on.
             dropped?.cancel()
             dropped = null
-            change(id) { it.copy(state = if (paused) NoteState.PAUSED else NoteState.RECORDING) }
+            change(id) { it.copy(state = if (paused) NotePhase.PAUSED else NotePhase.RECORDING) }
         }
         save()
         _ask.value = NoteAsk.IDLE
@@ -404,7 +404,7 @@ class DefaultVoiceNoteRepository(
             id to ears
         }
         _ask.value = NoteAsk.IDLE
-        change(id) { it.copy(endedAt = System.currentTimeMillis(), state = NoteState.SUMMARIZING) }
+        change(id) { it.copy(endedAt = System.currentTimeMillis(), state = NotePhase.SUMMARIZING) }
         note("Note $id ended")
         scope.launch {
             if (ears != null) {
@@ -439,10 +439,10 @@ class DefaultVoiceNoteRepository(
     private suspend fun sumUp(id: String) {
         val note = _notes.value.firstOrNull { it.id == id } ?: return
         if (note.transcript.isBlank()) {
-            change(id) { it.copy(state = NoteState.DONE, problem = null) }
+            change(id) { it.copy(state = NotePhase.DONE, problem = null) }
             return save()
         }
-        change(id) { it.copy(state = NoteState.SUMMARIZING, problem = null) }
+        change(id) { it.copy(state = NotePhase.SUMMARIZING, problem = null) }
         val locale =
             note.language.ifBlank { null }?.let(Locale::forLanguageTag) ?: Locale.getDefault()
         val made = runSuspendCatching { summarize(note.transcript, locale) }
@@ -452,14 +452,14 @@ class DefaultVoiceNoteRepository(
                     title = it.title.ifBlank { s.title },
                     summary = s.summary,
                     actions = s.actions,
-                    state = NoteState.DONE
+                    state = NotePhase.DONE
                 )
             }
         }
             .onFailure { e ->
                 change(id) {
                     it.copy(
-                        state = NoteState.FAILED,
+                        state = NotePhase.FAILED,
                         problem = e.message
                     )
                 }

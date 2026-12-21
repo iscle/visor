@@ -26,7 +26,7 @@ import com.macedonga.visor.data.proto.oculus.atc.joinAccessPoint
 import com.macedonga.visor.data.proto.oculus.atc.softApCredentials
 import com.macedonga.visor.data.storage.Shelf
 import com.macedonga.visor.data.storage.Stores
-import com.macedonga.visor.domain.model.media.ImportProblem
+import com.macedonga.visor.domain.model.media.ImportFailure
 import java.security.SecureRandom
 import java.util.Locale
 import java.util.UUID
@@ -54,7 +54,7 @@ const val MT_LEAVE_ACCESS_POINT = 0x1012
 const val LINK_WIFI = 7
 
 /** Media cannot come over Wi-Fi this time, for [message]. */
-class WifiUnavailable(message: String, val kind: ImportProblem.Kind = ImportProblem.Kind.WIFI_FAILED) : Exception(message)
+class WifiUnavailable(message: String, val kind: ImportFailure.Kind = ImportFailure.Kind.WIFI_FAILED) : Exception(message)
 
 class JoinResult(val status: Int, val address: String?, val port: Int) {
     val ok: Boolean get() = status == 1 && !address.isNullOrEmpty() && port > 0
@@ -342,7 +342,7 @@ class PhoneGroup(private val context: Context, private val lastFrequency: LastFr
         channel = null
         throw WifiUnavailable(
             "the phone would not create a Wi-Fi Direct group ($why)",
-            if (answered) ImportProblem.Kind.WIFI_FAILED else ImportProblem.Kind.WIFI_STUCK,
+            if (answered) ImportFailure.Kind.WIFI_FAILED else ImportFailure.Kind.WIFI_STUCK,
         )
     }
 

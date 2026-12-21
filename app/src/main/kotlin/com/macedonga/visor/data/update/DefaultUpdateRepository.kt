@@ -14,7 +14,7 @@ import com.macedonga.visor.data.http.text
 import com.macedonga.visor.data.storage.Shelf
 import com.macedonga.visor.data.storage.Stores
 import com.macedonga.visor.di.CoroutineScopes
-import com.macedonga.visor.domain.model.setup.Place
+import com.macedonga.visor.domain.model.setup.Destination
 import com.macedonga.visor.domain.model.update.Release
 import com.macedonga.visor.domain.model.update.newerThan
 import com.macedonga.visor.domain.repository.update.UpdateRepository
@@ -138,7 +138,7 @@ class DefaultUpdateRepository @Inject constructor(
                 NotificationManager.IMPORTANCE_LOW
             )
         )
-        val open = components.screen(Place.UPDATE)
+        val open = components.screen(Destination.UPDATE)
             .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
         val download = PendingIntent.getActivity(
             context,

@@ -14,7 +14,7 @@ import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.glasses.parseBuild
 import com.macedonga.visor.domain.model.settings.ConfigState
 import com.macedonga.visor.domain.model.settings.Feature
-import com.macedonga.visor.domain.model.settings.FeatureProblem
+import com.macedonga.visor.domain.model.settings.FeatureFailure
 import com.macedonga.visor.domain.model.settings.FeaturesState
 import com.macedonga.visor.domain.model.settings.Gate
 import com.macedonga.visor.domain.model.settings.HOLD_KEY
@@ -61,7 +61,7 @@ class DefaultFeatureRepository @Inject constructor(
     private val checking = MutableStateFlow(false)
     private val refused = MutableStateFlow(named(mine.refused))
     private val restart = MutableStateFlow(loadRestart())
-    private val problem = MutableStateFlow<FeatureProblem?>(null)
+    private val problem = MutableStateFlow<FeatureFailure?>(null)
     // Only the gather is dropped: a table already going out is left to finish.
     private val flush = Debounce(scope, GATHER_MS) { scope.launch { sending.withLock { send() } } }
     private val sending = Mutex()
@@ -144,7 +144,7 @@ class DefaultFeatureRepository @Inject constructor(
         val checking: Boolean,
         val refused: Set<Feature>,
         val restart: Set<Feature>,
-        val problem: FeatureProblem?
+        val problem: FeatureFailure?
     )
 
     override val ready: Boolean get() = connection.state.value.link == LinkState.READY
@@ -252,7 +252,7 @@ class DefaultFeatureRepository @Inject constructor(
         if (wearing != pair) return
         queued.update { q -> q.filterNot { (k, v) -> batch[k] == v } }
         if (why != null) {
-            problem.value = FeatureProblem.NOT_SENT
+            problem.value = FeatureFailure.NOT_SENT
             return
         }
         if (!verify() || wearing != pair) return
@@ -280,7 +280,7 @@ class DefaultFeatureRepository @Inject constructor(
         checking.value = true
         return try {
             config.readNow().also {
-                if (wearing == pair) problem.value = if (it) null else FeatureProblem.NOT_READ
+                if (wearing == pair) problem.value = if (it) null else FeatureFailure.NOT_READ
             }
         } finally {
             checking.value = false

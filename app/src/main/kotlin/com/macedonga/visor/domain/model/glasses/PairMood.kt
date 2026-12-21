@@ -3,10 +3,10 @@ package com.macedonga.visor.domain.model.glasses
 /** The batteries a status line shows; [here] when they are live. */
 class ShownBattery(val here: Boolean, val glasses: Int?, val case: Int?)
 
-fun Mood.shownBattery(live: Battery?, liveCase: Int?, remembered: LastBattery?): ShownBattery {
+fun GlassesStatus.shownBattery(live: GlassesBattery?, liveCase: Int?, remembered: LastBattery?): ShownBattery {
     val here = live != null && !this.away
     // Asleep or docked, the last percentage is still close to true; out of reach or still looking, it would mislead.
-    val keep = this == Mood.ASLEEP || this == Mood.IN_CASE || !this.away
+    val keep = this == GlassesStatus.ASLEEP || this == GlassesStatus.IN_CASE || !this.away
     return ShownBattery(
         here = here,
         glasses = if (here) live.percent.toInt() else remembered?.glasses?.takeIf { keep },
@@ -15,8 +15,8 @@ fun Mood.shownBattery(live: Battery?, liveCase: Int?, remembered: LastBattery?):
 }
 
 /** The word for a pair that has gone quiet, from how it last was. */
-fun LastPosture.restingMood(nearby: Boolean): Mood = when {
-    this.inCase -> Mood.IN_CASE
-    this.folded || nearby -> Mood.ASLEEP
-    else -> Mood.FAR
+fun LastPosture.restingMood(nearby: Boolean): GlassesStatus = when {
+    this.inCase -> GlassesStatus.IN_CASE
+    this.folded || nearby -> GlassesStatus.ASLEEP
+    else -> GlassesStatus.FAR
 }

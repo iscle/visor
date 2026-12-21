@@ -25,9 +25,9 @@ import com.macedonga.visor.domain.model.settings.DisplayWords
 import com.macedonga.visor.domain.model.settings.Feature
 import com.macedonga.visor.domain.model.settings.FeaturePin
 import com.macedonga.visor.domain.model.settings.GlassesPin
-import com.macedonga.visor.domain.model.settings.Kind
 import com.macedonga.visor.domain.model.settings.Pin
 import com.macedonga.visor.domain.model.settings.SettingInfo
+import com.macedonga.visor.domain.model.settings.SettingKind
 import com.macedonga.visor.domain.model.settings.SettingSpec
 import com.macedonga.visor.domain.model.settings.TogglePin
 import com.macedonga.visor.domain.model.settings.VOICE_KEY
@@ -58,7 +58,7 @@ import kotlin.math.roundToLong
 import kotlinx.coroutines.delay
 
 /** A switch as the wire takes it: ints as 1 and 0. */
-internal fun SettingInfo?.boolWire(on: Boolean) = if (this?.kind == Kind.INT) (if (on) "1" else "0") else on.toString()
+internal fun SettingInfo?.boolWire(on: Boolean) = if (this?.kind == SettingKind.INT) (if (on) "1" else "0") else on.toString()
 
 @Composable
 internal fun languageRestriction(key: String): String? {
@@ -178,7 +178,7 @@ fun GlassesRow(key: String, overline: String? = null) {
                 },
                 onDone = { x ->
                     val s = snap(x.toDouble())
-                    host.write(key, if (info?.kind == Kind.INT) s.roundToLong().toString() else s.numberText()).also { if (!it) host.notice.show(refused) }
+                    host.write(key, if (info?.kind == SettingKind.INT) s.roundToLong().toString() else s.numberText()).also { if (!it) host.notice.show(refused) }
                 },
                 onLongClick = long, locked = locked, changed = changed, overline = overline, keyLine = keyLine, problem = problem, dense = dense, busy = busy,
             )
@@ -187,7 +187,7 @@ fun GlassesRow(key: String, overline: String? = null) {
         is Control.Number -> {
             ValueRow(spec.label, spec.words(value), onClick = { sheet = true }, onLongClick = long, locked = locked, changed = changed, overline = overline, keyLine = keyLine, problem = problem, dense = dense, busy = busy)
             if (sheet) {
-                val integer = info?.kind == Kind.INT
+                val integer = info?.kind == SettingKind.INT
                 TextSheet(
                     spec.label, value.trim(), onSave = write, onDismiss = { sheet = false }, sub = spec.note.takeIf { engineering },
                     keyboard = if (integer) KeyboardType.Number else KeyboardType.Decimal,

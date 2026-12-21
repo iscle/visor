@@ -5,7 +5,7 @@ import com.macedonga.visor.data.identity.nonBlank
 import com.macedonga.visor.data.identity.obj
 import com.macedonga.visor.data.identity.path
 import com.macedonga.visor.data.identity.token.Token
-import com.macedonga.visor.domain.model.glasses.GlassesLook
+import com.macedonga.visor.domain.model.glasses.FrameStyle
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.serialization.json.JsonArray
@@ -28,14 +28,14 @@ class MetaPairs @Inject constructor(private val graph: MetaGraph) {
      * WearableDeviceSKUBySerialNumber, the Meta app's own query: the look of the glasses with [serial]. Null when Meta
      * has no record of them. [token] is the AR token from the login.
      */
-    suspend fun look(token: Token, serial: String, locale: String = "en_US"): GlassesLook? {
+    suspend fun look(token: Token, serial: String, locale: String = "en_US"): FrameStyle? {
         val (_, json) = graph.query(token, "WearableDeviceSKUBySerialNumber", SKU_BY_SERIAL_DOC, buildJsonObject { put("serial_number", serial) }, locale)
         val edges = json.path("data", "xar_ar_ent_wearable_device_sku_query_by_serial_number")?.get("edges") as? JsonArray ?: return null
         val node = (edges.firstOrNull() as? JsonObject)?.obj("node") ?: return null
         val style = node.obj("frame_style_new")
         val color = node.obj("frame_color_new")
         val lens = node.obj("lens_color_new")
-        return GlassesLook(
+        return FrameStyle(
             style = style?.nonBlank("frame_style"),
             styleName = style?.nonBlank("frame_style_display_name"),
             color = color?.nonBlank("frame_color"),

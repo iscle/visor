@@ -41,7 +41,7 @@ internal class UiBuilder(private val session: BloksSession, private val screen: 
     var ranLifecycle = false
         private set
 
-    fun build(node: Node, ctx: Ctx): Ui? {
+    fun build(node: Node, ctx: ScriptContext): Ui? {
         val a = resolve(node, ctx)
         runLifecycle(node, a, ctx)
         if (a[49] == "gone") return null
@@ -85,19 +85,19 @@ internal class UiBuilder(private val session: BloksSession, private val screen: 
         }
     }
 
-    private fun child(value: Any?, ctx: Ctx): Ui? = when (value) {
+    private fun child(value: Any?, ctx: ScriptContext): Ui? = when (value) {
         is Node -> build(value, ctx)
         is BloksSession.Instance -> value.payload.tree?.let { build(it, value.ctx) }
         is List<*> -> value.firstOrNull()?.let { child(it, ctx) }
         else -> null
     }
 
-    private fun children(node: Node, value: Any?, ctx: Ctx): List<Ui> {
+    private fun children(node: Node, value: Any?, ctx: ScriptContext): List<Ui> {
         return screen.childrenOf(node, value).flatMap { if (it is Node && it.type == FRAGMENT) (it[32] as? List<*>).orEmpty() else listOf(it) }.mapNotNull { child(it, ctx) }
     }
 
     /** The node's attributes with its bindings (attribute 135: `[key, script, ...]`) evaluated in its context. */
-    private fun resolve(node: Node, ctx: Ctx): Map<Int, Any?> {
+    private fun resolve(node: Node, ctx: ScriptContext): Map<Int, Any?> {
         val set = screen.attrs[node]
         val bindings = node[135] as? List<*> ?: return if (set == null) node.attrs else node.attrs + set
         val out = HashMap(node.attrs)
@@ -119,7 +119,7 @@ internal class UiBuilder(private val session: BloksSession, private val screen: 
     }
 
     /** Extensions (attribute 133) that set up state: 13914 runs 41 and 42 at the first bind, 16529 runs 35. */
-    private fun runLifecycle(node: Node, a: Map<Int, Any?>, ctx: Ctx) {
+    private fun runLifecycle(node: Node, a: Map<Int, Any?>, ctx: ScriptContext) {
         val extensions = a[133] as? List<*> ?: return
         for (ext in extensions.filterIsInstance<Node>()) {
             val scripts = when (ext.type) {
@@ -141,20 +141,20 @@ internal class UiBuilder(private val session: BloksSession, private val screen: 
     }
 
     /** A field's name: its accessibility description (14001.35, its tooltip 50) or the legacy one (13313.36). */
-    private fun label(a: Map<Int, Any?>, ctx: Ctx): String {
+    private fun label(a: Map<Int, Any?>, ctx: ScriptContext): String {
         val ext = (a[133] as? List<*>).orEmpty().filterIsInstance<Node>()
         val text = ext.firstOrNull { it.type == ACCESSIBILITY }?.let { resolve(it, ctx) }?.let { it[35] ?: it[50] }
             ?: ext.firstOrNull { it.type == ACCESSIBILITY_LEGACY }?.let { resolve(it, ctx) }?.get(36)
         return text?.toString()?.trim()?.trimEnd(',')?.trim().orEmpty()
     }
 
-    private fun event(value: Any?, ctx: Ctx, node: Node): Event? = when (value) {
+    private fun event(value: Any?, ctx: ScriptContext, node: Node): Event? = when (value) {
         is Script -> Event(Lambda(value.expr, emptyList(), ctx), listOf(node, screen))
         is Lambda -> Event(value, listOf(node, screen))
         else -> null
     }
 
-    private fun spans(node: Node, a: Map<Int, Any?>, ctx: Ctx): List<Span> {
+    private fun spans(node: Node, a: Map<Int, Any?>, ctx: ScriptContext): List<Span> {
         val out = ArrayList<Span>()
         fun add(item: Any?, inherited: List<Node>) {
             val n = item as? Node ?: return

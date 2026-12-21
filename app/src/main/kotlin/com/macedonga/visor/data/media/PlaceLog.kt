@@ -1,13 +1,13 @@
 package com.macedonga.visor.data.media
 
 import android.content.Context
-import com.macedonga.visor.domain.model.media.Place
+import com.macedonga.visor.domain.model.media.LocationFix
 import com.macedonga.visor.domain.util.LooseList
 import com.macedonga.visor.domain.util.SureDouble
 import com.macedonga.visor.domain.util.VisorJson
-import kotlinx.serialization.builtins.ListSerializer
 import java.io.File
 import kotlin.math.abs
+import kotlinx.serialization.builtins.ListSerializer
 
 /**
  * The phone's position, noted each time the glasses capture while connected (files/places.json). An import
@@ -15,10 +15,10 @@ import kotlin.math.abs
  */
 class PlaceLog(context: Context) {
     private val file = File(context.filesDir, "places.json")
-    private var places: List<Place> = read()
+    private var places: List<LocationFix> = read()
 
     @Synchronized
-    fun record(place: Place) {
+    fun record(place: LocationFix) {
         places = (places + place).takeLast(MAX)
         file.writeText(
             VisorJson.encodeToString(
@@ -29,12 +29,12 @@ class PlaceLog(context: Context) {
 
     /** The note nearest [at], if one was taken within [WINDOW_MS] of it. */
     @Synchronized
-    fun near(at: Long): Place? =
+    fun near(at: Long): LocationFix? =
         places.minByOrNull { abs(it.at - at) }?.takeIf { abs(it.at - at) <= WINDOW_MS }
 
-    private fun read(): List<Place> = runCatching {
+    private fun read(): List<LocationFix> = runCatching {
         VisorJson.decodeFromString(ROWS, file.readText()).filter { it.size >= 4 }
-            .map { (at, lat, lon, accuracy) -> Place(at.toLong(), lat, lon, accuracy.toFloat()) }
+            .map { (at, lat, lon, accuracy) -> LocationFix(at.toLong(), lat, lon, accuracy.toFloat()) }
     }.getOrDefault(emptyList())
 
     private companion object {

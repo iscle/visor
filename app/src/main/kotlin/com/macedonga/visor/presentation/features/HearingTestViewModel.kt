@@ -5,9 +5,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.macedonga.visor.R
 import com.macedonga.visor.domain.model.assistant.Ear
+import com.macedonga.visor.domain.model.assistant.HearingAppState
 import com.macedonga.visor.domain.model.assistant.HearingMode
 import com.macedonga.visor.domain.model.assistant.HearingRefusal
-import com.macedonga.visor.domain.model.assistant.HearingRun
 import com.macedonga.visor.domain.model.assistant.HearingState
 import com.macedonga.visor.domain.model.assistant.Thresholds
 import com.macedonga.visor.domain.repository.assistant.HearingRepository
@@ -138,7 +138,7 @@ class HearingTestViewModel @Inject constructor(private val hearing: HearingRepos
                 return@launch
             }
             val now = hearing.state.value
-            val on = (now.mode == HearingMode.CORRECTION && now.run == HearingRun.ON) || run {
+            val on = (now.mode == HearingMode.CORRECTION && now.run == HearingAppState.ON) || run {
                 hearing.stop()
                 hearing.awaitStopped()
                 hearing.startCorrection()

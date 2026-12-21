@@ -104,7 +104,7 @@ class DefaultAssistantRepository(
     private val context: Context,
     private val connection: DefaultGlassesRepository,
     private val voice: Voice,
-    private val brain: Brain,
+    private val brain: ModelConversation,
     private val store: DefaultAssistantConfigRepository,
     airship: AirshipReceiver,
     override val diary: DefaultDiaryRepository,
@@ -143,7 +143,7 @@ class DefaultAssistantRepository(
     private val scopes: CoroutineScopes,
     private val defaultDispatcher: CoroutineDispatcher,
 ) : Responder, AssistantRepository {
-    private val oxide = Oxide()
+    private val oxide = Svc15Codec()
 
     private val thrift = Thrift()
 
@@ -300,7 +300,7 @@ class DefaultAssistantRepository(
 
     // The ears for one turn's microphone, and the interaction they listen for.
     @Volatile
-    private var ears: GlassesEars? = null
+    private var ears: GlassesMicRecognizer? = null
 
     /**
      * The glasses opened their microphone for [micInteraction]. They recognise a "Hey Meta" question themselves and
@@ -320,8 +320,8 @@ class DefaultAssistantRepository(
         // first piece can be the wake word heard as words of the wearer's language.
         val words = CopyOnWriteArrayList<String>().also { l.words[micInteraction] = it }
         val asked = { words.joinToString(" ").trim() }
-        lateinit var turnEars: GlassesEars
-        turnEars = GlassesEars(
+        lateinit var turnEars: GlassesMicRecognizer
+        turnEars = GlassesMicRecognizer(
             context, models, spoken(l),
             onUtterance = utterance@{ text, startMs, endMs ->
                 val partner = l.partnerSessions[micInteraction]
@@ -481,7 +481,7 @@ class DefaultAssistantRepository(
     private fun partnerUtterance(
         l: Link,
         session: PartnerSession,
-        turnEars: GlassesEars,
+        turnEars: GlassesMicRecognizer,
         text: String,
         startMs: Long,
         endMs: Long
@@ -580,7 +580,7 @@ class DefaultAssistantRepository(
         @Volatile
         var listening: String? = null
         val sessionOf = ConcurrentHashMap<String, String>()
-        val earsOf = ConcurrentHashMap<String, GlassesEars>()
+        val earsOf = ConcurrentHashMap<String, GlassesMicRecognizer>()
         @Volatile
         var m0: Int? = null
         @Volatile
@@ -2239,7 +2239,7 @@ class DefaultAssistantRepository(
 
     /** Streams a live model's PCM output onto s0 as real-time Opus frames, aborting on barge-in. */
     private inner class LiveAudioPlayout : LivePlayout {
-        private val oxide = Oxide()
+        private val oxide = Svc15Codec()
 
         private val lock = Any()
         private var activeBurst: AudioBurst? = null

@@ -10,10 +10,10 @@ import com.macedonga.visor.data.log.DefaultEventLogRepository
 import com.macedonga.visor.data.storage.Shelf
 import com.macedonga.visor.data.storage.Stores
 import com.macedonga.visor.di.CoroutineScopes
-import com.macedonga.visor.domain.model.glasses.GlassesLook
+import com.macedonga.visor.domain.model.glasses.FrameStyle
+import com.macedonga.visor.domain.model.glasses.FrameStyleFailure
 import com.macedonga.visor.domain.model.glasses.LENS_NAMES
-import com.macedonga.visor.domain.model.glasses.LookProblem
-import com.macedonga.visor.domain.repository.glasses.LookRepository
+import com.macedonga.visor.domain.repository.glasses.FrameStyleRepository
 import com.macedonga.visor.domain.util.LooseMap
 import com.macedonga.visor.domain.util.runSuspendCatching
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -36,7 +36,7 @@ import kotlinx.serialization.Serializable
 
 /** Each pair's look from Meta's records, asked for once and kept; a failure is tried again, no record a day later. */
 @Singleton
-class DefaultLookRepository @Inject constructor(
+class DefaultFrameStyleRepository @Inject constructor(
     @ApplicationContext private val appContext: Context,
     connection: DefaultGlassesRepository,
     private val login: DefaultLoginRepository,
@@ -45,23 +45,23 @@ class DefaultLookRepository @Inject constructor(
     private val http: HttpClient,
     private val meta: MetaPairs,
     scopes: CoroutineScopes,
-) : LookRepository<Bitmap> {
+) : FrameStyleRepository<Bitmap> {
     private val saved = stores.part(Shelf.PAIRS, "looks", Known())
     private val scope = scopes.io("Looks")
     private val lock = Mutex()
     private var serial: String? = null
-    private val _look = MutableStateFlow<GlassesLook?>(null)
+    private val _look = MutableStateFlow<FrameStyle?>(null)
     private val _asking = MutableStateFlow(false)
-    private val _problem = MutableStateFlow<LookProblem?>(null)
+    private val _problem = MutableStateFlow<FrameStyleFailure?>(null)
 
-    override val look: StateFlow<GlassesLook?> = _look.asStateFlow()
+    override val look: StateFlow<FrameStyle?> = _look.asStateFlow()
     override val asking: StateFlow<Boolean> = _asking.asStateFlow()
-    override val problem: StateFlow<LookProblem?> = _problem.asStateFlow()
+    override val problem: StateFlow<FrameStyleFailure?> = _problem.asStateFlow()
 
     private val _all =
         MutableStateFlow(saved.value.looks.mapValues { (serial, look) -> applied(serial, look) })
 
-    override val all: StateFlow<Map<String, GlassesLook>> = _all.asStateFlow()
+    override val all: StateFlow<Map<String, FrameStyle>> = _all.asStateFlow()
 
     init {
         scope.launch {
@@ -85,7 +85,7 @@ class DefaultLookRepository @Inject constructor(
     }
 
     /** Meta's [look] with the lenses the person chose for [serial], if any. */
-    private fun applied(serial: String, look: GlassesLook): GlassesLook {
+    private fun applied(serial: String, look: FrameStyle): FrameStyle {
         val lens = lensChoice(serial) ?: return look
         val name = LENS_NAMES[lens]?.let(appContext::getString) ?: lens
         return look.copy(lens = lens, lensName = name)
@@ -132,7 +132,7 @@ class DefaultLookRepository @Inject constructor(
     }
 
     /** Debug builds: a demo pair's look and Meta's picture at [picture], in memory only; a null look takes them away. */
-    fun demo(serial: String, look: GlassesLook?, picture: String?) {
+    fun demo(serial: String, look: FrameStyle?, picture: String?) {
         if (look == null) {
             _all.value = _all.value - serial
             _pictures.value = _pictures.value - serial
@@ -173,12 +173,12 @@ class DefaultLookRepository @Inject constructor(
     }
 
     /** [serial]'s look from Meta, or why there is none. */
-    private suspend fun fetch(serial: String, force: Boolean): Pair<GlassesLook?, LookProblem?> {
-        if (!login.source.hasCachedLogin) return null to LookProblem.LOGGED_OUT
+    private suspend fun fetch(serial: String, force: Boolean): Pair<FrameStyle?, FrameStyleFailure?> {
+        if (!login.source.hasCachedLogin) return null to FrameStyleFailure.LOGGED_OUT
         val now = System.currentTimeMillis()
         if (!force && now - (saved.value.noRecord[serial]
                 ?: 0) < RETRY_MS
-        ) return null to LookProblem.NO_RECORD
+        ) return null to FrameStyleFailure.NO_RECORD
         // Only language and country: Android adds the regional preferences to the default locale's name.
         val locale = Locale.getDefault()
             .let { if (it.country.isEmpty()) "en_US" else "${it.language}_${it.country}" }
@@ -187,7 +187,7 @@ class DefaultLookRepository @Inject constructor(
                 if (look == null) {
                     log.add("Look: Meta has no record of $serial")
                     saved.update { it.copy(noRecord = it.noRecord + (serial to now)) }
-                    null to LookProblem.NO_RECORD
+                    null to FrameStyleFailure.NO_RECORD
                 } else {
                     log.add("Look: ${look.style} ${look.color} ${look.lens}")
                     saved.update { it.copy(looks = it.looks + (serial to look)) }
@@ -198,7 +198,7 @@ class DefaultLookRepository @Inject constructor(
             },
             onFailure = {
                 log.add("Look: ${it.message}")
-                null to LookProblem.FAILED
+                null to FrameStyleFailure.FAILED
             },
         )
     }
@@ -206,7 +206,7 @@ class DefaultLookRepository @Inject constructor(
     /** By serial: what Meta said, the lenses the person chose instead, and when Meta last had no record. */
     @Serializable
     private data class Known(
-        @Serializable(LooseMap::class) val looks: Map<String, GlassesLook> = emptyMap(),
+        @Serializable(LooseMap::class) val looks: Map<String, FrameStyle> = emptyMap(),
         val lenses: Map<String, String> = emptyMap(),
         val noRecord: Map<String, Long> = emptyMap(),
     )

@@ -4,7 +4,7 @@ import com.macedonga.visor.data.assistant.DefaultHearingRepository
 import com.macedonga.visor.data.glasses.connection.DefaultGlassesRepository
 import com.macedonga.visor.data.glasses.connection.SessionWatcher
 import com.macedonga.visor.data.log.DefaultEventLogRepository
-import com.macedonga.visor.domain.model.assistant.HearingRun
+import com.macedonga.visor.domain.model.assistant.HearingAppState
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.settings.Feature
 import javax.inject.Inject
@@ -48,7 +48,7 @@ class FocusOnWear @Inject constructor(
             delay(SETTLE_MS)
             val h = hearing.state.value
             val run = h.runFor(Feature.CONVERSATION_FOCUS)
-            if (h.at >= upAt && (run == HearingRun.ON || run.paused)) return@collectLatest
+            if (h.at >= upAt && (run == HearingAppState.ON || run.paused)) return@collectLatest
             log.add("Conversation focus: the glasses were put on, starting it")
             features.startFocus()
         }

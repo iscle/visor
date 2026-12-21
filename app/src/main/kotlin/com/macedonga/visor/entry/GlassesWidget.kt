@@ -21,11 +21,11 @@ import android.widget.RemoteViews
 import androidx.compose.ui.graphics.toArgb
 import com.macedonga.visor.MainActivity
 import com.macedonga.visor.R
-import com.macedonga.visor.data.outside.Glimpse
-import com.macedonga.visor.data.outside.Outside
-import com.macedonga.visor.domain.model.glasses.Mood
+import com.macedonga.visor.data.outside.HomeSurfacePublisher
+import com.macedonga.visor.data.outside.WidgetSnapshot
+import com.macedonga.visor.domain.model.glasses.GlassesStatus
 import com.macedonga.visor.domain.model.media.PhoneShot
-import com.macedonga.visor.domain.model.setup.Place
+import com.macedonga.visor.domain.model.setup.Destination
 import com.macedonga.visor.presentation.home.countWords
 import com.macedonga.visor.presentation.home.momentDay
 import com.macedonga.visor.presentation.home.words
@@ -45,7 +45,7 @@ import kotlinx.coroutines.withContext
 class GlassesWidget : AppWidgetProvider() {
 
     @Inject
-    lateinit var outside: Outside
+    lateinit var outside: HomeSurfacePublisher
 
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) = push(context)
 
@@ -65,7 +65,7 @@ class GlassesWidget : AppWidgetProvider() {
 }
 
 /** Draw [glimpse] into every widget on the home screen: small and wide both, the launcher picks by size. */
-suspend fun Context.showWidgets(glimpse: Glimpse) {
+suspend fun Context.showWidgets(glimpse: WidgetSnapshot) {
     val manager = AppWidgetManager.getInstance(this)
     val ids = manager.getAppWidgetIds(ComponentName(this, GlassesWidget::class.java))
     if (ids.isEmpty()) return
@@ -77,11 +77,11 @@ suspend fun Context.showWidgets(glimpse: Glimpse) {
 }
 
 /** The small widget when [cover] is null, the wide one with the moment beside it otherwise. */
-private fun views(context: Context, g: Glimpse, cover: Cover?): RemoteViews {
+private fun views(context: Context, g: WidgetSnapshot, cover: Cover?): RemoteViews {
     val wide = cover != null
     val v = RemoteViews(context.packageName, if (wide) R.layout.widget_glasses_wide else R.layout.widget_glasses)
     v.setImageViewBitmap(R.id.glow, glow(g.mood, wide))
-    v.setViewVisibility(R.id.dot, if (g.mood == Mood.RECORDING) View.VISIBLE else View.GONE)
+    v.setViewVisibility(R.id.dot, if (g.mood == GlassesStatus.RECORDING) View.VISIBLE else View.GONE)
     v.setTextViewText(R.id.mood, context.getString(g.mood.words()))
     val battery = g.glasses
     if (battery != null) {
@@ -125,10 +125,10 @@ private fun moment(context: Context, v: RemoteViews, moment: List<PhoneShot>, co
     val photos = moment.count { !it.video }
     v.setTextViewText(R.id.moment_counts, context.resources.countWords(photos, moment.size - photos).joinToString(" · "))
     v.setViewVisibility(R.id.moment_counts, View.VISIBLE)
-    v.setOnClickPendingIntent(R.id.moment, open(context, Place.GALLERY))
+    v.setOnClickPendingIntent(R.id.moment, open(context, Destination.GALLERY))
 }
 
-private fun open(context: Context, where: Place?): PendingIntent {
+private fun open(context: Context, where: Destination?): PendingIntent {
     val intent = MainActivity.intent(context, where).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
     return PendingIntent.getActivity(context, where?.extra.hashCode(), intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 }
@@ -148,10 +148,10 @@ private suspend fun coverOf(context: Context, moment: List<PhoneShot>): Cover {
     return Cover(shot, bitmap).also { lastCover = it }
 }
 
-private val glows = ConcurrentHashMap<Pair<Mood, Boolean>, Bitmap>()
+private val glows = ConcurrentHashMap<Pair<GlassesStatus, Boolean>, Bitmap>()
 
 /** [mood]'s stage light as a 96 px pool, left of centre when [wide]; the launcher scales it up. */
-private fun glow(mood: Mood, wide: Boolean): Bitmap = glows.getOrPut(mood to wide) {
+private fun glow(mood: GlassesStatus, wide: Boolean): Bitmap = glows.getOrPut(mood to wide) {
     val look = mood.look(VisorColors())
     val h = 96
     val w = if (wide) h * 2 else h

@@ -35,10 +35,10 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
 import com.macedonga.visor.R
-import com.macedonga.visor.domain.model.assistant.HearingRun
+import com.macedonga.visor.domain.model.assistant.HearingAppState
 import com.macedonga.visor.domain.model.settings.ConfigState
 import com.macedonga.visor.domain.model.settings.Feature
-import com.macedonga.visor.domain.model.settings.FeatureProblem
+import com.macedonga.visor.domain.model.settings.FeatureFailure
 import com.macedonga.visor.domain.model.settings.Gate
 import com.macedonga.visor.domain.model.settings.Pin
 import com.macedonga.visor.domain.model.settings.Standing
@@ -92,14 +92,14 @@ private fun FeatureSection(all: List<Feature>, open: (NavKey) -> Unit, heading: 
                 @Composable {
                     FeatureRow(
                         f, ui.features.standings[f] ?: Standing.UNKNOWN, on = ui.features.wanted[f] == true, waits = f in ui.features.restart,
-                        running = f.page && ui.hearing.runFor(f) == HearingRun.ON, configRead = ui.features.configRead, busy = ui.features.busy,
+                        running = f.page && ui.hearing.runFor(f) == HearingAppState.ON, configRead = ui.features.configRead, busy = ui.features.busy,
                         open = open, toggle = { model.set(f, it) }, read = model::check, details = { details = f },
                     )
                 }
             }.toTypedArray(),
         )
         ui.features.problem?.let {
-            Footnote(stringResource(if (it == FeatureProblem.NOT_READ) R.string.features_not_read else R.string.features_problem), Visor.colors.signal)
+            Footnote(stringResource(if (it == FeatureFailure.NOT_READ) R.string.features_not_read else R.string.features_problem), Visor.colors.signal)
         }
     }
     details?.let { FeatureDetails(it, onDismiss = { details = null }) }
@@ -139,14 +139,14 @@ fun featureFace(feature: Feature, open: (NavKey) -> Unit, model: FeaturesViewMod
             else -> null
         }
         val words = blocker ?: when {
-            run == HearingRun.ON -> R.string.sum_on
+            run == HearingAppState.ON -> R.string.sum_on
             paused -> R.string.cf_now_paused
             else -> R.string.sum_off
         }
-        return FeatureFace(title, stringResource(words), on = run == HearingRun.ON, busy = false) {
+        return FeatureFace(title, stringResource(words), on = run == HearingAppState.ON, busy = false) {
             when {
                 blocker != null -> open(pageOf(feature))
-                run == HearingRun.ON -> model.stopHearing()
+                run == HearingAppState.ON -> model.stopHearing()
                 paused -> model.resumeHearing()
                 focus -> model.startFocus()
                 else -> model.startCorrection()

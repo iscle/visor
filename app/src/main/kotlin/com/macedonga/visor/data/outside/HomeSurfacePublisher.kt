@@ -12,10 +12,10 @@ import com.macedonga.visor.data.pairs.DefaultLastSeenRepository
 import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.di.IoDispatcher
 import com.macedonga.visor.domain.model.glasses.GlassesState
+import com.macedonga.visor.domain.model.glasses.GlassesStatus
 import com.macedonga.visor.domain.model.glasses.LastBattery
 import com.macedonga.visor.domain.model.glasses.LastPosture
 import com.macedonga.visor.domain.model.glasses.LinkState
-import com.macedonga.visor.domain.model.glasses.Mood
 import com.macedonga.visor.domain.model.glasses.mood
 import com.macedonga.visor.domain.model.glasses.restingMood
 import com.macedonga.visor.domain.model.glasses.shownBattery
@@ -37,8 +37,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** The home's status line, for outside the app: what the widget and the Quick Settings tile show. */
-data class Glimpse(
-    val mood: Mood,
+data class WidgetSnapshot(
+    val mood: GlassesStatus,
     /** Connected, so the numbers are live. */
     val here: Boolean,
     val glasses: Int?,
@@ -48,14 +48,14 @@ data class Glimpse(
     val moment: List<PhoneShot>,
 )
 
-/** Where a [Glimpse] shows outside the app: the widget and the tile. */
-interface OutsideSurfaces {
-    suspend fun show(glimpse: Glimpse)
+/** Where a [WidgetSnapshot] shows outside the app: the widget and the tile. */
+interface HomeSurfaces {
+    suspend fun show(glimpse: WidgetSnapshot)
 }
 
 /** Follows the glasses for the widget and the tile while no screen is open, in the home's words and numbers, and pushes each change to both. */
 @Singleton
-class Outside @Inject constructor(
+class HomeSurfacePublisher @Inject constructor(
     @ApplicationContext private val context: Context,
     private val albums: DefaultAlbumRepository,
     private val connection: DefaultGlassesRepository,
@@ -64,7 +64,7 @@ class Outside @Inject constructor(
     keeper: DefaultLePresenceRepository,
     live: DefaultLiveRepository,
     private val media: DefaultMediaImportRepository,
-    private val surfaces: OutsideSurfaces,
+    private val surfaces: HomeSurfaces,
     scopes: CoroutineScopes,
     @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher,
 ) {
@@ -75,7 +75,7 @@ class Outside @Inject constructor(
     @Volatile
     private var unanswered = false
 
-    val glimpse: StateFlow<Glimpse> = combine(
+    val glimpse: StateFlow<WidgetSnapshot> = combine(
         combine(connection.state, connection.running, ::Pair),
         combine(lastSeen.battery, lastSeen.posture, ::Pair),
         combine(keeper.connected, live.running, media.importing, ::Triple),
@@ -83,7 +83,7 @@ class Outside @Inject constructor(
         moment,
     ) { (state, running), (battery, posture), (nearby, liveOn, importing), paired, moment ->
         glimpseOf(state, running, battery, posture, nearby, liveOn, importing, paired, moment)
-    }.distinctUntilChanged().stateIn(scope, SharingStarted.Eagerly, Glimpse(Mood.FAR, false, null, false, null, emptyList()))
+    }.distinctUntilChanged().stateIn(scope, SharingStarted.Eagerly, WidgetSnapshot(GlassesStatus.FAR, false, null, false, null, emptyList()))
 
     init {
         scope.launch { media.saved.collect { moment.value = newestMoment() } }
@@ -122,27 +122,27 @@ class Outside @Inject constructor(
         importing: Boolean,
         paired: Boolean?,
         moment: List<PhoneShot>,
-    ): Glimpse {
+    ): WidgetSnapshot {
         // A stopped connection keeps its last state; only a running one is still talking to the glasses.
         val ready = running && state.link == LinkState.READY
         if (ready) unanswered = false
         else if (state.failure != null || state.link == LinkState.LOST) unanswered = true
         val trying = running && state.target != null && !unanswered && state.link != LinkState.DISCONNECTED
         val mood = when {
-            paired == false -> Mood.ABSENT
-            importing -> Mood.IMPORTING
-            liveOn && !ready -> Mood.RECORDING
+            paired == false -> GlassesStatus.ABSENT
+            importing -> GlassesStatus.IMPORTING
+            liveOn && !ready -> GlassesStatus.RECORDING
             ready -> state.mood(liveOn)
-            trying -> Mood.SEARCHING
+            trying -> GlassesStatus.SEARCHING
             else -> posture.restingMood(nearby)
         }
         val shown = mood.shownBattery(state.device?.battery?.takeIf { ready }, state.device?.case?.levelPercent(), battery)
-        return Glimpse(
+        return WidgetSnapshot(
             mood = mood,
             here = shown.here,
             glasses = shown.glasses,
             // Docked, they charge as far as anyone can tell from the last thing they said.
-            charging = if (shown.here) state.device?.battery?.charging == true else mood == Mood.IN_CASE,
+            charging = if (shown.here) state.device?.battery?.charging == true else mood == GlassesStatus.IN_CASE,
             case = shown.case,
             moment = moment,
         )

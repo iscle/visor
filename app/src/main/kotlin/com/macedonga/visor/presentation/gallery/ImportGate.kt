@@ -15,7 +15,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.macedonga.visor.R
-import com.macedonga.visor.domain.model.media.ImportProblem
+import com.macedonga.visor.domain.model.media.ImportFailure
 import com.macedonga.visor.presentation.common.openAppPage
 import com.macedonga.visor.util.wifiDirectAllowed
 import com.macedonga.visor.util.wifiDirectPermissions
@@ -63,15 +63,15 @@ private fun importPermissions(): Array<String> = buildSet {
 
 /** Why the last import fell short, in the phone's language. */
 @Composable
-fun importProblemText(problem: ImportProblem): String = when (problem.kind) {
-    ImportProblem.Kind.WIFI_STUCK -> stringResource(R.string.import_problem_stuck)
-    ImportProblem.Kind.WIFI_FAILED -> stringResource(R.string.import_problem_wifi)
-    ImportProblem.Kind.GLASSES_DID_NOT_JOIN -> stringResource(R.string.import_problem_join)
-    ImportProblem.Kind.NO_WIFI_SESSION -> stringResource(R.string.import_problem_session)
-    ImportProblem.Kind.WIFI_OFF -> stringResource(R.string.import_problem_wifi_off)
-    ImportProblem.Kind.NOT_ALLOWED -> stringResource(R.string.import_problem_not_allowed)
-    ImportProblem.Kind.FAILED -> stringResource(R.string.import_problem_failed)
-    ImportProblem.Kind.CUT_OFF -> stringResource(R.string.import_problem_cut_off)
-    ImportProblem.Kind.DAMAGED -> stringResource(R.string.import_problem_damaged)
-    ImportProblem.Kind.NOT_SAVED -> stringResource(R.string.import_problem_not_saved)
+fun importProblemText(problem: ImportFailure): String = when (problem.kind) {
+    ImportFailure.Kind.WIFI_STUCK -> stringResource(R.string.import_problem_stuck)
+    ImportFailure.Kind.WIFI_FAILED -> stringResource(R.string.import_problem_wifi)
+    ImportFailure.Kind.GLASSES_DID_NOT_JOIN -> stringResource(R.string.import_problem_join)
+    ImportFailure.Kind.NO_WIFI_SESSION -> stringResource(R.string.import_problem_session)
+    ImportFailure.Kind.WIFI_OFF -> stringResource(R.string.import_problem_wifi_off)
+    ImportFailure.Kind.NOT_ALLOWED -> stringResource(R.string.import_problem_not_allowed)
+    ImportFailure.Kind.FAILED -> stringResource(R.string.import_problem_failed)
+    ImportFailure.Kind.CUT_OFF -> stringResource(R.string.import_problem_cut_off)
+    ImportFailure.Kind.DAMAGED -> stringResource(R.string.import_problem_damaged)
+    ImportFailure.Kind.NOT_SAVED -> stringResource(R.string.import_problem_not_saved)
 }

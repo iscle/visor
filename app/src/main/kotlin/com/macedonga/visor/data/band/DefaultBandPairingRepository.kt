@@ -15,10 +15,10 @@ import com.macedonga.visor.data.proto.meta.btpeerconnection.PairingEvent
 import com.macedonga.visor.data.proto.meta.btpeerconnection.PairingModeReady
 import com.macedonga.visor.data.toolkit.Manifests
 import com.macedonga.visor.di.CoroutineScopes
-import com.macedonga.visor.domain.model.band.BandPairReason
+import com.macedonga.visor.domain.model.band.BandPairFailure
 import com.macedonga.visor.domain.model.band.BandPairStatus
 import com.macedonga.visor.domain.model.band.BandPairStep
-import com.macedonga.visor.domain.model.band.BandSetupReason
+import com.macedonga.visor.domain.model.band.BandSetupFailure
 import com.macedonga.visor.domain.model.band.BandSetupStatus
 import com.macedonga.visor.domain.model.glasses.GlassesLink
 import com.macedonga.visor.domain.model.glasses.LinkState
@@ -64,7 +64,7 @@ class DefaultBandPairingRepository @Inject constructor(
 ) : BandPairingRepository {
 
     private class Stop(
-        val reason: BandPairReason,
+        val reason: BandPairFailure,
         val detail: String = "",
         val unreached: Boolean = false
     ) : Exception(detail)
@@ -98,7 +98,7 @@ class DefaultBandPairingRepository @Inject constructor(
                 throw cancelled
             } catch (error: Exception) {
                 log.add("Band pairing failed: $error")
-                BandPairStatus.Failed(BandPairReason.FAILED)
+                BandPairStatus.Failed(BandPairFailure.FAILED)
             }
         } finally {
             lock.unlock()
@@ -106,8 +106,8 @@ class DefaultBandPairingRepository @Inject constructor(
     }
 
     private suspend fun run() {
-        if (connection.state.value.link != LinkState.READY) throw Stop(BandPairReason.NOT_CONNECTED)
-        val glasses = connection.pair.value ?: throw Stop(BandPairReason.NOT_CONNECTED)
+        if (connection.state.value.link != LinkState.READY) throw Stop(BandPairFailure.NOT_CONNECTED)
+        val glasses = connection.pair.value ?: throw Stop(BandPairFailure.NOT_CONNECTED)
         val fresh = bands.forGlasses(glasses) == null
         if (fresh) setUp()
         var setUpNow = fresh
@@ -194,16 +194,16 @@ class DefaultBandPairingRepository @Inject constructor(
     }
 
     private suspend fun pairWith(glasses: String) {
-        val band = bands.forGlasses(glasses) ?: throw Stop(BandPairReason.FAILED, "no band set up")
+        val band = bands.forGlasses(glasses) ?: throw Stop(BandPairFailure.FAILED, "no band set up")
         // The key the Display's lease hints name; the PAIR hint must name it too.
         val key =
-            band.publicKey?.let(ByteArray::rawPublicKey) ?: throw Stop(BandPairReason.FAILED, "no band key")
+            band.publicKey?.let(ByteArray::rawPublicKey) ?: throw Stop(BandPairFailure.FAILED, "no band key")
         val hint = key.keyHint()
         _status.value = BandPairStatus.Running(BandPairStep.BAND)
         val display = peers.refresh() ?: throw noAnswer("glasses")
         if (BtPeer.JUST_WORKS !in display.supportedPairingMethodsValueList || BtPeer.TOPOLOGY_SWITCHING !in display.supportedCapabilitiesValueList) {
             throw Stop(
-                BandPairReason.UNSUPPORTED,
+                BandPairFailure.UNSUPPORTED,
                 "methods ${display.supportedPairingMethodsValueList}, capabilities ${display.supportedCapabilitiesValueList}"
             )
         }
@@ -243,7 +243,7 @@ class DefaultBandPairingRepository @Inject constructor(
         fromDisplay: Channel<SessionEvent>,
         fromBand: Channel<SessionEvent>
     ) {
-        if (!link.startPairing()) throw Stop(BandPairReason.NO_ANSWER, "band", unreached = true)
+        if (!link.startPairing()) throw Stop(BandPairFailure.NO_ANSWER, "band", unreached = true)
         var band = bandInfo(fromBand)
         val session = UUID.randomUUID()
         val known = btPeer.lists(band, display.bleIdentityAddr) && btPeer.lists(
@@ -293,12 +293,12 @@ class DefaultBandPairingRepository @Inject constructor(
                     force = true
                 }
 
-                else -> throw Stop(BandPairReason.NO_ANSWER, "band")
+                else -> throw Stop(BandPairFailure.NO_ANSWER, "band")
             }
         }
         val mode = checkNotNull(ready)
         if (mode.bleIdentityAddr.addr.isEmpty || mode.bleAdvAddr.addr.isEmpty) throw Stop(
-            BandPairReason.FAILED,
+            BandPairFailure.FAILED,
             "the band named no address"
         )
         log.add("Band pairing: the band is in pairing mode")
@@ -376,7 +376,7 @@ class DefaultBandPairingRepository @Inject constructor(
         ) { link.sendPeer(BtPeer.GET_BLE_PAIRING_INFO, ByteArray(0)) }
         if (answer is DataXError) throw refused(answer)
         return (answer as? ServiceData)?.let { BlePairingInfo.parseFrom(it.payload) } ?: throw Stop(
-            BandPairReason.NO_ANSWER,
+            BandPairFailure.NO_ANSWER,
             "band"
         )
     }
@@ -386,13 +386,13 @@ class DefaultBandPairingRepository @Inject constructor(
         setup.start()
         val done = setup.status.first { it is BandSetupStatus.Done || it is BandSetupStatus.Failed }
         if (done is BandSetupStatus.Failed) throw when (done.reason) {
-            BandSetupReason.NOT_PAIRED -> Stop(BandPairReason.NO_BAND)
-            BandSetupReason.NO_ANSWER -> Stop(BandPairReason.NO_ANSWER, "band")
-            BandSetupReason.REFUSED -> Stop(BandPairReason.BAND_REFUSED)
-            BandSetupReason.WRONG_OWNER -> Stop(BandPairReason.WRONG_OWNER)
-            BandSetupReason.NO_GLASSES -> Stop(BandPairReason.NOT_CONNECTED)
-            BandSetupReason.BLUETOOTH_OFF, BandSetupReason.FAILED -> Stop(
-                BandPairReason.FAILED,
+            BandSetupFailure.NOT_PAIRED -> Stop(BandPairFailure.NO_BAND)
+            BandSetupFailure.NO_ANSWER -> Stop(BandPairFailure.NO_ANSWER, "band")
+            BandSetupFailure.REFUSED -> Stop(BandPairFailure.BAND_REFUSED)
+            BandSetupFailure.WRONG_OWNER -> Stop(BandPairFailure.WRONG_OWNER)
+            BandSetupFailure.NO_GLASSES -> Stop(BandPairFailure.NOT_CONNECTED)
+            BandSetupFailure.BLUETOOTH_OFF, BandSetupFailure.FAILED -> Stop(
+                BandPairFailure.FAILED,
                 done.reason.name
             )
         }
@@ -433,11 +433,11 @@ class DefaultBandPairingRepository @Inject constructor(
     }
 
     private fun refused(error: DataXError) =
-        Stop(BandPairReason.REFUSED, "0x%04X".format(Locale.ROOT, error.errorId))
+        Stop(BandPairFailure.REFUSED, "0x%04X".format(Locale.ROOT, error.errorId))
 
     private fun noAnswer(from: String) =
         Stop(
-            if (connection.state.value.link == LinkState.READY) BandPairReason.NO_ANSWER else BandPairReason.NOT_CONNECTED,
+            if (connection.state.value.link == LinkState.READY) BandPairFailure.NO_ANSWER else BandPairFailure.NOT_CONNECTED,
             from
         )
 

@@ -45,7 +45,7 @@ import com.macedonga.visor.domain.model.assistant.ANSWER_WAITS
 import com.macedonga.visor.domain.model.assistant.AssistantConfig
 import com.macedonga.visor.domain.model.assistant.AssistantPhase
 import com.macedonga.visor.domain.model.assistant.CHATGPT_USAGE
-import com.macedonga.visor.domain.model.assistant.ChatGptRefusal
+import com.macedonga.visor.domain.model.assistant.ChatGptFailure
 import com.macedonga.visor.domain.model.assistant.ChatGptSignIn
 import com.macedonga.visor.domain.model.assistant.ModelInfo
 import com.macedonga.visor.domain.model.assistant.ModelRefused
@@ -791,10 +791,10 @@ private fun ChatGptRow(
         sub = if (signIn is ChatGptSignIn.Waiting) stringResource(R.string.mcp_finish_in_browser) else null,
         problem = failed?.let {
             when (it.why) {
-                ChatGptRefusal.DECLINED -> stringResource(R.string.ai_chatgpt_declined)
-                ChatGptRefusal.NOT_ELIGIBLE -> stringResource(R.string.ai_chatgpt_not_eligible)
-                ChatGptRefusal.EXPIRED -> stringResource(R.string.ai_chatgpt_expired)
-                ChatGptRefusal.OTHER -> stringResource(R.string.ai_chatgpt_failed, it.words)
+                ChatGptFailure.DECLINED -> stringResource(R.string.ai_chatgpt_declined)
+                ChatGptFailure.NOT_ELIGIBLE -> stringResource(R.string.ai_chatgpt_not_eligible)
+                ChatGptFailure.EXPIRED -> stringResource(R.string.ai_chatgpt_expired)
+                ChatGptFailure.OTHER -> stringResource(R.string.ai_chatgpt_failed, it.words)
             }
         },
     ) {

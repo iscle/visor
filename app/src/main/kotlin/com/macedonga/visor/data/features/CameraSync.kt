@@ -8,7 +8,7 @@ import com.macedonga.visor.data.log.DefaultEventLogRepository
 import com.macedonga.visor.data.media.DefaultGlassesConfigRepository
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.settings.GLASSES_CAMERA_KEYS
-import com.macedonga.visor.domain.model.settings.Kind
+import com.macedonga.visor.domain.model.settings.SettingKind
 import com.macedonga.visor.domain.model.settings.same
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
@@ -66,12 +66,12 @@ class LandscapeKeeper @Inject constructor(
             connection.state.map { it.link == LinkState.READY }.distinctUntilChanged(),
             settings.state.map { s ->
                 // Unknown until the first read; never stored, the camera takes portrait.
-                if (s.readAt == null) null else Kind.INT.same(s.pending[ASPECT] ?: s.stored[ASPECT] ?: settings.catalogue[ASPECT]?.default, "1")
+                if (s.readAt == null) null else SettingKind.INT.same(s.pending[ASPECT] ?: s.stored[ASPECT] ?: settings.catalogue[ASPECT]?.default, "1")
             }.distinctUntilChanged(),
         ) { ready, on -> on.takeIf { ready } }.collectLatest { on ->
             on ?: return@collectLatest
             val legacy = settings.state.value.pending[LANDSCAPE_MODE] ?: settings.value(LANDSCAPE_MODE)
-            if (!Kind.BOOL.same(legacy, on.toString()) && settings.write(LANDSCAPE_MODE, on.toString())) {
+            if (!SettingKind.BOOL.same(legacy, on.toString()) && settings.write(LANDSCAPE_MODE, on.toString())) {
                 log.add("Camera: landscape mode follows Media orientation, ${if (on) "on" else "off"}")
             }
             if (!on) return@collectLatest

@@ -18,7 +18,7 @@ import kotlin.math.sign
 import kotlin.math.truncate
 
 /** A script function: its body, the args bound in front of a call's, and the context it resolves names in. */
-class Lambda(val body: Expr, val bound: List<Any?>, val ctx: Ctx)
+class Lambda(val body: Expr, val bound: List<Any?>, val ctx: ScriptContext)
 
 /** `bk.action.ref.Make`: a mutable cell. */
 class Ref(var value: Any?)
@@ -26,7 +26,7 @@ class Ref(var value: Any?)
 class BloksException(message: String) : Exception(message)
 
 /** Where a script resolves its `#id` scripts and sends everything that is not a pure built-in. */
-interface Ctx {
+interface ScriptContext {
     fun script(id: String): Lambda
 
     fun extension(interpreter: Interpreter, name: String, args: List<Any?>): Any?
@@ -48,7 +48,7 @@ class Interpreter {
     fun drainCounts(): Map<String, Int> = HashMap(counts).also { counts.clear() }
 
     /** A top-level script with the given frame. */
-    fun run(expr: Expr, ctx: Ctx, args: List<Any?> = emptyList()): Any? = framed(args.toMutableList()) { eval(expr, ctx) }
+    fun run(expr: Expr, ctx: ScriptContext, args: List<Any?> = emptyList()): Any? = framed(args.toMutableList()) { eval(expr, ctx) }
 
     fun call(fn: Any?, args: List<Any?>): Any? {
         val f = fn as? Lambda ?: throw BloksException("not a function: ${kind(fn)}")
@@ -66,12 +66,12 @@ class Interpreter {
 
     internal val frame: MutableList<Any?> get() = frames.last()
 
-    fun eval(e: Expr, ctx: Ctx): Any? = when (e) {
+    fun eval(e: Expr, ctx: ScriptContext): Any? = when (e) {
         is Lit -> e.value
         is Call -> if (e.local != null) call(ctx.script(e.local), e.args.map { eval(it, ctx) }) else special(e, ctx)
     }
 
-    private fun special(c: Call, ctx: Ctx): Any? {
+    private fun special(c: Call, ctx: ScriptContext): Any? {
         val a = c.args
         fun arg(i: Int): Any? = if (i < a.size) eval(a[i], ctx) else null
         val name = Functions.name(c.fn)

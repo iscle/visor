@@ -27,11 +27,11 @@ import com.macedonga.visor.domain.model.assistant.TurnSource
 import com.macedonga.visor.domain.model.display.CaptionLine
 import com.macedonga.visor.domain.model.display.CaptionsState
 import com.macedonga.visor.domain.model.display.SavedCaptions
-import com.macedonga.visor.domain.model.glasses.Battery
 import com.macedonga.visor.domain.model.glasses.DeviceInfo
 import com.macedonga.visor.domain.model.glasses.DeviceState
+import com.macedonga.visor.domain.model.glasses.FrameStyle
+import com.macedonga.visor.domain.model.glasses.GlassesBattery
 import com.macedonga.visor.domain.model.glasses.GlassesLink
-import com.macedonga.visor.domain.model.glasses.GlassesLook
 import com.macedonga.visor.domain.model.glasses.GlassesState
 import com.macedonga.visor.domain.model.glasses.GlassesTarget
 import com.macedonga.visor.domain.model.glasses.LinkState
@@ -43,7 +43,7 @@ import com.macedonga.visor.domain.model.media.Capture
 import com.macedonga.visor.domain.model.media.CaptureType
 import com.macedonga.visor.domain.model.media.Edit
 import com.macedonga.visor.domain.model.media.Kept
-import com.macedonga.visor.domain.model.media.Place
+import com.macedonga.visor.domain.model.media.LocationFix
 import com.macedonga.visor.kit.protocol.Scope
 import com.macedonga.visor.testScopes
 import java.io.File
@@ -174,13 +174,13 @@ class StoredJsonTest {
 
     @Test fun `place log`() {
         val p = PlaceLog(context)
-        p.record(Place(1_700_000_000_000, 45.0, -9.5, 12.5f))
-        p.record(Place(1_700_000_900_001, 0.1, 1e-7, 3f))
+        p.record(LocationFix(1_700_000_000_000, 45.0, -9.5, 12.5f))
+        p.record(LocationFix(1_700_000_900_001, 0.1, 1e-7, 3f))
         Golden.check("stored/places", file("places.json").readText())
-        assertEquals(Place(1_700_000_000_000, 45.0, -9.5, 12.5f), PlaceLog(context).near(1_700_000_000_005))
-        assertEquals(Place(1_700_000_900_001, 0.1, 1e-7, 3f), PlaceLog(context).near(1_700_000_900_001))
+        assertEquals(LocationFix(1_700_000_000_000, 45.0, -9.5, 12.5f), PlaceLog(context).near(1_700_000_000_005))
+        assertEquals(LocationFix(1_700_000_900_001, 0.1, 1e-7, 3f), PlaceLog(context).near(1_700_000_900_001))
         file("places.json").writeText("""[["5","1.5",2,"3"]]""")
-        assertEquals(Place(5, 1.5, 2.0, 3f), PlaceLog(context).near(5))
+        assertEquals(LocationFix(5, 1.5, 2.0, 3f), PlaceLog(context).near(5))
         file("places.json").writeText("[[5,1,2,3],[6,1")
         assertNull(PlaceLog(context).near(5))
     }
@@ -188,7 +188,7 @@ class StoredJsonTest {
     @Test fun `place log - a bad entry loses only itself`() {
         for (bad in listOf("[6,1]", "null", "[6,1,null,3]", "[\"x\",1,2,3]", "{}")) {
             file("places.json").writeText("[$bad,[5,1,2,3]]")
-            assertEquals(bad, Place(5, 1.0, 2.0, 3f), PlaceLog(context).near(6))
+            assertEquals(bad, LocationFix(5, 1.0, 2.0, 3f), PlaceLog(context).near(6))
         }
     }
 
@@ -401,8 +401,8 @@ class StoredJsonTest {
         val whole = """{"style":"wayfarer","styleName":"Wayfarer \"M\"","color":"black","colorName":"Nero / lucido","lens":"clear","lensName":"Clear","size":"L"}"""
         AppDisk.leave(Shelf.PAIRS, "looks", """{"looks":{"A":$whole,"B":{"style":null,"x":1},"C":5},"lenses":{"A":"my lens"},"noRecord":{"E":5}}""")
         val l = restarted().looks()
-        val a = GlassesLook("wayfarer", "Wayfarer \"M\"", "black", "Nero / lucido", "my lens", "my lens", "L")
-        assertEquals(mapOf("A" to a, "B" to GlassesLook(null, null, null, null, null, null, null)), l.all.value)
+        val a = FrameStyle("wayfarer", "Wayfarer \"M\"", "black", "Nero / lucido", "my lens", "my lens", "L")
+        assertEquals(mapOf("A" to a, "B" to FrameStyle(null, null, null, null, null, null, null)), l.all.value)
         l.setLens("A", null)
         assertEquals(a.copy(lens = "clear", lensName = "Clear"), l.all.value["A"])
         assertNull(restarted().looks().lensChoice("A"))
@@ -413,7 +413,7 @@ class StoredJsonTest {
         l.record(
             GlassesState(
                 GlassesTarget(GlassesLink.Bluetooth("AA:BB:CC:DD:EE:01"), "S1"), link = LinkState.READY, info = DeviceInfo("Meta/x/stella:14/i/1:user/release-keys", "S1"),
-                device = DeviceState(battery = Battery(81, true, "", "", 4.0, 31.0), hinge = "CLOSED", storage = Storage(9_000, 30_000), volume = Volume(3, 40, "")),
+                device = DeviceState(battery = GlassesBattery(81, true, "", "", 4.0, 31.0), hinge = "CLOSED", storage = Storage(9_000, 30_000), volume = Volume(3, 40, "")),
             ),
         )
         Golden.check("stored/last-seen", AppDisk.saved(Shelf.PAIRS, "pairs_seen")) { Golden.hide(it, "at", Golden.MILLIS) }

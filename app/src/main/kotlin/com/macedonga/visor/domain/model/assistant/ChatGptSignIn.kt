@@ -5,7 +5,7 @@ sealed interface ChatGptSignIn {
     data object Idle : ChatGptSignIn
     data class Waiting(val url: String) : ChatGptSignIn
     data object Finishing : ChatGptSignIn
-    data class Failed(val why: ChatGptRefusal, val words: String = "") : ChatGptSignIn
+    data class Failed(val why: ChatGptFailure, val words: String = "") : ChatGptSignIn
 }
 
-enum class ChatGptRefusal { DECLINED, NOT_ELIGIBLE, EXPIRED, OTHER }
+enum class ChatGptFailure { DECLINED, NOT_ELIGIBLE, EXPIRED, OTHER }

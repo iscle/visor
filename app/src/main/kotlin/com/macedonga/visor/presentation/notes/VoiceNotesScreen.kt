@@ -1,7 +1,9 @@
 package com.macedonga.visor.presentation.notes
 
 import android.text.format.DateUtils
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -20,7 +22,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.macedonga.visor.R
 import com.macedonga.visor.domain.model.assistant.NoteAsk
-import com.macedonga.visor.domain.model.assistant.NoteState
+import com.macedonga.visor.domain.model.assistant.NotePhase
 import com.macedonga.visor.domain.model.assistant.VoiceNote
 import com.macedonga.visor.presentation.components.ActionPill
 import com.macedonga.visor.presentation.components.Footnote
@@ -34,8 +36,6 @@ import com.macedonga.visor.presentation.components.VisorSheet
 import com.macedonga.visor.presentation.components.WidePill
 import com.macedonga.visor.presentation.settings.components.SettingsPage
 import com.macedonga.visor.presentation.theme.Visor
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Arrangement
 
 /** The glasses' voice notes, written down on the phone and summed up by the wearer's own model. */
 @Composable
@@ -45,7 +45,7 @@ fun VoiceNotesScreen(model: VoiceNotesViewModel = hiltViewModel()) {
     var open by rememberSaveable { mutableStateOf<String?>(null) }
     var renaming by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
-    val recording = ui.notes.firstOrNull { it.state == NoteState.RECORDING || it.state == NoteState.PAUSED }
+    val recording = ui.notes.firstOrNull { it.state == NotePhase.RECORDING || it.state == NotePhase.PAUSED }
 
     SettingsPage(
         stringResource(R.string.notes_title),
@@ -64,7 +64,7 @@ fun VoiceNotesScreen(model: VoiceNotesViewModel = hiltViewModel()) {
                 if (recording == null) {
                     WidePill(stringResource(R.string.notes_start), model::start, Modifier.padding(horizontal = SIDE).padding(top = 8.dp), enabled = ui.ask == NoteAsk.IDLE || ui.ask == NoteAsk.NO_ANSWER || ui.ask == NoteAsk.NOT_CONNECTED)
                 } else {
-                    val paused = recording.state == NoteState.PAUSED
+                    val paused = recording.state == NotePhase.PAUSED
                     Row(Modifier.padding(horizontal = SIDE).padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         WidePill(stringResource(if (paused) R.string.notes_resume else R.string.notes_pause), { model.pause(!paused) }, Modifier.weight(1f), quiet = true)
                         WidePill(stringResource(R.string.notes_stop), model::stop, Modifier.weight(1f), enabled = ui.ask != NoteAsk.STOPPING)
@@ -95,11 +95,11 @@ fun VoiceNotesScreen(model: VoiceNotesViewModel = hiltViewModel()) {
                                 DateUtils.getRelativeTimeSpanString(n.startedAt, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString(),
                                 onClick = { open = n.id },
                                 sub = when (n.state) {
-                                    NoteState.SUMMARIZING -> stringResource(R.string.notes_summarizing)
-                                    NoteState.FAILED -> stringResource(R.string.notes_failed)
+                                    NotePhase.SUMMARIZING -> stringResource(R.string.notes_summarizing)
+                                    NotePhase.FAILED -> stringResource(R.string.notes_failed)
                                     else -> if (n.transcript.isBlank()) stringResource(R.string.notes_nothing_heard) else n.summary.lineSequence().firstOrNull()?.take(120)
                                 },
-                                busy = n.state == NoteState.SUMMARIZING,
+                                busy = n.state == NotePhase.SUMMARIZING,
                             )
                         }
                     }.toTypedArray())
@@ -116,8 +116,8 @@ private fun NoteSheet(n: VoiceNote, onRename: () -> Unit, onRetry: () -> Unit, o
             SheetTitle(
                 n.title.ifBlank { stringResource(R.string.notes_untitled) },
                 when {
-                    n.state == NoteState.FAILED -> listOfNotNull(stringResource(R.string.notes_failed), n.problem).joinToString(": ")
-                    n.transcript.isBlank() && n.state == NoteState.DONE -> stringResource(R.string.notes_nothing_heard)
+                    n.state == NotePhase.FAILED -> listOfNotNull(stringResource(R.string.notes_failed), n.problem).joinToString(": ")
+                    n.transcript.isBlank() && n.state == NotePhase.DONE -> stringResource(R.string.notes_nothing_heard)
                     else -> null
                 },
             )
@@ -136,7 +136,7 @@ private fun NoteSheet(n: VoiceNote, onRename: () -> Unit, onRetry: () -> Unit, o
             }
             Row(Modifier.padding(horizontal = SIDE).padding(top = 20.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 ActionPill(stringResource(R.string.notes_rename), onRename)
-                if (n.state == NoteState.FAILED || n.state == NoteState.DONE && n.transcript.isNotBlank()) ActionPill(stringResource(R.string.notes_summarize_again), onRetry, quiet = true)
+                if (n.state == NotePhase.FAILED || n.state == NotePhase.DONE && n.transcript.isNotBlank()) ActionPill(stringResource(R.string.notes_summarize_again), onRetry, quiet = true)
                 ActionPill(stringResource(R.string.notes_delete), onDelete, quiet = true)
             }
         }

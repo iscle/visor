@@ -15,7 +15,7 @@ import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.macedonga.visor.R
-import com.macedonga.visor.domain.model.glasses.RingState
+import com.macedonga.visor.domain.model.glasses.RingPhase
 import com.macedonga.visor.presentation.components.Footnote
 import com.macedonga.visor.presentation.components.Rows
 import com.macedonga.visor.presentation.components.SIDE
@@ -59,13 +59,13 @@ fun FindMyScreen(model: FindMyViewModel = hiltViewModel()) {
         }
         item(key = "sound") {
             Column(Modifier.padding(horizontal = SIDE).padding(top = 24.dp)) {
-                val ringing = ui.ring == RingState.RINGING
+                val ringing = ui.ring == RingPhase.RINGING
                 WidePill(
                     stringResource(if (ringing) R.string.findmy_stop else R.string.findmy_play),
                     { if (ringing) model.stop() else model.ring() },
                     quiet = ringing,
-                    busy = ui.ring == RingState.ASKING || ui.ring == RingState.STOPPING,
-                    enabled = ui.ring != RingState.UNSUPPORTED,
+                    busy = ui.ring == RingPhase.ASKING || ui.ring == RingPhase.STOPPING,
+                    enabled = ui.ring != RingPhase.UNSUPPORTED,
                 )
                 ringWords(ui.ring, ui.connected)?.let { (words, warn) ->
                     Text(stringResource(words), style = Visor.type.label, color = if (warn) Visor.colors.signal else Visor.colors.textSecondary, modifier = Modifier.padding(top = 10.dp))
@@ -75,12 +75,12 @@ fun FindMyScreen(model: FindMyViewModel = hiltViewModel()) {
     }
 }
 
-private fun ringWords(ring: RingState, connected: Boolean): Pair<Int, Boolean>? = when (ring) {
-    RingState.RINGING -> R.string.findmy_ringing to false
-    RingState.QUEUED -> R.string.findmy_queued to false
-    RingState.UNSUPPORTED -> R.string.findmy_unsupported to true
-    RingState.REFUSED -> R.string.findmy_refused to true
-    RingState.FAILED -> R.string.findmy_failed to true
-    RingState.NOT_CONNECTED -> R.string.findmy_away to true
+private fun ringWords(ring: RingPhase, connected: Boolean): Pair<Int, Boolean>? = when (ring) {
+    RingPhase.RINGING -> R.string.findmy_ringing to false
+    RingPhase.QUEUED -> R.string.findmy_queued to false
+    RingPhase.UNSUPPORTED -> R.string.findmy_unsupported to true
+    RingPhase.REFUSED -> R.string.findmy_refused to true
+    RingPhase.FAILED -> R.string.findmy_failed to true
+    RingPhase.NOT_CONNECTED -> R.string.findmy_away to true
     else -> if (!connected) R.string.findmy_away to false else null
 }

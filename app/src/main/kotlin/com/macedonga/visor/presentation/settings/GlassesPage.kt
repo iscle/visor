@@ -27,11 +27,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
 import com.macedonga.visor.R
 import com.macedonga.visor.domain.model.account.LoginStatus
+import com.macedonga.visor.domain.model.glasses.FrameStyleFailure
 import com.macedonga.visor.domain.model.glasses.GlassesLink
 import com.macedonga.visor.domain.model.glasses.GlassesTarget
 import com.macedonga.visor.domain.model.glasses.LENS_NAMES
 import com.macedonga.visor.domain.model.glasses.LinkState
-import com.macedonga.visor.domain.model.glasses.LookProblem
 import com.macedonga.visor.domain.model.glasses.PAIR_NAME_KEY
 import com.macedonga.visor.domain.model.glasses.PAIR_NAME_MAX
 import com.macedonga.visor.domain.model.glasses.parseBuild
@@ -161,7 +161,7 @@ fun GlassesPage(open: (NavKey) -> Unit, model: GlassesPageViewModel = hiltViewMo
                             value = ui.look?.let { it.styleName ?: it.style } ?: if (ui.lookAsking) null else stringResource(R.string.settings_unknown),
                             busy = ui.lookAsking,
                         ) {
-                            if (ui.look == null && !ui.lookAsking && ui.lookProblem == LookProblem.FAILED) {
+                            if (ui.look == null && !ui.lookAsking && ui.lookProblem == FrameStyleFailure.FAILED) {
                                 ActionPill(stringResource(R.string.try_again), model::retryLook, quiet = true, modifier = Modifier.padding(start = 12.dp))
                             }
                         }

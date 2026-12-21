@@ -3,7 +3,7 @@ package com.macedonga.visor
 import android.content.ComponentName
 import android.content.Intent
 import androidx.test.core.app.ApplicationProvider
-import com.macedonga.visor.domain.model.setup.Place
+import com.macedonga.visor.domain.model.setup.Destination
 import com.macedonga.visor.entry.DeveloperActivity
 import com.macedonga.visor.entry.DeveloperReceiver
 import com.macedonga.visor.entry.EntryComponents
@@ -41,8 +41,8 @@ class EntryComponentsTest {
         val toolkit = components.toolkitScreen()
         assertEquals(ComponentName(app, ToolkitActivity::class.java), toolkit.component)
         assertNotEquals(0, toolkit.flags and Intent.FLAG_ACTIVITY_NEW_TASK)
-        val gallery = components.screen(Place.GALLERY)
+        val gallery = components.screen(Destination.GALLERY)
         assertEquals(ComponentName(app, MainActivity::class.java), gallery.component)
-        assertEquals(MainActivity.intent(app, Place.GALLERY).extras?.keySet(), gallery.extras?.keySet())
+        assertEquals(MainActivity.intent(app, Destination.GALLERY).extras?.keySet(), gallery.extras?.keySet())
     }
 }

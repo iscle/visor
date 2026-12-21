@@ -73,17 +73,17 @@ import coil3.imageLoader
 import com.macedonga.visor.R
 import com.macedonga.visor.domain.model.glasses.CRITICAL_PERCENT
 import com.macedonga.visor.domain.model.glasses.Diagnosis
+import com.macedonga.visor.domain.model.glasses.FrameStyle
 import com.macedonga.visor.domain.model.glasses.GlassesFacts
 import com.macedonga.visor.domain.model.glasses.GlassesLink
-import com.macedonga.visor.domain.model.glasses.GlassesLook
 import com.macedonga.visor.domain.model.glasses.GlassesState
+import com.macedonga.visor.domain.model.glasses.GlassesStatus
 import com.macedonga.visor.domain.model.glasses.LastBattery
 import com.macedonga.visor.domain.model.glasses.LinkState
-import com.macedonga.visor.domain.model.glasses.Mood
 import com.macedonga.visor.domain.model.glasses.PairSeen
 import com.macedonga.visor.domain.model.glasses.shownBattery
 import com.macedonga.visor.domain.model.media.Capture
-import com.macedonga.visor.domain.model.media.ImportProblem
+import com.macedonga.visor.domain.model.media.ImportFailure
 import com.macedonga.visor.domain.model.media.PhoneShot
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.common.openAppPage
@@ -157,7 +157,7 @@ fun Greeting(firstName: String?, modifier: Modifier = Modifier) {
 @Composable
 fun StatusPill(
     state: GlassesState,
-    mood: Mood,
+    mood: GlassesStatus,
     remembered: LastBattery?,
     modifier: Modifier = Modifier,
     paired: Boolean? = null,
@@ -204,7 +204,7 @@ fun StatusPill(
             .padding(horizontal = 16.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (mood == Mood.RECORDING) {
+        if (mood == GlassesStatus.RECORDING) {
             Box(Modifier
                 .size(7.dp)
                 .clip(RoundedCornerShape(50))
@@ -212,7 +212,7 @@ fun StatusPill(
             Spacer(Modifier.size(8.dp))
         }
         if (!here) {
-            if (mood == Mood.IN_CASE) {
+            if (mood == GlassesStatus.IN_CASE) {
                 Icon(
                     VisorIcons.Bolt,
                     null,
@@ -269,7 +269,7 @@ fun StatusPill(
 /** A pair not connected, in one capsule: how it is or when it last said, its batteries as last read, and Connect. */
 @Composable
 fun OtherPairPill(
-    mood: Mood,
+    mood: GlassesStatus,
     seen: PairSeen?,
     peeking: Boolean,
     onConnect: (() -> Unit)?,
@@ -431,7 +431,7 @@ fun PairName(name: String, onRename: () -> Unit, modifier: Modifier = Modifier) 
 
 /** What to call a pair: the name it gave itself, else its frame and colour as Meta has them. */
 @Composable
-fun pairName(seen: PairSeen?, look: GlassesLook?): String =
+fun pairName(seen: PairSeen?, look: FrameStyle?): String =
     seen?.name ?: look?.styleName?.let { style ->
         look.colorName?.let {
             stringResource(
@@ -504,7 +504,7 @@ fun WaitingCard(
     progress: Float,
     onImport: () -> Unit,
     modifier: Modifier,
-    problem: ImportProblem? = null,
+    problem: ImportFailure? = null,
     overBluetooth: Boolean = false,
     // The glasses start an import over Bluetooth: without the link, Import does nothing (#182).
     ready: Boolean = true,
@@ -938,17 +938,17 @@ private fun RefusedCapsule(text: String, onClick: () -> Unit, modifier: Modifier
     }
 }
 
-fun Mood.words(): Int = when (this) {
-    Mood.ABSENT -> R.string.mood_absent
-    Mood.FAR -> R.string.mood_far
-    Mood.SEARCHING -> R.string.mood_searching
-    Mood.CONNECTED -> R.string.mood_connected
-    Mood.CHARGING -> R.string.mood_charging
-    Mood.RECORDING, Mood.GOING_LIVE -> R.string.mood_recording
-    Mood.LOW_BATTERY -> R.string.mood_low_battery
-    Mood.IMPORTING -> R.string.mood_importing
-    Mood.ASLEEP -> R.string.mood_asleep
-    Mood.IN_CASE -> R.string.mood_in_case
+fun GlassesStatus.words(): Int = when (this) {
+    GlassesStatus.ABSENT -> R.string.mood_absent
+    GlassesStatus.FAR -> R.string.mood_far
+    GlassesStatus.SEARCHING -> R.string.mood_searching
+    GlassesStatus.CONNECTED -> R.string.mood_connected
+    GlassesStatus.CHARGING -> R.string.mood_charging
+    GlassesStatus.RECORDING, GlassesStatus.GOING_LIVE -> R.string.mood_recording
+    GlassesStatus.LOW_BATTERY -> R.string.mood_low_battery
+    GlassesStatus.IMPORTING -> R.string.mood_importing
+    GlassesStatus.ASLEEP -> R.string.mood_asleep
+    GlassesStatus.IN_CASE -> R.string.mood_in_case
 }
 
 // A reading newer than this, from a quick look, counts as now.

@@ -6,7 +6,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.macedonga.visor.domain.model.account.LoginStatus
-import com.macedonga.visor.domain.model.band.BandErrand
+import com.macedonga.visor.domain.model.band.BandOutcome
 import com.macedonga.visor.domain.model.band.BandPairStatus
 import com.macedonga.visor.domain.model.glasses.GlassesTarget
 import com.macedonga.visor.domain.model.glasses.LinkState
@@ -307,7 +307,7 @@ interface OnboardingActions {
     fun otherAccount()
     fun toBand()
     fun resetBand()
-    suspend fun setWrist(left: Boolean): BandErrand
+    suspend fun setWrist(left: Boolean): BandOutcome
     fun pairBand()
 }
 

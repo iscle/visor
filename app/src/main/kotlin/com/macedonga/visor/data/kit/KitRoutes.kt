@@ -22,20 +22,20 @@ import com.macedonga.visor.data.glasses.protocol.Dat
 import com.macedonga.visor.data.glasses.protocol.ServiceId
 import com.macedonga.visor.data.live.DefaultLiveRepository
 import com.macedonga.visor.data.media.DefaultMediaImportRepository
+import com.macedonga.visor.data.pairs.DefaultFrameStyleRepository
 import com.macedonga.visor.data.pairs.DefaultLastSeenRepository
-import com.macedonga.visor.data.pairs.DefaultLookRepository
 import com.macedonga.visor.data.pairs.DefaultPairRepository
 import com.macedonga.visor.data.proto.dat.InputEvent
 import com.macedonga.visor.data.proto.meta.coreux.session.experimental.proto.SessionInput
 import com.macedonga.visor.data.toolkit.BriefingCards
 import com.macedonga.visor.data.toolkit.ToolkitSession
-import com.macedonga.visor.domain.model.band.BandErrand
 import com.macedonga.visor.domain.model.band.BandGesture
+import com.macedonga.visor.domain.model.band.BandOutcome
 import com.macedonga.visor.domain.model.band.BandState
 import com.macedonga.visor.domain.model.display.PrompterLook
 import com.macedonga.visor.domain.model.display.PrompterPhase
 import com.macedonga.visor.domain.model.glasses.CAMERA_VIDEO_STARTED
-import com.macedonga.visor.domain.model.glasses.GlassesLook as MetaLook
+import com.macedonga.visor.domain.model.glasses.FrameStyle as MetaLook
 import com.macedonga.visor.domain.model.glasses.GlassesState
 import com.macedonga.visor.domain.model.glasses.HINGE_CLOSED
 import com.macedonga.visor.domain.model.glasses.KnownPair
@@ -127,7 +127,7 @@ class KitRoutes @Inject constructor(
     private val notices: KitNotices,
     private val developer: DefaultDeveloperRepository,
     private val pairs: DefaultPairRepository,
-    private val looks: DefaultLookRepository,
+    private val looks: DefaultFrameStyleRepository,
     private val live: DefaultLiveRepository,
     private val kitLive: KitLive,
     private val transcripts: KitTranscripts,
@@ -255,13 +255,13 @@ class KitRoutes @Inject constructor(
         answer(Methods.BAND_BUZZ) { _, request ->
             requireBand()
             when (band.vibrate(request.durationMs.toLong(), request.strength)) {
-                BandErrand.DONE, BandErrand.NOT_CHANGED -> Unit
-                BandErrand.NO_ANSWER -> throw KitException(
+                BandOutcome.DONE, BandOutcome.NOT_CHANGED -> Unit
+                BandOutcome.NO_ANSWER -> throw KitException(
                     ErrorCode.NOT_CONNECTED,
                     "The band did not come up in time."
                 )
 
-                BandErrand.REFUSED -> throw KitException(
+                BandOutcome.REFUSED -> throw KitException(
                     ErrorCode.REFUSED,
                     "The band refused the buzz."
                 )

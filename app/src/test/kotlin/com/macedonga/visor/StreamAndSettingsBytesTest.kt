@@ -17,9 +17,9 @@ import com.macedonga.visor.data.proto.meta.media.stream.proto.ConfigureAudioStre
 import com.macedonga.visor.data.proto.meta.media.stream.proto.copy
 import com.macedonga.visor.data.proto.meta.media.stream.proto.videoConfig
 import com.macedonga.visor.data.proto.meta.rldrive.core.message.RLDriveMessage
-import com.macedonga.visor.domain.model.settings.Kind
 import com.macedonga.visor.domain.model.settings.ProtoField
 import com.macedonga.visor.domain.model.settings.SettingInfo
+import com.macedonga.visor.domain.model.settings.SettingKind
 import com.macedonga.visor.domain.model.settings.encodeProto
 import com.macedonga.visor.domain.model.settings.parseProto
 import org.junit.Assert.*
@@ -97,11 +97,11 @@ class StreamAndSettingsBytesTest {
 
     @Test
     fun `a setting's value as the glasses take it`() {
-        fun write(kind: Kind, value: String, field: Int? = 12) = SettingInfo("k", field, kind, null, null, true).encodeWrite(value)
-        pin("setting true", write(Kind.BOOL, "true")!!); pin("setting false", write(Kind.BOOL, "false")!!)
-        pin("setting int", write(Kind.INT, " 300 ")!!); pin("setting negative int", write(Kind.INT, "-1")!!)
-        pin("setting text", write(Kind.STR, "\u00e9 ")!!); pin("setting float", write(Kind.FLOAT, "-0.5")!!)
-        assertNull(write(Kind.INT, "x")); assertNull(write(Kind.FLOAT, "x")); assertNull(write(Kind.BOOL, "true", field = null))
+        fun write(kind: SettingKind, value: String, field: Int? = 12) = SettingInfo("k", field, kind, null, null, true).encodeWrite(value)
+        pin("setting true", write(SettingKind.BOOL, "true")!!); pin("setting false", write(SettingKind.BOOL, "false")!!)
+        pin("setting int", write(SettingKind.INT, " 300 ")!!); pin("setting negative int", write(SettingKind.INT, "-1")!!)
+        pin("setting text", write(SettingKind.STR, "\u00e9 ")!!); pin("setting float", write(SettingKind.FLOAT, "-0.5")!!)
+        assertNull(write(SettingKind.INT, "x")); assertNull(write(SettingKind.FLOAT, "x")); assertNull(write(SettingKind.BOOL, "true", field = null))
     }
 
     @Test

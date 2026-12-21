@@ -15,7 +15,7 @@ import com.macedonga.visor.data.proto.meta.smartglass.voicenotes.voiceMemoDetail
 import com.macedonga.visor.data.proto.meta.smartglass.voicenotes.voiceMemoHistoryRequest
 import com.macedonga.visor.data.proto.oculus.snappmanager.CompanionDeviceStartApp
 import com.macedonga.visor.data.proto.oculus.snappmanager.CompanionDeviceStopApp
-import com.macedonga.visor.domain.model.assistant.NoteState
+import com.macedonga.visor.domain.model.assistant.NotePhase
 import com.macedonga.visor.domain.model.assistant.NoteSummary
 import com.macedonga.visor.domain.model.assistant.VoiceNote
 import com.macedonga.visor.domain.model.glasses.LinkState
@@ -72,7 +72,7 @@ class VoiceNoteTest {
         assertTrue(VoiceNotesAck.parseFrom(ok.payload).isSuccess)
 
         line.ask(notes, DefaultVoiceNoteRepository.SVC, 1, inviteToJoin { sessionId = "s1"; timestampMs = 1_000; status = InviteToJoin.Status.SESSION_STATUS_ACTIVE }.toByteArray())
-        until("recording") { notes.notes.value.singleOrNull()?.state == NoteState.RECORDING }
+        until("recording") { notes.notes.value.singleOrNull()?.state == NotePhase.RECORDING }
         assertTrue(notes.onStream(DefaultVoiceNoteRepository.MT_HEADER, voiceMemoStreamHeader { requestId = "r1"; language = "en_US" }.toByteArray()))
         until("ears ready") { ears != null }
         assertTrue(notes.onStream(DefaultVoiceNoteRepository.MT_AUDIO, "buy milk".toByteArray()))
@@ -80,11 +80,11 @@ class VoiceNoteTest {
         until("written down") { notes.notes.value.single().transcript == "buy milk\nand bread" }
 
         line.ask(notes, DefaultVoiceNoteRepository.SVC, 1, inviteToJoin { sessionId = "s1"; status = InviteToJoin.Status.SESSION_STATUS_PAUSED }.toByteArray())
-        until("paused") { notes.notes.value.single().state == NoteState.PAUSED }
+        until("paused") { notes.notes.value.single().state == NotePhase.PAUSED }
 
         line.ask(notes, DefaultVoiceNoteRepository.SVC, 2)
         assertEquals(5, line.next().type)
-        until("summed up") { notes.notes.value.single().state == NoteState.DONE }
+        until("summed up") { notes.notes.value.single().state == NotePhase.DONE }
         val n = notes.notes.value.single()
         assertEquals(listOf("s1", "Shopping", "Milk and bread.", listOf("Buy milk"), 1_000L), listOf(n.id, n.title, n.summary, n.actions, n.startedAt))
         assertEquals(listOf("buy milk\nand bread"), asked)
@@ -106,7 +106,7 @@ class VoiceNoteTest {
     @Test fun `the glasses' list comes ten at a time`() = lineTest { line ->
         val (glasses, _) = connected(line)
         val file = Files.createTempDirectory("notes").resolve("notes.json").toFile()
-        file.writeText(VisorJson.encodeToString((1..12).map { VoiceNote("n$it", it.toLong(), endedAt = it.toLong(), state = NoteState.DONE) }))
+        file.writeText(VisorJson.encodeToString((1..12).map { VoiceNote("n$it", it.toLong(), endedAt = it.toLong(), state = NotePhase.DONE) }))
         val notes = notes(glasses, file)
         line.ask(notes, DefaultVoiceNoteRepository.SVC, 19, voiceMemoHistoryRequest { requestId = "a" }.toByteArray())
         val first = VoiceMemoHistoryResponse.parseFrom(line.next().payload)
@@ -157,13 +157,13 @@ class VoiceNoteTest {
         notes.onStream(DefaultVoiceNoteRepository.MT_AUDIO, "hello".toByteArray())
         until("heard") { notes.notes.value.single().transcript == "hello" }
         line.ask(notes, DefaultVoiceNoteRepository.SVC, 2)
-        until("failed") { notes.notes.value.single().state == NoteState.FAILED }
+        until("failed") { notes.notes.value.single().state == NotePhase.FAILED }
         assertEquals("no model", notes.notes.value.single().problem)
 
         file.writeText(VisorJson.encodeToString(listOf(VoiceNote("cut", 5, transcript = "half"))))
         val again = notes(glasses, file)
         val cut = again.notes.value.single()
-        assertEquals(listOf(NoteState.FAILED, "half"), listOf(cut.state, cut.transcript))
+        assertEquals(listOf(NotePhase.FAILED, "half"), listOf(cut.state, cut.transcript))
     }
 
     @Test fun `the model's answer is read however it wraps the JSON`() {
@@ -184,7 +184,7 @@ class VoiceNoteTest {
         notes.onStream(DefaultVoiceNoteRepository.MT_AUDIO, "first".toByteArray())
         ears!!.last = "and the last"
         line.ask(notes, DefaultVoiceNoteRepository.SVC, 2)
-        until("summed up") { notes.notes.value.single().state == NoteState.DONE }
+        until("summed up") { notes.notes.value.single().state == NotePhase.DONE }
         assertEquals("first\nand the last", notes.notes.value.single().transcript)
         assertEquals("it-IT", notes.notes.value.single().language)
     }
@@ -197,7 +197,7 @@ class VoiceNoteTest {
         notes.onStream(DefaultVoiceNoteRepository.MT_AUDIO, "before".toByteArray())
         until("heard") { notes.notes.value.single().transcript == "before" }
         session.say(LinkStateChanged(LinkState.CONNECTING))
-        until("ended on its own") { notes.notes.value.single().state == NoteState.DONE }
+        until("ended on its own") { notes.notes.value.single().state == NotePhase.DONE }
         assertFalse("ended, no audio taken", notes.onStream(DefaultVoiceNoteRepository.MT_AUDIO, "x".toByteArray()))
 
         session.say(LinkStateChanged(LinkState.READY))

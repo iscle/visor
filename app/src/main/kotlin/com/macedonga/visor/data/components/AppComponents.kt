@@ -2,7 +2,7 @@ package com.macedonga.visor.data.components
 
 import android.content.ComponentName
 import android.content.Intent
-import com.macedonga.visor.domain.model.setup.Place
+import com.macedonga.visor.domain.model.setup.Destination
 
 /** Visor's own Android components, which the entry layer declares: data names them through this, never by class. */
 interface AppComponents {
@@ -16,7 +16,7 @@ interface AppComponents {
     fun developerIntent(action: String): Intent
 
     /** Visor's main screen, opened at [place]. */
-    fun screen(place: Place): Intent
+    fun screen(place: Destination): Intent
 
     /** The screen that asks the wearer about installing the toolkit, from the background. */
     fun toolkitScreen(): Intent

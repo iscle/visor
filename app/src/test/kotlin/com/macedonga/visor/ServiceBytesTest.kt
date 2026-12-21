@@ -77,7 +77,7 @@ import com.macedonga.visor.data.notifications.iconBytes
 import com.macedonga.visor.data.pairs.DefaultLastSeenRepository
 import com.macedonga.visor.data.phone.CompanionDevice
 import com.macedonga.visor.data.phone.Mms
-import com.macedonga.visor.data.phone.MotionActivity
+import com.macedonga.visor.data.phone.MotionActivityResponder
 import com.macedonga.visor.data.phone.PhoneCallControl
 import com.macedonga.visor.data.phone.PhoneCalls
 import com.macedonga.visor.data.phone.PhoneMedia
@@ -435,7 +435,7 @@ class ServiceBytesTest {
 
     @Test
     fun `motion activity is never on`() = lineTest { line ->
-        line.ask(MotionActivity(), MotionActivity.SVC, 1); line.pinNext("motion activity")
+        line.ask(MotionActivityResponder(), MotionActivityResponder.SVC, 1); line.pinNext("motion activity")
     }
 
     // --- sensors ---

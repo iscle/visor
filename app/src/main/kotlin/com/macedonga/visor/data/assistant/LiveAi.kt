@@ -65,7 +65,7 @@ internal class LiveAi(
     private val display: () -> Boolean,
     private val scopes: CoroutineScopes,
 ) {
-    private val oxide = Oxide()
+    private val oxide = Svc15Codec()
 
     private val _phase = MutableStateFlow(LiveAiPhase.OFF)
     val phase: StateFlow<LiveAiPhase> = _phase.asStateFlow()
@@ -78,7 +78,7 @@ internal class LiveAi(
     var interaction = ""
         private set
 
-    private var ears: GlassesEars? = null
+    private var ears: GlassesMicRecognizer? = null
     private var micDecoder: MicOpusDecoder? = null
     @Volatile
     private var liveSession: LiveModelSession? = null
@@ -170,8 +170,8 @@ internal class LiveAi(
         keepalive = scope.launch { keepAlive() }
     }
 
-    private fun startEars(locale: Locale): GlassesEars =
-        GlassesEars(
+    private fun startEars(locale: Locale): GlassesMicRecognizer =
+        GlassesMicRecognizer(
             context,
             models,
             locale,

@@ -11,13 +11,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.macedonga.visor.R
-import com.macedonga.visor.domain.model.band.BandErrand
-import com.macedonga.visor.domain.model.band.BandPairReason
+import com.macedonga.visor.domain.model.band.BandOutcome
+import com.macedonga.visor.domain.model.band.BandPairFailure
 import com.macedonga.visor.domain.model.band.BandPairStatus
 import com.macedonga.visor.domain.model.band.BandPairStep
-import com.macedonga.visor.domain.model.band.BandSetupReason
+import com.macedonga.visor.domain.model.band.BandSetupFailure
 import com.macedonga.visor.domain.model.band.BandSetupStatus
-import com.macedonga.visor.domain.model.band.ShareProblem
+import com.macedonga.visor.domain.model.band.ShareFailure
 import com.macedonga.visor.domain.model.band.ShareState
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.presentation.components.PillsRow
@@ -46,9 +46,9 @@ internal fun BandPart(model: BandViewModel = hiltViewModel()) {
     val battery = device?.bandBattery?.let { it to device.bandCharging } ?: ui.own.battery?.takeIf { owned }?.let { it to ui.own.charging }
     val scope = rememberCoroutineScope()
     var wristBusy by remember { mutableStateOf(false) }
-    var wristOutcome by remember { mutableStateOf<BandErrand?>(null) }
+    var wristOutcome by remember { mutableStateOf<BandOutcome?>(null) }
     var buzzing by remember { mutableStateOf(false) }
-    var buzzOutcome by remember { mutableStateOf<BandErrand?>(null) }
+    var buzzOutcome by remember { mutableStateOf<BandOutcome?>(null) }
     Rows(
         {
             ValueRow(
@@ -121,9 +121,9 @@ internal fun BandPart(model: BandViewModel = hiltViewModel()) {
                 problem = (ui.share as? ShareState.Stopped)?.let {
                     stringResource(
                         when (it.problem) {
-                            ShareProblem.BAND_UNREACHABLE -> R.string.band_share_stopped_unreachable
-                            ShareProblem.DISPLAY_SILENT -> R.string.band_share_stopped_silent
-                            ShareProblem.KEPT_DROPPING -> R.string.band_share_stopped_dropping
+                            ShareFailure.BAND_UNREACHABLE -> R.string.band_share_stopped_unreachable
+                            ShareFailure.DISPLAY_SILENT -> R.string.band_share_stopped_silent
+                            ShareFailure.KEPT_DROPPING -> R.string.band_share_stopped_dropping
                         },
                     )
                 },
@@ -165,24 +165,24 @@ private fun fitWords(fit: String?): String? = when (fit) {
 }
 
 @Composable
-internal fun errandProblem(outcome: BandErrand?): String? = when (outcome) {
-    BandErrand.NO_ANSWER -> stringResource(R.string.band_pair_fail_no_answer)
-    BandErrand.NOT_CHANGED -> stringResource(R.string.band_not_changed)
-    BandErrand.REFUSED -> stringResource(R.string.band_refused)
-    BandErrand.DONE, null -> null
+internal fun errandProblem(outcome: BandOutcome?): String? = when (outcome) {
+    BandOutcome.NO_ANSWER -> stringResource(R.string.band_pair_fail_no_answer)
+    BandOutcome.NOT_CHANGED -> stringResource(R.string.band_not_changed)
+    BandOutcome.REFUSED -> stringResource(R.string.band_refused)
+    BandOutcome.DONE, null -> null
 }
 
 @Composable
 private fun setupProblem(status: BandSetupStatus): String? {
     val failed = status as? BandSetupStatus.Failed ?: return null
     return when (failed.reason) {
-        BandSetupReason.NO_GLASSES -> stringResource(R.string.connect_first)
-        BandSetupReason.NOT_PAIRED -> stringResource(R.string.band_pair_fail_no_band)
-        BandSetupReason.NO_ANSWER -> stringResource(R.string.band_pair_fail_no_answer)
-        BandSetupReason.REFUSED -> stringResource(R.string.band_pair_fail_band_refused)
-        BandSetupReason.WRONG_OWNER -> stringResource(R.string.band_pair_fail_wrong_owner)
-        BandSetupReason.BLUETOOTH_OFF -> stringResource(R.string.bluetooth_off)
-        BandSetupReason.FAILED -> stringResource(R.string.band_failed)
+        BandSetupFailure.NO_GLASSES -> stringResource(R.string.connect_first)
+        BandSetupFailure.NOT_PAIRED -> stringResource(R.string.band_pair_fail_no_band)
+        BandSetupFailure.NO_ANSWER -> stringResource(R.string.band_pair_fail_no_answer)
+        BandSetupFailure.REFUSED -> stringResource(R.string.band_pair_fail_band_refused)
+        BandSetupFailure.WRONG_OWNER -> stringResource(R.string.band_pair_fail_wrong_owner)
+        BandSetupFailure.BLUETOOTH_OFF -> stringResource(R.string.bluetooth_off)
+        BandSetupFailure.FAILED -> stringResource(R.string.band_failed)
     }
 }
 
@@ -199,14 +199,14 @@ fun pairWords(status: BandPairStatus): String? = when (status) {
         },
     )
     is BandPairStatus.Failed -> when (status.reason) {
-        BandPairReason.NOT_CONNECTED -> stringResource(R.string.connect_first)
-        BandPairReason.NO_BAND -> stringResource(R.string.band_pair_fail_no_band)
-        BandPairReason.NO_ANSWER -> stringResource(R.string.band_pair_fail_no_answer)
-        BandPairReason.BAND_REFUSED -> stringResource(R.string.band_pair_fail_band_refused)
-        BandPairReason.WRONG_OWNER -> stringResource(R.string.band_pair_fail_wrong_owner)
-        BandPairReason.UNSUPPORTED -> stringResource(R.string.band_pair_fail_unsupported)
-        BandPairReason.REFUSED -> stringResource(R.string.band_refused)
-        BandPairReason.FAILED -> stringResource(R.string.band_failed)
+        BandPairFailure.NOT_CONNECTED -> stringResource(R.string.connect_first)
+        BandPairFailure.NO_BAND -> stringResource(R.string.band_pair_fail_no_band)
+        BandPairFailure.NO_ANSWER -> stringResource(R.string.band_pair_fail_no_answer)
+        BandPairFailure.BAND_REFUSED -> stringResource(R.string.band_pair_fail_band_refused)
+        BandPairFailure.WRONG_OWNER -> stringResource(R.string.band_pair_fail_wrong_owner)
+        BandPairFailure.UNSUPPORTED -> stringResource(R.string.band_pair_fail_unsupported)
+        BandPairFailure.REFUSED -> stringResource(R.string.band_refused)
+        BandPairFailure.FAILED -> stringResource(R.string.band_failed)
     }
     else -> null
 }

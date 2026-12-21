@@ -14,18 +14,18 @@ import android.os.Looper
 import com.macedonga.visor.data.identity.token.Token
 import com.macedonga.visor.domain.model.assistant.FocusStyle
 import com.macedonga.visor.domain.model.display.PackWork
-import com.macedonga.visor.domain.model.glasses.Battery
 import com.macedonga.visor.domain.model.glasses.BondAction
 import com.macedonga.visor.domain.model.glasses.CaseBattery
 import com.macedonga.visor.domain.model.glasses.DeviceInfo
 import com.macedonga.visor.domain.model.glasses.DeviceState
+import com.macedonga.visor.domain.model.glasses.FrameStyleFailure
+import com.macedonga.visor.domain.model.glasses.GlassesBattery
 import com.macedonga.visor.domain.model.glasses.GlassesLink
 import com.macedonga.visor.domain.model.glasses.GlassesState
 import com.macedonga.visor.domain.model.glasses.GlassesTarget
 import com.macedonga.visor.domain.model.glasses.LastBattery
 import com.macedonga.visor.domain.model.glasses.LastPosture
 import com.macedonga.visor.domain.model.glasses.LinkState
-import com.macedonga.visor.domain.model.glasses.LookProblem
 import com.macedonga.visor.domain.model.glasses.PairSeen
 import com.macedonga.visor.domain.model.glasses.Storage
 import com.macedonga.visor.domain.model.glasses.Volume
@@ -353,7 +353,7 @@ class PairStorageTest {
 
     private fun heard(serial: String, percent: Long, device: DeviceState = DeviceState()) = GlassesState(
         target = GlassesTarget(GlassesLink.Bluetooth(FakeGlasses.address(serial)), serial), link = LinkState.READY,
-        info = DeviceInfo(FakeGlasses.GEN2, serial), device = device.copy(battery = Battery(percent, charging = true, "", "", 4.0, 31.5)),
+        info = DeviceInfo(FakeGlasses.GEN2, serial), device = device.copy(battery = GlassesBattery(percent, charging = true, "", "", 4.0, 31.5)),
     )
 
     @Test fun `each pair as it was last heard from`() {
@@ -452,7 +452,7 @@ class PairStorageTest {
         metaKnows("CLEAR")
         logIn()
         wear("S9")
-        s.looks().problem.await { it == LookProblem.NO_RECORD }
+        s.looks().problem.await { it == FrameStyleFailure.NO_RECORD }
         val asked = web.askedFor("graphql")
         assertTrue(asked > 0)
         restart()
@@ -460,7 +460,7 @@ class PairStorageTest {
         web.offline()
         wear("S9")
         s.looks().problem.await { it != null }
-        assertEquals(LookProblem.NO_RECORD, s.looks().problem.value)
+        assertEquals(FrameStyleFailure.NO_RECORD, s.looks().problem.value)
         assertEquals(asked, web.askedFor("graphql"))
     }
 

@@ -1,7 +1,7 @@
 package com.macedonga.visor.domain.repository.media
 
 import com.macedonga.visor.domain.model.media.Capture
-import com.macedonga.visor.domain.model.media.ImportProblem
+import com.macedonga.visor.domain.model.media.ImportFailure
 import com.macedonga.visor.domain.model.media.Transfer
 import java.io.File
 import kotlinx.coroutines.flow.StateFlow
@@ -11,7 +11,7 @@ interface MediaImportRepository {
     val captures: StateFlow<List<Capture>>
     val transfers: StateFlow<List<Transfer>>
     val saved: StateFlow<Int>
-    val problem: StateFlow<ImportProblem?>
+    val problem: StateFlow<ImportFailure?>
 
     /** Wi-Fi Direct failed and the captures are coming the slow way: the glasses can take minutes to start. */
     val overBluetooth: StateFlow<Boolean>

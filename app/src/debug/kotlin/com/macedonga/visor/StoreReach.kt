@@ -33,8 +33,8 @@ import com.macedonga.visor.data.media.DefaultGlassesConfigRepository
 import com.macedonga.visor.data.media.DefaultMediaImportRepository
 import com.macedonga.visor.data.notifications.DefaultNotifyAppRepository
 import com.macedonga.visor.data.notifications.DefaultNotifyChoiceRepository
+import com.macedonga.visor.data.pairs.DefaultFrameStyleRepository
 import com.macedonga.visor.data.pairs.DefaultLastSeenRepository
-import com.macedonga.visor.data.pairs.DefaultLookRepository
 import com.macedonga.visor.data.phone.DefaultCompanionRepository
 import com.macedonga.visor.data.phone.DefaultSpotifyRepository
 import com.macedonga.visor.data.phone.PhoneActions
@@ -96,7 +96,7 @@ interface StoreReach {
     fun live(): DefaultLiveRepository
     fun liveSettings(): DefaultLiveSettingsRepository
     fun log(): DefaultEventLogRepository
-    fun looks(): DefaultLookRepository
+    fun looks(): DefaultFrameStyleRepository
     fun maps(): MapsStore
     fun mcp(): DefaultMcpServerRepository
     fun media(): DefaultMediaImportRepository

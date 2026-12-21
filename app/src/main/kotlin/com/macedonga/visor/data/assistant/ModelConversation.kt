@@ -147,7 +147,7 @@ private class Turn(
     val remembered = ArrayList<String>()
     val actions = ArrayList<ToolAction>()
 
-    // Apps' tools by the name the model sees, which [Brain.specs] gives them.
+    // Apps' tools by the name the model sees, which [ModelConversation.specs] gives them.
     val appNames = HashMap<String, AppTool>()
     var ends = false
     var cameraRequested = false
@@ -201,7 +201,7 @@ private class WrittenNote(
 const val VOICE_PHOTOS_OFF = "turn on Voice photos in Meta AI settings before taking photos"
 
 /** The model behind the assistant. The conversation comes with each question, from the diary; tools from [hub], [phone] and [handset]. */
-class Brain(
+class ModelConversation(
     private val store: DefaultAssistantConfigRepository,
     private val diary: DefaultDiaryRepository,
     private val hub: DefaultMcpRepository,

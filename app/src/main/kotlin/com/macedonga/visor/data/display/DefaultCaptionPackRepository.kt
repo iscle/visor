@@ -24,8 +24,8 @@ import com.macedonga.visor.data.proto.oculus.ota.otaUpdateInstallKey
 import com.macedonga.visor.data.storage.PerPair
 import com.macedonga.visor.data.storage.Stores
 import com.macedonga.visor.di.CoroutineScopes
-import com.macedonga.visor.domain.model.display.PackStep
-import com.macedonga.visor.domain.model.display.PackTrouble
+import com.macedonga.visor.domain.model.display.PackFailure
+import com.macedonga.visor.domain.model.display.PackPhase
 import com.macedonga.visor.domain.model.display.PackWork
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.settings.PackOffer
@@ -52,7 +52,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.builtins.SetSerializer
 import kotlinx.serialization.builtins.serializer
 
-private class PackFailure(val trouble: PackTrouble, message: String) : Exception(message)
+private class PackException(val trouble: PackFailure, message: String) : Exception(message)
 
 /** Installs Meta's captions and translation packs over svc29 and remembers which this phone installed. */
 @Singleton
@@ -108,16 +108,16 @@ class DefaultCaptionPackRepository @Inject constructor(
         if (job?.isActive == true) return
         job = scope.launch {
             // What any other failure is: the download until the pack is on the phone, then the glasses.
-            var stage = PackTrouble.DOWNLOAD
+            var stage = PackFailure.DOWNLOAD
             try {
-                if (connection.state.value.link != LinkState.READY) throw PackFailure(
-                    PackTrouble.GLASSES,
+                if (connection.state.value.link != LinkState.READY) throw PackException(
+                    PackFailure.GLASSES,
                     "the glasses are not connected"
                 )
-                _work.value = PackWork.Working(feature, PackStep.DOWNLOADING)
+                _work.value = PackWork.Working(feature, PackPhase.DOWNLOADING)
                 val offer = _offers.value[feature] ?: languages.offersFor(listOf(FEATURE + feature))
                     .firstOrNull()
-                ?: throw PackFailure(PackTrouble.NO_PACK, "Meta has no pack for these glasses")
+                ?: throw PackException(PackFailure.NO_PACK, "Meta has no pack for these glasses")
                 dir.mkdirs()
                 // Only this pack is kept, so a retry still resumes it.
                 val keep = setOf(offer.resource + ".zip", offer.resource + ".zip.part")
@@ -127,12 +127,12 @@ class DefaultCaptionPackRepository @Inject constructor(
                     log.add("Captions: downloading ${offer.resource} ${offer.version}")
                     download.fetch(offer, zip, SPARE_BYTES) {
                         _work.value =
-                            PackWork.Working(feature, PackStep.DOWNLOADING, it, offer.size)
+                            PackWork.Working(feature, PackPhase.DOWNLOADING, it, offer.size)
                     }
                 }
-                stage = PackTrouble.GLASSES
-                if (connection.state.value.link != LinkState.READY) throw PackFailure(
-                    PackTrouble.GLASSES,
+                stage = PackFailure.GLASSES
+                if (connection.state.value.link != LinkState.READY) throw PackException(
+                    PackFailure.GLASSES,
                     "the glasses are not connected"
                 )
                 log.add("Captions: installing ${zip.name} on the glasses over Wi-Fi")
@@ -158,8 +158,8 @@ class DefaultCaptionPackRepository @Inject constructor(
             } catch (error: Throwable) {
                 log.add("Captions: $feature failed: ${error.message}")
                 _work.value = when (error) {
-                    is NoSpace -> PackWork.Failed(feature, PackTrouble.NO_SPACE, error.bytes)
-                    is PackFailure -> PackWork.Failed(feature, error.trouble)
+                    is NoSpace -> PackWork.Failed(feature, PackFailure.NO_SPACE, error.bytes)
+                    is PackException -> PackWork.Failed(feature, error.trouble)
                     else -> PackWork.Failed(feature, stage)
                 }
             }
@@ -219,12 +219,12 @@ class DefaultCaptionPackRepository @Inject constructor(
             // They ask for the file once their receiver is ready for it; earlier it is dropped.
             next(Ota.MT_FILE_STATUS, ANSWER_MS) ?: error("the glasses did not ask for the file")
 
-            _work.value = PackWork.Working(feature, PackStep.SENDING, 0, zip.length())
+            _work.value = PackWork.Working(feature, PackPhase.SENDING, 0, zip.length())
             airship.send(mux, NAMESPACE, "$artifact.zip", zip, uuid = raw) {
-                _work.value = PackWork.Working(feature, PackStep.SENDING, it, zip.length())
+                _work.value = PackWork.Working(feature, PackPhase.SENDING, it, zip.length())
             }?.let { error(it) }
 
-            _work.value = PackWork.Working(feature, PackStep.INSTALLING)
+            _work.value = PackWork.Working(feature, PackPhase.INSTALLING)
             next(Ota.MT_INSTALL_COMPLETE, INSTALL_MS)
                 ?: error("the glasses did not finish installing it")
 

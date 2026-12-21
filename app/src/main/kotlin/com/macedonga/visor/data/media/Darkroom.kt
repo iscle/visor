@@ -8,7 +8,7 @@ import android.net.Uri
 import android.system.Os
 import com.macedonga.visor.domain.model.media.Edit
 import com.macedonga.visor.domain.model.media.Kept
-import com.macedonga.visor.domain.model.media.Place
+import com.macedonga.visor.domain.model.media.LocationFix
 import com.macedonga.visor.domain.repository.media.PhotoEditRepository
 import java.io.File
 import java.io.FileDescriptor
@@ -132,7 +132,7 @@ class Darkroom(private val context: Context, private val index: GalleryIndex, pr
             checkNotNull(source(kept, edit.frameUs)) { "the photo's source could not be read" }
         val developed = source.develop(edit)
         val heic = File(index.originals(kept.handle), Assembly.STILL).takeIf { it.isFile }
-        val place = if (kept.lat != null && kept.lon != null) Place(
+        val place = if (kept.lat != null && kept.lon != null) LocationFix(
             kept.takenAt,
             kept.lat,
             kept.lon,

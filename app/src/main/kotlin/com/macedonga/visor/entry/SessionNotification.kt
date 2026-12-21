@@ -13,12 +13,12 @@ import androidx.annotation.StringRes
 import com.macedonga.visor.MainActivity
 import com.macedonga.visor.R
 import com.macedonga.visor.data.live.DefaultLiveRepository
-import com.macedonga.visor.data.outside.Glimpse
+import com.macedonga.visor.data.outside.WidgetSnapshot
 import com.macedonga.visor.domain.model.glasses.Diagnosis
 import com.macedonga.visor.domain.model.glasses.GlassesState
 import com.macedonga.visor.domain.model.media.BroadcastPhase
 import com.macedonga.visor.domain.model.media.LivePhase
-import com.macedonga.visor.domain.model.setup.Place
+import com.macedonga.visor.domain.model.setup.Destination
 import com.macedonga.visor.presentation.home.words
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -50,7 +50,7 @@ class SessionNotification(private val context: Context) {
 
     /** While the Live runs: what it is doing, how long for, a way back to it and one to stop it. On Android 16 a Live Update. */
     private fun liveNotification(now: LiveNow): Notification {
-        val open = MainActivity.intent(context, Place.LIVE)
+        val open = MainActivity.intent(context, Destination.LIVE)
         val stop = PendingIntent.getService(context, 1, Intent(context, GlassesService::class.java).setAction(GlassesService.ACTION_STOP_LIVE), PendingIntent.FLAG_IMMUTABLE)
         val builder = Notification.Builder(context, LIVE_CHANNEL_ID)
             .setContentTitle(context.getString(R.string.live_notification_title))
@@ -72,7 +72,7 @@ class SessionNotification(private val context: Context) {
     /** The connection notification: the home's word for the pair and the batteries, which [text] spells out for TalkBack. */
     data class Status(val title: String, val glasses: Int?, val charging: Boolean, val case: Int?, val text: String?) : Shown
 
-    fun status(state: GlassesState, glimpse: Glimpse): Status {
+    fun status(state: GlassesState, glimpse: WidgetSnapshot): Status {
         val title = context.getString(if (state.diagnosis == Diagnosis.EVICTED) R.string.connection_key_refused else glimpse.mood.words())
         val text = listOfNotNull(
             glimpse.glasses?.let { context.getString(if (glimpse.charging) R.string.notify_glasses_charging else R.string.notify_glasses, it) },

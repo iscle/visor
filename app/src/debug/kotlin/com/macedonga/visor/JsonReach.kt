@@ -37,8 +37,8 @@ import com.macedonga.visor.data.media.DefaultGlassesConfigRepository
 import com.macedonga.visor.data.media.DefaultMediaImportRepository
 import com.macedonga.visor.data.notifications.DefaultNotifyAppRepository
 import com.macedonga.visor.data.notifications.DefaultNotifyChoiceRepository
+import com.macedonga.visor.data.pairs.DefaultFrameStyleRepository
 import com.macedonga.visor.data.pairs.DefaultLastSeenRepository
-import com.macedonga.visor.data.pairs.DefaultLookRepository
 import com.macedonga.visor.data.pairs.DefaultPairRepository
 import com.macedonga.visor.data.phone.DefaultSpotifyRepository
 import com.macedonga.visor.data.phone.PhoneCalls
@@ -78,7 +78,7 @@ interface JsonReach {
     fun kitWebApps(): DefaultWebAppGrantRepository
     fun kitTools(): KitTools
     fun kitWebhooks(): KitWebhooks
-    fun looks(): DefaultLookRepository
+    fun looks(): DefaultFrameStyleRepository
     fun lastSeen(): DefaultLastSeenRepository
     fun captionTranscripts(): DefaultTranscriptRepository
     fun captions(): DefaultCaptionsRepository

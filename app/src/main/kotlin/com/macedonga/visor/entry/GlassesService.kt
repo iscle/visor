@@ -25,7 +25,7 @@ import com.macedonga.visor.data.link.DefaultLinkKindRepository
 import com.macedonga.visor.data.live.DefaultLiveRepository
 import com.macedonga.visor.data.log.DefaultEventLogRepository
 import com.macedonga.visor.data.media.DefaultMediaImportRepository
-import com.macedonga.visor.data.outside.Outside
+import com.macedonga.visor.data.outside.HomeSurfacePublisher
 import com.macedonga.visor.data.pairs.DefaultBatteryRepository
 import com.macedonga.visor.data.pairs.DefaultFindMyRepository
 import com.macedonga.visor.data.reminders.DefaultReminderRepository
@@ -86,7 +86,7 @@ class GlassesService : Service() {
 
     // Injected so the widget and the Quick Settings tile follow the glasses while no screen is open.
     @Inject
-    lateinit var outside: Outside
+    lateinit var outside: HomeSurfacePublisher
 
     // Injected so a Display's band is linked while the service runs.
     @Inject

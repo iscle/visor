@@ -45,7 +45,7 @@ class DefaultPairRepository @Inject constructor(
     private val live: DefaultLiveRepository,
     private val media: DefaultMediaImportRepository,
     private val lastSeen: DefaultLastSeenRepository,
-    private val looks: DefaultLookRepository,
+    private val looks: DefaultFrameStyleRepository,
     private val log: DefaultEventLogRepository,
     scopes: CoroutineScopes,
     @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher,

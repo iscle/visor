@@ -60,11 +60,11 @@ import com.macedonga.visor.data.media.DefaultSensorRepository
 import com.macedonga.visor.data.notifications.DefaultInstalledAppRepository
 import com.macedonga.visor.data.notifications.DefaultNotifyAppRepository
 import com.macedonga.visor.data.notifications.DefaultNotifyChoiceRepository
-import com.macedonga.visor.data.outside.OutsideSurfaces
+import com.macedonga.visor.data.outside.HomeSurfaces
 import com.macedonga.visor.data.pairs.DefaultBatteryRepository
 import com.macedonga.visor.data.pairs.DefaultFindMyRepository
+import com.macedonga.visor.data.pairs.DefaultFrameStyleRepository
 import com.macedonga.visor.data.pairs.DefaultLastSeenRepository
-import com.macedonga.visor.data.pairs.DefaultLookRepository
 import com.macedonga.visor.data.pairs.DefaultPairRepository
 import com.macedonga.visor.data.phone.DefaultCompanionRepository
 import com.macedonga.visor.data.phone.DefaultPhoneUserRepository
@@ -127,11 +127,11 @@ import com.macedonga.visor.domain.repository.glasses.BatteryRepository
 import com.macedonga.visor.domain.repository.glasses.ClassicBondRepository
 import com.macedonga.visor.domain.repository.glasses.ConnectionControl
 import com.macedonga.visor.domain.repository.glasses.FindMyRepository
+import com.macedonga.visor.domain.repository.glasses.FrameStyleRepository
 import com.macedonga.visor.domain.repository.glasses.GlassesRepository
 import com.macedonga.visor.domain.repository.glasses.LastSeenRepository
 import com.macedonga.visor.domain.repository.glasses.LePresenceRepository
 import com.macedonga.visor.domain.repository.glasses.LinkKindRepository
-import com.macedonga.visor.domain.repository.glasses.LookRepository
 import com.macedonga.visor.domain.repository.glasses.OwnedPairsRepository
 import com.macedonga.visor.domain.repository.glasses.PairRepository
 import com.macedonga.visor.domain.repository.glasses.WifiNetworkRepository
@@ -168,7 +168,7 @@ import com.macedonga.visor.domain.repository.setup.ProvisioningRepository
 import com.macedonga.visor.domain.repository.update.StarAskRepository
 import com.macedonga.visor.domain.repository.update.UpdateRepository
 import com.macedonga.visor.entry.EntryComponents
-import com.macedonga.visor.entry.ServiceControl
+import com.macedonga.visor.entry.GlassesServiceControl
 import com.macedonga.visor.entry.WidgetAndTile
 import dagger.Binds
 import dagger.Module
@@ -288,7 +288,7 @@ interface RepositoryModule {
     @Binds
     fun logExport(it: DefaultLogExportRepository): LogExportRepository
     @Binds
-    fun looks(it: DefaultLookRepository): LookRepository<Bitmap>
+    fun looks(it: DefaultFrameStyleRepository): FrameStyleRepository<Bitmap>
     @Binds
     fun mcpHub(it: DefaultMcpRepository): McpRepository
     @Binds
@@ -328,7 +328,7 @@ interface RepositoryModule {
     @Binds
     fun sensorLogs(it: DefaultSensorRepository): SensorRepository
     @Binds
-    fun serviceControl(it: ServiceControl): ConnectionControl
+    fun serviceControl(it: GlassesServiceControl): ConnectionControl
     @Binds
     fun spotifySearch(it: DefaultSpotifyRepository): SpotifyRepository
     @Binds
@@ -350,7 +350,7 @@ interface RepositoryModule {
     @Binds
     fun webAppTools(it: DefaultWebAppToolRepository): WebAppToolRepository
     @Binds
-    fun widgetAndTile(it: WidgetAndTile): OutsideSurfaces
+    fun widgetAndTile(it: WidgetAndTile): HomeSurfaces
     @Binds
     fun webApps(it: DefaultWebAppRepository): WebAppRepository
 

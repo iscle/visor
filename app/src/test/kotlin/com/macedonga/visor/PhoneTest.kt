@@ -14,7 +14,6 @@ import com.macedonga.visor.data.phone.OpenMeteo
 import com.macedonga.visor.data.phone.PhoneActions
 import com.macedonga.visor.data.phone.Sky
 import com.macedonga.visor.domain.model.assistant.MediaControl
-import com.macedonga.visor.domain.model.media.Place
 import com.macedonga.visor.entry.EntryComponents
 import com.macedonga.visor.presentation.settings.icon
 import dagger.hilt.android.EntryPointAccessors

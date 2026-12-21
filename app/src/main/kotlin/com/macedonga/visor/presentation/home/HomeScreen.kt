@@ -72,8 +72,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.macedonga.visor.R
 import com.macedonga.visor.domain.model.glasses.GlassesFacts
 import com.macedonga.visor.domain.model.glasses.GlassesState
+import com.macedonga.visor.domain.model.glasses.GlassesStatus
 import com.macedonga.visor.domain.model.glasses.LinkState
-import com.macedonga.visor.domain.model.glasses.Mood
 import com.macedonga.visor.domain.model.glasses.PAIR_NAME_MAX
 import com.macedonga.visor.domain.model.glasses.hasCamera
 import com.macedonga.visor.domain.model.glasses.isDisplayBuild
@@ -98,6 +98,7 @@ import com.macedonga.visor.presentation.stage.HOME_STRIP
 import com.macedonga.visor.presentation.stage.HOME_STRIP_SCALE
 import com.macedonga.visor.presentation.stage.LocalStage
 import com.macedonga.visor.presentation.stage.STAGE_ASPECT
+import com.macedonga.visor.presentation.stage.SheetShape
 import com.macedonga.visor.presentation.stage.StageLight
 import com.macedonga.visor.presentation.stage.StagePages
 import com.macedonga.visor.presentation.stage.closed
@@ -105,7 +106,6 @@ import com.macedonga.visor.presentation.stage.ghostLook
 import com.macedonga.visor.presentation.stage.liveliness
 import com.macedonga.visor.presentation.stage.look
 import com.macedonga.visor.presentation.stage.modelled
-import com.macedonga.visor.presentation.stage.SheetShape
 import com.macedonga.visor.presentation.stage.stageSpot
 import com.macedonga.visor.presentation.stage.turnsThePair
 import com.macedonga.visor.presentation.stage.variants
@@ -235,17 +235,17 @@ fun HomeScreen(
         wasLive = ui.live
     }
     val mood = forced ?: when {
-        ui.paired == false || adding -> Mood.ABSENT
+        ui.paired == false || adding -> GlassesStatus.ABSENT
         other -> when {
-            ui.peeking == shown?.serial -> Mood.SEARCHING
-            shownSeen?.inCase == true -> Mood.IN_CASE
-            shownSeen?.folded == true -> Mood.ASLEEP
-            else -> Mood.FAR
+            ui.peeking == shown?.serial -> GlassesStatus.SEARCHING
+            shownSeen?.inCase == true -> GlassesStatus.IN_CASE
+            shownSeen?.folded == true -> GlassesStatus.ASLEEP
+            else -> GlassesStatus.FAR
         }
 
-        transferring -> Mood.IMPORTING
-        ui.live && ui.glasses.link != LinkState.READY -> Mood.RECORDING
-        (ui.importing || ui.importView.settling || liveSettling) && ui.glasses.link != LinkState.READY -> Mood.CONNECTED
+        transferring -> GlassesStatus.IMPORTING
+        ui.live && ui.glasses.link != LinkState.READY -> GlassesStatus.RECORDING
+        (ui.importing || ui.importView.settling || liveSettling) && ui.glasses.link != LinkState.READY -> GlassesStatus.CONNECTED
         disconnected -> ui.lastPosture.restingMood(ui.nearby)
         // Once a try goes unanswered, the home keeps one word, from how the glasses were when they went quiet.
         ui.glasses.link != LinkState.READY && ui.glasses.target != null && unanswered -> ui.lastPosture.restingMood(ui.nearby
@@ -552,7 +552,7 @@ fun HomeScreen(
                         )
 
                         pair != null && ui.currentPair != null && pair.serial != ui.currentPair -> OtherPairPill(
-                            if (pair.serial == shown?.serial) mood else Mood.FAR,
+                            if (pair.serial == shown?.serial) mood else GlassesStatus.FAR,
                             ui.seen[pair.serial],
                             peeking = ui.peeking == pair.serial,
                             onConnect = if (ui.live || ui.importing) null else ({

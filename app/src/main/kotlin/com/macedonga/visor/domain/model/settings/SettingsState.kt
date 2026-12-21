@@ -1,12 +1,12 @@
 package com.macedonga.visor.domain.model.settings
 
-enum class Kind { BOOL, INT, STR, FLOAT, OTHER }
+enum class SettingKind { BOOL, INT, STR, FLOAT, OTHER }
 
 /** One setting from the tables: svc31 field number, kind, firmware default and RLDrive namespace. */
 data class SettingInfo(
     val key: String,
     val field: Int?,
-    val kind: Kind,
+    val kind: SettingKind,
     val default: String?,
     val namespace: String?,
     // This firmware's settingsservice names it.
@@ -20,7 +20,7 @@ data class SettingInfo(
     val writable: Boolean get() = kind in WRITABLE && key !in PROTECTED
 }
 
-private val WRITABLE = setOf(Kind.BOOL, Kind.INT, Kind.STR, Kind.FLOAT)
+private val WRITABLE = setOf(SettingKind.BOOL, SettingKind.INT, SettingKind.STR, SettingKind.FLOAT)
 
 // The one key Visor never writes: the skin-temperature controller uses it to shut hot glasses down.
 internal val PROTECTED = setOf("sg_disable_thermal_shutdown")
@@ -59,11 +59,11 @@ data class SettingsState(
 }
 
 /** True when the stored text [have] means the same as [want]. RLDrive keeps every value as text. */
-fun Kind?.same(have: String?, want: String): Boolean = when {
+fun SettingKind?.same(have: String?, want: String): Boolean = when {
     have == null -> false
-    this == Kind.BOOL -> have.asBool() == want.asBool()
-    this == Kind.INT -> have.trim().toLongOrNull() == want.trim().toLongOrNull()
-    this == Kind.FLOAT -> have.trim().toDoubleOrNull() == want.trim().toDoubleOrNull()
+    this == SettingKind.BOOL -> have.asBool() == want.asBool()
+    this == SettingKind.INT -> have.trim().toLongOrNull() == want.trim().toLongOrNull()
+    this == SettingKind.FLOAT -> have.trim().toDoubleOrNull() == want.trim().toDoubleOrNull()
     else -> have == want
 }
 

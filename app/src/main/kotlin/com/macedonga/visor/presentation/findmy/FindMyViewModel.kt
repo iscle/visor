@@ -3,7 +3,7 @@ package com.macedonga.visor.presentation.findmy
 import androidx.lifecycle.ViewModel
 import com.macedonga.visor.domain.model.glasses.GlassesPlace
 import com.macedonga.visor.domain.model.glasses.LinkState
-import com.macedonga.visor.domain.model.glasses.RingState
+import com.macedonga.visor.domain.model.glasses.RingPhase
 import com.macedonga.visor.domain.repository.glasses.FindMyRepository
 import com.macedonga.visor.domain.repository.glasses.GlassesRepository
 import com.macedonga.visor.util.uiState
@@ -12,7 +12,7 @@ import javax.inject.Inject
 import kotlinx.coroutines.flow.StateFlow
 
 /** What the find-my screen shows. */
-data class FindMyUiState(val place: GlassesPlace?, val ring: RingState, val connected: Boolean)
+data class FindMyUiState(val place: GlassesPlace?, val ring: RingPhase, val connected: Boolean)
 
 @HiltViewModel
 class FindMyViewModel @Inject constructor(

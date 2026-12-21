@@ -17,7 +17,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.LocalContext
-import com.macedonga.visor.domain.model.glasses.Mood
+import com.macedonga.visor.domain.model.glasses.GlassesStatus
 import com.macedonga.visor.presentation.theme.SETTLE_EASE
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.coroutineScope
@@ -32,7 +32,7 @@ class StageHolder(private val context: Context, markAtLaunch: Boolean) {
     val pose = GlassesPose()
 
     /** The mood the home last gave the pair, and whether the glasses were last folded: other screens start from these. */
-    var mood = Mood.ABSENT
+    var mood = GlassesStatus.ABSENT
     var lastFolded = false
 
     /** Turned by a finger; springs back to 0. */

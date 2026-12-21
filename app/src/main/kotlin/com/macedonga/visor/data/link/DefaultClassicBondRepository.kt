@@ -21,7 +21,7 @@ import com.macedonga.visor.data.storage.Stores
 import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.di.IoDispatcher
 import com.macedonga.visor.domain.model.glasses.BondAction
-import com.macedonga.visor.domain.model.glasses.BondReason
+import com.macedonga.visor.domain.model.glasses.BondFailure
 import com.macedonga.visor.domain.model.glasses.BondStatus
 import com.macedonga.visor.domain.model.glasses.BondVerdict
 import com.macedonga.visor.domain.model.glasses.GlassesLink
@@ -71,7 +71,7 @@ class DefaultClassicBondRepository @Inject constructor(
     @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher,
 ) : ClassicBondRepository {
 
-    private class Stop(val reason: BondReason, val detail: String = "") : Exception(detail)
+    private class Stop(val reason: BondFailure, val detail: String = "") : Exception(detail)
 
     private class Glasses(val serial: String, val address: String, val classic: String)
 
@@ -106,7 +106,7 @@ class DefaultClassicBondRepository @Inject constructor(
             _status.value = BondStatus.Running(action != BondAction.PROBE)
             note(action.name.lowercase())
             val end = try {
-                if (Build.VERSION.SDK_INT < 37) throw Stop(BondReason.UNSUPPORTED)
+                if (Build.VERSION.SDK_INT < 37) throw Stop(BondFailure.UNSUPPORTED)
                 when (action) {
                     BondAction.PROBE -> BondStatus.Probed(verdict(glasses()))
                     BondAction.REBOND -> rebond()
@@ -118,7 +118,7 @@ class DefaultClassicBondRepository @Inject constructor(
                 _status.value = BondStatus.Idle
                 throw cancelled
             } catch (error: Exception) {
-                BondStatus.Failed(BondReason.FAILED, error.message ?: error.javaClass.simpleName)
+                BondStatus.Failed(BondFailure.FAILED, error.message ?: error.javaClass.simpleName)
             }
             note("ended: $end")
             _status.value = end
@@ -142,12 +142,12 @@ class DefaultClassicBondRepository @Inject constructor(
         val address = (target?.link as? GlassesLink.Bluetooth)?.address
             ?: target?.serial?.let { s -> runSuspendCatching { store.load(s)?.glassesAddress }.getOrNull() }
         if (state.link != LinkState.READY || target == null || address == null) throw Stop(
-            BondReason.NOT_CONNECTED
+            BondFailure.NOT_CONNECTED
         )
-        if (!(state.info?.build).isDisplayBuild()) throw Stop(BondReason.UNSUPPORTED)
+        if (!(state.info?.build).isDisplayBuild()) throw Stop(BondFailure.UNSUPPORTED)
         val classic = state.info?.btcAddress.orEmpty().uppercase()
-        if (!BluetoothAdapter.checkBluetoothAddress(classic)) throw Stop(BondReason.NO_ADDRESS)
-        if (!nearby.enabled) throw Stop(BondReason.BLUETOOTH_OFF)
+        if (!BluetoothAdapter.checkBluetoothAddress(classic)) throw Stop(BondFailure.NO_ADDRESS)
+        if (!nearby.enabled) throw Stop(BondFailure.BLUETOOTH_OFF)
         return Glasses(target.serial, address.uppercase(), classic)
     }
 
@@ -185,7 +185,7 @@ class DefaultClassicBondRepository @Inject constructor(
         free()
         val verdict = verdict(g)
         if (verdict != BondVerdict.READY) return BondStatus.Probed(verdict)
-        val id = companion.id(g.address) ?: throw Stop(BondReason.NO_COMPANION, g.address)
+        val id = companion.id(g.address) ?: throw Stop(BondFailure.NO_COMPANION, g.address)
         val opened = openWindow()
         letGo()
         var paired = false
@@ -202,7 +202,7 @@ class DefaultClassicBondRepository @Inject constructor(
             if (type == null) {
                 val le = bondLe(g.address)
                 comeBack(g.serial, le ?: g.address)
-                throw Stop(if (le == null) BondReason.LOST else BondReason.RESTORED)
+                throw Stop(if (le == null) BondFailure.LOST else BondFailure.RESTORED)
             }
             paired = true
             note("bonded over BR/EDR, type $type; bonded: ${bonded()}")
@@ -222,8 +222,8 @@ class DefaultClassicBondRepository @Inject constructor(
         val g = glasses()
         free()
         val le = leAddresses.value[g.serial]?.takeIf { !it.equals(g.address, ignoreCase = true) }
-            ?: throw Stop(BondReason.FAILED, "no LE address kept")
-        val id = companion.id(g.address) ?: throw Stop(BondReason.NO_COMPANION, g.address)
+            ?: throw Stop(BondFailure.FAILED, "no LE address kept")
+        val id = companion.id(g.address) ?: throw Stop(BondFailure.NO_COMPANION, g.address)
         note("back to the LE bond on $le")
         val opened = openWindow()
         letGo()
@@ -240,7 +240,7 @@ class DefaultClassicBondRepository @Inject constructor(
                     false
                 }
                 comeBack(g.serial, g.address)
-                throw Stop(if (again) BondReason.RESTORED else BondReason.LOST)
+                throw Stop(if (again) BondFailure.RESTORED else BondFailure.LOST)
             }
             paired = address
             leAddresses.update { it - g.serial }
@@ -279,7 +279,7 @@ class DefaultClassicBondRepository @Inject constructor(
         val call =
             mode == AudioManager.MODE_IN_CALL || mode == AudioManager.MODE_IN_COMMUNICATION || mode == AudioManager.MODE_CALL_SCREENING
         if (call || live.usingWifi || media.importing.value || connection.onWifi) throw Stop(
-            BondReason.BUSY
+            BondFailure.BUSY
         )
     }
 
@@ -290,7 +290,7 @@ class DefaultClassicBondRepository @Inject constructor(
         if (Nexus.ok(answer)) return SystemClock.elapsedRealtime()
         if (answer == null) closeWindow()
         throw Stop(
-            if (answer == null) BondReason.UNREACHABLE else BondReason.REFUSED,
+            if (answer == null) BondFailure.UNREACHABLE else BondFailure.REFUSED,
             answer?.toString().orEmpty()
         )
     }
@@ -335,7 +335,7 @@ class DefaultClassicBondRepository @Inject constructor(
         if (gone) return
         comeBack(g.serial, g.address)
         closeWindow()
-        throw Stop(BondReason.UNPAIR_FAILED)
+        throw Stop(BondFailure.UNPAIR_FAILED)
     }
 
     /** Visor's own LE bond, a scan first so the phone knows [address] as an LE one, as at setup; the address it is kept under. */

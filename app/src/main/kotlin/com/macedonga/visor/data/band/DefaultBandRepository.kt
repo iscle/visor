@@ -37,12 +37,12 @@ import com.macedonga.visor.data.storage.Stores
 import com.macedonga.visor.data.toolkit.ToolkitStore
 import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.di.IoDispatcher
-import com.macedonga.visor.domain.model.band.BandErrand
 import com.macedonga.visor.domain.model.band.BandGesture
 import com.macedonga.visor.domain.model.band.BandMotion
+import com.macedonga.visor.domain.model.band.BandOutcome
 import com.macedonga.visor.domain.model.band.BandState
 import com.macedonga.visor.domain.model.band.ManifestInstall
-import com.macedonga.visor.domain.model.band.ShareProblem
+import com.macedonga.visor.domain.model.band.ShareFailure
 import com.macedonga.visor.domain.model.band.ShareState
 import com.macedonga.visor.domain.model.glasses.BundleState
 import com.macedonga.visor.domain.model.glasses.LinkState
@@ -219,7 +219,7 @@ class DefaultBandRepository @Inject constructor(
                 if (band != LinkState.READY) {
                     _share.value = ShareState.Connecting
                     delay(REACH_MS)
-                    return@collectLatest stopSharing(ShareProblem.BAND_UNREACHABLE)
+                    return@collectLatest stopSharing(ShareFailure.BAND_UNREACHABLE)
                 }
                 val displayLink = connection.link ?: return@collectLatest
                 val bandLink = session?.link ?: return@collectLatest
@@ -236,7 +236,7 @@ class DefaultBandRepository @Inject constructor(
                                 preferLink(Link.RELAY)
                             }
 
-                            is RelayState.Failed -> stopSharing(if (s.silent) ShareProblem.DISPLAY_SILENT else ShareProblem.KEPT_DROPPING)
+                            is RelayState.Failed -> stopSharing(if (s.silent) ShareFailure.DISPLAY_SILENT else ShareFailure.KEPT_DROPPING)
                         }
                     }
                 }
@@ -266,7 +266,7 @@ class DefaultBandRepository @Inject constructor(
         setSharing(on)
     }
 
-    private fun stopSharing(problem: ShareProblem) {
+    private fun stopSharing(problem: ShareFailure) {
         log.add("Band: sharing stopped (${problem.name.lowercase()}); the band goes back to the Display")
         _share.value = ShareState.Stopped(problem)
         setSharing(false)
@@ -364,9 +364,9 @@ class DefaultBandRepository @Inject constructor(
         if (motionUsers.value == 0 && _state.value.link == LinkState.READY) streams(_state.value.gestures)
     }
 
-    override suspend fun vibrate(): BandErrand = vibrate(BUZZ_MS, FULL_STRENGTH)
+    override suspend fun vibrate(): BandOutcome = vibrate(BUZZ_MS, FULL_STRENGTH)
 
-    override suspend fun vibrate(millis: Long, amplitude: Int): BandErrand =
+    override suspend fun vibrate(millis: Long, amplitude: Int): BandOutcome =
         errand("a buzz") {
             haptic(
                 call(BUZZ_REPLY_MS, { band.vibrate(it, millis, amplitude) }),
@@ -375,25 +375,25 @@ class DefaultBandRepository @Inject constructor(
         }
 
     // The Display never reads the band's haptics answers: none is fine, an error code is not.
-    private fun haptic(answer: RpcResponse?, what: String): BandErrand {
+    private fun haptic(answer: RpcResponse?, what: String): BandOutcome {
         val code =
             answer?.let { if (it.hapticsResp.hasCode()) it.hapticsResp.codeValue else it.codeValue }
-                ?: return BandErrand.DONE
+                ?: return BandOutcome.DONE
         // The band answers a buzz it plays with 1, and plays it as it answers.
-        if (code == Band.OK || code == HAPTICS_PLAYED) return BandErrand.DONE
+        if (code == Band.OK || code == HAPTICS_PLAYED) return BandOutcome.DONE
         log.add("Band: the $what was refused, code $code")
-        return BandErrand.REFUSED
+        return BandOutcome.REFUSED
     }
 
-    override suspend fun setWrist(left: Boolean): BandErrand = errand("the wrist") {
-        var outcome = BandErrand.NO_ANSWER
+    override suspend fun setWrist(left: Boolean): BandOutcome = errand("the wrist") {
+        var outcome = BandOutcome.NO_ANSWER
         for (attempt in 1..WRIST_TRIES) {
             if (attempt > 1) delay(RETRY_MS)
             val back = call(REPLY_MS, { band.configRequest(it, left) }, { band.configRequest(it) })
-            if (back != null && back.configResp.hasIsLeftHanded() && back.configResp.isLeftHanded == left) return@errand BandErrand.DONE
-            if (back != null) outcome = BandErrand.NOT_CHANGED
+            if (back != null && back.configResp.hasIsLeftHanded() && back.configResp.isLeftHanded == left) return@errand BandOutcome.DONE
+            if (back != null) outcome = BandOutcome.NOT_CHANGED
         }
-        log.add("Band: the wrist " + if (outcome == BandErrand.NOT_CHANGED) "did not change" else "got no answer")
+        log.add("Band: the wrist " + if (outcome == BandOutcome.NOT_CHANGED) "did not change" else "got no answer")
         outcome
     }
 
@@ -516,17 +516,17 @@ class DefaultBandRepository @Inject constructor(
     }
 
     /** Takes the band from the Display for [block], then gives it back; NO_ANSWER when its link does not come up in time. */
-    private suspend fun errand(what: String, block: suspend () -> BandErrand): BandErrand {
+    private suspend fun errand(what: String, block: suspend () -> BandOutcome): BandOutcome {
         errands.update { it + 1 }
         try {
             if (!reached()) {
                 log.add("Band: not reached for $what in ${BORROW_MS / 1000} s")
-                return BandErrand.NO_ANSWER
+                return BandOutcome.NO_ANSWER
             }
             return block()
         } catch (away: BandAway) {
             log.add("Band: the link went down during $what")
-            return BandErrand.NO_ANSWER
+            return BandOutcome.NO_ANSWER
         } finally {
             scope.launch {
                 delay(ERRAND_MS)

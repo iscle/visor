@@ -35,7 +35,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.macedonga.visor.R
 import com.macedonga.visor.domain.model.settings.Control
-import com.macedonga.visor.domain.model.settings.Kind
+import com.macedonga.visor.domain.model.settings.SettingKind
 import com.macedonga.visor.domain.model.settings.SettingSpec
 import com.macedonga.visor.domain.model.settings.SettingsMap
 import com.macedonga.visor.domain.util.LongField
@@ -283,8 +283,8 @@ private fun SettingPicker(settings: SettingsMap, onPick: (String, String) -> Uni
     ActionPill(stringResource(R.string.adv_add_setting), { picking = true }, quiet = true)
     if (!picking) return
     val choices = remember {
-        settings.catalogue.values.filter { it.kind == Kind.BOOL || it.kind == Kind.INT }
-            .map { Triple(it.key, settings.specs[it.key]?.label ?: it.key, if (it.kind == Kind.BOOL) "bool" else "int") }
+        settings.catalogue.values.filter { it.kind == SettingKind.BOOL || it.kind == SettingKind.INT }
+            .map { Triple(it.key, settings.specs[it.key]?.label ?: it.key, if (it.kind == SettingKind.BOOL) "bool" else "int") }
             .sortedBy { it.second }
     }
     ChoiceSheet(

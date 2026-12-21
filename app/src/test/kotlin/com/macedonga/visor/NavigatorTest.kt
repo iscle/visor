@@ -2,7 +2,7 @@ package com.macedonga.visor
 
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
-import com.macedonga.visor.domain.model.setup.Place
+import com.macedonga.visor.domain.model.setup.Destination
 import com.macedonga.visor.presentation.navigation.HomeKey
 import com.macedonga.visor.presentation.navigation.LiveKey
 import com.macedonga.visor.presentation.navigation.LoginKey
@@ -43,7 +43,7 @@ class NavigatorTest {
     }
 
     @Test fun `places keep the names shortcuts and notifications use`() {
-        assertEquals(listOf("gallery", "live", "metaai", "accounts", "reminders", "update"), Place.entries.map { it.extra })
-        assertNull(Place.of("elsewhere")); assertNull(Place.of(null))
+        assertEquals(listOf("gallery", "live", "metaai", "accounts", "reminders", "update"), Destination.entries.map { it.extra })
+        assertNull(Destination.of("elsewhere")); assertNull(Destination.of(null))
     }
 }

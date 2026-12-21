@@ -10,8 +10,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
 import com.macedonga.visor.R
 import com.macedonga.visor.domain.model.assistant.CorrectionTone
+import com.macedonga.visor.domain.model.assistant.HearingAppState
 import com.macedonga.visor.domain.model.assistant.HearingRefusal
-import com.macedonga.visor.domain.model.assistant.HearingRun
 import com.macedonga.visor.domain.model.assistant.HearingState
 import com.macedonga.visor.domain.model.settings.Feature
 import com.macedonga.visor.domain.model.settings.Standing
@@ -116,13 +116,13 @@ private fun CorrectionNow(hearing: HearingState, standing: Standing, busy: Boole
         standing == Standing.UNAVAILABLE -> R.string.features_unavailable
         !allowed -> R.string.cf_now_locked
         !fitted -> R.string.hc_now_untested
-        run == HearingRun.ON -> R.string.cf_now_on
+        run == HearingAppState.ON -> R.string.cf_now_on
         paused -> R.string.cf_now_paused
         else -> R.string.cf_now_off
     }
     val (sub, warn) = when {
         standing == Standing.REFUSED -> R.string.features_refused to true
-        !allowed || !fitted || run == HearingRun.ON -> null to false
+        !allowed || !fitted || run == HearingAppState.ON -> null to false
         paused -> hearing.cause.words() to false
         // USECASE_ENABLE_FAILURE: the glasses' audio chip took the left ear's profile and refused the right's.
         hearing.refusal == HearingRefusal.ENABLE_FAILED -> R.string.hc_refused_chip to true
@@ -133,13 +133,13 @@ private fun CorrectionNow(hearing: HearingState, standing: Standing, busy: Boole
         standing == Standing.UNKNOWN || standing == Standing.UNAVAILABLE -> R.string.try_again to model::check
         !allowed -> R.string.cf_allow_now to { model.set(feature, true) }
         !fitted -> R.string.hc_test_take to { open(HearingTestKey) }
-        run == HearingRun.ON -> R.string.cf_stop to model::stop
+        run == HearingAppState.ON -> R.string.cf_stop to model::stop
         paused -> R.string.cf_resume to model::resume
         else -> R.string.cf_start_now to model::startCorrection
     }
     NowCard(
-        VisorIcons.HearingAid, lit = run == HearingRun.ON, title = stringResource(title), sub = sub?.let { stringResource(it) }, warn = warn,
-        action = label, quiet = run == HearingRun.ON || standing == Standing.UNKNOWN || standing == Standing.UNAVAILABLE,
+        VisorIcons.HearingAid, lit = run == HearingAppState.ON, title = stringResource(title), sub = sub?.let { stringResource(it) }, warn = warn,
+        action = label, quiet = run == HearingAppState.ON || standing == Standing.UNKNOWN || standing == Standing.UNAVAILABLE,
         busy = standing == Standing.SENDING || standing == Standing.CHECKING || (busy && !allowed),
         onAction = { act() },
     )

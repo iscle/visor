@@ -11,7 +11,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.macedonga.visor.R
 import com.macedonga.visor.domain.model.glasses.BondAction
-import com.macedonga.visor.domain.model.glasses.BondReason
+import com.macedonga.visor.domain.model.glasses.BondFailure
 import com.macedonga.visor.domain.model.glasses.BondStatus
 import com.macedonga.visor.domain.model.glasses.BondVerdict
 import com.macedonga.visor.presentation.components.ConfirmSheet
@@ -65,16 +65,16 @@ private fun classicWords(status: BondStatus): String? = when (status) {
     )
     is BondStatus.Done -> stringResource(if (status.calls) R.string.classic_bond_calls_on else R.string.classic_bond_calls_off)
     is BondStatus.Failed -> when (status.reason) {
-        BondReason.REFUSED -> stringResource(R.string.classic_bond_fail_refused, status.detail)
-        BondReason.FAILED -> stringResource(R.string.classic_bond_fail, status.detail)
-        BondReason.NOT_CONNECTED -> stringResource(R.string.connect_first)
-        BondReason.BLUETOOTH_OFF -> stringResource(R.string.bluetooth_off)
-        BondReason.BUSY -> stringResource(R.string.classic_bond_fail_busy)
-        BondReason.NO_COMPANION -> stringResource(R.string.classic_bond_fail_companion)
-        BondReason.UNREACHABLE -> stringResource(R.string.classic_bond_unreachable)
-        BondReason.UNPAIR_FAILED -> stringResource(R.string.classic_bond_fail_unpair)
-        BondReason.RESTORED -> stringResource(R.string.classic_bond_fail_restored)
-        BondReason.LOST -> stringResource(R.string.classic_bond_fail_lost)
-        BondReason.UNSUPPORTED, BondReason.NO_ADDRESS -> stringResource(R.string.classic_bond_fail_unsupported)
+        BondFailure.REFUSED -> stringResource(R.string.classic_bond_fail_refused, status.detail)
+        BondFailure.FAILED -> stringResource(R.string.classic_bond_fail, status.detail)
+        BondFailure.NOT_CONNECTED -> stringResource(R.string.connect_first)
+        BondFailure.BLUETOOTH_OFF -> stringResource(R.string.bluetooth_off)
+        BondFailure.BUSY -> stringResource(R.string.classic_bond_fail_busy)
+        BondFailure.NO_COMPANION -> stringResource(R.string.classic_bond_fail_companion)
+        BondFailure.UNREACHABLE -> stringResource(R.string.classic_bond_unreachable)
+        BondFailure.UNPAIR_FAILED -> stringResource(R.string.classic_bond_fail_unpair)
+        BondFailure.RESTORED -> stringResource(R.string.classic_bond_fail_restored)
+        BondFailure.LOST -> stringResource(R.string.classic_bond_fail_lost)
+        BondFailure.UNSUPPORTED, BondFailure.NO_ADDRESS -> stringResource(R.string.classic_bond_fail_unsupported)
     }
 }

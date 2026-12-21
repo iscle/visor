@@ -9,7 +9,7 @@ import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.media.Capture
 import com.macedonga.visor.domain.model.media.CaptureType
 import com.macedonga.visor.domain.model.media.Kept
-import com.macedonga.visor.domain.model.media.Place
+import com.macedonga.visor.domain.model.media.LocationFix
 import com.macedonga.visor.domain.util.LooseBoolean
 import com.macedonga.visor.domain.util.LooseInt
 import com.macedonga.visor.domain.util.SureLong
@@ -201,7 +201,7 @@ class Assembly(
         handle: String,
         type: CaptureType,
         takenAt: Long,
-        place: Place?,
+        place: LocationFix?,
         landscape: Boolean
     ): Kept {
         val main = File(dir, MAIN)

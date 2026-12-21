@@ -88,10 +88,10 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.macedonga.visor.R
 import com.macedonga.visor.domain.model.account.LoginStatus
-import com.macedonga.visor.domain.model.band.BandErrand
+import com.macedonga.visor.domain.model.band.BandOutcome
 import com.macedonga.visor.domain.model.band.BandPairStatus
+import com.macedonga.visor.domain.model.glasses.GlassesStatus
 import com.macedonga.visor.domain.model.glasses.GlassesTarget
-import com.macedonga.visor.domain.model.glasses.Mood
 import com.macedonga.visor.domain.model.setup.BondFailed
 import com.macedonga.visor.domain.model.setup.NearbyPair
 import com.macedonga.visor.domain.model.setup.ProvisionStatus
@@ -331,22 +331,22 @@ private fun rememberPairingStory(demo: Boolean, demoAt: StateFlow<Float?>): Pair
 
 /** The stage light on each page; on the access page it warms as Visor gets what it asks for. */
 private fun pageLook(page: Page, granted: Int, done: Boolean, failed: Boolean, band: BandPairStatus, colors: VisorColors): LightLook = when (page) {
-    Page.WELCOME -> Mood.CONNECTED.look(colors)
+    Page.WELCOME -> GlassesStatus.CONNECTED.look(colors)
     Page.ACCESS -> {
         val f = granted / ASKED.size.toFloat()
         LightLook(lerp(colors.lightCold, colors.lightNeutral, f), lerp(colors.lightCold, colors.lightWarm, f), level = 0.3f + 0.65f * f, spread = 0.8f + 0.2f * f, breathSeconds = 9f, breathDepth = 0.06f)
     }
-    Page.LOGIN -> Mood.CONNECTED.look(colors).copy(level = 0.8f)
-    Page.PAIRING -> Mood.SEARCHING.look(colors)
+    Page.LOGIN -> GlassesStatus.CONNECTED.look(colors).copy(level = 0.8f)
+    Page.PAIRING -> GlassesStatus.SEARCHING.look(colors)
     Page.LINKING -> when {
-        done -> Mood.CONNECTED.look(colors)
-        failed -> Mood.FAR.look(colors)
-        else -> Mood.SEARCHING.look(colors).copy(breathSeconds = 2.2f)
+        done -> GlassesStatus.CONNECTED.look(colors)
+        failed -> GlassesStatus.FAR.look(colors)
+        else -> GlassesStatus.SEARCHING.look(colors).copy(breathSeconds = 2.2f)
     }
     Page.BAND -> when (band) {
-        is BandPairStatus.Running -> Mood.SEARCHING.look(colors).copy(breathSeconds = 2.2f)
-        is BandPairStatus.Failed -> Mood.FAR.look(colors)
-        else -> Mood.CONNECTED.look(colors)
+        is BandPairStatus.Running -> GlassesStatus.SEARCHING.look(colors).copy(breathSeconds = 2.2f)
+        is BandPairStatus.Failed -> GlassesStatus.FAR.look(colors)
+        else -> GlassesStatus.CONNECTED.look(colors)
     }
 }
 
@@ -727,7 +727,7 @@ private fun BandPage(band: BandPairStatus, model: OnboardingActions, status: Pro
     val scope = rememberCoroutineScope()
     var wrist by remember { mutableStateOf<Boolean?>(null) }
     var wristBusy by remember { mutableStateOf(false) }
-    var wristProblem by remember { mutableStateOf<BandErrand?>(null) }
+    var wristProblem by remember { mutableStateOf<BandOutcome?>(null) }
     val finish: () -> Unit = {
         model.resetBand()
         model.resetSetup()
@@ -744,7 +744,7 @@ private fun BandPage(band: BandPairStatus, model: OnboardingActions, status: Pro
                     wristProblem = null
                     scope.launch {
                         val outcome = model.setWrist(left)
-                        if (outcome == BandErrand.DONE) wrist = left else wristProblem = outcome
+                        if (outcome == BandOutcome.DONE) wrist = left else wristProblem = outcome
                         wristBusy = false
                     }
                 }

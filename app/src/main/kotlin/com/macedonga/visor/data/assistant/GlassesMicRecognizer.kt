@@ -36,7 +36,7 @@ import kotlinx.coroutines.launch
  * recogniser as its audio source. One recogniser session runs across utterances until [finish] or [stop]. Each
  * utterance goes to [onUtterance] with when it began and ended on the glasses' audio clock.
  */
-class GlassesEars(
+class GlassesMicRecognizer(
     private val context: Context,
     private val models: SpeechModels,
     private val locale: Locale,

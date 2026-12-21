@@ -3,7 +3,7 @@ package com.macedonga.visor.domain.model.assistant
 import com.macedonga.visor.domain.model.settings.Feature
 
 /** Where the hearing app is on the glasses. */
-enum class HearingRun(val number: Long) {
+enum class HearingAppState(val number: Long) {
     UNKNOWN(0), ON(1), PAUSED(2), PAUSED_BY_USER(4), OFF(3);
 
     val paused: Boolean get() = this == PAUSED || this == PAUSED_BY_USER
@@ -53,7 +53,7 @@ enum class HearingRefusal(val number: Long) {
 enum class FocusStyle(val preset: Int) { STANDARD(1), BOOSTED(2) }
 
 data class HearingState(
-    val run: HearingRun = HearingRun.UNKNOWN,
+    val run: HearingAppState = HearingAppState.UNKNOWN,
     val cause: HearingCause = HearingCause.NONE,
     val style: FocusStyle? = null,
     /** How much louder the voice is, -2 to 2. */
@@ -67,9 +67,9 @@ data class HearingState(
     val at: Long = 0,
 ) {
     /** [feature]'s run: the hearing app runs one mode at a time. */
-    fun runFor(feature: Feature): HearingRun {
+    fun runFor(feature: Feature): HearingAppState {
         val modes = if (feature == Feature.CONVERSATION_FOCUS) setOf(HearingMode.FOCUS, HearingMode.UNSET) else setOf(HearingMode.CORRECTION, HearingMode.CORRECTION_NARROW)
-        return if (mode in modes) run else HearingRun.OFF
+        return if (mode in modes) run else HearingAppState.OFF
     }
 
     // What the hearing features take.

@@ -10,7 +10,7 @@ import com.macedonga.visor.data.proto.meta.wearable.findmy.startFindMy
 import com.macedonga.visor.data.proto.meta.wearable.findmy.stopFindMy
 import com.macedonga.visor.data.proto.meta.wearable.remoteservicemanager.ServiceLifecycleUpdate
 import com.macedonga.visor.data.proto.meta.wearable.remoteservicemanager.leaseService
-import com.macedonga.visor.domain.model.glasses.RingState
+import com.macedonga.visor.domain.model.glasses.RingPhase
 import java.util.UUID
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.channels.Channel
@@ -28,7 +28,7 @@ internal class FindMySound(private val connection: DefaultGlassesRepository, pri
     private var requestId: String? = null
 
     /** A start or a stop on the link: the lease, then the request, then the lease let go. */
-    suspend fun play(start: Boolean): RingState = coroutineScope {
+    suspend fun play(start: Boolean): RingPhase = coroutineScope {
         val inbox = Channel<ServiceData>(Channel.UNLIMITED)
         val listening = CompletableDeferred<Unit>()
         val listener = launch {
@@ -52,7 +52,7 @@ internal class FindMySound(private val connection: DefaultGlassesRepository, pri
             if (bound != true) {
                 log.add("Find my: the glasses have no find-my service (${if (bound == null) "no answer" else "lease refused"})")
                 // No answer may be a slow link, worth another try; a refusal is not.
-                return@coroutineScope if (bound == null) RingState.FAILED else RingState.UNSUPPORTED
+                return@coroutineScope if (bound == null) RingPhase.FAILED else RingPhase.UNSUPPORTED
             }
             val id = if (start) UUID.randomUUID().toString().also { requestId = it } else requestId ?: UUID.randomUUID().toString()
             val request = findMyRequest {
@@ -71,11 +71,11 @@ internal class FindMySound(private val connection: DefaultGlassesRepository, pri
             }
             log.add("Find my: ${if (start) "start" else "stop"} answered ${answer?.status ?: "nothing"}${answer?.rejectionReason?.takeIf { it != 0 }?.let { ", reason $it" }.orEmpty()}")
             when {
-                answer == null -> RingState.FAILED
-                start && answer.status == FindMyResponse.Status.STARTED -> RingState.RINGING
-                !start && answer.status == FindMyResponse.Status.STOPPED -> RingState.IDLE
-                answer.status == FindMyResponse.Status.REJECTED -> RingState.REFUSED
-                else -> RingState.FAILED
+                answer == null -> RingPhase.FAILED
+                start && answer.status == FindMyResponse.Status.STARTED -> RingPhase.RINGING
+                !start && answer.status == FindMyResponse.Status.STOPPED -> RingPhase.IDLE
+                answer.status == FindMyResponse.Status.REJECTED -> RingPhase.REFUSED
+                else -> RingPhase.FAILED
             }
         } finally {
             // Meta's app lets go by closing the channel; an explicit release says the same.

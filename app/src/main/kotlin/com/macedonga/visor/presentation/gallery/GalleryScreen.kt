@@ -102,7 +102,7 @@ import coil3.compose.AsyncImage
 import coil3.imageLoader
 import com.macedonga.visor.R
 import com.macedonga.visor.domain.model.media.CaptureType
-import com.macedonga.visor.domain.model.media.ImportProblem
+import com.macedonga.visor.domain.model.media.ImportFailure
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.common.asHeading
 import com.macedonga.visor.presentation.common.rememberHaptics
@@ -700,7 +700,7 @@ private fun Stage(
 private fun Island(
     waiting: List<GalleryItem>,
     arriving: Int,
-    problem: ImportProblem?,
+    problem: ImportFailure?,
     overBluetooth: Boolean,
     started: Boolean,
     canImport: Boolean,

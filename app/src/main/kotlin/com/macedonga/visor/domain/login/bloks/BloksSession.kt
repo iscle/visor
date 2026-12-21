@@ -282,7 +282,7 @@ class BloksSession(
     // ---- Screens and contexts ----
 
     /** A screen on the stack: its payload, the parameters it was opened with, and its state. */
-    inner class Screen(val appId: String, val payload: Payload, val params: Map<*, *>) : Ctx {
+    inner class Screen(val appId: String, val payload: Payload, val params: Map<*, *>) : ScriptContext {
         val vars = HashMap<String, Any?>()
         val globalKeys = HashMap<String, String>()
         val texts = HashMap<Node, String>()
@@ -330,11 +330,11 @@ class BloksSession(
     inner class Nested(
         val payload: Payload,
         val screen: Screen?,
-        private val parent: Ctx?,
+        private val parent: ScriptContext?,
         var templateArgs: Map<*, *> = emptyMap<Any, Any>(),
         // An async component's client params, read by `asynccomponents.GetClientParamV2`.
         private val clientParams: Map<*, *> = emptyMap<Any, Any>(),
-    ) : Ctx {
+    ) : ScriptContext {
         override fun script(id: String): Lambda =
             payload.scripts[id]?.let { Lambda(it.expr, emptyList(), this) } ?: parent?.script(id) ?: throw BloksException("no script $id")
 
@@ -347,12 +347,12 @@ class BloksSession(
     }
 
     /** A payload made ready for a tree: by `GetPayload` or a template, with the context its scripts run in. */
-    class Instance(val payload: Payload, val ctx: Ctx)
+    class Instance(val payload: Payload, val ctx: ScriptContext)
 
-    private fun scriptIn(payload: Payload, id: String, ctx: Ctx): Lambda =
+    private fun scriptIn(payload: Payload, id: String, ctx: ScriptContext): Lambda =
         payload.scripts[id]?.let { Lambda(it.expr, emptyList(), ctx) } ?: throw BloksException("no script $id")
 
-    internal fun declare(payload: Payload, ctx: Ctx) {
+    internal fun declare(payload: Payload, ctx: ScriptContext) {
         val screen = (ctx as? Screen) ?: (ctx as? Nested)?.screen ?: return
         for (v in payload.variables) {
             when (v.type) {
@@ -386,7 +386,7 @@ class BloksSession(
     }
 
     /** Fetches each async component and puts it in place of its target's skeleton. */
-    private fun fetchComponents(payload: Payload, screen: Screen, ctx: Ctx) {
+    private fun fetchComponents(payload: Payload, screen: Screen, ctx: ScriptContext) {
         for (q in payload.componentQueries) {
             val target = q.target ?: continue
             val appId = q.appId?.let { interpreter.run(it.expr, ctx) } as? String ?: continue
@@ -417,7 +417,7 @@ class BloksSession(
     }
 
     /** Every action call goes through here: what was called, with what, and how it ended. */
-    private fun traced(screen: Screen?, ctx: Ctx, name: String, args: List<Any?>): Any? {
+    private fun traced(screen: Screen?, ctx: ScriptContext, name: String, args: List<Any?>): Any? {
         val handler = Registry.ALL[name]
         if (name in QUIET) {
             quiet.merge(name, 1, Int::plus)

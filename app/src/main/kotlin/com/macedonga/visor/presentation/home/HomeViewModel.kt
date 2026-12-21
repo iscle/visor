@@ -5,25 +5,25 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.macedonga.visor.domain.model.band.BandState
 import com.macedonga.visor.domain.model.band.KnownBand
-import com.macedonga.visor.domain.model.glasses.GlassesLook
+import com.macedonga.visor.domain.model.glasses.FrameStyle
 import com.macedonga.visor.domain.model.glasses.GlassesState
+import com.macedonga.visor.domain.model.glasses.GlassesStatus
 import com.macedonga.visor.domain.model.glasses.KnownPair
 import com.macedonga.visor.domain.model.glasses.LastBattery
 import com.macedonga.visor.domain.model.glasses.LastPosture
 import com.macedonga.visor.domain.model.glasses.LinkState
-import com.macedonga.visor.domain.model.glasses.Mood
 import com.macedonga.visor.domain.model.glasses.PairSeen
 import com.macedonga.visor.domain.model.media.Capture
-import com.macedonga.visor.domain.model.media.ImportProblem
+import com.macedonga.visor.domain.model.media.ImportFailure
 import com.macedonga.visor.domain.model.media.PhoneShot
 import com.macedonga.visor.domain.repository.account.PhoneUserRepository
 import com.macedonga.visor.domain.repository.band.BandRecordRepository
 import com.macedonga.visor.domain.repository.band.BandRepository
 import com.macedonga.visor.domain.repository.glasses.ConnectionControl
+import com.macedonga.visor.domain.repository.glasses.FrameStyleRepository
 import com.macedonga.visor.domain.repository.glasses.GlassesRepository
 import com.macedonga.visor.domain.repository.glasses.LastSeenRepository
 import com.macedonga.visor.domain.repository.glasses.LePresenceRepository
-import com.macedonga.visor.domain.repository.glasses.LookRepository
 import com.macedonga.visor.domain.repository.glasses.PairRepository
 import com.macedonga.visor.domain.repository.media.LiveRepository
 import com.macedonga.visor.domain.repository.media.MediaImportRepository
@@ -66,7 +66,7 @@ data class HomeUiState(
     val captures: List<Capture>,
     val previews: Map<String, File>,
     val importing: Boolean,
-    val problem: ImportProblem?,
+    val problem: ImportFailure?,
     val overBluetooth: Boolean,
     val shots: List<PhoneShot>,
     val lastBattery: LastBattery?,
@@ -76,7 +76,7 @@ data class HomeUiState(
     val paired: Boolean?,
     val pairs: List<KnownPair>,
     val seen: Map<String, PairSeen>,
-    val looks: Map<String, GlassesLook>,
+    val looks: Map<String, FrameStyle>,
     val pictures: Map<String, Bitmap>,
     val peeking: String?,
     val currentPair: String?,
@@ -84,7 +84,7 @@ data class HomeUiState(
     val band: BandState,
     val bands: List<KnownBand>,
     val importView: ImportView,
-    val look: GlassesLook?,
+    val look: FrameStyle?,
     val starDue: Boolean,
     /** The person disconnected by hand: the home waits for Connect. */
     val stoppedByUser: Boolean = false,
@@ -99,7 +99,7 @@ class HomeViewModel @Inject constructor(
     private val live: LiveRepository,
     private val media: MediaImportRepository,
     keeper: LePresenceRepository,
-    private val looks: LookRepository<Bitmap>,
+    private val looks: FrameStyleRepository<Bitmap>,
     private val lastSeen: LastSeenRepository,
     private val pairs: PairRepository,
     private val band: BandRepository,
@@ -108,7 +108,7 @@ class HomeViewModel @Inject constructor(
     stageDebug: StageDebug,
 ) : ViewModel() {
     /** What the debug receiver holds the stage on; null follows the glasses. */
-    val forcedMood: StateFlow<Mood?> = stageDebug.mood.asStateFlow()
+    val forcedMood: StateFlow<GlassesStatus?> = stageDebug.mood.asStateFlow()
     val forcedVariant: StateFlow<String?> = stageDebug.variant.asStateFlow()
 
     val fresh: StateFlow<List<Capture>> = media.fresh

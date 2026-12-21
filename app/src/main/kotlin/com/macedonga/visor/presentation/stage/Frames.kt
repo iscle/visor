@@ -1,6 +1,6 @@
 package com.macedonga.visor.presentation.stage
 
-import com.macedonga.visor.domain.model.glasses.GlassesLook
+import com.macedonga.visor.domain.model.glasses.FrameStyle
 
 /** A frame Visor has a model for, and the Meta style codes it covers. */
 enum class FrameModel(val asset: String, val styles: Set<String>) {
@@ -8,11 +8,11 @@ enum class FrameModel(val asset: String, val styles: Set<String>) {
 }
 
 /** Whether Visor has a model of [look]'s frame; an unknown look gets the one there is. */
-fun GlassesLook?.modelled(): Boolean =
+fun FrameStyle?.modelled(): Boolean =
     this?.style?.lowercase()?.let { style -> FrameModel.entries.any { style in it.styles } } ?: true
 
 /** [look]'s material variants, best first: colour and lens, colour and tint, then the finish and tint every model has. */
-fun GlassesLook?.variants(): List<String> {
+fun FrameStyle?.variants(): List<String> {
     val color = this?.color?.lowercase()
     val tint = lensTint(this?.lens)
     val finish = if (color?.startsWith("matte") == true) "matte" else "shiny"

@@ -4,22 +4,22 @@ import android.graphics.Bitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.macedonga.visor.domain.model.account.LoginStatus
-import com.macedonga.visor.domain.model.glasses.GlassesLook
+import com.macedonga.visor.domain.model.glasses.FrameStyle
+import com.macedonga.visor.domain.model.glasses.FrameStyleFailure
 import com.macedonga.visor.domain.model.glasses.GlassesState
 import com.macedonga.visor.domain.model.glasses.GlassesTarget
 import com.macedonga.visor.domain.model.glasses.KnownPair
 import com.macedonga.visor.domain.model.glasses.LastBattery
-import com.macedonga.visor.domain.model.glasses.LookProblem
 import com.macedonga.visor.domain.model.glasses.PairSeen
 import com.macedonga.visor.domain.model.settings.SettingsState
 import com.macedonga.visor.domain.repository.account.LoginRepository
 import com.macedonga.visor.domain.repository.glasses.BatteryRepository
 import com.macedonga.visor.domain.repository.glasses.ConnectionControl
 import com.macedonga.visor.domain.repository.glasses.FindMyRepository
+import com.macedonga.visor.domain.repository.glasses.FrameStyleRepository
 import com.macedonga.visor.domain.repository.glasses.GlassesRepository
 import com.macedonga.visor.domain.repository.glasses.LastSeenRepository
 import com.macedonga.visor.domain.repository.glasses.LinkKindRepository
-import com.macedonga.visor.domain.repository.glasses.LookRepository
 import com.macedonga.visor.domain.repository.glasses.OwnedPairsRepository
 import com.macedonga.visor.domain.repository.settings.GlassesSettingsRepository
 import com.macedonga.visor.domain.util.runSuspendCatching
@@ -37,13 +37,13 @@ data class GlassesPageUiState(
     val running: Boolean,
     val bundles: List<KnownPair>,
     val seen: Map<String, PairSeen>,
-    val allLooks: Map<String, GlassesLook>,
+    val allLooks: Map<String, FrameStyle>,
     val loginStatus: LoginStatus,
     val overLe: Boolean,
     val settings: SettingsState,
-    val look: GlassesLook?,
+    val look: FrameStyle?,
     val lookAsking: Boolean,
-    val lookProblem: LookProblem?,
+    val lookProblem: FrameStyleFailure?,
 )
 
 @HiltViewModel
@@ -54,7 +54,7 @@ class GlassesPageViewModel @Inject constructor(
     private val loginRepository: LoginRepository,
     private val kind: LinkKindRepository,
     private val store: OwnedPairsRepository,
-    private val lookRepository: LookRepository<Bitmap>,
+    private val lookRepository: FrameStyleRepository<Bitmap>,
     private val lastSeen: LastSeenRepository,
     private val battery: BatteryRepository,
     private val findMy: FindMyRepository,

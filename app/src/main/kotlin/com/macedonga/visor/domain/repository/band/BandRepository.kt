@@ -1,7 +1,7 @@
 package com.macedonga.visor.domain.repository.band
 
-import com.macedonga.visor.domain.model.band.BandErrand
 import com.macedonga.visor.domain.model.band.BandGesture
+import com.macedonga.visor.domain.model.band.BandOutcome
 import com.macedonga.visor.domain.model.band.BandState
 import com.macedonga.visor.domain.model.band.ShareState
 import kotlinx.coroutines.flow.SharedFlow
@@ -28,14 +28,14 @@ interface BandRepository {
     fun endLesson()
 
     /** A buzz the wearer cannot miss: done once sent, unless the band answers with an error. */
-    suspend fun vibrate(): BandErrand
+    suspend fun vibrate(): BandOutcome
 
     /** A buzz of [millis] at [amplitude], 1 to 255. */
-    suspend fun vibrate(millis: Long, amplitude: Int): BandErrand
+    suspend fun vibrate(millis: Long, amplitude: Int): BandOutcome
 
     /**
      * Puts the band on the [left] or the right wrist and reads it back, three tries a second apart.
      * The wrist shown changes only with the band's answer.
      */
-    suspend fun setWrist(left: Boolean): BandErrand
+    suspend fun setWrist(left: Boolean): BandOutcome
 }

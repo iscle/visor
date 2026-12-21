@@ -28,7 +28,7 @@ enum class Standing {
 }
 
 /** What went wrong last: a table that did not go out, or a read the glasses did not answer. */
-enum class FeatureProblem { NOT_READ, NOT_SENT }
+enum class FeatureFailure { NOT_READ, NOT_SENT }
 
 /** What the screens read. */
 data class FeaturesState(
@@ -41,7 +41,7 @@ data class FeaturesState(
     val configRead: Boolean = false,
     /** Turned on with switches the glasses read when they start: waiting for a restart. */
     val restart: Set<Feature> = emptySet(),
-    val problem: FeatureProblem? = null,
+    val problem: FeatureFailure? = null,
     /** The Meta product id of the pair, as [Feature.offeredOn] reads it. */
     val product: Int? = null,
     /** The device in the pair's build, as [Feature.gatesFor] reads it. */

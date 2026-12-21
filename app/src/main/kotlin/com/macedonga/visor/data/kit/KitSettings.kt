@@ -7,13 +7,13 @@ import com.macedonga.visor.data.glasses.settings.DefaultGlassesSettingsRepositor
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.settings.Control
 import com.macedonga.visor.domain.model.settings.GROUPS
-import com.macedonga.visor.domain.model.settings.Kind
+import com.macedonga.visor.domain.model.settings.SettingKind
 import com.macedonga.visor.domain.model.settings.SettingsState
 import com.macedonga.visor.kit.KitException
 import com.macedonga.visor.kit.protocol.ErrorCode
 import com.macedonga.visor.kit.protocol.GlassesSetting
 import com.macedonga.visor.kit.protocol.KitInternal
-import com.macedonga.visor.kit.protocol.SettingKind
+import com.macedonga.visor.kit.protocol.SettingKind as KitSettingKind
 import com.macedonga.visor.kit.protocol.SettingOption
 import com.macedonga.visor.kit.protocol.SettingRange
 import com.macedonga.visor.kit.protocol.SettingsQuery
@@ -108,13 +108,13 @@ class KitSettings @Inject constructor(
         return GlassesSetting(
             key = key,
             kind = when {
-                control is Control.Bits || control is Control.Structured || control is Control.Schedule -> SettingKind.OTHER
+                control is Control.Bits || control is Control.Structured || control is Control.Schedule -> KitSettingKind.OTHER
                 else -> when (info.kind) {
-                    Kind.BOOL -> SettingKind.BOOL
-                    Kind.INT -> SettingKind.INT
-                    Kind.FLOAT -> SettingKind.FLOAT
-                    Kind.STR -> SettingKind.STRING
-                    Kind.OTHER -> SettingKind.OTHER
+                    SettingKind.BOOL -> KitSettingKind.BOOL
+                    SettingKind.INT -> KitSettingKind.INT
+                    SettingKind.FLOAT -> KitSettingKind.FLOAT
+                    SettingKind.STR -> KitSettingKind.STRING
+                    SettingKind.OTHER -> KitSettingKind.OTHER
                 }
             },
             value = if (secret) null else state.stored[key] ?: info.default,

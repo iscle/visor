@@ -11,7 +11,7 @@ import com.macedonga.visor.data.storage.Stores
 import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.glasses.GlassesPlace
 import com.macedonga.visor.domain.model.glasses.LinkState
-import com.macedonga.visor.domain.model.glasses.RingState
+import com.macedonga.visor.domain.model.glasses.RingPhase
 import com.macedonga.visor.domain.repository.glasses.FindMyRepository
 import com.macedonga.visor.domain.util.LooseMap
 import com.macedonga.visor.domain.util.runSuspendCatching
@@ -53,8 +53,8 @@ class DefaultFindMyRepository @Inject constructor(
     private val _place = MutableStateFlow<GlassesPlace?>(null)
     override val place: StateFlow<GlassesPlace?> = _place.asStateFlow()
 
-    private val _ring = MutableStateFlow(RingState.IDLE)
-    override val ring: StateFlow<RingState> = _ring.asStateFlow()
+    private val _ring = MutableStateFlow(RingPhase.IDLE)
+    override val ring: StateFlow<RingPhase> = _ring.asStateFlow()
 
     private val sound = FindMySound(connection, log)
     private var ringing: Job? = null
@@ -64,7 +64,7 @@ class DefaultFindMyRepository @Inject constructor(
             connection.pair.collect {
                 _place.value = it?.let(saved.value::get)
                 // Another pair may well have the service: what this one said no longer holds.
-                if (_ring.value !in BUSY) _ring.value = RingState.IDLE
+                if (_ring.value !in BUSY) _ring.value = RingPhase.IDLE
             }
         }
         scope.launch {
@@ -95,30 +95,30 @@ class DefaultFindMyRepository @Inject constructor(
     override fun ring() {
         // Claimed before the launch, so a second tap finds it taken.
         val was = _ring.value
-        if (was in BUSY || !_ring.compareAndSet(was, RingState.ASKING)) return
+        if (was in BUSY || !_ring.compareAndSet(was, RingPhase.ASKING)) return
         ringing = scope.launch {
             _ring.value = if (connection.state.value.link == LinkState.READY) sound.play(start = true) else relay()
             // Meta's app goes back to idle once the sound is over; the glasses send no word when it ends.
-            if (_ring.value == RingState.RINGING || _ring.value == RingState.QUEUED) {
+            if (_ring.value == RingPhase.RINGING || _ring.value == RingPhase.QUEUED) {
                 delay(SOUND_S * 1_000L)
-                if (_ring.value == RingState.RINGING || _ring.value == RingState.QUEUED) _ring.value = RingState.IDLE
+                if (_ring.value == RingPhase.RINGING || _ring.value == RingPhase.QUEUED) _ring.value = RingPhase.IDLE
             }
         }
     }
 
     override fun stop() {
-        if (!_ring.compareAndSet(RingState.RINGING, RingState.STOPPING)) return
+        if (!_ring.compareAndSet(RingPhase.RINGING, RingPhase.STOPPING)) return
         ringing?.cancel()
         scope.launch {
             sound.play(start = false)
-            _ring.value = RingState.IDLE
+            _ring.value = RingPhase.IDLE
         }
     }
 
     /** Out of reach: only glasses with their own internet (Meta's cellular model) hear Meta's server. */
-    private suspend fun relay(): RingState {
-        val serial = connection.pair.value ?: return RingState.NOT_CONNECTED
-        if (lastSeen.seen.value[serial]?.product != CELLULAR) return RingState.NOT_CONNECTED
+    private suspend fun relay(): RingPhase {
+        val serial = connection.pair.value ?: return RingPhase.NOT_CONNECTED
+        if (lastSeen.seen.value[serial]?.product != CELLULAR) return RingPhase.NOT_CONNECTED
         val vars = buildJsonObject {
             put("device_serial", serial)
             put("client_mutation_id", UUID.randomUUID().toString())
@@ -127,16 +127,16 @@ class DefaultFindMyRepository @Inject constructor(
             val (_, json) = login.source.withToken { graph.query(it, "ARRequestCoopPlaySound", RELAY_DOC, vars) }
             val status = json["data"]?.jsonObject?.get("xar_request_consumer_mdm_play_sound")?.jsonObject?.get("request")?.jsonObject?.text("status")
             log.add("Find my: Meta took the sound request: $status")
-            if (status == "PENDING" || status == "SUCCEEDED") RingState.QUEUED else RingState.REFUSED
+            if (status == "PENDING" || status == "SUCCEEDED") RingPhase.QUEUED else RingPhase.REFUSED
         }.getOrElse {
             log.add("Find my: Meta could not be asked: ${it.message}")
-            RingState.FAILED
+            RingPhase.FAILED
         }
     }
 
     private companion object {
         const val CELLULAR = 2049
         const val RELAY_DOC = "54122301416622060199836670977"
-        val BUSY = setOf(RingState.ASKING, RingState.RINGING, RingState.STOPPING)
+        val BUSY = setOf(RingPhase.ASKING, RingPhase.RINGING, RingPhase.STOPPING)
     }
 }

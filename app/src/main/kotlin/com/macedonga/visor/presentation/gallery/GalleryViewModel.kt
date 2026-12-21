@@ -10,7 +10,7 @@ import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.media.Capture
 import com.macedonga.visor.domain.model.media.CaptureType
 import com.macedonga.visor.domain.model.media.Edit
-import com.macedonga.visor.domain.model.media.ImportProblem
+import com.macedonga.visor.domain.model.media.ImportFailure
 import com.macedonga.visor.domain.model.media.Kept
 import com.macedonga.visor.domain.model.media.PhoneItem
 import com.macedonga.visor.domain.model.media.SensorReading
@@ -65,7 +65,7 @@ data class GalleryUiState(
     val items: List<GalleryItem>?,
     val previews: Map<String, File>,
     val inFlight: Set<String>,
-    val problem: ImportProblem?,
+    val problem: ImportFailure?,
     val overBluetooth: Boolean,
     val ready: Boolean,
     val deleted: Int,
@@ -98,7 +98,7 @@ class GalleryViewModel @Inject constructor(
     val previews: StateFlow<Map<String, File>> = media.previews
     val inFlight: StateFlow<Set<String>> = media.inFlight
     val progress: StateFlow<Map<String, Float?>> = media.progress
-    val problem: StateFlow<ImportProblem?> = media.problem
+    val problem: StateFlow<ImportFailure?> = media.problem
     val overBluetooth: StateFlow<Boolean> = media.overBluetooth
     val ready: StateFlow<Boolean> = connection.state.map { it.link == LinkState.READY }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), connection.state.value.link == LinkState.READY)

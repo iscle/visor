@@ -9,9 +9,9 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.macedonga.visor.R
 import com.macedonga.visor.domain.model.assistant.FocusStyle
+import com.macedonga.visor.domain.model.assistant.HearingAppState
 import com.macedonga.visor.domain.model.assistant.HearingCause
 import com.macedonga.visor.domain.model.assistant.HearingRefusal
-import com.macedonga.visor.domain.model.assistant.HearingRun
 import com.macedonga.visor.domain.model.assistant.HearingState
 import com.macedonga.visor.domain.model.settings.Feature
 import com.macedonga.visor.domain.model.settings.HOLD_KEY
@@ -125,16 +125,16 @@ private fun FocusNow(hearing: HearingState, standing: Standing, busy: Boolean, m
         standing == Standing.UNKNOWN -> R.string.settings_not_read
         standing == Standing.UNAVAILABLE -> R.string.features_unavailable
         !allowed -> R.string.cf_now_locked
-        run == HearingRun.ON -> R.string.cf_now_on
+        run == HearingAppState.ON -> R.string.cf_now_on
         paused -> R.string.cf_now_paused
         else -> R.string.cf_now_off
     }
-    val refusal = hearing.refusal?.takeIf { run != HearingRun.ON }
+    val refusal = hearing.refusal?.takeIf { run != HearingAppState.ON }
     val (sub, warn) = when {
         standing == Standing.REFUSED -> stringResource(R.string.features_refused) to true
         !allowed -> null to false
         refusal != null -> stringResource(refusalWords(refusal)) to true
-        run == HearingRun.ON -> listOfNotNull(
+        run == HearingAppState.ON -> listOfNotNull(
             hearing.style?.let { stringResource(if (it == FocusStyle.BOOSTED) R.string.cf_style_boosted else R.string.cf_style_standard) },
             hearing.volume?.let { stringResource(R.string.cf_now_volume, it.signed()) },
         ).joinToString(" · ").ifEmpty { null } to false
@@ -144,13 +144,13 @@ private fun FocusNow(hearing: HearingState, standing: Standing, busy: Boolean, m
     val (label, act) = when {
         standing == Standing.UNKNOWN || standing == Standing.UNAVAILABLE -> R.string.try_again to model::check
         !allowed -> R.string.cf_allow_now to { model.set(feature, true) }
-        run == HearingRun.ON -> R.string.cf_stop to model::stop
+        run == HearingAppState.ON -> R.string.cf_stop to model::stop
         paused -> R.string.cf_resume to model::resume
         else -> R.string.cf_start_now to model::startFocus
     }
     NowCard(
-        VisorIcons.Ear, lit = run == HearingRun.ON, title = stringResource(title), sub = sub, warn = warn,
-        action = label, quiet = run == HearingRun.ON || standing == Standing.UNKNOWN || standing == Standing.UNAVAILABLE,
+        VisorIcons.Ear, lit = run == HearingAppState.ON, title = stringResource(title), sub = sub, warn = warn,
+        action = label, quiet = run == HearingAppState.ON || standing == Standing.UNKNOWN || standing == Standing.UNAVAILABLE,
         busy = standing == Standing.SENDING || standing == Standing.CHECKING || (busy && !allowed),
         onAction = { act() },
     )

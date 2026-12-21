@@ -5,7 +5,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
 /** One action call: who called it (screen, context), with what, and helpers to read its arguments and call back. */
-internal class ActionCall(val session: BloksSession, val screen: BloksSession.Screen?, val ctx: Ctx, val name: String, val args: List<Any?>) {
+internal class ActionCall(val session: BloksSession, val screen: BloksSession.Screen?, val ctx: ScriptContext, val name: String, val args: List<Any?>) {
     fun at(i: Int): Any? = args.getOrNull(i)
 
     fun str(i: Int): String? = at(i) as? String

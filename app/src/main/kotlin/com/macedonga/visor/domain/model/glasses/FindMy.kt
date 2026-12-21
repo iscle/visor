@@ -15,4 +15,4 @@ data class GlassesPlace(
 )
 
 /** Playing a sound on the glasses, so they can be found by ear. */
-enum class RingState { IDLE, ASKING, RINGING, STOPPING, REFUSED, FAILED, UNSUPPORTED, NOT_CONNECTED, QUEUED }
+enum class RingPhase { IDLE, ASKING, RINGING, STOPPING, REFUSED, FAILED, UNSUPPORTED, NOT_CONNECTED, QUEUED }

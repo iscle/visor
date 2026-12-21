@@ -2,7 +2,6 @@ package com.macedonga.visor
 
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
-import com.macedonga.visor.data.assistant.Brain
 import com.macedonga.visor.data.assistant.CloudSpeech
 import com.macedonga.visor.data.assistant.DefaultAssistantConfigRepository
 import com.macedonga.visor.data.assistant.DefaultAssistantRepository
@@ -11,6 +10,7 @@ import com.macedonga.visor.data.assistant.DefaultDiaryRepository
 import com.macedonga.visor.data.assistant.DefaultHearingRepository
 import com.macedonga.visor.data.assistant.GlassesPhotos
 import com.macedonga.visor.data.assistant.LiveAiCamera
+import com.macedonga.visor.data.assistant.ModelConversation
 import com.macedonga.visor.data.assistant.SVC_ASSISTANT
 import com.macedonga.visor.data.assistant.SpeechModels
 import com.macedonga.visor.data.assistant.Voice
@@ -57,7 +57,7 @@ class AssistantBytesTest {
             override val frames = emptyFlow<Boolean>()
         }
         val assistant = DefaultAssistantRepository(
-            app, glasses, Voice(app, defaultDispatcher = Dispatchers.Default), Brain(store, diary, DefaultMcpRepository(app, DefaultMcpServerRepository(stores), FakeHttp.client, testScopes()), unused(), unused(), DefaultChatGptRepository(stores, store, FakeHttp.ktor, FakeHttp.client, testScopes()), unused(), FakeHttp.ktor, ioDispatcher = Dispatchers.IO),
+            app, glasses, Voice(app, defaultDispatcher = Dispatchers.Default), ModelConversation(store, diary, DefaultMcpRepository(app, DefaultMcpServerRepository(stores), FakeHttp.client, testScopes()), unused(), unused(), DefaultChatGptRepository(stores, store, FakeHttp.ktor, FakeHttp.client, testScopes()), unused(), FakeHttp.ktor, ioDispatcher = Dispatchers.IO),
             store, AirshipReceiver(dir), diary, liveSession = emptyFlow(), liveFrame = { null }, camera = camera, glassesPhotos = GlassesPhotos(),
             glassesVoice = { null }, liveAiDetailed = { false }, hearing = DefaultHearingRepository(glasses), processingTimeoutS = { null }, phone = unused(),
             display = { true }, cameraAction = { false }, apps = unused(), stores = stores,

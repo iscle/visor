@@ -15,10 +15,10 @@ import com.macedonga.visor.data.glasses.connection.SnApp
 import com.macedonga.visor.data.glasses.protocol.SVC_TRANSLATION
 import com.macedonga.visor.domain.model.assistant.CorrectionTone
 import com.macedonga.visor.domain.model.assistant.FocusStyle
+import com.macedonga.visor.domain.model.assistant.HearingAppState
 import com.macedonga.visor.domain.model.assistant.HearingCause
 import com.macedonga.visor.domain.model.assistant.HearingMode
 import com.macedonga.visor.domain.model.assistant.HearingRefusal
-import com.macedonga.visor.domain.model.assistant.HearingRun
 import com.macedonga.visor.domain.model.display.CaptionsMode
 import com.macedonga.visor.domain.model.display.CaptionsPhase
 import com.macedonga.visor.domain.model.display.PrompterLook
@@ -73,13 +73,13 @@ class AssistantAndDisplayMessagesTest {
         val hearing = DefaultHearingRepository(glasses)
         suspend fun heard(type: Int, payload: ByteArray) = line.ask(hearing, SVC_HEARING, type, payload).let { hearing.state.value }
         heard(1, Pb.int(1, 2) + Pb.int(2, 5) + Pb.int(3, 10) + Pb.bytes(4, Pb.int(1, 3) + Pb.int(2, -3) + Pb.int(4, 2)) + Pb.bytes(5, Pb.int(2, -2) + Pb.int(13, 2)) + Pb.bytes(8, Pb.int(1, 1))).let {
-            assertEquals(listOf(HearingRun.PAUSED, HearingCause.CAPTURING_VIDEO, HearingMode.CORRECTION_NARROW), listOf(it.run, it.cause, it.mode))
+            assertEquals(listOf(HearingAppState.PAUSED, HearingCause.CAPTURING_VIDEO, HearingMode.CORRECTION_NARROW), listOf(it.run, it.cause, it.mode))
             assertEquals(CorrectionTone(3, -3, 0, noisy = true), it.correction)
             assertEquals(listOf(FocusStyle.BOOSTED, -2, true), listOf(it.style, it.volume, it.fitted))
         }
         // What it leaves out stays; its run and cause do not.
         heard(1, Pb.bytes(5, ByteArray(0)) + Pb.bytes(8, Pb.int(1, 0))).let {
-            assertEquals(listOf(HearingRun.UNKNOWN, HearingCause.NONE, HearingMode.CORRECTION_NARROW), listOf(it.run, it.cause, it.mode))
+            assertEquals(listOf(HearingAppState.UNKNOWN, HearingCause.NONE, HearingMode.CORRECTION_NARROW), listOf(it.run, it.cause, it.mode))
             assertEquals(listOf(FocusStyle.BOOSTED, -2, false), listOf(it.style, it.volume, it.fitted))
         }
         val before = heard(7, Pb.int(1, 5))

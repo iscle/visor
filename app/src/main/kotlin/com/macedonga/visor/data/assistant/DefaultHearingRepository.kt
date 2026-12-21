@@ -21,10 +21,10 @@ import com.macedonga.visor.data.proto.oculus.snappmanager.CompanionDeviceAppID
 import com.macedonga.visor.domain.model.assistant.CorrectionTone
 import com.macedonga.visor.domain.model.assistant.Ear
 import com.macedonga.visor.domain.model.assistant.FocusStyle
+import com.macedonga.visor.domain.model.assistant.HearingAppState
 import com.macedonga.visor.domain.model.assistant.HearingCause
 import com.macedonga.visor.domain.model.assistant.HearingMode
 import com.macedonga.visor.domain.model.assistant.HearingRefusal
-import com.macedonga.visor.domain.model.assistant.HearingRun
 import com.macedonga.visor.domain.model.assistant.HearingState
 import com.macedonga.visor.domain.model.assistant.Thresholds
 import com.macedonga.visor.domain.repository.assistant.HearingRepository
@@ -83,7 +83,7 @@ class DefaultHearingRepository @Inject constructor(private val connection: Defau
                 val tone = app.personalization
                 _state.update {
                     it.copy(
-                        run = HearingRun.of(app.valueValue.toLong()),
+                        run = HearingAppState.of(app.valueValue.toLong()),
                         cause = HearingCause.of(app.causeValue.toLong()),
                         style = (if (setting.hasEnhancementPreset()) FocusStyle.entries.firstOrNull { st -> st.preset == setting.enhancementPresetValue } else null)
                             ?: it.style,
@@ -115,7 +115,7 @@ class DefaultHearingRepository @Inject constructor(private val connection: Defau
                 _state.update {
                     it.copy(
                         refusal = why,
-                        run = HearingRun.OFF,
+                        run = HearingAppState.OFF,
                         at = System.currentTimeMillis()
                     )
                 }
@@ -187,12 +187,12 @@ class DefaultHearingRepository @Inject constructor(private val connection: Defau
 
     override suspend fun awaitRunning(mode: HearingMode, ms: Long): Boolean {
         val s =
-            withTimeoutOrNull(ms) { state.first { (it.mode == mode && it.run == HearingRun.ON) || it.refusal != null } }
+            withTimeoutOrNull(ms) { state.first { (it.mode == mode && it.run == HearingAppState.ON) || it.refusal != null } }
         return s != null && s.refusal == null
     }
 
     override suspend fun awaitStopped(ms: Long) {
-        withTimeoutOrNull(ms) { state.first { it.run == HearingRun.OFF || it.run == HearingRun.UNKNOWN } }
+        withTimeoutOrNull(ms) { state.first { it.run == HearingAppState.OFF || it.run == HearingAppState.UNKNOWN } }
     }
 
     override suspend fun playTone(ear: Ear, hz: Int, dbHl: Int, on: Boolean): Boolean {

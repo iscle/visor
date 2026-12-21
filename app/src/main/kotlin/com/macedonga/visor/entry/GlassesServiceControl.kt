@@ -8,7 +8,7 @@ import javax.inject.Inject
 import kotlinx.coroutines.flow.StateFlow
 
 /** [ConnectionControl] as intents to [GlassesService]. */
-class ServiceControl @Inject constructor(@ApplicationContext private val context: Context) : ConnectionControl {
+class GlassesServiceControl @Inject constructor(@ApplicationContext private val context: Context) : ConnectionControl {
     override val stoppedByUser: StateFlow<Boolean> = GlassesService.stoppedByUser
     override fun start(target: GlassesTarget?) = GlassesService.start(context, target)
     override fun reconnect() = GlassesService.reconnect(context)

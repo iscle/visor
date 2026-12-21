@@ -29,8 +29,8 @@ import com.macedonga.visor.domain.model.display.CaptionLine
 import com.macedonga.visor.domain.model.display.CaptionsChoice
 import com.macedonga.visor.domain.model.display.CaptionsMode
 import com.macedonga.visor.domain.model.display.CaptionsPhase
-import com.macedonga.visor.domain.model.display.PackStep
-import com.macedonga.visor.domain.model.display.PackTrouble
+import com.macedonga.visor.domain.model.display.PackFailure
+import com.macedonga.visor.domain.model.display.PackPhase
 import com.macedonga.visor.domain.model.display.PackWork
 import com.macedonga.visor.domain.model.display.packFeature
 import com.macedonga.visor.domain.model.glasses.LinkState
@@ -255,9 +255,9 @@ private fun CaptionsBar(
     val (line, bad) = when {
         work is PackWork.Working -> stringResource(
             when (work.step) {
-                PackStep.DOWNLOADING -> R.string.language_downloading
-                PackStep.SENDING -> R.string.language_sending
-                PackStep.INSTALLING -> R.string.captions_installing
+                PackPhase.DOWNLOADING -> R.string.language_downloading
+                PackPhase.SENDING -> R.string.language_sending
+                PackPhase.INSTALLING -> R.string.captions_installing
             },
         ) + (if (work.total > 0) " · ${context.sizeWords(work.done)} / ${
             context.sizeWords(work.total
@@ -267,14 +267,14 @@ private fun CaptionsBar(
         !ready -> stringResource(R.string.connect_first) to false
         phase == CaptionsPhase.LIVE -> stringResource(R.string.captions_live) to false
         work is PackWork.Failed -> when (work.trouble) {
-            PackTrouble.NO_PACK -> stringResource(R.string.captions_no_pack)
-            PackTrouble.NO_SPACE -> stringResource(
+            PackFailure.NO_PACK -> stringResource(R.string.captions_no_pack)
+            PackFailure.NO_SPACE -> stringResource(
                 R.string.captions_no_space,
                 context.sizeWords(work.bytes)
             )
 
-            PackTrouble.DOWNLOAD -> stringResource(R.string.captions_download_stopped)
-            PackTrouble.GLASSES -> stringResource(R.string.captions_not_installed)
+            PackFailure.DOWNLOAD -> stringResource(R.string.captions_download_stopped)
+            PackFailure.GLASSES -> stringResource(R.string.captions_not_installed)
         } to true
 
         refusal != null && phase == CaptionsPhase.IDLE -> refusalWords(refusal) to true

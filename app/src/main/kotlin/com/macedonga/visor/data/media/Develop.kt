@@ -10,7 +10,7 @@ import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
 import com.macedonga.visor.domain.model.media.Edit
-import com.macedonga.visor.domain.model.media.Place
+import com.macedonga.visor.domain.model.media.LocationFix
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileDescriptor
@@ -220,7 +220,7 @@ fun Bitmap.develop(edit: Edit): Bitmap {
 fun Bitmap.jpegWithExif(
     exifFrom: File?,
     takenAt: Long,
-    place: Place?,
+    place: LocationFix?,
     scratch: File
 ): ByteArray {
     scratch.parentFile?.mkdirs()
@@ -261,7 +261,7 @@ fun Bitmap.jpegWithExif(
     }
 }
 
-private fun writeGps(exif: ExifInterface, place: Place) {
+private fun writeGps(exif: ExifInterface, place: LocationFix) {
     fun dms(value: Double): String {
         val a = abs(value)
         val d = a.toInt()

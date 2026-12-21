@@ -31,13 +31,13 @@ sealed interface ShareState {
     data object On : ShareState
 
     /** Sharing turned itself off, and the band went back to the Display. */
-    data class Stopped(val problem: ShareProblem) : ShareState
+    data class Stopped(val problem: ShareFailure) : ShareState
 }
 
-enum class ShareProblem { BAND_UNREACHABLE, DISPLAY_SILENT, KEPT_DROPPING }
+enum class ShareFailure { BAND_UNREACHABLE, DISPLAY_SILENT, KEPT_DROPPING }
 
 /** How an errand on the band ended. */
-enum class BandErrand { DONE, NO_ANSWER, NOT_CHANGED, REFUSED }
+enum class BandOutcome { DONE, NO_ANSWER, NOT_CHANGED, REFUSED }
 
 /** What a band did with a manifest: holds [Held.version], took it without saying, or has no manifest service. */
 sealed interface ManifestInstall {

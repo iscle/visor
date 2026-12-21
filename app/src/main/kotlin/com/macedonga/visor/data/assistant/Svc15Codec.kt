@@ -9,7 +9,7 @@ import java.util.UUID
 import java.util.zip.Inflater
 import javax.inject.Inject
 
-/** svc15, Oxide: the assistant. */
+/** svc15, Svc15Codec: the assistant. */
 const val SVC_ASSISTANT = 15
 
 internal const val MT_PAIRED_DEVICE_ANDROID = 11
@@ -142,7 +142,7 @@ private fun inflate(data: ByteArray): ByteArray {
     return out.toByteArray()
 }
 
-internal class Oxide @Inject constructor() {
+internal class Svc15Codec @Inject constructor() {
     /** The glasses' name for a NetEvent id. */
     fun eventName(id: Int): String = EVENT_NAMES[id] ?: "event $id"
 

@@ -1,4 +1,4 @@
 package com.macedonga.visor.domain.model.media
 
 /** Where the phone was when the glasses took something: wall-clock time, degrees, metres of accuracy. */
-data class Place(val at: Long, val lat: Double, val lon: Double, val accuracy: Float)
+data class LocationFix(val at: Long, val lat: Double, val lon: Double, val accuracy: Float)

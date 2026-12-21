@@ -30,7 +30,8 @@ import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDe
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
-import com.macedonga.visor.domain.model.setup.Place
+import com.macedonga.visor.domain.model.setup.Destination
+import com.macedonga.visor.presentation.common.associateCompanion
 import com.macedonga.visor.presentation.common.openLink
 import com.macedonga.visor.presentation.common.rememberHaptics
 import com.macedonga.visor.presentation.components.LocalBack
@@ -39,7 +40,6 @@ import com.macedonga.visor.presentation.stage.MarkOverlay
 import com.macedonga.visor.presentation.stage.SharedStage
 import com.macedonga.visor.presentation.stage.rememberStageHolder
 import com.macedonga.visor.presentation.theme.Visor
-import com.macedonga.visor.presentation.common.associateCompanion
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -47,7 +47,7 @@ import kotlinx.coroutines.flow.Flow
  * [launch] is the place the app was started at, null when it was not or when the activity comes back with its state.
  */
 @Composable
-fun VisorNav(markAtLaunch: Boolean, launch: Place? = null, model: NavViewModel = hiltViewModel()) {
+fun VisorNav(markAtLaunch: Boolean, launch: Destination? = null, model: NavViewModel = hiltViewModel()) {
     // The launch place is in the first back stack, so the first frame is already it.
     val nav = rememberNavigator { launch.startKeys(model.firstRun) }
     val stage = rememberStageHolder(markAtLaunch)
@@ -87,10 +87,10 @@ fun VisorNav(markAtLaunch: Boolean, launch: Place? = null, model: NavViewModel =
  * The launch place is in the first back stack, but for the update page, which is not a screen.
  */
 @Composable
-private fun OpenPlaces(nav: Navigator, updatePage: () -> String?, launch: Place?) {
+private fun OpenPlaces(nav: Navigator, updatePage: () -> String?, launch: Destination?) {
     val context = LocalContext.current
     val activity = LocalActivity.current as? ComponentActivity ?: return
-    val open by rememberUpdatedState { place: Place ->
+    val open by rememberUpdatedState { place: Destination ->
         // The update notification comes here, not to the browser: a PendingIntent stays explicit.
         place.navKey()?.let(nav::show) ?: updatePage()?.let { context.openLink(it) }
     }

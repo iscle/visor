@@ -4,11 +4,11 @@ import com.macedonga.visor.FakeHttp
 import com.macedonga.visor.OwnDisk
 import com.macedonga.visor.data.assistant.AppTool
 import com.macedonga.visor.data.assistant.AppTools
-import com.macedonga.visor.data.assistant.Brain
 import com.macedonga.visor.data.assistant.DefaultAssistantConfigRepository
 import com.macedonga.visor.data.assistant.DefaultChatGptRepository
 import com.macedonga.visor.data.assistant.DefaultDiaryRepository
 import com.macedonga.visor.data.assistant.Exchange
+import com.macedonga.visor.data.assistant.ModelConversation
 import com.macedonga.visor.data.assistant.mcp.DefaultMcpRepository
 import com.macedonga.visor.data.assistant.mcp.DefaultMcpServerRepository
 import com.macedonga.visor.domain.model.assistant.AssistantConfig
@@ -26,7 +26,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import okhttp3.OkHttpClient
 
-/** A Brain over the app's real stores, a phone that only writes down, and whatever [FakeHttp] answers. */
+/** A ModelConversation over the app's real stores, a phone that only writes down, and whatever [FakeHttp] answers. */
 class BrainRig(memories: String? = null, apps: List<AppTool> = emptyList(), change: AssistantConfig.() -> AssistantConfig) {
     val disk = OwnDisk()
     val store = DefaultAssistantConfigRepository(disk.stores).apply { update { it.change() } }
@@ -39,7 +39,7 @@ class BrainRig(memories: String? = null, apps: List<AppTool> = emptyList(), chan
     val servers = DefaultMcpServerRepository(disk.stores)
     val plan = DefaultChatGptRepository(disk.stores, store, FakeHttp.ktor, FakeHttp.client, testScopes())
     // The hub has a client of its own: an icon it looks for would take a reply meant for the model.
-    val brain = Brain(store, diary, DefaultMcpRepository(context, servers, OkHttpClient(), testScopes()), phone, AppTools { apps }, plan, phone, FakeHttp.ktor, ioDispatcher = Dispatchers.IO)
+    val brain = ModelConversation(store, diary, DefaultMcpRepository(context, servers, OkHttpClient(), testScopes()), phone, AppTools { apps }, plan, phone, FakeHttp.ktor, ioDispatcher = Dispatchers.IO)
 
     /** The answer's text, or "! why" when there was none. Text that is not the JSON expected fails as "! unreadable". */
     fun ask(question: String = "How tall is it?", past: List<Exchange> = emptyList(), image: ByteArray? = null, audio: ByteArray? = null): String =

@@ -66,7 +66,7 @@ import com.macedonga.visor.data.media.DefaultMediaImportRepository
 import com.macedonga.visor.data.media.requestAsset
 import com.macedonga.visor.data.notifications.GlassesNotification
 import com.macedonga.visor.data.notifications.PhoneContacts
-import com.macedonga.visor.data.pairs.DefaultLookRepository
+import com.macedonga.visor.data.pairs.DefaultFrameStyleRepository
 import com.macedonga.visor.data.pairs.DefaultPairRepository
 import com.macedonga.visor.data.phone.PhoneActions
 import com.macedonga.visor.data.phone.PhoneLine
@@ -85,10 +85,10 @@ import com.macedonga.visor.domain.model.display.CaptionsPhase
 import com.macedonga.visor.domain.model.display.PrompterLook
 import com.macedonga.visor.domain.model.display.PrompterPhase
 import com.macedonga.visor.domain.model.glasses.BondAction
+import com.macedonga.visor.domain.model.glasses.FrameStyle
 import com.macedonga.visor.domain.model.glasses.GlassesLink
-import com.macedonga.visor.domain.model.glasses.GlassesLook
+import com.macedonga.visor.domain.model.glasses.GlassesStatus
 import com.macedonga.visor.domain.model.glasses.KnownPair
-import com.macedonga.visor.domain.model.glasses.Mood
 import com.macedonga.visor.domain.model.glasses.PairSeen
 import com.macedonga.visor.domain.model.glasses.isDisplayBuild
 import com.macedonga.visor.domain.model.media.LiveWifi
@@ -184,7 +184,7 @@ class DebugReceiver : BroadcastReceiver() {
     @Inject
     lateinit var pairs: DefaultPairRepository
     @Inject
-    lateinit var looks: DefaultLookRepository
+    lateinit var looks: DefaultFrameStyleRepository
     @Inject
     lateinit var phone: PhoneActions
     @Inject
@@ -511,7 +511,7 @@ class DebugReceiver : BroadcastReceiver() {
             // The home's light without the glasses: --es mood SEARCHING|...|auto, --es variant shiny_green|...|auto.
             "STAGE" -> {
                 intent.getStringExtra("mood")?.let { m ->
-                    stageDebug.mood.value = Mood.entries.firstOrNull { it.name == m.uppercase() }
+                    stageDebug.mood.value = GlassesStatus.entries.firstOrNull { it.name == m.uppercase() }
                 }
                 intent.getStringExtra("variant")
                     ?.let { v -> stageDebug.variant.value = v.takeIf { it != "auto" } }
@@ -1320,7 +1320,7 @@ class DebugReceiver : BroadcastReceiver() {
             return "demo pair gone"
         }
         val look =
-            GlassesLook("skyler", "Skyler", "shiny_black", "Shiny Black", "clear", "Clear", null)
+            FrameStyle("skyler", "Skyler", "shiny_black", "Shiny Black", "clear", "Clear", null)
         looks.demo(DEMO_SERIAL, look, DEMO_PICTURE)
         val seen = PairSeen(
             glasses = 64,

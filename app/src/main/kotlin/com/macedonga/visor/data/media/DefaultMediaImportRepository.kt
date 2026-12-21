@@ -32,7 +32,7 @@ import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.glasses.hasCamera
 import com.macedonga.visor.domain.model.glasses.productId
 import com.macedonga.visor.domain.model.media.Capture
-import com.macedonga.visor.domain.model.media.ImportProblem
+import com.macedonga.visor.domain.model.media.ImportFailure
 import com.macedonga.visor.domain.model.media.Kept
 import com.macedonga.visor.domain.model.media.Transfer
 import com.macedonga.visor.domain.repository.media.MediaImportRepository
@@ -110,8 +110,8 @@ class DefaultMediaImportRepository @Inject constructor(
     private val _saved = MutableStateFlow(0)
     override val saved: StateFlow<Int> = _saved.asStateFlow()
 
-    private val _problem = MutableStateFlow<ImportProblem?>(null)
-    override val problem: StateFlow<ImportProblem?> = _problem.asStateFlow()
+    private val _problem = MutableStateFlow<ImportFailure?>(null)
+    override val problem: StateFlow<ImportFailure?> = _problem.asStateFlow()
 
     private val _overBluetooth = MutableStateFlow(false)
 
@@ -199,17 +199,17 @@ class DefaultMediaImportRepository @Inject constructor(
             }
             deleteFromGlasses(handle)
         },
-        onFailed = { handle, _ -> report(handle, ImportProblem.Kind.NOT_SAVED) },
+        onFailed = { handle, _ -> report(handle, ImportFailure.Kind.NOT_SAVED) },
         steadyOnPhone = { steady.on.value },
         scopes = scopes,
         steadiedOnGlasses = steadiedOnGlasses,
     )
 
     /** [handle] is no longer coming: it joins the problem on show, or starts one of [kind]. */
-    private fun report(handle: String, kind: ImportProblem.Kind) {
+    private fun report(handle: String, kind: ImportFailure.Kind) {
         _inFlight.update { it - handle }
         _problem.update { p ->
-            p?.copy(handles = p.handles + handle) ?: ImportProblem(
+            p?.copy(handles = p.handles + handle) ?: ImportFailure(
                 kind,
                 setOf(handle)
             )
@@ -394,13 +394,13 @@ class DefaultMediaImportRepository @Inject constructor(
             when {
                 !context.wifiIsOn() -> {
                     say("Turn on Wi-Fi first: media comes over Wi-Fi Direct")
-                    _problem.value = ImportProblem(ImportProblem.Kind.WIFI_OFF, handles = handles)
+                    _problem.value = ImportFailure(ImportFailure.Kind.WIFI_OFF, handles = handles)
                 }
 
                 !context.wifiDirectAllowed() -> {
                     say("Allow Wi-Fi Direct first")
                     _problem.value =
-                        ImportProblem(ImportProblem.Kind.NOT_ALLOWED, handles = handles)
+                        ImportFailure(ImportFailure.Kind.NOT_ALLOWED, handles = handles)
                 }
 
                 else -> if (!overWifi(captures)) {
@@ -409,8 +409,8 @@ class DefaultMediaImportRepository @Inject constructor(
                     if (missing.isNotEmpty()) {
                         say("${missing.size} did not come: the glasses went quiet")
                         _problem.update { p ->
-                            ImportProblem(
-                                ImportProblem.Kind.CUT_OFF,
+                            ImportFailure(
+                                ImportFailure.Kind.CUT_OFF,
                                 handles = missing + p?.handles.orEmpty()
                             )
                         }
@@ -420,19 +420,19 @@ class DefaultMediaImportRepository @Inject constructor(
         } catch (unavailable: WifiUnavailable) {
             say("${unavailable.message}. Falling back to Bluetooth, which is slow")
             // Said only if Bluetooth does not bring them either: while it might, the import is still running.
-            val why = ImportProblem(unavailable.kind, handles)
+            val why = ImportFailure(unavailable.kind, handles)
             if (!overBluetooth(captures)) {
                 // Glasses that are gone are the thing to fix, whatever Wi-Fi did.
                 val gone = connection.state.value.link != LinkState.READY
                 _problem.update { p ->
-                    (if (gone) ImportProblem(ImportProblem.Kind.CUT_OFF) else why).copy(handles = (handles intersect _inFlight.value) + p?.handles.orEmpty())
+                    (if (gone) ImportFailure(ImportFailure.Kind.CUT_OFF) else why).copy(handles = (handles intersect _inFlight.value) + p?.handles.orEmpty())
                 }
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
             say("Import failed: ${error.message}")
-            _problem.value = ImportProblem(ImportProblem.Kind.FAILED, handles)
+            _problem.value = ImportFailure(ImportFailure.Kind.FAILED, handles)
         } finally {
             _overBluetooth.value = false
             // After STRAGGLER_MILLIS, a capture still missing a piece is saved with what it has.
@@ -500,11 +500,11 @@ class DefaultMediaImportRepository @Inject constructor(
                 }
             } ?: throw WifiUnavailable(
                 "the glasses did not answer the Wi-Fi join",
-                ImportProblem.Kind.GLASSES_DID_NOT_JOIN
+                ImportFailure.Kind.GLASSES_DID_NOT_JOIN
             )
             if (!result.ok) throw WifiUnavailable(
                 "the glasses could not join Wi-Fi Direct (${result.statusName})",
-                ImportProblem.Kind.GLASSES_DID_NOT_JOIN
+                ImportFailure.Kind.GLASSES_DID_NOT_JOIN
             )
             say("The glasses joined at ${result.address}")
             return receive(
@@ -559,7 +559,7 @@ class DefaultMediaImportRepository @Inject constructor(
                 if (withTimeoutOrNull(SESSION_TIMEOUT_MILLIS) { ready.await() } != true) {
                     throw WifiUnavailable(
                         "the glasses did not open a session over Wi-Fi",
-                        ImportProblem.Kind.NO_WIFI_SESSION
+                        ImportFailure.Kind.NO_WIFI_SESSION
                     )
                 }
                 say("Connected over Wi-Fi")
@@ -786,7 +786,7 @@ class DefaultMediaImportRepository @Inject constructor(
                     if (asked != null) {
                         // Delivered as far as the glasses know: the next import asks for it by name.
                         markDelivered(asked.handle, received.offer.uuid)
-                        report(asked.handle, ImportProblem.Kind.DAMAGED)
+                        report(asked.handle, ImportFailure.Kind.DAMAGED)
                     }
                 }
 

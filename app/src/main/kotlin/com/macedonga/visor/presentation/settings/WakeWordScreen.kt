@@ -36,7 +36,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.macedonga.visor.R
 import com.macedonga.visor.domain.model.assistant.AssistantPhase
-import com.macedonga.visor.domain.model.glasses.Mood
+import com.macedonga.visor.domain.model.glasses.GlassesStatus
 import com.macedonga.visor.domain.model.settings.CWW_KEY
 import com.macedonga.visor.domain.model.settings.SettingsState
 import com.macedonga.visor.domain.model.settings.VOICE_KEY
@@ -99,9 +99,9 @@ fun WakeWordScreen(model: WakeWordViewModel = hiltViewModel()) = SettingsHost(se
     cue.level = if (recording) 0.25f + 0.75f * level else 0f
     val look = when {
         recording -> LightLook(colors.lightNeutral, colors.lightWarm, level = 0.85f, spread = 1f, breathSeconds = 2.4f, breathDepth = 0.15f)
-        step == WakeStep.Enrolling -> Mood.SEARCHING.look(colors).copy(breathSeconds = 2.2f)
-        step is WakeStep.Failed -> Mood.FAR.look(colors)
-        else -> Mood.CONNECTED.look(colors)
+        step == WakeStep.Enrolling -> GlassesStatus.SEARCHING.look(colors).copy(breathSeconds = 2.2f)
+        step is WakeStep.Failed -> GlassesStatus.FAR.look(colors)
+        else -> GlassesStatus.CONNECTED.look(colors)
     }
     // A take that came back with nothing, a take that counted, the end either way.
     val beat = when (val s = step) {

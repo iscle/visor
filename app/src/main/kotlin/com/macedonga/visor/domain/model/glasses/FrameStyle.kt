@@ -9,7 +9,7 @@ import kotlinx.serialization.Serializable
  */
 // Saved under these names: a field renamed is a setting lost.
 @Serializable
-data class GlassesLook(
+data class FrameStyle(
     val style: String?,
     val styleName: String?,
     val color: String?,

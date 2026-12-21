@@ -17,7 +17,7 @@ import com.macedonga.visor.data.storage.Shelf
 import com.macedonga.visor.data.storage.Stores
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.media.AutoImport
-import com.macedonga.visor.domain.model.setup.Place
+import com.macedonga.visor.domain.model.setup.Destination
 import com.macedonga.visor.domain.repository.media.ImportChoiceRepository
 import com.macedonga.visor.util.wifiDirectAllowed
 import com.macedonga.visor.util.wifiIsOn
@@ -104,7 +104,7 @@ private fun notifyImported(count: Int, uri: String?) {
     )
     val open = PendingIntent.getActivity(
         context, 1,
-        components.screen(Place.GALLERY).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+        components.screen(Destination.GALLERY).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
     val notification = Notification.Builder(context, CHANNEL)

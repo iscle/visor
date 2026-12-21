@@ -1,13 +1,12 @@
 package com.macedonga.visor
 
 import androidx.test.core.app.ApplicationProvider
+import com.macedonga.visor.domain.model.assistant.HearingAppState
 import com.macedonga.visor.domain.model.assistant.HearingMode
-import com.macedonga.visor.domain.model.assistant.HearingRun
 import com.macedonga.visor.domain.model.assistant.HearingState
 import com.macedonga.visor.domain.model.assistant.ToolAction
 import com.macedonga.visor.domain.model.assistant.TurnRecord
 import com.macedonga.visor.domain.model.assistant.asAnswer
-import com.macedonga.visor.domain.model.glasses.Battery
 import com.macedonga.visor.domain.model.glasses.BundleState
 import com.macedonga.visor.domain.model.glasses.CAMERA_VIDEO_STARTED
 import com.macedonga.visor.domain.model.glasses.CaseBattery
@@ -15,13 +14,14 @@ import com.macedonga.visor.domain.model.glasses.ConnectFailure
 import com.macedonga.visor.domain.model.glasses.DeviceState
 import com.macedonga.visor.domain.model.glasses.Diagnosis
 import com.macedonga.visor.domain.model.glasses.Fingerprint
+import com.macedonga.visor.domain.model.glasses.GlassesBattery
 import com.macedonga.visor.domain.model.glasses.GlassesLink
 import com.macedonga.visor.domain.model.glasses.GlassesState
+import com.macedonga.visor.domain.model.glasses.GlassesStatus
 import com.macedonga.visor.domain.model.glasses.GlassesTarget
 import com.macedonga.visor.domain.model.glasses.LastBattery
 import com.macedonga.visor.domain.model.glasses.LastPosture
 import com.macedonga.visor.domain.model.glasses.LinkState
-import com.macedonga.visor.domain.model.glasses.Mood
 import com.macedonga.visor.domain.model.glasses.hasCamera
 import com.macedonga.visor.domain.model.glasses.isDisplayBuild
 import com.macedonga.visor.domain.model.glasses.isDisplayProduct
@@ -79,35 +79,35 @@ class ModelTest {
     // ---- Glasses ----
 
     private val target = GlassesTarget(GlassesLink.Bluetooth("AA:BB:CC:00:00:01"), "SER1")
-    private fun battery(percent: Long, charging: Boolean = false) = Battery(percent, charging, "", "", 4.0, 30.0)
+    private fun battery(percent: Long, charging: Boolean = false) = GlassesBattery(percent, charging, "", "", 4.0, 30.0)
     private fun ready(device: DeviceState? = null) = GlassesState(target = target, link = LinkState.READY, device = device)
 
     @Test fun `the mood follows the link, then what the glasses do`() {
-        assertEquals(Mood.ABSENT, GlassesState(link = LinkState.READY).mood(live = true))
+        assertEquals(GlassesStatus.ABSENT, GlassesState(link = LinkState.READY).mood(live = true))
         assertEquals(
-            listOf(Mood.FAR, Mood.SEARCHING, Mood.SEARCHING, Mood.SEARCHING, Mood.CONNECTED, Mood.FAR),
+            listOf(GlassesStatus.FAR, GlassesStatus.SEARCHING, GlassesStatus.SEARCHING, GlassesStatus.SEARCHING, GlassesStatus.CONNECTED, GlassesStatus.FAR),
             LinkState.entries.map { GlassesState(target = target, link = it).mood(live = false) },
         )
-        assertEquals(Mood.RECORDING, ready().mood(live = true))
-        assertEquals(Mood.RECORDING, (ready(DeviceState(streamingActive = true))).mood(live = false))
-        assertEquals(Mood.RECORDING, (ready(DeviceState(camera = CAMERA_VIDEO_STARTED, battery = battery(5, charging = true)))).mood(live = false))
-        assertEquals(Mood.CHARGING, (ready(DeviceState(battery = battery(5, charging = true)))).mood(live = false))
-        assertEquals(listOf(Mood.LOW_BATTERY, Mood.CONNECTED), listOf(10L, 11L).map { (ready(DeviceState(battery = battery(it)))).mood(live = false) })
+        assertEquals(GlassesStatus.RECORDING, ready().mood(live = true))
+        assertEquals(GlassesStatus.RECORDING, (ready(DeviceState(streamingActive = true))).mood(live = false))
+        assertEquals(GlassesStatus.RECORDING, (ready(DeviceState(camera = CAMERA_VIDEO_STARTED, battery = battery(5, charging = true)))).mood(live = false))
+        assertEquals(GlassesStatus.CHARGING, (ready(DeviceState(battery = battery(5, charging = true)))).mood(live = false))
+        assertEquals(listOf(GlassesStatus.LOW_BATTERY, GlassesStatus.CONNECTED), listOf(10L, 11L).map { (ready(DeviceState(battery = battery(it)))).mood(live = false) })
     }
 
     @Test fun `a status line shows the live battery, or a remembered one while that is close to true`() {
-        fun shown(mood: Mood, live: Battery? = null, liveCase: Int? = null) =
+        fun shown(mood: GlassesStatus, live: GlassesBattery? = null, liveCase: Int? = null) =
             mood.shownBattery(live, liveCase, LastBattery(60, 80, 1)).run { Triple(here, glasses, case) }
-        assertEquals(Triple(true, 50, 70), shown(Mood.CONNECTED, battery(50), 70))
-        assertEquals(Triple(true, 50, 80), shown(Mood.CHARGING, battery(50)))
-        assertEquals(Triple(false, 60, 80), shown(Mood.CONNECTED))
-        for (mood in listOf(Mood.ASLEEP, Mood.IN_CASE)) assertEquals(Triple(false, 60, 80), shown(mood, battery(50), 70))
-        for (mood in listOf(Mood.FAR, Mood.ABSENT, Mood.SEARCHING)) assertEquals(Triple(false, null, null), shown(mood, battery(50), 70))
+        assertEquals(Triple(true, 50, 70), shown(GlassesStatus.CONNECTED, battery(50), 70))
+        assertEquals(Triple(true, 50, 80), shown(GlassesStatus.CHARGING, battery(50)))
+        assertEquals(Triple(false, 60, 80), shown(GlassesStatus.CONNECTED))
+        for (mood in listOf(GlassesStatus.ASLEEP, GlassesStatus.IN_CASE)) assertEquals(Triple(false, 60, 80), shown(mood, battery(50), 70))
+        for (mood in listOf(GlassesStatus.FAR, GlassesStatus.ABSENT, GlassesStatus.SEARCHING)) assertEquals(Triple(false, null, null), shown(mood, battery(50), 70))
     }
 
     @Test fun `a quiet pair is in its case, asleep or far`() {
         assertEquals(
-            listOf(Mood.IN_CASE, Mood.ASLEEP, Mood.ASLEEP, Mood.FAR),
+            listOf(GlassesStatus.IN_CASE, GlassesStatus.ASLEEP, GlassesStatus.ASLEEP, GlassesStatus.FAR),
             listOf(
                 LastPosture(folded = true, inCase = true).restingMood(nearby = true), LastPosture(folded = true, inCase = false).restingMood(nearby = false),
                 LastPosture(folded = false, inCase = false).restingMood(nearby = true), LastPosture(folded = false, inCase = false).restingMood(nearby = false),
@@ -182,14 +182,14 @@ class ModelTest {
     }
 
     @Test fun `the hearing app runs one mode at a time`() {
-        fun run(mode: HearingMode, feature: Feature) = HearingState(run = HearingRun.ON, mode = mode).runFor(feature)
+        fun run(mode: HearingMode, feature: Feature) = HearingState(run = HearingAppState.ON, mode = mode).runFor(feature)
         val other = Feature.entries.first { it != Feature.CONVERSATION_FOCUS }
         assertEquals(
             listOf(HearingMode.UNSET, HearingMode.FOCUS),
-            HearingMode.entries.filter { run(it, Feature.CONVERSATION_FOCUS) == HearingRun.ON },
+            HearingMode.entries.filter { run(it, Feature.CONVERSATION_FOCUS) == HearingAppState.ON },
         )
-        assertEquals(listOf(HearingMode.CORRECTION, HearingMode.CORRECTION_NARROW), HearingMode.entries.filter { run(it, other) == HearingRun.ON })
-        assertEquals(HearingRun.OFF, run(HearingMode.FOCUS, other))
+        assertEquals(listOf(HearingMode.CORRECTION, HearingMode.CORRECTION_NARROW), HearingMode.entries.filter { run(it, other) == HearingAppState.ON })
+        assertEquals(HearingAppState.OFF, run(HearingMode.FOCUS, other))
     }
 
     // ---- Assistant ----

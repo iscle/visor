@@ -7,7 +7,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
-import com.macedonga.visor.domain.model.glasses.Mood
+import com.macedonga.visor.domain.model.glasses.GlassesStatus
 import com.macedonga.visor.presentation.common.animationsOff
 import com.macedonga.visor.presentation.theme.VisorColors
 import kotlin.math.PI
@@ -29,15 +29,15 @@ data class LightLook(
 )
 
 /** Each mood's light: near white, tinted towards a hue of its own. */
-fun Mood.look(c: VisorColors): LightLook = when (this) {
-    Mood.ABSENT -> LightLook(c.lightCold, c.lightCold, level = 0.05f, spread = 0.7f, warp = 0.1f)
-    Mood.FAR -> LightLook(c.lightCold, c.lightCold, level = 0.16f, spread = 0.75f, warp = 0.12f)
-    Mood.SEARCHING -> LightLook(
+fun GlassesStatus.look(c: VisorColors): LightLook = when (this) {
+    GlassesStatus.ABSENT -> LightLook(c.lightCold, c.lightCold, level = 0.05f, spread = 0.7f, warp = 0.1f)
+    GlassesStatus.FAR -> LightLook(c.lightCold, c.lightCold, level = 0.16f, spread = 0.75f, warp = 0.12f)
+    GlassesStatus.SEARCHING -> LightLook(
         lerp(c.lightWarm, HUE_SEARCHING, 0.14f), lerp(c.lightWarm, HUE_SEARCHING, 0.22f),
         level = 0.5f, spread = 0.86f, breathSeconds = 4f, breathDepth = 0.55f, warp = 0.24f,
     )
 
-    Mood.CONNECTED -> LightLook(
+    GlassesStatus.CONNECTED -> LightLook(
         c.lightNeutral,
         c.lightWarm,
         level = 1f,
@@ -46,24 +46,24 @@ fun Mood.look(c: VisorColors): LightLook = when (this) {
         breathDepth = 0.06f
     )
     // Charging, above all in the case, the light leans clearly green, bright enough that the pair reads.
-    Mood.CHARGING, Mood.IN_CASE -> LightLook(
+    GlassesStatus.CHARGING, GlassesStatus.IN_CASE -> LightLook(
         lerp(c.lightWarm, HUE_CHARGING, 0.35f), lerp(c.lightWarm, HUE_CHARGING, 0.55f),
         level = 0.86f, spread = 0.86f, breathSeconds = 6f, breathDepth = 0.2f, warp = 0.14f,
     )
 
-    Mood.RECORDING -> LightLook(
+    GlassesStatus.RECORDING -> LightLook(
         lerp(c.lightNeutral, c.signal, 0.1f), lerp(c.lightNeutral, c.signal, 0.32f),
         level = 0.95f, spread = 1.04f, breathSeconds = 2f, breathDepth = 0.08f, warp = 0.2f,
     )
 
-    Mood.LOW_BATTERY -> LightLook(
+    GlassesStatus.LOW_BATTERY -> LightLook(
         lerp(c.lightNeutral, HUE_LOW, 0.18f),
         lerp(c.lightNeutral, HUE_LOW, 0.3f),
         level = 0.8f,
         spread = 0.95f
     )
     // Folded and asleep: as dim as away, a little warmer, nearly still.
-    Mood.ASLEEP -> LightLook(
+    GlassesStatus.ASLEEP -> LightLook(
         lerp(c.lightCold, c.lightWarm, 0.3f),
         c.lightCold,
         level = 0.14f,
@@ -71,12 +71,12 @@ fun Mood.look(c: VisorColors): LightLook = when (this) {
         warp = 0.1f
     )
     // The camera coming on over Wi-Fi: the light turns towards the signal colour and breathes until the first frame.
-    Mood.GOING_LIVE -> LightLook(
+    GlassesStatus.GOING_LIVE -> LightLook(
         lerp(c.lightNeutral, c.signal, 0.3f), lerp(c.lightNeutral, c.signal, 0.62f),
         level = 0.85f, spread = 0.95f, breathSeconds = 1.8f, breathDepth = 0.5f, warp = 0.26f,
     )
     // Media coming over: the light turns blue and pulses quickly, like a transfer.
-    Mood.IMPORTING -> LightLook(
+    GlassesStatus.IMPORTING -> LightLook(
         lerp(c.lightNeutral, HUE_IMPORT, 0.4f), lerp(c.lightNeutral, HUE_IMPORT, 0.6f),
         level = 0.9f, spread = 0.96f, breathSeconds = 1.4f, breathDepth = 0.6f, warp = 0.2f,
     )

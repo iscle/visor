@@ -13,18 +13,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import com.macedonga.visor.domain.model.glasses.CAMERA_PHOTO_STARTED
 import com.macedonga.visor.domain.model.glasses.GlassesState
+import com.macedonga.visor.domain.model.glasses.GlassesStatus
 import com.macedonga.visor.domain.model.glasses.HINGE_CLOSED
 import com.macedonga.visor.domain.model.glasses.LinkState
-import com.macedonga.visor.domain.model.glasses.Mood
 import com.macedonga.visor.domain.model.glasses.mood
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.sin
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** Folded unless connected with the hinge open; while Bluetooth is paused the last reading holds. */
-fun GlassesState.closed(mood: Mood, lastFolded: Boolean): Boolean = when (mood) {
-    Mood.CONNECTED, Mood.RECORDING, Mood.LOW_BATTERY, Mood.IMPORTING -> this.device?.hinge?.let { it == HINGE_CLOSED }
+fun GlassesState.closed(mood: GlassesStatus, lastFolded: Boolean): Boolean = when (mood) {
+    GlassesStatus.CONNECTED, GlassesStatus.RECORDING, GlassesStatus.LOW_BATTERY, GlassesStatus.IMPORTING -> this.device?.hinge?.let { it == HINGE_CLOSED }
         ?: lastFolded
 
     else -> true
@@ -34,7 +34,7 @@ fun GlassesState.closed(mood: Mood, lastFolded: Boolean): Boolean = when (mood) 
 @Composable
 fun Choreography(
     state: GlassesState,
-    mood: Mood,
+    mood: GlassesStatus,
     light: LightFrame,
     pose: GlassesPose,
     onConnected: () -> Unit,
@@ -42,7 +42,7 @@ fun Choreography(
 ) {
     var lastMood by remember { mutableStateOf(mood) }
     LaunchedEffect(mood) {
-        if (mood == Mood.CONNECTED && lastMood == Mood.SEARCHING) onConnected()
+        if (mood == GlassesStatus.CONNECTED && lastMood == GlassesStatus.SEARCHING) onConnected()
         lastMood = mood
     }
     // Only a photo taken while the screen is up flashes, not the last one the glasses still report.
@@ -60,7 +60,7 @@ fun Choreography(
     LaunchedEffect(light, ledOn, mood) {
         snapshotFlow { light.tick.longValue }.collect {
             pose.led = when {
-                mood == Mood.RECORDING -> if (light.still) 1f else 0.55f + 0.45f * sin(2 * PI * light.time).toFloat()
+                mood == GlassesStatus.RECORDING -> if (light.still) 1f else 0.55f + 0.45f * sin(2 * PI * light.time).toFloat()
                 ledOn -> 1f
                 else -> 0f
             }
@@ -106,17 +106,17 @@ internal fun Hinge(closed: Boolean, pose: GlassesPose, arrival: suspend () -> Un
 }
 
 /** The home's last mood, kept true away from it: ready, the glasses speak for themselves; gone, a mood that needs them searches. */
-fun GlassesState.moodAway(live: Boolean, last: Mood): Mood = when {
-    this.target == null -> Mood.ABSENT
+fun GlassesState.moodAway(live: Boolean, last: GlassesStatus): GlassesStatus = when {
+    this.target == null -> GlassesStatus.ABSENT
     this.link == LinkState.READY -> this.mood(live)
     last in setOf(
-        Mood.CONNECTED,
-        Mood.CHARGING,
-        Mood.LOW_BATTERY,
-        Mood.RECORDING,
-        Mood.IMPORTING,
-        Mood.GOING_LIVE
-    ) -> Mood.SEARCHING
+        GlassesStatus.CONNECTED,
+        GlassesStatus.CHARGING,
+        GlassesStatus.LOW_BATTERY,
+        GlassesStatus.RECORDING,
+        GlassesStatus.IMPORTING,
+        GlassesStatus.GOING_LIVE
+    ) -> GlassesStatus.SEARCHING
 
     else -> last
 }
@@ -154,15 +154,15 @@ suspend fun GlassesPose.shake() {
 }
 
 /** How much the pair drifts on its own: asleep out of reach, restless while searching, calm when ready. */
-fun Mood.liveliness(): Float = when (this) {
-    Mood.ABSENT, Mood.FAR -> 0.25f
-    Mood.SEARCHING -> 1.3f
-    Mood.CHARGING -> 0.45f
-    Mood.RECORDING -> 0.6f
-    Mood.CONNECTED, Mood.LOW_BATTERY -> 1f
-    Mood.IMPORTING, Mood.GOING_LIVE -> 0.8f
-    Mood.ASLEEP -> 0.2f
-    Mood.IN_CASE -> 0.45f
+fun GlassesStatus.liveliness(): Float = when (this) {
+    GlassesStatus.ABSENT, GlassesStatus.FAR -> 0.25f
+    GlassesStatus.SEARCHING -> 1.3f
+    GlassesStatus.CHARGING -> 0.45f
+    GlassesStatus.RECORDING -> 0.6f
+    GlassesStatus.CONNECTED, GlassesStatus.LOW_BATTERY -> 1f
+    GlassesStatus.IMPORTING, GlassesStatus.GOING_LIVE -> 0.8f
+    GlassesStatus.ASLEEP -> 0.2f
+    GlassesStatus.IN_CASE -> 0.45f
 }
 
 /** A temple springing past a stop bounces back off it rather than through the frame. */

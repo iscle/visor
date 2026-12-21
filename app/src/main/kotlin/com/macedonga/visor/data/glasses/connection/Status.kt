@@ -6,11 +6,11 @@ import com.macedonga.visor.data.proto.oculus.snappmanager.DeviceState as StateMe
 import com.macedonga.visor.data.proto.oculus.snappmanager.DeviceState.CaseBatteryState
 import com.macedonga.visor.data.proto.oculus.snappmanager.HNDeviceState
 import com.macedonga.visor.data.proto.oculus.snappmanager.companionDeviceInit
-import com.macedonga.visor.domain.model.glasses.Battery
 import com.macedonga.visor.domain.model.glasses.CAMERA_PHOTO_STARTED
 import com.macedonga.visor.domain.model.glasses.CAMERA_VIDEO_STARTED
 import com.macedonga.visor.domain.model.glasses.CaseBattery
 import com.macedonga.visor.domain.model.glasses.DeviceState
+import com.macedonga.visor.domain.model.glasses.GlassesBattery
 import com.macedonga.visor.domain.model.glasses.HINGE_CLOSED
 import com.macedonga.visor.domain.model.glasses.Led
 import com.macedonga.visor.domain.model.glasses.Storage
@@ -136,7 +136,7 @@ private fun merge(base: DeviceState, push: StateMessage): DeviceState {
     if (push.hasBattery()) {
         val b = push.battery
         val charge = name(CHARGE_STATE, b.chargeValue)
-        state = state.copy(battery = Battery(
+        state = state.copy(battery = GlassesBattery(
             percent = b.level.toLong(), charging = charge in CHARGING_STATES, chargeState = charge,
             health = name(BATTERY_HEALTH, b.healthValue),
             volts = b.voltage / 1000.0, temperatureC = b.temperature / 1000.0,

@@ -8,10 +8,10 @@ import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.glasses.isDisplayBuild
 import com.macedonga.visor.domain.model.glasses.productId
 import com.macedonga.visor.domain.model.settings.Control
-import com.macedonga.visor.domain.model.settings.Kind
 import com.macedonga.visor.domain.model.settings.PROTECTED
 import com.macedonga.visor.domain.model.settings.ProtoField
 import com.macedonga.visor.domain.model.settings.SettingInfo
+import com.macedonga.visor.domain.model.settings.SettingKind
 import com.macedonga.visor.domain.model.settings.SettingSpec
 import com.macedonga.visor.domain.model.settings.SettingsMap
 import com.macedonga.visor.domain.model.settings.SettingsState
@@ -443,11 +443,11 @@ class DefaultGlassesSettingsRepository @Inject constructor(private val connectio
 fun SettingInfo.encodeWrite(value: String): ByteArray? {
     val field = this.field ?: return null
     val written = when (this.kind) {
-        Kind.BOOL -> ProtoField(field, WireFormat.WIRETYPE_VARINT, varint = if (value.asBool()) 1 else 0)
-        Kind.INT -> value.trim().toLongOrNull()?.let { ProtoField(field, WireFormat.WIRETYPE_VARINT, varint = it) }
-        Kind.STR -> ProtoField(field, WireFormat.WIRETYPE_LENGTH_DELIMITED, bytes = value.encodeToByteArray())
+        SettingKind.BOOL -> ProtoField(field, WireFormat.WIRETYPE_VARINT, varint = if (value.asBool()) 1 else 0)
+        SettingKind.INT -> value.trim().toLongOrNull()?.let { ProtoField(field, WireFormat.WIRETYPE_VARINT, varint = it) }
+        SettingKind.STR -> ProtoField(field, WireFormat.WIRETYPE_LENGTH_DELIMITED, bytes = value.encodeToByteArray())
         // SettingsSyncData keeps these as double.
-        Kind.FLOAT -> value.trim().toDoubleOrNull()?.let {
+        SettingKind.FLOAT -> value.trim().toDoubleOrNull()?.let {
             ProtoField(field, WireFormat.WIRETYPE_FIXED64, bytes = ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN).putDouble(it).array())
         }
         else -> null
@@ -465,11 +465,11 @@ private fun loadCatalogue(): Map<String, SettingInfo> {
                 key = c[0],
                 field = c[1].toIntOrNull(),
                 kind = when (c[2]) {
-                    "bool" -> Kind.BOOL
-                    "int" -> Kind.INT
-                    "str" -> Kind.STR
-                    "float" -> Kind.FLOAT
-                    else -> Kind.OTHER
+                    "bool" -> SettingKind.BOOL
+                    "int" -> SettingKind.INT
+                    "str" -> SettingKind.STR
+                    "float" -> SettingKind.FLOAT
+                    else -> SettingKind.OTHER
                 },
                 // No schema means no default, which is different from an empty one.
                 default = if (namespace == null) null else c[3],

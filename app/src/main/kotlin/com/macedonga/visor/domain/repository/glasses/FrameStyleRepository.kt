@@ -1,18 +1,18 @@
 package com.macedonga.visor.domain.repository.glasses
 
-import com.macedonga.visor.domain.model.glasses.GlassesLook
-import com.macedonga.visor.domain.model.glasses.LookProblem
+import com.macedonga.visor.domain.model.glasses.FrameStyle
+import com.macedonga.visor.domain.model.glasses.FrameStyleFailure
 import kotlinx.coroutines.flow.StateFlow
 
 /** Each pair's look from Meta's records. [Image] is the platform's picture. */
-interface LookRepository<Image> {
+interface FrameStyleRepository<Image> {
     /** The look of the glasses Visor is set up for, once known. */
-    val look: StateFlow<GlassesLook?>
+    val look: StateFlow<FrameStyle?>
     val asking: StateFlow<Boolean>
-    val problem: StateFlow<LookProblem?>
+    val problem: StateFlow<FrameStyleFailure?>
 
     /** Every pair's look known so far, by serial: the home shows each pair as it is. */
-    val all: StateFlow<Map<String, GlassesLook>>
+    val all: StateFlow<Map<String, FrameStyle>>
 
     /** The lenses the person chose for [serial] over Meta's record, or null to go by Meta's. */
     fun lensChoice(serial: String): String?

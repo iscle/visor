@@ -30,7 +30,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.macedonga.visor.R
 import com.macedonga.visor.domain.model.assistant.Ear
 import com.macedonga.visor.domain.model.assistant.HearingState
-import com.macedonga.visor.domain.model.glasses.Mood
+import com.macedonga.visor.domain.model.glasses.GlassesStatus
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.components.ChoicePill
 import com.macedonga.visor.presentation.components.LocalBack
@@ -96,9 +96,9 @@ fun HearingTestScreen(model: HearingTestViewModel = hiltViewModel()) = SettingsH
     cue.level = tone?.let { 0.3f + 0.7f * (it.level - HearingState.MIN_DBHL) / (HearingState.MAX_DBHL - HearingState.MIN_DBHL).toFloat() } ?: 0f
     val look = when (step) {
         is TestStep.Tone -> LightLook(colors.lightNeutral, colors.lightWarm, level = 0.9f, spread = 1f, breathSeconds = 1.6f, breathDepth = 0.3f)
-        TestStep.Starting, TestStep.Fitting -> Mood.SEARCHING.look(colors).copy(breathSeconds = 2.2f)
-        is TestStep.Failed, is TestStep.Saved, is TestStep.NotFor -> Mood.FAR.look(colors)
-        else -> Mood.CONNECTED.look(colors)
+        TestStep.Starting, TestStep.Fitting -> GlassesStatus.SEARCHING.look(colors).copy(breathSeconds = 2.2f)
+        is TestStep.Failed, is TestStep.Saved, is TestStep.NotFor -> GlassesStatus.FAR.look(colors)
+        else -> GlassesStatus.CONNECTED.look(colors)
     }
     val moment = step::class
     LaunchedEffect(moment) {

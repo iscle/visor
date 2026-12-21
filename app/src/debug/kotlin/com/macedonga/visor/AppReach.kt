@@ -4,7 +4,6 @@ import android.graphics.Bitmap
 import com.macedonga.visor.data.account.DefaultAccountLinkRepository
 import com.macedonga.visor.data.account.DefaultLinkPromptRepository
 import com.macedonga.visor.data.account.DefaultLoginRepository
-import com.macedonga.visor.data.assistant.Brain
 import com.macedonga.visor.data.assistant.DefaultAssistantConfigRepository
 import com.macedonga.visor.data.assistant.DefaultAssistantRepository
 import com.macedonga.visor.data.assistant.DefaultChatGptRepository
@@ -13,6 +12,7 @@ import com.macedonga.visor.data.assistant.DefaultHearingRepository
 import com.macedonga.visor.data.assistant.DefaultVoiceNoteRepository
 import com.macedonga.visor.data.assistant.DefaultWakePhraseRepository
 import com.macedonga.visor.data.assistant.GlassesPhotos
+import com.macedonga.visor.data.assistant.ModelConversation
 import com.macedonga.visor.data.assistant.Timers
 import com.macedonga.visor.data.assistant.mcp.DefaultMcpRepository
 import com.macedonga.visor.data.assistant.mcp.DefaultMcpServerRepository
@@ -70,8 +70,8 @@ import com.macedonga.visor.data.notifications.RecentChats
 import com.macedonga.visor.data.notifications.TextReplies
 import com.macedonga.visor.data.pairs.DefaultBatteryRepository
 import com.macedonga.visor.data.pairs.DefaultFindMyRepository
+import com.macedonga.visor.data.pairs.DefaultFrameStyleRepository
 import com.macedonga.visor.data.pairs.DefaultLastSeenRepository
-import com.macedonga.visor.data.pairs.DefaultLookRepository
 import com.macedonga.visor.data.pairs.DefaultPairRepository
 import com.macedonga.visor.data.phone.DefaultSpotifyRepository
 import com.macedonga.visor.data.phone.DefaultThisPhoneRepository
@@ -122,11 +122,11 @@ import com.macedonga.visor.domain.repository.display.TranscriptRepository
 import com.macedonga.visor.domain.repository.glasses.BatteryRepository
 import com.macedonga.visor.domain.repository.glasses.ClassicBondRepository
 import com.macedonga.visor.domain.repository.glasses.FindMyRepository
+import com.macedonga.visor.domain.repository.glasses.FrameStyleRepository
 import com.macedonga.visor.domain.repository.glasses.GlassesRepository
 import com.macedonga.visor.domain.repository.glasses.LastSeenRepository
 import com.macedonga.visor.domain.repository.glasses.LePresenceRepository
 import com.macedonga.visor.domain.repository.glasses.LinkKindRepository
-import com.macedonga.visor.domain.repository.glasses.LookRepository
 import com.macedonga.visor.domain.repository.glasses.OwnedPairsRepository
 import com.macedonga.visor.domain.repository.glasses.PairRepository
 import com.macedonga.visor.domain.repository.glasses.WifiNetworkRepository
@@ -259,8 +259,8 @@ interface AppReach {
     fun theLiveStreamRepository(): LiveRepository
     fun theLogExport(): DefaultLogExportRepository
     fun theLogExportRepository(): LogExportRepository
-    fun theLooks(): DefaultLookRepository
-    fun theLooksRepository(): LookRepository<Bitmap>
+    fun theLooks(): DefaultFrameStyleRepository
+    fun theLooksRepository(): FrameStyleRepository<Bitmap>
     fun theMcpHub(): DefaultMcpRepository
     fun theMcpHubRepository(): McpRepository
     fun theMcpStore(): DefaultMcpServerRepository
@@ -315,7 +315,7 @@ interface AppReach {
     fun theWebAppsRepository(): WebAppRepository
 
     // Behind no interface.
-    fun theBrain(): Brain
+    fun theBrain(): ModelConversation
     fun theTransportFactory(): TransportFactory
     fun theLinkMeter(): LinkMeter
     fun theAirship(): AirshipReceiver

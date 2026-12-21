@@ -18,7 +18,7 @@ import com.macedonga.visor.data.http.within
 import com.macedonga.visor.data.storage.Shelf
 import com.macedonga.visor.data.storage.Stores
 import com.macedonga.visor.di.CoroutineScopes
-import com.macedonga.visor.domain.model.assistant.ChatGptRefusal
+import com.macedonga.visor.domain.model.assistant.ChatGptFailure
 import com.macedonga.visor.domain.model.assistant.ChatGptSignIn
 import com.macedonga.visor.domain.model.assistant.ModelInfo
 import com.macedonga.visor.domain.model.assistant.ModelRefused
@@ -120,7 +120,7 @@ class DefaultChatGptRepository @Inject constructor(
             } catch (e: Exception) {
                 val words = e.message ?: e.javaClass.simpleName
                 note("sign-in failed: $words")
-                _signIn.value = ChatGptSignIn.Failed(ChatGptRefusal.OTHER, words)
+                _signIn.value = ChatGptSignIn.Failed(ChatGptFailure.OTHER, words)
             }
         }
     }
@@ -163,7 +163,7 @@ class DefaultChatGptRepository @Inject constructor(
                 null -> Unit
                 "access_denied" -> {
                     note("consent declined")
-                    _signIn.value = ChatGptSignIn.Failed(ChatGptRefusal.DECLINED)
+                    _signIn.value = ChatGptSignIn.Failed(ChatGptFailure.DECLINED)
                     return
                 }
 
@@ -191,7 +191,7 @@ class DefaultChatGptRepository @Inject constructor(
             val granted = t.scope.ifEmpty { uri.getQueryParameter("scope").orEmpty() }
             if (USE_SCOPE !in granted.split(' ', '+')) {
                 note("signed in, but the plan was not granted (scope: $granted)")
-                _signIn.value = ChatGptSignIn.Failed(ChatGptRefusal.NOT_ELIGIBLE)
+                _signIn.value = ChatGptSignIn.Failed(ChatGptFailure.NOT_ELIGIBLE)
                 return
             }
             val claims = idClaims(t.idToken)
@@ -343,7 +343,7 @@ class DefaultChatGptRepository @Inject constructor(
     private fun expired(): Nothing {
         saved.update { it.signedOut() }
         store.update { it.copy(chatGpt = "") }
-        _signIn.value = ChatGptSignIn.Failed(ChatGptRefusal.EXPIRED)
+        _signIn.value = ChatGptSignIn.Failed(ChatGptFailure.EXPIRED)
         error("the ChatGPT sign-in expired; sign in again in Meta AI settings")
     }
 

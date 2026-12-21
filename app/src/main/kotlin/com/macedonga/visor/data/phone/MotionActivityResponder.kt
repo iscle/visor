@@ -7,7 +7,7 @@ import com.macedonga.visor.data.proto.meta.wearables.motionactivityservice.motio
 import javax.inject.Inject
 
 /** svc101: no activity recognition here, so every message gets SETTINGS_NOT_ENABLED, read as "not driving". */
-class MotionActivity @Inject constructor() : Responder {
+class MotionActivityResponder @Inject constructor() : Responder {
     override suspend fun respond(message: DataXMessage, connection: DataXConnection) {
         if (message.info.flags.isClosed) return
         connection.send(

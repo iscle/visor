@@ -217,7 +217,7 @@ class CustomWakeWord internal constructor(
 /**
  * The Opus packets in one stream chunk. The AudioStreamer spec names several framings; whichever reads the chunk to
  * its last byte is the one: a 4-byte little-endian length per packet, a big-endian one, the 16-byte record of the
- * assistant's own stream (see [GlassesEars.hear]), or one bare packet.
+ * assistant's own stream (see [GlassesMicRecognizer.hear]), or one bare packet.
  */
 internal fun ByteArray.opusPackets(): List<ByteArray> {
     fun lengthPrefixed(order: ByteOrder): List<ByteArray>? {

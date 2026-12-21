@@ -15,7 +15,7 @@ data class VoiceNote(
     val transcript: String = "",
     val summary: String = "",
     val actions: List<String> = emptyList(),
-    val state: NoteState = NoteState.RECORDING,
+    val state: NotePhase = NotePhase.RECORDING,
     /** The language the glasses recorded it in, a BCP 47 tag; the summary is written in it. */
     val language: String = "",
     /** Why the summary failed, as the model's provider said it. */
@@ -23,7 +23,7 @@ data class VoiceNote(
 )
 
 @Serializable
-enum class NoteState { RECORDING, PAUSED, SUMMARIZING, DONE, FAILED }
+enum class NotePhase { RECORDING, PAUSED, SUMMARIZING, DONE, FAILED }
 
 /** Asking the glasses for a note from the phone: what came of it. */
 enum class NoteAsk { IDLE, STARTING, STOPPING, NO_ANSWER, NOT_CONNECTED }

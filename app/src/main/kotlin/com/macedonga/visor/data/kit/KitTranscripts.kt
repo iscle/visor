@@ -7,7 +7,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import android.speech.SpeechRecognizer
-import com.macedonga.visor.data.assistant.GlassesEars
+import com.macedonga.visor.data.assistant.GlassesMicRecognizer
 import com.macedonga.visor.data.assistant.SpeechModels
 import com.macedonga.visor.data.assistant.headsetListen
 import com.macedonga.visor.data.glasses.connection.DefaultGlassesRepository
@@ -185,7 +185,7 @@ class KitTranscripts @Inject constructor(
         var problem: String? = null
         // Set just before the utterance it scores, on the same thread.
         var confidence: Double? = null
-        val ears = GlassesEars(
+        val ears = GlassesMicRecognizer(
             context, models, locale,
             onUtterance = { text, _, _ ->
                 trySend(
