@@ -59,7 +59,7 @@ import java.util.Locale
 fun CaptionsScreen(model: CaptionsViewModel = hiltViewModel()) {
     val ui by model.state.collectAsStateWithLifecycle()
     val ready = ui.glasses.link == LinkState.READY
-    val feature = packFeature(ui.choice.mode, ui.choice.self, ui.choice.heard)
+    val feature = ui.choice.mode.packFeature(ui.choice.self, ui.choice.heard)
     LaunchedEffect(feature, ready) { if (ready) model.lookForPacks(feature) }
     var picking by remember { mutableStateOf<Side?>(null) }
     val haptics = rememberHaptics()
@@ -259,10 +259,8 @@ private fun CaptionsBar(
                 PackStep.SENDING -> R.string.language_sending
                 PackStep.INSTALLING -> R.string.captions_installing
             },
-        ) + (if (work.total > 0) " · ${sizeWords(context, work.done)} / ${
-            sizeWords(
-                context,
-                work.total
+        ) + (if (work.total > 0) " · ${context.sizeWords(work.done)} / ${
+            context.sizeWords(work.total
             )
         }" else "") to false
 
@@ -272,7 +270,7 @@ private fun CaptionsBar(
             PackTrouble.NO_PACK -> stringResource(R.string.captions_no_pack)
             PackTrouble.NO_SPACE -> stringResource(
                 R.string.captions_no_space,
-                sizeWords(context, work.bytes)
+                context.sizeWords(work.bytes)
             )
 
             PackTrouble.DOWNLOAD -> stringResource(R.string.captions_download_stopped)
@@ -309,7 +307,7 @@ private fun CaptionsBar(
                     pack.size?.let {
                         stringResource(
                             R.string.captions_get_size,
-                            sizeWords(context, it)
+                            context.sizeWords(it)
                         )
                     } ?: stringResource(R.string.language_download),
                     onGet, Modifier.weight(1f),

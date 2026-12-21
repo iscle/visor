@@ -534,7 +534,7 @@ class Backups @Inject constructor(
                     break
                 }
                 val want = glasses.getValue(key) ?: continue
-                if (same(settings.catalogue[key]?.kind, settings.value(key), want)) continue
+                if ((settings.catalogue[key]?.kind).same(settings.value(key), want)) continue
                 if (key == VOICE_KEY) {
                     voiceChecked = languages.checkPhone(want)
                     languages.switchVoice(want)

@@ -835,7 +835,7 @@ class DebugReceiver : BroadcastReceiver() {
                 val svc = intent.getIntExtra("svc", 0)
                 // A svc28 type the Display does not know kills its system process; a model not known yet may be one.
                 val display =
-                    connection.state.value.info.let { it == null || isDisplayBuild(it.build) }
+                    connection.state.value.info.let { it == null || it.build.isDisplayBuild() }
                 val type = intent.getIntExtra("type", 0)
                 if (svc == SVC_STATUS && display && type !in DISPLAY_STATUS_TYPES) {
                     return@answerLater "refused: the Display has no svc28 type $type"

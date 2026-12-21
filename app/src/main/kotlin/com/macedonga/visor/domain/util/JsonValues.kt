@@ -73,12 +73,12 @@ typealias BooleanField = @Serializable(BooleanOrNull::class) Boolean?
 typealias TextsField = @Serializable(LooseList::class) List<@Serializable(SureString::class) String>?
 
 /** [json] with every whole number in it written without a fraction: 2.0 as 2. */
-fun wholeNumbers(json: JsonElement): JsonElement = when (json) {
-    is JsonObject -> JsonObject(json.mapValues { wholeNumbers(it.value) })
-    is JsonArray -> JsonArray(json.map(::wholeNumbers))
-    is JsonNull -> json
+fun JsonElement.wholeNumbers(): JsonElement = when (this) {
+    is JsonObject -> JsonObject(this.mapValues { it.value.wholeNumbers() })
+    is JsonArray -> JsonArray(this.map(JsonElement::wholeNumbers))
+    is JsonNull -> this
     is JsonPrimitive -> {
-        val whole = json.content.takeIf { !json.isString && it.toLongOrNull() == null }?.toDoubleOrNull()?.takeIf { it == it.toLong().toDouble() }
-        if (whole == null) json else JsonPrimitive(whole.toLong())
+        val whole = this.content.takeIf { !this@wholeNumbers.isString && it.toLongOrNull() == null }?.toDoubleOrNull()?.takeIf { it == it.toLong().toDouble() }
+        if (whole == null) this else JsonPrimitive(whole.toLong())
     }
 }

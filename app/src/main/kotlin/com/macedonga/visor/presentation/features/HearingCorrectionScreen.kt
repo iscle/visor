@@ -17,15 +17,15 @@ import com.macedonga.visor.domain.model.assistant.HearingState
 import com.macedonga.visor.domain.model.settings.Feature
 import com.macedonga.visor.domain.model.settings.Standing
 import com.macedonga.visor.presentation.common.VisorIcons
-import com.macedonga.visor.presentation.navigation.HearingTestKey
-import com.macedonga.visor.presentation.settings.components.LocalHost
 import com.macedonga.visor.presentation.components.Rows
 import com.macedonga.visor.presentation.components.SectionLabel
-import com.macedonga.visor.presentation.settings.components.SettingsPage
 import com.macedonga.visor.presentation.components.SliderRow
 import com.macedonga.visor.presentation.components.ToggleRow
 import com.macedonga.visor.presentation.components.ValueRow
 import com.macedonga.visor.presentation.components.row
+import com.macedonga.visor.presentation.navigation.HearingTestKey
+import com.macedonga.visor.presentation.settings.components.LocalHost
+import com.macedonga.visor.presentation.settings.components.SettingsPage
 import kotlin.math.roundToInt
 
 /** Hearing correction: start and stop, sound once fitted, the hearing test and Meta's lock. */
@@ -54,7 +54,7 @@ fun HearingCorrectionScreen(open: (NavKey) -> Unit, model: HearingCorrectionView
                 val locked = !host.ready
                 val range = HearingRange.MIN_TONE.toFloat()..HearingRange.MAX_TONE.toFloat()
                 val steps = HearingRange.MAX_TONE - HearingRange.MIN_TONE - 1
-                val plus: (Float) -> String = { v -> signed(v.roundToInt()) }
+                val plus: (Float) -> String = { v -> v.roundToInt().signed() }
                 val left = stringResource(R.string.hc_balance_left)
                 val right = stringResource(R.string.hc_balance_right)
                 val centre = stringResource(R.string.hc_balance_centre)
@@ -124,7 +124,7 @@ private fun CorrectionNow(hearing: HearingState, standing: Standing, busy: Boole
     val (sub, warn) = when {
         standing == Standing.REFUSED -> R.string.features_refused to true
         !allowed || !fitted || run == HearingRun.ON -> null to false
-        paused -> causeWords(hearing.cause) to false
+        paused -> hearing.cause.words() to false
         // USECASE_ENABLE_FAILURE: the glasses' audio chip took the left ear's profile and refused the right's.
         hearing.refusal == HearingRefusal.ENABLE_FAILED -> R.string.hc_refused_chip to true
         hearing.refusal != null -> R.string.cf_refused to true

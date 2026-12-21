@@ -7,8 +7,8 @@ import com.google.protobuf.WireFormat
 import java.io.ByteArrayOutputStream
 
 /** A message read in field order, so whatever an edit does not touch is written back as it was. Null if malformed. */
-fun parseProto(data: ByteArray): List<ProtoField>? {
-    val input = CodedInputStream.newInstance(data)
+fun ByteArray.parseProto(): List<ProtoField>? {
+    val input = CodedInputStream.newInstance(this)
     val out = ArrayList<ProtoField>()
     try {
         while (!input.isAtEnd) {
@@ -28,10 +28,10 @@ fun parseProto(data: ByteArray): List<ProtoField>? {
     return out
 }
 
-fun encodeProto(fields: List<ProtoField>): ByteArray {
+fun List<ProtoField>.encodeProto(): ByteArray {
     val bytes = ByteArrayOutputStream()
     val out = CodedOutputStream.newInstance(bytes)
-    for (f in fields) {
+    for (f in this) {
         out.writeTag(f.number, f.wireType)
         when (f.wireType) {
             WireFormat.WIRETYPE_VARINT -> out.writeUInt64NoTag(f.varint)

@@ -316,7 +316,7 @@ fun LiveScreen(
             Arrival(
                 ui.status, ui.settings.wifi, allowed, stageH, bloom.value, closing,
                 onAllow = {
-                    if (refused) openAppPage(context) else ask.launch(
+                    if (refused) context.openAppPage() else ask.launch(
                         neededPermissions(
                             model.settings.value.wifi
                         )

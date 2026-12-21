@@ -113,7 +113,7 @@ class StreamReceiver @Inject constructor() : Responder, LiveFrameRepository {
 
     private fun noteCodec(data: ByteArray) {
         if (_videoCodec.value != null) return
-        detectVideoCodec(data)?.let {
+        data.detectVideoCodec()?.let {
             codec = it
             _videoCodec.value = it
         }
@@ -132,7 +132,7 @@ class StreamReceiver @Inject constructor() : Responder, LiveFrameRepository {
                 val config = update.config.toByteArray()
                 val type = update.typeValue
                 // The type says which; failing that, video parameter sets are Annex-B and an AudioSpecificConfig is not.
-                if (type == CODEC_VIDEO || (type != CODEC_AUDIO && annexBUnits(config).isNotEmpty())) {
+                if (type == CODEC_VIDEO || (type != CODEC_AUDIO && config.annexBUnits().isNotEmpty())) {
                     _codecConfig.value = config
                     noteCodec(config)
                 } else {

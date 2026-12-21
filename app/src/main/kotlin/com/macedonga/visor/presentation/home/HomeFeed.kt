@@ -125,8 +125,8 @@ fun rememberEntrance(firstVisit: Boolean): State<Float> {
 }
 
 /** How far in something that fades from [fromMs] over [durationMs] of the entrance is, eased. */
-fun entranceAlpha(entrance: State<Float>, fromMs: Float, durationMs: Float): Float =
-    SETTLE_EASE.transform(((entrance.value - fromMs) / durationMs).coerceIn(0f, 1f))
+fun State<Float>.entranceAlpha(fromMs: Float, durationMs: Float): Float =
+    SETTLE_EASE.transform(((this.value - fromMs) / durationMs).coerceIn(0f, 1f))
 
 /** Rises and fades in, [order] beats after the stage has lit. */
 fun Modifier.appear(entrance: State<Float>, order: Int): Modifier = graphicsLayer {
@@ -190,7 +190,7 @@ fun StatusPill(
     }
     val colors = Visor.colors
     val shown =
-        shownBattery(mood, state.device?.battery, state.device?.case?.levelPercent(), remembered)
+        mood.shownBattery(state.device?.battery, state.device?.case?.levelPercent(), remembered)
     val here = shown.here
     val glasses = shown.glasses
     val case = shown.case
@@ -223,7 +223,7 @@ fun StatusPill(
                 )
             }
             Text(
-                stringResource(moodWords(mood)),
+                stringResource(mood.words()),
                 style = Visor.type.label,
                 color = colors.textSecondary
             )
@@ -298,7 +298,7 @@ fun OtherPairPill(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val words = when {
-            peeking || fresh -> stringResource(moodWords(mood))
+            peeking || fresh -> stringResource(mood.words())
             said != null -> stringResource(R.string.pill_seen, shortAgo(said))
             else -> stringResource(R.string.pill_not_connected)
         }
@@ -558,7 +558,7 @@ fun WaitingCard(
             Column(Modifier.weight(1f)) {
                 val photos = fresh.count { !it.isVideo }
                 val title =
-                    countWords(LocalResources.current, photos, n - photos).joinToString(" · ")
+                    LocalResources.current.countWords(photos, n - photos).joinToString(" · ")
                 Text(title, style = Visor.type.heading, color = colors.textPrimary)
                 val line = when {
                     importing && overBluetooth && progress < 0.01f -> stringResource(R.string.import_over_bluetooth_wait)
@@ -639,7 +639,7 @@ fun MomentCard(moment: List<PhoneShot>, onOpen: () -> Unit, modifier: Modifier) 
     val photos = moment.count { !it.video }
     val videos = moment.size - photos
     val now = rememberNow()
-    val day = remember(cover.takenAt, now / 60_000) { momentDay(context, cover.takenAt, now) }
+    val day = remember(cover.takenAt, now / 60_000) { context.momentDay(cover.takenAt, now) }
     Column(
         modifier
             .clip(RoundedCornerShape(CARD_RADIUS))
@@ -677,7 +677,7 @@ fun MomentCard(moment: List<PhoneShot>, onOpen: () -> Unit, modifier: Modifier) 
             Text(day, style = Visor.type.heading, color = colors.textPrimary)
             Spacer(Modifier.height(4.dp))
             Text(
-                countWords(LocalResources.current, photos, videos).joinToString(" · "),
+                LocalResources.current.countWords(photos, videos).joinToString(" · "),
                 style = Visor.type.label,
                 color = colors.textSecondary
             )
@@ -777,7 +777,7 @@ fun Facts(facts: GlassesFacts, live: Boolean, lastCapture: Long?, modifier: Modi
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Fact(
                 stringResource(R.string.fact_free),
-                facts.freeMb?.let { sizeWords(context, it * 1_048_576L) } ?: dash,
+                facts.freeMb?.let { context.sizeWords(it * 1_048_576L) } ?: dash,
                 dim = !live,
                 Modifier.weight(1f))
             Fact(
@@ -794,7 +794,7 @@ fun Facts(facts: GlassesFacts, live: Boolean, lastCapture: Long?, modifier: Modi
                 Modifier.weight(1f))
             Fact(
                 stringResource(R.string.fact_temperature),
-                facts.temperatureC?.let { temperatureWords(it) } ?: dash,
+                facts.temperatureC?.let { it.temperatureWords() } ?: dash,
                 dim = !live,
                 Modifier.weight(1f))
         }
@@ -906,7 +906,7 @@ private fun RefusedPill(onChangeOwner: () -> Unit, modifier: Modifier) {
             ) {
                 WidePill(
                     stringResource(R.string.key_refused_uninstall_meta_ai),
-                    { openAppPage(context, META_AI_PACKAGE) },
+                    { context.openAppPage(META_AI_PACKAGE) },
                     Modifier.fillMaxWidth()
                 )
                 WidePill(stringResource(R.string.key_refused_set_up_again), {
@@ -938,7 +938,7 @@ private fun RefusedCapsule(text: String, onClick: () -> Unit, modifier: Modifier
     }
 }
 
-fun moodWords(mood: Mood): Int = when (mood) {
+fun Mood.words(): Int = when (this) {
     Mood.ABSENT -> R.string.mood_absent
     Mood.FAR -> R.string.mood_far
     Mood.SEARCHING -> R.string.mood_searching

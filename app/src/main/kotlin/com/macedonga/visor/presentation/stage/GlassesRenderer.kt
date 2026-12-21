@@ -73,7 +73,7 @@ class GlassesPose {
     var button = 0f
 
     /** The model's material variants for the pair's look, best first: the first the model has is drawn. */
-    var variants = variantsOf(null)
+    var variants = null.variants()
 }
 
 /** The glasses, drawn by Filament into a transparent TextureView only when the light, the pose or the surface changed. */

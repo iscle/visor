@@ -37,7 +37,7 @@ import com.macedonga.visor.domain.model.settings.ProtoSchema
 import com.macedonga.visor.domain.model.settings.SettingSpec
 import com.macedonga.visor.domain.model.settings.encodeProto
 import com.macedonga.visor.domain.model.settings.parseProto
-import com.macedonga.visor.domain.model.settings.parseSchema
+import com.macedonga.visor.domain.model.settings.toProtoSchema
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.common.asHeading
 import com.macedonga.visor.presentation.common.switchRow
@@ -61,7 +61,7 @@ internal fun StructuredControl(
     enabled: Boolean,
     write: (String) -> Unit,
 ) {
-    val schema = remember(c) { parseSchema(c.schema) }
+    val schema = remember(c) { c.schema.toProtoSchema() }
     val decoded = remember(value) { value?.let { decode(it) } }
     var open by remember { mutableStateOf(false) }
     val problem = when {
@@ -93,10 +93,10 @@ private fun decode(text: String): List<ProtoField>? {
     } catch (_: IllegalArgumentException) {
         return null
     }
-    return parseProto(bytes)
+    return bytes.parseProto()
 }
 
-private fun encode(fields: List<ProtoField>): String = Base64.encodeToString(encodeProto(fields), Base64.NO_WRAP)
+private fun encode(fields: List<ProtoField>): String = Base64.encodeToString(fields.encodeProto(), Base64.NO_WRAP)
 
 /** Every field the schema names for [type], with what the data holds; unknown fields ride along unchanged. */
 @Composable
@@ -109,12 +109,12 @@ private fun MessageEditor(schema: ProtoSchema, type: String, fields: List<ProtoF
                 EditorLabel(f.label)
                 present.forEachIndexed { i, item ->
                     EditorCard {
-                        val child = parseProto(item.bytes)
+                        val child = item.bytes.parseProto()
                         if (child == null) {
                             EditorNote(stringResource(R.string.adv_entry_unreadable))
                         } else {
                             MessageEditor(schema, f.ref.orEmpty(), child, editable) { updated ->
-                                onChange(replaceNth(fields, f.number, i, ProtoField(f.number, LEN, bytes = encodeProto(updated))))
+                                onChange(replaceNth(fields, f.number, i, ProtoField(f.number, LEN, bytes = updated.encodeProto())))
                             }
                         }
                         if (editable) ActionPill(stringResource(R.string.adv_remove), { onChange(removeNth(fields, f.number, i)) }, quiet = true)
@@ -128,12 +128,12 @@ private fun MessageEditor(schema: ProtoSchema, type: String, fields: List<ProtoF
                 EditorLabel(f.label)
                 EditorCard {
                     val item = present.firstOrNull()
-                    val child = if (item == null) emptyList() else parseProto(item.bytes)
+                    val child = if (item == null) emptyList() else item.bytes.parseProto()
                     if (child == null) {
                         EditorNote(stringResource(R.string.adv_entry_unreadable))
                     } else {
                         MessageEditor(schema, f.ref.orEmpty(), child, editable) { updated ->
-                            onChange(setSingle(fields, f.number, if (updated.isEmpty()) null else ProtoField(f.number, LEN, bytes = encodeProto(updated))))
+                            onChange(setSingle(fields, f.number, if (updated.isEmpty()) null else ProtoField(f.number, LEN, bytes = updated.encodeProto())))
                         }
                     }
                 }

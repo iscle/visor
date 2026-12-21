@@ -255,6 +255,6 @@ fun SearchField(query: String, onQuery: (String) -> Unit, hint: String, modifier
 }
 
 /** A secret as its last four characters; null when there is none. */
-internal fun masked(secret: String): String? = secret.takeIf { it.isNotBlank() }?.let { "••••" + it.takeLast(4) }
+internal fun String.masked(): String? = this.takeIf { it.isNotBlank() }?.let { "••••" + it.takeLast(4) }
 
-internal fun isWebAddress(text: String): Boolean = text.trim().let { it.startsWith("https://") || it.startsWith("http://") }
+internal fun String.isWebAddress(): Boolean = this.trim().let { it.startsWith("https://") || it.startsWith("http://") }

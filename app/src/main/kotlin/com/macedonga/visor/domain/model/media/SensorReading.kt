@@ -34,7 +34,7 @@ class SensorReading(
 }
 
 /** 1/60 s, or 0.5 s for the long ones, in the unit [seconds]. */
-fun exposureWords(ns: Long, seconds: String): String {
-    val s = ns / 1e9
+fun Long.exposureWords(seconds: String): String {
+    val s = this / 1e9
     return if (s >= 0.3) "%.1f %s".format(s, seconds) else "1/%d %s".format((1 / s).roundToInt().coerceAtLeast(1), seconds)
 }

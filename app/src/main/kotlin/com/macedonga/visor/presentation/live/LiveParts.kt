@@ -125,15 +125,16 @@ import com.macedonga.visor.presentation.components.SheetField
 import com.macedonga.visor.presentation.components.SheetTitle
 import com.macedonga.visor.presentation.components.Spinner
 import com.macedonga.visor.presentation.components.VisorSheet
-import com.macedonga.visor.presentation.gallery.duration
+import com.macedonga.visor.presentation.gallery.durationWords
 import com.macedonga.visor.presentation.stage.StageLight
-import com.macedonga.visor.presentation.stage.lookOf
+import com.macedonga.visor.presentation.stage.look
 import com.macedonga.visor.presentation.stage.turnsThePair
 import com.macedonga.visor.presentation.theme.Visor
-import kotlinx.coroutines.delay
 import java.net.URI
 import kotlin.math.exp
 import kotlin.math.roundToInt
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 
 private val TABULAR_LABEL @Composable get() = Visor.type.label.copy(fontFeatureSettings = "tnum")
 
@@ -228,7 +229,7 @@ internal fun LiveGlow(sample: ImageBitmap?, window: Rect, step: Float) {
         var last = 0L
         val pixels = IntArray(GLOW_PIXELS)
         while (true) {
-            val still = animationsOff()
+            val still = currentCoroutineContext().animationsOff()
             withFrameNanos { now ->
                 val dt = if (last == 0L) 0f else ((now - last) / 1e9f).coerceAtMost(0.1f)
                 last = now
@@ -315,9 +316,7 @@ internal fun Arrival(
     val haptics = rememberHaptics()
     val failed = status.phase == LivePhase.FAILED || !allowed
     StageLight(
-        lookOf(
-            if (leaving) Mood.CONNECTED else if (failed) Mood.FAR else Mood.GOING_LIVE,
-            colors
+        (if (leaving) Mood.CONNECTED else if (failed) Mood.FAR else Mood.GOING_LIVE).look(colors
         )
     )
     val density = LocalDensity.current
@@ -686,7 +685,7 @@ internal fun StatusChip(live: LiveReadings, modifier: Modifier = Modifier) {
         Text(word, style = Visor.type.label, color = colors.textPrimary)
         if (from > 0) {
             Spacer(Modifier.width(8.dp))
-            Text(duration(now - from), style = TABULAR_LABEL, color = colors.textPrimary)
+            Text((now - from).durationWords(), style = TABULAR_LABEL, color = colors.textPrimary)
         }
     }
 }
@@ -748,7 +747,7 @@ internal fun Heat(live: LiveReadings, modifier: Modifier = Modifier) {
     val health = device?.thermal?.health ?: stream.thermal
     val percent = device?.battery?.percent ?: stream.battery?.toLong()
     val hot = health == "SEVERE" || health == "CRITICAL" || health == "SHUTDOWN"
-    val words = thermalWords(health)
+    val words = health.thermalWords()
     Row(
         modifier,
         verticalAlignment = Alignment.CenterVertically,
@@ -781,7 +780,7 @@ internal fun Heat(live: LiveReadings, modifier: Modifier = Modifier) {
 }
 
 /** A THERMAL_HEALTH value in words; null when the glasses do not say. */
-internal fun thermalWords(health: String?): Int? = when (health?.uppercase()) {
+internal fun String?.thermalWords(): Int? = when (this?.uppercase()) {
     "NORMAL" -> R.string.live_heat_normal
     "LIGHT" -> R.string.live_heat_light
     "MODERATE" -> R.string.live_heat_moderate
@@ -794,7 +793,7 @@ internal fun thermalWords(health: String?): Int? = when (health?.uppercase()) {
 @Composable
 fun spanWords(seconds: Long): String = when {
     seconds >= 60 && seconds % 60 == 0L -> stringResource(R.string.span_minutes, seconds / 60)
-    seconds >= 60 -> duration(seconds * 1000)
+    seconds >= 60 -> (seconds * 1000).durationWords()
     else -> stringResource(R.string.span_seconds, seconds)
 }
 
@@ -1002,7 +1001,7 @@ internal fun SteppedChrome(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(34.dp)
             ) {
-                Captioned(duration(held * 1000)) {
+                Captioned((held * 1000).durationWords()) {
                     RoundIcon(
                         VisorIcons.Replay,
                         stringResource(R.string.live_replay),

@@ -43,7 +43,7 @@ class DisplayConfirm @Inject constructor(
      * Otherwise what the model is told instead.
      */
     suspend fun ask(title: String, detail: String, go: String, subject: String): HandsetDone? {
-        if (!choice.on.value || !isDisplayBuild(glasses.get().state.value.info?.build)) return null
+        if (!choice.on.value || !(glasses.get().state.value.info?.build).isDisplayBuild()) return null
         val screen = Layout {
             padding = 48
             gap = 16

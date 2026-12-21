@@ -357,7 +357,7 @@ class KitNotices @Inject constructor(
             ErrorCode.NOT_CONNECTED,
             "The glasses are not connected."
         )
-        if (!isDisplayBuild(state.info?.build)) throw KitException(
+        if (!(state.info?.build).isDisplayBuild()) throw KitException(
             ErrorCode.UNSUPPORTED,
             "Glasses without a display show no notifications of apps."
         )

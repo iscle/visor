@@ -96,7 +96,7 @@ fun Details(item: GalleryItem, originals: File?, readSensors: suspend (File, Lon
                 context.contentResolver.openInputStream(uri)!!.use { stream ->
                     val exif = ExifInterface(stream)
                     CameraWords(
-                        exposure = exif.getAttributeDouble(ExifInterface.TAG_EXPOSURE_TIME, 0.0).takeIf { it > 0 }?.let { exposureWords((it * 1e9).toLong(), seconds) },
+                        exposure = exif.getAttributeDouble(ExifInterface.TAG_EXPOSURE_TIME, 0.0).takeIf { it > 0 }?.let { ((it * 1e9).toLong()).exposureWords(seconds) },
                         iso = exif.getAttribute(ExifInterface.TAG_ISO_SPEED_RATINGS)?.let { "ISO $it" },
                         aperture = exif.getAttributeDouble(ExifInterface.TAG_F_NUMBER, 0.0).takeIf { it > 0 }?.let { "ƒ/%.1f".format(it) },
                         focal = exif.getAttributeDouble(ExifInterface.TAG_FOCAL_LENGTH, 0.0).takeIf { it > 0 }?.let { "%.1f %s".format(it, mm) },
@@ -144,11 +144,11 @@ fun Details(item: GalleryItem, originals: File?, readSensors: suspend (File, Lon
                     val mp = phone.width.toLong() * phone.height / 1e6
                     Fact(stringResource(R.string.details_resolution), "${phone.width} × ${phone.height}" + if (phone.video) "" else " · %.1f %s".format(mp, stringResource(R.string.unit_mp)))
                 }
-                if (phone.video && phone.durationMs > 0) Fact(stringResource(R.string.details_length), duration(phone.durationMs))
-                Fact(stringResource(R.string.details_size), sizeWords(context, phone.size))
+                if (phone.video && phone.durationMs > 0) Fact(stringResource(R.string.details_length), phone.durationMs.durationWords())
+                Fact(stringResource(R.string.details_size), context.sizeWords(phone.size))
                 Fact(stringResource(R.string.details_name), phone.name)
             } else {
-                item.capture?.main?.let { Fact(stringResource(R.string.details_size), sizeWords(context, it.size)) }
+                item.capture?.main?.let { Fact(stringResource(R.string.details_size), context.sizeWords(it.size)) }
                 Fact(stringResource(R.string.details_where), stringResource(R.string.gallery_on_glasses))
             }
         }
@@ -157,8 +157,8 @@ fun Details(item: GalleryItem, originals: File?, readSensors: suspend (File, Lon
         val seconds = stringResource(R.string.unit_s)
         val exposure = camera?.exposure ?: when {
             exposures.isEmpty() -> null
-            exposures.min() == exposures.max() -> exposureWords(exposures[0], seconds)
-            else -> exposureWords(exposures.max(), seconds) + " – " + exposureWords(exposures.min(), seconds)
+            exposures.min() == exposures.max() -> exposures[0].exposureWords(seconds)
+            else -> exposures.max().exposureWords(seconds) + " – " + exposures.min().exposureWords(seconds)
         }
         val optics = listOfNotNull(camera?.iso, camera?.aperture, camera?.focal)
         if (camera?.model != null || exposure != null || optics.isNotEmpty()) {
@@ -186,7 +186,7 @@ fun Details(item: GalleryItem, originals: File?, readSensors: suspend (File, Lon
             Section(stringResource(R.string.details_raw)) {
                 Fact(stringResource(R.string.details_accel), "x %.2f · y %.2f · z %.2f %s".format(r.accel[0], r.accel[1], r.accel[2], stringResource(R.string.unit_mps2)))
                 Fact(stringResource(R.string.details_rotation), "x %.1f · y %.1f · z %.1f %s".format(r.gyroDps[0], r.gyroDps[1], r.gyroDps[2], stringResource(R.string.unit_dps)))
-                Fact(stringResource(R.string.details_temperature), temperatureWords(r.dieC.toDouble(), decimals = 1))
+                Fact(stringResource(R.string.details_temperature), r.dieC.toDouble().temperatureWords(decimals = 1))
                 Fact(stringResource(R.string.details_samples), stringResource(R.string.details_samples_value, r.samples, r.rateHz.roundToInt(), "%.2f".format(r.spanS)))
             }
         }

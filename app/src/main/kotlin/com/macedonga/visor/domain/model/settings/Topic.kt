@@ -84,7 +84,7 @@ enum class Topic(val title: Int, val sections: List<Pair<Int?, List<String>>> = 
 
     /** Whether [product] has anything on this topic: the band is the Display's, and hearing is nothing but features. */
     fun shownOn(product: Int?): Boolean = when (this) {
-        BAND -> isDisplayProduct(product)
+        BAND -> product.isDisplayProduct()
         HEARING -> Feature.entries.any { it.topic == HEARING && it.offeredOn(product) }
         else -> true
     }

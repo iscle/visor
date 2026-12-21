@@ -54,7 +54,7 @@ import com.macedonga.visor.presentation.stage.LightLook
 import com.macedonga.visor.presentation.stage.LocalStage
 import com.macedonga.visor.presentation.stage.StageCue
 import com.macedonga.visor.presentation.stage.StoryPage
-import com.macedonga.visor.presentation.stage.lookOf
+import com.macedonga.visor.presentation.stage.look
 import com.macedonga.visor.presentation.stage.nod
 import com.macedonga.visor.presentation.stage.shake
 import com.macedonga.visor.presentation.theme.Visor
@@ -99,9 +99,9 @@ fun WakeWordScreen(model: WakeWordViewModel = hiltViewModel()) = SettingsHost(se
     cue.level = if (recording) 0.25f + 0.75f * level else 0f
     val look = when {
         recording -> LightLook(colors.lightNeutral, colors.lightWarm, level = 0.85f, spread = 1f, breathSeconds = 2.4f, breathDepth = 0.15f)
-        step == WakeStep.Enrolling -> lookOf(Mood.SEARCHING, colors).copy(breathSeconds = 2.2f)
-        step is WakeStep.Failed -> lookOf(Mood.FAR, colors)
-        else -> lookOf(Mood.CONNECTED, colors)
+        step == WakeStep.Enrolling -> Mood.SEARCHING.look(colors).copy(breathSeconds = 2.2f)
+        step is WakeStep.Failed -> Mood.FAR.look(colors)
+        else -> Mood.CONNECTED.look(colors)
     }
     // A take that came back with nothing, a take that counted, the end either way.
     val beat = when (val s = step) {
@@ -157,7 +157,7 @@ private fun WakeStepContent(step: WakeStep, current: WakeStep, phrase: String, p
     when (step) {
         WakeStep.Phrase -> {
             val linked = phase == AssistantPhase.LISTENING || phase == AssistantPhase.THINKING || phase == AssistantPhase.SPEAKING
-            val on = (state.stored[CWW_KEY] ?: model.value(CWW_KEY))?.let { asBool(it) } == true
+            val on = (state.stored[CWW_KEY] ?: model.value(CWW_KEY))?.let { it.asBool() } == true
             StoryWords(stringResource(R.string.ww_phrase_title), null)
             Box(Modifier.padding(top = 20.dp)) {
                 ChoicePill(phrase.ifEmpty { stringResource(R.string.ww_phrase) }, edit)
@@ -231,7 +231,7 @@ private const val FRONT_YAW = 24f
 fun WakeWordRow(onClick: () -> Unit, model: WakeWordViewModel = hiltViewModel()) {
     val enrolled by model.enrolled.collectAsStateWithLifecycle()
     val state by model.settingsState.collectAsStateWithLifecycle()
-    val on = (state.stored[CWW_KEY] ?: model.value(CWW_KEY))?.let { asBool(it) }
+    val on = (state.stored[CWW_KEY] ?: model.value(CWW_KEY))?.let { it.asBool() }
     val value = when (on) {
         true -> enrolled ?: stringResource(R.string.ww_on)
         false -> stringResource(R.string.settings_not_set)

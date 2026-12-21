@@ -243,7 +243,7 @@ class VoiceNotes(
         val action =
             if (start) "action.speech_voice_memo.start" else "action.speech_voice_memo.stop"
         val request = snApp.data("action.lst_lc.request_id", UUID.randomUUID().toString())
-        val display = isDisplayBuild(connection.state.value.info?.build)
+        val display = (connection.state.value.info?.build).isDisplayBuild()
         connection.submit {
             when {
                 !display -> it.sendOnService(

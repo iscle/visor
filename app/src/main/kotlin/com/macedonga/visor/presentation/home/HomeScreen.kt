@@ -78,7 +78,7 @@ import com.macedonga.visor.domain.model.glasses.PAIR_NAME_MAX
 import com.macedonga.visor.domain.model.glasses.hasCamera
 import com.macedonga.visor.domain.model.glasses.isDisplayBuild
 import com.macedonga.visor.domain.model.glasses.isDisplayProduct
-import com.macedonga.visor.domain.model.glasses.moodOf
+import com.macedonga.visor.domain.model.glasses.mood
 import com.macedonga.visor.domain.model.glasses.productId
 import com.macedonga.visor.domain.model.glasses.restingMood
 import com.macedonga.visor.domain.model.media.moments
@@ -100,15 +100,15 @@ import com.macedonga.visor.presentation.stage.LocalStage
 import com.macedonga.visor.presentation.stage.STAGE_ASPECT
 import com.macedonga.visor.presentation.stage.StageLight
 import com.macedonga.visor.presentation.stage.StagePages
-import com.macedonga.visor.presentation.stage.closedOf
+import com.macedonga.visor.presentation.stage.closed
 import com.macedonga.visor.presentation.stage.ghostLook
 import com.macedonga.visor.presentation.stage.liveliness
-import com.macedonga.visor.presentation.stage.lookOf
+import com.macedonga.visor.presentation.stage.look
 import com.macedonga.visor.presentation.stage.modelled
-import com.macedonga.visor.presentation.stage.sheetShape
+import com.macedonga.visor.presentation.stage.SheetShape
 import com.macedonga.visor.presentation.stage.stageSpot
 import com.macedonga.visor.presentation.stage.turnsThePair
-import com.macedonga.visor.presentation.stage.variantsOf
+import com.macedonga.visor.presentation.stage.variants
 import com.macedonga.visor.presentation.theme.SETTLE_EASE
 import com.macedonga.visor.presentation.theme.SHEET_RADIUS
 import com.macedonga.visor.presentation.theme.Visor
@@ -246,30 +246,28 @@ fun HomeScreen(
         transferring -> Mood.IMPORTING
         ui.live && ui.glasses.link != LinkState.READY -> Mood.RECORDING
         (ui.importing || ui.importView.settling || liveSettling) && ui.glasses.link != LinkState.READY -> Mood.CONNECTED
-        disconnected -> restingMood(ui.lastPosture, ui.nearby)
+        disconnected -> ui.lastPosture.restingMood(ui.nearby)
         // Once a try goes unanswered, the home keeps one word, from how the glasses were when they went quiet.
-        ui.glasses.link != LinkState.READY && ui.glasses.target != null && unanswered -> restingMood(
-            ui.lastPosture,
-            ui.nearby
+        ui.glasses.link != LinkState.READY && ui.glasses.target != null && unanswered -> ui.lastPosture.restingMood(ui.nearby
         )
 
-        else -> moodOf(ui.glasses, ui.live)
+        else -> ui.glasses.mood(ui.live)
     }
     val colors = Visor.colors
     // At launch the light comes up from dark.
     LaunchedEffect(stage) { if (firstVisit) stage.light.dark() }
-    StageLight(if (adding) ghostLook(colors) else lookOf(mood, colors))
+    StageLight(if (adding) colors.ghostLook() else mood.look(colors))
     val shownLook = if (other) shown?.let { ui.looks[it.serial] } else ui.look
     // The model is a Wayfarer: another frame, or a pair not connected, shows as Meta pictures it, once Meta has.
-    val currentPicture = ui.currentPair?.takeIf { !modelled(ui.looks[it]) }?.let(ui.pictures::get)
+    val currentPicture = ui.currentPair?.takeIf { !ui.looks[it].modelled() }?.let(ui.pictures::get)
     val picture = when {
         other -> shown?.let { ui.pictures[it.serial] }
-        !modelled(shownLook) -> currentPicture
+        !shownLook.modelled() -> currentPicture
         else -> null
     }.let { remember(it) { it?.asImageBitmap() } }
     SideEffect {
         // The ghost is any new pair: the plain frame, not this pair's.
-        stage.pose.variants = variant?.let(::listOf) ?: variantsOf(shownLook.takeIf { !adding })
+        stage.pose.variants = variant?.let(::listOf) ?: (shownLook.takeIf { !adding }).variants()
         stage.picture = picture.takeIf { !adding }
     }
     // Other screens show the pair Visor is for; from the add page, a new pair's setup, where the ghost fills in as the model.
@@ -321,14 +319,14 @@ fun HomeScreen(
         val spot = stageSpot(
             closed = when {
                 adding -> false
-                elsewhere -> closedOf(GlassesState(), mood, shownSeen?.folded ?: true)
-                else -> closedOf(ui.glasses, mood, ui.lastPosture.folded)
+                elsewhere -> GlassesState().closed(mood, shownSeen?.folded ?: true)
+                else -> ui.glasses.closed(mood, ui.lastPosture.folded)
             },
-            liveliness = if (adding) GHOST_LIVELINESS else liveliness(mood),
+            liveliness = if (adding) GHOST_LIVELINESS else mood.liveliness(),
             ghost = adding,
         ) {
             folding(fullPx, stripPx, fold, HOME_STRIP_SCALE, topPx + (stripPx - topPx) / 2)
-            alpha = entranceAlpha(entrance, STAGE_FADE_FROM_MS, STAGE_FADE_MS)
+            alpha = entrance.entranceAlpha(STAGE_FADE_FROM_MS, STAGE_FADE_MS)
         }
         val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         val sheetTop = remember {
@@ -347,7 +345,7 @@ fun HomeScreen(
                     // Down while another screen has the pair, coming up as it comes back here.
                     translationY = (1f - stage.shown(spot)) * (screenPx - restTop)
                     clip = true
-                    shape = sheetShape(restTop, SHEET_RADIUS.toPx())
+                    shape = SheetShape(restTop, SHEET_RADIUS.toPx())
                 }
                 .drawBehind { drawRect(colors.surface) },
             contentPadding = PaddingValues(bottom = bottom + 24.dp),
@@ -357,7 +355,7 @@ fun HomeScreen(
                 .fillMaxWidth()
                 .height(stageHeight)) }
             // At rest the moments and the four numbers fill the screen under the stage; the rest of the feed waits below.
-            val memories = moments(ui.shots)
+            val memories = ui.shots.moments()
             // The waiting captures are the connected pair's: not on another pair's page.
             val waitingPage: (@Composable (Modifier) -> Unit)? =
                 if (!elsewhere && (wantsWaiting || leaving)) {
@@ -448,7 +446,7 @@ fun HomeScreen(
                 }
             }
             // The Display's tools, for a Display: known by its build while connected, by what it last said while away.
-            if (!elsewhere && (isDisplayBuild(ui.glasses.info?.build) || isDisplayProduct(ui.selectedProduct))) {
+            if (!elsewhere && ((ui.glasses.info?.build).isDisplayBuild() || ui.selectedProduct.isDisplayProduct())) {
                 item(key = "display") {
                     DisplayShelf(
                         onDisplayTool,
@@ -460,7 +458,7 @@ fun HomeScreen(
             }
             item(key = "places") {
                 val camera =
-                    elsewhere || hasCamera(productId(ui.glasses.info?.build) ?: ui.selectedProduct)
+                    elsewhere || ((ui.glasses.info?.build).productId() ?: ui.selectedProduct).hasCamera()
                 Places(
                     onMedia,
                     onLive,
@@ -571,7 +569,7 @@ fun HomeScreen(
                         else -> StatusPill(
                             ui.glasses, mood, ui.lastBattery, paired = ui.paired, allowed = allowed,
                             onAllow = {
-                                if (refused) openAppPage(context) else ask.launch(
+                                if (refused) context.openAppPage() else ask.launch(
                                     Need.NEARBY.ask(
                                         context
                                     )
@@ -616,7 +614,7 @@ fun HomeScreen(
     if (starShown && ui.starDue) {
         StarSheet(
             onOk = {
-                openLink(context, REPO_URL)
+                context.openLink(REPO_URL)
                 model.starNever()
             },
             onLater = model::starLater,

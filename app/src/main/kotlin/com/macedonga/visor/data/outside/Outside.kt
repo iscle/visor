@@ -16,7 +16,7 @@ import com.macedonga.visor.domain.model.glasses.LastBattery
 import com.macedonga.visor.domain.model.glasses.LastPosture
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.glasses.Mood
-import com.macedonga.visor.domain.model.glasses.moodOf
+import com.macedonga.visor.domain.model.glasses.mood
 import com.macedonga.visor.domain.model.glasses.restingMood
 import com.macedonga.visor.domain.model.glasses.shownBattery
 import com.macedonga.visor.domain.model.media.PhoneShot
@@ -110,7 +110,7 @@ class Outside @Inject constructor(
 
     private suspend fun readPaired() = withContext(ioDispatcher) { runSuspendCatching { store.all().isNotEmpty() }.getOrNull() }
 
-    private suspend fun newestMoment() = moments(context.recentShots(albums), max = 1).firstOrNull().orEmpty()
+    private suspend fun newestMoment() = context.recentShots(albums).moments(max = 1).firstOrNull().orEmpty()
 
     private fun glimpseOf(
         state: GlassesState,
@@ -132,11 +132,11 @@ class Outside @Inject constructor(
             paired == false -> Mood.ABSENT
             importing -> Mood.IMPORTING
             liveOn && !ready -> Mood.RECORDING
-            ready -> moodOf(state, liveOn)
+            ready -> state.mood(liveOn)
             trying -> Mood.SEARCHING
-            else -> restingMood(posture, nearby)
+            else -> posture.restingMood(nearby)
         }
-        val shown = shownBattery(mood, state.device?.battery?.takeIf { ready }, state.device?.case?.levelPercent(), battery)
+        val shown = mood.shownBattery(state.device?.battery?.takeIf { ready }, state.device?.case?.levelPercent(), battery)
         return Glimpse(
             mood = mood,
             here = shown.here,

@@ -18,7 +18,6 @@ import com.macedonga.visor.domain.model.glasses.GlassesLink
 import com.macedonga.visor.domain.model.glasses.GlassesState
 import com.macedonga.visor.domain.model.glasses.GlassesTarget
 import com.macedonga.visor.domain.model.glasses.LinkState
-import com.macedonga.visor.domain.model.glasses.diagnose
 import com.macedonga.visor.domain.model.glasses.isDisplayBuild
 import com.macedonga.visor.domain.model.glasses.stateAfter
 import com.macedonga.visor.domain.repository.glasses.GlassesRepository
@@ -341,7 +340,7 @@ class GlassesConnection(
     }
 
     private fun applyStatus(event: ServiceData) = decodeInto(event) {
-        copy(device = it.payload.decodeDeviceStatePush(isDisplayBuild(info?.build), device))
+        copy(device = it.payload.decodeDeviceStatePush((info?.build).isDisplayBuild(), device))
     }
 
     // Applies what svc28 held back, in order; [stop] ends the hold in the same step.
@@ -415,10 +414,10 @@ class GlassesConnection(
         deadline?.cancel()
         deadline = null
 
-        val diagnosis = diagnose(host.trustComplete, canaryAnswered, host.credentialReceived)
+        val diagnosis = Diagnosis.of(host.trustComplete, canaryAnswered, host.credentialReceived)
         // Against what is stored now: a pair forgotten meanwhile stays gone.
         if (bundle != null) withContext(ioDispatcher) {
-            store.update(bundle.serial) { it.copy(state = stateAfter(it.state, diagnosis)) }
+            store.update(bundle.serial) { it.copy(state = it.state.stateAfter(diagnosis)) }
         }
         _state.update { it.copy(diagnosis = diagnosis) }
     }

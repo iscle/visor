@@ -64,7 +64,7 @@ class Navigation @Inject constructor(
     /** Opens the channel once a Display is linked, and drops the session when the link goes. */
     override fun start(owner: CoroutineScope) {
         owner.launch {
-            glasses.get().state.map { it.link == LinkState.READY && isDisplayBuild(it.info?.build) }
+            glasses.get().state.map { it.link == LinkState.READY && (it.info?.build).isDisplayBuild() }
                 .distinctUntilChanged().collect { ready ->
                 if (ready) {
                     glasses.get().submit {

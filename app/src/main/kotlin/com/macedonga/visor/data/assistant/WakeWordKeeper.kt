@@ -33,11 +33,11 @@ class MuseWakeWordKeeper @Inject constructor(private val settings: GlassesSettin
     scope.launch {
         settings.state.map { it.readAt }.distinctUntilChanged().collect { readAt ->
             if (readAt == null || settings.value(CWW_KEY)
-                    ?.let { asBool(it) } != true
+                    ?.let { it.asBool() } != true
             ) return@collect
             val state = settings.state.value
             if (MUSE_KEY in state.pending || MUSE_KEY in state.kept || settings.value(MUSE_KEY)
-                    ?.let { asBool(it) } == true
+                    ?.let { it.asBool() } == true
             ) return@collect
             if (settings.writeQuietly(
                     MUSE_KEY,

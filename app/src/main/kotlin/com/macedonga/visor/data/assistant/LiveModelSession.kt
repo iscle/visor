@@ -424,7 +424,7 @@ internal class LiveModelSession(
             format = PcmFormat(),
             output = voice.ifBlank { null }?.let { AudioSide(voice = it) })
         val delegationModel = config.model.takeIf {
-            config.provider == Provider.OPENAI && it.isNotBlank() && !isLiveModelId(it)
+            config.provider == Provider.OPENAI && it.isNotBlank() && !it.isLiveModelId()
         }
             ?: DEFAULT_GPT_LIVE_BACKEND
         val tools = serverTools() + toolset.functions.map { it.toElement() }

@@ -10,7 +10,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
-import kotlinx.coroutines.currentCoroutineContext
+import kotlin.coroutines.CoroutineContext
 
 /** A screen's or a section's title: TalkBack can jump from one to the next. */
 fun Modifier.asHeading(): Modifier = semantics { heading() }
@@ -22,8 +22,7 @@ fun Modifier.switchRow(on: Boolean): Modifier = semantics {
 }
 
 /** The phone's "Remove animations" as Compose sees it, for hand-written frame loops to hold still. */
-suspend fun animationsOff(): Boolean =
-    (currentCoroutineContext()[MotionDurationScale]?.scaleFactor ?: 1f) == 0f
+fun CoroutineContext.animationsOff(): Boolean = (this[MotionDurationScale]?.scaleFactor ?: 1f) == 0f
 
 /** [lines] at the usual text size, and no limit once the phone's font is large, so nothing is cut short. */
 @Composable

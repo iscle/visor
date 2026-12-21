@@ -101,7 +101,7 @@ import com.macedonga.visor.domain.model.settings.VOICE_KEY
 import com.macedonga.visor.domain.model.settings.VisorToggle
 import com.macedonga.visor.domain.model.settings.asBool
 import com.macedonga.visor.domain.model.settings.languageOfVoice
-import com.macedonga.visor.domain.model.settings.pinOf
+import com.macedonga.visor.domain.model.settings.toPin
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.common.lineLimit
 import com.macedonga.visor.presentation.common.rememberTrailingFold
@@ -116,7 +116,6 @@ import com.macedonga.visor.presentation.components.SearchField
 import com.macedonga.visor.presentation.components.TopBar
 import com.macedonga.visor.presentation.components.cardItems
 import com.macedonga.visor.presentation.components.rememberOnResume
-import com.macedonga.visor.presentation.components.row
 import com.macedonga.visor.presentation.features.featureFace
 import com.macedonga.visor.presentation.gallery.placesAllowed
 import com.macedonga.visor.presentation.home.StatusPill
@@ -154,10 +153,10 @@ import com.macedonga.visor.presentation.stage.Choreography
 import com.macedonga.visor.presentation.stage.HOME_STRIP_SCALE
 import com.macedonga.visor.presentation.stage.LocalStage
 import com.macedonga.visor.presentation.stage.STAGE_ASPECT
-import com.macedonga.visor.presentation.stage.closedOf
+import com.macedonga.visor.presentation.stage.closed
 import com.macedonga.visor.presentation.stage.liveliness
 import com.macedonga.visor.presentation.stage.moodAway
-import com.macedonga.visor.presentation.stage.sheetShape
+import com.macedonga.visor.presentation.stage.SheetShape
 import com.macedonga.visor.presentation.stage.stageSpot
 import com.macedonga.visor.presentation.stage.turnsThePair
 import com.macedonga.visor.presentation.theme.SHEET_RADIUS
@@ -180,7 +179,7 @@ fun SettingsScreen(open: (NavKey) -> Unit, model: SettingsViewModel = hiltViewMo
     val stage = LocalStage.current
     val host = LocalHost.current
     val colors = Visor.colors
-    val mood = moodAway(ui.glasses, live = false, last = stage.mood)
+    val mood = ui.glasses.moodAway(live = false, last = stage.mood)
     Choreography(ui.glasses, mood, stage.light, stage.pose, onConnected = host.haptics::connected, onShutter = host.haptics::shutter)
 
     val density = LocalDensity.current
@@ -199,7 +198,7 @@ fun SettingsScreen(open: (NavKey) -> Unit, model: SettingsViewModel = hiltViewMo
         }
         fun restHeight() = fullPx - scrollFold * (fullPx - stripPx)
         // Folded, the pair sits in the strip under the bar.
-        val spot = stageSpot(closedOf(ui.glasses, mood, stage.lastFolded), liveliness(mood)) {
+        val spot = stageSpot(ui.glasses.closed(mood, stage.lastFolded), mood.liveliness()) {
             folding(fullPx, stripPx, scrollFold, HOME_STRIP_SCALE, barPx + pairPx / 2)
         }
         val sheetTop = remember {
@@ -217,7 +216,7 @@ fun SettingsScreen(open: (NavKey) -> Unit, model: SettingsViewModel = hiltViewMo
                     // Rises from below the screen as the pair arrives, and sinks again as it leaves.
                     translationY = (1f - stage.shown(spot)) * (screenPx - restTop)
                     clip = true
-                    shape = sheetShape(restTop, SHEET_RADIUS.toPx())
+                    shape = SheetShape(restTop, SHEET_RADIUS.toPx())
                 }
                 .drawBehind { drawRect(colors.surface) },
             contentPadding = PaddingValues(bottom = bottom + 40.dp),
@@ -241,7 +240,7 @@ fun SettingsScreen(open: (NavKey) -> Unit, model: SettingsViewModel = hiltViewMo
                     }
                 }
                 // The Display's own pages, up front rather than inside the Glasses page.
-                if (isDisplayProduct(ui.product)) item(key = "display") {
+                if (ui.product.isDisplayProduct()) item(key = "display") {
                     Column(Modifier.padding(top = 14.dp)) {
                         NavRow(VisorIcons.Wifi, stringResource(R.string.wifi_networks), null, onClick = { open(WifiNetworksKey) })
                         NavRow(VisorIcons.People, stringResource(R.string.accounts_title), null, onClick = { open(AccountsKey) })
@@ -251,7 +250,7 @@ fun SettingsScreen(open: (NavKey) -> Unit, model: SettingsViewModel = hiltViewMo
                     item(key = "card-$i") {
                         Column(Modifier.padding(top = 14.dp)) {
                             for (topic in card.filter { it.shownOn(ui.product) }) {
-                                NavRow(topic.icon, stringResource(topic.title), summary(topic, model, ui.settings, ui.product), onClick = { open(placeOf(topic)) })
+                                NavRow(topic.icon, stringResource(topic.title), summary(topic, model, ui.settings, ui.product), onClick = { open(topic.navKey()) })
                             }
                         }
                     }
@@ -265,7 +264,7 @@ fun SettingsScreen(open: (NavKey) -> Unit, model: SettingsViewModel = hiltViewMo
                         val last by model.lastBackup.collectAsStateWithLifecycle()
                         NavRow(
                             VisorIcons.Archive, stringResource(R.string.backup_title),
-                            last?.let { stringResource(R.string.backup_sum_last, dateWords(it)) } ?: stringResource(R.string.backup_sum_never),
+                            last?.let { stringResource(R.string.backup_sum_last, it.dateWords()) } ?: stringResource(R.string.backup_sum_never),
                             onClick = { open(BackupKey()) },
                         )
                         val newer by model.newer.collectAsStateWithLifecycle()
@@ -312,12 +311,12 @@ fun SettingsScreen(open: (NavKey) -> Unit, model: SettingsViewModel = hiltViewMo
 }
 
 /** Where a topic's row leads. */
-fun placeOf(topic: Topic): NavKey = when (topic) {
+fun Topic.navKey(): NavKey = when (this) {
     Topic.META_AI -> AssistantSettingsKey
     Topic.LANGUAGE -> LanguageKey
     Topic.LIVE -> LiveSettingsKey
     Topic.PHONE -> PhoneAccessKey
-    else -> TopicKey(topic.name)
+    else -> TopicKey(name)
 }
 
 /** The pinned tiles, three to a row: a tap acts, a hold opens details, a hold and drag reorders. */
@@ -328,7 +327,7 @@ private fun Tiles(ui: TilesUi, model: TileActions, open: (NavKey) -> Unit) {
     // A pin the chosen provider cannot use stays stored and shows again once it can.
     val unoffered = ui.unoffered
     val shown = ids.filter {
-        when (val p = pinOf(it)) {
+        when (val p = it.toPin()) {
             is GlassesPin -> true
             is TogglePin -> model.toggle(p.id) != null && p.id !in unoffered
             is FeaturePin -> Feature.byId(p.id) != null
@@ -338,7 +337,7 @@ private fun Tiles(ui: TilesUi, model: TileActions, open: (NavKey) -> Unit) {
     // A pinned feature's switches come in the glasses' configuration: read it once they are there.
     val features = ui.features
     LaunchedEffect(host.ready) {
-        val pinned = shown.mapNotNull { (pinOf(it) as? FeaturePin)?.let { p -> Feature.byId(p.id) } }
+        val pinned = shown.mapNotNull { (it.toPin() as? FeaturePin)?.let { p -> Feature.byId(p.id) } }
         if (host.ready && !features.configRead && !features.busy && pinned.any { it.needsConfig }) model.checkFeatures()
     }
     BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
@@ -423,7 +422,7 @@ private fun Tiles(ui: TilesUi, model: TileActions, open: (NavKey) -> Unit) {
 @Composable
 private fun Tile(id: String, model: TileActions, open: (NavKey) -> Unit, onLift: () -> Unit, onMove: (Offset) -> Unit, onDrop: (Float) -> Unit) {
     val host = LocalHost.current
-    val pin = pinOf(id) ?: return
+    val pin = id.toPin() ?: return
     val restriction = when (pin) {
         is GlassesPin -> languageRestriction(pin.key)
         is TogglePin -> languageRestriction(pin.id)
@@ -477,13 +476,13 @@ private fun Tile(id: String, model: TileActions, open: (NavKey) -> Unit, onLift:
                 else -> stringResource(R.string.settings_not_read)
             }
             busy = key in host.state.pending
-            on = if (spec.control == Control.Toggle) value?.let { asBool(it) != spec.invert } else null
+            on = if (spec.control == Control.Toggle) value?.let { it.asBool() != spec.invert } else null
             state = value?.let { spec.words(it) } ?: stringResource(if (host.state.unserved) R.string.settings_not_set else R.string.settings_not_read)
             // A slider, number or text opens the page that holds its editor.
-            val place = Topic.of(key)?.takeIf { spec.offeredOn(host.product) }?.let(::placeOf) ?: SettingsGroupKey(spec.group)
+            val place = Topic.of(key)?.takeIf { spec.offeredOn(host.product) }?.navKey() ?: SettingsGroupKey(spec.group)
             act = {
                 if (on != null) {
-                    if (!host.write(key, boolWire(info, !on != spec.invert))) host.notice.show(refused)
+                    if (!host.write(key, info.boolWire(!on != spec.invert))) host.notice.show(refused)
                 } else if (spec.control is Control.Choice) {
                     sheet = true
                 } else {
@@ -556,7 +555,7 @@ private fun Tile(id: String, model: TileActions, open: (NavKey) -> Unit, onLift:
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(tileIcon(id), null, Modifier.size(22.dp), tint = ink)
+            Icon(id.tileIcon(), null, Modifier.size(22.dp), tint = ink)
             Spacer(Modifier.weight(1f))
             // Sent to the glasses and not yet seen back.
             if (busy) ProgressRing(null, Modifier.size(16.dp), color = ink)
@@ -574,19 +573,19 @@ private fun summary(topic: Topic, model: SettingsSummaries, state: SettingsState
     val context = LocalContext.current
     val settings = model.map
     @Composable fun shown(key: String): String? = state.valueOf(key, settings.catalogue[key])?.let { settings.spec(key).words(it) }
-    fun isOn(key: String): Boolean? = state.valueOf(key, settings.catalogue[key])?.let { asBool(it) != settings.spec(key).invert }
+    fun isOn(key: String): Boolean? = state.valueOf(key, settings.catalogue[key])?.let { it.asBool() != settings.spec(key).invert }
     val changed = topic.keys.count { state.changed(it, settings.catalogue[it]) }
     val base = when (topic) {
         Topic.META_AI -> {
             val config by model.config.collectAsStateWithLifecycle()
             val sessionVoices by model.sessionVoices.collectAsStateWithLifecycle()
-            assistantWords(config.copy(tts = if (config.tts == TtsPath.GLASSES && phoneSpeaksVoice(model.value(VOICE_KEY), sessionVoices)) TtsPath.PHONE else config.tts))
+            assistantWords(config.copy(tts = if (config.tts == TtsPath.GLASSES && model.value(VOICE_KEY).phoneSpeaksVoice(sessionVoices)) TtsPath.PHONE else config.tts))
         }
         Topic.LANGUAGE -> {
             val voice = model.value(VOICE_KEY)
-            val language = languageOfVoice(voice)
+            val language = voice.languageOfVoice()
             listOfNotNull(
-                language?.nativeName() ?: voice?.let(::voiceLanguageName),
+                language?.nativeName() ?: voice?.let(String::voiceLanguageName),
                 if (language?.partner == true) stringResource(R.string.ai_voice_phone)
                 else language?.voices?.firstOrNull { it.id == voice }?.label(),
             ).joinToString(" · ")
@@ -633,7 +632,7 @@ private fun summary(topic: Topic, model: SettingsSummaries, state: SettingsState
         Topic.CAMERA -> listOfNotNull(shown("resolution_and_framerate"), shown("video_duration_ms")).joinToString(" · ")
         Topic.PHOTOS -> {
             val mode by model.importMode.collectAsStateWithLifecycle()
-            val places by rememberOnResume { placesAllowed(context) }
+            val places by rememberOnResume { context.placesAllowed() }
             listOf(stringResource(R.string.sum_import, stringResource(mode.title).lowercase(LocalLocale.current.platformLocale)), stringResource(if (places) R.string.sum_places_on else R.string.sum_places_off)).joinToString(" · ")
         }
         Topic.LIVE -> {
@@ -649,7 +648,7 @@ private fun summary(topic: Topic, model: SettingsSummaries, state: SettingsState
             null -> ""
         }
         Topic.PHONE -> {
-            val missing by rememberOnResume { missingNeeds(context).size }
+            val missing by rememberOnResume { context.missingNeeds().size }
             if (missing == 0) stringResource(R.string.sum_access_all) else pluralStringResource(R.plurals.sum_access_missing, missing, missing)
         }
     }
@@ -665,18 +664,18 @@ internal fun assistantWords(config: AssistantConfig): String {
         !config.enabled -> stringResource(R.string.sum_ai_off)
         !configured -> stringResource(R.string.sum_ai_unset)
         else -> listOfNotNull(
-            modelWords(config.answerModel),
-            modelWords(config.effectiveLiveModel.removePrefix("models/")).takeIf { config.hasLiveModel },
+            config.answerModel.modelWords(),
+            config.effectiveLiveModel.removePrefix("models/").modelWords().takeIf { config.hasLiveModel },
             stringResource(R.string.sum_ai_glasses_voice).takeIf { config.tts == TtsPath.GLASSES },
         ).filter { it.isNotEmpty() }.joinToString(" · ")
     }
 }
 
 /** "claude-sonnet-5-5" as "Sonnet 5.5"; anything else as it is. */
-fun modelWords(id: String): String {
-    if (!id.startsWith("claude-")) return id
-    val parts = id.removePrefix("claude-").split('-')
-    val name = parts.firstOrNull { it.any(Char::isLetter) }?.replaceFirstChar { it.uppercase() } ?: return id
+fun String.modelWords(): String {
+    if (!this.startsWith("claude-")) return this
+    val parts = this.removePrefix("claude-").split('-')
+    val name = parts.firstOrNull { it.any(Char::isLetter) }?.replaceFirstChar { it.uppercase() } ?: return this
     val version = parts.filter { p -> p.all(Char::isDigit) && p.length <= 2 }.joinToString(".")
     return if (version.isEmpty()) name else "$name $version"
 }
@@ -697,7 +696,7 @@ private fun searchHits(query: String, model: SettingsSummaries, state: SettingsS
     val toggles = model.allToggles.filter { t ->
         t.id !in unoffered && (needle in stringResource(t.label).lowercase() || (t.note?.let { needle in stringResource(it).lowercase() } ?: false))
     }
-    val display = isDisplayProduct(product)
+    val display = product.isDisplayProduct()
     val keys = remember(needle, state.stored.keys, product) {
         // The glasses' camera switches follow Visor's own, which the toggles above find.
         model.map.keys(state).filter { key ->
@@ -738,7 +737,7 @@ private fun LazyListScope.searchResults(
     }
 }
 
-private fun displayPages(product: Int?): List<Triple<Int, Int?, NavKey>> = if (!isDisplayProduct(product)) emptyList() else listOf(
+private fun displayPages(product: Int?): List<Triple<Int, Int?, NavKey>> = if (!product.isDisplayProduct()) emptyList() else listOf(
     Triple(R.string.wifi_networks, R.string.search_words_wifi, WifiNetworksKey),
     Triple(R.string.webapps_row, R.string.search_words_webapps, AppsKey),
     Triple(R.string.accounts_title, R.string.search_words_accounts, AccountsKey),
@@ -746,7 +745,7 @@ private fun displayPages(product: Int?): List<Triple<Int, Int?, NavKey>> = if (!
 
 /** The pages search can find by name or by the comma-separated words they hold. */
 private fun pageHits(product: Int?): List<Triple<Int, Int?, NavKey>> =
-    Topic.entries.filter { it.shownOn(product) }.map { Triple(it.title, if (it == Topic.HEARING) R.string.search_words_hearing else null, placeOf(it)) } +
+    Topic.entries.filter { it.shownOn(product) }.map { Triple(it.title, if (it == Topic.HEARING) R.string.search_words_hearing else null, it.navKey()) } +
         displayPages(product) + listOf(
             Triple(R.string.glasses_title, R.string.search_words_glasses, GlassesKey),
             Triple(R.string.apps_title, R.string.search_words_apps, AppsKey),
@@ -769,4 +768,4 @@ private val STRIP = 148.dp
 /** Under the folded pair, before the sheet. */
 private val STRIP_GAP = 20.dp
 
-internal fun dateWords(at: Long): String = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withZone(ZoneId.systemDefault()).format(Instant.ofEpochMilli(at))
+internal fun Long.dateWords(): String = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withZone(ZoneId.systemDefault()).format(Instant.ofEpochMilli(this))

@@ -22,11 +22,10 @@ import com.macedonga.visor.domain.model.glasses.LastBattery
 import com.macedonga.visor.domain.model.glasses.LastPosture
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.glasses.Mood
-import com.macedonga.visor.domain.model.glasses.diagnose
 import com.macedonga.visor.domain.model.glasses.hasCamera
 import com.macedonga.visor.domain.model.glasses.isDisplayBuild
 import com.macedonga.visor.domain.model.glasses.isDisplayProduct
-import com.macedonga.visor.domain.model.glasses.moodOf
+import com.macedonga.visor.domain.model.glasses.mood
 import com.macedonga.visor.domain.model.glasses.parseBuild
 import com.macedonga.visor.domain.model.glasses.productId
 import com.macedonga.visor.domain.model.glasses.productName
@@ -49,15 +48,15 @@ import com.macedonga.visor.domain.model.settings.ownName
 import com.macedonga.visor.domain.model.setup.ProvisionStep
 import com.macedonga.visor.presentation.assistant.awaiting
 import com.macedonga.visor.presentation.gallery.GalleryItem
-import com.macedonga.visor.presentation.gallery.duration
+import com.macedonga.visor.presentation.gallery.durationWords
 import com.macedonga.visor.presentation.language.unavailableLanguageSettings
 import com.macedonga.visor.presentation.language.voiceLanguageName
 import com.macedonga.visor.util.allows
 import com.macedonga.visor.util.contentUri
 import com.macedonga.visor.util.isLocalAddress
 import com.macedonga.visor.util.temperatureWords
-import com.macedonga.visor.util.derivedState
-import com.macedonga.visor.util.webOriginOf
+import com.macedonga.visor.util.DerivedState
+import com.macedonga.visor.util.webOrigin
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Locale
@@ -84,21 +83,21 @@ class ModelTest {
     private fun ready(device: DeviceState? = null) = GlassesState(target = target, link = LinkState.READY, device = device)
 
     @Test fun `the mood follows the link, then what the glasses do`() {
-        assertEquals(Mood.ABSENT, moodOf(GlassesState(link = LinkState.READY), live = true))
+        assertEquals(Mood.ABSENT, GlassesState(link = LinkState.READY).mood(live = true))
         assertEquals(
             listOf(Mood.FAR, Mood.SEARCHING, Mood.SEARCHING, Mood.SEARCHING, Mood.CONNECTED, Mood.FAR),
-            LinkState.entries.map { moodOf(GlassesState(target = target, link = it), live = false) },
+            LinkState.entries.map { GlassesState(target = target, link = it).mood(live = false) },
         )
-        assertEquals(Mood.RECORDING, moodOf(ready(), live = true))
-        assertEquals(Mood.RECORDING, moodOf(ready(DeviceState(streamingActive = true)), live = false))
-        assertEquals(Mood.RECORDING, moodOf(ready(DeviceState(camera = CAMERA_VIDEO_STARTED, battery = battery(5, charging = true))), live = false))
-        assertEquals(Mood.CHARGING, moodOf(ready(DeviceState(battery = battery(5, charging = true))), live = false))
-        assertEquals(listOf(Mood.LOW_BATTERY, Mood.CONNECTED), listOf(10L, 11L).map { moodOf(ready(DeviceState(battery = battery(it))), live = false) })
+        assertEquals(Mood.RECORDING, ready().mood(live = true))
+        assertEquals(Mood.RECORDING, (ready(DeviceState(streamingActive = true))).mood(live = false))
+        assertEquals(Mood.RECORDING, (ready(DeviceState(camera = CAMERA_VIDEO_STARTED, battery = battery(5, charging = true)))).mood(live = false))
+        assertEquals(Mood.CHARGING, (ready(DeviceState(battery = battery(5, charging = true)))).mood(live = false))
+        assertEquals(listOf(Mood.LOW_BATTERY, Mood.CONNECTED), listOf(10L, 11L).map { (ready(DeviceState(battery = battery(it)))).mood(live = false) })
     }
 
     @Test fun `a status line shows the live battery, or a remembered one while that is close to true`() {
         fun shown(mood: Mood, live: Battery? = null, liveCase: Int? = null) =
-            shownBattery(mood, live, liveCase, LastBattery(60, 80, 1)).run { Triple(here, glasses, case) }
+            mood.shownBattery(live, liveCase, LastBattery(60, 80, 1)).run { Triple(here, glasses, case) }
         assertEquals(Triple(true, 50, 70), shown(Mood.CONNECTED, battery(50), 70))
         assertEquals(Triple(true, 50, 80), shown(Mood.CHARGING, battery(50)))
         assertEquals(Triple(false, 60, 80), shown(Mood.CONNECTED))
@@ -110,8 +109,8 @@ class ModelTest {
         assertEquals(
             listOf(Mood.IN_CASE, Mood.ASLEEP, Mood.ASLEEP, Mood.FAR),
             listOf(
-                restingMood(LastPosture(folded = true, inCase = true), nearby = true), restingMood(LastPosture(folded = true, inCase = false), nearby = false),
-                restingMood(LastPosture(folded = false, inCase = false), nearby = true), restingMood(LastPosture(folded = false, inCase = false), nearby = false),
+                LastPosture(folded = true, inCase = true).restingMood(nearby = true), LastPosture(folded = true, inCase = false).restingMood(nearby = false),
+                LastPosture(folded = false, inCase = false).restingMood(nearby = true), LastPosture(folded = false, inCase = false).restingMood(nearby = false),
             ),
         )
     }
@@ -135,7 +134,7 @@ class ModelTest {
     }
 
     @Test fun `only an answer says the key is refused`() {
-        val verdicts = listOf(true, false).flatMap { trust -> listOf(true, false).flatMap { canary -> listOf(true, false).map { diagnose(trust, canary, it) } } }
+        val verdicts = listOf(true, false).flatMap { trust -> listOf(true, false).flatMap { canary -> listOf(true, false).map { Diagnosis.of(trust, canary, it) } } }
         assertEquals(
             listOf(
                 Diagnosis.HEALTHY, Diagnosis.HEALTHY, Diagnosis.UNKNOWN, Diagnosis.UNKNOWN,
@@ -143,21 +142,21 @@ class ModelTest {
             ),
             verdicts,
         )
-        assertEquals(listOf("verified", "evicted", "unverified", "unverified"), Diagnosis.entries.map { stateAfter(BundleState.UNVERIFIED, it) })
+        assertEquals(listOf("verified", "evicted", "unverified", "unverified"), Diagnosis.entries.map { BundleState.UNVERIFIED.stateAfter(it) })
     }
 
     @Test fun `a build names the model`() {
-        val f = parseBuild("Meta/greathammerhead/GreatHammerhead:14/UP1A/12345:userdebug/release-keys")!!
+        val f = ("Meta/greathammerhead/GreatHammerhead:14/UP1A/12345:userdebug/release-keys").parseBuild()!!
         assertEquals(Fingerprint("greathammerhead", "greathammerhead", "12345", "userdebug"), f)
         assertEquals("ota.greathammerhead.userdebug", f.otaType)
-        assertEquals(Fingerprint("a", "b", "", ""), parseBuild("Meta/a/b"))
-        assertEquals("user", parseBuild("Meta/a/b:14/x/9")!!.type)
-        assertEquals(listOf(null, null), listOf(null, "Meta/a").map { parseBuild(it) })
-        assertEquals(listOf(266, 259, null), listOf("M/x/greathammerhead:14", "M/x/greatwhite:14", "M/x/unheard:14").map { productId(it) })
-        assertTrue(isDisplayBuild("M/x/greatwhite:14"))
-        assertEquals(setOf(259, 270, 271), (200..2100).filter { isDisplayProduct(it) }.toSet())
-        assertEquals(listOf(268), (200..2100).filter { !hasCamera(it) })
-        assertEquals(listOf("Ray-Ban Meta (Gen 2)", "Meta Ray-Ban Display", null), listOf(266, 270, 258).map { productName(it) })
+        assertEquals(Fingerprint("a", "b", "", ""), ("Meta/a/b").parseBuild())
+        assertEquals("user", ("Meta/a/b:14/x/9").parseBuild()!!.type)
+        assertEquals(listOf(null, null), listOf(null, "Meta/a").map { it.parseBuild() })
+        assertEquals(listOf(266, 259, null), listOf("M/x/greathammerhead:14", "M/x/greatwhite:14", "M/x/unheard:14").map { it.productId() })
+        assertTrue(("M/x/greatwhite:14").isDisplayBuild())
+        assertEquals(setOf(259, 270, 271), (200..2100).filter { it.isDisplayProduct() }.toSet())
+        assertEquals(listOf(268), (200..2100).filter { !it.hasCamera() })
+        assertEquals(listOf("Ray-Ban Meta (Gen 2)", "Meta Ray-Ban Display", null), listOf(266, 270, 258).map { it.productName() })
     }
 
     // ---- Settings ----
@@ -165,21 +164,21 @@ class ModelTest {
     @Test fun `the languages by their own names, and the voices that belong to them`() {
         assertEquals("Italiano (Italia)", Locale.ITALY.ownName())
         assertEquals("Русский (Россия)", Locale.forLanguageTag("ru-RU").ownName())
-        assertEquals("it_IT" to false, languageOfVoice("it_IT.1")!!.run { locale to partner })
-        assertEquals("ru_RU" to true, languageOfVoice("3p_ru_RU.0")!!.run { locale to partner })
-        assertEquals(listOf(null, null), listOf(null, "ru_RU.0").map { languageOfVoice(it) })
-        assertEquals("Deutsch (Deutschland)", languageOfVoice("de_DE.0")!!.nativeName())
-        assertEquals(listOf(true, false, false), listOf("3p_it_IT.0", "it_IT.0", null).map { isPhoneVoice(it) })
-        assertEquals("Suomi (Suomi)", voiceLanguageName("3p_fi_FI.0"))
-        assertEquals(setOf("tts_speak_speed"), unavailableLanguageSettings("3p_it_IT.0"))
+        assertEquals("it_IT" to false, ("it_IT.1").languageOfVoice()!!.run { locale to partner })
+        assertEquals("ru_RU" to true, ("3p_ru_RU.0").languageOfVoice()!!.run { locale to partner })
+        assertEquals(listOf(null, null), listOf(null, "ru_RU.0").map { it.languageOfVoice() })
+        assertEquals("Deutsch (Deutschland)", ("de_DE.0").languageOfVoice()!!.nativeName())
+        assertEquals(listOf(true, false, false), listOf("3p_it_IT.0", "it_IT.0", null).map { it.isPhoneVoice() })
+        assertEquals("Suomi (Suomi)", ("3p_fi_FI.0").voiceLanguageName())
+        assertEquals(setOf("tts_speak_speed"), ("3p_it_IT.0").unavailableLanguageSettings())
         assertEquals(16 to 38, GLASSES_LANGUAGES.size to PARTNER_LANGUAGES.size)
-        assertTrue(GLASSES_LANGUAGES.all { l -> l.voices.any { it.id == l.defaultVoice } && languageOfVoice(l.defaultVoice) === l })
+        assertTrue(GLASSES_LANGUAGES.all { l -> l.voices.any { it.id == l.defaultVoice } && l.defaultVoice.languageOfVoice() === l })
     }
 
     @Test fun `a feature's value matches however the glasses write it`() {
-        assertEquals(listOf(true, true, false), listOf(true, "TRUE", false).map { matches(it, true) })
-        assertEquals(listOf(true, true, true, false), listOf(1L, 1.0, "1", 2).map { matches(it, 1) })
-        assertEquals(listOf(true, false), listOf("a", "b").map { matches(it, "a") })
+        assertEquals(listOf(true, true, false), listOf(true, "TRUE", false).map { it.matches(true) })
+        assertEquals(listOf(true, true, true, false), listOf(1L, 1.0, "1", 2).map { it.matches(1) })
+        assertEquals(listOf(true, false), listOf("a", "b").map { it.matches("a") })
     }
 
     @Test fun `the hearing app runs one mode at a time`() {
@@ -220,9 +219,9 @@ class ModelTest {
     @Test fun `shots within two hours are one moment`() {
         val hour = 3_600_000L
         val shots = listOf(20 * hour, 19 * hour, 17 * hour, 17 * hour - 2 * hour - 1, 0).map { PhoneShot("$it", false, it) }
-        assertEquals(listOf(3, 1, 1), moments(shots).map { it.size })
-        assertEquals(listOf(3, 1), moments(shots, max = 2).map { it.size })
-        assertEquals(0, moments(emptyList()).size)
+        assertEquals(listOf(3, 1, 1), shots.moments().map { it.size })
+        assertEquals(listOf(3, 1), shots.moments(max = 2).map { it.size })
+        assertEquals(0, emptyList<PhoneShot>().moments().size)
     }
 
     @Test fun `home network addresses and web origins`() {
@@ -231,10 +230,10 @@ class ModelTest {
             "http://server.local", "http://x.home.arpa", "http://[fd00::1]:80",
         )
         val not = listOf("http://localhost", "http://127.0.0.1", "http://172.32.0.1", "http://8.8.8.8", "https://example.com", "http://[2001:db8::1]", "words")
-        assertEquals(local, (local + not).filter { isLocalAddress(it) })
+        assertEquals(local, (local + not).filter { it.isLocalAddress() })
         assertEquals(
             listOf("https://a.com", "https://a.com:8443", "http://a.com", "http://a.com:443", null, null),
-            listOf("HTTPS://A.com:443/x?y", "https://a.com:8443", "http://a.com:80/", "http://a.com:443", "ftp://a.com", "a.com").map { webOriginOf(it) },
+            listOf("HTTPS://A.com:443/x?y", "https://a.com:8443", "http://a.com:80/", "http://a.com:443", "ftp://a.com", "a.com").map { it.webOrigin() },
         )
     }
 
@@ -242,11 +241,11 @@ class ModelTest {
         val before = Locale.getDefault()
         try {
             Locale.setDefault(Locale.US)
-            assertEquals("99°F", temperatureWords(37.0))
-            assertEquals("98.6°F", temperatureWords(37.0, 1))
-            assertEquals(listOf("1/60 s", "0.5 s", "1/4 s"), listOf(16_666_667L, 500_000_000L, 250_000_000L).map { exposureWords(it, "s") })
+            assertEquals("99°F", 37.0.temperatureWords())
+            assertEquals("98.6°F", 37.0.temperatureWords(1))
+            assertEquals(listOf("1/60 s", "0.5 s", "1/4 s"), listOf(16_666_667L, 500_000_000L, 250_000_000L).map { it.exposureWords("s") })
             Locale.setDefault(Locale.ITALY)
-            assertEquals("36,6°C", temperatureWords(36.6, 1))
+            assertEquals("36,6°C", 36.6.temperatureWords(1))
         } finally {
             Locale.setDefault(before)
         }
@@ -255,7 +254,7 @@ class ModelTest {
     @Test fun `several flows as one derived value`() = runBlocking {
         val a = MutableStateFlow(1)
         val b = MutableStateFlow(1)
-        val sum = derivedState(a, b) { a.value + b.value }
+        val sum = DerivedState(a, b) { a.value + b.value }
         assertEquals(2, sum.value)
         a.value = 2
         // Read at once, with nobody collecting.
@@ -277,6 +276,6 @@ class ModelTest {
     @Test fun `a gallery item's shape and length`() {
         fun shape(phone: PhoneItem?) = GalleryItem("k", CaptureType.PHOTO, 0, phone, null, null).aspect
         assertEquals(listOf(1.5f, 0.75f, 0.75f), listOf(item(3, 2), item(3, 0), null).map { shape(it) })
-        assertEquals(listOf("0:12", "4:05", "1:02:03", "0:00"), listOf(12_999L, 245_000L, 3_723_000L, -5L).map { duration(it) })
+        assertEquals(listOf("0:12", "4:05", "1:02:03", "0:00"), listOf(12_999L, 245_000L, 3_723_000L, -5L).map { it.durationWords() })
     }
 }

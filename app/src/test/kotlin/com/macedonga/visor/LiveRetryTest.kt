@@ -19,39 +19,33 @@ class LiveRetryTest {
     @Test
     fun `Wi-Fi turned on`() {
         assertTrue(
-            retries(
-                failed(LiveProblem.WIFI_OFF),
-                direct,
+            failed(LiveProblem.WIFI_OFF).retries(direct,
                 wifiOn = true,
                 lanReachable = false
             )
         )
         assertFalse(
             "still off",
-            retries(failed(LiveProblem.WIFI_OFF), direct, wifiOn = false, lanReachable = true)
+            failed(LiveProblem.WIFI_OFF).retries(direct, wifiOn = false, lanReachable = true)
         )
         assertTrue(
             "on the home network, Ethernet counts",
-            retries(failed(LiveProblem.WIFI_OFF), network, wifiOn = false, lanReachable = true)
+            failed(LiveProblem.WIFI_OFF).retries(network, wifiOn = false, lanReachable = true)
         )
     }
 
     @Test
     fun `a network picked`() {
-        assertTrue(retries(failed(LiveProblem.NO_NETWORK), direct, false, false))
-        assertFalse("none yet", retries(failed(LiveProblem.NO_NETWORK), network, true, true))
+        assertTrue(failed(LiveProblem.NO_NETWORK).retries(direct, false, false))
+        assertFalse("none yet", failed(LiveProblem.NO_NETWORK).retries(network, true, true))
         assertTrue(
-            retries(
-                failed(LiveProblem.NO_NETWORK),
-                network.copy(wifiSsid = "Home", wifiPassword = "pw"),
+            failed(LiveProblem.NO_NETWORK).retries(network.copy(wifiSsid = "Home", wifiPassword = "pw"),
                 true,
                 true
             )
         )
         assertTrue(
-            retries(
-                failed(LiveProblem.NO_NETWORK),
-                network.copy(wifiSsid = "Cafe", wifiOpen = true),
+            failed(LiveProblem.NO_NETWORK).retries(network.copy(wifiSsid = "Cafe", wifiOpen = true),
                 true,
                 true
             )
@@ -60,8 +54,8 @@ class LiveRetryTest {
 
     @Test
     fun `nothing else starts it again`() {
-        assertFalse(retries(LiveStatus(), direct, true, true))
-        assertFalse(retries(LiveStatus(LivePhase.RUNNING), direct, true, true))
-        assertFalse(retries(failed(LiveProblem.GAVE_UP), direct, true, true))
+        assertFalse(LiveStatus().retries(direct, true, true))
+        assertFalse(LiveStatus(LivePhase.RUNNING).retries(direct, true, true))
+        assertFalse(failed(LiveProblem.GAVE_UP).retries(direct, true, true))
     }
 }

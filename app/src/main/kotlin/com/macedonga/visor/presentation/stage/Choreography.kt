@@ -16,15 +16,15 @@ import com.macedonga.visor.domain.model.glasses.GlassesState
 import com.macedonga.visor.domain.model.glasses.HINGE_CLOSED
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.glasses.Mood
-import com.macedonga.visor.domain.model.glasses.moodOf
+import com.macedonga.visor.domain.model.glasses.mood
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.sin
 
 /** Folded unless connected with the hinge open; while Bluetooth is paused the last reading holds. */
-fun closedOf(state: GlassesState, mood: Mood, lastFolded: Boolean): Boolean = when (mood) {
-    Mood.CONNECTED, Mood.RECORDING, Mood.LOW_BATTERY, Mood.IMPORTING -> state.device?.hinge?.let { it == HINGE_CLOSED }
+fun GlassesState.closed(mood: Mood, lastFolded: Boolean): Boolean = when (mood) {
+    Mood.CONNECTED, Mood.RECORDING, Mood.LOW_BATTERY, Mood.IMPORTING -> this.device?.hinge?.let { it == HINGE_CLOSED }
         ?: lastFolded
 
     else -> true
@@ -106,9 +106,9 @@ internal fun Hinge(closed: Boolean, pose: GlassesPose, arrival: suspend () -> Un
 }
 
 /** The home's last mood, kept true away from it: ready, the glasses speak for themselves; gone, a mood that needs them searches. */
-fun moodAway(state: GlassesState, live: Boolean, last: Mood): Mood = when {
-    state.target == null -> Mood.ABSENT
-    state.link == LinkState.READY -> moodOf(state, live)
+fun GlassesState.moodAway(live: Boolean, last: Mood): Mood = when {
+    this.target == null -> Mood.ABSENT
+    this.link == LinkState.READY -> this.mood(live)
     last in setOf(
         Mood.CONNECTED,
         Mood.CHARGING,
@@ -154,7 +154,7 @@ suspend fun GlassesPose.shake() {
 }
 
 /** How much the pair drifts on its own: asleep out of reach, restless while searching, calm when ready. */
-fun liveliness(mood: Mood): Float = when (mood) {
+fun Mood.liveliness(): Float = when (this) {
     Mood.ABSENT, Mood.FAR -> 0.25f
     Mood.SEARCHING -> 1.3f
     Mood.CHARGING -> 0.45f

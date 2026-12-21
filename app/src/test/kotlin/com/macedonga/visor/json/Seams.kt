@@ -36,7 +36,7 @@ import com.macedonga.visor.domain.model.assistant.Transport
 import com.macedonga.visor.domain.model.backup.BackupFile
 import com.macedonga.visor.domain.model.settings.Control
 import com.macedonga.visor.domain.model.settings.SettingSpec
-import com.macedonga.visor.domain.model.settings.parseSchema
+import com.macedonga.visor.domain.model.settings.toProtoSchema
 import com.macedonga.visor.domain.util.LooseMap
 import com.macedonga.visor.domain.util.VisorJson
 import com.macedonga.visor.domain.util.wholeNumbers
@@ -63,7 +63,7 @@ import org.robolectric.shadows.ShadowLooper
  */
 object Seams {
     /** A tool's arguments, as Brain hands them on. */
-    private fun given(json: String) = wholeNumbers(k(json)) as JsonObject
+    private fun given(json: String) = k(json).wholeNumbers() as JsonObject
     private fun k(json: String) = VisorJson.parseToJsonElement(json) as JsonObject
 
     fun appTool(name: String, app: String, help: String, schema: String, run: suspend (String) -> ToolResult) =
@@ -142,8 +142,8 @@ object Seams {
         (Private.suspending(a, "describeTools", link, names) as Map<String, ToolDescription>).mapValues { it.value.help to it.value.schema.toString() }
 
     fun spec(json: String) = Private.call(GlassesSettings.Companion, "parseSpec", VisorJson.parseToJsonElement(json)) as SettingSpec
-    fun protoSchema(json: String) = parseSchema(k(json))
-    fun protoSchema(c: Control.Structured) = parseSchema(c.schema)
+    fun protoSchema(json: String) = k(json).toProtoSchema()
+    fun protoSchema(c: Control.Structured) = c.schema.toProtoSchema()
 
     suspend fun respond(plan: ChatGptPlan, body: String) = VisorJson.encodeToString(plan.respond(VisorJson.decodeFromString(body)))
     fun exportPlan(plan: ChatGptPlan): String? = plan.exportState()?.let { VisorJson.encodeToString(it) }

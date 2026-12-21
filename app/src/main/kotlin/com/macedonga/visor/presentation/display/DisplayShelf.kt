@@ -55,7 +55,7 @@ fun DisplayShelf(
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         item(key = "prompter") {
-            val words = remember(ui.text) { wordCount(ui.text) }
+            val words = remember(ui.text) { ui.text.wordCount() }
             ToolCard(
                 VisorIcons.Lines,
                 stringResource(R.string.prompter_title),

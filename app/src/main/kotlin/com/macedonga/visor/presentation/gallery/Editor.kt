@@ -73,7 +73,6 @@ import androidx.compose.ui.unit.dp
 import com.macedonga.visor.R
 import com.macedonga.visor.domain.model.media.Edit
 import com.macedonga.visor.domain.model.media.Kept
-import com.macedonga.visor.domain.model.media.coverScale
 import com.macedonga.visor.presentation.common.rememberHaptics
 import com.macedonga.visor.presentation.components.ActionPill
 import com.macedonga.visor.presentation.components.BAR
@@ -264,7 +263,7 @@ fun Editor(
                     val frame = frameRect(size, ratio, 24.dp.toPx())
                     val (l, t, r, _) = crop
                     val k = frame.width / ((r - l) * w)
-                    val cover = coverScale(w, h, angle)
+                    val cover = Edit.coverScale(w, h, angle)
                     val sx = w / image.width
                     withTransform({
                         translate(frame.left, frame.top)

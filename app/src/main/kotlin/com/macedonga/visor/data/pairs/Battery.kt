@@ -20,7 +20,7 @@ import com.macedonga.visor.domain.model.glasses.BATTERY_KEPT_MS
 import com.macedonga.visor.domain.model.glasses.BatteryHistory
 import com.macedonga.visor.domain.model.glasses.BatteryPoint
 import com.macedonga.visor.domain.model.glasses.LinkState
-import com.macedonga.visor.domain.model.glasses.batteryHistory
+import com.macedonga.visor.domain.model.glasses.history
 import com.macedonga.visor.domain.model.glasses.wakeTime
 import com.macedonga.visor.domain.repository.glasses.BatteryRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -143,7 +143,7 @@ class Battery @Inject constructor(
     }
 
     private fun show() {
-        _history.value = batteryHistory(points, System.currentTimeMillis())
+        _history.value = points.history(System.currentTimeMillis())
     }
 
     /**
@@ -154,7 +154,7 @@ class Battery @Inject constructor(
         override suspend fun respond(message: DataXMessage, connection: DataXConnection) {
             if (message.info.messageType != ADAPTIVE_QUERY) return
             val now = System.currentTimeMillis()
-            val wake = wakeTime(now, alarms.nextAlarmClock?.triggerTime, _wakeAt.value?.let { Battery.nextAt(it, now, ZoneId.systemDefault()) })
+            val wake = now.wakeTime(alarms.nextAlarmClock?.triggerTime, _wakeAt.value?.let { Battery.nextAt(it, now, ZoneId.systemDefault()) })
             val answer = adaptiveChargingAnswer {
                 type = if (wake != null) AdaptiveChargingAnswerType.ADAPTIVE_CHARGING_ANSWER_TYPE_WAKE_TIME
                 else AdaptiveChargingAnswerType.ADAPTIVE_CHARGING_ANSWER_TYPE_NOT_TONIGHT

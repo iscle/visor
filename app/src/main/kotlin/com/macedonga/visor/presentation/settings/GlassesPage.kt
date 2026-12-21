@@ -21,8 +21,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
 import com.macedonga.visor.R
@@ -173,13 +173,13 @@ fun GlassesPage(open: (NavKey) -> Unit, model: GlassesPageViewModel = hiltViewMo
                     },
                     {
                         ValueRow(
-                            stringResource(R.string.glasses_firmware), info?.build?.let(::firmwareWords) ?: stringResource(R.string.settings_unknown),
+                            stringResource(R.string.glasses_firmware), info?.build?.let(String::firmwareWords) ?: stringResource(R.string.settings_unknown),
                             onClick = null,
                         )
                     },
                     { ValueRow(stringResource(R.string.glasses_serial), serial ?: stringResource(R.string.settings_unknown), onClick = null) },
                     heat?.let { v -> @Composable { ValueRow(stringResource(R.string.glasses_heat), v, onClick = null) } },
-                    device?.storage?.let { s -> @Composable { ValueRow(stringResource(R.string.glasses_storage), stringResource(R.string.glasses_storage_free, sizeWords(context, s.freeMb * MIB), sizeWords(context, s.totalMb * MIB)), onClick = null) } },
+                    device?.storage?.let { s -> @Composable { ValueRow(stringResource(R.string.glasses_storage), stringResource(R.string.glasses_storage_free, context.sizeWords(s.freeMb * MIB), context.sizeWords(s.totalMb * MIB)), onClick = null) } },
                 )
             }
         }
@@ -279,13 +279,13 @@ private fun Readout(label: String, value: String?, charging: Boolean, fresh: Boo
 }
 
 /** The firmware's own build number, or the whole fingerprint when it names none. */
-internal fun firmwareWords(build: String): String = parseBuild(build)?.firmware?.ifEmpty { null } ?: build
+internal fun String.firmwareWords(): String = this.parseBuild()?.firmware?.ifEmpty { null } ?: this
 
 // The glasses count their storage in mebibytes.
 private const val MIB = 1_048_576L
 
 @Composable
 private fun heatWords(health: String, throttling: Boolean): String? {
-    val words = stringResource(thermalWords(health) ?: return null)
+    val words = stringResource(health.thermalWords() ?: return null)
     return if (throttling) stringResource(R.string.glasses_heat_throttling, words) else words
 }

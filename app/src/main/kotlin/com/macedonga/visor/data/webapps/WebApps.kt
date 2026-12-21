@@ -110,7 +110,7 @@ class WebApps @Inject constructor(
                 )
             ) return AddResult.NOT_CONNECTED
             val s = settings.get()
-            if (!asBool(s.value(DEVELOPER_MODE)) && !s.write(
+            if (!s.value(DEVELOPER_MODE).asBool() && !s.write(
                     DEVELOPER_MODE,
                     "true"
                 )
@@ -140,7 +140,7 @@ class WebApps @Inject constructor(
         if (!ready()) return null
         val value = inForce(settings.get().state.value)
         if (value.isEmpty()) return emptyList()
-        return runCatching { Base64.decode(value, Base64.NO_WRAP) }.getOrNull()?.let(::parseProto)
+        return runCatching { Base64.decode(value, Base64.NO_WRAP) }.getOrNull()?.let(ByteArray::parseProto)
     }
 
     /** The value written last if the glasses have not confirmed it yet, else what they hold. */
@@ -149,7 +149,7 @@ class WebApps @Inject constructor(
 
     private fun write(fields: List<ProtoField>): Boolean {
         val sent = settings.get()
-            .write(SETTING, Base64.encodeToString(encodeProto(fields), Base64.NO_WRAP))
+            .write(SETTING, Base64.encodeToString(fields.encodeProto(), Base64.NO_WRAP))
         if (!sent) log.add("Web apps: the list did not go to the glasses")
         return sent
     }
@@ -197,18 +197,18 @@ class WebApps @Inject constructor(
     private fun appsIn(value: String): List<WebApp> =
         value.takeIf { it.isNotEmpty() }
             ?.let { runCatching { Base64.decode(it, Base64.NO_WRAP) }.getOrNull() }
-            ?.let(::parseProto)?.let(::apps).orEmpty()
+            ?.let(ByteArray::parseProto)?.let(::apps).orEmpty()
 
     private fun apps(fields: List<ProtoField>): List<WebApp> =
         fields.filter { it.number == DISPLAY_CONFIGS }.mapNotNull { entry ->
-            val e = parseProto(entry.bytes) ?: return@mapNotNull null
+            val e = entry.bytes.parseProto() ?: return@mapNotNull null
             val key =
                 e.firstOrNull { it.number == 1 }?.bytes?.decodeToString() ?: return@mapNotNull null
             val config =
-                e.firstOrNull { it.number == 2 }?.bytes?.let(::parseProto) ?: return@mapNotNull null
+                e.firstOrNull { it.number == 2 }?.bytes?.let(ByteArray::parseProto) ?: return@mapNotNull null
             val url = config.firstOrNull { it.number == 2 }?.bytes?.decodeToString()
                 ?.takeIf { it.startsWith("http") } ?: return@mapNotNull null
-            val item = config.firstOrNull { it.number == 1 }?.bytes?.let(::parseProto).orEmpty()
+            val item = config.firstOrNull { it.number == 1 }?.bytes?.let(ByteArray::parseProto).orEmpty()
             val name = item.firstOrNull { it.number == 1 }?.bytes?.decodeToString().orEmpty()
             WebApp(
                 key,
@@ -220,11 +220,11 @@ class WebApps @Inject constructor(
 
     /** [entry] with its item's title set to [name]; every other field kept as it was. */
     private fun renamed(entry: ProtoField, name: String): ProtoField {
-        val e = parseProto(entry.bytes) ?: return entry
+        val e = entry.bytes.parseProto() ?: return entry
         return message(DISPLAY_CONFIGS, e.map { f ->
-            val config = if (f.number == 2) parseProto(f.bytes) else null
+            val config = if (f.number == 2) f.bytes.parseProto() else null
             if (config == null) f else message(2, config.map { c ->
-                val item = if (c.number == 1) parseProto(c.bytes) else null
+                val item = if (c.number == 1) c.bytes.parseProto() else null
                 if (item == null) c else message(
                     1,
                     listOf(text(1, name)) + item.filterNot { it.number == 1 })
@@ -233,14 +233,14 @@ class WebApps @Inject constructor(
     }
 
     private fun entryKey(entry: ProtoField): String? =
-        entry.takeIf { it.number == DISPLAY_CONFIGS }?.let { parseProto(it.bytes) }
+        entry.takeIf { it.number == DISPLAY_CONFIGS }?.let { it.bytes.parseProto() }
             ?.firstOrNull { it.number == 1 }?.bytes?.decodeToString()
 
     private fun text(number: Int, value: String) =
         ProtoField(number, 2, bytes = value.encodeToByteArray())
 
     private fun message(number: Int, fields: List<ProtoField>) =
-        ProtoField(number, 2, bytes = encodeProto(fields))
+        ProtoField(number, 2, bytes = fields.encodeProto())
 
     companion object {
         const val SVC = 55074

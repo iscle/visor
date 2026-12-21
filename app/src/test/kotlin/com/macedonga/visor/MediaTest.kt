@@ -16,7 +16,6 @@ import com.macedonga.visor.domain.model.media.StreamStats
 import com.macedonga.visor.domain.model.media.VideoCodec
 import com.macedonga.visor.domain.model.media.annexBToLengthPrefixed
 import com.macedonga.visor.domain.model.media.annexBUnits
-import com.macedonga.visor.domain.model.media.coverScale
 import com.macedonga.visor.domain.model.media.detectVideoCodec
 import com.macedonga.visor.domain.model.media.hevcParameterSets
 import com.macedonga.visor.domain.model.media.hvcC
@@ -61,16 +60,16 @@ class MediaTest {
 
     @Test fun `the codec and size of a stream are in its parameter sets`() {
         val hevc = annexB(vps, sps, pps)
-        assertEquals(VideoCodec.HEVC, detectVideoCodec(hevc))
-        assertEquals(1920 to 1080, videoSize(hevc))
-        assertEquals(setOf(32, 33, 34), hevcParameterSets(hevc).keys)
+        assertEquals(VideoCodec.HEVC, hevc.detectVideoCodec())
+        assertEquals(1920 to 1080, hevc.videoSize())
+        assertEquals(setOf(32, 33, 34), hevc.hevcParameterSets().keys)
         for (profile in listOf(66, 100)) {
             val avc = annexB(avcSps(profile), bytes(0x68, 1, 2))
-            assertEquals(VideoCodec.AVC, detectVideoCodec(avc))
-            assertEquals(1280 to 720, videoSize(avc))
+            assertEquals(VideoCodec.AVC, avc.detectVideoCodec())
+            assertEquals(1280 to 720, avc.videoSize())
         }
-        assertEquals(null, detectVideoCodec(annexB(bytes(0x26, 1, 5))))
-        assertEquals(null, videoSize(annexB(vps)))
+        assertEquals(null, (annexB(bytes(0x26, 1, 5))).detectVideoCodec())
+        assertEquals(null, annexB(vps).videoSize())
     }
 
     @Test fun `parameter sets and keyframes are told apart by codec`() {
@@ -84,13 +83,13 @@ class MediaTest {
     @Test fun `units for an MP4, with their lengths and without parameter sets`() {
         val slice = bytes(0x26, 1, 7)
         val data = annexB(vps, slice) + bytes(0, 0, 1, 0x02, 1)
-        assertEquals(listOf(3, 3, 2), annexBUnits(data).map { it.size })
-        assertArrayEquals(bytes(0, 0, 0, 3, 0x40, 1, 9, 0, 0, 0, 3, 0x26, 1, 7, 0, 0, 0, 2, 2, 1), annexBToLengthPrefixed(data))
-        assertArrayEquals(bytes(0, 0, 0, 3, 0x26, 1, 7, 0, 0, 0, 2, 2, 1), annexBToLengthPrefixed(data, dropParameterSets = true))
-        val record = hvcC(annexB(vps, sps, pps))!!
+        assertEquals(listOf(3, 3, 2), data.annexBUnits().map { it.size })
+        assertArrayEquals(bytes(0, 0, 0, 3, 0x40, 1, 9, 0, 0, 0, 3, 0x26, 1, 7, 0, 0, 0, 2, 2, 1), data.annexBToLengthPrefixed())
+        assertArrayEquals(bytes(0, 0, 0, 3, 0x26, 1, 7, 0, 0, 0, 2, 2, 1), data.annexBToLengthPrefixed(dropParameterSets = true))
+        val record = annexB(vps, sps, pps).hvcC()!!
         assertArrayEquals(bytes(1, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 0xF0, 0, 0xFC, 0xFD, 0xF8, 0xFA, 0, 0, 0x0F, 3, 0xA0, 0, 1, 0, 3, 0x40, 1, 9), record.copyOf(31))
         assertEquals(31 + 5 + sps.size + 5 + pps.size, record.size)
-        assertEquals(null, hvcC(annexB(vps)))
+        assertEquals(null, annexB(vps).hvcC())
     }
 
     @Test fun `the stream's quality steps down when frames come late and back up after a calm`() {
@@ -151,9 +150,9 @@ class MediaTest {
     // ---- Photos ----
 
     @Test fun `a turned photo grows to cover its frame`() {
-        assertEquals(1f, coverScale(4f, 3f, 0f), 1e-6f)
-        assertEquals(4 / 3f, coverScale(4f, 3f, 90f), 1e-5f)
-        assertEquals(coverScale(4f, 3f, 5f), coverScale(4f, 3f, -5f), 0f)
+        assertEquals(1f, Edit.coverScale(4f, 3f, 0f), 1e-6f)
+        assertEquals(4 / 3f, Edit.coverScale(4f, 3f, 90f), 1e-5f)
+        assertEquals(Edit.coverScale(4f, 3f, 5f), Edit.coverScale(4f, 3f, -5f), 0f)
         assertEquals(listOf(true, false, false, false), listOf(Edit(), Edit(frameUs = 0), Edit(angle = 1f), Edit(crop = listOf(0f, 0f, 1f, 0.5f))).map { it.isOriginal })
     }
 

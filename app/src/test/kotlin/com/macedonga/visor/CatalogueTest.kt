@@ -14,10 +14,10 @@ import com.macedonga.visor.domain.model.settings.SettingsMap
 import com.macedonga.visor.domain.model.settings.SettingsState
 import com.macedonga.visor.domain.model.settings.Topic
 import com.macedonga.visor.domain.model.settings.asBool
-import com.macedonga.visor.domain.model.settings.isProtected
-import com.macedonga.visor.domain.model.settings.localeOf
+import com.macedonga.visor.domain.model.settings.isProtectedSetting
+import com.macedonga.visor.domain.model.settings.toLocale
 import com.macedonga.visor.domain.model.settings.localeValue
-import com.macedonga.visor.domain.model.settings.number
+import com.macedonga.visor.domain.model.settings.numberText
 import com.macedonga.visor.domain.model.settings.same
 import com.macedonga.visor.domain.model.settings.unitSuffix
 import com.macedonga.visor.presentation.settings.components.boolWire
@@ -84,8 +84,8 @@ class CatalogueTest {
         )
         assertEquals(5, catalogue.values.count { it.kind == Kind.OTHER })
         assertEquals(6, catalogue.values.count { !it.writable })
-        assertTrue(isProtected("sg_disable_thermal_shutdown"))
-        assertFalse(isProtected("assistant_enabled"))
+        assertTrue(("sg_disable_thermal_shutdown").isProtectedSetting())
+        assertFalse(("assistant_enabled").isProtectedSetting())
     }
 
     @Test fun `controls are read with their options, bounds and fields`() {
@@ -189,14 +189,14 @@ class CatalogueTest {
     }
 
     @Test fun `two texts are one value by kind`() {
-        assertTrue(same(Kind.BOOL, "1", "true"))
-        assertTrue(same(Kind.BOOL, "no", "false"))
-        assertTrue(same(Kind.INT, " 7", "7"))
-        assertFalse(same(Kind.INT, "7", "8"))
-        assertTrue(same(Kind.FLOAT, "1", "1.0"))
-        assertFalse(same(Kind.STR, "1", "1.0"))
-        assertFalse(same(Kind.STR, null, ""))
-        assertEquals(listOf(true, true, false, false), listOf(" TRUE ", "1", "on", null).map(::asBool))
+        assertTrue(Kind.BOOL.same("1", "true"))
+        assertTrue(Kind.BOOL.same("no", "false"))
+        assertTrue(Kind.INT.same(" 7", "7"))
+        assertFalse(Kind.INT.same("7", "8"))
+        assertTrue(Kind.FLOAT.same("1", "1.0"))
+        assertFalse(Kind.STR.same("1", "1.0"))
+        assertFalse(Kind.STR.same(null, ""))
+        assertEquals(listOf(true, true, false, false), listOf(" TRUE ", "1", "on", null).map(String?::asBool))
     }
 
     @Test fun `the value in force is the one being written, then the stored, then a default once read`() {
@@ -234,10 +234,10 @@ class CatalogueTest {
     }
 
     @Test fun `numbers, units and locales`() {
-        assertEquals(listOf("3", "0.2", "-1.25", "0.33"), listOf(3.0, 0.2, -1.25, 1 / 3.0).map(::number))
-        assertEquals(listOf("", "%", "", " ms"), listOf("", "%", "count", "ms").map(::unitSuffix))
-        assertEquals(Locale.UK, localeOf(" en_GB "))
-        assertEquals(listOf("en_GB", "it"), listOf(Locale.UK, Locale.ITALIAN).map(::localeValue))
+        assertEquals(listOf("3", "0.2", "-1.25", "0.33"), listOf(3.0, 0.2, -1.25, 1 / 3.0).map(Double::numberText))
+        assertEquals(listOf("", "%", "", " ms"), listOf("", "%", "count", "ms").map(String::unitSuffix))
+        assertEquals(Locale.UK, (" en_GB ").toLocale())
+        assertEquals(listOf("en_GB", "it"), listOf(Locale.UK, Locale.ITALIAN).map(Locale::localeValue))
     }
 
     @Test fun `a range without a unit is a share of its span`() {
@@ -264,9 +264,9 @@ class CatalogueTest {
     }
 
     @Test fun `a switch goes out as its setting's kind`() {
-        assertEquals(listOf("1", "0"), listOf(true, false).map { boolWire(info(Kind.INT), it) })
-        assertEquals("true", boolWire(info(Kind.BOOL), true))
-        assertEquals("false", boolWire(null, false))
+        assertEquals(listOf("1", "0"), listOf(true, false).map { info(Kind.INT).boolWire(it) })
+        assertEquals("true", info(Kind.BOOL).boolWire(true))
+        assertEquals("false", null.boolWire(false))
     }
 
     private companion object {

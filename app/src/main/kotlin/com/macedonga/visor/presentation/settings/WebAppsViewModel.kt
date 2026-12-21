@@ -17,7 +17,7 @@ import com.macedonga.visor.domain.repository.glasses.GlassesRepository
 import com.macedonga.visor.domain.util.runSuspendCatching
 import com.macedonga.visor.kit.protocol.Scope
 import com.macedonga.visor.util.uiState
-import com.macedonga.visor.util.webOriginOf
+import com.macedonga.visor.util.webOrigin
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -90,7 +90,7 @@ class WebAppsViewModel @Inject constructor(
      * [saved] names the app once the glasses have it. It runs on in the model, so a sheet closed meanwhile cuts no write short.
      */
     fun save(app: WebApp, scan: Boolean, scopes: Set<Scope>) {
-        val origin = webOriginOf(app.url) ?: return
+        val origin = app.url.webOrigin() ?: return
         if (_saving.value) return
         _saving.value = true
         _problem.value = null
@@ -166,8 +166,8 @@ class WebAppsViewModel @Inject constructor(
             return
         }
         _note.value = null
-        val origin = webOriginOf(app.url) ?: return
-        if (apps.value.any { it.key != app.key && webOriginOf(it.url) == origin }) return
+        val origin = app.url.webOrigin() ?: return
+        if (apps.value.any { it.key != app.key && it.url.webOrigin() == origin }) return
         kit.setScopes(origin, emptySet())
         if (origin in bluetooth.allowed.value) viewModelScope.launch { bluetooth.allow(app.url, false) }
     }

@@ -54,9 +54,7 @@ class Updates @Inject constructor(
 
     private val _newer =
         MutableStateFlow(if (BuildConfig.TAGGED && enabled.value) saved.value.latest?.takeIf {
-            newerThan(
-                it.version,
-                BuildConfig.VERSION_NAME
+            it.version.newerThan(BuildConfig.VERSION_NAME
             )
         } else null)
     override val newer: StateFlow<Release?> = _newer.asStateFlow()
@@ -84,7 +82,7 @@ class Updates @Inject constructor(
         // Offline or rate limited: the next tick tries again.
         val latest = runSuspendCatching { latest() }.getOrNull() ?: return@withLock
         saved.update { it.copy(at = System.currentTimeMillis(), latest = latest) }
-        val newer = latest.takeIf { newerThan(it.version, BuildConfig.VERSION_NAME) }
+        val newer = latest.takeIf { it.version.newerThan(BuildConfig.VERSION_NAME) }
         _newer.value = newer
         // Turned off while GitHub was answering.
         if (!enabled.value) {

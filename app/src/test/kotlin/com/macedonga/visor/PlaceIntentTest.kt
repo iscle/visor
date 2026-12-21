@@ -8,9 +8,9 @@ import com.macedonga.visor.presentation.navigation.HomeKey
 import com.macedonga.visor.presentation.navigation.MediaKey
 import com.macedonga.visor.presentation.navigation.OnboardingKey
 import com.macedonga.visor.presentation.navigation.RemindersKey
-import com.macedonga.visor.presentation.navigation.keyOf
-import com.macedonga.visor.presentation.navigation.placeOf
-import com.macedonga.visor.presentation.navigation.startOf
+import com.macedonga.visor.presentation.navigation.navKey
+import com.macedonga.visor.presentation.navigation.place
+import com.macedonga.visor.presentation.navigation.startKeys
 import java.io.File
 import org.junit.Assert.*
 import org.junit.Test
@@ -24,24 +24,24 @@ import org.robolectric.annotation.Config
 class PlaceIntentTest {
     @Test fun `each place goes through an intent and back`() {
         val app: Application = ApplicationProvider.getApplicationContext()
-        for (p in Place.entries) assertEquals(p, placeOf(MainActivity.intent(app, p)))
-        assertNull("no place, the home", placeOf(MainActivity.intent(app)))
-        assertNull("one it does not know", placeOf(Intent().putExtra("open", "nowhere")))
-        assertNull(placeOf(null))
-        assertNull("from the recent apps: opened long ago", placeOf(MainActivity.intent(app, Place.LIVE).addFlags(Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY)))
+        for (p in Place.entries) assertEquals(p, MainActivity.intent(app, p).place())
+        assertNull("no place, the home", MainActivity.intent(app).place())
+        assertNull("one it does not know", Intent().putExtra("open", "nowhere").place())
+        assertNull((null as Intent?).place())
+        assertNull("from the recent apps: opened long ago", MainActivity.intent(app, Place.LIVE).addFlags(Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY).place())
     }
 
     @Test fun `the app opens on the launch place, over the setup the first time`() {
-        assertEquals(listOf(HomeKey), startOf(false, null))
-        assertEquals(listOf(HomeKey, RemindersKey), startOf(false, Place.REMINDERS))
-        assertEquals(listOf(HomeKey, OnboardingKey(welcome = true), MediaKey), startOf(true, Place.GALLERY))
-        assertEquals("the update page is not a screen", listOf(HomeKey), startOf(false, Place.UPDATE))
+        assertEquals(listOf(HomeKey), (null as Place?).startKeys(false))
+        assertEquals(listOf(HomeKey, RemindersKey), Place.REMINDERS.startKeys(false))
+        assertEquals(listOf(HomeKey, OnboardingKey(welcome = true), MediaKey), Place.GALLERY.startKeys(true))
+        assertEquals("the update page is not a screen", listOf(HomeKey), Place.UPDATE.startKeys(false))
     }
 
     @Test fun `every place but the update page is a screen`() {
-        assertEquals(MediaKey, keyOf(Place.GALLERY))
-        assertEquals(RemindersKey, keyOf(Place.REMINDERS))
-        assertEquals(listOf(Place.UPDATE), Place.entries.filter { keyOf(it) == null })
+        assertEquals(MediaKey, Place.GALLERY.navKey())
+        assertEquals(RemindersKey, Place.REMINDERS.navKey())
+        assertEquals(listOf(Place.UPDATE), Place.entries.filter { it.navKey() == null })
     }
 
     @Test fun `the launcher shortcuts name places Visor knows`() {

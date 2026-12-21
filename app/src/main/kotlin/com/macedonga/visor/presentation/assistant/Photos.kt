@@ -20,8 +20,8 @@ fun rememberDiaryPhoto(path: String?, side: Int = 1080): State<Bitmap?> = key(pa
 }
 
 /** A picture's colour as one value, for the light to lean towards. */
-fun averageColor(bitmap: Bitmap): Color {
-    val px = IntArray(bitmap.width * bitmap.height).also { bitmap.getPixels(it, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height) }
+fun Bitmap.averageColor(): Color {
+    val px = IntArray(this.width * this.height).also { this@averageColor.getPixels(it, 0, this@averageColor.width, 0, 0, this@averageColor.width, this@averageColor.height) }
     var r = 0L
     var g = 0L
     var b = 0L

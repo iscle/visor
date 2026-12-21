@@ -205,7 +205,7 @@ internal fun Registry.core() {
         val onError = callbacks?.get(35) as? Lambda
         val s = screen
         // With no error callback, the request's own error dialog shows.
-        session.request("action $appId", { session.client.action(appId, flat(at(1))) }, { payload ->
+        session.request("action $appId", { session.client.action(appId, at(1).flatText()) }, { payload ->
             session.runAction(payload, s, props)
             call(callbacks?.get(36), null, s)
         }, onError?.let { cb -> fun(_: Throwable) { call(cb, s) } })
@@ -264,7 +264,7 @@ internal fun Registry.core() {
 }
 
 /** A Lispy map as JSON, every key and value through String.valueOf. */
-internal fun flat(map: Any?): String {
-    val m = map as? Map<*, *> ?: return "{}"
+internal fun Any?.flatText(): String {
+    val m = this as? Map<*, *> ?: return "{}"
     return BloksJson.encode(m.entries.associate { (k, v) -> k.toString() to v.toString() }, boolsAsInts = false)
 }

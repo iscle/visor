@@ -602,7 +602,7 @@ class Brain(
     /** A tool run for the model: remember or forget, or one of the person's servers'. What it is told back. */
     private suspend fun runTool(name: String, arguments: JsonObject, turn: Turn): ToolResult {
         turn.toolsRan = true
-        val input = wholeNumbers(arguments) as JsonObject
+        val input = arguments.wholeNumbers() as JsonObject
         val cameraAction = CameraAction.entries.firstOrNull { it.tool == name }
         if (name == PHOTO_TOOL || cameraAction != null) {
             val result = if (turn.cameraRequested) ToolResult(

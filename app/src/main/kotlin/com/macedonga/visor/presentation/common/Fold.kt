@@ -9,9 +9,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
-import kotlinx.coroutines.flow.first
 import kotlin.math.abs
 import kotlin.math.exp
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.flow.first
 
 /** How folded a stage is, 0 to 1, trailing [scrolled] through [range] px: curved, read [FOLD_DELAY_NS] late, eased. */
 @Composable
@@ -23,7 +24,7 @@ fun rememberTrailingFold(range: Float, scrolled: () -> Float): State<Float> {
         val history = ArrayDeque<Pair<Long, Float>>()
         var last = 0L
         while (true) {
-            val still = animationsOff()
+            val still = currentCoroutineContext().animationsOff()
             withFrameNanos { now ->
                 history.addLast(now to progress(read.value(), range))
                 while (history.size > 1 && history[1].first <= now - FOLD_DELAY_NS) history.removeFirst()

@@ -19,9 +19,9 @@ import kotlinx.coroutines.withContext
  * it works with no screen showing the stream. Null if the decoder gave nothing.
  */
 suspend fun Replay.grabJpeg(quality: Int): ByteArray? = withContext(Dispatchers.Default) {
-    val (width, height) = videoSize(this@grabJpeg.config) ?: return@withContext null
+    val (width, height) = (this@grabJpeg.config).videoSize() ?: return@withContext null
     val lastPts = this@grabJpeg.video.maxOfOrNull { it.ptsUs } ?: return@withContext null
-    val videoCodec = this@grabJpeg.video.firstOrNull()?.codec ?: configCodec(this@grabJpeg.config)
+    val videoCodec = this@grabJpeg.video.firstOrNull()?.codec ?: (this@grabJpeg.config).configCodec()
     val format = MediaFormat.createVideoFormat(videoCodec.mime, width, height).apply {
         setByteBuffer("csd-0", ByteBuffer.wrap(this@grabJpeg.config))
         setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible)

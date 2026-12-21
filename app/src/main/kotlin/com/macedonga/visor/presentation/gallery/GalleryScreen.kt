@@ -116,7 +116,7 @@ import com.macedonga.visor.presentation.components.ProgressRing
 import com.macedonga.visor.presentation.components.RoundIcon
 import com.macedonga.visor.presentation.components.UndoPill
 import com.macedonga.visor.presentation.home.countWords
-import com.macedonga.visor.presentation.stage.sheetShape
+import com.macedonga.visor.presentation.stage.SheetShape
 import com.macedonga.visor.presentation.theme.SHEET_RADIUS
 import com.macedonga.visor.presentation.theme.Visor
 import java.io.File
@@ -238,7 +238,7 @@ fun GalleryScreen(model: GalleryViewModel = hiltViewModel()) {
                 .fillMaxSize()
                 .graphicsLayer {
                     clip = true
-                    shape = sheetShape(edge(), SHEET_RADIUS.toPx())
+                    shape = SheetShape(edge(), SHEET_RADIUS.toPx())
                 }
                 .drawBehind { drawRect(colors.surface) }
                 .dragToSelect(
@@ -851,9 +851,7 @@ private fun DayHeader(day: Day, places: PlaceNames, first: Boolean, modifier: Mo
             modifier = Modifier.asHeading()
         )
         Text(
-            (listOfNotNull(place) + countWords(
-                LocalResources.current,
-                photos,
+            (listOfNotNull(place) + LocalResources.current.countWords(photos,
                 videos
             )).joinToString(" · "),
             style = Visor.type.label,
@@ -962,7 +960,7 @@ private fun Tile(
                 val length = item.phone?.durationMs?.takeIf { it > 0 }
                 if (length != null) {
                     Text(
-                        duration(length),
+                        length.durationWords(),
                         style = Visor.type.label,
                         color = Color.White,
                         modifier = Modifier

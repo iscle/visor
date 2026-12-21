@@ -23,23 +23,25 @@ enum class Diagnosis {
         LINK_DOWN -> "nothing answered, so nothing is known about the key"
         UNKNOWN -> "the key was accepted but the glasses did not answer the check"
     }
-}
 
-/** The verdict from trust, the canary and the glasses' own credential. */
-fun diagnose(trustOk: Boolean, canaryAnswered: Boolean, credentialReceived: Boolean): Diagnosis {
-    if (!canaryAnswered) {
-        // Glasses that refuse the key also withhold their EndLinkSetup, so the canary is never asked. Their own
-        // credential arriving is the answer then: identity is working, and ours is what it turned down.
-        if (!trustOk && credentialReceived) return Diagnosis.EVICTED
-        // Nothing below identity is working, so nothing can be concluded about the key.
-        return if (!trustOk) Diagnosis.LINK_DOWN else Diagnosis.UNKNOWN
+    companion object {
+        /** The verdict from trust, the canary and the glasses' own credential. */
+        fun of(trustOk: Boolean, canaryAnswered: Boolean, credentialReceived: Boolean): Diagnosis {
+            if (!canaryAnswered) {
+                // Glasses that refuse the key also withhold their EndLinkSetup, so the canary is never asked. Their own
+                // credential arriving is the answer then: identity is working, and ours is what it turned down.
+                if (!trustOk && credentialReceived) return Diagnosis.EVICTED
+                // Nothing below identity is working, so nothing can be concluded about the key.
+                return if (!trustOk) Diagnosis.LINK_DOWN else Diagnosis.UNKNOWN
+            }
+            return if (trustOk) Diagnosis.HEALTHY else Diagnosis.EVICTED
+        }
     }
-    return if (trustOk) Diagnosis.HEALTHY else Diagnosis.EVICTED
 }
 
 /** The bundle's recorded state after a check. */
-fun stateAfter(previousState: String, diagnosis: Diagnosis): String = when (diagnosis) {
+fun String.stateAfter(diagnosis: Diagnosis): String = when (diagnosis) {
     Diagnosis.HEALTHY -> BundleState.VERIFIED
     Diagnosis.EVICTED -> BundleState.EVICTED
-    else -> previousState
+    else -> this
 }

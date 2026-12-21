@@ -58,7 +58,7 @@ import com.macedonga.visor.presentation.components.ToggleRow
 import com.macedonga.visor.presentation.components.VisorSheet
 import com.macedonga.visor.presentation.kit.KitScopes
 import com.macedonga.visor.presentation.theme.Visor
-import com.macedonga.visor.util.webOriginOf
+import com.macedonga.visor.util.webOrigin
 
 sealed interface CatalogueState {
     data object Loading : CatalogueState
@@ -81,7 +81,7 @@ fun WebAppsSection(model: WebAppsViewModel = hiltViewModel()) {
     Column {
         SectionLabel(stringResource(R.string.apps_display))
         Rows(ui.apps) { app ->
-            val origin = webOriginOf(app.url)
+            val origin = app.url.webOrigin()
             val held = origin?.let { ui.access[it] }.orEmpty()
             val summary = when {
                 held.isNotEmpty() -> stringResource(R.string.webapps_summary_visor, scopeList(held))
@@ -233,7 +233,7 @@ private fun AppSheet(
     app: WebApp, sheet: AppSheetUi, ready: Boolean,
     save: (WebApp, Boolean, Set<Scope>) -> Unit, onRemove: () -> Unit, onDismiss: () -> Unit,
 ) {
-    val origin = webOriginOf(app.url)
+    val origin = app.url.webOrigin()
     val (access, scanning, saving, busy, problem) = sheet
     var scan by remember(app.key) { mutableStateOf(origin != null && origin in scanning) }
     var scopes by remember(app.key) { mutableStateOf(origin?.let { access[it] }.orEmpty()) }

@@ -50,14 +50,14 @@ internal fun phoneOptions(c: Control): List<Control.Option> {
 /** The locales the phone knows, its own first. */
 private fun localeOptions(res: Resources): List<Control.Option> {
     val phone = Locale.getDefault()
-    val own = localeValue(phone)
+    val own = phone.localeValue()
     return listOf(Control.Option(own, res.getString(R.string.adv_this_phone, phone.displayName))) +
         Locale.getAvailableLocales()
             .filter { it.language.isNotEmpty() && it.country.isNotEmpty() && it.variant.isEmpty() && it.script.isEmpty() }
-            .distinctBy { localeValue(it) }
-            .filter { localeValue(it) != own }
+            .distinctBy { it.localeValue() }
+            .filter { it.localeValue() != own }
             .sortedBy { it.displayName }
-            .map { Control.Option(localeValue(it), it.displayName) }
+            .map { Control.Option(it.localeValue(), it.displayName) }
 }
 
 /** Apps on this phone that can fill [role], the default SMS app first. */

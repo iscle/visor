@@ -39,7 +39,7 @@ import com.macedonga.visor.domain.repository.media.LiveRepository
 import com.macedonga.visor.domain.repository.media.LiveSettingsRepository
 import com.macedonga.visor.domain.repository.settings.ThisPhoneRepository
 import com.macedonga.visor.presentation.common.VisorIcons
-import com.macedonga.visor.presentation.gallery.duration
+import com.macedonga.visor.presentation.gallery.durationWords
 import com.macedonga.visor.util.uiState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
@@ -73,15 +73,14 @@ data class LiveUiState(
 )
 
 /** A Live that failed for want of Wi-Fi or a network, now put right. */
-internal fun retries(
-    s: LiveStatus,
+internal fun LiveStatus.retries(
     cur: LiveSettings,
     wifiOn: Boolean,
     lanReachable: Boolean
 ): Boolean = when {
-    s.phase != LivePhase.FAILED -> false
-    s.problem == LiveProblem.WIFI_OFF -> if (cur.wifi == LiveWifi.NETWORK) lanReachable else wifiOn
-    s.problem == LiveProblem.NO_NETWORK -> cur.wifi != LiveWifi.NETWORK || (cur.wifiSsid.isNotBlank() && (cur.wifiOpen || cur.wifiPassword.isNotEmpty()))
+    this.phase != LivePhase.FAILED -> false
+    this.problem == LiveProblem.WIFI_OFF -> if (cur.wifi == LiveWifi.NETWORK) lanReachable else wifiOn
+    this.problem == LiveProblem.NO_NETWORK -> cur.wifi != LiveWifi.NETWORK || (cur.wifiSsid.isNotBlank() && (cur.wifiOpen || cur.wifiPassword.isNotEmpty()))
     else -> false
 }
 
@@ -162,7 +161,7 @@ class LiveViewModel @Inject constructor(
 
     /** Back from the Wi-Fi panel with Wi-Fi on, or from settings after picking a network: the Live starts again. */
     fun resumed(wifiOn: Boolean, lanReachable: Boolean) {
-        if (retries(status.value, settings.value, wifiOn, lanReachable)) start()
+        if (status.value.retries(settings.value, wifiOn, lanReachable)) start()
     }
 
     fun start() {
@@ -177,7 +176,7 @@ class LiveViewModel @Inject constructor(
     /** Saved Wi-Fi networks on Display glasses when connected, else empty. */
     suspend fun savedNetworks(): List<String> {
         val state = connection.state.value
-        if (state.link != LinkState.READY || !isDisplayProduct(productId(state.info?.build))) return emptyList()
+        if (state.link != LinkState.READY || !((state.info?.build).productId()).isDisplayProduct()) return emptyList()
         return try {
             wifi.saved().orEmpty()
         } catch (cancelled: CancellationException) {
@@ -240,7 +239,7 @@ class LiveViewModel @Inject constructor(
             }
             if (uri == null) say(R.string.live_nothing_yet) else say(
                 R.string.live_saved_replay,
-                duration(held / 1000),
+                (held / 1000).durationWords(),
                 uri
             )
         }

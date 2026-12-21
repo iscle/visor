@@ -34,9 +34,9 @@ import com.macedonga.visor.domain.model.settings.VOICE_KEY
 import com.macedonga.visor.domain.model.settings.VisorToggle
 import com.macedonga.visor.domain.model.settings.asBool
 import com.macedonga.visor.domain.model.settings.isPhoneVoice
-import com.macedonga.visor.domain.model.settings.isProtected
-import com.macedonga.visor.domain.model.settings.number
-import com.macedonga.visor.domain.model.settings.pinOf
+import com.macedonga.visor.domain.model.settings.isProtectedSetting
+import com.macedonga.visor.domain.model.settings.numberText
+import com.macedonga.visor.domain.model.settings.toPin
 import com.macedonga.visor.domain.model.settings.unitSuffix
 import com.macedonga.visor.presentation.components.ActionPill
 import com.macedonga.visor.presentation.components.ChoiceSheet
@@ -58,15 +58,15 @@ import kotlin.math.roundToLong
 import kotlinx.coroutines.delay
 
 /** A switch as the wire takes it: ints as 1 and 0. */
-internal fun boolWire(info: SettingInfo?, on: Boolean) = if (info?.kind == Kind.INT) (if (on) "1" else "0") else on.toString()
+internal fun SettingInfo?.boolWire(on: Boolean) = if (this?.kind == Kind.INT) (if (on) "1" else "0") else on.toString()
 
 @Composable
 internal fun languageRestriction(key: String): String? {
     val host = LocalHost.current
     val voice = host.value(VOICE_KEY)
     return when {
-        key == "glasses_voice" && isPhoneVoice(voice) -> stringResource(R.string.language_partner_voice)
-        key in unavailableLanguageSettings(voice) -> stringResource(R.string.language_partner_speed)
+        key == "glasses_voice" && voice.isPhoneVoice() -> stringResource(R.string.language_partner_voice)
+        key in voice.unavailableLanguageSettings() -> stringResource(R.string.language_partner_speed)
         else -> null
     }
 }
@@ -142,8 +142,8 @@ fun GlassesRow(key: String, overline: String? = null) {
     }
     when (val c = spec.control) {
         Control.Toggle -> ToggleRow(
-            spec.label, on = asBool(value) != spec.invert,
-            onChange = { on -> write(boolWire(info, on != spec.invert)) },
+            spec.label, on = value.asBool() != spec.invert,
+            onChange = { on -> write(info.boolWire(on != spec.invert)) },
             onLongClick = long, locked = locked, changed = changed, overline = overline, keyLine = keyLine, problem = problem, dense = dense, busy = busy,
         )
 
@@ -174,11 +174,11 @@ fun GlassesRow(key: String, overline: String? = null) {
                 spec.label, now.toFloat(), c.min.toFloat()..c.max.toFloat(), if (notches in 2..100) (notches - 1).toInt() else 0,
                 words = {
                     val s = snap(it.toDouble())
-                    if (!engineering && c.share) c.percent(s) else number(s) + unitSuffix(c.unit)
+                    if (!engineering && c.share) c.percent(s) else s.numberText() + c.unit.unitSuffix()
                 },
                 onDone = { x ->
                     val s = snap(x.toDouble())
-                    host.write(key, if (info?.kind == Kind.INT) s.roundToLong().toString() else number(s)).also { if (!it) host.notice.show(refused) }
+                    host.write(key, if (info?.kind == Kind.INT) s.roundToLong().toString() else s.numberText()).also { if (!it) host.notice.show(refused) }
                 },
                 onLongClick = long, locked = locked, changed = changed, overline = overline, keyLine = keyLine, problem = problem, dense = dense, busy = busy,
             )
@@ -270,7 +270,7 @@ private const val SLOW_MS = 8_000L
 internal fun SettingDetails(id: String, onDismiss: () -> Unit) {
     val host = LocalHost.current
     val pinned = host.isPinned(id)
-    val key = when (val pin = pinOf(id)) {
+    val key = when (val pin = id.toPin()) {
         is FeaturePin -> {
             Feature.byId(pin.id)?.let { FeatureDetails(it, onDismiss) }
             return
@@ -326,7 +326,7 @@ internal fun SettingDetails(id: String, onDismiss: () -> Unit) {
                 }
                 when {
                     info == null -> Unit
-                    isProtected(key) -> Text(stringResource(R.string.settings_never_written), style = Visor.type.label, color = Visor.colors.textSecondary)
+                    key.isProtectedSetting() -> Text(stringResource(R.string.settings_never_written), style = Visor.type.label, color = Visor.colors.textSecondary)
                     !info.writable -> Text(stringResource(R.string.settings_no_way_to_write), style = Visor.type.label, color = Visor.colors.textSecondary)
                 }
             }

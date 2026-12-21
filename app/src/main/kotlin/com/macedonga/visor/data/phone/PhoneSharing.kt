@@ -78,7 +78,7 @@ class PhoneSharing @Inject constructor(
             glasses.get().state.map { it.link == LinkState.READY }.distinctUntilChanged()
                 .collect { ready ->
                     // Only the Display's sharing is used; other glasses keep their own.
-                    if (!ready || !isDisplayBuild(glasses.get().state.value.info?.build)) return@collect
+                    if (!ready || !(glasses.get().state.value.info?.build).isDisplayBuild()) return@collect
                     if (this@PhoneSharing !in airship.extras) airship.extras.add(
                         0,
                         this@PhoneSharing
@@ -173,7 +173,7 @@ class PhoneSharing @Inject constructor(
                     mux.send(reply, response.toByteArray(), messageType = MT_MEDIA_INTENT_RESPONSE)
                 }
                 // Another kind has no name here, so its field numbers are told.
-                else -> log.add("Sharing: intent ${parseProto(payload)?.map { it.number }} not served")
+                else -> log.add("Sharing: intent ${payload.parseProto()?.map { it.number }} not served")
             }
         } finally {
             files.remove(media)

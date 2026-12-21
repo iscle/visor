@@ -29,25 +29,25 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** Whether the phone may say where it is, now and from the background, where the glasses' captures happen. */
-fun placesAllowed(context: Context): Boolean =
-    context.allows(Manifest.permission.ACCESS_FINE_LOCATION) && context.allows(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+fun Context.placesAllowed(): Boolean =
+    this.allows(Manifest.permission.ACCESS_FINE_LOCATION) && this.allows(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
 
 /** Whether places are allowed, and the ask: location first, then background; refused for good, Visor's page in Android's settings. */
 @Composable
 fun rememberPlacesAsk(): Pair<Boolean, () -> Unit> {
     val context = LocalContext.current
     val activity = LocalActivity.current
-    var allowed by rememberOnResume { placesAllowed(context) }
+    var allowed by rememberOnResume { context.placesAllowed() }
     fun refusedForGood(permissions: Collection<String>) = permissions.all { activity?.shouldShowRequestPermissionRationale(it) == false }
     val askBackground = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        allowed = placesAllowed(context)
-        if (!granted && refusedForGood(listOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION))) openAppPage(context)
+        allowed = context.placesAllowed()
+        if (!granted && refusedForGood(listOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION))) context.openAppPage()
     }
     val askFine = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { answers ->
-        allowed = placesAllowed(context)
+        allowed = context.placesAllowed()
         // The background permission is a second question, and only after the first was granted.
         if (!allowed && context.allows(Manifest.permission.ACCESS_FINE_LOCATION)) askBackground.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
-        else if (answers.values.none { it } && refusedForGood(answers.keys)) openAppPage(context)
+        else if (answers.values.none { it } && refusedForGood(answers.keys)) context.openAppPage()
     }
     return allowed to {
         if (context.allows(Manifest.permission.ACCESS_FINE_LOCATION)) askBackground.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION)

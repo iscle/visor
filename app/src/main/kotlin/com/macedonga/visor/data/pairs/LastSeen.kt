@@ -113,7 +113,7 @@ class LastSeen @Inject constructor(
     /** Keep what [state] says about its pair: the connection's own, or a quick look at another pair. */
     fun record(state: GlassesState) {
         val target = state.target ?: return
-        productId(state.info?.build)?.let { id ->
+        (state.info?.build).productId()?.let { id ->
             if (_seen.value[target.serial]?.product != id) update(
                 target.serial
             ) { it.copy(product = id) }

@@ -46,7 +46,7 @@ class CameraKeeper @Inject constructor(
             val state = settings.state.value
             val want = vision.toString()
             // After a read, not one on its way or one the glasses kept; a flip of the switch writes again.
-            val due = GLASSES_CAMERA_KEYS.filter { it !in state.pending && (flipped || it !in state.kept) && !same(settings.catalogue[it]?.kind, settings.value(it), want) }
+            val due = GLASSES_CAMERA_KEYS.filter { it !in state.pending && (flipped || it !in state.kept) && !(settings.catalogue[it]?.kind).same(settings.value(it), want) }
             if (due.count { settings.write(it, want) } > 0) log.add("Camera: the glasses' own camera use follows Visor's switch, ${if (vision) "on" else "off"}")
         }
     }
@@ -66,12 +66,12 @@ class LandscapeKeeper @Inject constructor(
             connection.state.map { it.link == LinkState.READY }.distinctUntilChanged(),
             settings.state.map { s ->
                 // Unknown until the first read; never stored, the camera takes portrait.
-                if (s.readAt == null) null else same(Kind.INT, s.pending[ASPECT] ?: s.stored[ASPECT] ?: settings.catalogue[ASPECT]?.default, "1")
+                if (s.readAt == null) null else Kind.INT.same(s.pending[ASPECT] ?: s.stored[ASPECT] ?: settings.catalogue[ASPECT]?.default, "1")
             }.distinctUntilChanged(),
         ) { ready, on -> on.takeIf { ready } }.collectLatest { on ->
             on ?: return@collectLatest
             val legacy = settings.state.value.pending[LANDSCAPE_MODE] ?: settings.value(LANDSCAPE_MODE)
-            if (!same(Kind.BOOL, legacy, on.toString()) && settings.write(LANDSCAPE_MODE, on.toString())) {
+            if (!Kind.BOOL.same(legacy, on.toString()) && settings.write(LANDSCAPE_MODE, on.toString())) {
                 log.add("Camera: landscape mode follows Media orientation, ${if (on) "on" else "off"}")
             }
             if (!on) return@collectLatest

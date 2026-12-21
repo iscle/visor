@@ -147,7 +147,7 @@ internal fun Composer(
     }
     // Refused for good: only Visor's app page can give it back.
     fun askForMic() {
-        if (refused && !context.allows(Manifest.permission.RECORD_AUDIO)) openAppPage(context)
+        if (refused && !context.allows(Manifest.permission.RECORD_AUDIO)) context.openAppPage()
         else askMic.launch(Manifest.permission.RECORD_AUDIO)
     }
     val cancelPx = with(LocalDensity.current) { CANCEL_DISTANCE.toPx() }

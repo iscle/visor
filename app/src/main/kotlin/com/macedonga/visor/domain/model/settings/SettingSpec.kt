@@ -32,12 +32,12 @@ data class SettingSpec(
     fun display(value: String, words: DisplayWords): String {
         val v = value.trim()
         return when (val c = control) {
-            Control.Toggle -> if (asBool(v) != invert) words.on else words.off
+            Control.Toggle -> if (v.asBool() != invert) words.on else words.off
             // A short spec line ("3K at 30fps") says more than its title ("High resolution").
             is Control.Choice -> c.options.firstOrNull { it.value == v }?.let { o -> o.detail?.takeIf { it.length <= 24 } ?: o.label } ?: v.ifEmpty { words.notSet }
-            is Control.Range -> v.toDoubleOrNull()?.let { number(it) + unitSuffix(c.unit) } ?: v
-            is Control.Number -> v.toDoubleOrNull()?.let { number(it) + unitSuffix(c.unit) } ?: v
-            Control.Locale -> v.takeIf { it.isNotEmpty() }?.let { localeOf(it).displayName } ?: words.notSet
+            is Control.Range -> v.toDoubleOrNull()?.let { it.numberText() + c.unit.unitSuffix() } ?: v
+            is Control.Number -> v.toDoubleOrNull()?.let { it.numberText() + c.unit.unitSuffix() } ?: v
+            Control.Locale -> v.takeIf { it.isNotEmpty() }?.let { it.toLocale().displayName } ?: words.notSet
             is Control.App -> c.extra.firstOrNull { it.value == v }?.label ?: v.ifEmpty { words.notSet }
             is Control.PhoneList -> v.split(c.separator).map { it.trim() }.filter { it.isNotEmpty() }.joinToString(", ").ifEmpty { words.notSet }
             else -> v.ifEmpty { words.notSet }
@@ -153,17 +153,17 @@ val GROUPS = listOf(
 /** The phone's words for a switch's two states and for no value. */
 data class DisplayWords(val on: String, val off: String, val notSet: String)
 
-fun number(x: Double): String = if (x == Math.floor(x) && Math.abs(x) < 1e15) x.toLong().toString() else "%.2f".format(java.util.Locale.ROOT, x).trimEnd('0').trimEnd('.')
+fun Double.numberText(): String = if (this == Math.floor(this) && Math.abs(this) < 1e15) this.toLong().toString() else "%.2f".format(java.util.Locale.ROOT, this).trimEnd('0').trimEnd('.')
 
-fun unitSuffix(unit: String): String = when (unit) {
+fun String.unitSuffix(): String = when (this) {
     "" -> ""
     "%" -> "%"
     "count" -> ""
-    else -> " $unit"
+    else -> " $this"
 }
 
 /** "en_GB" or "en-GB" as a Locale. */
-fun localeOf(tag: String): java.util.Locale = java.util.Locale.forLanguageTag(tag.trim().replace('_', '-'))
+fun String.toLocale(): java.util.Locale = java.util.Locale.forLanguageTag(this.trim().replace('_', '-'))
 
 /** A Locale the way the phone app writes it: language, underscore, country. */
-fun localeValue(locale: java.util.Locale): String = if (locale.country.isEmpty()) locale.language else "${locale.language}_${locale.country}"
+fun java.util.Locale.localeValue(): String = if (this.country.isEmpty()) this.language else "${this.language}_${this.country}"

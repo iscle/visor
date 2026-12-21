@@ -52,12 +52,11 @@ import com.macedonga.visor.presentation.components.NoticePill
 import com.macedonga.visor.presentation.components.PageNotice
 import com.macedonga.visor.presentation.components.RowHost
 import com.macedonga.visor.presentation.components.TopBar
-import com.macedonga.visor.presentation.components.row
 import com.macedonga.visor.presentation.stage.LightPool
 import com.macedonga.visor.presentation.stage.LocalStage
 import com.macedonga.visor.presentation.stage.StageHolder
 import com.macedonga.visor.presentation.stage.StageLight
-import com.macedonga.visor.presentation.stage.lookOf
+import com.macedonga.visor.presentation.stage.look
 import com.macedonga.visor.presentation.stage.moodAway
 import com.macedonga.visor.presentation.stage.nod
 import com.macedonga.visor.presentation.stage.shake
@@ -104,7 +103,7 @@ fun SettingsHost(model: SettingsHostViewModel = hiltViewModel(), seeThrough: Boo
     val ready = ui.glasses.link == LinkState.READY
     // A page opened with the glasses ready reads them.
     LaunchedEffect(Unit) { if (ready) model.readSettings() }
-    StageLight(lookOf(moodAway(ui.glasses, live = false, last = stage.mood), colors))
+    StageLight(ui.glasses.moodAway(live = false, last = stage.mood).look(colors))
     Nods(model.settingsState, model.map, stage, haptics)
 
     val notice = remember { PageNotice() }
@@ -178,7 +177,7 @@ private fun Nods(settingsState: StateFlow<SettingsState>, map: SettingsMap, stag
                 stage.light.flicker()
                 haptics.error()
                 launch { stage.pose.shake() }
-            } else if (settled.any { key -> key !in now.kept && same(map.catalogue[key]?.kind, now.stored[key] ?: map.catalogue[key]?.default, before.pending.getValue(key)) }) {
+            } else if (settled.any { key -> key !in now.kept && (map.catalogue[key]?.kind).same(now.stored[key] ?: map.catalogue[key]?.default, before.pending.getValue(key)) }) {
                 stage.light.pulse(0.55f)
                 haptics.tick(0.35f)
                 launch { stage.pose.nod() }

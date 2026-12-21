@@ -11,7 +11,6 @@ import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
 import com.macedonga.visor.domain.model.media.Edit
 import com.macedonga.visor.domain.model.media.Place
-import com.macedonga.visor.domain.model.media.coverScale
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileDescriptor
@@ -204,7 +203,7 @@ fun Bitmap.develop(edit: Edit): Bitmap {
         ((b - t) * h).roundToInt().coerceAtLeast(1),
         Bitmap.Config.ARGB_8888
     )
-    val scale = coverScale(w, h, edit.angle)
+    val scale = Edit.coverScale(w, h, edit.angle)
     val matrix = Matrix().apply {
         postRotate(edit.angle, w / 2, h / 2)
         postScale(scale, scale, w / 2, h / 2)

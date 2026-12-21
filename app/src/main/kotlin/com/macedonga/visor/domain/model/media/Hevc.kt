@@ -3,14 +3,14 @@ package com.macedonga.visor.domain.model.media
 import java.io.ByteArrayOutputStream
 
 /** The NAL units of an Annex-B buffer, without their start codes. */
-fun annexBUnits(data: ByteArray): List<ByteArray> {
+fun ByteArray.annexBUnits(): List<ByteArray> {
     val starts = ArrayList<Int>()
     val ends = ArrayList<Int>()
     var i = 0
-    while (i + 2 < data.size) {
-        if (data[i] == 0.toByte() && data[i + 1] == 0.toByte() && data[i + 2] == 1.toByte()) {
+    while (i + 2 < this.size) {
+        if (this[i] == 0.toByte() && this[i + 1] == 0.toByte() && this[i + 2] == 1.toByte()) {
             // A four-byte start code leaves its leading zero on the unit before.
-            if (starts.isNotEmpty()) ends += if (i > 0 && data[i - 1] == 0.toByte()) i - 1 else i
+            if (starts.isNotEmpty()) ends += if (i > 0 && this[i - 1] == 0.toByte()) i - 1 else i
             starts += i + 3
             i += 3
         } else {
@@ -18,17 +18,17 @@ fun annexBUnits(data: ByteArray): List<ByteArray> {
         }
     }
     if (starts.isEmpty()) return emptyList()
-    ends += data.size
-    return starts.indices.map { data.copyOfRange(starts[it], ends[it]) }.filter { it.size >= 2 }
+    ends += this.size
+    return starts.indices.map { this@annexBUnits.copyOfRange(starts[it], ends[it]) }.filter { it.size >= 2 }
 }
 
 /** The HEVC NAL unit types in an Annex-B buffer. */
-fun nalTypes(data: ByteArray): List<Int> {
+fun ByteArray.nalTypes(): List<Int> {
     val out = ArrayList<Int>()
     var i = 0
-    while (i + 3 < data.size) {
-        if (data[i] == 0.toByte() && data[i + 1] == 0.toByte() && data[i + 2] == 1.toByte()) {
-            out += (data[i + 3].toInt() shr 1) and 0x3F
+    while (i + 3 < this.size) {
+        if (this[i] == 0.toByte() && this[i + 1] == 0.toByte() && this[i + 2] == 1.toByte()) {
+            out += (this[i + 3].toInt() shr 1) and 0x3F
             i += 3
         } else {
             i++
@@ -37,12 +37,12 @@ fun nalTypes(data: ByteArray): List<Int> {
     return out
 }
 
-fun hevcNalType(unit: ByteArray): Int = (unit[0].toInt() shr 1) and 0x3F
+fun ByteArray.hevcNalType(): Int = (this[0].toInt() shr 1) and 0x3F
 
 /** Annex-B to four-byte length prefixes, as MP4 and RTMP carry HEVC. Parameter sets are left out with [dropParameterSets]. */
-fun annexBToLengthPrefixed(data: ByteArray, dropParameterSets: Boolean = false): ByteArray {
-    val out = ByteArrayOutputStream(data.size + 16)
-    for (unit in annexBUnits(data)) {
+fun ByteArray.annexBToLengthPrefixed(dropParameterSets: Boolean = false): ByteArray {
+    val out = ByteArrayOutputStream(this.size + 16)
+    for (unit in this.annexBUnits()) {
         if (dropParameterSets && VideoCodec.HEVC.isParameterSet(unit)) continue
         out.write(unit.size ushr 24)
         out.write(unit.size ushr 16)
@@ -64,8 +64,8 @@ class HevcSps(
     val bitDepthChroma: Int,
 )
 
-fun parseHevcSps(unit: ByteArray): HevcSps? = runCatching {
-    val r = BitReader(unescape(unit), 2)
+fun ByteArray.parseHevcSps(): HevcSps? = runCatching {
+    val r = BitReader((this@parseHevcSps).unescapeNal(), 2)
     r.bits(4) // sps_video_parameter_set_id
     val subLayersMinus1 = r.bits(3)
     r.bits(1) // temporal_id_nesting
@@ -104,13 +104,13 @@ fun parseHevcSps(unit: ByteArray): HevcSps? = runCatching {
 }.getOrNull()
 
 /** The parameter sets in [config] (Annex-B), by type: 32 VPS, 33 SPS, 34 PPS. */
-fun hevcParameterSets(config: ByteArray): Map<Int, List<ByteArray>> =
-    annexBUnits(config).filter { VideoCodec.HEVC.isParameterSet(it) }.groupBy(::hevcNalType)
+fun ByteArray.hevcParameterSets(): Map<Int, List<ByteArray>> =
+    this.annexBUnits().filter { VideoCodec.HEVC.isParameterSet(it) }.groupBy(ByteArray::hevcNalType)
 
 /** An HEVCDecoderConfigurationRecord (ISO/IEC 14496-15), as an MP4 hvcC box and enhanced RTMP carry it. */
-fun hvcC(config: ByteArray): ByteArray? {
-    val sets = hevcParameterSets(config)
-    val sps = sets[33]?.firstOrNull()?.let(::parseHevcSps) ?: return null
+fun ByteArray.hvcC(): ByteArray? {
+    val sets = this.hevcParameterSets()
+    val sps = sets[33]?.firstOrNull()?.let(ByteArray::parseHevcSps) ?: return null
     val out = ByteArrayOutputStream()
     out.write(1)
     out.write(sps.profileTierLevel)
@@ -137,10 +137,10 @@ fun hvcC(config: ByteArray): ByteArray? {
 }
 
 /** Drops the emulation-prevention bytes (00 00 03) from a NAL unit's payload. */
-internal fun unescape(unit: ByteArray): ByteArray {
-    val out = ByteArrayOutputStream(unit.size)
+internal fun ByteArray.unescapeNal(): ByteArray {
+    val out = ByteArrayOutputStream(this.size)
     var zeros = 0
-    for (b in unit) {
+    for (b in this) {
         if (zeros >= 2 && b == 3.toByte()) {
             zeros = 0
             continue

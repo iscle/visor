@@ -169,7 +169,7 @@ fun BackupScreen(
                                 }
                             }),
                             busy = saving,
-                            sub = ui.last?.let { stringResource(R.string.backup_sum_last, dateWords(it)) } ?: stringResource(R.string.backup_sum_never),
+                            sub = ui.last?.let { stringResource(R.string.backup_sum_last, it.dateWords()) } ?: stringResource(R.string.backup_sum_never),
                         )
                     },
                     {
@@ -263,7 +263,7 @@ fun BackupScreen(
             parts.joinToString("\n\n")
         }
         ConfirmSheet(
-            savedAt?.let { stringResource(R.string.backup_restore_title, dateWords(it)) } ?: stringResource(R.string.backup_restore),
+            savedAt?.let { stringResource(R.string.backup_restore_title, it.dateWords()) } ?: stringResource(R.string.backup_restore),
             text,
             stringResource(R.string.backup_restore),
             onConfirm = {
@@ -366,7 +366,7 @@ private fun PassphraseUnlockSheet(
         SheetBody {
             SheetTitle(
                 stringResource(R.string.backup_decrypt_title),
-                savedAt?.let { stringResource(R.string.backup_decrypt_text_dated, dateWords(it)) } ?: stringResource(R.string.backup_decrypt_text),
+                savedAt?.let { stringResource(R.string.backup_decrypt_text_dated, it.dateWords()) } ?: stringResource(R.string.backup_decrypt_text),
             )
             SheetField(
                 value = passphrase,

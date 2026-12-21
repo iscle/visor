@@ -114,7 +114,7 @@ import com.macedonga.visor.presentation.stage.LightLook
 import com.macedonga.visor.presentation.stage.LocalStage
 import com.macedonga.visor.presentation.stage.STAGE_ASPECT
 import com.macedonga.visor.presentation.stage.StageLight
-import com.macedonga.visor.presentation.stage.lookOf
+import com.macedonga.visor.presentation.stage.look
 import com.macedonga.visor.presentation.stage.nod
 import com.macedonga.visor.presentation.stage.shake
 import com.macedonga.visor.presentation.stage.stageSpot
@@ -331,22 +331,22 @@ private fun rememberPairingStory(demo: Boolean, demoAt: StateFlow<Float?>): Pair
 
 /** The stage light on each page; on the access page it warms as Visor gets what it asks for. */
 private fun pageLook(page: Page, granted: Int, done: Boolean, failed: Boolean, band: BandPairStatus, colors: VisorColors): LightLook = when (page) {
-    Page.WELCOME -> lookOf(Mood.CONNECTED, colors)
+    Page.WELCOME -> Mood.CONNECTED.look(colors)
     Page.ACCESS -> {
         val f = granted / ASKED.size.toFloat()
         LightLook(lerp(colors.lightCold, colors.lightNeutral, f), lerp(colors.lightCold, colors.lightWarm, f), level = 0.3f + 0.65f * f, spread = 0.8f + 0.2f * f, breathSeconds = 9f, breathDepth = 0.06f)
     }
-    Page.LOGIN -> lookOf(Mood.CONNECTED, colors).copy(level = 0.8f)
-    Page.PAIRING -> lookOf(Mood.SEARCHING, colors)
+    Page.LOGIN -> Mood.CONNECTED.look(colors).copy(level = 0.8f)
+    Page.PAIRING -> Mood.SEARCHING.look(colors)
     Page.LINKING -> when {
-        done -> lookOf(Mood.CONNECTED, colors)
-        failed -> lookOf(Mood.FAR, colors)
-        else -> lookOf(Mood.SEARCHING, colors).copy(breathSeconds = 2.2f)
+        done -> Mood.CONNECTED.look(colors)
+        failed -> Mood.FAR.look(colors)
+        else -> Mood.SEARCHING.look(colors).copy(breathSeconds = 2.2f)
     }
     Page.BAND -> when (band) {
-        is BandPairStatus.Running -> lookOf(Mood.SEARCHING, colors).copy(breathSeconds = 2.2f)
-        is BandPairStatus.Failed -> lookOf(Mood.FAR, colors)
-        else -> lookOf(Mood.CONNECTED, colors)
+        is BandPairStatus.Running -> Mood.SEARCHING.look(colors).copy(breathSeconds = 2.2f)
+        is BandPairStatus.Failed -> Mood.FAR.look(colors)
+        else -> Mood.CONNECTED.look(colors)
     }
 }
 
@@ -397,14 +397,14 @@ private fun AccessPage(asked: Set<Need>, model: OnboardingActions, tick: Int, on
         val need = asking
         // Refused for good, Android asks no more: Visor's own page is the way left.
         val refused = need == Need.NEARBY && Need.NEARBY.ask(context).none { result[it] == true }
-        if (refused && activity?.shouldShowRequestPermissionRationale(Manifest.permission.BLUETOOTH_SCAN) == false) openAppPage(context)
+        if (refused && activity?.shouldShowRequestPermissionRationale(Manifest.permission.BLUETOOTH_SCAN) == false) context.openAppPage()
         onAnswered()
     }
     fun ask(need: Need) {
         model.answered(need)
         asking = need
         val wanted = need.ask(context) + if (need == Need.NEARBY) Need.WIFI.ask(context) else emptyArray()
-        if (wanted.isEmpty()) openListenerPage(context) else launcher.launch(wanted)
+        if (wanted.isEmpty()) context.openListenerPage() else launcher.launch(wanted)
     }
 
     Column(modifier) {

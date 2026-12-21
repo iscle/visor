@@ -19,7 +19,7 @@ sealed interface Gate {
         fun holds(value: Any?): Boolean = when {
             value == null -> false
             floor -> value.toString().trim().toLongOrNull()?.let { it != -1L } == true
-            else -> matches(value, on)
+            else -> value.matches(on)
         }
     }
 
@@ -135,7 +135,7 @@ enum class Feature(
     fun gatesFor(device: String?): List<Gate> = gates.filter { it !is Gate.Config || it.device == null || it.device == device }
 
     /** Whether [product] has it at all; unknown glasses are given the benefit. */
-    fun offeredOn(product: Int?): Boolean = product == null || (product !in absentOn && (onDisplay || !isDisplayProduct(product)))
+    fun offeredOn(product: Int?): Boolean = product == null || (product !in absentOn && (onDisplay || !product.isDisplayProduct()))
 
     companion object {
         fun byId(id: String): Feature? = entries.firstOrNull { it.id == id }

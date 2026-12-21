@@ -6,7 +6,7 @@ import com.macedonga.visor.domain.model.settings.Feature
 import com.macedonga.visor.domain.model.settings.FeaturePin
 import com.macedonga.visor.domain.model.settings.GlassesPin
 import com.macedonga.visor.domain.model.settings.Topic
-import com.macedonga.visor.domain.model.settings.pinOf
+import com.macedonga.visor.domain.model.settings.toPin
 import com.macedonga.visor.domain.repository.glasses.LastSeenRepository
 import com.macedonga.visor.domain.repository.settings.SettingsRepository
 import com.macedonga.visor.presentation.common.VisorIcons
@@ -43,7 +43,7 @@ val Feature.icon: ImageVector
     }
 
 /** A tile's icon: the setting's own where it has one, else its topic's. */
-fun tileIcon(id: String): ImageVector = when (id) {
+fun String.tileIcon(): ImageVector = when (this) {
     "g:sg_do_not_disturb" -> VisorIcons.Moon
     "g:wakeword_enabled", "v:audio_input" -> VisorIcons.Voice
     "v:notifications" -> VisorIcons.Bell
@@ -51,7 +51,7 @@ fun tileIcon(id: String): ImageVector = when (id) {
     "g:wear_detection_enabled" -> VisorIcons.Glasses
     "g:camera_use_enabled", "v:always_photo" -> VisorIcons.Camera
     "g:sg_headphone_mode_enabled", "g:spatial_media_enabled" -> VisorIcons.Speaker
-    else -> when (val p = pinOf(id)) {
+    else -> when (val p = this.toPin()) {
         is GlassesPin -> Topic.of(p.key)?.icon
         is FeaturePin -> Feature.byId(p.id)?.icon
         else -> null

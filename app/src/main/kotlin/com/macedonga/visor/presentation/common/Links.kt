@@ -8,9 +8,9 @@ const val REPO_URL = "https://github.com/macedonga/visor"
 const val NEW_ISSUE_URL = "$REPO_URL/issues/new/choose"
 const val NEW_DISCUSSION_URL = "$REPO_URL/discussions/new/choose"
 
-fun openLink(context: Context, url: String) {
+fun Context.openLink(url: String) {
     runCatching {
-        context.startActivity(
+        this@openLink.startActivity(
             Intent(
                 Intent.ACTION_VIEW,
                 Uri.parse(url)

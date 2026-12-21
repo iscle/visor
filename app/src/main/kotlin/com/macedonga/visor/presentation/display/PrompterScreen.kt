@@ -85,7 +85,7 @@ fun PrompterScreen(model: PrompterViewModel = hiltViewModel()) {
                 onClick = { editing = true })
         }
         item(key = "script") {
-            val words = remember(text) { wordCount(text) }
+            val words = remember(text) { text.wordCount() }
             Rows(
                 row {
                     ValueRow(
@@ -187,7 +187,7 @@ private fun ScriptPreview(
 
 private val SPACES = Regex("\\s+")
 
-internal fun wordCount(text: String): Int = text.split(SPACES).count { it.isNotEmpty() }
+internal fun String.wordCount(): Int = this.split(SPACES).count { it.isNotEmpty() }
 
 /** At the foot of the page, over a fade: what the glasses are doing with the script, and the button for it. */
 @Composable

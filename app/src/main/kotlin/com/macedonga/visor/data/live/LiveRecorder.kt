@@ -48,8 +48,8 @@ class Mp4Recording(private val context: Context, config: ByteArray, audio: AacFo
         try {
             f = checkNotNull(context.contentResolver.openFileDescriptor(uri, "rw")) { "no file to write" }
             m = MediaMuxer(f.fileDescriptor, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
-            val codec = configCodec(config)
-            val (width, height) = videoSize(config) ?: (1080 to 1920)
+            val codec = config.configCodec()
+            val (width, height) = config.videoSize() ?: (1080 to 1920)
             val video = MediaFormat.createVideoFormat(codec.mime, width, height)
             video.setByteBuffer("csd-0", ByteBuffer.wrap(onlyParameterSets(codec, config)))
             videoTrack = m.addTrack(video)
@@ -114,7 +114,7 @@ class ReplayRing(@Volatile override var windowUs: Long) : ReplayRepository {
 
     @Synchronized
     fun config(next: ByteArray) {
-        val size = { c: ByteArray? -> c?.let(::videoSize) }
+        val size = { c: ByteArray? -> c?.let(ByteArray::videoSize) }
         if (size(config) != size(next)) {
             video.clear()
             audio.clear()
@@ -166,11 +166,11 @@ class ReplayRing(@Volatile override var windowUs: Long) : ReplayRepository {
 class Replay(val config: ByteArray, val video: List<VideoFrame>, val audio: List<AudioPacket>)
 
 /** Only the parameter sets of [config], Annex-B, as csd-0 wants them. */
-private fun onlyParameterSets(codec: VideoCodec, config: ByteArray): ByteArray = annexB(annexBUnits(config).filter { codec.isParameterSet(it) })
+private fun onlyParameterSets(codec: VideoCodec, config: ByteArray): ByteArray = annexB(config.annexBUnits().filter { codec.isParameterSet(it) })
 
 /** A frame with any parameter sets in it taken out: MP4 keeps them in the sample entry only. */
 private fun withoutParameterSets(codec: VideoCodec, data: ByteArray): ByteArray {
-    val units = annexBUnits(data)
+    val units = data.annexBUnits()
     if (units.none { codec.isParameterSet(it) }) return data
     return annexB(units.filter { !codec.isParameterSet(it) })
 }

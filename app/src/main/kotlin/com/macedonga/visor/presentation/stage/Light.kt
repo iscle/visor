@@ -13,6 +13,7 @@ import com.macedonga.visor.presentation.theme.VisorColors
 import kotlin.math.PI
 import kotlin.math.exp
 import kotlin.math.sin
+import kotlinx.coroutines.currentCoroutineContext
 
 /** One mood's light: colour at the heart and at the rim of the pool, how bright, how wide, how it breathes. */
 data class LightLook(
@@ -28,7 +29,7 @@ data class LightLook(
 )
 
 /** Each mood's light: near white, tinted towards a hue of its own. */
-fun lookOf(mood: Mood, c: VisorColors): LightLook = when (mood) {
+fun Mood.look(c: VisorColors): LightLook = when (this) {
     Mood.ABSENT -> LightLook(c.lightCold, c.lightCold, level = 0.05f, spread = 0.7f, warp = 0.1f)
     Mood.FAR -> LightLook(c.lightCold, c.lightCold, level = 0.16f, spread = 0.75f, warp = 0.12f)
     Mood.SEARCHING -> LightLook(
@@ -82,10 +83,10 @@ fun lookOf(mood: Mood, c: VisorColors): LightLook = when (mood) {
 }
 
 /** The add page: a cool light, breathing slowly under the ghost of a pair. */
-fun ghostLook(c: VisorColors): LightLook =
+fun VisorColors.ghostLook(): LightLook =
     LightLook(
-        c.lightCold,
-        c.lightCold,
+        this.lightCold,
+        this.lightCold,
         level = 0.32f,
         spread = 0.8f,
         breathSeconds = 5f,
@@ -199,7 +200,7 @@ fun AnimateLight(frame: LightFrame, look: LightLook) {
     LaunchedEffect(frame) {
         var last = 0L
         while (true) {
-            frame.still = animationsOff()
+            frame.still = currentCoroutineContext().animationsOff()
             withFrameNanos { now ->
                 frame.aim(current.value)
                 val dt = if (last == 0L) 0f else ((now - last) / 1e9f).coerceAtMost(0.05f)

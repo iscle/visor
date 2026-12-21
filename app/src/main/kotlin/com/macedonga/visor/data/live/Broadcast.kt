@@ -91,16 +91,16 @@ class Broadcast(private val scope: CoroutineScope, private val ioDispatcher: Cor
             try {
                 rtmp.connect(scope)
                 // H.264 from the glasses goes out as it is; HEVC goes out as HEVC, or is re-encoded to H.264.
-                val input = configCodec(config)
+                val input = config.configCodec()
                 val out = if (input == VideoCodec.AVC) BroadcastCodec.H264 else target.codec
-                val (width, height) = videoSize(config) ?: (1080 to 1920)
+                val (width, height) = config.videoSize() ?: (1080 to 1920)
                 val audio = audioFormat()
                 rtmp.metadata(width, height, frameRate, out, audio)
                 if (audio != null) rtmp.audioHeader(audio)
                 var base = -1L
                 fun ms(pts: Long) = ((pts - base) / 1000).coerceAtLeast(0)
                 if (out == BroadcastCodec.HEVC) {
-                    rtmp.videoHeader(BroadcastCodec.HEVC, checkNotNull(hvcC(config)) { "the stream's parameter sets do not parse" })
+                    rtmp.videoHeader(BroadcastCodec.HEVC, checkNotNull(config.hvcC()) { "the stream's parameter sets do not parse" })
                 } else if (input == VideoCodec.AVC) {
                     rtmp.videoHeader(BroadcastCodec.H264, checkNotNull(config.avcC()) { "the stream's parameter sets do not parse" })
                 } else {
@@ -110,7 +110,7 @@ class Broadcast(private val scope: CoroutineScope, private val ioDispatcher: Cor
                             csd.avcC()?.let { rtmp.videoHeader(BroadcastCodec.H264, it) }
                             headerSent = true
                         },
-                        onFrame = { f -> if (headerSent && base >= 0) runCatching { rtmp.video(BroadcastCodec.H264, ms(f.ptsUs), f.key, annexBToLengthPrefixed(f.data)) } },
+                        onFrame = { f -> if (headerSent && base >= 0) runCatching { rtmp.video(BroadcastCodec.H264, ms(f.ptsUs), f.key, f.data.annexBToLengthPrefixed()) } },
                     )
                 }
                 _state.update { it.copy(phase = BroadcastPhase.LIVE, since = if (it.since == 0L) System.currentTimeMillis() else it.since, problem = "") }
@@ -129,7 +129,7 @@ class Broadcast(private val scope: CoroutineScope, private val ioDispatcher: Cor
                                 check(!transcoder.failed) { "the phone's H.264 encoder stopped" }
                                 transcoder.feed(item.frame)
                             } else {
-                                val units = annexBToLengthPrefixed(item.frame.data, dropParameterSets = out == BroadcastCodec.HEVC)
+                                val units = item.frame.data.annexBToLengthPrefixed(dropParameterSets = out == BroadcastCodec.HEVC)
                                 rtmp.video(out, ms(item.frame.ptsUs), item.frame.isKey, units)
                             }
                             sent += item.frame.data.size

@@ -144,7 +144,7 @@ class ClassicBond @Inject constructor(
         if (state.link != LinkState.READY || target == null || address == null) throw Stop(
             BondReason.NOT_CONNECTED
         )
-        if (!isDisplayBuild(state.info?.build)) throw Stop(BondReason.UNSUPPORTED)
+        if (!(state.info?.build).isDisplayBuild()) throw Stop(BondReason.UNSUPPORTED)
         val classic = state.info?.btcAddress.orEmpty().uppercase()
         if (!BluetoothAdapter.checkBluetoothAddress(classic)) throw Stop(BondReason.NO_ADDRESS)
         if (!nearby.enabled) throw Stop(BondReason.BLUETOOTH_OFF)

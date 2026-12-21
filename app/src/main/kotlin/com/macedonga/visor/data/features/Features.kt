@@ -115,7 +115,7 @@ class Features @Inject constructor(
             val marks =
                 combine(checking, refused, restart, problem) { c, f, r, p -> Marks(c, f, r, p) }
             val device =
-                connection.state.map { parseBuild(it.info?.build)?.device }.distinctUntilChanged()
+                connection.state.map { (it.info?.build).parseBuild()?.device }.distinctUntilChanged()
             combine(config.state, settings.state, queued, marks, device) { c, s, q, m, d ->
                 FeaturesState(
                     standings = Feature.entries.associateWith {
@@ -151,7 +151,7 @@ class Features @Inject constructor(
 
     override fun set(feature: Feature, on: Boolean): Boolean {
         if (!ready) return false
-        val gates = feature.gatesFor(parseBuild(connection.state.value.info?.build)?.device)
+        val gates = feature.gatesFor((connection.state.value.info?.build).parseBuild()?.device)
         if (gates.any { it is Gate.Config } && config.state.value.params.isEmpty()) return false
         problem.value = null
         refused.update { it - feature }
@@ -162,9 +162,7 @@ class Features @Inject constructor(
                     val want =
                         if (on) gate.on else gate.off ?: settings.catalogue[gate.key]?.default
                         ?: continue
-                    if (!same(
-                            settings.catalogue[gate.key]?.kind,
-                            settings.value(gate.key),
+                    if (!(settings.catalogue[gate.key]?.kind).same(settings.value(gate.key),
                             want
                         )
                     ) settings.write(gate.key, want)
@@ -206,9 +204,7 @@ class Features @Inject constructor(
     }
 
     override fun holdStartsFocus(s: SettingsState): Boolean =
-        same(
-            settings.catalogue[HOLD_KEY]?.kind,
-            s.pending[HOLD_KEY] ?: s.stored[HOLD_KEY] ?: settings.catalogue[HOLD_KEY]?.default,
+        (settings.catalogue[HOLD_KEY]?.kind).same(s.pending[HOLD_KEY] ?: s.stored[HOLD_KEY] ?: settings.catalogue[HOLD_KEY]?.default,
             HOLD_FOCUS
         )
 
@@ -242,11 +238,9 @@ class Features @Inject constructor(
         // Already what the glasses hold and what Visor last sent: nothing to write.
         val changes = batch.filterNot { (k, v) ->
             c.reported[k]?.let {
-                matches(
-                    it,
-                    v
+                it.matches(v
                 )
-            } == true && c.values[k]?.let { matches(it, v) } == true
+            } == true && c.values[k]?.let { it.matches(v) } == true
         }
         val features = synchronized(turning) { turning.toMap().also { turning.clear() } }
         // A key flipped again meanwhile stays for the next table.
@@ -264,7 +258,7 @@ class Features @Inject constructor(
         if (!verify() || wearing != pair) return
         val after = config.state.value
         val missed =
-            changes.filterNot { (k, v) -> after.reported[k]?.let { matches(it, v) } == true }.keys
+            changes.filterNot { (k, v) -> after.reported[k]?.let { it.matches(v) } == true }.keys
         val failed =
             features.keys.filter { f -> f.gates.any { it is Gate.Config && it.name in missed } }
         if (failed.isNotEmpty()) refused.update { it + failed }
@@ -299,7 +293,7 @@ class Features @Inject constructor(
 
     /** What a switch goes back to: Meta's own value from before Visor's first write, else the opposite. */
     private fun offValue(gate: Gate.Config): Any? {
-        config.state.value.baseline?.get(gate.name)?.takeIf { !matches(it, gate.on) }
+        config.state.value.baseline?.get(gate.name)?.takeIf { !it.matches(gate.on) }
             ?.let { return it }
         return (gate.on as? Boolean)?.not()
     }
@@ -321,9 +315,7 @@ class Features @Inject constructor(
         if (configs.any { g ->
                 c.values[g.name]?.let { v ->
                     c.reported[g.name]?.let {
-                        matches(
-                            it,
-                            v
+                        it.matches(v
                         )
                     } != true
                 } == true
@@ -334,9 +326,7 @@ class Features @Inject constructor(
         val switches = configs.filterNot { it.floor }
         val on = switches.count { g -> g.holds(c.reported[g.name]) } +
                 sets.count { g ->
-                    same(
-                        settings.catalogue[g.key]?.kind,
-                        s.stored[g.key] ?: settings.catalogue[g.key]?.default,
+                    (settings.catalogue[g.key]?.kind).same(s.stored[g.key] ?: settings.catalogue[g.key]?.default,
                         g.on
                     )
                 }
@@ -357,9 +347,7 @@ class Features @Inject constructor(
         gates.all { g ->
             when (g) {
                 is Gate.Config -> g.holds(q[g.name] ?: c.values[g.name])
-                is Gate.Setting -> same(
-                    settings.catalogue[g.key]?.kind,
-                    s.pending[g.key] ?: s.stored[g.key] ?: settings.catalogue[g.key]?.default,
+                is Gate.Setting -> (settings.catalogue[g.key]?.kind).same(s.pending[g.key] ?: s.stored[g.key] ?: settings.catalogue[g.key]?.default,
                     g.on
                 )
             }

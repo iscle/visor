@@ -9,7 +9,7 @@ const val VOICE_KEY = "assistant_voice_id"
 internal const val PHONE_PREFIX = "3p_"
 
 /** A voice of a phone language: the phone hears and speaks for the glasses. */
-fun isPhoneVoice(id: String?): Boolean = id?.startsWith(PHONE_PREFIX) == true
+fun String?.isPhoneVoice(): Boolean = this?.startsWith(PHONE_PREFIX) == true
 
 /** A locale's own name, in itself: "Русский (Россия)". */
 fun Locale.ownName(): String = getDisplayName(this).replaceFirstChar { it.titlecase(this) }
@@ -22,7 +22,7 @@ data class GlassesVoice(val id: String, val toneId: Int, val name: String? = nul
  * Meta's language feature; null for the built-in language and phone-based partner languages.
  */
 data class GlassesLanguage(val locale: String, val pack: String?, val voices: List<GlassesVoice>, val defaultVoice: String) {
-    val partner: Boolean get() = isPhoneVoice(defaultVoice)
+    val partner: Boolean get() = defaultVoice.isPhoneVoice()
     val javaLocale: Locale get() = Locale.forLanguageTag(locale.replace('_', '-'))
 
     /** Its own name, in itself: "Italiano (Italia)". */
@@ -87,8 +87,8 @@ val PARTNER_LANGUAGES: List<GlassesLanguage> = listOf(
 }
 
 /** The native or partner language a confirmed voice id belongs to. */
-fun languageOfVoice(voiceId: String?): GlassesLanguage? {
-    val locale = voiceId?.removePrefix(PHONE_PREFIX)?.substringBefore('.') ?: return null
-    val languages = if (isPhoneVoice(voiceId)) PARTNER_LANGUAGES else GLASSES_LANGUAGES
+fun String?.languageOfVoice(): GlassesLanguage? {
+    val locale = this?.removePrefix(PHONE_PREFIX)?.substringBefore('.') ?: return null
+    val languages = if (this.isPhoneVoice()) PARTNER_LANGUAGES else GLASSES_LANGUAGES
     return languages.firstOrNull { it.locale == locale }
 }

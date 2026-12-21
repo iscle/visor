@@ -44,9 +44,10 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.IntOffset
 import com.macedonga.visor.presentation.common.animationsOff
-import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.launch
 
 /** Where a screen wants the pair: the stage's box on the window, the pair scaled about [pivotX], [pivotY] and moved down by [shift]. */
 class StagePlace {
@@ -239,7 +240,7 @@ fun SharedStage(stage: StageHolder, shown: Boolean) {
     LaunchedEffect(stage) {
         snapshotFlow { stage.travelling }.collect {
             while (stage.travelling) {
-                val still = animationsOff()
+                val still = currentCoroutineContext().animationsOff()
                 withFrameNanos { stage.step(it, still) }
             }
         }

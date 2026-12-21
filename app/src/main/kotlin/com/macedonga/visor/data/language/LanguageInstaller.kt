@@ -121,7 +121,7 @@ class LanguageInstaller @Inject constructor(
         // The voice in use says its language is there.
         scope.launch {
             settings.state.collect {
-                languageOfVoice(settings.value(VOICE_KEY))?.takeUnless { it.partner }
+                settings.value(VOICE_KEY).languageOfVoice()?.takeUnless { it.partner }
                     ?.let { markInstalled(it.locale) }
             }
         }
@@ -216,7 +216,7 @@ class LanguageInstaller @Inject constructor(
                     error is NoSpace -> LanguageError(
                         error.message.orEmpty(),
                         R.string.language_err_space,
-                        sizeWords(context, error.bytes)
+                        context.sizeWords(error.bytes)
                     )
 
                     step == LanguageWork.Step.SENDING -> LanguageError(
@@ -251,7 +251,7 @@ class LanguageInstaller @Inject constructor(
 
     override fun use(voice: GlassesVoice) {
         if (job?.isActive == true) return
-        val language = languageOfVoice(voice.id) ?: return
+        val language = voice.id.languageOfVoice() ?: return
         // A voice on the glasses: its row shows the switch and a refusal, as the glasses report them.
         if (!language.partner) {
             settings.write(VOICE_KEY, voice.id)
@@ -273,8 +273,8 @@ class LanguageInstaller @Inject constructor(
     }
 
     internal suspend fun checkPhone(voiceId: String): Boolean {
-        if (!isPhoneVoice(voiceId)) return true
-        val language = languageOfVoice(voiceId) ?: error("unknown phone voice: $voiceId")
+        if (!voiceId.isPhoneVoice()) return true
+        val language = voiceId.languageOfVoice() ?: error("unknown phone voice: $voiceId")
         val locale = language.javaLocale
         val voice = Voice(context, defaultDispatcher = defaultDispatcher)
         return try {
@@ -344,7 +344,7 @@ class LanguageInstaller @Inject constructor(
     suspend fun offersFor(features: List<String>): List<PackOffer> {
         val info = connection.state.value.info
             ?: error("connect the glasses once, so they say which they are")
-        val build = parseBuild(info.build)?.takeIf { it.firmware.isNotEmpty() }
+        val build = info.build.parseBuild()?.takeIf { it.firmware.isNotEmpty() }
             ?: error("the glasses' build is unknown")
         return login.source.withToken { token ->
             packOffers(

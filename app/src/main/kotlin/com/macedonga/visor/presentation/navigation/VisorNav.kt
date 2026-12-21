@@ -49,7 +49,7 @@ import kotlinx.coroutines.flow.Flow
 @Composable
 fun VisorNav(markAtLaunch: Boolean, launch: Place? = null, model: NavViewModel = hiltViewModel()) {
     // The launch place is in the first back stack, so the first frame is already it.
-    val nav = rememberNavigator { startOf(model.firstRun, launch) }
+    val nav = rememberNavigator { launch.startKeys(model.firstRun) }
     val stage = rememberStageHolder(markAtLaunch)
     val haptics = rememberHaptics()
     LaunchedEffect(stage) { if (stage.intro.showing) stage.intro.play { haptics.tick(0.4f) } }
@@ -92,18 +92,18 @@ private fun OpenPlaces(nav: Navigator, updatePage: () -> String?, launch: Place?
     val activity = LocalActivity.current as? ComponentActivity ?: return
     val open by rememberUpdatedState { place: Place ->
         // The update notification comes here, not to the browser: a PendingIntent stays explicit.
-        keyOf(place)?.let(nav::show) ?: updatePage()?.let { openLink(context, it) }
+        place.navKey()?.let(nav::show) ?: updatePage()?.let { context.openLink(it) }
     }
     // Saveable: once, not again after the process comes back.
     var linkOpened by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) {
-        if (launch != null && keyOf(launch) == null && !linkOpened) {
+        if (launch != null && launch.navKey() == null && !linkOpened) {
             linkOpened = true
             open(launch)
         }
     }
     DisposableEffect(activity) {
-        val listener = Consumer<Intent> { intent -> placeOf(intent)?.let(open) }
+        val listener = Consumer<Intent> { intent -> intent.place()?.let(open) }
         activity.addOnNewIntentListener(listener)
         onDispose { activity.removeOnNewIntentListener(listener) }
     }

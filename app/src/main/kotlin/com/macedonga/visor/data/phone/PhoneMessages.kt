@@ -113,9 +113,7 @@ class PhoneMessages @Inject constructor(
             ), reply, connection
         )
         // The texts' requests carry a provider number in field 1, which leaves the envelope without an id.
-        if (type in RPC_TYPES && envelope != null && envelope.requestId.isNotEmpty() && isDisplayBuild(
-                glasses.get().state.value.info?.build
-            )
+        if (type in RPC_TYPES && envelope != null && envelope.requestId.isNotEmpty() && (glasses.get().state.value.info?.build).isDisplayBuild()
         ) {
             return nativeRpc(envelope, type, reply, connection)
         }

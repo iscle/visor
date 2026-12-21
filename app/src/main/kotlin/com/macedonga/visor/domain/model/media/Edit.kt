@@ -5,14 +5,6 @@ import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.sin
 
-/** How much a w×h image turned by [degrees] has to grow to cover its own frame with no empty corners. */
-fun coverScale(w: Float, h: Float, degrees: Float): Float {
-    val r = Math.toRadians(abs(degrees).toDouble())
-    val c = cos(r).toFloat()
-    val s = sin(r).toFloat()
-    return max((w * c + h * s) / w, (w * s + h * c) / h)
-}
-
 /** How a photo was changed in Visor: which instant of a live photo, the straightening angle, the crop. */
 data class Edit(
     /** The clip's frame used as the photo, or null for the still itself. */
@@ -26,6 +18,14 @@ data class Edit(
 
     companion object {
         val FULL = listOf(0f, 0f, 1f, 1f)
+
+        /** How much a w×h image turned by [degrees] has to grow to cover its own frame with no empty corners. */
+        fun coverScale(w: Float, h: Float, degrees: Float): Float {
+            val r = Math.toRadians(abs(degrees).toDouble())
+            val c = cos(r).toFloat()
+            val s = sin(r).toFloat()
+            return max((w * c + h * s) / w, (w * s + h * c) / h)
+        }
     }
 }
 

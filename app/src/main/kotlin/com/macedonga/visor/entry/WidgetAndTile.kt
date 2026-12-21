@@ -9,7 +9,7 @@ import javax.inject.Inject
 /** Pushes each change to the widget and the Quick Settings tile. */
 class WidgetAndTile @Inject constructor(@ApplicationContext private val context: Context) : OutsideSurfaces {
     override suspend fun show(glimpse: Glimpse) {
-        showWidgets(context, glimpse)
+        context.showWidgets(glimpse)
         GlassesTile.ask(context)
     }
 }

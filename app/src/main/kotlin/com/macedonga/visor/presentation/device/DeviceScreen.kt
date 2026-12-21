@@ -66,7 +66,7 @@ fun DeviceScreen(model: DeviceViewModel = hiltViewModel()) {
                             row {
                                 ValueRow(
                                     stringResource(R.string.diag_battery_temp),
-                                    temperatureWords(b.temperatureC, decimals = 1),
+                                    b.temperatureC.temperatureWords(decimals = 1),
                                     onClick = null
                                 )
                             }

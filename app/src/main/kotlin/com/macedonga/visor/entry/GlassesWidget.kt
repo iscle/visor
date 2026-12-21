@@ -28,8 +28,8 @@ import com.macedonga.visor.domain.model.media.PhoneShot
 import com.macedonga.visor.domain.model.setup.Place
 import com.macedonga.visor.presentation.home.countWords
 import com.macedonga.visor.presentation.home.momentDay
-import com.macedonga.visor.presentation.home.moodWords
-import com.macedonga.visor.presentation.stage.lookOf
+import com.macedonga.visor.presentation.home.words
+import com.macedonga.visor.presentation.stage.look
 import com.macedonga.visor.presentation.theme.VisorColors
 import com.macedonga.visor.util.contentUri
 import dagger.hilt.android.AndroidEntryPoint
@@ -56,7 +56,7 @@ class GlassesWidget : AppWidgetProvider() {
         outside.scope.launch {
             try {
                 outside.refresh()
-                showWidgets(context, outside.glimpse.value)
+                context.showWidgets(outside.glimpse.value)
             } finally {
                 pending.finish()
             }
@@ -65,13 +65,13 @@ class GlassesWidget : AppWidgetProvider() {
 }
 
 /** Draw [glimpse] into every widget on the home screen: small and wide both, the launcher picks by size. */
-suspend fun showWidgets(context: Context, glimpse: Glimpse) {
-    val manager = AppWidgetManager.getInstance(context)
-    val ids = manager.getAppWidgetIds(ComponentName(context, GlassesWidget::class.java))
+suspend fun Context.showWidgets(glimpse: Glimpse) {
+    val manager = AppWidgetManager.getInstance(this)
+    val ids = manager.getAppWidgetIds(ComponentName(this, GlassesWidget::class.java))
     if (ids.isEmpty()) return
-    val cover = coverOf(context, glimpse.moment)
+    val cover = coverOf(this, glimpse.moment)
     for (id in ids) {
-        val views = RemoteViews(mapOf(SizeF(110f, 110f) to views(context, glimpse, null), SizeF(WIDE_DP, 110f) to views(context, glimpse, cover)))
+        val views = RemoteViews(mapOf(SizeF(110f, 110f) to views(this, glimpse, null), SizeF(WIDE_DP, 110f) to views(this, glimpse, cover)))
         runCatching { manager.updateAppWidget(id, views) }.onFailure { Log.w("Visor", "widget update failed", it) }
     }
 }
@@ -82,7 +82,7 @@ private fun views(context: Context, g: Glimpse, cover: Cover?): RemoteViews {
     val v = RemoteViews(context.packageName, if (wide) R.layout.widget_glasses_wide else R.layout.widget_glasses)
     v.setImageViewBitmap(R.id.glow, glow(g.mood, wide))
     v.setViewVisibility(R.id.dot, if (g.mood == Mood.RECORDING) View.VISIBLE else View.GONE)
-    v.setTextViewText(R.id.mood, context.getString(moodWords(g.mood)))
+    v.setTextViewText(R.id.mood, context.getString(g.mood.words()))
     val battery = g.glasses
     if (battery != null) {
         v.setViewVisibility(R.id.battery_row, View.VISIBLE)
@@ -120,10 +120,10 @@ private fun moment(context: Context, v: RemoteViews, moment: List<PhoneShot>, co
     }
     v.setImageViewBitmap(R.id.photo, cover.bitmap)
     v.setViewVisibility(R.id.scrim, View.VISIBLE)
-    v.setTextViewText(R.id.moment_day, momentDay(context, shot.takenAt))
+    v.setTextViewText(R.id.moment_day, context.momentDay(shot.takenAt))
     v.setTextColor(R.id.moment_day, context.getColor(R.color.text_primary))
     val photos = moment.count { !it.video }
-    v.setTextViewText(R.id.moment_counts, countWords(context.resources, photos, moment.size - photos).joinToString(" · "))
+    v.setTextViewText(R.id.moment_counts, context.resources.countWords(photos, moment.size - photos).joinToString(" · "))
     v.setViewVisibility(R.id.moment_counts, View.VISIBLE)
     v.setOnClickPendingIntent(R.id.moment, open(context, Place.GALLERY))
 }
@@ -152,7 +152,7 @@ private val glows = ConcurrentHashMap<Pair<Mood, Boolean>, Bitmap>()
 
 /** [mood]'s stage light as a 96 px pool, left of centre when [wide]; the launcher scales it up. */
 private fun glow(mood: Mood, wide: Boolean): Bitmap = glows.getOrPut(mood to wide) {
-    val look = lookOf(mood, VisorColors())
+    val look = mood.look(VisorColors())
     val h = 96
     val w = if (wide) h * 2 else h
     val strength = 0.12f + 0.36f * sqrt(look.level)

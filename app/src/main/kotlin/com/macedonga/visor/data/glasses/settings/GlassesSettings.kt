@@ -131,13 +131,13 @@ class GlassesSettings @Inject constructor(private val connection: GlassesConnect
                     retried.clear()
                     writtenAt.clear()
                     peers.clear()
-                    _state.value = SettingsState(pair = serial, product = productId(connection.state.value.takeIf { it.target?.serial == serial }?.info?.build))
+                    _state.value = SettingsState(pair = serial, product = (connection.state.value.takeIf { it.target?.serial == serial }?.info?.build).productId())
                 }
             }
         }
         scope.launch {
             connection.state.map { it.target?.serial to it.info?.build }.distinctUntilChanged().collect { (_, build) ->
-                productId(build)?.let { id -> _state.update { it.copy(product = id) } }
+                build.productId()?.let { id -> _state.update { it.copy(product = id) } }
             }
         }
         // These two listen before the first read can ask anything.
@@ -274,7 +274,7 @@ class GlassesSettings @Inject constructor(private val connection: GlassesConnect
             writeDrive(ASSISTANT_ENABLED, "true")
         }
         // The Meta app turns two-stage stabilization on at every connect for these models; off, video is not stabilized.
-        if (full && finished && _state.value.product in TWO_STAGE_EIS_PRODUCTS && !asBool(value(TWO_STAGE_EIS))) {
+        if (full && finished && _state.value.product in TWO_STAGE_EIS_PRODUCTS && !value(TWO_STAGE_EIS).asBool()) {
             say("Turning on two-stage video stabilization, as the Meta app does")
             writeQuietly(TWO_STAGE_EIS, "true")
         }
@@ -307,7 +307,7 @@ class GlassesSettings @Inject constructor(private val connection: GlassesConnect
 
         val now = System.currentTimeMillis()
         val pending = _state.value.pending
-        val settled = pending.filter { (key, want) -> same(catalogue[key]?.kind, stored[key] ?: catalogue[key]?.default, want) }
+        val settled = pending.filter { (key, want) -> (catalogue[key]?.kind).same(stored[key] ?: catalogue[key]?.default, want) }
         val kept = pending.keys.filter { it !in settled && now - (writtenAt[it] ?: now) > SETTLE_MILLIS }
         settled.forEach { (key, want) -> say("$key is now ${shown(key, want)}") }
         kept.forEach { key -> say("The glasses kept $key at ${shown(key, stored[key] ?: catalogue[key]?.default)}") }
@@ -367,7 +367,7 @@ class GlassesSettings @Inject constructor(private val connection: GlassesConnect
 
     private suspend fun onReply(reply: SyncReply, link: DataXConnection) {
         // The Display starts syncs of its own after a change on it; Visor answers them as the responder.
-        if (isDisplayBuild(connection.state.value.info?.build)) {
+        if ((connection.state.value.info?.build).isDisplayBuild()) {
             val now = System.currentTimeMillis()
             peers.values.removeIf { now - it.at > PEER_MILLIS }
             if (reply.round == 0L && sync?.waiting?.containsKey(reply.requestId) != true) return answerPeer(reply, link)
@@ -443,7 +443,7 @@ class GlassesSettings @Inject constructor(private val connection: GlassesConnect
 fun SettingInfo.encodeWrite(value: String): ByteArray? {
     val field = this.field ?: return null
     val written = when (this.kind) {
-        Kind.BOOL -> ProtoField(field, WireFormat.WIRETYPE_VARINT, varint = if (asBool(value)) 1 else 0)
+        Kind.BOOL -> ProtoField(field, WireFormat.WIRETYPE_VARINT, varint = if (value.asBool()) 1 else 0)
         Kind.INT -> value.trim().toLongOrNull()?.let { ProtoField(field, WireFormat.WIRETYPE_VARINT, varint = it) }
         Kind.STR -> ProtoField(field, WireFormat.WIRETYPE_LENGTH_DELIMITED, bytes = value.encodeToByteArray())
         // SettingsSyncData keeps these as double.
@@ -452,7 +452,7 @@ fun SettingInfo.encodeWrite(value: String): ByteArray? {
         }
         else -> null
     }
-    return written?.let { encodeProto(listOf(it)) }
+    return written?.let { listOf(it).encodeProto() }
 }
 
 private fun loadCatalogue(): Map<String, SettingInfo> {

@@ -1,7 +1,6 @@
 package com.macedonga.visor.data.glasses.settings
 
 import com.google.flatbuffers.FlexBuffersBuilder
-import com.macedonga.visor.domain.model.settings.number
 import java.nio.ByteBuffer
 
 /**

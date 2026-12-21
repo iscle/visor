@@ -307,19 +307,19 @@ class PhoneLine @Inject constructor(
                 )
                 else "%.0f km/h".format(Locale.ROOT, f.windKmh)
             val now =
-                "${f.place}, from Open-Meteo: now ${temperatureWords(f.celsius)}, feels like ${
-                    temperatureWords(f.feels)
+                "${f.place}, from Open-Meteo: now ${f.celsius.temperatureWords()}, feels like ${
+                    f.feels.temperatureWords()
                 }, ${f.sky.words}, " +
                         "wind $wind, humidity ${f.humidity}%."
             val hours =
-                f.hours.joinToString(", ") { "${it.time.format(HOUR)} ${temperatureWords(it.celsius)} ${it.sky.words}" }
+                f.hours.joinToString(", ") { "${it.time.format(HOUR)} ${it.celsius.temperatureWords()} ${it.sky.words}" }
             val daily = f.days.mapIndexed { i, d ->
                 val day = when (i) {
                     0 -> "Today"
                     1 -> "Tomorrow"
                     else -> d.date.format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH))
                 }
-                "$day: ${d.sky.words}, high ${temperatureWords(d.high)}, low ${temperatureWords(d.low)}" + d.rain?.let { ", rain chance $it%" }
+                "$day: ${d.sky.words}, high ${d.high.temperatureWords()}, low ${d.low.temperatureWords()}" + d.rain?.let { ", rain chance $it%" }
                     .orEmpty()
             }
             HandsetDone((listOf(now) + listOfNotNull(hours.ifEmpty { null }

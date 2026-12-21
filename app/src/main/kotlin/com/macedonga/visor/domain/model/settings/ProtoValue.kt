@@ -22,9 +22,9 @@ class ProtoSchema(
 class ProtoFieldSpec(val number: Int, val label: String, val type: String, val ref: String?, val repeated: Boolean)
 
 /** The layout [o] holds, or null when it maps nothing. */
-fun parseSchema(o: JsonObject): ProtoSchema? {
-    if (o["messages"] !is JsonObject) return null
-    val schema = VisorJson.decodeFromJsonElement<SchemaJson>(o)
+fun JsonObject.toProtoSchema(): ProtoSchema? {
+    if (this["messages"] !is JsonObject) return null
+    val schema = VisorJson.decodeFromJsonElement<SchemaJson>(this)
     return ProtoSchema(
         root = schema.root.ifEmpty { return null },
         messages = schema.messages.mapValues { (_, fields) -> fields.map { ProtoFieldSpec(it.number, it.label, it.type, it.ref.ifEmpty { null }, it.repeated) } },

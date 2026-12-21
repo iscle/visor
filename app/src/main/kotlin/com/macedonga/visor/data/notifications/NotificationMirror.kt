@@ -396,7 +396,7 @@ class NotificationMirror @Inject constructor(
     private fun ready() = connection.state.value.link == LinkState.READY
 
     // The Display mirrors the phone's texts and removals too; other glasses get them over Bluetooth already.
-    private fun display() = isDisplayBuild(connection.state.value.info?.build)
+    private fun display() = (connection.state.value.info?.build).isDisplayBuild()
 
     // Nothing ongoing, no group summaries, nothing empty or below default
     // importance, and not the dialer, whose calls reach the glasses by Bluetooth already.

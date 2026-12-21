@@ -112,7 +112,7 @@ enum class Need(val title: Int, val why: Int) {
     }
 }
 
-fun missingNeeds(context: Context): List<Need> = Need.entries.filter { !it.granted(context) }
+fun Context.missingNeeds(): List<Need> = Need.entries.filter { !it.granted(this@missingNeeds) }
 
 // A browser or a file manager installed it, not a store or adb.
 private fun installedFromFile(context: Context): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
@@ -132,7 +132,7 @@ fun PhoneAccessScreen(model: PhoneAccessViewModel = hiltViewModel()) {
         val need = asked
         if (need != null && !need.granted(context) && need.ask(context).isNotEmpty() && it.values.none { ok -> ok } &&
             it.keys.all { p -> activity?.shouldShowRequestPermissionRationale(p) == false }
-        ) openAppPage(context)
+        ) context.openAppPage()
         tick++
     }
     val companion = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { tick++ }
@@ -160,7 +160,7 @@ fun PhoneAccessScreen(model: PhoneAccessViewModel = hiltViewModel()) {
                                         need == Need.COMPANION -> context.associateCompanion(
                                             model.address(), { companion.launch(IntentSenderRequest.Builder(it).build()) }, { tick++ },
                                         )
-                                        need == Need.LISTENER -> openListenerPage(context)
+                                        need == Need.LISTENER -> context.openListenerPage()
                                         else -> launcher.launch(ask)
                                     }
                                 }, modifier = Modifier.padding(start = 12.dp))

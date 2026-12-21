@@ -52,8 +52,8 @@ data class FeaturesState(
 internal const val HOLD_KEY = "tap_and_hold_mapping"
 
 /** A value as the glasses report it against the one a feature wants: 1 and 1L, "true" and true. */
-internal fun matches(have: Any, want: Any): Boolean = when (want) {
-    is Boolean -> have == want || have.toString().equals(want.toString(), ignoreCase = true)
-    is Number -> (have as? Number)?.toDouble() == want.toDouble() || have.toString() == want.toString()
-    else -> have.toString() == want.toString()
+internal fun Any.matches(want: Any): Boolean = when (want) {
+    is Boolean -> this == want || this.toString().equals(want.toString(), ignoreCase = true)
+    is Number -> (this as? Number)?.toDouble() == want.toDouble() || this.toString() == want.toString()
+    else -> this.toString() == want.toString()
 }

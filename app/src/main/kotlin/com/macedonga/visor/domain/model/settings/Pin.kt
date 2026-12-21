@@ -17,10 +17,10 @@ object PinId {
     fun feature(id: String) = "f:$id"
 }
 
-fun pinOf(id: String): Pin? = when {
-    id.startsWith("g:") -> GlassesPin(id.drop(2))
-    id.startsWith("v:") -> TogglePin(id.drop(2))
-    id.startsWith("f:") -> FeaturePin(id.drop(2))
+fun String.toPin(): Pin? = when {
+    this.startsWith("g:") -> GlassesPin(this.drop(2))
+    this.startsWith("v:") -> TogglePin(this.drop(2))
+    this.startsWith("f:") -> FeaturePin(this.drop(2))
     else -> null
 }
 

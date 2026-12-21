@@ -6,7 +6,6 @@ import com.macedonga.visor.data.glasses.settings.PushObject
 import com.macedonga.visor.data.glasses.settings.RlDriveResponder
 import com.macedonga.visor.data.glasses.settings.SVC_RLDRIVE
 import com.macedonga.visor.data.glasses.settings.SyncReply
-
 import com.macedonga.visor.data.glasses.settings.encodeWrite
 import com.macedonga.visor.data.glasses.settings.rlDriveChunks
 import com.macedonga.visor.data.glasses.settings.syncRequest
@@ -19,9 +18,9 @@ import com.macedonga.visor.data.proto.meta.media.stream.proto.copy
 import com.macedonga.visor.data.proto.meta.media.stream.proto.videoConfig
 import com.macedonga.visor.data.proto.meta.rldrive.core.message.RLDriveMessage
 import com.macedonga.visor.domain.model.settings.Kind
+import com.macedonga.visor.domain.model.settings.ProtoField
 import com.macedonga.visor.domain.model.settings.SettingInfo
 import com.macedonga.visor.domain.model.settings.encodeProto
-import com.macedonga.visor.domain.model.settings.number
 import com.macedonga.visor.domain.model.settings.parseProto
 import org.junit.Assert.*
 import org.junit.Test
@@ -108,10 +107,10 @@ class StreamAndSettingsBytesTest {
     @Test
     fun `an edited message keeps every field, its order and what it does not know`() {
         val raw = ("0801" + "08ffffffffffffffffff01" + "12020102" + "2100000000000000ff" + "1d00000080" + "1200" + "f8ffffff0f01").hexToByteArray()
-        val fields = parseProto(raw)!!
+        val fields = raw.parseProto()!!
         assertEquals(listOf(1, 1, 2, 4, 3, 2, 536_870_911), fields.map { it.number }); assertEquals(-1, fields[1].varint)
-        assertArrayEquals(raw, encodeProto(fields))
-        for (bad in listOf("08", "1205", "0b", "0001", "210000", "1d00", "12ffffffffffffffffff01")) assertNull(bad, parseProto(bad.hexToByteArray()))
-        assertEquals(0, encodeProto(emptyList()).size)
+        assertArrayEquals(raw, fields.encodeProto())
+        for (bad in listOf("08", "1205", "0b", "0001", "210000", "1d00", "12ffffffffffffffffff01")) assertNull(bad, bad.hexToByteArray().parseProto())
+        assertEquals(0, emptyList<ProtoField>().encodeProto().size)
     }
 }

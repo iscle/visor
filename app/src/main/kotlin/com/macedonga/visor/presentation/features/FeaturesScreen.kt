@@ -292,7 +292,7 @@ internal fun NowCard(
     }
 }
 
-internal fun signed(n: Int) = if (n > 0) "+$n" else "$n"
+internal fun Int.signed() = if (this > 0) "+$this" else "$this"
 
 /** The line under a feature's name, if any, and whether it is bad news. */
 @Composable

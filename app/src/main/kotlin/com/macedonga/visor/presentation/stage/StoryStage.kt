@@ -43,6 +43,7 @@ import com.macedonga.visor.presentation.theme.Visor
 import kotlin.math.exp
 import kotlin.math.max
 import kotlin.math.sin
+import kotlinx.coroutines.currentCoroutineContext
 
 /** What a guided screen asks of the pair: a turn, a sway while the glasses work, and sound at one part. */
 class StageCue {
@@ -100,7 +101,7 @@ private fun StoryStage(
         var last = 0L
         val pose = stage.pose
         while (true) {
-            val still = animationsOff()
+            val still = currentCoroutineContext().animationsOff()
             withFrameNanos { t ->
                 val dt = if (last == 0L) 0f else ((t - last) / 1e9f).coerceAtMost(0.05f)
                 last = t

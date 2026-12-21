@@ -79,7 +79,6 @@ import com.macedonga.visor.R
 import com.macedonga.visor.domain.model.media.CaptureType
 import com.macedonga.visor.domain.model.media.Edit
 import com.macedonga.visor.domain.model.media.SensorReading
-import com.macedonga.visor.domain.model.media.coverScale
 import com.macedonga.visor.presentation.common.VisorIcons
 import com.macedonga.visor.presentation.common.asHeading
 import com.macedonga.visor.presentation.common.rememberHaptics
@@ -500,7 +499,7 @@ private fun VideoBar(playback: Playback, modifier: Modifier) {
             { if (playback.playing) playback.pause() else playback.play(fromStart = playback.positionMs >= playback.durationMs - 50) },
             size = 48.dp,
         )
-        Text(duration((fraction * playback.durationMs).toLong()), style = TABULAR, color = colors.textPrimary, modifier = Modifier.width(44.dp))
+        Text(((fraction * playback.durationMs).toLong()).durationWords(), style = TABULAR, color = colors.textPrimary, modifier = Modifier.width(44.dp))
         BoxWithConstraints(
             Modifier
                 .weight(1f)
@@ -530,7 +529,7 @@ private fun VideoBar(playback: Playback, modifier: Modifier) {
                     .background(Color.White),
             )
         }
-        Text(duration(playback.durationMs), style = TABULAR, color = colors.textSecondary, modifier = Modifier.padding(start = 10.dp))
+        Text(playback.durationMs.durationWords(), style = TABULAR, color = colors.textSecondary, modifier = Modifier.padding(start = 10.dp))
     }
 }
 
@@ -547,7 +546,7 @@ private fun Modifier.cutLike(edit: Edit): Modifier {
         layout(constraints.maxWidth, constraints.maxHeight) { placeable.place((-l * fullW).roundToInt(), (-t * fullH).roundToInt()) }
     }.graphicsLayer {
         rotationZ = edit.angle
-        val s = coverScale(size.width, size.height, edit.angle)
+        val s = Edit.coverScale(size.width, size.height, edit.angle)
         scaleX = s
         scaleY = s
     }

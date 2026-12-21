@@ -871,7 +871,7 @@ class LiveStream(
             event.serviceId == SVC_STATUS && event.messageType == SnApp.MT_START_APP_RESPONSE ->
                 startAnswer?.complete(CompanionDeviceStartAppResponse.parseFrom(event.payload).errorCodeValue)
             event.serviceId == SVC_STATUS && event.messageType.isDeviceStateType() -> runCatching {
-                val display = isDisplayBuild(connection.state.value.info?.build)
+                val display = (connection.state.value.info?.build).isDisplayBuild()
                 _device.update { event.payload.decodeDeviceStatePush(display, it ?: DeviceState()) }
             }
             // Airship, whose receiver reports for itself; everything else goes in the log, once per service.
@@ -1045,7 +1045,7 @@ class LiveStream(
             }
             StreamReceiver.CODEC_CONFIGURATION_UPDATE_REQUEST -> {
                 val update = CodecConfigurationUpdateRequest.parseFrom(message.payload)
-                say("Codec config, type ${update.typeValue}, ${update.config.size()} bytes, NAL types ${nalTypes(update.config.toByteArray())}")
+                say("Codec config, type ${update.typeValue}, ${update.config.size()} bytes, NAL types ${update.config.toByteArray().nalTypes()}")
             }
             else -> say("Type $type, ${message.payload.size} bytes: ${message.payload.toHexString(0, minOf(24, message.payload.size))}")
         }

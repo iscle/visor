@@ -11,5 +11,5 @@ data class CaptionsChoice(val mode: CaptionsMode = CaptionsMode.CAPTIONS, val se
 }
 
 /** The pack feature a choice needs: one language for captions; for translation, theirs into the wearer's. */
-fun packFeature(mode: CaptionsMode, self: String, other: String): String =
-    if (mode == CaptionsMode.CAPTIONS) "live_captions_$self" else "translation_${other}_$self"
+fun CaptionsMode.packFeature(self: String, other: String): String =
+    if (this == CaptionsMode.CAPTIONS) "live_captions_$self" else "translation_${other}_$self"

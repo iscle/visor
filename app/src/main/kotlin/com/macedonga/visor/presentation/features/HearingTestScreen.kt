@@ -43,7 +43,7 @@ import com.macedonga.visor.presentation.stage.LightLook
 import com.macedonga.visor.presentation.stage.LocalStage
 import com.macedonga.visor.presentation.stage.StageCue
 import com.macedonga.visor.presentation.stage.StoryPage
-import com.macedonga.visor.presentation.stage.lookOf
+import com.macedonga.visor.presentation.stage.look
 import com.macedonga.visor.presentation.stage.nod
 import com.macedonga.visor.presentation.stage.shake
 import com.macedonga.visor.presentation.theme.Visor
@@ -96,9 +96,9 @@ fun HearingTestScreen(model: HearingTestViewModel = hiltViewModel()) = SettingsH
     cue.level = tone?.let { 0.3f + 0.7f * (it.level - HearingRange.MIN_DBHL) / (HearingRange.MAX_DBHL - HearingRange.MIN_DBHL).toFloat() } ?: 0f
     val look = when (step) {
         is TestStep.Tone -> LightLook(colors.lightNeutral, colors.lightWarm, level = 0.9f, spread = 1f, breathSeconds = 1.6f, breathDepth = 0.3f)
-        TestStep.Starting, TestStep.Fitting -> lookOf(Mood.SEARCHING, colors).copy(breathSeconds = 2.2f)
-        is TestStep.Failed, is TestStep.Saved, is TestStep.NotFor -> lookOf(Mood.FAR, colors)
-        else -> lookOf(Mood.CONNECTED, colors)
+        TestStep.Starting, TestStep.Fitting -> Mood.SEARCHING.look(colors).copy(breathSeconds = 2.2f)
+        is TestStep.Failed, is TestStep.Saved, is TestStep.NotFor -> Mood.FAR.look(colors)
+        else -> Mood.CONNECTED.look(colors)
     }
     val moment = step::class
     LaunchedEffect(moment) {

@@ -10,7 +10,6 @@ import com.macedonga.visor.domain.repository.glasses.GlassesRepository
 import com.macedonga.visor.domain.repository.glasses.PairRepository
 import com.macedonga.visor.domain.repository.media.MediaImportRepository
 import com.macedonga.visor.presentation.home.HomeViewModel
-import com.macedonga.visor.presentation.home.dueToConnect
 import com.macedonga.visor.presentation.stage.StageDebug
 import java.lang.Integer
 import java.lang.reflect.ParameterizedType
@@ -93,18 +92,18 @@ class HomeConnectTest {
     @Test
     fun `the rule`() {
         assertTrue(
-            dueToConnect(
+            HomeViewModel.dueToConnect(
                 allowed = true,
                 paired = true,
                 running = false,
                 stoppedByUser = false
             )
         )
-        assertFalse("not in view", dueToConnect(null, true, false, false))
-        assertFalse("no Bluetooth", dueToConnect(false, true, false, false))
-        assertFalse("store not read", dueToConnect(true, null, false, false))
-        assertFalse("running", dueToConnect(true, true, true, false))
-        assertFalse("let go by hand", dueToConnect(true, true, false, true))
+        assertFalse("not in view", HomeViewModel.dueToConnect(null, true, false, false))
+        assertFalse("no Bluetooth", HomeViewModel.dueToConnect(false, true, false, false))
+        assertFalse("store not read", HomeViewModel.dueToConnect(true, null, false, false))
+        assertFalse("running", HomeViewModel.dueToConnect(true, true, true, false))
+        assertFalse("let go by hand", HomeViewModel.dueToConnect(true, true, false, true))
     }
 
     @Test

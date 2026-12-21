@@ -57,7 +57,7 @@ class PeerAppInfo @Inject constructor(
             val build = withTimeoutOrNull(MODEL_WAIT_MS) {
                 glasses.get().state.mapNotNull { it.info?.build }.first()
             }
-            if (isDisplayBuild(build)) connection.send(reply, body, messageType = MT_PEER_APP_INFO)
+            if (build.isDisplayBuild()) connection.send(reply, body, messageType = MT_PEER_APP_INFO)
         }
     }
 

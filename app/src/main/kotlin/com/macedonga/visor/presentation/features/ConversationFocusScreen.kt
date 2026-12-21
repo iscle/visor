@@ -18,14 +18,14 @@ import com.macedonga.visor.domain.model.settings.Feature
 import com.macedonga.visor.domain.model.settings.HOLD_KEY
 import com.macedonga.visor.domain.model.settings.Standing
 import com.macedonga.visor.presentation.common.VisorIcons
-import com.macedonga.visor.presentation.settings.components.LocalHost
 import com.macedonga.visor.presentation.components.PillsRow
 import com.macedonga.visor.presentation.components.Rows
 import com.macedonga.visor.presentation.components.SectionLabel
-import com.macedonga.visor.presentation.settings.components.SettingsPage
 import com.macedonga.visor.presentation.components.SliderRow
 import com.macedonga.visor.presentation.components.ToggleRow
 import com.macedonga.visor.presentation.components.row
+import com.macedonga.visor.presentation.settings.components.LocalHost
+import com.macedonga.visor.presentation.settings.components.SettingsPage
 import com.macedonga.visor.presentation.settings.components.words
 import kotlin.math.roundToInt
 
@@ -68,7 +68,7 @@ fun ConversationFocusScreen(model: ConversationFocusViewModel = hiltViewModel())
                             value = (ui.hearing.volume ?: volume).toFloat(),
                             range = HearingRange.MIN_VOLUME.toFloat()..HearingRange.MAX_VOLUME.toFloat(),
                             steps = HearingRange.MAX_VOLUME - HearingRange.MIN_VOLUME - 1,
-                            words = { v -> signed(v.roundToInt()) },
+                            words = { v -> v.roundToInt().signed() },
                             onDone = { model.tuneFocus(ui.hearing.style ?: style, it.roundToInt()); true },
                             locked = locked,
                         )
@@ -137,9 +137,9 @@ private fun FocusNow(hearing: HearingState, standing: Standing, busy: Boolean, m
         refusal != null -> stringResource(refusalWords(refusal)) to true
         run == HearingRun.ON -> listOfNotNull(
             hearing.style?.let { stringResource(if (it == FocusStyle.BOOSTED) R.string.cf_style_boosted else R.string.cf_style_standard) },
-            hearing.volume?.let { stringResource(R.string.cf_now_volume, signed(it)) },
+            hearing.volume?.let { stringResource(R.string.cf_now_volume, it.signed()) },
         ).joinToString(" · ").ifEmpty { null } to false
-        paused -> stringResource(causeWords(hearing.cause)) to false
+        paused -> stringResource(hearing.cause.words()) to false
         else -> null to false
     }
     val (label, act) = when {
@@ -157,7 +157,7 @@ private fun FocusNow(hearing: HearingState, standing: Standing, busy: Boolean, m
     )
 }
 
-internal fun causeWords(cause: HearingCause): Int = when (cause) {
+internal fun HearingCause.words(): Int = when (this) {
     HearingCause.PHONE_CALL -> R.string.cf_paused_call
     HearingCause.MUSIC, HearingCause.STREAMING_AUDIO -> R.string.cf_paused_audio
     HearingCause.LIVE_STREAMING -> R.string.cf_paused_live

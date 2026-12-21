@@ -94,7 +94,7 @@ private fun RequestRow(r: GlassesRequest) {
             TIME.format(Instant.ofEpochMilli(r.at).atZone(ZoneId.systemDefault())),
             r.times.takeIf { it > 1 }?.let { "×$it" },
             outcome,
-            r.bytes.takeIf { it > 0 }?.let { sizeWords(context, it) },
+            r.bytes.takeIf { it > 0 }?.let { context.sizeWords(it) },
             r.millis.takeIf { r.outcome != null }?.let { "$it ms" },
             when (r.source) {
                 RequestSource.TUNNEL -> stringResource(R.string.requests_tunnel)

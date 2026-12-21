@@ -25,30 +25,34 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** What the assistant is doing, as its light tells it. */
-enum class AssistantMood { UNSET, REST, LISTENING, THINKING, SPEAKING }
+enum class AssistantMood {
+    UNSET, REST, LISTENING, THINKING, SPEAKING;
 
-fun assistantMood(
-    attention: String?,
-    phase: AssistantPhase,
-    live: LiveAiPhase,
-    phoneListening: Boolean,
-    waiting: Boolean,
-    speaking: Boolean,
-    configured: Boolean,
-): AssistantMood = when {
-    phoneListening -> AssistantMood.LISTENING
-    speaking || attention == "RESPONDING" -> AssistantMood.SPEAKING
-    waiting || attention == "PROCESSING" || phase == AssistantPhase.THINKING || live == LiveAiPhase.THINKING -> AssistantMood.THINKING
-    attention == "WAKE" || attention == "LISTENING" || live == LiveAiPhase.LISTENING -> AssistantMood.LISTENING
-    !configured -> AssistantMood.UNSET
-    else -> AssistantMood.REST
+    companion object {
+        fun of(
+            attention: String?,
+            phase: AssistantPhase,
+            live: LiveAiPhase,
+            phoneListening: Boolean,
+            waiting: Boolean,
+            speaking: Boolean,
+            configured: Boolean,
+        ): AssistantMood = when {
+            phoneListening -> AssistantMood.LISTENING
+            speaking || attention == "RESPONDING" -> AssistantMood.SPEAKING
+            waiting || attention == "PROCESSING" || phase == AssistantPhase.THINKING || live == LiveAiPhase.THINKING -> AssistantMood.THINKING
+            attention == "WAKE" || attention == "LISTENING" || live == LiveAiPhase.LISTENING -> AssistantMood.LISTENING
+            !configured -> AssistantMood.UNSET
+            else -> AssistantMood.REST
+        }
+    }
 }
 
 /** The assistant light for [mood], leaning towards [tint] when the question had a photo. */
-fun lookOf(mood: AssistantMood, c: VisorColors, tint: Color?): LightLook {
+fun AssistantMood.look(c: VisorColors, tint: Color?): LightLook {
     val core = tint?.let { lerp(c.lightNeutral, it, 0.5f) } ?: c.lightNeutral
     val rim = tint?.let { lerp(c.lightWarm, it, 0.75f) } ?: c.lightWarm
-    return when (mood) {
+    return when (this) {
         AssistantMood.UNSET -> LightLook(c.lightCold, c.lightCold, level = 0.1f, spread = 0.8f, warp = 0.1f)
         AssistantMood.REST -> LightLook(core, rim, level = 0.34f, spread = 0.9f, breathSeconds = 9f, breathDepth = 0.08f, warp = 0.16f)
         AssistantMood.LISTENING -> LightLook(

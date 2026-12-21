@@ -57,7 +57,7 @@ fun BatteryScreen(open: (NavKey) -> Unit, model: BatteryViewModel = hiltViewMode
             Column(Modifier.padding(horizontal = SIDE).padding(bottom = 16.dp)) {
                 Text(ui.last?.let { "${it.glasses}%" } ?: "–", style = Visor.type.readout, color = Visor.colors.textPrimary)
                 if (ui.charging && ui.last?.glasses != 100) {
-                    val words = ui.history.fullAt?.let { stringResource(R.string.battery_full_at, clock(context, it)) } ?: stringResource(R.string.battery_full_unknown)
+                    val words = ui.history.fullAt?.let { stringResource(R.string.battery_full_at, context.clock(it)) } ?: stringResource(R.string.battery_full_unknown)
                     Text(words, style = Visor.type.body, color = Visor.colors.textSecondary)
                 }
             }
@@ -89,7 +89,7 @@ fun BatteryScreen(open: (NavKey) -> Unit, model: BatteryViewModel = hiltViewMode
                 row {
                     RowFrame(
                         stringResource(R.string.battery_wake), onClick = { picking = true },
-                        value = ui.wakeAt?.let { clock(context, atMinute(it)) } ?: stringResource(R.string.settings_not_set),
+                        value = ui.wakeAt?.let { context.clock(atMinute(it)) } ?: stringResource(R.string.settings_not_set),
                         sub = stringResource(R.string.battery_wake_sub),
                     ) {
                         if (ui.wakeAt != null) ActionPill(stringResource(R.string.battery_wake_clear), { model.setWakeAt(null) }, Modifier.padding(start = 12.dp), quiet = true)
@@ -100,7 +100,7 @@ fun BatteryScreen(open: (NavKey) -> Unit, model: BatteryViewModel = hiltViewMode
     }
 }
 
-internal fun clock(context: Context, at: Long): String = DateUtils.formatDateTime(context, at, DateUtils.FORMAT_SHOW_TIME)
+internal fun Context.clock(at: Long): String = DateUtils.formatDateTime(this, at, DateUtils.FORMAT_SHOW_TIME)
 
 private fun atMinute(minute: Int): Long = LocalDate.now().atTime(LocalTime.of(minute / 60, minute % 60)).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
 

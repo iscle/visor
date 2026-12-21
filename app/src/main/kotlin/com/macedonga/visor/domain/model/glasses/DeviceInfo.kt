@@ -19,8 +19,8 @@ data class Fingerprint(val product: String, val device: String, val firmware: St
 }
 
 /** Null without a fingerprint or for one too short to name the device; a missing firmware part reads empty. */
-fun parseBuild(build: String?): Fingerprint? {
-    val parts = build?.split('/')?.takeIf { it.size > 2 } ?: return null
+fun String?.parseBuild(): Fingerprint? {
+    val parts = this?.split('/')?.takeIf { it.size > 2 } ?: return null
     val release = parts.getOrNull(4)
     return Fingerprint(
         product = parts[1],
@@ -37,20 +37,20 @@ private val PRODUCT_IDS = mapOf(
     "colada" to 770, "tiki" to 771, "swiftlet" to 1537, "ithaca" to 1538, "amethyst" to 1793, "solvang" to 2049,
 )
 
-fun productId(build: String?): Int? = parseBuild(build)?.device?.let { PRODUCT_IDS[it] }
+fun String?.productId(): Int? = this.parseBuild()?.device?.let { PRODUCT_IDS[it] }
 
 // Meta Ray-Ban Display.
 private val DISPLAY_PRODUCTS = setOf(259, 270, 271)
 
-fun isDisplayProduct(product: Int?): Boolean = product in DISPLAY_PRODUCTS
+fun Int?.isDisplayProduct(): Boolean = this in DISPLAY_PRODUCTS
 
 /** The name Meta sells a model under, for the product ids Visor has seen named; null for the others. */
-fun productName(product: Int?): String? = when {
-    product == 257 -> "Ray-Ban Stories"
-    isDisplayProduct(product) -> "Meta Ray-Ban Display"
-    product == 264 -> "Oakley Meta Vanguard"
-    product == 265 -> "Oakley Meta HSTN"
-    product == 266 -> "Ray-Ban Meta (Gen 2)"
+fun Int?.productName(): String? = when {
+    this == 257 -> "Ray-Ban Stories"
+    this.isDisplayProduct() -> "Meta Ray-Ban Display"
+    this == 264 -> "Oakley Meta Vanguard"
+    this == 265 -> "Oakley Meta HSTN"
+    this == 266 -> "Ray-Ban Meta (Gen 2)"
     else -> null
 }
 
@@ -58,7 +58,7 @@ fun productName(product: Int?): String? = when {
 private val NO_CAMERA_PRODUCTS = setOf(268)
 
 /** False for glasses with no camera; true when the product is not known. */
-fun hasCamera(product: Int?): Boolean = product !in NO_CAMERA_PRODUCTS
+fun Int?.hasCamera(): Boolean = this !in NO_CAMERA_PRODUCTS
 
 /** Whether a build fingerprint is a Meta Ray-Ban Display's. */
-fun isDisplayBuild(build: String?): Boolean = isDisplayProduct(productId(build))
+fun String?.isDisplayBuild(): Boolean = this.productId().isDisplayProduct()

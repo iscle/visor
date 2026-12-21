@@ -90,7 +90,7 @@ class KitWebhooks @Inject constructor(
                                 Body(
                                     client.name,
                                     topic,
-                                    wholeNumbers(notice.event),
+                                    notice.event.wholeNumbers(),
                                     System.currentTimeMillis()
                                 )
                             )

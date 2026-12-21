@@ -242,7 +242,7 @@ class OnboardingViewModel @Inject constructor(
     /** True for a Display, false for other glasses, null until the session with [serial] is up. */
     override fun display(serial: String): Flow<Boolean?> = connection.state.map { s ->
         val build = s.info?.build
-        if (s.target?.serial == serial && s.link == LinkState.READY && build != null) isDisplayBuild(build) else null
+        if (s.target?.serial == serial && s.link == LinkState.READY && build != null) build.isDisplayBuild() else null
     }.distinctUntilChanged()
 
     override fun toBand() {

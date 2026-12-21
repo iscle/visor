@@ -49,7 +49,7 @@ class AssistantConfigKeeper @Inject constructor(
                 )
             }.distinctUntilChanged(),
             // A phone language has no glasses voice to keep. Settings come in on connect, well inside the settle below.
-            settings.state.map { isPhoneVoice(settings.value(VOICE_KEY)) }.distinctUntilChanged(),
+            settings.state.map { settings.value(VOICE_KEY).isPhoneVoice() }.distinctUntilChanged(),
         ) { ready, wanted, partner ->
             Triple(wanted.first, wanted.second && !partner, wanted.third).takeIf { ready }
         }.collectLatest { wanted ->

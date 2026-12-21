@@ -66,7 +66,7 @@ class DisplayCards @Inject constructor(
     private val lock = Mutex()
     private var shown: Job? = null
 
-    private val wanted: Boolean get() = choice.on.value && isDisplayBuild(glasses.get().state.value.info?.build)
+    private val wanted: Boolean get() = choice.on.value && (glasses.get().state.value.info?.build).isDisplayBuild()
 
     internal fun weather(f: OpenMeteo.Forecast) {
         if (wanted) show("weather", weatherCard(f))

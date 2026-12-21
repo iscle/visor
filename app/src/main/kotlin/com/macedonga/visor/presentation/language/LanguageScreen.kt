@@ -64,7 +64,7 @@ fun LanguageScreen(model: LanguageViewModel = hiltViewModel()) {
     LaunchedEffect(ui.glasses.info != null) { if (ui.glasses.info != null && ui.offers.isEmpty()) model.refreshOffers() }
 
     val voiceId = ui.settings.stored[VOICE_KEY] ?: model.value(VOICE_KEY)
-    val current = languageOfVoice(voiceId)
+    val current = voiceId.languageOfVoice()
     // A switch sent and not yet seen back on the glasses, and one they refused.
     val switching = ui.settings.pending[VOICE_KEY]
     val refused = VOICE_KEY in ui.settings.kept
@@ -80,7 +80,7 @@ fun LanguageScreen(model: LanguageViewModel = hiltViewModel()) {
                 SectionLabel(stringResource(R.string.language_in_use))
                 Rows({
                     RowFrame(
-                        current?.nativeName() ?: voiceId?.let(::voiceLanguageName) ?: stringResource(R.string.settings_not_read), onClick = null,
+                        current?.nativeName() ?: voiceId?.let(String::voiceLanguageName) ?: stringResource(R.string.settings_not_read), onClick = null,
                         value = if (current?.partner == true) stringResource(R.string.ai_voice_phone) else current?.voices?.firstOrNull { it.id == voiceId }?.label(),
                         sub = current?.localName()?.takeIf { it != current.nativeName() },
                         busy = switching != null,
@@ -126,7 +126,7 @@ fun LanguageScreen(model: LanguageViewModel = hiltViewModel()) {
                             detail = when {
                                 language.pack == null -> stringResource(R.string.language_built_in)
                                 on -> stringResource(R.string.language_on_glasses)
-                                size != null -> sizeWords(context, size)
+                                size != null -> context.sizeWords(size)
                                 else -> ""
                             },
                             action = if (on) stringResource(R.string.language_use) else stringResource(R.string.language_download),
@@ -146,7 +146,7 @@ fun LanguageScreen(model: LanguageViewModel = hiltViewModel()) {
                     ValueRow(
                         stringResource(R.string.language_partner), null,
                         onClick = if (ready && !busy) ({ pickingPhone = true }) else null,
-                        busy = (ui.work as? LanguageWork.Working)?.language?.partner == true || isPhoneVoice(switching),
+                        busy = (ui.work as? LanguageWork.Working)?.language?.partner == true || switching.isPhoneVoice(),
                         dim = !ready,
                     )
                 })
@@ -182,7 +182,7 @@ fun LanguageScreen(model: LanguageViewModel = hiltViewModel()) {
     asking?.let { language ->
         val size = language.pack?.let { ui.offers[it] }?.size
         ConfirmSheet(
-            stringResource(R.string.language_confirm_title, language.nativeName()), size?.let { sizeWords(context, it) },
+            stringResource(R.string.language_confirm_title, language.nativeName()), size?.let { context.sizeWords(it) },
             stringResource(R.string.language_download),
             onConfirm = { model.install(language) },
             onDismiss = { asking = null },
@@ -213,7 +213,7 @@ private fun WorkCard(work: LanguageWork, onCancel: () -> Unit, onDismiss: () -> 
                             Text(step, style = Visor.type.body, color = Visor.colors.textSecondary, modifier = Modifier.weight(1f))
                             if (shown.total > 0) {
                                 Text(
-                                    "${sizeWords(context, shown.done)} / ${sizeWords(context, shown.total)}",
+                                    "${context.sizeWords(shown.done)} / ${context.sizeWords(shown.total)}",
                                     style = Visor.type.readoutSmall, color = Visor.colors.textSecondary,
                                 )
                             }

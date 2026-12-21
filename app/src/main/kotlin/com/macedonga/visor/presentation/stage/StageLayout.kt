@@ -3,6 +3,7 @@ package com.macedonga.visor.presentation.stage
 import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
 
 /** The stage's width to height, the same wherever the pair stands. */
@@ -17,7 +18,7 @@ const val HOME_STRIP_SCALE = 0.75f
 
 
 /** A sheet whose rounded top sits at [top]. */
-fun sheetShape(top: Float, radius: Float) = GenericShape { size, _ ->
+class SheetShape(top: Float, radius: Float) : Shape by GenericShape({ size, _ ->
     addRoundRect(
         RoundRect(
             0f,
@@ -28,4 +29,4 @@ fun sheetShape(top: Float, radius: Float) = GenericShape { size, _ ->
             topRightCornerRadius = CornerRadius(radius)
         ),
     )
-}
+})

@@ -90,15 +90,6 @@ data class HomeUiState(
     val stoppedByUser: Boolean = false,
 )
 
-/** Home's rule: in view, allowed and paired, the glasses are reached, unless the person let go of them by hand. */
-internal fun dueToConnect(
-    allowed: Boolean?,
-    paired: Boolean?,
-    running: Boolean,
-    stoppedByUser: Boolean
-) =
-    allowed == true && paired == true && !running && !stoppedByUser
-
 @HiltViewModel
 class HomeViewModel @Inject constructor(
     private val recent: PhoneShotRepository,
@@ -288,6 +279,17 @@ class HomeViewModel @Inject constructor(
     fun starNever() = star.never()
 
     fun starLater() = star.later()
+
+    companion object {
+        /** Home's rule: in view, allowed and paired, the glasses are reached, unless the person let go of them by hand. */
+        fun dueToConnect(
+            allowed: Boolean?,
+            paired: Boolean?,
+            running: Boolean,
+            stoppedByUser: Boolean
+        ) =
+            allowed == true && paired == true && !running && !stoppedByUser
+    }
 }
 
 private const val REFRESH_MS = 60_000L

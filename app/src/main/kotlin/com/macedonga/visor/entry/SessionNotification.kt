@@ -19,7 +19,7 @@ import com.macedonga.visor.domain.model.glasses.GlassesState
 import com.macedonga.visor.domain.model.media.BroadcastPhase
 import com.macedonga.visor.domain.model.media.LivePhase
 import com.macedonga.visor.domain.model.setup.Place
-import com.macedonga.visor.presentation.home.moodWords
+import com.macedonga.visor.presentation.home.words
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 
@@ -73,7 +73,7 @@ class SessionNotification(private val context: Context) {
     data class Status(val title: String, val glasses: Int?, val charging: Boolean, val case: Int?, val text: String?) : Shown
 
     fun status(state: GlassesState, glimpse: Glimpse): Status {
-        val title = context.getString(if (state.diagnosis == Diagnosis.EVICTED) R.string.connection_key_refused else moodWords(glimpse.mood))
+        val title = context.getString(if (state.diagnosis == Diagnosis.EVICTED) R.string.connection_key_refused else glimpse.mood.words())
         val text = listOfNotNull(
             glimpse.glasses?.let { context.getString(if (glimpse.charging) R.string.notify_glasses_charging else R.string.notify_glasses, it) },
             glimpse.case?.let { context.getString(R.string.widget_case, it) },

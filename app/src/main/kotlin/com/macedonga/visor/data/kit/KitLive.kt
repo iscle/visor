@@ -165,7 +165,7 @@ class KitLive @Inject constructor(
         live.receiver.frames.collect { frame ->
             val config = live.receiver.codecConfig.value ?: return@collect
             if (config !== sentConfig) {
-                val size = videoSize(config)
+                val size = config.videoSize()
                 emit(
                     LiveHeader(
                         LiveKind.VIDEO,

@@ -77,7 +77,7 @@ const val DEVELOPERS_URL = "https://visor.macedonga.com/developers/"
 @Composable
 fun AppsScreen(model: AppsViewModel = hiltViewModel()) {
     val ui by model.state.collectAsStateWithLifecycle()
-    val display = isDisplayProduct(ui.product)
+    val display = ui.product.isDisplayProduct()
     var shown by remember { mutableStateOf<String?>(null) }
     val apps = ui.grants.keys.sortedBy { model.labelOf(it).lowercase() }
 

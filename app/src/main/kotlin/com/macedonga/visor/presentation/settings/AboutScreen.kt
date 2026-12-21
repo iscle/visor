@@ -37,13 +37,13 @@ fun AboutScreen(model: AboutViewModel = hiltViewModel()) {
                     {
                         RowFrame(stringResource(R.string.update_ready, release.version), onClick = null) {
                             ActionPill(
-                                stringResource(R.string.language_download), { openLink(context, release.url) },
+                                stringResource(R.string.language_download), { context.openLink(release.url) },
                                 modifier = Modifier.padding(start = 12.dp),
                             )
                         }
                     }
                 },
-                { ValueRow(stringResource(R.string.glasses_firmware), ui.glasses.info?.build?.let(::firmwareWords) ?: stringResource(R.string.settings_unknown), onClick = null) },
+                { ValueRow(stringResource(R.string.glasses_firmware), ui.glasses.info?.build?.let(String::firmwareWords) ?: stringResource(R.string.settings_unknown), onClick = null) },
             )
         }
         if (BuildConfig.TAGGED) {
@@ -57,9 +57,9 @@ fun AboutScreen(model: AboutViewModel = hiltViewModel()) {
             Column {
                 SectionLabel("GitHub")
                 Rows(
-                    { ValueRow(stringResource(R.string.about_report), null, onClick = { openLink(context, NEW_ISSUE_URL) }) },
-                    { ValueRow(stringResource(R.string.about_discuss), null, onClick = { openLink(context, NEW_DISCUSSION_URL) }) },
-                    { ValueRow(stringResource(R.string.about_star), null, onClick = { openLink(context, REPO_URL) }) },
+                    { ValueRow(stringResource(R.string.about_report), null, onClick = { context.openLink(NEW_ISSUE_URL) }) },
+                    { ValueRow(stringResource(R.string.about_discuss), null, onClick = { context.openLink(NEW_DISCUSSION_URL) }) },
+                    { ValueRow(stringResource(R.string.about_star), null, onClick = { context.openLink(REPO_URL) }) },
                 )
             }
         }

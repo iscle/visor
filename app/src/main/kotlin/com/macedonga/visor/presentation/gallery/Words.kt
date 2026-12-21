@@ -71,8 +71,8 @@ fun spoken(item: GalleryItem): String = listOfNotNull(
 ).joinToString(", ")
 
 /** 0:12, 4:05, 1:02:03. */
-fun duration(ms: Long): String {
-    val s = (ms / 1000).coerceAtLeast(0)
+fun Long.durationWords(): String {
+    val s = (this / 1000).coerceAtLeast(0)
     return if (s >= 3600) "%d:%02d:%02d".format(
         s / 3600,
         s / 60 % 60,

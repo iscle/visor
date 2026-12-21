@@ -7,7 +7,7 @@ import com.macedonga.visor.data.storage.Stores
 import com.macedonga.visor.domain.model.settings.ConfigBusy
 import com.macedonga.visor.domain.repository.apps.WebAppBluetoothRepository
 import com.macedonga.visor.domain.util.VisorJson
-import com.macedonga.visor.util.webOriginOf
+import com.macedonga.visor.util.webOrigin
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -32,7 +32,7 @@ class WebAppBluetooth @Inject constructor(
     override val configBusy: Flow<ConfigBusy?> = config.state.map { it.busy }.distinctUntilChanged()
 
     override suspend fun allow(url: String, on: Boolean): String? {
-        val origin = webOriginOf(url) ?: return "not a web address"
+        val origin = url.webOrigin() ?: return "not a web address"
         if ((origin in saved.value) == on) return null
         val next = if (on) saved.value + origin else saved.value - origin
         if (!config.readOnce(READ_MS) {}) return "the glasses' configuration could not be read"
@@ -45,7 +45,7 @@ class WebAppBluetooth @Inject constructor(
         return why
     }
 
-    fun isAllowed(url: String): Boolean = webOriginOf(url) in saved.value
+    fun isAllowed(url: String): Boolean = url.webOrigin() in saved.value
 
     companion object {
         const val PARAM = "web_on_hn.webapp_ble_scan_allowed_origins"

@@ -9,7 +9,7 @@ import androidx.activity.enableEdgeToEdge
 import com.macedonga.visor.domain.model.setup.Place
 import com.macedonga.visor.presentation.navigation.EXTRA_OPEN
 import com.macedonga.visor.presentation.navigation.VisorNav
-import com.macedonga.visor.presentation.navigation.placeOf
+import com.macedonga.visor.presentation.navigation.place
 import com.macedonga.visor.presentation.theme.VisorTheme
 import dagger.hilt.android.AndroidEntryPoint
 
@@ -20,7 +20,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         // Back with its state, the activity's back stack already has the place it was started at.
-        val launch = if (savedInstanceState == null) placeOf(intent) else null
+        val launch = if (savedInstanceState == null) intent.place() else null
         // The mark opens the app where the system splash leaves it, unless the launch goes straight somewhere else.
         val mark = savedInstanceState == null && launch == null
         setContent {

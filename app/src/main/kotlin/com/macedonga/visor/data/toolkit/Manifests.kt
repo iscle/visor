@@ -52,7 +52,7 @@ class Manifests @Inject constructor(
         build: String
     ): List<ConstellationManifest.Device> {
         val key = identities.load(serial)?.devicePublicKey ?: return emptyList()
-        val product = productId(build) ?: throw KitException(
+        val product = build.productId() ?: throw KitException(
             ErrorCode.UNSUPPORTED,
             "Visor does not know these glasses' model.",
             reason = "unknown_model"

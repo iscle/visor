@@ -1,8 +1,8 @@
 package com.macedonga.visor.presentation.assistant
 
-import com.macedonga.visor.util.copyText
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -76,6 +76,7 @@ import com.macedonga.visor.presentation.stage.AnimateLight
 import com.macedonga.visor.presentation.stage.LightFrame
 import com.macedonga.visor.presentation.stage.LightPool
 import com.macedonga.visor.presentation.theme.Visor
+import com.macedonga.visor.util.copyText
 import java.io.File
 import java.time.LocalDate
 import java.util.UUID
@@ -112,10 +113,10 @@ fun MetaAiScreen(onSettings: () -> Unit, onMemories: () -> Unit, onSession: (Str
     val now = rememberNow()
     val newest = ui.turns.lastOrNull()
     val waiting = ui.turns.takeLast(4).any { it.awaiting(ui.asking) }
-    val mood = assistantMood(attention.value, ui.phase, ui.livePhase, phoneListening, waiting, speech.active, configured)
+    val mood = AssistantMood.of(attention.value, ui.phase, ui.livePhase, phoneListening, waiting, speech.active, configured)
     val tintPhoto by rememberDiaryPhoto(newest?.image?.takeIf { it.isNotEmpty() && System.currentTimeMillis() - newest.at < TINT_MS }, 64)
-    val tint = remember(tintPhoto) { tintPhoto?.let(::averageColor) }
-    AnimateLight(light, lookOf(mood, colors, tint))
+    val tint = remember(tintPhoto) { tintPhoto?.let(Bitmap::averageColor) }
+    AnimateLight(light, mood.look(colors, tint))
 
     // Which conversation the composer would add to: one picked, a new one, or the one still open.
     var continuing by rememberSaveable { mutableStateOf<String?>(null) }

@@ -390,7 +390,7 @@ class NearbyGlasses @Inject constructor(
     }
 
     private fun nameOf(product: Int?) =
-        productName(product) ?: context.getString(R.string.glasses_default_name)
+        product.productName() ?: context.getString(R.string.glasses_default_name)
 
     private companion object {
         const val META_COMPANY = 0x01AB

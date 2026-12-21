@@ -4,12 +4,12 @@ package com.macedonga.visor.domain.model.media
 data class PhoneShot(val uri: String, val video: Boolean, val takenAt: Long)
 
 /** Newest-first shots cut into moments wherever more than [GAP_MS] passed between two, the newest [max]. */
-fun moments(shots: List<PhoneShot>, max: Int = 5): List<List<PhoneShot>> {
+fun List<PhoneShot>.moments(max: Int = 5): List<List<PhoneShot>> {
     val out = ArrayList<List<PhoneShot>>()
     var start = 0
-    for (i in 1..shots.size) {
-        if (i == shots.size || shots[i - 1].takenAt - shots[i].takenAt > GAP_MS) {
-            out += shots.subList(start, i)
+    for (i in 1..size) {
+        if (i == this.size || this[i - 1].takenAt - this[i].takenAt > GAP_MS) {
+            out += this.subList(start, i)
             if (out.size == max) break
             start = i
         }

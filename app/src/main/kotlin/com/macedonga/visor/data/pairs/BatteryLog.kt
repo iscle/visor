@@ -2,7 +2,7 @@ package com.macedonga.visor.data.pairs
 
 import com.macedonga.visor.domain.model.glasses.BATTERY_KEPT_MS
 import com.macedonga.visor.domain.model.glasses.BatteryPoint
-import com.macedonga.visor.domain.model.glasses.mergeBattery
+import com.macedonga.visor.domain.model.glasses.mergedWith
 import java.io.File
 import java.io.IOException
 
@@ -18,7 +18,7 @@ class BatteryLog(private val dir: File) {
     /** Puts [points], the glasses' own history, in place of what is here for that time, and drops what is too old. */
     @Synchronized
     fun merge(serial: String, points: List<BatteryPoint>, now: Long): List<BatteryPoint> =
-        mergeBattery(read(serial, now), points).also { merged -> write { file(serial).writeText(merged.joinToString("", transform = ::line)) } }
+        read(serial, now).mergedWith(points).also { merged -> write { file(serial).writeText(merged.joinToString("", transform = ::line)) } }
 
     @Synchronized
     fun forget(serial: String) {

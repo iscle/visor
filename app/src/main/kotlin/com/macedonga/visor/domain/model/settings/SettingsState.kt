@@ -26,7 +26,7 @@ private val WRITABLE = setOf(Kind.BOOL, Kind.INT, Kind.STR, Kind.FLOAT)
 internal val PROTECTED = setOf("sg_disable_thermal_shutdown")
 
 /** Visor will not write [key]. */
-fun isProtected(key: String): Boolean = key in PROTECTED
+fun String.isProtectedSetting(): Boolean = this in PROTECTED
 
 data class SettingsState(
     // Key to raw text, for every setting someone has set. Anything else is at its default.
@@ -54,17 +54,17 @@ data class SettingsState(
     fun changed(key: String, info: SettingInfo?): Boolean {
         val have = stored[key] ?: return false
         val default = info?.default ?: return true
-        return !same(info.kind, have, default)
+        return !info.kind.same(have, default)
     }
 }
 
 /** True when the stored text [have] means the same as [want]. RLDrive keeps every value as text. */
-fun same(kind: Kind?, have: String?, want: String): Boolean = when {
+fun Kind?.same(have: String?, want: String): Boolean = when {
     have == null -> false
-    kind == Kind.BOOL -> asBool(have) == asBool(want)
-    kind == Kind.INT -> have.trim().toLongOrNull() == want.trim().toLongOrNull()
-    kind == Kind.FLOAT -> have.trim().toDoubleOrNull() == want.trim().toDoubleOrNull()
+    this == Kind.BOOL -> have.asBool() == want.asBool()
+    this == Kind.INT -> have.trim().toLongOrNull() == want.trim().toLongOrNull()
+    this == Kind.FLOAT -> have.trim().toDoubleOrNull() == want.trim().toDoubleOrNull()
     else -> have == want
 }
 
-fun asBool(text: String?): Boolean = text?.trim()?.lowercase() in setOf("true", "1")
+fun String?.asBool(): Boolean = this?.trim()?.lowercase() in setOf("true", "1")

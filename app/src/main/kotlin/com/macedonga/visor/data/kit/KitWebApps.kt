@@ -120,7 +120,7 @@ class KitWebApps @Inject constructor(
         val session = sessions[message.session]?.takeIf { it.origin == origin }
             ?: return log.add("VDK: a message for a closed web app session")
         // The kit takes an id of 2, not of 2.0.
-        session.rpc.receive(wholeNumbers(rpc).toString())
+        session.rpc.receive(rpc.wholeNumbers().toString())
     }
 
     /** A page's message: [open] a session, or an [rpc] for it. */

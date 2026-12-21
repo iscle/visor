@@ -8,8 +8,8 @@ import java.net.Inet6Address
 import java.net.InetAddress
 
 /** An address on the home network: private ranges, link-local, .local and the like, a bare host name. */
-internal fun isLocalAddress(url: String): Boolean {
-    val host = hostOf(url) ?: return false
+internal fun String.isLocalAddress(): Boolean {
+    val host = hostOf(this) ?: return false
     if (host == "localhost" || host.startsWith("127.")) return false
     // Uri keeps an IPv6 literal's brackets.
     if (':' in host) {
@@ -30,9 +30,9 @@ internal fun isLocalAddress(url: String): Boolean {
 }
 
 /** [isLocalAddress], or an ordinary domain name that resolves to a home-network address (#184). */
-internal suspend fun reachesLocalNetwork(url: String): Boolean {
-    if (isLocalAddress(url)) return true
-    val host = hostOf(url) ?: return false
+internal suspend fun String.reachesLocalNetwork(): Boolean {
+    if (this.isLocalAddress()) return true
+    val host = hostOf(this) ?: return false
     val addresses = withTimeoutOrNull(RESOLVE_MS) {
         runInterruptible(Dispatchers.IO) {
             runCatching {

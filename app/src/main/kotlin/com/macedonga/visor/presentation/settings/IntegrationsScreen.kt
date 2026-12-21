@@ -257,7 +257,7 @@ private fun AddServerSheet(
     var probing by remember { mutableStateOf(false) }
     var probe by remember { mutableStateOf<Probe?>(null) }
     val address = url.trim()
-    val valid = isWebAddress(address)
+    val valid = address.isWebAddress()
     fun server(kind: AuthKind) = McpServer(name = name.trim().ifEmpty { hostOf(address) }, url = address, auth = kind, secret = secret.trim(), header = header.trim())
     fun save(kind: AuthKind, signIn: Boolean = false) {
         val s = server(kind)
@@ -359,7 +359,7 @@ fun IntegrationScreen(id: String, onGone: () -> Unit, model: IntegrationsViewMod
         val s = ui.signIn
         if (s is SignIn.InBrowser && s.id == id && s.url != opened) {
             opened = s.url
-            openInBrowser(context, s.url)
+            context.openInBrowser(s.url)
         }
     }
     val activity = LocalActivity.current
@@ -377,7 +377,7 @@ fun IntegrationScreen(id: String, onGone: () -> Unit, model: IntegrationsViewMod
         if (now && !lanAllowed) model.check(id)
         lanAllowed = now
     }
-    val needsLan by produceState(false, lanAllowed, server.url) { value = !lanAllowed && reachesLocalNetwork(server.url) }
+    val needsLan by produceState(false, lanAllowed, server.url) { value = !lanAllowed && server.url.reachesLocalNetwork() }
     val mine = ui.signIn.takeIf { it.id == id }
     val update: ((McpServer) -> McpServer) -> Unit = { change -> model.update(id, change) }
 
@@ -408,7 +408,7 @@ fun IntegrationScreen(id: String, onGone: () -> Unit, model: IntegrationsViewMod
                     { ToggleRow(stringResource(R.string.mcp_use), server.enabled, onChange = { on -> update { it.copy(enabled = on) } }) },
                     if (needsLan) row {
                         RowFrame(stringResource(R.string.mcp_local_network), onClick = null) {
-                            ActionPill(stringResource(R.string.allow), { if (lanRefused) openAppPage(context) else if (Build.VERSION.SDK_INT >= 37) askLan.launch(Manifest.permission.ACCESS_LOCAL_NETWORK) }, modifier = Modifier.padding(start = 12.dp))
+                            ActionPill(stringResource(R.string.allow), { if (lanRefused) context.openAppPage() else if (Build.VERSION.SDK_INT >= 37) askLan.launch(Manifest.permission.ACCESS_LOCAL_NETWORK) }, modifier = Modifier.padding(start = 12.dp))
                         }
                     } else null,
                 )
@@ -475,7 +475,7 @@ fun IntegrationScreen(id: String, onGone: () -> Unit, model: IntegrationsViewMod
         "name" -> TextSheet(stringResource(R.string.mcp_name), server.name, onSave = { n -> update { it.copy(name = n.trim().ifEmpty { it.name }) } }, onDismiss = { sheet = null })
         "url" -> TextSheet(
             stringResource(R.string.mcp_address), server.url, onSave = { u -> update { it.copy(url = u.trim(), transport = Transport.AUTO) } }, onDismiss = { sheet = null },
-            keyboard = KeyboardType.Uri, valid = ::isWebAddress,
+            keyboard = KeyboardType.Uri, valid = String::isWebAddress,
         )
         "remove" -> ConfirmSheet(
             stringResource(R.string.mcp_remove_title, server.name), null, stringResource(R.string.mcp_remove_confirm),
@@ -517,10 +517,10 @@ private fun accessRows(
     val rows = ArrayList<@Composable () -> Unit>()
     rows += { ValueRow(stringResource(R.string.mcp_method), methodWords(server.auth), onClick = { onSheet("method") }) }
     when (server.auth) {
-        AuthKind.TOKEN -> rows += { ValueRow(stringResource(R.string.mcp_token), masked(server.secret) ?: stringResource(R.string.settings_not_set), onClick = { onSheet("secret") }) }
+        AuthKind.TOKEN -> rows += { ValueRow(stringResource(R.string.mcp_token), server.secret.masked() ?: stringResource(R.string.settings_not_set), onClick = { onSheet("secret") }) }
         AuthKind.HEADER -> {
             rows += { ValueRow(stringResource(R.string.mcp_header_name), server.header.ifEmpty { stringResource(R.string.settings_not_set) }, onClick = { onSheet("header") }) }
-            rows += { ValueRow(stringResource(R.string.mcp_header_value), masked(server.secret) ?: stringResource(R.string.settings_not_set), onClick = { onSheet("secret") }) }
+            rows += { ValueRow(stringResource(R.string.mcp_header_value), server.secret.masked() ?: stringResource(R.string.settings_not_set), onClick = { onSheet("secret") }) }
         }
         AuthKind.OAUTH, AuthKind.NONE -> if (server.auth == AuthKind.OAUTH || wantsAccount) {
             rows += {
@@ -553,7 +553,7 @@ private fun accessRows(
                 rows += { ValueRow(stringResource(R.string.mcp_client_id), server.clientId.ifEmpty { stringResource(R.string.settings_not_set) }, onClick = { onSheet("client") }) }
             }
             if (server.clientId.isNotEmpty()) {
-                rows += { ValueRow(stringResource(R.string.mcp_client_secret), masked(server.clientSecret) ?: stringResource(R.string.settings_not_set), onClick = { onSheet("clientSecret") }) }
+                rows += { ValueRow(stringResource(R.string.mcp_client_secret), server.clientSecret.masked() ?: stringResource(R.string.settings_not_set), onClick = { onSheet("clientSecret") }) }
                 rows += {
                     val host = LocalHost.current
                     val copied = stringResource(R.string.mcp_copied)
@@ -632,11 +632,11 @@ private fun firstSentences(text: String, max: Int = 160): String? {
 private fun hostOf(url: String): String = runCatching { Uri.parse(url.trim()).host.orEmpty() }.getOrDefault("").removePrefix("www.")
 
 /** The sign-in page in a Custom Tab, or in any browser there is. */
-internal fun openInBrowser(context: Context, url: String) {
+internal fun Context.openInBrowser(url: String) {
     val uri = Uri.parse(url)
     runCatching {
-        CustomTabsIntent.Builder().setShowTitle(true).setColorScheme(CustomTabsIntent.COLOR_SCHEME_DARK).build().launchUrl(context, uri)
+        CustomTabsIntent.Builder().setShowTitle(true).setColorScheme(CustomTabsIntent.COLOR_SCHEME_DARK).build().launchUrl(this@openInBrowser, uri)
     }.onFailure {
-        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        runCatching { this@openInBrowser.startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
 }

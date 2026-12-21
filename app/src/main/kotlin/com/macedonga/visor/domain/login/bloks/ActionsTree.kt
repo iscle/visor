@@ -86,7 +86,7 @@ internal fun Registry.tree() {
         val params = at(2) as? Map<*, *> ?: emptyMap<Any, Any>()
         val dismiss = (node(1)?.get(40) as? Lambda)?.takeIf { name.endsWith("OpenScreen") || name.endsWith("OpenCdsBottomSheet") }
         val isSheet = name.endsWith("BottomSheet")
-        session.request("screen $appId", { session.client.screen(appId, flat(params)) }, { payload ->
+        session.request("screen $appId", { session.client.screen(appId, params.flatText()) }, { payload ->
             session.push(appId, payload, params) {
                 onClose = dismiss
                 sheet = isSheet

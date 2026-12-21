@@ -21,7 +21,6 @@ import com.macedonga.visor.presentation.components.ActionPill
 import com.macedonga.visor.presentation.components.RowFrame
 import com.macedonga.visor.presentation.components.Rows
 import com.macedonga.visor.presentation.settings.components.SettingsPage
-import com.macedonga.visor.presentation.components.row
 
 enum class AccountRow(val type: LinkedAccountType?, @StringRes val label: Int) {
     META(null, R.string.accounts_meta),

@@ -41,7 +41,7 @@ import com.macedonga.visor.presentation.components.Spinner
 @Composable
 fun AdvancedScreen(open: (NavKey) -> Unit, model: AdvancedViewModel = hiltViewModel()) {
     val ui by model.state.collectAsStateWithLifecycle()
-    val display = isDisplayProduct(ui.product)
+    val display = ui.product.isDisplayProduct()
     val byGroup = model.map.keys(ui.settings).groupBy { model.map.spec(it).group }
     val (own, others) = ALL_GROUPS.filter { byGroup[it] != null }.partition { display || it !in DISPLAY_GROUPS }
 
@@ -75,7 +75,7 @@ fun AdvancedScreen(open: (NavKey) -> Unit, model: AdvancedViewModel = hiltViewMo
                     { BugReportRow(model::requestBugReport) },
                 )
                 // The bond needs a Display connected now.
-                if (isDisplayBuild(ui.glasses.info?.build) && classicBondOffered) {
+                if ((ui.glasses.info?.build).isDisplayBuild() && classicBondOffered) {
                     Spacer(Modifier.height(12.dp))
                     Rows({ ClassicBondRows() })
                 }
@@ -113,7 +113,7 @@ private fun GroupRow(group: String, keys: List<String>, state: SettingsState, ma
 @Composable
 fun SettingsGroupScreen(group: String, model: AdvancedViewModel = hiltViewModel()) {
     val ui by model.groupState.collectAsStateWithLifecycle()
-    val dim = group in DISPLAY_GROUPS && !isDisplayProduct(ui.product)
+    val dim = group in DISPLAY_GROUPS && !ui.product.isDisplayProduct()
     val keys = model.map.keys(ui.settings).filter { model.map.spec(it).group == group }.sortedBy { model.map.spec(it).label }
 
     SettingsPage(groupTitle(group), light = 0.3f, engineering = true) {

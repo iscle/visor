@@ -167,13 +167,13 @@ class KitRoutes @Inject constructor(
             val pushed = merge(connection.serviceData, live.wifiData)
                 .filter { it.serviceId == SVC_STATUS && it.messageType.isDeviceStateType() }
                 .transform { push ->
-                    val display = isDisplayBuild(connection.state.value.info?.build)
+                    val display = (connection.state.value.info?.build).isDisplayBuild()
                     runCatching {
                         push.payload.decodeInputs(push.messageType, display)
                     }.getOrDefault(emptyList()).forEach { emit(kitInput(it)) }
                 }
             val wanted = request.sources
-            val session = isDisplayBuild(connection.state.value.info?.build) &&
+            val session = (connection.state.value.info?.build).isDisplayBuild() &&
                     (wanted == null || InputSource.TOUCHPAD in wanted || InputSource.BAND in wanted)
             // While a layout shows, the toolkit app's navigation gives the swipes as nav, so the session's go.
             val gestures = toolkit.inputs(caller.packageName).mapNotNull(::sessionInput)
@@ -430,16 +430,16 @@ class KitRoutes @Inject constructor(
         val target = state.target ?: return GlassesStatus(paired = false, link = Link.DISCONNECTED)
         val device = state.device
         val battery = device?.battery
-        val product = productId(state.info?.build) ?: lastSeen.product.value
+        val product = (state.info?.build).productId() ?: lastSeen.product.value
         return GlassesStatus(
             paired = true,
             link = kitLink(state.link),
             // The name Meta sells it under; the codename the glasses give only for a model with none known.
-            model = productName(product) ?: state.info?.model?.ifEmpty { null },
+            model = product.productName() ?: state.info?.model?.ifEmpty { null },
             name = lastSeen.seen.value[target.serial]?.name,
             serial = target.serial,
-            firmware = parseBuild(state.info?.build)?.firmware?.ifEmpty { null },
-            display = product?.let(::isDisplayProduct),
+            firmware = (state.info?.build).parseBuild()?.firmware?.ifEmpty { null },
+            display = product?.let(Int?::isDisplayProduct),
             battery = battery?.percent?.toInt(),
             charging = battery?.charging,
             worn = device?.worn,
@@ -488,7 +488,7 @@ class KitRoutes @Inject constructor(
         active = pair.serial == active,
         link = if (pair.serial == active) kitLink(link) else Link.DISCONNECTED,
         product = seen?.product,
-        display = seen?.product?.let(::isDisplayProduct),
+        display = seen?.product?.let(Int?::isDisplayProduct),
         look = look?.let {
             GlassesLook(
                 it.style,
@@ -721,8 +721,8 @@ class KitRoutes @Inject constructor(
     }
 
     private fun requireDisplay() {
-        val product = productId(connection.state.value.info?.build) ?: lastSeen.product.value
-        if (product != null && !isDisplayProduct(product)) throw KitException(
+        val product = (connection.state.value.info?.build).productId() ?: lastSeen.product.value
+        if (product != null && !product.isDisplayProduct()) throw KitException(
             ErrorCode.UNSUPPORTED,
             "These glasses have no display."
         )

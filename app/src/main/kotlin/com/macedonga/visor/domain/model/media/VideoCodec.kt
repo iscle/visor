@@ -7,14 +7,14 @@ enum class VideoCodec(val mime: String, val label: String) {
 
     /** Parameter sets: HEVC VPS, SPS, PPS (32 to 34); H.264 SPS and PPS (7, 8). */
     fun isParameterSet(unit: ByteArray): Boolean = when (this) {
-        HEVC -> hevcNalType(unit) in 32..34
+        HEVC -> unit.hevcNalType() in 32..34
         AVC -> avcNalType(unit) in 7..8
     }
 
     /** A keyframe: HEVC IRAP units (16 to 21), H.264 IDR slices (5). */
     fun isKeyFrame(data: ByteArray): Boolean = when (this) {
-        HEVC -> nalTypes(data).any { it in 16..21 }
-        AVC -> annexBUnits(data).any { avcNalType(it) == 5 }
+        HEVC -> data.nalTypes().any { it in 16..21 }
+        AVC -> data.annexBUnits().any { avcNalType(it) == 5 }
     }
 }
 
@@ -23,8 +23,8 @@ enum class VideoCodec(val mime: String, val label: String) {
  * (nal_ref_idc set, type 7). HEVC base-layer units never start with a byte that reads as the H.264 SPS, so the
  * two cannot be confused. Null when the bytes show neither, such as slices with no parameter sets.
  */
-fun detectVideoCodec(data: ByteArray): VideoCodec? {
-    val units = annexBUnits(data)
+fun ByteArray.detectVideoCodec(): VideoCodec? {
+    val units = this.annexBUnits()
     if (units.any { it.size >= 2 && (it[0].toInt() and 0xFF) in setOf(0x40, 0x42, 0x44) && it[1].toInt() == 1 }) return VideoCodec.HEVC
     if (units.any { isAvcSpsHeader(it[0].toInt() and 0xFF) }) return VideoCodec.AVC
     return null
@@ -33,12 +33,12 @@ fun detectVideoCodec(data: ByteArray): VideoCodec? {
 private fun isAvcSpsHeader(b: Int): Boolean = (b and 0x80) == 0 && (b and 0x1F) == 7 && (b and 0x60) != 0
 
 /** The codec of a config, HEVC unless it shows H.264. */
-fun configCodec(config: ByteArray): VideoCodec = detectVideoCodec(config) ?: VideoCodec.HEVC
+fun ByteArray.configCodec(): VideoCodec = this.detectVideoCodec() ?: VideoCodec.HEVC
 
 /** Width and height from the first SPS in [config], whichever codec it is in. */
-fun videoSize(config: ByteArray): Pair<Int, Int>? = when (configCodec(config)) {
-    VideoCodec.HEVC -> hevcParameterSets(config)[33]?.firstOrNull()?.let(::parseHevcSps)?.let { it.width to it.height }
-    VideoCodec.AVC -> annexBUnits(config).firstOrNull { avcNalType(it) == 7 }?.let(::parseAvcSps)
+fun ByteArray.videoSize(): Pair<Int, Int>? = when (this.configCodec()) {
+    VideoCodec.HEVC -> this.hevcParameterSets()[33]?.firstOrNull()?.let(ByteArray::parseHevcSps)?.let { it.width to it.height }
+    VideoCodec.AVC -> this.annexBUnits().firstOrNull { avcNalType(it) == 7 }?.let(::parseAvcSps)
 }
 
 private fun avcNalType(unit: ByteArray): Int = unit[0].toInt() and 0x1F
@@ -47,7 +47,7 @@ private val HIGH_PROFILES = setOf(100, 110, 122, 244, 44, 83, 86, 118, 128, 138,
 
 /** Width and height of an H.264 SPS, cropping applied. Streams with scaling matrices are not read. */
 private fun parseAvcSps(unit: ByteArray): Pair<Int, Int>? = runCatching {
-    val r = BitReader(unescape(unit), 1)
+    val r = BitReader(unit.unescapeNal(), 1)
     val profile = r.bits(8)
     r.bits(16) // constraint flags and level
     r.ue() // seq_parameter_set_id

@@ -16,7 +16,7 @@ import com.macedonga.visor.data.outside.Glimpse
 import com.macedonga.visor.data.outside.Outside
 import com.macedonga.visor.domain.model.glasses.Mood
 import com.macedonga.visor.domain.model.setup.Place
-import com.macedonga.visor.presentation.home.moodWords
+import com.macedonga.visor.presentation.home.words
 import com.macedonga.visor.util.allows
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
@@ -74,7 +74,7 @@ class GlassesTile : TileService() {
 
     private fun show(glimpse: Glimpse) {
         val tile = qsTile ?: return
-        val words = getString(moodWords(glimpse.mood))
+        val words = getString(glimpse.mood.words())
         tile.state = if (glimpse.here || glimpse.mood == Mood.RECORDING || glimpse.mood == Mood.IMPORTING) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
         tile.label = getString(R.string.app_name)
         tile.subtitle = glimpse.glasses?.let { getString(R.string.tile_subtitle, words, it) } ?: words
