@@ -42,6 +42,7 @@ import com.macedonga.visor.data.glasses.connection.SnApp
 import com.macedonga.visor.data.glasses.connection.createSoftAp
 import com.macedonga.visor.data.glasses.connection.joinGlasses
 import com.macedonga.visor.data.glasses.protocol.SVC_AIRSHIP
+import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.glasses.settings.DefaultGlassesSettingsRepository
 import com.macedonga.visor.data.glasses.settings.RlDriveResponder
 import com.macedonga.visor.data.glasses.transport.LinkMeter
@@ -306,6 +307,21 @@ class ServiceBytesTest {
     }
 
     @Test
+    fun `airship takes the glasses' own mobileconfig file, and drops it after`() = lineTest { line ->
+        val (glasses, _) = connected(line)
+        val airship = AirshipReceiver(folder())
+        DefaultGlassesConfigRepository(app, glasses, airship, media(glasses, airship), testScopes(), ioDispatcher = Dispatchers.IO)
+        val reply = DataXConnection.mirror(0x8001)
+        line.ask(airship, SVC_AIRSHIP, 1, Pb.bytes(1, ByteArray(16) { (it + 1).toByte() }) + Pb.int(2, 5) + Pb.text(3, "mobileconfig"))
+        assertEquals("taken: a cursor, not a drop", 2, line.nextOn(reply).type)
+        line.ask(airship, SVC_AIRSHIP, 4, "hello".toByteArray())
+        line.ask(airship, SVC_AIRSHIP, 6, Pb.int(1, 5) + Pb.int(2, 0x062c0215))
+        assertEquals("the drop that takes it off their queue", 7, line.nextOn(reply).type)
+        val kept = File(app.filesDir, "mobileconfig").walkTopDown().first { it.name == "glasses_params_map.bin" }
+        assertEquals("hello", kept.readText())
+    }
+
+    @Test
     fun `airship sends a file`() = lineTest { line ->
         val airship = AirshipReceiver(folder())
         val data = ByteArray(70_000) { (it * 7).toByte() }
@@ -377,7 +393,7 @@ class ServiceBytesTest {
         val notes = MediaNotes(app)
         return DefaultMediaImportRepository(
             app, albums, glasses, airship, settings, PhoneSteady(stores, settings, seen, glasses, testScopes()), KeepOnGlasses(stores),
-            CaptureList(), PreviewFetcher(app, glasses, notes), WifiImport(app, glasses, airship, store, hosts, mhz, notes), BluetoothImport(glasses, notes),
+            CaptureList(), PreviewFetcher(app, glasses, notes), WifiImport(app, glasses, airship, store, hosts, mhz, notes, testScopes()), BluetoothImport(glasses, notes),
             BugReports(app, glasses, notes), notes, testScopes(), ioDispatcher = Dispatchers.IO,
         )
     }

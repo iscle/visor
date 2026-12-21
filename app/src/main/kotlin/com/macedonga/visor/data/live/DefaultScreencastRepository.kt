@@ -3,7 +3,6 @@ package com.macedonga.visor.data.live
 import com.macedonga.visor.data.glasses.connection.DefaultGlassesRepository
 import com.macedonga.visor.data.glasses.session.ServiceData
 import com.macedonga.visor.data.media.DefaultGlassesConfigRepository
-import com.macedonga.visor.data.proto.meta.wearable.screencast.ScreencastResponseData
 import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.media.ScreencastFault
@@ -162,10 +161,7 @@ class DefaultScreencastRepository @Inject constructor(private val connection: De
 
     private fun onData(m: ServiceData) {
         when (m.serviceId) {
-            SVC_HN_SCREENCAST_MANAGER -> {
-                val reply = runCatching { ScreencastResponseData.parseFrom(m.payload) }.getOrNull() ?: return
-                answer?.complete(ManagerAnswer.of(reply.success, reply.failureResponseValue))
-            }
+            SVC_HN_SCREENCAST_MANAGER -> ManagerAnswer.read(m.messageType, m.payload)?.let { answer?.complete(it) }
             SVC_HN_SCREENCAST -> chunk(m.payload)
         }
     }

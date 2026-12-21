@@ -3,9 +3,15 @@ package com.macedonga.visor.domain.model.media
 /** Heat and battery from the stream's SystemHealthEvents; null until one says. */
 data class StreamHealth(val thermal: String? = null, val battery: Int? = null)
 
+const val STOP_USER = 1L
 const val STOP_BATTERY_LOW = 4L
 const val STOP_THERMAL = 5L
+const val STOP_DOFF = 8L
 const val STOP_TEMPLES_CLOSED = 9L
+const val STOP_SHUTDOWN_BATTERY = 16L
+
+/** ControlStreamStopped reasons that end the Live: starting it again would only be stopped again. */
+val FINAL_STOPS = setOf(STOP_USER, STOP_BATTERY_LOW, STOP_THERMAL, STOP_DOFF, STOP_TEMPLES_CLOSED, STOP_SHUTDOWN_BATTERY)
 
 /** The sizes a stream asks the glasses for. */
 enum class StreamQuality(val width: Int, val height: Int, val label: String) {

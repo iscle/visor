@@ -8,6 +8,7 @@ private val PLAUSIBLE_MILLIS = 1_577_836_800_000..4_102_444_800_000 // 2020 to 2
 
 // The Display's kinds are the wire CaptureType plus 0xC00 (inferred). Any other kind is classed by its assets.
 private const val CAPTURE_VIDEO = 3074L
+// Not the kind's own: a neighbouring field the 4-byte read takes in (capture.fbs).
 private const val ASSET_DELIVERED = 0x100000L
 
 data class Asset(val id: String, val kindCode: Long, val size: Long) {

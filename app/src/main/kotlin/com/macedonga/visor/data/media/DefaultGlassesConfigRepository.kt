@@ -103,6 +103,7 @@ class DefaultGlassesConfigRepository @Inject constructor(
 
     init {
         media.bugReportReader = { take(it) }
+        airship.extras += GlassesFiles()
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
             connection.errors.collect { e ->
                 if (e.serviceId != BUG_REPORTER || e.errorId != NOT_SERVED) return@collect
@@ -245,6 +246,18 @@ class DefaultGlassesConfigRepository @Inject constructor(
                 }
             }
             why
+        }
+    }
+
+    /**
+     * What the glasses send on airship "mobileconfig" themselves: their params map, as the Meta app takes it, raw or
+     * in a ParamsFetchContext. Kept as it came, for reading by hand; the bug report's map is the one used.
+     */
+    private inner class GlassesFiles : ExtraFiles {
+        override fun wants(offer: Offer): Boolean = offer.namespace == NAMESPACE
+
+        override fun take(received: Received) {
+            received.file.copyTo(File(dir, GLASSES_MAP), overwrite = true)
         }
     }
 
@@ -480,6 +493,7 @@ class DefaultGlassesConfigRepository @Inject constructor(
         const val VALUES = "values.json"
         const val BASELINE = "baseline.json"
         const val MAP = "params_map.bin"
+        const val GLASSES_MAP = "glasses_params_map.bin"
         const val NAMES = "params_names.json"
         const val SESSION = "session_info.json"
         const val REPORTED = "reported.json"
@@ -574,7 +588,7 @@ internal class McTable @Inject constructor() {
         MobileConfigTable.addStringValues(b, stringValues)
         MobileConfigTable.addStringMetas(b, stringMetas)
         MobileConfigTable.addUnknown11(b, nothing)
-        MobileConfigTable.addUnknown12(b, 0)
+        MobileConfigTable.addTableMagic(b, MAGIC)
         MobileConfigTable.addUnknown14(b, nothing)
         MobileConfigTable.addMagic(b, MAGIC)
         MobileConfigTable.addUnknown16(b, 0)

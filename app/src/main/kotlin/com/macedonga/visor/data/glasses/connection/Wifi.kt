@@ -26,7 +26,9 @@ import com.macedonga.visor.data.proto.oculus.atc.joinAccessPoint
 import com.macedonga.visor.data.proto.oculus.atc.softApCredentials
 import com.macedonga.visor.data.storage.Shelf
 import com.macedonga.visor.data.storage.Stores
+import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.media.ImportFailure
+import com.macedonga.visor.domain.util.runSuspendCatching
 import java.security.SecureRandom
 import java.util.Locale
 import java.util.UUID
@@ -49,6 +51,25 @@ private const val MT_JOIN_ACCESS_POINT_RESULT = 0x1011
 
 /** LeaveAccessPoint, empty: the glasses drop off the network they joined. */
 const val MT_LEAVE_ACCESS_POINT = 0x1012
+
+/** EndWifiSession, empty, from the glasses: they end the Wi-Fi session, and the Meta app tears Wi-Fi down at once. */
+const val MT_END_WIFI_SESSION = 0x1016
+
+/** Off the Wi-Fi the glasses are on: close their own network when they [host] it, else leave the one they joined. */
+suspend fun DataXConnection.leaveWifi(host: Boolean) {
+    runSuspendCatching { sendOnService(SVC_ATC, if (host) MT_DESTROY_SOFT_AP else MT_LEAVE_ACCESS_POINT, ByteArray(0)) }
+}
+
+/**
+ * [DataXConnection.leaveWifi] over Bluetooth, once it is back from a pause: a submit before then has no session to go
+ * on. Nothing if it is not back within [waitMs].
+ */
+suspend fun DefaultGlassesRepository.leaveWifiOnceBack(host: Boolean, waitMs: Long = BLUETOOTH_BACK_MS) {
+    withTimeoutOrNull(waitMs) { state.first { it.link == LinkState.READY } } ?: return
+    submit { it.leaveWifi(host) }
+}
+
+private const val BLUETOOTH_BACK_MS = 30_000L
 
 /** Link type 7, HIGH: what media is registered as, and what gets 4096-byte chunks on Wi-Fi. */
 const val LINK_WIFI = 7
@@ -260,7 +281,7 @@ class LastFrequency @Inject constructor(stores: Stores) {
 /** A Wi-Fi Direct group this phone owns, the way the Meta app does it. The glasses only join. */
 class PhoneGroup(private val context: Context, private val lastFrequency: LastFrequency, private val note: (String) -> Unit = {}) {
     /** What the glasses are told to join: ours, or Android's own when it would only make one of its own. */
-    var ssid = "DIRECT-Vi-Visor"
+    var ssid = randomName()
         private set
     var passphrase: String = randomPassword()
         private set
@@ -279,6 +300,8 @@ class PhoneGroup(private val context: Context, private val lastFrequency: LastFr
         val last = context.phoneWifiMhz().takeIf { inBand(it, band) } ?: lastFrequency.mhz.takeIf { inBand(it, band) } ?: 0
         var why = ""
         var answered = false
+        // Frequencies a try failed on: the next goes elsewhere, as the Meta app's retries do.
+        val failed = mutableSetOf<Int>()
         for (attempt in 0 until ATTEMPTS) {
             channel?.close()
             val ch = m.initialize(context, p2pLooper) { note("Wi-Fi Direct: Android dropped the channel") }
@@ -302,7 +325,7 @@ class PhoneGroup(private val context: Context, private val lastFrequency: LastFr
                 }
             }
             val own = attempt == ATTEMPTS - 1
-            val mhz = if (attempt == 0) last else 0
+            val mhz = frequency(band, if (attempt == 0) last else 0, failed)
             val refused = if (own) act { m.createGroup(ch, it) } else act { m.createGroup(ch, config(band, mhz), it) }
             val which = if (own) "Android's own group" else "our group" + if (mhz > 0) " on $mhz MHz" else ""
             note("Wi-Fi Direct try ${attempt + 1}: $which ${if (refused == null) "accepted" else reason(refused)}")
@@ -315,9 +338,9 @@ class PhoneGroup(private val context: Context, private val lastFrequency: LastFr
                     delay(250)
                 }
                 when {
-                    up == null -> why = "the group never came up"
+                    up == null -> why = "the group never came up".also { if (mhz > 0) failed += mhz }
                     // Android's own group takes no band, and a Live at 5 GHz crashes the glasses' Wi-Fi in seconds.
-                    !inBand(up.frequency, band) -> why = "the group came up on ${up.frequency} MHz"
+                    !inBand(up.frequency, band) -> why = "the group came up on ${up.frequency} MHz".also { failed += up.frequency }
                     else -> {
                         if (own) {
                             ssid = up.networkName
@@ -331,6 +354,7 @@ class PhoneGroup(private val context: Context, private val lastFrequency: LastFr
             } else {
                 if (refused != NO_ANSWER) answered = true
                 why = reason(refused)
+                if (mhz > 0) failed += mhz
             }
             delay(RETRY_MILLIS)
         }
@@ -375,6 +399,30 @@ class PhoneGroup(private val context: Context, private val lastFrequency: LastFr
     companion object {
         private const val ATTEMPTS = 3
         private const val RETRY_MILLIS = 1_000L
+        private const val LETTERS = "abcdefghijklmnopqrstuvwxyz"
+
+        // Channels 6, 1 and 11, then 149 and 36: where a try goes once one has failed.
+        private val CHANNELS_2GHZ = listOf(2437, 2412, 2462)
+        private val CHANNELS_5GHZ = listOf(5745, 5180)
+
+        /** A group name as the Meta app makes one, DIRECT- and four random letters, with Visor's tag. */
+        fun randomName(): String =
+            SecureRandom().let { r -> "DIRECT-Vi-" + (1..4).map { LETTERS[r.nextInt(LETTERS.length)] }.joinToString("") }
+
+        /**
+         * The frequency to ask for: [wanted] unless a try failed there, else the first channel of [band] none failed on.
+         * 0 leaves it to Android's choice within the band.
+         */
+        fun frequency(band: Int, wanted: Int, failed: Set<Int>): Int {
+            if (wanted > 0 && wanted !in failed) return wanted
+            if (failed.isEmpty()) return 0
+            val channels = when (band) {
+                BAND_2GHZ -> CHANNELS_2GHZ
+                BAND_5GHZ -> CHANNELS_5GHZ
+                else -> CHANNELS_2GHZ + CHANNELS_5GHZ
+            }
+            return channels.firstOrNull { it !in failed } ?: 0
+        }
 
         /** A Wi-Fi password of 20 random letters and digits. */
         fun randomPassword(): String =

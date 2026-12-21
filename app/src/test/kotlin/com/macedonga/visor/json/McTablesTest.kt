@@ -73,8 +73,8 @@ class McTablesTest {
         assertEquals(
             mapOf(
                 "sessionless.data/" to empty, "params.data/" to empty,
-                "sessionless.data/0.mctable" to "15d5bf4c0dc608bbea305de93b9f6423b6082b2aed75967822d3dccc8bf21f59",
-                "params.data/0.mctable" to "4c81674dce6f15b27479aca1da848365ff352f583018964e5cb6406b3fe48069",
+                "sessionless.data/0.mctable" to "e4d4d2f2e38a24b0989dfbc6b6e868f174ecb6d1016b772953acc4ebfac5a262",
+                "params.data/0.mctable" to "637f0b360eb287d6c003621be9c7991fbc30e7b0bd85d866e65ba3103c846f3b",
             ),
             tables(c.preview(changes).second),
         )
@@ -82,8 +82,8 @@ class McTablesTest {
         assertEquals(
             mapOf(
                 "sessionless.data/" to empty, "params.data/" to empty,
-                "sessionless.data/0.mctable" to "ee9ad961a1a97c0d8327b8f9dc929d5d38a8b4fed222eba78d2322613ac26616",
-                "params.data/0.mctable" to "147b405566382d7aa90a2a00f2a26829ddd2d529679c134703c6d5f36da7f945",
+                "sessionless.data/0.mctable" to "c68fe9c9b17a9838102d80a36713e188e5e2c332bc74e89949ef01e18a0c9bd0",
+                "params.data/0.mctable" to "089c6b7f9c9514e0fec483668817d554c95c5c812a404d467c27e535187398e4",
             ),
             tables(c.preview(emptyMap()).second),
         )

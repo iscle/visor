@@ -17,6 +17,9 @@ table CaptureInfo {
 
 table CaptureAsset {
   id: string;
+  // In the Meta app a 1-byte union type (1 video, 2 image, 3 imu, 4 video_timing) with unknown_2 its table. Read 4
+  // wide, the bytes past it are a neighbour's, where Capture.kt finds "delivered" (0x100000); which field that is is
+  // not known, so the width stays until a recorded capture says.
   kind: uint;
   unknown_2: uint (deprecated);
   unknown_3: uint (deprecated);

@@ -9,8 +9,7 @@ import com.macedonga.visor.data.glasses.connection.DefaultWifiNetworkRepository
 import com.macedonga.visor.data.glasses.connection.GlassesNetwork
 import com.macedonga.visor.data.glasses.connection.JoinResult
 import com.macedonga.visor.data.glasses.connection.LastFrequency
-import com.macedonga.visor.data.glasses.connection.MT_DESTROY_SOFT_AP
-import com.macedonga.visor.data.glasses.connection.MT_LEAVE_ACCESS_POINT
+import com.macedonga.visor.data.glasses.connection.MT_END_WIFI_SESSION
 import com.macedonga.visor.data.glasses.connection.MT_PEER_DEVICE_INFO
 import com.macedonga.visor.data.glasses.connection.MT_PEER_GET_INFO
 import com.macedonga.visor.data.glasses.connection.PhoneGroup
@@ -27,6 +26,8 @@ import com.macedonga.visor.data.glasses.connection.createSoftAp
 import com.macedonga.visor.data.glasses.connection.isDeviceStateType
 import com.macedonga.visor.data.glasses.connection.joinGlasses
 import com.macedonga.visor.data.glasses.connection.lanSocketFactory
+import com.macedonga.visor.data.glasses.connection.leaveWifi
+import com.macedonga.visor.data.glasses.connection.leaveWifiOnceBack
 import com.macedonga.visor.data.glasses.connection.parseSoftApInfo
 import com.macedonga.visor.data.glasses.connection.phoneWifiMhz
 import com.macedonga.visor.data.glasses.connection.radioTakesTurns
@@ -47,7 +48,6 @@ import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.media.LiveProblem
 import com.macedonga.visor.domain.model.media.LiveWifi
 import com.macedonga.visor.domain.model.media.StartStep
-import com.macedonga.visor.domain.util.runSuspendCatching
 import com.macedonga.visor.util.lanReachable
 import com.macedonga.visor.util.localNetworkAllowed
 import com.macedonga.visor.util.phoneWifiSsid
@@ -174,6 +174,14 @@ class LiveWifiSession(
     /** The answer to CreateSoftApNetwork, which comes over Bluetooth. */
     fun onSoftApInfo(payload: ByteArray) {
         hosted?.let { ask -> ask.answer.complete(payload.parseSoftApInfo(ask.ssid, ask.password)) }
+    }
+
+    /** The glasses' EndWifiSession, on either link: Wi-Fi goes at once, as in the Meta app, and the session counts as lost. */
+    fun onEndWifiSession() {
+        if (host == null || tearingDown) return
+        say("The glasses ended the Wi-Fi session")
+        _lost.value = true
+        scope.launch { tearDown() }
     }
 
     /** Which layer went quiet: the link, the DataX messages on it, or only the video, last heard at [lastFrameAt]. */
@@ -421,6 +429,7 @@ class LiveWifiSession(
     private fun onMessage(event: ServiceData) {
         when {
             event.serviceId == SVC_MEDIA_STREAMING_CONTROL -> Unit
+            event.serviceId == SVC_ATC && event.messageType == MT_END_WIFI_SESSION -> onEndWifiSession()
             event.serviceId == SVC_PEER_BUILD_INFO && event.messageType == MT_PEER_DEVICE_INFO ->
                 keepaliveAnsweredAt = System.currentTimeMillis()
             event.serviceId == SVC_STATUS && event.messageType == SnApp.MT_START_APP_RESPONSE -> appStart.onAnswer(event.payload)
@@ -479,8 +488,8 @@ class LiveWifiSession(
         if (host != null) {
             // Leave the network, or close their own, so the next join finds their Wi-Fi free.
             if (hadSession && !_lost.value) {
-                val leave = if (onGlassesNetwork) MT_DESTROY_SOFT_AP else MT_LEAVE_ACCESS_POINT
-                host.submit { runSuspendCatching { it.sendOnService(SVC_ATC, leave, ByteArray(0)) } }
+                val hosting = onGlassesNetwork
+                host.submit { it.leaveWifi(hosting) }
                 sentLeave = true
                 delay(300)
             }
@@ -498,8 +507,8 @@ class LiveWifiSession(
         }
         // Over Wi-Fi they may not have heard it; ask over Bluetooth so they do not stay stuck on the AP.
         when {
-            onGlassesNetwork -> connection.submit { runSuspendCatching { it.sendOnService(SVC_ATC, MT_DESTROY_SOFT_AP, ByteArray(0)) } }
-            onLanNetwork && !sentLeave -> connection.submit { runSuspendCatching { it.sendOnService(SVC_ATC, MT_LEAVE_ACCESS_POINT, ByteArray(0)) } }
+            onGlassesNetwork -> scope.launch { connection.leaveWifiOnceBack(host = true) }
+            onLanNetwork && !sentLeave -> scope.launch { connection.leaveWifiOnceBack(host = false) }
         }
         onGlassesNetwork = false
         onLanNetwork = false

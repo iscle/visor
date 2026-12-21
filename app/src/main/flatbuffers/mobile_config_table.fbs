@@ -18,7 +18,8 @@ table MobileConfigTable {
   string_values: [string];
   string_metas: [int];
   unknown_11: [string];
-  unknown_12: int;
+  // 123456: the Meta app's own reader takes no table without it here, and magic below 123456 or 0.
+  table_magic: int;
   unknown_13: int (deprecated);
   unknown_14: [MobileConfigRow];
   // 123456.
