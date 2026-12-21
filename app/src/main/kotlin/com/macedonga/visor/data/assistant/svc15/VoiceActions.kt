@@ -220,9 +220,12 @@ internal class VoiceActions(
                 actions = answered
             )
         }
-        if (l.simplified) waiting.cancel()
         try {
-            val sentMs = answering.deliver(l, interaction, transcript, reply.text, listen = reply.listen)
+            // With simplified forwarding the VARM goes with the first audio: the keep-alive runs until then.
+            val sentMs = answering.deliver(
+                l, interaction, transcript, reply.text, listen = reply.listen,
+                speaking = { if (l.simplified) waiting.cancel() },
+            )
             l.answered.add(interaction)
             turns.update(interaction) { it.copy(sentMs = sentMs) }
         } catch (error: Exception) {

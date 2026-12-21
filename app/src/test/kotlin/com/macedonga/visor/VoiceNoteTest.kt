@@ -13,6 +13,7 @@ import com.macedonga.visor.data.proto.meta.smartglass.voicenotes.VoiceNotesAck
 import com.macedonga.visor.data.proto.meta.smartglass.voicenotes.inviteToJoin
 import com.macedonga.visor.data.proto.meta.smartglass.voicenotes.voiceMemoDetailsRequest
 import com.macedonga.visor.data.proto.meta.smartglass.voicenotes.voiceMemoHistoryRequest
+import com.macedonga.visor.data.proto.meta.smartglass.voicenotes.voiceNotesSessionProto
 import com.macedonga.visor.data.proto.oculus.snappmanager.CompanionDeviceStartApp
 import com.macedonga.visor.data.proto.oculus.snappmanager.CompanionDeviceStopApp
 import com.macedonga.visor.domain.model.assistant.NotePhase
@@ -86,7 +87,13 @@ class VoiceNoteTest {
         line.ask(notes, DefaultVoiceNoteRepository.SVC, 1, inviteToJoin { sessionId = "s1"; status = InviteToJoin.Status.SESSION_STATUS_PAUSED }.toByteArray())
         until("paused") { notes.notes.value.single().state == NotePhase.PAUSED }
 
+        // An end without a session, or for another, ends nothing; the first is not even acked.
         line.ask(notes, DefaultVoiceNoteRepository.SVC, 2)
+        line.ask(notes, DefaultVoiceNoteRepository.SVC, 2, voiceNotesSessionProto { sessionId = "s0" }.toByteArray())
+        assertEquals(5, line.next().type)
+        delay(100)
+        assertEquals(NotePhase.PAUSED, notes.notes.value.single().state)
+        line.ask(notes, DefaultVoiceNoteRepository.SVC, 2, voiceNotesSessionProto { sessionId = "s1"; endReason = 0 }.toByteArray())
         assertEquals(5, line.next().type)
         until("summed up") { notes.notes.value.single().state == NotePhase.DONE }
         val n = notes.notes.value.single()
@@ -142,6 +149,20 @@ class VoiceNoteTest {
         assertEquals("action.speech_voice_memo.stop", CompanionDeviceStopApp.parseFrom(stop.payload).dataList.first().s.toStringUtf8())
     }
 
+    @Test fun `a note the glasses still report after it ended is stopped on them`() = lineTest { line ->
+        val (glasses, _) = connected(line)
+        val notes = notes(glasses)
+        line.ask(notes, DefaultVoiceNoteRepository.SVC, 1, inviteToJoin { sessionId = "s7"; status = InviteToJoin.Status.SESSION_STATUS_ACTIVE }.toByteArray())
+        until("recording") { notes.notes.value.isNotEmpty() }
+        line.ask(notes, DefaultVoiceNoteRepository.SVC, 2, voiceNotesSessionProto { sessionId = "s7" }.toByteArray())
+        until("summed up") { notes.notes.value.single().state == NotePhase.DONE }
+        line.ask(notes, DefaultVoiceNoteRepository.SVC, 1, inviteToJoin { sessionId = "s7"; status = InviteToJoin.Status.SESSION_STATUS_ACTIVE }.toByteArray())
+        val stop = line.nextFor(28)
+        assertEquals(2002, stop.type)
+        assertEquals("action.speech_voice_memo.stop", CompanionDeviceStopApp.parseFrom(stop.payload).dataList.first().s.toStringUtf8())
+        assertEquals(listOf("s7" to NotePhase.DONE), notes.notes.value.map { it.id to it.state })
+    }
+
     @Test fun `a note begun by its audio takes the session's id when the glasses name it`() = lineTest { line ->
         val (glasses, _) = connected(line)
         val notes = notes(glasses)
@@ -173,7 +194,7 @@ class VoiceNoteTest {
         until("ears") { ears != null }
         notes.onStream(DefaultVoiceNoteRepository.MT_AUDIO, "hello".toByteArray())
         until("heard") { notes.notes.value.single().transcript == "hello" }
-        line.ask(notes, DefaultVoiceNoteRepository.SVC, 2)
+        line.ask(notes, DefaultVoiceNoteRepository.SVC, 2, voiceNotesSessionProto { sessionId = "s4" }.toByteArray())
         until("failed") { notes.notes.value.single().state == NotePhase.FAILED }
         assertEquals("no model", notes.notes.value.single().problem)
         // Its own save of the failure must land first, or it would write over the note below.
@@ -202,7 +223,7 @@ class VoiceNoteTest {
         notes.onStream(DefaultVoiceNoteRepository.MT_HEADER, voiceMemoStreamHeader { requestId = "r"; language = "it_IT" }.toByteArray())
         notes.onStream(DefaultVoiceNoteRepository.MT_AUDIO, "first".toByteArray())
         ears!!.last = "and the last"
-        line.ask(notes, DefaultVoiceNoteRepository.SVC, 2)
+        line.ask(notes, DefaultVoiceNoteRepository.SVC, 2, voiceNotesSessionProto { sessionId = "s5" }.toByteArray())
         until("summed up") { notes.notes.value.single().state == NotePhase.DONE }
         assertEquals("first\nand the last", notes.notes.value.single().transcript)
         assertEquals("it-IT", notes.notes.value.single().language)

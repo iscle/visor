@@ -14,6 +14,7 @@ import com.macedonga.visor.data.proto.meta.smartglass.voicenotes.PauseAndResumeR
 import com.macedonga.visor.data.proto.meta.smartglass.voicenotes.VoiceMemoDetailsRequest
 import com.macedonga.visor.data.proto.meta.smartglass.voicenotes.VoiceMemoDetailsResponse
 import com.macedonga.visor.data.proto.meta.smartglass.voicenotes.VoiceMemoHistoryRequest
+import com.macedonga.visor.data.proto.meta.smartglass.voicenotes.VoiceNotesSessionProto
 import com.macedonga.visor.data.proto.meta.smartglass.voicenotes.pauseAndResumeRequest
 import com.macedonga.visor.data.proto.meta.smartglass.voicenotes.voiceMemoDetailsResponse
 import com.macedonga.visor.data.proto.meta.smartglass.voicenotes.voiceMemoHistoryResponse
@@ -215,9 +216,14 @@ class DefaultVoiceNoteRepository(
                 state(invite)
             }
 
+            // VoiceNotesSessionProto {1 session_id, 2 end_reason}. As the Meta app: one without a session is not acked.
             MT_END -> {
+                val ended = runCatching { VoiceNotesSessionProto.parseFrom(payload) }.getOrNull()
+                val session = ended?.sessionId.orEmpty()
+                if (session.isEmpty()) return note("The glasses ended a note without naming it; ignored")
                 connection.send(reply, ack(), messageType = MT_ACK)
-                scope.launch { end() }
+                note("The glasses ended note $session (reason ${ended?.endReason})")
+                scope.launch { endSession(session) }
             }
 
             MT_HISTORY -> {
@@ -243,6 +249,12 @@ class DefaultVoiceNoteRepository(
         }
     }
 
+    /** The note [session] the glasses ended: the one recorded, or the one its header began before they named it. */
+    private fun endSession(session: String) {
+        val ours = recording { current != null && (current == session || current == fromHeader) }
+        if (ours) end() else note("Note $session is not the one recorded; nothing ended")
+    }
+
     override fun start() = ask(start = true)
 
     override fun stop() = ask(start = false)
@@ -255,6 +267,22 @@ class DefaultVoiceNoteRepository(
         }
         if (start == recording { current != null }) return
         _ask.value = if (start) NoteAsk.STARTING else NoteAsk.STOPPING
+        send(start)
+        recording {
+            waiting?.cancel()
+            waiting = scope.launch {
+                delay(ANSWER_MS)
+                if (_ask.value == NoteAsk.STARTING || _ask.value == NoteAsk.STOPPING) {
+                    // Stopped and silent: what was heard is kept all the same.
+                    if (_ask.value == NoteAsk.STOPPING) end()
+                    _ask.value = NoteAsk.NO_ANSWER
+                }
+            }
+        }
+    }
+
+    /** The start or stop itself, without waiting for its answer. */
+    private fun send(start: Boolean) {
         val action =
             if (start) "action.speech_voice_memo.start" else "action.speech_voice_memo.stop"
         val request = snApp.data("action.lst_lc.request_id", UUID.randomUUID().toString())
@@ -286,17 +314,6 @@ class DefaultVoiceNoteRepository(
                         listOf(snApp.data("action.lst_lc.action", action), request)
                     )
                 )
-            }
-        }
-        recording {
-            waiting?.cancel()
-            waiting = scope.launch {
-                delay(ANSWER_MS)
-                if (_ask.value == NoteAsk.STARTING || _ask.value == NoteAsk.STOPPING) {
-                    // Stopped and silent: what was heard is kept all the same.
-                    if (_ask.value == NoteAsk.STOPPING) end()
-                    _ask.value = NoteAsk.NO_ANSWER
-                }
             }
         }
     }
@@ -350,8 +367,12 @@ class DefaultVoiceNoteRepository(
             }
             fromHeader = null
             if (id != current) {
-                // One that ended here already: the glasses still think it runs.
-                if (_notes.value.any { it.id == id }) return note("The glasses report note $id, which has ended")
+                // One that ended here already: the glasses still think it runs, and are told to stop it.
+                if (_notes.value.any { it.id == id }) {
+                    note("The glasses report note $id, which has ended; stopping it on them")
+                    send(start = false)
+                    return
+                }
                 if (current != null) end()
                 begin(id, invite.timestampMs.takeIf { it > 0 } ?: System.currentTimeMillis())
             }

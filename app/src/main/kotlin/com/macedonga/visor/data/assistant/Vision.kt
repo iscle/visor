@@ -16,6 +16,10 @@ internal class Visual(
     // The glasses decided this question needs the camera (visualContext.requiresImageCapture,
     // UnderstandingResult.imageCaptureConfirmation, OnDeviceIntent.multimodalInvocationConfirmed).
     val glassesWantImage: Boolean,
+    // visualContext.ocrText (1): the glasses' OCR, when it came with the question.
+    val ocrText: String = "",
+    // visualContext.isUsingIdnmForOcr (12): their OCR follows on its own, as ev65.
+    val ocrComing: Boolean = false,
 ) {
     val glassesCaptured: Boolean get() = inline != null || imageUuid.isNotEmpty() || captureHandle.isNotEmpty()
 
@@ -33,6 +37,8 @@ internal class Visual(
                 imageUuid = context[3].asText(),
                 captureHandle = context[8].asText(),
                 glassesWantImage = context[20] == true || understanding[5] == true || onDevice[8] == true,
+                ocrText = runCatching { GlassesOcr().read(context[1].asText()) }.getOrDefault(""),
+                ocrComing = context[12] == true,
             )
         }
     }

@@ -155,10 +155,17 @@ internal class Answering(
                 cameraAction(action)
             }
         } else null
-        // The glasses' OCR of the photo they took comes just after the question; a model without vision has only this.
-        val read = if (visual.glassesCaptured) withTimeoutOrNull(OCR_WAIT_MS) {
-            l.ocrOf(interaction).await()
-        } else null
+        // The glasses' OCR of the photo: in the question itself, or in an ev65 just after it when the question or ev74
+        // says one is coming. A model without vision has only this.
+        val ocr = l.ocrOf(interaction)
+        val read = when {
+            visual.ocrText.isNotBlank() -> visual.ocrText
+            ocr.isCompleted -> ocr.await()
+            visual.glassesCaptured && (visual.ocrComing || interaction in l.ocrComing) ->
+                withTimeoutOrNull(OCR_WAIT_MS) { ocr.await() }
+
+            else -> null
+        }
         val note = listOfNotNull(
             (if (alwaysPhoto && !visual.glassesCaptured && !visual.glassesWantImage) {
                 "A photo from the glasses was requested with this question, but it did not arrive; mention that only if the question needs what the wearer sees."
@@ -182,6 +189,8 @@ internal class Answering(
                 (l.byPhrase.containsKey(interaction) || wake.customStart?.containsMatchIn(transcript.trim()) == true)
         if (byPhrase && !l.byPhrase.containsKey(interaction)) say("The question starts with \"${wake.phrase}\": it goes to ${store.config.value.phraseBaseUrl}")
         val waiting = scope.launch { wire.holdOn(l, interaction) }
+        // With simplified forwarding the VARM goes with the first audio: the keep-alive runs until then.
+        val speaking = { if (l.simplified && interaction !in l.partnerTurns) waiting.cancel() }
         val reply = try {
             // The glasses give up after their processing timeout; speech and streaming need the last seconds of it.
             val budget = turns.budgetMs()
@@ -211,8 +220,6 @@ internal class Answering(
         val shownQuestion =
             if (audio != null && !reply.heardAudio && fallbackTranscript.isNotBlank()) fallbackTranscript else transcript
         if (audio != null && !reply.heardAudio && problem == TurnProblem.None) say("This model refused audio; answered from the transcript")
-        // Without simplified forwarding the VARM follows the audio, and the glasses keep waiting for it until then.
-        if (l.simplified && interaction !in l.partnerTurns) waiting.cancel()
         val modelMs = System.currentTimeMillis() - started
         if (problem != TurnProblem.None) say("The model did not answer: ${problem.text}")
         if (interaction in l.closed || (interaction in l.partnerTurns && (session.link !== l || !l.partnerCanAnswer(
@@ -256,7 +263,7 @@ internal class Answering(
             )
         try {
             val sentMs = if (quiet) {
-                wire.speakOnGlasses(l, interaction, shownQuestion, "")
+                wire.speakOnGlasses(l, interaction, shownQuestion, "", speaking = speaking)
                 0L
             } else {
                 deliver(
@@ -265,7 +272,8 @@ internal class Answering(
                     shownQuestion,
                     text,
                     listen = !reply.ends,
-                    heardAudio = reply.heardAudio
+                    heardAudio = reply.heardAudio,
+                    speaking = speaking,
                 )
             }
             l.answered.add(interaction)
@@ -283,7 +291,7 @@ internal class Answering(
 
     /**
      * Speak [text] as [interaction]'s answer in the voice chosen; with [listen] false the glasses stop listening after
-     * it. The milliseconds of audio sent, 0 in the glasses' voice.
+     * it. The milliseconds of audio sent, 0 in the glasses' voice. [speaking] runs as the answer starts to go.
      */
     suspend fun deliver(
         l: Svc15Link,
@@ -293,6 +301,7 @@ internal class Answering(
         listen: Boolean = true,
         live: Boolean = false,
         heardAudio: Boolean = false,
+        speaking: () -> Unit = {},
     ): Long {
         // A typed or handwritten question has no stream id for the phone's voice. The glasses' own voice speaks only their language.
         val written = l.typedOf.containsKey(interaction) || interaction in l.written
@@ -303,7 +312,7 @@ internal class Answering(
         val ownVoice =
             c.tts == TtsPath.GLASSES && !l.foreign && c.speechLanguage.isEmpty() && sameLanguage
         if ((text.isEmpty() && partner) || (!l.sessionTurn && (written || ownVoice))) {
-            wire.speakOnGlasses(l, interaction, transcript, text, listen)
+            wire.speakOnGlasses(l, interaction, transcript, text, listen, speaking)
             return 0
         }
         val packets = synthesise(text, answerLocale)
@@ -318,6 +327,7 @@ internal class Answering(
             complete = written || (!l.sessionTurn && !live && !partner),
             listen = listen,
             card = card,
+            speaking = speaking,
         )
         return packets.sumOf { it.durationUs } / 1000
     }
@@ -406,7 +416,7 @@ internal class Answering(
         // Then the phone's engine speaks instead.
         private const val CLOUD_SPEECH_WAIT_MS = 20_000L
 
-        // The glasses' OCR (ev65) follows the question within about 1.2 s.
+        // The glasses' OCR (ev65), when one is coming, follows the question within about 1.2 s.
         private const val OCR_WAIT_MS = 2_500L
         private const val MAX_OCR = 4_000
     }

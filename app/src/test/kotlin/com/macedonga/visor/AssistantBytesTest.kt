@@ -17,6 +17,10 @@ import com.macedonga.visor.data.assistant.Voice
 import com.macedonga.visor.data.assistant.mcp.DefaultMcpRepository
 import com.macedonga.visor.data.assistant.mcp.DefaultMcpServerRepository
 import com.macedonga.visor.data.media.AirshipReceiver
+import com.macedonga.visor.data.proto.meta.assistant.ActiveDeviceStateResponse
+import com.macedonga.visor.data.proto.meta.assistant.MwaResourceSyncRequest
+import com.macedonga.visor.data.proto.meta.assistant.mwaResourceSnapshotRequest
+import com.macedonga.visor.data.proto.meta.assistant.mwaResourceSyncAck
 import java.lang.reflect.Proxy
 import java.nio.file.Files
 import java.util.Locale
@@ -79,6 +83,25 @@ class AssistantBytesTest {
 
         line.ask(assistant, SVC_ASSISTANT, 9000, Pb.int(1, 77) + Pb.int(2, 1033) + Pb.bytes(3, ByteArray(0)), channel = m0 and 0x7FFF)
         line.pinNext("assistant envelope ack")
+        // Id 0 is left out of an envelope; it is acked all the same, as Meta's app does.
+        line.ask(assistant, SVC_ASSISTANT, 9000, Pb.int(2, 1033) + Pb.bytes(3, ByteArray(0)), channel = m0 and 0x7FFF)
+        line.next().let { assertEquals(9001, it.type); assertArrayEquals(ByteArray(0), it.payload) }
+
+        line.ask(assistant, SVC_ASSISTANT, 1046, channel = m0 and 0x7FFF)
+        line.next().let { assertEquals(1047, it.type); assertTrue(ActiveDeviceStateResponse.parseFrom(it.payload).isActive) }
+
+        // A resource snapshot: each resource under its request id, again until the glasses acknowledge it.
+        line.ask(assistant, SVC_ASSISTANT, 1049, mwaResourceSnapshotRequest { requestId = "snap" }.toByteArray(), channel = m0 and 0x7FFF)
+        for (type in listOf(1032, 1039)) {
+            val sent = line.next()
+            assertEquals(type, sent.type)
+            val sync = MwaResourceSyncRequest.parseFrom(sent.payload)
+            assertEquals("snap", sync.requestId)
+            assertTrue(isUuidText(sync.syncId.toByteArray()))
+            val again = line.next()
+            assertEquals("sent again unacknowledged", listOf(type, sync.syncId), listOf(again.type, MwaResourceSyncRequest.parseFrom(again.payload).syncId))
+            line.ask(assistant, SVC_ASSISTANT, 1050, mwaResourceSyncAck { syncId = sync.syncId }.toByteArray(), channel = m0 and 0x7FFF)
+        }
 
         val enrolling = launch { assistant.wakeWord.enroll("Hey you", listOf(ByteArray(1500) { 4 })) }
         line.pinNext("assistant pieces head", "3" to said(uuid))
