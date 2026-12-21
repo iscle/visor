@@ -18,6 +18,10 @@ import com.macedonga.visor.data.proto.meta.media.stream.proto.ControlStreamReque
 import com.macedonga.visor.data.proto.meta.media.stream.proto.copy
 import com.macedonga.visor.data.proto.meta.media.stream.proto.videoConfig
 import com.macedonga.visor.data.proto.meta.rldrive.core.message.RLDriveMessage
+import com.macedonga.visor.data.proto.meta.rldrive.core.message.copy
+import com.google.protobuf.kotlin.toByteString
+import java.io.ByteArrayOutputStream
+import java.util.zip.DeflaterOutputStream
 import com.macedonga.visor.domain.model.settings.ProtoField
 import com.macedonga.visor.domain.model.settings.SettingInfo
 import com.macedonga.visor.domain.model.settings.SettingKind
@@ -94,6 +98,25 @@ class StreamAndSettingsBytesTest {
         assertEquals(60, got.single().objects.size); assertEquals("ns", got.single().namespace)
         give(pieces[0]); assertEquals("the pieces were dropped once whole", 1, got.size)
         give(("ns2").syncRequest("r", 0)); assertEquals("ns2", got.last().namespace)
+    }
+
+    @Test
+    fun `a compressed sync is inflated, in pieces or whole, and other kinds are let go`() = lineTest { line ->
+        val responder = RlDriveResponder(); val got = ArrayList<SyncReply>(); val notes = ArrayList<String>()
+        responder.handler = { reply, _ -> got += reply }
+        responder.note = { notes += it }
+        suspend fun give(payload: ByteArray) = line.ask(responder, SVC_RLDRIVE, MT_SYNC_MESSAGE, payload)
+        val plain = RLDriveMessage.parseFrom(big)
+        val packed = ByteArrayOutputStream().also { out -> DeflaterOutputStream(out).use { it.write(plain.data.toByteArray()) } }.toByteArray()
+        val compressed = plain.copy { data = packed.toByteString(); this.compressed = true; uncompressedDataSize = plain.data.size().toLong() }.toByteArray()
+        give(compressed)
+        assertEquals(60, got.single().objects.size)
+        compressed.rlDriveChunks(100).forEach { give(it) }
+        assertEquals("put together, then inflated", 60, got.last().objects.size)
+        give(plain.copy { this.compressed = true; uncompressedDataSize = 5 }.toByteArray())
+        assertEquals(2, got.size); assertTrue(notes.single().contains("could not be read"))
+        for (type in listOf(2, 3, 6)) give(plain.copy { typeValue = type }.toByteArray())
+        assertEquals(2, got.size); assertEquals(4, notes.size)
     }
 
     @Test
