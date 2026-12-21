@@ -318,7 +318,7 @@ object ConnectionModule {
     ): VoiceNotes = VoiceNotes(
         connection,
         File(context.filesDir, "notes/notes.json"),
-        ears = { locale, onLine, onProblem -> RecognizerEars(context, models, locale, onLine, onProblem) },
+        ears = { locale, onLine, onProblem -> RecognizerEars(context, models, locale, onLine, onProblem, scopes) },
         summarize = brain::noteSummary,
         scopes = scopes,
     )

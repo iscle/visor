@@ -140,7 +140,7 @@ class Assistant(
     http: OkHttpClient,
     /** A voice note's audio, which comes on this stream: true when the note took it. */
     private val voiceNote: (Int, ByteArray) -> Boolean = { _, _ -> false },
-    scopes: CoroutineScopes,
+    private val scopes: CoroutineScopes,
     private val defaultDispatcher: CoroutineDispatcher,
 ) : Responder, AssistantRepository {
 
@@ -274,7 +274,8 @@ class Assistant(
         }
 
         override fun note(text: String) = say(text)
-    }, display)
+    }, display,
+    scopes = scopes,)
 
     private fun wantAudio(): Boolean {
         val c = store.config.value
@@ -398,6 +399,7 @@ class Assistant(
                 }
             },
             keepAudio = wantAudio(),
+            scopes = scopes,
         ).also {
             if (l.earsOf.size >= 4) l.earsOf.keys.firstOrNull { k -> k != micInteraction }
                 ?.let(l.earsOf::remove)

@@ -67,7 +67,8 @@ class RecognizerEars(
     models: SpeechModels,
     locale: Locale,
     onLine: (String) -> Unit,
-    onProblem: (String) -> Unit
+    onProblem: (String) -> Unit,
+    scopes: CoroutineScopes,
 ) : NoteEars {
     @Volatile
     private var done: (() -> Unit)? = null
@@ -83,7 +84,8 @@ class RecognizerEars(
         onDone = {
             gone = true
             done?.invoke()
-        }).also { it.start() }
+        },
+        scopes = scopes,).also { it.start() }
 
     // 6100 says its framing: a 4-byte LE length before each packet, or one bare packet.
     override fun hear(chunk: ByteArray) = ears.hearPackets(packetsOf(chunk))

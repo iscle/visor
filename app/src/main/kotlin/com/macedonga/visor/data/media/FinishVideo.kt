@@ -27,8 +27,11 @@ import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.Transformer
 import androidx.media3.transformer.VideoEncoderSettings
 import java.io.File
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+import kotlin.time.Duration.Companion.minutes
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** What [finishVideo] did to a video. */
 internal class Finished(val steadied: Boolean, val landscape: Boolean, val hyperlapsed: Boolean)
@@ -50,7 +53,7 @@ private fun isHyperlapse(ptsUs: LongArray): Boolean {
  * hyperlapse, kept as it was otherwise. Null when there is nothing to do; throws when it cannot be done.
  */
 @OptIn(UnstableApi::class)
-internal fun finishVideo(
+internal suspend fun finishVideo(
     context: Context,
     input: File,
     output: File,
@@ -113,38 +116,37 @@ internal fun finishVideo(
         }
         .build()
     val thread = HandlerThread("finish-video").apply { start() }
-    val done = CountDownLatch(1)
-    var failure: ExportException? = null
-    var transformer: Transformer? = null
     try {
-        // A Transformer lives on the thread whose looper it was built with.
+        // A Transformer lives on the thread whose looper it was built with; the coroutine waits without holding one.
         val handler = Handler(thread.looper)
-        handler.post {
-            transformer = Transformer.Builder(context)
-                .setLooper(thread.looper)
-                .setVideoMimeType(MimeTypes.VIDEO_H265)
-                .setEncoderFactory(encoders)
-                .addListener(object : Transformer.Listener {
-                    override fun onCompleted(composition: Composition, exportResult: ExportResult) =
-                        done.countDown()
+        var transformer: Transformer? = null
+        withTimeoutOrNull(EXPORT_MINUTES.minutes) {
+            suspendCancellableCoroutine<Unit> { done ->
+                // Cancelled or out of time: the export stops, on its own thread, before that thread quits.
+                done.invokeOnCancellation { handler.post { transformer?.cancel() } }
+                handler.post {
+                    transformer = Transformer.Builder(context)
+                        .setLooper(thread.looper)
+                        .setVideoMimeType(MimeTypes.VIDEO_H265)
+                        .setEncoderFactory(encoders)
+                        .addListener(object : Transformer.Listener {
+                            override fun onCompleted(composition: Composition, exportResult: ExportResult) {
+                                if (done.isActive) done.resume(Unit)
+                            }
 
-                    override fun onError(
-                        composition: Composition,
-                        exportResult: ExportResult,
-                        exportException: ExportException
-                    ) {
-                        failure = exportException
-                        done.countDown()
-                    }
-                })
-                .build()
-                .also { it.start(item, output.path) }
-        }
-        if (!done.await(EXPORT_MINUTES, TimeUnit.MINUTES)) {
-            handler.post { transformer?.cancel() }
-            error("it took over $EXPORT_MINUTES minutes")
-        }
-        failure?.let { throw it }
+                            override fun onError(
+                                composition: Composition,
+                                exportResult: ExportResult,
+                                exportException: ExportException
+                            ) {
+                                if (done.isActive) done.resumeWithException(exportException)
+                            }
+                        })
+                        .build()
+                        .also { it.start(item, output.path) }
+                }
+            }
+        } ?: error("it took over $EXPORT_MINUTES minutes")
     } finally {
         thread.quitSafely()
     }

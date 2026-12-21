@@ -5,8 +5,7 @@ import java.time.LocalDate
 import java.time.Period
 import java.time.ZoneId
 import java.util.UUID
-import java.util.concurrent.ScheduledFuture
-import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.Job
 
 /** Logging, metrics and tracing calls: no-ops, counted in the trace rather than listed. */
 internal val LOGGING = setOf(
@@ -66,7 +65,7 @@ internal fun Registry.platform() {
     on("bk.action.core.Delay") {
         val fn = at(1)
         val s = screen
-        session.thread.schedule({ session.post { call(fn, s) } }, num(0).toLong(), TimeUnit.MILLISECONDS)
+        session.later(num(0).toLong()) { call(fn, s) }
         null
     }
     on("bk.action.dispatch.GetMainQueue") { MAIN_QUEUE }
@@ -88,13 +87,13 @@ internal fun Registry.platform() {
     on("bk.action.timer.Stop") {
         session.timers[at(0).toString()]?.let {
             it.stopped = true
-            it.future?.cancel(false)
+            it.job?.cancel()
         }
         null
     }
     on("bk.action.timer.Restart") {
         session.timers[at(0).toString()]?.takeIf { !it.cancelled }?.let {
-            it.future?.cancel(false)
+            it.job?.cancel()
             it.stopped = false
             schedule(it)
         }
@@ -438,30 +437,28 @@ internal fun ActionCall.toast(text: String?, millis: Long): Any? {
 
 /** A timer of a screen: ticks `cb(id, ctx)` every interval, or once. */
 internal class Timer(val id: String, val interval: Long, val repeat: Boolean, val callback: Any?, val screen: BloksSession.Screen?) {
-    var future: ScheduledFuture<*>? = null
+    var job: Job? = null
     var stopped = false
     var cancelled = false
 
     fun cancel() {
         cancelled = true
-        future?.cancel(false)
+        job?.cancel()
     }
 }
 
 private fun ActionCall.schedule(timer: Timer) {
     val s = session
-    timer.future = s.thread.schedule({
-        s.post {
-            if (timer.cancelled || timer.stopped) return@post
-            // A timer of a screen that has gone ticks no more.
-            if (timer.screen != null && timer.screen !in s.screens) {
-                s.timers.remove(timer.id, timer)
-                return@post
-            }
-            call(timer.callback, timer.id, timer.screen)
-            if (timer.repeat && !timer.cancelled && !timer.stopped) schedule(timer) else if (!timer.repeat) s.timers.remove(timer.id, timer)
+    timer.job = s.later(timer.interval) {
+        if (timer.cancelled || timer.stopped) return@later
+        // A timer of a screen that has gone ticks no more.
+        if (timer.screen != null && timer.screen !in s.screens) {
+            s.timers.remove(timer.id, timer)
+            return@later
         }
-    }, timer.interval, TimeUnit.MILLISECONDS)
+        call(timer.callback, timer.id, timer.screen)
+        if (timer.repeat && !timer.cancelled && !timer.stopped) schedule(timer) else if (!timer.repeat) s.timers.remove(timer.id, timer)
+    }
 }
 
 /** An animation, run to its end the moment it starts. */

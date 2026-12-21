@@ -17,15 +17,18 @@ import android.os.SystemClock
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import com.macedonga.visor.di.CoroutineScopes
 import java.io.FileOutputStream
 import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.LinkedBlockingQueue
-import kotlin.concurrent.thread
 import kotlin.math.abs
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.launch
 
 /**
  * The server's ears. When the glasses leave recognition to the server (a follow-up after an answer, or a whole
@@ -46,15 +49,20 @@ class GlassesEars(
     private val onConfidence: (Float) -> Unit = {},
     /** Keep the decoded 16 kHz audio for [wav], even if the phone cannot run speech recognition. */
     private val keepAudio: Boolean = false,
+    scopes: CoroutineScopes,
 ) {
     private val main = Handler(Looper.getMainLooper())
+
+    // Writes each pipe's audio on a thread for blocking work; ends with these ears.
+    private val scope = scopes.io("GlassesEars")
 
     // On-device models go by language and region: the glasses say "en", the phone may hold "en-GB" only.
     private var tag = speechTag(locale)
     private var recognizer: SpeechRecognizer? = null
     private var pipe: Array<ParcelFileDescriptor>? = null
-    private var writer: Thread? = null
-    private val queue = LinkedBlockingQueue<ShortArray>(800)
+    // The open pipe's audio, its own for each pipe, so the writer of an old one never takes the new one's. Full, the
+    // newest chunk is dropped; closed, what is in it still goes, then the pipe ends.
+    private var audio: Channel<ShortArray>? = null
     private var decoder: MicOpusDecoder? = null
 
     private class Piece(val atMs: Long, val samples: ShortArray)
@@ -130,7 +138,7 @@ class GlassesEars(
 
     private fun take(samples: ShortArray, ms: Long) {
         if (keepAudio) keep(samples, ms)
-        if (recognizing) queue.offer(samples)
+        if (recognizing) audio?.trySend(samples)
     }
 
     /** 16 kHz 16-bit mono PCM, from the glasses' microphone as a headset rather than from s0. */
@@ -146,7 +154,7 @@ class GlassesEars(
         accepting = false
         decoder?.drain(::take)
         decoder?.reportOdd()
-        if (recognizing) queue.offer(END) else main.post { close() }
+        if (recognizing) audio?.close() else main.post { close() }
     }
 
     /** Everything stops now, results or not. */
@@ -233,13 +241,11 @@ class GlassesEars(
         }
         r.startListening(intent)
         val out = FileOutputStream(write.fileDescriptor)
-        // The writer of the last pipe would race this one for the queue.
-        writer?.interrupt()
-        writer = thread(name = "glasses-ears") {
+        audio?.cancel()
+        val chunks = Channel<ShortArray>(QUEUED_CHUNKS, BufferOverflow.DROP_LATEST).also { audio = it }
+        scope.launch {
             try {
-                while (true) {
-                    val chunk = queue.take()
-                    if (chunk === END) break
+                for (chunk in chunks) {
                     val bytes = ByteArray(chunk.size * 2)
                     for (i in chunk.indices) {
                         bytes[i * 2] = chunk[i].toByte()
@@ -248,7 +254,6 @@ class GlassesEars(
                     out.write(bytes)
                 }
             } catch (_: IOException) {
-            } catch (_: InterruptedException) {
             } finally {
                 // The end of the pipe is the end of the session to the recogniser.
                 runCatching { write.close() }
@@ -263,9 +268,8 @@ class GlassesEars(
     private fun stopRecognizing() {
         if (closed || !recognizing) return
         recognizing = false
-        queue.clear()
-        queue.offer(END)
-        writer?.interrupt()
+        audio?.cancel()
+        audio = null
         pipe?.forEach { runCatching { it.close() } }
         pipe = null
         recognizer?.let { r ->
@@ -280,11 +284,11 @@ class GlassesEars(
         if (closed) return
         closed = true
         accepting = false
-        queue.clear()
-        queue.offer(END)
-        writer?.interrupt()
+        audio?.cancel()
+        audio = null
         pipe?.forEach { runCatching { it.close() } }
         pipe = null
+        scope.cancel()
         recognizer?.let { r ->
             runCatching { r.stopListening() }
             r.destroy()
@@ -415,7 +419,8 @@ class GlassesEars(
         const val MAX_UTTERANCE_MS = 15_000L
         const val MAX_RECORDED_SAMPLES = 30 * RATE
         const val SILENCE_FLOOR = 150
-        val END = ShortArray(0)
+        /** About 25 s of the glasses' audio waiting for the recogniser. */
+        const val QUEUED_CHUNKS = 800
 
         /** Languages the on-device recogniser turned out not to hold, for the life of the process. */
         val notOnDevice: MutableSet<String> = ConcurrentHashMap.newKeySet()

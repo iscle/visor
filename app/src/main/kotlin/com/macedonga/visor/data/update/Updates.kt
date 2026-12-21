@@ -31,6 +31,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import okhttp3.OkHttpClient
@@ -73,18 +75,20 @@ class Updates @Inject constructor(
         if (on) scope.launch { check() } else _newer.value = null
     }
 
-    @Synchronized
-    private fun check() {
-        if (!BuildConfig.TAGGED) return
+    // One check at a time; a second asked meanwhile waits for it without holding a thread.
+    private val checking = Mutex()
+
+    private suspend fun check() = checking.withLock {
+        if (!BuildConfig.TAGGED) return@withLock
         // Offline or rate limited: the next tick tries again.
-        val latest = runCatching { latest() }.getOrNull() ?: return
+        val latest = runCatching { latest() }.getOrNull() ?: return@withLock
         saved.update { it.copy(at = System.currentTimeMillis(), latest = latest) }
         val newer = latest.takeIf { newerThan(it.version, BuildConfig.VERSION_NAME) }
         _newer.value = newer
         // Turned off while GitHub was answering.
         if (!enabled.value) {
             _newer.value = null
-            return
+            return@withLock
         }
         if (newer != null && saved.value.told != newer.version) {
             saved.update { it.copy(told = newer.version) }

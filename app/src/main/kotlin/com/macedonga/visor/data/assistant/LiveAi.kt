@@ -2,6 +2,7 @@ package com.macedonga.visor.data.assistant
 
 import android.content.Context
 import com.macedonga.visor.data.glasses.protocol.ThriftWriter
+import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.assistant.LiveAiPhase
 import java.util.Locale
 import java.util.UUID
@@ -62,6 +63,7 @@ internal class LiveAi(
     private val scope: CoroutineScope,
     private val host: LiveAiHost,
     private val display: () -> Boolean,
+    private val scopes: CoroutineScopes,
 ) {
     private val _phase = MutableStateFlow(LiveAiPhase.OFF)
     val phase: StateFlow<LiveAiPhase> = _phase.asStateFlow()
@@ -175,7 +177,8 @@ internal class LiveAi(
             locale,
             onUtterance = ::heard,
             onProblem = { host.note("Live AI: $it") },
-            keepAudio = host.wantAudio()
+            keepAudio = host.wantAudio(),
+            scopes = scopes,
         ).also {
             ears = it
             it.start()

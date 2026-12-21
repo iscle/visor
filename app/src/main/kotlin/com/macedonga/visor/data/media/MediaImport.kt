@@ -670,7 +670,7 @@ class MediaImport @Inject constructor(
     var bugReportReader: ((File) -> Unit)? = null
 
     /** [input] steadied or cut as an import would, into [output], with the logs kept for [handle]: for checking by hand. */
-    fun finishAgain(
+    suspend fun finishAgain(
         input: File,
         handle: String,
         output: File,

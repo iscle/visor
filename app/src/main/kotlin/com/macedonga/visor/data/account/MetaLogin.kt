@@ -14,6 +14,8 @@ import com.macedonga.visor.data.log.EventLog
 import com.macedonga.visor.data.storage.Shelf
 import com.macedonga.visor.data.storage.Stores
 import com.macedonga.visor.di.CoroutineScopes
+import com.macedonga.visor.di.DefaultDispatcher
+import com.macedonga.visor.di.IoDispatcher
 import com.macedonga.visor.domain.login.HttpPost
 import com.macedonga.visor.domain.login.bloks.BloksClient
 import com.macedonga.visor.domain.login.bloks.BloksHost
@@ -29,6 +31,7 @@ import java.util.Locale
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -44,6 +47,8 @@ class MetaLogin @Inject constructor(
     private val transport: OkHttpPost,
     auth: MetaAuth,
     scopes: CoroutineScopes,
+    @param:DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher,
+    @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher,
 ) : LoginRepository {
     private val savedDeviceId = stores.part(Shelf.SETTINGS, "meta_device_id", "")
 
@@ -153,6 +158,8 @@ class MetaLogin @Inject constructor(
             client,
             deviceId,
             darkMode,
+            scriptDispatcher = defaultDispatcher,
+            networkDispatcher = ioDispatcher,
             log = { line -> log.add("Login: $line") },
             trace = { line ->
                 // A login is a few thousand lines; past a few megabytes something is looping and the rest says nothing new.

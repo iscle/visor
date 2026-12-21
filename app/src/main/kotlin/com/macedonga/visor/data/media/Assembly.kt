@@ -14,6 +14,7 @@ import com.macedonga.visor.domain.util.LooseBoolean
 import com.macedonga.visor.domain.util.LooseInt
 import com.macedonga.visor.domain.util.SureLong
 import com.macedonga.visor.domain.util.VisorJson
+import com.macedonga.visor.domain.util.runSuspendCatching
 import java.io.File
 import java.io.OutputStream
 import java.nio.file.Files
@@ -49,7 +50,7 @@ class Assembly(
     private val staging = File(context.filesDir, "staging")
     private val scratch = File(context.cacheDir, "develop")
     private val scope = scopes.io("Assembly")
-    private val queue = Channel<() -> Unit>(Channel.UNLIMITED)
+    private val queue = Channel<suspend () -> Unit>(Channel.UNLIMITED)
 
     init {
         scope.launch { for (task in queue) task() }
@@ -102,15 +103,15 @@ class Assembly(
         }
     }
 
-    private fun safely(dir: File) {
+    private suspend fun safely(dir: File) {
         if (!dir.isDirectory) return
-        runCatching { assemble(dir) }.onFailure {
+        runSuspendCatching { assemble(dir) }.onFailure {
             say("Could not save ${dir.name.take(8)}: ${it.message}")
             onFailed(dir.name, it.message ?: it.javaClass.simpleName)
         }
     }
 
-    private fun assemble(dir: File) {
+    private suspend fun assemble(dir: File) {
         val meta = VisorJson.decodeFromString<Staged>(File(dir, META).readText())
         val handle = dir.name
         val type = meta.type
@@ -242,7 +243,7 @@ class Assembly(
 
     /** The video steadied, cut to landscape or sped up as a hyperlapse into [made], or null to keep it as it came: nothing to do,
      * or this phone could not. */
-    private fun steadyOrCrop(
+    private suspend fun steadyOrCrop(
         dir: File,
         main: File,
         made: File,
@@ -250,7 +251,7 @@ class Assembly(
         landscape: Boolean,
         steadiness: Int
     ): Finished? =
-        runCatching {
+        runSuspendCatching {
             finishVideo(
                 context,
                 main,

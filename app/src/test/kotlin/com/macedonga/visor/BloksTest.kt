@@ -12,6 +12,7 @@ import java.util.Collections
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.Dispatchers
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -62,7 +63,7 @@ class BloksTest {
                 obj("bloks_app" to obj("bloks_bundle" to obj("bloks_bundle_tree" to str(screens.getValue(name)))))
             }
             HttpReply(200, obj("data" to answer).toString().toByteArray())
-        }), "device", darkMode = true, log = { logged += it })
+        }), "device", darkMode = true, log = { logged += it }, scriptDispatcher = Dispatchers.Default, networkDispatcher = Dispatchers.IO)
         session.onState = { states += it }
         session.onOutcome = { outcome.complete(it) }
         session.start("https://example.com/authorize")

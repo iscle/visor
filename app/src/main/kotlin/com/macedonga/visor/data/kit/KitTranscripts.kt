@@ -49,7 +49,7 @@ class KitTranscripts @Inject constructor(
     private val grants: KitGrants,
     private val log: EventLog,
     private val models: SpeechModels,
-    scopes: CoroutineScopes,
+    private val scopes: CoroutineScopes,
 ) {
     private val scope = scopes.default("Kit transcripts") { log.add("Kit: transcripts failed: $it") }
     private var language: String? = null
@@ -227,6 +227,7 @@ class KitTranscripts @Inject constructor(
                 )
             },
             onConfidence = { confidence = it.toDouble() },
+            scopes = scopes,
         )
         ears.start()
         val mic = launch {

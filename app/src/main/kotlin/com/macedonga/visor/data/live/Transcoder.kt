@@ -8,11 +8,14 @@ import android.os.HandlerThread
 import android.view.Surface
 import com.macedonga.visor.domain.model.media.VideoFrame
 import java.nio.ByteBuffer
-import java.util.concurrent.LinkedBlockingQueue
-import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** One H.264 frame out of [AvcTranscoder]: Annex-B, on the glasses' clock. */
 class AvcFrame(val ptsUs: Long, val key: Boolean, val data: ByteArray)
+
+// How long feed waits for the decoder to free an input buffer before it drops the frame.
+private const val INPUT_WAIT_MS = 200L
 
 /**
  * The glasses' HEVC re-encoded to H.264 for services that take nothing else: a hardware decoder draws straight
@@ -34,7 +37,8 @@ class AvcTranscoder(
         .getOrElse { thread.quitSafely(); throw it }
     private val decoder = runCatching { MediaCodec.createDecoderByType(MediaFormat.MIMETYPE_VIDEO_HEVC) }
         .getOrElse { encoder.release(); thread.quitSafely(); throw it }
-    private val freeInputs = LinkedBlockingQueue<Int>()
+    // Filled on the codec's thread, taken by feed with a suspending wait: no thread is held while it waits.
+    private val freeInputs = Channel<Int>(Channel.UNLIMITED)
     private var surface: Surface? = null
 
     @Volatile
@@ -86,7 +90,7 @@ class AvcTranscoder(
             }
             decoder.setCallback(object : MediaCodec.Callback() {
                 override fun onInputBufferAvailable(codec: MediaCodec, index: Int) {
-                    freeInputs.offer(index)
+                    freeInputs.trySend(index)
                 }
 
                 // Drawn into the encoder with its own time, which the encoder takes as the frame's.
@@ -108,10 +112,10 @@ class AvcTranscoder(
         }
     }
 
-    fun feed(frame: VideoFrame) {
+    suspend fun feed(frame: VideoFrame) {
         if (failed) return
         try {
-            val index = freeInputs.poll(200, TimeUnit.MILLISECONDS) ?: return
+            val index = withTimeoutOrNull(INPUT_WAIT_MS) { freeInputs.receive() } ?: return
             val buffer = decoder.getInputBuffer(index) ?: return
             buffer.clear()
             if (buffer.capacity() < frame.data.size) {

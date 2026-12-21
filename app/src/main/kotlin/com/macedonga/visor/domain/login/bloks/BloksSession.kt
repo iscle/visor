@@ -2,8 +2,13 @@ package com.macedonga.visor.domain.login.bloks
 
 import java.util.IdentityHashMap
 import java.util.UUID
-import java.util.concurrent.Executors
-import java.util.concurrent.RejectedExecutionException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** What a login screen may ask of the phone itself, and what it may ask about it. */
 interface BloksHost {
@@ -40,6 +45,8 @@ class BloksSession(
     internal val log: (String) -> Unit,
     internal val trace: (String) -> Unit = {},
     internal val host: BloksHost = object : BloksHost {},
+    scriptDispatcher: CoroutineDispatcher,
+    private val networkDispatcher: CoroutineDispatcher,
 ) {
     sealed interface Outcome {
         /** The server handed an OIDC code for the app's redirect (`DeliverOidcAuthCode`). */
@@ -71,8 +78,9 @@ class BloksSession(
         val title: String?,
     )
 
-    internal val thread = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "bloks").apply { isDaemon = true } }
-    private val network = Executors.newCachedThreadPool { r -> Thread(r, "bloks-net").apply { isDaemon = true } }
+    // The scripts' one queue: a piece at a time, in order, as Bloks scripts expect of their main queue. Requests go out
+    // on [networkDispatcher] and answer back on it. [close] cancels all of it, timers included.
+    private val scope = CoroutineScope(SupervisorJob() + scriptDispatcher.limitedParallelism(1))
     internal val interpreter = Interpreter()
     internal val globals = HashMap<String, Any?>()
     internal val screens = ArrayList<Screen>()
@@ -167,39 +175,36 @@ class BloksSession(
     /** The page waited and the top screen still has nothing to draw, with nothing on its way: name it in the log. */
     fun stuck() {
         if (done) return
-        try {
-            thread.execute {
-                val top = screens.lastOrNull()?.appId
-                log("$top shows nothing to draw")
-                trace("STUCK $top: nothing to draw, nothing pending")
-            }
-        } catch (_: RejectedExecutionException) {
-            // Closed meanwhile.
+        scope.launch {
+            val top = screens.lastOrNull()?.appId
+            log("$top shows nothing to draw")
+            trace("STUCK $top: nothing to draw, nothing pending")
         }
     }
 
     fun close() {
         done = true
-        thread.shutdownNow()
-        network.shutdownNow()
+        scope.cancel()
+    }
+
+    /** Runs [block] on the scripts' queue after [ms]; the job cancels it. */
+    internal fun later(ms: Long, block: () -> Unit): Job = scope.launch {
+        delay(ms)
+        post(block)
     }
 
     internal fun post(block: () -> Unit) {
         if (done) return
-        try {
-            thread.execute {
-                try {
-                    block()
-                } catch (error: Throwable) {
-                    val why = if (error is BloksException) error.message else "${error.javaClass.simpleName}: ${error.message}"
-                    log("script failed: $why")
-                    trace("SCRIPT FAILED: $why")
-                }
-                publish()
-                flushCounts()
+        scope.launch {
+            try {
+                block()
+            } catch (error: Throwable) {
+                val why = if (error is BloksException) error.message else "${error.javaClass.simpleName}: ${error.message}"
+                log("script failed: $why")
+                trace("SCRIPT FAILED: $why")
             }
-        } catch (_: RejectedExecutionException) {
-            // Closed meanwhile.
+            publish()
+            flushCounts()
         }
     }
 
@@ -251,7 +256,7 @@ class BloksSession(
         pending++
         log("asking $label")
         trace("REQUEST $label")
-        network.execute {
+        scope.launch(networkDispatcher) {
             val result = runCatching(call)
             post {
                 pending--

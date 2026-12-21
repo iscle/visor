@@ -14,14 +14,14 @@ import android.content.pm.PackageManager
 import android.os.Build
 import com.macedonga.visor.domain.model.glasses.ConnectFailure
 import java.io.IOException
-import java.util.Timer
-import java.util.TimerTask
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -97,17 +97,15 @@ class BluetoothLeTransport(
             }
             // A healthy open takes a fraction of a second; after Visor died with a channel open, Android's own wait is
             // 20 to 30 s for nothing. Closing the socket ends the wait.
-            // Whoever flips [settled] first wins: the timer closes the socket only if it gets there before the connect ends.
+            // Whoever flips [settled] first wins: the watchdog closes the socket only if it gets there before the connect
+            // ends. It is a coroutine beside the blocking connect, on another of the dispatcher's threads.
             val settled = AtomicBoolean(false)
             val timedOut = AtomicBoolean(false)
-            val watchdog = Timer(true).apply {
-                schedule(object : TimerTask() {
-                    override fun run() {
-                        if (!settled.compareAndSet(false, true)) return
-                        timedOut.set(true)
-                        runCatching { opening.close() }
-                    }
-                }, L2CAP_OPEN_MS)
+            val watchdog = launch {
+                delay(L2CAP_OPEN_MS)
+                if (!settled.compareAndSet(false, true)) return@launch
+                timedOut.set(true)
+                runCatching { opening.close() }
             }
             try {
                 opening.connect()
