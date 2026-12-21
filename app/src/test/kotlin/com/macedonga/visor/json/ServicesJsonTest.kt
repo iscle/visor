@@ -394,29 +394,28 @@ class ServicesJsonTest {
 
     @Test fun `the glasses' tools called over the link`() = runBlocking {
         val a = r.metaAssistant()
-        val link = Private.inner(a, "Link", glasses.phone)
-        val channel = glasses.phone.openChannel(15)
-        Private.set(link, "m0", channel)
+        val tools = Seams.glassesTools(a)
+        val link = Seams.link(a, glasses.phone, glasses.phone.openChannel(15))
 
         /** What the glasses were asked, and [answer] given back. */
         suspend fun asked(answer: String): String {
             val event = thrift.loads(glasses.next().payload)
             assertEquals(311L, event[1])
             val json = (thrift.loads(event[2].asBytes())[1]).asText()
-            Private.call(a, "glassesReply", link, ThriftWriter().str(1, answer).done())
+            tools.glassesReply(link, ThriftWriter().str(1, answer).done())
             return json
         }
 
-        val call = async(Dispatchers.Default) { Seams.glassesCall(a, link, "com.meta.setVolume", """{"percent":40.0,"why":"a\/b","n":null}""") }
+        val call = async(Dispatchers.Default) { Seams.glassesCall(tools, link, "com.meta.setVolume", """{"percent":40.0,"why":"a\/b","n":null}""") }
         Golden.check("assistant/glasses-call", asked("""{"jsonrpc":"2.0","id":1,"result":{"content":[{"type":"text","text":"ok \/ done"}]}}"""))
         assertEquals(ToolResult("ok / done", false), call.soon())
 
         // The id may come back as text.
-        val list = async(Dispatchers.Default) { Seams.describeTools(a, link, listOf("web.draw")) }
+        val list = async(Dispatchers.Default) { Seams.describeTools(tools, link, listOf("web.draw")) }
         Golden.check("assistant/glasses-list", asked("""{"id":"2","result":{"tools":[{"name":"web.draw","description":"Draws","inputSchema":{"type":"object"}}]}}"""))
         assertEquals(mapOf("web.draw" to ("Draws" to """{"type":"object"}""")), list.soon())
         // Unreadable ones wait on.
-        for (bad in listOf("", "[]", "{}")) Private.call(a, "glassesReply", link, ThriftWriter().str(1, bad).done())
+        for (bad in listOf("", "[]", "{}")) tools.glassesReply(link, ThriftWriter().str(1, bad).done())
     }
 
     // --- the band's motion for an app -------------------------------------------------------

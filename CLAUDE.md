@@ -24,8 +24,8 @@ One module, `app`, split by package. `presentation` and `data` both depend on `d
     (MobileConfig flags read from a bug report, written back as mctables on airship `mobileconfig`).
     `DefaultAutoCaptureRepository` starts the glasses' own with svc28 intents and answers svc1998. `gallery` is the phone's side of it, `live` the Live view and its outputs.
   - `reminders`: kept on the phone, rung by AlarmManager, sent with the timers on svc53210 and copied to Meta.
-  - `assistant`: plays Meta's server on svc15 (ev57 in, VARM out) with the user's own model. `api` holds the
-    providers' JSON, `mcp` the tool servers. Voice notes are svc201 (the glasses' state and end, the audio on svc15
+  - `assistant`: plays Meta's server on svc15 (ev57 in, VARM out) with the user's own model. `svc15` holds its parts and
+    the link's one owner, `api` the providers' JSON, `mcp` the tool servers. Voice notes are svc201 (the glasses' state and end, the audio on svc15
     after a 6103), written down by the phone's recogniser and summed up by that model.
   - `display`, `maps`, `notifications`, `webapps`, `toolkit`, `internet`: what the Display shows and asks for.
   - `http`: the app's one OkHttp client, which every other is made from, and event streams.
