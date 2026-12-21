@@ -13,6 +13,7 @@ import com.macedonga.visor.domain.model.glasses.GlassesState
 import com.macedonga.visor.domain.repository.assistant.AssistantConfigRepository
 import com.macedonga.visor.domain.repository.assistant.AssistantRepository
 import com.macedonga.visor.domain.repository.glasses.GlassesRepository
+import com.macedonga.visor.util.STOP_TIMEOUT_MS
 import com.macedonga.visor.util.uiState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.LocalDate
@@ -72,7 +73,7 @@ class MetaAiViewModel @Inject constructor(
     val days: StateFlow<List<DiaryDay>> by lazy {
         combine(diary.turns, diary.lines, ::daysOf)
             .flowOn(Dispatchers.Default)
-            .stateIn(viewModelScope, SharingStarted.Eagerly, daysOf(diary.turns.value, diary.lines.value))
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), daysOf(diary.turns.value, diary.lines.value))
     }
 
     private val _deleted = MutableStateFlow<List<TurnRecord>>(emptyList())

@@ -24,13 +24,13 @@ import com.macedonga.visor.domain.repository.log.EventLogRepository
 import com.macedonga.visor.domain.repository.settings.ThisPhoneRepository
 import com.macedonga.visor.domain.repository.setup.GlassesScanRepository
 import com.macedonga.visor.domain.repository.setup.ProvisioningRepository
+import com.macedonga.visor.domain.util.runSuspendCatching
 import com.macedonga.visor.presentation.settings.Need
 import com.macedonga.visor.presentation.stage.StageDebug
 import com.macedonga.visor.util.uiState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -40,7 +40,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 /** What the onboarding screen shows. */
 data class OnboardingUiState(
@@ -182,8 +181,8 @@ class OnboardingViewModel @Inject constructor(
     override fun watch() {
         watching?.cancel()
         watching = viewModelScope.launch {
-            bonded = withContext(Dispatchers.IO) { nearby.bonded() }
-            setUpHere = withContext(Dispatchers.IO) { runCatching { store.pairs().map { it.address.uppercase() }.toSet() }.getOrDefault(emptySet()) }
+            bonded = nearby.bonded()
+            setUpHere = runSuspendCatching { store.pairs().map { it.address.uppercase() }.toSet() }.getOrDefault(emptySet())
             takeWanted(bonded)
             var lastError: String? = null
             while (true) {
@@ -193,7 +192,7 @@ class OnboardingViewModel @Inject constructor(
                     delay(1_500)
                     continue
                 }
-                if (bluetoothOff) bonded = withContext(Dispatchers.IO) { nearby.bonded() }
+                if (bluetoothOff) bonded = nearby.bonded()
                 bluetoothOff = false
                 try {
                     nearby.scan().collect { found ->

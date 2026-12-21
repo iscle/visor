@@ -19,6 +19,7 @@ import com.macedonga.visor.domain.repository.media.MediaImportRepository
 import com.macedonga.visor.domain.repository.media.PhoneLibraryRepository
 import com.macedonga.visor.domain.repository.media.PhotoEditRepository
 import com.macedonga.visor.domain.repository.media.SensorRepository
+import com.macedonga.visor.util.STOP_TIMEOUT_MS
 import com.macedonga.visor.util.contentUri
 import com.macedonga.visor.util.uiState
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -84,10 +85,10 @@ class GalleryViewModel @Inject constructor(
     private val merged = combine(
         library.listed.filterNotNull(), library.leaving, media.index.entries, media.index.dismissed, media.captures,
     ) { phone, leaving, kept, dismissed, captures -> merge(phone, leaving, kept, dismissed, captures) }
-        .stateIn<Merged?>(viewModelScope, SharingStarted.Eagerly, null)
+        .stateIn<Merged?>(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
 
     /** Null until the phone's library is first read. */
-    val items: StateFlow<List<GalleryItem>?> = merged.map { it?.items }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    val items: StateFlow<List<GalleryItem>?> = merged.map { it?.items }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
 
     init {
         // Clip-only copies of live photos go.
@@ -100,7 +101,7 @@ class GalleryViewModel @Inject constructor(
     val problem: StateFlow<ImportProblem?> = media.problem
     val overBluetooth: StateFlow<Boolean> = media.overBluetooth
     val ready: StateFlow<Boolean> = connection.state.map { it.link == LinkState.READY }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, connection.state.value.link == LinkState.READY)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), connection.state.value.link == LinkState.READY)
 
     /** The person said later to showing where photos were taken. */
     val placesPutOff: StateFlow<Boolean> = library.placesPutOff

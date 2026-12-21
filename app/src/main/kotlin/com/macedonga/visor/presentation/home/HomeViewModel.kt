@@ -30,6 +30,7 @@ import com.macedonga.visor.domain.repository.media.MediaImportRepository
 import com.macedonga.visor.domain.repository.media.PhoneShotRepository
 import com.macedonga.visor.domain.repository.update.StarAskRepository
 import com.macedonga.visor.presentation.stage.StageDebug
+import com.macedonga.visor.util.STOP_TIMEOUT_MS
 import com.macedonga.visor.util.uiState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.File
@@ -142,7 +143,7 @@ class HomeViewModel @Inject constructor(
 
     /** Null until the store has been read. */
     val paired: StateFlow<Boolean?> = pairs.stored.map { it?.isNotEmpty() }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, pairs.stored.value?.isNotEmpty())
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), pairs.stored.value?.isNotEmpty())
     private val _shots = MutableStateFlow<List<PhoneShot>>(emptyList())
     val shots: StateFlow<List<PhoneShot>> = _shots.asStateFlow()
     private val _firstName = MutableStateFlow<String?>(null)

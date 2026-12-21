@@ -10,7 +10,10 @@ interface GlassesScanRepository {
     /** What is heard nearby, refreshed while collected; a pair not heard for a while drops out. */
     fun scan(): Flow<List<NearbyPair>>
 
-    /** Glasses this phone is already bonded with, by their name: they may not advertise at all. */
+    /**
+     * Glasses this phone is already bonded with, by their name: they may not advertise at all. Safe on the main
+     * thread: Android keeps the list, and reading it does no I/O.
+     */
     fun bonded(): List<NearbyPair>
 
     /**
