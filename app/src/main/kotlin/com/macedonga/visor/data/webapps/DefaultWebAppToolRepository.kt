@@ -28,8 +28,8 @@ class DefaultWebAppToolRepository @Inject constructor(
     override suspend fun set(on: Boolean): ConfigWrite {
         if (!config.readOnce(READ_MS) {}) return ConfigWrite.Failed("the glasses' configuration could not be read")
         if (FLAGS.any { it !in config.state.value.params }) return ConfigWrite.Failed("these glasses' software has no web app tools")
-        val why = config.send(FLAGS.associateWith { McValue.Bool(on) })
-        if (why != null) return ConfigWrite.Failed(why)
+        val sent = config.send(FLAGS.associateWith { McValue.Bool(on) })
+        if (sent is ConfigWrite.Failed) return sent
         log.add("Web apps: tools for the assistant ${if (on) "on" else "off"}")
         return ConfigWrite.Sent
     }

@@ -9,6 +9,7 @@ import com.macedonga.visor.di.IoDispatcher
 import com.macedonga.visor.domain.model.settings.ConfigBusy
 import com.macedonga.visor.domain.model.settings.ConfigNote
 import com.macedonga.visor.domain.model.settings.ConfigState
+import com.macedonga.visor.domain.model.settings.ConfigWrite
 import com.macedonga.visor.domain.model.settings.FlagNote
 import com.macedonga.visor.domain.model.settings.McParam
 import com.macedonga.visor.domain.model.settings.McType
@@ -195,8 +196,9 @@ class DefaultGlassesConfigRepository @Inject constructor(
         scope.launch { send(changes) }
     }
 
-    /** [apply], waited for: null once the glasses have the table, else why it did not go. */
-    suspend fun send(changes: Map<String, McValue>): String? = write(changes, ConfigNote.Kind.SENT)
+    /** [apply], waited for: sent once the glasses have the table, else why it did not go. */
+    suspend fun send(changes: Map<String, McValue>): ConfigWrite =
+        write(changes, ConfigNote.Kind.SENT)?.let(ConfigWrite::Failed) ?: ConfigWrite.Sent
 
     override fun preview(changes: Map<String, McValue>): Pair<String, ByteArray> =
         tables(state.value.values + changes)

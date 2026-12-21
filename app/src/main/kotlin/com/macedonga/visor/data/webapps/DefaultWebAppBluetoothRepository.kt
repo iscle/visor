@@ -39,8 +39,8 @@ class DefaultWebAppBluetoothRepository @Inject constructor(
         val next = if (on) saved.value + origin else saved.value - origin
         if (!config.readOnce(READ_MS) {}) return ConfigWrite.Failed("the glasses' configuration could not be read")
         if (PARAM !in config.state.value.params) return ConfigWrite.Failed("these glasses' software does not let web apps scan")
-        val why = config.send(mapOf(PARAM to McValue.Text(VisorJson.encodeToString(next.sorted()))))
-        if (why != null) return ConfigWrite.Failed(why)
+        val sent = config.send(mapOf(PARAM to McValue.Text(VisorJson.encodeToString(next.sorted()))))
+        if (sent is ConfigWrite.Failed) return sent
         saved.update { next }
         log.add("Web apps: Bluetooth ${if (on) "allowed for" else "taken from"} $origin")
         return ConfigWrite.Sent

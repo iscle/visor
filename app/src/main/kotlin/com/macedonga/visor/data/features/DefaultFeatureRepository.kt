@@ -13,6 +13,7 @@ import com.macedonga.visor.domain.model.assistant.HearingState
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.glasses.parseBuild
 import com.macedonga.visor.domain.model.settings.ConfigState
+import com.macedonga.visor.domain.model.settings.ConfigWrite
 import com.macedonga.visor.domain.model.settings.Feature
 import com.macedonga.visor.domain.model.settings.FeatureFailure
 import com.macedonga.visor.domain.model.settings.FeaturesState
@@ -248,10 +249,10 @@ class DefaultFeatureRepository @Inject constructor(
             queued.update { q -> q.filterNot { (k, v) -> batch[k] == v } }
             return
         }
-        val why = config.send(changes)
+        val sent = config.send(changes)
         if (wearing != pair) return
         queued.update { q -> q.filterNot { (k, v) -> batch[k] == v } }
-        if (why != null) {
+        if (sent is ConfigWrite.Failed) {
             problem.value = FeatureFailure.NOT_SENT
             return
         }

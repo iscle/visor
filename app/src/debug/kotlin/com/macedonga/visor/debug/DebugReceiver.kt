@@ -96,6 +96,7 @@ import com.macedonga.visor.domain.model.media.LiveWifi
 import com.macedonga.visor.domain.model.media.RecordStart
 import com.macedonga.visor.domain.model.media.ScreencastState
 import com.macedonga.visor.domain.model.media.StreamQuality
+import com.macedonga.visor.domain.model.settings.ConfigWrite
 import com.macedonga.visor.domain.model.settings.McValue
 import com.macedonga.visor.domain.util.VisorJson
 import com.macedonga.visor.entry.GlassesService
@@ -924,7 +925,7 @@ class DebugReceiver : BroadcastReceiver() {
                             false
                         ))
                     )
-                ) ?: "sent"
+                ).let { if (it is ConfigWrite.Failed) it.why else "sent" }
             }
             // --ez stop true to stop; the answer is the state once it settles.
             "MIRROR" -> answerLater {
