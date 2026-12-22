@@ -93,7 +93,7 @@ class DefaultLoginRepository @Inject constructor(
             "client_doc_id" to doc,
             "variables" to variables,
             "method" to "post",
-            "locale" to "en_US",
+            "locale" to Locale.getDefault().toString(),
             "pretty" to "false",
             "format" to "json",
         ).pyUrlencode().toByteArray()
@@ -146,8 +146,8 @@ class DefaultLoginRepository @Inject constructor(
         val client = BloksClient(
             token = BuildConfig.META_FRL_TOKEN,
             locale = Locale.getDefault().toString(),
-            androidRelease = Build.VERSION.RELEASE,
             apiLevel = Build.VERSION.SDK_INT,
+            performanceClass = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) Build.VERSION.MEDIA_PERFORMANCE_CLASS else null,
             http = http,
         )
         val trace = traceFile(context).apply {

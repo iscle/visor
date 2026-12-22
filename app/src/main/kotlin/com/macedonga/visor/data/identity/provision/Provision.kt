@@ -10,6 +10,7 @@ import com.macedonga.visor.data.glasses.session.DataXConnection
 import com.macedonga.visor.data.identity.MetaPost
 import com.macedonga.visor.data.identity.point64
 import com.macedonga.visor.data.identity.publicKey64
+import com.macedonga.visor.data.identity.gzipped
 import com.macedonga.visor.data.identity.pyUrlencode
 import com.macedonga.visor.data.identity.pemToPrivateKey
 import com.macedonga.visor.data.identity.token.checkSession
@@ -22,12 +23,10 @@ import com.macedonga.visor.domain.model.setup.ProvisionFailure
 import com.macedonga.visor.domain.model.setup.ProvisionStep
 import com.macedonga.visor.domain.model.setup.ProvisioningError
 import com.macedonga.visor.domain.model.setup.WrongOwnerError
-import java.io.ByteArrayOutputStream
 import java.security.KeyPairGenerator
 import java.security.interfaces.ECPublicKey
 import java.security.spec.ECGenParameterSpec
 import java.util.Base64
-import java.util.zip.GZIPOutputStream
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -116,7 +115,8 @@ class PairingBackend(private val token: String, private val meta: MetaPost) {
     )
 
     private suspend fun post(method: String, fields: Map<String, String>, receiptKey: String): StartChangeOwnerRequest {
-        val form = gzip(fields.pyUrlencode().toByteArray(Charsets.US_ASCII))
+        // As the Meta app posts it: the method last among the fields.
+        val form = (fields + ("method" to "post")).pyUrlencode().toByteArray(Charsets.US_ASCII).gzipped()
         val reply = try {
             meta.post(
                 "$GRAPH_BASE/$method",
@@ -166,12 +166,6 @@ class PairingBackend(private val token: String, private val meta: MetaPost) {
             Base64.getEncoder().encodeToString(devicePendingReceipt.pendingReceiptSignature.toByteArray())
         // A normal pairing leaves ephemeral_pairing_flag out.
         return post("pair", fields, "final_ownership_receipt")
-    }
-
-    private fun gzip(data: ByteArray): ByteArray {
-        val out = ByteArrayOutputStream()
-        GZIPOutputStream(out).use { it.write(data) }
-        return out.toByteArray()
     }
 }
 

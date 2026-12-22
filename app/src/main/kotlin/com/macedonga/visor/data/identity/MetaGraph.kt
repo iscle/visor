@@ -11,6 +11,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.longOrNull
+import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -19,14 +20,14 @@ private const val GRAPH_URL = "https://ar-genai.graph.meta.com/graphql"
 /** Meta's GraphQL, as the Meta app asks it: persisted queries by doc id, over [post]. */
 @Singleton
 class MetaGraph @Inject constructor(private val post: MetaPost) {
-    /** One persisted query as the Meta app sends it: the HTTP status and the answer's JSON. A null [locale] is left out. */
+    /** One persisted query as the Meta app sends it: the HTTP status and the answer's JSON. A null [locale] is left out; the phone's, as the Meta app sends it. */
     suspend fun query(
         authorization: String,
         friendlyName: String,
         docId: String,
         variables: String,
         url: String = GRAPH_URL,
-        locale: String? = "en_US",
+        locale: String? = Locale.getDefault().toString(),
     ): Pair<Int, JsonObject> {
         val fields = linkedMapOf(
             "fb_api_req_friendly_name" to friendlyName,
@@ -64,7 +65,7 @@ class MetaGraph @Inject constructor(private val post: MetaPost) {
         friendlyName: String,
         docId: String,
         variables: JsonObject,
-        locale: String? = "en_US"
+        locale: String? = Locale.getDefault().toString()
     ): Pair<Int, JsonObject> =
         query("OAuth ${token.value}", friendlyName, docId, variables.toString(), locale = locale)
 

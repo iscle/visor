@@ -30,6 +30,7 @@ import com.macedonga.visor.data.identity.signsDigest
 import com.macedonga.visor.data.identity.toBundleJson
 import com.macedonga.visor.data.identity.toBundles
 import com.macedonga.visor.data.identity.token.MetaAuth
+import com.macedonga.visor.data.identity.token.Token
 import com.macedonga.visor.data.log.DefaultEventLogRepository
 import com.macedonga.visor.data.proto.meta.identity.enableTrust
 import com.macedonga.visor.data.proto.meta.identity.enableTrustEC
@@ -252,7 +253,7 @@ class TrustTest {
         val glasses = PretendGlasses()
         val link = linkTo(glasses)
         val mux = DataXConnection(link, ChannelRegistry()).also { it.startReader(this) }
-        val flow = ProvisioningFlow(mux, PairingBackend("t", MetaPost(FakeHttp.ktor)), owner.raw, {}, Dispatchers.IO)
+        val flow = ProvisioningFlow(mux, PairingBackend("t", MetaPost(FakeHttp.ktor) { "Meta" }), owner.raw, {}, Dispatchers.IO)
         val run = async { runCatching { flow.run() }.exceptionOrNull() }
         assertEquals(0x3000, glasses.hearMessage().type)
         glasses.say(Dx(0x8006, rsaPush(), service = 36, type = 0x1000), Dx(0x8007, ecPush(), service = 36, type = 0x1001))
@@ -293,12 +294,41 @@ class TrustTest {
 
     @Test fun `every login sends this install's one device id`() = runBlocking {
         FakeHttp.start { FakeHttp.Reply("""{"access_token":"A"}""") }
-        val auth = MetaAuth(MetaPost(FakeHttp.ktor)) { "app" }
-        val login = DefaultLoginRepository(app, OwnDisk().stores, log, MetaPost(FakeHttp.ktor), auth, testScopes(), Dispatchers.Default, Dispatchers.IO)
+        val auth = MetaAuth(MetaPost(FakeHttp.ktor) { "Meta" }) { "app" }
+        val login = DefaultLoginRepository(app, OwnDisk().stores, log, MetaPost(FakeHttp.ktor) { "Meta" }, auth, testScopes(), Dispatchers.Default, Dispatchers.IO)
         login.source.finishToken("frla")
         login.source.forget(login.source.get())
         login.source.get()
         val ids = FakeHttp.requests.filter { it.url.endsWith("/login") }.map { r -> r.body.split('&').single { it.startsWith("device_id=") } }
         assertEquals(listOf("device_id=${login.deviceId}", "device_id=${login.deviceId}"), ids)
+    }
+
+    @Test fun `a login is sent as the Meta app sends it`() = runBlocking {
+        FakeHttp.start { FakeHttp.Reply("""{"access_token":"A"}""") }
+        val auth = MetaAuth(MetaPost(FakeHttp.ktor) { "Meta" }) { "app" }
+        auth.exchangeFrla("frla", "dev")
+        auth.exchangeFrla("frla", "dev")
+        val (first, second) = FakeHttp.requests
+        assertEquals("https://ar-genai.graph.meta.com/login", first.url)
+        assertEquals(listOf("OAuth app", "gzip", "Meta"), listOf("Authorization", "Content-Encoding", "User-Agent").map { first.header(it) })
+        // The app token goes in the header alone, the method last; one logging session for the run.
+        val fields = first.body.split('&').map { it.substringBefore('=') }
+        assertEquals(
+            listOf("frl_access_token", "logging_session_id", "format", "device_id", "generate_session_cookies", "generate_analytics_claim", "method"),
+            fields,
+        )
+        assertTrue(first.body.endsWith("&method=POST"))
+        fun session(r: FakeHttp.Request) = r.body.split('&').single { it.startsWith("logging_session_id=") }
+        assertEquals(session(first), session(second))
+    }
+
+    @Test fun `an account token is asked as the Meta app asks it`() = runBlocking {
+        FakeHttp.start { FakeHttp.Reply("""{"access_token":"B","user_id":"1"}""") }
+        MetaAuth(MetaPost(FakeHttp.ktor) { "Meta" }) { "app" }.exchangeAccountToken(Token("user"))
+        val asked = FakeHttp.requests.single()
+        assertEquals("https://ar-genai.graph.meta.com/app_token_exchange", asked.url)
+        assertEquals(listOf("OAuth user", "gzip"), listOf("Authorization", "Content-Encoding").map { asked.header(it) })
+        assertEquals(listOf("target_app_id", "package_name", "extras", "method"), asked.body.split('&').map { it.substringBefore('=') })
+        assertTrue(asked.body.endsWith("&method=post"))
     }
 }

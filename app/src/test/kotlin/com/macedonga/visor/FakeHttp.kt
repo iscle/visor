@@ -4,12 +4,15 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.macedonga.visor.data.http.Http
 import io.ktor.client.HttpClient
+import java.io.ByteArrayInputStream
 import java.io.IOException
 import java.util.Collections
+import java.util.zip.GZIPInputStream
 import okhttp3.Interceptor
 import okhttp3.MediaType
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
+import okhttp3.Request as OkRequest
 import okhttp3.Response
 import okhttp3.ResponseBody
 import okio.Buffer
@@ -32,6 +35,13 @@ object FakeHttp {
     }
 
     val requests: MutableList<Request> = Collections.synchronizedList(ArrayList())
+
+    /** The body as the server reads it: a gzipped one unzipped. */
+    private fun sent(asked: OkRequest): String {
+        val bytes = Buffer().also { asked.body?.writeTo(it) }.readByteArray()
+        val gzipped = asked.header("Content-Encoding").equals("gzip", ignoreCase = true)
+        return (if (gzipped) GZIPInputStream(ByteArrayInputStream(bytes)).readBytes() else bytes).decodeToString()
+    }
 
     @Volatile
     private var answer: (Request) -> Reply = OFFLINE
@@ -88,7 +98,7 @@ object FakeHttp {
         override fun intercept(chain: Interceptor.Chain): Response {
             val asked = chain.request()
             if (asked.url.host == "127.0.0.1") return chain.proceed(asked)
-            val request = Request(asked.method, asked.url.toString(), asked.headers.toMap(), Buffer().also { asked.body?.writeTo(it) }.readUtf8())
+            val request = Request(asked.method, asked.url.toString(), asked.headers.toMap(), sent(asked))
             requests += request
             val reply = answer(request)
             return Response.Builder().request(asked).protocol(Protocol.HTTP_1_1).code(reply.code).message(reply.message)

@@ -53,7 +53,7 @@ class BloksTest {
     /** Opens a login whose first screen is "home": texts a to d in a box, and [action] run on it. */
     private fun home(action: String, vararg more: Pair<String, JsonElement>, tree: JsonElement = screenOf(text("a"), text("b"), text("c"), text("d"))) {
         screens["home"] = payload(tree, action, "data" to JsonArray(listOf(log)), *more).toString()
-        session = BloksSession(BloksClient("made-up", "en_US", "16", 36, { _, headers, body ->
+        session = BloksSession(BloksClient("made-up", "en_US", 36, null, { _, headers, body ->
             val name = headers.getValue("X-FB-Friendly-Name").substringAfter('-')
             asked += name to body.decodeToString().split('&').first { it.startsWith("variables=") }.let { URLDecoder.decode(it.substringAfter('='), "UTF-8") }
             val answer = if (name == BloksSession.START) {

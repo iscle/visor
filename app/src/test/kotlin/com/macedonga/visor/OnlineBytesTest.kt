@@ -76,7 +76,7 @@ class OnlineBytesTest {
 
     private fun loggedIn(): DefaultLoginRepository {
         FakeKeystore.install()
-        return DefaultLoginRepository(app, OwnDisk().stores, log, MetaPost(FakeHttp.ktor), MetaAuth(MetaPost(FakeHttp.ktor)), testScopes(), Dispatchers.Default, Dispatchers.IO).also { it.source.finishToken("saved") ; token(it) }
+        return DefaultLoginRepository(app, OwnDisk().stores, log, MetaPost(FakeHttp.ktor) { "Meta" }, MetaAuth(MetaPost(FakeHttp.ktor) { "Meta" }), testScopes(), Dispatchers.Default, Dispatchers.IO).also { it.source.finishToken("saved") ; token(it) }
     }
 
     // The token a run already holds, so no /login exchange is needed, nor the app token a build without secrets lacks.
@@ -264,7 +264,7 @@ class OnlineBytesTest {
     @Test
     fun `the Meta account and a linked one`() = lineTest { line ->
         val (glasses, session) = connected(line)
-        val linking = DefaultAccountLinkRepository(glasses, loggedIn(), log, MetaAuth(MetaPost(FakeHttp.ktor)), LinkedAccounts(MetaGraph(MetaPost(FakeHttp.ktor))), TrustLedger(log, DefaultOwnedPairsRepository(Files.createTempDirectory("pair").toFile(), KeystoreSealer(), Dispatchers.IO)), ioDispatcher = Dispatchers.IO)
+        val linking = DefaultAccountLinkRepository(glasses, loggedIn(), log, MetaAuth(MetaPost(FakeHttp.ktor) { "Meta" }), LinkedAccounts(MetaGraph(MetaPost(FakeHttp.ktor) { "Meta" })), TrustLedger(log, DefaultOwnedPairsRepository(Files.createTempDirectory("pair").toFile(), KeystoreSealer(), Dispatchers.IO)), ioDispatcher = Dispatchers.IO)
         val present = async { linking.metaPresent() }
         line.pinNext("account present", "1" to ::isUuidText); session.say(DefaultAccountLinkRepository.SVC, 26, Pb.int(2, 1))
         assertEquals(true, present.await())
