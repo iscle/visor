@@ -213,6 +213,8 @@ class ServiceBytesTest {
         line.ask(other, LeaseService.SVC, 4, id + Pb.int(7, 2))
         // The import asks for the glasses' list meanwhile.
         line.nextOn(1).pinned("lease link, wifi")
+        // A block ends the Wi-Fi link lease, as the Meta app's does.
+        line.ask(other, LeaseService.SVC, 1, id + Pb.int(2, 3)); line.pinNext("lease wifi blocked")
         line.ask(other, LeaseService.SVC, 3, id)
     }
 

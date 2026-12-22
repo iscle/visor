@@ -25,6 +25,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import okhttp3.OkHttpClient
+import org.junit.Assert.assertEquals
 
 /** A ModelConversation over the app's real stores, a phone that only writes down, and whatever [FakeHttp] answers. */
 class BrainRig(memories: String? = null, apps: List<AppTool> = emptyList(), change: AssistantConfig.() -> AssistantConfig) {
@@ -67,12 +68,18 @@ class BrainRig(memories: String? = null, apps: List<AppTool> = emptyList(), chan
     }
 }
 
-/** One request as it left: where to, the headers that carry meaning, and the body. */
-fun FakeHttp.Request.seen(): JsonElement = JsonObject(linkedMapOf(
-    "request" to JsonPrimitive(toString()),
-    "headers" to JsonObject(headers.mapValues { JsonPrimitive(it.value) }.toSortedMap()),
-    "body" to if (body.isEmpty()) JsonPrimitive("") else Golden.parse(body),
-))
+/**
+ * One request as it left: where to, the headers that carry meaning, and the body. The length is checked against the
+ * body here and not kept: the prompt names the day, so it moves from one day to the next.
+ */
+fun FakeHttp.Request.seen(): JsonElement {
+    header("Content-Length")?.let { assertEquals("Content-Length of $this", body.toByteArray().size, it.toInt()) }
+    return JsonObject(linkedMapOf(
+        "request" to JsonPrimitive(toString()),
+        "headers" to JsonObject(headers.filterKeys { !it.equals("Content-Length", true) }.mapValues { JsonPrimitive(it.value) }.toSortedMap()),
+        "body" to if (body.isEmpty()) JsonPrimitive("") else Golden.parse(body),
+    ))
+}
 
 /** Every request so far against golden [name], one file each from the second. */
 fun checkRequests(name: String, vararg unfold: String) {

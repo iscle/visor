@@ -1,7 +1,6 @@
 {
     "request": "POST http://lm.test/v1/chat/completions",
     "headers": {
-        "Content-Length": "11378",
         "Content-Type": "application/json"
     },
     "body": {

@@ -1,7 +1,6 @@
 {
     "request": "POST https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent",
     "headers": {
-        "Content-Length": "10075",
         "Content-Type": "application/json",
         "x-goog-api-key": "AIza-test"
     },

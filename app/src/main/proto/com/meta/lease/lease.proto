@@ -35,7 +35,7 @@ message InternetLeaseRequest {
 // Types 2 and 5, the answers to 1 and 4. Granted without an error.
 message InternetLeaseResponse {
   message ErrorResponse {
-    // 0 bad request, 4 use the device's Wi-Fi, 104 Wi-Fi Direct not available.
+    // 0 bad request, 4 use the device's Wi-Fi, 5 Wi-Fi blocked, 104 Wi-Fi Direct not available.
     int32 errorCode = 1;  // enum
     string errorMessage = 2;
   }

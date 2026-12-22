@@ -1,7 +1,6 @@
 {
     "request": "POST https://api.anthropic.com/v1/messages",
     "headers": {
-        "Content-Length": "249",
         "Content-Type": "application/json",
         "anthropic-version": "2023-06-01",
         "x-api-key": "sk-ant-test"

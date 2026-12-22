@@ -2,7 +2,6 @@
     "request": "POST https://api.openai.com/v1/responses",
     "headers": {
         "Authorization": "Bearer sk-test",
-        "Content-Length": "11191",
         "Content-Type": "application/json"
     },
     "body": {

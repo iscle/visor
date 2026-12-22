@@ -33,6 +33,9 @@ class LeaseService @Inject constructor(
     // Leases the glasses hold, by lease id, so an expiry can be named in the log.
     private val held = ConcurrentHashMap<String, String>()
 
+    // The Wi-Fi link leases among them, by key: a block ends them as the Meta app's does.
+    private val wifiLeases = ConcurrentHashMap<String, ByteString>()
+
     override suspend fun respond(message: DataXMessage, connection: DataXConnection) {
         if (message.info.flags.isClosed) return
         val channel = DataXConnection.mirror(message.info.channelId)
@@ -40,10 +43,19 @@ class LeaseService @Inject constructor(
             MT_INTERNET_REQUEST -> {
                 val request = InternetLeaseRequest.parseFrom(message.payload)
                 val type = INTERNET_TYPES.getOrElse(request.type) { "UNKNOWN" }
-                // As the Meta app does: a block is kept and not answered; any other kind is told to use the glasses' own Wi-Fi.
-                // The phone's internet still reaches the Display's apps through the tunnel (svc41108, svc41111).
+                // As the Meta app does: a block is not answered, but ends each Wi-Fi link lease held with WIFI_BLOCKED; any
+                // other kind is told to use the glasses' own Wi-Fi. The phone's internet still reaches the Display's apps
+                // through the tunnel (svc41108, svc41111).
                 if (type == "BLOCK") {
                     log.add("Lease: the glasses blocked internet leases")
+                    for ((key, id) in wifiLeases) {
+                        wifiLeases.remove(key)
+                        held.remove(key)
+                        wifiLink.get().release(key)
+                        val blocked = refused(id, ERROR_WIFI_BLOCKED, "ERROR_CODE_WIFI_BLOCKED")
+                        connection.send(channel, blocked.toByteArray(), messageType = MT_INTERNET_RESPONSE)
+                        log.add("Lease: a Wi-Fi link lease ended, Wi-Fi blocked")
+                    }
                     return
                 }
                 log.add("Lease: the glasses asked for internet ($type); answered: use the glasses' Wi-Fi")
@@ -81,6 +93,7 @@ class LeaseService @Inject constructor(
                 // Answered on the Bluetooth session first: the move to Wi-Fi ends it.
                 if (wifi == true && unavailable == null) {
                     held[keyOf(id)] = "Wi-Fi link"
+                    wifiLeases[keyOf(id)] = id
                     wifiLink.get().hold(keyOf(id))
                 }
             }
@@ -88,6 +101,7 @@ class LeaseService @Inject constructor(
             MT_LEASE_EXPIRATION -> {
                 val key = keyOf(LeaseExpirationRequest.parseFrom(message.payload).id)
                 held.remove(key)?.let { log.add("Lease: a $it lease ended") }
+                wifiLeases.remove(key)
                 wifiLink.get().release(key)
             }
 
@@ -119,13 +133,14 @@ class LeaseService @Inject constructor(
     private fun refused(id: ByteString, code: Int, text: String): InternetLeaseResponse =
         internetLeaseResponse {
             this.id = id
-            error = InternetLeaseResponseKt.errorResponse { errorCode = code; errorMessage = text }
+            // Meta's message has no presence: a 0 code is not sent.
+            error = InternetLeaseResponseKt.errorResponse { if (code != 0) errorCode = code; errorMessage = text }
         }
 
     private fun refusedLink(id: ByteString, code: Int, text: String): LinkLeaseResponse =
         linkLeaseResponse {
             this.id = id
-            error = LinkLeaseResponseKt.errorResponse { errorCode = code; errorMessage = text }
+            error = LinkLeaseResponseKt.errorResponse { if (code != 0) errorCode = code; errorMessage = text }
         }
 
     companion object {
@@ -138,6 +153,7 @@ class LeaseService @Inject constructor(
         private val INTERNET_TYPES = listOf("AUTO_BIND", "WARM", "WARM_THEN_IDLE", "BLOCK")
         private const val ERROR_BAD_REQUEST = 0
         private const val ERROR_USE_DEVICE_WIFI = 4
+        private const val ERROR_WIFI_BLOCKED = 5
         private const val ERROR_WIFI_DIRECT_NOT_AVAILABLE = 104
     }
 }

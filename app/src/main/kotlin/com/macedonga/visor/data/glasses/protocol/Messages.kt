@@ -11,7 +11,8 @@ fun EndLinkSetup.State.toEndLinkSetup(streamUuid: ByteArray, linkUuid: ByteArray
     // The glasses drop the channel silently on a non-v4 uuid.
     require(streamUuid.isLinkUuid() && linkUuid.isLinkUuid()) { "EndLinkSetup uuids must be RFC 4122 v4" }
     return endLinkSetup {
-        this.state = this@toEndLinkSetup
+        // Meta's message has no presence: READY, the zero, is not sent.
+        if (this@toEndLinkSetup != EndLinkSetup.State.READY) this.state = this@toEndLinkSetup
         this.uuid = streamUuid.toByteString()
         this.linkUuid = linkUuid.toByteString()
     }
