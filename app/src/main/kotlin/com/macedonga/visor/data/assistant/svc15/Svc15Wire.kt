@@ -255,13 +255,11 @@ internal class Svc15Wire(
                 acc + ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putInt(p.data.size)
                     .array() + p.data
             }
-            if (i == 0) {
-                mux.send(s0, frame, messageType = MT_STREAM_AUDIO)
-                if (l.simplified && !answerBeforeAudio) sendNetEvent(l, m0, answer)
-            } else {
-                // A bare header: tagged with type 0, only the first 40 ms would ever play.
-                mux.send(s0, frame)
+            // As the Meta app sends its answers: every piece tagged STREAM_AUDIO, at most 4060 bytes each.
+            for (at in frame.indices step AUDIO_PIECE_BYTES) {
+                mux.send(s0, frame.copyOfRange(at, minOf(at + AUDIO_PIECE_BYTES, frame.size)), messageType = MT_STREAM_AUDIO)
             }
+            if (i == 0 && l.simplified && !answerBeforeAudio) sendNetEvent(l, m0, answer)
             dueUs += chunk.sumOf { it.durationUs }
             val wait = dueUs / 1000 - (System.nanoTime() - start) / 1_000_000
             if (wait > 0) delay(wait)
@@ -340,5 +338,8 @@ internal class Svc15Wire(
 
         /** The most a NetEvent goes as in one piece, and the size of each piece of a bigger one, as the Meta app sends them. */
         private const val SEGMENT_BYTES = 1_024
+
+        // The most audio one STREAM_AUDIO carries, as the Meta app cuts it.
+        private const val AUDIO_PIECE_BYTES = 4_060
     }
 }

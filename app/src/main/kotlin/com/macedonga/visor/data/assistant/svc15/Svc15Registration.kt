@@ -32,6 +32,13 @@ internal class Svc15Registration(
     private val scope: CoroutineScope,
     private val say: (String) -> Unit,
 ) {
+    // As the Meta app names them: one lifecycle a run, one id a connection, and each channel counted within it.
+    private val lifecycle = "${System.currentTimeMillis()}-${UUID.randomUUID()}"
+    private var connectionOf: DataXConnection? = null
+    private var clientId = ""
+    private var messageChannels = 0
+    private var streamChannels = 0
+
     /** [channel] of [l] was closed or answered closed: if it is m0 or s0, register again once the glasses settle. */
     suspend fun registerAgain(l: Svc15Link, channel: Int) {
         val ours = listOfNotNull(l.m0, l.s0).map { it and 0x7FFF }
@@ -51,8 +58,13 @@ internal class Svc15Registration(
         val l = session.newLink(mux)
         session.open(l)
         try {
-            val client = UUID.randomUUID().toString()
-            val lifecycle = "${System.currentTimeMillis()}-${UUID.randomUUID()}"
+            if (connectionOf !== mux) {
+                connectionOf = mux
+                clientId = UUID.randomUUID().toString()
+                messageChannels = 0
+                streamChannels = 0
+            }
+            val client = clientId
             fun registration(endpoint: String) = initChannelRequest {
                 lifecycleId = lifecycle
                 connectionId = client
@@ -63,7 +75,7 @@ internal class Svc15Registration(
             val m0 = mux.openChannel(SVC_ASSISTANT).also { session.messages(l, it) }
             mux.send(
                 m0,
-                registration("$client-m0"),
+                registration("$client-m${messageChannels++}"),
                 messageType = MT_INIT_MESSAGE_REQUEST,
                 serviceId = SVC_ASSISTANT
             )
@@ -72,7 +84,7 @@ internal class Svc15Registration(
             val s0 = mux.openChannel(SVC_ASSISTANT).also { session.streams(l, it) }
             mux.send(
                 s0,
-                registration("$client-s0"),
+                registration("$client-s${streamChannels++}"),
                 messageType = MT_INIT_STREAM_REQUEST,
                 serviceId = SVC_ASSISTANT
             )

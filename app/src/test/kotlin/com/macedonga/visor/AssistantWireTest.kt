@@ -4,6 +4,10 @@ import com.macedonga.visor.data.assistant.CustomWakeWord
 import com.macedonga.visor.data.assistant.GlassesOcr
 import com.macedonga.visor.data.assistant.Handset
 import com.macedonga.visor.data.assistant.HandsetDone
+import com.macedonga.visor.data.assistant.MT_STREAM_AUDIO
+import com.macedonga.visor.data.assistant.MT_STREAM_END
+import com.macedonga.visor.data.assistant.OpusPacket
+import com.macedonga.visor.data.assistant.SVC_ASSISTANT
 import com.macedonga.visor.data.assistant.Svc15Codec
 import com.macedonga.visor.data.assistant.Visual
 import com.macedonga.visor.data.assistant.asStruct
@@ -67,6 +71,22 @@ class AssistantWireTest {
         assertEquals(mapOf(1 to "VoiceActionResponseMessage", 2 to 20_000L, 3 to 1L, 4 to "i-9"), alive)
         val end = thrift.loads(wire.ttsEnd("i-9", mono = 5, ms = 2_340))
         assertEquals(listOf(5L, 2_340L, "i-9"), listOf(end[2], end[3], end[4]))
+    }
+
+    @Test fun `an answer's audio goes as the Meta app's, every piece tagged and at most 4060 bytes`() = lineTest { line ->
+        val session = Svc15Session({ null }, { null })
+        val wire = Svc15Wire(oxide, thrift, session, { false }, { null }, {})
+        val l = session.newLink(line.mux)
+        session.messages(l, line.mux.openChannel(SVC_ASSISTANT))
+        val s0 = line.mux.openChannel(SVC_ASSISTANT).also { session.streams(l, it) }
+        val packets = List(3) { OpusPacket(ByteArray(3_000) { 7 }, durationUs = 0) }
+        val streaming = async { wire.stream(l, "i-1", "hi", "Hello.", packets, complete = false, listen = false) }
+        val onStream = mutableListOf<Dx>()
+        while (onStream.lastOrNull()?.type != MT_STREAM_END) line.next().let { if (it.channel == s0) onStream += it }
+        streaming.await()
+        val audio = onStream.drop(1).dropLast(1)
+        assertEquals(listOf(4_060, 1_948, 3_004), audio.map { it.payload.size })
+        assertTrue(audio.all { it.type == MT_STREAM_AUDIO })
     }
 
     private class Calls : Handset by unused() {
