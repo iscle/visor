@@ -41,11 +41,11 @@ class StreamProto @Inject constructor() {
                 this.inactivityTimerSec = inactivityTimerSec
             }
             applicationTypeValue = app
+            // Zeros left out, as the Meta app sends them. Frame capture is Visor's own: the Live screen saves frames.
             overrideSettings = overrideSettings {
-                this.bypassDonCheck = bypassDonCheck
-                mediaBatchingIntervalMs = 0
+                if (bypassDonCheck) this.bypassDonCheck = true
                 allowFrameCapture = true
-                allowOcrStreaming = allowOcr
+                if (allowOcr) allowOcrStreaming = true
             }
         }.toByteArray()
 
