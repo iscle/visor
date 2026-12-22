@@ -12,7 +12,6 @@ import com.macedonga.visor.data.glasses.session.DataXMessage
 import com.macedonga.visor.data.glasses.session.Responder
 import com.macedonga.visor.data.log.DefaultEventLogRepository
 import com.macedonga.visor.data.proto.meta.internetswitch.CompanionInternetState
-import com.macedonga.visor.data.proto.meta.internetswitch.companionDnsConfiguration
 import com.macedonga.visor.data.proto.meta.internetswitch.companionInternetState
 import com.macedonga.visor.data.proto.meta.wearable.sdk.datax.ping.pingResult
 import com.macedonga.visor.domain.model.glasses.LinkState
@@ -118,16 +117,12 @@ class InternetSwitch @Inject constructor(
     private fun phoneInternet(): CompanionInternetState {
         if (!sharing) return OFFLINE
         val cm = context.getSystemService(ConnectivityManager::class.java) ?: return OFFLINE
-        val network = cm.activeNetwork
-        val caps = network?.let { cm.getNetworkCapabilities(it) }
-        val online = caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
-        val servers = network?.let { cm.getLinkProperties(it) }?.dnsServers.orEmpty()
-            .mapNotNull { it.hostAddress }
-        return companionInternetState {
-            connected = online
-            metered = cm.isActiveNetworkMetered
-            dnsConfiguration = companionDnsConfiguration { serverAddresses += servers }
-        }
+        val caps = cm.activeNetwork?.let { cm.getNetworkCapabilities(it) } ?: return OFFLINE
+        return stateOf(
+            online = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+                caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED),
+            metered = !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED),
+        )
     }
 
     companion object {
@@ -137,8 +132,16 @@ class InternetSwitch @Inject constructor(
         const val PING_SVC = 76
         private const val MT_PING = 1
         private const val MT_PING_RESULT = 2
-        private val OFFLINE = companionInternetState {
-            connected = false; metered = false; dnsConfiguration = companionDnsConfiguration {}
+        /**
+         * The state as the Meta app sends it: online and metered from the network's capabilities, no DNS servers, and
+         * no false values, which its message has no presence for.
+         */
+        fun stateOf(online: Boolean, metered: Boolean): CompanionInternetState = companionInternetState {
+            if (online) connected = true
+            if (metered) this.metered = true
         }
+
+        // A lost network is offline and metered in the Meta app.
+        private val OFFLINE = stateOf(online = false, metered = true)
     }
 }

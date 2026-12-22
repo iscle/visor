@@ -237,8 +237,11 @@ class ServiceBytesTest {
         line.ask(service.ping, InternetSwitch.PING_SVC, 1); line.pinNext("ping off")
         val cm = app.getSystemService(ConnectivityManager::class.java)
         val caps = ShadowNetworkCapabilities.newInstance()
+        shadowOf(caps).addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
         shadowOf(caps).addCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+        shadowOf(caps).addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
         shadowOf(cm).setNetworkCapabilities(cm.activeNetwork, caps)
+        // The DNS servers stay on the phone, as in the Meta app.
         val props = LinkProperties().apply { setDnsServers(listOf(InetAddress.getByName("1.1.1.1"), InetAddress.getByName("8.8.8.8"))) }
         shadowOf(cm).setLinkProperties(cm.activeNetwork, props)
         service.sharing = true
@@ -315,7 +318,7 @@ class ServiceBytesTest {
         val (glasses, session) = connected(line)
         for ((i, net) in listOf("open" to "", "closed" to "secret").withIndex()) {
             val joined = async { glasses.joinGlasses("Net ${net.first}", net.second, bandwidth = if (i == 0) BW_UNSPECIFIED else BW_40MHZ, timeoutMs = 10_000) }
-            line.nextFor(SVC_ATC).pinned("join ${net.first}", "3" to ::isUuidBytes)
+            line.nextFor(SVC_ATC).pinned("join ${net.first}")
             session.say(SVC_ATC, 0x1011, Pb.int(1, 1) + Pb.bytes(2, Pb.text(3, "fe80::1/64")) + Pb.bytes(2, Pb.text(3, "192.168.1.5/24")) + Pb.int(3, 20203))
             joined.await()!!.let { assertTrue(it.ok); assertEquals("192.168.1.5", it.address) }
         }

@@ -99,15 +99,14 @@ const val BW_80MHZ = 3
 
 /**
  * JoinAccessPoint: put the glasses on [ssid]. A phone-owned group is an ordinary WPA2 access point
- * to them; JoinWifiDirectGroup has never worked. The uuid must be v4 or they answer status 2.
- * [bandwidth] is what the Meta app sends, but joining they take the access point's width anyway:
- * the glasses' ATC applies it only to a SoftAP of their own.
+ * to them; JoinWifiDirectGroup has never worked. As the Meta app sends it: no uuid (one that is not v4
+ * they answer with status 2). [bandwidth] is what the Meta app sends, but joining they take the access
+ * point's width anyway: the glasses' ATC applies it only to a SoftAP of their own.
  */
 private suspend fun joinAccessPoint(connection: DataXConnection, ssid: String, passphrase: String, bandwidth: Int = BW_UNSPECIFIED) {
     val join = joinAccessPoint {
         this.ssid = ssid
         if (passphrase.isNotEmpty()) this.passphrase = passphrase
-        uuid = UUID.randomUUID().toBytes().toByteString()
         if (bandwidth != BW_UNSPECIFIED) this.bandwidthValue = bandwidth
     }
     connection.sendOnService(SVC_ATC, MT_JOIN_ACCESS_POINT, join.toByteArray())

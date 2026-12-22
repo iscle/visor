@@ -96,6 +96,8 @@ class DefaultWifiNetworkRepository @Inject constructor(private val connection: D
             validateNetwork = true
             randomizationTypeValue = RANDOMIZATION_PUBLIC
             requestTypeValue = REQUEST_CONNECT
+            // As the Meta app saves every network: one saved under the name already is replaced.
+            replace = true
         }
         // The Display's firmware knows only the single SaveNetwork (type 1) and answers the list (18) with 0xD001.
         val answer = ask(MT_SAVE_NETWORK, network.toByteArray(), MT_SAVE_NETWORK_RESULT)
