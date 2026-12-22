@@ -228,11 +228,11 @@ class PhoneMedia @Inject constructor(
             sending.withLock {
                 val (mux, reply) = subscriber ?: return@withLock
                 val (player, name) = player(session)
+                // As the Meta app sends it, zeros left out: music or podcast it learns only from a partner app's SDK.
                 val info = mediaPlayerInfo {
-                    this.mediaPlayerValue = player
-                    contentTypeValue = CONTENT_UNKNOWN
-                    likedStateValue = liked(session)
-                    mediaPlayerName = name
+                    if (player != 0) this.mediaPlayerValue = player
+                    liked(session).let { if (it != 0) likedStateValue = it }
+                    if (name.isNotEmpty()) mediaPlayerName = name
                 }
                 val art = session?.metadata?.let { art(it) }
                 val newInfo = info != sentInfo
@@ -423,7 +423,6 @@ class PhoneMedia @Inject constructor(
         private const val MT_PLAYER_INFO = 100
         private const val MT_ART_PIECE = 101
         private const val MT_ART_LAST = 102
-        private const val CONTENT_UNKNOWN = 0
         private const val LIKED_UNKNOWN = 0
         private const val LIKED_YES = 1
         private const val LIKED_NO = 2
