@@ -608,8 +608,10 @@ class ServiceBytesTest {
         }
         hearing.stop(); line.pinNext("hearing stop")
         hearing.tune(FocusStyle.STANDARD, -2); line.pinNext("hearing tune", "11" to ::isUuidText)
-        hearing.tuneCorrection(CorrectionTone(3, -3, 9, noisy = true)); line.pinNext("hearing correction, noisy")
-        hearing.tuneCorrection(CorrectionTone()); line.pinNext("hearing correction")
+        // The request id is the run's random high half and a count, as the Meta app's.
+        val requestId = "5" to { b: ByteArray -> b.size == 10 }
+        hearing.tuneCorrection(CorrectionTone(3, -3, 9, noisy = true)); line.pinNext("hearing correction, noisy", requestId)
+        hearing.tuneCorrection(CorrectionTone()); line.pinNext("hearing correction", requestId)
         hearing.resume(); line.pinNext("hearing resume", "1" to ::isUuidText)
         val tone = async { hearing.playTone(Ear.RIGHT, 2000, 35, on = true) }
         line.next().let { m ->

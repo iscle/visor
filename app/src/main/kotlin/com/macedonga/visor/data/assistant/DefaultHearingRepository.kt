@@ -29,6 +29,7 @@ import com.macedonga.visor.domain.model.assistant.HearingState
 import com.macedonga.visor.domain.model.assistant.Thresholds
 import com.macedonga.visor.domain.repository.assistant.HearingRepository
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.random.Random
@@ -236,12 +237,14 @@ class DefaultHearingRepository @Inject constructor(private val connection: Defau
         )
         sendHearing(
             MT_PERSONALIZATION,
+            // As the Meta app sends it: zeros left out, and a request id of its own.
             personalization {
-                volumeOffset = t.volume
-                sharpnessOffset = t.sharpness
-                balanceOffset = t.balance
+                if (t.volume != 0) volumeOffset = t.volume
+                if (t.sharpness != 0) sharpnessOffset = t.sharpness
+                if (t.balance != 0) balanceOffset = t.balance
                 environment =
                     if (t.noisy) Environment.ENVIRONMENT_NOISY else Environment.ENVIRONMENT_REGULAR
+                requestId = nextRequestId()
             }.toByteArray(),
         )
         _state.update { it.copy(correction = t) }
@@ -279,7 +282,14 @@ class DefaultHearingRepository @Inject constructor(private val connection: Defau
         _notes.tryEmit(text)
     }
 
+    private val requests = AtomicInteger()
+
+    /** The Meta app's: this run's random high half, and a count. */
+    private fun nextRequestId(): Long = RUN_ID or requests.incrementAndGet().toLong()
+
     companion object {
+        // The top bit always set, so every id is ten bytes on the wire.
+        private val RUN_ID = Random.nextLong(1L shl 31, 1L shl 32) shl 32
         private const val ANSWER_MS = 5_000L
         private const val FIT_MS = 15_000L
         private const val RUNNING = 1
