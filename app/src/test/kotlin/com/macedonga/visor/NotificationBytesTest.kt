@@ -38,5 +38,5 @@ class NotificationBytesTest {
     }
 
     @Test
-    fun `a removal`() = pin("notification removal", N.removal("key", N.PROVIDER_SMS, "u1"))
+    fun `a removal`() = pin("notification removal", N.removal("key", N.PROVIDER_SMS, 7))
 }

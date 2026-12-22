@@ -125,12 +125,15 @@ data class GlassesNotification(
         const val PROVIDER_SMS = 7
         const val PROVIDER_MIRRORED = 8
 
-        /** svc46 type 1022: takes away the notification [key] sent with [provider] and [uuid]. */
-        fun removal(key: String, provider: Int, uuid: String): ByteArray =
+        /**
+         * svc46 type 1022: takes away the notification [key] sent with [provider]. As the Meta app sends it: by key and
+         * provider, with a fresh [hashCode] of its own, the hash of a random uuid.
+         */
+        fun removal(key: String, provider: Int, hashCode: Int = UUID.randomUUID().hashCode()): ByteArray =
             removeNotificationRequest {
                 this.identifier = key
                 this.notificationProviderValue = provider
-                this.uuid = uuid
+                this.hashCode = hashCode
             }.toByteArray()
     }
 }

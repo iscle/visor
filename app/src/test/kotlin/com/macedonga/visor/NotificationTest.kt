@@ -139,10 +139,12 @@ class NotificationTest {
         assertEquals(16L, x.varint(2))
     }
 
-    @Test fun `a removal names key, provider and uuid`() {
-        val r = Wire.parse(GlassesNotification.removal("0|app|7", 3, "U-1"))
-        assertEquals(listOf(1, 2, 6), r.fieldNumbers())
-        assertEquals(Triple("0|app|7", 3L, "U-1"), Triple(r.text(1), r.varint(2), r.text(6)))
+    @Test fun `a removal names key and provider, with a hash of its own`() {
+        val r = Wire.parse(GlassesNotification.removal("0|app|7", 3, 42))
+        assertEquals(listOf(1, 2, 5), r.fieldNumbers())
+        assertEquals(Triple("0|app|7", 3L, 42L), Triple(r.text(1), r.varint(2), r.varint(5)))
+        // Each removal's own, as the Meta app's.
+        assertNotEquals(Wire.parse(GlassesNotification.removal("k", 3)).varint(5), Wire.parse(GlassesNotification.removal("k", 3)).varint(5))
         assertEquals(Triple(46, 1, 1022), Triple(GlassesNotification.SVC, GlassesNotification.MT_UPSERT_CHUNK, GlassesNotification.MT_REMOVE))
     }
 

@@ -69,7 +69,7 @@ class NotificationMirror @Inject constructor(
     private var releasing: Job? = null
 
     // The provider and uuid of the last notification sent for each key, which a removal names.
-    private val mirrored = LinkedHashMap<String, Pair<Int, String>>()
+    private val mirrored = LinkedHashMap<String, Int>()
 
     // The last message of each conversation already sent, so an update that repeats it is not sent again.
     private val sentAt = LinkedHashMap<String, Long>()
@@ -188,7 +188,7 @@ class NotificationMirror @Inject constructor(
 
     private fun send(note: GlassesNotification) {
         mirrored.remove(note.key)
-        mirrored[note.key] = note.provider to note.uuid
+        mirrored[note.key] = note.provider
         while (mirrored.size > MAX_KEPT) mirrored.remove(mirrored.keys.first())
         val envelope = note.envelope()
         connection.submit { it.sendOnService(GlassesNotification.SVC, GlassesNotification.MT_UPSERT_CHUNK, envelope) }
@@ -199,9 +199,9 @@ class NotificationMirror @Inject constructor(
         held.remove(sbn.key)
         textReplies.remove(sbn.key)
         if (announced?.key == sbn.key) announced = null
-        val (provider, uuid) = mirrored.remove(sbn.key) ?: return
+        val provider = mirrored.remove(sbn.key) ?: return
         if (!display()) return
-        val request = GlassesNotification.removal(sbn.key, provider, uuid)
+        val request = GlassesNotification.removal(sbn.key, provider)
         connection.submit { it.sendOnService(GlassesNotification.SVC, GlassesNotification.MT_REMOVE, request) }
     }
 

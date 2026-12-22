@@ -310,8 +310,8 @@ class KitNotices @Inject constructor(
     private val connection: DefaultGlassesRepository,
     private val grants: DefaultKitGrantRepository
 ) {
-    // What each shown notification was sent with, which its removal must name.
-    private val shown = ConcurrentHashMap<String, String>()
+    // The notifications shown, which a removal may take away.
+    private val shown = ConcurrentHashMap.newKeySet<String>()
 
     fun post(app: String, notice: Notice) {
         ready()
@@ -326,7 +326,7 @@ class KitNotices @Inject constructor(
             type = GlassesNotification.TYPE_MIRRORED,
             provider = GlassesNotification.PROVIDER_MIRRORED,
         )
-        shown[key] = note.uuid
+        shown += key
         val envelope = note.envelope()
         connection.submit {
             it.sendOnService(
@@ -340,8 +340,8 @@ class KitNotices @Inject constructor(
     fun remove(app: String, id: String) {
         ready()
         val key = keyOf(app, id)
-        val uuid = shown.remove(key) ?: return
-        val removal = GlassesNotification.removal(key, GlassesNotification.PROVIDER_MIRRORED, uuid)
+        if (!shown.remove(key)) return
+        val removal = GlassesNotification.removal(key, GlassesNotification.PROVIDER_MIRRORED)
         connection.submit {
             it.sendOnService(
                 GlassesNotification.SVC,
