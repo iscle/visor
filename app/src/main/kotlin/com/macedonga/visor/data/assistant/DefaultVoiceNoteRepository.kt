@@ -203,8 +203,8 @@ class DefaultVoiceNoteRepository(
         recording { open += channel }
         when (message.info.messageType) {
             MT_KEEP_CHANNEL -> recording { kept += channel }
-            // The glasses check that no other phone records before they start: anything but a no lets them.
-            MT_ACK -> if (payload.isEmpty()) connection.send(reply, ack(), messageType = MT_ACK)
+            // The glasses' own ack, which goes unanswered: the Meta app only reads it. Silence lets them start a note.
+            MT_ACK -> Unit
             MT_VOICE_START -> {
                 connection.send(reply, ack(), messageType = MT_ACK)
                 note("The glasses were asked for a note by voice")

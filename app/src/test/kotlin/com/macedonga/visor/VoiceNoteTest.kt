@@ -70,8 +70,12 @@ class VoiceNoteTest {
         val notes = notes(glasses)
         assertFalse("no note, no audio taken", notes.onStream(DefaultVoiceNoteRepository.MT_AUDIO, "x".toByteArray()))
 
-        // The glasses check no other phone records: an empty type 5, answered with a yes.
+        // The glasses' own ack goes unanswered, as the Meta app leaves it: the next thing sent answers what follows.
         line.ask(notes, DefaultVoiceNoteRepository.SVC, 5)
+        line.ask(notes, DefaultVoiceNoteRepository.SVC, DefaultVoiceNoteRepository.MT_HISTORY)
+        assertEquals(DefaultVoiceNoteRepository.MT_HISTORY + 1, line.next().type)
+        // A start asked by voice is answered with a yes.
+        line.ask(notes, DefaultVoiceNoteRepository.SVC, DefaultVoiceNoteRepository.MT_VOICE_START)
         val ok = line.next()
         assertEquals(5, ok.type)
         assertTrue(VoiceNotesAck.parseFrom(ok.payload).isSuccess)
