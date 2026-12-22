@@ -262,18 +262,22 @@ class ServiceBytesTest {
     }
 
     @Test
-    fun `a setting the glasses' ack refuses is told, by the write's sync id`() = lineTest { line ->
+    fun `a setting the glasses' ack refuses is told, by the order of the writes`() = lineTest { line ->
         val (glasses, session) = connected(line)
         val settings = DefaultGlassesSettingsRepository(glasses, RlDriveResponder(), testScopes())
         val notes = Collections.synchronizedList(ArrayList<String>())
         val listening = launch(start = CoroutineStart.UNDISPATCHED) { settings.notes.collect { notes += it } }
         assertTrue(settings.write("ai_lens_user_enabled", "true"))
+        assertTrue(settings.write("passive_phone_unlock_enabled", "false"))
+        // As the Meta app writes one setting: the value alone, no sync id.
         val sent = Pb.read(line.nextFor(SVC_SETTINGS).payload)
+        assertEquals(listOf(200), sent.keys.toList())
         assertEquals(listOf<Any>(1L), sent.getValue(200))
-        val syncId = (Pb.read(sent.getValue(250).single() as ByteArray).getValue(1).single() as ByteArray).decodeToString()
-        assertTrue(isUuidText(syncId.toByteArray()))
-        session.say(SVC_SETTINGS, 3, Pb.int(1, 4) + Pb.bytes(2, Pb.text(1, syncId)))
-        withTimeout(5_000) { while (notes.none { "did not take ai_lens_user_enabled: SOFT_DEFAULT_NEEDED" in it }) delay(10) }
+        line.nextFor(SVC_SETTINGS)
+        session.say(SVC_SETTINGS, 3, Pb.int(1, 2))
+        session.say(SVC_SETTINGS, 3, Pb.int(1, 4))
+        withTimeout(5_000) { while (notes.none { "did not take passive_phone_unlock_enabled: SOFT_DEFAULT_NEEDED" in it }) delay(10) }
+        assertTrue(notes.none { "did not take ai_lens_user_enabled" in it })
         listening.cancel()
     }
 

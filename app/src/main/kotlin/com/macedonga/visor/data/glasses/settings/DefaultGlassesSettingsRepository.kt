@@ -28,6 +28,7 @@ import java.util.Collections
 import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.ConcurrentLinkedQueue
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CompletableDeferred
@@ -98,7 +99,8 @@ class DefaultGlassesSettingsRepository @Inject constructor(private val connectio
     private var sync: Sync? = null
 
     // Writes on svc31 by their sync id, to the key written: an ack that echoes the id names the write.
-    private val acks = ConcurrentHashMap<String, String>()
+    // The settings written and not acked yet, oldest first.
+    private val unacked = ConcurrentLinkedQueue<String>()
     private val writtenAt = ConcurrentHashMap<String, Long>()
 
     // Keys already sent again over RLDrive after svc31 left them as they were.
@@ -189,10 +191,9 @@ class DefaultGlassesSettingsRepository @Inject constructor(private val connectio
         val info = catalogue[key] ?: return false
         if (!info.writable) return false
         if (info.viaDrive) return writeDrive(key, value)
-        val syncId = UUID.randomUUID().toString()
-        val payload = info.encodeWrite(value, syncId) ?: return false
+        val payload = info.encodeWrite(value) ?: return false
         if (connection.state.value.link != LinkState.READY) return false
-        acks[syncId] = key
+        unacked += key
         writtenAt[key] = System.currentTimeMillis()
         retried.remove(key)
         // Without RLDrive there is no read-back: the value is taken as written, on the ack alone.
@@ -205,7 +206,7 @@ class DefaultGlassesSettingsRepository @Inject constructor(private val connectio
         // The ack starts a read too; this one settles the write if the ack never comes.
         scope.launch {
             delay(SETTLE_MILLIS + 500)
-            acks.remove(syncId)
+            unacked.remove(key)
             read()
         }
         return true
@@ -409,7 +410,8 @@ class DefaultGlassesSettingsRepository @Inject constructor(private val connectio
     /** The glasses' SettingsAck: anything but SUCCESS goes to the log; the read-back still settles the write. */
     private fun acked(payload: ByteArray) {
         val ack = runCatching { SettingsAck.parseFrom(payload) }.getOrNull() ?: return say("Settings: an ack that could not be read")
-        val key = ack.metadata.syncId.takeIf { it.isNotEmpty() }?.let { acks.remove(it) }
+        // As the Meta app writes, with no sync id: the glasses answer in order, so an ack is the oldest write's.
+        val key = unacked.poll()
         if (ack.status == ACK_SUCCESS) return
         val status = when (ack.status) {
             1 -> "UNKNOWN"
@@ -469,8 +471,8 @@ class DefaultGlassesSettingsRepository @Inject constructor(private val connectio
 }
 
 /**
- * SettingsSyncData with one field: the setting's number, and its value as the app encodes it. [syncId], as Meta's app
- * sends one with each write, goes in its metadata (field 250).
+ * SettingsSyncData with one field: the setting's number, and its value as the app encodes it. A [syncId] goes in its
+ * metadata (field 250); the Meta app sends none with a single setting's write.
  */
 fun SettingInfo.encodeWrite(value: String, syncId: String? = null): ByteArray? {
     val field = this.field ?: return null
