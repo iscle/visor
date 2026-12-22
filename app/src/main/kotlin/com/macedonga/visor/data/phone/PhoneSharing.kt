@@ -26,6 +26,7 @@ import com.macedonga.visor.data.proto.meta.mediashare.linkUpdateEvent
 import com.macedonga.visor.data.proto.meta.mediashare.mediaIntentResponse
 import com.macedonga.visor.data.proto.meta.mediashare.mediaOfferResponse
 import com.macedonga.visor.data.proto.meta.mediashare.shareIntentResponse
+import com.macedonga.visor.data.proto.meta.mediashare.version
 import com.macedonga.visor.di.CoroutineScopes
 import com.macedonga.visor.domain.model.glasses.LinkState
 import com.macedonga.visor.domain.model.glasses.isDisplayBuild
@@ -83,8 +84,9 @@ class PhoneSharing @Inject constructor(
                         0,
                         this@PhoneSharing
                     )
+                    // The Meta app's sharing version, 2.0; attachment import it claims only behind a flag, and Visor has none.
                     glasses.get()
-                        .submit { it.sendOnService(SVC, MT_ENUMERATE_REQUEST, ByteArray(0)) }
+                        .submit { it.sendOnService(SVC, MT_ENUMERATE_REQUEST, version { major = 2 }.toByteArray()) }
                 }
         }
     }

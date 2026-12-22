@@ -68,7 +68,10 @@ data class GlassesNotification(
             }
             n.icon?.let { icon = it.toByteString() }
             importance = n.importance.coerceAtLeast(0)
-            if (n.uuid.isNotEmpty()) pushId = n.uuid
+            // As the Meta app sends them: a message is known by its uuid's hash, a mirrored one by its push id.
+            if (n.uuid.isNotEmpty()) {
+                if (n.type == TYPE_MIRRORED) pushId = n.uuid else hashCode = n.uuid.hashCode()
+            }
             when (n.provider) {
                 // The glasses announce the thread by its name and say "unknown contact" without it.
                 PROVIDER_MESSENGER, PROVIDER_WHATSAPP, PROVIDER_INSTAGRAM -> foaMessage =
@@ -88,12 +91,12 @@ data class GlassesNotification(
                     }
                 // The Display's Messages app files it by threadId and senderId.
                 PROVIDER_NATIVE, PROVIDER_SMS -> nativeMessage = nativeMessageNotificationExtras {
-                    if (n.senderId.isNotEmpty()) senderPhoneNumber = n.senderId
                     threadId = n.threadId.ifEmpty { n.key }
                     threadName =
                         if (n.isGroup) n.groupName.ifEmpty { n.title } else n.sender.ifEmpty { n.title }
                     if (n.senderId.isNotEmpty()) senderID = n.senderId
                     senderName = n.sender.ifEmpty { n.title }
+                    if (n.isGroup) isGroupThread = true
                     isSharedContact = true
                 }
             }
@@ -106,7 +109,6 @@ data class GlassesNotification(
             }
             notificationProviderValue = n.provider
             if (n.uuid.isNotEmpty()) uuid = n.uuid
-            presentationDecisionValue = 0
         }
     }
 

@@ -79,22 +79,26 @@ class NotificationTest {
 
     @Test fun `the common part`() {
         val d = data(note(GlassesNotification.PROVIDER_NATIVE, icon = byteArrayOf(1, 2)))
-        assertEquals(listOf(1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 13, 16, 20, 22), d.fieldNumbers())
-        assertEquals(listOf("0|app|7", "Ada", "Hello", "com.app", "U-1", "U-1"), listOf(1, 3, 4, 5, 11, 20).map { d.text(it) })
-        assertEquals(listOf(1L, 4L, 3L, 0L), listOf(2, 10, 16, 22).map { d.varint(it) })
+        // As the Meta app sends a message: no push id, the uuid's hash, the default presentation left out.
+        assertEquals(listOf(1, 2, 3, 4, 5, 7, 8, 9, 10, 13, 16, 19, 20), d.fieldNumbers())
+        assertEquals(listOf("0|app|7", "Ada", "Hello", "com.app", "U-1"), listOf(1, 3, 4, 5, 20).map { d.text(it) })
+        assertEquals(listOf(1L, 4L, 3L), listOf(2, 10, 16).map { d.varint(it) })
+        assertEquals("U-1".hashCode(), d.varint(19).toInt())
         assertEquals(1_700_000_000L to 123_000_000L, Wire.parse(d.bytes(7)).run { varint(1) to varint(2) })
         assertEquals(listOf("Reply" to 0L, "Mute" to 1L), d.repeatedBytes(8).map { Wire.parse(it).run { text(1) to varint(2) } })
         assertArrayEquals(byteArrayOf(1, 2), d.bytes(9))
     }
 
-    @Test fun `a text is native, with its number and the SMS thread`() {
+    @Test fun `a text is native, with its sender and the SMS thread`() {
         val x = Wire.parse(data(note(GlassesNotification.PROVIDER_NATIVE)).bytes(13))
-        assertEquals(listOf(1, 7, 8, 11, 12, 16), x.fieldNumbers())
-        assertEquals(listOf("+15550100", "42", "Ada L", "+15550100", "Ada L"), listOf(1, 7, 8, 11, 12).map { x.text(it) })
+        // No senderPhoneNumber: the Meta app names the sender by senderID alone.
+        assertEquals(listOf(7, 8, 11, 12, 16), x.fieldNumbers())
+        assertEquals(listOf("42", "Ada L", "+15550100", "Ada L"), listOf(7, 8, 11, 12).map { x.text(it) })
         assertEquals(1L, x.varint(16))
         // A group goes by its name, its sender still by theirs; no thread falls back to the key.
         val group = Wire.parse(data(note(GlassesNotification.PROVIDER_NATIVE, group = true).copy(threadId = "", senderId = "")).bytes(13))
-        assertEquals(listOf(7, 8, 12, 16), group.fieldNumbers())
+        assertEquals(listOf(7, 8, 12, 15, 16), group.fieldNumbers())
+        assertEquals(1L, group.varint(15))
         assertEquals(listOf("0|app|7", "Friends", "Ada L"), listOf(7, 8, 12).map { group.text(it) })
         assertEquals(3, GlassesNotification.PROVIDER_NATIVE)
     }

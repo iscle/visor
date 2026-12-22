@@ -112,8 +112,8 @@ Display:
   DeviceState, the battery reads 0%.
 - svc41108: the Display takes the phone's internet state only on a channel the phone opens. Until
   then its apps stay off the phone's internet.
-- svc26 must be opened with an empty type 3 on every connection, or every share fails ("No remote
-  channel at identifier: MWA").
+- svc26 must be opened with a type 3 on every connection, or every share fails ("No remote
+  channel at identifier: MWA"). Meta's app sends its sharing version in it, 2.0.
 - svc70 folder names are lowercase. With "SENT" a sent text reloads as still sending.
 - A text notification needs app id `com.android.sms`, provider 3 and the SMS thread id, or the
   Messages app drops it.

@@ -286,11 +286,12 @@ message NotificationData {
   NotificationData.NotificationProvider notificationProvider = 16;
   bytes senderIcon = 17;
   string ancsSubtitle = 18;
+  // A message's: its uuid's String.hashCode.
   int32 hashCode = 19;
   // The same uuid again.
   string uuid = 20;
   string companionAppId = 21;
-  // Always 0; what it means is not known.
+  // Left out: the default. The Display's own app sends silent or haptic only from its settings.
   NotificationData.PresentationDecision presentationDecision = 22;
   int64 receiptTimestamp = 23;
   int32 earconSoundId = 25;

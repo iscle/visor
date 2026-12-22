@@ -367,7 +367,7 @@ message LoadThreadsRequest {
 message LoadThreadsResponse {
   string request_id = 1;
   repeated SgThread threads = 2;
-  // Of the newest thread, in ms.
+  // When the list was made, in ms.
   int64 timestamp_ms = 3;
   int32 sync_source = 4;  // enum, values not known
   LoadMessagesResponse.Type type = 5;
@@ -635,7 +635,7 @@ message OutgoingMessageRequest {
 // Type 8.
 message OutgoingMessageResponse {
   string request_id = 1;
-  // 2 success, 3 failure.
+  // 2 success, 3 failure: a text the phone sends (MWA). 4 and 5 are for Meta's own apps (FOA).
   MarkAsReadResponse.Status status = 2;
   string error_msg = 3;
 }

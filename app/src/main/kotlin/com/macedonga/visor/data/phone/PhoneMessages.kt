@@ -240,7 +240,9 @@ class PhoneMessages @Inject constructor(
                         for (a in t.numbers) participants += participant { this.id = a }
                     }
                 }
-                timestampMs = newest.maxOfOrNull { it.date } ?: 0
+                // As the Meta app answers: a fresh list, timed when it is sent.
+                typeValue = RESPONSE_FILE_BUS
+                timestampMs = System.currentTimeMillis()
             }.toByteArray()
             answer(mux, reply, MT_LOAD_THREADS, body, request.supportChunkedResponse)
             requests.finish(

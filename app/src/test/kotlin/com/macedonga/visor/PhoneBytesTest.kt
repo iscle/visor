@@ -145,8 +145,8 @@ class PhoneBytesTest {
     @Test
     fun `the threads and one thread's messages`() = lineTest { line ->
         texts(); val service = messages()
-        line.ask(service, 70, 1, threads()); line.pinNext("texts")
-        line.ask(service, 70, 1, threads(count = 1)); line.pinNext("texts, one")
+        line.ask(service, 70, 1, threads()); line.pinNext("texts", "3" to isNow(1000))
+        line.ask(service, 70, 1, threads(count = 1)); line.pinNext("texts, one", "3" to isNow(1000))
         line.ask(service, 70, 2, thread("11")); line.pinNext("text thread")
         line.ask(service, 70, 2, thread("99")); line.pinNext("text thread, empty")
     }
@@ -159,7 +159,7 @@ class PhoneBytesTest {
             remember("one", "Bob", false, emptyList(), listOf(RecentChats.Message("hey", "Bob", "", 5, false)))
         }
         val service = messages(recent = recent)
-        line.ask(service, 70, 1, threads()); line.pinNext("texts with chats")
+        line.ask(service, 70, 1, threads()); line.pinNext("texts with chats", "3" to isNow(1000))
         line.ask(service, 70, 2, thread("g1")); line.pinNext("text thread from notifications")
     }
 
