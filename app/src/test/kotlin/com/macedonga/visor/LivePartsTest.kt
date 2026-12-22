@@ -200,7 +200,7 @@ class LivePartsTest {
     }
 
 
-    @Test fun `Live AI asks for the Meta app's timers, the Live view for its own`() = lineTest { line ->
+    @Test fun `every stream asks for the Meta app's timers, and only Live AI for OCR`() = lineTest { line ->
         val (glasses, _) = connected(line)
         val p = parts(glasses)
         p.control.sessionSettings(SessionApp.MMAI_LIVE, liveAi = true)
@@ -210,8 +210,9 @@ class LivePartsTest {
         assertTrue(ai.overrideSettings.allowOcrStreaming)
         p.control.sessionSettings(SessionApp.FAIR_DEMO, liveAi = false)
         val view = SessionSettings.parseFrom(line.nextFor(SVC_MEDIA_STREAMING_CONTROL).payload)
-        assertEquals(30, view.timerSettings.doffTimerSec)
-        assertEquals(600, view.timerSettings.inactivityTimerSec)
+        assertEquals(15, view.timerSettings.doffTimerSec)
+        assertEquals(28_800, view.timerSettings.inactivityTimerSec)
+        assertFalse(view.overrideSettings.allowOcrStreaming)
     }
 
     @Test fun `a stop for heat ends the Live for good, a camera failure is left to the watchdog`() = lineTest { line ->
